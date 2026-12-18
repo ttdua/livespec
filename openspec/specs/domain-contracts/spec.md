@@ -261,7 +261,7 @@ A handler that throws or rejects MUST NOT stop delivery to other handlers or of 
 - **THEN** the second handler still receives it and `publish` resolves with one failure naming that event id
 
 ### Requirement: ForgePort issues
-`ForgePort` SHALL represent one forge account and offer, per `RepoRef`: list reachable repositories; list open issues, search issues by text, and get an issue with its labels and comments; create an issue; ensure a label exists, add labels to and remove a label from an issue; comment on an issue or pull request; and close an issue. Issue lists and searches MUST NOT include pull requests.
+`ForgePort` SHALL represent one forge account and offer, per `RepoRef`: list reachable repositories; list open issues, search issues by text, and get an issue with its labels and comments; list the open issues and pull requests together and search issues and pull requests together by text (open and closed, at most 50 hits), each item with its number, kind (`issue` or `pull-request`), title, state (`open`, `closed` or `merged`) and URL; create an issue; ensure a label exists, add labels to and remove a label from an issue; comment on an issue or pull request; and close an issue. Issue lists and searches MUST NOT include pull requests; the combined list MUST include only open items and both kinds.
 
 #### Scenario: Created issue reads back
 - **WHEN** an issue is created with title `T` and body `B` and then read
@@ -286,6 +286,14 @@ A handler that throws or rejects MUST NOT stop delivery to other handlers or of 
 #### Scenario: Reachable repositories include the fixture
 - **WHEN** the reachable repositories are listed
 - **THEN** the fixture repository is among them
+
+#### Scenario: Open issues and pull requests are listed together
+- **WHEN** two issues and one pull request are created, one of the issues is closed, and the open items are listed
+- **THEN** the list holds the open issue with kind `issue` and the pull request with kind `pull-request`, and not the closed issue
+
+#### Scenario: Search finds a pull request by its title
+- **WHEN** a pull request titled with a unique word is created and items are searched for that word, retrying for at most the fixture's settle time
+- **THEN** the result contains that pull request with kind `pull-request`
 
 ### Requirement: ForgePort pull requests
 `ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); and squash-merge it only when its head is the expected head sha, returning the merge commit sha.
