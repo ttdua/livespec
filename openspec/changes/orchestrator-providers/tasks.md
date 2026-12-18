@@ -61,17 +61,17 @@ Blocked by: 5, 6
 
 Blocked by: 7
 
-- [ ] 8.1 Valibot schemas in `apps/web/src/lib/features/settings/schemas/orchestrator-provider.schema.ts` (provider form, key form with `_key`, pool model form, discovery argument) with schema tests
-- [ ] 8.2 `apps/web/src/lib/features/settings/server/orchestrator-providers.service.ts`: view mapping and refusal → form issues mapping, with tests in `tests/web/settings/` (including that no view or issue carries a submitted key)
-- [ ] 8.3 `apps/web/src/lib/features/settings/remote/orchestrator-providers.remote.ts`: `getOrchestratorProviders`, `saveOrchestratorProvider`, `removeOrchestratorProvider`, `setOrchestratorProviderKey`, `clearOrchestratorProviderKey`, `addOrchestratorPoolModel`, `removeOrchestratorPoolModel`, `discoverOrchestratorModels`; each mutation re-sets the query
+- [x] 8.1 Valibot schemas in `apps/web/src/lib/features/settings/schemas/orchestrator-provider.schema.ts` (provider form, key form with `_key`, pool model form, discovery argument) with schema tests
+- [x] 8.2 `apps/web/src/lib/features/settings/server/orchestrator-providers.service.ts`: view mapping and refusal → form issues mapping, with tests in `tests/web/settings/` (including that no view or issue carries a submitted key)
+- [x] 8.3 `apps/web/src/lib/features/settings/remote/orchestrator-providers.remote.ts`: `getOrchestratorProviders`, `saveOrchestratorProvider`, `removeOrchestratorProvider`, `setOrchestratorProviderKey`, `clearOrchestratorProviderKey`, `addOrchestratorPoolModel`, `removeOrchestratorPoolModel`, `discoverOrchestratorModels`; each mutation re-sets the query
 
 ## 9. Dev fixtures and journeys
 
 Blocked by: 7
 
-- [ ] 9.1 Dev fixture: seed custom provider `fixture` (auth `api-key` without a stored key, `openai-completions`, `http://127.0.0.1:1`) declaring `m-1`, add pool model `fixture/m-1`, and use `pi-ai`/`fixture/m-1` in every seeded project (`seed-projects.ts`, `settings-seed.ts`, `*-seed-ports.ts`)
-- [ ] 9.2 `seedOrchestratorModel` registers the model's provider first (built-in when pi-ai knows it, otherwise a custom provider with auth `api-key` and no key declaring the model); reset removes projects, then pool models, then providers
-- [ ] 9.3 `tests/web/dev-fixture` test for "Dev fixture projects use a pool model"; existing dev-fixture tests pass; `bun run test:journeys:replay` passes with the existing cache (no new user-facing scenario, so no new journey)
+- [x] 9.1 Dev fixture: seed custom provider `fixture` (auth `api-key` without a stored key, `openai-completions`, `http://127.0.0.1:1`) declaring `m-1`, add pool model `fixture/m-1`, and use `pi-ai`/`fixture/m-1` in every seeded project (`seed-projects.ts`, `settings-seed.ts`, `*-seed-ports.ts`)
+- [x] 9.2 `seedOrchestratorModel` registers the model's provider first (built-in when pi-ai knows it, otherwise a custom provider with auth `api-key` and no key declaring the model); reset removes projects, then pool models, then providers
+- [x] 9.3 `tests/web/dev-fixture` test for "Dev fixture projects use a pool model"; existing dev-fixture tests pass; `bun run test:journeys:replay` passes with the existing cache (no new user-facing scenario, so no new journey)
 
 ## 10. Gate
 
