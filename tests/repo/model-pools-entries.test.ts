@@ -59,4 +59,8 @@ describe("@livespec/model-pools entries", () => {
     expect(typeof fakes.staticBuiltinCatalog).toBe("function");
     expect(typeof fakes.staticModelUsage).toBe("function");
   });
+  test("server entry exports the orchestrator model source", async () => {
+    const server = await import("@livespec/model-pools/server");
+    expect(typeof server.createOrchestratorModelSource).toBe("function");
+  });
 });

@@ -20,3 +20,9 @@ export { httpProviderModelCatalog } from "../adapters/provider-catalog.ts";
 export type { ProviderModelCatalog } from "../adapters/ports.ts";
 export { piBuiltinCatalog } from "../adapters/pi-builtin.ts";
 export type { BuiltinCatalog, OrchestratorModelUsage } from "./ports.ts";
+export { createOrchestratorModelSource } from "../adapters/pi-model-source.ts";
+export type {
+  OrchestratorModelSourceDeps,
+  OrchestratorModelSourceShape,
+  ReadyOrchestratorModel,
+} from "../adapters/pi-model-source.ts";
