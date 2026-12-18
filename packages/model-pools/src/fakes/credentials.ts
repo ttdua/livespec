@@ -8,7 +8,11 @@ export function inMemoryCredentialStore(initial: Record<string, string> = {}): C
     Object.entries(initial).map(([id, key]) => [id, { type: "api_key", key }]),
   );
   return {
-    read: (id) => serial(async () => entries.get(id)),
+    read: (id) =>
+      serial(async () => {
+        const found = entries.get(id);
+        return found && { ...found };
+      }),
     list: () =>
       serial(async () =>
         [...entries.keys()].map((providerId) => ({ providerId, type: "api_key" })),

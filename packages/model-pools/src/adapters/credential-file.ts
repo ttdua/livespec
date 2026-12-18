@@ -1,8 +1,8 @@
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import type { Credential, CredentialInfo, CredentialStore } from "@earendil-works/pi-ai";
 import { nodeAtomicFs, type AtomicFs } from "@livespec/config";
 import * as v from "valibot";
-import { createSerial } from "../server/serial.ts";
+import { createSerial, type Serial } from "../server/serial.ts";
 
 const FileSchema = v.object({
   version: v.literal(1),
@@ -10,6 +10,18 @@ const FileSchema = v.object({
 });
 
 type Credentials = v.InferOutput<typeof FileSchema>["credentials"];
+
+/** One queue per file, so store instances on the same path serialise against each other. */
+const serials = new Map<string, Serial>();
+
+function serialFor(path: string): Serial {
+  const key = resolve(path);
+  const existing = serials.get(key);
+  if (existing) return existing;
+  const created = createSerial();
+  serials.set(key, created);
+  return created;
+}
 
 const MALFORMED = "orchestrator credentials file is malformed";
 
@@ -47,7 +59,7 @@ async function writeAtomic(fs: AtomicFs, path: string, credentials: Credentials)
 
 /** The livespec-owned API key file behind pi-ai's `CredentialStore` (API keys only). */
 export function fileCredentialStore(path: string, fs: AtomicFs = nodeAtomicFs): CredentialStore {
-  const serial = createSerial();
+  const serial = serialFor(path);
   const load = async () => parseFile(await fs.readText(path));
   const own = (credentials: Credentials, id: string) =>
     Object.hasOwn(credentials, id) ? credentials[id] : undefined;

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { nodeAtomicFs } from "@livespec/config";
 import { credentialStoreContract } from "../testing/credential-store-contract.ts";
 import { fileCredentialStore } from "./credential-file.ts";
 
@@ -66,18 +67,41 @@ describe("fileCredentialStore", () => {
     expect(readFileSync(path, "utf8")).toBe(content);
   });
 
-  test("a failed write leaves the previous file and no temp file", async () => {
+  test("a failed write leaves the previous file and removes the temp file", async () => {
     const path = join(dir, "c.json");
+    const previous = JSON.stringify({
+      version: 1,
+      credentials: { a: { type: "api_key", key: "old" } },
+    });
+    writeFileSync(path, previous);
+    const removed: string[] = [];
     const store = fileCredentialStore(path, {
-      readText: async () => undefined,
+      ...nodeAtomicFs,
       writeTemp: async () => {
         throw new Error("disk full");
       },
-      rename: async () => undefined,
-      remove: async () => undefined,
+      remove: async (p) => {
+        removed.push(p);
+      },
     });
-    await expect(store.modify("a", async () => ({ type: "api_key", key: "k" }))).rejects.toThrow(
+    await expect(store.modify("b", async () => ({ type: "api_key", key: "k" }))).rejects.toThrow(
       "disk full",
     );
+    expect(readFileSync(path, "utf8")).toBe(previous);
+    expect(removed).toHaveLength(1);
+    expect(removed[0]?.startsWith(`${path}.`)).toBe(true);
+    expect(removed[0]?.endsWith(".tmp")).toBe(true);
+  });
+
+  test("two store instances on the same path serialise their writes", async () => {
+    const path = join(dir, "shared.json");
+    const [one, two] = [fileCredentialStore(path), fileCredentialStore(path)];
+    await Promise.all(
+      ["a", "b", "c", "d"].map((id, i) =>
+        (i % 2 === 0 ? one : two).modify(id, async () => ({ type: "api_key", key: id })),
+      ),
+    );
+    const ids = (await one.list()).map((c) => c.providerId).toSorted();
+    expect(ids).toEqual(["a", "b", "c", "d"]);
   });
 });
