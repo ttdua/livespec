@@ -11,6 +11,7 @@ import { fixturePackSource } from "./fixture-pack.ts";
 import type { FixturePaths } from "./fixture-paths.ts";
 import { changeFixtureA, writePairFolders, writeRowsFolder } from "./fixture-skill-folders.ts";
 import type { FixtureSpecInit } from "./fixture-spec-init.ts";
+import { ensureFixtureModel } from "./fixture-model.ts";
 
 export type SettingsVariant =
   | "skills-imported"
@@ -42,7 +43,7 @@ export interface SettingsSeedPorts {
   packs: Pick<PacksService, "install">;
   skills: Pick<SkillLibrary, "importSource">;
   mcp: Pick<McpLibrary, "addServer" | "reportRuntimeTools">;
-  pools: Pick<ModelPools, "addAgent">;
+  pools: Pick<ModelPools, "addAgent"> & Parameters<typeof ensureFixtureModel>[0];
   holders: Pick<FixtureHolders, "set">;
   specInit: Pick<FixtureSpecInit, "setAvailable">;
   config: Pick<ConfigSettings, "writeSettings">;
@@ -67,7 +68,7 @@ async function seedProject(ports: SettingsSeedPorts, name: string): Promise<Proj
     repo: { forge: "github", host: "github.com", owner: OWNER, name },
     integrationBranch: "main",
     connection: "conn-1",
-    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    orchestratorModel: await ensureFixtureModel(ports.pools),
   });
   if (added.ok) return added.value.id;
   const existing = (await ports.projects.list()).find(

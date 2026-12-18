@@ -2,6 +2,7 @@ import { transact } from "@livespec/store";
 import {
   ChangesToken,
   ClockToken,
+  ModelPoolsToken,
   ProjectsToken,
   StoreToken,
   UsagePricesToken,
@@ -9,6 +10,7 @@ import {
   UsageToken,
 } from "#lib/server/composition/tokens.ts";
 import type { Resolver } from "@livespec/di";
+import { ensureFixtureModel } from "./fixture-model.ts";
 import { clearProjectUsage } from "./usage-cleanup.ts";
 import type { UsageSeedPorts } from "./usage-seed.ts";
 
@@ -19,6 +21,7 @@ export function usageSeedPorts(scope: Resolver): UsageSeedPorts {
   const db = scope.resolve(StoreToken);
   const clock = scope.resolve(ClockToken);
   const projects = scope.resolve(ProjectsToken);
+  const pools = scope.resolve(ModelPoolsToken);
   const changes = scope.resolve(ChangesToken);
   return {
     async addProject(name) {
@@ -27,7 +30,7 @@ export function usageSeedPorts(scope: Resolver): UsageSeedPorts {
         repo: { ...REPO_HOST, owner, name: repoName },
         integrationBranch: "main",
         connection: "conn-1",
-        orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+        orchestratorModel: await ensureFixtureModel(pools),
       });
       if (added.ok) return added.value.id;
       if (added.error.code !== "project-exists") throw new Error(added.error.message);

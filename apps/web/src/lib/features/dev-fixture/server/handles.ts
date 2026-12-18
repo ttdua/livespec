@@ -9,8 +9,7 @@ import type {
   KnownTokens,
 } from "@livespec/forge";
 import type { ModelRegistry } from "@livespec/model-pools";
-import type { OrchestratorModelGuard, ProjectService } from "@livespec/projects";
-import { acceptingModelGuard } from "@livespec/projects/fakes";
+import type { ProjectService } from "@livespec/projects";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
@@ -156,7 +155,6 @@ export type FixtureAdapters = UiAdapters & {
   git?: GitPort;
   environment?: EnvironmentProbe;
   modelRegistry?: ModelRegistry;
-  orchestratorModelGuard?: OrchestratorModelGuard;
   wrapProjects?: (s: ProjectService) => ProjectService;
 };
 
@@ -194,8 +192,6 @@ export function devFixtureAdapters(
     git: git.git,
     environment: environment.probe,
     modelRegistry: models.registry,
-    // Temporary bridge: Task 9 seeds a real pool model and drops this.
-    orchestratorModelGuard: acceptingModelGuard(),
     wrapProjects: (service) => counters.wrapProjects(service),
     holderSources: [holders.source],
     referenceSources: [fixtureReferenceSource<AppDatabase>()],

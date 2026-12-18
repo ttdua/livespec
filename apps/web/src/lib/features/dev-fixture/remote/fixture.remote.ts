@@ -59,6 +59,7 @@ import { boardSeedPorts } from "../server/board-seed-ports.ts";
 import { mergeChange, unwrap } from "../server/board-seed-steps.ts";
 import { openQuestion, seedChatOn } from "../server/chat-seed.ts";
 import { chatSeedPorts } from "../server/chat-seed-ports.ts";
+import { ensureFixtureModel, seedPoolModel } from "../server/fixture-model.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
 import { resetFixtureState } from "../server/fixture-reset.ts";
@@ -97,12 +98,13 @@ const relatedArgs = object({
 
 /** Creates or reuses the project `acme/<repo>`; returns its id. */
 async function ensureProject(repo: string): Promise<ProjectId> {
-  const projects = getRequestEvent().locals.scope.resolve(ProjectsToken);
+  const { scope } = getRequestEvent().locals;
+  const projects = scope.resolve(ProjectsToken);
   const added = await projects.add({
     repo: { forge: "github", host: "github.com", owner: "acme", name: repo },
     integrationBranch: "main",
     connection: "conn-1",
-    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    orchestratorModel: await ensureFixtureModel(scope.resolve(ModelPoolsToken)),
   });
   if (added.ok) return added.value.id;
   if (added.error.code !== "project-exists") throw new Error(added.error.message);
@@ -142,7 +144,9 @@ export const writeSpecDelta = command(writeSpecDeltaArgs, async (args) => {
 });
 
 export const seedProjects = command(seedProjectsSchema, async (input) => {
-  await seedProjectsOn(getRequestEvent().locals.scope.resolve(ProjectsToken), input);
+  const { scope } = getRequestEvent().locals;
+  const model = await ensureFixtureModel(scope.resolve(ModelPoolsToken));
+  await seedProjectsOn(scope.resolve(ProjectsToken), input, model);
 });
 
 export const setAttention = command(attentionArgs, async ({ projectId, count }) => {
@@ -459,12 +463,8 @@ export const releaseClone = command(async () => {
 export const seedOrchestratorModel = command(seedOrchestratorModelSchema, async ({ modelId }) => {
   const { models } = requireFixtures();
   models.add(modelId);
-  const added = await getRequestEvent()
-    .locals.scope.resolve(ModelPoolsToken)
-    .addOrchestratorModel(modelId);
-  if (!added.ok && added.error.code !== "model-exists") {
-    throw new Error(`seedOrchestratorModel: ${added.error.message}`);
-  }
+  const pools = getRequestEvent().locals.scope.resolve(ModelPoolsToken);
+  await seedPoolModel(pools, models.registry.lookup(modelId) !== undefined, modelId);
 });
 
 export const seedEnvironment = command(seedEnvironmentSchema, async ({ gitVersion }) => {
