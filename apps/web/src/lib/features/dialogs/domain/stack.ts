@@ -59,12 +59,23 @@ export interface WatchArgs {
 /**
  * One `WatchArgs` per chunk of `stack`. The slot (`<tab>/<chunk index>`) names the stream the server
  * keeps for that chunk; a higher `gen` supersedes the stream of the same slot, which the server then
- * closes, so streams of an earlier stack do not hold browser connections.
+ * closes, so streams of an earlier stack do not hold browser connections. `previousSlots` is how
+ * many slots the previous stack used; the ones no longer used come back with empty `refs`.
  */
-export function watchArgs(tab: string, gen: number, stack: DialogStack): WatchArgs[] {
-  return chunkRefs(stack, MAX_WATCHED_DIALOGS).map((refs, index) => ({
-    slot: `${tab}/${index}`,
+export function watchArgs(
+  tab: string,
+  gen: number,
+  stack: DialogStack,
+  previousSlots = 0,
+): WatchArgs[] {
+  const chunks = chunkRefs(stack, MAX_WATCHED_DIALOGS);
+  const used = chunks.map((refs, index) => ({ slot: `${tab}/${index}`, gen, refs }));
+  // A slot the previous stack used and this one does not is claimed with no refs: the server ends it.
+  const none: DialogStack = [];
+  const released = Array.from({ length: Math.max(0, previousSlots - chunks.length) }, (_, k) => ({
+    slot: `${tab}/${chunks.length + k}`,
     gen,
-    refs,
+    refs: none,
   }));
+  return [...used, ...released];
 }

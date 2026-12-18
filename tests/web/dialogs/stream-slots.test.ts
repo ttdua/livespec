@@ -44,4 +44,15 @@ describe("stream slots", () => {
     client.abort();
     expect(slots.size()).toBe(0);
   });
+
+  test("an empty release claim of a newer generation ends the stream and holds the slot against stale ones", () => {
+    const slots = createStreamSlots();
+    const live = slots.claim("t/0", 3, new AbortController().signal);
+    const gone = new AbortController();
+    slots.claim("t/0", 4, gone.signal);
+    expect(live.aborted).toBe(true);
+    expect(slots.claim("t/0", 2, new AbortController().signal).aborted).toBe(true);
+    gone.abort();
+    expect(slots.size()).toBe(0);
+  });
 });

@@ -168,4 +168,15 @@ test("superseded stack streams are released", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(2);
   await expect.poll(() => liveSubscribers(page)).toBe(2);
+  // No reconnect loop after a supersede: the count stays put over a settle window.
+  await page.waitForTimeout(2000);
+  expect(await liveSubscribers(page)).toBe(2);
+  // Closing every dialog releases the last stream too.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/d=fixture%3Ass1$/);
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/d=/);
+  await expect.poll(() => liveSubscribers(page)).toBe(0);
+  await page.waitForTimeout(2000);
+  expect(await liveSubscribers(page)).toBe(0);
 });

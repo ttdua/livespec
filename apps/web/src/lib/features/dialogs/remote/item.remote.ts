@@ -7,6 +7,10 @@ import { createStreamSlots } from "../server/stream-slots.ts";
 
 const slots = createStreamSlots();
 
+async function* releasedSlot(): AsyncGenerator<Readonly<Record<string, string | null>>> {
+  yield {};
+}
+
 export const getItem = query(dialogRefSchema, async (ref) =>
   loadItem(getRequestEvent().locals.scope.resolve(DialogItemSourcesToken), ref),
 );
@@ -21,6 +25,8 @@ export const getItem = query(dialogRefSchema, async (ref) =>
 export const watchItems = query.live(watchArgsSchema, async ({ slot, gen, refs }) => {
   // Read the abort signal before the first await: the request event is gone afterwards.
   const stop = slots.claim(slot, gen, getRequestEvent().request.signal);
+  // An empty claim only releases the slot: it ends the stream it supersedes and itself at once.
+  if (refs.length === 0) return releasedSlot();
   const sources = (await appScope()).resolve(DialogItemSourcesToken);
   return stackVersions(sources, refs, stop);
 });

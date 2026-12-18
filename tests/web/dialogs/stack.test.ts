@@ -90,4 +90,14 @@ describe("watchArgs", () => {
     );
     expect(watchArgs("t1", 5, [])).toEqual([]);
   });
+
+  test("slots the previous stack used and this one does not come back empty", () => {
+    const refs = [{ kind: "fixture", id: "a" }];
+    expect(watchArgs("t", 6, [], 1)).toEqual([{ slot: "t/0", gen: 6, refs: [] }]);
+    const out = watchArgs("t", 7, refs, 2);
+    expect(out.map((w) => [w.slot, w.refs.length])).toEqual([
+      ["t/0", 1],
+      ["t/1", 0],
+    ]);
+  });
 });
