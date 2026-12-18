@@ -14,6 +14,8 @@ export const ID_KINDS = [
   "doc",
   "verify-run",
   "usage-record",
+  "review",
+  "finding",
 ] as const;
 
 export type IdKind = (typeof ID_KINDS)[number];
@@ -34,6 +36,8 @@ export type AgentId = Id<"agent">;
 export type DocId = Id<"doc">;
 export type VerifyRunId = Id<"verify-run">;
 export type UsageRecordId = Id<"usage-record">;
+export type ReviewId = Id<"review">;
+export type FindingId = Id<"finding">;
 
 const VALID_ID = /^[^\s\p{Cc}]{1,200}$/u;
 

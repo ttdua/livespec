@@ -61,6 +61,7 @@ import { sessionsMigrations } from "@livespec/session-pool";
 import { shapingsMigrations, type ShapingSignals } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { unitsMigrations } from "@livespec/units";
+import { reviewsMigrations } from "@livespec/reviews";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -95,6 +96,7 @@ import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
 import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
+import { startReviews } from "./wire-reviews.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 import { startChat } from "./wire-chat.ts";
 
@@ -118,6 +120,8 @@ export type UiAdapters = {
   gateStatus?: GateStatus;
   /** Replaces the units exit check; absent → the units service's check. */
   unitsExitCheck?: PhaseExitCheck;
+  /** Replaces the reviews exit check; absent → the reviews service's check. */
+  reviewsExitCheck?: PhaseExitCheck;
   /** Replaces the MCP secret source and/or probe. */
   mcpLibrary?: { secrets?: SecretSource; probe?: McpProbe };
   /** Extra folders skill folder sources may read from, besides home. */
@@ -223,6 +227,7 @@ export async function composeApp(
       shapingsMigrations,
       requestsMigrations,
       unitsMigrations,
+      reviewsMigrations,
       orchestratorMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -310,6 +315,9 @@ export async function composeApp(
       ...(deps.ui?.shapingSignals === undefined ? {} : { shapingSignals: deps.ui.shapingSignals }),
       ...(deps.ui?.gateStatus === undefined ? {} : { gateStatus: deps.ui.gateStatus }),
       ...(deps.ui?.unitsExitCheck === undefined ? {} : { unitsExitCheck: deps.ui.unitsExitCheck }),
+      ...(deps.ui?.reviewsExitCheck === undefined
+        ? {}
+        : { reviewsExitCheck: deps.ui.reviewsExitCheck }),
       ...(deps.ui?.decorateBoardService === undefined
         ? {}
         : { decorateBoardService: deps.ui.decorateBoardService }),
@@ -331,6 +339,8 @@ export async function composeApp(
       await installBundledPacks(scope.resolve(PacksToken));
       await scope.resolve(DeciderStoreToken).seed();
       scope.resolve(RetentionSweepToken).start();
+      // Answers missed while stopped are recorded first, so their follow-up effects run at start.
+      await startReviews(scope);
       await startEffects(scope);
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();

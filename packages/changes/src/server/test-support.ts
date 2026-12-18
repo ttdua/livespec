@@ -20,6 +20,7 @@ import type { Change, Flow, PackPin } from "../domain/change.ts";
 import {
   FakeExitCheck,
   FakeGateStatus,
+  FakeIncomingFindings,
   FakeInputSink,
   FakeMainSessions,
   FakePackFlows,
@@ -131,6 +132,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     signals: new FakeStatusSignals(),
     sessions: new FakeMainSessions(),
     inputs: new FakeInputSink(),
+    incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
     stuck: new FakeStuckRequests(),
   };
@@ -153,6 +155,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     signals: [fakes.signals],
     sessions: fakes.sessions,
     inputs: fakes.inputs,
+    incoming: fakes.incoming,
     phaseEntries: fakes.phaseEntries,
     stuck: fakes.stuck,
     clock,

@@ -89,6 +89,7 @@ const boardSeams = ({
   shapingSignals,
   gateStatus,
   unitsExitCheck,
+  reviewsExitCheck,
   decorateBoardService,
   decorateChatService,
   decorateChatVersions,
@@ -102,6 +103,7 @@ const boardSeams = ({
   ...(shapingSignals === undefined ? {} : { shapingSignals }),
   ...(gateStatus === undefined ? {} : { gateStatus }),
   ...(unitsExitCheck === undefined ? {} : { unitsExitCheck }),
+  ...(reviewsExitCheck === undefined ? {} : { reviewsExitCheck }),
   ...(decorateBoardService === undefined ? {} : { decorateBoardService }),
 });
 
@@ -196,6 +198,7 @@ describe("fixture modes", () => {
       "mcpLibrary",
       "modelRegistry",
       "referenceSources",
+      "reviewsExitCheck",
       "shapingSignals",
       "skillFolderRoots",
       "specInit",

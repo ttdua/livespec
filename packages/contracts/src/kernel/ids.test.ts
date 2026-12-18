@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, parseId, type ChangeId, type UnitId } from "./ids.ts";
+import { idOf, parseId, type ChangeId, type FindingId, type ReviewId, type UnitId } from "./ids.ts";
 
 describe("parseId", () => {
   test("brands a valid id", () => {
@@ -12,6 +12,19 @@ describe("parseId", () => {
     const r = parseId("change", raw);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("invalid-id");
+  });
+
+  test("brands review and finding ids", () => {
+    const review = parseId("review", "review-1");
+    const finding = parseId("finding", "finding-1");
+    expect(review.ok).toBe(true);
+    expect(finding.ok).toBe(true);
+    if (review.ok && finding.ok) {
+      // Type-level: each parsed value is assignable to its own brand.
+      const reviewId: ReviewId = review.value;
+      const findingId: FindingId = finding.value;
+      expect([String(reviewId), String(findingId)]).toEqual(["review-1", "finding-1"]);
+    }
   });
 
   test("accepts 200 characters", () => {

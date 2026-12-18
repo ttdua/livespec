@@ -9,6 +9,7 @@ import {
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
+import { requireOpen } from "../domain/decision.ts";
 import { decideOpen } from "../domain/open.ts";
 import { decideRevise, decideWithdraw, type Reviser } from "../domain/rounds.ts";
 import { gateOrigin } from "../domain/findings.ts";
@@ -162,4 +163,21 @@ export async function withdrawOpenOf(
     }
   }
   return withdrawn;
+}
+
+/** Withdraws one request; an answered or withdrawn request is refused as closed. */
+export async function withdraw(
+  deps: RequestsServiceDeps,
+  span: Span,
+  id: RequestId,
+  reason: string,
+): Promise<RequestResult<Request>> {
+  const ran = await runCommand(deps, span, id, {
+    gather: noFacts,
+    decide: (r, _facts, f) => {
+      const state = requireOpen(r);
+      return state.ok ? decideWithdraw(r, reason, f) : state;
+    },
+  });
+  return ran.ok ? ok(ran.value.outcome.request) : ran;
 }

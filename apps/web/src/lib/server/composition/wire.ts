@@ -113,6 +113,7 @@ import {
 import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
+import { findingItemSource } from "@livespec/reviews";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -201,6 +202,7 @@ import { bindNotifications, type NotificationAdapters } from "./wire-notificatio
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
+import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-reviews.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 import { bindChat } from "./wire-chat.ts";
 
@@ -273,13 +275,15 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   phaseEntries?: PhaseEntries;
   /** Replaces the units exit check (dev fixtures only); absent → the units service's check. */
   unitsExitCheck?: PhaseExitCheck;
+  /** Replaces the reviews exit check (dev fixtures only); absent → the reviews service's check. */
+  reviewsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
   /** Stuck requests; absent → the requests service's Stuck requests. */
   stuckRequests?: StuckRequests;
-  /** Review findings the gates check; absent → no review ran. */
+  /** Review findings the gates check; absent → the reviews service's review findings. */
   reviewFindings?: ReviewFindings;
-  /** Per-unit review state the unit statuses read; absent → no review ran. */
+  /** Per-unit review state the unit statuses read; absent → the reviews service's unit reviews. */
   unitReviews?: UnitReviews;
   /** Absent → the count of waiting requests. */
   attention?: AttentionSource;
@@ -321,7 +325,13 @@ export function wireApp(a: AppAdapters): Scope {
   ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
-      [requestItemSource, unitItemSource, changeItemSource, ...(a.referenceSources ?? [])],
+      [
+        requestItemSource,
+        unitItemSource,
+        findingItemSource,
+        changeItemSource,
+        ...(a.referenceSources ?? []),
+      ],
       (index) => index,
     ),
     createUsageFactsProjector(),
@@ -352,10 +362,15 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
-    // Spec order: the units exit check runs before the passed ones.
-    exitChecks: [a.unitsExitCheck ?? unitsExitCheck(r), ...(a.phaseExitChecks ?? [])],
+    // Spec order: the units exit check, then the reviews one, then the passed ones.
+    exitChecks: [
+      a.unitsExitCheck ?? unitsExitCheck(r),
+      a.reviewsExitCheck ?? reviewsExitCheck(r),
+      ...(a.phaseExitChecks ?? []),
+    ],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
     inputs: inputSinkOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
+    incoming: incomingFindingsOf(r),
     phaseEntries:
       a.phaseEntries ??
       phaseEntriesOf({
@@ -809,19 +824,21 @@ export function wireApp(a: AppAdapters): Scope {
     );
   return bindChat(
     bindOrchestrator(
-      bindUnits(
-        bindNotifications(
-          bindShapings(
-            bindRequests(
-              bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+      bindReviews(
+        bindUnits(
+          bindNotifications(
+            bindShapings(
+              bindRequests(
+                bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                a,
+              ),
               a,
+              changesDepsOf,
             ),
             a,
-            changesDepsOf,
           ),
           a,
         ),
-        a,
       ),
       a,
       changesDepsOf,

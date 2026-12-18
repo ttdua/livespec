@@ -29,6 +29,8 @@ export type RequestOption = Readonly<{
   label: string;
   consequence: string;
   recommended: boolean;
+  /** An answer that picks this option must carry non-empty notes. */
+  requiresNotes?: boolean;
 }>;
 
 export type BriefingClaim = Readonly<{ text: string; evidence: readonly Reference[] }>;

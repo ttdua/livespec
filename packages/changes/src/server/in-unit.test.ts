@@ -15,6 +15,7 @@ import type { ChangeUnit } from "./deps.ts";
 import { appendContextInUnit, createInUnit, stagesInUnit } from "./in-unit.ts";
 import {
   FakeGateStatus,
+  FakeIncomingFindings,
   FakeInputSink,
   FakePhaseEntries,
   FakeMainSessions,
@@ -71,6 +72,7 @@ async function setup() {
     signals: [],
     sessions: new FakeMainSessions(),
     inputs: new FakeInputSink(),
+    incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
     stuck: new FakeStuckRequests(),
     clock: new ManualClock(new Date("2026-12-20T10:00:00Z")),
