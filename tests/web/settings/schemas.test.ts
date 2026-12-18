@@ -82,3 +82,21 @@ test("deleteProjectFormSchema needs a project id", () => {
   expect(passes(deleteProjectFormSchema, {})).toBe(false);
   expect(passes(deleteProjectFormSchema, { projectId: "" })).toBe(false);
 });
+
+test("orchestrator provider schemas", async () => {
+  const s =
+    await import("../../../apps/web/src/lib/features/settings/schemas/orchestrator-provider.schema.ts");
+  const parsedForm = parsed(s.providerFormSchema, {
+    kind: "custom",
+    id: "cc",
+    name: "CC",
+    headers: [{ name: "X-Org", value: "acme" }],
+  });
+  expect(parsedForm.headers).toEqual([{ name: "X-Org", value: "acme" }]);
+  expect(passes(s.providerFormSchema, { kind: "other", id: "a", name: "b" })).toBe(false);
+  expect(passes(s.providerKeyFormSchema, { providerId: "p", _key: "" })).toBe(false);
+  expect(passes(s.providerKeyFormSchema, { providerId: "p", _key: "sk-1" })).toBe(true);
+  expect(passes(s.poolModelAddFormSchema, { modelId: "" })).toBe(false);
+  expect(passes(s.poolModelRemoveFormSchema, { modelId: "p/m" })).toBe(true);
+  expect(passes(s.discoverArgumentSchema, "")).toBe(false);
+});
