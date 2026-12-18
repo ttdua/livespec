@@ -46,10 +46,13 @@ async function failResume(core: PoolCore, rec: SessionRecord, code: string): Pro
   await endSession(core, rec, { event: "agent-exited", reason: "failed" });
 }
 
-/** A session that was `starting` is failed and replaced by a pending successor. */
+/**
+ * A session that was `starting` is failed and replaced by a pending successor. The successor is
+ * stored first so `session.ended` listeners already see it; a failed `reopen` (it logs) still ends the session.
+ */
 async function failAndReopen(core: PoolCore, rec: SessionRecord): Promise<void> {
-  await endSession(core, rec, { event: "launch-failed", reason: "failed" });
   await reopen(core, rec, rec.generation === null ? null : rec.generation + 1);
+  await endSession(core, rec, { event: "launch-failed", reason: "failed" });
 }
 
 /** Brings the stored sessions back after a restart; each is handled on its own chain. */
