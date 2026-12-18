@@ -2,13 +2,15 @@ import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedSpecs } from "./support/seed.ts";
 
+let projectId = "";
+
 beforeEach(async ({ app, browser }) => {
   await app.open("/");
   await resetFixture(browser);
+  projectId = await seedSpecs(browser);
 });
 
-test("Interactive references / Chip in a text", async ({ app, agent, browser, screen }) => {
-  const projectId = await seedSpecs(browser);
+test("Interactive references / Chip in a text", async ({ app, agent, screen }) => {
   await app.open(`/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
@@ -19,8 +21,7 @@ test("Interactive references / Chip in a text", async ({ app, agent, browser, sc
   await expect(dialog).not.toContainText("](");
 });
 
-test("Interactive references / Chip opens the item", async ({ app, agent, browser, screen }) => {
-  const projectId = await seedSpecs(browser);
+test("Interactive references / Chip opens the item", async ({ app, agent, screen }) => {
   await app.open(`/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
@@ -32,13 +33,7 @@ test("Interactive references / Chip opens the item", async ({ app, agent, browse
   ).toBeVisible();
 });
 
-test("Interactive references / Forge chip opens the forge", async ({
-  app,
-  agent,
-  browser,
-  screen,
-}) => {
-  const projectId = await seedSpecs(browser);
+test("Interactive references / Forge chip opens the forge", async ({ app, agent, screen }) => {
   await app.open(`/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
@@ -49,13 +44,7 @@ test("Interactive references / Forge chip opens the forge", async ({
   await expect(screen.getByRole("dialog")).toHaveCount(2);
 });
 
-test("Item dialog content / Requirement text shows chips", async ({
-  app,
-  agent,
-  browser,
-  screen,
-}) => {
-  const projectId = await seedSpecs(browser);
+test("Item dialog content / Requirement text shows chips", async ({ app, agent, screen }) => {
   await app.open(`/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");

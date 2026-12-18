@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-18T01:38:04.005Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"use 429\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "use 429"
+      },
+      {
+        "name": "press",
+        "summary": "press \"Enter\" on textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "text": "use 429",
+          "within": "Chat"
+        },
+        "key": "Enter"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::a%20change%20per-ip-cap%20with%20a%20question%20in%20its%20thread::Threads%20%2F%20Reply%20goes%20to%20the%20thread",
+      "targetId": "web",
+      "instructionDigest": "88d9787ef1eece0954ff83a514f1e9c83171322f76906518109599a079b6f8dd",
+      "paramsDigest": "4c8d1aa4f30d2c8f898ac9d52e8b9291d4026bd89e01e29b7640e8f5be951088",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “use 429” in the Message box and pressed Enter. The message appeared in the thread as a reply to “change per-ip-cap phase define,” and the composer cleared.",
+    "startPath": "/?d=chat:6d6caa62-c4fb-4008-9d83-fb31357f27ed",
+    "endPath": "/?d=chat:6d6caa62-c4fb-4008-9d83-fb31357f27ed",
+    "endAnchors": [
+      {
+        "text": "You"
+      },
+      {
+        "text": "use 429"
+      },
+      {
+        "text": "→"
+      },
+      {
+        "role": "button",
+        "name": "Redirect"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Replying in per-ip-cap"
+      },
+      {
+        "role": "button",
+        "name": "Cancel reply"
+      }
+    ],
+    "endWaitMs": 14028,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-18T01:36:07.541Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Per-IP cap not found\" in \"Orchestrator\"",
+        "target": {
+          "role": "button",
+          "name": "Per-IP cap not found",
+          "within": "Orchestrator"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-open.journey.ts::a%20chat%20citing%20requirement%20Per-IP%20cap::Opening%20the%20chat%20%2F%20Opening%20the%20chat%20returns%20to%20it",
+      "targetId": "web",
+      "instructionDigest": "6ecc5861181b37088ede6475c195525caa258cd68bba4aebb9762c43255fc33c",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Per-IP cap chip in the chat message; the Per-IP cap requirement opened, showing its details and history.",
+    "startPath": "/projects/177fab09-b9db-44ec-bdb9-10e4c9ca2300?d=chat:177fab09-b9db-44ec-bdb9-10e4c9ca2300",
+    "endPath": "/projects/177fab09-b9db-44ec-bdb9-10e4c9ca2300?d=chat%3A177fab09-b9db-44ec-bdb9-10e4c9ca2300&d=spec-requirement%3A177fab09-b9db-44ec-bdb9-10e4c9ca2300%7E07b06044-1c65-4d0b-b969-f51dab513f40",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Per-IP cap"
+      },
+      {
+        "role": "link",
+        "name": "Per-IP cap"
+      },
+      {
+        "text": "Being changed by add-cache"
+      },
+      {
+        "text": "Each IP SHALL be capped at 100 requests."
+      },
+      {
+        "role": "heading",
+        "name": "Per-IP cap holds"
+      },
+      {
+        "text": "WHEN"
+      },
+      {
+        "text": "a client sends a request"
+      },
+      {
+        "text": "THEN"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "text": "Orchestrator"
+      },
+      {
+        "text": "not found"
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "text": "None"
+      },
+      {
+        "role": "button",
+        "name": "Running now",
+        "states": ["expanded"]
+      }
+    ],
+    "endWaitMs": 12516,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
