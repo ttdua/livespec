@@ -292,6 +292,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612200000_sessions_create_tables");
     expect(applied).toContain("202612270000_units_create_tables");
     expect(applied).toContain("202612290000_reviews_create_tables");
+    expect(applied).toContain("202612300000_scouts_create_tables");
     expect(
       await app.resolve(SessionPoolToken).listSessions({ changeId: idOf("change", "c") }),
     ).toEqual([]);

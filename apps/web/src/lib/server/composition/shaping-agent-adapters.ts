@@ -9,6 +9,7 @@ import {
   InputQueueToken,
   LoggerToken,
   RequestsToken,
+  ScoutsToken,
   SessionPoolToken,
   ShapingsToken,
   StoreToken,
@@ -92,6 +93,7 @@ function scoutsOf(r: Resolver): ShapingAgentPorts["scouts"] {
         return err(domainError("session-not-found", `session ${req.caller} not found`));
       }
       const pool = r.resolve(SessionPoolToken);
+      const taskId = `shaping:${req.shapingId}:scout:${r.resolve(IdGeneratorToken).next("session")}`;
       const opened = await pool.open({
         projectId: req.projectId,
         subject: { kind: "shaping", id: req.shapingId },
@@ -99,9 +101,26 @@ function scoutsOf(r: Resolver): ShapingAgentPorts["scouts"] {
         cwd: caller.cwd,
         ...(caller.pack === null ? {} : { pack: caller.pack }),
         work: { kind: "scout" },
-        taskId: `shaping:${req.shapingId}:scout:${r.resolve(IdGeneratorToken).next("session")}`,
+        taskId,
       });
       if (!opened.ok) return opened;
+      const surveyed = await r.resolve(ScoutsToken).open({
+        id: opened.value,
+        taskId,
+        projectId: req.projectId,
+        subject: { kind: "shaping", shapingId: req.shapingId },
+        dispatcher: req.caller,
+        task: req.task,
+      });
+      if (!surveyed.ok) {
+        const closed = await pool.close(opened.value);
+        r.resolve(LoggerToken).warn("scout survey not opened; scout closed", {
+          sessionId: opened.value,
+          code: surveyed.error.code,
+          closeCode: closed.ok ? "closed" : closed.error.code,
+        });
+        return surveyed;
+      }
       const queued = await pool.enqueue(opened.value, {
         projectId: req.projectId,
         class: "instruction",

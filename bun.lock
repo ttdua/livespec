@@ -72,6 +72,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/requests": "workspace:*",
         "@livespec/reviews": "workspace:*",
+        "@livespec/scouts": "workspace:*",
         "@livespec/session-pool": "workspace:*",
         "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
