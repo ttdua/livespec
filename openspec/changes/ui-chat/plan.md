@@ -488,6 +488,20 @@
 
 ---
 
+## Task 11: Post-review polish — implements 11
+
+**Covers:** 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8
+**Difficulty:** Hard
+**Blocked by:** Task 10
+
+**Files:** `apps/web/src/lib/features/chat/{server/chat-item-source.ts,server/chat.service.ts,server/chat-views.ts,hooks/*,components/ChatRelated.svelte,components/MentionPicker.svelte,domain/*}`, `apps/web/src/lib/features/references/components/ReferenceChip.svelte`, the shared status-line module (moved out of `features/board/domain`), `packages/forge/src/{github,gitea}/mapping.ts`, `packages/orchestrator/src/server/redirect.test.ts`, `tests/web/dev-fixture/fixture-modes.test.ts`, `tests/web/chat/*`, `tests/e2e/{chat-live,chat-remote,reference-chips}.e2e.ts`, `tests/journeys/{chat-compose,reference-chips}.journey.ts`, `.e2e/cache/`, `openspec/changes/ui-chat/apply.md`
+
+- [ ] **Step 1:** 11.1–11.4 product changes, TDD, each with its scenario test (pure tests in `tests/web/`, rendered behaviour in Playwright).
+- [ ] **Step 2:** 11.5–11.7 refactors and test gaps; whole `bun test` stays green after each.
+- [ ] **Step 3:** 11.8 journeys, record, `bun run test:journeys:replay`, `bun run test:e2e`, `bun run check`; commit.
+
+---
+
 ## Scenario → test
 
 **ui-chat**
@@ -547,6 +561,9 @@
 - Change event does not read the forge → `chat-live.e2e.ts`
 - New forge chip is resolved once → `chat-live.e2e.ts`
 - One and thirty messages → `chat-request-count.e2e.ts`
+- Project removed while the chat is open → `tests/web/chat/chat-item-source.test.ts`; `chat-live.e2e.ts`
+- Forge read fails → journey `Forge picker failures / Forge read fails`; `tests/web/chat/chat.service.test.ts`
+- Messages unavailable → `chat-live.e2e.ts`
 
 **ui-shell-dialogs**
 - Unknown kind, Missing item, Development fixture kind → existing dialog tests (unchanged)
@@ -560,6 +577,7 @@
 - Chip shows title and state, Item not in the index → `tests/web/references/chip-view.test.ts`; `reference-chips.e2e.ts`
 - Open pull request chip, Closed issue chip, Forge unreachable → `tests/web/references/chip-view.test.ts`, `tests/web/references/references.service.test.ts`; `reference-chips.e2e.ts`
 - Chips resolve in one batch → `reference-chips.e2e.ts`
+- Unresolved forge chip label on focus → journey `Forge chip without a link / Unresolved forge chip label on focus`; `reference-chips.e2e.ts`
 
 **orchestrator**
 - Message without routing is refused, Orchestrator message is refused, Same change changes nothing, Handed-back message back to its change, Replayed redirect to a new Shaping, Redirect a reply to a started change, Redirect to a change not started, Redirect to a new Shaping, Redirect to an open Shaping, Closed change is refused, Unknown targets are refused, Redirect to reply, Thread message redirected to reply, Replayed answer redirect, Stop between the redirect and the mark, Answer redirect after a restart → `packages/orchestrator/src/server/redirect.test.ts`

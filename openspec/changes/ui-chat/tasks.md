@@ -92,3 +92,16 @@ Blocked by: 7, 8
 - [x] 10.8 Fix the dialog stack's live streams: close the previous `watchItems` streams when the stack changes (`apps/web/src/lib/features/dialogs/hooks/use-stack-versions.svelte.ts`), so a chat over a stack of two or more dialogs is not starved of connections (`ui-shell-dialogs` "Live data over SSE": a stream stops listening when its client disconnects); Playwright check in `tests/e2e/` that the chat loads over a three-dialog stack and that superseded streams are closed
 - [x] 10.6 Record with `bun run test:journeys --workers 1`, commit `.e2e/cache/` entries; `bun run test:journeys:replay` passes
 - [x] 10.7 Add the scenario ↔ journey matrix to `apply.md`, and run the full gate `bun run check`
+
+## 11. Post-review polish (apply iteration 2)
+
+Blocked by: 10
+
+- [ ] 11.1 Chat dialog notices a removed project: the chat item source's version and `watch` follow `project.removed` for its project, so the frame shows "Content changed" and Reload gives "Not found"; test "Project removed while the chat is open" (bun test on the item source + Playwright)
+- [ ] 11.2 Forge picker: `searchForge` tells a missing connection (`Forge not connected`) from a forge read error (`Forge unavailable`); tests "Forge read fails" (service + Playwright)
+- [ ] 11.3 Forge chip without a link shows its stored label on hover and keyboard focus (same tooltip as livespec chips); scenario "Unresolved forge chip label on focus" (ui-shell-dialogs "Forge chip without a link")
+- [ ] 11.4 Related panel when messages fail: `In this conversation` says `Unavailable`, the other groups still show; test "Messages unavailable" (Playwright with an aborted `getMessages`)
+- [ ] 11.5 Split `chat.service.ts`: view mapping and `relatedView` move to `features/chat/server/chat-views.ts` (or domain); the status-line helpers it takes from `features/board/domain` move to a shared module both features import
+- [ ] 11.6 Forge adapters: one item mapping shared by `toIssueSummary` and `toItemSummary` per adapter, no duplicated fields
+- [ ] 11.7 Tests: invalid Shaping title on the redirect path stores nothing (orchestrator); the composed reset test seeds all three newly cleared orchestrator tables; `tabTo` in `reference-chips.e2e.ts` focuses deterministically (no reliance on focus wrap)
+- [ ] 11.8 Journeys (one per new `WHEN the user` scenario, titled `<Requirement> / <Scenario>`, seeds in `beforeEach`): `Forge picker failures / Forge read fails` (chat-compose), `Forge chip without a link / Unresolved forge chip label on focus` (reference-chips); "Project removed while the chat is open" and "Messages unavailable" are not user-actor scenarios and stay in Playwright; record, replay all, commit `.e2e/cache/`; update the scenario ↔ journey matrix in `apply.md`

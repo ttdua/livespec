@@ -84,6 +84,13 @@ A forge reference chip SHALL show `#<number>`, `issue` or `PR`, and its current 
 - **WHEN** the project's forge cannot be read and a dialog shows the chip of issue 12
 - **THEN** the chip shows its stored label and links to issue 12 of the project's repository
 
+### Requirement: Forge chip without a link
+A forge chip without a link SHALL show its stored label on hover and keyboard focus, as a livespec chip shows its path.
+
+#### Scenario: Unresolved forge chip label on focus
+- **WHEN** a dialog shows a forge chip that has no link and the user moves keyboard focus to it
+- **THEN** its stored label is shown next to the chip
+
 ### Requirement: References resolve in one batch
 The chips of one dialog render SHALL be resolved through the shared reference functions `resolveRef` and `resolveForgeItem` of `features/references/remote/` (`query.batch`), in at most one reference batch with one `resolveMany` call and one forge batch with one open items list per project, whatever their number.
 

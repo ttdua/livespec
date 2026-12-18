@@ -11,6 +11,10 @@ The project chat SHALL be the dialog kind `chat` with id the project id, opened 
 - **WHEN** the chat is open and a message is posted
 - **THEN** the chat shows the message and no "Content changed" banner
 
+#### Scenario: Project removed while the chat is open
+- **WHEN** the chat of a project is open and the project is removed
+- **THEN** the chat shows "Content changed", and after Reload it becomes the "Not found" dialog naming `chat` and that id
+
 #### Scenario: Chat of an unknown project
 - **WHEN** the user opens a URL with `d=chat:<id>` for an id with no project
 - **THEN** the "Not found" dialog naming `chat` and that id is shown
@@ -142,6 +146,13 @@ Typing `#` at a word start SHALL open a picker of the repository's issues and pu
 - **WHEN** the user types `#` in a project whose connection cannot serve its repository
 - **THEN** the picker says `Forge not connected`
 
+### Requirement: Forge picker failures
+When the project's connection exists but the forge cannot be read, the `#` picker SHALL say `Forge unavailable`, not `Forge not connected`.
+
+#### Scenario: Forge read fails
+- **WHEN** the user types `#` and the project's forge answers with an error other than a missing connection
+- **THEN** the picker says `Forge unavailable`
+
 ### Requirement: Widgets
 An orchestrator message's widgets SHALL render below its text, each showing its item's current title and state, and SHALL update when the item changes while the chat is open. A card SHALL open its item as a reference chip does. A widget of a kind without a card SHALL render as a reference chip.
 
@@ -236,6 +247,13 @@ The related panel SHALL show, live: `Waiting for you`, requests waiting for the 
 #### Scenario: Waiting list updates live
 - **WHEN** the chat is open and a request of the project is opened
 - **THEN** it appears in `Waiting for you` without a page reload
+
+### Requirement: Related panel without messages
+When the page of messages cannot be read, `In this conversation` SHALL say `Unavailable` while `Waiting for you` and `Running now` still show.
+
+#### Scenario: Messages unavailable
+- **WHEN** the chat opens and reading its messages fails
+- **THEN** the related panel still shows `Waiting for you` and `Running now`, and `In this conversation` says `Unavailable`
 
 ### Requirement: Chat remote functions
 The chat SHALL use only `features/chat/remote/` and the shared reference functions of `ui-shell-dialogs`: `getMessages` (`query`, at most 30 messages with routing), `watchChat` (`query.live`, versions only), `getRelated` (`query`), `searchRefs`, `searchForge` (`query` per text), `sendMessage` (`form`), `redirectMessage` (`command`). Each argument MUST have a Valibot schema; each call MUST check the project exists and SHALL be traced as `remote:<file>/<name>`.
