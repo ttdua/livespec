@@ -77,4 +77,4 @@ Blocked by: 7
 
 Blocked by: 8, 9
 
-- [ ] 10.1 `bun run check` passes
+- [x] 10.1 `bun run check` passes
