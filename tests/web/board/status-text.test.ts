@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { statusText } from "../../../apps/web/src/lib/features/board/domain/status-text.ts";
+import { statusText } from "../../../apps/web/src/lib/shared/domain/status-text.ts";
 
 test("a status repeated as its only reason shows once", () => {
   expect(statusText({ status: "ready", reasons: ["ready"] })).toBe("ready");

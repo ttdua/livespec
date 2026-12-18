@@ -17,8 +17,9 @@ setDefaultTimeout(IDLE_MS + 120_000);
 const ATTENTION = "src/lib/features/shell/remote/attention.remote.ts";
 const SPECS = "src/lib/features/specs/remote/specs.remote.ts";
 const ITEM = "src/lib/features/dialogs/remote/item.remote.ts";
-/** devalue for `[{ kind: "unknown", id: "a" }]`. */
-const REFS = [[1], { kind: 2, id: 3 }, "unknown", "a"];
+const CHAT = "src/lib/features/chat/remote/chat.remote.ts";
+/** devalue for `{ slot: "t/0", gen: 1, refs: [{ kind: "unknown", id: "a" }] }`. */
+const REFS = [{ slot: 1, gen: 2, refs: 3 }, "t/0", 1, [4], { kind: 5, id: 6 }, "unknown", "a"];
 
 /** Reads a live stream in the background, counting SSE frames (split on a blank line). */
 function watch(response: Response) {
@@ -134,6 +135,37 @@ test("the specs live stream stays open and alive past the connection idle timeou
     );
     abort.abort();
     await specs.cancel();
+  } finally {
+    await server.dispose();
+    await rm(data, { recursive: true, force: true });
+  }
+});
+
+test("the chat live stream stays open and alive past the connection idle timeout", async () => {
+  const data = await mkdtemp(join(tmpdir(), "livespec-idle-chat-"));
+  const { server, projectId } = await launchWithProject(data);
+  try {
+    const arg = [projectId];
+    const known = await fetch(remoteUrl(server.base, CHAT, "getMessages", [{ projectId }]));
+    expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
+    await known.arrayBuffer();
+    const abort = new AbortController();
+    const chat = watch(
+      await fetch(remoteUrl(server.base, CHAT, "watchChat", arg), {
+        headers: { accept: "text/event-stream" },
+        signal: abort.signal,
+      }),
+    );
+
+    await Bun.sleep(IDLE_MS);
+
+    expect(chat.seen.data).toBeGreaterThanOrEqual(1);
+    expect(chat.seen.closed).toBe(false);
+    expect(chat.seen.comments).toBeGreaterThanOrEqual(
+      Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
+    );
+    abort.abort();
+    await chat.cancel();
   } finally {
     await server.dispose();
     await rm(data, { recursive: true, force: true });

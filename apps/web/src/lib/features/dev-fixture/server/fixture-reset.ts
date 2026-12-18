@@ -44,8 +44,25 @@ export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<voi
   await db.deleteFrom("store_effects").where("kind", "like", "shaping.%").execute();
 }
 
+/** Dev-only deletes of the chat: messages with their references, conversations and routing records. */
+export async function clearChatData(db: Pick<Store, "deleteFrom">): Promise<void> {
+  for (const table of [
+    "orchestrator_chat_refs",
+    "orchestrator_chat_messages",
+    "orchestrator_conversations",
+    "orchestrator_own_requests",
+    "orchestrator_pending_scope_decisions",
+    "orchestrator_undelivered_events",
+    "routing_redirects",
+    "routing_records",
+  ] as const) {
+    await db.deleteFrom(table).execute();
+  }
+}
+
 async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
   await clearBoardData(scope.resolve(StoreToken));
+  await clearChatData(scope.resolve(StoreToken));
   handles.signals.clear();
   handles.gates.clear();
   const projects = scope.resolve(ProjectsToken);
@@ -80,4 +97,5 @@ export async function resetFixtureState(scope: Scope, handles: Handles): Promise
   await clearStoredData(scope, handles);
   await restoreProjectsRoot(scope);
   handles.counters.reset();
+  handles.chat.reset();
 }

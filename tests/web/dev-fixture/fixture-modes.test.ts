@@ -14,6 +14,8 @@ import {
 } from "../../../apps/web/src/lib/server/composition/app-scope.ts";
 import { seedBoardScenario } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed.ts";
 import { boardSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/board-seed-ports.ts";
+import { seedChatOn } from "../../../apps/web/src/lib/features/dev-fixture/server/chat-seed.ts";
+import { chatSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/chat-seed-ports.ts";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   devFixtureAdapters,
@@ -32,12 +34,18 @@ import {
   GitToken,
   GiteaForgeFactoryToken,
   GithubForgeFactoryToken,
+  ChatServiceToken,
+  ChatVersionsToken,
   CloneJobsToken,
   ConnectionsViewToken,
   EnvironmentProbeToken,
   ModelPoolsToken,
+  OrchestratorToken,
+  ProjectForgeToken,
   ProjectsToken,
+  RoutingLogToken,
   RepositorySearchToken,
+  StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir = "";
@@ -83,7 +91,13 @@ const boardSeams = ({
   unitsExitCheck,
   reviewsExitCheck,
   decorateBoardService,
+  decorateChatService,
+  decorateChatVersions,
+  decorateReferenceSearch,
 }: ReturnType<typeof devFixtureAdapters>) => ({
+  ...(decorateChatService === undefined ? {} : { decorateChatService }),
+  ...(decorateChatVersions === undefined ? {} : { decorateChatVersions }),
+  ...(decorateReferenceSearch === undefined ? {} : { decorateReferenceSearch }),
   ...(mainSessions === undefined ? {} : { mainSessions }),
   ...(statusSignals === undefined ? {} : { statusSignals }),
   ...(shapingSignals === undefined ? {} : { shapingSignals }),
@@ -168,6 +182,9 @@ describe("fixture modes", () => {
     expect(Object.keys(adapters).toSorted()).toEqual([
       "attention",
       "decorateBoardService",
+      "decorateChatService",
+      "decorateChatVersions",
+      "decorateReferenceSearch",
       "decorateSettingsServices",
       "decorateUsageReports",
       "dialogItemSources",
@@ -180,6 +197,7 @@ describe("fixture modes", () => {
       "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "referenceSources",
       "reviewsExitCheck",
       "shapingSignals",
       "skillFolderRoots",
@@ -256,6 +274,7 @@ describe("fixture modes", () => {
         scopeChecks: 0,
         tokenReads: 0,
         projectLists: 0,
+        forgeLists: 0,
       });
 
       expect(jobs.state(added.value.id)).toBeUndefined();
@@ -319,6 +338,134 @@ describe("fixture modes", () => {
       phase("cleared-board checks");
       expect((await handles.signals.changes.signals(flow.projectId)).size).toBe(0);
       expect(await scope.resolve(ChangesToken).listChanges(flow.projectId)).toEqual([]);
+      resetAppScopeForTest();
+    },
+    COMPOSE_HEAVY_TIMEOUT_MS,
+  );
+});
+
+describe("dev fixture chat", () => {
+  test(
+    "flag on: seedChat over the composed app, the project forge, counters and reset",
+    async () => {
+      const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+      const handles = fixtureHandles();
+      setDevComposer(async () => scope);
+      await resetFixtureState(scope, handles);
+      const input = {
+        changes: [{ name: "build-change", phase: "build" }],
+        requests: [{ change: "build-change", ask: "Ship it?", whyNow: "Blocks the build" }],
+        forgeItems: [{ number: 12, kind: "issue", title: "Rate limit bug", state: "open" }],
+        messages: [
+          { author: "user", text: "see {change:build-change}", routing: { decision: "reply" } },
+          { author: "user", text: "thread reply", thread: "change:build-change" },
+        ],
+      } as const;
+      const seeded = await seedChatOn(chatSeedPorts(scope, handles), input);
+      const forge = await scope.resolve(ProjectForgeToken).forProject(seeded.projectId);
+      expect(forge.ok).toBe(true);
+      if (!forge.ok) return;
+      const items = await forge.value.forge.listOpenItems(forge.value.repo);
+      expect(items.ok && items.value.map((i) => i.number)).toEqual([12]);
+      expect(handles.counters.snapshot().forgeLists).toBe(1);
+      const chat = scope.resolve(ChatServiceToken);
+      const page = await chat.messages(seeded.projectId);
+      // The unavailable model source adds its own orchestrator notice; count the user's messages.
+      expect(page.ok && page.value.entries.filter((e) => e.message.author === "user")).toHaveLength(
+        2,
+      );
+      expect(handles.chat.calls().listMessages).toBe(1);
+
+      const unavailable = await seedChatOn(chatSeedPorts(scope, handles), {
+        ...input,
+        repo: "chat-down",
+        forge: "unavailable",
+      });
+      const down = await scope.resolve(ProjectForgeToken).forProject(unavailable.projectId);
+      expect(!down.ok && down.error.code).toBe("unavailable");
+
+      await resetFixtureState(scope, handles);
+      expect(handles.chat.calls()).toEqual({
+        listMessages: 0,
+        resolveMany: 0,
+        related: 0,
+        versions: 0,
+      });
+      expect(handles.counters.snapshot().forgeLists).toBe(0);
+      const left = await scope.resolve(ChatServiceToken).messages(seeded.projectId);
+      expect(left.ok && left.value.entries).toEqual([]);
+      resetAppScopeForTest();
+    },
+    COMPOSE_HEAVY_TIMEOUT_MS,
+  );
+
+  test(
+    "flag on: posts and routing show in the chat, stream reads are counted, reset clears all chat state",
+    async () => {
+      const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+      const handles = fixtureHandles();
+      setDevComposer(async () => scope);
+      await resetFixtureState(scope, handles);
+      const seeded = await seedChatOn(chatSeedPorts(scope, handles), { messages: [] });
+      // what the chatPost and chatRoute commands do
+      const posted = await scope
+        .resolve(OrchestratorToken)
+        .postUserMessage({ projectId: seeded.projectId, text: "hello", key: "live-1" });
+      expect(posted.ok).toBe(true);
+      if (!posted.ok) return;
+      const routed = await scope.resolve(RoutingLogToken).record({
+        projectId: seeded.projectId,
+        messageId: posted.value.id,
+        routing: { decision: "reply" },
+        reason: "routed by the fixture",
+        evidence: ["fixture"],
+      });
+      expect(routed.ok).toBe(true);
+      const page = await scope.resolve(ChatServiceToken).messages(seeded.projectId);
+      const entry = page.ok
+        ? page.value.entries.find((e) => e.message.id === posted.value.id)
+        : undefined;
+      expect(entry?.routing?.current.decision).toBe("reply");
+
+      // a stream read is counted per yielded value, not per bus event
+      handles.chat.reset();
+      const abort = new AbortController();
+      const stream = scope.resolve(ChatVersionsToken).watch(seeded.projectId, abort.signal);
+      await stream.next();
+      expect(handles.chat.calls().versions).toBe(1);
+      abort.abort();
+      await stream.return(undefined);
+      const after = handles.chat.calls().versions;
+      await scope.resolve(OrchestratorToken).postUserMessage({
+        projectId: seeded.projectId,
+        text: "again",
+        key: "live-2",
+      });
+      expect(handles.chat.calls().versions).toBe(after);
+
+      // the reset leaves no chat state behind
+      const store = scope.resolve(StoreToken);
+      await store.insertInto("orchestrator_own_requests").values({ request_id: "r" }).execute();
+      await store
+        .insertInto("orchestrator_pending_scope_decisions")
+        .values({ project_id: seeded.projectId, idempotency_key: "k", change_id: "c1" })
+        .execute();
+      await store
+        .insertInto("orchestrator_undelivered_events")
+        .values({ project_id: seeded.projectId, event_id: "e1", route: "{}" })
+        .execute();
+      await resetFixtureState(scope, handles);
+      const db = scope.resolve(StoreToken);
+      for (const table of [
+        "orchestrator_chat_messages",
+        "orchestrator_own_requests",
+        "orchestrator_pending_scope_decisions",
+        "orchestrator_undelivered_events",
+        "routing_records",
+      ] as const) {
+        expect(await db.selectFrom(table).selectAll().execute()).toEqual([]);
+      }
+      expect(handles.chat.calls().versions).toBe(0);
       resetAppScopeForTest();
     },
     COMPOSE_HEAVY_TIMEOUT_MS,

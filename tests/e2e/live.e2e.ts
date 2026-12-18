@@ -159,3 +159,80 @@ test("dialog deeper than 32 shows content changed", async ({ page }) => {
   await expect(dialogs(page)).toHaveCount(1);
   await expect(banner(page)).toBeVisible();
 });
+
+test("superseded stack streams are released", async ({ page }) => {
+  await page.goto("/?d=fixture:ss1&d=fixture:ss2&d=fixture:ss3");
+  await expect(dialogs(page)).toHaveCount(3);
+  await expect.poll(() => liveSubscribers(page)).toBe(3);
+  // Closing the top dialog opens a stream for the two left; the one for three must be released.
+  await page.keyboard.press("Escape");
+  await expect(dialogs(page)).toHaveCount(2);
+  await expect.poll(() => liveSubscribers(page)).toBe(2);
+  // No reconnect loop after a supersede: the count stays put over a settle window.
+  await page.waitForTimeout(2000);
+  expect(await liveSubscribers(page)).toBe(2);
+  // Closing every dialog releases the last stream too.
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(/d=fixture%3Ass1$/);
+  await page.keyboard.press("Escape");
+  await expect(page).not.toHaveURL(/d=/);
+  await expect.poll(() => liveSubscribers(page)).toBe(0);
+  await page.waitForTimeout(2000);
+  expect(await liveSubscribers(page)).toBe(0);
+});
+
+/** Counts `watchItems` requests of the page until `settle` ms pass without a new one. */
+async function watchRequests(page: Page, requests: string[], settle = 1500): Promise<number> {
+  let last = -1;
+  while (requests.length !== last) {
+    last = requests.length;
+    await page.waitForTimeout(settle);
+  }
+  return requests.length;
+}
+
+test("superseded streams are not reconnected in a loop", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/_app/remote/") && r.url().includes("watchItems")) {
+      requests.push(r.url());
+    }
+  });
+  await page.goto("/?d=fixture:rs1");
+  await top(page)
+    .getByRole("button", { name: /Spec rs1/ })
+    .click();
+  await expect(dialogs(page)).toHaveCount(2);
+  const afterChange = await watchRequests(page, requests);
+  expect(afterChange).toBeGreaterThan(0);
+  // A further settle window brings no new request: the ended streams stay ended.
+  await page.waitForTimeout(3000);
+  expect(requests.length).toBe(afterChange);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialogs(page)).toHaveCount(0);
+  const afterClose = await watchRequests(page, requests);
+  expect(afterClose - afterChange).toBeLessThanOrEqual(2);
+  await page.waitForTimeout(3000);
+  expect(requests.length).toBe(afterClose);
+});
+
+test("server rendering a deep link claims no stream", async ({ page }) => {
+  await page.goto("/");
+  let baseline = await liveSubscribers(page);
+  await expect
+    .poll(
+      async () => {
+        const now = await liveSubscribers(page);
+        const settled = now === baseline;
+        baseline = now;
+        return settled;
+      },
+      { intervals: [300] },
+    )
+    .toBe(true);
+  const response = await page.request.get("/?d=fixture:ssr1&d=fixture:ssr2");
+  expect(response.ok()).toBe(true);
+  await page.waitForTimeout(1000);
+  expect(await liveSubscribers(page)).toBe(baseline);
+});

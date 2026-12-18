@@ -5,6 +5,7 @@
   import { getDialogStack } from "../hooks/use-dialog-stack.svelte.ts";
   import { useDialogItem } from "../hooks/use-dialog-item.svelte.ts";
   import ContentChangedBanner from "./ContentChangedBanner.svelte";
+  import DialogActions from "./DialogActions.svelte";
   import DialogBreadcrumb from "./DialogBreadcrumb.svelte";
   import NotFoundDialog from "./NotFoundDialog.svelte";
   import RelatedPanel from "./RelatedPanel.svelte";
@@ -23,6 +24,7 @@
 
 <div class="flex min-h-0 flex-1 flex-col">
   <DialogBreadcrumb {i} />
+  <DialogActions />
   {#if !dialogItem.ready}
     <p class="p-4 text-muted-foreground">Loading…</p>
   {:else if kind !== undefined && item !== null}
@@ -30,13 +32,23 @@
       <ContentChangedBanner onReload={dialogItem.reload} />
     {/if}
     <div class="flex min-h-0 flex-1">
-      <ScrollArea class="min-w-0 flex-1">
-        <div class="p-4">
+      {#if kind.fill === true}
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
           <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
         </div>
-      </ScrollArea>
+      {:else}
+        <ScrollArea class="min-w-0 flex-1">
+          <div class="p-4">
+            <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
+          </div>
+        </ScrollArea>
+      {/if}
       <ScrollArea class="w-72 shrink-0 border-l">
-        <RelatedPanel {kind} {item} onOpen={dialogs.open} />
+        {#if kind.Related !== undefined}
+          <kind.Related {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
+        {:else}
+          <RelatedPanel {kind} {item} onOpen={dialogs.open} />
+        {/if}
       </ScrollArea>
     </div>
   {:else}

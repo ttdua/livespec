@@ -7,6 +7,7 @@ import {
   noopLogger,
   noopTracer,
 } from "@livespec/contracts/fakes";
+import { extractChips } from "@livespec/references";
 import * as v from "valibot";
 import { createDurableDocs } from "@livespec/durable-docs";
 import { InMemoryDocsRepository, fixedSpecConcurrency } from "@livespec/durable-docs/testing";
@@ -174,5 +175,33 @@ describe("repoArgs", () => {
     expect(v.safeParse(repoArgs, undefined).success).toBe(true);
     expect(v.safeParse(repoArgs, { repo: "other" }).success).toBe(true);
     expect(v.safeParse(repoArgs, { repo: "Bad Name" }).success).toBe(false);
+  });
+});
+
+describe("seedSpecs chips", () => {
+  test("Requirement text shows chips: the seeded text holds a requirement, a change and an issue chip", async () => {
+    const s = setup();
+    await seedSpecs(s.deps, P);
+    const burst = (await s.docs.living(P)).find(
+      (i) => i.kind === "requirement" && i.content.name === "Burst",
+    );
+    const text = burst?.kind === "requirement" ? burst.content.text : "";
+    expect(extractChips(text).map((c) => c.reference.kind)).toEqual([
+      "requirement",
+      "change",
+      "issue",
+    ]);
+  });
+});
+
+describe("seedSpecs requirements", () => {
+  test("adds the named requirements once, next to the seeded ones", async () => {
+    const s = setup();
+    await seedSpecs(s.deps, P, ["Retry-After"]);
+    await seedSpecs(s.deps, P, ["Retry-After"]);
+    const names = (await s.docs.living(P)).flatMap((i) =>
+      i.kind === "requirement" ? [i.content.name] : [],
+    );
+    expect(names.toSorted()).toEqual(["Burst", "Per-IP cap", "Retry-After"]);
   });
 });

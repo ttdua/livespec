@@ -15,10 +15,11 @@ describe("@livespec/changes entries", () => {
   test("testing entry is importable", async () => {
     expect(await import("@livespec/changes/testing")).toBeDefined();
   });
-  test("runtime dependencies are the four allowed", async () => {
+  test("runtime dependencies are the five allowed", async () => {
     const pkg = await readJson("packages/changes/package.json", packageJson);
     expect(Object.keys(pkg.dependencies ?? {}).toSorted()).toEqual([
       "@livespec/contracts",
+      "@livespec/references",
       "@livespec/store",
       "kysely",
       "valibot",

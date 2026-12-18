@@ -24,6 +24,7 @@ async function composeForDev(): Promise<Scope> {
     modelRegistry,
     wrapProjects,
     holderSources,
+    referenceSources,
     ...ui
   } = devAdapters.adapters(input.env);
   return composeApp(await loadAppConfig(devInput), {
@@ -32,6 +33,7 @@ async function composeForDev(): Promise<Scope> {
     env: input.env,
     ui,
     ...(holderSources === undefined ? {} : { holderSources }),
+    ...(referenceSources === undefined ? {} : { referenceSources }),
     ...(forge === undefined ? {} : { forge }),
     ...(forgeFactories === undefined ? {} : { forgeFactories }),
     ...(git === undefined ? {} : { git }),

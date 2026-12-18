@@ -50,6 +50,11 @@ export class IssueStore {
     return record === undefined ? err(notFound(n)) : ok(this.#view(record));
   }
 
+  /** Inserts an issue at a fixed number, for fixtures. */
+  seed(number: number, title: string, state: "open" | "closed"): void {
+    this.#issues.set(number, { number, title, body: "", state, labels: [], comments: [] });
+  }
+
   listOpen(): ForgeIssue[] {
     return [...this.#issues.values()].filter((i) => i.state === "open").map((i) => this.#view(i));
   }

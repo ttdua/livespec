@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-18T01:49:36.282Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Open a Shaping\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Open a Shaping"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-redirect.journey.ts::a%20message%20attached%20to%20change%20per-ip-cap%2C%20to%20open%20a%20Shaping::Redirect%20a%20message%20%2F%20Redirect%20to%20a%20new%20Shaping",
+      "targetId": "web",
+      "instructionDigest": "ba0d2354bc52b7aeeadc5c017810c945a3650e91d98c6657ff5cefb7783981de",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened the message’s Redirect menu and chose Open a Shaping. The message now shows Open, with a Shaping title field and disabled Open button.",
+    "startPath": "/?d=chat:ad7866ef-b33f-4161-9506-34d091efc0f9",
+    "endPath": "/?d=chat:ad7866ef-b33f-4161-9506-34d091efc0f9",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Shaping title",
+        "placeholder": "Shaping title"
+      },
+      {
+        "role": "button",
+        "name": "Open"
+      }
+    ],
+    "endWaitMs": 12668,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

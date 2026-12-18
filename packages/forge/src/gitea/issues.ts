@@ -9,6 +9,7 @@ import {
   type ForgeErrorCode,
   type ForgeIssue,
   type ForgeIssueSummary,
+  type ForgeItemSummary,
   type ForgeRepository,
   type NewIssue,
   type RepoRef,
@@ -20,6 +21,7 @@ import {
   toComment,
   toIssue,
   toIssueSummary,
+  toItemSummary,
   toRepository,
   GtCommentSchema,
   GtIssueSchema,
@@ -78,6 +80,41 @@ export async function searchIssues(
   );
   if (!answer.ok) return answer;
   return ok(answer.value.body.filter((i) => !isPullRequestItem(i)).map(toIssueSummary));
+}
+
+/** Open issues and pull requests, the same pages as `listOpenIssues`, without the `type` filter. */
+export async function listOpenItems(
+  http: GiteaHttp,
+  repo: RepoRef,
+): F<readonly ForgeItemSummary[]> {
+  const items = await http.all(
+    {
+      op: "listOpenItems",
+      method: "GET",
+      path: `${repoPath(repo)}/issues`,
+      query: { state: "open" },
+    },
+    { atCap: "truncate", schema: v.array(GtIssueSchema) },
+  );
+  return items.ok ? ok(items.value.map(toItemSummary)) : items;
+}
+
+/** One request for open and closed issues and pull requests, at most 50 hits. */
+export async function searchItems(
+  http: GiteaHttp,
+  repo: RepoRef,
+  text: string,
+): F<readonly ForgeItemSummary[]> {
+  const answer = await http.request(
+    {
+      op: "searchItems",
+      method: "GET",
+      path: `${repoPath(repo)}/issues`,
+      query: { state: "all", q: text, limit: "50" },
+    },
+    v.array(GtIssueSchema),
+  );
+  return answer.ok ? ok(answer.value.body.map(toItemSummary)) : answer;
 }
 
 /** Reads one issue; a pull request is `not-found` (the issues API also serves them). */

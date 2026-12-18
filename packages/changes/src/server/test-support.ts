@@ -13,7 +13,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
-import type { OutboxTables } from "@livespec/store";
+import type { ModuleMigrations, OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { KyselyPlugin } from "kysely";
 import type { Change, Flow, PackPin } from "../domain/change.ts";
@@ -114,11 +114,15 @@ export function countingRepos(): { repos: ChangeRepositoryFactory; count: () => 
 export type SetupOptions = {
   rules?: ProjectRuleValues;
   repos?: ChangeRepositoryFactory;
+  /** Further migrations, e.g. a projection the test attaches. */
+  modules?: readonly ModuleMigrations[];
 };
 
 /** A migrated store, the service over every fake, and helpers; rules default to `BUILD_RULES`. */
 export async function setupChanges(options: SetupOptions = {}) {
-  const store = await createTestStore<Db>({ modules: [changesMigrations] });
+  const store = await createTestStore<Db>({
+    modules: [changesMigrations, ...(options.modules ?? [])],
+  });
   const fakes = {
     flows: new FakePackFlows(),
     projects: new FakeProjectRules(),

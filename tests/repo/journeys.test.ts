@@ -115,3 +115,7 @@ test("the CI browser runs with --no-sandbox, the local one keeps its sandbox", a
 test("checker accepts a seed helper calling seedWaitingRequest", async () => {
   expect(await checkJourneys(resolve(FIXTURES, "good-seed-waiting"), scenarios)).toEqual([]);
 });
+
+test("Chat is seeded through the fixture: the checker accepts a seed helper calling seedChat", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good-seed-chat"), scenarios)).toEqual([]);
+});

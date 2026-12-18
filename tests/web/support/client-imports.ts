@@ -47,8 +47,8 @@ function resolveLocal(from: string, raw: string): string | null {
   return null;
 }
 
-/** `@livespec/contracts` is pure (ids, results) and already used by shared client code. */
-const FORBIDDEN = /^(bun:|node:|@livespec\/(?!contracts(\/|$)))/;
+/** `@livespec/contracts` is pure (ids, results) and already used by shared client code; so is the root of `@livespec/references` (chips, kinds), not its `/server`. */
+const FORBIDDEN = /^(bun:|node:|@livespec\/(?!(contracts(\/|$)|references$)))/;
 
 /**
  * Violations reachable from `entries` through relative and `#lib/` runtime imports: forbidden

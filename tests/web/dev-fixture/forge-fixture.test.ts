@@ -150,4 +150,19 @@ describe("forge fixture", () => {
     expect((await directory.list()).accounts.map((a) => a.ref)).toEqual([bob.ref]);
     expect((await directory.list()).accounts).toEqual([]);
   });
+
+  test("addAccount after seedAccounts keeps the seeded accounts", async () => {
+    const { forge } = setup();
+    forge.seedAccounts({ github: ["bob"], gitea: ["work"] });
+    const ref = forge.addAccount("chat-fixture");
+    const directory = createAccountDirectory({ gh: forge.adapters.gh, tea: forge.adapters.tea });
+    const refs = (await directory.list()).accounts.map((a) => a.ref);
+    expect(refs).toEqual([
+      "github:github.com:bob",
+      "github:github.com:chat-fixture",
+      "gitea:gitea.example.com:work",
+    ]);
+    expect(ref).toBe("github:github.com:chat-fixture");
+    expect(forge.accountOf("github:github.com:bob")).toBeDefined();
+  });
 });

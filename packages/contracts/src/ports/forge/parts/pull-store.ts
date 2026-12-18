@@ -62,6 +62,36 @@ export class PullStore {
     return ok(this.#view(record));
   }
 
+  /** Inserts a pull request at a fixed number, for fixtures. */
+  seed(n: number, title: string, state: "open" | "closed" | "merged"): void {
+    this.#pulls.set(n, {
+      number: n,
+      title,
+      body: "",
+      head: `seed-${n}`,
+      base: "main",
+      headSha: `seed-sha-${n}`,
+      state,
+      comments: [],
+      checks: [],
+    });
+  }
+
+  /** Open pull requests. */
+  listOpen(): PullRequest[] {
+    return [...this.#pulls.values()].filter((p) => p.state === "open").map((p) => this.#view(p));
+  }
+
+  /** Case-insensitive substring match on title and body, open and closed. */
+  search(text: string): PullRequest[] {
+    const needle = text.toLowerCase();
+    return [...this.#pulls.values()]
+      .filter(
+        (p) => p.title.toLowerCase().includes(needle) || p.body.toLowerCase().includes(needle),
+      )
+      .map((p) => this.#view(p));
+  }
+
   has(n: number): boolean {
     return this.#pulls.has(n);
   }

@@ -5,6 +5,7 @@
     useBrowserNotifications,
     useNotificationPermission,
   } from "#lib/features/notifications/index.ts";
+  import { useChatShortcut } from "#lib/features/chat/index.ts";
   import { ProjectHeader, ProjectNav, useProject } from "#lib/features/shell/index.ts";
 
   let { children } = $props();
@@ -12,6 +13,7 @@
   const id = $derived(page.params.project ?? "");
   setNotificationPermission(useNotificationPermission());
   useBrowserNotifications(() => id);
+  useChatShortcut(() => id);
   const view = useProject(() => id);
   const project = $derived(await view.loaded());
 </script>

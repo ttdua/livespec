@@ -1,0 +1,83 @@
+import type { ProjectId } from "@livespec/contracts";
+import type { Resolver } from "@livespec/di";
+import {
+  ChangesToken,
+  ConnectionsViewToken,
+  DurableDocsToken,
+  OrchestratorToken,
+  ProjectsToken,
+  RequestsToken,
+  RoutingLogToken,
+  ShapingsToken,
+} from "#lib/server/composition/tokens.ts";
+import type { ChatSeedPorts } from "./chat-seed.ts";
+import type { Handles } from "./handles.ts";
+
+/** The GitHub user of the account every chat fixture shares. */
+export const CHAT_ACCOUNT_USER = "chat-fixture";
+
+async function ensureProject(
+  scope: Resolver,
+  repo: string,
+  connection: string,
+): Promise<ProjectId> {
+  const projects = scope.resolve(ProjectsToken);
+  const added = await projects.add({
+    repo: { forge: "github", host: "github.com", owner: "acme", name: repo },
+    integrationBranch: "main",
+    connection,
+    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+  });
+  if (added.ok) return added.value.id;
+  if (added.error.code !== "project-exists") throw new Error(added.error.message);
+  const existing = (await projects.list()).find(
+    (p) => p.repo.owner === "acme" && p.repo.name === repo,
+  );
+  if (existing === undefined) throw new Error("seeded project vanished");
+  return existing.id;
+}
+
+/**
+ * Adds the shared account without clearing other seeds, connects it (scope check included, as
+ * `seedConnection` does) and creates `acme/<repo>` on its forge.
+ */
+async function connectAccount(
+  scope: Resolver,
+  handles: Pick<Handles, "forge">,
+  repo: string,
+): Promise<string> {
+  const { forge } = handles;
+  const ref = forge.addAccount(CHAT_ACCOUNT_USER);
+  const view = scope.resolve(ConnectionsViewToken);
+  if (!(await view.list()).connections.some((c) => c.ref === ref)) {
+    const connected = await view.connect(ref);
+    if (!connected.ok) throw new Error(`seedChat: ${connected.error.message}`);
+  }
+  forge.addRepositories(ref, [{ name: `acme/${repo}` }]);
+  return ref;
+}
+
+/** Binds the chat seed ports to the services of an app scope. */
+export function chatSeedPorts(
+  scope: Resolver,
+  handles: Pick<Handles, "forge" | "gates" | "signals">,
+): ChatSeedPorts {
+  return {
+    projects: { ensure: (repo, connection) => ensureProject(scope, repo, connection) },
+    forge: {
+      connect: (repo) => connectAccount(scope, handles, repo),
+      seedItem: (ref, repo, item) => handles.forge.seedItem(ref, `acme/${repo}`, item),
+      failItemReads: (ref) => handles.forge.failItemReads(ref, true),
+    },
+    steps: {
+      changes: scope.resolve(ChangesToken),
+      shapings: scope.resolve(ShapingsToken),
+      gates: handles.gates,
+      signals: handles.signals,
+    },
+    docs: scope.resolve(DurableDocsToken),
+    requests: scope.resolve(RequestsToken),
+    orchestrator: scope.resolve(OrchestratorToken),
+    routing: scope.resolve(RoutingLogToken),
+  };
+}

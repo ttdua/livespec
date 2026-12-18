@@ -31,6 +31,10 @@ export type BoardSeedPorts = {
 
 export type SeedContext = { ports: BoardSeedPorts; projectId: ProjectId; scenario: string };
 
+/** The ports the change and Shaping steps use; the chat seed supplies just these. */
+export type StepPorts = Pick<BoardSeedPorts, "changes" | "shapings" | "gates" | "signals">;
+export type StepContext = { ports: StepPorts; projectId: ProjectId; scenario: string };
+
 export function unwrap<T>(result: Result<T, { readonly message: string }>): T {
   if (!result.ok) throw new Error(result.error.message);
   return result.value;
@@ -40,7 +44,7 @@ const keyOf = (scenario: string, name: string) => `board:${scenario}:${name}`;
 
 /** Creates the change (or returns the one with the same key); `dependsOn` is by id. */
 export async function createChange(
-  ctx: SeedContext,
+  ctx: StepContext,
   name: string,
   dependsOn: readonly ChangeId[] = [],
 ): Promise<ChangeId> {
@@ -59,13 +63,13 @@ export async function createChange(
 }
 
 /** Starts the change if it is not started yet. */
-export async function startChange(ctx: SeedContext, id: ChangeId): Promise<void> {
+export async function startChange(ctx: StepContext, id: ChangeId): Promise<void> {
   const change = unwrap(await ctx.ports.changes.get(id));
   if (change.state.stage === "not-started") unwrap(await ctx.ports.changes.start(id, "user"));
 }
 
 /** Starts the change and walks it forward, approving every gate, until it is in `phaseId`. */
-export async function moveTo(ctx: SeedContext, id: ChangeId, phaseId: string): Promise<void> {
+export async function moveTo(ctx: StepContext, id: ChangeId, phaseId: string): Promise<void> {
   await startChange(ctx, id);
   for (;;) {
     const { state } = unwrap(await ctx.ports.changes.get(id));
@@ -75,21 +79,21 @@ export async function moveTo(ctx: SeedContext, id: ChangeId, phaseId: string): P
   }
 }
 
-export async function mergeChange(ctx: SeedContext, id: ChangeId): Promise<void> {
+export async function mergeChange(ctx: StepContext, id: ChangeId): Promise<void> {
   await moveTo(ctx, id, "ship");
   if (unwrap(await ctx.ports.changes.get(id)).state.stage === "started") {
     unwrap(await ctx.ports.changes.recordMerge(id, "fixture-sha"));
   }
 }
 
-export async function abandonChange(ctx: SeedContext, id: ChangeId): Promise<void> {
+export async function abandonChange(ctx: StepContext, id: ChangeId): Promise<void> {
   if (unwrap(await ctx.ports.changes.get(id)).state.stage !== "closed") {
     unwrap(await ctx.ports.changes.abandon(id, "user"));
   }
 }
 
 export async function signalChange(
-  ctx: SeedContext,
+  ctx: StepContext,
   changeId: ChangeId,
   reasons: readonly SignalReason[],
 ): Promise<void> {
@@ -105,7 +109,7 @@ export const issueSource = (number: number) => ({
 
 /** Opens (or reuses) a Shaping whose sources are `sources`. */
 export async function openShaping(
-  ctx: SeedContext,
+  ctx: StepContext,
   title: string,
   sources: readonly unknown[],
 ): Promise<ShapingId> {

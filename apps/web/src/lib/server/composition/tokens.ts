@@ -40,6 +40,8 @@ import type { ProjectHolders } from "#lib/features/settings/server/delete-projec
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
+import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
+import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
 import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { BrowserFeeds } from "#lib/features/notifications/server/browser-feeds.ts";
@@ -176,6 +178,9 @@ export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void
 export const SpecsServiceToken = token<SpecsService>("SpecsService");
 export const BoardStampsToken = token<BoardStamps>("BoardStamps");
 export const BoardToken = token<BoardService>("Board");
+export const ChatServiceToken = token<ChatService>("Chat");
+/** Per-project live counters of the chat; disposal releases their event subscriptions. */
+export const ChatVersionsToken = token<ChatVersionCounters>("ChatVersions");
 export const WaitingRequestsToken = token<WaitingRequests>("WaitingRequests");
 export const BrowserFeedsToken = token<BrowserFeeds>("BrowserFeeds");
 export const SystemProblemFeedToken = token<SystemProblemFeed>("SystemProblemFeed");

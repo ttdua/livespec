@@ -2,7 +2,7 @@ import type { ChangeId } from "@livespec/contracts";
 import type { ChangeRow } from "@livespec/changes";
 import { orderRows } from "./order.ts";
 import { phaseLabel } from "./phase-order.ts";
-import { statusLine } from "./status-line.ts";
+import { statusLine } from "#lib/shared/domain/status-line.ts";
 import type { BoardAction, BoardGroup, BoardRow } from "./types.ts";
 
 function actionsOf(row: ChangeRow): BoardAction[] {

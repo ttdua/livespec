@@ -1,0 +1,67 @@
+import { describe, expect, test } from "bun:test";
+import * as v from "valibot";
+import {
+  redirectSchema,
+  searchArgSchema,
+  sendSchema,
+} from "../../../apps/web/src/lib/features/chat/schemas/chat.schema.ts";
+
+const send = (over: Record<string, unknown>) =>
+  v.safeParse(sendSchema, { projectId: "p1", text: "hi", key: "k1", ...over });
+
+const paths = (r: ReturnType<typeof send>) =>
+  r.issues?.map((i) => i.path?.map((p) => p.key).join(".")) ?? [];
+
+describe("send", () => {
+  test("a message is accepted", () => {
+    expect(send({}).success).toBe(true);
+    expect(send({ thread: "change:c1", replyTo: "m1" }).success).toBe(true);
+  });
+
+  test("blank text is an issue on text", () => {
+    expect(paths(send({ text: "  \n " }))).toEqual(["text"]);
+  });
+
+  test("20001 code points is an issue on text, 20000 is not", () => {
+    expect(paths(send({ text: "😀".repeat(20001) }))).toEqual(["text"]);
+    expect(send({ text: "😀".repeat(20000) }).success).toBe(true);
+  });
+
+  test("the key is required", () => {
+    expect(paths(send({ key: "" }))).toEqual(["key"]);
+    expect(v.safeParse(sendSchema, { projectId: "p1", text: "hi" }).success).toBe(false);
+  });
+
+  test("a thread is change:<id> or shaping:<id>", () => {
+    expect(send({ thread: "request:r1" }).success).toBe(false);
+  });
+});
+
+describe("redirect", () => {
+  const redirect = (target: unknown) =>
+    v.safeParse(redirectSchema, { projectId: "p1", messageId: "m1", target });
+
+  test("a new Shaping title is 1 to 120 characters, trimmed", () => {
+    expect(redirect({ decision: "shape", title: "" }).success).toBe(false);
+    expect(redirect({ decision: "shape", title: "   " }).success).toBe(false);
+    expect(redirect({ decision: "shape", title: "x".repeat(121) }).success).toBe(false);
+    expect(redirect({ decision: "shape", title: ` ${"x".repeat(120)} ` }).success).toBe(true);
+    expect(redirect({ decision: "shape", title: ` ${"x".repeat(121)} ` }).success).toBe(false);
+    expect(redirect({ decision: "shape", title: "x".repeat(120) }).success).toBe(true);
+  });
+
+  test("the other targets", () => {
+    expect(redirect({ decision: "reply" }).success).toBe(true);
+    expect(redirect({ decision: "attach", changeId: "c1" }).success).toBe(true);
+    expect(redirect({ decision: "shape", shapingId: "s1" }).success).toBe(true);
+    expect(redirect({ decision: "attach" }).success).toBe(false);
+  });
+});
+
+describe("search", () => {
+  test("text is at most 200 characters", () => {
+    const search = (text: string) => v.safeParse(searchArgSchema, { projectId: "p1", text });
+    expect(search("x".repeat(200)).success).toBe(true);
+    expect(search("x".repeat(201)).success).toBe(false);
+  });
+});

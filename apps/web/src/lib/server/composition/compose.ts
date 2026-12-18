@@ -84,6 +84,9 @@ import {
   type Store,
 } from "./tokens.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
+import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
+import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
+import type { ItemSource, ReferenceSearch } from "@livespec/references/server";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
@@ -95,6 +98,7 @@ import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
 import { startReviews } from "./wire-reviews.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
+import { startChat } from "./wire-chat.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
@@ -103,6 +107,9 @@ export type UiAdapters = {
   waitingRequests?: WaitingRequests;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   decorateBoardService?: (service: BoardService) => BoardService;
+  decorateChatService?: (service: ChatService) => ChatService;
+  decorateChatVersions?: (counters: ChatVersionCounters) => ChatVersionCounters;
+  decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
   /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
@@ -171,6 +178,8 @@ export async function composeApp(
     loadSentry?: () => Promise<SentryBunModule>;
     /** Work that holds a project's workflow pack; absent → none. */
     holderSources?: readonly HolderSource[];
+    /** Extra reference index sources (dev fixtures); absent → none. */
+    referenceSources?: readonly ItemSource<AppDatabase>[];
     /** Runs the desktop notifier commands; absent → `runCommand`. */
     runCommand?: CommandRunner;
     ui?: UiAdapters;
@@ -272,6 +281,7 @@ export async function composeApp(
       ...(deps.wrapProjects === undefined ? {} : { wrapProjects: deps.wrapProjects }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),
+      ...(deps.referenceSources === undefined ? {} : { referenceSources: deps.referenceSources }),
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
@@ -311,6 +321,15 @@ export async function composeApp(
       ...(deps.ui?.decorateBoardService === undefined
         ? {}
         : { decorateBoardService: deps.ui.decorateBoardService }),
+      ...(deps.ui?.decorateChatService === undefined
+        ? {}
+        : { decorateChatService: deps.ui.decorateChatService }),
+      ...(deps.ui?.decorateChatVersions === undefined
+        ? {}
+        : { decorateChatVersions: deps.ui.decorateChatVersions }),
+      ...(deps.ui?.decorateReferenceSearch === undefined
+        ? {}
+        : { decorateReferenceSearch: deps.ui.decorateReferenceSearch }),
     });
     // The scope owns the store and telemetry now and closes them on dispose.
     store = undefined;
@@ -325,6 +344,7 @@ export async function composeApp(
       await startEffects(scope);
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
+      startChat(scope);
       await startOrchestrator(scope);
       startSessions(scope);
       await startShapingSessions(scope);

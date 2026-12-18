@@ -1,5 +1,6 @@
 import type { ChangeId, DocId, ProjectId, Result } from "@livespec/contracts";
 import type { ChangesService } from "@livespec/changes";
+import { formatChip } from "@livespec/references";
 import * as v from "valibot";
 import type { DeltaWrite, DocItem, DocKind, DurableDocs } from "@livespec/durable-docs";
 
@@ -94,6 +95,16 @@ const decision = (title: string, body: string): Content => ({
   supersededBy: null,
 });
 
+/** A requirement text holding a requirement chip, a change chip and an issue chip. */
+function burstText(perIp: DocId, changeId: ChangeId): string {
+  const chips = [
+    formatChip(CAP, { kind: "requirement", id: perIp, version: 1 }),
+    formatChip(SEED_DOCS, { kind: "change", id: changeId, version: 1 }),
+    formatChip("#12 Rate limit bug", { kind: "issue", id: "12", version: 1 }),
+  ];
+  return `Bursts SHALL be absorbed, as ${chips.join(", ")} explain.`;
+}
+
 type OfKind<K extends DocKind> = Extract<DocItem, { kind: K }>;
 
 function find<K extends DocKind>(
@@ -113,7 +124,7 @@ async function seedDocs(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void
       purpose: "Caps requests.",
       paths: ["src/limits/**"],
     });
-    await add(
+    const perIp = await add(
       deps,
       projectId,
       changeId,
@@ -125,7 +136,7 @@ async function seedDocs(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void
       projectId,
       changeId,
       "requirement",
-      requirement(cap, "Burst", "Bursts SHALL be absorbed."),
+      requirement(cap, "Burst", burstText(perIp, changeId)),
     );
     await add(deps, projectId, changeId, "product", {
       text: "Livespec keeps specs live.\nSecond line.",
@@ -194,12 +205,38 @@ async function addCache(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void
   });
 }
 
-/** Seeds the four fixture changes in order (design D10); each step is skipped once its effect holds. */
-export async function seedSpecs(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void> {
+const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** Adds each named requirement to `rate-limit` through a change of its own; existing names are kept. */
+async function addRequirements(
+  deps: SpecsSeedDeps,
+  projectId: ProjectId,
+  names: readonly string[],
+): Promise<void> {
+  for (const name of names) {
+    const living = await deps.docs.living(projectId);
+    const cap = find(living, "capability", (c) => c.content.name === "rate-limit");
+    if (cap === undefined || find(living, "requirement", (r) => r.content.name === name)) continue;
+    const changeId = await openChange(deps, projectId, `req-${slug(name)}`);
+    await add(deps, projectId, changeId, "requirement", requirement(cap.id, name, "It SHALL."));
+    await apply(deps, projectId, changeId);
+  }
+}
+
+/**
+ * Seeds the four fixture changes in order (design D10); each step is skipped once its effect holds.
+ * `requirements` adds further requirements to `rate-limit`, so a journey can name the one it needs.
+ */
+export async function seedSpecs(
+  deps: SpecsSeedDeps,
+  projectId: ProjectId,
+  requirements: readonly string[] = [],
+): Promise<void> {
   await seedDocs(deps, projectId);
   await supersedeSqlite(deps, projectId);
   await tightenLimits(deps, projectId);
   await addCache(deps, projectId);
+  await addRequirements(deps, projectId, requirements);
 }
 
 export type BulkInput = { count: number; requirements: number };
@@ -275,6 +312,15 @@ export async function writeSpecDelta(
 const kebab = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/));
 
 export const repoArgs = v.optional(v.object({ repo: kebab }));
+
+export const specsArgs = v.optional(
+  v.object({
+    repo: kebab,
+    requirements: v.optional(
+      v.pipe(v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(60))), v.maxLength(5)),
+    ),
+  }),
+);
 
 export const addCapabilitiesArgs = v.object({
   projectId: v.pipe(v.string(), v.minLength(1)),

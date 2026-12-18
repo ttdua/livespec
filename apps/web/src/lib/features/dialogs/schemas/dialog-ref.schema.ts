@@ -7,3 +7,9 @@ export const dialogRefSchema = v.object({
 });
 
 export const dialogRefsSchema = v.pipe(v.array(dialogRefSchema), v.maxLength(MAX_WATCHED_DIALOGS));
+
+export const watchArgsSchema = v.object({
+  slot: v.pipe(v.string(), v.minLength(1), v.maxLength(100)),
+  gen: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  refs: dialogRefsSchema,
+});

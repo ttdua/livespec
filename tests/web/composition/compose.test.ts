@@ -100,6 +100,7 @@ import {
   TracePropagatorToken,
   TracerToken,
   WebTelemetryToken,
+  ChatVersionsToken,
   UserAnswersToken,
   UnitsToken,
   ReviewsToken,
@@ -308,6 +309,21 @@ describe("composeApp", () => {
     await app.resolve(RetentionSweepToken).settled();
     const log = await Bun.file(join(dir, "logs", "livespec.log")).text();
     expect(log).toContain("usage retention sweep finished");
+  });
+
+  test("Chat counters count events published before any chat resolve", async () => {
+    app = await compose(config());
+    const project = idOf("project", "p");
+    await app.resolve(EventBusToken).publish([
+      {
+        id: idOf("event", "e-chat"),
+        type: "chat.message-posted",
+        occurredAt: new Date(0),
+        projectId: project,
+        payload: { messageId: "msg-1", author: "user" },
+      },
+    ]);
+    expect(app.resolve(ChatVersionsToken).current(project).latest).toBe(1);
   });
 
   test("Default attention source reports nothing", async () => {

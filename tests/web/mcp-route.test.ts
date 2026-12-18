@@ -9,6 +9,7 @@ import {
   noopLogger,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
+import { changesMigrations } from "@livespec/changes";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
@@ -49,6 +50,7 @@ const MODULES = [
   referencesMigrations,
   mcpMigrations,
   usageMigrations,
+  changesMigrations,
 ];
 const projectId = idOf("project", "p1");
 const binding = {

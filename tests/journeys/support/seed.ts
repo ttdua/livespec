@@ -4,6 +4,9 @@ import type { ForgeErrorCode } from "@livespec/contracts";
 import type { Browser } from "@e2e-dev/web";
 import * as v from "valibot";
 
+/** The repository `seedSpecs` uses; `seedChat({ repo })` with it puts a chat on the same project. */
+export const SPECS_REPO = "specs-demo";
+
 const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
@@ -47,9 +50,16 @@ export async function seedProject(browser: Browser): Promise<string> {
   return id;
 }
 
-export async function seedSpecs(browser: Browser): Promise<string> {
+/** `requirements` adds named requirements to `rate-limit`; `seedChat({ repo: SPECS_REPO })` shares the project. */
+export async function seedSpecs(
+  browser: Browser,
+  requirements: readonly string[] = [],
+): Promise<string> {
   // own repo: seeded docs must not leak into the empty `acme/demo` project of other journeys
-  const id = await callFixture(browser, "seedSpecs", { repo: "specs-demo" });
+  const id = await callFixture(browser, "seedSpecs", {
+    repo: SPECS_REPO,
+    requirements: [...requirements],
+  });
   if (typeof id !== "string") throw new Error("seedSpecs returned no project id");
   return id;
 }
@@ -194,4 +204,46 @@ export async function seedWaitingRequest(
   row: { projectId: string; requestId: string; ask: string; whyNow: string; round?: number },
 ): Promise<void> {
   await callFixture(browser, "seedWaitingRequest", row);
+}
+
+const seededChatSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededChat = v.InferOutput<typeof seededChatSchema>;
+
+/** What `seedChat` stores; see the dev fixture for the placeholders `text` may hold. */
+export type ChatSeed = {
+  repo?: string;
+  forge?: "unavailable" | "read-fails";
+  changes?: {
+    name: string;
+    start?: boolean;
+    phase?: string;
+    advanceTo?: string;
+    abandon?: boolean;
+    merge?: boolean;
+  }[];
+  requests?: { change: string; ask: string; whyNow: string }[];
+  shapings?: { title: string }[];
+  forgeItems?: {
+    number: number;
+    kind: "issue" | "pull-request";
+    title: string;
+    state: "open" | "closed" | "merged";
+  }[];
+  messages: {
+    author: "user" | "orchestrator";
+    text: string;
+    widgets?: string[];
+    thread?: string;
+    routing?: { decision: "reply" | "command" | "attach" | "shape"; change?: string };
+    redirects?: { decision: "reply" | "command" | "attach" | "shape"; change?: string }[];
+  }[];
+};
+
+/** Seeds one chat (design D14): messages with routing, changes, requests, Shapings and forge items. */
+export async function seedChat(browser: Browser, chat: ChatSeed): Promise<SeededChat> {
+  return v.parse(seededChatSchema, await callFixture(browser, "seedChat", { ...chat }));
 }

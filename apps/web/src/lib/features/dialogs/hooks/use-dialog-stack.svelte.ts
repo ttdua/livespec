@@ -1,25 +1,20 @@
 import { createContext } from "svelte";
 import { getShortcuts } from "#lib/shared/hooks/use-shortcuts.svelte.ts";
+import type { DialogStackHook } from "../stack-hook.ts";
 import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import {
   closeAbove,
   formatDialogRef,
   openDialog,
+  openOrReturn,
   planClose,
   stackFromUrl,
   stackToUrl,
   type DialogRef,
-  type DialogStack,
 } from "../domain.ts";
 
-export interface DialogStackHook {
-  readonly stack: DialogStack;
-  open(ref: DialogRef): void;
-  closeTop(): void;
-  /** Closes everything above `index`; `-1` closes all. */
-  closeAbove(index: number): void;
-}
+export type { DialogStackHook };
 
 export const [getDialogStack, setDialogStack] = createContext<DialogStackHook>();
 
@@ -52,6 +47,12 @@ class DialogStackState implements DialogStackHook {
       reset: false,
       state: { dialogsPushed: this.#pushed + 1 },
     });
+  };
+
+  openOrReturn = (ref: DialogRef): void => {
+    const plan = openOrReturn(this.stack, ref);
+    if (plan.kind === "close-above") this.closeAbove(plan.index);
+    else if (plan.kind === "open") this.open(ref);
   };
 
   closeAbove = (index: number): void => {

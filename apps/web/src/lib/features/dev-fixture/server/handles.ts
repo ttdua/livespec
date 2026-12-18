@@ -21,6 +21,7 @@ import { appScope } from "#lib/server/composition/app-scope.ts";
 import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
 import { EventBusToken, RequestsToken } from "#lib/server/composition/tokens.ts";
 import { countingBoard, type CountingBoard } from "./board-counter.ts";
+import { chatCounters, type ChatCounter } from "./chat-counters.ts";
 import { createFixtureGates, noUnitIssues, type FixtureGates } from "./fixture-gates.ts";
 import { createFixtureSessions } from "./fixture-sessions.ts";
 import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
@@ -33,6 +34,10 @@ import { createFixtureHolders, type FixtureHolders } from "./fixture-holders.ts"
 import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
 import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
 import { createFixtureSource, type FixtureSource } from "./fixture-source.ts";
+import type { ItemSource } from "@livespec/references/server";
+import type { AppDatabase } from "#lib/server/composition/tokens.ts";
+import { fixtureReferenceSource } from "./fixture-reference-source.ts";
+import { fixtureRelatedSource } from "./fixture-related-source.ts";
 import { createFixtureSpecInit, type FixtureSpecInit } from "./fixture-spec-init.ts";
 import { createForgeFixture, type ForgeFixture } from "./forge-fixture.ts";
 import { createGitFixture, type GitFixture } from "./git-fixture.ts";
@@ -65,6 +70,8 @@ export type Handles = {
   signals: FixtureSignals;
   gates: FixtureGates;
   board: { current?: CountingBoard };
+  /** Chat read counters (`decorateChatService`, `decorateReferenceSearch`). */
+  chat: ChatCounter;
   /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
   paths?: FixturePaths;
 };
@@ -105,6 +112,7 @@ function createHandles(): Handles {
     ),
     gates: createFixtureGates(async () => gateStatusOf((await appScope()).resolve(RequestsToken))),
     board: {},
+    chat: chatCounters(),
   };
 }
 
@@ -141,6 +149,7 @@ export type FixtureAdapters = UiAdapters & {
   attention?: AttentionSource;
   decorateUsageReports: (reports: UsageReports) => UsageReports;
   holderSources?: readonly HolderSource[];
+  referenceSources?: readonly ItemSource<AppDatabase>[];
   forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
   forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
   git?: GitPort;
@@ -164,7 +173,10 @@ export function devFixtureAdapters(
   handles.active = fixturesOn(env);
   handles.paths = foldersOf(env);
   const ui = {
-    dialogItemSources: new Map([["fixture", source]]),
+    dialogItemSources: new Map([
+      ["fixture", source],
+      ["fixture-related", fixtureRelatedSource],
+    ]),
     decorateUsageReports: (reports: UsageReports) => {
       counter.current = countingReports(reports);
       return counter.current;
@@ -182,6 +194,7 @@ export function devFixtureAdapters(
     modelRegistry: models.registry,
     wrapProjects: (service) => counters.wrapProjects(service),
     holderSources: [holders.source],
+    referenceSources: [fixtureReferenceSource<AppDatabase>()],
     mainSessions: createFixtureSessions(),
     statusSignals: [handles.signals.changes],
     shapingSignals: handles.signals.shapings,
@@ -192,6 +205,9 @@ export function devFixtureAdapters(
       handles.board.current = countingBoard(service);
       return handles.board.current;
     },
+    decorateChatService: handles.chat.decorateChatService,
+    decorateChatVersions: handles.chat.decorateChatVersions,
+    decorateReferenceSearch: handles.chat.decorateReferenceSearch,
     mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
     specInit: specInit.port,
     decorateSettingsServices: settingsCounter.decorators,

@@ -2,6 +2,7 @@ import {
   createChangeHolderSource,
   createChangesService,
   sqliteChangeRepositories,
+  changeItemSource,
   type ChangesServiceDeps,
   type GateStatus,
   type MainSessions,
@@ -27,6 +28,9 @@ import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
+import { createChatItemSource } from "#lib/features/chat/server/chat-item-source.ts";
+import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
+import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
 import {
   type Clock,
   type EventBus,
@@ -78,6 +82,7 @@ import {
   createReferenceSearch,
   createReferencesProjector,
   type ItemSource,
+  type ReferenceSearch,
 } from "@livespec/references/server";
 import {
   createVerifyRunner,
@@ -199,6 +204,7 @@ import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-reviews.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
+import { bindChat } from "./wire-chat.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
@@ -291,6 +297,12 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   /** Dev seam wrapping the board service; absent (and absent in the binary) → the plain service. */
   decorateBoardService?: (service: BoardService) => BoardService;
+  /** Dev seam wrapping the chat service (call counters); absent (and absent in the binary) → the plain service. */
+  decorateChatService?: (service: ChatService) => ChatService;
+  /** Dev seam wrapping the chat version counters (stream-read counter); absent → the plain counters. */
+  decorateChatVersions?: (counters: ChatVersionCounters) => ChatVersionCounters;
+  /** Dev seam wrapping the reference search (call counters); absent (and absent in the binary) → the plain search. */
+  decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
   /** Process environment that decider entries read their keys from; absent → empty. */
   env?: Readonly<Record<string, string | undefined>>;
   /** Absent → the platform `fetch`. */
@@ -313,7 +325,13 @@ export function wireApp(a: AppAdapters): Scope {
   ];
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
-      [requestItemSource, unitItemSource, findingItemSource, ...(a.referenceSources ?? [])],
+      [
+        requestItemSource,
+        unitItemSource,
+        findingItemSource,
+        changeItemSource,
+        ...(a.referenceSources ?? []),
+      ],
       (index) => index,
     ),
     createUsageFactsProjector(),
@@ -568,9 +586,13 @@ export function wireApp(a: AppAdapters): Scope {
     )
     .bind(
       ReferenceSearchToken,
-      singleton((r) =>
-        createReferenceSearch({ db: r.resolve(StoreToken), tracer: r.resolve(TracerToken) }),
-      ),
+      singleton((r) => {
+        const search = createReferenceSearch({
+          db: r.resolve(StoreToken),
+          tracer: r.resolve(TracerToken),
+        });
+        return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);
+      }),
     );
   const registry = bindDeciders(bindMcp(base, a), a)
     .bind(GitToken, value(a.git))
@@ -796,29 +818,33 @@ export function wireApp(a: AppAdapters): Scope {
           new Map([
             ...(a.dialogItemSources ?? []),
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
+            ["chat", createChatItemSource(r.resolve(ProjectsToken), r.resolve(EventBusToken))],
           ]),
       ),
     );
-  return bindOrchestrator(
-    bindReviews(
-      bindUnits(
-        bindNotifications(
-          bindShapings(
-            bindRequests(
-              bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+  return bindChat(
+    bindOrchestrator(
+      bindReviews(
+        bindUnits(
+          bindNotifications(
+            bindShapings(
+              bindRequests(
+                bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                a,
+              ),
               a,
+              changesDepsOf,
             ),
             a,
-            changesDepsOf,
           ),
           a,
         ),
-        a,
       ),
+      a,
+      changesDepsOf,
+      inputsDeps,
     ),
     a,
-    changesDepsOf,
-    inputsDeps,
   ).build();
 }
 

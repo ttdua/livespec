@@ -3,7 +3,9 @@ import {
   closeAbove,
   closeTop,
   openDialog,
+  openOrReturn,
   chunkRefs,
+  watchArgs,
   type DialogStack,
 } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
@@ -52,5 +54,50 @@ describe("chunkRefs", () => {
 
   test("watches a repeated ref once, where it first appears", () => {
     expect(chunkRefs([a, b, a, c], 2)).toEqual([[a, b], [c]]);
+  });
+});
+
+describe("openOrReturn", () => {
+  test("Return closes the dialogs above", () => {
+    expect(openOrReturn([a, b, c], a)).toEqual({ kind: "close-above", index: 0 });
+  });
+
+  test("Not in the stack opens on top", () => {
+    expect(openOrReturn([a], b)).toEqual({ kind: "open", stack: [a, b] });
+  });
+
+  test("top is a no-op", () => {
+    expect(openOrReturn([a, b], { ...b })).toEqual({ kind: "none" });
+  });
+
+  test("openOrReturn picks the highest match", () => {
+    const chat = { kind: "chat", id: "p" };
+    expect(openOrReturn([chat, a, { ...chat }, b], chat)).toEqual({
+      kind: "close-above",
+      index: 2,
+    });
+  });
+});
+
+describe("watchArgs", () => {
+  test("one slot per chunk, numbered under the tab, with the generation", () => {
+    const refs = Array.from({ length: 33 }, (_, k) => ({ kind: "fixture", id: `r${k}` }));
+    expect(watchArgs("t1", 4, refs).map(({ slot, gen, refs: r }) => [slot, gen, r.length])).toEqual(
+      [
+        ["t1/0", 4, 32],
+        ["t1/1", 4, 1],
+      ],
+    );
+    expect(watchArgs("t1", 5, [])).toEqual([]);
+  });
+
+  test("slots the previous stack used and this one does not come back empty", () => {
+    const refs = [{ kind: "fixture", id: "a" }];
+    expect(watchArgs("t", 6, [], 1)).toEqual([{ slot: "t/0", gen: 6, refs: [] }]);
+    const out = watchArgs("t", 7, refs, 2);
+    expect(out.map((w) => [w.slot, w.refs.length])).toEqual([
+      ["t/0", 1],
+      ["t/1", 0],
+    ]);
   });
 });

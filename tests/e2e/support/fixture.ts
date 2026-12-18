@@ -6,7 +6,7 @@ const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const SPECS_REMOTE = "/src/lib/features/specs/remote/specs.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
-const DOMAIN = "/src/lib/features/dialogs/domain.ts";
+const HOOK = "/src/lib/features/dialogs/hooks/use-stack-versions.svelte.ts";
 const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
 
 export type SettingsVariant =
@@ -43,13 +43,49 @@ type SeedArg =
   | { modelId: string }
   | { count: number }
   | { gitVersion: string | null }
-  | { projectId: string; requestId: string; ask: string; whyNow: string; round?: number };
+  | { projectId: string; requestId: string; ask: string; whyNow: string; round?: number }
+  | ChatSeedArg
+  | { projectId: string; author: "user" | "orchestrator"; text: string }
+  | { projectId: string; messageId: string; decision: "reply" | "command" | "shape" }
+  | { projectId: string; requestId: string }
+  | { projectId: string; change: string }
+  | { projectId: string; changeId: string };
+
+/** What `seedChat` stores; mirrors the journeys' `ChatSeed`. */
+export type ChatSeedArg = {
+  repo?: string;
+  forge?: "unavailable" | "read-fails";
+  changes?: {
+    name: string;
+    start?: boolean;
+    phase?: string;
+    abandon?: boolean;
+    merge?: boolean;
+  }[];
+  requests?: { change: string; ask: string; whyNow: string }[];
+  shapings?: { title: string }[];
+  forgeItems?: {
+    number: number;
+    kind: "issue" | "pull-request";
+    title: string;
+    state: "open" | "closed" | "merged";
+  }[];
+  messages: {
+    author: "user" | "orchestrator";
+    text: string;
+    widgets?: string[];
+    thread?: string;
+    routing?: { decision: "reply" | "command" | "attach" | "shape"; change?: string };
+    redirects?: { decision: "reply" | "command" | "attach" | "shape"; change?: string }[];
+  }[];
+};
 
 export type FixtureCounters = {
   ghCalls: number;
   scopeChecks: number;
   tokenReads: number;
   projectLists: number;
+  forgeLists: number;
 };
 
 type SignalReason = { code: string; detail?: string };
@@ -134,11 +170,11 @@ export async function removeFixture(page: Page, id: string): Promise<void> {
 interface EditCall {
   fixture: string;
   items: string;
-  domain: string;
+  hook: string;
   id: string;
 }
 
-/** Bumps the item and reconnects, via `.updates()`, every chunk stream of the page's dialog stack. */
+/** Bumps the item and reconnects, via `.updates()`, every stream the page's dialog stack watches. */
 export async function editFixture(page: Page, id: string): Promise<void> {
   await whenHydrated(page);
   await page.evaluate(
@@ -157,24 +193,16 @@ export async function editFixture(page: Page, id: string): Promise<void> {
         };
       };
 
-      const domain: unknown = await import(call.domain);
       const items: unknown = await import(call.items);
       const fixture: unknown = await import(call.fixture);
-      const chunks = fn(domain, "chunkRefs")(
-        fn(domain, "stackFromUrl")(new URL(location.href)),
-        member(domain, "MAX_WATCHED_DIALOGS"),
-      );
-      if (!Array.isArray(chunks)) throw new Error("chunkRefs did not return an array");
+      const hook: unknown = await import(call.hook);
+      const streams = fn(hook, "currentWatchArgs")();
+      if (!Array.isArray(streams)) throw new Error("currentWatchArgs did not return an array");
       const pending = fn(fixture, "editFixture")(call.id);
       const watchItems = fn(items, "watchItems");
-      await fn(
-        pending,
-        "updates",
-      )(
-        ...chunks.map((chunk: unknown) => watchItems(Array.isArray(chunk) ? chunk.slice() : chunk)),
-      );
+      await fn(pending, "updates")(...streams.map((args: unknown) => watchItems(args)));
     },
-    { fixture: REMOTE, items: ITEM, domain: DOMAIN, id },
+    { fixture: REMOTE, items: ITEM, hook: HOOK, id },
   );
 }
 
@@ -329,6 +357,7 @@ export async function fixtureCounters(page: Page): Promise<FixtureCounters> {
       scopeChecks: v.number(),
       tokenReads: v.number(),
       projectLists: v.number(),
+      forgeLists: v.number(),
     }),
     await seed(page, "fixtureCounters"),
   );
@@ -541,5 +570,79 @@ export async function newlyWaitingStatus(page: Page, projectId: string): Promise
       }
     },
     { module: NOTIFICATIONS, id: projectId },
+  );
+}
+
+const seededChatSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededChat = v.InferOutput<typeof seededChatSchema>;
+
+export async function seedChat(page: Page, chat: ChatSeedArg): Promise<SeededChat> {
+  return v.parse(seededChatSchema, await seed(page, "seedChat", chat));
+}
+
+/** Posts one more message; returns its id. */
+export async function chatPost(
+  page: Page,
+  input: { projectId: string; author: "user" | "orchestrator"; text: string },
+): Promise<string> {
+  return v.parse(v.string(), await seed(page, "chatPost", input));
+}
+
+export async function chatRoute(
+  page: Page,
+  input: { projectId: string; messageId: string; decision: "reply" | "command" | "shape" },
+): Promise<void> {
+  await seed(page, "chatRoute", input);
+}
+
+export async function chatAnswerRequest(
+  page: Page,
+  input: { projectId: string; requestId: string },
+): Promise<void> {
+  await seed(page, "chatAnswerRequest", input);
+}
+
+/** Opens a question about the named change; returns the request id. */
+export async function chatOpenRequest(
+  page: Page,
+  input: { projectId: string; change: string },
+): Promise<string> {
+  return v.parse(v.string(), await seed(page, "chatOpenRequest", input));
+}
+
+export async function chatRemoveProject(page: Page, input: { projectId: string }): Promise<void> {
+  await seed(page, "chatRemoveProject", input);
+}
+
+export async function chatMergeChange(
+  page: Page,
+  input: { projectId: string; changeId: string },
+): Promise<void> {
+  await seed(page, "chatMergeChange", input);
+}
+
+export type ChatCalls = {
+  listMessages: number;
+  resolveMany: number;
+  forgeLists: number;
+  related: number;
+  versions: number;
+};
+
+/** Chat reads since the last reset; a delta of two reads proves how many a render made. */
+export async function chatCalls(page: Page): Promise<ChatCalls> {
+  return v.parse(
+    v.object({
+      listMessages: v.number(),
+      resolveMany: v.number(),
+      forgeLists: v.number(),
+      related: v.number(),
+      versions: v.number(),
+    }),
+    await seed(page, "chatCalls"),
   );
 }

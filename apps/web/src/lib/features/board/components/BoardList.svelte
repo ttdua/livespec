@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChatButton from "#lib/features/chat/components/ChatButton.svelte";
   import type { BoardHook } from "../hooks/use-board.svelte.ts";
   import type { BoardGroup } from "../domain/types.ts";
   import BoardGroupView from "./BoardGroup.svelte";
@@ -15,6 +16,8 @@
     board: BoardHook;
   } = $props();
 </script>
+
+<div class="flex justify-end"><ChatButton {projectId} /></div>
 
 {#if groups.length === 0}
   <p class="py-8 text-sm text-muted-foreground">{empty}</p>

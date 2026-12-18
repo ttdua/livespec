@@ -73,3 +73,6 @@ export const RUN_FAILED_REASON = "orchestrator run failed";
 export function routeNudgeText(messageIds: readonly string[]): string {
   return messageIds.map((id) => `Route message ${id} with route_message.`).join(" ");
 }
+
+/** Hand-back reason of a message the user redirected to an answer. */
+export const ANSWER_REDIRECT_REASON = "The user asked for an answer, not a routing.";

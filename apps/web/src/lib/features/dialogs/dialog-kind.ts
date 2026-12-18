@@ -9,4 +9,8 @@ export interface DialogKind {
   /** Related groups in display order; `id` keys `ItemView.related`. */
   readonly groups: readonly { id: string; label: string }[];
   readonly Main: Component<MainPanelProps>;
+  /** Own related panel, shown instead of the related groups. */
+  readonly Related?: Component<MainPanelProps>;
+  /** `Main` scrolls itself and fills the panel (no padding or scroll area around it); the chat's composer stays in view. */
+  readonly fill?: boolean;
 }
