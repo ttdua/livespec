@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `ui-chat`
-**Iteration**: `1`
-**Applied at**: `2026-12-18 04:06` (UTC)
+**Iteration**: `2`
+**Applied at**: `2026-12-18 11:56` (UTC)
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`, final whole-branch review `superspec.task-reviewer`)
 
 ---
@@ -22,14 +22,15 @@
 
 ## Commits
 
-- **Range**: `3c989846..a9bcba18` (this receipt is committed on top of it)
-- **Count**: `45`
+- **Range**: `3c989846..8fe62af6` (this receipt is committed on top of it)
+- **Count**: `49`
+- **Iteration 2 range**: `8e1a1c8f..8fe62af6` (post-review polish, task group 11)
 
 ---
 
 ## Tasks
 
-- **Completed**: `45 of 45` checkboxes in tasks.md flipped to `- [x]` (44 planned plus 10.8, added during apply with the owner's approval)
+- **Completed**: `53 of 53` checkboxes in tasks.md flipped to `- [x]` (44 planned, 10.8 and group 11 added during apply with the owner's approval)
 - **Remaining**: none
 
 ---
@@ -44,12 +45,16 @@
 - `watchItems` remote argument (internal, Task 10.8): changed to `{ slot, gen, refs }`, where an empty `refs` releases the slot. A newer claim aborts the stream it replaces. Reason: SvelteKit 3.5.0 has no client API to close a `query.live` stream.
 - `DialogAction` registration (internal, final review): re-registering an action with the same id replaces it (HMR) instead of throwing.
 
+- `ForgeSearchResult.reason` (internal, Task 11): gains `"unavailable"`, so a forge read error is reported apart from a missing connection.
+- Status-line helpers (internal, Task 11): moved from `features/board/domain` to `lib/shared/domain`, used by both board and chat.
+
 Owner decisions taken during apply (not contract changes):
 - GitHub contract cassette re-recorded against the sandbox `ttdua/livespec-forge-sandbox`.
 - Non-clickable chips are disclosure buttons instead of a lint exception.
 - The journey "Too long message is refused" sets the text with a setup paste.
 - `browser.addInitScript` pins the platform in the shortcut journeys.
 - The pre-existing dialog stream starvation is fixed in this change (task 10.8).
+- Post-review polish a–g is done in this change (task group 11), not as follow-up issues. The forge list's 10-page cap is noted on #231.
 
 ---
 
@@ -68,6 +73,7 @@ Owner decisions taken during apply (not contract changes):
 | 9 Playwright technical checks | sequential | `f576e7ed..0e397425` | approved after 1 fix round | n/a |
 | 10 User journeys (+10.8) | sequential | `bae9c232..f2625b31` | approved after 2 fix rounds | n/a |
 | Final whole-branch review | sequential | `6f3d0c35..a9bcba18` | with fixes, then all 8 findings addressed | n/a |
+| 11 Post-review polish (iteration 2) | sequential | `3b1bb68c..8fe62af6` | approved | n/a |
 
 ---
 
@@ -85,10 +91,10 @@ Each `WHEN the user …` scenario added by this change has one e2e Army journey 
 
 Scenarios whose actor is not the user are covered by `bun test` (packages, `tests/web/`, `tests/repo/`) and Playwright (`tests/e2e/chat-*.e2e.ts`, `reference-chips.e2e.ts`, `live.e2e.ts`), as `plan.md` "Scenario → test" lists.
 
-Last gate results, run on `a9bcba18`:
-- `bun test`: 7247 pass, 4 skip (opt-in ACP smokes), 0 fail.
-- `bun run test:e2e`: 164 pass.
-- `bun run test:journeys:replay`: 169 pass.
+Last gate results, run on `8fe62af6`:
+- `bun test`: 7250 pass, 0 fail (4 skip are the opt-in ACP smokes).
+- `bun run test:e2e`: 168 pass.
+- `bun run test:journeys:replay`: 171 pass.
 - `bun run check`: exit 0.
 
 ---
