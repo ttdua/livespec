@@ -89,5 +89,6 @@ Blocked by: 7, 8
 - [ ] 10.3 `tests/journeys/chat-read.journey.ts`: Older messages load on scroll; Widget shows the current state; Widget of an abandoned change; Change card content; Attached message; Command routing; Redirected routing; Not routed yet; Waiting request is listed; Running now; Empty groups; Referenced items are listed once
 - [ ] 10.4 `tests/journeys/chat-redirect.journey.ts`: Redirect to a change; Redirect to a new Shaping; Redirect to an open Shaping; Just answer; Current routing is disabled
 - [ ] 10.5 `tests/journeys/reference-chips.journey.ts`: Chip in a text; Chip opens the item; Forge chip opens the forge; Requirement text shows chips
+- [ ] 10.8 Fix the dialog stack's live streams: close the previous `watchItems` streams when the stack changes (`apps/web/src/lib/features/dialogs/hooks/use-stack-versions.svelte.ts`), so a chat over a stack of two or more dialogs is not starved of connections (`ui-shell-dialogs` "Live data over SSE": a stream stops listening when its client disconnects); Playwright check in `tests/e2e/` that the chat loads over a three-dialog stack and that superseded streams are closed
 - [ ] 10.6 Record with `bun run test:journeys --workers 1`, commit `.e2e/cache/` entries; `bun run test:journeys:replay` passes
 - [ ] 10.7 Add the scenario ↔ journey matrix to `apply.md`, and run the full gate `bun run check`
