@@ -16,3 +16,5 @@ export type { ModelPools, ModelPoolsDeps } from "./model-pools.ts";
 export { poolsMigrations, sqlitePoolsRepository } from "../store/index.ts";
 export type { PoolsTables } from "../store/index.ts";
 export { fileCredentialStore } from "../adapters/credential-file.ts";
+export { httpProviderModelCatalog } from "../adapters/provider-catalog.ts";
+export type { ProviderModelCatalog } from "../adapters/ports.ts";

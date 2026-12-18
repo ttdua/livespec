@@ -46,4 +46,10 @@ describe("@livespec/model-pools entries", () => {
     expect(typeof server.fileCredentialStore).toBe("function");
     expect(typeof fakes.inMemoryCredentialStore).toBe("function");
   });
+  test("server and fakes entries export the provider catalogs", async () => {
+    const server = await import("@livespec/model-pools/server");
+    const fakes = await import("@livespec/model-pools/fakes");
+    expect(typeof server.httpProviderModelCatalog).toBe("function");
+    expect(typeof fakes.scriptedProviderCatalog).toBe("function");
+  });
 });
