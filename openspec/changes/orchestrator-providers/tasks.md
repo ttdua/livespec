@@ -27,10 +27,10 @@ Blocked by: 1, 2
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 `OrchestratorModelUsage` and `BuiltinCatalog` ports with static fakes; `ModelPoolsDeps` gains `credentials`, `catalog`, `usage`, `builtin`
-- [ ] 4.2 Provider commands in `packages/model-pools/src/server/pools/orchestrator-providers.ts`: `registerProvider`, `editProvider`, `removeProvider` (deletes the key after the row), `setProviderKey`, `clearProviderKey`, `discoverProviderModels`, `listProviders` (key state, pool models), `findProvider`, `builtinProviderChoices`; spans with `provider.id` and `error.code`; `pools.changed` per "Pool change events"
-- [ ] 4.3 Rework `orchestrator-pool.ts`: add checks the registry (`unknown-provider`, `unknown-model`), remove returns `Async<void, "model-in-use">` through the usage port
-- [ ] 4.4 Service tests for every scenario of "Orchestrator provider registry", "Providers in use", "Provider keys", "Keys stay secret" (recording logger and tracer), "Model discovery" failures through the service, and the modified "Orchestrator pool", "Traced pool commands" and "Pool change events" scenarios
+- [x] 4.1 `OrchestratorModelUsage` and `BuiltinCatalog` ports with static fakes; `ModelPoolsDeps` gains `credentials`, `catalog`, `usage`, `builtin`
+- [x] 4.2 Provider commands in `packages/model-pools/src/server/pools/orchestrator-providers.ts`: `registerProvider`, `editProvider`, `removeProvider` (deletes the key after the row), `setProviderKey`, `clearProviderKey`, `discoverProviderModels`, `listProviders` (key state, pool models), `findProvider`, `builtinProviderChoices`; spans with `provider.id` and `error.code`; `pools.changed` per "Pool change events"
+- [x] 4.3 Rework `orchestrator-pool.ts`: add checks the registry (`unknown-provider`, `unknown-model`), remove returns `Async<void, "model-in-use">` through the usage port
+- [x] 4.4 Service tests for every scenario of "Orchestrator provider registry", "Providers in use", "Provider keys", "Keys stay secret" (recording logger and tracer), "Model discovery" failures through the service, and the modified "Orchestrator pool", "Traced pool commands" and "Pool change events" scenarios
 
 ## 5. Orchestrator model source over pi-ai
 
