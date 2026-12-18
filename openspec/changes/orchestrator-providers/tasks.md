@@ -5,7 +5,7 @@ Blocked by: none
 - [x] 1.1 Domain values in `packages/model-pools/src/domain/orchestrator-providers.ts`: `ProviderId`, `ProviderWire`, `ProviderAuthMode`, `KeyHeader`, `ProviderModel`, `OrchestratorProvider` (builtin | custom union), `KeyState`, `splitOrchestratorModelId`
 - [x] 1.2 Pure `validateProvider(input, builtinIds)` returning `invalid-provider` with issues per field path (id pattern, builtin/custom id rule, name, base URL, secret header names, empty headers, `x-api-key` outside the Anthropic wire, model ids and limits), with tests for every rule of "Provider validation"
 - [x] 1.3 Pure decisions with tests: `decideAddOrchestratorModel` (`unknown-provider`, `unknown-model`, `model-exists`), `decideRemoveProvider` and `decideEditProvider` (`provider-in-use` with models); export from the package root
-- [x] 1.4 Migration `202612190000_pools_orchestrator_providers` (table `pool_orchestrator_providers (id, data)`) and migration test
+- [x] 1.4 Migration `202612300000_pools_orchestrator_providers` (table `pool_orchestrator_providers (id, data)`) and migration test
 - [x] 1.5 Repository methods `listProviders`, `findProvider`, `insertProvider` (`provider-exists`), `saveProvider`, `removeProvider` in the in-memory and SQLite repositories, with parsing of stored JSON, covered by the shared repository contract suite
 
 ## 2. Credential file store

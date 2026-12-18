@@ -157,6 +157,15 @@ const forgeBeforeScopeReport = {
     Object.entries(forgeMigrations.migrations).filter(([name]) => name < "202612160000"),
   ),
 };
+// Pools as released before the orchestrator providers table.
+const poolsBeforeProviders = {
+  module: poolsMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(poolsMigrations.migrations).filter(
+      ([name]) => name !== "202612300000_pools_orchestrator_providers",
+    ),
+  ),
+};
 const P = idOf("project", "p");
 const processInput = (argv: string[] = []): ProcessInput => ({
   argv,
@@ -729,7 +738,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -754,7 +763,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -777,7 +786,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -847,7 +856,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       releasedDeciders,
       usageMigrations,
       mcpMigrations,
@@ -873,7 +882,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
@@ -899,7 +908,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
@@ -927,7 +936,7 @@ describe("composeApp", () => {
       inputsMigrations,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersMigrations,
       usageMigrations,
       mcpMigrations,
@@ -956,7 +965,7 @@ describe("composeApp", () => {
       inputsMigrations,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersMigrations,
       usageMigrations,
       mcpMigrations,
@@ -987,7 +996,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
@@ -1014,7 +1023,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1106,7 +1115,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -1159,7 +1168,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -1192,7 +1201,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
     ]);
     await store.destroy();
     app = await compose(config());

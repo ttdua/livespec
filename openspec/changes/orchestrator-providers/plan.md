@@ -49,7 +49,7 @@
 | `decideRemoveProvider` | new | `(providerId: string, pool: readonly OrchestratorModel[]) => Result<void, DomainError<"provider-in-use">>` (`details.models: string[]`) | yes |
 | `decideEditProvider` | new | `(next: OrchestratorProvider, pool: readonly OrchestratorModel[]) => Result<void, DomainError<"provider-in-use">>` (custom only: pool models of `next.id` whose id `next.models` no longer declares) | yes |
 | `PoolsRepository` | modified | `+ listProviders(): Promise<readonly OrchestratorProvider[]>; findProvider(id): Promise<OrchestratorProvider \| undefined>; insertProvider(p): Promise<Result<void, DomainError<"provider-exists">>>; saveProvider(p): Promise<void>; removeProvider(id): Promise<boolean>` | no |
-| `pool_orchestrator_providers` table | new | `id text primary key, data text not null` (JSON of the provider without id), migration `202612190000_pools_orchestrator_providers` | no |
+| `pool_orchestrator_providers` table | new | `id text primary key, data text not null` (JSON of the provider without id), migration `202612300000_pools_orchestrator_providers` | no |
 | `orchestrator-credentials.json` | new | `{ "version": 1, "credentials": { [providerId]: { "type": "api_key", "key": string } } }`, mode `0600` | yes (file format) |
 | `fileCredentialStore` | new | `(path: string, fs?: AtomicFs) => CredentialStore` (pi-ai) | yes (`./server`) |
 | `AtomicFs`, `nodeAtomicFs` | modified (exported) | existing shapes in `packages/config/src/file-store.ts` | yes |
@@ -87,7 +87,7 @@
 - [ ] **Step 1:** Failing tests in `validate-provider.test.ts`, one per "Provider validation" scenario plus Review Focus `X-Api-Key` header, empty `key` excluded (that is a command check). Assert issue paths exactly as the spec (`id`, `baseUrl`, `headers.Authorization`, `models.0.contextWindow`, `models.1.id`, `keyHeader`), plus "Anthropic base URL without the version segment is refused", "Trailing slash is dropped" (value stored as `https://gw.example.com/v1`), user info / query refused, header name `bad name` refused. Run `bun test packages/model-pools/src/domain/validate-provider.test.ts` → FAIL.
 - [ ] **Step 2:** Implement `validateProvider` with Valibot-free pure checks (follow `validate-agent.ts` style and `issues.ts` helpers). Id pattern `/^[a-z0-9-]{1,64}$/`; secret header names compared lower-case; header names match the RFC 9110 token pattern; base URL parsed with `URL`, trailing `/` trimmed. → PASS.
 - [ ] **Step 3:** Failing tests in `orchestrator-providers.test.ts`: `splitOrchestratorModelId("commandcode/deepseek/deepseek-v4-pro")` → `{provider:"commandcode", id:"deepseek/deepseek-v4-pro"}`, `"x"` → undefined; `decideAddOrchestratorModel` for `unknown-provider`, `unknown-model` (builtin and custom), `model-exists`; `decideRemoveProvider` → `provider-in-use` with `details.models: ["commandcode/gpt-6-sol"]`; `decideEditProvider` dropping a used model → same. → FAIL, implement, → PASS.
-- [ ] **Step 4:** Migration `202612190000_pools_orchestrator_providers` with a test that the table exists after migrating. Repository contract tests: insert/list/find/save/remove provider, `provider-exists` on duplicate, JSON round trip of a custom provider. Implement in SQLite and in-memory repositories. Run `bun test packages/model-pools` → PASS.
+- [ ] **Step 4:** Migration `202612300000_pools_orchestrator_providers` with a test that the table exists after migrating. Repository contract tests: insert/list/find/save/remove provider, `provider-exists` on duplicate, JSON round trip of a custom provider. Implement in SQLite and in-memory repositories. Run `bun test packages/model-pools` → PASS.
 - [ ] **Step 5:** Commit `feat(model-pools): orchestrator provider domain and registry store`.
 
 ---
@@ -322,3 +322,7 @@
 - Data directory from before the orchestrator providers migration → `tests/web/composition/compose.test.ts`
 - Dev fixture projects use a pool model → `tests/web/dev-fixture/fixture-provider.test.ts`
 - Every other scenario of "Composition root" → existing `tests/web/composition/*` tests (unchanged)
+
+## Contract deviations during apply
+
+- `pool_orchestrator_providers` migration name (internal): `202612190000_pools_orchestrator_providers` → `202612300000_pools_orchestrator_providers`. Reason: migrations of every module run in one global alphabetical order, so a new migration must sort after the latest existing one (`202612290000_reviews_create_tables`); the old name broke the "Data directory from before …" composition tests.

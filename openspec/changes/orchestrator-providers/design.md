@@ -35,7 +35,7 @@ models    = { id, name, contextWindow, maxTokens, reasoning }[]
 - `keyHeader` exists because Anthropic-compatible gateways differ (Anthropic: `x-api-key`; Command Code: `Authorization: Bearer`). On the OpenAI wires it is always `authorization`.
 - Model `contextWindow` and `maxTokens` are required positive integers and `reasoning` a boolean: pi-ai needs them per request and there is no safe default (business-rule rule D1 of `ddd-standards`). Discovery pre-fills what the endpoint reports (`id`, `name`, `contextWindow` from `context_length`); the caller supplies the rest.
 - An orchestrator model id stays `provider/id`; the provider part is the text before the first `/`, so model ids that contain `/` (`deepseek/deepseek-v4-pro`) work.
-- Stored as one row per provider in `pool_orchestrator_providers (id text primary key, data text not null)` with JSON data, migration `202612190000_pools_orchestrator_providers` in set `pools`. No data migration (no release shipped).
+- Stored as one row per provider in `pool_orchestrator_providers (id text primary key, data text not null)` with JSON data, migration `202612300000_pools_orchestrator_providers` in set `pools`. No data migration (no release shipped).
 
 ### D3. Commands and their checks
 `registerProvider`, `editProvider` (everything but id and kind), `removeProvider`, `addOrchestratorModel`, `removeOrchestratorModel`, `setProviderKey`, `clearProviderKey`, `discoverProviderModels`. Domain decisions:

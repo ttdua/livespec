@@ -58,6 +58,7 @@ type Ctx = {
   catalogCalls: number;
   catalogAnswer: Result<readonly DiscoveredModel[], DomainError<"discovery-failed">>;
   usage: Record<string, { id: string; name: string }[]>;
+  repo: InMemoryPoolsRepository;
   make(credentials?: CredentialStore): ModelPools;
 };
 
@@ -98,8 +99,9 @@ function setup(): Ctx {
   };
   ctx.make = (credentials) => {
     ctx.credentials = credentials ?? inMemoryCredentialStore();
+    ctx.repo = new InMemoryPoolsRepository();
     return createModelPools({
-      repo: new InMemoryPoolsRepository(),
+      repo: ctx.repo,
       probe: new ScriptedAgentProbe({}),
       registry: new StaticModelRegistry([
         { provider: "anthropic", id: "claude-opus-5", cost: { input: 3, output: 15 } },
@@ -208,9 +210,11 @@ describe("provider registry", () => {
   });
 
   test("Edit cannot change the kind", async () => {
-    await c.pools.registerProvider(ANTHROPIC);
-    const r = await c.pools.editProvider({ ...CUSTOM, id: "anthropic" });
-    expect(issuePaths(r)).toContain("id");
+    // A custom provider stored before pi-ai gained a built-in of the same id.
+    await c.repo.insertProvider({ ...CUSTOM, id: "openai" } as never);
+    const r = await c.pools.editProvider({ kind: "builtin", id: "openai", name: "OpenAI" });
+    expect(codeOf(r)).toBe("invalid-provider");
+    expect(issuePaths(r)).toContain("kind");
   });
 
   test("Edit keeps the key", async () => {

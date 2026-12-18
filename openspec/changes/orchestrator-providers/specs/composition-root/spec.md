@@ -76,7 +76,7 @@ The web application SHALL build its app container from an `AppConfig`, the user'
 - **THEN** the add is refused with `model-not-in-pool`, and the removal is refused with `model-in-use` naming the project
 
 #### Scenario: Data directory from before the orchestrator providers migration
-- **WHEN** the container is built on a data directory whose database ran every migration except `202612190000_pools_orchestrator_providers`, with orchestrator model `anthropic/claude-opus-5` in the pool
+- **WHEN** the container is built on a data directory whose database ran every migration except `202612300000_pools_orchestrator_providers`, with orchestrator model `anthropic/claude-opus-5` in the pool
 - **THEN** the build succeeds, `pool_orchestrator_providers` exists, and the resolved orchestrator model source answers `unknown-provider` for that model
 
 #### Scenario: Dev fixture projects use a pool model
