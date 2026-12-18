@@ -6,7 +6,7 @@ const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 const SPECS_REMOTE = "/src/lib/features/specs/remote/specs.remote.ts";
 const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
-const DOMAIN = "/src/lib/features/dialogs/domain.ts";
+const HOOK = "/src/lib/features/dialogs/hooks/use-stack-versions.svelte.ts";
 const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
 
 export type SettingsVariant =
@@ -170,11 +170,11 @@ export async function removeFixture(page: Page, id: string): Promise<void> {
 interface EditCall {
   fixture: string;
   items: string;
-  domain: string;
+  hook: string;
   id: string;
 }
 
-/** Bumps the item and reconnects, via `.updates()`, every chunk stream of the page's dialog stack. */
+/** Bumps the item and reconnects, via `.updates()`, every stream the page's dialog stack watches. */
 export async function editFixture(page: Page, id: string): Promise<void> {
   await whenHydrated(page);
   await page.evaluate(
@@ -193,24 +193,16 @@ export async function editFixture(page: Page, id: string): Promise<void> {
         };
       };
 
-      const domain: unknown = await import(call.domain);
       const items: unknown = await import(call.items);
       const fixture: unknown = await import(call.fixture);
-      const chunks = fn(domain, "chunkRefs")(
-        fn(domain, "stackFromUrl")(new URL(location.href)),
-        member(domain, "MAX_WATCHED_DIALOGS"),
-      );
-      if (!Array.isArray(chunks)) throw new Error("chunkRefs did not return an array");
+      const hook: unknown = await import(call.hook);
+      const streams = fn(hook, "currentWatchArgs")();
+      if (!Array.isArray(streams)) throw new Error("currentWatchArgs did not return an array");
       const pending = fn(fixture, "editFixture")(call.id);
       const watchItems = fn(items, "watchItems");
-      await fn(
-        pending,
-        "updates",
-      )(
-        ...chunks.map((chunk: unknown) => watchItems(Array.isArray(chunk) ? chunk.slice() : chunk)),
-      );
+      await fn(pending, "updates")(...streams.map((args: unknown) => watchItems(args)));
     },
-    { fixture: REMOTE, items: ITEM, domain: DOMAIN, id },
+    { fixture: REMOTE, items: ITEM, hook: HOOK, id },
   );
 }
 

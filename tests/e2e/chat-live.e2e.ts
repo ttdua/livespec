@@ -255,3 +255,11 @@ test("Event during a send is refreshed", async ({ page }) => {
   expect(requests.names().filter((n) => n === "getMessages")).toHaveLength(1);
   expect(requests.names().filter((n) => n === "sendMessage")).toHaveLength(1);
 });
+
+test("Chat loads over a stack of three dialogs", async ({ page }) => {
+  const { projectId } = await seedChat(page, {
+    messages: [{ author: "orchestrator", text: "over the stack" }],
+  });
+  await page.goto(`/?d=fixture:cs1&d=fixture:cs2&d=fixture:cs3&d=chat:${projectId}`);
+  await expect(message(page, "over the stack")).toBeVisible();
+});

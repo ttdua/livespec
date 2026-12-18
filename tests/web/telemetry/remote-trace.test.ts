@@ -180,8 +180,16 @@ test("remote calls and live streams reach the ingest under their function names"
   }
 });
 
-/** `[{ kind: "unknown", id: "a" }]` as devalue; the binary registers no dialog kind. */
-const UNKNOWN_REF = { kind: 2, id: 3 };
+/** The `watchItems` argument for `[{ kind: "unknown", id: "a" }]`; the binary registers no dialog kind. */
+const WATCH_ARGS = [
+  { slot: 1, gen: 2, refs: 3 },
+  "t/0",
+  1,
+  [4],
+  { kind: 5, id: 6 },
+  "unknown",
+  "a",
+];
 const ITEM = "src/lib/features/dialogs/remote/item.remote.ts";
 
 /** The `remote:<file>/<name>` span of the request transaction for `url`, wherever it was sent. */
@@ -202,7 +210,7 @@ test("dialog calls getItem and watchItems are traced under their function names"
     // Kit wraps the value; the unknown kind resolves to `null` (devalue slot 1 of the result).
     expect(arrayAt({ v: JSON.parse(body.data) }, "v")[1]).toBeNull();
 
-    const watchUrl = remoteUrl(server.base, ITEM, "watchItems", [[1], UNKNOWN_REF, "unknown", "a"]);
+    const watchUrl = remoteUrl(server.base, ITEM, "watchItems", WATCH_ARGS);
     const client = new AbortController();
     const stream = await fetch(watchUrl, {
       headers: { accept: "text/event-stream" },

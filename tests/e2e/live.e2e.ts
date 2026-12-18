@@ -159,3 +159,13 @@ test("dialog deeper than 32 shows content changed", async ({ page }) => {
   await expect(dialogs(page)).toHaveCount(1);
   await expect(banner(page)).toBeVisible();
 });
+
+test("superseded stack streams are released", async ({ page }) => {
+  await page.goto("/?d=fixture:ss1&d=fixture:ss2&d=fixture:ss3");
+  await expect(dialogs(page)).toHaveCount(3);
+  await expect.poll(() => liveSubscribers(page)).toBe(3);
+  // Closing the top dialog opens a stream for the two left; the one for three must be released.
+  await page.keyboard.press("Escape");
+  await expect(dialogs(page)).toHaveCount(2);
+  await expect.poll(() => liveSubscribers(page)).toBe(2);
+});

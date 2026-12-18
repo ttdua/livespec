@@ -48,3 +48,23 @@ export function openOrReturn(stack: DialogStack, ref: DialogRef): OpenOrReturn {
   if (index === stack.length - 1) return { kind: "none" };
   return { kind: "close-above", index };
 }
+
+/** What one watch stream is asked for: its slot, the stack generation it was opened for, its refs. */
+export interface WatchArgs {
+  readonly slot: string;
+  readonly gen: number;
+  readonly refs: DialogStack;
+}
+
+/**
+ * One `WatchArgs` per chunk of `stack`. The slot (`<tab>/<chunk index>`) names the stream the server
+ * keeps for that chunk; a higher `gen` supersedes the stream of the same slot, which the server then
+ * closes, so streams of an earlier stack do not hold browser connections.
+ */
+export function watchArgs(tab: string, gen: number, stack: DialogStack): WatchArgs[] {
+  return chunkRefs(stack, MAX_WATCHED_DIALOGS).map((refs, index) => ({
+    slot: `${tab}/${index}`,
+    gen,
+    refs,
+  }));
+}

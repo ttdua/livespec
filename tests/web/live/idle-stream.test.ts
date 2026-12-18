@@ -18,8 +18,8 @@ const ATTENTION = "src/lib/features/shell/remote/attention.remote.ts";
 const SPECS = "src/lib/features/specs/remote/specs.remote.ts";
 const ITEM = "src/lib/features/dialogs/remote/item.remote.ts";
 const CHAT = "src/lib/features/chat/remote/chat.remote.ts";
-/** devalue for `[{ kind: "unknown", id: "a" }]`. */
-const REFS = [[1], { kind: 2, id: 3 }, "unknown", "a"];
+/** devalue for `{ slot: "t/0", gen: 1, refs: [{ kind: "unknown", id: "a" }] }`. */
+const REFS = [{ slot: 1, gen: 2, refs: 3 }, "t/0", 1, [4], { kind: 5, id: 6 }, "unknown", "a"];
 
 /** Reads a live stream in the background, counting SSE frames (split on a blank line). */
 function watch(response: Response) {

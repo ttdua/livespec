@@ -5,6 +5,7 @@ import {
   openDialog,
   openOrReturn,
   chunkRefs,
+  watchArgs,
   type DialogStack,
 } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
@@ -75,5 +76,18 @@ describe("openOrReturn", () => {
       kind: "close-above",
       index: 2,
     });
+  });
+});
+
+describe("watchArgs", () => {
+  test("one slot per chunk, numbered under the tab, with the generation", () => {
+    const refs = Array.from({ length: 33 }, (_, k) => ({ kind: "fixture", id: `r${k}` }));
+    expect(watchArgs("t1", 4, refs).map(({ slot, gen, refs: r }) => [slot, gen, r.length])).toEqual(
+      [
+        ["t1/0", 4, 32],
+        ["t1/1", 4, 1],
+      ],
+    );
+    expect(watchArgs("t1", 5, [])).toEqual([]);
   });
 });
