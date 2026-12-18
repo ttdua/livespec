@@ -100,6 +100,7 @@ export function routeEvent(event: DomainEvent): EventRoute {
     case "unit.attempt-finished":
     case "decider.decided":
     case "specs.exported":
+    case "scouts.changed":
     case "input.queued":
     case "input.state-changed":
     case "message.routed":
