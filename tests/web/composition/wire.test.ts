@@ -69,7 +69,6 @@ import {
   AppSettingsToken,
   AttentionSourceToken,
   EffectDispatcherToken,
-  EventBusToken,
   McpOriginToken,
   ShapingsToken,
   ClockToken,
