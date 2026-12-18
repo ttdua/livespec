@@ -117,6 +117,12 @@ The repository has no Svelte component test harness (no `@testing-library`, DOM 
 
 `seedChat({ projectId, messages, routing, forgeItems, changes?, requests?, shapings?, forge?: "unavailable" })` in the dev fixture stores messages through the orchestrator service (author `user` or `orchestrator`, widgets, threads), records routing and redirects through the routing log (tolerating `already-routed` when the application routed a thread reply itself), creates changes, requests and Shapings through their services, and places issues and PRs with fixed numbers in the forge fixture's `InMemoryForge` (`seedItem`); for `forge: "unavailable"` it leaves the project's connection unset, so the production project forge answers `unavailable`. It returns ids. Call counters come from `decorateChatService` and `decorateReferenceSearch` seams in the composition root. `seedSpecs` writes requirement texts holding a requirement chip, a change chip and an issue chip for the reference-chip journeys. Forge-link journeys assert the link target and `rel`, not the forge page. Journeys live in `tests/journeys/chat-*.journey.ts`, one per user scenario of the `ui-chat` delta spec and the user scenarios added to `ui-shell-dialogs` and `ui-specs-view`.
 
+### D15. Apply-time decisions
+
+- **Superseding dialog stack streams on the server.** SvelteKit 3.5.0 has no client API to close a `query.live` stream, so a stream the stack no longer needs used to stay open until garbage collection. A chat over a deep stack then ran out of the browser's six HTTP/1.1 connections. `watchItems` now takes `{ slot, gen, refs }`, where `slot` is `<tab id>/<chunk>`. A newer claim on a slot aborts the stream it replaces, and a claim with empty `refs` releases the slot. The client keeps the generation and the slots per hook instance and claims nothing during SSR.
+- **Shared status-line helpers.** The status-line and status-text helpers that the board and the chat both use moved from `features/board/domain` to `lib/shared/domain`, so the chat no longer imports another feature's domain.
+- **Forge picker failures.** `searchForge` reports `not-connected` when the project has no usable connection and `unavailable` when the forge read fails, so the picker can say which one happened.
+
 ## Risks / Trade-offs
 
 - [The orchestrator runtime uses the unavailable model source until #194] → In development the conversation never answers; routing comes from `seedChat` and the fallback. Journeys seed every orchestrator message, so they do not depend on a model.
