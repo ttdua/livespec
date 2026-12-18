@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, ok, type ProjectId } from "@livespec/contracts";
+import type { DocItem } from "@livespec/durable-docs";
 import { extractChips } from "@livespec/references";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "@livespec/orchestrator/testing";
 import {
@@ -41,6 +42,7 @@ async function setup() {
   const connected: string[] = [];
   const projectConnections: string[] = [];
   const requestsOpened: unknown[] = [];
+  const docs: DocItem[] = [];
   const gates = createFixtureGates(async () => c.gates);
   const signals = createFixtureSignals(async () => c.bus, c.deps.ids);
   const ports: ChatSeedPorts = {
@@ -59,6 +61,7 @@ async function setup() {
       seedItem: (_ref, _repo, item) => forge.seedItem(repoRef, item),
     },
     steps: { changes: c.service, shapings: sh.service, gates, signals },
+    docs: { living: async () => docs },
     requests: {
       open: async (raw) => {
         requestsOpened.push(raw);
@@ -77,7 +80,7 @@ async function setup() {
     },
     routing: o.routing,
   };
-  return { ports, forge, connected, projectConnections, requestsOpened };
+  return { ports, forge, connected, projectConnections, requestsOpened, docs };
 }
 
 const SEED: ChatSeedInput = {
@@ -156,6 +159,35 @@ describe("seedChatOn", () => {
     expect(last?.widgets.map((w) => [w.kind, w.id])).toEqual([
       ["change", seeded.ids["build-change"] ?? ""],
     ]);
+  });
+
+  test("a requirement placeholder becomes a chip of the living requirement", async () => {
+    const { ports, docs } = await setup();
+    docs.push({
+      kind: "requirement",
+      id: idOf("doc", "d-1"),
+      version: 3,
+      content: { name: "Per-IP cap" },
+    } as unknown as DocItem);
+    const seeded = await seedChatOn(ports, {
+      messages: [{ author: "orchestrator", text: "see {requirement:Per-IP cap}" }],
+    });
+    const [entry] = await listed(seeded.projectId);
+    expect(extractChips(entry?.message.text ?? "").map((c) => [c.label, c.reference])).toEqual([
+      ["Per-IP cap", { kind: "requirement", id: "d-1", version: 3 }],
+    ]);
+  });
+
+  test("advanceTo moves a change on after the messages are posted", async () => {
+    const { ports } = await setup();
+    await seedChatOn(ports, {
+      changes: [{ name: "late", phase: "define", advanceTo: "build" }],
+      messages: [{ author: "orchestrator", text: "Started.", widgets: ["{change:late}"] }],
+    });
+    const rows = await ch!.service.listChanges(P1);
+    expect(rows.find((r) => r.name === "late")?.state).toMatchObject({
+      phase: { phaseId: "build" },
+    });
   });
 
   test("states the changes, request and Shaping", async () => {

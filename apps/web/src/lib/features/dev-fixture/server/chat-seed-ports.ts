@@ -3,6 +3,7 @@ import type { Resolver } from "@livespec/di";
 import {
   ChangesToken,
   ConnectionsViewToken,
+  DurableDocsToken,
   OrchestratorToken,
   ProjectsToken,
   RequestsToken,
@@ -73,6 +74,7 @@ export function chatSeedPorts(
       gates: handles.gates,
       signals: handles.signals,
     },
+    docs: scope.resolve(DurableDocsToken),
     requests: scope.resolve(RequestsToken),
     orchestrator: scope.resolve(OrchestratorToken),
     routing: scope.resolve(RoutingLogToken),

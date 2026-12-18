@@ -25,7 +25,7 @@ const route = object({ decision, change: optional(slug) });
 
 const message = object({
   author: picklist(["user", "orchestrator"]),
-  /** May hold `{change:<name>}` and `{request:<ask>}`, which become chips. */
+  /** May hold `{change:<name>}`, `{request:<ask>}` and `{requirement:<name>}`, which become chips. */
   text: pipe(string(), minLength(1), maxLength(2000)),
   widgets: optional(pipe(array(pipe(string(), maxLength(200))), maxLength(10))),
   /** `change:<name>` or `shaping:<title>` of a seeded one. */
@@ -45,6 +45,8 @@ export const seedChatSchema = object({
           name: slug,
           start: optional(boolean()),
           phase: optional(slug),
+          /** Phase the change moves to after the messages are posted (a widget then shows it as newer). */
+          advanceTo: optional(slug),
           abandon: optional(boolean()),
           merge: optional(boolean()),
         }),

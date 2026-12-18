@@ -5,6 +5,7 @@ import {
   type ProjectId,
   type RequestId,
 } from "@livespec/contracts";
+import type { DurableDocs } from "@livespec/durable-docs";
 import type { RoutingLog } from "@livespec/inputs";
 import type { OrchestratorService } from "@livespec/orchestrator";
 import { formatChip, formatReference, type Reference } from "@livespec/references";
@@ -58,6 +59,8 @@ export type ChatSeedPorts = {
     ): void;
   };
   steps: StepPorts;
+  /** Living spec documents: `{requirement:<name>}` cites one of the project's requirements. */
+  docs: Pick<DurableDocs, "living">;
   requests: {
     open(raw: unknown): Async<{ id: RequestId; version: number }, RequestErrorCode>;
   };
@@ -121,6 +124,14 @@ async function seedChanges(ctx: Ctx, input: ChatSeedInput): Promise<void> {
   }
 }
 
+/** Moves the changes with `advanceTo` forward once the messages are posted: widgets then read a newer state. */
+async function advanceChanges(ctx: Ctx, input: ChatSeedInput): Promise<void> {
+  for (const spec of input.changes ?? []) {
+    if (spec.advanceTo !== undefined)
+      await moveTo(ctx.step, changeIdOf(ctx, spec.name), spec.advanceTo);
+  }
+}
+
 function changeIdOf(ctx: Ctx, name: string): ChangeId {
   const id = ctx.ids[name];
   if (id === undefined) throw new Error(`seed: no change named ${name}`);
@@ -162,12 +173,18 @@ async function referenceOf(ctx: Ctx, kind: string, name: string): Promise<Refere
     if (id === undefined) throw new Error(`seed: no request asking ${name}`);
     return { kind: "request", id, version: 1 };
   }
+  if (kind === "requirement") {
+    const living = await ctx.ports.docs.living(ctx.step.projectId);
+    const found = living.find((i) => i.kind === "requirement" && i.content.name === name);
+    if (found === undefined) throw new Error(`seed: no requirement named ${name}`);
+    return { kind: "requirement", id: found.id, version: found.version };
+  }
   throw new Error(`seed: unknown placeholder kind ${kind}`);
 }
 
-const PLACEHOLDER = /\{(change|request):([^}]+)\}/g;
+const PLACEHOLDER = /\{(change|request|requirement):([^}]+)\}/g;
 
-/** Replaces `{change:<name>}` and `{request:<ask>}` by chips (or by bare references). */
+/** Replaces `{change:<name>}`, `{request:<ask>}` and `{requirement:<name>}` by chips (or by bare references). */
 async function expand(ctx: Ctx, text: string, as: "chip" | "reference"): Promise<string> {
   let out = "";
   let last = 0;
@@ -277,5 +294,6 @@ export async function seedChatOn(ports: ChatSeedPorts, input: ChatSeedInput): Pr
   await seedRequests(ctx, input);
   await seedShapings(ctx, input);
   await seedMessages(ctx, input);
+  await advanceChanges(ctx, input);
   return { projectId, ids: ctx.ids };
 }

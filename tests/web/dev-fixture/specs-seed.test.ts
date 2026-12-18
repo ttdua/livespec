@@ -193,3 +193,15 @@ describe("seedSpecs chips", () => {
     ]);
   });
 });
+
+describe("seedSpecs requirements", () => {
+  test("adds the named requirements once, next to the seeded ones", async () => {
+    const s = setup();
+    await seedSpecs(s.deps, P, ["Retry-After"]);
+    await seedSpecs(s.deps, P, ["Retry-After"]);
+    const names = (await s.docs.living(P)).flatMap((i) =>
+      i.kind === "requirement" ? [i.content.name] : [],
+    );
+    expect(names.toSorted()).toEqual(["Burst", "Per-IP cap", "Retry-After"]);
+  });
+});
