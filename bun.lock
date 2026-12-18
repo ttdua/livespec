@@ -28,6 +28,7 @@
         "@livespec/repo-git": "workspace:*",
         "@livespec/requests": "workspace:*",
         "@livespec/reviews": "workspace:*",
+        "@livespec/scouts": "workspace:*",
         "@livespec/session-pool": "workspace:*",
         "@livespec/shapings": "workspace:*",
         "@livespec/skills": "workspace:*",
@@ -310,6 +311,17 @@
     "packages/sample": {
       "name": "@livespec/sample",
     },
+    "packages/scouts": {
+      "name": "@livespec/scouts",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/prompts": "workspace:*",
+        "@livespec/references": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
+      },
+    },
     "packages/session-pool": {
       "name": "@livespec/session-pool",
       "dependencies": {
@@ -543,6 +555,8 @@
     "@livespec/reviews": ["@livespec/reviews@workspace:packages/reviews"],
 
     "@livespec/sample": ["@livespec/sample@workspace:packages/sample"],
+
+    "@livespec/scouts": ["@livespec/scouts@workspace:packages/scouts"],
 
     "@livespec/session-pool": ["@livespec/session-pool@workspace:packages/session-pool"],
 
