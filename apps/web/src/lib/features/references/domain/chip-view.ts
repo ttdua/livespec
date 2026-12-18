@@ -43,10 +43,11 @@ export type ForgeChipView = {
   href: string | undefined;
 };
 
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
+
 /** The forge item number of a reference id, or `undefined` when the id is not a positive integer. */
 export function forgeNumber(id: string): number | undefined {
-  const n = Number(id);
-  return Number.isInteger(n) && n > 0 ? n : undefined;
+  return POSITIVE_INTEGER.test(id) ? Number(id) : undefined;
 }
 
 /** A stored label `#<n> <title>` shows its title after the number. */

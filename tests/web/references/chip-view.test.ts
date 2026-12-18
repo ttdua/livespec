@@ -100,7 +100,7 @@ describe("forgeNumber", () => {
     expect(forgeNumber("30")).toBe(30);
   });
   test("rejects ids that are not a positive integer", () => {
-    for (const id of ["", "abc", "0", "-3", "1.5", "NaN"]) {
+    for (const id of ["", "abc", "0", "-3", "1.5", "NaN", " 30", "1e3", "030"]) {
       expect(forgeNumber(id)).toBeUndefined();
     }
   });

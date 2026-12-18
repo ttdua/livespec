@@ -271,6 +271,17 @@ describe("searchForge", () => {
     expect(r.ok && r.items.map((i) => i.number)).toEqual([120]);
   });
 
+  test("search qualifiers in the text do not widen the scope", async () => {
+    const { service } = await setup();
+    const r = await service.searchForge(
+      project(),
+      "repo:other/x org:y user:z is:closed in:body Old",
+    );
+    expect(r.ok && r.items.map((i) => i.number)).toEqual([120]);
+    const only = await service.searchForge(project(), "is:closed");
+    expect(only.ok && only.items.map((i) => i.number)).toEqual([12, 30]);
+  });
+
   test("searchForge unavailable", async () => {
     const { service } = await setup({ forge: "down" });
     expect(await service.searchForge(project(), "#")).toEqual({

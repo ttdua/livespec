@@ -1,6 +1,5 @@
 import * as v from "valibot";
-
-const projectIdSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
+import { projectIdSchema } from "#lib/features/shell/domain.ts";
 
 export const resolveRefArgSchema = v.object({
   projectId: projectIdSchema,

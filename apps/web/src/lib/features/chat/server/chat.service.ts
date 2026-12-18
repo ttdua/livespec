@@ -168,6 +168,10 @@ export function relatedView(
 }
 
 const DIGITS = /^\d+$/;
+/** Search qualifiers that would widen the search beyond the project's repository. */
+const SCOPE_QUALIFIER = /(?:^|\s)-?(?:repo|org|user|is|in):\S*/gi;
+const withoutQualifiers = (text: string): string =>
+  text.replace(SCOPE_QUALIFIER, " ").replace(/\s+/g, " ").trim();
 
 export function createChatService(deps: ChatServiceDeps): ChatService {
   const { orchestrator, logger } = deps;
@@ -234,7 +238,7 @@ export function createChatService(deps: ChatServiceDeps): ChatService {
         return { ok: false, reason: "not-connected" };
       }
       const { forge, repo } = found.value;
-      const typed = text.trim();
+      const typed = withoutQualifiers(text);
       const byNumber = typed === "" || DIGITS.test(typed);
       const listed = byNumber
         ? await forge.listOpenItems(repo)
