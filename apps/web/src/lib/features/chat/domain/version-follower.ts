@@ -11,13 +11,13 @@ export interface VersionFollower {
   flush(): VersionChange | undefined;
 }
 
+const same = (a: ChatVersions, b: ChatVersions): boolean =>
+  a.latest === b.latest && a.routing === b.routing && a.items === b.items;
+
 /**
  * Tells which live changes still need a read. The first value only sets where the counters stand;
  * a value skipped while a mutation is covered stays unseen, so `flush` finds it afterwards.
  */
-const same = (a: ChatVersions, b: ChatVersions): boolean =>
-  a.latest === b.latest && a.routing === b.routing && a.items === b.items;
-
 export function createVersionFollower(): VersionFollower {
   let seen: ChatVersions | undefined;
   let latest: ChatVersions | undefined;

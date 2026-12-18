@@ -18,10 +18,10 @@ let tab: string | undefined;
 const tabId = (): string => (tab ??= crypto.randomUUID());
 
 /** The hook the page runs (client only); never set while rendering on the server. */
-let active: StackVersionsState | undefined;
+let activeWatchArgs: (() => readonly WatchArgs[]) | undefined;
 
 /** The streams the page watches now; the dev fixture's e2e helpers ask them to reconnect. */
-export const currentWatchArgs = (): readonly WatchArgs[] => active?.latest ?? [];
+export const currentWatchArgs = (): readonly WatchArgs[] => activeWatchArgs?.() ?? [];
 
 class StackVersionsState implements StackVersions {
   // Per instance: module state would be shared by every request during SSR.
@@ -47,7 +47,7 @@ class StackVersionsState implements StackVersions {
     this.#versions = $derived(
       Object.fromEntries(this.#live.flatMap((live) => Object.entries(live.current ?? {}))),
     );
-    if (browser) active = this;
+    if (browser) activeWatchArgs = () => this.latest;
     // With an empty stack no dialog reads `of`, so nothing would re-evaluate the derived values and
     // the slots of the closed stack would stay open: this effect keeps them current.
     $effect(() => {

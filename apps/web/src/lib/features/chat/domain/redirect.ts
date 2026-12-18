@@ -1,4 +1,5 @@
 import type { ChatEntryView, ChatPageView, RelatedView, RoutingView } from "./views.ts";
+
 /** What a redirect asks for, as the remote command carries it. */
 export type RedirectChoice =
   | { readonly decision: "reply" }

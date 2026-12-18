@@ -48,7 +48,8 @@
           <kind.Related {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} />
         {:else}
           <RelatedPanel {kind} {item} onOpen={dialogs.open} />
-        {/if}      </ScrollArea>
+        {/if}
+      </ScrollArea>
     </div>
   {:else}
     <ScrollArea class="min-h-0 flex-1">
