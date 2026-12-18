@@ -20,8 +20,8 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 `ProviderModelCatalog` port and `httpProviderModelCatalog({ fetch, timeoutMs })` in `packages/model-pools/src/adapters/provider-catalog.ts`: `GET {baseUrl}/models`, key header placement, `anthropic-version` on the Anthropic wire, endpoint filter by wire, `context_length` mapping, failure reasons `http-status`, `network`, `timeout`, `invalid-response`; tests against a local `Bun.serve` endpoint
-- [ ] 3.2 Scripted provider model catalog fake in `packages/model-pools/src/fakes/`
+- [x] 3.1 `ProviderModelCatalog` port and `httpProviderModelCatalog({ fetch, timeoutMs })` in `packages/model-pools/src/adapters/provider-catalog.ts`: `GET {baseUrl}/models`, key header placement, `anthropic-version` on the Anthropic wire, endpoint filter by wire, `context_length` mapping, failure reasons `http-status`, `network`, `timeout`, `invalid-response`; tests against a local `Bun.serve` endpoint
+- [x] 3.2 Scripted provider model catalog fake in `packages/model-pools/src/fakes/`
 
 ## 4. Orchestrator pool service with providers and keys
 
