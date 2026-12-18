@@ -1,6 +1,6 @@
-import { beforeEach, test } from "@e2e-dev/web";
+import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { resetFixture, seedSpecs } from "./support/seed.ts";
+import { resetFixture, seedChat, seedSpecs } from "./support/seed.ts";
 
 let projectId = "";
 
@@ -51,4 +51,21 @@ test("Item dialog content / Requirement text shows chips", async ({ app, agent, 
   const dialog = screen.getByRole("dialog").last();
   await expect(dialog.getByRole("button", /Per-IP cap/)).toBeVisible();
   await expect(dialog).not.toContainText("ref:");
+});
+
+describe("a chat with a forge chip that has no link", () => {
+  beforeEach(async ({ app, browser }) => {
+    const seeded = await seedChat(browser, {
+      messages: [{ author: "orchestrator", text: "see @[Old ticket](ref:issue/legacy@1)" }],
+    });
+    await app.open(`/?d=chat:${seeded.projectId}`);
+  });
+
+  test("Forge chip without a link / Unresolved forge chip label on focus", async ({
+    agent,
+    screen,
+  }) => {
+    await agent.act("Move keyboard focus to the legacy chip in the message");
+    await expect(screen.getByRole("tooltip")).toHaveText("Old ticket");
+  });
 });

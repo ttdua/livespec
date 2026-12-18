@@ -202,3 +202,16 @@ describe("a project without a forge connection", () => {
     await expect(screen.getByText("Forge not connected")).toBeVisible();
   });
 });
+
+describe("a project whose forge cannot be read", () => {
+  beforeEach(async ({ app, browser }) => {
+    const { projectId } = await seedChat(browser, { forge: "read-fails", messages: [] });
+    await app.open(`/?d=chat:${projectId}`);
+  });
+
+  test("Forge picker failures / Forge read fails", async ({ agent, screen }) => {
+    await agent.act("Type {text} in the Message box", { params: { text: "#" } });
+    await expect(screen.getByText("Forge unavailable")).toBeVisible();
+    await expect(screen.getByText("Forge not connected")).toHaveCount(0);
+  });
+});
