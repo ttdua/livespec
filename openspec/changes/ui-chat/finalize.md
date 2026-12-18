@@ -7,7 +7,7 @@
 
 **Change**: `ui-chat`
 **Finalized at**: `2026-12-18 21:05` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `change/ui-chat`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (the feature branch was pushed for the first time; there was no pre-review PR)
-- **PR URL**: `N/A` (updated after the PR prompt)
+- **Final state**: `pr-open` (the feature branch was pushed for the first time; there was no pre-review PR, so the PR was created at finalize)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/248`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)` (updated after the PR prompt)
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/248#issuecomment-7842628537)
 
 ---
 
@@ -52,7 +52,7 @@
 
 ## Next step
 
-1. Wait for the PR code review.
+1. Wait for the code review of PR #248.
 2. After approval, run `/opsx-archive` on `change/ui-chat`, where the archive commits land, and push them to update the PR.
 3. Merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands both the implementation and the archive on `main`.
 4. Then run `wt remove ui-chat` from the main worktree.
