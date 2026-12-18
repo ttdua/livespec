@@ -28,9 +28,13 @@ describe("dialog actions", () => {
     expect(dialogActions().filter((a) => a.id === own.id)).toEqual([own]);
   });
 
-  test("another object under a taken id throws", () => {
+  test("another object under a taken id replaces it (HMR)", () => {
     const own = action("taken-id", false);
+    const replacement = { ...own };
     registerDialogActions([own]);
-    expect(() => registerDialogActions([{ ...own }])).toThrow();
+    expect(() => registerDialogActions([replacement])).not.toThrow();
+    const found = dialogActions().filter((a) => a.id === own.id);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toBe(replacement);
   });
 });

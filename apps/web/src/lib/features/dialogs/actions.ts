@@ -12,13 +12,8 @@ export type DialogAction = {
 const actions = new Map<string, DialogAction>();
 
 export function registerDialogActions(list: readonly DialogAction[]): void {
-  for (const action of list) {
-    const existing = actions.get(action.id);
-    // The same object again is HMR re-evaluating the registration point.
-    if (existing === action) continue;
-    if (existing !== undefined) throw new Error(`dialog action already registered: ${action.id}`);
-    actions.set(action.id, action);
-  }
+  // A re-evaluated registration point (HMR) brings new objects under the same ids: they replace.
+  for (const action of list) actions.set(action.id, action);
 }
 
 export function dialogActions(): readonly DialogAction[] {
