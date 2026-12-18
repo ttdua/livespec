@@ -20,9 +20,16 @@ export type InMemoryShapingAgentPorts = ShapingAgentPorts & {
     progress: string[];
     questions: QuestionInput[];
     scouts: ScoutStart[];
+    /** Surveys opened by a scout start, before its task is enqueued. */
+    surveys: { sessionId: SessionId; dispatcher: SessionId; task: string }[];
+    /** Tasks enqueued as instructions to started scouts. */
+    tasks: { sessionId: SessionId; task: string }[];
+    closedScouts: SessionId[];
     acks: { session: SessionId; line: string }[];
   };
   refuseNext(port: ShapingPortName, error: PortError): void;
+  /** The next scout start fails to open its survey: the scout is closed and no task is enqueued. */
+  failSurvey(code: string): void;
 };
 
 const blank = (s: string) => s.trim() === "";
@@ -65,8 +72,12 @@ export function createInMemoryShapingAgentPorts(): InMemoryShapingAgentPorts {
     progress: [],
     questions: [],
     scouts: [],
+    surveys: [],
+    tasks: [],
+    closedScouts: [],
     acks: [],
   };
+  let surveyFailure: string | undefined;
   const refused = (port: ShapingPortName, rule?: PortError) => {
     const next = refusals.get(port);
     refusals.delete(port);
@@ -76,6 +87,7 @@ export function createInMemoryShapingAgentPorts(): InMemoryShapingAgentPorts {
     calls,
     setState: (id, view) => void states.set(id, view),
     refuseNext: (port, error) => void refusals.set(port, error),
+    failSurvey: (code) => void (surveyFailure = code),
     states: { read: async (id) => states.get(id) },
     writes: {
       findingIssues,
@@ -111,7 +123,16 @@ export function createInMemoryShapingAgentPorts(): InMemoryShapingAgentPorts {
         const e = refused("scout");
         if (e !== undefined) return err(e);
         calls.scouts.push(r);
-        return ok({ sessionId: idOf("session", `scout-${calls.scouts.length}`) });
+        const sessionId = idOf("session", `scout-${calls.scouts.length}`);
+        if (surveyFailure !== undefined) {
+          const code = surveyFailure;
+          surveyFailure = undefined;
+          calls.closedScouts.push(sessionId);
+          return err(domainError(code, "the survey could not be opened"));
+        }
+        calls.surveys.push({ sessionId, dispatcher: r.caller, task: r.task });
+        calls.tasks.push({ sessionId, task: r.task });
+        return ok({ sessionId });
       },
     },
     acknowledgements: {

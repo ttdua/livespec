@@ -1,14 +1,14 @@
-import { domainError, err, isRecord, ok, PRIORITIES } from "@livespec/contracts";
+import { domainError, err, ok, PRIORITIES } from "@livespec/contracts";
 import { parseReference, type Reference } from "@livespec/references";
 import * as v from "valibot";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
 import type {
   FindingInput,
-  PortError,
   PortIssue,
   ShapingAgentPorts,
   ShapingStates,
 } from "../shaping-ports.ts";
+import { failed } from "./port-errors.ts";
 import { checkShapingState } from "./shaping-state.ts";
 
 const ROLES = ["shaping"] as const;
@@ -19,29 +19,6 @@ const line = (min: number, max: number) =>
 const list = <T extends v.GenericSchema>(item: T, min: number, max: number) =>
   v.pipe(v.array(item), v.minLength(min), v.maxLength(max));
 const int = (min: number) => v.pipe(v.number(), v.integer(), v.minValue(min));
-
-// ---------- failure messages (design D3) ----------
-
-const strings = (x: unknown): readonly string[] =>
-  Array.isArray(x) ? x.filter((s): s is string => typeof s === "string") : [];
-
-function issuePairs(x: unknown): readonly string[] {
-  if (!Array.isArray(x)) return [];
-  return x.flatMap((i: unknown) =>
-    isRecord(i) && typeof i.path === "string" && typeof i.message === "string"
-      ? [`${i.path}: ${i.message}`]
-      : [],
-  );
-}
-
-/** `message: path: message; …`, or the missing fields or unresolved references. */
-function issueMessage(error: PortError): string {
-  const d = error.details ?? {};
-  const parts = [...issuePairs(d["issues"]), ...strings(d["missing"]), ...strings(d["references"])];
-  return parts.length === 0 ? error.message : `${error.message}: ${parts.join("; ")}`;
-}
-
-const failed = (error: PortError) => err(domainError(error.code, issueMessage(error)));
 
 /** The tool's state check, refusing with the first reason (design D2). */
 function stateCheck(states: ShapingStates, allowInReview: boolean) {

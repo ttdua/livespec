@@ -35,6 +35,7 @@ const WORKFLOW_PACKAGES = [
   "@livespec/requests",
   "@livespec/inputs",
   "@livespec/session-pool",
+  "@livespec/scouts",
 ];
 const isWorkflowPackage = (spec: string) =>
   WORKFLOW_PACKAGES.some((pkg) => spec === pkg || spec.startsWith(`${pkg}/`));
@@ -137,6 +138,8 @@ describe("mcp guard", () => {
       "@livespec/requests",
       "@livespec/inputs",
       "@livespec/session-pool",
+      "@livespec/scouts",
+      "@livespec/scouts/fakes",
     ]) {
       const files = [
         { path: ENTRY, text: 'export * from "./tools/x.ts";' },

@@ -394,6 +394,23 @@ describe("dispatch_subagent", () => {
     expect(s.ports.calls.scouts).toEqual([
       { caller: S1, projectId: P1, shapingId: SH, task: "list every caller of rateLimit" },
     ]);
+    const sessionId = idOf("session", "scout-1");
+    expect(s.ports.calls.surveys).toEqual([
+      { sessionId, dispatcher: S1, task: "list every caller of rateLimit" },
+    ]);
+    expect(s.ports.calls.tasks).toEqual([{ sessionId, task: "list every caller of rateLimit" }]);
+  });
+
+  test("Survey not opened", async () => {
+    const s = setup();
+    s.ports.failSurvey("store-failed");
+    expect(await s.call("dispatch_subagent", { task: "x" })).toMatchObject({
+      outcome: "failed",
+      code: "store-failed",
+    });
+    expect(s.ports.calls.closedScouts).toEqual([idOf("session", "scout-1")]);
+    expect(s.ports.calls.tasks).toEqual([]);
+    expect(s.ports.calls.surveys).toEqual([]);
   });
 
   test("Caller session missing", async () => {

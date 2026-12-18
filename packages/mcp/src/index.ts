@@ -10,3 +10,5 @@ export * from "./tools/shared-read.ts";
 export * from "./shaping-ports.ts";
 export * from "./tools/shaping-state.ts";
 export * from "./tools/shaping-agent.ts";
+export * from "./scout-ports.ts";
+export * from "./tools/scout.ts";
