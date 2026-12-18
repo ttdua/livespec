@@ -68,3 +68,12 @@ test("errorFromDomain maps status by code, default 500", () => {
     500,
   );
 });
+
+test("model-not-in-pool shows a readable form message", () => {
+  const caught = thrownBy(() =>
+    invalidFromDomain(domainError("model-not-in-pool", "model x/y is not in the pool", {})),
+  );
+  expect(issuesOf(caught).map((i) => i.message)).toEqual([
+    "This model is not in the orchestrator pool.",
+  ]);
+});

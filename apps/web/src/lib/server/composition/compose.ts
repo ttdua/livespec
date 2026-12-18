@@ -47,7 +47,11 @@ import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
-import { projectsMigrations, type ProjectService } from "@livespec/projects";
+import {
+  projectsMigrations,
+  type OrchestratorModelGuard,
+  type ProjectService,
+} from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { BunVerify, fsDependencyLinker, GitCli, verifyMigrations } from "@livespec/repo-git";
 import { usageMigrations, type UsageReports } from "@livespec/usage";
@@ -173,6 +177,8 @@ export async function composeApp(
     environment?: EnvironmentProbe;
     /** Absent → pi's model catalog. */
     modelRegistry?: ModelRegistry;
+    /** Absent → a guard over the orchestrator pool. */
+    orchestratorModelGuard?: OrchestratorModelGuard;
     /** Applied where the project service is bound; absent → unchanged. */
     wrapProjects?: (s: ProjectService) => ProjectService;
     loadSentry?: () => Promise<SentryBunModule>;
@@ -268,6 +274,7 @@ export async function composeApp(
       env: deps.env,
       configSettings: lazyConfigSettings(deps.input, config.dataDir),
       orchestratorDbPath: join(config.dataDir, "orchestrator.db"),
+      orchestratorCredentialsPath: join(config.dataDir, "orchestrator-credentials.json"),
       agentTelemetryEnv: piAcpEnv(settings),
       skills: {
         root: join(config.dataDir, "skills"),
@@ -278,6 +285,9 @@ export async function composeApp(
       },
       ...(deps.forgeFactories === undefined ? {} : { forgeFactories: deps.forgeFactories }),
       ...(deps.modelRegistry === undefined ? {} : { modelRegistry: deps.modelRegistry }),
+      ...(deps.orchestratorModelGuard === undefined
+        ? {}
+        : { orchestratorModelGuard: deps.orchestratorModelGuard }),
       ...(deps.wrapProjects === undefined ? {} : { wrapProjects: deps.wrapProjects }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(deps.holderSources === undefined ? {} : { holderSources: deps.holderSources }),

@@ -22,6 +22,7 @@ async function composeForDev(): Promise<Scope> {
     git,
     environment,
     modelRegistry,
+    orchestratorModelGuard,
     wrapProjects,
     holderSources,
     referenceSources,
@@ -39,6 +40,7 @@ async function composeForDev(): Promise<Scope> {
     ...(git === undefined ? {} : { git }),
     ...(environment === undefined ? {} : { environment }),
     ...(modelRegistry === undefined ? {} : { modelRegistry }),
+    ...(orchestratorModelGuard === undefined ? {} : { orchestratorModelGuard }),
     ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
 }

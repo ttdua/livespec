@@ -111,6 +111,7 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
   const adapters = devFixtureAdapters(env);
   const { dialogItemSources, attention } = adapters;
   const { forge, forgeFactories, git, environment, modelRegistry, wrapProjects } = adapters;
+  const { orchestratorModelGuard } = adapters;
   app = await composeApp(config(), {
     input: { argv: [], env: {}, platform: process.platform, home: "/home/u" },
     home: "/home/u",
@@ -126,6 +127,7 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
     ...(git === undefined ? {} : { git }),
     ...(environment === undefined ? {} : { environment }),
     ...(modelRegistry === undefined ? {} : { modelRegistry }),
+    ...(orchestratorModelGuard === undefined ? {} : { orchestratorModelGuard }),
     ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
   return app;
@@ -197,6 +199,7 @@ describe("fixture modes", () => {
       "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "orchestratorModelGuard",
       "referenceSources",
       "reviewsExitCheck",
       "shapingSignals",
@@ -236,9 +239,9 @@ describe("fixture modes", () => {
       expect(connected.ok).toBe(true);
       phase("add model");
       handles.models.add("anthropic/claude-opus-5");
-      const model = await scope
-        .resolve(ModelPoolsToken)
-        .addOrchestratorModel("anthropic/claude-opus-5");
+      const pools = scope.resolve(ModelPoolsToken);
+      await pools.registerProvider({ kind: "builtin", id: "anthropic", name: "Anthropic" });
+      const model = await pools.addOrchestratorModel("anthropic/claude-opus-5");
       expect(model.ok).toBe(true);
       for (const url of handles.forge.addRepositories(ref, [{ name: "acme/api" }])) {
         handles.git.know(url);

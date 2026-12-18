@@ -43,6 +43,8 @@ function settingsPath(path: string): AddProjectIssue["path"] {
   return SETTINGS_PATHS[path.split(".")[0] ?? ""] ?? "repository";
 }
 
+const NOT_IN_POOL = "This model is not in the orchestrator pool.";
+
 const forgeMessage = (code: ForgeErrorCode) => `The forge refused the request: ${code}`;
 
 /**
@@ -57,7 +59,7 @@ export async function addProject(deps: AddProjectDeps, input: AddProjectInput): 
   if (!connection.ok) return fail("connection", forgeMessage(connection.error.code));
   const models = await deps.pools.listOrchestrator();
   const model = models.find((m) => m.ref.modelId === input.model);
-  if (model === undefined) return fail("model", "This model is not in the orchestrator pool.");
+  if (model === undefined) return fail("model", NOT_IN_POOL);
   const listed = await deps.search.find(input.connection, { owner, name });
   if (!listed.ok) return fail("repository", forgeMessage(listed.error.code));
   if (listed.value === undefined) {
@@ -84,6 +86,7 @@ export async function addProject(deps: AddProjectDeps, input: AddProjectInput): 
         })),
       });
     }
+    if (added.error.code === "model-not-in-pool") return fail("model", NOT_IN_POOL);
     return fail("repository", added.error.message);
   }
   deps.jobs.start(added.value, connection.value);

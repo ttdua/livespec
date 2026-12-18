@@ -26,3 +26,4 @@ export type {
   OrchestratorModelSourceShape,
   ReadyOrchestratorModel,
 } from "../adapters/pi-model-source.ts";
+export type { CredentialStore } from "@earendil-works/pi-ai";

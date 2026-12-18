@@ -2,6 +2,7 @@ import { isRecord, type DomainError } from "@livespec/contracts";
 import { error, invalid } from "@sveltejs/kit";
 
 const SETTINGS_CONFLICT_MESSAGE = "Settings changed since they were loaded. Reload and try again.";
+const MODEL_NOT_IN_POOL_MESSAGE = "This model is not in the orchestrator pool.";
 const DEFAULT_STATUS = 500;
 
 type FieldIssue = { readonly path: string; readonly message: string };
@@ -16,13 +17,19 @@ function fieldIssues(domain: DomainError<string>): FieldIssue[] {
   });
 }
 
+function formMessageOf(domain: DomainError<string>): string {
+  if (domain.code === "settings-conflict") return SETTINGS_CONFLICT_MESSAGE;
+  if (domain.code === "model-not-in-pool") return MODEL_NOT_IN_POOL_MESSAGE;
+  return domain.message;
+}
+
 /** Refuses a form submission with the domain error's issues, keeping each field path (`rates.input` → `["rates","input"]`). */
 export function invalidFromDomain(domain: DomainError<string>): never {
   const issues = fieldIssues(domain);
   if (issues.length > 0) {
     invalid(...issues.map(({ path, message }) => ({ message, path: path.split(".") })));
   }
-  invalid(domain.code === "settings-conflict" ? SETTINGS_CONFLICT_MESSAGE : domain.message);
+  invalid(formMessageOf(domain));
 }
 
 /** Throws an HTTP error for a domain error: the status mapped for its code, else 500. */

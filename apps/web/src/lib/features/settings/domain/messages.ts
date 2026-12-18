@@ -19,6 +19,7 @@ export const SETTINGS_MESSAGES: Readonly<Record<string, string>> = {
   "server-not-found": "This server no longer exists.",
   "project-not-found": "Project not found",
   "pack-not-installed": "This pack is not installed.",
+  "model-not-in-pool": "This model is not in the orchestrator pool.",
   "settings-conflict": "Settings changed since they were loaded. Reload and try again.",
   unavailable: "Spec init is not available yet.",
   "already-open": "A spec-init change is already open.",
