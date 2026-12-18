@@ -62,6 +62,7 @@
 | `shapeRouting` | modified | gains an optional `key?: string` parameter (default `route:<projectId>:<messageId>`) | no |
 | `openOrReturn` (stack domain) | new | `openOrReturn(stack: DialogStack, ref: DialogRef): { kind: "none" } \| { kind: "close-above"; index: number } \| { kind: "open"; stack: DialogStack }`; matches the highest entry equal to `ref` | no |
 | `DialogStackHook.openOrReturn` | new | `openOrReturn(ref: DialogRef): void` | no |
+| `watchItems` remote argument | modified (deviation, internal) | `{ slot: string /* <tabId>/<chunk>, 1–100 chars */; gen: number /* integer ≥ 0 */; refs: DialogRef[] /* ≤ 32; empty = release the slot */ }`; a newer claim on a slot aborts the stream it replaces. Added in Task 10.8: SvelteKit 3.5.0 has no client API to close a `query.live` stream | no |
 | `DialogKind.Related` | new (optional field) | `Related?: Component<MainPanelProps>` | no |
 | `DialogAction` / `registerDialogActions` / `visibleActions` | new | `type DialogAction = { id: string; label: string; needsProject: boolean; run(ctx: { projectId: string; stack: DialogStackHook }): void }`; `registerDialogActions(list: readonly DialogAction[]): void`; `dialogActions(): readonly DialogAction[]`; `visibleActions(list, projectId: string \| undefined): readonly DialogAction[]` (design D10) | no |
 | `referenceOf` | new | `referenceOf(ref: DialogRef): Reference \| undefined` (features/references/domain) | no |
