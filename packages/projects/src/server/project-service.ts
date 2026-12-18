@@ -1,4 +1,12 @@
-import { err, ok, type Async, type ProjectId, type Span, domainError } from "@livespec/contracts";
+import {
+  err,
+  ok,
+  type Async,
+  type ModelRef,
+  type ProjectId,
+  type Span,
+  domainError,
+} from "@livespec/contracts";
 import { transact } from "@livespec/store";
 import { createProject, projectRemoved } from "../domain/project.ts";
 import { changeProjectSettings } from "../domain/project-settings.ts";
@@ -36,6 +44,8 @@ async function addProject(
 ): Async<Project, ProjectErrorCode> {
   const valid = validateNewProject(input);
   if (!valid.ok) return err(valid.error);
+  const refused = await checkModel(deps, valid.value.orchestratorModel);
+  if (refused !== undefined) return err(refused);
   const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
     const repos = reposFor(deps.repos, uow);
     const app = await repos.appSettings.get();
@@ -91,6 +101,27 @@ async function guardPackSwitch(
   return guarded.ok ? undefined : guarded.error;
 }
 
+async function checkModel(deps: ProjectServiceDeps, ref: ModelRef) {
+  if (deps.modelGuard === undefined) return undefined;
+  const guarded = await deps.modelGuard.check(ref);
+  return guarded.ok ? undefined : guarded.error;
+}
+
+/** Like `guardPackSwitch`: skipped for a missing project, a stale version or an unchanged model. */
+async function guardModelSwitch(
+  deps: ProjectServiceDeps,
+  id: ProjectId,
+  expectedVersion: number,
+  target: ModelRef | undefined,
+) {
+  if (deps.modelGuard === undefined || target === undefined) return undefined;
+  const project = await deps.repos(deps.db).projects.findById(id);
+  if (project === undefined || project.settings.version !== expectedVersion) return undefined;
+  const current = project.settings.value.orchestratorModel;
+  if (target.agentId === current.agentId && target.modelId === current.modelId) return undefined;
+  return checkModel(deps, target);
+}
+
 async function changeSettings(
   deps: ProjectServiceDeps,
   id: ProjectId,
@@ -101,6 +132,13 @@ async function changeSettings(
   if (!patch.ok) return err(patch.error);
   const refused = await guardPackSwitch(deps, id, expectedVersion, patch.value.workflowPack);
   if (refused !== undefined) return err(refused);
+  const modelRefused = await guardModelSwitch(
+    deps,
+    id,
+    expectedVersion,
+    patch.value.orchestratorModel,
+  );
+  if (modelRefused !== undefined) return err(modelRefused);
   const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
     const { projects } = reposFor(deps.repos, uow);
     const project = await projects.findById(id);
