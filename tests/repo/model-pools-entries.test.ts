@@ -40,4 +40,10 @@ describe("@livespec/model-pools entries", () => {
     const server = await import("@livespec/model-pools/server");
     expect(typeof server.createModelPools).toBe("function");
   });
+  test("server and fakes entries export the credential stores", async () => {
+    const server = await import("@livespec/model-pools/server");
+    const fakes = await import("@livespec/model-pools/fakes");
+    expect(typeof server.fileCredentialStore).toBe("function");
+    expect(typeof fakes.inMemoryCredentialStore).toBe("function");
+  });
 });

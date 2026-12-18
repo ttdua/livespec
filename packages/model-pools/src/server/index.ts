@@ -15,3 +15,4 @@ export { createModelPools } from "./model-pools.ts";
 export type { ModelPools, ModelPoolsDeps } from "./model-pools.ts";
 export { poolsMigrations, sqlitePoolsRepository } from "../store/index.ts";
 export type { PoolsTables } from "../store/index.ts";
+export { fileCredentialStore } from "../adapters/credential-file.ts";
