@@ -2,7 +2,6 @@ import {
   array,
   boolean,
   integer,
-  literal,
   maxLength,
   maxValue,
   minLength,
@@ -36,8 +35,11 @@ const message = object({
 
 export const seedChatSchema = object({
   repo: optional(slug),
-  /** `unavailable` keeps the project's connection unset-like (`conn-1`): the forge answers `unavailable`. */
-  forge: optional(literal("unavailable")),
+  /**
+   * `unavailable` keeps the project's connection unset-like (`conn-1`): no connection at all.
+   * `read-fails` connects the forge but every item listing and search answers `unavailable`.
+   */
+  forge: optional(picklist(["unavailable", "read-fails"])),
   changes: optional(
     pipe(
       array(
@@ -86,6 +88,7 @@ export const chatRouteSchema = object({
 
 export const chatAnswerRequestSchema = object({ projectId: id, requestId: id });
 export const chatOpenRequestSchema = object({ projectId: id, change: slug });
+export const chatRemoveProjectSchema = object({ projectId: id });
 export const chatMergeChangeSchema = object({ projectId: id, changeId: id });
 
 /** What `seedChat` returns: the project, and the ids by name (`message-<n>` for the messages). */

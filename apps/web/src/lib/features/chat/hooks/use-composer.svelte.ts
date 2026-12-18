@@ -15,6 +15,7 @@ import {
 import {
   forgeItems,
   FORGE_NOT_CONNECTED,
+  FORGE_UNAVAILABLE,
   refItems,
   type PickerItem,
 } from "../domain/picker-items.ts";
@@ -48,7 +49,7 @@ export type PickerView = {
   readonly index: number;
   readonly loading: boolean;
   readonly items: readonly PickerItem[];
-  /** `Forge not connected` for a `#` picker without a usable forge. */
+  /** `Forge not connected` or `Forge unavailable` for a `#` picker without a readable forge. */
   readonly message: string | undefined;
 };
 
@@ -185,7 +186,10 @@ class ComposerState implements ComposerHook {
     }
     const result = found?.query.current;
     if (result === undefined) return { loading: true, items: [], message: undefined };
-    if (!result.ok) return { loading: false, items: [], message: FORGE_NOT_CONNECTED };
+    if (!result.ok) {
+      const message = result.reason === "unavailable" ? FORGE_UNAVAILABLE : FORGE_NOT_CONNECTED;
+      return { loading: false, items: [], message };
+    }
     return { loading: false, items: forgeItems(result.items), message: undefined };
   }
 

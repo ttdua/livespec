@@ -803,7 +803,7 @@ export function wireApp(a: AppAdapters): Scope {
           new Map([
             ...(a.dialogItemSources ?? []),
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
-            ["chat", createChatItemSource(r.resolve(ProjectsToken))],
+            ["chat", createChatItemSource(r.resolve(ProjectsToken), r.resolve(EventBusToken))],
           ]),
       ),
     );

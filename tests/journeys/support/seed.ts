@@ -216,7 +216,7 @@ export type SeededChat = v.InferOutput<typeof seededChatSchema>;
 /** What `seedChat` stores; see the dev fixture for the placeholders `text` may hold. */
 export type ChatSeed = {
   repo?: string;
-  forge?: "unavailable";
+  forge?: "unavailable" | "read-fails";
   changes?: {
     name: string;
     start?: boolean;

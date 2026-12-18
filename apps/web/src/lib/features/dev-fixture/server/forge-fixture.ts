@@ -1,4 +1,11 @@
-import { domainError, err, ok, type ForgeErrorCode, type ForgePort } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  type DomainError,
+  type ForgeErrorCode,
+  type ForgePort,
+} from "@livespec/contracts";
 import { InMemoryForge } from "@livespec/contracts/fakes";
 import { systemClock } from "@livespec/contracts/system";
 import {
@@ -55,6 +62,8 @@ export interface ForgeFixture {
       state: "open" | "closed" | "merged";
     },
   ): void;
+  /** Item listings and searches of the account's forge fail with `unavailable` (the connection stays); `false` clears it. */
+  failItemReads(ref: AccountRef, fail: boolean): void;
   /** The scopes the account's token reports; unset → everything required. */
   setScopes(ref: AccountRef, scopes: readonly string[]): void;
   /** Every scope check of the connection fails with `code`; `undefined` clears it. */
@@ -79,6 +88,7 @@ type State = {
   refByToken: Map<string, AccountRef>;
   scopes: Map<AccountRef, readonly string[]>;
   checkFailures: Map<AccountRef, ForgeErrorCode>;
+  itemReadFailures: Set<AccountRef>;
   forges: Map<AccountRef, InMemoryForge>;
 };
 
@@ -94,6 +104,7 @@ function freshState(): State {
     refByToken: new Map(),
     scopes: new Map(),
     checkFailures: new Map(),
+    itemReadFailures: new Set(),
     forges: new Map(),
   };
 }
@@ -152,18 +163,25 @@ function scopeChecks(get: () => State, counters: FixtureCounters) {
 }
 
 /** The forge whose item listings and searches are counted as `forgeLists`. */
-function countingForge(forge: InMemoryForge, counters: FixtureCounters): ForgePort {
+function countingForge(
+  forge: InMemoryForge,
+  counters: FixtureCounters,
+  readsFail: () => boolean,
+): ForgePort {
+  const readFailure = async (): Promise<
+    ReturnType<typeof err<DomainError<ForgeErrorCode>>> | undefined
+  > => (readsFail() ? err(domainError("unavailable", "fixture forge read failed")) : undefined);
   return {
     listRepositories: () => forge.listRepositories(),
     listOpenIssues: (repo) => forge.listOpenIssues(repo),
     searchIssues: (repo, text) => forge.searchIssues(repo, text),
-    listOpenItems(repo) {
+    async listOpenItems(repo) {
       counters.count("forgeLists");
-      return forge.listOpenItems(repo);
+      return (await readFailure()) ?? forge.listOpenItems(repo);
     },
-    searchItems(repo, text) {
+    async searchItems(repo, text) {
       counters.count("forgeLists");
-      return forge.searchItems(repo, text);
+      return (await readFailure()) ?? forge.searchItems(repo, text);
     },
     getIssue: (repo, n) => forge.getIssue(repo, n),
     createIssue: (repo, issue) => forge.createIssue(repo, issue),
@@ -225,6 +243,7 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
     s.forges.clear();
     s.scopes.clear();
     s.checkFailures.clear();
+    s.itemReadFailures.clear();
     s.gh = new FakeGhCli();
     s.ghAccounts = a.github.map((user) => ({ host: GITHUB_HOST, user }));
     s.gh.setAccounts(s.ghAccounts);
@@ -247,7 +266,9 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
 
   return {
     adapters,
-    factories: factories((ref) => countingForge(forgeOf(ref), counters)),
+    factories: factories((ref) =>
+      countingForge(forgeOf(ref), counters, () => state.itemReadFailures.has(ref)),
+    ),
     seedAccounts,
     addAccount(user) {
       const ref = githubRef(user);
@@ -265,6 +286,10 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
       if (account === undefined) throw new Error(`no seeded account ${ref}`);
       const [owner = "", name = ""] = repo.split("/");
       forgeOf(ref).seedItem({ host: account.host, owner, name }, item);
+    },
+    failItemReads(ref, fail) {
+      if (fail) state.itemReadFailures.add(ref);
+      else state.itemReadFailures.delete(ref);
     },
     setScopes: (ref, scopes) => void state.scopes.set(ref, scopes),
     failCheck(ref, code) {

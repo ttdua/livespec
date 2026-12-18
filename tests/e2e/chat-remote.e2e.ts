@@ -146,3 +146,20 @@ test("Edited text after a failed send", async ({ page }) => {
   await expect(stored(page, "second wording")).toHaveCount(1);
   await expect(stored(page, "first wording")).toHaveCount(0);
 });
+
+test("Messages unavailable", async ({ page }) => {
+  const { projectId } = await seedChat(page, {
+    changes: [{ name: "define-gate", start: true }],
+    requests: [{ change: "define-gate", ask: "Define gate (2)", whyNow: "Blocks the change" }],
+    messages: [{ author: "orchestrator", text: "first message" }],
+  });
+  await page.route(
+    (url) => remoteName(url.href) === "getMessages",
+    (route) => route.abort(),
+  );
+  await openChat(page, projectId);
+  const group = (name: string) => chatDialog(page).getByRole("group", { name });
+  await expect(group("In this conversation")).toContainText("Unavailable");
+  await expect(group("Waiting for you")).toContainText("Define gate (2)");
+  await expect(group("Running now")).toContainText("define-gate");
+});

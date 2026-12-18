@@ -48,7 +48,21 @@ function waitingRow(id: string, changeId: string): RequestRow {
   } as unknown as RequestRow;
 }
 
-async function setup(opts: { forge?: "down" | "up"; waiting?: RequestRow[] } = {}) {
+/** A forge that holds items but whose item reads fail. */
+class ReadFailingForge extends InMemoryForge {
+  constructor(from: InMemoryForge) {
+    super({ marker: "m", clock: new ManualClock(new Date(0)) });
+    Object.assign(this, from);
+  }
+  override async listOpenItems() {
+    return err(domainError("unavailable", "read failed"));
+  }
+  override async searchItems() {
+    return err(domainError("unavailable", "read failed"));
+  }
+}
+
+async function setup(opts: { forge?: "down" | "up" | "failing"; waiting?: RequestRow[] } = {}) {
   orch = await setupOrchestrator();
   ch = await setupChanges();
   sh = await setupShapings();
@@ -105,7 +119,10 @@ async function setup(opts: { forge?: "down" | "up"; waiting?: RequestRow[] } = {
         calls.forgeFor += 1;
         return opts.forge === "down"
           ? err(domainError("unavailable", "down"))
-          : ok({ forge, repo });
+          : ok({
+              forge: opts.forge === "failing" ? new ReadFailingForge(forge) : forge,
+              repo,
+            });
       },
     },
     logger: noopLogger,
@@ -287,6 +304,18 @@ describe("searchForge", () => {
     expect(await service.searchForge(project(), "#")).toEqual({
       ok: false,
       reason: "not-connected",
+    });
+  });
+
+  test("Forge read fails: a connected forge that errors is unavailable, not not-connected", async () => {
+    const { service } = await setup({ forge: "failing" });
+    expect(await service.searchForge(project(), "#")).toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+    expect(await service.searchForge(project(), "rate")).toEqual({
+      ok: false,
+      reason: "unavailable",
     });
   });
 });

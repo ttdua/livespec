@@ -54,6 +54,9 @@
     <Collapsible.Root open role="group" aria-label="In this conversation">
       {@render heading("In this conversation")}
       <Collapsible.Content class="mt-1 flex flex-col gap-2">
+        {#if chat.pages.error !== undefined}
+          <p class="text-sm text-muted-foreground">Unavailable</p>
+        {/if}
         {#each groups as group (group.kind)}
           <div class="flex flex-col items-start gap-1">
             <span class="text-xs text-muted-foreground">{group.kind}</span>
@@ -62,7 +65,9 @@
             {/each}
           </div>
         {:else}
-          <p class="text-sm text-muted-foreground">None</p>
+          {#if chat.pages.error === undefined}
+            <p class="text-sm text-muted-foreground">None</p>
+          {/if}
         {/each}
       </Collapsible.Content>
     </Collapsible.Root>

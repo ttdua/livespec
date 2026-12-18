@@ -15,6 +15,7 @@ import {
   chatMergeChange,
   chatOpenRequest,
   chatPost,
+  chatRemoveProject,
   chatRoute,
   resetFixture,
   seedChat,
@@ -68,6 +69,21 @@ test("New message raises no banner", async ({ page }) => {
   // Negative check over a settle window: the banner must not show up late either.
   const banner = chatDialog(page).getByText("Content changed");
   expect(await settled(() => banner.count(), 4)).toBe(0);
+});
+
+test("Project removed while the chat is open", async ({ page }) => {
+  const { projectId } = await seedChat(page, {
+    messages: [{ author: "orchestrator", text: "first message" }],
+  });
+  await openChat(page, projectId);
+  await expect(message(page, "first message")).toBeVisible();
+  await chatRemoveProject(page, { projectId });
+  await expect(chatDialog(page).getByText("Content changed")).toBeVisible();
+  await chatDialog(page).getByRole("button", { name: "Reload" }).click();
+  const gone = chatDialog(page);
+  await expect(gone.getByText("Not found")).toBeVisible();
+  await expect(gone).toContainText(`chat`);
+  await expect(gone).toContainText(projectId);
 });
 
 test("Widget updates live", async ({ page }) => {

@@ -82,13 +82,15 @@ export function toRepository(host: string, json: GhRepo): ForgeRepository {
   };
 }
 
+/** The fields an issue summary and an item summary share. */
+const summaryBase = (json: GhIssue) =>
+  ({ number: json.number, title: json.title, url: json.html_url }) as const;
+
 export function toIssueSummary(json: GhIssue): ForgeIssueSummary {
   return {
-    number: json.number,
-    title: json.title,
+    ...summaryBase(json),
     state: json.state === "open" ? "open" : "closed",
     labels: json.labels.map((l) => (typeof l === "string" ? l : l.name)),
-    url: json.html_url,
   };
 }
 
@@ -97,11 +99,9 @@ export function toItemSummary(json: GhIssue): ForgeItemSummary {
   const pr = isPullRequestItem(json);
   const merged = pr && mergedAt(json.pull_request) !== null;
   return {
-    number: json.number,
+    ...summaryBase(json),
     kind: pr ? "pull-request" : "issue",
-    title: json.title,
     state: merged ? "merged" : json.state === "open" ? "open" : "closed",
-    url: json.html_url,
   };
 }
 

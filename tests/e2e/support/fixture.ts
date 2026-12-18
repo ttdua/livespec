@@ -54,7 +54,7 @@ type SeedArg =
 /** What `seedChat` stores; mirrors the journeys' `ChatSeed`. */
 export type ChatSeedArg = {
   repo?: string;
-  forge?: "unavailable";
+  forge?: "unavailable" | "read-fails";
   changes?: {
     name: string;
     start?: boolean;
@@ -612,6 +612,10 @@ export async function chatOpenRequest(
   input: { projectId: string; change: string },
 ): Promise<string> {
   return v.parse(v.string(), await seed(page, "chatOpenRequest", input));
+}
+
+export async function chatRemoveProject(page: Page, input: { projectId: string }): Promise<void> {
+  await seed(page, "chatRemoveProject", input);
 }
 
 export async function chatMergeChange(

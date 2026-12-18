@@ -79,13 +79,15 @@ export function toRepository(host: string, json: GtRepo): ForgeRepository {
   };
 }
 
+/** The fields an issue summary and an item summary share. */
+const summaryBase = (json: GtIssue) =>
+  ({ number: json.number, title: json.title, url: json.html_url }) as const;
+
 export function toIssueSummary(json: GtIssue): ForgeIssueSummary {
   return {
-    number: json.number,
-    title: json.title,
+    ...summaryBase(json),
     state: json.state === "open" ? "open" : "closed",
     labels: json.labels.map((l) => l.name),
-    url: json.html_url,
   };
 }
 
@@ -94,11 +96,9 @@ export function toItemSummary(json: GtIssue): ForgeItemSummary {
   const pr = isPullRequestItem(json);
   const merged = pr && mergedFlag(json.pull_request);
   return {
-    number: json.number,
+    ...summaryBase(json),
     kind: pr ? "pull-request" : "issue",
-    title: json.title,
     state: merged ? "merged" : json.state === "open" ? "open" : "closed",
-    url: json.html_url,
   };
 }
 

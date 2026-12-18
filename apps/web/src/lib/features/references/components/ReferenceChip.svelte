@@ -97,10 +97,11 @@
       class={[chipClass, "hover:bg-muted"]}
       aria-expanded={open}
       aria-controls={tipId}
+      aria-describedby={tipId}
       onclick={() => (open = !open)}
     >
       {@render forgeParts(view)}
-      {@render pathTip(label, false)}
+      {@render pathTip(label, true)}
     </button>
   {/if}
 {/snippet}

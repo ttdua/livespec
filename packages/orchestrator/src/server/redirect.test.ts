@@ -87,6 +87,20 @@ describe("redirectMessage refusals", () => {
     expect((await current_(s, id)).decision).toBe("reply");
   });
 
+  test("An invalid Shaping title is refused and stores nothing", async () => {
+    const s = await setup();
+    const id = await post(s, 1);
+    await route(s, id, { decision: "reply" });
+    for (const title of ["", "   ", "x".repeat(121)]) {
+      expect(code(await s.service.redirectMessage(P1, id, newShaping(title)))).toBe(
+        "invalid-routing",
+      );
+    }
+    expect(s.shapings.all()).toHaveLength(0);
+    expect((await current_(s, id)).decision).toBe("reply");
+    expect(await s.queue.list({ projectId: P1 })).toHaveLength(0);
+  });
+
   test("Unknown targets are refused", async () => {
     const s = await setup();
     const id = await post(s, 1);

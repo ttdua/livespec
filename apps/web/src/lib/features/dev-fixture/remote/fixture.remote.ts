@@ -37,6 +37,7 @@ import {
   chatMergeChangeSchema,
   chatOpenRequestSchema,
   chatPostSchema,
+  chatRemoveProjectSchema,
   chatRouteSchema,
   seedChatSchema,
 } from "../schemas/chat-seed.ts";
@@ -374,6 +375,15 @@ export const chatMergeChange = command(chatMergeChangeSchema, async (input) => {
     { ports: ports.steps, projectId: projectIdOf(input.projectId), scenario: "chat" },
     changeId.value,
   );
+});
+
+/** Removes the project, as deleting it in its settings does (publishes `project.removed`). */
+export const chatRemoveProject = command(chatRemoveProjectSchema, async ({ projectId }) => {
+  requireFixtures();
+  const removed = await getRequestEvent()
+    .locals.scope.resolve(ProjectsToken)
+    .remove(projectIdOf(projectId));
+  if (!removed.ok) error(409, removed.error.message);
 });
 
 /**

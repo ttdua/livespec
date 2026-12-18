@@ -65,3 +65,4 @@ export function forgeItems(hits: readonly ForgeHit[]): readonly PickerItem[] {
 }
 
 export const FORGE_NOT_CONNECTED = "Forge not connected";
+export const FORGE_UNAVAILABLE = "Forge unavailable";

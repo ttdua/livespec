@@ -441,10 +441,15 @@ describe("dev fixture chat", () => {
       expect(handles.chat.calls().versions).toBe(after);
 
       // the reset leaves no chat state behind
-      await scope
-        .resolve(StoreToken)
-        .insertInto("orchestrator_own_requests")
-        .values({ request_id: "r" })
+      const store = scope.resolve(StoreToken);
+      await store.insertInto("orchestrator_own_requests").values({ request_id: "r" }).execute();
+      await store
+        .insertInto("orchestrator_pending_scope_decisions")
+        .values({ project_id: seeded.projectId, idempotency_key: "k", change_id: "c1" })
+        .execute();
+      await store
+        .insertInto("orchestrator_undelivered_events")
+        .values({ project_id: seeded.projectId, event_id: "e1", route: "{}" })
         .execute();
       await resetFixtureState(scope, handles);
       const db = scope.resolve(StoreToken);

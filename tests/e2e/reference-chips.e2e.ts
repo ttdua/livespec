@@ -200,12 +200,16 @@ test("Forge unreachable", async ({ page }) => {
   await expect(chip).toHaveAttribute("href", "https://github.com/acme/chat/issues/12");
 });
 
-/** Moves the focus with real Tab presses until it rests on `target`. */
+/**
+ * Reaches `target` with real key presses and no reliance on focus wrap: focus it, step one
+ * element back with Shift+Tab, then step forward with Tab onto it.
+ */
 async function tabTo(page: Page, target: Locator): Promise<void> {
-  await expect(async () => {
-    await page.keyboard.press("Tab");
-    await expect(target).toBeFocused({ timeout: 200 });
-  }).toPass({ timeout: 10_000, intervals: [0] });
+  await target.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(target).not.toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(target).toBeFocused();
 }
 
 test("Chip path tooltip on hover and keyboard focus", async ({ page }) => {
@@ -269,4 +273,22 @@ test("Kind with its own related panel", async ({ page }) => {
   const dialog = chatDialog(page);
   await expect(dialog.getByTestId("fixture-related-panel")).toContainText("Related fixture r1");
   await expect(dialog.getByRole("button", { name: "Work" })).toHaveCount(0);
+});
+
+test("Unresolved forge chip label on focus", async ({ page }) => {
+  const { projectId } = await seedChat(page, {
+    messages: [
+      { author: "orchestrator", text: `see ${chipMarkup("Old ticket", "issue", "legacy")}` },
+    ],
+  });
+  await openChat(page, projectId);
+  const chip = message(page, "see").getByRole("button", { name: /legacy/ });
+  const tip = chip.getByRole("tooltip");
+  await expect(tip).toBeHidden();
+  await chatDialog(page).getByRole("textbox", { name: "Message" }).focus();
+  await tabTo(page, chip);
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveText("Old ticket");
+  await chatDialog(page).getByRole("textbox", { name: "Message" }).focus();
+  await expect(tip).toBeHidden();
 });

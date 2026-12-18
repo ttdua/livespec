@@ -43,6 +43,7 @@ async function setup() {
   const projectConnections: string[] = [];
   const requestsOpened: unknown[] = [];
   const docs: DocItem[] = [];
+  const failed: string[] = [];
   const gates = createFixtureGates(async () => c.gates);
   const signals = createFixtureSignals(async () => c.bus, c.deps.ids);
   const ports: ChatSeedPorts = {
@@ -59,6 +60,7 @@ async function setup() {
         return "github:github.com:chat-fixture";
       },
       seedItem: (_ref, _repo, item) => forge.seedItem(repoRef, item),
+      failItemReads: (ref) => void failed.push(ref),
     },
     steps: { changes: c.service, shapings: sh.service, gates, signals },
     docs: { living: async () => docs },
@@ -80,7 +82,7 @@ async function setup() {
     },
     routing: o.routing,
   };
-  return { ports, forge, connected, projectConnections, requestsOpened, docs };
+  return { ports, forge, connected, projectConnections, requestsOpened, docs, failed };
 }
 
 const SEED: ChatSeedInput = {
@@ -224,5 +226,13 @@ describe("seedChatOn", () => {
     await seedChatOn(ports, { ...SEED, forge: "unavailable" });
     expect(connected).toEqual([]);
     expect(projectConnections).toEqual(["conn-1"]);
+  });
+
+  test("forge read-fails connects and makes item reads fail", async () => {
+    const { ports, connected, projectConnections, failed } = await setup();
+    await seedChatOn(ports, { ...SEED, forge: "read-fails" });
+    expect(connected).toEqual(["chat"]);
+    expect(projectConnections).toEqual(["github:github.com:chat-fixture"]);
+    expect(failed).toEqual(["github:github.com:chat-fixture"]);
   });
 });

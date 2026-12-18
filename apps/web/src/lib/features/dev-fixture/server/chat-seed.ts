@@ -57,6 +57,8 @@ export type ChatSeedPorts = {
         state: "open" | "closed" | "merged";
       },
     ): void;
+    /** Item listings and searches of the connected forge fail with `unavailable`. */
+    failItemReads(ref: string): void;
   };
   steps: StepPorts;
   /** Living spec documents: `{requirement:<name>}` cites one of the project's requirements. */
@@ -290,6 +292,7 @@ export async function seedChatOn(ports: ChatSeedPorts, input: ChatSeedInput): Pr
   const projectId = await ports.projects.ensure(repo, ref ?? UNAVAILABLE_CONNECTION);
   const ctx: Ctx = { ports, step: stepContext(ports, projectId), ids: {} };
   if (ref !== undefined) seedForgeItems(ports, ref, repo, input);
+  if (ref !== undefined && input.forge === "read-fails") ports.forge.failItemReads(ref);
   await seedChanges(ctx, input);
   await seedRequests(ctx, input);
   await seedShapings(ctx, input);

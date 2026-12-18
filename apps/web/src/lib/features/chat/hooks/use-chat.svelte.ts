@@ -69,8 +69,9 @@ class ChatState implements ChatHook {
   }
 
   get ready(): boolean {
+    const pagesSettled = this.pages.ready || this.pages.error !== undefined;
     return (
-      this.pages.ready && (this.#related.current !== undefined || this.#related.error !== undefined)
+      pagesSettled && (this.#related.current !== undefined || this.#related.error !== undefined)
     );
   }
 

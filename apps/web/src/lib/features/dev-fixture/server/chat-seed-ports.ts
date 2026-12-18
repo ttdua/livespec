@@ -67,6 +67,7 @@ export function chatSeedPorts(
     forge: {
       connect: (repo) => connectAccount(scope, handles, repo),
       seedItem: (ref, repo, item) => handles.forge.seedItem(ref, `acme/${repo}`, item),
+      failItemReads: (ref) => handles.forge.failItemReads(ref, true),
     },
     steps: {
       changes: scope.resolve(ChangesToken),
