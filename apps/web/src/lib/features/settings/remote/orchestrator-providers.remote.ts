@@ -1,3 +1,4 @@
+import { error } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query } from "$app/server";
 import { ModelPoolsToken } from "#lib/server/composition/tokens.ts";
 import {
@@ -75,9 +76,10 @@ export const removeOrchestratorPoolModel = form(poolModelRemoveFormSchema, async
   if (!removed.ok) invalidIssues(removed.error);
 });
 
-/** Lists candidate models of a provider; changes nothing. */
+/** Lists candidate models of a provider; changes nothing. A refusal is a 400 with its message. */
 export const discoverOrchestratorModels = command(discoverArgumentSchema, async (providerId) => {
   const found = await discoverModels(pools(), providerId);
-  if (!found.ok) invalidIssues(found.error);
+  // `invalid()` is for forms; a command refusal carries its message as a 400.
+  if (!found.ok) error(400, found.error.map((i) => i.message).join(" "));
   return [...found.value];
 });
