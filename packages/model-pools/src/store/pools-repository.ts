@@ -2,8 +2,15 @@ import { domainError, err, ok, type AgentId, type ModelRef } from "@livespec/con
 import type { Kysely } from "kysely";
 import type { OrchestratorModel, WorkerAgent, WorkerModel } from "../domain/values.ts";
 import type { PoolsRepository } from "../server/ports.ts";
-import { agentToRow, modelToRow, orchestratorToRow, rowToOrchestrator } from "./rows.ts";
-import { parseStoredAgent, parseStoredModel } from "./parse-stored.ts";
+import type { OrchestratorProvider } from "../domain/orchestrator-providers.ts";
+import {
+  agentToRow,
+  modelToRow,
+  orchestratorToRow,
+  providerToRow,
+  rowToOrchestrator,
+} from "./rows.ts";
+import { parseStoredAgent, parseStoredModel, parseStoredProvider } from "./parse-stored.ts";
 
 import type { PoolsTables } from "./schema.ts";
 
@@ -43,6 +50,53 @@ export function sqlitePoolsRepository(db: Kysely<PoolsTables>): PoolsRepository 
       const deleted = await db
         .deleteFrom("pool_orchestrator_models")
         .where("model_id", "=", modelId)
+        .executeTakeFirst();
+      return deleted.numDeletedRows > 0n;
+    },
+
+    async listProviders() {
+      const rows = await db
+        .selectFrom("pool_orchestrator_providers")
+        .selectAll()
+        .orderBy("id")
+        .execute();
+      return rows.map(parseStoredProvider);
+    },
+
+    async findProvider(id: string) {
+      const row = await db
+        .selectFrom("pool_orchestrator_providers")
+        .selectAll()
+        .where("id", "=", id)
+        .executeTakeFirst();
+      return row === undefined ? undefined : parseStoredProvider(row);
+    },
+
+    async insertProvider(p: OrchestratorProvider) {
+      try {
+        await db.insertInto("pool_orchestrator_providers").values(providerToRow(p)).execute();
+      } catch (error) {
+        if (isDuplicateKey(error)) {
+          return err(domainError("provider-exists", `provider ${p.id} already exists`));
+        }
+        throw error;
+      }
+      return ok(undefined);
+    },
+
+    async saveProvider(p: OrchestratorProvider) {
+      const { id, data } = providerToRow(p);
+      await db
+        .updateTable("pool_orchestrator_providers")
+        .set({ data })
+        .where("id", "=", id)
+        .execute();
+    },
+
+    async removeProvider(id: string) {
+      const deleted = await db
+        .deleteFrom("pool_orchestrator_providers")
+        .where("id", "=", id)
         .executeTakeFirst();
       return deleted.numDeletedRows > 0n;
     },

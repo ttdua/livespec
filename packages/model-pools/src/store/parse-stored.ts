@@ -11,7 +11,13 @@ import {
   type WorkerAgent,
   type WorkerModel,
 } from "../domain/values.ts";
-import type { AgentModelsTable, AgentsTable } from "./schema.ts";
+import {
+  KEY_HEADERS,
+  PROVIDER_AUTH_MODES,
+  PROVIDER_WIRES,
+  type OrchestratorProvider,
+} from "../domain/orchestrator-providers.ts";
+import type { AgentModelsTable, AgentsTable, OrchestratorProvidersTable } from "./schema.ts";
 
 const instant = v.pipe(
   v.string(),
@@ -99,4 +105,32 @@ export function parseStoredModel(row: AgentModelsTable): WorkerModel {
   const agentId = storedId("agent", owner, row.agent_id);
   const data = parseStoredJson(modelData, row.data, owner);
   return { ref: { agentId, modelId: row.model_id }, ...data };
+}
+
+const providerData = v.variant("kind", [
+  v.object({ kind: v.literal("builtin"), name: v.string() }),
+  v.object({
+    kind: v.literal("custom"),
+    name: v.string(),
+    wire: v.picklist(PROVIDER_WIRES),
+    baseUrl: v.string(),
+    headers: v.record(v.string(), v.string()),
+    auth: v.picklist(PROVIDER_AUTH_MODES),
+    keyHeader: v.picklist(KEY_HEADERS),
+    models: v.array(
+      v.object({
+        id: v.string(),
+        name: v.string(),
+        contextWindow: positiveInteger,
+        maxTokens: positiveInteger,
+        reasoning: v.boolean(),
+      }),
+    ),
+  }),
+]);
+
+/** Parses a stored provider row; throws `corrupt provider <id>: …` on any defect. */
+export function parseStoredProvider(row: OrchestratorProvidersTable): OrchestratorProvider {
+  const data = parseStoredJson(providerData, row.data, `provider ${row.id}`);
+  return { ...data, id: row.id };
 }

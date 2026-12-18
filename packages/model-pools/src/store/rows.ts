@@ -4,7 +4,13 @@ import {
   type WorkerAgent,
   type WorkerModel,
 } from "../domain/values.ts";
-import type { AgentModelsTable, AgentsTable, OrchestratorModelsTable } from "./schema.ts";
+import type { OrchestratorProvider } from "../domain/orchestrator-providers.ts";
+import type {
+  AgentModelsTable,
+  AgentsTable,
+  OrchestratorModelsTable,
+  OrchestratorProvidersTable,
+} from "./schema.ts";
 
 /** Row codecs: the mapping from domain values to table rows. Reads go through `parse-stored.ts`. */
 export function orchestratorToRow(m: OrchestratorModel): OrchestratorModelsTable {
@@ -34,4 +40,9 @@ export function modelToRow(m: WorkerModel): AgentModelsTable {
     model_id: ref.modelId,
     data: JSON.stringify(data),
   };
+}
+
+export function providerToRow(p: OrchestratorProvider): OrchestratorProvidersTable {
+  const { id, ...data } = p;
+  return { id, data: JSON.stringify(data) };
 }
