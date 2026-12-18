@@ -18,3 +18,5 @@ export type { PoolsTables } from "../store/index.ts";
 export { fileCredentialStore } from "../adapters/credential-file.ts";
 export { httpProviderModelCatalog } from "../adapters/provider-catalog.ts";
 export type { ProviderModelCatalog } from "../adapters/ports.ts";
+export { piBuiltinCatalog } from "../adapters/pi-builtin.ts";
+export type { BuiltinCatalog, OrchestratorModelUsage } from "./ports.ts";

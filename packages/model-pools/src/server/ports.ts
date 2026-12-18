@@ -1,7 +1,6 @@
 import type { AgentId, DomainError, ModelRef, Result } from "@livespec/contracts";
-import type { OrchestratorProvider } from "../domain/orchestrator-providers.ts";
+import type { DiscoveredModel, OrchestratorProvider } from "../domain/orchestrator-providers.ts";
 import type { OrchestratorModel, WorkerAgent, WorkerModel } from "../domain/values.ts";
-
 export interface PoolsRepository {
   listOrchestrator(): Promise<readonly OrchestratorModel[]>;
   insertOrchestrator(m: OrchestratorModel): Promise<Result<void, DomainError<"model-exists">>>;
@@ -20,4 +19,15 @@ export interface PoolsRepository {
   findModel(ref: ModelRef): Promise<WorkerModel | undefined>;
   /** Upserts by ref. */
   saveModels(models: readonly WorkerModel[]): Promise<void>;
+}
+
+/** Reads which projects use an orchestrator model; wired lazily by the composition root. */
+export interface OrchestratorModelUsage {
+  projectsUsing(modelId: string): Promise<readonly { id: string; name: string }[]>;
+}
+
+/** pi-ai's built-in providers and their models; serving a model stays `ModelRegistry.lookup`. */
+export interface BuiltinCatalog {
+  providers(): readonly { id: string; name: string }[];
+  models(providerId: string): readonly DiscoveredModel[];
 }

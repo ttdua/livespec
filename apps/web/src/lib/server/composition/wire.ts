@@ -67,6 +67,8 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import {
   createAcpProbe,
   createModelPools,
+  httpProviderModelCatalog,
+  piBuiltinCatalog,
   piModelRegistry,
   sqlitePoolsRepository,
   type AgentProbe,
@@ -90,6 +92,7 @@ import {
   SpecsExport,
   type DependencyLinker,
 } from "@livespec/repo-git";
+import { inMemoryCredentialStore } from "@livespec/model-pools/fakes";
 import { InMemorySecretSource } from "@livespec/mcp-library/fakes";
 import type { McpProbe, SecretSource } from "@livespec/mcp-library";
 import {
@@ -697,6 +700,11 @@ export function wireApp(a: AppAdapters): Scope {
           tracer: a.tracer,
           bus: r.resolve(EventBusToken),
           ids: r.resolve(IdGeneratorToken),
+          // The credential file and the project usage adapter are wired with the model source.
+          credentials: inMemoryCredentialStore(),
+          catalog: httpProviderModelCatalog(),
+          usage: { projectsUsing: async () => [] },
+          builtin: piBuiltinCatalog(),
         }),
       ),
     )

@@ -432,6 +432,7 @@ describe("composeApp", () => {
   test("Model pools service uses the app store and limits", async () => {
     app = await compose(config());
     const pools = app.resolve(ModelPoolsToken);
+    await pools.registerProvider({ kind: "builtin", id: "anthropic", name: "Anthropic" });
     const added = await pools.addOrchestratorModel("anthropic/claude-opus-5");
     expect(added.ok).toBe(true);
     const agent = await pools.addAgent({
