@@ -103,7 +103,7 @@ export function inMemoryChatStore(): ChatStore {
     },
     async pendingSubmissions(p) {
       return all()
-        .filter(([project]) => p === undefined || project === p)
+        .filter(([project]) => project === p)
         .flatMap(([, list]) => list)
         .filter(isPending)
         .map(pendingOf);
@@ -153,21 +153,6 @@ export function inMemoryChatStore(): ChatStore {
         );
       const { items, next } = pageOf(replies, page);
       return { items: items.map((s) => s.message), ...(next === undefined ? {} : { next }) };
-    },
-    async submittedMessages(p) {
-      return all()
-        .filter(([project]) => project === p)
-        .flatMap(([, list]) => list)
-        .filter(
-          (s) => s.message.author === "user" && s.submitted > 0 && s.submitted >= attemptOf(s),
-        )
-        .map((s) => ({ id: s.message.id, attempt: attemptOf(s) }));
-    },
-    async pendingThreadReplies() {
-      return all()
-        .flatMap(([, list]) => list)
-        .map((s) => s.message)
-        .filter((m) => m.author === "user" && m.thread !== undefined);
     },
     async rememberUndelivered(p, eventId, route) {
       if (!undelivered.some((u) => u.projectId === p && u.eventId === eventId)) {

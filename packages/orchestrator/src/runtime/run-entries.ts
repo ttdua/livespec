@@ -62,15 +62,11 @@ export async function unroutedOf(
 ): Promise<readonly string[]> {
   if (ids.length === 0) return [];
   const records = await deps.routing.list(projectId, ids);
-  const unrouted: string[] = [];
-  for (const [i, id] of ids.entries()) {
+  const routed = ids.flatMap((id, i) => {
     const record = records[i];
-    if (
-      record === undefined ||
-      (await deps.chat.isHandedBack(projectId, id, routingAttempt(record)))
-    ) {
-      unrouted.push(id);
-    }
-  }
-  return unrouted;
+    return record === undefined ? [] : [{ id, attempt: routingAttempt(record) }];
+  });
+  const handedBack = await deps.chat.handedBackAmong(projectId, routed);
+  const routedIds = new Set(routed.map((r) => r.id));
+  return ids.filter((id) => !routedIds.has(id) || handedBack.has(id));
 }

@@ -2,6 +2,7 @@ import { domainError, err, ok, type Async, type ProjectId } from "@livespec/cont
 import type { RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import type { OrchestratorDeps } from "./deps.ts";
+import { markRecordRouted, markRoutedFromLog } from "./routed-marker.ts";
 
 type Code = "message-not-found" | "invalid-routing" | "routing-not-found" | "store-failed";
 
@@ -29,14 +30,20 @@ export async function routeFallback(
       reason,
       evidence: [message.text],
     });
-    if (recorded.ok) return recorded;
+    if (recorded.ok) {
+      await markRecordRouted(deps, recorded.value);
+      return recorded;
+    }
     if (recorded.error.code === "invalid-routing") {
       return err(domainError("invalid-routing", recorded.error.message));
     }
     // Routed between the read and the write: treat it as routed.
+    await markRoutedFromLog(deps, projectId, [messageId]);
     return deps.routing.get(projectId, messageId);
   }
   const attempt = routingAttempt(found.value);
   if (!(await deps.chat.isHandedBack(projectId, messageId, attempt))) return ok(found.value);
-  return deps.routing.redirect(projectId, messageId, { decision: "reply" });
+  const redirected = await deps.routing.redirect(projectId, messageId, { decision: "reply" });
+  if (redirected.ok) await markRecordRouted(deps, redirected.value);
+  return redirected;
 }

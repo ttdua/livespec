@@ -1,6 +1,8 @@
 import type { ChatMessage, ChatThread } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import { forward } from "./forward.ts";
+import { markRecordRouted, markRoutedFromLog } from "./routed-marker.ts";
+import { SWEEP_PAGE, forEachPage } from "./sweep.ts";
 import { submitToConversation } from "./submit.ts";
 
 const REASON = "reply in thread";
@@ -18,7 +20,13 @@ async function recorded(
     reason: REASON,
     evidence: [message.text],
   });
-  return stored.ok || stored.error.code === "already-routed";
+  if (stored.ok) {
+    await markRecordRouted(deps, stored.value);
+    return true;
+  }
+  if (stored.error.code !== "already-routed") return false;
+  await markRoutedFromLog(deps, message.projectId, [message.id]);
+  return true;
 }
 
 async function routeChangeThread(
@@ -32,7 +40,8 @@ async function routeChangeThread(
     mode: "record",
   });
   if (!forwarded.ok) {
-    // A replay of a not-started append is refused with `already-routed`: the first run won.
+    // A replay of a not-started append is refused with `already-routed`: the first run won, and
+    // `forward` already marked the message from the log.
     return forwarded.error.code === "already-routed";
   }
   if (forwarded.value.record !== undefined) return true;
@@ -86,19 +95,30 @@ export async function dispatchUserMessage(
  * top-level messages.
  */
 export async function resumePending(deps: OrchestratorDeps): Promise<void> {
-  const replies = await deps.chat.pendingThreadReplies();
-  const byProject = Map.groupBy(replies, (m) => m.projectId);
-  for (const [projectId, messages] of byProject) {
-    const records = await deps.routing.list(
-      projectId,
-      messages.map((m) => m.id),
-    );
-    for (const [i, message] of messages.entries()) {
-      if (records[i] === undefined) await dispatchUserMessage(deps, message);
-    }
-  }
+  await forEachPage(
+    (after) =>
+      deps.chat.pendingThreadRepliesPage({ ...(after ? { after } : {}), limit: SWEEP_PAGE }),
+    async (replies) => {
+      for (const [projectId, messages] of Map.groupBy(replies, (m) => m.projectId)) {
+        // The log is the truth: a reply it already holds only needs its marker repaired.
+        const routed = await markRoutedFromLog(
+          deps,
+          projectId,
+          messages.map((m) => m.id),
+        );
+        for (const message of messages) {
+          if (!routed.has(message.id)) await dispatchUserMessage(deps, message);
+        }
+      }
+    },
+  );
   // Top-level messages and handed-back ones (thread replies too), with their hand-back reason.
-  for (const { message, attempt, note } of await deps.chat.pendingSubmissions()) {
-    await submitToConversation(deps, message, attempt, note);
-  }
+  await forEachPage(
+    (after) => deps.chat.pendingSubmissionsPage({ ...(after ? { after } : {}), limit: SWEEP_PAGE }),
+    async (pending) => {
+      for (const { message, attempt, note } of pending) {
+        await submitToConversation(deps, message, attempt, note);
+      }
+    },
+  );
 }
