@@ -979,17 +979,50 @@ export const briefs: Record<string, Brief> = {
       ["A", "References and search"],
     ],
   },
-  "ui-review-shaping-define": {
-    goal: "The common request frame, the Shaping review and the Define gate dialogs.",
+  "ui-request-frame": {
+    goal: "The common request frame, the `request` dialog kind and the Question dialog.",
     scope: [
-      "Request frame: ask, why now, evidence list opening stacked dialogs, labelled briefing, discussion, options with consequences, notes, submit.",
-      "Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.",
-      "Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.",
-      "Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; the Define gate delta is one query per change, never one per requirement; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands; inline comments are `command`s with `withOverride`.",
+      "Request frame: header (kind, subject, where it was raised, asked when, blocking), ask, why now, evidence list as reference chips opening stacked dialogs, labelled agent briefing with unsupported claims marked, discussion (never answers), options with consequences, notes, submit; earlier rounds folded at the top.",
+      "Dialog kind `request` (dialog id = the request id) with fixed related groups (Spec, Work, Code, Review, Origin, History) and a seam for one main view per request kind; request chips, the chat's Request widgets and `Waiting for you` rows open it.",
+      'Live staleness: "Content changed" disables the answer until reload; the answer is checked on submit against the version the user saw. A draft answer survives closing the dialog.',
+      "Question dialog: candidate answers with consequences, write my own, answer later (non-blocking).",
+      "Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
+    ],
+    out: [
+      "Shaping review and Define gate views (`ui-review-shaping-define`).",
+      "Plan gate, Stuck, Amendment and Scope decision views (`ui-review-plan-build`).",
+      "New dependency view (`ui-review-new-dependency`).",
+      "Ship gate view (`ui-review-ship`).",
     ],
     accept: [
       "The recommended option is marked and never preselected.",
+      "Only the user's click answers; content changed while open disables the answer until reload.",
+      "A request chip in the chat opens the request dialog.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
+    ],
+    provides:
+      "The `request` dialog kind with a main view seam per request kind, the answer form and the draft wiring; `ui-review-shaping-define`, `ui-review-plan-build`, `ui-review-new-dependency` and `ui-review-ship` add their kind's view on it.",
+    refs: [
+      ["U", "Review screens: shared rules"],
+      ["U", "1. Required context, enforced by the application"],
+      ["U", "2. Common screen structure"],
+      ["U", "6. One dialog layout for every item (decided)"],
+      ["U", "Other review screens"],
+    ],
+  },
+  "ui-review-shaping-define": {
+    goal: "The Shaping review and the Define gate dialogs, on the common request frame.",
+    scope: [
+      "Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.",
+      "Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.",
+      "Both are main views of the `request` dialog kind from `ui-request-frame`; the frame (ask, evidence, briefing, options, answer form, drafts) is not rebuilt here.",
+      "Remote functions (`30-platform.md` §1b): the Define gate delta is one query per change, never one per requirement; inline comments are `command`s with `withOverride`; answers go through the frame's answer form.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
+    ],
+    accept: [
       "Inline comments survive a revision of the delta.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
     ],
     refs: [
       ["U", "Review screen: Define gate"],
@@ -998,17 +1031,47 @@ export const briefs: Record<string, Brief> = {
     ],
   },
   "ui-review-plan-build": {
-    goal: "The Plan gate and the build-time request dialogs.",
+    goal: "The Plan gate, the build-time request dialogs and the unit dialog.",
     scope: [
       "Plan gate: units table, dependency graph, coverage matrix with gaps, red-on-base output, editable difficulty, tags and build mode with who proposed them.",
-      "Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).",
-      "Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers follow the request frame rules (`form.for`, preflight, `invalid`, `.set`, reconnect).",
+      "Stuck (attempts with diffs and output), Amendment (old vs new), Scope decision (options with cost), as main views of the `request` dialog kind from `ui-request-frame`.",
+      "Dialog kind `unit` (dialog id = the unit id): main panel with the unit's contract (files, Verify), state and attempts; related panel with its change and its requests.",
+      "Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers go through the frame's answer form.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
     ],
-    accept: ["Coverage gaps are highlighted.", "Edits on the Plan gate are part of the answer."],
+    out: [
+      "The request frame and the Question dialog (`ui-request-frame`).",
+      "The New dependency dialog (`ui-review-new-dependency`).",
+    ],
+    accept: [
+      "Coverage gaps are highlighted.",
+      "Edits on the Plan gate are part of the answer.",
+      "A unit chip opens the unit dialog.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
+    ],
     refs: [
       ["U", "Review screen: Plan gate"],
       ["U", "3. Per-screen content"],
       ["U", "Other review screens"],
+    ],
+  },
+  "ui-review-new-dependency": {
+    goal: "The New dependency dialog.",
+    scope: [
+      "New dependency: what was discovered, where (unit, file), the other change's state, the dependency graph before and after (a cycle is shown refused), the effect on start and build (`dependencyBlock`); choices add or refuse.",
+      "A main view of the `request` dialog kind from `ui-request-frame`; opened by the main agent's `request_dependency` tool (`mcp-tools-change`).",
+      "Remote functions (`30-platform.md` §1b): both graphs come from one `query` per request; the answer goes through the frame's answer form.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
+    ],
+    accept: [
+      "The dependency graph is shown before and after the proposed dependency.",
+      "Refusing leaves the change's dependencies unchanged.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
+    ],
+    refs: [
+      ["U", "Other review screens"],
+      ["U", "3. Per-screen content"],
+      ["U", "Change dependencies"],
     ],
   },
   "ui-review-ship": {
@@ -1017,10 +1080,13 @@ export const briefs: Record<string, Brief> = {
       "Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.",
       "Merge button gated on CI, warning without CI, confirmation.",
       "Remote functions (`30-platform.md` §1b): `getShipGate(changeId)` is one `query` (review summary, durable docs table, diff by file, spec diff, PR preview); CI state comes from one `query.live` per change reading the stored checks; Merge is a `command` that refreshes the change and reconnects the board in the same request; follow-up issues are created with a `form`.",
+      "The Ship gate is a main view of the `request` dialog kind from `ui-request-frame`; answers go through the frame's answer form.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.",
     ],
     accept: [
       "Merge is disabled while a required check is not green.",
       "Merge asks for confirmation.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
     ],
     refs: [
       ["U", "Review screen: Ship gate and merge"],

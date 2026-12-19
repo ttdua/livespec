@@ -401,9 +401,22 @@
  ],
  [
   "web-ui",
+  "ui-request-frame",
+  "Common request frame, request dialog kind and the Question dialog",
+  [
+   "ui-shell-dialogs",
+   "requests",
+   "ui-chat",
+   "ui-shell-dialogs-remote-ready",
+   "user-journeys"
+  ]
+ ],
+ [
+  "web-ui",
   "ui-review-shaping-define",
   "Shaping review and Define gate dialogs",
   [
+   "ui-request-frame",
    "ui-shell-dialogs",
    "requests",
    "shaping",
@@ -416,8 +429,9 @@
  [
   "web-ui",
   "ui-review-plan-build",
-  "Plan gate, question, stuck, amendment, new dependency, scope decision dialogs",
+  "Plan gate, stuck, amendment, scope decision and unit dialogs",
   [
+   "ui-request-frame",
    "ui-shell-dialogs",
    "requests",
    "units-and-evidence",
@@ -427,9 +441,20 @@
  ],
  [
   "web-ui",
+  "ui-review-new-dependency",
+  "New dependency dialog with the dependency graph before and after",
+  [
+   "ui-request-frame",
+   "mcp-tools-change",
+   "user-journeys"
+  ]
+ ],
+ [
+  "web-ui",
   "ui-review-ship",
   "Ship gate dialog and merge",
   [
+   "ui-request-frame",
    "ui-shell-dialogs",
    "requests",
    "review-findings",

@@ -2797,42 +2797,57 @@ Unblocks: nothing.
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
-## `ui-review-shaping-define` (#53)
+## `ui-request-frame` (#249)
 
-**Change name:** `ui-review-shaping-define` · **Module:** `web-ui` · **Wave:** 9
+**Change name:** `ui-request-frame` · **Module:** `web-ui` · **Wave:** 11
 
 ### Start
 
-Open a worktree for the change (`wt switch -c change/ui-review-shaping-define --no-cd`), start pi in it, then send:
+Open a worktree for the change (`wt switch -c change/ui-request-frame --no-cd`), start pi in it, then send:
 
 ```text
-/opsx-ff ui-review-shaping-define
+/opsx-ff ui-request-frame
 
-Context: change `ui-review-shaping-define` of the livespec workbench, GitHub issue ttdua/livespec#53.
-Goal: The common request frame, the Shaping review and the Define gate dialogs.
+Context: change `ui-request-frame` of the livespec workbench, GitHub issue ttdua/livespec#249.
+Goal: The common request frame, the `request` dialog kind and the Question dialog.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), shaping (#22), durable-docs (#20), durable-docs-remote-ready (#98), ui-shell-dialogs-remote-ready (#109).
-Capability (new spec): ui-review-shaping-define.
+Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), ui-chat (#52), ui-shell-dialogs-remote-ready (#109), user-journeys (#120).
+Capability (new spec): ui-request-frame.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
 
 ### Goal
 
-The common request frame, the Shaping review and the Define gate dialogs.
+The common request frame, the `request` dialog kind and the Question dialog.
 
 ### In scope (approved)
 
-- Request frame: ask, why now, evidence list opening stacked dialogs, labelled briefing, discussion, options with consequences, notes, submit.
-- Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.
-- Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.
-- Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; the Define gate delta is one query per change, never one per requirement; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands; inline comments are `command`s with `withOverride`.
+- Request frame: header (kind, subject, where it was raised, asked when, blocking), ask, why now, evidence list as reference chips opening stacked dialogs, labelled agent briefing with unsupported claims marked, discussion (never answers), options with consequences, notes, submit; earlier rounds folded at the top.
+- Dialog kind `request` (dialog id = the request id) with fixed related groups (Spec, Work, Code, Review, Origin, History) and a seam for one main view per request kind; request chips, the chat's Request widgets and `Waiting for you` rows open it.
+- Live staleness: "Content changed" disables the answer until reload; the answer is checked on submit against the version the user saw. A draft answer survives closing the dialog.
+- Question dialog: candidate answers with consequences, write my own, answer later (non-blocking).
+- Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+
+### Out of scope
+
+- Shaping review and Define gate views (`ui-review-shaping-define`).
+- Plan gate, Stuck, Amendment and Scope decision views (`ui-review-plan-build`).
+- New dependency view (`ui-review-new-dependency`).
+- Ship gate view (`ui-review-ship`).
 
 ### Acceptance criteria
 
 - The recommended option is marked and never preselected.
-- Inline comments survive a revision of the delta.
+- Only the user's click answers; content changed while open disables the answer until reload.
+- A request chip in the chat opens the request dialog.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
+
+### Provides to later changes
+
+The `request` dialog kind with a main view seam per request kind, the answer form and the draft wiring; `ui-review-shaping-define`, `ui-review-plan-build`, `ui-review-new-dependency` and `ui-review-ship` add their kind's view on it.
 
 ### Open questions for the brainstorm
 
@@ -2842,10 +2857,79 @@ The common request frame, the Shaping review and the Define gate dialogs.
 
 - `ui-shell-dialogs` #49 (must be merged first)
 - `requests` #23 (must be merged first)
+- `ui-chat` #52 (must be merged first)
+- `ui-shell-dialogs-remote-ready` #109 (must be merged first)
+- `user-journeys` #120 (must be merged first)
+
+Unblocks: `ui-review-shaping-define` #53, `ui-review-plan-build` #54, `ui-review-new-dependency` #250, `ui-review-ship` #55.
+
+### Design references
+
+- [10-user-and-web-ui.md › Review screens: shared rules](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#review-screens-shared-rules)
+- [10-user-and-web-ui.md › 1. Required context, enforced by the application](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#1-required-context-enforced-by-the-application)
+- [10-user-and-web-ui.md › 2. Common screen structure](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#2-common-screen-structure)
+- [10-user-and-web-ui.md › 6. One dialog layout for every item (decided)](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#6-one-dialog-layout-for-every-item-decided)
+- [10-user-and-web-ui.md › Other review screens](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#other-review-screens)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-review-shaping-define` (#53)
+
+**Change name:** `ui-review-shaping-define` · **Module:** `web-ui` · **Wave:** 12
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-review-shaping-define --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-review-shaping-define
+
+Context: change `ui-review-shaping-define` of the livespec workbench, GitHub issue ttdua/livespec#53.
+Goal: The Shaping review and the Define gate dialogs, on the common request frame.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-request-frame (#249), ui-shell-dialogs (#49), requests (#23), shaping (#22), durable-docs (#20), durable-docs-remote-ready (#98), ui-shell-dialogs-remote-ready (#109), user-journeys (#120).
+Capability (new spec): ui-review-shaping-define.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The Shaping review and the Define gate dialogs, on the common request frame.
+
+### In scope (approved)
+
+- Shaping review: editable proposed changes (names, priority, dependencies graph), final names shown.
+- Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.
+- Both are main views of the `request` dialog kind from `ui-request-frame`; the frame (ask, evidence, briefing, options, answer form, drafts) is not rebuilt here.
+- Remote functions (`30-platform.md` §1b): the Define gate delta is one query per change, never one per requirement; inline comments are `command`s with `withOverride`; answers go through the frame's answer form.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+
+### Acceptance criteria
+
+- Inline comments survive a revision of the delta.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-request-frame` #249 (must be merged first)
+- `ui-shell-dialogs` #49 (must be merged first)
+- `requests` #23 (must be merged first)
 - `shaping` #22 (must be merged first)
 - `durable-docs` #20 (must be merged first)
 - `durable-docs-remote-ready` #98 (must be merged first)
 - `ui-shell-dialogs-remote-ready` #109 (must be merged first)
+- `user-journeys` #120 (must be merged first)
 
 Unblocks: nothing.
 
@@ -2857,14 +2941,14 @@ Unblocks: nothing.
 
 ### Conventions
 
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
 - Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
 
 ## `ui-review-plan-build` (#54)
 
-**Change name:** `ui-review-plan-build` · **Module:** `web-ui` · **Wave:** 10
+**Change name:** `ui-review-plan-build` · **Module:** `web-ui` · **Wave:** 12
 
 ### Start
 
@@ -2874,29 +2958,38 @@ Open a worktree for the change (`wt switch -c change/ui-review-plan-build --no-c
 /opsx-ff ui-review-plan-build
 
 Context: change `ui-review-plan-build` of the livespec workbench, GitHub issue ttdua/livespec#54.
-Goal: The Plan gate and the build-time request dialogs.
+Goal: The Plan gate, the build-time request dialogs and the unit dialog.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), units-and-evidence (#24), ui-shell-dialogs-remote-ready (#109).
+Merged dependencies to build on: ui-request-frame (#249), ui-shell-dialogs (#49), requests (#23), units-and-evidence (#24), ui-shell-dialogs-remote-ready (#109), user-journeys (#120).
 Capability (new spec): ui-review-plan-build.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
 
 ### Goal
 
-The Plan gate and the build-time request dialogs.
+The Plan gate, the build-time request dialogs and the unit dialog.
 
 ### In scope (approved)
 
 - Plan gate: units table, dependency graph, coverage matrix with gaps, red-on-base output, editable difficulty, tags and build mode with who proposed them.
-- Question, Stuck (attempts with diffs and output), Amendment (old vs new), New dependency (graph before and after), Scope decision (options with cost).
-- Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers follow the request frame rules (`form.for`, preflight, `invalid`, `.set`, reconnect).
+- Stuck (attempts with diffs and output), Amendment (old vs new), Scope decision (options with cost), as main views of the `request` dialog kind from `ui-request-frame`.
+- Dialog kind `unit` (dialog id = the unit id): main panel with the unit's contract (files, Verify), state and attempts; related panel with its change and its requests.
+- Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers go through the frame's answer form.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+
+### Out of scope
+
+- The request frame and the Question dialog (`ui-request-frame`).
+- The New dependency dialog (`ui-review-new-dependency`).
 
 ### Acceptance criteria
 
 - Coverage gaps are highlighted.
 - Edits on the Plan gate are part of the answer.
+- A unit chip opens the unit dialog.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
 
 ### Open questions for the brainstorm
 
@@ -2904,10 +2997,12 @@ The Plan gate and the build-time request dialogs.
 
 ### Dependencies
 
+- `ui-request-frame` #249 (must be merged first)
 - `ui-shell-dialogs` #49 (must be merged first)
 - `requests` #23 (must be merged first)
 - `units-and-evidence` #24 (must be merged first)
 - `ui-shell-dialogs-remote-ready` #109 (must be merged first)
+- `user-journeys` #120 (must be merged first)
 
 Unblocks: nothing.
 
@@ -2919,7 +3014,70 @@ Unblocks: nothing.
 
 ### Conventions
 
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
+- Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
+- Bun only (`bun`, `bunx`); code, docs and commits in English.
+- Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
+
+## `ui-review-new-dependency` (#250)
+
+**Change name:** `ui-review-new-dependency` · **Module:** `web-ui` · **Wave:** 12
+
+### Start
+
+Open a worktree for the change (`wt switch -c change/ui-review-new-dependency --no-cd`), start pi in it, then send:
+
+```text
+/opsx-ff ui-review-new-dependency
+
+Context: change `ui-review-new-dependency` of the livespec workbench, GitHub issue ttdua/livespec#250.
+Goal: The New dependency dialog.
+Before brainstorming, read the issue and every design section it links. Scope, out of scope,
+approved decisions and acceptance criteria in the issue are settled: do not reopen them;
+brainstorm only the open questions listed there (none listed: confirm the design and move on).
+Merged dependencies to build on: ui-request-frame (#249), mcp-tools-change (#40), user-journeys (#120).
+Capability (new spec): ui-review-new-dependency.
+Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
+```
+
+### Goal
+
+The New dependency dialog.
+
+### In scope (approved)
+
+- New dependency: what was discovered, where (unit, file), the other change's state, the dependency graph before and after (a cycle is shown refused), the effect on start and build (`dependencyBlock`); choices add or refuse.
+- A main view of the `request` dialog kind from `ui-request-frame`; opened by the main agent's `request_dependency` tool (`mcp-tools-change`).
+- Remote functions (`30-platform.md` §1b): both graphs come from one `query` per request; the answer goes through the frame's answer form.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+
+### Acceptance criteria
+
+- The dependency graph is shown before and after the proposed dependency.
+- Refusing leaves the change's dependencies unchanged.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
+
+### Open questions for the brainstorm
+
+- None. The design is settled; confirm it and move on.
+
+### Dependencies
+
+- `ui-request-frame` #249 (must be merged first)
+- `mcp-tools-change` #40 (must be merged first)
+- `user-journeys` #120 (must be merged first)
+
+Unblocks: nothing.
+
+### Design references
+
+- [10-user-and-web-ui.md › Other review screens](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#other-review-screens)
+- [10-user-and-web-ui.md › 3. Per-screen content](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#3-per-screen-content)
+- [10-user-and-web-ui.md › Change dependencies](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/10-user-and-web-ui.md#change-dependencies)
+
+### Conventions
+
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
 - Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
@@ -2940,7 +3098,7 @@ Goal: The Ship gate dialog and the Merge action.
 Before brainstorming, read the issue and every design section it links. Scope, out of scope,
 approved decisions and acceptance criteria in the issue are settled: do not reopen them;
 brainstorm only the open questions listed there (none listed: confirm the design and move on).
-Merged dependencies to build on: ui-shell-dialogs (#49), requests (#23), review-findings (#25), ship-and-merge (#46), ui-shell-dialogs-remote-ready (#109).
+Merged dependencies to build on: ui-request-frame (#249), ui-shell-dialogs (#49), requests (#23), review-findings (#25), ship-and-merge (#46), ui-shell-dialogs-remote-ready (#109), user-journeys (#120).
 Capability (new spec): ui-review-ship.
 Use the ports and in-memory fakes from domain-contracts for anything owned by another change.
 ```
@@ -2954,11 +3112,14 @@ The Ship gate dialog and the Merge action.
 - Review summary (fixed, disputed with the verifier's reason, rebutted, follow-ups), durable docs table, diff by file, spec diff, PR description preview; follow-ups can become issues.
 - Merge button gated on CI, warning without CI, confirmation.
 - Remote functions (`30-platform.md` §1b): `getShipGate(changeId)` is one `query` (review summary, durable docs table, diff by file, spec diff, PR preview); CI state comes from one `query.live` per change reading the stored checks; Merge is a `command` that refreshes the change and reconnects the board in the same request; follow-up issues are created with a `form`.
+- The Ship gate is a main view of the `request` dialog kind from `ui-request-frame`; answers go through the frame's answer form.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
 
 ### Acceptance criteria
 
 - Merge is disabled while a required check is not green.
 - Merge asks for confirmation.
+- `bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.
 
 ### Open questions for the brainstorm
 
@@ -2966,11 +3127,13 @@ The Ship gate dialog and the Merge action.
 
 ### Dependencies
 
+- `ui-request-frame` #249 (must be merged first)
 - `ui-shell-dialogs` #49 (must be merged first)
 - `requests` #23 (must be merged first)
 - `review-findings` #25 (must be merged first)
 - `ship-and-merge` #46 (must be merged first)
 - `ui-shell-dialogs-remote-ready` #109 (must be merged first)
+- `user-journeys` #120 (must be merged first)
 
 Unblocks: nothing.
 
@@ -2981,7 +3144,7 @@ Unblocks: nothing.
 
 ### Conventions
 
-- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; TDD.
+- Skills: `coding-standards`, `ddd-standards`; `svelte-coding-standards` for UI; `test-from-spec` and `e2e-army-testing` for user journeys; TDD.
 - Runtime config comes from `AppConfig` only, adapters are registered in the composition root, logs and spans go through the `Logger`/`Tracer` ports (D29–D31, [30-platform.md › 6](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/30-platform.md#6-config-composition-and-observability)).
 - Bun only (`bun`, `bunx`); code, docs and commits in English.
 - Design overview: [00-overview.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/00-overview.md) (decisions D1–D31); full breakdown: [03-change-breakdown.md](https://github.com/ttdua/livespec/blob/main/docs/design/workbench/03-change-breakdown.md).
