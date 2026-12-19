@@ -246,7 +246,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   agentProbe?: AgentProbe;
   /** Absent → pi's model catalog. */
   modelRegistry?: ModelRegistry;
-  /** The orchestrator key file; absent (and no `orchestratorCredentials`) → keys live in memory. */
+  /** The orchestrator key file; absent (and no `orchestratorCredentials`) → resolving the key store fails. */
   orchestratorCredentialsPath?: string;
   /** Absent → the file store at `orchestratorCredentialsPath`. */
   orchestratorCredentials?: CredentialStore;

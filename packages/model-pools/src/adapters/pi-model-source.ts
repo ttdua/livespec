@@ -9,15 +9,16 @@ import {
   type Result,
 } from "@livespec/contracts";
 import {
+  isPoolModelRef,
   splitOrchestratorModelId,
   type OrchestratorProvider,
 } from "../domain/orchestrator-providers.ts";
-import { PI_AI_AGENT_ID, type ModelRegistry } from "../domain/values.ts";
-import type { ModelPools } from "../server/model-pools.ts";
+import type { ModelRegistry } from "../domain/values.ts";
+import type { OrchestratorPoolReader } from "./ports.ts";
 import { piProviderOf } from "./pi-providers.ts";
 
 export type OrchestratorModelSourceDeps = Readonly<{
-  pools: Pick<ModelPools, "listOrchestrator" | "findProvider">;
+  pools: OrchestratorPoolReader;
   registry: ModelRegistry;
   credentials: CredentialStore;
   authContext: AuthContext;
@@ -75,8 +76,7 @@ export function createOrchestratorModelSource(
     async check(ref) {
       const pool = await pools.listOrchestrator();
       const split = splitOrchestratorModelId(ref.modelId);
-      const pooled = pool.some((m) => m.ref.modelId === ref.modelId);
-      if (ref.agentId !== PI_AI_AGENT_ID || !pooled || split === undefined) {
+      if (!isPoolModelRef(ref, pool) || split === undefined) {
         return err(modelUnavailableError("not-in-pool"));
       }
       const provider = await pools.findProvider(split.provider);

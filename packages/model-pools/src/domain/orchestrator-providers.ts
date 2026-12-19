@@ -1,5 +1,13 @@
-import { domainError, err, ok, type DomainError, type Result } from "@livespec/contracts";
-import type { OrchestratorModel } from "./values.ts";
+import {
+  domainError,
+  err,
+  ok,
+  type DomainError,
+  type ModelRef,
+  type Result,
+} from "@livespec/contracts";
+import { invalidProvider } from "./issues.ts";
+import { PI_AI_AGENT_ID, type OrchestratorModel } from "./values.ts";
 
 export const PROVIDER_WIRES = [
   "openai-completions",
@@ -113,3 +121,36 @@ export function decideEditProvider(
   const dropped = poolModelsOf(next.id, pool).filter((id) => !declared.has(id));
   return dropped.length === 0 ? ok(undefined) : err(inUse(next.id, dropped));
 }
+
+type InvalidProvider = DomainError<"invalid-provider">;
+
+/** A built-in provider or a custom one in `api-key` mode keeps a stored key. */
+export const providerNeedsKey = (p: OrchestratorProvider): boolean =>
+  p.kind === "builtin" || p.auth === "api-key";
+
+/** Refuses a key for a provider that takes none, and an empty key. */
+export function decideSetProviderKey(
+  provider: OrchestratorProvider,
+  key: string,
+): Result<void, InvalidProvider> {
+  const message = !providerNeedsKey(provider)
+    ? "this provider takes no key"
+    : key.length === 0
+      ? "must not be empty"
+      : undefined;
+  return message === undefined ? ok(undefined) : err(invalidProvider([{ path: "key", message }]));
+}
+
+/** A provider keeps the kind it was registered with. */
+export function decideKindUnchanged(
+  current: OrchestratorProvider,
+  next: OrchestratorProvider,
+): Result<void, InvalidProvider> {
+  return current.kind === next.kind
+    ? ok(undefined)
+    : err(invalidProvider([{ path: "kind", message: "cannot change after registration" }]));
+}
+
+/** An orchestrator pool model: a `pi-ai` model whose id is listed in the pool. */
+export const isPoolModelRef = (ref: ModelRef, pool: readonly OrchestratorModel[]): boolean =>
+  ref.agentId === PI_AI_AGENT_ID && pool.some((m) => m.ref.modelId === ref.modelId);

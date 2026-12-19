@@ -1,6 +1,6 @@
 import { ok, domainError, err } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
-import { inMemoryCredentialStore } from "@livespec/model-pools/fakes";
+import { isPoolModelRef } from "@livespec/model-pools";
 import {
   createOrchestratorModelSource,
   fileCredentialStore,
@@ -26,12 +26,13 @@ type ProviderAdapters = Pick<
   | "orchestratorModelGuard"
 >;
 
-/** The key store: the override, else the key file, else an in-memory store (tests). */
+/** The key store: the override, else the key file; neither set is a wiring error. */
 function credentialsOf(a: ProviderAdapters): CredentialStore {
   if (a.orchestratorCredentials !== undefined) return a.orchestratorCredentials;
-  return a.orchestratorCredentialsPath === undefined
-    ? inMemoryCredentialStore()
-    : fileCredentialStore(a.orchestratorCredentialsPath);
+  if (a.orchestratorCredentialsPath === undefined) {
+    throw new Error("the orchestrator credentials path is not set");
+  }
+  return fileCredentialStore(a.orchestratorCredentialsPath);
 }
 
 /**
@@ -52,7 +53,7 @@ export function poolGuardOf(r: Resolver): OrchestratorModelGuard {
   return {
     check: async (ref) => {
       const pool = await r.resolve(ModelPoolsToken).listOrchestrator();
-      return ref.agentId === "pi-ai" && pool.some((m) => m.ref.modelId === ref.modelId)
+      return isPoolModelRef(ref, pool)
         ? ok(undefined)
         : err(
             domainError(

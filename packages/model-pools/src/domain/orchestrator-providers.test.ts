@@ -1,8 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import {
   decideAddOrchestratorModel,
   decideEditProvider,
+  decideKindUnchanged,
   decideRemoveProvider,
+  decideSetProviderKey,
+  isPoolModelRef,
+  providerNeedsKey,
   splitOrchestratorModelId,
   type OrchestratorProvider,
 } from "./orchestrator-providers.ts";
@@ -14,9 +19,10 @@ const pooled = (modelId: string): OrchestratorModel => ({
 });
 
 const sol = { id: "gpt-6-sol", name: "Sol", contextWindow: 1, maxTokens: 1, reasoning: true };
+type CustomProvider = Extract<OrchestratorProvider, { kind: "custom" }>;
 const luna = { ...sol, id: "gpt-6-luna", name: "Luna" };
 
-const custom = (models = [sol]): OrchestratorProvider => ({
+const custom = (models = [sol]): CustomProvider => ({
   kind: "custom",
   id: "commandcode",
   name: "Command Code",
@@ -102,5 +108,72 @@ describe("decideEditProvider", () => {
   test("keeping it, or editing a built-in, is allowed", () => {
     expect(decideEditProvider(custom([sol, luna]), pool).ok).toBe(true);
     expect(decideEditProvider(builtin, [pooled("anthropic/x")]).ok).toBe(true);
+  });
+});
+
+describe("providerNeedsKey / decideSetProviderKey", () => {
+  const keyless: CustomProvider = { ...custom(), auth: "none" };
+
+  test("built-in and api-key providers need a key", () => {
+    expect(providerNeedsKey(builtin)).toBe(true);
+    expect(providerNeedsKey(custom())).toBe(true);
+    expect(providerNeedsKey(keyless)).toBe(false);
+  });
+
+  test("accepts a non-empty key", () => {
+    expect(decideSetProviderKey(custom(), "sk-1").ok).toBe(true);
+  });
+
+  test("refuses a key for a keyless provider at path key", () => {
+    const r = decideSetProviderKey(keyless, "sk-1");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe("invalid-provider");
+      expect(r.error.details).toEqual({
+        issues: [{ path: "key", message: "this provider takes no key" }],
+      });
+    }
+  });
+
+  test("refuses an empty key at path key", () => {
+    const r = decideSetProviderKey(custom(), "");
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.details).toEqual({ issues: [{ path: "key", message: "must not be empty" }] });
+    }
+  });
+});
+
+describe("decideKindUnchanged", () => {
+  test("same kind passes", () => {
+    expect(decideKindUnchanged(custom(), custom([luna])).ok).toBe(true);
+  });
+
+  test("a changed kind is refused at path kind", () => {
+    const r = decideKindUnchanged(builtin, custom());
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error.code).toBe("invalid-provider");
+      expect(r.error.details).toEqual({
+        issues: [{ path: "kind", message: "cannot change after registration" }],
+      });
+    }
+  });
+});
+
+describe("isPoolModelRef", () => {
+  const pool = [pooled("commandcode/gpt-6-sol")];
+
+  test("a pi-ai model listed in the pool", () => {
+    expect(isPoolModelRef({ agentId: PI_AI_AGENT_ID, modelId: "commandcode/gpt-6-sol" }, pool)).toBe(
+      true,
+    );
+  });
+
+  test("an unlisted model or another agent is not", () => {
+    expect(isPoolModelRef({ agentId: PI_AI_AGENT_ID, modelId: "commandcode/x" }, pool)).toBe(false);
+    expect(
+      isPoolModelRef({ agentId: idOf("agent", "claude"), modelId: "commandcode/gpt-6-sol" }, pool),
+    ).toBe(false);
   });
 });

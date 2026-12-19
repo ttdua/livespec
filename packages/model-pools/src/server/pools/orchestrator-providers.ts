@@ -13,21 +13,22 @@ import {
 } from "@livespec/contracts";
 import {
   decideEditProvider,
+  decideKindUnchanged,
   decideRemoveProvider,
+  decideSetProviderKey,
+  providerNeedsKey,
   splitOrchestratorModelId,
   type DiscoveredModel,
   type KeyState,
   type OrchestratorProvider,
   type ProviderView,
 } from "../../domain/orchestrator-providers.ts";
-import { invalidProvider } from "../../domain/issues.ts";
 import { validateProvider } from "../../domain/validate-provider.ts";
 import type { ProviderModelCatalog } from "../../adapters/ports.ts";
 import type { BuiltinCatalog, PoolsRepository } from "../ports.ts";
 import type { Serial } from "../serial.ts";
 import type { PoolEvents } from "./pool-events.ts";
 
-type InvalidProvider = DomainError<"invalid-provider">;
 type NotFound = DomainError<"provider-not-found">;
 
 export type OrchestratorProviders = {
@@ -62,8 +63,6 @@ type Deps = {
 const notFound = (id: string): NotFound =>
   domainError("provider-not-found", `provider ${id} is not registered`);
 
-const needsKey = (p: OrchestratorProvider): boolean => p.kind === "builtin" || p.auth === "api-key";
-
 const storedKey = (c: Credential | undefined): string | undefined =>
   c?.type === "api_key" && c.key !== undefined && c.key.length > 0 ? c.key : undefined;
 
@@ -89,7 +88,7 @@ export function createOrchestratorProviders(deps: Deps): OrchestratorProviders {
     );
 
   const keyStateOf = async (p: OrchestratorProvider): Promise<KeyState> => {
-    if (!needsKey(p)) return "not-needed";
+    if (!providerNeedsKey(p)) return "not-needed";
     return storedKey(await credentials.read(p.id)) === undefined ? "not-set" : "set";
   };
 
@@ -109,11 +108,8 @@ export function createOrchestratorProviders(deps: Deps): OrchestratorProviders {
     return serial(async () => {
       const current = await repo.findProvider(next.id);
       if (current === undefined) return err(notFound(next.id));
-      if (current.kind !== next.kind) {
-        return err<InvalidProvider>(
-          invalidProvider([{ path: "kind", message: "cannot change after registration" }]),
-        );
-      }
+      const kept = decideKindUnchanged(current, next);
+      if (!kept.ok) return kept;
       const decided = decideEditProvider(next, await repo.listOrchestrator());
       if (!decided.ok) return decided;
       await repo.saveProvider(next);
@@ -141,12 +137,8 @@ export function createOrchestratorProviders(deps: Deps): OrchestratorProviders {
     return serial(async () => {
       const provider = await repo.findProvider(id);
       if (provider === undefined) return err(notFound(id));
-      const message = !needsKey(provider)
-        ? "this provider takes no key"
-        : key.length === 0
-          ? "must not be empty"
-          : undefined;
-      if (message !== undefined) return err(invalidProvider([{ path: "key", message }]));
+      const decided = decideSetProviderKey(provider, key);
+      if (!decided.ok) return decided;
       await credentials.modify(id, async () => ({ type: "api_key", key }));
       return ok(undefined);
     });
