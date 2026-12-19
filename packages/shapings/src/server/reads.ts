@@ -1,5 +1,4 @@
 import { ok, type Async, type ChangeId, type ProjectId, type ShapingId } from "@livespec/contracts";
-import { issuesByChange } from "../domain/change-issues.ts";
 import { deriveShapingStatus } from "../domain/status.ts";
 import type {
   Finding,
@@ -97,11 +96,10 @@ export const timeline = <DB extends ShapingsDb>(
   id: ShapingId,
 ): Promise<readonly ShapingStep[]> => readRepo(deps).timeline(id);
 
-export const changeIssues = async <DB extends ShapingsDb>(
+export const changeIssues = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
   projectId: ProjectId,
-): Promise<ReadonlyMap<ChangeId, readonly number[]>> =>
-  issuesByChange(await readRepo(deps).approvedBriefs(projectId));
+): Promise<ReadonlyMap<ChangeId, readonly number[]>> => readRepo(deps).changeIssues(projectId);
 
 export const shapingsVersion = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,

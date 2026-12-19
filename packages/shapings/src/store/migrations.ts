@@ -92,5 +92,36 @@ export const shapingsMigrations: ModuleMigrations = {
         await sql`alter table shaping_source add column tags text`.execute(trx);
       },
     },
+    "202612310000_shapings_change_issues": {
+      up: async (trx) => {
+        await sql`
+          create table shaping_change_issue (
+            project_id text not null,
+            change_id text not null,
+            issue integer not null,
+            primary key (project_id, change_id, issue)
+          )
+        `.execute(trx);
+        // Existing approvals: created entries (brief entry at the outcome index) and amendments
+        // listed as amended. Entries with no created change are skipped by the join.
+        await sql`
+          insert or ignore into shaping_change_issue (project_id, change_id, issue)
+          select s.project_id, json_extract(c.value, '$.id'), i.value
+          from shaping s,
+            json_each(s.outcome, '$.created') c,
+            json_each(json_extract(s.brief, '$.changes[' || json_extract(c.value, '$.index') || '].covers')) i
+          where s.stage = 'approved' and s.brief is not null and s.outcome is not null
+          union
+          select s.project_id, json_extract(a.value, '$.changeId'), i.value
+          from shaping s,
+            json_each(s.brief, '$.amendments') a,
+            json_each(json_extract(a.value, '$.covers')) i
+          where s.stage = 'approved' and s.brief is not null and s.outcome is not null
+            and json_extract(a.value, '$.changeId') in (
+              select json_extract(m.value, '$.id') from json_each(s.outcome, '$.amended') m
+            )
+        `.execute(trx);
+      },
+    },
   },
 };
