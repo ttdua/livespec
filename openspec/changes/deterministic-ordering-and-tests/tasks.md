@@ -61,5 +61,5 @@ Blocked by: 1, 4, 6
 
 Blocked by: 7
 
-- [ ] 8.1 Add the flaky test rule to the Conventions of `AGENTS.md`: name the class (time, readiness, shared resource) and the guard in `tests/repo/test-determinism.test.ts` that stops it, or add one
-- [ ] 8.2 Add `.github/ISSUE_TEMPLATE/flaky-test.md` asking for the symptom, the failing run, the class, the root cause evidence and the guard; extend the repository test for `AGENTS.md` to check both (repo-scaffold: Flaky test rule and template)
+- [x] 8.1 Add the flaky test rule to the Conventions of `AGENTS.md`: name the class (time, readiness, shared resource) and the guard in `tests/repo/test-determinism.test.ts` that stops it, or add one
+- [x] 8.2 Add `.github/ISSUE_TEMPLATE/flaky-test.md` asking for the symptom, the failing run, the class, the root cause evidence and the guard; extend the repository test for `AGENTS.md` to check both (repo-scaffold: Flaky test rule and template)
