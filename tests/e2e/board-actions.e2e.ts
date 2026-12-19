@@ -50,7 +50,7 @@ test("Time since the last update / Time advances without a request", async ({ br
   await resetFixture(page);
   const { projectId } = await seedBoard(page, "phases-only");
   const updatedAt = Date.parse(await boardRowUpdatedAt(page, projectId, "search-index"));
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+  const context = await browser.newContext();
   try {
     const clocked = await context.newPage();
     await clocked.clock.install({ time: updatedAt + 59 * 60_000 });

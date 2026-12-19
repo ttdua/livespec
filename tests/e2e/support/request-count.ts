@@ -40,7 +40,7 @@ export async function measureRequests(
   opts: Measure,
 ): Promise<{ requests: number; serviceCalls: number }> {
   const before = await opts.serviceCalls(setup);
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+  const context = await browser.newContext();
   try {
     const page = await context.newPage();
     const urls: string[] = [];
