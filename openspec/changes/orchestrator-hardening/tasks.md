@@ -26,9 +26,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 4.1 Migration `202701010000_orchestrator_routed_attempt` (column `routed_attempt`, partial indexes) and `schema.ts`; migration test over the full composition module set
-- [ ] 4.2 `ChatStore` (`src/ports.ts`), additive: `markRouted(p, items)` (raises only), `handedBackAmong(p, items)`, `pendingThreadRepliesPage(page)`, `pendingSubmissionsPage(page)`, `routingCandidates(p, page)`; `pendingSubmissions(p)` for one project filters attempts in SQL
-- [ ] 4.3 SQLite (`store/chat-repository.ts`) and memory (`testing/memory-repository.ts`) implementations; repository contract cases in `testing/repository-contract.ts` for each read, the marker semantics (lagging marker stays a candidate, a redirect raises the attempt) and pages across projects
+- [x] 4.1 Migration `202701010000_orchestrator_routed_attempt` (column `routed_attempt`, partial indexes) and `schema.ts`; migration test over the full composition module set
+- [x] 4.2 `ChatStore` (`src/ports.ts`), additive: `markRouted(p, items)` (raises only), `handedBackAmong(p, items)`, `pendingThreadRepliesPage(page)`, `pendingSubmissionsPage(page)`, `routingCandidates(p, page)`; `pendingSubmissions(p)` for one project filters attempts in SQL
+- [x] 4.3 SQLite (`store/chat-repository.ts`) and memory (`testing/memory-repository.ts`) implementations; repository contract cases in `testing/repository-contract.ts` for each read, the marker semantics (lagging marker stays a candidate, a redirect raises the attempt) and pages across projects
 
 ## 5. Bounded restart sweep, orphan pass and unrouted check
 
