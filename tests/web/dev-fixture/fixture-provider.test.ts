@@ -14,6 +14,7 @@ import { resetFixtureState } from "../../../apps/web/src/lib/features/dev-fixtur
 import {
   FIXTURE_MODEL_REF,
   ensureFixtureModel,
+  seedPoolModel,
 } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-model.ts";
 import { seedProjectsOn } from "../../../apps/web/src/lib/features/dev-fixture/server/seed-projects.ts";
 import {
@@ -75,6 +76,16 @@ describe("Dev fixture projects use a pool model", () => {
       ...FIXTURE_MODEL_REF,
     });
     expect(!checked.ok && checked.error.details).toMatchObject({ reason: "no-credential" });
+  });
+
+  test("seeding a model id without provider/id throws", async () => {
+    const pools = (await compose()).resolve(ModelPoolsToken);
+    for (const bad of ["m-1", "/m-1", "fixture/"]) {
+      await expect(seedPoolModel(pools, false, bad)).rejects.toThrow(
+        "seedOrchestratorModel: model id must be provider/id",
+      );
+    }
+    expect(await pools.listOrchestrator()).toEqual([]);
   });
 
   test("reset removes projects, pool models and providers", async () => {

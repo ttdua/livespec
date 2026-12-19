@@ -81,8 +81,11 @@ export async function seedPoolModel(
   modelId: string,
 ): Promise<void> {
   const at = modelId.indexOf("/");
-  const [provider, id] =
-    at < 0 ? ["fixture", modelId] : [modelId.slice(0, at), modelId.slice(at + 1)];
+  if (at <= 0 || at === modelId.length - 1) {
+    throw new Error("seedOrchestratorModel: model id must be provider/id");
+  }
+  const provider = modelId.slice(0, at);
+  const id = modelId.slice(at + 1);
   const builtin = pools.builtinProviderChoices().find((p) => p.id === provider);
   if (knownToRegistry && builtin !== undefined) {
     if ((await pools.findProvider(provider)) === undefined) {
