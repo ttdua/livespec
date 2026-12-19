@@ -10,7 +10,7 @@ export function e2ePort(env: NodeJS.ProcessEnv = process.env): number {
   const trimmed = raw.trim();
   if (trimmed === "") return DEFAULT_PORT;
   const port = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  if (!(port >= 1 && port <= 65535)) {
     throw new Error(`LIVESPEC_E2E_PORT must be an integer between 1 and 65535, got "${raw}"`);
   }
   return port;
