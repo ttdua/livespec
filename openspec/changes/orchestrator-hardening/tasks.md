@@ -34,10 +34,10 @@ Blocked by: none
 
 Blocked by: 1, 4
 
-- [ ] 5.1 Every routing write of the orchestrator (`server/thread.ts`, `server/fallback.ts`, `server/tools/route-message.ts`, `server/forward.ts` for the not-started append, `server/redirect.ts`) calls `markRouted` with `routingAttempt` of the stored record; replays answered `already-routed` use `markRoutedFromLog` (`server/routed-marker.ts`)
-- [ ] 5.2 `resumePending` (`server/thread.ts`) loops pages of thread replies and pending submissions; confirms each page with one `routing.list`, marks the routed ones and dispatches the rest
-- [ ] 5.3 `unroutedOf` (`runtime/run-entries.ts`) uses `handedBackAmong`; `routeOrphans` (`runtime/reconcile.ts`) loops `routingCandidates` pages and marks the routed ones; remove `submittedMessages`, the unpaged `pendingThreadReplies()` and the all-projects `pendingSubmissions()` from `ChatStore`, both stores and the contract
-- [ ] 5.4 Query-budget tests with 1 and 1 000 messages for the scenarios "Restart cost does not grow with routed replies", "Crash between the routing and the restart", "Pending read cost does not grow with submitted messages", "Unrouted check in fixed queries" and "Orphan pass cost does not grow with routed history"; existing thread, wake, reconcile and run-watch tests stay green
+- [x] 5.1 Every routing write of the orchestrator (`server/thread.ts`, `server/fallback.ts`, `server/tools/route-message.ts`, `server/forward.ts` for the not-started append, `server/redirect.ts`) calls `markRouted` with `routingAttempt` of the stored record; replays answered `already-routed` use `markRoutedFromLog` (`server/routed-marker.ts`)
+- [x] 5.2 `resumePending` (`server/thread.ts`) loops pages of thread replies and pending submissions; confirms each page with one `routing.list`, marks the routed ones and dispatches the rest
+- [x] 5.3 `unroutedOf` (`runtime/run-entries.ts`) uses `handedBackAmong`; `routeOrphans` (`runtime/reconcile.ts`) loops `routingCandidates` pages and marks the routed ones; remove `submittedMessages`, the unpaged `pendingThreadReplies()` and the all-projects `pendingSubmissions()` from `ChatStore`, both stores and the contract
+- [x] 5.4 Query-budget tests with 1 and 1 000 messages for the scenarios "Restart cost does not grow with routed replies", "Crash between the routing and the restart", "Pending read cost does not grow with submitted messages", "Unrouted check in fixed queries" and "Orphan pass cost does not grow with routed history"; existing thread, wake, reconcile and run-watch tests stay green
 
 ## 6. Whole-change gate
 
