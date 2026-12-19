@@ -5,6 +5,9 @@ import type { ChangeRepository } from "../server/ports.ts";
 import { changeToRow, rowToChange, rowToStep, stepToRow } from "./rows.ts";
 import type { ChangesDb, ChangeTable } from "./schema.ts";
 
+/** A change whose stage is not `closed`; `state` is the change's JSON column. */
+const openChange = sql<boolean>`json_extract(change.state, '$.stage') <> 'closed'`;
+
 export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository {
   async function hydrate(rows: readonly ChangeTable[]) {
     if (rows.length === 0) return [];
@@ -43,6 +46,17 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .selectFrom("change")
         .selectAll()
         .where("project_id", "=", projectId)
+        .orderBy("created_at", "asc")
+        .orderBy("id", "asc")
+        .execute();
+      return hydrate(rows);
+    },
+    async openByProject(projectId: ProjectId) {
+      const rows = await db
+        .selectFrom("change")
+        .selectAll()
+        .where("project_id", "=", projectId)
+        .where(sql`json_extract(state, '$.stage')`, "<>", "closed")
         .orderBy("created_at", "asc")
         .orderBy("id", "asc")
         .execute();
@@ -87,12 +101,13 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
       await writeDependencies(change.id, change.dependsOn);
       return true;
     },
-    async lastStepAt(projectId) {
+    async lastStepAt(projectId, opts) {
       const rows = await db
         .selectFrom("change_step")
         .innerJoin("change", "change.id", "change_step.change_id")
         .select(["change_step.change_id", (eb) => eb.fn.max("change_step.at").as("last_at")])
         .where("change.project_id", "=", projectId)
+        .$if(opts?.openOnly === true, (qb) => qb.where(openChange))
         .groupBy("change_step.change_id")
         .execute();
       return new Map(
@@ -115,12 +130,13 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .execute();
       return rows.map(rowToStep);
     },
-    async stepsOfKind(projectId, kind) {
+    async stepsOfKind(projectId, kind, opts) {
       const rows = await db
         .selectFrom("change_step")
         .innerJoin("change", "change.id", "change_step.change_id")
         .selectAll("change_step")
         .where("change.project_id", "=", projectId)
+        .$if(opts?.openOnly === true, (qb) => qb.where(openChange))
         .where("change_step.kind", "=", kind)
         .orderBy("change_step.at", "asc")
         .orderBy("change_step.change_id", "asc")

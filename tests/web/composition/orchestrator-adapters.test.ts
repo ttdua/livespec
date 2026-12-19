@@ -21,9 +21,12 @@ import { statusReaderBySubject } from "../../../apps/web/src/lib/server/composit
 import {
   AppSettingsToken,
   ChangesToken,
+  OrchestratorToken,
   PacksToken,
   ProjectsToken,
+  RequestsToken,
   RoutingLogToken,
+  ShapingsToken,
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { OrchestratorDepsToken } from "../../../apps/web/src/lib/server/composition/wire-orchestrator.ts";
@@ -36,6 +39,7 @@ type Setup = Readonly<{
   app: Scope;
   bus: InMemoryEventBus;
   port: ChangesPort;
+  queries: () => number;
   projectId: ProjectId;
   changeId: ChangeId;
 }>;
@@ -52,9 +56,16 @@ async function setup(): Promise<Setup> {
     modules: [...MODULES, orchestratorMigrations],
   });
   const bus = new InMemoryEventBus();
+  let queries = 0;
   const app = wireApp({
     bus,
-    store: ts.db,
+    store: ts.db.withPlugin({
+      transformQuery: (args) => {
+        queries += 1;
+        return args.node;
+      },
+      transformResult: async (args) => args.result,
+    }),
     clock: new ManualClock(new Date(0)),
     ids: new SequentialIdGenerator(),
     logger: noopLogger,
@@ -85,6 +96,7 @@ async function setup(): Promise<Setup> {
     app,
     bus,
     port: app.resolve(OrchestratorDepsToken).changes,
+    queries: () => queries,
     projectId: added.value.id,
     changeId: created.value.id,
   };
@@ -203,6 +215,79 @@ describe("orchestrator ports over the app services", () => {
     const open = await s.port.listOpen(s.projectId);
     expect(open.map((u) => u.id)).toEqual([s.changeId]);
     expect(open[0]?.status).not.toBe("");
+  });
+
+  test("Closed changes add no query", async () => {
+    const s = await setup();
+    const changes = s.app.resolve(ChangesToken);
+    const abandon = async (base: string) => {
+      const created = await changes.create(
+        { projectId: s.projectId, base, context: { summary: base } },
+        "user",
+      );
+      if (!created.ok) throw new Error(created.error.code);
+      const closed = await changes.abandon(created.value.id, "user");
+      if (!closed.ok) throw new Error(closed.error.code);
+    };
+    const measure = async () => {
+      const before = s.queries();
+      const units = await s.port.listOpen(s.projectId);
+      return { units, queries: s.queries() - before };
+    };
+    await abandon("closed-0");
+    const few = await measure();
+    for (let n = 1; n <= 49; n++) await abandon(`closed-${n}`);
+    const many = await measure();
+    expect(few.units.map((u) => u.id)).toEqual([s.changeId]);
+    expect(many.units).toEqual(few.units);
+    expect(many.queries).toBe(few.queries);
+  });
+
+  test("Status of the project", async () => {
+    const s = await setup();
+    const changes = s.app.resolve(ChangesToken);
+    const started = await changes.start(s.changeId, "user");
+    if (!started.ok) throw new Error(started.error.code);
+    const shaping = await s.app.resolve(ShapingsToken).open(
+      {
+        projectId: s.projectId,
+        title: "Rate limits",
+        sources: [{ kind: "issue", number: 12, version: "v1", title: "Issue 12" }],
+      },
+      "application",
+    );
+    if (!shaping.ok) throw new Error(shaping.error.code);
+    const question = await s.app.resolve(RequestsToken).open({
+      projectId: s.projectId,
+      kind: "question",
+      subject: { kind: "change", changeId: s.changeId },
+      origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
+      asker: idOf("session", "s1"),
+      content: {
+        ask: "Which limit?",
+        whyNow: "Blocks the build",
+        evidence: [{ kind: "change", id: s.changeId, version: 1 }],
+        options: [
+          { id: "a", label: "100", consequence: "default", recommended: true },
+          { id: "b", label: "10", consequence: "strict" },
+        ],
+        ifNotAnswered: { blocking: true, onLater: "waits" },
+      },
+    });
+    if (!question.ok) throw new Error(question.error.code);
+    const merged = await changes.create(
+      { projectId: s.projectId, base: "merged", context: { summary: "Done" } },
+      "user",
+    );
+    if (!merged.ok) throw new Error(merged.error.code);
+    const closed = await changes.abandon(merged.value.id, "user");
+    if (!closed.ok) throw new Error(closed.error.code);
+
+    const status = await s.app.resolve(OrchestratorToken).projectStatus(s.projectId);
+    if (!status.ok) throw new Error(status.error.code);
+    expect(status.value.units.map((u) => u.id)).toEqual([s.changeId, shaping.value.id]);
+    expect(status.value.units.every((u) => u.status !== "")).toBe(true);
+    expect(status.value.openRequests.map((r) => r.id)).toEqual([question.value.id]);
   });
 
   test("projects port answers the repository and the orchestrator model", async () => {

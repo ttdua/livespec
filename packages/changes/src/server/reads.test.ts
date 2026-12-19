@@ -287,3 +287,67 @@ describe("Scope rule", () => {
     expect(codeOf(await h.service.scopeOf(idOf("change", "nope")))).toBe("change-not-found");
   });
 });
+
+const merge = async (h: Harness, base: string) => {
+  const change = await started(h, base);
+  await moveTo(h, change.id, "ship");
+  h.gates.approve(change.id, "ship", 1);
+  must(await h.service.recordMerge(change.id, "abc"));
+  return change;
+};
+
+describe("Open change list read", () => {
+  test("Same rows as the full list", async () => {
+    const h = await setup();
+    await create(h, "not-started");
+    await started(h, "started");
+    await merge(h, "merged");
+    const abandoned = await create(h, "abandoned");
+    must(await h.service.abandon(abandoned.id, "user"));
+    const open = await h.service.listOpenChanges(P1);
+    const expected = (await h.service.listChanges(P1)).filter((r) => r.state.stage !== "closed");
+    expect(open).toHaveLength(2);
+    expect(open).toEqual(expected);
+  });
+
+  test("Closed changes add no query", async () => {
+    const counting = countingRepos();
+    const h = await setup({ repos: counting.repos });
+    await create(h, "open-0");
+    await started(h, "open-1");
+    must(await h.service.abandon((await create(h, "closed-0")).id, "user"));
+    const measure = async () => {
+      const calls = h.signals.calls.length;
+      const before = counting.count();
+      const rows = await h.service.listOpenChanges(P1);
+      return {
+        rows,
+        queries: counting.count() - before,
+        signalCalls: h.signals.calls.length - calls,
+      };
+    };
+    const few = await measure();
+    for (let n = 1; n <= 49; n++) {
+      must(await h.service.abandon((await create(h, `closed-${n}`)).id, "user"));
+    }
+    const many = await measure();
+    expect(few.rows).toHaveLength(2);
+    expect(many.rows).toEqual(few.rows);
+    expect(many.queries).toBe(few.queries);
+    expect(few.signalCalls).toBe(1);
+    expect(many.signalCalls).toBe(few.signalCalls);
+  });
+
+  test("Dependency on a merged change", async () => {
+    const h = await setup();
+    const dep = await merge(h, "dep");
+    const change = await create(h, "x", { dependsOn: [dep.id] });
+    const open = (await h.service.listOpenChanges(P1)).find((r) => r.id === change.id);
+    expect(open?.status).toEqual(await statusOf(h, change.id));
+  });
+
+  test("Unknown project", async () => {
+    const h = await setup();
+    expect(await h.service.listOpenChanges(idOf("project", "nobody"))).toEqual([]);
+  });
+});

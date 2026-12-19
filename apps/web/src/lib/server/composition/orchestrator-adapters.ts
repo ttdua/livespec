@@ -116,9 +116,11 @@ export function changesPortOf(deps: ChangesPortDeps): ChangesPort {
     command: (id, action, actor) => changes[action](id, actor),
     setPriority: (id, priority) => changes.setPriority(id, priority, "user"),
     listOpen: async (projectId) =>
-      (await changes.listChanges(projectId))
-        .filter((row) => row.state.stage !== "closed")
-        .map((row) => ({ id: row.id, title: row.name, status: row.status.status })),
+      (await changes.listOpenChanges(projectId)).map((row) => ({
+        id: row.id,
+        title: row.name,
+        status: row.status.status,
+      })),
   };
 }
 

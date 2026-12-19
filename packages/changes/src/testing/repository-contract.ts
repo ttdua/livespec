@@ -166,6 +166,56 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
       expect(last.get(id("b"))).toEqual(new Date(200));
     });
 
+    const closedOf = (
+      key: string,
+      name: string,
+      outcome: { kind: "merged"; sha: string } | { kind: "abandoned" },
+      createdAt: number,
+    ) =>
+      changeOf(key, name, {
+        createdAt: new Date(createdAt),
+        state: {
+          stage: "closed",
+          outcome,
+          ...(outcome.kind === "merged"
+            ? {
+                pin: { packId: "p", versionId: "v", number: 1 },
+                phase: { phaseId: "ship", kind: "ship" as const, iteration: 1 },
+                startedAt: new Date(1),
+              }
+            : {}),
+          closedAt: new Date(2),
+        },
+      });
+
+    test("openByProject skips closed changes, keeps order", async () => {
+      await repo.insert(changeOf("a", "alpha", { createdAt: new Date(100) }));
+      await repo.insert(closedOf("m", "merged", { kind: "merged", sha: "abc" }, 150));
+      await repo.insert(changeOf("b", "beta", { createdAt: new Date(200), state: STARTED }));
+      await repo.insert(closedOf("x", "abandoned", { kind: "abandoned" }, 250));
+      expect((await repo.openByProject(P1)).map((c) => c.name)).toEqual(["alpha", "beta"]);
+      expect((await repo.byProject(P1)).map((c) => c.name)).toEqual([
+        "alpha",
+        "merged",
+        "beta",
+        "abandoned",
+      ]);
+    });
+
+    test("lastStepAt and stepsOfKind with openOnly skip closed changes", async () => {
+      await repo.insert(changeOf("a", "alpha"));
+      await repo.insert(closedOf("m", "merged", { kind: "merged", sha: "abc" }, 1));
+      await repo.appendSteps([step("a", 1, "dependency-wait", 100)]);
+      await repo.appendSteps([step("m", 1, "dependency-wait", 200)]);
+      const open = { openOnly: true };
+      expect([...(await repo.lastStepAt(P1, open)).keys()]).toEqual([id("a")]);
+      expect([...(await repo.lastStepAt(P1)).keys()].toSorted()).toEqual([id("a"), id("m")]);
+      expect((await repo.stepsOfKind(P1, "dependency-wait", open)).map((s) => s.changeId)).toEqual([
+        id("a"),
+      ]);
+      expect(await repo.stepsOfKind(P1, "dependency-wait")).toHaveLength(2);
+    });
+
     test("bumpBoard starts at 1 from 0", async () => {
       expect(await repo.board(P1)).toBe(0);
       expect(await repo.bumpBoard(P1)).toBe(1);
