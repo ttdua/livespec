@@ -33,7 +33,7 @@ async function started(r: Rig, preamble?: string) {
 describe("ACP adapter: turns over the fake agent", () => {
   test("Steering agent takes the Input at its next step", async () => {
     const r = await open(
-      { capabilities: { steering: true }, turns: [{ hold: { steer: "b" } }] },
+      { capabilities: { steering: true }, turns: [{ hold: { steer: "steer-b" } }] },
       { command: "pi-acp", propagator: { inject: () => ({ "sentry-trace": "T" }) } },
     );
     const updates = await started(r);
@@ -41,11 +41,11 @@ describe("ACP adapter: turns over the fake agent", () => {
       ok: true,
       value: "started",
     });
-    expect(await r.sessions.deliver(S1, { inputId: i2, text: "b" })).toEqual({
+    expect(await r.sessions.deliver(S1, { inputId: i2, text: "steer-b" })).toEqual({
       ok: true,
       value: "steered",
     });
-    expect(promptTexts(r, "_session/steering")).toEqual([["b"]]);
+    expect(promptTexts(r, "_session/steering")).toEqual([["steer-b"]]);
     expect(r.received("_session/steering")[0]?.params).toMatchObject({
       _meta: { "sentry-trace": "T", steering: { idleBehavior: "promptRequired" } },
     });
@@ -74,18 +74,37 @@ describe("ACP adapter: turns over the fake agent", () => {
 
   test("Named steer is answered before the turn ends", async () => {
     const r = await open(
-      { capabilities: { steering: true }, turns: [{ hold: { steer: "b" } }] },
+      { capabilities: { steering: true }, turns: [{ hold: { steer: "steer-b" } }] },
       { command: "pi-acp" },
     );
     const updates = await started(r);
     await r.sessions.deliver(S1, { inputId: i1, text: "a" });
-    expect(await r.sessions.deliver(S1, { inputId: i2, text: "b" })).toEqual({
+    expect(await r.sessions.deliver(S1, { inputId: i2, text: "steer-b" })).toEqual({
       ok: true,
       value: "steered",
     });
     expect(await until(() => ended(updates).length === 1)).toBe(true);
     expect(boundaries(updates).map((u) => u.kind)).toEqual(["turn-started", "turn-ended"]);
     expect(promptTexts(r)).toHaveLength(1);
+  });
+
+  test("Held turn keeps running when the named steer is not injected", async () => {
+    const r = await open(
+      {
+        capabilities: { steering: true },
+        steeringReply: { outcome: "startedNewTurn" },
+        turns: [{ hold: { steer: "steer-b" } }],
+      },
+      { command: "pi-acp" },
+    );
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    await r.sessions.deliver(S1, { inputId: i2, text: "steer-b" });
+    expect(await until(() => r.received("_session/steering").length === 1)).toBe(true);
+    for (let i = 0; i < 3; i++) await Bun.sleep(0);
+    expect(ended(updates)).toHaveLength(0);
+    r.finish();
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
   });
 
   test("Steering stays on after an injected answer", async () => {

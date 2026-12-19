@@ -108,8 +108,8 @@ class FakeAgentState {
   readonly scenario: Scenario;
   readonly #options: { id: string; category: string; current: string; values: string[] }[];
   inflight: Inflight | undefined;
-  /** JSON-RPC id of the named steering request whose answer ends the held turn once written. */
-  pendingEnd: string | number | null | undefined;
+  /** The named steering request (JSON-RPC id) and the turn its written answer ends. */
+  pendingEnd: { id: string | number | null; turn: Inflight } | undefined;
   #prompts = 0;
   #mode: string | undefined;
 
@@ -314,8 +314,10 @@ function steeringAnswer(state: FakeAgentState, params: unknown) {
     return { answer: { outcome: "promptRequired", reason: "noRunningTurn" }, endsTurn: false };
   }
   const { hold } = current.turn;
-  const endsTurn = typeof hold === "object" && steeredText(params).includes(hold.steer);
-  return { answer: steeringReply ?? { outcome: "injected" }, endsTurn };
+  const answer = steeringReply ?? { outcome: "injected" };
+  const injected = (answer as { outcome?: unknown }).outcome === "injected";
+  const endsTurn = injected && typeof hold === "object" && steeredText(params).includes(hold.steer);
+  return { answer, endsTurn };
 }
 
 /** Whether `chunk` (newline-delimited JSON-RPC) holds the response to request `id`. */
@@ -397,11 +399,13 @@ function withTurnHandlers(state: FakeAgentState, app: AgentApp): AgentApp {
     .onRequest("_session/steering", raw, ({ params, requestId }) => {
       state.record({ method: "_session/steering", params });
       const { answer, endsTurn } = steeringAnswer(state, params);
-      if (endsTurn) state.pendingEnd = requestId;
+      const turn = state.inflight;
+      if (endsTurn && turn !== undefined) state.pendingEnd = { id: requestId, turn };
       return answer;
     })
     .onNotification("session/cancel", ({ params }) => {
       state.record({ method: "session/cancel", params });
+      state.pendingEnd = undefined;
       state.inflight?.finish({ stopReason: "cancelled" });
     });
 }
@@ -424,13 +428,15 @@ export function runFakeAcpAgent(scenarioPath: string): void {
   const output = new WritableStream<Uint8Array>({
     write(chunk) {
       const ends = state.pendingEnd;
-      if (ends === undefined || !answersRequest(new TextDecoder().decode(chunk), ends)) {
+      if (ends === undefined || !answersRequest(new TextDecoder().decode(chunk), ends.id)) {
         process.stdout.write(chunk);
         return;
       }
       state.pendingEnd = undefined;
       // The steering answer is on the wire before the turn ends, so the prompt answer follows it.
-      process.stdout.write(chunk, () => state.inflight?.finish({}));
+      process.stdout.write(chunk, () => {
+        if (state.inflight === ends.turn) ends.turn.finish({});
+      });
     },
   });
   withTurnHandlers(state, sessionHandlers(state)).connect(ndJsonStream(output, Bun.stdin.stream()));
