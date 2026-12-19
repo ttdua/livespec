@@ -60,6 +60,12 @@ export const TIMER_ALLOWED: readonly Reasoned[] = [
     reason: "`until` poll, bounded by its timeout",
   },
   {
+    file: "tests/support/web-binary.ts",
+    line: "await Bun.sleep(20);",
+    count: 1,
+    reason: "poll bounded by a deadline; decides nothing",
+  },
+  {
     file: "tests/web/support/helpers.ts",
     line: "setTimeout(fn, ms) {",
     count: 1,

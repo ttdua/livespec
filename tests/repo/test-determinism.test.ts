@@ -267,6 +267,7 @@ describe("repository rules", () => {
         "packages/*/test/fixtures/**/*.ts",
         "apps/web/src/lib/features/dev-fixture/**/*.ts",
         "tests/*/support/**/*.ts",
+        "tests/support/**/*.ts",
         "e2e/**/*.ts",
       ],
       isTestFile,
