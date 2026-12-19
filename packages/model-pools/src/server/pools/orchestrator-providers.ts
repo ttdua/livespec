@@ -127,14 +127,13 @@ export function createOrchestratorProviders(deps: Deps): OrchestratorProviders {
       const decided = decideRemoveProvider(id, await repo.listOrchestrator());
       if (!decided.ok) return decided;
       await repo.removeProvider(id);
+      try {
+        await credentials.delete(id);
+      } catch {
+        logger.warn("orchestrator key delete failed", { providerId: id });
+      }
       return ok(undefined);
     });
-    if (!removed.ok) return removed;
-    try {
-      await credentials.delete(id);
-    } catch {
-      logger.warn("orchestrator key delete failed", { providerId: id });
-    }
     return removed;
   }
 

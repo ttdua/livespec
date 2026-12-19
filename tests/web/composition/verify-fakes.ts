@@ -6,12 +6,12 @@ import type { EnvironmentProbe } from "../../../apps/web/src/lib/features/enviro
 /**
  * Verify and environment adapters of `wireApp` for tests: scripted commands, a linker that links
  * nothing, and a probe that reports a current git. The orchestrator model guard accepts every
- * model, so projects need no pool model; `{ poolGuard: true }` leaves the real pool guard in place.
+ * model, so projects need no pool model.
  */
-export const verifyFakes = (opts: { poolGuard?: boolean } = {}) => ({
+export const verifyFakes = () => ({
   verify: new ScriptedVerify(),
   linker: new RecordingDependencyLinker(),
   knownSecrets: (): readonly string[] => [],
   environment: { gitVersion: async () => "git version 2.45.1" } satisfies EnvironmentProbe,
-  ...(opts.poolGuard === true ? {} : { orchestratorModelGuard: acceptingModelGuard() }),
+  orchestratorModelGuard: acceptingModelGuard(),
 });

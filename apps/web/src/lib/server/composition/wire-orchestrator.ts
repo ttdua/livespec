@@ -75,7 +75,8 @@ function orchestratorDeps(
 }
 
 /**
- * Opens the runtime on `piDbPath` with the orchestrator model source, fills the link, then subscribes the project events: events before the fill would be lost.
+ * Opens the runtime on `piDbPath` with the orchestrator model source, fills the link, then
+ * subscribes the project events: events before the fill would be lost.
  */
 function runtimeHolder(r: Resolver, piDbPath: string | undefined): OrchestratorRuntimeHolder {
   let runtime: OrchestratorRuntime | undefined;

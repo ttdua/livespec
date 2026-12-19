@@ -285,6 +285,38 @@ describe("providers in use", () => {
     expect(warn).toContain("commandcode");
     expect(c.lines.join("\n")).not.toContain(SECRET);
   });
+
+  test("A slow key delete of a removed provider cannot delete a key set after re-registration", async () => {
+    const base = inMemoryCredentialStore({ commandcode: SECRET });
+    let release = (): void => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let deleteEntered = (): void => {};
+    const entered = new Promise<void>((resolve) => {
+      deleteEntered = resolve;
+    });
+    const slow: CredentialStore = {
+      ...base,
+      delete: async (id) => {
+        deleteEntered();
+        await gate;
+        return base.delete(id);
+      },
+    };
+    c.pools = c.make(slow);
+    await c.pools.registerProvider(CUSTOM);
+    const removing = c.pools.removeProvider("commandcode");
+    await entered;
+    const registering = c.pools.registerProvider(CUSTOM);
+    const keying = c.pools.setProviderKey("commandcode", "sk-NEW");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    release();
+    expect((await removing).ok).toBe(true);
+    expect((await registering).ok).toBe(true);
+    expect((await keying).ok).toBe(true);
+    expect(await base.read("commandcode")).toEqual({ type: "api_key", key: "sk-NEW" });
+  });
 });
 
 describe("provider keys", () => {
