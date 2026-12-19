@@ -8,7 +8,7 @@ import {
 } from "@earendil-works/pi-durable";
 import type { ProjectId } from "@livespec/contracts";
 import type { RoutingLog } from "@livespec/inputs";
-import { routingAttempt } from "../domain/attempt.ts";
+import { routedAttempts } from "../domain/attempt.ts";
 import type { ChatStore } from "../ports.ts";
 import { CHAT_USER_ENTRY } from "./wake.ts";
 
@@ -61,11 +61,7 @@ export async function unroutedOf(
   ids: readonly string[],
 ): Promise<readonly string[]> {
   if (ids.length === 0) return [];
-  const records = await deps.routing.list(projectId, ids);
-  const routed = ids.flatMap((id, i) => {
-    const record = records[i];
-    return record === undefined ? [] : [{ id, attempt: routingAttempt(record) }];
-  });
+  const routed = routedAttempts(ids, await deps.routing.list(projectId, ids));
   const handedBack = await deps.chat.handedBackAmong(projectId, routed);
   const routedIds = new Set(routed.map((r) => r.id));
   return ids.filter((id) => !routedIds.has(id) || handedBack.has(id));

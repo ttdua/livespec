@@ -35,7 +35,7 @@ const byPosition = (a: MessageRow, b: MessageRow): number =>
   a.project_id === b.project_id ? a.seq - b.seq : a.project_id < b.project_id ? -1 : 1;
 
 /** Rows strictly after the cursor in `(project_id, seq)` order; `project` pins one project. */
-function after(q: Messages, cursor: PendingCursor | undefined, project?: ProjectId) {
+function afterCursor(q: Messages, cursor: PendingCursor | undefined, project?: ProjectId) {
   if (cursor === undefined) return q;
   if (project !== undefined) return q.where("seq", ">", cursor.seq);
   return q.where((eb) =>
@@ -110,11 +110,11 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
   /** Never-submitted top-level messages and handed-back ones not yet resubmitted, one read each. */
   const pendingBranches = (project: ProjectId | undefined) => {
     const user = (cursor: PendingCursor | undefined, limit: number | undefined) => {
-      let q = after(db.selectFrom("orchestrator_chat_messages").selectAll(), cursor, project).where(
-        "author",
-        "=",
-        "user",
-      );
+      let q = afterCursor(
+        db.selectFrom("orchestrator_chat_messages").selectAll(),
+        cursor,
+        project,
+      ).where("author", "=", "user");
       if (project !== undefined) q = q.where("project_id", "=", project);
       q = q.orderBy("project_id").orderBy("seq");
       return limit === undefined ? q : q.limit(limit);
@@ -284,7 +284,7 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
 
     async routingCandidates(p, page) {
       const user = (cursor: PendingCursor | undefined) =>
-        after(
+        afterCursor(
           db
             .selectFrom("orchestrator_chat_messages")
             .selectAll()
@@ -318,7 +318,7 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       const { rows, next } = await readBranches(
         [
           (cursor, limit) =>
-            after(db.selectFrom("orchestrator_chat_messages").selectAll(), cursor)
+            afterCursor(db.selectFrom("orchestrator_chat_messages").selectAll(), cursor)
               .where("author", "=", "user")
               .where("routed_attempt", "is", null)
               .where("thread_kind", "is not", null)

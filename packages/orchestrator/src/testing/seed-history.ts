@@ -33,7 +33,7 @@ export async function seedRouted(
   s: OrchestratorTestbed,
   p: ProjectId,
   n: number,
-  opts: { submitted: boolean; thread?: ChangeId; mark?: boolean },
+  opts: { submitted: boolean; thread?: ChangeId },
 ): Promise<ChatMessage[]> {
   const messages: ChatMessage[] = [];
   for (let i = 0; i < n; i += 1) {
@@ -52,9 +52,7 @@ export async function seedRouted(
         evidence: [m.text],
       }),
     );
-    if (opts.mark !== false) {
-      await s.chat.markRouted(p, [{ id: m.id, attempt: routingAttempt(record) }]);
-    }
+    await s.chat.markRouted(p, [{ id: m.id, attempt: routingAttempt(record) }]);
     if (opts.submitted) await s.chat.markSubmitted(p, m.id, 1);
     messages.push(m);
   }

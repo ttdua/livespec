@@ -6,6 +6,17 @@ export function routingAttempt(record: RoutedMessage | undefined): number {
   return record === undefined ? 1 : 2 + record.redirects.length;
 }
 
+/** `{ id, attempt }` for each id that has a record, in `ids` order; `records` is index-aligned with `ids`. */
+export function routedAttempts(
+  ids: readonly string[],
+  records: readonly (RoutedMessage | undefined)[],
+): readonly { id: string; attempt: number }[] {
+  return ids.flatMap((id, i) => {
+    const record = records[i];
+    return record === undefined ? [] : [{ id, attempt: routingAttempt(record) }];
+  });
+}
+
 /** Key of the Input an attempt enqueues. */
 export const chatInputKey = (projectId: string, messageId: string, attempt: number): string =>
   `chat:${projectId}:${messageId}:${attempt}`;

@@ -1,6 +1,6 @@
 import type { ProjectId } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
-import { routingAttempt } from "../domain/attempt.ts";
+import { routedAttempts, routingAttempt } from "../domain/attempt.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 
 /**
@@ -14,11 +14,7 @@ export async function markRoutedFromLog(
   ids: readonly string[],
 ): Promise<ReadonlySet<string>> {
   if (ids.length === 0) return new Set();
-  const records = await deps.routing.list(projectId, ids);
-  const routed = ids.flatMap((id, i) => {
-    const record = records[i];
-    return record === undefined ? [] : [{ id, attempt: routingAttempt(record) }];
-  });
+  const routed = routedAttempts(ids, await deps.routing.list(projectId, ids));
   await deps.chat.markRouted(projectId, routed);
   return new Set(routed.map((r) => r.id));
 }
