@@ -782,13 +782,16 @@ describe("queue order", () => {
     for (let round = 0; round < 20; round++) {
       const hh = await setupShapings({ limit: 1, ids: systemIdGenerator });
       h = hh;
-      const a = await open(hh);
-      const b = await open(hh, { title: "Second" });
-      await open(hh, { title: "Third" });
-      must(await hh.service.decline(a.id, "dup", "user"));
-      expect(must(await hh.service.get(b.id)).state.stage).toBe("active");
-      await hh.dispose();
-      h = undefined;
+      try {
+        const a = await open(hh);
+        const b = await open(hh, { title: "Second" });
+        await open(hh, { title: "Third" });
+        must(await hh.service.decline(a.id, "dup", "user"));
+        expect(must(await hh.service.get(b.id)).state.stage).toBe("active");
+      } finally {
+        await hh.dispose();
+        h = undefined;
+      }
     }
   });
 });

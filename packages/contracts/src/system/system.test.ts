@@ -7,12 +7,17 @@ import { systemIdGenerator } from "./id-generator.ts";
 describeClockContract("systemClock", () => ({ clock: systemClock }));
 describeIdGeneratorContract("systemIdGenerator", () => ({ ids: systemIdGenerator }));
 
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 describe("systemIdGenerator order", () => {
   test("system ids follow creation order", () => {
-    const kinds = ["change", "project", "session"] as const;
+    const kinds = Array.from({ length: 1000 }, (_, i) =>
+      i % 3 === 0 ? ("change" as const) : i % 3 === 1 ? ("project" as const) : ("session" as const),
+    );
     let previous = "";
-    for (let i = 0; i < 1000; i++) {
-      const id: string = systemIdGenerator.next(kinds[i % kinds.length] ?? "change");
+    for (const kind of kinds) {
+      const id: string = systemIdGenerator.next(kind);
+      expect(id).toMatch(UUID_V7);
       expect(id > previous).toBe(true);
       previous = id;
     }

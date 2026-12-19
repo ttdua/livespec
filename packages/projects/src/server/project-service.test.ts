@@ -419,10 +419,13 @@ describe("listing order", () => {
   test("Projects created in the same instant", async () => {
     for (let round = 0; round < 20; round++) {
       const s = await setupServices({ ids: systemIdGenerator });
-      const api = must(await s.projects.add(apiRepo("api")));
-      const web = must(await s.projects.add(apiRepo("web")));
-      expect((await s.projects.list()).map((p) => p.id)).toEqual([api.id, web.id]);
-      await s.dispose();
+      try {
+        const api = must(await s.projects.add(apiRepo("api")));
+        const web = must(await s.projects.add(apiRepo("web")));
+        expect((await s.projects.list()).map((p) => p.id)).toEqual([api.id, web.id]);
+      } finally {
+        await s.dispose();
+      }
     }
   });
 });
