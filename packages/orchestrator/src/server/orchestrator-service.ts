@@ -35,7 +35,7 @@ export interface OrchestratorService {
     projectId: ProjectId,
     messageId: string,
     reason: string,
-  ): Async<undefined, "message-not-found" | "not-attached" | "invalid-message">;
+  ): Async<undefined, "message-not-found" | "not-attached" | "invalid-message" | "store-failed">;
   /** The summary is not copied into the relay text. */
   relay(projectId: ProjectId, report: ReportRelay): Promise<void>;
   listMessages(
@@ -47,7 +47,10 @@ export interface OrchestratorService {
     projectId: ProjectId,
     messageId: string,
     reason: string,
-  ): Async<RoutingRecord, "message-not-found" | "invalid-routing" | "routing-not-found">;
+  ): Async<
+    RoutingRecord,
+    "message-not-found" | "invalid-routing" | "routing-not-found" | "store-failed"
+  >;
   /** Sends a routed user message elsewhere; see `RedirectTarget`. */
   redirectMessage(
     projectId: ProjectId,

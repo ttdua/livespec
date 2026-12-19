@@ -5,7 +5,7 @@ import { slotOrder as orderSlots } from "../domain/slot-order.ts";
 import { deriveStatus, type StatusContext } from "../domain/status.ts";
 import type { ChangeRow } from "./changes-service.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
-import type { ChangeRepository } from "./ports.ts";
+import type { ChangeRepository, StepReadOptions } from "./ports.ts";
 import { notFound } from "./run-command.ts";
 
 type DependencyState = "open" | "merged" | "abandoned";
@@ -32,8 +32,12 @@ async function dependencyStates(repo: ChangeRepository, changes: readonly Change
 }
 
 /** Keys of the phase iterations that recorded a `dependency-wait` row. */
-async function waits(repo: ChangeRepository, projectId: ProjectId): Promise<ReadonlySet<string>> {
-  const steps = await repo.stepsOfKind(projectId, "dependency-wait");
+async function waits(
+  repo: ChangeRepository,
+  projectId: ProjectId,
+  opts?: StepReadOptions,
+): Promise<ReadonlySet<string>> {
+  const steps = await repo.stepsOfKind(projectId, "dependency-wait", opts);
   return new Set(steps.map((s) => `${s.changeId}|${s.phaseId}|${s.iteration}`));
 }
 
@@ -55,19 +59,20 @@ const toRow = (change: Change, ctx: StatusContext, updatedAt: Date): ChangeRow =
   return { ...fields, status: deriveStatus(change, ctx), updatedAt };
 };
 
-/** Fixed number of repository queries and one call per signal source, whatever the count. */
-export async function listChanges(
+/** The rows of `changes`, status and last-step time included; a fixed number of queries. */
+async function rowsOf(
   deps: ChangesServiceDeps,
   projectId: ProjectId,
+  changes: readonly Change[],
+  opts?: StepReadOptions,
 ): Promise<readonly ChangeRow[]> {
   const repo = readRepo(deps);
-  const changes = await repo.byProject(projectId);
   const dependencies = await dependencyStates(repo, changes);
-  const waiting = await waits(repo, projectId);
+  const waiting = await waits(repo, projectId, opts);
   const signals = await signalsOf(deps, projectId);
   const rules = await deps.projects.rules(projectId);
   const dependencyBlock = rules?.dependencyBlock ?? "start";
-  const lastStep = await repo.lastStepAt(projectId);
+  const lastStep = await repo.lastStepAt(projectId, opts);
   return changes.map((change) =>
     toRow(
       change,
@@ -80,6 +85,23 @@ export async function listChanges(
       lastStep.get(change.id) ?? change.createdAt,
     ),
   );
+}
+
+/** Fixed number of repository queries and one call per signal source, whatever the count. */
+export async function listChanges(
+  deps: ChangesServiceDeps,
+  projectId: ProjectId,
+): Promise<readonly ChangeRow[]> {
+  return rowsOf(deps, projectId, await readRepo(deps).byProject(projectId));
+}
+
+/** As `listChanges` for the changes not closed; closed ones add no query and no row. */
+export async function listOpenChanges(
+  deps: ChangesServiceDeps,
+  projectId: ProjectId,
+): Promise<readonly ChangeRow[]> {
+  const open = await readRepo(deps).openByProject(projectId);
+  return rowsOf(deps, projectId, open, { openOnly: true });
 }
 
 export const timeline = (

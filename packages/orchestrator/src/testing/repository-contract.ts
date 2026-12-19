@@ -117,15 +117,8 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } }));
       await store.insert(newMessage("o", { author: "orchestrator" }));
       const b = (await store.insert(newMessage("b", { projectId: P2 }))).message;
-      expect(
-        (await store.pendingSubmissions()).map((x) => [
-          x.message.projectId,
-          x.message.id,
-          x.attempt,
-        ]),
-      ).toEqual([
-        [P1, a.id, 1],
-        [P2, b.id, 1],
+      expect((await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt])).toEqual([
+        [a.id, 1],
       ]);
       expect((await store.pendingSubmissions(P2)).map((x) => x.message.id)).toEqual([b.id]);
       await store.markSubmitted(P1, a.id, 1);
@@ -172,41 +165,149 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.markHandedBack(P1, "msg-9", 2, new Date(8), "r")).toBe(false);
     });
 
-    test("submitted messages are user messages submitted at their attempt, thread replies included once handed over", async () => {
+    test("markRouted raises only", async () => {
       const a = (await store.insert(newMessage("a"))).message;
-      const b = (await store.insert(newMessage("b"))).message;
-      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
-        .message;
-      await store.insert(newMessage("o", { author: "orchestrator" }));
-      const other = (await store.insert(newMessage("x", { projectId: P2 }))).message;
-      // `t` is a thread reply the application routed itself: never submitted, never listed.
-      for (const m of [a, b]) await store.markSubmitted(P1, m.id, 1);
-      await store.markSubmitted(P2, other.id, 1);
-      expect(await store.submittedMessages(P1)).toEqual([
-        { id: a.id, attempt: 1 },
-        { id: b.id, attempt: 1 },
-      ]);
-      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
-      expect(await store.submittedMessages(P1)).toEqual([{ id: b.id, attempt: 1 }]);
-      await store.markSubmitted(P1, a.id, 2);
-      expect(await store.submittedMessages(P1)).toEqual([
-        { id: a.id, attempt: 2 },
-        { id: b.id, attempt: 1 },
-      ]);
-      // A thread reply handed back and resubmitted is a submitted message.
-      await store.markHandedBack(P1, t.id, 2, new Date(6), "r");
-      await store.markSubmitted(P1, t.id, 2);
-      expect((await store.submittedMessages(P1)).map((x) => x.id)).toEqual([a.id, b.id, t.id]);
+      await store.markSubmitted(P1, a.id, 1);
+      await store.markRouted(P1, []);
+      await store.markRouted(P1, [{ id: a.id, attempt: 4 }]);
+      await store.markRouted(P1, [{ id: a.id, attempt: 2 }]);
+      await store.markHandedBack(P1, a.id, 3, new Date(5), "r");
+      await store.markSubmitted(P1, a.id, 3);
+      // marker 4 is past the hand-back at 3; a marker lowered to 2 would list the row again
+      expect((await store.routingCandidates(P1, { limit: 10 })).items).toEqual([]);
     });
 
-    test("pending thread replies are the user messages in a thread", async () => {
-      await store.insert(newMessage("a"));
-      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
-        .message;
-      await store.insert(
-        newMessage("o", { author: "orchestrator", thread: { kind: "change", id: C1 } }),
-      );
-      expect((await store.pendingThreadReplies()).map((m) => m.id)).toEqual([t.id]);
+    test("markRouted with the same id twice keeps the highest attempt", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.markSubmitted(P1, a.id, 1);
+      await store.markRouted(P1, [
+        { id: a.id, attempt: 4 },
+        { id: a.id, attempt: 2 },
+      ]);
+      await store.markHandedBack(P1, a.id, 3, new Date(5), "r");
+      await store.markSubmitted(P1, a.id, 3);
+      expect((await store.routingCandidates(P1, { limit: 10 })).items).toEqual([]);
+    });
+
+    test("pending thread replies exclude routed, submitted and handed-back ones", async () => {
+      const thread = { kind: "change", id: C1 } as const;
+      const plain = (await store.insert(newMessage("plain", { thread }))).message;
+      const routed = (await store.insert(newMessage("routed", { thread }))).message;
+      const submitted = (await store.insert(newMessage("submitted", { thread }))).message;
+      const handed = (await store.insert(newMessage("handed", { thread }))).message;
+      await store.insert(newMessage("o", { author: "orchestrator", thread }));
+      await store.markRouted(P1, [{ id: routed.id, attempt: 1 }]);
+      await store.markSubmitted(P1, submitted.id, 1);
+      await store.markHandedBack(P1, handed.id, 2, new Date(5), "r");
+      const page = await store.pendingThreadRepliesPage({ limit: 10 });
+      expect(page.items.map((m) => m.id)).toEqual([plain.id]);
+      expect(page.next).toBeUndefined();
+    });
+
+    test("pages across projects neither skip nor repeat", async () => {
+      for (const k of ["a", "b", "c"]) await store.insert(newMessage(k));
+      for (const k of ["d", "e"]) await store.insert(newMessage(k, { projectId: P2 }));
+      const seen: string[] = [];
+      let after: { projectId: typeof P1; seq: number } | undefined;
+      const sizes: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        const page = await store.pendingSubmissionsPage({ ...(after ? { after } : {}), limit: 2 });
+        sizes.push(page.items.length);
+        seen.push(...page.items.map((x) => `${x.message.projectId}/${x.message.seq}`));
+        if (page.next === undefined) break;
+        after = page.next;
+      }
+      expect(seen).toEqual([`${P1}/1`, `${P1}/2`, `${P1}/3`, `${P2}/1`, `${P2}/2`]);
+      expect(sizes).toEqual([2, 2, 1]);
+    });
+
+    test("pending submissions filter attempts in the store", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } }));
+      const b = (await store.insert(newMessage("b", { projectId: P2 }))).message;
+      const all = await store.pendingSubmissionsPage({ limit: 10 });
+      expect(all.items.map((x) => [x.message.id, x.attempt])).toEqual([
+        [a.id, 1],
+        [b.id, 1],
+      ]);
+      await store.markSubmitted(P1, a.id, 1);
+      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
+      expect((await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt])).toEqual([
+        [a.id, 2],
+      ]);
+      expect((await store.pendingSubmissionsPage({ limit: 10 })).items.map((x) => x.note)).toEqual([
+        "r",
+        undefined,
+      ]);
+      await store.markSubmitted(P1, a.id, 2);
+      expect(
+        (await store.pendingSubmissionsPage({ limit: 10 })).items.map((x) => x.message.id),
+      ).toEqual([b.id]);
+    });
+
+    test("routing candidates", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      const b = (await store.insert(newMessage("b"))).message;
+      const c = (await store.insert(newMessage("c"))).message;
+      const never = (await store.insert(newMessage("never"))).message;
+      await store.insert(newMessage("x", { projectId: P2 }));
+      const ids = async () =>
+        (await store.routingCandidates(P1, { limit: 10 })).items.map((i) => [i.id, i.attempt]);
+      for (const m of [a, b, c]) await store.markSubmitted(P1, m.id, 1);
+      expect(await ids()).toEqual([
+        [a.id, 1],
+        [b.id, 1],
+        [c.id, 1],
+      ]);
+      await store.markRouted(P1, [{ id: a.id, attempt: 1 }]);
+      expect((await ids()).map(([id]) => id)).toEqual([b.id, c.id]);
+      // b handed back at 2, submitted at 2, marker 1 → candidate at 2
+      await store.markRouted(P1, [{ id: b.id, attempt: 1 }]);
+      await store.markHandedBack(P1, b.id, 2, new Date(5), "r");
+      expect((await ids()).map(([id]) => id)).toEqual([c.id]);
+      await store.markSubmitted(P1, b.id, 2);
+      expect(await ids()).toEqual([
+        [b.id, 2],
+        [c.id, 1],
+      ]);
+      // marker 2 and handed back at 2 → still a candidate
+      await store.markRouted(P1, [{ id: b.id, attempt: 2 }]);
+      expect((await ids()).map(([id]) => id)).toContain(b.id);
+      // marker lagging behind a redirect: marker 2, handed back at 3, submitted at 3
+      await store.markHandedBack(P1, b.id, 3, new Date(6), "r");
+      await store.markSubmitted(P1, b.id, 3);
+      expect(await ids()).toContainEqual([b.id, 3]);
+      // routed at 3 and no hand-back at 3 beyond it → not a candidate once the marker passes it
+      await store.markRouted(P1, [{ id: b.id, attempt: 4 }]);
+      expect((await ids()).map(([id]) => id)).not.toContain(b.id);
+      expect((await ids()).map(([id]) => id)).not.toContain(never.id);
+    });
+
+    test("routing candidates page by position", async () => {
+      for (const k of ["a", "b", "c"]) {
+        const m = (await store.insert(newMessage(k))).message;
+        await store.markSubmitted(P1, m.id, 1);
+      }
+      const first = await store.routingCandidates(P1, { limit: 2 });
+      expect(first.items.map((i) => i.id)).toEqual(["msg-1", "msg-2"]);
+      const second = await store.routingCandidates(P1, { limit: 2, after: first.next! });
+      expect(second.items.map((i) => i.id)).toEqual(["msg-3"]);
+      expect(second.next).toBeUndefined();
+    });
+
+    test("handed back among", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      const b = (await store.insert(newMessage("b"))).message;
+      const c = (await store.insert(newMessage("c"))).message;
+      await store.markHandedBack(P1, b.id, 2, new Date(5), "r");
+      const items = [
+        { id: a.id, attempt: 2 },
+        { id: b.id, attempt: 2 },
+        { id: c.id, attempt: 1 },
+      ];
+      expect(await store.handedBackAmong(P1, items)).toEqual(new Set([b.id]));
+      expect(await store.handedBackAmong(P1, [{ id: b.id, attempt: 3 }])).toEqual(new Set());
+      expect(await store.handedBackAmong(P1, [])).toEqual(new Set());
     });
 
     test("the conversation mapping is unique per project and counts wakes", async () => {

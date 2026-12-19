@@ -19,7 +19,8 @@ import { FakeGhCli, FakeGiteaProbe, FakeGithubScopes } from "@livespec/forge/tes
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { unavailableText } from "@livespec/orchestrator";
-import { modelUnavailable, orchestratorMigrations } from "@livespec/orchestrator/server";
+import { modelUnavailable } from "@livespec/orchestrator/runtime";
+import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import type { OrchestratorModelGuard } from "@livespec/projects";
 import { acceptingModelGuard } from "@livespec/projects/fakes";
 import { createTeaLogins } from "@livespec/forge";

@@ -85,5 +85,27 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701010000_orchestrator_routed_attempt": {
+      up: async (trx) => {
+        await sql`
+          alter table orchestrator_chat_messages add column routed_attempt integer
+        `.execute(trx);
+        await sql`
+          create index orchestrator_chat_unrouted
+            on orchestrator_chat_messages (project_id, seq)
+            where author = 'user' and routed_attempt is null
+        `.execute(trx);
+        await sql`
+          create index orchestrator_chat_handed_back
+            on orchestrator_chat_messages (project_id, seq)
+            where author = 'user' and handed_back_attempt is not null
+        `.execute(trx);
+        await sql`
+          create index orchestrator_chat_unsubmitted
+            on orchestrator_chat_messages (project_id, seq)
+            where author = 'user' and submitted_attempt = 0
+        `.execute(trx);
+      },
+    },
   },
 };

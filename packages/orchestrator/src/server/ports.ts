@@ -42,7 +42,7 @@ export interface ChangesPort {
     readonly routing: RoutingStep;
   }): Async<
     RoutingRecord,
-    ChangeErrorCode | "invalid-routing" | "already-routed" | "routing-not-found"
+    ChangeErrorCode | "invalid-routing" | "already-routed" | "routing-not-found" | "store-failed"
   >;
   command(
     id: ChangeId,

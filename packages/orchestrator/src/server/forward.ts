@@ -4,6 +4,7 @@ import type { RoutingRecord } from "@livespec/inputs";
 import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
+import { markRecordRouted, markRoutedFromLog } from "./routed-marker.ts";
 
 export type ForwardMode = "record" | "redirect";
 export type ForwardRouting = Readonly<{
@@ -54,6 +55,7 @@ async function enqueueInstruction(
     );
   }
   const existing = await deps.routing.get(message.projectId, message.id);
+  if (!existing.ok && existing.error.code === "store-failed") return existing;
   const attempt = routingAttempt(existing.ok ? existing.value : undefined);
   const queued = await deps.inputs.enqueue({
     projectId: message.projectId,
@@ -92,5 +94,13 @@ async function appendAndRoute(
     note: message.text,
     routing: step,
   });
-  return stored.ok ? ok({ record: stored.value }) : stored;
+  if (stored.ok) {
+    await markRecordRouted(deps, stored.value);
+    return ok({ record: stored.value });
+  }
+  // A replay: the first run stored the record, the marker may lag behind it.
+  if (stored.error.code === "already-routed") {
+    await markRoutedFromLog(deps, message.projectId, [message.id]);
+  }
+  return stored;
 }

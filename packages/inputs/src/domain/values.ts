@@ -79,7 +79,11 @@ export type RoutingRecord = {
   readonly current: Routing;
 };
 
-export type RoutingErrorCode = "invalid-routing" | "already-routed" | "routing-not-found";
+export type RoutingErrorCode =
+  | "invalid-routing"
+  | "already-routed"
+  | "routing-not-found"
+  | "store-failed";
 
 /** The identity of an Input and the Project it belongs to. */
 export type InputRef = { readonly id: InputId; readonly projectId: ProjectId };

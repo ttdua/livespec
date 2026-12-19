@@ -13,10 +13,15 @@ import type {
 } from "../domain/change.ts";
 import type { ChangesDb } from "../store/schema.ts";
 
+/** `openOnly` leaves out the steps of closed changes. */
+export type StepReadOptions = Readonly<{ openOnly?: boolean }>;
+
 /** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
 export type ChangeRepository = {
   get(id: ChangeId): Promise<Change | undefined>;
   byProject(projectId: ProjectId): Promise<readonly Change[]>;
+  /** The project's changes that are not closed, in the order of `byProject`. */
+  openByProject(projectId: ProjectId): Promise<readonly Change[]>;
   byIds(ids: readonly ChangeId[]): Promise<readonly Change[]>;
   byKey(projectId: ProjectId, key: string): Promise<Change | undefined>;
   /** Every name ever used in the project, closed changes included. */
@@ -28,8 +33,12 @@ export type ChangeRepository = {
   appendSteps(steps: readonly TimelineStep[]): Promise<void>;
   timeline(changeId: ChangeId): Promise<readonly TimelineStep[]>;
   /** Latest step time per change of the project; changes without steps are absent. */
-  lastStepAt(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, Date>>;
-  stepsOfKind(projectId: ProjectId, kind: StepKind): Promise<readonly TimelineStep[]>;
+  lastStepAt(projectId: ProjectId, opts?: StepReadOptions): Promise<ReadonlyMap<ChangeId, Date>>;
+  stepsOfKind(
+    projectId: ProjectId,
+    kind: StepKind,
+    opts?: StepReadOptions,
+  ): Promise<readonly TimelineStep[]>;
   bumpBoard(projectId: ProjectId): Promise<number>;
   board(projectId: ProjectId): Promise<number>;
 };

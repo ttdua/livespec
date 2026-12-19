@@ -61,6 +61,8 @@ export type ChangesService = {
   ): Async<ReturnOutcome, ChangeErrorCode>;
   get(id: ChangeId): Async<Change, "change-not-found">;
   listChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>;
+  /** Rows of the project's changes that are not closed. */
+  listOpenChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>;
   timeline(id: ChangeId): Promise<readonly TimelineStep[]>;
   boardVersion(projectId: ProjectId): Promise<number>;
   slotOrder(projectId: ProjectId): Promise<readonly ChangeId[]>;
@@ -129,6 +131,10 @@ function readsOf(deps: ChangesServiceDeps) {
     get: (id: ChangeId) => read("get", { "change.id": id }, () => reads.getChange(deps, id)),
     listChanges: (projectId: ProjectId) =>
       read("listChanges", { "project.id": projectId }, () => reads.listChanges(deps, projectId)),
+    listOpenChanges: (projectId: ProjectId) =>
+      read("listOpenChanges", { "project.id": projectId }, () =>
+        reads.listOpenChanges(deps, projectId),
+      ),
     timeline: (id: ChangeId) =>
       read("timeline", { "change.id": id }, () => reads.timeline(deps, id)),
     boardVersion: (projectId: ProjectId) =>

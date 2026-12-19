@@ -125,15 +125,15 @@ describe("route_message", () => {
     await s.user("a question", "k1");
     const failing = {
       ...s.deps,
-      routing: { ...s.deps.routing, get: async () => err(domainError("invalid-routing", "down")) },
-    } as unknown as typeof s.deps;
+      routing: { ...s.deps.routing, get: async () => err(domainError("store-failed", "down")) },
+    };
     const r = await routeMessage(failing, P1, {
       messageId: "msg-1",
       decision: "reply",
       reason: "r",
       evidence: ["question"],
     });
-    expect(r.ok === false && r.error.code).toBe("invalid-routing");
+    expect(r.ok === false && r.error.code).toBe("store-failed");
     expect((await s.routing.get(P1, "msg-1")).ok).toBe(false);
   });
 
