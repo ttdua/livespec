@@ -64,7 +64,7 @@ const settingsForm = (page: Page) =>
 async function twoTabs(browser: import("@playwright/test").Browser) {
   const contexts: BrowserContext[] = [];
   const open = async () => {
-    const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+    const context = await browser.newContext();
     contexts.push(context);
     const page = await context.newPage();
     await page.goto("/settings?tab=app");

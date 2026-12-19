@@ -54,7 +54,7 @@ async function measured(
   open: (page: Page, requests: Requests) => Promise<void>,
 ) {
   const before = await chatCalls(setup);
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+  const context = await browser.newContext();
   try {
     const own = await context.newPage();
     const requests: Requests = { names: [] };
