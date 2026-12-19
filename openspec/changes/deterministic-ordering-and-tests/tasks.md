@@ -10,9 +10,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Make the follow decision a pure function in `apps/web/src/lib/features/chat/domain/scroll.ts` over the position measured before the new message renders, with unit tests for "away from bottom does not follow" and "at bottom follows a tall message"
-- [ ] 2.2 In `use-chat-scroll.svelte.ts`, measure the list in `$effect.pre` keyed on the newest id and decide from that measurement instead of the cached `#bottom` (ui-chat: Message arrives right after the user scrolls up; View at the bottom follows)
-- [ ] 2.3 Add the e2e checks for both new ui-chat scenarios in `tests/e2e/chat-live.e2e.ts`, and record why they are e2e rather than journeys (the race needs the scroll event to be pending, which `agent.act` cannot arrange)
+- [x] 2.1 Make the follow decision a pure function in `apps/web/src/lib/features/chat/domain/scroll.ts` over the position measured before the new message renders, with unit tests for "away from bottom does not follow" and "at bottom follows a tall message"
+- [x] 2.2 In `use-chat-scroll.svelte.ts`, measure the list in `$effect.pre` keyed on the newest id and decide from that measurement instead of the cached `#bottom` (ui-chat: Message arrives right after the user scrolls up; View at the bottom follows)
+- [x] 2.3 Add the e2e checks for both new ui-chat scenarios in `tests/e2e/chat-live.e2e.ts`, and record why they are e2e rather than journeys (the race needs the scroll event to be pending, which `agent.act` cannot arrange)
 
 ## 3. Time-ordered system ids (#203 root cause)
 
