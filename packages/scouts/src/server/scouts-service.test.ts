@@ -84,7 +84,7 @@ describe("recordFindings", () => {
 });
 
 describe("submit", () => {
-  test("Submit closes the survey and enqueues both effects", async () => {
+  test("Submit closes the survey", async () => {
     h = await setupScouts();
     await h.openSurvey();
     must(await h.service.recordFindings(TASK, [findingItem(), findingItem({ text: "b" })]));
@@ -102,7 +102,7 @@ describe("submit", () => {
     expect(await kinds()).toEqual(["scout-result:s-9", "scout-close:s-9"]);
   });
 
-  test("Second submit is refused and keeps the first result", async () => {
+  test("Second submit is refused", async () => {
     h = await setupScouts();
     await h.openSurvey();
     must(await h.service.submit(TASK, { summary: "first", openPoints: [] }));
@@ -112,7 +112,7 @@ describe("submit", () => {
     expect(await h.effects()).toHaveLength(2);
   });
 
-  test("Blank summary is invalid-result and the survey stays open", async () => {
+  test("Blank summary", async () => {
     h = await setupScouts();
     await h.openSurvey();
     const r = await h.service.submit(TASK, { summary: "   ", openPoints: [] });
@@ -187,7 +187,7 @@ describe("reconcile", () => {
     expect(await h.effects()).toEqual([]);
   });
 
-  test("Submitted survey is not abandoned and enqueues no second delivery", async () => {
+  test("Submitted survey is not abandoned", async () => {
     h = await setupScouts();
     await h.openSurvey();
     must(await h.service.submit(TASK, { summary: "s", openPoints: [] }));

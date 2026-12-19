@@ -76,7 +76,7 @@ describe("scouts.deliver-result", () => {
     expect(text).toContain("The scout stopped without a result.");
   });
 
-  test("Closed subject gets no Input and logs the survey id", async () => {
+  test("Closed subject gets no Input", async () => {
     await submitted();
     h.parents.set(DISPATCHER, { id: DISPATCHER, state: "closed" });
     await h.dispatcher.runDue();
