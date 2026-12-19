@@ -61,7 +61,7 @@ describe("freedPortCalls", () => {
 
 describe("freedPortCalls identifiers", () => {
   test("treats a `$` in the server name literally", () => {
-    const source = `const $s = Bun.serve({});\n$s.stop();\nawait fetch($s.url);`;
+    const source = `const $s = Bun.serve({ hostname: "127.0.0.1" });\n$s.stop();\nawait fetch($s.url);`;
     expect(freedPortCalls("a.test.ts", source)).toEqual([2]);
   });
 });
