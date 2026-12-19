@@ -334,6 +334,16 @@ describe("seedBoardScenario", () => {
     expect(rows.find((r) => r.title === "Rate limits")?.status).toBe("investigating");
   });
 
+  test("reset clears recorded change issues", async () => {
+    const t = await setup();
+    await t.store.db
+      .insertInto("shaping_change_issue")
+      .values({ project_id: "p1", change_id: "c1", issue: 12 })
+      .execute();
+    await clearBoardData(t.store.db);
+    expect(await t.store.db.selectFrom("shaping_change_issue").selectAll().execute()).toEqual([]);
+  });
+
   test("reset clears fixture signals", async () => {
     const t = await setup();
     const seeded = await seedBoardScenario(t.ports, { scenario: "actions" });

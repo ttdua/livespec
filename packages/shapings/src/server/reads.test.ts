@@ -206,6 +206,31 @@ describe("Change issues read", () => {
     expect((await hh.service.changeIssues(P1)).size).toBe(0);
   });
 
+  test("Change issues read / Refused approval records no change issues", async () => {
+    const hh = (h = await setupShapings({ limit: 10 }));
+    const s = await inReview(hh, brief({ changes: [proposed("rate-limit", { covers: [12] })] }), {
+      title: "a",
+      sources: [issue(12)],
+    });
+    hh.changes.refuseOn(0, "invalid-change");
+    const refused = await hh.service.approve(s.id, "user");
+    expect(refused.ok ? undefined : refused.error.code).toBe("change-refused");
+    expect((await hh.service.changeIssues(P1)).size).toBe(0);
+  });
+
+  test("Change issues read / Read does not parse briefs", async () => {
+    const hh = (h = await setupShapings({ limit: 10 }));
+    const s = await inReview(hh, brief({ changes: [proposed("rate-limit", { covers: [12] })] }), {
+      title: "a",
+      sources: [issue(12)],
+    });
+    const approved = must(await hh.service.approve(s.id, "user"));
+    if (approved.state.stage !== "approved") throw new Error("expected approved");
+    const created = approved.state.outcome.created[0]!.id;
+    await hh.store.db.updateTable("shaping").set({ brief: "{" }).where("id", "=", s.id).execute();
+    expect((await hh.service.changeIssues(P1)).get(created)).toEqual([12]);
+  });
+
   test("Change issues read / Fixed number of queries", async () => {
     const counting = countingRepos();
     const hh = (h = await setupShapings({ limit: 50, repos: counting.repos }));

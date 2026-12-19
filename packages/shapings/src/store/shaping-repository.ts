@@ -1,4 +1,4 @@
-import type { ShapingId } from "@livespec/contracts";
+import type { ChangeId, ShapingId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ShapingSource } from "../domain/shaping.ts";
@@ -208,22 +208,31 @@ export function sqliteShapingRepository(db: Kysely<ShapingsDb>): ShapingReposito
         .execute();
       return rows.map(rowToStep);
     },
-    async approvedBriefs(projectId) {
+    async addChangeIssues(projectId, issues) {
+      const rows = [...issues].flatMap(([change, numbers]) =>
+        numbers.map((issue) => ({ project_id: projectId, change_id: change, issue })),
+      );
+      if (rows.length === 0) return;
+      await db
+        .insertInto("shaping_change_issue")
+        .values(rows)
+        .onConflict((oc) => oc.doNothing())
+        .execute();
+    },
+    async changeIssues(projectId) {
       const rows = await db
-        .selectFrom("shaping")
+        .selectFrom("shaping_change_issue")
         .selectAll()
         .where("project_id", "=", projectId)
-        .where("stage", "=", "approved")
-        .where("brief", "is not", null)
-        .orderBy("opened_at", "asc")
-        .orderBy("id", "asc")
+        .orderBy("change_id", "asc")
+        .orderBy("issue", "asc")
         .execute();
-      return rows.flatMap((row) => {
-        const { brief, state } = rowToShaping(row);
-        return brief !== undefined && state.stage === "approved"
-          ? [{ id: storedId("shaping", "approved brief", row.id), brief, outcome: state.outcome }]
-          : [];
-      });
+      const out = new Map<ChangeId, number[]>();
+      for (const r of rows) {
+        const id = storedId("change", "change issue", r.change_id);
+        out.set(id, [...(out.get(id) ?? []), r.issue]);
+      }
+      return out;
     },
     async bumpVersion(projectId) {
       const row = await db
