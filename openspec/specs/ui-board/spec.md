@@ -143,7 +143,7 @@ While a board view is open, its rows SHALL update without a reload or polling af
 - **THEN** it appears in `Not started` without a reload
 
 ### Requirement: Board read
-The board SHALL read through one `query` `getBoard(projectId)`. It returns every change row and every Shaping row of the project, already grouped and ordered, with their reasons, references, outcome, update times and allowed actions, and the versions it was read at. It SHALL be built from a fixed number of service reads, with no read per row. An unknown or malformed project id SHALL give a 404 "Project not found".
+The board SHALL read through one `query` `getBoard(projectId)`. It returns every change row and every Shaping row of the project, already grouped and ordered, with their reasons, references, outcome, update times and allowed actions, and the versions it was read at. It SHALL be built from a fixed number of service reads, with no read per row. The flows of the pinned workflow pack versions SHALL come from one packs read given only the distinct pinned version ids of the project's started, open changes, so its cost MUST NOT depend on other installed packs or versions; with no started, open change it is still one call, given no id. An unknown or malformed project id SHALL give a 404 "Project not found".
 
 #### Scenario: One and twenty rows
 - **WHEN** the Changes view and then the Shapings view are rendered for a project with 1 change and 1 Shaping, and again for a project with 20 changes and 20 Shapings
@@ -152,6 +152,10 @@ The board SHALL read through one `query` `getBoard(projectId)`. It returns every
 #### Scenario: Unknown project
 - **WHEN** `getBoard` is called with an id that is not a project
 - **THEN** it fails with 404 "Project not found"
+
+#### Scenario: Packs read names only the pinned versions
+- **WHEN** the board is read for a project with three started, open changes, two pinned to version `v2` and one to `v1`, one closed change pinned to `v0`, and other installed versions `v3` and `v4`
+- **THEN** the board makes one packs service read, given exactly `v1` and `v2` in any order, and the phase groups follow the flow of `v2` with the phases only in `v1` merged as "Changes list groups" specifies
 
 ### Requirement: Board actions
 `Start` and `Pause` SHALL be `command`s taking a project id and a change id, validated by a Valibot schema. A change that is not in that project MUST be refused with 404. A refusal of the lifecycle service SHALL fail with status 409 and its message. Each command SHALL refresh `getBoard(projectId)` and reconnect `watchBoard(projectId)` in the same request, and the client SHALL apply an optimistic override to the clicked row only.
