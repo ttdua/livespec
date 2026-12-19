@@ -8,10 +8,11 @@ export interface FixtureClock extends Clock {
   reset(): void;
 }
 
-export function createFixtureClock(): FixtureClock {
+/** `base` is the time source behind the offset; it defaults to the wall clock and exists so tests can fake it. */
+export function createFixtureClock(base: () => number = Date.now): FixtureClock {
   let offsetMs = 0;
   return {
-    now: () => new Date(Date.now() + offsetMs),
+    now: () => new Date(base() + offsetMs),
     advance(ms) {
       offsetMs += ms;
     },
