@@ -8,6 +8,7 @@ import {
   saveDraft,
   seedProject,
   setAttention,
+  whenShortcutScope,
 } from "./support/fixture.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -104,12 +105,9 @@ test("reload clears the banner", async ({ page }) => {
 test("top dialog scope only", async ({ page }) => {
   await page.goto("/?d=fixture:lv7&d=fixture:lv8");
   await expect(dialogs(page)).toHaveCount(2);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-  // The shortcut binds in an effect after mount; retry the press until it lands once.
-  await expect(async () => {
-    await page.locator("body").press("r");
-    await expect(top(page).getByText("r pressed: 1")).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await whenShortcutScope(page, "fixture:lv8");
+  await page.locator("body").press("r");
+  await expect(top(page).getByText("r pressed: 1")).toBeVisible();
   await expect(dialogs(page).first().getByText("r pressed: 0")).toBeAttached();
 });
 

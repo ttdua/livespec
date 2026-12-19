@@ -99,6 +99,13 @@ export class ShortcutTable {
     };
   }
 
+  /** The top scope when it has at least one binding, else `undefined`: the readiness mark for it. */
+  activeScopeMark(topScope: string | null): string | undefined {
+    if (topScope === null) return undefined;
+    for (const b of this.#bindings) if (b.scope === topScope) return topScope;
+    return undefined;
+  }
+
   /** Runs the first matching active binding (top scope before global); returns whether one ran. */
   dispatch(e: KeyboardEventLike, topScope: string | null): boolean {
     const inText = isTextTarget(e.target);

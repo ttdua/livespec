@@ -110,9 +110,18 @@ interface RemoteCall {
   args: RemoteArg[];
 }
 
-/** Waits for the root layout to hydrate: `goto` resolves at `load`, before that. */
+/**
+ * Readiness convention: wait on a marker the app sets (`data-hydrated`, `data-shortcuts-scope`),
+ * never retry an action until it lands.
+ * Waits for the root layout to hydrate: `goto` resolves at `load`, before that.
+ */
 export async function whenHydrated(page: Page): Promise<void> {
   await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
+}
+
+/** Waits until the top dialog scope is active and has a binding, so a shortcut press lands once. */
+export async function whenShortcutScope(page: Page, scope: string): Promise<void> {
+  await page.locator(`html[data-shortcuts-scope="${scope}"]`).waitFor({ state: "attached" });
 }
 
 /**
