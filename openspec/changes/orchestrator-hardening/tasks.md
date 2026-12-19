@@ -43,4 +43,4 @@ Blocked by: 1, 4
 
 Blocked by: 2, 3, 5
 
-- [ ] 6.1 `bun run check` passes; `bun run test:journeys:replay` passes with no cache change (behaviour is unchanged for the user)
+- [x] 6.1 `bun run check` passes; `bun run test:journeys:replay` passes with no cache change (behaviour is unchanged for the user)
