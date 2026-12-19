@@ -8,7 +8,6 @@ import {
   openOrchestratorRuntime,
   sqliteChatStore,
   subscribeOrchestratorEvents,
-  unavailableModelSource,
   type OrchestratorRuntime,
 } from "@livespec/orchestrator/server";
 import {
@@ -24,6 +23,7 @@ import {
   IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
+  OrchestratorModelSourceToken,
   OrchestratorRuntimeToken,
   OrchestratorToken,
   ProjectsToken,
@@ -36,6 +36,7 @@ import {
   TracerToken,
   type OrchestratorRuntimeHolder,
 } from "./tokens.ts";
+import { bindOrchestratorProviders } from "./wire-orchestrator-providers.ts";
 import type { AppAdapters } from "./wire.ts";
 
 /** The service's conversation, filled with the runtime by `startOrchestrator`. */
@@ -74,8 +75,8 @@ function orchestratorDeps(
 }
 
 /**
- * Opens the runtime on `piDbPath` with the unavailable model source (until orchestrator providers
- * exist), fills the link, then subscribes the project events: events before the fill would be lost.
+ * Opens the runtime on `piDbPath` with the orchestrator model source, fills the link, then
+ * subscribes the project events: events before the fill would be lost.
  */
 function runtimeHolder(r: Resolver, piDbPath: string | undefined): OrchestratorRuntimeHolder {
   let runtime: OrchestratorRuntime | undefined;
@@ -87,7 +88,7 @@ function runtimeHolder(r: Resolver, piDbPath: string | undefined): OrchestratorR
       const deps = r.resolve(OrchestratorDepsToken);
       const opened = await openOrchestratorRuntime({
         piDbPath,
-        source: unavailableModelSource,
+        source: r.resolve(OrchestratorModelSourceToken),
         registry: r.resolve(ToolRegistryToken),
         calls: r.resolve(ToolCallsToken),
         chat: deps.chat,
@@ -123,11 +124,18 @@ function runtimeHolder(r: Resolver, piDbPath: string | undefined): OrchestratorR
  */
 export function bindOrchestrator(
   registry: Registry,
-  a: Pick<AppAdapters, "orchestratorDbPath">,
+  a: Pick<
+    AppAdapters,
+    | "orchestratorDbPath"
+    | "orchestratorCredentials"
+    | "orchestratorCredentialsPath"
+    | "modelRegistry"
+    | "orchestratorModelGuard"
+  >,
   changesDepsOf: (r: Resolver) => ChangesServiceDeps,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
-  return registry
+  return bindOrchestratorProviders(registry, a)
     .bind(
       ConversationLinkToken,
       singleton(() => createConversationLink()),

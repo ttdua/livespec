@@ -7,10 +7,12 @@ import {
   OrchestratorToken,
   ProjectsToken,
   RequestsToken,
+  ModelPoolsToken,
   RoutingLogToken,
   ShapingsToken,
 } from "#lib/server/composition/tokens.ts";
 import type { ChatSeedPorts } from "./chat-seed.ts";
+import { ensureFixtureModel } from "./fixture-model.ts";
 import type { Handles } from "./handles.ts";
 
 /** The GitHub user of the account every chat fixture shares. */
@@ -26,7 +28,7 @@ async function ensureProject(
     repo: { forge: "github", host: "github.com", owner: "acme", name: repo },
     integrationBranch: "main",
     connection,
-    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    orchestratorModel: await ensureFixtureModel(scope.resolve(ModelPoolsToken)),
   });
   if (added.ok) return added.value.id;
   if (added.error.code !== "project-exists") throw new Error(added.error.message);

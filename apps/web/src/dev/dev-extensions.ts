@@ -7,7 +7,7 @@ import type {
   KnownTokens,
 } from "@livespec/forge";
 import type { ModelRegistry } from "@livespec/model-pools";
-import type { ProjectService } from "@livespec/projects";
+import type { OrchestratorModelGuard, ProjectService } from "@livespec/projects";
 import type { ItemSource } from "@livespec/references/server";
 import type { AppDatabase } from "#lib/server/composition/tokens.ts";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
@@ -34,6 +34,7 @@ export interface DevAdapters {
     git?: GitPort;
     environment?: EnvironmentProbe;
     modelRegistry?: ModelRegistry;
+    orchestratorModelGuard?: OrchestratorModelGuard;
     wrapProjects?: (s: ProjectService) => ProjectService;
   };
 }

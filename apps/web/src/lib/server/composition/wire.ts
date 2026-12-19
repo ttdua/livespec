@@ -67,6 +67,10 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import {
   createAcpProbe,
   createModelPools,
+  httpProviderModelCatalog,
+  piBuiltinCatalog,
+  type CredentialStore,
+  type ProviderModelCatalog,
   piModelRegistry,
   sqlitePoolsRepository,
   type AgentProbe,
@@ -75,6 +79,7 @@ import {
   createAppSettingsService,
   createProjectService,
   sqliteRepositories,
+  type OrchestratorModelGuard,
   type ProjectService,
 } from "@livespec/projects";
 import type { ProjectForge, StatusReader } from "@livespec/mcp";
@@ -159,6 +164,7 @@ import {
   LoggerToken,
   McpLibraryToken,
   ModelPoolsToken,
+  OrchestratorCredentialsToken,
   PacksToken,
   ProjectForgeToken,
   ProjectHoldersToken,
@@ -204,6 +210,7 @@ import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
 import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-reviews.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
+import { modelGuardOf, modelUsageOf } from "./wire-orchestrator-providers.ts";
 import { bindChat } from "./wire-chat.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
@@ -239,6 +246,14 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   agentProbe?: AgentProbe;
   /** Absent → pi's model catalog. */
   modelRegistry?: ModelRegistry;
+  /** The orchestrator key file; absent (and no `orchestratorCredentials`) → resolving the key store fails. */
+  orchestratorCredentialsPath?: string;
+  /** Absent → the file store at `orchestratorCredentialsPath`. */
+  orchestratorCredentials?: CredentialStore;
+  /** Absent → the HTTP discovery of custom providers. */
+  providerCatalog?: ProviderModelCatalog;
+  /** Absent → a guard over the orchestrator pool. */
+  orchestratorModelGuard?: OrchestratorModelGuard;
   /** Skill library storage root, the user's home and optional overrides. */
   skills: {
     root: string;
@@ -408,6 +423,7 @@ export function wireApp(a: AppAdapters): Scope {
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
           packGuard: createWorkflowPackGuard({ repo: packsRepo, sources: holderSources }),
+          modelGuard: modelGuardOf(r, a),
         });
         return decorated(
           a.decorateSettingsServices?.projects,
@@ -697,6 +713,10 @@ export function wireApp(a: AppAdapters): Scope {
           tracer: a.tracer,
           bus: r.resolve(EventBusToken),
           ids: r.resolve(IdGeneratorToken),
+          credentials: r.resolve(OrchestratorCredentialsToken),
+          catalog: a.providerCatalog ?? httpProviderModelCatalog(),
+          usage: modelUsageOf(r),
+          builtin: piBuiltinCatalog(),
         }),
       ),
     )

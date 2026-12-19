@@ -40,4 +40,27 @@ describe("@livespec/model-pools entries", () => {
     const server = await import("@livespec/model-pools/server");
     expect(typeof server.createModelPools).toBe("function");
   });
+  test("server and fakes entries export the credential stores", async () => {
+    const server = await import("@livespec/model-pools/server");
+    const fakes = await import("@livespec/model-pools/fakes");
+    expect(typeof server.fileCredentialStore).toBe("function");
+    expect(typeof fakes.inMemoryCredentialStore).toBe("function");
+  });
+  test("server and fakes entries export the provider catalogs", async () => {
+    const server = await import("@livespec/model-pools/server");
+    const fakes = await import("@livespec/model-pools/fakes");
+    expect(typeof server.httpProviderModelCatalog).toBe("function");
+    expect(typeof fakes.scriptedProviderCatalog).toBe("function");
+  });
+  test("server and fakes entries export the builtin catalog and usage adapters", async () => {
+    const server = await import("@livespec/model-pools/server");
+    const fakes = await import("@livespec/model-pools/fakes");
+    expect(typeof server.piBuiltinCatalog).toBe("function");
+    expect(typeof fakes.staticBuiltinCatalog).toBe("function");
+    expect(typeof fakes.staticModelUsage).toBe("function");
+  });
+  test("server entry exports the orchestrator model source", async () => {
+    const server = await import("@livespec/model-pools/server");
+    expect(typeof server.createOrchestratorModelSource).toBe("function");
+  });
 });

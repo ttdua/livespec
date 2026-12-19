@@ -7,9 +7,11 @@ import {
   PacksToken,
   ProjectsToken,
   ShapingsToken,
+  ModelPoolsToken,
   StoreToken,
 } from "#lib/server/composition/tokens.ts";
 import type { PackSource } from "@livespec/packs";
+import { ensureFixtureModel } from "./fixture-model.ts";
 import type { Handles } from "./handles.ts";
 import type { BoardSeedPorts } from "./board-seed-steps.ts";
 
@@ -21,7 +23,7 @@ async function ensureProject(scope: Resolver, repo: string): Promise<ProjectId> 
     repo: { forge: "github", host: "github.com", owner: "acme", name: repo },
     integrationBranch: "main",
     connection: "conn-1",
-    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    orchestratorModel: await ensureFixtureModel(scope.resolve(ModelPoolsToken)),
   });
   if (added.ok) return added.value.id;
   if (added.error.code !== "project-exists") throw new Error(added.error.message);

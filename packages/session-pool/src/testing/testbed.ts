@@ -34,8 +34,12 @@ import { createSessionTokens } from "@livespec/mcp";
 import type { RuntimeReport, SessionPlan } from "@livespec/mcp-library";
 import {
   InMemoryPoolsRepository,
+  inMemoryCredentialStore,
   ScriptedAgentProbe,
+  scriptedProviderCatalog,
   StaticModelRegistry,
+  staticBuiltinCatalog,
+  staticModelUsage,
 } from "@livespec/model-pools/fakes";
 import { createModelPools } from "@livespec/model-pools/server";
 import type { WorkerAgent, WorkerModel } from "@livespec/model-pools";
@@ -231,6 +235,10 @@ export async function createBed(options: BedOptions = {}) {
     tracer,
     bus,
     ids,
+    credentials: inMemoryCredentialStore(),
+    catalog: scriptedProviderCatalog({ ok: true, value: [] }),
+    usage: staticModelUsage(),
+    builtin: staticBuiltinCatalog([]),
   });
   if (prior === undefined) {
     const agents: readonly { id: string; command: string }[] = options.agents ?? [

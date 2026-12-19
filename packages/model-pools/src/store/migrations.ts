@@ -4,6 +4,16 @@ import { sql } from "kysely";
 export const poolsMigrations: ModuleMigrations = {
   module: "pools",
   migrations: {
+    "202612300000_pools_orchestrator_providers": {
+      up: async (trx) => {
+        await sql`
+          create table pool_orchestrator_providers (
+            id text primary key,
+            data text not null
+          )
+        `.execute(trx);
+      },
+    },
     "202612100000_pools_create_tables": {
       up: async (trx) => {
         await sql`

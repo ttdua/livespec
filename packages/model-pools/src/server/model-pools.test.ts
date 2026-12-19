@@ -20,8 +20,12 @@ import {
 } from "@livespec/contracts/fakes";
 import {
   InMemoryPoolsRepository,
+  inMemoryCredentialStore,
   ScriptedAgentProbe,
+  scriptedProviderCatalog,
   StaticModelRegistry,
+  staticBuiltinCatalog,
+  staticModelUsage,
 } from "../fakes/index.ts";
 import { uniformScores } from "../fakes/scores.ts";
 import { agentOf, modelOf } from "../testing/repository-contract.ts";
@@ -75,6 +79,7 @@ type Ctx = {
   logger: ReturnType<typeof recordingLogger>;
   bus: InMemoryEventBus;
   limits: { totalSessions: number; shapingSessions: number };
+  usage: Record<string, { id: string; name: string }[]>;
 };
 
 function setup(): Ctx {
@@ -94,6 +99,7 @@ function setup(): Ctx {
       supportsMidConvoEffort: true,
     },
   ]);
+  const usage: Ctx["usage"] = {};
   const pools = createModelPools({
     repo,
     probe,
@@ -105,13 +111,19 @@ function setup(): Ctx {
     bus,
     ids: new SequentialIdGenerator(),
     probeTimeoutMs: 1234,
+    credentials: inMemoryCredentialStore(),
+    catalog: scriptedProviderCatalog({ ok: true, value: [] }),
+    usage: staticModelUsage(usage),
+    builtin: staticBuiltinCatalog([{ id: "anthropic", name: "Anthropic" }]),
   });
-  return { pools, repo, script, probe, clock, tracer, logger, bus, limits };
+  return { pools, repo, script, probe, clock, tracer, logger, bus, limits, usage };
 }
 
 let c: Ctx;
-beforeEach(() => {
+beforeEach(async () => {
   c = setup();
+  // Orchestrator models need a registered provider.
+  await c.repo.insertProvider({ kind: "builtin", id: "anthropic", name: "Anthropic" });
 });
 
 async function agentChecked(...ids: string[]): Promise<void> {
@@ -124,6 +136,26 @@ async function ready(modelId: string, patch: Parameters<ModelPools["editModel"]>
   const r = await c.pools.editModel(ref(modelId), { tier: "deep", enabled: true, ...patch });
   expect(r.ok).toBe(true);
 }
+
+const CUSTOM = {
+  kind: "custom",
+  id: "commandcode",
+  name: "Command Code",
+  wire: "openai-completions",
+  baseUrl: "https://api.commandcode.ai/provider/v1",
+  headers: {},
+  auth: "api-key",
+  keyHeader: "authorization",
+  models: [
+    {
+      id: "deepseek/deepseek-v4-pro",
+      name: "DS",
+      contextWindow: 1000,
+      maxTokens: 100,
+      reasoning: true,
+    },
+  ],
+};
 
 describe("orchestrator pool", () => {
   test("Known model is added", async () => {
@@ -138,9 +170,41 @@ describe("orchestrator pool", () => {
   });
 
   test("Unknown model is refused", async () => {
-    const r = await c.pools.addOrchestratorModel("acme/nothing-1");
+    const r = await c.pools.addOrchestratorModel("anthropic/nothing-1");
     expect(!r.ok && r.error.code).toBe("unknown-model");
     expect(await c.pools.listOrchestrator()).toEqual([]);
+  });
+
+  test("Unregistered provider is refused", async () => {
+    const r = await c.pools.addOrchestratorModel("acme/nothing-1");
+    expect(!r.ok && r.error.code).toBe("unknown-provider");
+    expect(await c.pools.listOrchestrator()).toEqual([]);
+  });
+
+  test("Custom provider model is added", async () => {
+    await c.pools.registerProvider(CUSTOM);
+    const r = await c.pools.addOrchestratorModel("commandcode/deepseek/deepseek-v4-pro");
+    expect(r.ok).toBe(true);
+    expect((await c.pools.listOrchestrator()).map((m) => m.ref)).toEqual([
+      { agentId: idOf("agent", "pi-ai"), modelId: "commandcode/deepseek/deepseek-v4-pro" },
+    ]);
+  });
+
+  test("Undeclared custom model is refused", async () => {
+    await c.pools.registerProvider(CUSTOM);
+    const r = await c.pools.addOrchestratorModel("commandcode/gpt-9");
+    expect(!r.ok && r.error.code).toBe("unknown-model");
+  });
+
+  test("Model used by a project is not removed", async () => {
+    await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
+    c.usage["anthropic/claude-opus-5"] = [{ id: "p1", name: "Project 1" }];
+    const before = c.bus.published.length;
+    const r = await c.pools.removeOrchestratorModel("anthropic/claude-opus-5");
+    expect(!r.ok && r.error.code).toBe("model-in-use");
+    expect(!r.ok && r.error.details).toEqual({ projects: [{ id: "p1", name: "Project 1" }] });
+    expect((await c.pools.listOrchestrator()).length).toBe(1);
+    expect(c.bus.published.length).toBe(before);
   });
 
   test("Duplicate model is refused", async () => {
@@ -609,9 +673,11 @@ describe("pool change events", () => {
     await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
     const before = changed().length;
     const dup = await c.pools.addOrchestratorModel("anthropic/claude-opus-5");
-    const unknown = await c.pools.addOrchestratorModel("nope/x");
+    const unknown = await c.pools.addOrchestratorModel("anthropic/nope");
+    const unregistered = await c.pools.addOrchestratorModel("nope/x");
     expect(!dup.ok && dup.error.code).toBe("model-exists");
     expect(!unknown.ok && unknown.error.code).toBe("unknown-model");
+    expect(!unregistered.ok && unregistered.error.code).toBe("unknown-provider");
     expect(changed().length).toBe(before);
   });
 

@@ -10,6 +10,8 @@ import { McpOriginToken } from "#lib/server/composition/tokens.ts";
 // Kit 3 emits a remote endpoint only for `.remote` files in the server module graph; no page
 // imports this one (D12: no page control), so it is pulled in here.
 import "./routes/telemetry.remote.ts";
+// The provider remote functions have no screen yet (no page imports them), so they are pulled in here.
+import "#lib/features/settings/remote/orchestrator-providers.remote.ts";
 
 async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");
@@ -22,6 +24,7 @@ async function composeForDev(): Promise<Scope> {
     git,
     environment,
     modelRegistry,
+    orchestratorModelGuard,
     wrapProjects,
     holderSources,
     referenceSources,
@@ -39,6 +42,7 @@ async function composeForDev(): Promise<Scope> {
     ...(git === undefined ? {} : { git }),
     ...(environment === undefined ? {} : { environment }),
     ...(modelRegistry === undefined ? {} : { modelRegistry }),
+    ...(orchestratorModelGuard === undefined ? {} : { orchestratorModelGuard }),
     ...(wrapProjects === undefined ? {} : { wrapProjects }),
   });
 }

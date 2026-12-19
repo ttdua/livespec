@@ -22,7 +22,14 @@ export interface AgentModelsTable {
   data: string;
 }
 
+/** Row of `pool_orchestrator_providers`; `data` is JSON of the provider without its id. */
+export interface OrchestratorProvidersTable {
+  id: string;
+  data: string;
+}
+
 export interface PoolsTables {
+  pool_orchestrator_providers: OrchestratorProvidersTable;
   pool_orchestrator_models: OrchestratorModelsTable;
   pool_agents: AgentsTable;
   pool_models: AgentModelsTable;

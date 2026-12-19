@@ -1,4 +1,5 @@
 import type { ProjectService } from "@livespec/projects";
+import type { ModelRef } from "@livespec/contracts";
 
 /**
  * Projects list by creation time, then id. Ids are random, so two projects created in the same
@@ -19,6 +20,7 @@ type Input = {
 export async function seedProjectsOn(
   projects: Pick<ProjectService, "add">,
   { count, repositories }: Input,
+  orchestratorModel: ModelRef,
 ): Promise<void> {
   const wanted = [
     ...Array.from({ length: count ?? 0 }, (_, n) => ({
@@ -36,7 +38,7 @@ export async function seedProjectsOn(
       repo: { forge: "github", host: "github.com", owner, name },
       integrationBranch: "main",
       connection,
-      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+      orchestratorModel: orchestratorModel,
     });
     if (!added.ok && added.error.code !== "project-exists") throw new Error(added.error.message);
     await Bun.sleep(CREATION_GAP_MS);
