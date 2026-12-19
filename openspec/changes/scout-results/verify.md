@@ -148,8 +148,8 @@ New in iteration 2: "Scout resumed after submit is closed" (`tests/web/compositi
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
 - [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2 (design-acknowledged reconcile windows, safe on today's single dispatch path, handed to #40). Iteration 2 resolved S1 and S2 of iteration 1.
-  - **S3.** Five `scout-results` test names extend their scenario name instead of matching it exactly (listed in section 4). Rename them if exact-name traceability is wanted.
-  - **S4.** Under heavy host load (load average ~60), `createAcpProbe > agent that never answers` (`packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts:123`, 200 ms timeout) failed in two earlier full runs. It passed in this run and alone. The test is outside this change, and no issue tracks it yet. Open one if it recurs.
+  - **S3 (resolved after this run).** Commit `06c6c0fe` renamed the five `scout-results` tests to their exact scenario names. All 43 `scout-results` scenarios now have a test of exactly the same name (scripted grep). `bun test packages/scouts` passed (67 pass, 0 fail); lint and format exit 0.
+  - **S4.** Under heavy host load (load average ~60), `createAcpProbe > agent that never answers` (`packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts:123`, 200 ms timeout) failed in two earlier full runs. It passed in this run and alone. The test is outside this change. Tracked in #256 (https://github.com/ttdua/livespec/issues/256).
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 No CRITICAL issues. Every check ran, none is recorded as not verified, and the fresh tests are green.
