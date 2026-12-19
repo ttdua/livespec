@@ -44,8 +44,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 6.1 Add `quietFor(page, ms, reason)` to `tests/e2e/support/`
-- [ ] 6.2 Replace every bare `waitForTimeout` under `tests/e2e/` and `tests/journeys/` with `quietFor`, keeping each window's value and stating what it proves
+- [x] 6.1 Add `quietFor(page, ms, reason)` to `tests/e2e/support/`
+- [x] 6.2 Replace every bare `waitForTimeout` under `tests/e2e/` and `tests/journeys/` with `quietFor`, keeping each window's value and stating what it proves
 
 ## 7. Test determinism guards
 
