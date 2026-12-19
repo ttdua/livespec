@@ -93,7 +93,6 @@ The evidence points to the seed steps, not composition. With D2 the `tick` spin 
 
 ### D9. Process rule
 - `AGENTS.md` gets one convention line: a flaky test issue names its class (time, readiness, shared resource), and its fix names the guard that stops the class, or adds one in `tests/repo/test-determinism.test.ts`.
-- `.github/ISSUE_TEMPLATE/flaky-test.md`: fields for symptom, run link, class, root cause evidence, and the guard. This is the first issue template in the repo.
 
 ## Risks / Trade-offs
 

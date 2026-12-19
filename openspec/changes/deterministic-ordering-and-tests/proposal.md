@@ -32,7 +32,7 @@ Ten flaky-test issues in two weeks were each fixed one test at a time, and new o
 - #144: its single-test wait becomes the shared readiness convention.
 
 **Flaky issue process**
-- `AGENTS.md` gets a rule: every flaky issue names its class (time, readiness, shared resource), and its fix names the guard that stops the class. A GitHub issue template for flaky tests asks for both.
+- `AGENTS.md` gets a rule: every flaky issue names its class (time, readiness, shared resource), and its fix names the guard that stops the class.
 
 ## Capabilities
 
@@ -43,7 +43,7 @@ Ten flaky-test issues in two weeks were each fixed one test at a time, and new o
 - `domain-contracts`: the **IdGenerator port** requirement changes from random UUIDs to ids ordered by creation within one running app; **Fake control hooks** gains explicit control of when a held turn ends.
 - `session-pool`: the `testing` entry's fake ACP agent ends a held turn only on an explicit, named event (the workspace requirement that describes the scriptable fake).
 - `ui-chat`: the **Conversation** requirement states that following a new message is decided from the view's position when it arrives.
-- `repo-scaffold`: **Contributor conventions** adds the flaky-issue rule to `AGENTS.md` and the flaky issue template.
+- `repo-scaffold`: **Contributor conventions** adds the flaky-issue rule to `AGENTS.md`.
 - `ui-shell-dialogs`: **Keyboard shortcuts** marks the active dialog scope on `<html data-shortcuts-scope>`, the readiness signal for shortcut tests (#132/#144).
 - `project-settings`: **Listing projects** states that projects created at the same instant list in creation order (#203).
 - `shaping`: **Concurrency limit** gains a scenario: queued Shapings opened at the same instant activate in open order.
@@ -56,5 +56,5 @@ Ten flaky-test issues in two weeks were each fixed one test at a time, and new o
 - `apps/web/src/lib/features/chat/` (scroll state) and `tests/e2e/chat-live.e2e.ts`, `tests/e2e/support/`.
 - `apps/web/src/lib/features/dev-fixture/server/seed-projects.ts` (sleep removed); `tests/web/dev-fixture/` (#209 timeout).
 - New `tests/repo/` invariant tests; existing tests that break the new rules are fixed, not exempted.
-- `AGENTS.md`, `.github/ISSUE_TEMPLATE/flaky-test.md`.
+- `AGENTS.md`.
 - No DB schema change, no public API or CLI change, no new dependency.

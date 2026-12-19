@@ -38,7 +38,7 @@ test("documents the Rustrak telemetry smoke check", () => {
   expect(agents.slice(start)).toContain("LIVESPEC_TELEMETRY_DSN");
 });
 
-test("Flaky test rule and template", async () => {
+test("Flaky test rule", () => {
   for (const text of [
     "tests/repo/test-determinism.test.ts",
     "time",
@@ -46,10 +46,6 @@ test("Flaky test rule and template", async () => {
     "shared resource",
   ]) {
     expect(agents).toContain(text);
-  }
-  const template = await Bun.file(resolve(ROOT, ".github/ISSUE_TEMPLATE/flaky-test.md")).text();
-  for (const text of ["Symptom", "Failing run", "Class", "Root cause evidence", "Guard"]) {
-    expect(template).toContain(text);
   }
 });
 

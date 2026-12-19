@@ -98,7 +98,7 @@ Class-based root fixes plus guards, in one change whose tasks run in this order:
 3. **Total ordering**: system ids are time-ordered UUIDv7 (`Bun.randomUUIDv7()`, monotonic within one process), so "creation time then id" is a total order. The #205 seed sleep is removed.
 4. **Guards**: repository invariant tests for the three classes (timers carrying meaning in fakes, seeds and test support; reused freed ports; write-then-exec; per-test timeout raises without a recorded reason).
 5. **Earlier fixes**: #198's slow phase is found from the phase log and fixed, and the 10 s timeout returns to the default; #144's wait becomes the shared readiness convention.
-6. **Process**: one `AGENTS.md` line and a GitHub flaky-issue template that require the A/B/C class and the class guard.
+6. **Process**: one `AGENTS.md` line that requires the A/B/C class and the class guard.
 
 This follows Alternative A's scope on the open issues, but adds the class guards and the product ordering fix that A lacks. It chooses UUIDv7 over B and C for the reasons above.
 
@@ -108,7 +108,7 @@ This follows Alternative A's scope on the open issues, but adds the class guards
 - Total ordering through time-ordered system ids (UUIDv7), not a monotonic clock or a sequence column (user approved, given no release yet).
 - No retries, no blanket timeout raise (user: no surface fixes).
 - Existing dev data needs no migration (no release yet). Old random ids stay valid ids.
-- Process rule lives in `AGENTS.md` plus a flaky issue template (user approved).
+- Process rule lives in `AGENTS.md` only (user approved; an issue template was proposed and then dropped as outside the scope of fixing the issues).
 - Guards are repository tests under `tests/repo/`, like `loopback-servers.test.ts`, not new lint plugins. My call: it matches the one guard that already worked.
 
 ## Open Questions

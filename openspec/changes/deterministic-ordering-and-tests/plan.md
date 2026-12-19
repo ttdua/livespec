@@ -44,7 +44,6 @@
 | `quietFor` (`tests/e2e/support/quiet.ts`) | new | `(page: Page, ms: number, reason: string) => Promise<void>` | no |
 | `tests/repo/timeout-baseline.json` | new | `{ "entries": [{ "file": string, "line": string, "ms": number, "count": number }] }`; `line` is the trimmed source line, `count` its occurrences in the file (multiset), sorted by file then line | no |
 | R1 allow-list (`tests/repo/test-determinism.test.ts`) | new | `readonly { file: string; line: string; count: number; reason: string }[]`, keyed on file plus trimmed line, `count` for identical lines in one file | no |
-| `.github/ISSUE_TEMPLATE/flaky-test.md` | new | markdown issue form with front matter `name: Flaky test`, `labels: [flaky]`; sections Symptom, Failing run, Class (time / readiness / shared resource), Root cause evidence, Guard | no |
 
 ---
 
@@ -238,14 +237,13 @@
 
 **Files:**
 - Modify: `AGENTS.md`
-- Create: `.github/ISSUE_TEMPLATE/flaky-test.md`
 - Modify: `tests/repo/agents-md.test.ts`
 
-- [ ] **Step 1: Failing test** in `agents-md.test.ts`, `test("Flaky test rule and template")`: `AGENTS.md` contains `tests/repo/test-determinism.test.ts`, `time`, `readiness` and `shared resource`; `.github/ISSUE_TEMPLATE/flaky-test.md` contains `Symptom`, `Failing run`, `Class`, `Root cause evidence`, `Guard`.
+- [ ] **Step 1: Failing test** in `agents-md.test.ts`, `test("Flaky test rule")`: `AGENTS.md` contains `tests/repo/test-determinism.test.ts`, `time`, `readiness` and `shared resource`.
 - [ ] **Step 2: Run** → FAIL.
-- [ ] **Step 3: Write** one Conventions bullet in `AGENTS.md`: "Flaky tests: an issue names its class (time, readiness or shared resource) and the fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one; no retries or timeout raises as a fix." Write the template per Contracts.
+- [ ] **Step 3: Write** one Conventions bullet in `AGENTS.md`: "Flaky tests: an issue names its class (time, readiness or shared resource) and the fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one; no retries or timeout raises as a fix."
 - [ ] **Step 4: Run** `bun test tests/repo` and `bun run check` → PASS.
-- [ ] **Step 5: Commit** `docs: flaky test rule and issue template`.
+- [ ] **Step 5: Commit** `docs: flaky test rule`.
 
 ---
 
@@ -297,4 +295,4 @@ From `design.md` Migration Plan; run in `/opsx-verify`:
 - user-journeys / Seed does not operate the UI, Usage/Settings/Waiting/Chat seeded through the fixture → existing journeys and `tests/journeys/support/seed.ts` refusal test
 - user-journeys / Clone progress is held by the fixture → `tests/journeys/connections-projects.journey.ts` "Clone progress and Cancel / Progress is shown"
 - repo-scaffold / Generated and local files stay untracked, Example env file is not ignored, AGENTS.md names the commands, AGENTS.md names layout and conventions → existing `tests/repo` tests
-- repo-scaffold / Flaky test rule and template → `tests/repo/agents-md.test.ts` "Flaky test rule and template"
+- repo-scaffold / Flaky test rule → `tests/repo/agents-md.test.ts` "Flaky test rule"
