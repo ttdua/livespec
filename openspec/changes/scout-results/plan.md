@@ -292,14 +292,14 @@
 
 **scout-results**
 - Migrations create the tables → `packages/scouts/src/store/repositories.test.ts` "Migrations create the tables"
-- Domain stays pure → `tests/repo/scouts-guard.test.ts`
+- Domain stays pure → `tests/repo/scouts-guard.test.ts` "Domain stays pure"
 - Survey opened for a Shaping scout → `scouts-service.test.ts` "Survey opened for a Shaping scout"
 - Opening is idempotent by task → `scouts-service.test.ts` "Opening is idempotent by task"
-- Terminal states stay → `scouts-service.test.ts` "a submitted survey stays submitted when abandoned; an abandoned one refuses submit"
+- Terminal states stay → `scouts-service.test.ts` "Terminal states stay"
 - Finding issues are named → `domain/validate.test.ts` "Finding issues are named"
 - Mixed batch → `scouts-service.test.ts` "Mixed batch"
 - Findings after submission are refused → `scouts-service.test.ts` "Findings after submission are refused"
-- Findings survive a restart → `repositories.test.ts` "findings round-trip in seq order and survive a restart"
+- Findings survive a restart → `repositories.test.ts` "Findings survive a restart"
 - Submit closes the survey → `scouts-service.test.ts` "Submit closes the survey"
 - Second submit is refused → `scouts-service.test.ts` "Second submit is refused"
 - Blank summary → `scouts-service.test.ts` "Blank summary"
@@ -317,7 +317,7 @@
 - Scout closed after submit → `effect-handlers.test.ts` "Scout closed after submit"
 - Scout resumed after submit is closed → `wire.test.ts` "Delivered once after a restart" (asserts the scout is `closed` too)
 - Parent reads the survey by reference → `item-source.test.ts` "Parent reads the survey by reference"
-- Surveys of a Shaping → `repositories.test.ts` "listBySubject keeps opening order and listOpen skips closed surveys"
+- Surveys of a Shaping → `repositories.test.ts` "Surveys of a Shaping"
 - Only scouts see the tools → `packages/mcp/src/tools/scout.test.ts` "Only scouts see the tools"
 - Scout of a change → `scout.test.ts` "Scout of a change"
 - Another role cannot call them → `scout.test.ts` "Another role cannot call them"
