@@ -938,6 +938,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The change issues migration (202612310000) is newer than the reviews tables.
+  const shapingsBeforeChangeIssues = {
+    ...shapingsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(shapingsMigrations.migrations).filter(([name]) => name < "202612310000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -1067,7 +1075,7 @@ describe("composeApp", () => {
       verifyMigrations,
       changesMigrations,
       sessionsMigrations,
-      shapingsMigrations,
+      shapingsBeforeChangeIssues,
       requestsMigrations,
       unitsMigrations,
       orchestratorMigrations,

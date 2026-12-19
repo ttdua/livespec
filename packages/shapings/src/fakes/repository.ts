@@ -1,4 +1,4 @@
-import type { ProjectId, ShapingId } from "@livespec/contracts";
+import type { ChangeId, ProjectId, ShapingId } from "@livespec/contracts";
 import { latestSources } from "../domain/context.ts";
 import type {
   Finding,
@@ -21,6 +21,7 @@ export function inMemoryShapingRepositories(): () => ShapingRepository {
   const findings = new Map<ShapingId, Finding[]>();
   const steps = new Map<ShapingId, ShapingStep[]>();
   const boards = new Map<ProjectId, number>();
+  const changeIssues = new Map<ProjectId, Map<ChangeId, Set<number>>>();
   const keyOf = (projectId: ProjectId, key: string) => `${projectId}\u0000${key}`;
   const push = <V>(m: Map<ShapingId, V[]>, id: ShapingId, rows: readonly V[]) =>
     m.set(id, [...(m.get(id) ?? []), ...rows]);
@@ -122,15 +123,20 @@ export function inMemoryShapingRepositories(): () => ShapingRepository {
     async timeline(id) {
       return (steps.get(id) ?? []).toSorted((a, b) => a.seq - b.seq);
     },
-    async approvedBriefs(projectId) {
-      return [...shapings.values()]
-        .filter((s) => s.projectId === projectId)
-        .toSorted(byOpened)
-        .flatMap((s) =>
-          s.brief !== undefined && s.state.stage === "approved"
-            ? [{ id: s.id, brief: s.brief, outcome: s.state.outcome }]
-            : [],
-        );
+    async addChangeIssues(projectId, issues) {
+      const per = changeIssues.get(projectId) ?? new Map<ChangeId, Set<number>>();
+      for (const [change, numbers] of issues) {
+        per.set(change, new Set([...(per.get(change) ?? []), ...numbers]));
+      }
+      changeIssues.set(projectId, per);
+    },
+    async changeIssues(projectId) {
+      const per = changeIssues.get(projectId) ?? new Map<ChangeId, Set<number>>();
+      return new Map(
+        [...per]
+          .filter(([, set]) => set.size > 0)
+          .map(([change, set]) => [change, [...set].toSorted((a, b) => a - b)]),
+      );
     },
     async bumpVersion(projectId) {
       const next = (boards.get(projectId) ?? 0) + 1;

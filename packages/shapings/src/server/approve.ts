@@ -1,4 +1,5 @@
 import { err, ok, type ChangeId, type ShapingId, type Span } from "@livespec/contracts";
+import { issuesByChange } from "../domain/change-issues.ts";
 import { approvalOrder, decideApproved } from "../domain/approval.ts";
 import { contextOf, latestSources } from "../domain/context.ts";
 import { refuse } from "../domain/decision.ts";
@@ -149,7 +150,11 @@ async function prepareApproval<DB extends ShapingsDb>(
       payload: effect.payload,
     });
   }
-  return ok({ outcome: decision.value, frees: true });
+  return ok({
+    outcome: decision.value,
+    frees: true,
+    write: (repo) => repo.addChangeIssues(before.projectId, issuesByChange([{ brief, outcome }])),
+  });
 }
 
 /** Approval in one unit: a refusal by the changes ports rolls everything back (`change-refused`). */

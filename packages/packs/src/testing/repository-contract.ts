@@ -5,7 +5,22 @@ import type { PackRepository } from "../server/ports.ts";
 
 type Setup = () => Promise<{ repo: PackRepository; dispose: () => Promise<void> }>;
 
-const MANIFEST: PackManifest = { name: "demo", phases: [], loops: {}, limits: {} };
+function manifestOf(phases: readonly string[]): PackManifest {
+  return {
+    name: "demo",
+    phases: phases.map((id) => ({
+      id,
+      kind: "build",
+      gate: "self",
+      checks: [],
+      skills: {},
+      subagents: [],
+      fragments: {},
+    })),
+    loops: {},
+    limits: {},
+  };
+}
 
 export function packOf(id: string): PackRecord {
   return { id, name: `${id} pack`, source: { kind: "bundled" } };
@@ -16,6 +31,7 @@ export function versionOf(
   packId: string,
   number: number,
   contentHash = `hash-${id}`,
+  phases: readonly string[] = [],
 ): PackVersion {
   return {
     id,
@@ -23,7 +39,7 @@ export function versionOf(
     number,
     sourceRevision: "rev",
     contentHash,
-    manifest: MANIFEST,
+    manifest: manifestOf(phases),
     skills: [
       {
         name: "s",
@@ -110,6 +126,36 @@ export function describePackRepositoryContract(label: string, setup: Setup): voi
       await repo.insertPack(packOf("p1"));
       await expect(repo.insertPack({ ...packOf("p1"), name: "changed" })).rejects.toThrow();
       expect(await repo.findPack("p1")).toEqual(packOf("p1"));
+    });
+
+    test("flows returns the given versions' phase ids in flow order", async () => {
+      await repo.insertPack(packOf("p1"));
+      await repo.insertVersion(versionOf("v1", "p1", 1, "h1", ["define", "build"]));
+      await repo.insertVersion(versionOf("v2", "p1", 2, "h2", ["define", "build", "review"]));
+      await repo.insertVersion(versionOf("v3", "p1", 3, "h3", ["define"]));
+      const flows = (await repo.flows(["v2", "v1"])).toSorted((a, b) => (a.id < b.id ? -1 : 1));
+      expect(flows).toEqual([
+        { id: "v1", number: 1, phaseIds: ["define", "build"] },
+        { id: "v2", number: 2, phaseIds: ["define", "build", "review"] },
+      ]);
+    });
+
+    test("flows returns one entry per version for duplicate ids", async () => {
+      await repo.insertPack(packOf("p1"));
+      await repo.insertVersion(versionOf("v1", "p1", 1, "h1", ["define"]));
+      expect(await repo.flows(["v1", "v1"])).toHaveLength(1);
+    });
+
+    test("flows omits unknown ids", async () => {
+      await repo.insertPack(packOf("p1"));
+      await repo.insertVersion(versionOf("v1", "p1", 1, "h1", ["define"]));
+      expect((await repo.flows(["v1", "nope"])).map((f) => f.id)).toEqual(["v1"]);
+    });
+
+    test("flows of no id is empty", async () => {
+      await repo.insertPack(packOf("p1"));
+      await repo.insertVersion(versionOf("v1", "p1", 1));
+      expect(await repo.flows([])).toEqual([]);
     });
 
     test("list returns the packs", async () => {

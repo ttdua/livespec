@@ -1,6 +1,6 @@
 import type { Kysely } from "kysely";
 import type { PackRepository } from "../server/ports.ts";
-import { packToRow, rowToPack, rowToVersion, versionToRow } from "./rows.ts";
+import { packToRow, rowToFlow, rowToPack, rowToVersion, versionToRow } from "./rows.ts";
 import type { PacksTables } from "./schema.ts";
 
 export function sqliteRepository(db: Kysely<PacksTables>): PackRepository {
@@ -36,6 +36,16 @@ export function sqliteRepository(db: Kysely<PacksTables>): PackRepository {
         .where("id", "=", id)
         .executeTakeFirst();
       return row === undefined ? undefined : rowToVersion(row);
+    },
+
+    async flows(ids) {
+      if (ids.length === 0) return [];
+      const rows = await db
+        .selectFrom("workflow_pack_version")
+        .select(["id", "number", "manifest"])
+        .where("id", "in", ids)
+        .execute();
+      return rows.map(rowToFlow);
     },
 
     async insertPack(pack) {

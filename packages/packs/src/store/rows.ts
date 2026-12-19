@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { isCheckName, type CheckName } from "../domain/catalog.ts";
 import { GATES, SUBAGENT_MODES } from "../domain/manifest.ts";
 import type { PackRecord, PackVersion } from "../domain/pack.ts";
+import type { PinnedFlow } from "../server/ports.ts";
 import type { WorkflowPackTable, WorkflowPackVersionTable } from "./schema.ts";
 
 const storedSkillsSchema = v.array(
@@ -42,12 +43,25 @@ const phaseSchema = v.object({
   subagents: v.array(subagentSchema),
   fragments: v.record(v.string(), v.string()),
 });
+const flowManifestSchema = v.object({ phases: v.array(v.object({ id: v.string() })) });
 const manifestSchema = v.object({
   name: v.string(),
   phases: v.array(phaseSchema),
   loops: counts,
   limits: counts,
 });
+
+/** The id, number and manifest phase ids of a version row; skills are not parsed. */
+export function rowToFlow(
+  row: Pick<WorkflowPackVersionTable, "id" | "number" | "manifest">,
+): PinnedFlow {
+  const manifest = parseStoredJson(
+    flowManifestSchema,
+    row.manifest,
+    `workflow_pack_version ${row.id} manifest`,
+  );
+  return { id: row.id, number: row.number, phaseIds: manifest.phases.map((p) => p.id) };
+}
 
 export function packToRow(pack: PackRecord): WorkflowPackTable {
   return { id: pack.id, source: JSON.stringify(pack.source), name: pack.name };

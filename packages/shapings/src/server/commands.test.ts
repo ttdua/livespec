@@ -657,6 +657,7 @@ const stateOf = async (hh: Harness) => ({
   findings: await hh.store.db.selectFrom("shaping_finding").selectAll().execute(),
   related: await hh.store.db.selectFrom("shaping_related_issue").selectAll().execute(),
   sources: await hh.store.db.selectFrom("shaping_source").selectAll().execute(),
+  changeIssues: await hh.store.db.selectFrom("shaping_change_issue").selectAll().execute(),
   effects: await hh.effects(),
   changes: await hh.changes.changes(hh.store.db),
   notes: await hh.changes.notes(hh.store.db),

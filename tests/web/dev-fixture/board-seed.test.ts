@@ -185,8 +185,13 @@ async function setup() {
     },
     tick: async () => clock.advance(2),
   };
-  const packs: Pick<PacksService, "list"> = {
-    list: async () => ({ ...packList, packs: [...packList.packs, twoReviewsList] }),
+  const listed: PackList["packs"] = [...packList.packs, twoReviewsList];
+  const packs: Pick<PacksService, "flows"> = {
+    flows: async (versionIds) =>
+      listed
+        .flatMap((p) => p.versions)
+        .filter((v) => versionIds.includes(v.id))
+        .map((v) => ({ id: v.id, number: v.number, phaseIds: v.phases.map((ph) => ph.id) })),
   };
   const board = createBoardService({
     changes,
@@ -332,6 +337,16 @@ describe("seedBoardScenario", () => {
     const again = await seedBoardScenario(t.ports, { scenario: "shapings" });
     const rows = await t.shapings.listShapings(again.projectId);
     expect(rows.find((r) => r.title === "Rate limits")?.status).toBe("investigating");
+  });
+
+  test("reset clears recorded change issues", async () => {
+    const t = await setup();
+    await t.store.db
+      .insertInto("shaping_change_issue")
+      .values({ project_id: "p1", change_id: "c1", issue: 12 })
+      .execute();
+    await clearBoardData(t.store.db);
+    expect(await t.store.db.selectFrom("shaping_change_issue").selectAll().execute()).toEqual([]);
   });
 
   test("reset clears fixture signals", async () => {

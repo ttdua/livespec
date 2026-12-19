@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { ProjectId } from "@livespec/contracts";
 import type { ChangesService } from "@livespec/changes";
 import type { ShapingsService } from "@livespec/shapings";
-import type { PackList, PacksService } from "@livespec/packs";
+import type { PacksService, PinnedFlow } from "@livespec/packs";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
 import { createBoardStamps } from "../../../apps/web/src/lib/features/board/server/board-stamps.ts";
 import { createBoardService } from "../../../apps/web/src/lib/features/board/server/board.service.ts";
@@ -18,29 +18,24 @@ import {
   type Harness as ShapingsHarness,
 } from "../../../packages/shapings/src/server/test-support.ts";
 
-/** One installed pack whose version is the harness pin's version, with the bundled phase ids. */
-const packList = {
-  packs: [
-    {
-      pack: { id: "bundled", name: "bundled", source: { kind: "bundled" } },
-      currentVersionId: "v1",
-      versions: [
-        {
-          id: "v1",
-          number: 1,
-          sourceRevision: "r1",
-          installedAt: new Date(0),
-          phases: ["define", "build", "review", "ship"].map((id) => ({
-            id,
-            kind: "build" as const,
-            gate: "self" as const,
-          })),
-        },
-      ],
+/** Flows of installed versions; the harness pin's version is `v1`. */
+const flowFixtures: readonly PinnedFlow[] = [
+  { id: "v0", number: 0, phaseIds: ["define"] },
+  { id: "v1", number: 1, phaseIds: ["define", "build", "review", "ship"] },
+  { id: "v2", number: 2, phaseIds: ["define", "ship", "build"] },
+  { id: "v3", number: 3, phaseIds: ["ship"] },
+  { id: "v4", number: 4, phaseIds: ["build"] },
+];
+
+/** A packs fake that records each call's ids and answers from `flowFixtures`. */
+function fakePacks(calls: (readonly string[])[]): Pick<PacksService, "flows"> {
+  return {
+    flows: async (ids) => {
+      calls.push(ids);
+      return flowFixtures.filter((f) => ids.includes(f.id));
     },
-  ],
-  holders: [],
-} satisfies PackList;
+  };
+}
 
 let ch: ChangesHarness | undefined;
 let sh: ShapingsHarness | undefined;
@@ -56,12 +51,14 @@ async function build(rows: number) {
   ch = await setupChanges();
   sh = await setupShapings();
   for (let i = 0; i < rows; i++) await create(ch, `change-${i}`);
-  const calls = { listChanges: 0, listShapings: 0, changeIssues: 0, list: 0 };
+  const calls = { listChanges: 0, listShapings: 0, changeIssues: 0, flows: 0 };
   const log: string[] = [];
-  const packs: Pick<PacksService, "list"> = {
-    list: async () => {
-      calls.list++;
-      return packList;
+  const flowCalls: (readonly string[])[] = [];
+  const inner = fakePacks(flowCalls);
+  const packs: Pick<PacksService, "flows"> = {
+    flows: (ids) => {
+      calls.flows++;
+      return inner.flows(ids);
     },
   };
   const changes: Pick<ChangesService, "listChanges"> = {
@@ -102,7 +99,7 @@ for (const rows of [1, 20]) {
     const { service, calls } = await build(rows);
     const board = await service.read(P1);
     expect(board.changes.flatMap((g) => g.rows)).toHaveLength(rows);
-    expect(calls).toEqual({ listChanges: 1, listShapings: 1, changeIssues: 1, list: 1 });
+    expect(calls).toEqual({ listChanges: 1, listShapings: 1, changeIssues: 1, flows: 1 });
   });
 }
 
@@ -119,51 +116,48 @@ test("the stamp is read before any list", async () => {
   expect(log.indexOf("stamp")).toBeLessThan(log.indexOf("listChanges"));
 });
 
-test("groups follow a newer pinned version's flow", async () => {
-  const rows = [
-    changeRow(
-      "on-v1",
-      { stage: "started", kind: "build", phaseId: "build", versionId: "v1" },
-      "running",
-    ),
-    changeRow(
-      "on-v2",
-      { stage: "started", kind: "ship", phaseId: "ship", versionId: "v2" },
-      "running",
-    ),
-  ];
-  const newer: PackList = {
-    ...packList,
-    packs: [
-      {
-        ...packList.packs[0]!,
-        versions: [
-          {
-            ...packList.packs[0]!.versions[0]!,
-            id: "v1",
-            number: 1,
-            phases: flowOf(["build", "ship"]),
-          },
-          {
-            ...packList.packs[0]!.versions[0]!,
-            id: "v2",
-            number: 2,
-            phases: flowOf(["ship", "build"]),
-          },
-        ],
-      },
-    ],
-  };
-  const service = createBoardService({
+const onV1 = changeRow(
+  "on-v1",
+  { stage: "started", kind: "build", phaseId: "build", versionId: "v1" },
+  "running",
+);
+const onV2 = (name: string) =>
+  changeRow(name, { stage: "started", kind: "ship", phaseId: "ship", versionId: "v2" }, "running");
+
+function boardOf(rows: ReturnType<typeof changeRow>[], flowCalls: (readonly string[])[]) {
+  return createBoardService({
     changes: { listChanges: async () => rows },
     shapings: { listShapings: async () => [], changeIssues: async () => new Map() },
-    packs: { list: async () => newer },
+    packs: fakePacks(flowCalls),
     stamps: { stamp: () => "0" },
   });
-  const board = await service.read(P1);
+}
+
+test("groups follow a newer pinned version's flow", async () => {
+  const board = await boardOf([onV1, onV2("on-v2")], []).read(P1);
   expect(board.changes.map((g) => g.label)).toEqual(["Ship", "Build"]);
 });
 
-function flowOf(ids: readonly string[]) {
-  return ids.map((id) => ({ id, kind: "build" as const, gate: "self" as const }));
-}
+test("Board read / Packs read names only the pinned versions", async () => {
+  const closed = changeRow(
+    "old",
+    { stage: "closed", outcome: "merged", versionId: "v0" },
+    "running",
+  );
+  const flowCalls: (readonly string[])[] = [];
+  const inReview = changeRow(
+    "c",
+    { stage: "started", kind: "review", phaseId: "review", versionId: "v1" },
+    "running",
+  );
+  const board = await boardOf([onV2("a"), onV2("b"), inReview, closed], flowCalls).read(P1);
+  expect(flowCalls).toHaveLength(1);
+  expect(flowCalls[0]!.toSorted()).toEqual(["v1", "v2"]);
+  expect(board.changes.map((g) => g.label)).toEqual(["Ship", "Review", "Closed"]);
+});
+
+test("no started change still makes one flows call with no id", async () => {
+  const flowCalls: (readonly string[])[] = [];
+  await boardOf([changeRow("n", { stage: "not-started" }, "running")], flowCalls).read(P1);
+  expect(flowCalls).toEqual([[]]);
+});

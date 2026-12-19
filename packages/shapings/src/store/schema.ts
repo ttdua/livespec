@@ -69,6 +69,13 @@ export interface ShapingBoardTable {
   version: number;
 }
 
+/** Issues a change covers, recorded when a Shaping is approved. */
+export interface ShapingChangeIssueTable {
+  project_id: string;
+  change_id: string;
+  issue: number;
+}
+
 export interface ShapingsTables {
   shaping: ShapingTable;
   shaping_source: ShapingSourceTable;
@@ -76,6 +83,7 @@ export interface ShapingsTables {
   shaping_finding: ShapingFindingTable;
   shaping_step: ShapingStepTable;
   shaping_board: ShapingBoardTable;
+  shaping_change_issue: ShapingChangeIssueTable;
 }
 
 /** Handle the repository runs on: a plain connection or a unit's transaction. */

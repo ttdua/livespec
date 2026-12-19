@@ -3,6 +3,13 @@ import type { Holder } from "@livespec/projects";
 import type { Snapshot } from "@livespec/skills";
 import type { PackRecord, PackSourceSpec, PackVersion } from "../domain/pack.ts";
 
+/** A stored pack version reduced to its flow: the phase ids of its manifest in order. */
+export type PinnedFlow = Readonly<{
+  id: string;
+  number: number;
+  phaseIds: readonly string[];
+}>;
+
 /** Insert-only: there is no update or delete. Inserts that violate an id or (pack, number) rule reject. */
 export type PackRepository = {
   findPack(id: string): Promise<PackRecord | undefined>;
@@ -10,6 +17,8 @@ export type PackRepository = {
   /** Versions of a pack ordered by number ascending. */
   versions(packId: string): Promise<readonly PackVersion[]>;
   version(id: string): Promise<PackVersion | undefined>;
+  /** Flows of the given versions in one query; unknown ids are absent, order is unspecified. */
+  flows(ids: readonly string[]): Promise<readonly PinnedFlow[]>;
   insertPack(pack: PackRecord): Promise<void>;
   insertVersion(version: PackVersion): Promise<void>;
 };

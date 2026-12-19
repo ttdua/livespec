@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { openStore, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import type { KyselyPlugin } from "kysely";
 import { InMemoryPackRepository } from "../fakes/repositories.ts";
 import {
   describePackRepositoryContract,
@@ -35,6 +36,25 @@ describe("sqlite specifics", () => {
       } finally {
         await reopened.destroy();
       }
+    } finally {
+      await store.dispose();
+    }
+  });
+
+  test("flows of no id makes no query", async () => {
+    const store = await createTestStore<DB>({ modules: [packsMigrations] });
+    try {
+      let queries = 0;
+      const plugin: KyselyPlugin = {
+        transformQuery: (args) => {
+          queries += 1;
+          return args.node;
+        },
+        transformResult: async (args) => args.result,
+      };
+      const repo = sqliteRepository(store.db.withPlugin(plugin));
+      expect(await repo.flows([])).toEqual([]);
+      expect(queries).toBe(0);
     } finally {
       await store.dispose();
     }
