@@ -36,9 +36,9 @@ Blocked by: 3
 
 Blocked by: none
 
-- [ ] 5.1 Mark the active dialog scope on `<html data-shortcuts-scope>` when `setTopScope` activates it, and remove the attribute when none is active (ui-shell-dialogs: Active scope is marked; Scope mark is removed)
-- [ ] 5.2 In `tests/e2e/live.e2e.ts` "top dialog scope only", wait for the top dialog's scope marker and press `r` once; remove the `toPass` retry (test-determinism: Shortcut test presses once)
-- [ ] 5.3 Document the readiness convention (`whenHydrated`, the scope marker) in `tests/e2e/support/`
+- [x] 5.1 Mark the active dialog scope on `<html data-shortcuts-scope>` when `setTopScope` activates it, and remove the attribute when none is active (ui-shell-dialogs: Active scope is marked; Scope mark is removed)
+- [x] 5.2 In `tests/e2e/live.e2e.ts` "top dialog scope only", wait for the top dialog's scope marker and press `r` once; remove the `toPass` retry (test-determinism: Shortcut test presses once)
+- [x] 5.3 Document the readiness convention (`whenHydrated`, the scope marker) in `tests/e2e/support/`
 
 ## 6. Named quiet windows for negative checks
 
