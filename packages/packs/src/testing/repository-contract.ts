@@ -140,6 +140,12 @@ export function describePackRepositoryContract(label: string, setup: Setup): voi
       ]);
     });
 
+    test("flows returns one entry per version for duplicate ids", async () => {
+      await repo.insertPack(packOf("p1"));
+      await repo.insertVersion(versionOf("v1", "p1", 1, "h1", ["define"]));
+      expect(await repo.flows(["v1", "v1"])).toHaveLength(1);
+    });
+
     test("flows omits unknown ids", async () => {
       await repo.insertPack(packOf("p1"));
       await repo.insertVersion(versionOf("v1", "p1", 1, "h1", ["define"]));

@@ -23,8 +23,8 @@ async function stopWork(scope: Scope, handles: Handles): Promise<void> {
 
 /**
  * Dev-only deletes through the store: changes and Shapings rows (children first), recorded change
- * issues, their board and version rows and the Shaping effects. Request and input rows of deleted changes have no foreign
- * key and stay; no board read joins them.
+ * issues, their board and version rows and the Shaping effects. Request and input rows of deleted
+ * changes have no foreign key and stay; no board read joins them.
  */
 export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<void> {
   for (const table of [

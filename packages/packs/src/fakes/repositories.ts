@@ -30,7 +30,7 @@ export class InMemoryPackRepository implements PackRepository {
   }
 
   async flows(ids: readonly string[]) {
-    return ids.flatMap((id) => {
+    return [...new Set(ids)].flatMap((id) => {
       const v = this.stored.get(id);
       return v === undefined
         ? []
