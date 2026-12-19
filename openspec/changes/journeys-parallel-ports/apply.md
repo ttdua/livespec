@@ -58,7 +58,7 @@
 - Parallel check (task 3.3): both worktrees started at 01:18:05Z. Logs are `/tmp/jpp/main.log` and `/tmp/jpp/peer.log`.
   - Main, default port 4399: `test:e2e` passed 167 and failed 1, ending 01:23:30Z. `test:journeys:replay` passed 171/171, ending 01:26:48Z. Journey port: 58480.
   - Peer, `LIVESPEC_E2E_PORT=4500`: `test:e2e` passed 168/168, ending 01:23:22Z. `test:journeys:replay` passed 171/171, ending 01:26:38Z. Journey port: 58379.
-  - The single main failure was `chat-live.e2e.ts` "New messages control": a `toBeVisible` timeout under parallel load. Run alone, it passed 13/13 (`/tmp/jpp/main-rerun.log`). The whole-branch review found no shared state between worktrees: each worktree has its own data dirs, ports and Vite servers. The test does not use `newContext`.
+  - The single main failure was `chat-live.e2e.ts` "New messages control": a `toBeVisible` timeout under parallel load. Run alone, it passed 14/14 (`/tmp/jpp/main-rerun.log`). Follow-up: #252. The whole-branch review found no shared state between worktrees: each worktree has its own data dirs, ports and Vite servers. The test does not use `newContext`.
 - Peer worktree `tmp/ports-peer` and its branch have been removed.
 
 ---
