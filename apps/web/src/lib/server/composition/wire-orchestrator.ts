@@ -5,11 +5,10 @@ import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator"
 import {
   createConversationLink,
   createOrchestratorService,
-  openOrchestratorRuntime,
   sqliteChatStore,
   subscribeOrchestratorEvents,
-  type OrchestratorRuntime,
 } from "@livespec/orchestrator/server";
+import { openOrchestratorRuntime, type OrchestratorRuntime } from "@livespec/orchestrator/runtime";
 import {
   changesPortOf,
   projectsPortOf,

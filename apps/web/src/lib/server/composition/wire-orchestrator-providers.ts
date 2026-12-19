@@ -8,7 +8,7 @@ import {
   piModelRegistry,
   type OrchestratorModelUsage,
 } from "@livespec/model-pools/server";
-import { isolatedAuthContext } from "@livespec/orchestrator/server";
+import { isolatedAuthContext } from "@livespec/orchestrator/runtime";
 import type { OrchestratorModelGuard } from "@livespec/projects";
 import {
   ModelPoolsToken,
