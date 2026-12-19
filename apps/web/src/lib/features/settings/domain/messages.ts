@@ -19,6 +19,7 @@ export const SETTINGS_MESSAGES: Readonly<Record<string, string>> = {
   "server-not-found": "This server no longer exists.",
   "project-not-found": "Project not found",
   "pack-not-installed": "This pack is not installed.",
+  "model-not-in-pool": "This model is not in the orchestrator pool.",
   "settings-conflict": "Settings changed since they were loaded. Reload and try again.",
   unavailable: "Spec init is not available yet.",
   "already-open": "A spec-init change is already open.",
@@ -73,4 +74,58 @@ export function mcpServerIssues(error: DomainError<string>): FormIssue[] {
     ];
   }
   return [{ path: [], message: messageOf(error.code) }];
+}
+
+const asList = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((x): x is string => typeof x === "string") : [];
+
+const projectNames = (details: DomainError<string>["details"]): string[] => {
+  const projects = details?.["projects"];
+  if (!Array.isArray(projects)) return [];
+  return projects.flatMap((p: unknown) =>
+    isRecord(p) && typeof p["name"] === "string" ? [p["name"]] : [],
+  );
+};
+
+const at = (path: string, message: string): FormIssue[] => [{ path: [path], message }];
+
+/** Issues of a refused orchestrator provider or pool command (design D9); never carries a key. */
+export function providerIssues(
+  error: DomainError<string>,
+  keyField: "id" | "providerId" = "id",
+): FormIssue[] {
+  switch (error.code) {
+    case "invalid-provider": {
+      const issues = skillIssues(error);
+      if (issues.length === 0) return [{ path: [], message: "This provider is not valid." }];
+      return issues.map((i) => ({
+        path: i.path === "" ? [] : i.path.split("."),
+        message: i.message,
+      }));
+    }
+    case "provider-exists":
+      return at("id", "A provider with this id already exists.");
+    case "provider-not-found":
+      return at(keyField, "This provider no longer exists.");
+    case "provider-in-use": {
+      const models = asList(error.details?.["models"]);
+      return at("id", `Pool models still use this provider: ${models.join(", ")}.`);
+    }
+    case "unknown-provider":
+      return at("modelId", "This model's provider is not registered.");
+    case "unknown-model":
+      return at("modelId", "This provider does not serve this model.");
+    case "model-exists":
+      return at("modelId", "This model is already in the pool.");
+    case "model-in-use": {
+      const names = projectNames(error.details);
+      return at("modelId", `Projects still use this model: ${names.join(", ")}.`);
+    }
+    case "no-credential":
+      return [{ path: [], message: "Set a key for this provider first." }];
+    case "discovery-failed":
+      return [{ path: [], message: "The provider's models could not be listed." }];
+    default:
+      return [{ path: [], message: messageOf(error.code) }];
+  }
 }

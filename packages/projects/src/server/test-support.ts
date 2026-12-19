@@ -15,7 +15,7 @@ import type {
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import { projectsMigrations, sqliteRepositories, type ProjectsTables } from "../index.ts";
-import type { WorkflowPackGuard } from "./guard.ts";
+import type { OrchestratorModelGuard, WorkflowPackGuard } from "./guard.ts";
 import { createAppSettingsService } from "./app-settings-service.ts";
 import { createProjectService } from "./project-service.ts";
 
@@ -71,7 +71,12 @@ export const apiRepo = (name = "api") => ({
 
 /** A migrated store, both services and recording collaborators; app settings are ensured. */
 export async function setupServices(
-  options: { ensure?: boolean; ids?: IdGenerator; packGuard?: WorkflowPackGuard } = {},
+  options: {
+    ensure?: boolean;
+    ids?: IdGenerator;
+    packGuard?: WorkflowPackGuard;
+    modelGuard?: OrchestratorModelGuard;
+  } = {},
 ) {
   const store = await createTestStore<OutboxTables & ProjectsTables>({
     modules: [projectsMigrations],
@@ -90,6 +95,7 @@ export async function setupServices(
     logger,
     tracer,
     ...(options.packGuard === undefined ? {} : { packGuard: options.packGuard }),
+    ...(options.modelGuard === undefined ? {} : { modelGuard: options.modelGuard }),
   };
   const projects = createProjectService(deps);
   const appSettings = createAppSettingsService(deps);

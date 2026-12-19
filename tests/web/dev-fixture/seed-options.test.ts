@@ -17,7 +17,7 @@ import {
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import type { ProjectsTables } from "@livespec/projects";
-import { ok, type Clock, type IdGenerator } from "@livespec/contracts";
+import { idOf, ok, type Clock, type IdGenerator } from "@livespec/contracts";
 import { systemClock, systemIdGenerator } from "@livespec/contracts/system";
 import {
   seedProjectsSchema,
@@ -30,6 +30,7 @@ import { seedProjectsOn } from "../../../apps/web/src/lib/features/dev-fixture/s
 import { seedRepositoriesOn } from "../../../apps/web/src/lib/features/dev-fixture/server/seed-repositories.ts";
 import { createRepositorySearch } from "../../../apps/web/src/lib/features/projects/server/repository-search.ts";
 
+const MODEL = { agentId: idOf("agent", "pi-ai"), modelId: "fixture/m-1" };
 const BOB = "github:github.com:bob";
 const bob: Connection = {
   ref: BOB,
@@ -138,12 +139,16 @@ describe("seedProjects.repositories", () => {
 
   test("named repositories are stored with their connection, in order", async () => {
     const service = await projects();
-    await seedProjectsOn(service, {
-      repositories: [
-        { name: "acme/api", connection: BOB },
-        { name: "acme/web", connection: BOB },
-      ],
-    });
+    await seedProjectsOn(
+      service,
+      {
+        repositories: [
+          { name: "acme/api", connection: BOB },
+          { name: "acme/web", connection: BOB },
+        ],
+      },
+      MODEL,
+    );
     const listed = await service.list();
     expect(listed.map((p) => `${p.repo.host}/${p.repo.owner}/${p.repo.name}`)).toEqual([
       "github.com/acme/api",
@@ -155,24 +160,32 @@ describe("seedProjects.repositories", () => {
   test("named repositories keep their order with random ids and a real clock", async () => {
     for (let run = 0; run < 20; run++) {
       const service = await projects({ clock: systemClock, ids: systemIdGenerator });
-      await seedProjectsOn(service, {
-        repositories: [
-          { name: "acme/api", connection: BOB },
-          { name: "acme/web", connection: BOB },
-          { name: "acme/cli", connection: BOB },
-        ],
-      });
+      await seedProjectsOn(
+        service,
+        {
+          repositories: [
+            { name: "acme/api", connection: BOB },
+            { name: "acme/web", connection: BOB },
+            { name: "acme/cli", connection: BOB },
+          ],
+        },
+        MODEL,
+      );
       expect((await service.list()).map((p) => p.repo.name)).toEqual(["api", "web", "cli"]);
     }
   });
 
   test("an existing project is tolerated and count adds bulk projects", async () => {
     const service = await projects();
-    await seedProjectsOn(service, { repositories: [{ name: "acme/api", connection: BOB }] });
-    await seedProjectsOn(service, {
-      count: 2,
-      repositories: [{ name: "acme/api", connection: BOB }],
-    });
+    await seedProjectsOn(service, { repositories: [{ name: "acme/api", connection: BOB }] }, MODEL);
+    await seedProjectsOn(
+      service,
+      {
+        count: 2,
+        repositories: [{ name: "acme/api", connection: BOB }],
+      },
+      MODEL,
+    );
     expect((await service.list()).map((p) => p.repo.name).toSorted()).toEqual([
       "api",
       "bulk-1",

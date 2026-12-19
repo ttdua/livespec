@@ -25,7 +25,7 @@ async function untilQuiet(urls: string[]): Promise<number> {
 
 /** Opens `path` in a fresh context; returns the remote requests made until the page is quiet. */
 async function measure(browser: Browser, path: string, ready: (page: Page) => Promise<void>) {
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+  const context = await browser.newContext();
   try {
     const page = await context.newPage();
     const urls: string[] = [];

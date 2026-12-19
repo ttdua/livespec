@@ -57,3 +57,9 @@ test("every import code yields exactly one issue", () => {
   }
   expect(mcpServerIssues(domainError("invalid-setting", "x"))[0]?.path).toEqual([]);
 });
+
+test("a model refused by the pool has a readable message", () => {
+  expect(SETTINGS_MESSAGES["model-not-in-pool"]).toBe(
+    "This model is not in the orchestrator pool.",
+  );
+});

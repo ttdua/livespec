@@ -49,7 +49,12 @@ import type { DesktopNotifier, WaitingRequests } from "#lib/features/notificatio
 import type { SystemProblemFeed } from "#lib/features/notifications/server/system-problems.ts";
 import type { ConfigSettings } from "@livespec/config";
 import type { InputDelivery, InputQueue, InputsTables, RoutingLog } from "@livespec/inputs";
-import type { ModelPools, PoolsTables } from "@livespec/model-pools/server";
+import type {
+  createOrchestratorModelSource,
+  CredentialStore,
+  ModelPools,
+  PoolsTables,
+} from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
@@ -202,3 +207,9 @@ export type OrchestratorRuntimeHolder = Readonly<{
   close(): Promise<void>;
 }>;
 export const OrchestratorRuntimeToken = token<OrchestratorRuntimeHolder>("OrchestratorRuntime");
+
+/** The livespec-owned orchestrator API keys. */
+export const OrchestratorCredentialsToken = token<CredentialStore>("OrchestratorCredentials");
+/** The orchestrator's model source over the registered providers and the pool. */
+export const OrchestratorModelSourceToken =
+  token<ReturnType<typeof createOrchestratorModelSource>>("OrchestratorModelSource");

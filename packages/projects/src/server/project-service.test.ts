@@ -11,7 +11,8 @@ import {
   type IdGenerator,
   type ProjectId,
 } from "@livespec/contracts";
-import type { WorkflowPackGuard } from "./guard.ts";
+import type { OrchestratorModelGuard, WorkflowPackGuard } from "./guard.ts";
+import { poolModelGuard } from "../fakes/model-guard.ts";
 import { apiRepo, setupServices } from "./test-support.ts";
 
 let current: Awaited<ReturnType<typeof setupServices>> | undefined;
@@ -324,5 +325,91 @@ describe("tracing and publishing", () => {
     expect(warns).toHaveLength(1);
     expect(warns[0]?.msg).toBe("event handler failed");
     expect(warns[0]?.fields?.["eventId"]).toBe(s.bus.published[1]?.id);
+  });
+});
+
+describe("orchestrator model guard", () => {
+  const inPool = { agentId: "pi-ai", modelId: "local/m-1" };
+  const other = { agentId: "pi-ai", modelId: "acme/none" };
+  const repoWith = (orchestratorModel: typeof inPool) => ({ ...apiRepo(), orchestratorModel });
+  const refuseAll: OrchestratorModelGuard = poolModelGuard([]);
+  const withPool = async (ids: string[]) => {
+    const s = await setup({ modelGuard: poolModelGuard([...ids, "local/m-1"]) });
+    return { s, p: must(await s.projects.add(repoWith(inPool))) };
+  };
+
+  test("a project with a model outside the pool is refused", async () => {
+    const s = await setup({ modelGuard: poolModelGuard(["local/m-1"]) });
+    const r = await s.projects.add(repoWith(other));
+    expect(!r.ok && r.error.code).toBe("model-not-in-pool");
+    expect(await s.projects.list()).toHaveLength(0);
+    expect(s.bus.published).toHaveLength(0);
+    expect(s.tracer.spans.at(-1)?.attributes["error.code"]).toBe("model-not-in-pool");
+  });
+
+  test("a project with a pool model is added", async () => {
+    const s = await setup({ modelGuard: poolModelGuard(["local/m-1"]) });
+    must(await s.projects.add(repoWith(inPool)));
+    expect(s.bus.published.map((e) => e.type)).toEqual(["project.added"]);
+  });
+
+  test("a malformed model is refused before the guard", async () => {
+    const s = await setup({ modelGuard: refuseAll });
+    const r = await s.projects.add(repoWith({ agentId: "pi-ai", modelId: "" }));
+    expect(!r.ok && r.error.code).toBe("invalid-settings");
+  });
+
+  test("pack refusal wins over the model guard", async () => {
+    const s = await setup({
+      modelGuard: poolModelGuard(["local/m-1"]),
+      packGuard: {
+        check: async () => err(domainError("pack-switch-refused", "held", { holders: [] })),
+      },
+    });
+    const p = must(await s.projects.add(repoWith(inPool)));
+    const r = await s.projects.changeSettings(p.id, 1, {
+      workflowPack: "superpowers",
+      orchestratorModel: other,
+    });
+    expect(!r.ok && r.error.code).toBe("pack-switch-refused");
+  });
+
+  test("a change to a pool model is stored", async () => {
+    const { s, p } = await withPool(["local/m-2"]);
+    const next = { agentId: "pi-ai", modelId: "local/m-2" };
+    const r = must(await s.projects.changeSettings(p.id, 1, { orchestratorModel: next }));
+    expect(r.settings.version).toBe(2);
+    expect(s.bus.published[1]).toMatchObject({ payload: { changed: ["orchestratorModel"] } });
+  });
+
+  test("a change outside the pool is refused and stores nothing", async () => {
+    const { s, p } = await withPool([]);
+    const r = await s.projects.changeSettings(p.id, 1, { orchestratorModel: other });
+    expect(!r.ok && r.error.code).toBe("model-not-in-pool");
+    expect(must(await s.projects.get(p.id)).settings.version).toBe(1);
+    expect(must(await s.projects.history(p.id))).toHaveLength(1);
+    expect(s.bus.published).toHaveLength(1);
+    expect(s.tracer.spans.at(-1)?.attributes["error.code"]).toBe("model-not-in-pool");
+  });
+
+  test("an unchanged model is not guarded", async () => {
+    let open = true;
+    const accepting = poolModelGuard(["local/m-1"]);
+    const s = await setup({
+      modelGuard: { check: (ref) => (open ? accepting.check(ref) : refuseAll.check(ref)) },
+    });
+    const p = must(await s.projects.add(repoWith(inPool)));
+    open = false;
+    const r = must(
+      await s.projects.changeSettings(p.id, 1, { orchestratorModel: inPool, mode: "premium" }),
+    );
+    expect(r.settings.value.mode).toBe("premium");
+  });
+
+  test("a stale version conflicts before the guard", async () => {
+    const { s, p } = await withPool([]);
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    const r = await s.projects.changeSettings(p.id, 1, { orchestratorModel: other });
+    expect(!r.ok && r.error.code).toBe("settings-conflict");
   });
 });

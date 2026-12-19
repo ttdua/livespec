@@ -71,6 +71,7 @@ async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
   for (const model of await pools.listOrchestrator()) {
     await pools.removeOrchestratorModel(model.ref.modelId);
   }
+  for (const provider of await pools.listProviders()) await pools.removeProvider(provider.id);
   // Dev-only delete through the store, so the forge package keeps its public API.
   await scope.resolve(StoreToken).deleteFrom("forge_connections").execute();
   scope.resolve(TokenSourceToken).clear();

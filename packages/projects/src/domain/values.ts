@@ -82,7 +82,8 @@ export type ProjectErrorCode =
   | "project-not-found"
   | "settings-conflict"
   | "pack-switch-refused"
-  | "pack-not-installed";
+  | "pack-not-installed"
+  | "model-not-in-pool";
 
 /** Work that holds a project's workflow pack in place. */
 export type Holder = Readonly<{ kind: "change" | "shaping"; id: string; title?: string }>;

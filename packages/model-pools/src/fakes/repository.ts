@@ -1,4 +1,5 @@
 import { domainError, err, ok, type AgentId, type ModelRef } from "@livespec/contracts";
+import type { OrchestratorProvider } from "../domain/orchestrator-providers.ts";
 import type { OrchestratorModel, WorkerAgent, WorkerModel } from "../domain/values.ts";
 import type { PoolsRepository } from "../server/ports.ts";
 
@@ -8,6 +9,7 @@ const modelKey = (ref: ModelRef): string => JSON.stringify([ref.agentId, ref.mod
 /** In-memory `PoolsRepository`; every read and write is a structured clone. */
 export class InMemoryPoolsRepository implements PoolsRepository {
   private readonly orchestrator = new Map<string, OrchestratorModel>();
+  private readonly providers = new Map<string, OrchestratorProvider>();
   private readonly agents = new Map<string, WorkerAgent>();
   private readonly models = new Map<string, WorkerModel>();
 
@@ -25,6 +27,32 @@ export class InMemoryPoolsRepository implements PoolsRepository {
 
   async removeOrchestrator(modelId: string): Promise<boolean> {
     return this.orchestrator.delete(modelId);
+  }
+
+  async listProviders(): Promise<readonly OrchestratorProvider[]> {
+    return copy([...this.providers.values()].toSorted((a, b) => byText(a.id, b.id)));
+  }
+
+  async findProvider(id: string): Promise<OrchestratorProvider | undefined> {
+    const provider = this.providers.get(id);
+    return provider === undefined ? undefined : copy(provider);
+  }
+
+  async insertProvider(p: OrchestratorProvider) {
+    if (this.providers.has(p.id)) {
+      return err(domainError("provider-exists", `provider ${p.id} already exists`));
+    }
+    this.providers.set(p.id, copy(p));
+    return ok(undefined);
+  }
+
+  /** Updates a stored provider only; an unknown id is a no-op, as in the SQLite repository. */
+  async saveProvider(p: OrchestratorProvider): Promise<void> {
+    if (this.providers.has(p.id)) this.providers.set(p.id, copy(p));
+  }
+
+  async removeProvider(id: string): Promise<boolean> {
+    return this.providers.delete(id);
   }
 
   async listAgents(): Promise<readonly WorkerAgent[]> {

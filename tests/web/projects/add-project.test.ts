@@ -16,9 +16,10 @@ import {
   sqliteRepositories,
   type Project,
 } from "@livespec/projects";
+import { poolModelGuard } from "@livespec/projects/fakes";
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
-import type { ProjectsTables } from "@livespec/projects";
+import type { OrchestratorModelGuard, ProjectsTables } from "@livespec/projects";
 import {
   addProject,
   type AddProjectInput,
@@ -40,7 +41,7 @@ afterEach(async () => {
   for (const d of disposers.splice(0)) await d();
 });
 
-async function setup(opts: { models?: string[] } = {}) {
+async function setup(opts: { models?: string[]; guard?: OrchestratorModelGuard } = {}) {
   const store = await createTestStore<OutboxTables & ProjectsTables>({
     modules: [projectsMigrations],
   });
@@ -56,7 +57,10 @@ async function setup(opts: { models?: string[] } = {}) {
     tracer: noopTracer,
   };
   await createAppSettingsService(deps).ensure("/home/u");
-  const projects = createProjectService(deps);
+  const projects = createProjectService({
+    ...deps,
+    ...(opts.guard === undefined ? {} : { modelGuard: opts.guard }),
+  });
   const forge = new InMemoryForge({ marker: "m", clock });
   forge.addRepository({
     repo: { host: "github.com", owner: "acme", name: "api" },
@@ -126,6 +130,14 @@ describe("addProject", () => {
     const t = await setup();
     const r = await addProject(t.addDeps, { ...input, model: "other" });
     expect(!r.ok && r.error.issues[0]?.path).toBe("model");
+    expect(t.started).toHaveLength(0);
+  });
+
+  test("a model the project guard refuses is an issue at model", async () => {
+    const t = await setup({ guard: poolModelGuard([]) });
+    const r = await addProject(t.addDeps, input);
+    expect(!r.ok && r.error.issues.map((i) => i.path)).toEqual(["model"]);
+    expect(!r.ok && r.error.issues[0]?.message).toBe("This model is not in the orchestrator pool.");
     expect(t.started).toHaveLength(0);
   });
 

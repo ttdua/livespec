@@ -18,6 +18,10 @@ import { piModelRegistry } from "../adapters/pi-registry.ts";
 import { poolsMigrations } from "../store/migrations.ts";
 import { sqlitePoolsRepository } from "../store/pools-repository.ts";
 import type { PoolsTables } from "../store/schema.ts";
+import { piBuiltinCatalog } from "../adapters/pi-builtin.ts";
+import { inMemoryCredentialStore } from "../fakes/credentials.ts";
+import { staticModelUsage } from "../fakes/usage.ts";
+import { httpProviderModelCatalog } from "../adapters/provider-catalog.ts";
 import { createModelPools } from "./model-pools.ts";
 
 const PI = idOf("agent", "pi");
@@ -58,6 +62,10 @@ describe("model pools end to end", () => {
       tracer: noopTracer,
       bus: new InMemoryEventBus(),
       ids: new SequentialIdGenerator(),
+      credentials: inMemoryCredentialStore(),
+      catalog: httpProviderModelCatalog(),
+      usage: staticModelUsage(),
+      builtin: piBuiltinCatalog(),
       probeTimeoutMs: 10_000,
     });
     const { command, args } = fakeAgentCommand(scenario);

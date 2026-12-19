@@ -14,3 +14,4 @@ export { type SettingSource } from "./merge.ts";
 export { createConfigSettings, type ConfigSettings } from "./settings/service.ts";
 export type { SettingsIssue, SettingsPatch, SettingsView, SettingView } from "./settings/types.ts";
 export { patchConfigText, readConfigText } from "./file-text.ts";
+export { nodeAtomicFs, type AtomicFs } from "./file-store.ts";

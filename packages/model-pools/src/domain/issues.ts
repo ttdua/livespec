@@ -45,3 +45,15 @@ export class IssueCollector {
     return this.issues.length === 0 ? ok(build()) : err(fail(this.issues));
   }
 }
+
+export type InvalidProvider = DomainError<"invalid-provider"> & {
+  readonly details: { readonly issues: readonly PoolIssue[] };
+};
+
+export function invalidProvider(issues: readonly PoolIssue[]): InvalidProvider {
+  return {
+    code: "invalid-provider",
+    message: `invalid provider: ${summarize(issues)}`,
+    details: { issues },
+  };
+}

@@ -12,6 +12,7 @@
   "dependencies": {
     "@agentclientprotocol/sdk": "2.13.0",
     "@earendil-works/pi-ai": "1.8.0",
+    "@livespec/config": "workspace:*",
     "@livespec/contracts": "workspace:*",
     "@livespec/store": "workspace:*",
     "kysely": "0.29.9",

@@ -78,6 +78,7 @@ import {
   McpLibraryToken,
   McpOriginToken,
   ModelPoolsToken,
+  OrchestratorModelSourceToken,
   RetentionSweepToken,
   UsagePricesToken,
   UsageReportsToken,
@@ -157,6 +158,15 @@ const forgeBeforeScopeReport = {
     Object.entries(forgeMigrations.migrations).filter(([name]) => name < "202612160000"),
   ),
 };
+// Pools as released before the orchestrator providers table.
+const poolsBeforeProviders = {
+  module: poolsMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(poolsMigrations.migrations).filter(
+      ([name]) => name !== "202612300000_pools_orchestrator_providers",
+    ),
+  ),
+};
 const P = idOf("project", "p");
 const processInput = (argv: string[] = []): ProcessInput => ({
   argv,
@@ -191,6 +201,26 @@ describe("knownSecretsOf", () => {
     expect(knownSecretsOf(tokens, config())).toEqual(["ghp_secret"]);
   });
 });
+
+const LOCAL_PROVIDER = {
+  kind: "custom",
+  id: "local",
+  name: "Local",
+  wire: "openai-completions",
+  baseUrl: "http://127.0.0.1:1/v1",
+  headers: {},
+  auth: "none",
+  keyHeader: "authorization",
+  models: [{ id: "m-1", name: "M1", contextWindow: 1000, maxTokens: 100, reasoning: false }],
+};
+
+/** Registers a keyless provider and its pool model, so the real guard accepts `local/m-1`. */
+async function poolModel(scope: Scope) {
+  const pools = scope.resolve(ModelPoolsToken);
+  await pools.registerProvider(LOCAL_PROVIDER);
+  await pools.addOrchestratorModel("local/m-1");
+  return { agentId: idOf("agent", "pi-ai"), modelId: "local/m-1" };
+}
 
 describe("composeApp settings bindings", () => {
   test("ConfigSettingsToken reads and writes config.toml of the data dir; SpecInitToken is unavailable", async () => {
@@ -433,6 +463,7 @@ describe("composeApp", () => {
   test("Model pools service uses the app store and limits", async () => {
     app = await compose(config());
     const pools = app.resolve(ModelPoolsToken);
+    await pools.registerProvider({ kind: "builtin", id: "anthropic", name: "Anthropic" });
     const added = await pools.addOrchestratorModel("anthropic/claude-opus-5");
     expect(added.ok).toBe(true);
     const agent = await pools.addAgent({
@@ -461,6 +492,75 @@ describe("composeApp", () => {
     const rows = db.query("select model_id from pool_orchestrator_models").all();
     db.close();
     expect(rows).toEqual([{ model_id: "anthropic/claude-opus-5" }]);
+  });
+
+  test("Orchestrator keys live in the data directory", async () => {
+    app = await compose(config());
+    const pools = app.resolve(ModelPoolsToken);
+    await pools.registerProvider({ kind: "builtin", id: "anthropic", name: "Anthropic" });
+    const set = await pools.setProviderKey("anthropic", "sk-test-key");
+    expect(set.ok).toBe(true);
+    const keyFile = join(dir, "orchestrator-credentials.json");
+    expect((await stat(keyFile)).mode & 0o777).toBe(0o600);
+    expect(app.resolve(ModelPoolsToken)).toBe(pools);
+  });
+
+  test("Project and pool guard each other", async () => {
+    app = await compose(config());
+    const projects = app.resolve(ProjectsToken);
+    const add = (modelId: string) =>
+      projects.add({
+        repo: { forge: "github", host: "github.com", owner: "acme", name: "guarded" },
+        integrationBranch: "main",
+        connection: "conn-1",
+        orchestratorModel: { agentId: idOf("agent", "pi-ai"), modelId },
+      });
+    const refused = await add("acme/none");
+    expect(!refused.ok && refused.error.code).toBe("model-not-in-pool");
+    const pools = app.resolve(ModelPoolsToken);
+    await pools.registerProvider({ kind: "builtin", id: "anthropic", name: "Anthropic" });
+    await pools.addOrchestratorModel("anthropic/claude-opus-5");
+    const added = await add("anthropic/claude-opus-5");
+    expect(added.ok).toBe(true);
+    const removed = await pools.removeOrchestratorModel("anthropic/claude-opus-5");
+    expect(!removed.ok && removed.error.code).toBe("model-in-use");
+    expect(!removed.ok && JSON.stringify(removed.error.details)).toContain("acme/guarded");
+  });
+
+  test("Data directory from before the orchestrator providers migration", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeBeforeScopeReport,
+      projectsMigrations,
+      releasedInputs,
+      referencesMigrations,
+      docsMigrations,
+      poolsBeforeProviders,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+    ]);
+    await store.destroy();
+    const raw = new Database(join(dir, "livespec.db"));
+    raw.run(
+      "insert into pool_orchestrator_models (model_id, notes) values ('anthropic/claude-opus-5', '')",
+    );
+    raw.close();
+    app = await compose(config());
+    const tables = await app
+      .resolve(StoreToken)
+      .selectFrom("pool_orchestrator_providers")
+      .selectAll()
+      .execute();
+    expect(tables).toEqual([]);
+    const checked = await app
+      .resolve(OrchestratorModelSourceToken)
+      .check({ agentId: idOf("agent", "pi-ai"), modelId: "anthropic/claude-opus-5" });
+    expect(!checked.ok && checked.error.details).toEqual({ reason: "unknown-provider" });
   });
 
   test("Skill library service uses the app store and data dir", async () => {
@@ -586,7 +686,7 @@ describe("composeApp", () => {
       repo: { forge: "github", host: "github.com", owner: "acme", name: "ui-seams" },
       integrationBranch: "main",
       connection: "conn-1",
-      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+      orchestratorModel: await poolModel(app),
     });
     if (!added.ok) throw new Error(added.error.message);
     const changes = app.resolve(ChangesToken);
@@ -729,7 +829,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -754,7 +854,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -777,7 +877,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -799,7 +899,7 @@ describe("composeApp", () => {
       repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
       integrationBranch: "main",
       connection: "conn-1",
-      orchestratorModel: { agentId: "pi", modelId: "m-1" },
+      orchestratorModel: await poolModel(app),
     });
     if (!added.ok) throw new Error(added.error.code);
     const pin = await app.resolve(PacksToken).resolvePin(added.value.id);
@@ -847,7 +947,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       releasedDeciders,
       usageMigrations,
       mcpMigrations,
@@ -873,7 +973,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
@@ -899,7 +999,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
@@ -927,7 +1027,7 @@ describe("composeApp", () => {
       inputsMigrations,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersMigrations,
       usageMigrations,
       mcpMigrations,
@@ -956,7 +1056,7 @@ describe("composeApp", () => {
       inputsMigrations,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersMigrations,
       usageMigrations,
       mcpMigrations,
@@ -987,7 +1087,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       decidersBeforeTuning,
       usageMigrations,
       mcpMigrations,
@@ -1014,7 +1114,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1046,7 +1146,7 @@ describe("composeApp", () => {
       repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
       integrationBranch: "main",
       connection: "conn-1",
-      orchestratorModel: { agentId: "pi", modelId: "m-1" },
+      orchestratorModel: await poolModel(app),
     });
     if (!added.ok) throw new Error(added.error.code);
     const id = added.value.id;
@@ -1065,7 +1165,7 @@ describe("composeApp", () => {
       repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
       integrationBranch: "main",
       connection: "conn-1",
-      orchestratorModel: { agentId: "pi", modelId: "m-1" },
+      orchestratorModel: await poolModel(app),
     });
     if (!added.ok) throw new Error("project not added");
     const projectId = added.value.id;
@@ -1106,7 +1206,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -1159,7 +1259,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
       usageMigrations,
       mcpMigrations,
       skillsMigrations,
@@ -1192,7 +1292,7 @@ describe("composeApp", () => {
       releasedInputs,
       referencesMigrations,
       docsMigrations,
-      poolsMigrations,
+      poolsBeforeProviders,
     ]);
     await store.destroy();
     app = await compose(config());

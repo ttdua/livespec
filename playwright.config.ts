@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
 import { defineConfig } from "@playwright/test";
+import { e2ePort } from "./tests/e2e/support/port.ts";
 
 // Playwright re-evaluates this file per worker; the env var keeps a single data dir.
 process.env.LIVESPEC_E2E_DATA ??= mkdtempSync(join(tmpdir(), "livespec-e2e-"));
@@ -16,13 +17,16 @@ if (executablePath === undefined || executablePath === "") {
 }
 const launchOptions = { executablePath };
 
+const port = e2ePort();
+const baseURL = `http://127.0.0.1:${port}`;
+
 export default defineConfig({
   testDir: "tests/e2e",
   testMatch: "*.e2e.ts",
   workers: 1,
   webServer: {
-    command: "bun run --cwd apps/web dev --host 127.0.0.1 --port 4399 --strictPort",
-    url: "http://127.0.0.1:4399/",
+    command: `bun run --cwd apps/web dev --host 127.0.0.1 --port ${port} --strictPort`,
+    url: `${baseURL}/`,
     env: {
       LIVESPEC_DATA_DIR: process.env.LIVESPEC_E2E_DATA,
       LIVESPEC_DEV_FIXTURE: "1",
@@ -33,7 +37,7 @@ export default defineConfig({
     {
       name: "dev",
       testIgnore: "binary.e2e.ts",
-      use: { baseURL: "http://127.0.0.1:4399", launchOptions },
+      use: { baseURL, launchOptions },
     },
     { name: "binary", testMatch: "binary.e2e.ts", use: { launchOptions } },
   ],

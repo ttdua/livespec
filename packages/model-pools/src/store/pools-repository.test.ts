@@ -72,6 +72,16 @@ describe("sqlite pools repository specifics", () => {
     if (!result.ok) expect(result.error.code).toBe("agent-exists");
   });
 
+  test("a corrupt stored provider row makes the read throw naming the provider", async () => {
+    const repo = sqlitePoolsRepository(store.db);
+    await store.db
+      .insertInto("pool_orchestrator_providers")
+      .values({ id: "broken", data: JSON.stringify({ kind: "custom", wire: "carrier-pigeon" }) })
+      .execute();
+    await expect(repo.listProviders()).rejects.toThrow("corrupt provider broken");
+    await expect(repo.findProvider("broken")).rejects.toThrow("corrupt provider broken");
+  });
+
   test("a tier outside the domain value set makes the read throw naming pi and the model", async () => {
     const repo = await seed();
     await overwriteModelData({ ...validData, tier: "huge" });

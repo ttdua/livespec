@@ -9,7 +9,7 @@ import type {
 import type { OutboxTables, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ProjectsTables } from "../store/schema.ts";
-import type { WorkflowPackGuard } from "./guard.ts";
+import type { OrchestratorModelGuard, WorkflowPackGuard } from "./guard.ts";
 import type { RepositoryFactory } from "./ports.ts";
 
 export type ProjectServiceDeps = {
@@ -22,6 +22,8 @@ export type ProjectServiceDeps = {
   readonly tracer: Tracer;
   /** Checked before a project switches to a different workflow pack. */
   readonly packGuard?: WorkflowPackGuard;
+  /** Checked before a project is added with, or switched to, a different orchestrator model. */
+  readonly modelGuard?: OrchestratorModelGuard;
 };
 
 export type SettingsUnit = UnitOfWork<OutboxTables & ProjectsTables, DomainEvent>;
