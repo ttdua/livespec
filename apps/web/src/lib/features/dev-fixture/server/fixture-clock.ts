@@ -4,8 +4,6 @@ import type { Clock } from "@livespec/contracts";
 export interface FixtureClock extends Clock {
   /** Moves the clock forward by `ms`; no waiting. */
   advance(ms: number): void;
-  /** Back to the wall clock; for unit tests only (the fixture reset never calls it). */
-  reset(): void;
 }
 
 /** `base` is the time source behind the offset; it defaults to the wall clock and exists so tests can fake it. */
@@ -15,9 +13,6 @@ export function createFixtureClock(base: () => number = Date.now): FixtureClock 
     now: () => new Date(base() + offsetMs),
     advance(ms) {
       offsetMs += ms;
-    },
-    reset() {
-      offsetMs = 0;
     },
   };
 }

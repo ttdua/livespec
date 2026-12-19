@@ -27,14 +27,6 @@ describe("fixture clock", () => {
     expect(clock.now().getTime()).toBe(3_000);
   });
 
-  test("reset sets the offset back to 0", () => {
-    const fake = fakeBase(1_000);
-    const clock = createFixtureClock(fake.base);
-    clock.advance(5_000);
-    clock.reset();
-    expect(clock.now().getTime()).toBe(1_000);
-  });
-
   test("returned dates are independent", () => {
     const fake = fakeBase(1_000);
     const clock = createFixtureClock(fake.base);

@@ -21,6 +21,7 @@ import {
   devFixtureAdapters,
   fixtureHandles,
 } from "../../../apps/web/src/lib/features/dev-fixture/server/handles.ts";
+import { createFixtureClock } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-clock.ts";
 import { ensureFixtureModel } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-model.ts";
 import { seedProjectsOn } from "../../../apps/web/src/lib/features/dev-fixture/server/seed-projects.ts";
 import { resetFixtureState } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
@@ -60,10 +61,13 @@ const timePhases = (name: string): PhaseTimer => {
   return timer;
 };
 
+const wallClock = fixtureHandles().clock;
+
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "livespec-fixture-"));
 });
 afterEach(async () => {
+  fixtureHandles().clock = wallClock;
   const current = timing;
   timing = undefined;
   try {
@@ -289,21 +293,27 @@ describe("fixture modes", () => {
     );
   });
 
-  test("seeded projects list in seed order without waiting between adds", async () => {
-    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
-    await resetFixtureState(scope, fixtureHandles());
-    await seedProjectsOn(
-      scope.resolve(ProjectsToken),
-      {
-        repositories: [
-          { name: "acme/api", connection: "conn-1" },
-          { name: "acme/web", connection: "conn-1" },
-        ],
-      },
-      await ensureFixtureModel(scope.resolve(ModelPoolsToken)),
-    );
-    const listed = await scope.resolve(ProjectsToken).list();
-    expect(listed.map((p) => p.repo.name)).toEqual(["api", "web"]);
+  test("seeded projects created in the same instant list in seed order", async () => {
+    const handles = fixtureHandles();
+    handles.clock = createFixtureClock(() => 1_000);
+    for (let round = 0; round < 20; round++) {
+      const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
+      await resetFixtureState(scope, handles);
+      await seedProjectsOn(
+        scope.resolve(ProjectsToken),
+        {
+          repositories: [
+            { name: "acme/api", connection: "conn-1" },
+            { name: "acme/web", connection: "conn-1" },
+          ],
+        },
+        await ensureFixtureModel(scope.resolve(ModelPoolsToken)),
+      );
+      const listed = await scope.resolve(ProjectsToken).list();
+      expect(listed.map((p) => p.repo.name)).toEqual(["api", "web"]);
+      await app?.dispose();
+      app = undefined;
+    }
   });
 
   test("projectLists counts ProjectService.list calls", async () => {
@@ -318,8 +328,9 @@ describe("fixture modes", () => {
   test("flag on: seedBoard drives the real services, counts reads and reset clears the board", async () => {
     const phase = timePhases("seedBoard drives the real services").mark;
     phase("compose");
-    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
     const handles = fixtureHandles();
+    handles.clock = createFixtureClock(() => 1_000);
+    const scope = await composeWith({ LIVESPEC_DEV_FIXTURE: "1" });
     setDevComposer(async () => scope);
     phase("first reset");
     await resetFixtureState(scope, handles);
