@@ -18,9 +18,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add the `domain-contracts` contract scenario "System ids follow creation order" (1000 ids of mixed kinds in one burst are strictly increasing by code point) and see it fail
-- [ ] 3.2 Switch `systemIdGenerator` to `Bun.randomUUIDv7()`
-- [ ] 3.3 Add the same-instant scenarios: `project-settings` listing under one clock instant with the system `IdGenerator`, and `shaping` queued activation under one clock instant
+- [x] 3.1 Add the `domain-contracts` contract scenario "System ids follow creation order" (1000 ids of mixed kinds in one burst are strictly increasing by code point) and see it fail
+- [x] 3.2 Switch `systemIdGenerator` to `Bun.randomUUIDv7()`
+- [x] 3.3 Add the same-instant scenarios: `project-settings` listing under one clock instant with the system `IdGenerator`, and `shaping` queued activation under one clock instant
 
 ## 4. Fixture seeds and clone holds without timers (#205, #198)
 
