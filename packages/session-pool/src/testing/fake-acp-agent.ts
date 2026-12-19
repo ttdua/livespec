@@ -46,8 +46,13 @@ const turnSchema = v.object({
   usage: v.optional(usageSchema),
   piUsage: v.optional(usageSchema),
   stopReason: v.optional(v.picklist(STOP_REASONS)),
-  /** `true`: wait for a control `finish` or a cancel; `"steer"`: end after a steering request. */
-  hold: v.optional(v.union([v.literal(true), v.literal("steer")])),
+  /**
+   * `true`: wait for a control `finish` or a cancel; `{ steer }`: end once the steering request
+   * whose prompt text contains `steer` is answered.
+   */
+  hold: v.optional(
+    v.union([v.literal(true), v.object({ steer: v.pipe(v.string(), v.minLength(1)) })]),
+  ),
   error: v.optional(v.object({ code: v.number(), message: v.string() })),
   exit: v.optional(v.number()),
 });
@@ -103,6 +108,8 @@ class FakeAgentState {
   readonly scenario: Scenario;
   readonly #options: { id: string; category: string; current: string; values: string[] }[];
   inflight: Inflight | undefined;
+  /** JSON-RPC id of the named steering request whose answer ends the held turn once written. */
+  pendingEnd: string | number | null | undefined;
   #prompts = 0;
   #mode: string | undefined;
 
@@ -285,6 +292,17 @@ function idleBehaviorOf(params: unknown): unknown {
   return meta?.steering?.idleBehavior;
 }
 
+/** The text blocks of a steering request's `prompt`, joined. */
+function steeredText(params: unknown): string {
+  const blocks = (params as { prompt?: unknown } | undefined)?.prompt;
+  if (!Array.isArray(blocks)) return "";
+  return blocks
+    .map((b: unknown) => (b as { text?: unknown } | undefined)?.text)
+    .filter((t): t is string => typeof t === "string")
+    .join("\n");
+}
+
+/** The answer to a steering request, and whether it ends the held turn once it is written. */
 function steeringAnswer(state: FakeAgentState, params: unknown) {
   const { steeringError, steeringReply } = state.scenario;
   if (steeringError !== undefined) throw new RequestError(steeringError, "steering refused");
@@ -293,10 +311,24 @@ function steeringAnswer(state: FakeAgentState, params: unknown) {
   }
   const current = state.inflight;
   if (current === undefined) {
-    return { outcome: "promptRequired", reason: "noRunningTurn" };
+    return { answer: { outcome: "promptRequired", reason: "noRunningTurn" }, endsTurn: false };
   }
-  if (current.turn.hold === "steer") setTimeout(() => current.finish({}), 10);
-  return steeringReply ?? { outcome: "injected" };
+  const { hold } = current.turn;
+  const endsTurn = typeof hold === "object" && steeredText(params).includes(hold.steer);
+  return { answer: steeringReply ?? { outcome: "injected" }, endsTurn };
+}
+
+/** Whether `chunk` (newline-delimited JSON-RPC) holds the response to request `id`. */
+export function answersRequest(chunk: string, id: string | number | null): boolean {
+  return chunk.split("\n").some((line) => {
+    if (line.trim() === "") return false;
+    try {
+      const message = JSON.parse(line) as { id?: unknown; method?: unknown };
+      return message.id === id && message.method === undefined;
+    } catch {
+      return false;
+    }
+  });
 }
 
 const raw = (p: unknown) => p;
@@ -362,9 +394,11 @@ function withTurnHandlers(state: FakeAgentState, app: AgentApp): AgentApp {
       state.record({ method: "session/prompt", params });
       return runPrompt(state, client, params.sessionId);
     })
-    .onRequest("_session/steering", raw, ({ params }) => {
+    .onRequest("_session/steering", raw, ({ params, requestId }) => {
       state.record({ method: "_session/steering", params });
-      return steeringAnswer(state, params);
+      const { answer, endsTurn } = steeringAnswer(state, params);
+      if (endsTurn) state.pendingEnd = requestId;
+      return answer;
     })
     .onNotification("session/cancel", ({ params }) => {
       state.record({ method: "session/cancel", params });
@@ -374,16 +408,29 @@ function withTurnHandlers(state: FakeAgentState, app: AgentApp): AgentApp {
 
 /** Serves ACP v1 on stdio as the scenario file at `scenarioPath` describes. */
 export function runFakeAcpAgent(scenarioPath: string): void {
-  const scenario = v.parse(
+  const parsed = v.safeParse(
     v.pipe(v.string(), v.parseJson(), scenarioSchema),
     readFileSync(scenarioPath, "utf8"),
   );
+  if (!parsed.success) {
+    const where = parsed.issues.map((i) => v.getDotPath(i) ?? "scenario").join(", ");
+    process.stderr.write(`invalid fake agent scenario at ${where}\n`);
+    process.exit(2);
+  }
+  const scenario = parsed.output;
   const state = new FakeAgentState(scenario);
   state.record({ start: { pid: process.pid, cwd: process.cwd() } });
   watchControl(state);
   const output = new WritableStream<Uint8Array>({
     write(chunk) {
-      process.stdout.write(chunk);
+      const ends = state.pendingEnd;
+      if (ends === undefined || !answersRequest(new TextDecoder().decode(chunk), ends)) {
+        process.stdout.write(chunk);
+        return;
+      }
+      state.pendingEnd = undefined;
+      // The steering answer is on the wire before the turn ends, so the prompt answer follows it.
+      process.stdout.write(chunk, () => state.inflight?.finish({}));
     },
   });
   withTurnHandlers(state, sessionHandlers(state)).connect(ndJsonStream(output, Bun.stdin.stream()));

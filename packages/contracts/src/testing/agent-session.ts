@@ -90,6 +90,18 @@ export function describeAgentSessionContract(
       expect(typeof usage?.output).toBe("number");
     });
 
+    test("a held turn waits for its control", async () => {
+      const { subject, sessions, id, updates } = await open();
+      await sessions.deliver(id, { inputId: i1, text: "a" });
+      for (let i = 0; i < 3; i++) await Bun.sleep(0);
+      const running = await sessions.state(id);
+      expect(running.ok && running.value).toBe("running");
+      await subject.finishTurn(id);
+      await until(() => updates.some((u) => u.kind === "turn-ended"));
+      const idle = await sessions.state(id);
+      expect(idle.ok && idle.value).toBe("idle");
+    });
+
     test("repeated delivery is idempotent", async () => {
       const { subject, sessions, id } = await open();
       const first = await sessions.deliver(id, { inputId: i1, text: "a" });
