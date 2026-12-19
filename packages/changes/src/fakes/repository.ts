@@ -1,6 +1,8 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { Change, StepKind, TimelineStep } from "../domain/change.ts";
-import type { ChangeRepository } from "../server/ports.ts";
+import type { ChangeRepository, StepReadOptions } from "../server/ports.ts";
+
+const isOpen = (change: Change) => change.state.stage !== "closed";
 
 /** One shared in-memory state; the returned factory ignores its executor. */
 export function inMemoryChangeRepositories(): () => ChangeRepository {
@@ -20,6 +22,9 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
         .toSorted(
           (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1),
         );
+    },
+    async openByProject(projectId) {
+      return (await repo.byProject(projectId)).filter(isOpen);
     },
     async byIds(ids) {
       return ids.flatMap((id) => changes.get(id) ?? []);
@@ -52,10 +57,12 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
       changes.set(change.id, change);
       return true;
     },
-    async lastStepAt(projectId) {
+    async lastStepAt(projectId, opts) {
       const last = new Map<ChangeId, Date>();
       for (const s of steps) {
-        if (changes.get(s.changeId)?.projectId !== projectId) continue;
+        const owner = changes.get(s.changeId);
+        if (owner?.projectId !== projectId) continue;
+        if (opts?.openOnly === true && !isOpen(owner)) continue;
         const seen = last.get(s.changeId);
         if (seen === undefined || s.at > seen) last.set(s.changeId, s.at);
       }
@@ -72,9 +79,16 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
     async timeline(changeId) {
       return steps.filter((s) => s.changeId === changeId).toSorted((a, b) => a.seq - b.seq);
     },
-    async stepsOfKind(projectId: ProjectId, kind: StepKind) {
+    async stepsOfKind(projectId: ProjectId, kind: StepKind, opts?: StepReadOptions) {
       return steps
-        .filter((s) => s.kind === kind && changes.get(s.changeId)?.projectId === projectId)
+        .filter((s) => {
+          const owner = changes.get(s.changeId);
+          return (
+            s.kind === kind &&
+            owner?.projectId === projectId &&
+            (opts?.openOnly !== true || isOpen(owner))
+          );
+        })
         .toSorted(
           (a, b) =>
             a.at.getTime() - b.at.getTime() ||
