@@ -4,7 +4,7 @@
 
 **Change**: `journeys-parallel-ports`
 **Finalized at**: `2026-12-19 02:34` (UTC)
-**Outcome**: `pr-updated` (canonical closeout; this push creates the remote branch, and a PR is offered in step 11)
+**Outcome**: `pr-updated` (canonical closeout; the first push created the remote branch, and the PR was opened in step 11)
 
 ---
 
@@ -13,7 +13,7 @@
 - **Branch**: `change/journeys-parallel-ports`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: N/A (none yet; see PR comment)
+- **PR URL**: https://github.com/ttdua/livespec/pull/253
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`. Updated after step 11 if a PR is opened.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/253#issuecomment-7859368591)
 
 ---
 
