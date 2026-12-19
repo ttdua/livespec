@@ -217,3 +217,31 @@ describe("submit_scout_result", () => {
     expect(r.outcome).toBe("invalid");
   });
 });
+
+describe("scout evidence caps", () => {
+  const withEvidence = (e: Record<string, unknown>) => ({
+    findings: [{ ...finding(), evidence: [e] }],
+  });
+  const cmd = (n: number) => ({ kind: "command", command: "ls", output: "x".repeat(n) });
+  const link = (n: number) => ({ kind: "link", url: "u".repeat(n) });
+
+  test("command output beyond the domain cap is invalid", async () => {
+    const s = setup();
+    expect((await s.call("record_scout_findings", withEvidence(cmd(2001)))).outcome).toBe(
+      "invalid",
+    );
+    expect((await s.call("record_scout_findings", withEvidence(cmd(2000)))).outcome).not.toBe(
+      "invalid",
+    );
+  });
+
+  test("link url beyond the domain cap is invalid", async () => {
+    const s = setup();
+    expect((await s.call("record_scout_findings", withEvidence(link(501)))).outcome).toBe(
+      "invalid",
+    );
+    expect((await s.call("record_scout_findings", withEvidence(link(500)))).outcome).not.toBe(
+      "invalid",
+    );
+  });
+});

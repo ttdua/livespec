@@ -106,7 +106,12 @@ export function checkResult(raw: unknown): Result<ScoutResult, Issues> {
   if (!Array.isArray(given) || given.length > MAX_LIST) {
     out.push({ path: "openPoints", message: `must be an array of at most ${MAX_LIST} items` });
   } else {
-    openPoints = given.map((p, i) => text(out, `openPoints.${i}`, p, MAX_OPEN_POINT));
+    openPoints = given.map((p, i) => {
+      const at = `openPoints.${i}`;
+      const point = text(out, at, p, MAX_OPEN_POINT);
+      if (/[\r\n]/.test(point)) out.push({ path: at, message: "must be one line" });
+      return point;
+    });
   }
   return out.length > 0 ? err({ issues: out }) : ok({ summary, openPoints });
 }

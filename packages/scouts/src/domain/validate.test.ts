@@ -82,3 +82,15 @@ describe("scout result issues", () => {
     expect(r.error.issues.map((i) => i.path)).toEqual(["summary", "openPoints"]);
   });
 });
+
+describe("scout result open points", () => {
+  test("an open point spanning lines is an issue", () => {
+    for (const p of ["a\nb", "a\rb"]) {
+      const r = checkResult({ summary: "s", openPoints: ["ok", p] });
+      expect(r).toEqual({
+        ok: false,
+        error: { issues: [{ path: "openPoints.1", message: "must be one line" }] },
+      });
+    }
+  });
+});

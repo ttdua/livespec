@@ -1,9 +1,9 @@
 import { err, ok } from "@livespec/contracts";
 import * as v from "valibot";
 import { defineTool, type AnyTool, type ToolContext } from "../domain/tool.ts";
-import type { ScoutAgentPorts, ScoutSurveys } from "../scout-ports.ts";
+import { SCOUT_EVIDENCE_CAPS, type ScoutAgentPorts, type ScoutSurveys } from "../scout-ports.ts";
 import { failed } from "./port-errors.ts";
-import { evidence, int, line, list, text } from "./schema.ts";
+import { int, line, list, text } from "./schema.ts";
 
 const ROLES = ["scout"] as const;
 
@@ -24,12 +24,25 @@ function stateCheck(surveys: ScoutSurveys) {
   };
 }
 
+const CAPS = SCOUT_EVIDENCE_CAPS;
+
+/** Scout evidence: the caps are the scouts domain's, not the Shaping tool's. */
+const scoutEvidence = v.variant("kind", [
+  v.strictObject({ kind: v.literal("file"), path: text(CAPS.path), line: int(1) }),
+  v.strictObject({
+    kind: v.literal("command"),
+    command: text(CAPS.command),
+    output: text(CAPS.output),
+  }),
+  v.strictObject({ kind: v.literal("link"), url: text(CAPS.url) }),
+]);
+
 const recordArgs = v.strictObject({
   findings: list(
     v.strictObject({
       text: text(2000),
       files: list(v.strictObject({ path: text(500), line: v.exactOptional(int(1)) }), 1, 20),
-      evidence: list(evidence, 1, 20),
+      evidence: list(scoutEvidence, 1, 20),
     }),
     1,
     50,

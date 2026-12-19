@@ -1,6 +1,8 @@
 import { singleton, token, type Registry, type Resolver } from "@livespec/di";
 import {
+  CLOSE_EFFECT,
   createScoutsService,
+  DELIVER_EFFECT,
   scoutsEffectHandlers,
   type ScoutsServiceDeps,
 } from "@livespec/scouts";
@@ -69,8 +71,8 @@ export function bindScouts(registry: Registry): Registry {
 export function scoutsHandlers(r: Resolver): Readonly<Record<string, EffectHandler>> {
   const handlers = () => scoutsEffectHandlers(r.resolve(ScoutsDepsToken));
   return {
-    "scouts.deliver-result": (effect) => handlers()["scouts.deliver-result"](effect),
-    "scouts.close-scout": (effect) => handlers()["scouts.close-scout"](effect),
+    [DELIVER_EFFECT]: (effect) => handlers()[DELIVER_EFFECT](effect),
+    [CLOSE_EFFECT]: (effect) => handlers()[CLOSE_EFFECT](effect),
   };
 }
 
