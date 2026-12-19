@@ -15,7 +15,7 @@
 - **Branch**: `orchestrator-providers`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `PENDING`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/254`
 
 Deviation from the canonical closeout: the worktree branch and the feature branch are the same branch (`orchestrator-providers`), so steps 3–4 (checkout and fast-forward merge) and 6–7 (worktree removal and branch deletion) do not apply; the session's own worktree is kept. The receipt is committed on that branch, the branch is pushed, and the PR is opened against `main`.
 
@@ -30,7 +30,7 @@ Deviation from the canonical closeout: the worktree branch and the feature branc
 
 ## PR comment
 
-- **PR comment status**: `PENDING`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/254#issuecomment-7859681916)
 
 ---
 
