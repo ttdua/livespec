@@ -18,9 +18,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add `packages/orchestrator/src/runtime/index.ts` and the `./runtime` export in `package.json`; drop the runtime, model source and auth re-exports from `src/server/index.ts`
-- [ ] 3.2 Import them from `@livespec/orchestrator/runtime` in `wire-orchestrator.ts`, `wire-orchestrator-providers.ts` and `tests/web/composition/wire-orchestrator.test.ts`
-- [ ] 3.3 `tests/repo/orchestrator-entries.test.ts`: the four entries resolve; a child `bun` process importing the root entry, and one importing `./server`, loads no `@earendil-works/` module; `@livespec/orchestrator/runtime` is imported only under `apps/web/src/lib/server/composition/` and in tests
+- [x] 3.1 Add `packages/orchestrator/src/runtime/index.ts` and the `./runtime` export in `package.json`; drop the runtime, model source and auth re-exports from `src/server/index.ts`
+- [x] 3.2 Import them from `@livespec/orchestrator/runtime` in `wire-orchestrator.ts`, `wire-orchestrator-providers.ts` and `tests/web/composition/wire-orchestrator.test.ts`
+- [x] 3.3 `tests/repo/orchestrator-entries.test.ts`: the four entries resolve; a child `bun` process importing the root entry, and one importing `./server`, loads no `@earendil-works/` module; `@livespec/orchestrator/runtime` is imported only under `apps/web/src/lib/server/composition/` and in tests
 
 ## 4. Routed attempt marker and bounded chat store reads
 
