@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Change the fake ACP agent scenario schema so `hold` accepts `true` or `{ steer: string }` and refuses any other value at start, before answering `initialize` (session-pool: Old hold form is refused)
-- [ ] 1.2 End a `{ steer }` held turn right after answering the first steering request whose prompt text contains the named text, on the next microtask; remove the 10 ms timer; keep control `finish` and cancel ending it (session-pool: Held turn ends on the named steer only; domain-contracts: Held turn waits for its control)
-- [ ] 1.3 Move `packages/session-pool/src/acp/turns.test.ts` to `hold: { steer: "b" }`, and move `tests/web/session-pool-acceptance.test.ts` "Input reaches a running session at its next step" to `hold: { steer: "ci failed on main" }`
+- [x] 1.1 Change the fake ACP agent scenario schema so `hold` accepts `true` or `{ steer: string }` and refuses any other value at start, before answering `initialize` (session-pool: Old hold form is refused)
+- [x] 1.2 End a `{ steer }` held turn right after answering the first steering request whose prompt text contains the named text, on the next microtask; remove the 10 ms timer; keep control `finish` and cancel ending it (session-pool: Held turn ends on the named steer only; domain-contracts: Held turn waits for its control)
+- [x] 1.3 Move `packages/session-pool/src/acp/turns.test.ts` to `hold: { steer: "b" }`, and move `tests/web/session-pool-acceptance.test.ts` "Input reaches a running session at its next step" to `hold: { steer: "ci failed on main" }`
 
 ## 2. Chat follows a new message from its position on arrival (#252)
 
