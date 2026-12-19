@@ -34,7 +34,7 @@
 |---|---|---|---|
 | `PinnedFlow` (packs) | new | `Readonly<{ id: string; number: number; phaseIds: readonly string[] }>` exported from `packages/packs/src/server/ports.ts` | yes (package export) |
 | `PackRepository.flows` | new | `flows(ids: readonly string[]): Promise<readonly PinnedFlow[]>`; unknown ids absent; any order; `[]` without query for `[]` | yes |
-| `PacksService.flows` | new | `flows(versionIds: readonly string[]): Promise<readonly PinnedFlow[]>`; dedupes ids; span `packs.flows`, attribute `pack.versions` = distinct id count | yes |
+| `PacksService.flows` | new | `flows(versionIds: readonly string[]): Promise<readonly PinnedFlow[]>`; dedupes ids; span `packs.flows`, attribute `pack.versions` = distinct id count (deviation, internal: uses `tracer.span` instead of `traced`, because `traced` wraps `Result`-returning reads and `flows` returns a plain array like `list`) | yes |
 | `clearBoardData` table list | modified | adds `shaping_change_issue` before `shaping` | no |
 | `ShapingChangeIssueTable` | new | `{ project_id: string; change_id: string; issue: number }`, primary key `(project_id, change_id, issue)`; added to `ShapingsTables` as `shaping_change_issue` | no (store schema) |
 | migration `202612310000_shapings_change_issues` | new | creates the table, backfills per design D5 | no |

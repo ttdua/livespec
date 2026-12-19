@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `PackRepository.flows(ids)` to the SQLite repository (one `where id in` query over `id`, `number`, `manifest`; no query for no id) and the in-memory fake, with repository contract tests (design D1)
-- [ ] 1.2 Add `PacksService.flows(versionIds)` with span `packs.flows` and attribute `pack.versions`, deduplicating ids (spec `workflow-packs` › "Pinned flows read", "Traced pack commands")
-- [ ] 1.3 Service tests: flows of the given versions, unknown version absent, one repository read for 1 and 20 ids, empty list, traced span
+- [x] 1.1 Add `PackRepository.flows(ids)` to the SQLite repository (one `where id in` query over `id`, `number`, `manifest`; no query for no id) and the in-memory fake, with repository contract tests (design D1)
+- [x] 1.2 Add `PacksService.flows(versionIds)` with span `packs.flows` and attribute `pack.versions`, deduplicating ids (spec `workflow-packs` › "Pinned flows read", "Traced pack commands")
+- [x] 1.3 Service tests: flows of the given versions, unknown version absent, one repository read for 1 and 20 ids, empty list, traced span
 
 ## 2. Shaping change issues projection
 
