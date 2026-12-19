@@ -275,12 +275,12 @@ describe("orchestrator ports over the app services", () => {
       },
     });
     if (!question.ok) throw new Error(question.error.code);
-    const merged = await changes.create(
-      { projectId: s.projectId, base: "merged", context: { summary: "Done" } },
+    const abandoned = await changes.create(
+      { projectId: s.projectId, base: "abandoned", context: { summary: "Done" } },
       "user",
     );
-    if (!merged.ok) throw new Error(merged.error.code);
-    const closed = await changes.abandon(merged.value.id, "user");
+    if (!abandoned.ok) throw new Error(abandoned.error.code);
+    const closed = await changes.abandon(abandoned.value.id, "user");
     if (!closed.ok) throw new Error(closed.error.code);
 
     const status = await s.app.resolve(OrchestratorToken).projectStatus(s.projectId);

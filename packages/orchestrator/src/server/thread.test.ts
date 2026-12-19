@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import type { ChatMessage } from "../domain/message.ts";
 import { seedRouted, storeUser } from "../testing/seed-history.ts";
-import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
+import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import { resumePending } from "./thread.ts";
 
 let current: OrchestratorTestbed | undefined;
@@ -257,6 +258,27 @@ describe("restart sweep cost", () => {
     expect(s.conversation.submissions).toEqual([]);
     expect(await s.queue.list({ projectId: P1 })).toHaveLength(0);
     expect(await resumeCost(s)).toBe(emptyCost);
+  });
+
+  test("Restart sweep crosses pages", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const c2 = s.changes.add({ id: "c2", projectId: P2, stage: "started", mainSession: "s2" });
+    const topLevel: ChatMessage[] = [];
+    for (let i = 0; i < 250; i += 1) topLevel.push(await storeUser(s, P1, `top${i}`));
+    const replies: ChatMessage[] = [];
+    for (let i = 0; i < 150; i += 1) {
+      const p = i < 100 ? P1 : P2;
+      const thread = { kind: "change" as const, id: p === P1 ? c1 : c2 };
+      replies.push(await storeUser(s, p, `reply${i}`, thread));
+    }
+    await resumePending(s.deps);
+    for (const m of replies) {
+      expect(must(await s.routing.get(m.projectId, m.id)).routing.decision).toBe("attach");
+    }
+    expect(await s.queue.list({ projectId: P1 })).toHaveLength(100);
+    expect(await s.queue.list({ projectId: P2 })).toHaveLength(50);
+    expect(s.conversation.submissions.map((x) => x.messageId)).toEqual(topLevel.map((m) => m.id));
   });
 
   test("Pending read cost does not grow with submitted messages", async () => {

@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import type { PageOf, PendingCursor } from "../ports.ts";
 import { markRoutedFromLog } from "./routed-marker.ts";
@@ -170,7 +169,7 @@ describe("routing writes mark the message routed", () => {
     await s.chat.markSubmitted(P1, m.id, 3);
     expect(await candidates(s)).toEqual([m.id]);
     must(await s.service.redirectMessage(P1, m.id, { decision: "reply" }));
-    expect((await candidates(s)).includes(m.id)).toBe(true); // reply answers: handed back at 4
+    expect(await candidates(s)).toEqual([m.id]); // reply answers: handed back at 4
   });
 
   test("a hand-back marks the record it holds", async () => {
@@ -217,6 +216,5 @@ describe("markRoutedFromLog", () => {
     s.storeQueries.reset();
     expect((await markRoutedFromLog(s.deps, P1, [])).size).toBe(0);
     expect(s.storeQueries.count).toBe(0);
-    expect(idOf("project", "p1")).toBe(P1);
   });
 });
