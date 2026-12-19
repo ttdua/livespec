@@ -46,15 +46,15 @@ function after(q: Messages, cursor: PendingCursor | undefined, project?: Project
   );
 }
 
-/**
- * Reads each branch (a query on its own partial index) after the cursor, merges them by position
- * without repeats and cuts at `limit`; a row in two branches is read once.
- */
 type Branch = (
   cursor: PendingCursor | undefined,
   limit: number | undefined,
 ) => Promise<MessageRow[]>;
 
+/**
+ * Reads each branch (a query on its own partial index) after the cursor, merges them by position
+ * without repeats and cuts at `limit`; a row in two branches is read once.
+ */
 async function readBranches(
   branches: readonly Branch[],
   page: { after?: PendingCursor; limit?: number },
@@ -251,19 +251,17 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
 
     async markRouted(p, items) {
       if (items.length === 0) return;
+      const highest = new Map<string, number>();
+      for (const i of items) highest.set(i.id, Math.max(highest.get(i.id) ?? 0, i.attempt));
       const attempt = sql<number>`case id ${sql.join(
-        items.map((i) => sql`when ${i.id} then ${i.attempt}`),
+        [...highest].map(([id, n]) => sql`when ${id} then ${n}`),
         sql` `,
       )} end`;
       await db
         .updateTable("orchestrator_chat_messages")
         .set({ routed_attempt: attempt })
         .where("project_id", "=", p)
-        .where(
-          "id",
-          "in",
-          items.map((i) => i.id),
-        )
+        .where("id", "in", [...highest.keys()])
         .where(sql<boolean>`coalesce(routed_attempt, 0) < ${attempt}`)
         .execute();
     },

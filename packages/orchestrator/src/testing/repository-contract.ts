@@ -213,22 +213,24 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       const a = (await store.insert(newMessage("a"))).message;
       await store.markSubmitted(P1, a.id, 1);
       await store.markRouted(P1, []);
-      await store.markRouted(P1, [{ id: a.id, attempt: 3 }]);
+      await store.markRouted(P1, [{ id: a.id, attempt: 4 }]);
       await store.markRouted(P1, [{ id: a.id, attempt: 2 }]);
       await store.markHandedBack(P1, a.id, 3, new Date(5), "r");
       await store.markSubmitted(P1, a.id, 3);
-      // marker 3 and handed back at 3 is still a candidate; a lowered marker would be too, so go on
-      expect((await store.routingCandidates(P1, { limit: 10 })).items).toEqual([
-        { id: a.id, attempt: 3 },
-      ]);
-      await store.markHandedBack(P1, a.id, 4, new Date(6), "r");
-      await store.markSubmitted(P1, a.id, 4);
-      await store.markRouted(P1, [{ id: a.id, attempt: 4 }]);
-      await store.markRouted(P1, [{ id: a.id, attempt: 2 }]);
-      // handed back at 4 with marker 4: still a candidate (crash before the next record), not lowered to 2
-      expect((await store.routingCandidates(P1, { limit: 10 })).items).toEqual([
+      // marker 4 is past the hand-back at 3; a marker lowered to 2 would list the row again
+      expect((await store.routingCandidates(P1, { limit: 10 })).items).toEqual([]);
+    });
+
+    test("markRouted with the same id twice keeps the highest attempt", async () => {
+      const a = (await store.insert(newMessage("a"))).message;
+      await store.markSubmitted(P1, a.id, 1);
+      await store.markRouted(P1, [
         { id: a.id, attempt: 4 },
+        { id: a.id, attempt: 2 },
       ]);
+      await store.markHandedBack(P1, a.id, 3, new Date(5), "r");
+      await store.markSubmitted(P1, a.id, 3);
+      expect((await store.routingCandidates(P1, { limit: 10 })).items).toEqual([]);
     });
 
     test("pending thread replies exclude routed, submitted and handed-back ones", async () => {
