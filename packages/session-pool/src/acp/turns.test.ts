@@ -33,7 +33,7 @@ async function started(r: Rig, preamble?: string) {
 describe("ACP adapter: turns over the fake agent", () => {
   test("Steering agent takes the Input at its next step", async () => {
     const r = await open(
-      { capabilities: { steering: true }, turns: [{ hold: "steer" }] },
+      { capabilities: { steering: true }, turns: [{ hold: { steer: "steer-b" } }] },
       { command: "pi-acp", propagator: { inject: () => ({ "sentry-trace": "T" }) } },
     );
     const updates = await started(r);
@@ -41,17 +41,70 @@ describe("ACP adapter: turns over the fake agent", () => {
       ok: true,
       value: "started",
     });
-    expect(await r.sessions.deliver(S1, { inputId: i2, text: "b" })).toEqual({
+    expect(await r.sessions.deliver(S1, { inputId: i2, text: "steer-b" })).toEqual({
       ok: true,
       value: "steered",
     });
-    expect(promptTexts(r, "_session/steering")).toEqual([["b"]]);
+    expect(promptTexts(r, "_session/steering")).toEqual([["steer-b"]]);
     expect(r.received("_session/steering")[0]?.params).toMatchObject({
       _meta: { "sentry-trace": "T", steering: { idleBehavior: "promptRequired" } },
     });
     expect(await until(() => ended(updates).length === 1)).toBe(true);
     expect(promptTexts(r)).toEqual([["a"]]);
     expect(boundaries(updates).map((u) => u.kind)).toEqual(["turn-started", "turn-ended"]);
+  });
+
+  test("Held turn ends on the named steer only", async () => {
+    const r = await open(
+      { capabilities: { steering: true }, turns: [{ hold: { steer: "ci failed on main" } }] },
+      { command: "pi-acp" },
+    );
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "start" });
+    await r.sessions.deliver(S1, { inputId: i2, text: "phase entry" });
+    expect(await until(() => r.received("_session/steering").length === 1)).toBe(true);
+    // The first steer is answered, so a wrong end would already show; give it event-loop turns.
+    for (let i = 0; i < 3; i++) await Bun.sleep(0);
+    expect(ended(updates)).toHaveLength(0);
+    await r.sessions.deliver(S1, { inputId: i3, text: "ci failed on main" });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    expect(promptTexts(r)).toHaveLength(1);
+    expect(promptTexts(r, "_session/steering")).toEqual([["phase entry"], ["ci failed on main"]]);
+  });
+
+  test("Named steer is answered before the turn ends", async () => {
+    const r = await open(
+      { capabilities: { steering: true }, turns: [{ hold: { steer: "steer-b" } }] },
+      { command: "pi-acp" },
+    );
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    expect(await r.sessions.deliver(S1, { inputId: i2, text: "steer-b" })).toEqual({
+      ok: true,
+      value: "steered",
+    });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    expect(boundaries(updates).map((u) => u.kind)).toEqual(["turn-started", "turn-ended"]);
+    expect(promptTexts(r)).toHaveLength(1);
+  });
+
+  test("Held turn keeps running when the named steer is not injected", async () => {
+    const r = await open(
+      {
+        capabilities: { steering: true },
+        steeringReply: { outcome: "startedNewTurn" },
+        turns: [{ hold: { steer: "steer-b" } }],
+      },
+      { command: "pi-acp" },
+    );
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    await r.sessions.deliver(S1, { inputId: i2, text: "steer-b" });
+    expect(await until(() => r.received("_session/steering").length === 1)).toBe(true);
+    for (let i = 0; i < 3; i++) await Bun.sleep(0);
+    expect(ended(updates)).toHaveLength(0);
+    r.finish();
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
   });
 
   test("Steering stays on after an injected answer", async () => {
@@ -180,7 +233,7 @@ describe("ACP adapter: turns over the fake agent", () => {
 
   test("Prompt continues the daemon trace", async () => {
     const r = await open(
-      { capabilities: { steering: true }, turns: [{ hold: "steer" }] },
+      { capabilities: { steering: true }, turns: [{ hold: { steer: "b" } }] },
       {
         command: "pi-acp",
         propagator: { inject: () => ({ "sentry-trace": "T", baggage: "B" }) },

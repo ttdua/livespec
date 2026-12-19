@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { InitializeResponse } from "@agentclientprotocol/sdk";
 import { idOf, type SessionUpdate } from "@livespec/contracts";
 import * as v from "valibot";
+import { fakeAcpAgentCommand } from "../testing/fake-agent.ts";
 import { claudeFixture } from "../testing/fixtures/claude.ts";
 import { opencodeFixture } from "../testing/fixtures/opencode.ts";
 import { rig, until, type Rig } from "./test-support.ts";
@@ -111,5 +115,37 @@ describe("recorded pi-acp steering exchange", () => {
       "prompt-required",
     ]);
     for (const e of recorded.exchanges) expect(e.request._meta).toEqual(STEERING_IDLE_META);
+  });
+});
+
+describe("fake agent scenario", () => {
+  test("Old hold form is refused", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "livespec-fake-"));
+    try {
+      const record = join(dir, "record.jsonl");
+      const scenarioPath = join(dir, "scenario.json");
+      await writeFile(scenarioPath, JSON.stringify({ record, turns: [{ hold: "steer" }] }));
+      const { command, args } = fakeAcpAgentCommand(scenarioPath);
+      const proc = Bun.spawn([command, ...args], {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+      void proc.stdin.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: 1 } })}\n`,
+      );
+      await proc.stdin.end();
+      const [stderr, stdout, code] = await Promise.all([
+        new Response(proc.stderr).text(),
+        new Response(proc.stdout).text(),
+        proc.exited,
+      ]);
+      expect(code).not.toBe(0);
+      expect(stderr).toContain("hold");
+      expect(stdout).toBe("");
+      expect(existsSync(record)).toBe(false);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

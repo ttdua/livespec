@@ -125,7 +125,7 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
     const record = join(world.dir, "record.jsonl");
     const scenario = await writeScenario(world, record, {
       capabilities: { steering: true },
-      turns: [{ hold: "steer" }],
+      turns: [{ hold: { steer: "ci failed on main" } }],
     });
     const { app, session, projectId } = await startOnFake(world, scenario, {
       command: await linkFakeAgent(world.dir, "pi-acp"),
