@@ -96,12 +96,21 @@ describe("git fixture", () => {
     expect(second.ok).toBe(true);
   });
 
-  test("hold-at:40:50 reports 40 and lets go by itself", async () => {
+  test("pause-at:40 stays paused until released", async () => {
     const fx = createGitFixture();
-    fx.setBehaviour("hold-at:40:50");
+    fx.setBehaviour("pause-at:40");
     const seen: number[] = [];
-    const result = await fx.git.clone(URL_, DIR, AUTH, { onProgress: (p) => seen.push(p.percent) });
-    expect(result.ok).toBe(true);
-    expect(seen[0]).toBe(40);
+    let settled = false;
+    const pending = fx.git
+      .clone(URL_, DIR, AUTH, { onProgress: (p) => seen.push(p.percent) })
+      .then((result) => {
+        settled = true;
+        return result;
+      });
+    for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setImmediate(resolve));
+    expect(seen).toEqual([40]);
+    expect(settled).toBe(false);
+    fx.release();
+    expect((await pending).ok).toBe(true);
   });
 });

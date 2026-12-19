@@ -3,7 +3,6 @@ import type { Resolver } from "@livespec/di";
 import {
   AppSettingsToken,
   ChangesToken,
-  ClockToken,
   PacksToken,
   ProjectsToken,
   ShapingsToken,
@@ -15,7 +14,8 @@ import { ensureFixtureModel } from "./fixture-model.ts";
 import type { Handles } from "./handles.ts";
 import type { BoardSeedPorts } from "./board-seed-steps.ts";
 
-const SETTLE_MS = 3;
+/** One seed step moves the fixture clock by this much, so update times differ. */
+const TICK_MS = 2;
 
 async function ensureProject(scope: Resolver, repo: string): Promise<ProjectId> {
   const projects = scope.resolve(ProjectsToken);
@@ -62,15 +62,11 @@ async function raiseShapingLimit(scope: Resolver, limit: number): Promise<void> 
   if (!changed.ok) throw new Error(changed.error.message);
 }
 
-/** Waits until the app clock has moved by at least `SETTLE_MS` (real clocks) or moves it itself. */
-async function settle(scope: Resolver): Promise<void> {
-  const clock = scope.resolve(ClockToken);
-  const from = clock.now().getTime();
-  while (clock.now().getTime() - from < SETTLE_MS) await Bun.sleep(1);
-}
-
 /** Binds the board seed ports to the services of an app scope. */
-export function boardSeedPorts(scope: Resolver, handles: Pick<Handles, "gates" | "signals">) {
+export function boardSeedPorts(
+  scope: Resolver,
+  handles: Pick<Handles, "gates" | "signals" | "clock">,
+) {
   const ports: BoardSeedPorts = {
     projects: { ensure: (repo) => ensureProject(scope, repo) },
     changes: scope.resolve(ChangesToken),
@@ -80,7 +76,7 @@ export function boardSeedPorts(scope: Resolver, handles: Pick<Handles, "gates" |
     setShapingLimit: (limit) => raiseShapingLimit(scope, limit),
     installPack: (source) => installPack(scope, source),
     setWorkflowPack: (projectId, packId) => setWorkflowPack(scope, projectId, packId),
-    tick: () => settle(scope),
+    tick: async () => handles.clock.advance(TICK_MS),
   };
   return ports;
 }

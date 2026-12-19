@@ -1,12 +1,6 @@
 import type { ProjectService } from "@livespec/projects";
 import type { ModelRef } from "@livespec/contracts";
 
-/**
- * Projects list by creation time, then id. Ids are random, so two projects created in the same
- * millisecond would list in random order; waiting this long between adds keeps the seed order.
- */
-const CREATION_GAP_MS = 2;
-
 type Input = {
   count?: number | undefined;
   repositories?: readonly { name: string; connection: string }[] | undefined;
@@ -41,6 +35,5 @@ export async function seedProjectsOn(
       orchestratorModel: orchestratorModel,
     });
     if (!added.ok && added.error.code !== "project-exists") throw new Error(added.error.message);
-    await Bun.sleep(CREATION_GAP_MS);
   }
 }

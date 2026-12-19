@@ -4,6 +4,7 @@ import { expect, type TestFixtures } from "e2e";
 import {
   resetFixture,
   seedAccounts,
+  releaseClone,
   seedClone,
   seedConnection,
   seedEnvironment,
@@ -406,14 +407,20 @@ describe("Adding a project", () => {
   describe("the clone reports receiving 40 and then 100", () => {
     beforeEach(async ({ browser }) => {
       await seedReady(browser);
-      await seedClone(browser, "hold-at:40:3000");
+      await seedClone(browser, "pause-at:40");
     });
 
-    test("Clone progress and Cancel / Progress is shown", async ({ app, agent, screen }) => {
+    test("Clone progress and Cancel / Progress is shown", async ({
+      app,
+      agent,
+      screen,
+      browser,
+    }) => {
       await addThroughForm({ app, agent, screen }, "acme/api");
       await expect(screen.getByText("receiving")).toBeVisible();
       await expect(screen.getByText("40%")).toBeVisible();
-      await expect(screen.getByText("Project ready")).toBeVisible({ timeout: 15_000 });
+      await releaseClone(browser);
+      await expect(screen.getByText("Project ready")).toBeVisible();
       await expect(screen.getByRole("link", "Open project")).toBeVisible();
     });
   });
