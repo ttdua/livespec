@@ -21,6 +21,6 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 3.1 Add `pinnedVersionIds(rows)` to the board domain (distinct `pin.versionId` of started rows, same filter as `phaseOrder`) with a unit test
-- [ ] 3.2 Change `createBoardService` deps to `packs: Pick<PacksService, "flows">` and chain `flows(pinnedVersionIds(rows))` after `listChanges`, other reads concurrent (design D2)
-- [ ] 3.3 Update `tests/web/board/board-service.test.ts`: call counts with `flows`, the pinned-ids scenario, flow-order tests on the `flows` fake; run `bun run check` and `bun run test:journeys:replay`
+- [x] 3.1 Add `pinnedVersionIds(rows)` to the board domain (distinct `pin.versionId` of started rows, same filter as `phaseOrder`) with a unit test
+- [x] 3.2 Change `createBoardService` deps to `packs: Pick<PacksService, "flows">` and chain `flows(pinnedVersionIds(rows))` after `listChanges`, other reads concurrent (design D2)
+- [x] 3.3 Update `tests/web/board/board-service.test.ts`: call counts with `flows`, the pinned-ids scenario, flow-order tests on the `flows` fake; run `bun run check` and `bun run test:journeys:replay`
