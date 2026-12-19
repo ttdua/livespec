@@ -208,8 +208,11 @@ describe("scroll decisions", () => {
       expect(followsArrival(anchor(BOTTOM_SLACK + 1), viewport, "m2", "m1")).toBe(false);
       expect(followsArrival(anchor(-200), viewport, "m2", "m1")).toBe(true);
     });
-    test("unknown anchor never follows", () => {
+    test("a missing anchor row with a known followed message never follows", () => {
       expect(followsArrival(undefined, viewport, "m2", "m1")).toBe(false);
+    });
+    test("nothing shown before (empty chat) follows the first message", () => {
+      expect(followsArrival(undefined, viewport, "m1", undefined)).toBe(true);
     });
     test("no newer message does not follow", () => {
       expect(followsArrival(anchor(0), viewport, "m2", "m2")).toBe(false);

@@ -105,6 +105,14 @@ test("View at the bottom follows", async ({ page }) => {
   await expect(chatDialog(page).getByRole("button", { name: "New messages" })).toHaveCount(0);
 });
 
+test("First message of an empty chat follows", async ({ page }) => {
+  const { projectId } = await seedChat(page, { messages: [] });
+  await openChat(page, projectId);
+  await chatPost(page, { projectId, author: "orchestrator", text: "first ever" });
+  await expect(message(page, "first ever")).toBeVisible();
+  await expect(chatDialog(page).getByRole("button", { name: "New messages" })).toHaveCount(0);
+});
+
 test("New message raises no banner", async ({ page }) => {
   const { projectId } = await seedChat(page, {
     messages: [{ author: "orchestrator", text: "first message" }],
