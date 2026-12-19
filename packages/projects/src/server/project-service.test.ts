@@ -333,9 +333,9 @@ describe("orchestrator model guard", () => {
   const other = { agentId: "pi-ai", modelId: "acme/none" };
   const repoWith = (orchestratorModel: typeof inPool) => ({ ...apiRepo(), orchestratorModel });
   const refuseAll: OrchestratorModelGuard = poolModelGuard([]);
-  const withPool = async (ids: string[], seed = true) => {
-    const s = await setup({ modelGuard: poolModelGuard(seed ? [...ids, "local/m-1"] : ids) });
-    return { s, p: seed ? must(await s.projects.add(repoWith(inPool))) : undefined };
+  const withPool = async (ids: string[]) => {
+    const s = await setup({ modelGuard: poolModelGuard([...ids, "local/m-1"]) });
+    return { s, p: must(await s.projects.add(repoWith(inPool))) };
   };
 
   test("a project with a model outside the pool is refused", async () => {
@@ -377,17 +377,17 @@ describe("orchestrator model guard", () => {
   test("a change to a pool model is stored", async () => {
     const { s, p } = await withPool(["local/m-2"]);
     const next = { agentId: "pi-ai", modelId: "local/m-2" };
-    const r = must(await s.projects.changeSettings(p!.id, 1, { orchestratorModel: next }));
+    const r = must(await s.projects.changeSettings(p.id, 1, { orchestratorModel: next }));
     expect(r.settings.version).toBe(2);
     expect(s.bus.published[1]).toMatchObject({ payload: { changed: ["orchestratorModel"] } });
   });
 
   test("a change outside the pool is refused and stores nothing", async () => {
     const { s, p } = await withPool([]);
-    const r = await s.projects.changeSettings(p!.id, 1, { orchestratorModel: other });
+    const r = await s.projects.changeSettings(p.id, 1, { orchestratorModel: other });
     expect(!r.ok && r.error.code).toBe("model-not-in-pool");
-    expect(must(await s.projects.get(p!.id)).settings.version).toBe(1);
-    expect(must(await s.projects.history(p!.id))).toHaveLength(1);
+    expect(must(await s.projects.get(p.id)).settings.version).toBe(1);
+    expect(must(await s.projects.history(p.id))).toHaveLength(1);
     expect(s.bus.published).toHaveLength(1);
     expect(s.tracer.spans.at(-1)?.attributes["error.code"]).toBe("model-not-in-pool");
   });
@@ -408,8 +408,8 @@ describe("orchestrator model guard", () => {
 
   test("a stale version conflicts before the guard", async () => {
     const { s, p } = await withPool([]);
-    must(await s.projects.changeSettings(p!.id, 1, { mode: "premium" }));
-    const r = await s.projects.changeSettings(p!.id, 1, { orchestratorModel: other });
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    const r = await s.projects.changeSettings(p.id, 1, { orchestratorModel: other });
     expect(!r.ok && r.error.code).toBe("settings-conflict");
   });
 });

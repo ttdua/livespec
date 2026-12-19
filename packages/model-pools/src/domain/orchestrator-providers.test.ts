@@ -165,9 +165,9 @@ describe("isPoolModelRef", () => {
   const pool = [pooled("commandcode/gpt-6-sol")];
 
   test("a pi-ai model listed in the pool", () => {
-    expect(isPoolModelRef({ agentId: PI_AI_AGENT_ID, modelId: "commandcode/gpt-6-sol" }, pool)).toBe(
-      true,
-    );
+    expect(
+      isPoolModelRef({ agentId: PI_AI_AGENT_ID, modelId: "commandcode/gpt-6-sol" }, pool),
+    ).toBe(true);
   });
 
   test("an unlisted model or another agent is not", () => {

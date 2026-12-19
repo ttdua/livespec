@@ -5,6 +5,7 @@ import {
   discoverModels,
   orchestratorProvidersView,
   removePoolModel,
+  removeProvider,
   saveProvider,
   setProviderKey,
 } from "../../../apps/web/src/lib/features/settings/server/orchestrator-providers.service.ts";
@@ -145,8 +146,6 @@ test.each(["unknown-provider", "unknown-model", "model-exists"] as const)(
 );
 
 test("provider-in-use names the models at id", async () => {
-  const { removeProvider } =
-    await import("../../../apps/web/src/lib/features/settings/server/orchestrator-providers.service.ts");
   const result = await removeProvider(
     {
       removeProvider: async () =>

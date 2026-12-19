@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import * as v from "valibot";
+import * as orchestratorProviderSchema from "../../../apps/web/src/lib/features/settings/schemas/orchestrator-provider.schema.ts";
 import { appConfigFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/app-config.schema.ts";
 import {
   deleteProjectFormSchema,
@@ -83,9 +84,8 @@ test("deleteProjectFormSchema needs a project id", () => {
   expect(passes(deleteProjectFormSchema, { projectId: "" })).toBe(false);
 });
 
-test("orchestrator provider schemas", async () => {
-  const s =
-    await import("../../../apps/web/src/lib/features/settings/schemas/orchestrator-provider.schema.ts");
+test("orchestrator provider schemas", () => {
+  const s = orchestratorProviderSchema;
   const parsedForm = parsed(s.providerFormSchema, {
     kind: "custom",
     id: "cc",

@@ -393,6 +393,19 @@ describe("Orchestrator model source", () => {
     expect(reasonOf(r)).toBe("unknown-provider");
   });
 
+  test("Built-in provider that pi-ai does not list answers unknown-provider", async () => {
+    const source = createOrchestratorModelSource({
+      pools: {
+        listOrchestrator: async () => [{ ref: pi("nopi/m-1"), notes: "" }],
+        findProvider: async () => ({ kind: "builtin", id: "nopi", name: "No pi" }),
+      },
+      registry: new StaticModelRegistry([{ provider: "nopi", id: "m-1" }]),
+      credentials: inMemoryCredentialStore({ nopi: SECRET }),
+      authContext: isolated,
+    });
+    expect(reasonOf(await source.check(pi("nopi/m-1")))).toBe("unknown-provider");
+  });
+
   test("Model whose provider is not registered answers unknown-provider", async () => {
     const r = await sourceOver(undefined).check(pi("commandcode/gpt-6-sol"));
     expect(reasonOf(r)).toBe("unknown-provider");
