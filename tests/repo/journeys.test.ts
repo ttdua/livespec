@@ -138,6 +138,8 @@ test("journeys ask for a free port and never reuse a running server", () => {
   expect("reuseExisting" in journeyApp.command).toBe(false);
 });
 
+// Mirrors e2e Army's `appIdentity` (JCS digest of identity and environment); a pinned e2e bump
+// that changes the recipe fails here, before CI replays go stale.
 test("the pinned identity keys every committed cache entry", async () => {
   expect(journeyApp.environment).toBe("test");
   const digest = createHash("sha256")
