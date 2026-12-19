@@ -144,7 +144,7 @@ The orchestrator MUST NOT read the machine's pi configuration (`~/.pi`: auth, mo
 - **THEN** it reports no auth
 
 ### Requirement: Orchestrator model and effort
-The harness SHALL take its models from the `OrchestratorModelSource` port, and each wake SHALL check the project's `orchestratorModel` through it and run the conversation with that model, thinking level `low` and at most 20 tool rounds per run. The port SHALL answer a ready model or `model-unavailable` with a reason `not-in-pool`, `unknown-provider` or `no-credential`; a wake of a project that no longer exists MUST do nothing. Until a real source is wired, the composition root SHALL use a source that answers `no-credential` for every model.
+The harness SHALL take its models from the `OrchestratorModelSource` port, and each wake SHALL check the project's `orchestratorModel` through it and run the conversation with that model, thinking level `low` and at most 20 tool rounds per run. The port SHALL answer a ready model or `model-unavailable` with a reason `not-in-pool`, `unknown-provider` or `no-credential`; a wake of a project that no longer exists MUST do nothing. The composition root SHALL wire the orchestrator pool's model source (the `orchestrator-providers` capability) built with the isolated auth context.
 
 #### Scenario: Two projects with different models
 - **WHEN** projects `p1` and `p2` use models `acme/router-1` and `acme/router-2` and both are woken
@@ -167,8 +167,12 @@ The harness SHALL take its models from the `OrchestratorModelSource` port, and e
 - **THEN** the second wake runs with the new model
 
 #### Scenario: App wiring before providers exist
-- **WHEN** the app container resolves the orchestrator and a project is woken
-- **THEN** the model source answers `no-credential`
+- **WHEN** the app container has no registered orchestrator provider and no pool model, and its resolved orchestrator model source checks `pi-ai`/`anthropic/claude-opus-5`
+- **THEN** the model source answers `not-in-pool`
+
+#### Scenario: App wiring uses the orchestrator pool
+- **WHEN** the app container has custom provider `local` with auth `none` serving pool model `local/m-1`, built-in provider `anthropic` without a stored key serving pool model `anthropic/claude-opus-5`, project `p1` uses `pi-ai`/`local/m-1` and project `p2` uses `pi-ai`/`anthropic/claude-opus-5`, and both projects are woken
+- **THEN** the model source answers ready for the first project and `no-credential` for the second
 
 ### Requirement: Unavailable model
 When the model source answers `model-unavailable`, the wake MUST start no run: pending top-level messages SHALL stay pending and relays SHALL be written as notices. The application SHALL post one orchestrator chat message saying the orchestrator is unavailable and why, and MUST NOT post another for the same reason until a wake succeeds. The next wake with an available model SHALL submit every pending message in order.
