@@ -284,6 +284,7 @@ From `design.md` Migration Plan; run in `/opsx-verify`:
 - ui-chat / Older messages load on scroll, New message arrives live → existing `tests/e2e/chat-live.e2e.ts` tests
 - ui-chat / New messages control → `tests/e2e/chat-live.e2e.ts` "New messages control" (existing, plus load run at verify)
 - ui-chat / Message arrives right after the user scrolls up → `chat-live.e2e.ts` "Message arrives right after the user scrolls up" + `tests/web/chat/chat-view.test.ts` away-from-bottom case
+- ui-chat / First message of an empty chat follows → `chat-live.e2e.ts` "First message of an empty chat follows" + `chat-view.test.ts` empty-chat case
 - ui-chat / View at the bottom follows → `chat-live.e2e.ts` "View at the bottom follows" + `chat-view.test.ts` at-bottom case
 - ui-shell-dialogs / Top dialog scope only → `tests/e2e/live.e2e.ts` "top dialog scope only"
 - ui-shell-dialogs / Typing does not trigger shortcuts, Duplicate binding → existing tests (unchanged)
