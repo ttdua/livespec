@@ -779,11 +779,16 @@ describe("tracing", () => {
 
 describe("queue order", () => {
   test("Queued Shapings opened in the same instant activate in open order", async () => {
-    h = await setupShapings({ limit: 1, ids: systemIdGenerator });
-    const a = await open(h);
-    const b = await open(h, { title: "Second" });
-    await open(h, { title: "Third" });
-    must(await h.service.decline(a.id, "dup", "user"));
-    expect(must(await h.service.get(b.id)).state.stage).toBe("active");
+    for (let round = 0; round < 20; round++) {
+      const hh = await setupShapings({ limit: 1, ids: systemIdGenerator });
+      h = hh;
+      const a = await open(hh);
+      const b = await open(hh, { title: "Second" });
+      await open(hh, { title: "Third" });
+      must(await hh.service.decline(a.id, "dup", "user"));
+      expect(must(await hh.service.get(b.id)).state.stage).toBe("active");
+      await hh.dispose();
+      h = undefined;
+    }
   });
 });
