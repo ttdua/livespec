@@ -16,7 +16,7 @@
 - **Branch**: `change/scout-results`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: `N/A` (no PR yet; the push creates the remote tracking branch)
+- **PR URL**: https://github.com/ttdua/livespec/pull/257 (opened at finalize step 11, title `feat(scouts): scout findings and results return to the dispatching session`, `Closes #196`)
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`. A PR is offered after the push.
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/257#issuecomment-7863651283)
 
 ---
 
@@ -56,4 +56,4 @@ Follow-ups outside this change:
 
 ## Next step
 
-Wait for the PR code review (or open the PR now). After approval, run `/opsx-archive` on `change/scout-results`, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into `main`.
+Wait for the PR code review on #257. After approval, run `/opsx-archive` on `change/scout-results`, push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or the GitHub UI). That single merge lands the implementation and the archive into `main`.
