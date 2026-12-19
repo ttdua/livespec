@@ -35,7 +35,7 @@
 | `RoutingErrorCode` (`@livespec/inputs`) | modified | `"invalid-routing" \| "already-routed" \| "routing-not-found" \| "store-failed"` | no |
 | `RoutingLog.get` | modified | `get(p: ProjectId, m: string): Async<RoutingRecord, "routing-not-found" \| "store-failed">` | no |
 | `ChangeRepository.openByProject` | new | `openByProject(projectId: ProjectId): Promise<readonly Change[]>`, same order as `byProject`, `json_extract(state, '$.stage') <> 'closed'` | no |
-| `ChangeRepository.lastStepAt` / `stepsOfKind` | modified | add optional `opts?: { openOnly?: boolean }`; with `openOnly` the join filters the same predicate | no |
+| `ChangeRepository.lastStepAt` / `stepsOfKind` | modified | add optional `opts?: StepReadOptions` (`type StepReadOptions = { openOnly?: boolean }`, exported from `server/ports.ts`; named during Task 2 to share the shape); with `openOnly` the join filters the same predicate | no |
 | `ChangesService.listOpenChanges` | new | `listOpenChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>`, span `changes.listOpenChanges` | no |
 | `@livespec/orchestrator/runtime` | new | package export `"./runtime": "./src/runtime/index.ts"` exporting `openOrchestratorRuntime`, `OrchestratorRuntime`, `OrchestratorRuntimeDeps`, `isolatedAuthContext`, `modelUnavailable`, `unavailableModelSource`, `ModelUnavailable`, `ModelUnavailableReason`, `OrchestratorModelSource`, `ReadyModel` | no (workspace-internal) |
 | `@livespec/orchestrator/server` | modified | drops the exports listed for `./runtime` | no |
