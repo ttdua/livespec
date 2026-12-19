@@ -1,5 +1,5 @@
 import { untrack } from "svelte";
-import { atBottom, followsNew, restoreTarget, showNewMessages } from "../domain/scroll.ts";
+import { atBottom, followsArrival, restoreTarget, showNewMessages } from "../domain/scroll.ts";
 import { rememberAnchor, scrollAnchor } from "./chat-memory.svelte.ts";
 
 export interface ChatScroll {
@@ -33,15 +33,25 @@ class ChatScrollState implements ChatScroll {
     $effect(() => {
       if (this.#ready()) untrack(() => this.restoreOnce());
     });
-    // A newer message follows the user only while they are at the bottom.
+    // A newer message follows the user only when they were at the bottom as it arrived.
     $effect(() => {
       const id = this.#newest();
-      untrack(() => {
-        if (!this.#restored || !followsNew(this.#bottom, id, this.#followed)) return;
-        this.#followed = id;
-        queueMicrotask(() => this.toBottom());
-      });
+      untrack(() => this.#arrive(id));
     });
+  }
+
+  /** Decides from the position now, read from the node, not from the last handled scroll event. */
+  #arrive(id: string | undefined): void {
+    const node = this.#node;
+    if (!this.#restored || node === undefined || id === undefined || id === this.#followed) return;
+    const followed = this.#followed;
+    const anchor = followed === undefined ? undefined : this.#find(node, followed);
+    if (
+      followsArrival(anchor?.getBoundingClientRect(), node.getBoundingClientRect(), id, followed)
+    ) {
+      this.#followed = id;
+      queueMicrotask(() => this.toBottom());
+    } else this.#bottom = false;
   }
 
   get newMessages(): boolean {
@@ -81,7 +91,11 @@ class ChatScrollState implements ChatScroll {
   #measure(node: HTMLElement): void {
     const bottom = atBottom(node);
     if (bottom !== this.#bottom) this.#bottom = bottom;
-    if (bottom) this.#seen = untrack(() => this.#newest());
+    if (!bottom) return;
+    // Back at the bottom: the newest message is the one in view, so the next arrival anchors on it.
+    const newest = untrack(() => this.#newest());
+    this.#seen = newest;
+    this.#followed = newest;
   }
 
   /** On close: the first message in view, or nothing when the user is at the bottom. */

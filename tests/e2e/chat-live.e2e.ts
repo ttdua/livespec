@@ -51,12 +51,58 @@ test("New messages control", async ({ page }) => {
     .locator("[data-chat-list]")
     .evaluate((el) => (el.scrollTop = 0));
   const control = chatDialog(page).getByRole("button", { name: "New messages" });
+  // Start state only: the app reads the position when the message arrives, so no wait is needed.
   await expect(control).toHaveCount(0);
   await chatPost(page, { projectId, author: "orchestrator", text: "arrived while scrolled up" });
   await expect(control).toBeVisible();
   await expect(message(page, "arrived while scrolled up")).not.toBeInViewport();
   await control.click();
   await expect(message(page, "arrived while scrolled up")).toBeInViewport();
+});
+
+// These two are e2e, not journeys: a scroll event still pending when the message arrives cannot be
+// arranged through `agent.act`.
+const longMessages = () =>
+  Array.from({ length: 25 }, (_, n) => ({
+    author: "orchestrator" as const,
+    text: `filler ${n + 1}\nsecond line\nthird line`,
+  }));
+
+test("Message arrives right after the user scrolls up", async ({ page }) => {
+  const { projectId } = await seedChat(page, { messages: longMessages() });
+  await openChat(page, projectId);
+  await expect(message(page, "filler 25")).toBeInViewport();
+  const control = chatDialog(page).getByRole("button", { name: "New messages" });
+  await expect(control).toHaveCount(0);
+  // Swallow the scroll event before the app sees it: the app's scroll state is still "at the bottom".
+  await chatDialog(page)
+    .locator("[data-chat-list]")
+    .evaluate((el) => {
+      const stop = (event: Event): void => event.stopImmediatePropagation();
+      window.addEventListener("scroll", stop, { capture: true });
+      el.scrollTop = 0;
+      Object.assign(window, { stopScroll: stop });
+    });
+  await chatPost(page, { projectId, author: "orchestrator", text: "arrived while scrolled up" });
+  await expect(control).toBeVisible();
+  await expect(message(page, "arrived while scrolled up")).not.toBeInViewport();
+  await page.evaluate(() => {
+    const stop = (window as unknown as { stopScroll: EventListener }).stopScroll;
+    window.removeEventListener("scroll", stop, { capture: true });
+  });
+});
+
+test("View at the bottom follows", async ({ page }) => {
+  const { projectId } = await seedChat(page, { messages: longMessages() });
+  await openChat(page, projectId);
+  await expect(message(page, "filler 25")).toBeInViewport();
+  await chatPost(page, {
+    projectId,
+    author: "orchestrator",
+    text: "tall arrival\nline 2\nline 3\nline 4\nline 5\nline 6",
+  });
+  await expect(message(page, "tall arrival")).toBeInViewport();
+  await expect(chatDialog(page).getByRole("button", { name: "New messages" })).toHaveCount(0);
 });
 
 test("New message raises no banner", async ({ page }) => {
