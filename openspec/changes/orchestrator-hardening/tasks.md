@@ -10,9 +10,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `packages/changes`: `ChangeRepository.openByProject(projectId)` and a variant of `lastStepAt` and `stepsOfKind` limited to open changes, in `store/change-repository.ts` and `fakes/repository.ts`, covered by the repository contract
-- [ ] 2.2 `ChangesService.listOpenChanges(projectId)` in `server/reads.ts` and `server/changes-service.ts`, traced like `listChanges`; tests for the four scenarios of "Open change list read", with the query counter
-- [ ] 2.3 `apps/web/src/lib/server/composition/orchestrator-adapters.ts`: `changesPortOf(...).listOpen` uses `listOpenChanges`; `tests/web/composition/orchestrator-adapters.test.ts` checks "Closed changes add no query" for `get_status`
+- [x] 2.1 `packages/changes`: `ChangeRepository.openByProject(projectId)` and a variant of `lastStepAt` and `stepsOfKind` limited to open changes, in `store/change-repository.ts` and `fakes/repository.ts`, covered by the repository contract
+- [x] 2.2 `ChangesService.listOpenChanges(projectId)` in `server/reads.ts` and `server/changes-service.ts`, traced like `listChanges`; tests for the four scenarios of "Open change list read", with the query counter
+- [x] 2.3 `apps/web/src/lib/server/composition/orchestrator-adapters.ts`: `changesPortOf(...).listOpen` uses `listOpenChanges`; `tests/web/composition/orchestrator-adapters.test.ts` checks "Closed changes add no query" for `get_status`
 
 ## 3. `./runtime` entry of the orchestrator package
 
