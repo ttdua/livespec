@@ -185,8 +185,13 @@ async function setup() {
     },
     tick: async () => clock.advance(2),
   };
-  const packs: Pick<PacksService, "list"> = {
-    list: async () => ({ ...packList, packs: [...packList.packs, twoReviewsList] }),
+  const listed: PackList["packs"] = [...packList.packs, twoReviewsList];
+  const packs: Pick<PacksService, "flows"> = {
+    flows: async (versionIds) =>
+      listed
+        .flatMap((p) => p.versions)
+        .filter((v) => versionIds.includes(v.id))
+        .map((v) => ({ id: v.id, number: v.number, phaseIds: v.phases.map((ph) => ph.id) })),
   };
   const board = createBoardService({
     changes,

@@ -1,7 +1,19 @@
 import type { ChangeRow } from "@livespec/changes";
+import type { PinnedFlow } from "@livespec/packs";
 
-/** A pinned pack version with its phase ids in flow order. `id` is the pack version id. */
-export type PinnedFlow = Readonly<{ id: string; number: number; phaseIds: readonly string[] }>;
+export type { PinnedFlow } from "@livespec/packs";
+
+type OpenStarted = Extract<ChangeRow["state"], { stage: "started" }>;
+
+/** States of the open started rows. */
+function openStarted(rows: readonly ChangeRow[]): readonly OpenStarted[] {
+  return rows.flatMap((r) => (r.state.stage === "started" ? [r.state] : []));
+}
+
+/** Distinct pinned pack version ids of the open started rows, in first-seen order. */
+export function pinnedVersionIds(rows: readonly ChangeRow[]): readonly string[] {
+  return [...new Set(openStarted(rows).map((s) => s.pin.versionId))];
+}
 
 /** Title-cases the parts of a phase id split on `-` and `_`: `review-1` is `Review 1`. */
 export function phaseLabel(id: string): string {
@@ -30,8 +42,8 @@ export function phaseOrder(
   rows: readonly ChangeRow[],
   flows: readonly PinnedFlow[],
 ): readonly string[] {
-  const open = rows.flatMap((r) => (r.state.stage === "started" ? [r.state] : []));
-  const pinned = new Set(open.map((s) => s.pin.versionId));
+  const open = openStarted(rows);
+  const pinned = new Set(pinnedVersionIds(rows));
   const readable = flows.filter((f) => pinned.has(f.id)).toSorted((a, b) => b.number - a.number);
   const [newest, ...older] = readable;
   const order: string[] = newest === undefined ? [] : [...newest.phaseIds];

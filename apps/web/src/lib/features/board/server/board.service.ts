@@ -3,7 +3,7 @@ import type { ProjectId } from "@livespec/contracts";
 import type { PacksService } from "@livespec/packs";
 import type { ShapingsService } from "@livespec/shapings";
 import { changeGroups } from "../domain/change-groups.ts";
-import { phaseOrder, type PinnedFlow } from "../domain/phase-order.ts";
+import { phaseOrder, pinnedVersionIds } from "../domain/phase-order.ts";
 import { shapingGroups } from "../domain/shaping-groups.ts";
 import type { Board } from "../domain/types.ts";
 import type { BoardStamps } from "./board-stamps.ts";
@@ -16,7 +16,7 @@ export type BoardService = {
 export type BoardServiceDeps = {
   changes: Pick<ChangesService, "listChanges">;
   shapings: Pick<ShapingsService, "listShapings" | "changeIssues">;
-  packs: Pick<PacksService, "list">;
+  packs: Pick<PacksService, "flows">;
   stamps: Pick<BoardStamps, "stamp">;
 };
 
@@ -33,19 +33,15 @@ export function createBoardService({
     async read(projectId) {
       // The stamp first: an event during the reads only makes the board look stale, so it is re-read.
       const stamp = await version(projectId);
-      const [rows, issues, shapingRows, packList] = await Promise.all([
-        changes.listChanges(projectId),
+      // The packs read waits for the rows: it is given only the versions they pin.
+      const [{ rows, flows }, issues, shapingRows] = await Promise.all([
+        changes.listChanges(projectId).then(async (listed) => ({
+          rows: listed,
+          flows: await packs.flows(pinnedVersionIds(listed)),
+        })),
         shapings.changeIssues(projectId),
         shapings.listShapings(projectId),
-        packs.list(),
       ]);
-      const flows: PinnedFlow[] = packList.packs.flatMap((p) =>
-        p.versions.map((v) => ({
-          id: v.id,
-          number: v.number,
-          phaseIds: v.phases.map((ph) => ph.id),
-        })),
-      );
       return {
         version: stamp,
         changes: changeGroups(rows, issues, phaseOrder(rows, flows)),

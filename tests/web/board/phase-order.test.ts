@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   phaseLabel,
   phaseOrder,
+  pinnedVersionIds,
   type PinnedFlow,
 } from "../../../apps/web/src/lib/features/board/domain/phase-order.ts";
 import { changeRow } from "./support.ts";
@@ -100,4 +101,19 @@ test("a closed row pinned to a newer version does not set the order", () => {
   expect(
     phaseOrder(rows, [flow("v1", 1, ["build", "ship"]), flow("v2", 2, ["ship", "build"])]),
   ).toEqual(["build", "ship"]);
+});
+
+test("pinnedVersionIds lists the distinct versions of started rows in first-seen order", () => {
+  const rows = [
+    started("a", "build", "v2"),
+    started("b", "build", "v2"),
+    started("c", "build", "v1"),
+    changeRow("d", { stage: "closed", outcome: "merged", versionId: "v0" }, "running"),
+    changeRow("e", { stage: "not-started" }, "running"),
+  ];
+  expect(pinnedVersionIds(rows)).toEqual(["v2", "v1"]);
+});
+
+test("pinnedVersionIds is empty without a started row", () => {
+  expect(pinnedVersionIds([changeRow("e", { stage: "not-started" }, "running")])).toEqual([]);
 });
