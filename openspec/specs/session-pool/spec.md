@@ -482,7 +482,7 @@ The pool SHALL implement the `MainSessions` port: `open` opens the main session 
 - **THEN** `s-2` holds the same work brief, and its launch request carries it
 
 ### Requirement: Resume after restart
-When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and `starting` sessions SHALL be failed and opened again. Disposing the pool MUST stop agent processes without closing their sessions.
+When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and for a `starting` session the pool SHALL first store its successor and then fail it, so a listener of its `session.ended` already finds the successor; when the successor cannot be stored, the session SHALL still be failed. Disposing the pool MUST stop agent processes without closing their sessions.
 
 #### Scenario: Pending session keeps its pack after a restart
 - **WHEN** a session opened with pack version `v1` phase `build` is still `pending` when the pool is disposed, and a new pool recovers and launches it
@@ -495,6 +495,14 @@ When the daemon starts and its MCP origin is known, the pool SHALL resume every 
 #### Scenario: Failed resume keeps Inputs
 - **WHEN** the agent answers the resume with an error
 - **THEN** the session is `failed`, `session.ended` with reason `failed` is published, and its unread Inputs are still unread
+
+#### Scenario: Successor stored before the starting session fails
+- **WHEN** a scout session is `starting` when the pool is disposed, and a new pool recovers on the same store with a `session.ended` listener that lists the sessions of the scout's task
+- **THEN** the listener sees the failed session and a `pending` successor with the same task id
+
+#### Scenario: Starting session fails without a successor
+- **WHEN** a session is `starting` when the pool is disposed, and a new pool whose session repository refuses inserts recovers on the same store
+- **THEN** the session is `failed` and `session.ended` with reason `failed` is published
 
 ### Requirement: Session list reads
 The pool SHALL list the sessions of a change or of a Shaping in one call, each with its id, role, state, model, effort, creation and end times and activity version, reading only the store. It SHALL page a session's activity rows (messages, tool calls, warnings, permission answers and effort changes, each with a sequence number, kind, text and time) after a given sequence number up to a limit. Consecutive message updates of one turn SHALL be one row. Each activity change SHALL raise the session's activity version and publish `session.activity` with the version, at most once per 250 ms per session with the latest version last.

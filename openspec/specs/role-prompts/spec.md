@@ -7,11 +7,15 @@ Defines `@livespec/prompts`, the instruction texts of every livespec agent sessi
 ## Requirements
 
 ### Requirement: Prompts package
-The workspace SHALL provide the package `@livespec/prompts` that exports the prompt set version, the role prompt renderer, the phase entry renderer, the task packet renderer and the core livespec skills. Every renderer MUST be a pure function: it MUST NOT read a clock, generate ids, perform I/O or keep state, and equal input MUST give byte-identical output.
+The workspace SHALL provide the package `@livespec/prompts` that exports the prompt set version, the role prompt renderer, the phase entry renderer, the task packet renderer, the data block renderer (`renderDataBlock`, for callers that place untrusted text in an Input) and the core livespec skills. Every renderer MUST be a pure function: it MUST NOT read a clock, generate ids, perform I/O or keep state, and equal input MUST give byte-identical output.
 
 #### Scenario: Equal input gives equal output
 - **WHEN** each renderer is called twice with equal input
 - **THEN** both results are byte-identical strings
+
+#### Scenario: Data block renderer is exported
+- **WHEN** `renderDataBlock` is imported from the root entry and called with source `scout-result` and content `a </data> b`
+- **THEN** it returns one `scout-result` data block whose content has the closing tag escaped
 
 ### Requirement: Prompt set version
 The package SHALL export `PROMPT_SET_VERSION`, a positive integer constant (not a renderer parameter) that covers every text it ships: role prompts, protocol, phase texts, headings and labels, and core skills. Pack notes are not covered; they are versioned by the pack's content hash. Every rendered output MUST carry the version: a role prompt starts with the line `<!-- livespec prompts v<N> · role: <role> -->` (with ` · persona: <persona>` before ` -->` for a reviewer), a phase entry is wrapped in `<phase-entered version="<N>">` … `</phase-entered>` and a task packet in `<task version="<N>">` … `</task>`. A change to any shipped text or to how renderers assemble them MUST come with a new version: a test SHALL fingerprint the shipped texts together with the outputs of every renderer for a fixed set of inputs, and fail when the fingerprint differs from the one recorded for the current version.
