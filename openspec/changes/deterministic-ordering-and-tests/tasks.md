@@ -51,11 +51,11 @@ Blocked by: none
 
 Blocked by: 1, 4, 6
 
-- [ ] 7.1 Add `tests/repo/test-determinism.test.ts` with rule R1: timers, intervals and sleeps in fake, seed, fixture and test support code fail outside a reasoned allow-list, and a stale allow-list entry fails (test-determinism: New meaning-carrying timer is refused)
-- [ ] 7.2 Add rule R2 (a test that stops a `Bun.serve` server and then calls its address) and rule R3 (a test or test support file that sets an executable mode on a file and then executes it), each with a fixture-driven test of the scan (Freed port is refused; Write then exec is refused)
-- [ ] 7.3 Add rule R4 with `tests/repo/timeout-baseline.json` generated from today's overrides over 5000 ms; new overrides need a `// timeout:` reason comment; stale baseline entries fail (Unexplained timeout raise is refused; Stale baseline entry is refused; Fixture modes run at the default timeout)
-- [ ] 7.4 Add rule R5: a bare `waitForTimeout` under `tests/e2e/` or `tests/journeys/` fails, except inside `quietFor` (Bare wait is refused; The helper may wait)
-- [ ] 7.5 Fix every remaining offender at its cause, or list it in the allow-list with a reason; run `bun run check`
+- [x] 7.1 Add `tests/repo/test-determinism.test.ts` with rule R1: timers, intervals and sleeps in fake, seed, fixture and test support code fail outside a reasoned allow-list, and a stale allow-list entry fails (test-determinism: New meaning-carrying timer is refused)
+- [x] 7.2 Add rule R2 (a test that stops a `Bun.serve` server and then calls its address) and rule R3 (a test or test support file that sets an executable mode on a file and then executes it), each with a fixture-driven test of the scan (Freed port is refused; Write then exec is refused)
+- [x] 7.3 Add rule R4 with `tests/repo/timeout-baseline.json` generated from today's overrides over 5000 ms; new overrides need a `// timeout:` reason comment; stale baseline entries fail (Unexplained timeout raise is refused; Stale baseline entry is refused; Fixture modes run at the default timeout)
+- [x] 7.4 Add rule R5: a bare `waitForTimeout` under `tests/e2e/` or `tests/journeys/` fails, except inside `quietFor` (Bare wait is refused; The helper may wait)
+- [x] 7.5 Fix every remaining offender at its cause, or list it in the allow-list with a reason; run `bun run check`
 
 ## 8. Flaky test process
 
