@@ -16,7 +16,7 @@
 - **Branch**: `orchestrator-hardening`
 - **Base branch**: `main` (`6723c465`)
 - **Final state**: `pr-open`
-- **PR URL**: `<filled after gh pr create>`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/265` (title `perf(orchestrator): chat reads that scale with routed history, not with every message ever posted`)
 
 Deviation from the canonical closeout: the session ran in a Worktrunk worktree on branch `orchestrator-hardening`, so the worktree branch is the feature branch (`apply.md` Workspace). Steps 3–4 (checkout and fast-forward merge of the worktree branch) and 6–7 (worktree removal and branch deletion) do not apply; the branch is pushed as is and the PR is opened from it (project policy: one worktree per change, cleanup with `wt remove` after merge, from the `main` worktree). Outcome is `pr-created` because no PR existed before finalize.
 
@@ -31,7 +31,7 @@ Deviation from the canonical closeout: the session ran in a Worktrunk worktree o
 
 ## PR comment
 
-- **PR comment status**: `<filled after the comment subroutine>`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/265#issuecomment-7869795502)
 
 ---
 
