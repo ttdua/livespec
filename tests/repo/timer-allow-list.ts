@@ -20,7 +20,7 @@ export const TIMER_ALLOWED: readonly Reasoned[] = [
     file: "packages/contracts/src/testing/agent-session.ts",
     line: "for (let i = 0; i < n; i++) await new Promise((resolve) => setTimeout(resolve, 0));",
     count: 1,
-    reason: "yields n event-loop turns; counts turns, reads no clock and decides no outcome",
+    reason: "`yieldTurns`: counts event-loop turns before a negative running check; reads no clock",
   },
   {
     file: "packages/contracts/src/testing/agent-session.ts",
@@ -64,13 +64,14 @@ export const TIMER_ALLOWED: readonly Reasoned[] = [
     line: "setTimeout(fn, ms) {",
     count: 1,
     reason:
-      "recording wrapper over the injected timer port; schedules only what the code under test asks for",
+      "`trackTimers` wrapper: forwards the code under test's own setTimeout (delay optionally shortened) and records it in `live`; starts no timer of its own",
   },
   {
     file: "tests/web/support/helpers.ts",
     line: "const id = systemTimers.setTimeout(",
     count: 1,
-    reason: "recording wrapper over the injected timer port",
+    reason:
+      "`trackTimers` forwarding call to the system timer for a timer the code under test asked for",
   },
   {
     file: "tests/web/support/sessions.ts",

@@ -2,6 +2,19 @@
  * Pure scans for the known flaky-test patterns (see `test-determinism.test.ts`).
  * Every function takes a file path and its source and returns 1-based line numbers
  * (or `{ line, ms }` for timeouts); none reads the file system.
+ *
+ * Heuristic limits (the scans are lexical, not a type-aware analysis):
+ * - R2 (`freedPortCalls`) follows only `const|let|var name = Bun.serve(` and a later
+ *   `name.stop(` then `fetch(... name.url|port|hostname)` before the next `test(`/`it(` in the
+ *   same file; an aliased, returned or helper-wrapped server is not seen.
+ * - R3 (`writeThenExec`) pairs `chmod`/`writeFile` mode to a spawn/exec call by the same
+ *   identifier or member path after it in the file; a path built by a function or reached through
+ *   another variable is not seen, and a call in another file is not seen.
+ * - R4 (`timeoutOverrides`) reads numeric literals, module `const NAME = <number>` and sums of
+ *   them (an unresolved identifier in a sum counts as 0, so the sum is a lower bound); a value from
+ *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
+ *   only inside an object that is an argument of `test`, `it`, `describe` or a hook; a trailing
+ *   number counts only for those calls.
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -22,17 +35,23 @@ export function freedPortCalls(_file: string, source: string): number[] {
   const code = codeOnly(source);
   const lines: number[] = [];
   for (const server of code.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*Bun\.serve\s*\(/g)) {
-    const name = server[1] ?? "";
-    for (const stop of code.matchAll(new RegExp(`\\b${name}\\.stop\\s*\\(`, "g"))) {
+    const name = escapeRegExp(server[1] ?? "");
+    for (const stop of code.matchAll(new RegExp(`(?<![\\w$.])${name}\\.stop\\s*\\(`, "g"))) {
       const rest = code.slice(stop.index);
       const testEnd = rest.search(/\b(?:test|it)\s*\(/u);
       const scope = testEnd > 0 ? rest.slice(0, testEnd) : rest;
-      if (new RegExp(`\\bfetch\\s*\\([^;]*\\b${name}\\.(?:url|port|hostname)\\b`).test(scope)) {
+      if (
+        new RegExp(`\\bfetch\\s*\\([^;]*(?<![\\w$.])${name}\\.(?:url|port|hostname)\\b`).test(scope)
+      ) {
         lines.push(lineAt(source, stop.index));
       }
     }
   }
   return lines;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 const EXECUTABLE_BITS = 0o111;
@@ -51,7 +70,7 @@ export function writeThenExec(_file: string, source: string): number[] {
     if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
   }
   for (const { index, path } of marks) {
-    const escaped = path.replace(/[.$]/g, "\\$&");
+    const escaped = escapeRegExp(path);
     const exec = new RegExp(
       `\\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync)\\s*\\([^;]*?(?<![\\w$.])${escaped}(?![\\w$])`,
     );
@@ -216,10 +235,16 @@ export function timeoutOverrides(_file: string, source: string): { line: number;
 
 const QUIET_HELPER = "tests/e2e/support/quiet.ts";
 
-/** R5: a direct `waitForTimeout` call; only the `quietFor` helper may make one. */
+/**
+ * R5: in an e2e or journey spec, a direct `waitForTimeout`, `setTimeout(` or `Bun.sleep(`;
+ * negative windows go through `quietFor`, polls through `expect.poll`. Files under `support/`
+ * are R1's: only `waitForTimeout` is flagged there, and `quietFor` itself is exempt.
+ */
 export function bareWaits(file: string, source: string): number[] {
   if (file === QUIET_HELPER) return [];
-  return matchLines(source, codeOnly(source), /\bwaitForTimeout\s*\(/g);
+  const code = codeOnly(source);
+  if (file.includes("/support/")) return matchLines(source, code, /\bwaitForTimeout\s*\(/g);
+  return matchLines(source, code, /\b(?:waitForTimeout|setTimeout|Bun\.sleep)\s*\(/g);
 }
 
 export type Keyed = { readonly file: string; readonly line: string };

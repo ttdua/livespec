@@ -59,6 +59,13 @@ describe("freedPortCalls", () => {
   });
 });
 
+describe("freedPortCalls identifiers", () => {
+  test("treats a `$` in the server name literally", () => {
+    const source = `const $s = Bun.serve({});\n$s.stop();\nawait fetch($s.url);`;
+    expect(freedPortCalls("a.test.ts", source)).toEqual([2]);
+  });
+});
+
 describe("writeThenExec", () => {
   test("flags chmod 0o755 followed by a spawn of the same path", () => {
     const source = [
@@ -183,6 +190,13 @@ describe("bareWaits", () => {
   test("ignores a mention in a comment", () => {
     expect(bareWaits("tests/e2e/a.e2e.ts", `// no waitForTimeout(1) here`)).toEqual([]);
   });
+  test("flags setTimeout and Bun.sleep in an e2e spec", () => {
+    const source = `await new Promise((r) => setTimeout(r, 50));\nawait Bun.sleep(5);`;
+    expect(bareWaits("tests/e2e/a.e2e.ts", source)).toEqual([1, 2]);
+  });
+  test("leaves timers in support helpers to R1", () => {
+    expect(bareWaits("tests/e2e/support/port.ts", `setTimeout(a, 1);`)).toEqual([]);
+  });
 });
 
 describe("reconcile", () => {
@@ -232,9 +246,21 @@ function offences(sources: readonly Source[], scan: Scan): Keyed[] {
 
 const isTestFile = (file: string) => file.endsWith(".test.ts");
 
+const SHARED_SOURCES = ["**/*.test.ts", "**/testing/**/*.ts", "tests/**/support/**/*.ts"];
+
+/** Loads a rule's sources and fails when the globs match nothing, so a moved directory cannot silence a rule. */
+async function loadNonEmpty(
+  patterns: readonly string[],
+  exclude?: (file: string) => boolean,
+): Promise<Source[]> {
+  const sources = await load(patterns, exclude);
+  expect(sources.length).toBeGreaterThan(0);
+  return sources;
+}
+
 describe("repository rules", () => {
   test("R1: fakes, seeds and fixtures carry no meaning-carrying timer", async () => {
-    const sources = await load(
+    const sources = await loadNonEmpty(
       [
         "packages/*/src/testing/**/*.ts",
         "packages/*/src/fakes/**/*.ts",
@@ -250,17 +276,17 @@ describe("repository rules", () => {
   });
 
   test("R2: no call to a just-freed port", async () => {
-    const sources = await load(["**/*.test.ts"]);
+    const sources = await loadNonEmpty(SHARED_SOURCES);
     expect(offences(sources, freedPortCalls)).toEqual([]);
   });
 
   test("R3: no write-then-exec in tests", async () => {
-    const sources = await load(["**/*.test.ts", "**/testing/**/*.ts", "tests/**/support/**/*.ts"]);
+    const sources = await loadNonEmpty(SHARED_SOURCES);
     expect(offences(sources, writeThenExec)).toEqual([]);
   });
 
   test("R4: timeout overrides carry a reason or sit in the baseline", async () => {
-    const sources = await load(["**/*.test.ts"]);
+    const sources = await loadNonEmpty(["**/*.test.ts"]);
     const found = sources.flatMap(({ file, text }) =>
       timeoutOverrides(file, text).map(({ line }) => ({ file, line: trimmedLine(text, line) })),
     );
@@ -274,8 +300,8 @@ describe("repository rules", () => {
     ).toEqual([]);
   });
 
-  test("R5: no bare waitForTimeout under tests/e2e or tests/journeys", async () => {
-    const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
+  test("R5: no bare wait or timer in e2e and journey specs", async () => {
+    const sources = await loadNonEmpty(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
     expect(offences(sources, bareWaits)).toEqual([]);
   });
 });
