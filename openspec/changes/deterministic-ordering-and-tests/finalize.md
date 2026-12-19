@@ -2,7 +2,7 @@
 
 **Change**: `deterministic-ordering-and-tests`
 **Finalized at**: `2026-12-19 22:24`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `flaky-fix-core`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (fast-forward merged `deterministic-ordering-and-tests` into `flaky-fix-core`; pushed to `origin`, which created the remote branch; no PR existed before)
-- **PR URL**: `N/A` (see PR comment)
+- **Final state**: `pr-open` (fast-forward merged `deterministic-ordering-and-tests` into `flaky-fix-core`, pushed to `origin`, which created the remote branch; no PR existed before, so finalize opened one)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/264`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/264#issuecomment-7869794118)
 
 ---
 
@@ -44,4 +44,4 @@
 
 ## Next step
 
-Wait for PR code-review once a PR is opened. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
+Wait for PR review. After approval, run `/opsx-archive` on this feature branch (commits land here), push the archive commits to update the PR, then merge the PR (`gh pr merge --squash --delete-branch` or GitHub UI) — that single merge lands implementation + archive into main.
