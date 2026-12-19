@@ -1,4 +1,4 @@
-import { createContext } from "svelte";
+import { createContext, untrack } from "svelte";
 import { ShortcutTable } from "#lib/shared/utils/shortcuts.ts";
 
 export interface Shortcuts {
@@ -15,6 +15,8 @@ class ShortcutsHook implements Shortcuts {
     typeof navigator !== "undefined" && /mac/i.test(navigator.platform),
   );
   #topScope = $state<string | null>(null);
+  /** Recomputed on every bind, unbind and scope change, so it follows bindings made in later effects. */
+  #scopeMark = $state<string | undefined>(undefined);
 
   constructor() {
     $effect(() => {
@@ -24,14 +26,35 @@ class ShortcutsHook implements Shortcuts {
       window.addEventListener("keydown", onKeydown);
       return () => window.removeEventListener("keydown", onKeydown);
     });
+    $effect(() => {
+      const mark = this.#scopeMark;
+      if (mark !== undefined) document.documentElement.dataset.shortcutsScope = mark;
+      // Runs before each re-run and on destroy, so the mark never outlives its scope.
+      return () => {
+        delete document.documentElement.dataset.shortcutsScope;
+      };
+    });
   }
 
-  bind = (scope: string, spec: string, run: () => void): (() => void) =>
-    this.#table.add(scope, spec, run);
+  bind = (scope: string, spec: string, run: () => void): (() => void) => {
+    const unbind = this.#table.add(scope, spec, run);
+    this.#refreshScopeMark();
+    return () => {
+      unbind();
+      this.#refreshScopeMark();
+    };
+  };
 
   setTopScope = (scope: string | null): void => {
     this.#topScope = scope;
+    this.#refreshScopeMark();
   };
+
+  #refreshScopeMark(): void {
+    // Called from `bind` and `setTopScope`, both of which run inside callers' effects:
+    // untrack keeps the `#topScope` read here from subscribing those effects to it.
+    this.#scopeMark = untrack(() => this.#table.activeScopeMark(this.#topScope));
+  }
 }
 
 export function useShortcuts(): Shortcuts {

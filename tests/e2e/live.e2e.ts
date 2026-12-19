@@ -8,6 +8,7 @@ import {
   saveDraft,
   seedProject,
   setAttention,
+  whenShortcutScope,
 } from "./support/fixture.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -104,12 +105,9 @@ test("reload clears the banner", async ({ page }) => {
 test("top dialog scope only", async ({ page }) => {
   await page.goto("/?d=fixture:lv7&d=fixture:lv8");
   await expect(dialogs(page)).toHaveCount(2);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-  // The shortcut binds in an effect after mount; retry the press until it lands once.
-  await expect(async () => {
-    await page.locator("body").press("r");
-    await expect(top(page).getByText("r pressed: 1")).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await whenShortcutScope(page, "fixture:lv8");
+  await page.locator("body").press("r");
+  await expect(top(page).getByText("r pressed: 1")).toBeVisible();
   await expect(dialogs(page).first().getByText("r pressed: 0")).toBeAttached();
 });
 
@@ -176,6 +174,7 @@ test("superseded stack streams are released", async ({ page }) => {
   await expect(page).toHaveURL(/d=fixture%3Ass1$/);
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/d=/);
+  await expect(page.locator("html[data-shortcuts-scope]")).toHaveCount(0);
   await expect.poll(() => liveSubscribers(page)).toBe(0);
   await page.waitForTimeout(2000);
   expect(await liveSubscribers(page)).toBe(0);
