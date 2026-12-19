@@ -29,7 +29,7 @@
 
 ## Tasks
 
-- **Completed**: `19 of 19` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `17 of 17` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 ---
