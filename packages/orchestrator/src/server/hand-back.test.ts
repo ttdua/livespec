@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { domainError, err } from "@livespec/contracts";
+import { createOrchestratorService } from "./orchestrator-service.ts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import { forward } from "./forward.ts";
 import { resumePending } from "./thread.ts";
@@ -150,5 +152,18 @@ describe("hand-back", () => {
     must(await s.service.handBack(P1, m.id, "needs a new change"));
     must(await s.routing.redirect(P1, m.id, { decision: "shape" }));
     expect(await s.chat.isHandedBack(P1, m.id, 3)).toBe(false);
+  });
+});
+
+describe("hand-back when the routing log fails", () => {
+  test("A store failure is not reported as not-attached", async () => {
+    const s = await setup();
+    const { m } = await attached(s);
+    const down = createOrchestratorService({
+      ...s.deps,
+      routing: { ...s.deps.routing, get: async () => err(domainError("store-failed", "down")) },
+    });
+    expect(code(await down.handBack(P1, m.id, "why"))).toBe("store-failed");
+    expect(await s.chat.isHandedBack(P1, m.id, 2)).toBe(false);
   });
 });

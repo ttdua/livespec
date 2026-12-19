@@ -54,6 +54,7 @@ async function enqueueInstruction(
     );
   }
   const existing = await deps.routing.get(message.projectId, message.id);
+  if (!existing.ok && existing.error.code === "store-failed") return existing;
   const attempt = routingAttempt(existing.ok ? existing.value : undefined);
   const queued = await deps.inputs.enqueue({
     projectId: message.projectId,

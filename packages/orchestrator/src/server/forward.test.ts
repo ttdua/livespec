@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { domainError, err, idOf } from "@livespec/contracts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import { forward } from "./forward.ts";
 
@@ -148,5 +148,21 @@ describe("forwarding a handed-back message", () => {
     const r = must(await forward(s.deps, m, c2, { ...ATTACH, mode: "redirect" }));
     expect(r.record?.current).toEqual({ decision: "attach", changeId: c2 });
     expect(s.changes.notesOf(c2)).toEqual(["hello"]);
+  });
+});
+
+describe("forwarding when the routing log fails", () => {
+  test("Routing store fails while forwarding", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    for (let i = 1; i <= 5; i += 1) await post(s, P1, `filler ${i}`, `f${i}`);
+    const m = await post(s, P1, "the sixth", "k6");
+    const down = {
+      ...s.deps,
+      routing: { ...s.deps.routing, get: async () => err(domainError("store-failed", "down")) },
+    };
+    expect(code(await forward(down, m, c1, ATTACH))).toBe("store-failed");
+    expect(await s.queue.list({ sessionId: idOf("session", "s1") })).toEqual([]);
+    expect(code(await s.routing.get(P1, m.id))).toBe("routing-not-found");
   });
 });

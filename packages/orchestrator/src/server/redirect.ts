@@ -99,7 +99,7 @@ export async function redirectMessage(
   if (!found.ok) return found;
   const message = found.value;
   const existing = await deps.routing.get(projectId, messageId);
-  if (!existing.ok) return existing;
+  if (!existing.ok) return existing; // includes `store-failed`
   const record = existing.value;
   const attempt = routingAttempt(record);
   const handedBack = await deps.chat.isHandedBack(projectId, messageId, attempt);

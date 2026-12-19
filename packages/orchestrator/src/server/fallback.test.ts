@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { domainError, err } from "@livespec/contracts";
+import { createOrchestratorService } from "./orchestrator-service.ts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import { forward } from "./forward.ts";
 
@@ -68,5 +70,18 @@ describe("routing fallback", () => {
     const o = must(await s.service.postOrchestratorMessage({ projectId: P1, text: "x", key: "o" }));
     expect(code(await s.service.routeFallback(P1, "msg-9", "a"))).toBe("message-not-found");
     expect(code(await s.service.routeFallback(P1, o.id, "a"))).toBe("message-not-found");
+  });
+});
+
+describe("routing fallback when the routing log fails", () => {
+  test("A store failure writes no reply record", async () => {
+    const s = await setup();
+    const m = must(await s.service.postUserMessage({ projectId: P1, text: "hello", key: "k1" }));
+    const down = createOrchestratorService({
+      ...s.deps,
+      routing: { ...s.deps.routing, get: async () => err(domainError("store-failed", "down")) },
+    });
+    expect(code(await down.routeFallback(P1, m.id, "r"))).toBe("store-failed");
+    expect(code(await s.routing.get(P1, m.id))).toBe("routing-not-found");
   });
 });

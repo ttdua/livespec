@@ -3,7 +3,7 @@ import type { RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 
-type Code = "message-not-found" | "invalid-routing" | "routing-not-found";
+type Code = "message-not-found" | "invalid-routing" | "routing-not-found" | "store-failed";
 
 /**
  * Routes an unrouted message `reply`: a record, or for a handed-back message a `reply` redirect,
@@ -20,6 +20,7 @@ export async function routeFallback(
     return err(domainError("message-not-found", `message ${messageId} not found`, { messageId }));
   }
   const found = await deps.routing.get(projectId, messageId);
+  if (!found.ok && found.error.code === "store-failed") return found;
   if (!found.ok) {
     const recorded = await deps.routing.record({
       projectId,
