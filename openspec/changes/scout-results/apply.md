@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `scout-results`
-**Iteration**: `1`
-**Applied at**: `2026-12-19 10:17`
+**Iteration**: `2`
+**Applied at**: `2026-12-19 11:35`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, task reviewer `superspec.task-reviewer`, final whole-branch review `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `a6d919a1..d2956bed` (this receipt's commit follows)
-- **Count**: `19` (including 5 lane merges)
+- **Range**: `a6d919a1..baf37dbc` (this receipt's commit follows)
+- **Count**: `24` (including 5 lane merges; iteration 2 adds `7c674559`, `baf37dbc`)
 
 ---
 
@@ -53,6 +53,10 @@
 | 5 | `scout-results--task-5` | `a6d919a1..3a1b3572` | spec ✅, quality approved after fix round 1 (2 minors) | `59a089a6` |
 | 6 | `sequential` | `5887c3f5..77c6cbf7` | spec ✅, quality approved after fix round 1 (real ACP exit, real Shaping replacement) | n/a (on `scout-results`) |
 | final | `sequential` | `6790ac10..d2956bed` | final review "ready with fixes" (evidence caps, effect constants, one-line open points); fix wave re-review approved | n/a |
+
+Iteration 2 (owner-approved post-verify cleanup after PASS_WITH_WARNINGS, `07d7b25e..baf37dbc`, sequential): test names match the spec scenarios (S1); new pool-resume test "Scout resumed after submit is closed" (S2); plain re-export in `packages/scouts/src/store/index.ts`; typed replacement and scout-id picks in `wire.test.ts`. The deferred minors below are fixed except `b as never` (the file's own `call` helper pattern). W1, W2 and main-agent parent behaviour were handed to #40 (https://github.com/ttdua/livespec/issues/40#issuecomment-7860321456).
+
+Validation on `baf37dbc`: `bun run check` exit 0 (7618 pass, 4 skip, 0 fail). One earlier full run under host load ~60 failed `createAcpProbe > agent that never answers` (`packages/model-pools`, 200 ms timeout, not touched by this change). It passes alone and passed on the next full run.
 
 Validation on `d2956bed`: `bun run check` exit 0, run twice in a row (7616 pass, 0 fail, build ok).
 
