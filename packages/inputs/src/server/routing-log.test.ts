@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { setupInputs } from "../testing.ts";
+import { createRoutingLog } from "./routing-log.ts";
 
 let current: Awaited<ReturnType<typeof setupInputs>> | undefined;
 const setup = async () => (current = await setupInputs());
@@ -135,5 +136,39 @@ describe("routing events", () => {
       "routing-not-found",
     );
     expect(routed(s)).toHaveLength(1);
+  });
+});
+
+describe("routing record read", () => {
+  test("Missing record", async () => {
+    const s = await setup();
+    expect(code(await s.routing.get(P1, "m-9"))).toBe("routing-not-found");
+  });
+
+  test("Store failure is not a missing record", async () => {
+    const s = await setup();
+    const failing = createRoutingLog({
+      ...s.deps,
+      repos: (db) => {
+        const bound = s.deps.repos(db);
+        return {
+          ...bound,
+          routing: {
+            ...bound.routing,
+            find: async () => {
+              throw new Error("disk");
+            },
+          },
+        };
+      },
+    });
+    expect(code(await failing.get(P1, "m-1"))).toBe("store-failed");
+    const errors = s.logger.logs.filter((l) => l.level === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.fields).toMatchObject({
+      projectId: "p-1",
+      messageId: "m-1",
+      errorMessage: "disk",
+    });
   });
 });

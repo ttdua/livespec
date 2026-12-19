@@ -3,7 +3,7 @@ import { routingAttempt } from "../domain/attempt.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import { submitToConversation } from "./submit.ts";
 
-type Code = "message-not-found" | "not-attached" | "invalid-message";
+type Code = "message-not-found" | "not-attached" | "invalid-message" | "store-failed";
 
 /**
  * A change hands a forwarded user message back: it is marked at the attempt its resubmission uses
@@ -23,6 +23,9 @@ export async function handBack(
     return err(domainError("message-not-found", `message ${messageId} not found`, { messageId }));
   }
   const found = await deps.routing.get(projectId, messageId);
+  if (!found.ok && found.error.code === "store-failed") {
+    return err(domainError("store-failed", found.error.message, { messageId }));
+  }
   const record = found.ok ? found.value : undefined;
   const attempt = routingAttempt(record);
   if (

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { domainError, err, idOf } from "@livespec/contracts";
 import { ANSWER_REDIRECT_REASON } from "../domain/texts.ts";
 import { createOrchestratorService } from "./orchestrator-service.ts";
 import type { RedirectTarget } from "./redirect.ts";
@@ -367,5 +367,17 @@ describe("redirectMessage to an answer", () => {
     ]);
     await s.service.start();
     expect(submissionsOf(s, id).slice(before)).toHaveLength(1);
+  });
+});
+
+describe("redirect when the routing log fails", () => {
+  test("A store failure is returned", async () => {
+    const s = await setup();
+    const id = await post(s, 1);
+    const down = createOrchestratorService({
+      ...s.deps,
+      routing: { ...s.deps.routing, get: async () => err(domainError("store-failed", "down")) },
+    });
+    expect(code(await down.redirectMessage(P1, id, { decision: "reply" }))).toBe("store-failed");
   });
 });

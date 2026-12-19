@@ -21,7 +21,7 @@ export type RoutingLog = {
     m: string,
     raw: unknown,
   ): Async<RoutingRecord, "invalid-routing" | "routing-not-found">;
-  get(p: ProjectId, m: string): Async<RoutingRecord, "routing-not-found">;
+  get(p: ProjectId, m: string): Async<RoutingRecord, "routing-not-found" | "store-failed">;
   /** One entry per id, in order; `undefined` where no record exists. */
   list(
     p: ProjectId,
@@ -127,6 +127,30 @@ async function redirect(
   return value;
 }
 
+async function get(
+  deps: RoutingDeps,
+  p: ProjectId,
+  m: string,
+): Async<RoutingRecord, "routing-not-found" | "store-failed"> {
+  try {
+    const found = await deps.repos(deps.db).routing.find(p, m);
+    return found === undefined ? notFound(p, m) : ok(found);
+  } catch (error) {
+    deps.logger.error("routing read failed", {
+      projectId: p,
+      messageId: m,
+      errorName: error instanceof Error ? error.name : "unknown",
+      errorMessage: error instanceof Error ? error.message : String(error),
+    });
+    return err(
+      domainError("store-failed", "the routing record could not be read", {
+        projectId: p,
+        messageId: m,
+      }),
+    );
+  }
+}
+
 export function createRoutingLog(deps: RoutingDeps): RoutingLog {
   return {
     record: (raw) => traced(deps.tracer, "routing.record", {}, () => record(deps, raw)),
@@ -144,9 +168,6 @@ export function createRoutingLog(deps: RoutingDeps): RoutingLog {
         },
         { "project.id": p, "messages.count": messageIds.length },
       ),
-    get: async (p, m) => {
-      const found = await deps.repos(deps.db).routing.find(p, m);
-      return found === undefined ? notFound(p, m) : ok(found);
-    },
+    get: (p, m) => get(deps, p, m),
   };
 }
