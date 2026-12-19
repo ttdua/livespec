@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 `packages/inputs`: add `store-failed` to `RoutingErrorCode`; `RoutingLog.get` answers `routing-not-found | store-failed`, logging a store exception at `error` level with the project and message ids (`server/routing-log.ts`, test in `server/routing-log.test.ts`)
-- [ ] 1.2 `packages/orchestrator`: `forward`, `fallback`, `hand-back`, `redirect` and `route_message` pass `store-failed` through instead of treating it as "no record"; remove the `code: string` widening in `server/tools/route-message.ts`; replace the cast-based failing-log test with a typed one (scenario "Routing store fails while forwarding")
-- [ ] 1.3 `apps/web/src/lib/server/composition/orchestrator-adapters.ts` and `packages/orchestrator/src/server/ports.ts`: add `store-failed` to `appendContextAndRoute`'s error union so the adapter's `AppendRouteCode` compiles
+- [x] 1.1 `packages/inputs`: add `store-failed` to `RoutingErrorCode`; `RoutingLog.get` answers `routing-not-found | store-failed`, logging a store exception at `error` level with the project and message ids (`server/routing-log.ts`, test in `server/routing-log.test.ts`)
+- [x] 1.2 `packages/orchestrator`: `forward`, `fallback`, `hand-back`, `redirect` and `route_message` pass `store-failed` through instead of treating it as "no record"; remove the `code: string` widening in `server/tools/route-message.ts`; replace the cast-based failing-log test with a typed one (scenario "Routing store fails while forwarding")
+- [x] 1.3 `apps/web/src/lib/server/composition/orchestrator-adapters.ts` and `packages/orchestrator/src/server/ports.ts`: add `store-failed` to `appendContextAndRoute`'s error union so the adapter's `AppendRouteCode` compiles
 
 ## 2. Open change list read
 
