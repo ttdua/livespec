@@ -1,0 +1,67 @@
+# test-determinism Specification
+
+## Purpose
+
+Defines the repository rules that keep tests deterministic: test fakes, seeds and fixtures that decide nothing through timers, tests that wait on signals the code under test sets instead of elapsed time, negative checks through one named quiet window, and the guards in `tests/repo/test-determinism.test.ts` that fail `bun run test` on the known patterns of each flaky class (time as a hidden input, unobservable readiness, shared OS resources).
+
+## Requirements
+
+### Requirement: Fakes, seeds and fixtures carry no meaning in timers
+Test fakes, dev fixture seeds and test support code SHALL drive every behaviour a test relies on from an explicit event: a call, a control message, a named request or an explicit clock move. A timer, interval or sleep there MUST NOT decide an outcome; it MAY only pace a bounded wait for a condition or an external process. A paused fixture clone SHALL resume only on `releaseClone` or a cancel, and the fixture clone behaviour `hold-at:<n>:<ms>` SHALL no longer be accepted.
+
+#### Scenario: Seeded rows keep their order
+- **WHEN** the dev fixture seeds two projects back to back, and seeds the board `ordering` scenario
+- **THEN** the projects list in seed order, and the board rows order as the `ui-board` requirement Board row order states, with no seed step waiting for elapsed time
+
+#### Scenario: A paused clone resumes on release only
+- **WHEN** a test pauses a fixture clone with `pause-at:40` and does not release it
+- **THEN** the clone stays paused until `releaseClone` or a cancel, whatever time passes
+
+#### Scenario: Timed hold is refused
+- **WHEN** a test seeds the fixture clone behaviour `hold-at:40:3000`
+- **THEN** the seed is refused as an invalid behaviour
+
+### Requirement: Tests wait on observable signals
+A test SHALL wait for readiness by observing a signal the code under test sets (a DOM marker, a rendered element, a recorded request or a returned value) and MUST NOT guess readiness from elapsed time. As a review convention, not a guard, a test SHALL NOT retry its own action until it lands. E2E tests SHALL wait on the existing `<html data-hydrated>` marker before calling remote functions, and on `<html data-shortcuts-scope>` before pressing a dialog shortcut.
+
+#### Scenario: Shortcut test presses once
+- **WHEN** an e2e test opens two dialogs that each bind `r`, waits until `<html data-shortcuts-scope>` names the top dialog's scope, and presses `r` once, with no retry
+- **THEN** only the top dialog's binding runs
+
+### Requirement: Negative checks use a named quiet window
+An e2e test or journey that checks that nothing more happens SHALL wait through the shared helper `quietFor(page, ms, reason)` in `tests/e2e/support/`, which states what the window proves. Outside that helper, `waitForTimeout` MUST NOT appear under `tests/e2e/` or `tests/journeys/`.
+
+#### Scenario: Bare wait is refused
+- **WHEN** a test file under `tests/e2e/` calls `page.waitForTimeout(1500)` directly
+- **THEN** `bun run test` fails and names that file
+
+#### Scenario: The helper may wait
+- **WHEN** `tests/e2e/support/` defines `quietFor` with a `waitForTimeout` call inside it
+- **THEN** the guard accepts it
+
+### Requirement: Test determinism guards
+`tests/repo/test-determinism.test.ts` SHALL fail `bun run test`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; and a bare `waitForTimeout`. A stale allow-list or baseline entry MUST also fail it.
+
+#### Scenario: New meaning-carrying timer is refused
+- **WHEN** a fake under `packages/session-pool/src/testing/` ends a turn with `setTimeout`
+- **THEN** `bun run test` fails and names that file
+
+#### Scenario: Write then exec is refused
+- **WHEN** a test writes a script, sets mode `0o755` on it and spawns it
+- **THEN** `bun run test` fails and names that test file
+
+#### Scenario: Freed port is refused
+- **WHEN** a test stops a `Bun.serve` server and then fetches its URL
+- **THEN** `bun run test` fails and names that test file
+
+#### Scenario: Unexplained timeout raise is refused
+- **WHEN** a new test passes a 20000 ms timeout without a `// timeout:` comment
+- **THEN** `bun run test` fails and names that test file
+
+#### Scenario: Stale baseline entry is refused
+- **WHEN** an override listed in `tests/repo/timeout-baseline.json` is removed from its test
+- **THEN** `bun run test` fails and names the stale entry
+
+#### Scenario: Fixture modes run at the default timeout
+- **WHEN** the guard scans `tests/web/dev-fixture/fixture-modes.test.ts`
+- **THEN** it finds no timeout override and no baseline entry for that file
