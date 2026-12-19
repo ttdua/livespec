@@ -10,12 +10,12 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add table `shaping_change_issue` to the Shapings schema and migration `202612310000_shapings_change_issues` with the SQL backfill from approved Shapings (design D3, D5)
-- [ ] 2.2 Add repository `addChangeIssues(projectId, map)` and `changeIssues(projectId)` to the port, SQLite repository and in-memory fake, with contract tests (merge, ascending, per project)
-- [ ] 2.3 Write the approved Shaping's change issues in the approval unit through `Prepared.write` (design D4); include the table in the "every command writes in one transaction" state and give the `approve` case a covering brief
-- [ ] 2.4 Rewrite `changeIssues` in `reads.ts` to read the projection; remove `approvedBriefs` from port, repositories and contract
-- [ ] 2.5 Delete `shaping_change_issue` in the dev fixture `clearBoardData` (`apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts`) with a test
-- [ ] 2.6 Tests: refused approval records nothing, read does not parse briefs, backfill from a pre-migration store; existing "Change issues read" tests stay green
+- [x] 2.1 Add table `shaping_change_issue` to the Shapings schema and migration `202612310000_shapings_change_issues` with the SQL backfill from approved Shapings (design D3, D5)
+- [x] 2.2 Add repository `addChangeIssues(projectId, map)` and `changeIssues(projectId)` to the port, SQLite repository and in-memory fake, with contract tests (merge, ascending, per project)
+- [x] 2.3 Write the approved Shaping's change issues in the approval unit through `Prepared.write` (design D4); include the table in the "every command writes in one transaction" state and give the `approve` case a covering brief
+- [x] 2.4 Rewrite `changeIssues` in `reads.ts` to read the projection; remove `approvedBriefs` from port, repositories and contract
+- [x] 2.5 Delete `shaping_change_issue` in the dev fixture `clearBoardData` (`apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts`) with a test
+- [x] 2.6 Tests: refused approval records nothing, read does not parse briefs, backfill from a pre-migration store; existing "Change issues read" tests stay green
 
 ## 3. Board reads pinned flows only
 
