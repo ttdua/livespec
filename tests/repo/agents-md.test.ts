@@ -38,6 +38,11 @@ test("documents the Rustrak telemetry smoke check", () => {
   expect(agents.slice(start)).toContain("LIVESPEC_TELEMETRY_DSN");
 });
 
+test("documents the test server ports", () => {
+  expect(agents).toContain("LIVESPEC_E2E_PORT");
+  expect(agents).toContain("free port");
+});
+
 test("documents the user-journey commands and rule", () => {
   expect(agents).toContain("test:journeys");
   expect(agents).toContain("test:journeys:replay");
