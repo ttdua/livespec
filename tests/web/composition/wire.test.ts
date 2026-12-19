@@ -2333,6 +2333,39 @@ describe("Scout results in the app", () => {
     await t.done();
   });
 
+  test("Scout resumed after submit is closed", async () => {
+    const t = await setup();
+    const edited = await t.app
+      .resolve(ModelPoolsToken)
+      .editModel({ agentId: t.agentId, modelId: MODEL_ID }, { tier: "basic" });
+    if (!edited.ok) throw new Error(edited.error.code);
+    t.app.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    const { scoutId, binding } = await dispatch(t);
+    await until(() => t.port.requestOf(scoutId) !== undefined, "scout launched");
+    expect(await submit(t, binding)).toMatchObject({ outcome: "ok" });
+    // Disposed before the effects run: the scout stays stored as live.
+    await t.app.dispose();
+    const repo = (app: T["app"]) => sqliteSessionRepository(app.resolve(StoreToken));
+    // A new agent process: the stored agent session is resumed through the pool.
+    const fresh = new ScriptedAcpSessions();
+    const second = wireSessions(t.world, { agentSessions: fresh });
+    const stored = await repo(second).find(scoutId);
+    expect(stored?.state === "idle" || stored?.state === "running").toBe(true);
+    expect(stored?.agentSessionId).not.toBeNull();
+    second.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    await startEffects(second);
+    // Recovery is not awaited: the effects run again until the resumed scout is closed.
+    await until(async () => {
+      await second.resolve(EffectDispatcherToken).runDue();
+      return (await repo(second).find(scoutId))?.state === "closed";
+    }, "scout closed");
+    expect(fresh.requestOf(scoutId)).toBeDefined();
+    const results = (await signalsOf(second, t.parent)).filter((i) => i.text.includes("SUMMARY-1"));
+    expect(results).toHaveLength(1);
+    await second.dispose();
+    await t.world.dispose();
+  });
+
   test("Survey not opened", async () => {
     const t = await setup();
     const scouts = t.app.resolve(ScoutsToken);
@@ -2342,7 +2375,9 @@ describe("Scout results in the app", () => {
     const repo = sqliteSessionRepository(t.app.resolve(StoreToken));
     const rows = (await repo.listByStates(["closed"])).filter((s) => s.role === "scout");
     expect(rows).toHaveLength(1);
-    const queued = await t.app.resolve(InputQueueToken).list({ sessionId: rows[0]?.id as never });
+    const scoutRow = rows[0];
+    if (scoutRow === undefined) throw new Error("no scout row");
+    const queued = await t.app.resolve(InputQueueToken).list({ sessionId: scoutRow.id });
     expect(queued).toHaveLength(0);
     await t.done();
   });
@@ -2357,7 +2392,15 @@ describe("Scout results in the app", () => {
     expect(await signalsOf(t.app, t.parent)).toHaveLength(1);
     await t.app.resolve(ShapingSessionsToken).ensure(t.shapingId);
     const rows = (await shapingSessionsOf(t.app, t.shapingId)).filter((s) => s.role === "shaping");
-    const replacement = rows.at(-1);
+    const repo = sqliteSessionRepository(t.app.resolve(StoreToken));
+    const records = await Promise.all(rows.map((row) => repo.find(row.id)));
+    const replacement = records.reduce<(typeof records)[number]>(
+      (best, rec) =>
+        rec !== undefined && (best === undefined || (rec.generation ?? 0) > (best.generation ?? 0))
+          ? rec
+          : best,
+      undefined,
+    );
     if (replacement === undefined || replacement.id === t.parent) throw new Error("no replacement");
     expect(rows.length).toBeGreaterThan(1);
     const held = await signalsOf(t.app, replacement.id);

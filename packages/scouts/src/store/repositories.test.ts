@@ -57,7 +57,7 @@ describe("scouts store", () => {
     }
   });
 
-  test("findings round-trip in seq order and survive a restart", async () => {
+  test("Findings survive a restart", async () => {
     const store = await setup();
     try {
       const repo = sqliteSurveyRepository(store.db);
@@ -106,7 +106,7 @@ describe("scouts store", () => {
     }
   });
 
-  test("listBySubject keeps opening order and listOpen skips closed surveys", async () => {
+  test("Surveys of a Shaping", async () => {
     const store = await setup();
     try {
       const repo = sqliteSurveyRepository(store.db);
@@ -123,6 +123,26 @@ describe("scouts store", () => {
       );
       const listed = await repo.listBySubject(a.subject);
       expect(listed.map((s) => s.id)).toEqual([a.id, b.id]);
+    } finally {
+      await store.dispose();
+    }
+  });
+
+  test("listOpen skips closed surveys", async () => {
+    const store = await setup();
+    try {
+      const repo = sqliteSurveyRepository(store.db);
+      const sh2 = { kind: "shaping", shapingId: idOf("shaping", "sh-2") } as const;
+      const a = surveyOf({ id: idOf("session", "s-b"), taskId: "ta" });
+      const b = {
+        ...surveyOf({ id: idOf("session", "s-a"), taskId: "tb" }),
+        openedAt: new Date(OPENED_LATER),
+      };
+      await repo.insertIfAbsent(b);
+      await repo.insertIfAbsent(a);
+      await repo.insertIfAbsent(
+        surveyOf({ id: idOf("session", "s-c"), taskId: "tc", subject: sh2 }),
+      );
       const gone = decideAbandon(a, NOW);
       if (gone === undefined) throw new Error("unexpected");
       await repo.saveState(gone);

@@ -138,7 +138,7 @@ describe("submit", () => {
 });
 
 describe("terminal states", () => {
-  test("a submitted survey stays submitted when abandoned; an abandoned one refuses submit", async () => {
+  test("Terminal states stay", async () => {
     h = await setupScouts();
     await h.openSurvey();
     must(await h.service.submit(TASK, { summary: "s", openPoints: [] }));
