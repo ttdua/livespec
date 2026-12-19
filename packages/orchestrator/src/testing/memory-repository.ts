@@ -1,6 +1,6 @@
 import type { ProjectId } from "@livespec/contracts";
 import type { ChatMessage } from "../domain/message.ts";
-import type { ChatStore, Conversation } from "../ports.ts";
+import type { ChatStore, Conversation, PageOf, PageRequest } from "../ports.ts";
 
 type Stored = {
   message: ChatMessage;
@@ -8,6 +8,7 @@ type Stored = {
   submitted: number;
   handedBack?: number;
   reason?: string;
+  routed?: number;
 };
 
 /** In-memory `ChatStore` that passes the same contract as the SQLite one. */
@@ -24,6 +25,37 @@ export function inMemoryChatStore(): ChatStore {
   const find = (p: ProjectId, id: string) => of(p).find((s) => s.message.id === id);
   const attemptOf = (s: Stored): number => s.handedBack ?? 1;
   const all = () => [...rows.entries()].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+  const pendingOf = (s: Stored) => ({
+    message: s.message,
+    attempt: attemptOf(s),
+    ...(s.reason === undefined ? {} : { note: s.reason }),
+  });
+  const isPending = (s: Stored) =>
+    s.message.author === "user" &&
+    (s.message.thread === undefined || s.handedBack !== undefined) &&
+    s.submitted < attemptOf(s);
+
+  /** Cuts rows already in `(project, seq)` order after the cursor to one page. */
+  const pageOf = <T extends { message: ChatMessage }>(
+    items: readonly T[],
+    { after, limit }: PageRequest,
+  ): PageOf<T> => {
+    const rest = items.filter(
+      (i) =>
+        after === undefined ||
+        i.message.projectId > after.projectId ||
+        (i.message.projectId === after.projectId && i.message.seq > after.seq),
+    );
+    const cut = rest.slice(0, limit);
+    const last = cut.at(-1);
+    return {
+      items: cut,
+      ...(cut.length < limit || last === undefined
+        ? {}
+        : { next: { projectId: last.message.projectId, seq: last.message.seq } }),
+    };
+  };
 
   return {
     async insert(m) {
@@ -73,17 +105,54 @@ export function inMemoryChatStore(): ChatStore {
       return all()
         .filter(([project]) => p === undefined || project === p)
         .flatMap(([, list]) => list)
+        .filter(isPending)
+        .map(pendingOf);
+    },
+    async pendingSubmissionsPage(page) {
+      const pending = all()
+        .flatMap(([, list]) => list)
+        .filter(isPending)
+        .map(pendingOf);
+      return pageOf(pending, page);
+    },
+    async markRouted(p, items) {
+      for (const { id, attempt } of items) {
+        const s = find(p, id);
+        if (s !== undefined) s.routed = Math.max(s.routed ?? 0, attempt);
+      }
+    },
+    async handedBackAmong(p, items) {
+      return new Set(items.filter((i) => find(p, i.id)?.handedBack === i.attempt).map((i) => i.id));
+    },
+    async routingCandidates(p, page) {
+      const candidates = of(p)
         .filter(
           (s) =>
             s.message.author === "user" &&
-            (s.message.thread === undefined || s.handedBack !== undefined) &&
-            s.submitted < attemptOf(s),
+            s.submitted > 0 &&
+            s.submitted >= attemptOf(s) &&
+            (s.routed === undefined || (s.handedBack !== undefined && s.routed <= s.handedBack)),
         )
-        .map((s) => ({
-          message: s.message,
-          attempt: attemptOf(s),
-          ...(s.reason === undefined ? {} : { note: s.reason }),
-        }));
+        .map((s) => ({ message: s.message, id: s.message.id, attempt: attemptOf(s) }));
+      const { items, next } = pageOf(candidates, page);
+      return {
+        items: items.map(({ id, attempt }) => ({ id, attempt })),
+        ...(next === undefined ? {} : { next }),
+      };
+    },
+    async pendingThreadRepliesPage(page) {
+      const replies = all()
+        .flatMap(([, list]) => list)
+        .filter(
+          (s) =>
+            s.message.author === "user" &&
+            s.message.thread !== undefined &&
+            s.routed === undefined &&
+            s.submitted === 0 &&
+            s.handedBack === undefined,
+        );
+      const { items, next } = pageOf(replies, page);
+      return { items: items.map((s) => s.message), ...(next === undefined ? {} : { next }) };
     },
     async submittedMessages(p) {
       return all()

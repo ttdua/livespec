@@ -7,6 +7,14 @@ export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }
 
 export type PendingSubmission = Readonly<{ message: ChatMessage; attempt: number; note?: string }>;
 
+/** Position after which a paged read continues, in `(project_id, seq)` order. */
+export type PendingCursor = Readonly<{ projectId: ProjectId; seq: number }>;
+
+/** A page of at most `limit` items; `next` is absent when fewer than `limit` were read. */
+export type PageOf<T> = Readonly<{ items: readonly T[]; next?: PendingCursor }>;
+
+export type PageRequest = Readonly<{ after?: PendingCursor; limit: number }>;
+
 export type Conversation = Readonly<{ conversationId: string; wakes: number }>;
 
 /** Storage of chat messages and the conversation bookkeeping. Messages are never changed or deleted. */
@@ -39,6 +47,29 @@ export interface ChatStore {
    * `note` is the hand-back reason of a handed-back one.
    */
   pendingSubmissions(p?: ProjectId): Promise<readonly PendingSubmission[]>;
+  /** The same selection over all projects, in `(project_id, seq)` order, one page at a time. */
+  pendingSubmissionsPage(page: PageRequest): Promise<PageOf<PendingSubmission>>;
+  /**
+   * Raises the routed attempt of each message to its `attempt`, never lowers it: the marker lags the
+   * routing log, which stays the truth. One write; no write for empty input.
+   */
+  markRouted(p: ProjectId, items: readonly { id: string; attempt: number }[]): Promise<void>;
+  /** The ids among `items` whose hand-back mark was made at the item's `attempt`. */
+  handedBackAmong(
+    p: ProjectId,
+    items: readonly { id: string; attempt: number }[],
+  ): Promise<ReadonlySet<string>>;
+  /**
+   * Messages of one project submitted at their current attempt whose routing is not known to be
+   * done at it, oldest first: never routed, or handed back at an attempt the marker has not passed.
+   * `attempt` is the one the conversation worked on.
+   */
+  routingCandidates(
+    p: ProjectId,
+    page: PageRequest,
+  ): Promise<PageOf<{ id: string; attempt: number }>>;
+  /** User thread replies the application has not routed, submitted or handed back, one page at a time. */
+  pendingThreadRepliesPage(page: PageRequest): Promise<PageOf<ChatMessage>>;
   /**
    * User messages submitted to the conversation at their current attempt, oldest first. A thread
    * reply is in it only when it was handed to the conversation (never when the application routed it).

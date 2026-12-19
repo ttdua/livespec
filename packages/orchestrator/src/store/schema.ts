@@ -19,6 +19,8 @@ export interface ChatMessagesTable {
   handed_back_at: number | null;
   /** Reason given with the hand-back; null before any, kept for a resubmission after a restart. */
   handed_back_reason: string | null;
+  /** Routing attempt of the latest record the orchestrator stored; null = not known to be routed. */
+  routed_attempt: number | null;
   created_at: number;
 }
 
