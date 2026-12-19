@@ -1,8 +1,8 @@
 import type { ProjectId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
-import { sql, type Kysely, type Selectable } from "kysely";
+import { sql, type Kysely, type Selectable, type SelectQueryBuilder } from "kysely";
 import type { ChatMessage, NewChatMessage } from "../domain/message.ts";
-import type { ChatStore } from "../ports.ts";
+import type { ChatStore, PendingCursor } from "../ports.ts";
 import { rowToMessage } from "./rows.ts";
 import type { ChatMessagesTable, ChatRefsTable, OrchestratorDb } from "./schema.ts";
 
@@ -29,6 +29,59 @@ async function withRefs(
   return rows.map((row) => rowToMessage(row, byMessage.get(`${row.project_id}/${row.id}`) ?? []));
 }
 
+type Messages = SelectQueryBuilder<OrchestratorDb, "orchestrator_chat_messages", MessageRow>;
+
+const byPosition = (a: MessageRow, b: MessageRow): number =>
+  a.project_id === b.project_id ? a.seq - b.seq : a.project_id < b.project_id ? -1 : 1;
+
+/** Rows strictly after the cursor in `(project_id, seq)` order; `project` pins one project. */
+function after(q: Messages, cursor: PendingCursor | undefined, project?: ProjectId) {
+  if (cursor === undefined) return q;
+  if (project !== undefined) return q.where("seq", ">", cursor.seq);
+  return q.where((eb) =>
+    eb.or([
+      eb("project_id", ">", cursor.projectId),
+      eb.and([eb("project_id", "=", cursor.projectId), eb("seq", ">", cursor.seq)]),
+    ]),
+  );
+}
+
+type Branch = (
+  cursor: PendingCursor | undefined,
+  limit: number | undefined,
+) => Promise<MessageRow[]>;
+
+/**
+ * Reads each branch (a query on its own partial index) after the cursor, merges them by position
+ * without repeats and cuts at `limit`; a row in two branches is read once.
+ */
+async function readBranches(
+  branches: readonly Branch[],
+  page: { after?: PendingCursor; limit?: number },
+): Promise<{ rows: MessageRow[]; next?: PendingCursor }> {
+  const read = await Promise.all(branches.map((branch) => branch(page.after, page.limit)));
+  const seen = new Set<string>();
+  const merged = read
+    .flat()
+    .toSorted(byPosition)
+    .filter((r) => {
+      const key = `${r.project_id}\u0000${r.seq}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, page.limit);
+  const last = merged.at(-1);
+  return {
+    rows: merged,
+    ...(page.limit === undefined || merged.length < page.limit || last === undefined
+      ? {}
+      : {
+          next: { projectId: storedId("project", "chat cursor", last.project_id), seq: last.seq },
+        }),
+  };
+}
+
 function refValues(m: NewChatMessage, id: string) {
   const rows = (role: string, refs: NewChatMessage["references"]) =>
     refs.map((ref, position) => ({
@@ -53,6 +106,45 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       .executeTakeFirst();
 
   const attemptOf = (row: MessageRow): number => row.handed_back_attempt ?? 1;
+
+  /** Never-submitted top-level messages and handed-back ones not yet resubmitted, one read each. */
+  const pendingBranches = (project: ProjectId | undefined) => {
+    const user = (cursor: PendingCursor | undefined, limit: number | undefined) => {
+      let q = after(db.selectFrom("orchestrator_chat_messages").selectAll(), cursor, project).where(
+        "author",
+        "=",
+        "user",
+      );
+      if (project !== undefined) q = q.where("project_id", "=", project);
+      q = q.orderBy("project_id").orderBy("seq");
+      return limit === undefined ? q : q.limit(limit);
+    };
+    return [
+      (cursor, limit) =>
+        user(cursor, limit)
+          .where("submitted_attempt", "=", 0)
+          .where("thread_kind", "is", null)
+          .execute(),
+      (cursor, limit) =>
+        user(cursor, limit)
+          .where("handed_back_attempt", "is not", null)
+          .where(sql<boolean>`submitted_attempt < handed_back_attempt`)
+          .execute(),
+    ] satisfies Branch[];
+  };
+
+  const toPending = async (rows: readonly MessageRow[]) => {
+    const messages = await withRefs(db, rows);
+    return messages.map((message, i) => {
+      const row = rows[i];
+      const note = row?.handed_back_reason;
+      return {
+        message,
+        attempt: row === undefined ? 1 : attemptOf(row),
+        ...(note === null || note === undefined ? {} : { note }),
+      };
+    });
+  };
 
   return {
     async insert(m) {
@@ -148,27 +240,99 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
     },
 
     async pendingSubmissions(p) {
-      let query = db
+      const { rows } = await readBranches(pendingBranches(p), {});
+      return toPending(rows);
+    },
+
+    async pendingSubmissionsPage(page) {
+      const { rows, next } = await readBranches(pendingBranches(undefined), page);
+      return { items: await toPending(rows), ...(next === undefined ? {} : { next }) };
+    },
+
+    async markRouted(p, items) {
+      if (items.length === 0) return;
+      const highest = new Map<string, number>();
+      for (const i of items) highest.set(i.id, Math.max(highest.get(i.id) ?? 0, i.attempt));
+      const attempt = sql<number>`case id ${sql.join(
+        [...highest].map(([id, n]) => sql`when ${id} then ${n}`),
+        sql` `,
+      )} end`;
+      await db
+        .updateTable("orchestrator_chat_messages")
+        .set({ routed_attempt: attempt })
+        .where("project_id", "=", p)
+        .where("id", "in", [...highest.keys()])
+        .where(sql<boolean>`coalesce(routed_attempt, 0) < ${attempt}`)
+        .execute();
+    },
+
+    async handedBackAmong(p, items) {
+      if (items.length === 0) return new Set();
+      const rows = await db
         .selectFrom("orchestrator_chat_messages")
-        .selectAll()
-        .where("author", "=", "user")
-        .where((eb) =>
-          eb.or([eb("thread_kind", "is", null), eb("handed_back_attempt", "is not", null)]),
-        );
-      if (p !== undefined) query = query.where("project_id", "=", p);
-      const rows = await query.orderBy("project_id").orderBy("seq").execute();
-      const pending = rows.filter((r) => r.submitted_attempt < attemptOf(r));
-      const messages = await withRefs(db, pending);
-      const rowOf = new Map(pending.map((r) => [r.id + "\u0000" + r.project_id, r]));
-      return messages.map((message) => {
-        const row = rowOf.get(message.id + "\u0000" + message.projectId);
-        const note = row?.handed_back_reason;
-        return {
-          message,
-          attempt: row === undefined ? 1 : attemptOf(row),
-          ...(note === null || note === undefined ? {} : { note }),
-        };
-      });
+        .select(["id", "handed_back_attempt"])
+        .where("project_id", "=", p)
+        .where(
+          "id",
+          "in",
+          items.map((i) => i.id),
+        )
+        .execute();
+      const marked = new Map(rows.map((r) => [r.id, r.handed_back_attempt]));
+      return new Set(items.filter((i) => marked.get(i.id) === i.attempt).map((i) => i.id));
+    },
+
+    async routingCandidates(p, page) {
+      const user = (cursor: PendingCursor | undefined) =>
+        after(
+          db
+            .selectFrom("orchestrator_chat_messages")
+            .selectAll()
+            .where("project_id", "=", p)
+            .where("author", "=", "user")
+            .where("submitted_attempt", ">", 0),
+          cursor,
+          p,
+        )
+          .orderBy("seq")
+          .limit(page.limit);
+      const neverRouted = (cursor: PendingCursor | undefined) =>
+        user(cursor)
+          .where("routed_attempt", "is", null)
+          .where(sql<boolean>`submitted_attempt >= coalesce(handed_back_attempt, 1)`)
+          .execute();
+      const handedBack = (cursor: PendingCursor | undefined) =>
+        user(cursor)
+          .where("handed_back_attempt", "is not", null)
+          .where(sql<boolean>`submitted_attempt >= handed_back_attempt`)
+          .where(sql<boolean>`routed_attempt <= handed_back_attempt`)
+          .execute();
+      const { rows, next } = await readBranches([neverRouted, handedBack], page);
+      return {
+        items: rows.map((r) => ({ id: r.id, attempt: attemptOf(r) })),
+        ...(next === undefined ? {} : { next }),
+      };
+    },
+
+    async pendingThreadRepliesPage(page) {
+      const { rows, next } = await readBranches(
+        [
+          (cursor, limit) =>
+            after(db.selectFrom("orchestrator_chat_messages").selectAll(), cursor)
+              .where("author", "=", "user")
+              .where("routed_attempt", "is", null)
+              .where("thread_kind", "is not", null)
+              // The unary plus keeps the planner on the unrouted index; both partial indexes fit this read.
+              .where(sql<boolean>`+submitted_attempt = 0`)
+              .where("handed_back_attempt", "is", null)
+              .orderBy("project_id")
+              .orderBy("seq")
+              .limit(limit ?? -1)
+              .execute(),
+        ],
+        page,
+      );
+      return { items: await withRefs(db, rows), ...(next === undefined ? {} : { next }) };
     },
 
     async submittedMessages(p) {

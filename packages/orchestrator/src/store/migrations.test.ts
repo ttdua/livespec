@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { shapingsMigrations } from "@livespec/shapings";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import { orchestratorMigrations } from "./migrations.ts";
@@ -25,4 +26,30 @@ test("Migrations create the tables", async () => {
   }
   const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
   expect(done.rows.map((r) => r.name)).toContain("202612260000_orchestrator_create_tables");
+});
+
+test("The routed attempt column and its indexes exist, and reads use them", async () => {
+  store = await createTestStore<OrchestratorDb>({ modules: [orchestratorMigrations] });
+  const columns = await sql<{
+    name: string;
+  }>`pragma table_info(orchestrator_chat_messages)`.execute(store.db);
+  expect(columns.rows.map((r) => r.name)).toContain("routed_attempt");
+  const indexes = await sql<{
+    name: string;
+  }>`pragma index_list(orchestrator_chat_messages)`.execute(store.db);
+  for (const name of [
+    "orchestrator_chat_unrouted",
+    "orchestrator_chat_handed_back",
+    "orchestrator_chat_unsubmitted",
+  ]) {
+    expect(indexes.rows.map((r) => r.name)).toContain(name);
+  }
+});
+
+test("The migration orders after the other modules' migrations", async () => {
+  store = await createTestStore<OrchestratorDb>({
+    modules: [shapingsMigrations, orchestratorMigrations],
+  });
+  const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
+  expect(done.rows.map((r) => r.name)).toContain("202701010000_orchestrator_routed_attempt");
 });
