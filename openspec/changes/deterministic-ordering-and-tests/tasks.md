@@ -26,11 +26,11 @@ Blocked by: none
 
 Blocked by: 3
 
-- [ ] 4.1 Remove `CREATION_GAP_MS` and its sleep from `dev-fixture/server/seed-projects.ts`; prove projects seeded back to back list in seed order (test-determinism: Seeded rows keep their order)
-- [ ] 4.2 Replace the board seed `tick` wall-clock spin with a fixture-owned clock offset that `tick` moves by 2 ms and `resetFixture` resets; prove the `ordering` scenario still orders rows as Board row order states
-- [ ] 4.3 Remove the `hold-at:<n>:<ms>` clone behaviour from `git-fixture.ts` and the seed schema, so it is refused (test-determinism: Timed hold is refused; A paused clone resumes on release only); update the fixture tests that used it
-- [ ] 4.4 Change the journey "Clone progress and Cancel / Progress is shown" to `pause-at:40`, check `40%`, call `releaseClone` from the body, then expect `Project ready`; re-record its cache (`bun run test:journeys --workers 1`) and commit `.e2e/cache/` (user-journeys: Clone progress is held by the fixture)
-- [ ] 4.5 Remove the 10 s `COMPOSE_HEAVY_TIMEOUT_MS` override from `tests/web/dev-fixture/fixture-modes.test.ts`, keep the phase timer, and measure the file under CPU load; if any run exceeds 2.5 s, stop and report the slow phase instead of raising a timeout
+- [x] 4.1 Remove `CREATION_GAP_MS` and its sleep from `dev-fixture/server/seed-projects.ts`; prove projects seeded back to back list in seed order (test-determinism: Seeded rows keep their order)
+- [x] 4.2 Replace the board seed `tick` wall-clock spin with a fixture-owned clock offset that `tick` moves by 2 ms and `resetFixture` resets; prove the `ordering` scenario still orders rows as Board row order states
+- [x] 4.3 Remove the `hold-at:<n>:<ms>` clone behaviour from `git-fixture.ts` and the seed schema, so it is refused (test-determinism: Timed hold is refused; A paused clone resumes on release only); update the fixture tests that used it
+- [x] 4.4 Change the journey "Clone progress and Cancel / Progress is shown" to `pause-at:40`, check `40%`, call `releaseClone` from the body, then expect `Project ready`; re-record its cache (`bun run test:journeys --workers 1`) and commit `.e2e/cache/` (user-journeys: Clone progress is held by the fixture)
+- [x] 4.5 Remove the 10 s `COMPOSE_HEAVY_TIMEOUT_MS` override from `tests/web/dev-fixture/fixture-modes.test.ts`, keep the phase timer, and measure the file under CPU load; if any run exceeds 2.5 s, stop and report the slow phase instead of raising a timeout
 
 ## 5. Shortcut scope marker as the readiness signal (#132/#144)
 
