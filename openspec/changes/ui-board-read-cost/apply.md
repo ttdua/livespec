@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `5d2e14dd..<receipt commit>` (iteration 1 `5d2e14dd..8db41f99`, iteration 2 fix wave `ee47db49` plus this receipt; `5d2e14dd` is the step 0 artifact commit)
+- **Range**: `5d2e14dd..dc888763` (iteration 1 `5d2e14dd..8db41f99`, iteration 2 fix wave `ee47db49` plus this receipt; `5d2e14dd` is the step 0 artifact commit)
 - **Count**: `8`
 
 ---
