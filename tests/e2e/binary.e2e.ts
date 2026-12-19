@@ -38,11 +38,12 @@ async function withBinary(env: Record<string, string>, body: (base: string) => P
     let out = "";
     proc.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
     proc.stderr.on("data", (chunk: Buffer) => (out += chunk.toString()));
-    const deadline = Date.now() + 15_000;
-    while (!LISTENING.test(out)) {
-      if (Date.now() > deadline || proc.exitCode !== null) throw new Error(`no server:\n${out}`);
-      await new Promise((r) => setTimeout(r, 50));
-    }
+    await expect
+      .poll(() => (proc.exitCode === null ? LISTENING.test(out) : `exited:\n${out}`), {
+        message: "binary prints its listening url",
+        timeout: 15_000,
+      })
+      .toBe(true);
     const [, base] = LISTENING.exec(out) ?? [];
     await body(base ?? "");
   } finally {

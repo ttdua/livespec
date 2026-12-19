@@ -333,20 +333,16 @@ test("No-job page", async ({ page }) => {
 
 test("No response or stream body contains the token", async ({ page }) => {
   await seedReady(page);
-  const bodies: string[] = [];
-  page.on("response", async (r) => {
-    if (!r.url().includes("/_app/remote/")) return;
-    // Streams never end, so read them through the page's own fetch of the same URL is not needed:
-    // the first chunk is what matters and `text()` waits for the end.
-    const text = await Promise.race([
-      r.text().catch(() => ""),
-      new Promise<string>((resolve) => setTimeout(() => resolve(""), 2000)),
-    ]);
-    bodies.push(text);
+  const bodies: Promise<string>[] = [];
+  // A stream never ends and its `text()` waits for the end: closing the page below rejects
+  // those reads, which count as an empty body, so no timer decides when to give up.
+  page.on("response", (r) => {
+    if (r.url().includes("/_app/remote/")) bodies.push(r.text().catch(() => ""));
   });
   await fillAdd(page, "acme/api");
   await submit(page);
   await expect(page.getByText("Project ready")).toBeVisible();
   expect(bodies.length).toBeGreaterThan(3);
-  for (const body of bodies) expect(body).not.toContain("tok-");
+  await page.close();
+  for (const body of await Promise.all(bodies)) expect(body).not.toContain("tok-");
 });
