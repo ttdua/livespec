@@ -1,6 +1,7 @@
 import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
 import { routingAttempt } from "../domain/attempt.ts";
 import type { OrchestratorDeps } from "./deps.ts";
+import { markRecordRouted } from "./routed-marker.ts";
 import { submitToConversation } from "./submit.ts";
 
 type Code = "message-not-found" | "not-attached" | "invalid-message" | "store-failed";
@@ -35,6 +36,8 @@ export async function handBack(
   ) {
     return err(domainError("not-attached", `message ${messageId} is not attached`, { messageId }));
   }
+  // The record is known here, so the marker catches up with the log.
+  await markRecordRouted(deps, record);
   const marked = await deps.chat.markHandedBack(
     projectId,
     messageId,

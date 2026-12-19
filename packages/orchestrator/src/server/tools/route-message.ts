@@ -17,6 +17,7 @@ import type { ChatMessage } from "../../domain/message.ts";
 import type { OrchestratorDeps } from "../deps.ts";
 import type { ForwardRouting } from "../forward.ts";
 import type { ServiceErrorCode } from "../ports.ts";
+import { markRecordRouted, markRoutedFromLog } from "../routed-marker.ts";
 import { attachRouting } from "./route-attach.ts";
 import type { RouteOutcome } from "./route-outcome.ts";
 import { shapeRouting } from "./route-shape.ts";
@@ -77,15 +78,21 @@ async function store(
   request: ForwardRouting,
   routing: Readonly<Record<string, unknown>>,
 ): Async<RoutingRecord, ServiceErrorCode> {
-  return request.mode === "record"
-    ? deps.routing.record({
-        projectId: message.projectId,
-        messageId: message.id,
-        routing,
-        reason: request.reason,
-        evidence: request.evidence,
-      })
-    : deps.routing.redirect(message.projectId, message.id, routing);
+  const stored =
+    request.mode === "record"
+      ? await deps.routing.record({
+          projectId: message.projectId,
+          messageId: message.id,
+          routing,
+          reason: request.reason,
+          evidence: request.evidence,
+        })
+      : await deps.routing.redirect(message.projectId, message.id, routing);
+  if (stored.ok) await markRecordRouted(deps, stored.value);
+  else if (stored.error.code === "already-routed") {
+    await markRoutedFromLog(deps, message.projectId, [message.id]);
+  }
+  return stored;
 }
 
 /**

@@ -335,32 +335,6 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       return { items: await withRefs(db, rows), ...(next === undefined ? {} : { next }) };
     },
 
-    async submittedMessages(p) {
-      const rows = await db
-        .selectFrom("orchestrator_chat_messages")
-        .select(["id", "submitted_attempt", "handed_back_attempt"])
-        .where("project_id", "=", p)
-        .where("author", "=", "user")
-        .where("submitted_attempt", ">", 0)
-        .orderBy("seq")
-        .execute();
-      return rows
-        .filter((r) => r.submitted_attempt >= (r.handed_back_attempt ?? 1))
-        .map((r) => ({ id: r.id, attempt: r.handed_back_attempt ?? 1 }));
-    },
-
-    async pendingThreadReplies() {
-      const rows = await db
-        .selectFrom("orchestrator_chat_messages")
-        .selectAll()
-        .where("author", "=", "user")
-        .where("thread_kind", "is not", null)
-        .orderBy("project_id")
-        .orderBy("seq")
-        .execute();
-      return withRefs(db, rows);
-    },
-
     async rememberUndelivered(p, eventId, route) {
       await db
         .insertInto("orchestrator_undelivered_events")

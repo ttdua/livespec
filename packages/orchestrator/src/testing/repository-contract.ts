@@ -117,15 +117,8 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } }));
       await store.insert(newMessage("o", { author: "orchestrator" }));
       const b = (await store.insert(newMessage("b", { projectId: P2 }))).message;
-      expect(
-        (await store.pendingSubmissions()).map((x) => [
-          x.message.projectId,
-          x.message.id,
-          x.attempt,
-        ]),
-      ).toEqual([
-        [P1, a.id, 1],
-        [P2, b.id, 1],
+      expect((await store.pendingSubmissions(P1)).map((x) => [x.message.id, x.attempt])).toEqual([
+        [a.id, 1],
       ]);
       expect((await store.pendingSubmissions(P2)).map((x) => x.message.id)).toEqual([b.id]);
       await store.markSubmitted(P1, a.id, 1);
@@ -170,43 +163,6 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.markHandedBack(P1, a.id, 2, new Date(6), "again")).toBe(false);
       expect(await store.markHandedBack(P1, a.id, 3, new Date(7), "later")).toBe(true);
       expect(await store.markHandedBack(P1, "msg-9", 2, new Date(8), "r")).toBe(false);
-    });
-
-    test("submitted messages are user messages submitted at their attempt, thread replies included once handed over", async () => {
-      const a = (await store.insert(newMessage("a"))).message;
-      const b = (await store.insert(newMessage("b"))).message;
-      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
-        .message;
-      await store.insert(newMessage("o", { author: "orchestrator" }));
-      const other = (await store.insert(newMessage("x", { projectId: P2 }))).message;
-      // `t` is a thread reply the application routed itself: never submitted, never listed.
-      for (const m of [a, b]) await store.markSubmitted(P1, m.id, 1);
-      await store.markSubmitted(P2, other.id, 1);
-      expect(await store.submittedMessages(P1)).toEqual([
-        { id: a.id, attempt: 1 },
-        { id: b.id, attempt: 1 },
-      ]);
-      await store.markHandedBack(P1, a.id, 2, new Date(5), "r");
-      expect(await store.submittedMessages(P1)).toEqual([{ id: b.id, attempt: 1 }]);
-      await store.markSubmitted(P1, a.id, 2);
-      expect(await store.submittedMessages(P1)).toEqual([
-        { id: a.id, attempt: 2 },
-        { id: b.id, attempt: 1 },
-      ]);
-      // A thread reply handed back and resubmitted is a submitted message.
-      await store.markHandedBack(P1, t.id, 2, new Date(6), "r");
-      await store.markSubmitted(P1, t.id, 2);
-      expect((await store.submittedMessages(P1)).map((x) => x.id)).toEqual([a.id, b.id, t.id]);
-    });
-
-    test("pending thread replies are the user messages in a thread", async () => {
-      await store.insert(newMessage("a"));
-      const t = (await store.insert(newMessage("t", { thread: { kind: "change", id: C1 } })))
-        .message;
-      await store.insert(
-        newMessage("o", { author: "orchestrator", thread: { kind: "change", id: C1 } }),
-      );
-      expect((await store.pendingThreadReplies()).map((m) => m.id)).toEqual([t.id]);
     });
 
     test("markRouted raises only", async () => {

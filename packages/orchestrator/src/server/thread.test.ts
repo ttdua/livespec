@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { seedRouted, storeUser } from "../testing/seed-history.ts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
+import { resumePending } from "./thread.ts";
 
 let current: OrchestratorTestbed | undefined;
 const setup = async () => (current = await setupOrchestrator());
@@ -186,5 +188,90 @@ describe("thread replies", () => {
     await s.service.start();
     expect(await s.queue.list({ projectId: P1 })).toHaveLength(1);
     expect((await s.routing.get(P1, stored.message.id)).ok).toBe(true);
+  });
+});
+
+async function resumeCost(s: OrchestratorTestbed): Promise<number> {
+  s.storeQueries.reset();
+  await resumePending(s.deps);
+  return s.storeQueries.count;
+}
+
+describe("restart sweep cost", () => {
+  const costWith = async (routed: number) => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    await seedRouted(s, P1, routed, { submitted: false, thread: c1 });
+    const lone = await storeUser(s, P1, "lone", { kind: "change", id: c1 });
+    const first = await resumeCost(s);
+    expect(must(await s.routing.get(P1, lone.id)).routing.decision).toBe("attach");
+    const second = await resumeCost(s);
+    await s.dispose();
+    current = undefined;
+    return { first, second };
+  };
+
+  test("Restart cost does not grow with routed replies", async () => {
+    const one = await costWith(1);
+    const many = await costWith(1000);
+    expect(many.first).toBe(one.first);
+    expect(many.second).toBe(one.second);
+  });
+
+  test("Crash between the routing and the restart", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const stored = await storeUser(s, P1, "k1", { kind: "change", id: c1 });
+    // the record is stored, the process stopped before the marker
+    must(
+      await s.routing.record({
+        projectId: P1,
+        messageId: stored.id,
+        routing: { decision: "attach", changeId: c1 },
+        reason: "reply in thread",
+        evidence: [stored.text],
+      }),
+    );
+    const empty = await setupOrchestrator();
+    const emptyCost = await resumeCost(empty);
+    await empty.dispose();
+    await resumeCost(s);
+    expect(await s.queue.list({ projectId: P1 })).toHaveLength(0);
+    expect((await s.routing.get(P1, stored.id)).ok).toBe(true);
+    const record = must(await s.routing.get(P1, stored.id));
+    expect(record.redirects).toEqual([]);
+    expect(await resumeCost(s)).toBe(emptyCost);
+    expect(await s.queue.list({ projectId: P1 })).toHaveLength(0);
+  });
+
+  test("Upgrade: routed messages without a marker", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    await seedRouted(s, P1, 30, { submitted: false, thread: c1 });
+    await seedRouted(s, P1, 30, { submitted: true });
+    await s.db.updateTable("orchestrator_chat_messages").set({ routed_attempt: null }).execute();
+    const empty = await setupOrchestrator();
+    const emptyCost = await resumeCost(empty);
+    await empty.dispose();
+    await resumeCost(s);
+    expect(s.conversation.submissions).toEqual([]);
+    expect(await s.queue.list({ projectId: P1 })).toHaveLength(0);
+    expect(await resumeCost(s)).toBe(emptyCost);
+  });
+
+  test("Pending read cost does not grow with submitted messages", async () => {
+    const countWith = async (n: number) => {
+      const s = await setup();
+      await seedRouted(s, P1, n, { submitted: true });
+      const pending = await storeUser(s, P1, "pending");
+      s.storeQueries.reset();
+      const read = await s.chat.pendingSubmissions(P1);
+      const count = s.storeQueries.count;
+      expect(read.map((r) => r.message.id)).toEqual([pending.id]);
+      await s.dispose();
+      current = undefined;
+      return count;
+    };
+    expect(await countWith(1000)).toBe(await countWith(1));
   });
 });

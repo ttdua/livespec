@@ -46,7 +46,7 @@ export interface ChatStore {
    * their thread, the ones marked handed back (a plain thread reply is routed by the application).
    * `note` is the hand-back reason of a handed-back one.
    */
-  pendingSubmissions(p?: ProjectId): Promise<readonly PendingSubmission[]>;
+  pendingSubmissions(p: ProjectId): Promise<readonly PendingSubmission[]>;
   /** The same selection over all projects, in `(project_id, seq)` order, one page at a time. */
   pendingSubmissionsPage(page: PageRequest): Promise<PageOf<PendingSubmission>>;
   /**
@@ -70,13 +70,6 @@ export interface ChatStore {
   ): Promise<PageOf<{ id: string; attempt: number }>>;
   /** User thread replies the application has not routed, submitted or handed back, one page at a time. */
   pendingThreadRepliesPage(page: PageRequest): Promise<PageOf<ChatMessage>>;
-  /**
-   * User messages submitted to the conversation at their current attempt, oldest first. A thread
-   * reply is in it only when it was handed to the conversation (never when the application routed it).
-   */
-  submittedMessages(p: ProjectId): Promise<readonly { id: string; attempt: number }[]>;
-  /** All user messages posted in a thread, oldest first; the service drops the ones already routed. */
-  pendingThreadReplies(): Promise<readonly ChatMessage[]>;
   /**
    * Keeps the route of an event whose delivery failed (`route` is serialized text), so a later wake
    * or start delivers it again; a second call for the event changes nothing.

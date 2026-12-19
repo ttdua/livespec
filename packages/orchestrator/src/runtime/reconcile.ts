@@ -11,6 +11,8 @@ import type { RoutingLog } from "@livespec/inputs";
 import { RUN_FAILED_REASON, runFailedKey, runFailedText } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
+import { markRoutedFromLog } from "../server/routed-marker.ts";
+import { SWEEP_PAGE, forEachPage } from "../server/sweep.ts";
 import { ProjectDoc } from "./project-doc.ts";
 import { unroutedOf } from "./run-entries.ts";
 import type { RunWatch } from "./run-watch.ts";
@@ -56,11 +58,18 @@ async function projectConversations(harness: Harness): Promise<readonly ProjectC
 export async function routeOrphans(deps: ReconcileDeps, c: ProjectConversation): Promise<number> {
   const live = await deps.harness.snapshot(LiveDoc, c.id, ctx);
   if (live?.run !== undefined) return 0;
-  const submitted = await deps.chat.submittedMessages(c.projectId);
-  const orphans = await unroutedOf(
-    deps,
-    c.projectId,
-    submitted.map((m) => m.id),
+  const orphans: string[] = [];
+  await forEachPage(
+    (after) =>
+      deps.chat.routingCandidates(c.projectId, { ...(after ? { after } : {}), limit: SWEEP_PAGE }),
+    async (candidates) => {
+      const ids = candidates.map((m) => m.id);
+      const unrouted = new Set(await unroutedOf(deps, c.projectId, ids));
+      // A candidate that is routed and not handed back only has a lagging marker.
+      const routedIds = ids.filter((id) => !unrouted.has(id));
+      await markRoutedFromLog(deps, c.projectId, routedIds);
+      orphans.push(...ids.filter((id) => unrouted.has(id)));
+    },
   );
   const first = orphans[0];
   if (first === undefined) return 0;

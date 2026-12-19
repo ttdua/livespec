@@ -5,6 +5,7 @@ import type { ChatMessage } from "../domain/message.ts";
 import { ANSWER_REDIRECT_REASON } from "../domain/texts.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
+import { markRecordRouted } from "./routed-marker.ts";
 import { submitToConversation } from "./submit.ts";
 import { attachRouting } from "./tools/route-attach.ts";
 import type { RouteOutcome } from "./tools/route-outcome.ts";
@@ -49,6 +50,7 @@ async function answer(
       decision: "reply",
     });
     if (!stored.ok) return stored;
+    await markRecordRouted(deps, stored.value);
     latest = stored.value;
   }
   const attempt = routingAttempt(latest);
@@ -112,5 +114,7 @@ export async function redirectMessage(
   const routed = await outcomeOf(deps, message, target, attempt);
   if (!routed.ok) return routed;
   if ("record" in routed.value) return ok(routed.value.record);
-  return deps.routing.redirect(projectId, messageId, routed.value.routing);
+  const redirected = await deps.routing.redirect(projectId, messageId, routed.value.routing);
+  if (redirected.ok) await markRecordRouted(deps, redirected.value);
+  return redirected;
 }
