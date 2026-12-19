@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { systemIdGenerator } from "@livespec/contracts/system";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { shapingFakesMigrations, type FakeDb } from "../fakes/index.ts";
 import type { ShapingSource } from "../domain/shaping.ts";
@@ -773,5 +774,16 @@ describe("tracing", () => {
       "shaping.id": s.id,
       "error.code": "actor-not-allowed",
     });
+  });
+});
+
+describe("queue order", () => {
+  test("Queued Shapings opened in the same instant activate in open order", async () => {
+    h = await setupShapings({ limit: 1, ids: systemIdGenerator });
+    const a = await open(h);
+    const b = await open(h, { title: "Second" });
+    await open(h, { title: "Third" });
+    must(await h.service.decline(a.id, "dup", "user"));
+    expect(must(await h.service.get(b.id)).state.stage).toBe("active");
   });
 });

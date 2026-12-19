@@ -11,6 +11,7 @@ import {
   type IdGenerator,
   type ProjectId,
 } from "@livespec/contracts";
+import { systemIdGenerator } from "@livespec/contracts/system";
 import type { OrchestratorModelGuard, WorkflowPackGuard } from "./guard.ts";
 import { poolModelGuard } from "../fakes/model-guard.ts";
 import { apiRepo, setupServices } from "./test-support.ts";
@@ -411,5 +412,17 @@ describe("orchestrator model guard", () => {
     must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
     const r = await s.projects.changeSettings(p.id, 1, { orchestratorModel: other });
     expect(!r.ok && r.error.code).toBe("settings-conflict");
+  });
+});
+
+describe("listing order", () => {
+  test("Projects created in the same instant", async () => {
+    for (let round = 0; round < 20; round++) {
+      const s = await setupServices({ ids: systemIdGenerator });
+      const api = must(await s.projects.add(apiRepo("api")));
+      const web = must(await s.projects.add(apiRepo("web")));
+      expect((await s.projects.list()).map((p) => p.id)).toEqual([api.id, web.id]);
+      await s.dispose();
+    }
   });
 });
