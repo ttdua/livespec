@@ -129,6 +129,49 @@ describe("timeoutOverrides", () => {
   });
 });
 
+describe("timeoutOverrides gaps", () => {
+  test("evaluates a sum of a const and a number", () => {
+    const source = `const IDLE_MS = 100_000;\ntest("x", () => {\n}, IDLE_MS + 120_000);`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 3, ms: 220000 }]);
+  });
+  test("takes the literal part of a sum with an unresolved identifier as a lower bound", () => {
+    const source = `const IDLE_MS = SECONDS * 1000 + 10_000;\nsetDefaultTimeout(IDLE_MS + 120_000);`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 2, ms: 120000 }]);
+  });
+  test("ignores a lone unresolved identifier", () => {
+    expect(timeoutOverrides("a.ts", `setDefaultTimeout(UNKNOWN);`)).toEqual([]);
+  });
+  test("evaluates a sum in the options form", () => {
+    const source = `const A = 4_000;\ntest("x", () => {}, { timeout: A + 4_000 });`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 2, ms: 8000 }]);
+  });
+  test("finds timeout after other options in the options object", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => {}, { retry: 2, timeout: 20_000 });`)).toEqual(
+      [{ line: 1, ms: 20000 }],
+    );
+  });
+  test("finds timeout as the first option when the object is the second argument", () => {
+    expect(timeoutOverrides("a.ts", `test("x", { timeout: 20_000 }, () => {});`)).toEqual([
+      { line: 1, ms: 20000 },
+    ]);
+  });
+  test("ignores a timeout property outside a test call", () => {
+    const source = `expect(res.rows).toEqual([{ timeout: 7000 }]);\nconst o = { a: 1, timeout: 9000 };`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([]);
+  });
+  test("finds an expression-bodied arrow", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => foo(), 20000);`)).toEqual([
+      { line: 1, ms: 20000 },
+    ]);
+  });
+  test("does not count a trailing number of a non-test call", () => {
+    expect(timeoutOverrides("a.ts", `retry(() => foo(), 20000);`)).toEqual([]);
+  });
+  test("counts one override once", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => {\n}, 20000);`)).toHaveLength(1);
+  });
+});
+
 describe("bareWaits", () => {
   test("flags a direct waitForTimeout", () => {
     expect(bareWaits("tests/e2e/a.e2e.ts", `await page.waitForTimeout(1500);`)).toEqual([1]);

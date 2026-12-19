@@ -87,15 +87,116 @@ function reasonLines(source: string, comments: readonly Comment[]): Set<number> 
   );
 }
 
-/** The token holding the timeout of a `}, N)`, `{ timeout: N }` or `setDefaultTimeout(N)` form that starts at `tokens[k]`. */
-function timeoutArgument(tokens: readonly Token[], k: number): Token | undefined {
+type Timeout = { readonly at: Token; readonly ms: number };
+
+/** `NUM` or `CONST` operand: its value, or `undefined` for anything else. */
+function operand(t: Token | undefined, consts: ReadonlyMap<string, number>): number | undefined {
+  if (t?.kind === "num") return Number(t.text.replace(/_/g, ""));
+  return t?.kind === "ident" ? consts.get(t.text) : undefined;
+}
+
+/** A term of a sum: a number, a known const, or an unknown identifier (lower bound 0). */
+function term(t: Token | undefined, consts: ReadonlyMap<string, number>): number | undefined {
+  const known = operand(t, consts);
+  return known ?? (t?.kind === "ident" ? 0 : undefined);
+}
+
+/**
+ * Reads `term (+ term)*` from `tokens[from]`; returns its sum, its first token and the index
+ * after it. A lone identifier that is not a known const gives `undefined`; in a sum an unknown
+ * identifier counts as 0, so the result is a lower bound (`IDLE_MS + 120_000` is at least 120000).
+ */
+function sumAt(
+  tokens: readonly Token[],
+  from: number,
+  consts: ReadonlyMap<string, number>,
+): (Timeout & { readonly next: number }) | undefined {
+  const first = tokens[from];
+  const head = term(first, consts);
+  if (first === undefined || head === undefined) return undefined;
+  let ms = head;
+  let next = from + 1;
+  while (tokens[next]?.text === "+") {
+    const more = term(tokens[next + 1], consts);
+    if (more === undefined) return undefined;
+    ms += more;
+    next += 2;
+  }
+  const isSum = next > from + 1;
+  return isSum || operand(first, consts) !== undefined ? { at: first, ms, next } : undefined;
+}
+
+const TEST_CALLEES = new Set([
+  "test",
+  "it",
+  "describe",
+  "beforeAll",
+  "beforeEach",
+  "afterAll",
+  "afterEach",
+]);
+
+/** Index of the nearest `open` token before `before` that no `close` token before `before` has closed; -1 if none. */
+function enclosingOpen(
+  tokens: readonly Token[],
+  before: number,
+  open: string,
+  close: string,
+): number {
+  let depth = 0;
+  for (let j = before - 1; j >= 0; j--) {
+    if (tokens[j]?.text === close) depth++;
+    else if (tokens[j]?.text === open && depth-- === 0) return j;
+  }
+  return -1;
+}
+
+/** Whether the `(` at `tokens[open]` starts a `test(...)`, `it.skip(...)` or similar call. */
+function opensTestCall(tokens: readonly Token[], open: number): boolean {
+  const owner = tokens[open - 2]?.text === "." ? tokens[open - 3] : tokens[open - 1];
+  return owner !== undefined && TEST_CALLEES.has(owner.text);
+}
+
+/**
+ * Whether the `timeout` property at `tokens[k]` sits in an object literal that is an argument
+ * of a test call (`test("x", fn, { timeout: N })`). A row such as `[{ timeout: 7000 }]` has no
+ * test call around it, so it does not count.
+ */
+function inTestOptions(tokens: readonly Token[], k: number): boolean {
+  if (!["{", ","].includes(tokens[k - 1]?.text ?? "")) return false;
+  const brace = enclosingOpen(tokens, k, "{", "}");
+  const call = enclosingOpen(tokens, brace, "(", ")");
+  return (
+    brace > 0 && ["(", ","].includes(tokens[brace - 1]?.text ?? "") && opensTestCall(tokens, call)
+  );
+}
+
+/** The timeout of a `}, N)`, `), N)` (test call), `{ timeout: N }` or `setDefaultTimeout(N)` form that starts at `tokens[k]`. */
+function timeoutAt(
+  tokens: readonly Token[],
+  k: number,
+  consts: ReadonlyMap<string, number>,
+): Timeout | undefined {
   const t = tokens[k];
-  const [a, b, c] = tokens.slice(k + 1, k + 4);
-  if (t?.text === "}" && a?.text === "," && c?.text === ")") return b;
-  if (t?.text === "setDefaultTimeout" && a?.text === "(" && c?.text === ")") return b;
-  const opensObject = tokens[k - 1]?.text === "{" && tokens[k - 2]?.text === ",";
-  if (t?.text === "timeout" && a?.text === ":" && opensObject) return b;
+  const after = (from: number, ends: readonly string[]) => {
+    const sum = sumAt(tokens, from, consts);
+    return sum !== undefined && ends.includes(tokens[sum.next]?.text ?? "") ? sum : undefined;
+  };
+  if (
+    tokens[k + 1]?.text === "," &&
+    (t?.text === "}" || (t?.text === ")" && endsTestArgument(tokens, k)))
+  )
+    return after(k + 2, [")"]);
+  if (t?.text === "setDefaultTimeout" && tokens[k + 1]?.text === "(") return after(k + 2, [")"]);
+  if (t?.text === "timeout" && tokens[k + 1]?.text === ":" && inTestOptions(tokens, k))
+    return after(k + 2, [",", "}"]);
   return undefined;
+}
+
+/** `tokens[k]` is the `)` ending a call that is itself an argument of a test call (`test("x", () => f(), N)`). */
+function endsTestArgument(tokens: readonly Token[], k: number): boolean {
+  const inner = enclosingOpen(tokens, k, "(", ")");
+  return inner > 0 && opensTestCall(tokens, enclosingOpen(tokens, inner, "(", ")"));
 }
 
 /** R4: a numeric timeout over 5000 ms (`}, N)`, `{ timeout: N }`, `setDefaultTimeout(N)`) without a `// timeout:` reason. */
@@ -103,17 +204,12 @@ export function timeoutOverrides(_file: string, source: string): { line: number;
   const { tokens, comments } = scanSource(source);
   const consts = moduleConsts(source, tokens);
   const reasons = reasonLines(source, comments);
-  const valueOf = (t: Token | undefined): number | undefined => {
-    if (t?.kind === "num") return Number(t.text.replace(/_/g, ""));
-    return t?.kind === "ident" ? consts.get(t.text) : undefined;
-  };
   const found: { line: number; ms: number }[] = [];
   tokens.forEach((_, k) => {
-    const value = timeoutArgument(tokens, k);
-    const ms = valueOf(value);
-    if (value === undefined || ms === undefined || ms <= TIMEOUT_FLOOR_MS) return;
-    const line = lineAt(source, value.start);
-    if (!reasons.has(line) && !reasons.has(line - 1)) found.push({ line, ms });
+    const timeout = timeoutAt(tokens, k, consts);
+    if (timeout === undefined || timeout.ms <= TIMEOUT_FLOOR_MS) return;
+    const line = lineAt(source, timeout.at.start);
+    if (!reasons.has(line) && !reasons.has(line - 1)) found.push({ line, ms: timeout.ms });
   });
   return found;
 }

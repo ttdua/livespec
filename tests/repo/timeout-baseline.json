@@ -85,6 +85,12 @@
       "count": 1
     },
     {
+      "file": "tests/web/live/idle-stream.test.ts",
+      "line": "setDefaultTimeout(IDLE_MS + 120_000);",
+      "ms": 120000,
+      "count": 1
+    },
+    {
       "file": "tests/web/session-pool-acceptance.test.ts",
       "line": "}, 20_000);",
       "ms": 20000,
