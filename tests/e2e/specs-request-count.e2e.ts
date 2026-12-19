@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { addCapabilities, getSpecsFailure, seedSpecs, whenHydrated } from "./support/fixture.ts";
+import { quietFor } from "./support/quiet.ts";
 
 const QUIET_MS = 1000;
 const QUIET_SAMPLES = 3;
@@ -118,7 +119,7 @@ test("typing in the glossary search makes no request", async ({ page }) => {
   await search.fill("ca");
   await expect(page.getByRole("button", { name: /Cap\b/ })).toBeVisible();
   await search.fill("zzz");
-  await page.waitForTimeout(500);
+  await quietFor(page, 500, "typing in the glossary search fires no request");
   expect(urls).toEqual([]);
 });
 

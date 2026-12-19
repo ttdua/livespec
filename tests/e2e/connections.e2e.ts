@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { fixtureCounters, resetFixture, seedAccounts, seedConnection } from "./support/fixture.ts";
+import { quietFor } from "./support/quiet.ts";
 
 const BOB = "github:github.com:bob";
 const FULL = ["repo", "read:org"];
@@ -120,7 +121,7 @@ test("Check again sets the list", async ({ page }) => {
   await expect(row(page, BOB).getByText("read:org", { exact: true })).toBeVisible();
   await seedConnection(page, { ref: BOB, scopes: FULL });
   // Let the page settle so only the check's requests are counted below.
-  await page.waitForTimeout(QUIET_MS);
+  await quietFor(page, QUIET_MS, "the page settles so only the check's requests are counted");
 
   const urls: string[] = [];
   page.on("request", (r) => {
@@ -128,7 +129,7 @@ test("Check again sets the list", async ({ page }) => {
   });
   await row(page, BOB).getByRole("button", { name: "Check again" }).click();
   await expect(row(page, BOB).getByText("All required scopes granted")).toBeVisible();
-  await page.waitForTimeout(NO_CHECK_MS);
+  await quietFor(page, NO_CHECK_MS, "no getConnections or extra checkConnection after a check");
 
   expect(urls.filter((u) => u.includes("checkConnection"))).toHaveLength(1);
   expect(urls.filter((u) => u.includes("getConnections"))).toEqual([]);
