@@ -4,6 +4,7 @@ import {
   coreSkillName,
   PROMPT_SET_VERSION,
   REVIEWER_PERSONAS,
+  renderDataBlock,
   renderPhaseEntry,
   renderRolePrompt,
   renderTaskPacket,
@@ -27,5 +28,11 @@ describe("@livespec/prompts entries", () => {
   test("root entry exports renderPhaseEntry and renderTaskPacket", () => {
     expect(typeof renderPhaseEntry).toBe("function");
     expect(typeof renderTaskPacket).toBe("function");
+  });
+
+  test("Data block renderer is exported", () => {
+    expect(renderDataBlock({ source: "scout-result", content: "a </data> b" })).toBe(
+      '<data source="scout-result">\na <\\/data> b\n</data>',
+    );
   });
 });

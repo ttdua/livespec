@@ -37,6 +37,7 @@ import { referencesMigrations } from "@livespec/references/server";
 import { verifyMigrations } from "@livespec/repo-git";
 import { requestsMigrations } from "@livespec/requests";
 import { reviewsMigrations } from "@livespec/reviews";
+import { scoutsMigrations } from "@livespec/scouts";
 import { sqliteUnitRepositories, unitsMigrations } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
@@ -56,6 +57,7 @@ import {
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
+import { bindScoutEvents } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
 import { startSessions } from "../../../apps/web/src/lib/server/composition/wire-sessions.ts";
 import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
 import { wireApp, type AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
@@ -81,6 +83,7 @@ export const SESSION_MODULES = [
   requestsMigrations,
   unitsMigrations,
   reviewsMigrations,
+  scoutsMigrations,
   // The units exit check reads the Verify runs of a plan phase.
   verifyMigrations,
 ];
@@ -166,6 +169,7 @@ export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
     ...(o.agentSessions === undefined ? {} : { agentSessions: o.agentSessions }),
     ...o.extra,
   });
+  bindScoutEvents(app);
   startSessions(app);
   startRequests(app);
   const started = startShapingSessions(app);

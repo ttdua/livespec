@@ -119,6 +119,7 @@ import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
+import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { attachProjectors, type Scheduler } from "@livespec/store";
 import {
@@ -205,6 +206,7 @@ import { bindSettings, decorated, type SettingsDecorators } from "./wire-setting
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
+import { bindScouts } from "./wire-scouts.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
@@ -344,6 +346,7 @@ export function wireApp(a: AppAdapters): Scope {
         requestItemSource,
         unitItemSource,
         findingItemSource,
+        scoutSurveyItemSource,
         changeItemSource,
         ...(a.referenceSources ?? []),
       ],
@@ -849,7 +852,9 @@ export function wireApp(a: AppAdapters): Scope {
           bindNotifications(
             bindShapings(
               bindRequests(
-                bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                bindScouts(
+                  bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                ),
                 a,
               ),
               a,

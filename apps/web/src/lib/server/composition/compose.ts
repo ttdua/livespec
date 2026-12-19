@@ -66,6 +66,7 @@ import { shapingsMigrations, type ShapingSignals } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
+import { scoutsMigrations } from "@livespec/scouts";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -101,6 +102,7 @@ import { startSessions } from "./wire-sessions.ts";
 import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
 import { startReviews } from "./wire-reviews.ts";
+import { bindScoutEvents, startScouts } from "./wire-scouts.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 import { startChat } from "./wire-chat.ts";
 
@@ -234,6 +236,7 @@ export async function composeApp(
       requestsMigrations,
       unitsMigrations,
       reviewsMigrations,
+      scoutsMigrations,
       orchestratorMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -351,7 +354,9 @@ export async function composeApp(
       scope.resolve(RetentionSweepToken).start();
       // Answers missed while stopped are recorded first, so their follow-up effects run at start.
       await startReviews(scope);
+      bindScoutEvents(scope);
       await startEffects(scope);
+      await startScouts(scope);
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startChat(scope);

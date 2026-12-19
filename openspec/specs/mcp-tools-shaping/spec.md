@@ -117,11 +117,11 @@ A reference text that does not parse SHALL answer `failed` with `invalid-referen
 - **THEN** the result is `failed` with code `unresolved-evidence` and a message naming that reference
 
 ### Requirement: Scout dispatch tool
-`dispatch_subagent` SHALL take `task` (1 to 4000 characters) and no role argument. It SHALL open a `scout` session for the bound Shaping in the calling session's working directory and pack, then enqueue the task as one `instruction` Input to the scout, and answer `ok` with the scout's session id. The Shaping agent MUST NOT be able to start any other role. A scout-session port failure SHALL answer `failed` with its code.
+`dispatch_subagent` SHALL take `task` (1 to 4000 characters) and no role argument. It SHALL open a `scout` session for the bound Shaping in the calling session's working directory and pack, then open the scout's survey (as the `scout-results` capability defines) with the calling session as the dispatching session and the task, then enqueue the task as one `instruction` Input to the scout, and answer `ok` with the scout's session id. When the survey cannot be opened, the scout session SHALL be closed, no task SHALL be enqueued, and the result SHALL be `failed` with the survey's code. The Shaping agent MUST NOT be able to start any other role. A scout-session port failure SHALL answer `failed` with its code.
 
 #### Scenario: Scout started with its task
 - **WHEN** `dispatch_subagent` is called with task `list every caller of rateLimit`
-- **THEN** the result is `ok` with a session id, and the scout fake opened one `scout` session for the Shaping in the caller's directory and enqueued that task as an instruction to it
+- **THEN** the result is `ok` with a session id, and the scout fake opened one `scout` session for the Shaping in the caller's directory, opened its survey with the caller as the dispatching session, and enqueued that task as an instruction to it
 
 #### Scenario: Caller session missing
 - **WHEN** the scout fake answers `session-not-found` for the calling session
@@ -130,6 +130,10 @@ A reference text that does not parse SHALL answer `failed` with `invalid-referen
 #### Scenario: No role can be chosen
 - **WHEN** `dispatch_subagent` is called with `{ task: "x", kind: "implementer" }`
 - **THEN** the result is `invalid` and no session is opened
+
+#### Scenario: Survey not opened
+- **WHEN** the scout fake opens the session and then fails to open its survey with `store-failed`
+- **THEN** the result is `failed` with code `store-failed`, the scout session is closed and no task is enqueued
 
 ### Requirement: Acknowledgement tool
 `acknowledge_message` SHALL take `line` (one line, 1 to 200 characters) and acknowledge the calling session's oldest delivered or read instruction with that line through the Input queue, answering `ok` with the acknowledged input id. When the session has no such instruction it SHALL answer `failed` with `nothing-to-acknowledge`.

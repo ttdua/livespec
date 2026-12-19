@@ -1,6 +1,7 @@
 import {
   createSessionTokens,
   createSharedReadTools,
+  createScoutTools,
   createShapingAgentTools,
   createToolCalls,
   createToolRegistry,
@@ -9,6 +10,7 @@ import {
 import { createMcpHandler, createSqliteAuditLog } from "@livespec/mcp/server";
 import { createOrchestratorTools } from "@livespec/orchestrator/server";
 import { singleton, type Registry } from "@livespec/di";
+import { scoutAgentPortsOf } from "./scouts-adapters.ts";
 import { shapingAgentPortsOf } from "./shaping-agent-adapters.ts";
 import {
   ClockToken,
@@ -53,6 +55,9 @@ export function bindMcp(registry: Registry, a: Pick<AppAdapters, "statusReader">
           tools.register(tool);
         }
         for (const tool of createShapingAgentTools(shapingAgentPortsOf(r))) {
+          tools.register(tool);
+        }
+        for (const tool of createScoutTools(scoutAgentPortsOf(r))) {
           tools.register(tool);
         }
         return tools;

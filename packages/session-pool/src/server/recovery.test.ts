@@ -136,6 +136,52 @@ describe("recovery", () => {
     expect(views.length).toBeGreaterThanOrEqual(1);
   });
 
+  test("Successor stored before the starting session fails", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest({ taskId: "t-1" }));
+    await bed.repo.setState(id, "starting");
+    await bed.queue.enqueue({
+      projectId: PROJECT,
+      sessionId: id,
+      class: "instruction",
+      text: "the scout task",
+      idempotencyKey: "task-1",
+    });
+    const next = await restart(bed, true);
+    const seen: string[][] = [];
+    next.bus.subscribe("session.ended", async () => {
+      const all = await next.repo.listBySubject({ kind: "change", id: CHANGE });
+      seen.push(all.filter((s) => s.taskId === "t-1").map((s) => s.state));
+    });
+    await next.pool.recover(ORIGIN);
+    await until(() => seen.length > 0);
+    expect(seen[0]?.toSorted()).toEqual(["failed", "pending"]);
+    const all = await next.repo.listBySubject({ kind: "change", id: CHANGE });
+    const successor = all.find((s) => s.id !== id);
+    const held = await next.queue.list(
+      { sessionId: successor?.id ?? id },
+      { states: ["queued", "delivered", "read"] },
+    );
+    expect(held.map((i) => i.text)).toContain("the scout task");
+  });
+
+  test("Starting session fails without a successor", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest({ taskId: "t-1" }));
+    await bed.repo.setState(id, "starting");
+    const next = await restart(bed, true);
+    next.repo.insert = async () => {
+      throw new Error("store down");
+    };
+    await next.pool.recover(ORIGIN);
+    await until(async () => (await stateOf(next, id)) === "failed");
+    expect(
+      next.bus.published.some((e) => e.type === "session.ended" && e.payload.reason === "failed"),
+    ).toBe(true);
+  });
+
   test("Successor of a failed session keeps the brief", async () => {
     const bed = await createBed({ tier: "deep" });
     beds.push(bed);

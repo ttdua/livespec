@@ -10,6 +10,7 @@ import {
 import { createEffectDispatcher } from "@livespec/store";
 import { openRequestShapingSignals } from "./shaping-agent-adapters.ts";
 import { reviewsEffectHandlers } from "./wire-reviews.ts";
+import { scoutsHandlers } from "./wire-scouts.ts";
 import {
   changeCreatorOf,
   packPinsOf,
@@ -62,6 +63,7 @@ export function bindShapings(
             handlers: {
               ...shapingEffectHandlers(shapingForgeOf(r.resolve(ProjectForgeToken))),
               ...reviewsEffectHandlers(r),
+              ...scoutsHandlers(r),
             },
             clock: r.resolve(ClockToken),
             onFailed: (effect) =>
@@ -81,6 +83,7 @@ export function bindShapings(
           const stops = [
             bus.subscribe("shaping.approved", () => void dispatcher.wake()),
             bus.subscribe("reviews.changed", () => void dispatcher.wake()),
+            bus.subscribe("scouts.changed", () => void dispatcher.wake()),
           ];
           unsubscribers.set(dispatcher, () => {
             for (const stop of stops) stop();
