@@ -29,6 +29,15 @@ export class InMemoryPackRepository implements PackRepository {
     return v === undefined ? undefined : copy(v);
   }
 
+  async flows(ids: readonly string[]) {
+    return ids.flatMap((id) => {
+      const v = this.stored.get(id);
+      return v === undefined
+        ? []
+        : [{ id: v.id, number: v.number, phaseIds: v.manifest.phases.map((p) => p.id) }];
+    });
+  }
+
   async insertPack(pack: PackRecord) {
     if (this.packs.has(pack.id)) throw new Error(`pack ${pack.id} already exists`);
     this.packs.set(pack.id, copy(pack));

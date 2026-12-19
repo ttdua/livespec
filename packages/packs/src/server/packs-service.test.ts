@@ -3,7 +3,9 @@ import { idOf, isRecord, ok } from "@livespec/contracts";
 import { file, skillMd } from "@livespec/skills/testing";
 import type { SourceSpec } from "@livespec/skills";
 import { bundledAgentSkills } from "../bundled/agent-skills.ts";
-import type { PackSource } from "./ports.ts";
+import { packOf, versionOf } from "../testing/repository-contract.ts";
+import { createPacksService } from "./packs-service.ts";
+import type { PackRepository, PackSource } from "./ports.ts";
 import { setupPacks } from "./test-support.ts";
 
 const gitSpec: SourceSpec = { kind: "git", url: "https://example.test/p.git", ref: "main" };
@@ -350,5 +352,77 @@ describe("serialisation", () => {
     t.fetcher.set(gitSpec, ok(snapshot(["a"], ["a", "b", "c"], "r2")));
     await Promise.all([t.service.update("p"), t.service.update("p")]);
     expect(await t.repo.versions("p")).toHaveLength(2);
+  });
+});
+
+describe("Pinned flows read", () => {
+  async function withVersions() {
+    const t = setupPacks();
+    await t.repo.insertPack(packOf("p1"));
+    await t.repo.insertVersion(versionOf("v1", "p1", 1, "h1", ["define", "build"]));
+    await t.repo.insertVersion(versionOf("v2", "p1", 2, "h2", ["define", "build", "review"]));
+    await t.repo.insertVersion(versionOf("v3", "p1", 3, "h3", ["define"]));
+    return t;
+  }
+
+  test("Pinned flows read / Flows of the given versions", async () => {
+    const t = await withVersions();
+    const flows = await t.service.flows(["v2", "v1", "v2"]);
+    expect(flows).toHaveLength(2);
+    expect(flows.find((f) => f.id === "v1")).toEqual({
+      id: "v1",
+      number: 1,
+      phaseIds: ["define", "build"],
+    });
+    expect(flows.find((f) => f.id === "v2")).toEqual({
+      id: "v2",
+      number: 2,
+      phaseIds: ["define", "build", "review"],
+    });
+  });
+
+  test("Pinned flows read / Unknown version is absent", async () => {
+    const t = await withVersions();
+    expect((await t.service.flows(["v1", "nope"])).map((f) => f.id)).toEqual(["v1"]);
+  });
+
+  test("Pinned flows read / One query for any number of versions", async () => {
+    const t = await withVersions();
+    const calls = { flows: 0, other: 0 };
+    const repo: PackRepository = {
+      findPack: (id) => t.repo.findPack(id),
+      list: async () => {
+        calls.other += 1;
+        return t.repo.list();
+      },
+      versions: async (id) => {
+        calls.other += 1;
+        return t.repo.versions(id);
+      },
+      version: async (id) => {
+        calls.other += 1;
+        return t.repo.version(id);
+      },
+      flows: async (ids) => {
+        calls.flows += 1;
+        return t.repo.flows(ids);
+      },
+      insertPack: (p) => t.repo.insertPack(p),
+      insertVersion: (v) => t.repo.insertVersion(v),
+    };
+    const service = createPacksService({ ...t.deps, repo });
+    await service.flows(["v1"]);
+    expect(calls).toEqual({ flows: 1, other: 0 });
+    await service.flows(Array.from({ length: 20 }, (_, i) => `v${i}`));
+    expect(calls).toEqual({ flows: 2, other: 0 });
+    expect(await service.flows([])).toEqual([]);
+  });
+
+  test("Traced pack commands / Pinned flows read is traced", async () => {
+    const t = await withVersions();
+    await t.service.flows(["v1", "v2"]);
+    await t.service.flows(["v1", "v1"]);
+    const spans = t.tracer.spans.filter((s) => s.name === "packs.flows");
+    expect(spans.map((s) => s.attributes["pack.versions"])).toEqual([2, 1]);
   });
 });

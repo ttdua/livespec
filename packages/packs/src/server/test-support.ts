@@ -64,5 +64,5 @@ export function setupPacks(workflowPacks: Record<string, string> = {}) {
     logger,
     tracer,
   };
-  return { service: createPacksService(deps), repo, fetcher, holders, clock, logger, tracer };
+  return { service: createPacksService(deps), deps, repo, fetcher, holders, clock, logger, tracer };
 }
