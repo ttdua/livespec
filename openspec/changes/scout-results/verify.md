@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `scout-results`
-**Verified at**: `2026-12-19 10:55`
-**Iteration**: `1`
-**Verifier**: parent session (checks 1, 2, 6, full test run, gate) plus `superspec.verifier` run `5ebf2a8c-4841-474` (independent evidence for checks 3, 4 and 5); the parent re-checked the entries the verifier left unread.
+**Verified at**: `2026-12-19 11:58`
+**Iteration**: `2`
+**Verifier**: parent session, inline (all six checks re-run). Iteration 2 changed only tests, one re-export line in `packages/scouts/src/store/index.ts`, and the `plan.md` scenario rows (`git diff --stat 07d7b25e HEAD`: 7 files). Check 3 and the design part of check 5 carry the iteration 1 evidence from `superspec.verifier` run `5ebf2a8c-4841-474`. The parent re-checked the only production line that changed (`store/index.ts` now `export { sqliteSurveyRepository } from "./survey-repository.ts"`).
 
 ---
 
@@ -78,26 +78,26 @@ exit 0
 - [x] The project test command was run fresh in this step
 
 **Test command**: `bun run test` (cwd: worktree, this run)
-**Result**: exit 0. 7616 pass, 4 skip, 0 fail. Ran 7620 tests across 821 files in 563.17s.
+**Result**: exit 0. 7618 pass, 4 skip, 0 fail. Ran 7622 tests across 821 files in 570.86s.
 
 The rest of the gate also ran fresh: `bun run typecheck` exit 0, `bun run lint` exit 0, `bun run format:check` exit 0, `bun run build` exit 0.
 
-The verifier also ran these focused tests fresh:
-- `bun test packages/scouts packages/mcp packages/session-pool/src/server/recovery.test.ts packages/contracts/src/events tests/repo/scouts-entries.test.ts tests/repo/scouts-guard.test.ts tests/repo/scout-caps-parity.test.ts tests/repo/prompts-entries.test.ts tests/repo/mcp-entries.test.ts tests/repo/mcp-guard.test.ts`: exit 0, 413 pass, 0 fail.
-- `bun test tests/web/composition/wire.test.ts tests/web/composition/scouts-adapters.test.ts tests/web/composition/compose.test.ts`: exit 0, 119 pass, 0 fail.
+A scripted grep over all 130 delta scenarios found 102 with a test of exactly the same name. The other 28 are still covered:
+- 5 are `scout-results` scenarios whose test name extends the scenario name: "Submit closes the survey and enqueues both effects", "Second submit is refused and keeps the first result", "Blank summary is invalid-result and the survey stays open", "Submitted survey is not abandoned and enqueues no second delivery" (all in `scouts-service.test.ts`), and "Closed subject gets no Input and logs the survey id" (`effect-handlers.test.ts`).
+- 23 belong to pre-existing scenarios of the MODIFIED requirements (composition-root, domain-contracts, role-prompts), covered by their existing tests. Examples: "Container from AppConfig resolves…" (`compose.test.ts:392`), "lists the 49 types…" (`catalog.test.ts:170`), "two main renders … byte-identical" (`render-role-prompt.test.ts:61`).
 
-Every scenario maps to an existing test. The verifier confirmed each by grep, following the `Scenario → test` map in `plan.md`.
+New in iteration 2: "Scout resumed after submit is closed" (`tests/web/composition/wire.test.ts`) goes through a real pool resume, and S2 is resolved.
 
 | Scenario | Test |
 |---|---|
-| Migrations create the tables, Findings survive a restart, Surveys of a Shaping | `packages/scouts/src/store/repositories.test.ts` |
+| Migrations create the tables, Findings survive a restart, Surveys of a Shaping (exact names since iteration 2) | `packages/scouts/src/store/repositories.test.ts` |
 | Domain stays pure | `tests/repo/scouts-guard.test.ts` |
 | Survey opened…, Opening is idempotent…, Terminal states stay, Mixed batch, Findings after submission…, Submit closes…, Second submit…, Blank summary, Scout ended without a successor, Successor keeps…, Unknown task…, Submitted survey is not abandoned | `packages/scouts/src/server/scouts-service.test.ts` |
 | Finding issues are named | `packages/scouts/src/domain/validate.test.ts` |
 | Shaping session receives…, Delivery runs twice, Replaced parent…, Failed parent keeps…, Abandoned survey…, Closed subject…, Scout text stays data, Scout closed after submit | `packages/scouts/src/server/effect-handlers.test.ts` |
 | Parent reads the survey by reference | `packages/scouts/src/server/item-source.test.ts` |
 | Only scouts see the tools … No outcome can be given (12 tool scenarios) | `packages/mcp/src/tools/scout.test.ts` |
-| Scout lists its tools…, Shaping scout loop…, Delivered once after a restart (also covers "Scout resumed after submit is closed"), Scout fails and is reported, Missed end is repaired at start, Survey not opened, Failed parent keeps the result… | `tests/web/composition/wire.test.ts` |
+| Scout lists its tools…, Shaping scout loop…, Delivered once after a restart, Scout resumed after submit is closed (real pool resume), Scout fails and is reported, Missed end is repaired at start, Survey not opened, Failed parent keeps the result… | `tests/web/composition/wire.test.ts` |
 | Scout started with its task, Caller session missing, No role can be chosen, Survey not opened | `packages/mcp/src/tools/shaping-agent.test.ts` |
 | Successor stored before…, Starting session fails without a successor, Pending session keeps its pack…, Restart delivers unread Inputs once, Failed resume keeps Inputs | `packages/session-pool/src/server/recovery.test.ts` and existing resume tests |
 | Catalog is closed and complete, Scouts changed event, other catalog scenarios | `packages/contracts/src/events/catalog.test.ts` |
@@ -132,6 +132,7 @@ Every scenario maps to an existing test. The verifier confirmed each by grep, fo
 
 - **W1, reconcile read window.** `scouts-service.ts:135-138` reads `sessions.ofTask` outside the unit and decides `abandon` inside it, as design D5 states. If a successor is stored between the read and the decide, an open survey could be abandoned. The pool fix (successor stored before `session.ended`) closes the known path. Recommendation: if a new successor path appears in the pool, re-read the task sessions inside the decide step, or reconcile again on `session.created`.
 - **W2, empty `ofTask` abandons.** An empty session list abandons the survey. This is safe today because `scoutsOf.start` opens the survey only after `pool.open`. Recommendation: keep that order (pinned by "Survey not opened" and "Shaping scout loop through the app"), and add a guard if a second dispatch path (#40) opens surveys.
+- W1, W2 and the main-agent parent case are handed to #40, which adds the second dispatch path: https://github.com/ttdua/livespec/issues/40#issuecomment-7860321456
 
 ---
 
@@ -139,16 +140,16 @@ Every scenario maps to an existing test. The verifier confirmed each by grep, fo
 
 - [x] Working tree is clean (`git status --porcelain` printed 0 lines before this receipt)
 
-**Commit range**: `a6d919a1..a9587102` (20 commits). This receipt is committed on top.
+**Commit range**: `a6d919a1..f56fa1d0` (the iteration 2 apply receipt). This receipt is committed on top.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2 (design-acknowledged reconcile windows, safe on today's single dispatch path) and these suggestions:
-  - **S1.** Five scenarios use test names that differ from the spec. They are mapped in plan.md.
-  - **S2.** "Scout resumed after submit is closed" is exercised through a new container and the effects run, not a pool resume. The close handler closes every non-closed session of the task, so a resumed one is covered by the same code.
+- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2 (design-acknowledged reconcile windows, safe on today's single dispatch path, handed to #40). Iteration 2 resolved S1 and S2 of iteration 1.
+  - **S3.** Five `scout-results` test names extend their scenario name instead of matching it exactly (listed in section 4). Rename them if exact-name traceability is wanted.
+  - **S4.** Under heavy host load (load average ~60), `createAcpProbe > agent that never answers` (`packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts:123`, 200 ms timeout) failed in two earlier full runs. It passed in this run and alone. The test is outside this change, and no issue tracks it yet. Open one if it recurs.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 No CRITICAL issues. Every check ran, none is recorded as not verified, and the fresh tests are green.
