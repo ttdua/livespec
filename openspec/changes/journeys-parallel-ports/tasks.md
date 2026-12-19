@@ -19,6 +19,6 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Add a repository test in `tests/repo/agents-md.test.ts` that `AGENTS.md` names `LIVESPEC_E2E_PORT` and says journeys pick a free port
-- [ ] 3.2 Document both in `AGENTS.md`
-- [ ] 3.3 Run `bun run check`, then run `test:e2e` plus `test:journeys:replay` in this worktree at the same time as `LIVESPEC_E2E_PORT=4500 bun run test:e2e` plus `test:journeys:replay` in a second worktree, and record the result
+- [x] 3.1 Add a repository test in `tests/repo/agents-md.test.ts` that `AGENTS.md` names `LIVESPEC_E2E_PORT` and says journeys pick a free port
+- [x] 3.2 Document both in `AGENTS.md`
+- [x] 3.3 Run `bun run check`, then run `test:e2e` plus `test:journeys:replay` in this worktree at the same time as `LIVESPEC_E2E_PORT=4500 bun run test:e2e` plus `test:journeys:replay` in a second worktree, and record the result
