@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { ROOT, readJson, packageJson } from "./helpers";
+import { journeyApp } from "../../e2e/app.ts";
 import { checkJourneys, collectScenarios, loadScenarios, parseScenarios } from "./journeys-check";
 
 const PINNED = {
@@ -118,4 +120,38 @@ test("checker accepts a seed helper calling seedWaitingRequest", async () => {
 
 test("Chat is seeded through the fixture: the checker accepts a seed helper calling seedChat", async () => {
   expect(await checkJourneys(resolve(FIXTURES, "good-seed-chat"), scenarios)).toEqual([]);
+});
+
+test("journeys ask for a free port and never reuse a running server", () => {
+  expect(new URL(journeyApp.url).port).toBe("0");
+  expect(journeyApp.command.args).toEqual([
+    "run",
+    "--cwd",
+    "apps/web",
+    "dev",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "{port}",
+    "--strictPort",
+  ]);
+  expect("reuseExisting" in journeyApp.command).toBe(false);
+});
+
+// Mirrors e2e Army's `appIdentity` (JCS digest of identity and environment); a pinned e2e bump
+// that changes the recipe fails here, before CI replays go stale.
+test("the pinned identity keys every committed cache entry", async () => {
+  expect(journeyApp.environment).toBe("test");
+  const digest = createHash("sha256")
+    .update(JSON.stringify({ environment: journeyApp.environment, identity: journeyApp.identity }))
+    .digest("hex");
+  const files = [...new Bun.Glob("*.json").scanSync({ cwd: resolve(ROOT, ".e2e/cache") })];
+  expect(files.length).toBeGreaterThan(0);
+  for (const file of files) {
+    const entry = await Bun.file(resolve(ROOT, ".e2e/cache", file)).json();
+    expect({ file, appIdentity: entry.payload.keyedBy.appIdentity }).toEqual({
+      file,
+      appIdentity: digest,
+    });
+  }
 });

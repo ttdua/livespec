@@ -47,7 +47,7 @@ test("Waiting requests do not add calls", async ({ browser, page }) => {
         whyNow: `Why ${i}`,
       });
     }
-    const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+    const context = await browser.newContext();
     try {
       await stubNotification(context, "granted");
       const probe = await context.newPage();

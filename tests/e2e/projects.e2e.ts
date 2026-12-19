@@ -78,7 +78,7 @@ async function listRender(browser: Browser, setup: Page, count: number) {
   await resetFixture(setup);
   await seedProjects(setup, count);
   const before = await fixtureCounters(setup);
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:4399" });
+  const context = await browser.newContext();
   try {
     const page = await context.newPage();
     const urls: string[] = [];

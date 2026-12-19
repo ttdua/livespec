@@ -13,10 +13,10 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
   5. `bun run build`: web app build
 - `bun run format`: write formatting with `oxfmt`
 - `bun run --filter @livespec/web dev`: start the web app dev server
-- `bun run test:journeys`: run the user journeys (e2e Army) and record missing cache entries (record locally with `bun run test:journeys --workers 1`: journeys share the dev fixture store); export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
+- `bun run test:journeys`: run the user journeys (e2e Army) and record missing cache entries (record locally with `bun run test:journeys --workers 1`: journeys share the dev fixture store); journeys start their own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so parallel worktrees need no setup; export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
 - `bun run test:journeys:replay`: replay the committed cache strictly (`CI=1`); needs no model
 - `bun run test:smoke`: real-agent ACP smoke tests (`packages/session-pool/README.md`); set `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` for `PI`, `PIG`, `OPENCODE` or `CLAUDE`, unset ones are skipped
-- `bun run test:e2e`: Playwright technical checks. This and both `test:journeys*` scripts need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners)
+- `bun run test:e2e`: Playwright technical checks. This and both `test:journeys*` scripts need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners); it serves on `127.0.0.1:4399`, and `LIVESPEC_E2E_PORT=<port>` runs it beside another worktree
 
 ## Layout
 
