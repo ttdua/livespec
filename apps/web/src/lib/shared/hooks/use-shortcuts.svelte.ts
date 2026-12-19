@@ -28,8 +28,11 @@ class ShortcutsHook implements Shortcuts {
     });
     $effect(() => {
       const mark = this.#scopeMark;
-      if (mark === undefined) delete document.documentElement.dataset.shortcutsScope;
-      else document.documentElement.dataset.shortcutsScope = mark;
+      if (mark !== undefined) document.documentElement.dataset.shortcutsScope = mark;
+      // Runs before each re-run and on destroy, so the mark never outlives its scope.
+      return () => {
+        delete document.documentElement.dataset.shortcutsScope;
+      };
     });
   }
 
@@ -48,7 +51,8 @@ class ShortcutsHook implements Shortcuts {
   };
 
   #refreshScopeMark(): void {
-    // Called from callers' effects (`bind`): reading `#topScope` there must not subscribe them.
+    // Called from `bind` and `setTopScope`, both of which run inside callers' effects:
+    // untrack keeps the `#topScope` read here from subscribing those effects to it.
     this.#scopeMark = untrack(() => this.#table.activeScopeMark(this.#topScope));
   }
 }

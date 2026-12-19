@@ -174,6 +174,7 @@ test("superseded stack streams are released", async ({ page }) => {
   await expect(page).toHaveURL(/d=fixture%3Ass1$/);
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/d=/);
+  await expect(page.locator("html[data-shortcuts-scope]")).toHaveCount(0);
   await expect.poll(() => liveSubscribers(page)).toBe(0);
   await page.waitForTimeout(2000);
   expect(await liveSubscribers(page)).toBe(0);
