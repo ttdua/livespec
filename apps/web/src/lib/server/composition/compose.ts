@@ -40,7 +40,7 @@ import {
   type GithubForgeFactory,
   type KnownTokens,
 } from "@livespec/forge";
-import type { GitPort } from "@livespec/contracts";
+import type { Clock, GitPort } from "@livespec/contracts";
 import type { ModelRegistry } from "@livespec/model-pools";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
@@ -173,6 +173,8 @@ export async function composeApp(
     forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
     /** Absent → `GitCli`. */
     git?: GitPort;
+    /** Absent → `systemClock`. */
+    clock?: Clock;
     /** Absent → the Bun `git --version` probe. */
     environment?: EnvironmentProbe;
     /** Absent → pi's model catalog. */
@@ -254,7 +256,7 @@ export async function composeApp(
           });
     const scope = wireApp({
       store,
-      clock: systemClock,
+      clock: deps.clock ?? systemClock,
       ids: systemIdGenerator,
       bus: createEventBus(),
       logger,

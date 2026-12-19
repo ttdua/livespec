@@ -11,19 +11,12 @@ import {
 import { InMemoryGit } from "@livespec/contracts/fakes";
 import { GIT_ERROR_CODES } from "../schemas/codes.ts";
 
-export type CloneBehaviour =
-  | "succeed"
-  | "existing"
-  | `fail:${GitErrorCode}`
-  | `pause-at:${number}`
-  | `hold-at:${number}:${number}`;
+export type CloneBehaviour = "succeed" | "existing" | `fail:${GitErrorCode}` | `pause-at:${number}`;
 
 /** Narrows a behaviour the seed schema accepted; anything else is a programming error. */
 export function parseBehaviour(text: string): CloneBehaviour {
   if (text === "succeed" || text === "existing") return text;
   if (text.startsWith("pause-at:")) return `pause-at:${Number(text.slice("pause-at:".length))}`;
-  const hold = /^hold-at:(\d+):(\d+)$/.exec(text);
-  if (hold) return `hold-at:${Number(hold[1])}:${Number(hold[2])}`;
   const code = GIT_ERROR_CODES.find((c) => `fail:${c}` === text);
   if (code === undefined) throw new Error(`unknown clone behaviour ${text}`);
   return `fail:${code}`;
@@ -71,14 +64,11 @@ type Behaviours = {
   readonly paused: Set<() => void>;
 };
 
-/** `pause-at:<n>` waits for a release; `hold-at:<n>:<ms>` also lets go by itself after `<ms>`. */
-function pauseAt(spec: string, opts: CloneOptions | undefined, s: Behaviours): Promise<void> {
-  const [percent = "0", holdMs] = spec.split(":");
+/** `pause-at:<n>` reports `<n>`%, then waits for a release or an abort. */
+function pauseAt(percent: string, opts: CloneOptions | undefined, s: Behaviours): Promise<void> {
   opts?.onProgress?.({ phase: "receiving", percent: Number(percent) });
   return new Promise((resolve) => {
-    const timer = holdMs === undefined ? undefined : setTimeout(() => proceed(), Number(holdMs));
     const proceed = () => {
-      clearTimeout(timer);
       s.paused.delete(proceed);
       opts?.signal?.removeEventListener("abort", proceed);
       resolve();
@@ -106,7 +96,7 @@ class FixtureGit implements GitPort {
       return err(domainError(code, `fixture clone failed: ${code}`));
     }
     this.know(url);
-    if (behaviour.startsWith("pause-at:") || behaviour.startsWith("hold-at:")) {
+    if (behaviour.startsWith("pause-at:")) {
       if (isAborted(opts)) return cancelled();
       await pauseAt(behaviour.slice(behaviour.indexOf(":") + 1), opts, s);
       if (isAborted(opts)) return cancelled();
