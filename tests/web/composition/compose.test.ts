@@ -946,6 +946,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The routed attempt migration (202701010000) is newer than the reviews tables.
+  const orchestratorBeforeRoutedAttempt = {
+    ...orchestratorMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(orchestratorMigrations.migrations).filter(([name]) => name < "202701010000"),
+    ),
+  };
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -1078,7 +1086,7 @@ describe("composeApp", () => {
       shapingsBeforeChangeIssues,
       requestsMigrations,
       unitsMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeRoutedAttempt,
     ]);
     await store.destroy();
     app = await compose(config());
