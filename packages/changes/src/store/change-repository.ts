@@ -56,7 +56,7 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .selectFrom("change")
         .selectAll()
         .where("project_id", "=", projectId)
-        .where(sql`json_extract(state, '$.stage')`, "<>", "closed")
+        .where(openChange)
         .orderBy("created_at", "asc")
         .orderBy("id", "asc")
         .execute();
