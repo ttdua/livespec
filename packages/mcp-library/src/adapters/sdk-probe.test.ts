@@ -1,9 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { ManualTimers } from "@livespec/contracts/fakes";
 import { sdkMcpProbe } from "./sdk-probe.ts";
 
 const fixture = (name: string) => join(import.meta.dir, "../../test/fixtures", name);
@@ -39,12 +40,20 @@ describe("sdkMcpProbe stdio", () => {
 
   test("Server that never answers", async () => {
     const pidFile = join(dir, "silent.pid");
-    const r = await sdkMcpProbe().listTools(
+    rmSync(pidFile, { force: true });
+    const timers = new ManualTimers();
+    const pending = sdkMcpProbe({ timers }).listTools(
       stdio("silent-server.ts", { FIXTURE_PID_FILE: pidFile }),
-      {
-        timeoutMs: 1500,
-      },
+      { timeoutMs: 600_000 },
     );
+    const started = () => {
+      const body = existsSync(pidFile) ? readFileSync(pidFile, "utf8").trim() : "";
+      return /^\d+$/.test(body) && timers.pending() === 1;
+    };
+    for (let i = 0; i < 300 && !started(); i++) await Bun.sleep(10);
+    if (!started()) throw new Error("start-up signal not observed");
+    expect(timers.runPending()).toBe(1);
+    const r = await pending;
     expect(r.ok === false && r.error.code).toBe("timeout");
     const pid = Number(readFileSync(pidFile, "utf8"));
     const deadline = Date.now() + 1000;
@@ -58,7 +67,7 @@ describe("sdkMcpProbe stdio", () => {
       }
     }
     expect(alive).toBe(false);
-  }, 10_000);
+  });
 
   test.each(["malformed", "rpc-error"])(
     "tools/list failure (%s) is protocol-error",

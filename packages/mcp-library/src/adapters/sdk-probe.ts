@@ -1,5 +1,6 @@
 import { domainError, err, ok } from "@livespec/contracts";
-import type { Async, McpServerSpec } from "@livespec/contracts";
+import type { Async, McpServerSpec, TimerHandle, Timers } from "@livespec/contracts";
+import { systemTimers } from "@livespec/contracts/system";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -96,9 +97,10 @@ async function run(
   tail: () => string,
   kill: () => void,
   timeoutMs: number,
+  timers: Timers,
 ): Promise<readonly ToolInfo[]> {
   const client = new Client({ name: "livespec-check", version: "1.0.0" });
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: TimerHandle | undefined;
   let connected = false;
   const work = (async () => {
     await client.connect(transport);
@@ -107,7 +109,7 @@ async function run(
   })();
   work.catch(() => undefined);
   const deadline = new Promise<typeof TIMED_OUT>((resolve) => {
-    timer = setTimeout(() => resolve(TIMED_OUT), timeoutMs);
+    timer = timers.setTimeout(() => resolve(TIMED_OUT), timeoutMs);
   });
   try {
     const result = await Promise.race([work, deadline]);
@@ -119,19 +121,20 @@ async function run(
   } catch (e) {
     throw classify(e, spec, tail(), connected);
   } finally {
-    clearTimeout(timer);
+    timers.clearTimeout(timer);
     if (!(await closeWithin(client, CLOSE_CAP_MS))) kill();
   }
 }
 
 /** MCP start check through the official SDK client (stdio and streamable HTTP). */
-export function sdkMcpProbe(): McpProbe {
+export function sdkMcpProbe(options: { readonly timers?: Timers } = {}): McpProbe {
+  const timers = options.timers ?? systemTimers;
   return {
     async listTools(spec, o): Async<readonly ToolInfo[], Code> {
       try {
         if (spec.transport === "stdio") {
           const s = openStdio(spec);
-          return ok(await run(spec, s.transport, s.stderrTail, s.kill, o.timeoutMs));
+          return ok(await run(spec, s.transport, s.stderrTail, s.kill, o.timeoutMs, timers));
         }
         const transport = new StreamableHTTPClientTransport(new URL(spec.url), {
           requestInit: { headers: { ...spec.headers } },
@@ -143,6 +146,7 @@ export function sdkMcpProbe(): McpProbe {
             () => "",
             () => undefined,
             o.timeoutMs,
+            timers,
           ),
         );
       } catch (e) {
