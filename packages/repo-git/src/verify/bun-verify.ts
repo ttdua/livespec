@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
-import type { VerifyOutcome, VerifyPort, VerifyRequest } from "@livespec/contracts";
+import type { Timers, VerifyOutcome, VerifyPort, VerifyRequest } from "@livespec/contracts";
+import { systemTimers } from "@livespec/contracts/system";
 import { inheritedEnv } from "../git-cli/runner.ts";
 import { OutputBuffer } from "./output-buffer.ts";
 import { OutputPump } from "./output-pump.ts";
@@ -17,6 +18,8 @@ type EarlyFailure = "cancelled" | "no-directory" | "spawn-error";
 export type BunVerifyOptions = {
   /** Wait between SIGTERM and SIGKILL, and again before abandoning pipes. Default 500. */
   readonly killGraceMs?: number;
+  /** Arms the command's timeout deadline. Default: the runtime's timers. */
+  readonly timers?: Timers;
 };
 
 function spawnShell(command: string, cwd: string) {
@@ -108,9 +111,11 @@ class Supervision {
 /** Real `VerifyPort`: runs the command line with `/bin/sh -c` in its own process group. */
 export class BunVerify implements VerifyPort {
   readonly #graceMs: number;
+  readonly #timers: Timers;
 
   constructor(options: BunVerifyOptions = {}) {
     this.#graceMs = options.killGraceMs ?? 500;
+    this.#timers = options.timers ?? systemTimers;
   }
 
   async run(req: VerifyRequest): Promise<VerifyOutcome> {
@@ -142,7 +147,7 @@ export class BunVerify implements VerifyPort {
   async #supervise(child: Child, buffer: OutputBuffer, req: VerifyRequest) {
     const supervision = new Supervision(child, this.#graceMs);
     const pump = new OutputPump(child.stdout, buffer, req.onOutput);
-    const timer = setTimeout(() => supervision.stop("timeout"), req.timeoutMs);
+    const timer = this.#timers.setTimeout(() => supervision.stop("timeout"), req.timeoutMs);
     const onAbort = () => supervision.stop("cancelled");
     req.signal?.addEventListener("abort", onAbort, { once: true });
     if (req.signal?.aborted === true) onAbort();
@@ -153,7 +158,7 @@ export class BunVerify implements VerifyPort {
       pump.close();
       return { outcome: mapOutcome(exitStatus(child), supervision.stopper) };
     } finally {
-      clearTimeout(timer);
+      this.#timers.clearTimeout(timer);
       req.signal?.removeEventListener("abort", onAbort);
       pump.close();
       supervision.dispose();
