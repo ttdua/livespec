@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   bareWaits,
   freedPortCalls,
+  injectedDeadlines,
   meaningTimers,
   reconcile,
   timeoutOverrides,
@@ -11,6 +12,7 @@ import {
   type Allowed,
   type Keyed,
 } from "./determinism-scan";
+import { DEADLINE_ALLOWED } from "./deadline-allow-list";
 import { ROOT } from "./helpers";
 import { TIMER_ALLOWED } from "./timer-allow-list";
 
@@ -199,6 +201,50 @@ describe("bareWaits", () => {
   });
 });
 
+describe("injectedDeadlines", () => {
+  const body = (extra: string, assertion: string) =>
+    `test("a", async () => {\n${extra}  const e = await failure({ timeoutMs: 200 });\n  ${assertion}\n});`;
+  test("flags a numeric deadline with a timeout assertion", () => {
+    expect(injectedDeadlines("a.test.ts", body("", `expect(e.code).toBe("timeout");`))).toEqual([
+      2,
+    ]);
+  });
+  test("flags timedOut", () => {
+    expect(injectedDeadlines("a.test.ts", body("", `expect(r.timedOut).toBe(true);`))).toEqual([2]);
+  });
+  test("accepts an injected ManualTimers", () => {
+    const extra = `  const timers = new ManualTimers();\n`;
+    expect(injectedDeadlines("a.test.ts", body(extra, `expect(e.code).toBe("timeout");`))).toEqual(
+      [],
+    );
+  });
+  test("scopes per test case", () => {
+    const source = [
+      `test("a", async () => {`,
+      `  const timers = new ManualTimers();`,
+      `  await probe({ timeoutMs: 600_000, timers });`,
+      `  expect(code).toBe("timeout");`,
+      `});`,
+      `test("b", async () => {`,
+      `  await probe({ timeoutMs: 200 });`,
+      `  expect(code).toBe("timeout");`,
+      `});`,
+    ].join("\n");
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([7]);
+  });
+  test("ignores a test without a timeout assertion", () => {
+    expect(injectedDeadlines("a.test.ts", body("", `expect(r.ok).toBe(true);`))).toEqual([]);
+  });
+  test("ignores comments", () => {
+    const source = `test("a", () => {\n  // timeoutMs: 200\n  expect(c).toBe("timeout");\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([]);
+  });
+  test("does not treat re.test( as a test case", () => {
+    const source = `test("a", () => {\n  re.test(x);\n  run({ timeoutMs: 200 });\n  expect(c).toBe("timeout");\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([3]);
+  });
+});
+
 describe("reconcile", () => {
   const found: Keyed[] = [
     { file: "a.ts", line: "x" },
@@ -299,6 +345,12 @@ describe("repository rules", () => {
     expect(
       baseline.entries.filter((e) => e.file === "tests/web/dev-fixture/fixture-modes.test.ts"),
     ).toEqual([]);
+  });
+
+  test("R6: timeout tests inject their deadline or are listed", async () => {
+    const sources = await loadNonEmpty(["**/*.test.ts"]);
+    const { unlisted, stale } = reconcile(offences(sources, injectedDeadlines), DEADLINE_ALLOWED);
+    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {

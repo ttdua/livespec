@@ -7,7 +7,7 @@ import { guard, type FetchHandler } from "./guard";
 import { acquireInstance, type InstanceResult } from "./instance";
 import { listen } from "./listen";
 import { withStreamHeartbeat } from "./stream-heartbeat";
-import type { Timers } from "./timers";
+import type { Timers } from "@livespec/contracts";
 import {
   createShutdown,
   defaultRegistry,

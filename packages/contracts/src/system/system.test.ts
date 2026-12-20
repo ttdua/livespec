@@ -3,9 +3,15 @@ import { describeClockContract } from "../testing/clock.ts";
 import { describeIdGeneratorContract } from "../testing/id-generator.ts";
 import { systemClock } from "./clock.ts";
 import { systemIdGenerator } from "./id-generator.ts";
+import { describeTimersContract } from "../testing/timers.ts";
+import { systemTimers } from "./timers.ts";
 
 describeClockContract("systemClock", () => ({ clock: systemClock }));
 describeIdGeneratorContract("systemIdGenerator", () => ({ ids: systemIdGenerator }));
+describeTimersContract("systemTimers", () => ({
+  timers: systemTimers,
+  bringDue: () => new Promise((resolve) => setTimeout(resolve, 5)),
+}));
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { ManualTimers } from "@livespec/contracts/fakes";
 import { describeVerifyContract } from "@livespec/contracts/testing";
 import { BunVerify } from "../src/verify/bun-verify.ts";
 import { cleanupTemp, makeTemp } from "./support/temp.ts";
@@ -32,6 +33,25 @@ function alive(pid: number): boolean {
   }
 }
 
+const POLL_ATTEMPTS = 300;
+const POLL_INTERVAL_MS = 10;
+
+/** Waits until every named file holds a pid and the adapter has armed exactly one deadline. */
+async function untilStarted(cwd: string, timers: ManualTimers, files: string[]): Promise<void> {
+  for (let i = 0; i < POLL_ATTEMPTS; i++) {
+    const recorded = files.every((name) => {
+      try {
+        return readFileSync(join(cwd, name), "utf8").trim() !== "";
+      } catch {
+        return false;
+      }
+    });
+    if (recorded && timers.pending() === 1) return;
+    await Bun.sleep(POLL_INTERVAL_MS);
+  }
+  throw new Error("process did not start in time");
+}
+
 describe("BunVerify specifics", () => {
   const verify = new BunVerify({ killGraceMs: 100 });
 
@@ -54,16 +74,21 @@ describe("BunVerify specifics", () => {
 
   test("Descendants are stopped on timeout", async () => {
     const cwd = makeTemp();
-    const started = performance.now();
-    const outcome = await verify.run({
+    const timers = new ManualTimers();
+    const manual = new BunVerify({ killGraceMs: 100, timers });
+    const running = manual.run({
       command: "(sleep 30 & echo $! > grandchild.pid; wait) & sleep 30",
       cwd,
-      timeoutMs: 300,
+      timeoutMs: 600_000,
       secrets: [],
     });
+    await untilStarted(cwd, timers, ["grandchild.pid"]);
+    const fired = performance.now();
+    expect(timers.runPending()).toBe(1);
+    const outcome = await running;
     expect(outcome.kind).toBe("cannot-run");
     if (outcome.kind === "cannot-run") expect(outcome.reason).toBe("timeout");
-    expect(performance.now() - started).toBeLessThan(4000);
+    expect(performance.now() - fired).toBeLessThan(1000);
     const pid = Number(readFileSync(join(cwd, "grandchild.pid"), "utf8").trim());
     expect(pid).toBeGreaterThan(1);
     for (let i = 0; i < 20 && alive(pid); i++) await Bun.sleep(50);
@@ -85,17 +110,20 @@ describe("BunVerify specifics", () => {
 
   test("a process ignoring TERM is killed and the pipe abandoned", async () => {
     const cwd = makeTemp();
-    const started = performance.now();
-    const outcome = await verify.run({
+    const timers = new ManualTimers();
+    const manual = new BunVerify({ killGraceMs: 100, timers });
+    const running = manual.run({
       command:
         "trap '' TERM; (trap '' TERM; echo $$ > gc.pid; sleep 30) & echo $$ > leader.pid; wait",
       cwd,
-      timeoutMs: 300,
+      timeoutMs: 600_000,
       secrets: [],
     });
+    await untilStarted(cwd, timers, ["gc.pid", "leader.pid"]);
+    expect(timers.runPending()).toBe(1);
+    const outcome = await running;
     expect(outcome.kind).toBe("cannot-run");
     if (outcome.kind === "cannot-run") expect(outcome.reason).toBe("timeout");
-    expect(performance.now() - started).toBeLessThan(5000);
     for (const name of ["gc.pid", "leader.pid"]) {
       const pid = Number(readFileSync(join(cwd, name), "utf8").trim());
       for (let i = 0; i < 20 && alive(pid); i++) await Bun.sleep(50);

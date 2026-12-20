@@ -7,7 +7,7 @@ Defines `@livespec/contracts`, the shared contracts every workbench module build
 ## Requirements
 
 ### Requirement: Contracts package
-The repository SHALL contain the workspace package `@livespec/contracts` at `packages/contracts`, following the workspace package conventions, with five entry points: the root entry (kernel types, ports, event catalog), `@livespec/contracts/fakes` (in-memory fakes), `@livespec/contracts/testing` (contract suites), `@livespec/contracts/system` (standard-library `Clock` and `IdGenerator`, and the no-op `Logger` and `Tracer` used as production defaults) and `@livespec/contracts/app` (application helpers built on the ports).
+The repository SHALL contain the workspace package `@livespec/contracts` at `packages/contracts`, following the workspace package conventions, with five entry points: the root entry (kernel types, ports, event catalog), `@livespec/contracts/fakes` (in-memory fakes), `@livespec/contracts/testing` (contract suites), `@livespec/contracts/system` (standard-library `Clock`, `Timers` and `IdGenerator`, and the no-op `Logger` and `Tracer` used as production defaults) and `@livespec/contracts/app` (application helpers built on the ports).
 
 #### Scenario: Entry points resolve
 - **WHEN** a test file in another workspace imports from `@livespec/contracts`, `@livespec/contracts/fakes`, `@livespec/contracts/testing`, `@livespec/contracts/system` and `@livespec/contracts/app` and the repository is type-checked and tested
@@ -119,15 +119,19 @@ For every port the `testing` entry SHALL export `describe<Port>Contract(label, s
 
 #### Scenario: Every port has a suite run against its fake
 - **WHEN** `bun run test` runs
-- **THEN** the contract suites of `ForgePort`, `GitPort`, `VerifyPort`, `DeciderPort`, `AgentSessionPort`, `UsagePort`, `Clock`, `IdGenerator`, `EventBus`, `Logger` and `Tracer` each run against the matching fake and pass
+- **THEN** the contract suites of `ForgePort`, `GitPort`, `VerifyPort`, `DeciderPort`, `AgentSessionPort`, `UsagePort`, `Clock`, `Timers`, `IdGenerator`, `EventBus`, `Logger` and `Tracer` each run against the matching fake and pass
 
 #### Scenario: Subjects carry adapter fixtures
 - **WHEN** the subject types of the suites are read
-- **THEN** they require a seeded forge repository with a head branch, a git remote with credentials, commands with known exit codes and durations, a scripted decider backend, and a way to finish a running agent turn
+- **THEN** they require a seeded forge repository with a head branch, a git remote with credentials, commands with known exit codes and durations, a scripted decider backend, a way to finish a running agent turn, and a way to bring an armed timer due
 
 #### Scenario: A broken fake fails its suite
 - **WHEN** a fake is changed so that one contract behaviour no longer holds and `bun run test` runs
 - **THEN** the suite reports a failing test named after that behaviour
+
+#### Scenario: Timers suite runs against the system adapter
+- **WHEN** `bun run test` runs
+- **THEN** the `Timers` contract suite also runs against `systemTimers` and passes
 
 ### Requirement: Clock port
 `Clock` SHALL expose `now()` returning the current instant as a new `Date`. The `system` entry SHALL provide `systemClock`, and the `fakes` entry SHALL provide `ManualClock`, which starts at a given instant, returns it until moved, and moves only through `set` or `advance(ms)`.
@@ -143,6 +147,28 @@ For every port the `testing` entry SHALL export `describe<Port>Contract(label, s
 #### Scenario: Manual clock moves only when told
 - **WHEN** a `ManualClock` started at `2026-01-01T00:00:00Z` is read, advanced by 1500 ms and read again
 - **THEN** the first read is `2026-01-01T00:00:00.000Z` and the second is `2026-01-01T00:00:01.500Z`
+
+### Requirement: Timers port
+`Timers` SHALL expose `setTimeout(fn, ms)`, which arms a timer and returns an opaque `TimerHandle`, and `clearTimeout(handle)`, which disarms it. An armed timer MUST run its function at most once, and a cleared timer MUST NOT run it; clearing `undefined` or a handle whose timer already ran or was cleared MUST do nothing. The `system` entry SHALL provide `systemTimers`, backed by the runtime's timers.
+
+#### Scenario: A timer runs once
+- **WHEN** a timer is armed and comes due
+- **THEN** its function runs exactly once
+
+#### Scenario: A cleared timer never runs
+- **WHEN** a timer is armed and then cleared before it comes due
+- **THEN** its function never runs
+
+#### Scenario: Clearing nothing is harmless
+- **WHEN** `clearTimeout` is called with `undefined`, and with the handle of a timer that already ran
+- **THEN** neither call throws, and no other armed timer is affected
+
+### Requirement: Manual timers fake
+The `fakes` entry SHALL provide `ManualTimers`, a `Timers` that MUST run no timer until told. It SHALL report how many armed timers are pending, and on request run every pending timer in the order they were armed and return how many ran.
+
+#### Scenario: Manual timers run only when told
+- **WHEN** a `ManualTimers` arms timers `a` and `b` with 10_000 ms and 5 ms, clears none, and is asked to run its pending timers
+- **THEN** it reports 2 pending before the request, runs `a` then `b`, returns 2, and reports 0 pending after
 
 ### Requirement: IdGenerator port
 `IdGenerator` SHALL expose `next(kind)` returning a new identifier of that kind that `parseId` accepts and that no earlier call of the same generator returned. The `system` entry SHALL provide a generator of time-ordered UUIDs (UUID version 7, in their canonical lowercase form, so all have the same length): each system id MUST compare greater, by code point, than every system id minted earlier in the same process, also within one millisecond, so that an order by time then id follows creation order. The `fakes` entry SHALL provide `SequentialIdGenerator`, which returns `<kind>-1`, `<kind>-2`, … counted per kind.

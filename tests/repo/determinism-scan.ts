@@ -15,6 +15,11 @@
  *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
  *   only inside an object that is an argument of `test`, `it`, `describe` or a hook; a trailing
  *   number counts only for those calls.
+ * - R6 (`injectedDeadlines`) sees only a `timeoutMs: <numeric literal>` written inside the test
+ *   case itself; a deadline passed through a helper parameter (for example `failure(scenario, 200)`),
+ *   a const or a spread is not seen. A test case is the text from one `test(`/`it(` call to the
+ *   next, so a helper defined between tests belongs to the test before it, and a `ManualTimers`
+ *   created in a hook or at describe level is not seen (a false positive: inline it or list it).
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -245,6 +250,28 @@ export function bareWaits(file: string, source: string): number[] {
   const code = codeOnly(source);
   if (file.includes("/support/")) return matchLines(source, code, /\bwaitForTimeout\s*\(/g);
   return matchLines(source, code, /\b(?:waitForTimeout|setTimeout|Bun\.sleep)\s*\(/g);
+}
+
+const TEST_CASE_START = /(?<![\w$.])(?:test|it)(?:\.\w+)*\s*\(/g;
+
+/**
+ * R6: a test case that passes a numeric `timeoutMs` literal and asserts a timeout outcome
+ * (`"timeout"` or `timedOut`) without a `ManualTimers`, so a loaded host can expire the deadline
+ * before the start-up side effect the test reads.
+ */
+export function injectedDeadlines(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const starts = [0, ...[...code.matchAll(TEST_CASE_START)].map((m) => m.index)];
+  const lines: number[] = [];
+  starts.forEach((start, k) => {
+    const end = starts[k + 1] ?? code.length;
+    if (code.slice(start, end).includes("ManualTimers")) return;
+    if (!/["']timeout["']|\btimedOut\b/.test(source.slice(start, end))) return;
+    for (const m of code.slice(start, end).matchAll(/\btimeoutMs:\s*\d/g)) {
+      lines.push(lineAt(source, start + m.index));
+    }
+  });
+  return lines;
 }
 
 export type Keyed = { readonly file: string; readonly line: string };

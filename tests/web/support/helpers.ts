@@ -1,6 +1,7 @@
 import { isRecord } from "@livespec/contracts";
 import type { Scope, ScopeLevel } from "@livespec/di";
-import { systemTimers, type Timers } from "../../../apps/web/src/lib/server/daemon/timers.ts";
+import type { TimerHandle, Timers } from "@livespec/contracts";
+import { systemTimers } from "@livespec/contracts/system";
 
 /** Narrows a value a test knows is present; throws a readable failure instead of using `!`. */
 export function defined<T>(value: T | null | undefined, what = "value"): T {
@@ -40,7 +41,7 @@ export class DisposeOnlyScope implements Scope {
 
 export interface TrackedTimers extends Timers {
   /** Timers created and not yet fired or cleared, among those `track` selected. */
-  readonly live: Set<unknown>;
+  readonly live: Set<TimerHandle>;
 }
 
 /**
@@ -53,7 +54,7 @@ export function trackTimers(
     track?: (ms: number) => boolean;
   } = {},
 ): TrackedTimers {
-  const live = new Set<unknown>();
+  const live = new Set<TimerHandle>();
   return {
     live,
     setTimeout(fn, ms) {
@@ -68,7 +69,7 @@ export function trackTimers(
       return id;
     },
     clearTimeout(id) {
-      live.delete(id);
+      if (id !== undefined) live.delete(id);
       systemTimers.clearTimeout(id);
     },
   };
