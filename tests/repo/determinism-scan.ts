@@ -18,7 +18,8 @@
  * - R6 (`injectedDeadlines`) sees only a `timeoutMs: <numeric literal>` written inside the test
  *   case itself; a deadline passed through a helper parameter (for example `failure(scenario, 200)`),
  *   a const or a spread is not seen. A test case is the text from one `test(`/`it(` call to the
- *   next, so a helper defined between tests belongs to the test before it.
+ *   next, so a helper defined between tests belongs to the test before it, and a `ManualTimers`
+ *   created in a hook or at describe level is not seen (a false positive: inline it or list it).
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";

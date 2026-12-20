@@ -21,7 +21,7 @@ export const DEADLINE_ALLOWED: readonly Reasoned[] = [
     line: "timeoutMs: 30_000,",
     count: 1,
     reason:
-      "generous deadline on a runner call that is not expected to expire; observes no process start-up side effect",
+      "asserts `aborted` and `timedOut` false under a generous deadline; observes no process start-up side effect",
   },
   {
     file: "packages/repo-git/src/verify/runner.test.ts",
@@ -35,7 +35,7 @@ export const DEADLINE_ALLOWED: readonly Reasoned[] = [
     line: 'const slow = await s.run("sleep 2", { timeoutMs: 200 });',
     count: 1,
     reason:
-      "asserts the outcome only, never a pid or other artefact of start-up; observes no process start-up side effect",
+      "spawns `sleep 2` but asserts only the stored outcome, never a pid or other artefact of start-up",
   },
   {
     file: "packages/model-pools/src/adapters/provider-catalog.test.ts",
@@ -61,7 +61,7 @@ export const DEADLINE_ALLOWED: readonly Reasoned[] = [
     line: "{ timeoutMs: 8000 },",
     count: 1,
     reason:
-      '"tools/list error -32001 is timeout" maps a protocol error code, the deadline never expires; observes no process start-up side effect',
+      '"tools/list error -32001 is timeout" spawns a fixture but asserts only the mapped error code; the deadline never expires',
   },
   {
     file: "packages/mcp-library/src/fakes/fakes.test.ts",
