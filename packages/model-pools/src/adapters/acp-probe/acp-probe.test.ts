@@ -6,6 +6,7 @@ import { join } from "node:path";
 import * as sdk from "@agentclientprotocol/sdk";
 import * as v from "valibot";
 import { idOf } from "@livespec/contracts";
+import { ManualTimers } from "@livespec/contracts/fakes";
 import type { WorkerAgent } from "../../domain/values.ts";
 import { fakeAgentCommand } from "../../../test/fixtures/paths.ts";
 import { createAcpProbe } from "./index.ts";
@@ -73,6 +74,27 @@ async function failure(scenario: Record<string, unknown>, timeoutMs: number) {
   return result.error;
 }
 
+type Records = Awaited<ReturnType<typeof records>>;
+
+/** Starts a probe with a manual deadline, waits for the start-up signal, fires the deadline. */
+async function expireAfter(scenario: Record<string, unknown>, ready: (recs: Records) => boolean) {
+  const timers = new ManualTimers();
+  const pending = createAcpProbe({ timers }).check(await agentFor(scenario), {
+    timeoutMs: 600_000,
+  });
+  let observed = false;
+  for (let i = 0; i < 300 && !observed; i++) {
+    observed = ready(await records()) && timers.pending() === 1;
+    if (!observed) await Bun.sleep(10);
+  }
+  if (!observed) throw new Error("start-up signal not observed");
+  expect(timers.runPending()).toBe(1);
+  const result = await pending;
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error("expected failure");
+  return result.error;
+}
+
 describe("acp sdk surface", () => {
   test("exports what the probe needs", () => {
     expect(typeof sdk.client).toBe("function");
@@ -121,13 +143,18 @@ describe("createAcpProbe", () => {
   });
 
   test("agent that never answers", async () => {
-    const error = await failure({ mode: "hang-initialize" }, 200);
+    const error = await expireAfter({ mode: "hang-initialize" }, (recs) =>
+      recs.some((r) => "pid" in r),
+    );
     expect(error.code).toBe("timeout");
     expect(alive(await recordedPid())).toBe(false);
   });
 
   test("agent that spawned a grandchild leaves no process behind", async () => {
-    const error = await failure({ mode: "spawn-grandchild" }, 300);
+    const error = await expireAfter(
+      { mode: "spawn-grandchild" },
+      (recs) => recs.some((r) => "pid" in r) && recs.some((r) => "grandchildPid" in r),
+    );
     expect(error.code).toBe("timeout");
     const grandchild = (await records()).find((r) => "grandchildPid" in r)?.grandchildPid;
     if (typeof grandchild !== "number") throw new Error("no grandchild pid recorded");
@@ -136,7 +163,11 @@ describe("createAcpProbe", () => {
   });
 
   test("agent that hangs after the session is opened", async () => {
-    const error = await failure({ mode: "hang-set-config" }, 400);
+    const error = await expireAfter(
+      { mode: "hang-set-config" },
+      (recs) =>
+        recs.some((r) => "pid" in r) && recs.some((r) => r.method === "session/set_config_option"),
+    );
     expect(error.code).toBe("timeout");
     expect(alive(await recordedPid())).toBe(false);
   });
