@@ -1,0 +1,308 @@
+import { Glob } from "bun";
+import { describe, expect, test } from "bun:test";
+import {
+  bareWaits,
+  freedPortCalls,
+  meaningTimers,
+  reconcile,
+  timeoutOverrides,
+  trimmedLine,
+  writeThenExec,
+  type Allowed,
+  type Keyed,
+} from "./determinism-scan";
+import { ROOT } from "./helpers";
+import { TIMER_ALLOWED } from "./timer-allow-list";
+
+describe("meaningTimers", () => {
+  test("flags a fake that ends a turn with setTimeout", () => {
+    const source = `function end() {\n  setTimeout(() => finish(), 10);\n}\n`;
+    expect(meaningTimers("fake.ts", source)).toEqual([2]);
+  });
+  test("flags setInterval and sleep", () => {
+    expect(
+      meaningTimers("f.ts", `setInterval(a, 1);\nawait Bun.sleep(5);\nawait sleep(5);`),
+    ).toEqual([1, 2, 3]);
+  });
+  test("ignores comments, strings and templates", () => {
+    const source = `// setTimeout(a, 1)\nconst a = "setTimeout(x)";\nconst b = \`\${1} setInterval(x)\`;\n/* sleep(1) */`;
+    expect(meaningTimers("f.ts", source)).toEqual([]);
+  });
+});
+
+describe("freedPortCalls", () => {
+  test("flags a fetch of a stopped server's url", () => {
+    const source = [
+      `test("a", async () => {`,
+      `  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("") });`,
+      `  server.stop();`,
+      `  await fetch(server.url);`,
+      `});`,
+    ].join("\n");
+    expect(freedPortCalls("a.test.ts", source)).toEqual([3]);
+  });
+  test("accepts a fetch before the stop", () => {
+    const source = `const server = Bun.serve({ hostname: "127.0.0.1" });\nawait fetch(server.url);\nserver.stop();`;
+    expect(freedPortCalls("a.test.ts", source)).toEqual([]);
+  });
+  test("does not carry a stop into the next test", () => {
+    const source = [
+      `test("a", () => {`,
+      `  const server = Bun.serve({ hostname: "127.0.0.1" });`,
+      `  server.stop();`,
+      `});`,
+      `test("b", async () => {`,
+      `  await fetch(server.url);`,
+      `});`,
+    ].join("\n");
+    expect(freedPortCalls("a.test.ts", source)).toEqual([]);
+  });
+});
+
+describe("freedPortCalls identifiers", () => {
+  test("treats a `$` in the server name literally", () => {
+    const source = `const $s = Bun.serve({ hostname: "127.0.0.1" });\n$s.stop();\nawait fetch($s.url);`;
+    expect(freedPortCalls("a.test.ts", source)).toEqual([2]);
+  });
+});
+
+describe("writeThenExec", () => {
+  test("flags chmod 0o755 followed by a spawn of the same path", () => {
+    const source = [
+      `await writeFile(script, "#!/bin/sh");`,
+      `await chmod(script, 0o755);`,
+      `Bun.spawn([script]);`,
+    ].join("\n");
+    expect(writeThenExec("a.test.ts", source)).toEqual([2]);
+  });
+  test("accepts a non-executable mode", () => {
+    expect(writeThenExec("a.ts", `await chmod(file, 0o600);\nBun.spawn([file]);`)).toEqual([]);
+  });
+  test("accepts an executable file that is never run", () => {
+    expect(writeThenExec("a.ts", `await chmod(file, 0o755);\nBun.spawn([other]);`)).toEqual([]);
+  });
+});
+
+describe("timeoutOverrides", () => {
+  test("flags a 20000 ms timeout without a reason", () => {
+    expect(timeoutOverrides("a.test.ts", `test("x", async () => {\n}, 20000);`)).toEqual([
+      { line: 2, ms: 20000 },
+    ]);
+  });
+  test("handles underscore separators and the options form", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => {}, { timeout: 20_000 });`)).toEqual([
+      { line: 1, ms: 20000 },
+    ]);
+  });
+  test("resolves a module const", () => {
+    const source = `const SLOW = 30_000;\ntest("x", () => {\n}, SLOW);`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 3, ms: 30000 }]);
+  });
+  test("flags setDefaultTimeout", () => {
+    expect(timeoutOverrides("a.ts", `setDefaultTimeout(15000);`)).toEqual([{ line: 1, ms: 15000 }]);
+  });
+  test("accepts 5000 ms and below", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => {\n}, 5000);`)).toEqual([]);
+  });
+  test("accepts a reason comment on the same or previous line", () => {
+    expect(
+      timeoutOverrides("a.ts", `test("x", () => {\n}, 20000); // timeout: spawns a build`),
+    ).toEqual([]);
+    expect(
+      timeoutOverrides("a.ts", `// timeout: spawns a build\ntest("x", () => {}, 20000);`),
+    ).toEqual([]);
+  });
+  test("ignores overrides in comments, strings and templates", () => {
+    const source = [
+      `// }, 20000)`,
+      `const a = "}, 20000)";`,
+      "const b = `x ${1} }, 20000)`;",
+      `/* { timeout: 20000 } */`,
+    ].join("\n");
+    expect(timeoutOverrides("a.ts", source)).toEqual([]);
+  });
+  test("still finds an override after a regex literal and a division", () => {
+    const source = [
+      `const r = /["'}]/g;`,
+      `const half = total / 2; const other = total / 3;`,
+      `test("x", () => {`,
+      `}, 20000);`,
+    ].join("\n");
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 4, ms: 20000 }]);
+  });
+  test("finds an override after a template with a nested expression", () => {
+    const source = 'const s = `a ${ {b: 1}.b } c`;\ntest("x", () => {\n}, 20000);';
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 3, ms: 20000 }]);
+  });
+});
+
+describe("timeoutOverrides gaps", () => {
+  test("evaluates a sum of a const and a number", () => {
+    const source = `const IDLE_MS = 100_000;\ntest("x", () => {\n}, IDLE_MS + 120_000);`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 3, ms: 220000 }]);
+  });
+  test("takes the literal part of a sum with an unresolved identifier as a lower bound", () => {
+    const source = `const IDLE_MS = SECONDS * 1000 + 10_000;\nsetDefaultTimeout(IDLE_MS + 120_000);`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 2, ms: 120000 }]);
+  });
+  test("ignores a lone unresolved identifier", () => {
+    expect(timeoutOverrides("a.ts", `setDefaultTimeout(UNKNOWN);`)).toEqual([]);
+  });
+  test("evaluates a sum in the options form", () => {
+    const source = `const A = 4_000;\ntest("x", () => {}, { timeout: A + 4_000 });`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([{ line: 2, ms: 8000 }]);
+  });
+  test("finds timeout after other options in the options object", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => {}, { retry: 2, timeout: 20_000 });`)).toEqual(
+      [{ line: 1, ms: 20000 }],
+    );
+  });
+  test("finds timeout as the first option when the object is the second argument", () => {
+    expect(timeoutOverrides("a.ts", `test("x", { timeout: 20_000 }, () => {});`)).toEqual([
+      { line: 1, ms: 20000 },
+    ]);
+  });
+  test("ignores a timeout property outside a test call", () => {
+    const source = `expect(res.rows).toEqual([{ timeout: 7000 }]);\nconst o = { a: 1, timeout: 9000 };`;
+    expect(timeoutOverrides("a.ts", source)).toEqual([]);
+  });
+  test("finds an expression-bodied arrow", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => foo(), 20000);`)).toEqual([
+      { line: 1, ms: 20000 },
+    ]);
+  });
+  test("does not count a trailing number of a non-test call", () => {
+    expect(timeoutOverrides("a.ts", `retry(() => foo(), 20000);`)).toEqual([]);
+  });
+  test("counts one override once", () => {
+    expect(timeoutOverrides("a.ts", `test("x", () => {\n}, 20000);`)).toHaveLength(1);
+  });
+});
+
+describe("bareWaits", () => {
+  test("flags a direct waitForTimeout", () => {
+    expect(bareWaits("tests/e2e/a.e2e.ts", `await page.waitForTimeout(1500);`)).toEqual([1]);
+  });
+  test("accepts the quietFor helper itself", () => {
+    const source = `page.waitForTimeout(ms)`;
+    expect(bareWaits("tests/e2e/support/quiet.ts", source)).toEqual([]);
+  });
+  test("ignores a mention in a comment", () => {
+    expect(bareWaits("tests/e2e/a.e2e.ts", `// no waitForTimeout(1) here`)).toEqual([]);
+  });
+  test("flags setTimeout and Bun.sleep in an e2e spec", () => {
+    const source = `await new Promise((r) => setTimeout(r, 50));\nawait Bun.sleep(5);`;
+    expect(bareWaits("tests/e2e/a.e2e.ts", source)).toEqual([1, 2]);
+  });
+  test("leaves timers in support helpers to R1", () => {
+    expect(bareWaits("tests/e2e/support/port.ts", `setTimeout(a, 1);`)).toEqual([]);
+  });
+});
+
+describe("reconcile", () => {
+  const found: Keyed[] = [
+    { file: "a.ts", line: "x" },
+    { file: "a.ts", line: "x" },
+  ];
+  test("accepts offences up to the listed count", () => {
+    expect(reconcile(found, [{ file: "a.ts", line: "x", count: 2 }])).toEqual({
+      unlisted: [],
+      stale: [],
+    });
+  });
+  test("names an offence beyond the count", () => {
+    expect(reconcile(found, [{ file: "a.ts", line: "x", count: 1 }]).unlisted).toEqual(["a.ts: x"]);
+  });
+  test("names a stale entry", () => {
+    expect(reconcile([], [{ file: "b.ts", line: "y", count: 1 }]).stale).toEqual(["b.ts: y"]);
+  });
+});
+
+type Scan = (file: string, source: string) => number[];
+type Source = { readonly file: string; readonly text: string };
+
+async function load(
+  patterns: readonly string[],
+  exclude: (file: string) => boolean = () => false,
+): Promise<Source[]> {
+  const files = new Set<string>();
+  for (const pattern of patterns) {
+    for await (const file of new Glob(pattern).scan({ cwd: ROOT })) {
+      if (!file.includes("node_modules/") && !exclude(file)) files.add(file);
+    }
+  }
+  return Promise.all(
+    [...files]
+      .toSorted()
+      .map(async (file) => ({ file, text: await Bun.file(`${ROOT}/${file}`).text() })),
+  );
+}
+
+function offences(sources: readonly Source[], scan: Scan): Keyed[] {
+  return sources.flatMap(({ file, text }) =>
+    scan(file, text).map((line) => ({ file, line: trimmedLine(text, line) })),
+  );
+}
+
+const isTestFile = (file: string) => file.endsWith(".test.ts");
+
+const SHARED_SOURCES = ["**/*.test.ts", "**/testing/**/*.ts", "tests/**/support/**/*.ts"];
+
+/** Loads a rule's sources and fails when the globs match nothing, so a moved directory cannot silence a rule. */
+async function loadNonEmpty(
+  patterns: readonly string[],
+  exclude?: (file: string) => boolean,
+): Promise<Source[]> {
+  const sources = await load(patterns, exclude);
+  expect(sources.length).toBeGreaterThan(0);
+  return sources;
+}
+
+describe("repository rules", () => {
+  test("R1: fakes, seeds and fixtures carry no meaning-carrying timer", async () => {
+    const sources = await loadNonEmpty(
+      [
+        "packages/*/src/testing/**/*.ts",
+        "packages/*/src/fakes/**/*.ts",
+        "packages/*/test/fixtures/**/*.ts",
+        "apps/web/src/lib/features/dev-fixture/**/*.ts",
+        "tests/*/support/**/*.ts",
+        "tests/support/**/*.ts",
+        "e2e/**/*.ts",
+      ],
+      isTestFile,
+    );
+    const { unlisted, stale } = reconcile(offences(sources, meaningTimers), TIMER_ALLOWED);
+    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
+  });
+
+  test("R2: no call to a just-freed port", async () => {
+    const sources = await loadNonEmpty(SHARED_SOURCES);
+    expect(offences(sources, freedPortCalls)).toEqual([]);
+  });
+
+  test("R3: no write-then-exec in tests", async () => {
+    const sources = await loadNonEmpty(SHARED_SOURCES);
+    expect(offences(sources, writeThenExec)).toEqual([]);
+  });
+
+  test("R4: timeout overrides carry a reason or sit in the baseline", async () => {
+    const sources = await loadNonEmpty(["**/*.test.ts"]);
+    const found = sources.flatMap(({ file, text }) =>
+      timeoutOverrides(file, text).map(({ line }) => ({ file, line: trimmedLine(text, line) })),
+    );
+    const baseline = (await Bun.file(`${ROOT}/tests/repo/timeout-baseline.json`).json()) as {
+      entries: (Allowed & { ms: number })[];
+    };
+    const { unlisted, stale } = reconcile(found, baseline.entries);
+    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
+    expect(
+      baseline.entries.filter((e) => e.file === "tests/web/dev-fixture/fixture-modes.test.ts"),
+    ).toEqual([]);
+  });
+
+  test("R5: no bare wait or timer in e2e and journey specs", async () => {
+    const sources = await loadNonEmpty(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
+    expect(offences(sources, bareWaits)).toEqual([]);
+  });
+});

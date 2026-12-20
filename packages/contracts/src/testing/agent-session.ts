@@ -20,6 +20,11 @@ const i1 = idOf("input", "input-1");
 const i2 = idOf("input", "input-2");
 const USAGE: TokenUsage = { input: 10, output: 5, cacheRead: 2, cacheWrite: 1 };
 
+/** Yields `n` event-loop turns so a running turn can make progress. */
+async function yieldTurns(n: number): Promise<void> {
+  for (let i = 0; i < n; i++) await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** Polls until `predicate` holds; counts iterations instead of reading a clock. */
 async function until(predicate: () => boolean, timeoutMs = 2000): Promise<void> {
   for (let i = 0; i < timeoutMs / 10 && !predicate(); i++) {
@@ -88,6 +93,18 @@ export function describeAgentSessionContract(
       const usage = ended[0]?.kind === "turn-ended" ? ended[0].usage : undefined;
       expect(typeof usage?.input).toBe("number");
       expect(typeof usage?.output).toBe("number");
+    });
+
+    test("a held turn waits for its control", async () => {
+      const { subject, sessions, id, updates } = await open();
+      await sessions.deliver(id, { inputId: i1, text: "a" });
+      await yieldTurns(3);
+      const running = await sessions.state(id);
+      expect(running.ok && running.value).toBe("running");
+      await subject.finishTurn(id);
+      await until(() => updates.some((u) => u.kind === "turn-ended"));
+      const idle = await sessions.state(id);
+      expect(idle.ok && idle.value).toBe("idle");
     });
 
     test("repeated delivery is idempotent", async () => {

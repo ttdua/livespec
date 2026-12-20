@@ -31,7 +31,8 @@ import {
   threadOf,
 } from "../../../apps/web/src/lib/features/chat/server/chat-input.ts";
 import {
-  followsNew,
+  BOTTOM_SLACK,
+  followsArrival,
   restoreTarget,
 } from "../../../apps/web/src/lib/features/chat/domain/scroll.ts";
 import type { RelatedView } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
@@ -193,11 +194,30 @@ describe("scroll decisions", () => {
     expect(restoreTarget("m2", () => false)).toEqual({ kind: "bottom" });
     expect(restoreTarget(undefined, () => true)).toEqual({ kind: "bottom" });
   });
-  test("follow only a newer message while at the bottom", () => {
-    expect(followsNew(true, "m2", "m1")).toBe(true);
-    expect(followsNew(true, "m2", "m2")).toBe(false);
-    expect(followsNew(false, "m2", "m1")).toBe(false);
-    expect(followsNew(true, undefined, "m1")).toBe(false);
+  describe("follow a newer message only when the previous newest still ends in view", () => {
+    const viewport = { bottom: 600 };
+    const anchor = (below: number) => ({ bottom: 600 + below });
+    test("anchor at the viewport bottom follows; the new row below does not count", () => {
+      expect(followsArrival(anchor(0), viewport, "m2", "m1")).toBe(true);
+    });
+    test("anchor far below the viewport (scrolled up) does not follow", () => {
+      expect(followsArrival(anchor(1500), viewport, "m2", "m1")).toBe(false);
+    });
+    test("slack edge", () => {
+      expect(followsArrival(anchor(BOTTOM_SLACK), viewport, "m2", "m1")).toBe(true);
+      expect(followsArrival(anchor(BOTTOM_SLACK + 1), viewport, "m2", "m1")).toBe(false);
+      expect(followsArrival(anchor(-200), viewport, "m2", "m1")).toBe(true);
+    });
+    test("a missing anchor row with a known followed message never follows", () => {
+      expect(followsArrival(undefined, viewport, "m2", "m1")).toBe(false);
+    });
+    test("nothing shown before (empty chat) follows the first message", () => {
+      expect(followsArrival(undefined, viewport, "m1", undefined)).toBe(true);
+    });
+    test("no newer message does not follow", () => {
+      expect(followsArrival(anchor(0), viewport, "m2", "m2")).toBe(false);
+      expect(followsArrival(anchor(0), viewport, undefined, "m1")).toBe(false);
+    });
   });
 });
 

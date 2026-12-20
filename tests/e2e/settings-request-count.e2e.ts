@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { resetFixture, seedSettings, settingsCalls, whenHydrated } from "./support/fixture.ts";
 import { measureRequests } from "./support/request-count.ts";
+import { quietFor } from "./support/quiet.ts";
 
 const QUIET_MS = 1500;
 
@@ -71,7 +72,7 @@ async function remoteRequestsOf(
   try {
     await act();
     await shown();
-    await page.waitForTimeout(QUIET_MS);
+    await quietFor(page, QUIET_MS, "no remote request after the action shows its result");
     return urls.length;
   } finally {
     page.off("request", onRequest);

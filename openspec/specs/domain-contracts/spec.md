@@ -145,11 +145,15 @@ For every port the `testing` entry SHALL export `describe<Port>Contract(label, s
 - **THEN** the first read is `2026-01-01T00:00:00.000Z` and the second is `2026-01-01T00:00:01.500Z`
 
 ### Requirement: IdGenerator port
-`IdGenerator` SHALL expose `next(kind)` returning a new identifier of that kind that `parseId` accepts and that no earlier call of the same generator returned. The `system` entry SHALL provide a generator based on random UUIDs; the `fakes` entry SHALL provide `SequentialIdGenerator`, which returns `<kind>-1`, `<kind>-2`, … counted per kind.
+`IdGenerator` SHALL expose `next(kind)` returning a new identifier of that kind that `parseId` accepts and that no earlier call of the same generator returned. The `system` entry SHALL provide a generator of time-ordered UUIDs (UUID version 7, in their canonical lowercase form, so all have the same length): each system id MUST compare greater, by code point, than every system id minted earlier in the same process, also within one millisecond, so that an order by time then id follows creation order. The `fakes` entry SHALL provide `SequentialIdGenerator`, which returns `<kind>-1`, `<kind>-2`, … counted per kind.
 
 #### Scenario: Ids are unique and valid
 - **WHEN** 1000 ids of the same kind are generated
 - **THEN** all are distinct and each is accepted by `parseId` for that kind
+
+#### Scenario: System ids follow creation order
+- **WHEN** the system generator returns 1000 ids of mixed kinds in one burst
+- **THEN** each id compares greater, by code point, than the one returned before it
 
 #### Scenario: Sequential ids are predictable
 - **WHEN** a new `SequentialIdGenerator` generates two change ids and one unit id
@@ -690,7 +694,7 @@ Every fake SHALL be deterministic: identifiers come from a counter or an injecte
 - **THEN** both runs return equal results, ids included
 
 ### Requirement: Fake control hooks
-Fakes SHALL offer control hooks for the situations application tests need: seeding repositories and branch heads and setting checks on the forge fake; writing and reading files in the git fake and scripting the clone progress a remote reports; defining command outcomes in the Verify fake; arranging answers and failures per decision in the decider fake; holding turns and recording delivered Inputs in the agent session fake.
+Fakes SHALL offer control hooks for the situations application tests need: seeding repositories and branch heads and setting checks on the forge fake; writing and reading files in the git fake and scripting the clone progress a remote reports; defining command outcomes in the Verify fake; arranging answers and failures per decision in the decider fake; holding turns and recording delivered Inputs in the agent session fake. A held turn or a held clone SHALL end only on an explicit control call, a cancel or a request the test names, never after a delay.
 
 #### Scenario: Forge checks can be arranged
 - **WHEN** a test sets the checks of a pull request on the forge fake to one failing check
@@ -711,6 +715,10 @@ Fakes SHALL offer control hooks for the situations application tests need: seedi
 #### Scenario: Clone can be held for a cancel
 - **WHEN** a test holds the git fake's clone, aborts the signal and releases it
 - **THEN** the clone returns an error with code `failed` and `details.cancelled` true, and no directory remains
+
+#### Scenario: Held turn waits for its control
+- **WHEN** a test holds a turn of the agent session fake and does not release it
+- **THEN** the turn stays running until the test releases or cancels it, whatever time passes
 
 ### Requirement: Logger port
 `Logger` SHALL expose `debug`, `info`, `warn` and `error`, each taking a message and optional fields, and `child(fields)`, which returns a logger that adds those fields to every entry. Logging MUST NOT throw to the caller, whatever the fields hold. The `fakes` entry SHALL provide `noopLogger`, which discards every entry, and the `system` entry SHALL re-export it.

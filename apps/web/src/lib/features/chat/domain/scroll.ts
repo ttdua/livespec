@@ -34,9 +34,20 @@ export function restoreTarget(
     : { kind: "bottom" };
 }
 
-/** A newer message follows the user to the bottom only when they were already there. */
-export const followsNew = (
-  bottom: boolean,
+/**
+ * A newer message follows the user to the bottom only when the view was there as it arrived: the
+ * previously followed message (the anchor) still ends inside the viewport, within `BOTTOM_SLACK`.
+ * The new row's own height never counts as leaving. Nothing shown before (`followedId` undefined,
+ * an empty chat) follows its first message; a missing anchor row for a known followed message never
+ * pulls the user.
+ */
+export const followsArrival = (
+  anchor: { readonly bottom: number } | undefined,
+  viewport: { readonly bottom: number },
   newestId: string | undefined,
   followedId: string | undefined,
-): boolean => bottom && newestId !== undefined && newestId !== followedId;
+): boolean =>
+  newestId !== undefined &&
+  newestId !== followedId &&
+  (followedId === undefined ||
+    (anchor !== undefined && anchor.bottom - viewport.bottom <= BOTTOM_SLACK));

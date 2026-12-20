@@ -111,6 +111,10 @@ The number of active Shapings across the application SHALL NOT exceed the limit 
 - **WHEN** the limit is 1 with one active and two queued Shapings, the limit is raised to 3 and `activateQueued` runs
 - **THEN** both queued Shapings become active, the older first
 
+#### Scenario: Queued Shapings opened in the same instant activate in open order
+- **WHEN** the limit is 1 with one active Shaping, two Shapings are opened under a clock that returns one instant, with the system `IdGenerator`, and the active one is declined
+- **THEN** the first opened of the two queued Shapings becomes active
+
 ### Requirement: Adding sources
 Adding sources to a queued or active Shaping SHALL validate them as opening does, refusing a content or tag problem with `invalid-shaping` at `sources.<i>.content` or `sources.<i>.tags.<j>`, store each new source with its version, content and tags, record a `sources-added` row and publish `shaping.step-recorded` with step `sources-added`. A source equal in kind, ref and version to a stored one SHALL be skipped, whatever its content and tags; a known source with a new version SHALL be stored as a new version with its own content and tags. Adding sources to an approved or declined Shaping MUST be refused with `shaping-closed`.
 

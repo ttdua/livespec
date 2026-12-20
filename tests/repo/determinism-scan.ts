@@ -1,0 +1,278 @@
+/**
+ * Pure scans for the known flaky-test patterns (see `test-determinism.test.ts`).
+ * Every function takes a file path and its source and returns 1-based line numbers
+ * (or `{ line, ms }` for timeouts); none reads the file system.
+ *
+ * Heuristic limits (the scans are lexical, not a type-aware analysis):
+ * - R2 (`freedPortCalls`) follows only `const|let|var name = Bun.serve(` and a later
+ *   `name.stop(` then `fetch(... name.url|port|hostname)` before the next `test(`/`it(` in the
+ *   same file; an aliased, returned or helper-wrapped server is not seen.
+ * - R3 (`writeThenExec`) pairs `chmod`/`writeFile` mode to a spawn/exec call by the same
+ *   identifier or member path after it in the file; a path built by a function or reached through
+ *   another variable is not seen, and a call in another file is not seen.
+ * - R4 (`timeoutOverrides`) reads numeric literals, module `const NAME = <number>` and sums of
+ *   them (an unresolved identifier in a sum counts as 0, so the sum is a lower bound); a value from
+ *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
+ *   only inside an object that is an argument of `test`, `it`, `describe` or a hook; a trailing
+ *   number counts only for those calls.
+ */
+
+import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
+
+function matchLines(source: string, text: string, pattern: RegExp): number[] {
+  const lines = new Set<number>();
+  for (const m of text.matchAll(pattern)) lines.add(lineAt(source, m.index));
+  return [...lines];
+}
+
+/** R1: a timer or sleep call in code that fakes, seeds or supports tests. */
+export function meaningTimers(_file: string, source: string): number[] {
+  return matchLines(source, codeOnly(source), /\b(?:setTimeout|setInterval|sleep)\s*\(/g);
+}
+
+/** R2: a `Bun.serve` server is stopped, and later in the same test its url or port is fetched. */
+export function freedPortCalls(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const lines: number[] = [];
+  for (const server of code.matchAll(/\b(?:const|let|var)\s+([\w$]+)\s*=\s*Bun\.serve\s*\(/g)) {
+    const name = escapeRegExp(server[1] ?? "");
+    for (const stop of code.matchAll(new RegExp(`(?<![\\w$.])${name}\\.stop\\s*\\(`, "g"))) {
+      const rest = code.slice(stop.index);
+      const testEnd = rest.search(/\b(?:test|it)\s*\(/u);
+      const scope = testEnd > 0 ? rest.slice(0, testEnd) : rest;
+      if (
+        new RegExp(`\\bfetch\\s*\\([^;]*(?<![\\w$.])${name}\\.(?:url|port|hostname)\\b`).test(scope)
+      ) {
+        lines.push(lineAt(source, stop.index));
+      }
+    }
+  }
+  return lines;
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const EXECUTABLE_BITS = 0o111;
+
+/** R3: a file gets an executable mode and the same file then passes the path to a spawn or exec call. */
+export function writeThenExec(_file: string, source: string): number[] {
+  const text = codeOnly(source);
+  const lines: number[] = [];
+  const marks: { index: number; path: string }[] = [];
+  for (const m of text.matchAll(/\bchmod(?:Sync)?\s*\(\s*([\w$.]+)\s*,\s*(0[oO][0-7]+)/g)) {
+    if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
+  }
+  for (const m of text.matchAll(
+    /\bwriteFile(?:Sync)?\s*\(\s*([\w$.]+)\s*,[^;]*?\bmode:\s*(0[oO][0-7]+)/g,
+  )) {
+    if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
+  }
+  for (const { index, path } of marks) {
+    const escaped = escapeRegExp(path);
+    const exec = new RegExp(
+      `\\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync)\\s*\\([^;]*?(?<![\\w$.])${escaped}(?![\\w$])`,
+    );
+    if (exec.test(text.slice(index))) lines.push(lineAt(source, index));
+  }
+  return lines;
+}
+
+const TIMEOUT_FLOOR_MS = 5000;
+
+/** Module-level `const NAME = <number>` values, which a timeout argument may name. */
+function moduleConsts(source: string, tokens: readonly Token[]): Map<string, number> {
+  const consts = new Map<string, number>();
+  tokens.forEach((t, k) => {
+    const [name, eq, num, after] = tokens.slice(k + 1, k + 5);
+    if (t.text !== "const" || name?.kind !== "ident" || eq?.text !== "=" || num?.kind !== "num")
+      return;
+    const endsStatement =
+      after === undefined ||
+      after.text === ";" ||
+      lineAt(source, after.start) > lineAt(source, num.start);
+    if (endsStatement) consts.set(name.text, Number(num.text.replace(/_/g, "")));
+  });
+  return consts;
+}
+
+/** Lines a `// timeout:` comment covers: its own last line and the line after. */
+function reasonLines(source: string, comments: readonly Comment[]): Set<number> {
+  return new Set(
+    comments
+      .filter((c) => /\btimeout:/.test(c.text))
+      .flatMap((c) => [lineAt(source, c.start), lineAt(source, c.end)]),
+  );
+}
+
+type Timeout = { readonly at: Token; readonly ms: number };
+
+/** `NUM` or `CONST` operand: its value, or `undefined` for anything else. */
+function operand(t: Token | undefined, consts: ReadonlyMap<string, number>): number | undefined {
+  if (t?.kind === "num") return Number(t.text.replace(/_/g, ""));
+  return t?.kind === "ident" ? consts.get(t.text) : undefined;
+}
+
+/** A term of a sum: a number, a known const, or an unknown identifier (lower bound 0). */
+function term(t: Token | undefined, consts: ReadonlyMap<string, number>): number | undefined {
+  const known = operand(t, consts);
+  return known ?? (t?.kind === "ident" ? 0 : undefined);
+}
+
+/**
+ * Reads `term (+ term)*` from `tokens[from]`; returns its sum, its first token and the index
+ * after it. A lone identifier that is not a known const gives `undefined`; in a sum an unknown
+ * identifier counts as 0, so the result is a lower bound (`IDLE_MS + 120_000` is at least 120000).
+ */
+function sumAt(
+  tokens: readonly Token[],
+  from: number,
+  consts: ReadonlyMap<string, number>,
+): (Timeout & { readonly next: number }) | undefined {
+  const first = tokens[from];
+  const head = term(first, consts);
+  if (first === undefined || head === undefined) return undefined;
+  let ms = head;
+  let next = from + 1;
+  while (tokens[next]?.text === "+") {
+    const more = term(tokens[next + 1], consts);
+    if (more === undefined) return undefined;
+    ms += more;
+    next += 2;
+  }
+  const isSum = next > from + 1;
+  return isSum || operand(first, consts) !== undefined ? { at: first, ms, next } : undefined;
+}
+
+const TEST_CALLEES = new Set([
+  "test",
+  "it",
+  "describe",
+  "beforeAll",
+  "beforeEach",
+  "afterAll",
+  "afterEach",
+]);
+
+/** Index of the nearest `open` token before `before` that no `close` token before `before` has closed; -1 if none. */
+function enclosingOpen(
+  tokens: readonly Token[],
+  before: number,
+  open: string,
+  close: string,
+): number {
+  let depth = 0;
+  for (let j = before - 1; j >= 0; j--) {
+    if (tokens[j]?.text === close) depth++;
+    else if (tokens[j]?.text === open && depth-- === 0) return j;
+  }
+  return -1;
+}
+
+/** Whether the `(` at `tokens[open]` starts a `test(...)`, `it.skip(...)` or similar call. */
+function opensTestCall(tokens: readonly Token[], open: number): boolean {
+  const owner = tokens[open - 2]?.text === "." ? tokens[open - 3] : tokens[open - 1];
+  return owner !== undefined && TEST_CALLEES.has(owner.text);
+}
+
+/**
+ * Whether the `timeout` property at `tokens[k]` sits in an object literal that is an argument
+ * of a test call (`test("x", fn, { timeout: N })`). A row such as `[{ timeout: 7000 }]` has no
+ * test call around it, so it does not count.
+ */
+function inTestOptions(tokens: readonly Token[], k: number): boolean {
+  if (!["{", ","].includes(tokens[k - 1]?.text ?? "")) return false;
+  const brace = enclosingOpen(tokens, k, "{", "}");
+  const call = enclosingOpen(tokens, brace, "(", ")");
+  return (
+    brace > 0 && ["(", ","].includes(tokens[brace - 1]?.text ?? "") && opensTestCall(tokens, call)
+  );
+}
+
+/** The timeout of a `}, N)`, `), N)` (test call), `{ timeout: N }` or `setDefaultTimeout(N)` form that starts at `tokens[k]`. */
+function timeoutAt(
+  tokens: readonly Token[],
+  k: number,
+  consts: ReadonlyMap<string, number>,
+): Timeout | undefined {
+  const t = tokens[k];
+  const after = (from: number, ends: readonly string[]) => {
+    const sum = sumAt(tokens, from, consts);
+    return sum !== undefined && ends.includes(tokens[sum.next]?.text ?? "") ? sum : undefined;
+  };
+  if (
+    tokens[k + 1]?.text === "," &&
+    (t?.text === "}" || (t?.text === ")" && endsTestArgument(tokens, k)))
+  )
+    return after(k + 2, [")"]);
+  if (t?.text === "setDefaultTimeout" && tokens[k + 1]?.text === "(") return after(k + 2, [")"]);
+  if (t?.text === "timeout" && tokens[k + 1]?.text === ":" && inTestOptions(tokens, k))
+    return after(k + 2, [",", "}"]);
+  return undefined;
+}
+
+/** `tokens[k]` is the `)` ending a call that is itself an argument of a test call (`test("x", () => f(), N)`). */
+function endsTestArgument(tokens: readonly Token[], k: number): boolean {
+  const inner = enclosingOpen(tokens, k, "(", ")");
+  return inner > 0 && opensTestCall(tokens, enclosingOpen(tokens, inner, "(", ")"));
+}
+
+/** R4: a numeric timeout over 5000 ms (`}, N)`, `{ timeout: N }`, `setDefaultTimeout(N)`) without a `// timeout:` reason. */
+export function timeoutOverrides(_file: string, source: string): { line: number; ms: number }[] {
+  const { tokens, comments } = scanSource(source);
+  const consts = moduleConsts(source, tokens);
+  const reasons = reasonLines(source, comments);
+  const found: { line: number; ms: number }[] = [];
+  tokens.forEach((_, k) => {
+    const timeout = timeoutAt(tokens, k, consts);
+    if (timeout === undefined || timeout.ms <= TIMEOUT_FLOOR_MS) return;
+    const line = lineAt(source, timeout.at.start);
+    if (!reasons.has(line) && !reasons.has(line - 1)) found.push({ line, ms: timeout.ms });
+  });
+  return found;
+}
+
+const QUIET_HELPER = "tests/e2e/support/quiet.ts";
+
+/**
+ * R5: in an e2e or journey spec, a direct `waitForTimeout`, `setTimeout(` or `Bun.sleep(`;
+ * negative windows go through `quietFor`, polls through `expect.poll`. Files under `support/`
+ * are R1's: only `waitForTimeout` is flagged there, and `quietFor` itself is exempt.
+ */
+export function bareWaits(file: string, source: string): number[] {
+  if (file === QUIET_HELPER) return [];
+  const code = codeOnly(source);
+  if (file.includes("/support/")) return matchLines(source, code, /\bwaitForTimeout\s*\(/g);
+  return matchLines(source, code, /\b(?:waitForTimeout|setTimeout|Bun\.sleep)\s*\(/g);
+}
+
+export type Keyed = { readonly file: string; readonly line: string };
+export type Allowed = Keyed & { readonly count: number };
+
+/** Trimmed text of 1-based `line` in `source`. */
+export function trimmedLine(source: string, line: number): string {
+  return (source.split("\n")[line - 1] ?? "").trim();
+}
+
+/**
+ * Matches found offences against an allow-list keyed on file plus trimmed line.
+ * `unlisted` names offences beyond their entry's count; `stale` names entries with more
+ * count than offences found.
+ */
+export function reconcile(
+  found: readonly Keyed[],
+  allowed: readonly Allowed[],
+): { unlisted: string[]; stale: string[] } {
+  const key = (k: Keyed) => `${k.file}\u0000${k.line}`;
+  const counts = new Map<string, number>();
+  for (const f of found) counts.set(key(f), (counts.get(key(f)) ?? 0) + 1);
+  const limits = new Map(allowed.map((a) => [key(a), a.count]));
+  const unlisted = [...counts]
+    .filter(([k, n]) => n > (limits.get(k) ?? 0))
+    .map(([k]) => k.replace("\u0000", ": "));
+  const stale = allowed
+    .filter((a) => (counts.get(key(a)) ?? 0) < a.count)
+    .map((a) => `${a.file}: ${a.line}`);
+  return { unlisted, stale };
+}

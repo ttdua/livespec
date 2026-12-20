@@ -35,7 +35,8 @@ afterEach(async () => {
 async function compose(): Promise<Scope> {
   dir = await mkdtemp(join(tmpdir(), "livespec-fixture-provider-"));
   const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
-  const { forge, forgeFactories, git, environment, modelRegistry, wrapProjects } = adapters;
+  const { forge, forgeFactories, git, clock, environment, modelRegistry } = adapters;
+  const { wrapProjects } = adapters;
   app = await composeApp(
     testAppConfig({ dataDir: dir, storage: { databasePath: join(dir, "l.db") } }),
     {
@@ -47,6 +48,7 @@ async function compose(): Promise<Scope> {
       ...(forge === undefined ? {} : { forge }),
       ...(forgeFactories === undefined ? {} : { forgeFactories }),
       ...(git === undefined ? {} : { git }),
+      ...(clock === undefined ? {} : { clock }),
       ...(environment === undefined ? {} : { environment }),
       ...(modelRegistry === undefined ? {} : { modelRegistry }),
       ...(wrapProjects === undefined ? {} : { wrapProjects }),

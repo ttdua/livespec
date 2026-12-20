@@ -42,6 +42,7 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - English for code, docs, comments and commits.
 - Follow the `coding-standards` skill; use `ddd-standards` for business logic and `svelte-coding-standards` for Svelte code.
 - TDD: write the failing test first.
+- Flaky tests: an issue names its class (time, readiness or shared resource) and the fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one; no retries or timeout raises as a fix.
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.

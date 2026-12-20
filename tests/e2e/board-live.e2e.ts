@@ -7,6 +7,7 @@ import {
   setBoardSignal,
   whenHydrated,
 } from "./support/fixture.ts";
+import { quietFor } from "./support/quiet.ts";
 import { untilQuiet } from "./support/request-count.ts";
 
 test("Board updates live / New waiting reason appears live", async ({ page }) => {
@@ -51,7 +52,7 @@ test("Board live stream / Other project ignored", async ({ page }) => {
     changeId: other.ids["search-index"] ?? "",
     reasons: [{ code: "open-request" }],
   });
-  await page.waitForTimeout(1500);
+  await quietFor(page, 1500, "no board refresh for a signal of another project");
   last = await boardCalls(page);
   expect(last).toEqual(before);
 });
@@ -83,7 +84,7 @@ test("Board live stream / Disconnect releases the subscription", async ({ browse
     changeId: ids["auth-refresh"] ?? "",
     reasons: [{ code: "open-request" }],
   });
-  await page.waitForTimeout(1500);
+  await quietFor(page, 1500, "no board refresh after the disconnected stream is released");
   expect(await boardCalls(page)).toEqual(settled);
 });
 
@@ -103,6 +104,6 @@ test("Board actions / Single-flight refresh", async ({ page }) => {
   await row.getByRole("button", { name: "Pause search-index" }).click();
   await expect(row.getByText(/paused/)).toBeVisible();
   await expect(row.getByRole("button", { name: "Pause search-index" })).toHaveCount(0);
-  await page.waitForTimeout(1500);
+  await quietFor(page, 1500, "no getBoard after a single-flight refresh");
   expect(urls.filter((u) => u.includes("getBoard"))).toEqual([]);
 });

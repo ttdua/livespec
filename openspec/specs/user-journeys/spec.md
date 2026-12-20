@@ -29,7 +29,7 @@ The change SHALL provide one journey for each of these `ui-shell-dialogs` scenar
 - **THEN** all 13 journeys pass and write entries under `.e2e/cache/`
 
 ### Requirement: Seeding outside the agent
-A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `browser.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `resetFixture`); the hook MUST run identically in record and replay.
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `browser.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `seedClone`, `resetFixture`); the hook MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project
@@ -37,7 +37,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Usage is seeded through the fixture
 - **WHEN** a journey needs usage records
-- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat` and `resetFixture`
+- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `seedClone`, `releaseClone` and `resetFixture`
 
 #### Scenario: Settings data is seeded through the fixture
 - **WHEN** a journey needs a second workflow pack, a pack holder, a skill source folder, an MCP server or a runtime report
@@ -50,6 +50,10 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 #### Scenario: Chat is seeded through the fixture
 - **WHEN** a journey needs chat messages, their routing and forge issues or pull requests
 - **THEN** the hook stores them through `seedChat`, which returns the seeded message ids, and the journey opens the chat with `app.open`
+
+#### Scenario: Clone progress is held by the fixture
+- **WHEN** a journey needs a clone that pauses at 40 percent
+- **THEN** the hook arranges it through `seedClone` with `pause-at:40`, and the journey lets it finish through `releaseClone` after checking the progress, with no timed hold
 
 ### Requirement: Journey runner configuration
 `e2e.config.ts` SHALL declare one target named `web` with a Chrome headless shell engine (Chrome for Testing, started from `CHROME_HEADLESS_SHELL_PATH`), an `app.url` of `http://127.0.0.1:0` so that each run serves the app on a free loopback port, and an `app.identity` of `http://127.0.0.1:4410/` with `app.environment` `test` so that cache keys do not depend on the assigned port. Its `app.command` SHALL run the existing dev server on `{port}` with `--strictPort`, passing the app's variables by name in `inheritEnv`, and MUST NOT set `reuseExisting`, so a run never attaches to a server it did not start. The cache SHALL be `read-write` outside CI and `read-only` with `strict` under `CI`. `.e2e/cache/` MUST be committed and the other `.e2e/*` paths MUST be gitignored. Dependencies `e2e`, `@e2e-dev/web`, `ai` (major 7) and `@ai-sdk/openai-compatible` SHALL be pinned exactly, and `playwright` MUST NOT be added.

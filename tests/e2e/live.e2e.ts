@@ -8,7 +8,9 @@ import {
   saveDraft,
   seedProject,
   setAttention,
+  whenShortcutScope,
 } from "./support/fixture.ts";
+import { quietFor } from "./support/quiet.ts";
 
 test.beforeEach(async ({ page }) => {
   await resetFixture(page);
@@ -104,12 +106,9 @@ test("reload clears the banner", async ({ page }) => {
 test("top dialog scope only", async ({ page }) => {
   await page.goto("/?d=fixture:lv7&d=fixture:lv8");
   await expect(dialogs(page)).toHaveCount(2);
-  await page.locator("html[data-hydrated]").waitFor({ state: "attached" });
-  // The shortcut binds in an effect after mount; retry the press until it lands once.
-  await expect(async () => {
-    await page.locator("body").press("r");
-    await expect(top(page).getByText("r pressed: 1")).toBeVisible({ timeout: 500 });
-  }).toPass();
+  await whenShortcutScope(page, "fixture:lv8");
+  await page.locator("body").press("r");
+  await expect(top(page).getByText("r pressed: 1")).toBeVisible();
   await expect(dialogs(page).first().getByText("r pressed: 0")).toBeAttached();
 });
 
@@ -169,15 +168,16 @@ test("superseded stack streams are released", async ({ page }) => {
   await expect(dialogs(page)).toHaveCount(2);
   await expect.poll(() => liveSubscribers(page)).toBe(2);
   // No reconnect loop after a supersede: the count stays put over a settle window.
-  await page.waitForTimeout(2000);
+  await quietFor(page, 2000, "no reconnect loop after a superseded stream");
   expect(await liveSubscribers(page)).toBe(2);
   // Closing every dialog releases the last stream too.
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/d=fixture%3Ass1$/);
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/d=/);
+  await expect(page.locator("html[data-shortcuts-scope]")).toHaveCount(0);
   await expect.poll(() => liveSubscribers(page)).toBe(0);
-  await page.waitForTimeout(2000);
+  await quietFor(page, 2000, "no stream reopens after the last dialog closes");
   expect(await liveSubscribers(page)).toBe(0);
 });
 
@@ -186,7 +186,7 @@ async function watchRequests(page: Page, requests: string[], settle = 1500): Pro
   let last = -1;
   while (requests.length !== last) {
     last = requests.length;
-    await page.waitForTimeout(settle);
+    await quietFor(page, settle, "no new watchItems request while the streams settle");
   }
   return requests.length;
 }
@@ -206,14 +206,14 @@ test("superseded streams are not reconnected in a loop", async ({ page }) => {
   const afterChange = await watchRequests(page, requests);
   expect(afterChange).toBeGreaterThan(0);
   // A further settle window brings no new request: the ended streams stay ended.
-  await page.waitForTimeout(3000);
+  await quietFor(page, 3000, "ended streams stay ended after a change");
   expect(requests.length).toBe(afterChange);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(dialogs(page)).toHaveCount(0);
   const afterClose = await watchRequests(page, requests);
   expect(afterClose - afterChange).toBeLessThanOrEqual(2);
-  await page.waitForTimeout(3000);
+  await quietFor(page, 3000, "ended streams stay ended after the dialogs close");
   expect(requests.length).toBe(afterClose);
 });
 
@@ -233,6 +233,6 @@ test("server rendering a deep link claims no stream", async ({ page }) => {
     .toBe(true);
   const response = await page.request.get("/?d=fixture:ssr1&d=fixture:ssr2");
   expect(response.ok()).toBe(true);
-  await page.waitForTimeout(1000);
+  await quietFor(page, 1000, "a server-rendered deep link claims no stream");
   expect(await liveSubscribers(page)).toBe(baseline);
 });

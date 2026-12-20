@@ -1,5 +1,6 @@
 import {
   idOf,
+  type IdGenerator,
   type LogFields,
   type Logger,
   type ProjectId,
@@ -92,6 +93,7 @@ export function recordingLogger(): Logger & { logs: RecordedLog[] } {
 
 export type SetupOptions = {
   limit?: number;
+  ids?: IdGenerator;
   repos?: ShapingRepositoryFactory;
   /** Wraps the service's database (e.g. `failOn`); the store stays plain. */
   wrap?: (db: Kysely<FakeDb>) => Kysely<FakeDb>;
@@ -103,7 +105,7 @@ export async function setupShapings(options: SetupOptions = {}) {
     modules: [shapingsMigrations, shapingFakesMigrations],
   });
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
-  const ids = new SequentialIdGenerator();
+  const ids = options.ids ?? new SequentialIdGenerator();
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
   const logger = recordingLogger();

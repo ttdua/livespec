@@ -94,3 +94,28 @@ describe("ShortcutTable", () => {
     expect(ran).toEqual(["k", "esc"]);
   });
 });
+
+describe("ShortcutTable.activeScopeMark", () => {
+  test("names the scope only while it has a binding", () => {
+    const table = new ShortcutTable(false);
+    expect(table.activeScopeMark("fixture:a")).toBeUndefined();
+    const unbind = table.add("fixture:a", "r", () => {});
+    expect(table.activeScopeMark("fixture:a")).toBe("fixture:a");
+    unbind();
+    expect(table.activeScopeMark("fixture:a")).toBeUndefined();
+  });
+
+  test("no top scope has no mark", () => {
+    const table = new ShortcutTable(false);
+    table.add("global", "r", () => {});
+    expect(table.activeScopeMark(null)).toBeUndefined();
+  });
+
+  test("names the remaining top scope when bindings exist in both", () => {
+    const table = new ShortcutTable(false);
+    table.add("fixture:a", "r", () => {});
+    table.add("fixture:b", "r", () => {});
+    expect(table.activeScopeMark("fixture:b")).toBe("fixture:b");
+    expect(table.activeScopeMark("fixture:a")).toBe("fixture:a");
+  });
+});

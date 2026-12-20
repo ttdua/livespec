@@ -1,4 +1,4 @@
-import type { GitPort } from "@livespec/contracts";
+import type { Clock, GitPort } from "@livespec/contracts";
 import type { AppConfig } from "@livespec/config";
 import type {
   ForgeAdapters,
@@ -32,6 +32,8 @@ export interface DevAdapters {
     forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
     forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
     git?: GitPort;
+    /** Seed clock for `composeApp`; absent → the system clock. */
+    clock?: Clock;
     environment?: EnvironmentProbe;
     modelRegistry?: ModelRegistry;
     orchestratorModelGuard?: OrchestratorModelGuard;

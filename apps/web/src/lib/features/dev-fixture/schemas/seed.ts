@@ -54,7 +54,6 @@ const cloneBehaviour = union([
   literal("existing"),
   picklist(GIT_ERROR_CODES.map((code) => `fail:${code}` as const)),
   pipe(string(), regex(/^pause-at:\d{1,3}$/)),
-  pipe(string(), regex(/^hold-at:\d{1,3}:\d{1,5}$/)),
 ]);
 
 export const seedCloneSchema = object({

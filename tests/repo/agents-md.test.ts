@@ -38,6 +38,17 @@ test("documents the Rustrak telemetry smoke check", () => {
   expect(agents.slice(start)).toContain("LIVESPEC_TELEMETRY_DSN");
 });
 
+test("Flaky test rule", () => {
+  for (const text of [
+    "tests/repo/test-determinism.test.ts",
+    "time",
+    "readiness",
+    "shared resource",
+  ]) {
+    expect(agents).toContain(text);
+  }
+});
+
 test("documents the test server ports", () => {
   expect(agents).toContain("LIVESPEC_E2E_PORT");
   expect(agents).toContain("free port");

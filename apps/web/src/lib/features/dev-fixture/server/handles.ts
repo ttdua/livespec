@@ -1,6 +1,6 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { GitPort } from "@livespec/contracts";
+import type { Clock, GitPort } from "@livespec/contracts";
 import type { AppConfig } from "@livespec/config";
 import type {
   ForgeAdapters,
@@ -27,6 +27,7 @@ import { createFixtureSessions } from "./fixture-sessions.ts";
 import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
 import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
+import { createFixtureClock, type FixtureClock } from "./fixture-clock.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
 import { createFixtureCounters, type FixtureCounters } from "./fixture-counters.ts";
 import { createFixtureWaiting, type FixtureWaiting } from "./fixture-waiting.ts";
@@ -66,6 +67,8 @@ export type Handles = {
   specInit: FixtureSpecInit;
   settingsCounter: SettingsCounter;
   settingsLedger: SeedLedger;
+  /** Seed clock: the wall clock plus an offset only the seeds move; never reset backwards. */
+  clock: FixtureClock;
   /** Board fixtures: settable signals, gate approvals and the board call counter. */
   signals: FixtureSignals;
   gates: FixtureGates;
@@ -111,6 +114,7 @@ function createHandles(): Handles {
       systemIdGenerator,
     ),
     gates: createFixtureGates(async () => gateStatusOf((await appScope()).resolve(RequestsToken))),
+    clock: createFixtureClock(),
     board: {},
     chat: chatCounters(),
   };
@@ -153,6 +157,7 @@ export type FixtureAdapters = UiAdapters & {
   forge?: (config: AppConfig, knownTokens: KnownTokens) => ForgeAdapters;
   forgeFactories?: { github: GithubForgeFactory; gitea: GiteaForgeFactory };
   git?: GitPort;
+  clock?: Clock;
   environment?: EnvironmentProbe;
   modelRegistry?: ModelRegistry;
   wrapProjects?: (s: ProjectService) => ProjectService;
@@ -190,6 +195,7 @@ export function devFixtureAdapters(
     forge: () => forge.adapters,
     forgeFactories: forge.factories,
     git: git.git,
+    clock: handles.clock,
     environment: environment.probe,
     modelRegistry: models.registry,
     wrapProjects: (service) => counters.wrapProjects(service),
