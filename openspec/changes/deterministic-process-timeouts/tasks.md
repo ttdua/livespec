@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Write `describeTimersContract` in the `testing` entry (runs once, cleared never runs, clearing `undefined` or a spent handle is a no-op) and run it against `systemTimers` and `ManualTimers`; tests fail first
-- [ ] 1.2 Add the `Timers` port and opaque `TimerHandle` under `ports/`, export them from the root entry
-- [ ] 1.3 Add `systemTimers` to the `system` entry, the only place converting runtime handles
-- [ ] 1.4 Add `ManualTimers` to the `fakes` entry with its own tests (pending count, run pending in arming order, returns count run)
-- [ ] 1.5 Update the contracts entry/guard tests that list ports, fakes or system exports so `Timers` is covered
+- [x] 1.1 Write `describeTimersContract` in the `testing` entry (runs once, cleared never runs, clearing `undefined` or a spent handle is a no-op) and run it against `systemTimers` and `ManualTimers`; tests fail first
+- [x] 1.2 Add the `Timers` port and opaque `TimerHandle` under `ports/`, export them from the root entry
+- [x] 1.3 Add `systemTimers` to the `system` entry, the only place converting runtime handles
+- [x] 1.4 Add `ManualTimers` to the `fakes` entry with its own tests (pending count, run pending in arming order, returns count run)
+- [x] 1.5 Update the contracts entry/guard tests that list ports, fakes or system exports so `Timers` is covered
 
 ## 2. Web daemon on the shared port
 
