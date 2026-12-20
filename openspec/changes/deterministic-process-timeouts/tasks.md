@@ -43,8 +43,8 @@ Blocked by: 1
 
 Blocked by: 3, 4, 5
 
-- [ ] 6.1 Write unit tests for the R6 scan in `tests/repo/test-determinism.test.ts` (flags `timeoutMs: 200` plus a `timeout` assertion without `ManualTimers`; accepts the same test case with `ManualTimers`; scopes per test case, not per file; ignores comments and strings); tests fail first
-- [ ] 6.2 Implement the scan in `tests/repo/determinism-scan.ts` and the repository check over package test files, reconciled against a reasoned allow-list with stale entries failing
-- [ ] 6.3 Fill the allow-list with the remaining timeout-only tests, each with a reason stating it observes no start-up side effect
-- [ ] 6.4 Mutation check: reintroduce a bare `timeoutMs: 200` with a pid assertion in `acp-probe.test.ts`, confirm R6 fails and names the file, then revert
-- [ ] 6.5 Run `bun run check`; all steps pass
+- [x] 6.1 Write unit tests for the R6 scan in `tests/repo/test-determinism.test.ts` (flags `timeoutMs: 200` plus a `timeout` assertion without `ManualTimers`; accepts the same test case with `ManualTimers`; scopes per test case, not per file; ignores comments and strings); tests fail first
+- [x] 6.2 Implement the scan in `tests/repo/determinism-scan.ts` and the repository check over package test files, reconciled against a reasoned allow-list with stale entries failing
+- [x] 6.3 Fill the allow-list with the remaining timeout-only tests, each with a reason stating it observes no start-up side effect
+- [x] 6.4 Mutation check: reintroduce a bare `timeoutMs: 200` with a pid assertion in `acp-probe.test.ts`, confirm R6 fails and names the file, then revert
+- [x] 6.5 Run `bun run check`; all steps pass
