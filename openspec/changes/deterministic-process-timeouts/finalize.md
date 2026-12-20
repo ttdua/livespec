@@ -7,7 +7,7 @@
 
 **Change**: `deterministic-process-timeouts`
 **Finalized at**: `2026-12-20 09:55` (UTC)
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -15,8 +15,8 @@
 
 - **Branch**: `fix/issue-256`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (feature branch pushed; no PR existed before finalize, see PR comment)
-- **PR URL**: `N/A` (to be filled in if a PR is opened at finalize step 11)
+- **Final state**: `pr-open` (no PR existed before finalize; opened at finalize step 11)
+- **PR URL**: `https://github.com/ttdua/livespec/pull/266`
 
 ---
 
@@ -29,7 +29,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/266#issuecomment-7884824021)
 
 ---
 
