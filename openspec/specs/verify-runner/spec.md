@@ -27,11 +27,15 @@ The command SHALL get only the allow-listed environment of the git runner: `PATH
 - **THEN** the output tail does not contain `s3cret`
 
 ### Requirement: Verify process termination
-On timeout or cancellation, the adapter MUST terminate the command's whole process group. It MUST resolve even when a descendant keeps the output pipes open.
+On timeout or cancellation, the adapter MUST terminate the command's whole process group. It MUST resolve even when a descendant keeps the output pipes open. The adapter SHALL arm the command's timeout through the `Timers` port, the runtime's timers unless it is given others.
 
 #### Scenario: Descendants are stopped on timeout
-- **WHEN** a command starts a background `sleep` that keeps the output open, and its timeout elapses
-- **THEN** the outcome is `cannot-run` with reason `timeout`, it resolves within one second of the timeout, and no process of that group is left running
+- **WHEN** a command starts a background `sleep` that keeps the output open and records its process id, and the timeout expires after that id is recorded
+- **THEN** the outcome is `cannot-run` with reason `timeout`, it resolves within one second of the timeout expiring, and no process of that group is left running
+
+#### Scenario: A process ignoring TERM is stopped on timeout
+- **WHEN** a command and its background child both ignore `TERM` and record their process ids, and the timeout expires after both ids are recorded
+- **THEN** the outcome is `cannot-run` with reason `timeout`, and neither recorded process is left running
 
 ### Requirement: Verify runner package surface
 `@livespec/repo-git` SHALL export a `VerifyRunner`, the `verify` module migrations and the `VerifyTables` type. The runner offers `start`, `wait`, `cancel`, `get`, `list` and `recover`. `start` MUST return the new or reused run without waiting for the command.
