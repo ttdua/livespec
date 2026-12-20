@@ -36,6 +36,24 @@ export const TIMER_ALLOWED: readonly Reasoned[] = [
       "both POLL_MS polls of a real forge's eventually consistent search index, bounded by attempts",
   },
   {
+    file: "packages/contracts/src/testing/timers.ts",
+    line: "timers.setTimeout(() => {",
+    count: 2,
+    reason: "arms the Timers port under test; the subject's `bringDue` decides when it runs",
+  },
+  {
+    file: "packages/contracts/src/testing/timers.ts",
+    line: "const handle = timers.setTimeout(() => {",
+    count: 1,
+    reason: "arms the Timers port under test; the subject's `bringDue` decides when it runs",
+  },
+  {
+    file: "packages/contracts/src/testing/timers.ts",
+    line: "const handleA = timers.setTimeout(() => {",
+    count: 1,
+    reason: "arms the Timers port under test; the subject's `bringDue` decides when it runs",
+  },
+  {
     file: "packages/mcp-library/test/fixtures/silent-server.ts",
     line: "setInterval(() => {}, 1000);",
     count: 1,

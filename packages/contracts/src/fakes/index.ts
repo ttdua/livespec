@@ -9,3 +9,4 @@ export * from "../ports/logger/fake.ts";
 export * from "../ports/tracer/fake.ts";
 export * from "../ports/usage/fake.ts";
 export * from "../ports/verify/fake.ts";
+export * from "../ports/timers/fake.ts";

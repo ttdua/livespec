@@ -9,3 +9,4 @@ export * from "./logger.ts";
 export * from "./tracer.ts";
 export * from "./usage.ts";
 export * from "./verify.ts";
+export * from "./timers.ts";
