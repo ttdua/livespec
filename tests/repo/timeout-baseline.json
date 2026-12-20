@@ -7,12 +7,6 @@
       "count": 2
     },
     {
-      "file": "packages/mcp-library/src/adapters/sdk-probe.test.ts",
-      "line": "}, 10_000);",
-      "ms": 10000,
-      "count": 1
-    },
-    {
       "file": "packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts",
       "line": "const error = await failure({ mode: \"exit-after-initialize\" }, 10_000);",
       "ms": 10000,
