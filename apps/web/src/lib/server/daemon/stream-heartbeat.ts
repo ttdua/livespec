@@ -1,5 +1,6 @@
 import type { FetchHandler } from "./guard";
-import { systemTimers, type Timers } from "./timers";
+import type { TimerHandle, Timers } from "@livespec/contracts";
+import { systemTimers } from "@livespec/contracts/system";
 
 /** Quiet time after which a live stream gets a `: heartbeat` comment. */
 export const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -18,7 +19,7 @@ function isEventStream(response: Response): boolean {
 /** Passes chunks through untouched and enqueues a heartbeat whenever `intervalMs` pass without one. */
 function heartbeatBody(source: ReadableStream<Uint8Array>, intervalMs: number, timers: Timers) {
   const reader = source.getReader();
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: TimerHandle | undefined;
   let pending: Promise<Chunk> | undefined;
   let cancelled = false;
   const stopTimer = () => {

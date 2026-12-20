@@ -1,5 +1,5 @@
 import { defined, stubServer, trackTimers } from "../support/helpers.ts";
-import type { Timers } from "../../../apps/web/src/lib/server/daemon/timers.ts";
+import type { Timers } from "@livespec/contracts";
 import { describe, expect, test } from "bun:test";
 import {
   HEARTBEAT_INTERVAL_MS,
