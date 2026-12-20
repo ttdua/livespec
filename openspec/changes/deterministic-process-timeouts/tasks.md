@@ -12,32 +12,32 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Point `apps/web/src/lib/server/daemon` (`daemon.ts`, `stream-heartbeat.ts`) and `tests/web` helpers at `Timers` / `systemTimers` from `@livespec/contracts`
-- [ ] 2.2 Delete `apps/web/src/lib/server/daemon/timers.ts`; heartbeat and daemon tests pass unchanged
+- [x] 2.1 Point `apps/web/src/lib/server/daemon` (`daemon.ts`, `stream-heartbeat.ts`) and `tests/web` helpers at `Timers` / `systemTimers` from `@livespec/contracts`
+- [x] 2.2 Delete `apps/web/src/lib/server/daemon/timers.ts`; heartbeat and daemon tests pass unchanged
 
 ## 3. ACP probe deadline through Timers
 
 Blocked by: 1
 
-- [ ] 3.1 Rework "agent that never answers", "agent that spawned a grandchild leaves no process behind" and "agent that hangs after the session is opened" to inject `ManualTimers`, wait for the recorded pid (and the recorded `session/set_config_option` for the hang test) plus one pending timer, fire it, then assert `timeout` and dead pids; tests fail first
-- [ ] 3.2 Add the optional `timers` option to `createAcpProbe` (default `systemTimers`) and arm the check deadline through it
-- [ ] 3.3 Run the three tests with `--rerun-each 50` alongside a parallel `bun test`; 50/50 pass
+- [x] 3.1 Rework "agent that never answers", "agent that spawned a grandchild leaves no process behind" and "agent that hangs after the session is opened" to inject `ManualTimers`, wait for the recorded pid (and the recorded `session/set_config_option` for the hang test) plus one pending timer, fire it, then assert `timeout` and dead pids; tests fail first
+- [x] 3.2 Add the optional `timers` option to `createAcpProbe` (default `systemTimers`) and arm the check deadline through it
+- [x] 3.3 Run the three tests with `--rerun-each 50` alongside a parallel `bun test`; 50/50 pass
 
 ## 4. MCP SDK probe deadline through Timers
 
 Blocked by: 1
 
-- [ ] 4.1 Rework "Server that never answers" to inject `ManualTimers`, wait for `silent.pid` plus one pending timer, fire it, then assert `timeout` and a dead pid; test fails first
-- [ ] 4.2 Add the optional `timers` option to `sdkMcpProbe` (factory level, default `systemTimers`) and arm the `run` deadline through it; `closeWithin` stays on real timers
-- [ ] 4.3 Run the test with `--rerun-each 50` alongside a parallel `bun test`; 50/50 pass
+- [x] 4.1 Rework "Server that never answers" to inject `ManualTimers`, wait for `silent.pid` plus one pending timer, fire it, then assert `timeout` and a dead pid; test fails first
+- [x] 4.2 Add the optional `timers` option to `sdkMcpProbe` (factory level, default `systemTimers`) and arm the `run` deadline through it; `closeWithin` stays on real timers
+- [x] 4.3 Run the test with `--rerun-each 50` alongside a parallel `bun test`; 50/50 pass
 
 ## 5. Verify runner deadline through Timers
 
 Blocked by: 1
 
-- [ ] 5.1 Rework "Descendants are stopped on timeout" and "a process ignoring TERM is killed and the pipe abandoned" to inject `ManualTimers`, wait for the pid files plus one pending timer, fire it, then assert `cannot-run`/`timeout`, resolution within 1000 ms of the fire call (descendants test) and dead pids; tests fail first
-- [ ] 5.2 Add the optional `timers` option to `BunVerify` (default `systemTimers`) and arm the run timeout through it; the kill grace stays on real timers
-- [ ] 5.3 Run both tests with `--rerun-each 50` alongside a parallel `bun test`; 50/50 pass
+- [x] 5.1 Rework "Descendants are stopped on timeout" and "a process ignoring TERM is killed and the pipe abandoned" to inject `ManualTimers`, wait for the pid files plus one pending timer, fire it, then assert `cannot-run`/`timeout`, resolution within 1000 ms of the fire call (descendants test) and dead pids; tests fail first
+- [x] 5.2 Add the optional `timers` option to `BunVerify` (default `systemTimers`) and arm the run timeout through it; the kill grace stays on real timers
+- [x] 5.3 Run both tests with `--rerun-each 50` alongside a parallel `bun test`; 50/50 pass
 
 ## 6. Guard R6 for injected deadlines
 
