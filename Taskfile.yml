@@ -59,12 +59,68 @@ tasks:
     deps: [lint:types, lint:ts, lint:format, lint:rust, lint:go]
 
   lint:types:
-    desc: Typecheck the root project, design scripts, pi-acp and the web app
+    desc: Type check the root project, design scripts, pi-acp and the web app
+    failfast: true
+    deps: [lint:types:root, lint:types:design, lint:types:pi-acp, lint:types:web]
+
+  lint:types:root:
+    desc: Type check the root project with bun check
     deps: [deps:node]
+    sources:
+      - tsconfig.json
+      - bun.lock
+      - packages/*/src/**
+      - packages/*/test/**
+      - packages/*/scripts/**
+      - packages/*/package.json
+      - apps/web/src/**
+      - scripts/*.ts
+      - scripts/lint/**
+      - tests/**
+      - e2e/**
+      - e2e.config.ts
     cmds:
-      - bunx --no-install tsc -p .
-      - bunx --no-install tsc -p scripts/design
-      - bunx --no-install tsc -p crates/pi-acp
+      - bun check --no-script -p .
+
+  lint:types:design:
+    desc: Type check the design scripts with bun check
+    deps: [deps:node]
+    sources:
+      - tsconfig.json
+      - scripts/design/**
+      - bun.lock
+    cmds:
+      - bun check --no-script -p scripts/design
+
+  lint:types:pi-acp:
+    desc: Type check the pi-acp extension with bun check
+    deps: [deps:node]
+    sources:
+      - tsconfig.json
+      - crates/pi-acp/tsconfig.json
+      - crates/pi-acp/extension/**
+      - crates/pi-acp/tests/support/**
+      - bun.lock
+    cmds:
+      - bun check --no-script -p crates/pi-acp
+
+  lint:types:web:
+    desc: Type check the web app with svelte-check
+    deps: [deps:node]
+    sources:
+      - tsconfig.json
+      - apps/web/tsconfig.json
+      - apps/web/package.json
+      - apps/web/src/**
+      - apps/web/test/**
+      - apps/web/*.ts
+      - apps/web/*.js
+      - apps/web/*.json
+      - packages/**/*.ts
+      - packages/**/*.svelte
+      - packages/*/package.json
+      - bun.lock
+    cmds:
       - bun run --cwd apps/web typecheck
 
   lint:ts:
@@ -103,7 +159,7 @@ tasks:
     desc: Run bun tests (extra args are forwarded)
     deps: [deps:node, build:web]
     cmds:
-      - bun test --parallel {{.CLI_ARGS}}
+      - bun test --parallel --timings .task/bun-test-timings.json --update-timings {{.CLI_ARGS}}
 
   test:rust:
     desc: Run cargo tests
@@ -186,6 +242,23 @@ tasks:
     desc: Build the web app
     run: once
     deps: [deps:node]
+    sources:
+      - tsconfig.json
+      - bun.lock
+      - apps/web/tsconfig.json
+      - apps/web/package.json
+      - apps/web/src/**
+      - apps/web/static/**
+      - apps/web/*.ts
+      - apps/web/*.js
+      - apps/web/*.json
+      - packages/**/*.ts
+      - packages/**/*.js
+      - packages/**/*.svelte
+      - packages/*/package.json
+      - packages/adapter-bun/**
+    generates:
+      - apps/web/build/server
     cmds:
       - bun run --cwd apps/web build
 

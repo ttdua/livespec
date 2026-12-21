@@ -28,7 +28,11 @@
       ]
     }
   },
-  "ignorePatterns": ["tests/repo/fixtures/remote-files/**", "tests/repo/fixtures/lint/**"],
+  "ignorePatterns": [
+    "tests/repo/fixtures/remote-files/**",
+    "tests/repo/fixtures/lint/**",
+    "tests/repo/fixtures/typecheck-error/**"
+  ],
   "rules": {
     "typescript/consistent-type-assertions": [
       "error",

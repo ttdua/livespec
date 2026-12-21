@@ -13,6 +13,8 @@ type Task = {
   deps?: unknown[];
   platforms?: string[];
   preconditions?: unknown[];
+  sources?: string[];
+  generates?: string[];
 };
 type Taskfile = { version: string; set?: string[]; tasks: Record<string, Task> };
 
@@ -108,6 +110,9 @@ test("test:unit builds the web app once and runs in parallel", () => {
   const unit = taskOf("test:unit");
   expect(depNames(unit)).toEqual(["deps:node", "build:web"]);
   expect(JSON.stringify(unit.cmds)).toContain("bun test --parallel");
+  expect(JSON.stringify(unit.cmds)).toContain(
+    "--timings .task/bun-test-timings.json --update-timings",
+  );
 });
 
 test("a failing leaf fails its umbrella and is named", async () => {
@@ -144,15 +149,82 @@ test("warnings fail lint and web typecheck", async () => {
   expect(web.scripts?.typecheck).toContain("--fail-on-warnings");
 });
 
-test("typecheck covers the TypeScript outside the root project", () => {
-  const text = cmdText(taskOf("lint:types"));
-  for (const fragment of [
-    "tsc -p .",
-    "tsc -p scripts/design",
-    "tsc -p crates/pi-acp",
-    "bun run --cwd apps/web typecheck",
-  ]) {
-    expect(text).toContain(fragment);
+test("lint:types fans out to four project leaves and stops at the first failure", () => {
+  const types = taskOf("lint:types");
+  expect(types.failfast).toBe(true);
+  expect(depNames(types)).toEqual([
+    "lint:types:root",
+    "lint:types:design",
+    "lint:types:pi-acp",
+    "lint:types:web",
+  ]);
+});
+
+test("type check leaves use bun check, the web leaf uses svelte-check", () => {
+  for (const [leaf, project] of [
+    ["root", "."],
+    ["design", "scripts/design"],
+    ["pi-acp", "crates/pi-acp"],
+  ] as const) {
+    expect(cmdText(taskOf(`lint:types:${leaf}`)).trim()).toBe(
+      `bun check --no-script -p ${project}`,
+    );
+  }
+  expect(cmdText(taskOf("lint:types:web")).trim()).toBe("bun run --cwd apps/web typecheck");
+});
+
+test("skippable leaves declare complete sources", () => {
+  const expected: Record<string, string[]> = {
+    "lint:types:root": [
+      "tsconfig.json",
+      "packages/*/src/**",
+      "tests/**",
+      "e2e/**",
+      "e2e.config.ts",
+    ],
+    "lint:types:design": ["tsconfig.json", "scripts/design/**"],
+    "lint:types:pi-acp": [
+      "tsconfig.json",
+      "crates/pi-acp/tsconfig.json",
+      "crates/pi-acp/extension/**",
+    ],
+    "lint:types:web": ["apps/web/src/**", "apps/web/tsconfig.json", "packages/**/*.ts"],
+    "build:web": ["apps/web/src/**", "apps/web/*.ts", "packages/adapter-bun/**"],
+  };
+  for (const [name, wanted] of Object.entries(expected)) {
+    const sources = taskOf(name).sources ?? [];
+    expect({ name, bunLock: sources.includes("bun.lock") }).toEqual({ name, bunLock: true });
+    for (const source of wanted) {
+      expect({ name, source, listed: sources.includes(source) }).toEqual({
+        name,
+        source,
+        listed: true,
+      });
+    }
+  }
+  expect(taskOf("build:web").generates).toEqual(["apps/web/build/server"]);
+});
+
+test("type error fails the fast check and names the file", async () => {
+  const proc = Bun.spawn(
+    ["bun", "check", "--no-script", "-p", "tests/repo/fixtures/typecheck-error"],
+    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+  );
+  const [out, err, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  expect(code).not.toBe(0);
+  expect(out + err).toContain("bad.ts");
+});
+
+test("fixture with a type error is outside the root project, lint and format", async () => {
+  const root = await Bun.file(resolve(ROOT, "tsconfig.json")).text();
+  const lint = await Bun.file(resolve(ROOT, ".oxlintrc.json")).text();
+  const fmt = await Bun.file(resolve(ROOT, ".oxfmtrc.json")).text();
+  for (const text of [root, lint, fmt]) {
+    expect(text).toContain("tests/repo/fixtures/typecheck-error");
   }
 });
 

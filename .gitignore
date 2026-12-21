@@ -11,6 +11,7 @@ dist/
 *.log
 /target
 test-results/
+.task/
 .e2e/*
 !.e2e/cache/
 playwright-report/
