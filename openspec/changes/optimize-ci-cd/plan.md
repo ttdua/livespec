@@ -266,6 +266,7 @@
 - Sources are guarded → `scripts.test.ts` sources assertions + `gitignore.test.ts` `.task/`
 - Parallel run passes → Task 6 Step 8 (three consecutive green `task test:unit` runs, same count as serial)
 - Parallel run passes on a busy machine → Task 8 Step 4 (busy-machine run)
+- Worker count can be overridden → `scripts.test.ts` `task --dry test:unit LIVESPEC_TEST_WORKERS=3` prints `--parallel=3`
 - Unit task shape is guarded → `scripts.test.ts` "test:unit builds the web app once and runs in parallel"
 - Grouped tasks are listed → manual `task --list` in Task 1 Step 7; names guarded by `scripts.test.ts` "Taskfile declares the grouped tasks"
 - Umbrella runs its group → `scripts.test.ts` "a failing leaf fails its umbrella and is named"

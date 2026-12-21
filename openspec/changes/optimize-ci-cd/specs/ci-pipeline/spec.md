@@ -23,19 +23,26 @@ Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint
 - **THEN** only the Rust format check and clippy run
 
 ### Requirement: Parallel unit tests
-`task test:unit` SHALL build the web app once before the tests and then run `bun test --parallel`, so test files run in parallel worker processes. Tests that need the compiled server SHALL use that build. Independent long-waiting cases in one file MAY run with `test.concurrent`; no test is skipped, moved out of `task test` or shortened to gain speed. The worker count SHALL default to half the online CPU cores (at least 1) so the run leaves headroom for other work on the machine, and `LIVESPEC_TEST_WORKERS` SHALL override it.
+`task test:unit` SHALL build the web app once before the tests and then run `bun test --parallel`, so test files run in parallel worker processes. Tests that need the compiled server SHALL use that build. Independent long-waiting cases in one file MAY run with `test.concurrent`; no test is skipped, moved out of `task test` or shortened to gain speed.
 
 #### Scenario: Parallel run passes
 - **WHEN** `task test:unit` runs three times in a row on a clean worktree
 - **THEN** each run passes with the same test count as a serial `bun test`
 
+#### Scenario: Unit task shape is guarded
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asserts that `test:unit` depends on `build:web`, runs `bun test --parallel=<workers>` with the worker count from `LIVESPEC_TEST_WORKERS` or half the online cores, and never uses a bare `--parallel`
+
+### Requirement: Test worker cap
+The `bun test` worker count of `task test:unit` SHALL default to half the online CPU cores (at least 1), leaving headroom for other work on the machine, and `LIVESPEC_TEST_WORKERS` SHALL override it.
+
 #### Scenario: Parallel run passes on a busy machine
 - **WHEN** `task test:unit` runs while one CPU-bound process per online core runs beside it
 - **THEN** the run passes with the same test count as a serial `bun test`
 
-#### Scenario: Unit task shape is guarded
-- **WHEN** `task test:unit` runs
-- **THEN** a repository test asserts that `test:unit` depends on `build:web`, runs `bun test --parallel=<workers>` with the worker count from `LIVESPEC_TEST_WORKERS` or half the online cores, and never uses a bare `--parallel`
+#### Scenario: Worker count can be overridden
+- **WHEN** `task test:unit` runs with `LIVESPEC_TEST_WORKERS=3`
+- **THEN** `bun test` runs with three workers
 
 ### Requirement: Fast type check
 `task lint:types` SHALL check each plain TypeScript project (the root project, `scripts/design`, `crates/pi-acp`) with `bun check` and the web app with `svelte-check`, as parallel leaves, and MUST fail on any type error either reports.
