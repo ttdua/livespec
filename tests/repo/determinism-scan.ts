@@ -303,3 +303,25 @@ export function reconcile(
     .map((a) => `${a.file}: ${a.line}`);
   return { unlisted, stale };
 }
+
+const WEB_BUILD_ARGV = [
+  /"@livespec\/web"[^\]]*"build"/,
+  /"--cwd"\s*,\s*"apps\/web"[^\]]*"build"/,
+  /"vite"\s*,\s*"build"/,
+];
+
+/**
+ * R7: a spawn of the web build. Parallel workers each building it collide on Vite's one-build
+ * lock; tests use the build `task build:web` prepared. Sees only a literal argv array.
+ */
+export function ownWebBuilds(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const lines: number[] = [];
+  for (const call of code.matchAll(/\b(?:Bun\.)?spawn(?:Sync)?\s*\(\s*\[/g)) {
+    const argv = source.slice(call.index, source.indexOf("]", call.index) + 1);
+    if (WEB_BUILD_ARGV.some((pattern) => pattern.test(argv))) {
+      lines.push(lineAt(source, call.index));
+    }
+  }
+  return lines;
+}

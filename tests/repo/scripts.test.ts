@@ -103,6 +103,12 @@ test("check runs lint, test and build:web in order", () => {
   expect(check.deps).toBeUndefined();
 });
 
+test("test:unit builds the web app once and runs in parallel", () => {
+  const unit = taskOf("test:unit");
+  expect(depNames(unit)).toEqual(["deps:node", "build:web"]);
+  expect(JSON.stringify(unit.cmds)).toContain("bun test --parallel");
+});
+
 test("a failing leaf fails its umbrella and is named", async () => {
   const dir = resolve(ROOT, "tests/repo/fixtures/taskfile");
   const { stdout, stderr, code } = await runTask(["--dir", dir, "lint"]);

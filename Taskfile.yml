@@ -101,9 +101,9 @@ tasks:
 
   test:unit:
     desc: Run bun tests (extra args are forwarded)
-    deps: [deps:node]
+    deps: [deps:node, build:web]
     cmds:
-      - bun test {{.CLI_ARGS}}
+      - bun test --parallel {{.CLI_ARGS}}
 
   test:rust:
     desc: Run cargo tests

@@ -5,6 +5,7 @@ import {
   freedPortCalls,
   injectedDeadlines,
   meaningTimers,
+  ownWebBuilds,
   reconcile,
   timeoutOverrides,
   trimmedLine,
@@ -245,6 +246,24 @@ describe("injectedDeadlines", () => {
   });
 });
 
+describe("ownWebBuilds", () => {
+  test("flags a spawn of the filtered web build", () => {
+    const source = `const b = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {});`;
+    expect(ownWebBuilds("a.test.ts", source)).toEqual([1]);
+  });
+  test("flags the --cwd form and vite build", () => {
+    const source = [
+      `Bun.spawn(["bun", "run", "--cwd", "apps/web", "build"]);`,
+      `spawn(["bunx", "vite", "build"]);`,
+    ].join("\n");
+    expect(ownWebBuilds("a.test.ts", source)).toEqual([1, 2]);
+  });
+  test("accepts other spawns and mentions in comments", () => {
+    const source = `// Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"])\nBun.spawn(["./server"]);`;
+    expect(ownWebBuilds("a.test.ts", source)).toEqual([]);
+  });
+});
+
 describe("reconcile", () => {
   const found: Keyed[] = [
     { file: "a.ts", line: "x" },
@@ -351,6 +370,11 @@ describe("repository rules", () => {
     const sources = await loadNonEmpty(["**/*.test.ts"]);
     const { unlisted, stale } = reconcile(offences(sources, injectedDeadlines), DEADLINE_ALLOWED);
     expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
+  });
+
+  test("R7: tests use the prepared web build", async () => {
+    const sources = await loadNonEmpty(["tests/**/*.ts"]);
+    expect(offences(sources, ownWebBuilds)).toEqual([]);
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {
