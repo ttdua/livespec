@@ -3,19 +3,29 @@ import { resolve } from "node:path";
 import { ROOT } from "./helpers";
 
 const agents = await Bun.file(resolve(ROOT, "AGENTS.md")).text();
+const readme = await Bun.file(resolve(ROOT, "README.md")).text();
 
 test("names the commands", () => {
   for (const command of [
     "bun install",
-    "bun run check",
-    "bun run typecheck",
-    "bun run lint",
-    "bun run format:check",
-    "bun run test",
-    "bun run build",
+    "task setup",
+    "task check",
+    "task lint",
+    "task lint:types",
+    "task lint:ts",
+    "task lint:format",
+    "task test",
+    "task test:unit",
+    "task build:web",
+    "go-task",
+    "lefthook",
   ]) {
     expect(agents).toContain(command);
   }
+});
+
+test("README tells contributors to run task setup", () => {
+  expect(readme).toContain("task setup");
 });
 
 test("names layout and conventions", () => {
@@ -54,9 +64,14 @@ test("documents the test server ports", () => {
   expect(agents).toContain("free port");
 });
 
+test("documents release recovery", () => {
+  expect(agents).toContain("pi-acp-v");
+  expect(agents).toContain("draft");
+});
+
 test("documents the user-journey commands and rule", () => {
-  expect(agents).toContain("test:journeys");
-  expect(agents).toContain("test:journeys:replay");
+  expect(agents).toContain("task e2e:journeys:record");
+  expect(agents).toContain("task e2e:journeys:replay");
   expect(agents).toContain("one journey per scenario");
   expect(agents).toContain(".e2e/cache/");
 });

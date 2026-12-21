@@ -5,7 +5,7 @@ import type { ReferencesTables } from "../store/schema.ts";
 import type { ItemSource } from "./item-source.ts";
 import { createReferencesProjector } from "./projector.ts";
 
-// The `@ts-expect-error` lines are the real checks: they run under `bun run typecheck`, not `bun test`.
+// The `@ts-expect-error` lines are the real checks: they run under `task lint:types`, not `bun test`.
 type DocsTables = { docs: { id: string } };
 type ForeignTables = { foreign: { id: string } };
 type AppTables = ReferencesTables & DocsTables & { other: { n: number } };

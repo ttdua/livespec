@@ -26,7 +26,7 @@ function freePort(): Promise<number> {
 
 /** Starts the built binary with `env` on a free port, runs `body` with its base URL, then removes it. */
 async function withBinary(env: Record<string, string>, body: (base: string) => Promise<void>) {
-  if (!existsSync(SERVER)) throw new Error("run bun run build first");
+  if (!existsSync(SERVER)) throw new Error("run task build:web first");
   const dir = await mkdtemp(join(tmpdir(), "livespec-binary-e2e-"));
   const binary = join(dir, "server");
   await copyFile(SERVER, binary);

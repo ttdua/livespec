@@ -4,19 +4,20 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 
 ## Commands
 
-- `bun install`: install from the lockfile (use `bun install --frozen-lockfile` in CI)
-- `bun run check`: the full gate, stops at the first failing step:
-  1. `bun run typecheck`: root `tsc` plus `svelte-check` for `apps/web`
-  2. `bun run lint`: `oxlint --deny-warnings`
-  3. `bun run format:check`: `oxfmt --check`
-  4. `bun run test`: `bun test`
-  5. `bun run build`: web app build
-- `bun run format`: write formatting with `oxfmt`
-- `bun run --filter @livespec/web dev`: start the web app dev server
-- `bun run test:journeys`: run the user journeys (e2e Army) and record missing cache entries (record locally with `bun run test:journeys --workers 1`: journeys share the dev fixture store); journeys start their own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so parallel worktrees need no setup; export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
-- `bun run test:journeys:replay`: replay the committed cache strictly (`CI=1`); needs no model
-- `bun run test:smoke`: real-agent ACP smoke tests (`packages/session-pool/README.md`); set `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` for `PI`, `PIG`, `OPENCODE` or `CLAUDE`, unset ones are skipped
-- `bun run test:e2e`: Playwright technical checks. This and both `test:journeys*` scripts need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners); it serves on `127.0.0.1:4399`, and `LIVESPEC_E2E_PORT=<port>` runs it beside another worktree
+Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install once: `bun install` (use `bun install --frozen-lockfile` in CI), then `brew install go-task lefthook` and `task setup` (installs the git hooks).
+
+- `task check`: the full gate, stops at the first failing step:
+  1. `task lint` (runs `task lint:types`: root `tsc`, `scripts/design`, pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `oxlint --deny-warnings`; `task lint:format`: `oxfmt --check`; `task lint:rust`; `task lint:go`)
+  2. `task test` (runs `task test:unit`: `bun test`; `task test:rust`; `task test:go`)
+  3. `task build:web`: web app build
+- `task fmt`: write formatting (`oxfmt`, `cargo fmt`, `gofmt`)
+- `task dev:web`: start the web app dev server
+- `task e2e:journeys:record -- --workers 1`: run the user journeys (e2e Army) and record missing cache entries; record with `--workers 1` because journeys share the dev fixture store. Journeys start their own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so parallel worktrees need no setup; export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
+- `task e2e:journeys:replay`: replay the committed cache strictly (`CI=1`); needs no model
+- `task test:smoke`: real-agent ACP smoke tests (`packages/session-pool/README.md`); set `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` for `PI`, `PIG`, `OPENCODE` or `CLAUDE`, unset ones are skipped
+- `task e2e:playwright`: Playwright technical checks. This and both `e2e:journeys:*` tasks need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners); it serves on `127.0.0.1:4399`, and `LIVESPEC_E2E_PORT=<port>` runs it beside another worktree
+
+Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. CI does not rerun them, so a bypassed hook reaches CI unchecked.
 
 ## Layout
 
@@ -46,16 +47,22 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
-- Lint is strict for production code and relaxed for test code (the `testFiles` globs in `.oxlintrc.json`). In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `bun run lint` also fails on stale entries.
+- Lint is strict for production code and relaxed for test code (the `testFiles` globs in `.oxlintrc.json`). In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
+
+## Releasing pi-acp
+
+1. Bump the `pi-acp` crate version in the PR and merge it to `main`.
+2. After a green `e2e-ok` on that `main` commit, push tag `pi-acp-vX.Y.Z` (or `pi-acp-vX.Y.Z-rc.N` for a pre-release). The release preflight rejects tags off `main` or with a mismatched crate version.
+3. Recovery after a failed run: delete the stray draft release, then re-run all jobs. The publish step refuses to run when a release or draft for the tag already exists.
 
 ## Telemetry smoke check (Rustrak)
 
 Telemetry is off unless `LIVESPEC_TELEMETRY_DSN` is set. To check the whole path against the local Rustrak (`http://127.0.0.1:18080`, container `vr-rustrak`):
 
 1. In Rustrak, create a project and copy its DSN. Never commit it.
-2. Start the dev server (not the compiled binary; remote commands from it get 403, see #77): `LIVESPEC_DATA_DIR=<existing dir> LIVESPEC_TELEMETRY_DSN=<dsn> bun run --filter @livespec/web dev`.
+2. Start the dev server (not the compiled binary; remote commands from it get 403, see #77): `LIVESPEC_DATA_DIR=<existing dir> LIVESPEC_TELEMETRY_DSN=<dsn> task dev:web`.
 3. Open the page so the browser SDK sends a pageload transaction, then call `raiseTestError` from the page (dev console: `await (await import('/src/routes/telemetry.remote.ts')).raiseTestError()`).
 4. In Rustrak, expect: the error event, an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and the `unexpected server error` log line (written by `raiseTestError`'s failure) with the same trace id.
 
