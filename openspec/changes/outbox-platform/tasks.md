@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add `pruneDoneEffects(db, beforeMs)` (`packages/store/src/outbox/retention.ts`) with tests for "Outbox prune" scenarios, including "Pruned key still blocks a second run"
-- [ ] 2.2 Add `createOutboxRetention({ db, clock, retentionDays, logger, scheduler? })` with tests for every "Outbox retention task" scenario (manual scheduler, fake clock, invalid retention, stop)
-- [ ] 2.3 Add `listFailedEffects(db)` (`packages/store/src/outbox/failed-effects.ts`) with tests for "Failed effects listing" scenarios
-- [ ] 2.4 Export the new functions and types from `packages/store/src/index.ts`
+- [x] 2.1 Add `pruneDoneEffects(db, beforeMs)` (`packages/store/src/outbox/retention.ts`) with tests for "Outbox prune" scenarios, including "Pruned key still blocks a second run"
+- [x] 2.2 Add `createOutboxRetention({ db, clock, retentionDays, logger, scheduler? })` with tests for every "Outbox retention task" scenario (manual scheduler, fake clock, invalid retention, stop)
+- [x] 2.3 Add `listFailedEffects(db)` (`packages/store/src/outbox/failed-effects.ts`) with tests for "Failed effects listing" scenarios
+- [x] 2.4 Export the new functions and types from `packages/store/src/index.ts`
 
 ## 3. Outbox retention app setting
 
