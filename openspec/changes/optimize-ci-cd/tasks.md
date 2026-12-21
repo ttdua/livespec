@@ -28,10 +28,10 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Extend `tests/repo/ci.test.ts` with release assertions (spec `pi-acp` *Release binaries* / *Release workflow shape*): tag-only trigger, non-cancelling `release-${{ github.ref }}` concurrency, build needs preflight, preflight runs `scripts/release-preflight.sh`, no per-build version step, publish creates a draft before publishing, no `softprops/action-gh-release`; add `tests/repo/release-preflight.test.ts` that runs the script against a temp git repo (env scrubbed of `GIT_*`) with a fake `gh` returning check-runs JSON, for each failing check (including pending and stale-success `e2e-ok`) and the pre-release output; watch both fail
-- [ ] 4.2 Add `scripts/release-preflight.sh` (tag pattern, ancestor of `origin/main`, crate version, latest completed `e2e-ok` is `success`; outputs `prerelease`) with `set -euo pipefail`
-- [ ] 4.3 Update `pi-acp-release.yml`: concurrency, `timeout-minutes` and minimal `permissions` per job, preflight with `fetch-depth: 0` calling the script, drop the build-job version check, artifact `retention-days: 7`, publish with `gh release create --draft --verify-tag … && gh release edit --draft=false`, fail when a release or draft for the tag exists
-- [ ] 4.4 Verify: `actionlint`, `shellcheck scripts/release-preflight.sh`, `task test:unit` green
+- [x] 4.1 Extend `tests/repo/ci.test.ts` with release assertions (spec `pi-acp` *Release binaries* / *Release workflow shape*): tag-only trigger, non-cancelling `release-${{ github.ref }}` concurrency, build needs preflight, preflight runs `scripts/release-preflight.sh`, no per-build version step, publish creates a draft before publishing, no `softprops/action-gh-release`; add `tests/repo/release-preflight.test.ts` that runs the script against a temp git repo (env scrubbed of `GIT_*`) with a fake `gh` returning check-runs JSON, for each failing check (including pending and stale-success `e2e-ok`) and the pre-release output; watch both fail
+- [x] 4.2 Add `scripts/release-preflight.sh` (tag pattern, ancestor of `origin/main`, crate version, latest completed `e2e-ok` is `success`; outputs `prerelease`) with `set -euo pipefail`
+- [x] 4.3 Update `pi-acp-release.yml`: concurrency, `timeout-minutes` and minimal `permissions` per job, preflight with `fetch-depth: 0` calling the script, drop the build-job version check, artifact `retention-days: 7`, publish with `gh release create --draft --verify-tag … && gh release edit --draft=false`, fail when a release or draft for the tag exists
+- [x] 4.4 Verify: `actionlint`, `shellcheck scripts/release-preflight.sh`, `task test:unit` green
 
 ## 5. Docs and spec wording
 
