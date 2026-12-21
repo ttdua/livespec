@@ -52,12 +52,12 @@
 | `FailedEffectsToken`, `OutboxRetentionToken` | new | DI tokens in `tokens.ts` | no |
 | `WireAdapters.effectHandlers` | new | `effectHandlers?: readonly EffectHandlerContribution[]` (appended after module contributions) | no |
 | `UiAdapters.effectHandlers` | new | same type, forwarded by `composeApp` | no |
-| `OutboxRetentionDays`, `OUTBOX_RETENTION_CHOICES` | new | `type OutboxRetentionDays = 1 \| 7 \| 30`; `const OUTBOX_RETENTION_CHOICES = [1, 7, 30] as const` | yes (`@livespec/projects`) |
+| `OutboxRetentionDays`, `OUTBOX_RETENTION_CHOICES`, `DEFAULT_OUTBOX_RETENTION_DAYS` | new | `type OutboxRetentionDays = 1 \| 7 \| 30`; `const OUTBOX_RETENTION_CHOICES = [1, 7, 30] as const`; `DEFAULT_OUTBOX_RETENTION_DAYS: OutboxRetentionDays = 30`; defined in `domain/retention.ts`, exported from the root and from the client-safe entry `@livespec/projects/retention` (apply iteration 3) | yes (`@livespec/projects`) |
 | `appSettingsFormSchema` | modified | adds `outboxRetentionDays: v.pipe(v.picklist(["1", "7", "30"]), v.transform(Number))` (a `select` posts strings) | no |
 | `toFailedEffectView` | new | `(row: FailedEffectRow) => FailedEffectView` (`failedAt.toISOString()`) in `features/settings/server/failed-effects.ts` | no |
 | `SettingsDecorators.failedEffects` | new | `failedEffects?: (s: FailedEffects) => FailedEffects` | no |
 | `getFailedEffects` | new | `query(() => Promise<readonly FailedEffectView[]>)`, `FailedEffectView = { id: number; kind: string; idempotencyKey: string; lastError: string; failedAt: string /* ISO */ }` | no |
-| `retryFailedEffect` | new | `form(v.object({ id: v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1)) }), …)` with the id in a hidden input (`as("hidden", String(id))`), used as `.for(id)`; `.set`s `getFailedEffects` with `toFailedEffectView` rows | no |
+| `retryFailedEffect` | new | `form(v.object({ id: v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1)) }), …)` with the id in a hidden input (`as("hidden", String(id))`), used as `.for(String(id))` (apply iteration 3: `form.for` takes a string key); `.set`s `getFailedEffects` with `toFailedEffectView` rows | no |
 | `seedFailedEffect` | new | fixture `command(v.object({ key: v.string(), lastError: v.string() }), …)`; journey helper `seedFailedEffect(browser, { key, lastError })` | no |
 
 ---
