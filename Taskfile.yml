@@ -184,6 +184,7 @@ tasks:
 
   build:web:
     desc: Build the web app
+    run: once
     deps: [deps:node]
     cmds:
       - bun run --cwd apps/web build

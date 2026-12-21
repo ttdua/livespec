@@ -8,6 +8,7 @@ type Task = {
   desc?: string;
   failfast?: boolean;
   internal?: boolean;
+  run?: string;
   cmds?: Command[];
   deps?: unknown[];
   platforms?: string[];
@@ -187,4 +188,8 @@ test("bun tasks require installed dependencies", () => {
 test("root package.json declares no scripts", async () => {
   const pkg = await readJson("package.json", packageJson);
   expect(pkg.scripts).toBeUndefined();
+});
+
+test("build:web runs once per task invocation", () => {
+  expect(taskOf("build:web").run).toBe("once");
 });
