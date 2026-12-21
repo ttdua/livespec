@@ -40,6 +40,8 @@
 | `lefthook.yml` | new | `pre-commit: { piped: true, commands: { fmt: { priority: 1, run: task fmt, stage_fixed: true }, lint: { priority: 2, run: task lint } } }`, `pre-push: { parallel: true, commands: { test: { run: task test }, test-os: { run: task test:os } } }` | yes |
 | `.github/actions/setup-task` | new | composite, no inputs; step `uses: go-task/setup-task@<sha>` with `version: 3.55.0` | no |
 | `scripts/release-preflight.sh` | new | `release-preflight.sh <tag> <sha>`; env `GH_TOKEN`, `GITHUB_REPOSITORY`; reads `Cargo.toml`/`cargo metadata` for crate `pi-acp`; on success writes `prerelease=<true\|false>` to `$GITHUB_OUTPUT` (stdout when unset); reads check runs with `gh api … | jq` so the filter runs for real; fails `e2e-ok` when no completed run exists or the latest completed one is not `success`; on failure exits 1 with `preflight: <check> failed: <detail>` on stderr, `<check>` ∈ `tag-format`, `on-main`, `crate-version`, `e2e-ok` | no |
+| `test:unit` task | modified | `deps: [deps:node, build:web]`, cmd `bun test --parallel {{.CLI_ARGS}}` | yes (contributor CLI; name unchanged) |
+| `builtServerDir()` (`tests/support/web-binary.ts`) | modified | same signature; uses prepared `apps/web/build/server`, throws when missing | no |
 | `pi-acp-release.yml` jobs | modified | `preflight` (step `id: check`, job output `prerelease`) → `build` (matrix, unchanged targets) → `release` | no |
 | `.github/workflows/ci.yml` | modified (deleted) | — | no |
 
@@ -190,9 +192,37 @@
 
 ---
 
+## Task 6: Parallel unit tests — implements 6
+
+**Covers:** 6.1, 6.2, 6.3, 6.4
+**Difficulty:** Normal
+**Blocked by:** Task 1, Task 5 (Task 5 is the last writer of the shared test files; one worktree)
+
+**Files:**
+- Create: `tests/repo/fixtures/determinism/own-web-build.fixture.ts` (or the fixture layout the guard file already uses)
+- Modify: `tests/repo/test-determinism.test.ts`, `tests/repo/determinism-scan.ts` (if the scanners live there), `tests/repo/scripts.test.ts`, `Taskfile.yml` (`test:unit`), `tests/support/web-binary.ts`, `tests/web/executable.test.ts`, `tests/web/telemetry/bundle.test.ts`, `tests/web/live/idle-stream.test.ts`
+
+**Interfaces:**
+- Consumes: `build:web` task; `builtServerDir()` callers (`tests/web/live/idle-stream.test.ts`, `tests/web/telemetry/remote-trace.test.ts`, `tests/web/telemetry/remote-error.test.ts`).
+- Produces: `builtServerDir(): Promise<string>` keeps its signature; it copies `apps/web/build/server` into a temp dir and throws `run \`task build:web\` first` when that file is missing.
+
+- [ ] **Step 1:** Record the serial baseline: `bun test` once (foreground, bash timeout 900 s), note pass/skip/fail counts and wall time.
+- [ ] **Step 2: Guard test.** Following the existing scanner pattern in `tests/repo/test-determinism.test.ts` (unit `describe` over fixture text + `repository rules` case), add `ownWebBuilds(text)` detecting `Bun.spawn`/`spawn` of `bun run --filter @livespec/web build`, `bun run --cwd apps/web build` or `vite build` in test files, and a repository rule `"R7: tests use the prepared web build"` over `tests/**`. Spec *Own web build in a test is refused*. Watch it fail on the three current files.
+- [ ] **Step 3: Task shape test.** In `tests/repo/scripts.test.ts` add `"test:unit builds the web app once and runs in parallel"`: `test:unit.deps` contains `build:web` and `deps:node`; cmds text contains `bun test --parallel`. Watch it fail.
+- [ ] **Step 4:** Update `Taskfile.yml` `test:unit`: `deps: [deps:node, build:web]`, cmd `bun test --parallel {{.CLI_ARGS}}`. `build:web` must not be re-run concurrently by another dep of the same umbrella (`test` runs `test:unit`, `test:rust`, `test:go`; only `test:unit` needs it).
+- [ ] **Step 5:** Replace the build spawn in `tests/support/web-binary.ts` (`builtServerDir`), `tests/web/executable.test.ts` and `tests/web/telemetry/bundle.test.ts` `beforeAll` with: check `apps/web/build/server` exists (else throw the message above), then copy as today. Drop the now-unneeded 180 000 ms `beforeAll` timeouts and their `tests/repo/timeout-baseline.json` entries if the guard reports them stale.
+- [ ] **Step 6:** In `tests/web/live/idle-stream.test.ts` change the three idle cases to `test.concurrent(...)`; keep `IDLE_MS`, every assertion and the per-case `launchServer()`.
+- [ ] **Step 7:** Run guard + shape tests → PASS; `bun test tests/repo` → PASS.
+- [ ] **Step 8:** Run `task test:unit` three times in a row in the foreground (bash timeout 900 s each, nothing else running), each green with the Step 1 pass count; record wall times. Then `task check` once → exit 0.
+- [ ] **Step 9: Commit** `test: run unit tests in parallel workers on one prepared web build`.
+
+---
+
 ## Scenario → test
 
 **ci-pipeline**
+- Parallel run passes → Task 6 Step 8 (three consecutive green `task test:unit` runs, same count as serial)
+- Unit task shape is guarded → `scripts.test.ts` "test:unit builds the web app once and runs in parallel"
 - Grouped tasks are listed → manual `task --list` in Task 1 Step 7; names guarded by `scripts.test.ts` "Taskfile declares the grouped tasks"
 - Umbrella runs its group → `scripts.test.ts` "a failing leaf fails its umbrella and is named"
 - Taskfile shape is guarded → `scripts.test.ts` (all tests) + `ci.test.ts` "e2e.yml inlines no command the Taskfile owns"
@@ -226,5 +256,8 @@
 - CI job passes without a secret → first `e2e-ok` run on `main` after merge
 - Convention documented → `agents-md.test.ts` "documents the user-journey commands and rule"
 - Journey names a living scenario; Journey of an active change; Actions through the agent…; All initial journeys recorded; Cache committed, output ignored; Pinned dependencies; Identity keeps the recorded cache key; Two worktrees replay at the same time; Missing cache entry in replay; Replay without a model → existing tests, unchanged (rename only; `journeys.test.ts`, `gitignore.test.ts`, replay run in `e2e.yml`)
+
+**test-determinism (added scenario)**
+- Own web build in a test is refused → `test-determinism.test.ts` "R7: tests use the prepared web build" + `ownWebBuilds` fixture cases
 
 **Rename-only capabilities** (`adapter-bun-fork`, `domain-contracts`, `orchestrator`, `requests`, `skill-library`, `test-determinism`, `ui-shell-dialogs`, `usage-metrics`, `verify-runner`, `workflow-packs`) → every scenario keeps its existing test unchanged; only the command name in the WHEN line changed, and those tests run under `task test:unit` (= `bun test`).

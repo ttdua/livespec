@@ -42,3 +42,13 @@ Blocked by: 1, 2, 3
 - [x] 5.3 Rename `bun run <script>` mentions in `packages/adapter-bun/README.md`, `packages/session-pool/README.md`, `scripts/check-web-structure.ts`, `tests/e2e/binary.e2e.ts`, `tests/e2e/support/port.ts`, `packages/references/src/server/item-source.types.test.ts` per design Decision 7
 - [x] 5.4 Verify: `task check` green and `rg 'bun run (check|typecheck|lint|format|test|build)'` finds no hit outside `openspec/`, `docs/design/`, `scripts/design/`
 - [ ] 5.5 At sync/archive, edit the Purpose lines of `openspec/specs/repo-scaffold/spec.md` (`task check`, CI moved to `ci-pipeline`) and `openspec/specs/test-determinism/spec.md` (`task test:unit`) by hand
+
+## 6. Parallel unit tests
+
+Blocked by: 1, 5
+
+- [ ] 6.1 Add the determinism guard (spec `test-determinism` *Own web build in a test is refused*) in `tests/repo/test-determinism.test.ts` with a fixture, and the `test:unit` shape assertion (spec `ci-pipeline` *Unit task shape is guarded*) in `tests/repo/scripts.test.ts`; watch both fail
+- [ ] 6.2 Make `tests/support/web-binary.ts`, `tests/web/executable.test.ts` and `tests/web/telemetry/bundle.test.ts` use the prepared `apps/web/build/server` instead of spawning a build; `test:unit` gets `deps: [build:web]` and runs `bun test --parallel {{.CLI_ARGS}}`
+- [ ] 6.3 Run the three idle-stream cases in `tests/web/live/idle-stream.test.ts` with `test.concurrent`, keeping every assertion and the real idle wait
+- [ ] 6.4 Verify: serial `bun test` count recorded; `task test:unit` three times in a row, each green with the same count; record wall times; `task check` green
+

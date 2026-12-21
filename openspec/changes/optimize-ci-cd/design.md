@@ -55,6 +55,8 @@ The repository is a Bun workspace plus one Rust crate (`crates/pi-acp`) with a G
 
 8. **Repository tests.** `scripts.test.ts` becomes a Taskfile test: parses `Taskfile.yml` with `Bun.YAML`, asserts `check` runs `lint`, `test`, `build:web` in order via `cmds`, `lint:ts` has `--deny-warnings`, `lint:types` covers `scripts/design` and `crates/pi-acp`, every task has `desc` or `internal`, and root `package.json` has no `scripts`. `journeys.test.ts` asserts the `e2e:data` setup and the `CI=1` replay. `agents-md.test.ts` asserts the `task` names. `ci.test.ts` adapts to the new set and release preflight. A new assertion checks `lefthook.yml` hook commands.
 
+9. **Faster unit tests without changing results.** Measured: `task test:unit` 581 s serial, of which 403 s are the three idle-stream cases (each waits past the real 120 s idle timeout) and ~146 s the other ~8 000 tests. A trial `bun test --parallel` (10 workers) took 436 s with 7 failures, all from `tests/support/web-binary.ts`, `tests/web/executable.test.ts` and `tests/web/telemetry/bundle.test.ts` each spawning `bun run --filter @livespec/web build` per process and colliding on Vite's build lock. Fix: `test:unit` gets `deps: [build:web]` and `bun test --parallel`; those three helpers stop building and use `apps/web/build/server` (failing with "run `task build:web` first" when missing); the three idle-stream cases run with `test.concurrent` (each already launches its own server). Expected ~2.5-3 min. Nothing is skipped or shortened; a new determinism guard refuses a test that spawns its own web build (shared-resource class). Rejected: moving the waiting tests to CI (checks idle timeout only after merge) and shortening the idle timeout by env (no longer tests the production value).
+
 ## Risks / Trade-offs
 
 - [Contributors skip hooks (`--no-verify`) or lack go-task, PRs land unchecked] → `AGENTS.md` and README state `task setup` after clone; `e2e-ok` on `main` and release preflight block a broken release; reintroduce `ci-ok` when the first macOS test exists.
@@ -63,6 +65,8 @@ The repository is a Bun workspace plus one Rust crate (`crates/pi-acp`) with a G
 - [Wide rename in living specs mis-edits a requirement] → rename is mechanical by the mapping above; spec review checks only names changed.
 - [*Strict TypeScript* says scripts under `scripts/` are not type-checked, yet `typecheck` already runs `tsc -p scripts/design`] → pre-existing wording drift, left unchanged here (rename-only); fix in a follow-up (issue: pending).
 - [`repo-scaffold` and `test-determinism` Purpose lines name `bun run …` and deltas cannot edit Purpose] → edit them by hand at sync/archive (tasks 5.5).
+- [`--parallel` exposes another shared-resource test] → accept only after three consecutive green parallel runs; any new collision gets its own guard per the flaky-test rule.
+- [A stale `apps/web/build/` when a test file is run alone with `bun test <file>`] → the helpers fail with "run `task build:web` first" only when the build is missing; `task test:unit` always rebuilds first (9 s).
 - [Release now fails on an existing release] → intended; recovery (delete stray draft, re-run) documented in `AGENTS.md`.
 
 ## Migration Plan
