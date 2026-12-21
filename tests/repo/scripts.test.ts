@@ -6,6 +6,7 @@ import { ROOT, readJson, packageJson } from "./helpers";
 type Command = string | { cmd?: string; task?: string; if?: string };
 type Task = {
   desc?: string;
+  failfast?: boolean;
   internal?: boolean;
   cmds?: Command[];
   deps?: unknown[];
@@ -106,8 +107,14 @@ test("a failing leaf fails its umbrella and is named", async () => {
   const dir = resolve(ROOT, "tests/repo/fixtures/taskfile");
   const { stdout, stderr, code } = await runTask(["--dir", dir, "lint"]);
   expect(code).not.toBe(0);
-  expect(stdout + stderr).toContain("b");
+  expect(stdout + stderr).toContain("leaf-broken");
   expect(stdout + stderr).toContain("task: Failed to run task");
+});
+
+test("parallel umbrellas stop on the first failing leaf", () => {
+  for (const name of ["fmt", "lint", "test", "build"]) {
+    expect({ name, failfast: taskOf(name).failfast }).toEqual({ name, failfast: true });
+  }
 });
 
 test("umbrellas fan out to their leaves", () => {
