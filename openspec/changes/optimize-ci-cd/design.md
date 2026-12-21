@@ -23,7 +23,7 @@ The repository is a Bun workspace plus one Rust crate (`crates/pi-acp`) with a G
    | Umbrella | Leaves (command) |
    |---|---|
    | `fmt` | `fmt:ts` (`bunx oxfmt`), `fmt:rust` (`cargo fmt --all`), `fmt:go` (`gofmt -w .` in the bridge) |
-   | `lint` | `lint:types` (`tsc -p .`, `tsc -p scripts/design`, `tsc -p crates/pi-acp`, `bun run --cwd apps/web typecheck`), `lint:ts` (`bunx oxlint --type-aware --deny-warnings` then `bun scripts/lint/check-exceptions.ts`), `lint:format` (`bunx oxfmt --check`), `lint:rust` (`cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`), `lint:go` (`gofmt -l` must be empty, `go vet ./...`) |
+   | `lint` | `lint:types` (umbrella; leaves `bun check --no-script -p` for `.`, `scripts/design`, `crates/pi-acp` and `svelte-check` for `apps/web`, see Decision 10), `lint:ts` (`bunx oxlint --type-aware --deny-warnings` then `bun scripts/lint/check-exceptions.ts`), `lint:format` (`bunx oxfmt --check`), `lint:rust` (`cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`), `lint:go` (`gofmt -l` must be empty, `go vet ./...`) |
    | `test` | `test:unit` (`bun test {{.CLI_ARGS}}`), `test:rust` (`cargo test --workspace`), `test:go` (`go test ./...`) |
    | `test:os` | `test:macos` (`platforms: [darwin]`, echoes "no macOS-specific tests yet") |
    | `e2e` | `e2e:playwright` (`deps: [build:web]`, `bunx playwright test`), `e2e:journeys:replay` (fresh `.e2e/data`, `CI=1`, `bunx e2e run`) |
