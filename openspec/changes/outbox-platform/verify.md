@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `outbox-platform`
-**Verified at**: `2026-12-21 03:51` (UTC)
-**Iteration**: `2`
-**Verifier**: parent session (fresh gate and journey replay) with independent evidence from `superspec.verifier` (checks 1–6, read-only)
+**Verified at**: `2026-12-21 04:39` (UTC)
+**Iteration**: `3`
+**Verifier**: parent session (fresh gate, fresh journey replay, design spot checks) with independent evidence from `superspec.verifier` (checks 1–6, read-only)
 
 ---
 
@@ -29,7 +29,7 @@ Change 'outbox-platform' is valid   (exit 0)
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-21 of 21 boxes ticked (`grep -c '^- \[x\]'` → 21, `'^- \[ \]'` → 0); `openspec instructions apply` progress `{"total":21,"complete":21,"remaining":0}`.
+21 of 21 ticked (`- [x]` 21, `- [ ]` 0); `openspec instructions apply` progress `{"total":21,"complete":21,"remaining":0}`.
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -45,78 +45,74 @@ Change 'outbox-platform' is valid   (exit 0)
 
 | Requirement | Operation | Status | Evidence (file:line) or reason |
 |---|---|---|---|
-| sqlite-store / Commit listeners | ADDED | Pass | `packages/store/src/commit-listeners.ts:19` (`attachCommitListener`, detach), `:35` (`notifyCommit`, attach order, error routing, guarded `onError`); `packages/store/src/transaction.ts:78` (after commit, only when `enqueuedEffects` non-empty) |
-| sqlite-store / Outbox prune | ADDED | Pass | `packages/store/src/outbox/retention.ts:15-26` (`payload = 'null'`, `last_error = null`, `state = 'done' and updated_at < before and payload <> 'null'`) |
-| sqlite-store / Outbox retention task | ADDED | Pass | `packages/store/src/outbox/retention.ts:47-100` (start + daily, reads days each run, `RangeError` on non-positive-integer, `warn` on failure, `stop` awaits run) |
-| sqlite-store / Failed effects listing | ADDED | Pass | `packages/store/src/outbox/failed-effects.ts:21-22` (`updated_at desc, id desc`, no payload) |
-| composition-root / Composition root | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire-effects.ts:34-51` (merge, `DuplicateEffectKindError` naming kind and both modules), `:99-104` (commit listener wakes dispatcher), `:109-111` (dispose detaches then stops), `:118-130` (`FailedEffects`), `:132-143` (retention from `outboxRetentionDays`); `wire.ts:851` (outermost `bindEffects`), `wire.ts:886-892` (`startEffects` retries failed via `listFailedEffects(store)` then `start`); `compose.ts:325,362`. No dispatcher wake on `shaping.approved`/`reviews.changed`/`scouts.changed` (grep: only `wire-shaping-sessions.ts:52`, which closes the Shaping session) |
-| scout-results / Scout effects and reconcile in the app | MODIFIED | Pass | `wire-scouts.ts` contributes handlers through `scoutsEffectContribution`; subscribes only to `session.ended` (`:52`) |
-| project-settings / App settings defaults | MODIFIED | Pass | `packages/projects/src/domain/values.ts:15-17` (choices, default 30), `app-settings.ts:20`, `validate-settings.ts:187-188` (missing → 30, invalid stored → corrupt read) |
-| project-settings / Changing app settings | MODIFIED | Pass | `validate-settings.ts:37-40,162-164` (`must be 1, 7 or 30` at `settings.outboxRetentionDays`), `app-settings.ts:35` (merge) |
-| ui-settings-library / App settings form | MODIFIED | Pass | `apps/web/src/lib/features/settings/components/AppSettingsForm.svelte:47-52`, `schemas/app-settings.schema.ts:14-24`, `domain/retention-options.ts` |
-| ui-settings-library / Settings remote functions | MODIFIED | Pass | `features/settings/remote/failed-effects.remote.ts`; `wire-settings.ts:18` (`SettingsDecorators.failedEffects` counted) |
-| ui-settings-library / Failed effects section | ADDED | Pass (code) | `components/FailedEffectsSection.svelte`, `FailedEffectRow.svelte:22`; dev fixture `dev-fixture/server/fixture-effects.ts:14`, `remote/fixture.remote.ts:411`. Behaviour in the browser fails: see check 4 |
+| sqlite-store / Commit listeners | ADDED | Pass | `packages/store/src/commit-listeners.ts:5,19,35`; `transaction.ts:78` (`notifyCommit` only when `enqueuedEffects` non-empty, after commit) |
+| sqlite-store / Outbox prune | ADDED | Pass | `packages/store/src/outbox/retention.ts:15` |
+| sqlite-store / Outbox retention task | ADDED | Pass | `packages/store/src/outbox/retention.ts:30,38,47` |
+| sqlite-store / Failed effects listing | ADDED | Pass | `packages/store/src/outbox/failed-effects.ts:5,14` |
+| composition-root / Composition root | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire-effects.ts:28,34,42,60,85-87,101-125` (contributions merged, duplicate kind error, commit listener wake, dispose detach then stop, `FailedEffects`, retention from `outboxRetentionDays`); `tokens.ts:157-158`; `wire.ts` `startEffects` (failed effects retried via `listFailedEffects(store)` before `start`); `compose.ts` (retention started, `effectHandlers` forwarded). No dispatcher wake on `shaping.approved`/`reviews.changed`/`scouts.changed` |
+| scout-results / Scout effects and reconcile in the app | MODIFIED | Pass | `wire-scouts.ts` `scoutsEffectContribution`; only `session.ended` subscription |
+| project-settings / App settings defaults | MODIFIED | Pass | `packages/projects/src/domain/retention.ts` (choices, default 30), `values.ts:17-18,51`, `app-settings.ts:20`, `validate-settings.ts` legacy read → 30, invalid stored → corrupt read |
+| project-settings / Changing app settings | MODIFIED | Pass | `validate-settings.ts` (`must be 1, 7 or 30` at `settings.outboxRetentionDays`), `app-settings.ts` merge |
+| ui-settings-library / App settings form | MODIFIED | Pass | `AppSettingsForm.svelte:47` ("Outbox retention"), `schemas/app-settings.schema.ts:14-15`, `domain/retention-options.ts:1-5` (imports `@livespec/projects/retention`) |
+| ui-settings-library / Settings remote functions | MODIFIED | Pass | `features/settings/remote/failed-effects.remote.ts:8,13`; `wire-settings.ts` `SettingsDecorators.failedEffects` |
+| ui-settings-library / Failed effects section | ADDED | Pass | `FailedEffectsSection.svelte:10,12` ("Failed effects", "No failed effects."), `FailedEffectRow.svelte:23` (`Retry`), `AppTab.svelte:20`; dev fixture `fixture.remote.ts:411` |
 
 ---
 
 ## 4. Scenario Coverage
 
 - [x] Every scenario maps to a test
-- [ ] The project test command was run fresh in this step — **fresh unit gate green; fresh journey replay FAILS**
+- [x] The project test command was run fresh in this step
 
-**Test command 1**: `CHROME_HEADLESS_SHELL_PATH=… bun run check` (cwd: worktree, HEAD `afd31041`)
-**Result**: exit 0 — typecheck (`svelte-check found 0 errors and 0 warnings`), lint, format (`All matched files use the correct format.`), `bun test` **8001 pass, 4 skip, 0 fail** (8005 tests, 844 files), build `✓ built`.
+**Test command 1**: `CHROME_HEADLESS_SHELL_PATH=… bun run check` (cwd: worktree, HEAD `d4406f2e`)
+**Result**: exit 0 — typecheck, lint, format (`All matched files use the correct format.`), `bun test` **8004 pass, 4 skip, 0 fail** (8008 tests, 845 files), build `✓ built`.
 
-**Test command 2**: `CHROME_HEADLESS_SHELL_PATH=… bun run test:journeys:replay` (cwd: worktree, HEAD `afd31041`)
-**Result**: exit 2 — **24 failed, 151 passed (175)**; files failed: `settings-app` (10/10), `settings-mcp` (7), `settings-skills` (5), `settings-areas` (1), `chat-redirect` (1).
-- Re-run `bun run test:journeys:replay tests/journeys/settings-app.journey.ts`: exit 1, 10 failed / 0 passed (reproducible).
-- Re-run `bun run test:journeys:replay tests/journeys/chat-redirect.journey.ts`: exit 0, 5 passed (the chat failure was a one-off `REPLAY_STALE`, not this change).
+**Test command 2**: `CHROME_HEADLESS_SHELL_PATH=… bun run test:journeys:replay` (cwd: worktree, HEAD `d4406f2e`)
+**Result**: exit 0 — **26 files passed, 175/175 tests passed** (iteration 2 had 24 failures; fixed by iteration 3).
 
-**Root cause (reproduced in a browser against the dev server, fixture on)**: every `/settings` page renders "500 Internal Error" on the client. Importing `apps/web/src/lib/features/settings/domain/retention-options.ts` in the browser throws:
-
-```text
-Error: Module "bun:sqlite" has been externalized for browser compatibility. Cannot access "bun:sqlite.Database" in client code.
-    at packages/store/src/connection.ts:1:47
-```
-
-Iteration 2 (`8a3da9aa`) changed `retention-options.ts` and `schemas/app-settings.schema.ts` from type-only imports to **value imports of the `@livespec/projects` package root** (`OUTBOX_RETENTION_CHOICES`, `DEFAULT_OUTBOX_RETENTION_DAYS`). The root re-exports its store and server modules, which import `@livespec/store` → `bun:sqlite`; the Vite dev server does not tree-shake, so the client module graph evaluates `bun:sqlite` and the settings pages crash. SSR returns 200 and `vite build` passes (production tree-shakes), which is why `bun run check` and the iteration 2 review did not catch it. Iteration 1 passed the replay (175/175) with type-only imports.
+**Test command 3** (verifier): `bun test tests/repo/client-store-import-guard.test.ts tests/repo/projects-entries.test.ts` → exit 0, 5 pass, 0 fail.
 
 | Scenario | Test |
 |---|---|
 | sqlite-store: Listener receives the new effects after commit; No new effect, no call; Throwing listener does not fail the unit; Listeners run in attach order; Detached listener is not called; Listeners are per handle | `packages/store/src/commit-listeners.test.ts:28,52,68,117,129,140` |
 | sqlite-store: Old done effects lose their payload and keep their key; Pruned key still blocks a second run; Retention repeats daily and reads the retention each run; Failed run does not stop the retention; Invalid retention prunes nothing; Stop waits for the run and ends the task | `packages/store/src/outbox/retention.test.ts:42,73,101,125,152,171` |
 | sqlite-store: Failed effects are listed newest first; Retried effect leaves the listing | `packages/store/src/outbox/failed-effects.test.ts:24,61` |
-| composition-root: Any command's effect runs without the timer; A duplicate effect kind fails composition; Effects are not woken by events; Failed effect is logged at error; Retry through the failed effects service runs the effect; Retry of an effect that is not failed; Outbox retention reads the app setting | `tests/web/composition/effects.test.ts:81,107,119,170,223,246,291` |
-| composition-root: Effects dispatcher stops on dispose; Container from AppConfig; Dev fixture effect can be seeded failed | `tests/web/composition/wire.test.ts:1555`; `compose.test.ts:255`; `tests/web/dev-fixture/fixture-effects.test.ts:65` |
-| composition-root (unchanged): Approved Shaping reaches the forge through the outbox; Failed forge effects are retried at the next start; other baseline scenarios | `wire.test.ts:1523,1602`; existing tests (plan mapping) |
-| scout-results: four scenarios (text unchanged) | existing scouts app tests in `tests/web/composition/wire.test.ts` |
-| project-settings: Defaults on first start; Stored settings from before the independence setting; Stored settings from before the retention setting; Stored retention outside the choices fails the read; Retention outside the choices is refused; Retention change is versioned and announced | `packages/projects/src/domain/app-settings.test.ts:17`; `packages/projects/src/store/repositories.test.ts:89,102,118`; `packages/projects/src/server/app-settings-service.test.ts:142,127` |
-| ui-settings-library: Change the outbox retention; No failed effects; Failed effect is shown; Retry runs the effect | `tests/journeys/settings-app.journey.ts:75,89,95,104` — **FAIL in fresh replay** (500 on `/settings`) |
-| ui-settings-library: Failed effects reads do not grow with rows | `tests/e2e/settings-request-count.e2e.ts:45` (not run in this verify; Playwright technical check) |
-| ui-settings-library (unchanged): Change the session limit, Shaping limit above the total is refused, Stale app settings save is refused, Change from another tab shows live | `settings-app.journey.ts`, `tests/e2e/settings.e2e.ts` — journey ones **FAIL in fresh replay** |
+| composition-root: Any command's effect runs without the timer; A duplicate effect kind fails composition; Effects are not woken by events; Failed effect is logged at error; Retry through the failed effects service runs the effect; Retry of an effect that is not failed; Outbox retention reads the app setting | `tests/web/composition/effects.test.ts` |
+| composition-root: Effects dispatcher stops on dispose; Container from AppConfig; Dev fixture effect can be seeded failed | `tests/web/composition/wire.test.ts` ("effects dispatcher stops on dispose"); `compose.test.ts` ("container from AppConfig"); `tests/web/dev-fixture/fixture-effects.test.ts` |
+| composition-root (unchanged baseline, e.g. Approved Shaping reaches the forge through the outbox, Failed forge effects are retried at the next start, Bundled pack is installed and resolvable) | existing tests in `tests/web/composition/wire.test.ts`, `compose.test.ts` (all green in test command 1) |
+| scout-results: Shaping scout loop through the app; Delivered once after a restart; Scout fails and is reported; Missed end is repaired at start | existing scouts app tests in `tests/web/composition/wire.test.ts` (green) |
+| project-settings: Defaults on first start; Stored settings from before the independence setting; Stored settings from before the retention setting; Stored non-boolean independence fails the read; Stored retention outside the choices fails the read; Relative home is refused | `app-settings.test.ts:17`; `packages/projects/src/store/repositories.test.ts:89,102,135,118`; `validate-settings.test.ts:210,215` |
+| project-settings: Retention outside the choices is refused; Retention change is versioned and announced; Stored change publishes one event; Refused change publishes nothing; other baseline change scenarios | `packages/projects/src/server/app-settings-service.test.ts:142,127,63,73`; existing tests |
+| ui-settings-library: Change the outbox retention; No failed effects; Failed effect is shown; Retry runs the effect | `tests/journeys/settings-app.journey.ts` (green in test command 2) |
+| ui-settings-library: Failed effects reads do not grow with rows; baseline request-count, edit-in-same-request and DSN scenarios | `tests/e2e/settings-request-count.e2e.ts`, `tests/e2e/settings.e2e.ts` (Playwright technical checks; not run in this verify, see WARNING 2) |
+| ui-settings-library (unchanged): Change the session limit; Shaping limit above the total is refused; Stale app settings save is refused; Change from another tab shows live | `settings-app.journey.ts` (green), `tests/e2e/settings.e2e.ts` |
+
+Eight scenarios map to tests named in different words (listed above by file:line); none lacks a test.
 
 ---
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code (D1–D6: listener on the store handle; contributions merged in `wire-effects.ts`; retention as a store task fed by a port; flat `outboxRetentionDays`; failed effects read + retry that wakes; settings select, section and fixture handler)
-- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md (`none`), match the code
+- [x] Decisions in design.md match the code
+- [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
-| Contract | Result | Files compared |
+| Decision / contract | Result | Files compared |
 |---|---|---|
-| `CommitListener`, `attachCommitListener`, `transact` (modified) | Matched | `packages/store/src/commit-listeners.ts`, `transaction.ts` |
-| `pruneDoneEffects`, `OutboxRetention`, `OutboxRetentionDeps`, `createOutboxRetention`, `OUTBOX_RETENTION_INTERVAL_MS` | Matched | `packages/store/src/outbox/retention.ts` |
-| `FailedEffectRow`, `listFailedEffects` | Matched | `packages/store/src/outbox/failed-effects.ts` |
-| `AppSettings.outboxRetentionDays`, `OutboxRetentionDays`, `OUTBOX_RETENTION_CHOICES` | Matched | `packages/projects/src/domain/values.ts`, exported via `index.ts:8` |
-| `EffectHandlerContribution`, `mergeEffectHandlers`, `DuplicateEffectKindError` (message `effect kind "<kind>" is contributed by both "<a>" and "<b>"`) | Matched | `wire-effects.ts:27-52` |
-| `FailedEffects`, `FailedEffectsToken`, `OutboxRetentionToken`, `WireAdapters.effectHandlers`, `UiAdapters.effectHandlers`, `SettingsDecorators.failedEffects` | Matched | `wire-effects.ts`, `tokens.ts`, `wire.ts`, `compose.ts`, `wire-settings.ts:18` |
-| `appSettingsFormSchema` | Matched (shape); see CRITICAL 1 for the import it now uses | `schemas/app-settings.schema.ts` |
-| `toFailedEffectView`, `getFailedEffects`, `seedFailedEffect` | Matched | `features/settings/server/failed-effects.ts`, `remote/failed-effects.remote.ts`, `dev-fixture/remote/fixture.remote.ts:411`, `tests/journeys/support/seed.ts` |
-| `retryFailedEffect` | Warning | Plan says used as `.for(id)`; code uses `.for(String(id))` because `form.for` takes a string key (apply.md lists it as an internal helper, not a deviation) |
+| D1 commit listener on the store handle | Matched | `transaction.ts:78`, `commit-listeners.ts` |
+| D2 effects composition module, contributions | Matched | `wire-effects.ts:11-13,85-87` |
+| D3 retention as a store task fed by a port | Matched | `retention.ts`, `wire-effects.ts` (`outboxRetentionDays` port) |
+| D4 `outboxRetentionDays` app setting (1/7/30, default 30) | Matched | `values.ts:51,58`, `domain/retention.ts` |
+| D5 failed effects read and retry (retry awaits wake) | Matched | `failed-effects.ts`, `wire-effects.ts` `retry` |
+| D6 settings UI and dev fixture | Matched | `AppSettingsForm.svelte:47`, `FailedEffectsSection.svelte`, `FailedEffectRow.svelte:23`, `AppTab.svelte:20`, `fixture.remote.ts:411` |
+| Store contracts (`CommitListener`, `attachCommitListener`, `transact`, `pruneDoneEffects`, `OutboxRetention*`, `OUTBOX_RETENTION_INTERVAL_MS`, `FailedEffectRow`, `listFailedEffects`) | Matched | `packages/store/src/**` |
+| `AppSettings.outboxRetentionDays`, `OutboxRetentionDays`, `OUTBOX_RETENTION_CHOICES`, `DEFAULT_OUTBOX_RETENTION_DAYS` | Matched (deviation: also exported from `@livespec/projects/retention`, root unchanged) | `domain/retention.ts`, `values.ts`, `package.json` exports |
+| Web composition contracts (`EffectHandlerContribution`, `mergeEffectHandlers`, `DuplicateEffectKindError`, `FailedEffects`, tokens, `effectHandlers` adapters, `SettingsDecorators.failedEffects`) | Matched | `wire-effects.ts`, `tokens.ts:157-158`, `wire.ts`, `compose.ts`, `wire-settings.ts` |
+| `appSettingsFormSchema`, `toFailedEffectView`, `getFailedEffects`, `seedFailedEffect` | Matched | `schemas/app-settings.schema.ts:14-15`, `server/failed-effects.ts`, `remote/failed-effects.remote.ts`, `fixture.remote.ts:411`, `tests/journeys/support/seed.ts` |
+| `retryFailedEffect` | Matched (deviation: `.for(String(id))`) | `hooks/use-failed-effects.svelte.ts:15` |
 
 **Drift warnings** (non-blocking):
 
-- `retryFailedEffect` keyed `.for(String(id))` instead of `.for(id)`; update the plan.md Contracts row.
+- None beyond the two recorded deviations, which the code matches.
 
 ---
 
@@ -124,7 +120,7 @@ Iteration 2 (`8a3da9aa`) changed `retention-options.ts` and `schemas/app-setting
 
 - [x] Working tree is clean (`git status --porcelain` empty before this receipt)
 
-**Commit range**: `06493297..afd31041` (13 commits including lane merge `2e7e0907`; merge base with `main` `3e7542b9`)
+**Commit range**: `06493297..d4406f2e` (17 commits including lane merge `2e7e0907`; merge base with `main` `3e7542b9`)
 
 ---
 
@@ -132,29 +128,28 @@ Iteration 2 (`8a3da9aa`) changed `retention-options.ts` and `schemas/app-setting
 
 ### CRITICAL
 
-1. **Every `/settings` page crashes in the browser (500) after iteration 2.** `apps/web/src/lib/features/settings/domain/retention-options.ts:1-5` and `apps/web/src/lib/features/settings/schemas/app-settings.schema.ts:1` value-import the `@livespec/projects` package root, which pulls `@livespec/store` → `bun:sqlite` into the client module graph in dev. Breaks the scenarios "Change the outbox retention", "Failed effect is shown", "Retry runs the effect", "No failed effects" and the baseline settings journeys (24 failed in the fresh replay).
-   **Recommendation:** keep client code off the package root: add a client-safe subpath export to `packages/projects/package.json` (for example `"./retention": "./src/domain/retention.ts"` holding `OUTBOX_RETENTION_CHOICES`, `DEFAULT_OUTBOX_RETENTION_DAYS`, `OutboxRetentionDays`, re-exported by `values.ts`) and import it from both client files; add a guard test that fails when a `features/settings` client file value-imports `@livespec/projects` root (or a dev-mode browser check), then re-run `bun run test:journeys:replay` to 175/175. Issue #268 (`client-bundle-guard`) covers the repo-wide guard; this change must fix its own regression.
+None. (Iteration 2 CRITICAL, settings pages crashing in the browser, is resolved: replay 175/175.)
 
 ### WARNING
 
-1. `retryFailedEffect` contract row says `.for(id)`; code uses `.for(String(id))` (`components/FailedEffectRow.svelte`, `hooks/use-failed-effects.svelte.ts`). **Recommendation:** update the plan.md Contracts row with the reason in the fix iteration.
-2. `bun run check` and `vite build` do not catch client-only module-graph crashes in dev (production tree-shakes). **Recommendation:** run `bun run test:journeys:replay` in every apply iteration that touches client imports; tracked repo-wide in #268.
+1. The client-import guard (`tests/repo/client-store-import-guard.test.ts`) misses `export … from "@livespec/projects"`, dynamic `import()`, `routes/**/+page.ts` and `*.remote.ts`. Two client files import the root type-only (`features/references/domain/forge-url.ts:1`, `dev/dev-extensions.ts:10`), which is safe. **Recommendation:** close the gaps and generalise the guard to every package root in issue #268 (`client-bundle-guard`).
+2. The Playwright technical checks (`bun run test:e2e`, including "Failed effects reads do not grow with rows") were not run in this verify; the implementer ran `test:e2e settings-request-count` green in iteration 1 (Task 5), and iteration 3 did not touch the settings remote or counters. **Recommendation:** run `CHROME_HEADLESS_SHELL_PATH=… bun run test:e2e` once before the PR (finalize), or rely on CI.
 
 ### SUGGESTION
 
-1. `chat-redirect` journey "Redirect a message / Just answer" failed once with `REPLAY_STALE` in the full replay and passed on re-run (5/5). Not caused by this change; watch for flakiness (AGENTS.md: name its class if it recurs).
+1. `chat-redirect` "Redirect a message / Just answer" failed once with `REPLAY_STALE` in the iteration 2 full replay and passed in both later runs (5/5, and 175/175 here). If it recurs, open a flaky-test issue naming its class (AGENTS.md).
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [ ] PASS_WITH_WARNINGS: proceed, noting: —
-- [x] FAIL: fix the cause, then re-apply (iteration 3)
+- [x] PASS_WITH_WARNINGS: proceed, noting: client-import guard gaps tracked in #268; Playwright technical checks not run in this verify (run once before the PR)
+- [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-apply` (fix iteration 3 of at most 5) to fix CRITICAL 1 with `systematic-debugging` and TDD, then `/opsx-verify` again.
+Run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`.
 
 > **Convergence loop reminder**:
 > - PASS / PASS_WITH_WARNINGS: `/opsx-continue` advances to the finalize artifact.
