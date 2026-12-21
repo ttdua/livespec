@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `attachCommitListener(db, { onCommit, onError })` returning a detach function, stored per handle (`packages/store/src/commit-listeners.ts`), with tests for every "Commit listeners" scenario in `specs/sqlite-store/spec.md`
-- [ ] 1.2 Call the handle's listeners after commit in `transact` (`packages/store/src/transaction.ts`) only when `enqueuedEffects` is non-empty; route listener errors to `onError`
-- [ ] 1.3 Export the listener API from `packages/store/src/index.ts`; document on `enqueueEffect` that a raw-transaction enqueue notifies no listener
+- [x] 1.1 Add `attachCommitListener(db, { onCommit, onError })` returning a detach function, stored per handle (`packages/store/src/commit-listeners.ts`), with tests for every "Commit listeners" scenario in `specs/sqlite-store/spec.md`
+- [x] 1.2 Call the handle's listeners after commit in `transact` (`packages/store/src/transaction.ts`) only when `enqueuedEffects` is non-empty; route listener errors to `onError`
+- [x] 1.3 Export the listener API from `packages/store/src/index.ts`; document on `enqueueEffect` that a raw-transaction enqueue notifies no listener
 
 ## 2. Store outbox retention and failed effects listing
 
@@ -19,9 +19,9 @@ Blocked by: 1
 
 Blocked by: none
 
-- [ ] 3.1 Add `outboxRetentionDays: 1 | 7 | 30` to `AppSettings`/`AppSettingsPatch` (`packages/projects/src/domain/values.ts`), default 30 in `defaultAppSettings`, merged in `changeAppSettings`
-- [ ] 3.2 Validate patch and stored values in `packages/projects/src/domain/validate-settings.ts` (issue path `settings.outboxRetentionDays`; missing stored value reads 30; other values fail the read)
-- [ ] 3.3 Tests for the new and changed scenarios of `specs/project-settings/spec.md` in `app-settings.test.ts`, `validate-settings.test.ts`, `packages/projects/src/server/app-settings-service.test.ts` and `packages/projects/src/store/repositories.test.ts` (stored-row reads); update full `AppSettings` literals elsewhere in the repo
+- [x] 3.1 Add `outboxRetentionDays: 1 | 7 | 30` to `AppSettings`/`AppSettingsPatch` (`packages/projects/src/domain/values.ts`), default 30 in `defaultAppSettings`, merged in `changeAppSettings`
+- [x] 3.2 Validate patch and stored values in `packages/projects/src/domain/validate-settings.ts` (issue path `settings.outboxRetentionDays`; missing stored value reads 30; other values fail the read)
+- [x] 3.3 Tests for the new and changed scenarios of `specs/project-settings/spec.md` in `app-settings.test.ts`, `validate-settings.test.ts`, `packages/projects/src/server/app-settings-service.test.ts` and `packages/projects/src/store/repositories.test.ts` (stored-row reads); update full `AppSettings` literals elsewhere in the repo
 
 ## 4. App-wide effects composition
 
