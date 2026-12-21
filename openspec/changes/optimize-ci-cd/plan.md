@@ -41,7 +41,7 @@
 | `.github/actions/setup-task` | new | composite, no inputs; step `uses: go-task/setup-task@<sha>` with `version: 3.55.0` | no |
 | `scripts/release-preflight.sh` | new | `release-preflight.sh <tag> <sha>`; env `GH_TOKEN`, `GITHUB_REPOSITORY`; reads `Cargo.toml`/`cargo metadata` for crate `pi-acp`; on success writes `prerelease=<true\|false>` to `$GITHUB_OUTPUT` (stdout when unset); reads check runs with `gh api … | jq` so the filter runs for real; fails `e2e-ok` when no completed run exists or the latest completed one is not `success`; on failure exits 1 with `preflight: <check> failed: <detail>` on stderr, `<check>` ∈ `tag-format`, `on-main`, `crate-version`, `e2e-ok` | no |
 | `lint:types:*` leaves | new | `lint:types:root|design|pi-acp` = `bun check --no-script -p <project>`, `lint:types:web` = `bun run --cwd apps/web typecheck`; `lint:types` = umbrella with `failfast: true` | yes (contributor CLI) |
-| `test:unit` task | modified | `deps: [deps:node, build:web]`, cmd `bun test --parallel {{.CLI_ARGS}}` | yes (contributor CLI; name unchanged) |
+| `test:unit` task | modified | `deps: [deps:node, build:web]`, cmd `bun test --parallel={{.TEST_WORKERS}} …` (`TEST_WORKERS` = `$LIVESPEC_TEST_WORKERS` or half the online cores, min 1) | yes (contributor CLI; name unchanged) |
 | `builtServerDir()` (`tests/support/web-binary.ts`) | modified | same signature; uses prepared `apps/web/build/server`, throws when missing | no |
 | `pi-acp-release.yml` jobs | modified | `preflight` (step `id: check`, job output `prerelease`) → `build` (matrix, unchanged targets) → `release` | no |
 | `.github/workflows/ci.yml` | modified (deleted) | — | no |
@@ -241,6 +241,23 @@
 
 ---
 
+## Task 8: Worker cap for parallel unit tests — implements 8
+
+**Covers:** 8.1, 8.2, 8.3
+**Difficulty:** Easy
+**Blocked by:** Task 7 (same Taskfile and scripts.test.ts)
+
+**Files:**
+- Modify: `Taskfile.yml` (`test:unit`), `tests/repo/scripts.test.ts`, `AGENTS.md`
+
+- [ ] **Step 1:** In `tests/repo/scripts.test.ts` update "test:unit builds the web app once and runs in parallel": cmd contains `bun test --parallel={{.TEST_WORKERS}}` and no `--parallel ` / `--parallel$`; `test:unit.vars.TEST_WORKERS.sh` references `LIVESPEC_TEST_WORKERS` and `_NPROCESSORS_ONLN`; spawning `task --dry test:unit LIVESPEC_TEST_WORKERS=3` prints `--parallel=3`. Watch it fail.
+- [ ] **Step 2:** `Taskfile.yml` `test:unit`: `vars: { TEST_WORKERS: { sh: 'n="${LIVESPEC_TEST_WORKERS:-$(( $(getconf _NPROCESSORS_ONLN) / 2 ))}"; [ "$n" -ge 1 ] 2>/dev/null || n=1; echo "$n"' } }`; cmd `bun test --parallel={{.TEST_WORKERS}} --timings .task/bun-test-timings.json --update-timings {{.CLI_ARGS}}`. `AGENTS.md`: one line under `task test` naming `LIVESPEC_TEST_WORKERS` (default half the cores).
+- [ ] **Step 3:** `bun test tests/repo/scripts.test.ts` → PASS.
+- [ ] **Step 4:** Busy-machine run: one command that starts one `yes > /dev/null` per online core with a `trap` that kills them on exit, then runs `task test:unit` in the foreground; expect exit 0 and the serial pass count. Then `task check` once → exit 0.
+- [ ] **Step 5: Commit** `build: cap parallel test workers at half the cores`.
+
+---
+
 ## Scenario → test
 
 **ci-pipeline**
@@ -248,6 +265,7 @@
 - Unchanged leaf is skipped → Task 7 Step 5 warm `task lint` run
 - Sources are guarded → `scripts.test.ts` sources assertions + `gitignore.test.ts` `.task/`
 - Parallel run passes → Task 6 Step 8 (three consecutive green `task test:unit` runs, same count as serial)
+- Parallel run passes on a busy machine → Task 8 Step 4 (busy-machine run)
 - Unit task shape is guarded → `scripts.test.ts` "test:unit builds the web app once and runs in parallel"
 - Grouped tasks are listed → manual `task --list` in Task 1 Step 7; names guarded by `scripts.test.ts` "Taskfile declares the grouped tasks"
 - Umbrella runs its group → `scripts.test.ts` "a failing leaf fails its umbrella and is named"

@@ -60,3 +60,11 @@ Blocked by: 6
 - [x] 7.2 Update `Taskfile.yml` and `.gitignore` per design Decision 10; update `AGENTS.md` `task check` step list
 - [x] 7.3 Verify: `task lint` wall time after a TS edit, after a docs-only edit and with no change; `task test:unit` twice (second uses timings), each green with the Task 6 count; `task check` green
 
+## 8. Worker cap for parallel unit tests
+
+Blocked by: 7
+
+- [ ] 8.1 Extend the `test:unit` shape test in `tests/repo/scripts.test.ts` (spec `ci-pipeline` *Unit task shape is guarded*): `bun test --parallel={{.TEST_WORKERS}}`, `TEST_WORKERS` from `LIVESPEC_TEST_WORKERS` or half of `getconf _NPROCESSORS_ONLN`, minimum 1, no bare `--parallel`; watch it fail
+- [ ] 8.2 Update `Taskfile.yml` `test:unit` per design Decision 11 and document `LIVESPEC_TEST_WORKERS` in `AGENTS.md`
+- [ ] 8.3 Verify (spec *Parallel run passes on a busy machine*): `task test:unit` while one CPU-bound process per online core runs beside it, green with the serial count; then `task check` once green
+
