@@ -8,7 +8,7 @@ import {
 } from "@livespec/scouts";
 import { errorName } from "@livespec/session-pool";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
-import type { EffectHandler } from "@livespec/store";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import { scoutPortsOf } from "./scouts-adapters.ts";
 import {
   ClockToken,
@@ -68,13 +68,16 @@ export function bindScouts(registry: Registry): Registry {
 }
 
 /** The scouts effect handlers; the deps resolve when an effect runs, so the dispatcher forms no cycle. */
-export function scoutsHandlers(r: Resolver): Readonly<Record<string, EffectHandler>> {
-  const handlers = () => scoutsEffectHandlers(r.resolve(ScoutsDepsToken));
-  return {
-    [DELIVER_EFFECT]: (effect) => handlers()[DELIVER_EFFECT](effect),
-    [CLOSE_EFFECT]: (effect) => handlers()[CLOSE_EFFECT](effect),
-  };
-}
+export const scoutsEffectContribution: EffectHandlerContribution = {
+  module: "scouts",
+  handlers: (r) => {
+    const handlers = () => scoutsEffectHandlers(r.resolve(ScoutsDepsToken));
+    return {
+      [DELIVER_EFFECT]: (effect) => handlers()[DELIVER_EFFECT](effect),
+      [CLOSE_EFFECT]: (effect) => handlers()[CLOSE_EFFECT](effect),
+    };
+  },
+};
 
 /** Builds the scouts service, which subscribes to `session.ended`; before the effects dispatcher starts. */
 export function bindScoutEvents(r: Resolver): void {

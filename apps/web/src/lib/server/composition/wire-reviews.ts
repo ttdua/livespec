@@ -16,6 +16,7 @@ import {
 import { sqliteUnitRepositories, type UnitReviews } from "@livespec/units";
 import { packFlowsOf } from "./changes-adapters.ts";
 import { changeRefsOf } from "./change-refs.ts";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import { findingDecisionsOf, reviewRequestsOf } from "./review-requests.ts";
 import {
   changeFactsOf,
@@ -135,13 +136,16 @@ type ReviewsHandlers = ReturnType<typeof reviewEffectHandlers>;
  * The reviews follow-up effect handler; the reviews deps are resolved when an effect runs, so
  * the dispatcher (bound before the services) forms no resolution cycle.
  */
-export function reviewsEffectHandlers(r: Resolver): ReviewsHandlers {
-  const handlers = () => reviewEffectHandlers(r.resolve(ReviewsDepsToken));
-  return {
-    "reviews.follow-up": (effect) => handlers()["reviews.follow-up"](effect),
-    "reviews.resume": (effect) => handlers()["reviews.resume"](effect),
-  } satisfies ReviewsHandlers;
-}
+export const reviewsEffectContribution: EffectHandlerContribution = {
+  module: "reviews",
+  handlers: (r) => {
+    const handlers = () => reviewEffectHandlers(r.resolve(ReviewsDepsToken));
+    return {
+      "reviews.follow-up": (effect) => handlers()["reviews.follow-up"](effect),
+      "reviews.resume": (effect) => handlers()["reviews.resume"](effect),
+    } satisfies ReviewsHandlers;
+  },
+};
 
 /** The reviews exit check of the changes service, resolving the reviews service on first use. */
 export function reviewsExitCheck(r: Resolver): PhaseExitCheck {

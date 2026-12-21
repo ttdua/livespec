@@ -4,6 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { verifyFakes } from "./verify-fakes.ts";
 import {
+  approvable,
+  BRIEF,
+  issueSource,
+  REPO as SHAPING_REPO,
+  setup as setupApp,
+} from "./support/app-setup.ts";
+import {
   ManualClock,
   noopLogger,
   InMemoryEventBus,
@@ -18,7 +25,6 @@ import {
   idOf,
   ok,
   type DomainEvent,
-  type ProjectId,
   type Span,
   type SpanAttributes,
   type Tracer,
@@ -40,7 +46,6 @@ import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { changesMigrations } from "@livespec/changes";
 import { shapingsMigrations } from "@livespec/shapings";
-import { fakeProjectForge } from "@livespec/mcp/testing";
 import { failOn } from "@livespec/shapings/testing";
 import { openStore } from "@livespec/store";
 import { requestsMigrations } from "@livespec/requests";
@@ -69,6 +74,7 @@ import {
   AppSettingsToken,
   AttentionSourceToken,
   EffectDispatcherToken,
+  OutboxRetentionToken,
   McpOriginToken,
   ShapingsToken,
   ClockToken,
@@ -1450,108 +1456,7 @@ describe("wireApp changes", () => {
 });
 
 describe("wireApp shapings", () => {
-  const REPO = { host: "github.com", owner: "acme", name: "api" };
-  const BRIEF = {
-    decisions: ["cap it"],
-    changes: [
-      {
-        base: "per-ip-cap",
-        intent: "Cap requests per IP",
-        scope: "api",
-        outOfScope: "ui",
-        covers: [1],
-      },
-    ],
-  };
-  const issueSource = { kind: "issue", number: 1, version: "v1", title: "Cap per IP" };
-
-  const setup = async (
-    opts: {
-      withForge?: boolean;
-      /** No `projectForge`: the default one reads through fake factories and a connected account. */
-      defaultForge?: true;
-      store?: Store;
-      ts?: Awaited<ReturnType<typeof createTestStore<AppDatabase>>>;
-      scheduler?: ManualScheduler;
-      clock?: ManualClock;
-      /** The project already stored in `ts`. */
-      existing?: boolean;
-    } = {},
-  ) => {
-    const ts = opts.ts ?? (await createTestStore<AppDatabase>({ modules: MODULES }));
-    const clock = opts.clock ?? new ManualClock(new Date(0));
-    const forge = new InMemoryForge({ marker: "<!-- m -->", clock });
-    forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
-    const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
-    if (!created.ok) throw new Error("fixture issue");
-    const bus = new InMemoryEventBus();
-    const adapters = fakeForgeAdapters();
-    const connection = opts.defaultForge === true ? "github:github.com:octo" : "conn-1";
-    const app = wireApp({
-      bus,
-      store: opts.store ?? ts.db,
-      clock,
-      ids: new SequentialIdGenerator(),
-      logger: noopLogger,
-      tracer: noopTracer,
-      forge: adapters,
-      git: new InMemoryGit(),
-      ...verifyFakes(),
-      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
-      agentProbe: new ScriptedAgentProbe({}),
-      modelRegistry: new StaticModelRegistry([]),
-      mainSessions: new FakeMainSessions(),
-      ...(opts.defaultForge === true
-        ? {
-            forgeFactories: {
-              github: { forConnection: () => ok(forge) },
-              gitea: { forConnection: () => ok(forge) },
-            },
-          }
-        : opts.withForge === false
-          ? {}
-          : { projectForge: fakeProjectForge({ "project-1": { forge, repo: REPO } }) }),
-      ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
-    });
-    if (opts.existing === true) {
-      const [only] = await app.resolve(ProjectsToken).list();
-      if (only === undefined) throw new Error("no stored project");
-      return { ts, app, bus, forge, clock, projectId: only.id };
-    }
-    await app.resolve(AppSettingsToken).ensure("/home/u");
-    await installBundledPacks(app.resolve(PacksToken));
-    if (opts.defaultForge === true) {
-      adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
-      const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
-      if (!connected.ok) throw new Error(connected.error.code);
-    }
-    const added = await app.resolve(ProjectsToken).add({
-      repo: { forge: "github", ...REPO },
-      integrationBranch: "main",
-      connection,
-      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
-    });
-    if (!added.ok) throw new Error(added.error.code);
-    return { ts, app, bus, forge, clock, projectId: added.value.id };
-  };
-
-  const approvable = async (
-    app: Awaited<ReturnType<typeof setup>>["app"],
-    projectId: ProjectId,
-    brief: unknown = BRIEF,
-  ) => {
-    const shapings = app.resolve(ShapingsToken);
-    const opened = await shapings.open(
-      { projectId, title: "Cap", sources: [issueSource] },
-      "agent",
-    );
-    if (!opened.ok) throw new Error(opened.error.code);
-    const submitted = await shapings.submitBrief(opened.value.id, brief, "agent");
-    if (!submitted.ok) throw new Error(submitted.error.code);
-    return opened.value.id;
-  };
-
-  const otherPack = async (app: Awaited<ReturnType<typeof setup>>["app"]) => {
+  const otherPack = async (app: Awaited<ReturnType<typeof setupApp>>["app"]) => {
     const installed = await app.resolve(PacksToken).install({
       source: { kind: "git", url: "https://example.test/o.git", ref: "main" },
       snapshot: {
@@ -1569,7 +1474,7 @@ describe("wireApp shapings", () => {
   };
 
   test("open Shaping holds the project's pack", async () => {
-    const { ts, app, projectId } = await setup();
+    const { ts, app, projectId } = await setupApp();
     await using _ts = ts;
     await otherPack(app);
     const shapings = app.resolve(ShapingsToken);
@@ -1587,7 +1492,7 @@ describe("wireApp shapings", () => {
   }, 5000);
 
   test("approved Shaping reaches the forge through the outbox", async () => {
-    const { ts, app, forge, projectId } = await setup();
+    const { ts, app, forge, projectId } = await setupApp();
     await using _ts = ts;
     const id = await approvable(app, projectId);
     const approved = await app.resolve(ShapingsToken).approve(id, "user");
@@ -1596,7 +1501,7 @@ describe("wireApp shapings", () => {
     expect(listed).toHaveLength(1);
     expect(listed[0]?.shapingId).toBe(id);
     await app.resolve(EffectDispatcherToken).runDue();
-    const issue = await forge.getIssue(REPO, 1);
+    const issue = await forge.getIssue(SHAPING_REPO, 1);
     if (!issue.ok) throw new Error(issue.error.code);
     expect(issue.value.labels).toEqual([`livespec:${listed[0]?.name}`]);
     expect(issue.value.comments).toHaveLength(1);
@@ -1604,14 +1509,14 @@ describe("wireApp shapings", () => {
   }, 5000);
 
   test("Default project forge carries the Shaping effects", async () => {
-    const { ts, app, forge, projectId } = await setup({ defaultForge: true });
+    const { ts, app, forge, projectId } = await setupApp({ defaultForge: true });
     await using _ts = ts;
     const id = await approvable(app, projectId);
     const approved = await app.resolve(ShapingsToken).approve(id, "user");
     if (!approved.ok) throw new Error(approved.error.code);
     const listed = await app.resolve(ChangesToken).listChanges(projectId);
     await app.resolve(EffectDispatcherToken).runDue();
-    const issue = await forge.getIssue(REPO, 1);
+    const issue = await forge.getIssue(SHAPING_REPO, 1);
     if (!issue.ok) throw new Error(issue.error.code);
     expect(issue.value.labels).toEqual([`livespec:${listed[0]?.name}`]);
     expect(issue.value.comments).toHaveLength(1);
@@ -1627,22 +1532,49 @@ describe("wireApp shapings", () => {
       order.push("store");
       await destroy();
     };
-    const { app } = await setup({ ts });
+    const calls: string[] = [];
+    const { app, clock } = await setupApp({
+      ts,
+      scheduler: new ManualScheduler(),
+      effectHandlers: [
+        {
+          module: "test",
+          handlers: () => ({
+            "test.ping": async () => {
+              calls.push("ping");
+            },
+          }),
+        },
+      ],
+    });
+    await startEffects(app);
     const dispatcher = app.resolve(EffectDispatcherToken);
+    const retention = app.resolve(OutboxRetentionToken);
     const stop = dispatcher.stop.bind(dispatcher);
     dispatcher.stop = async () => {
-      order.push("stop");
+      order.push("dispatcher");
+      // The commit listener is detached before the stop: this commit wakes nothing.
+      await transact(ts.db, clock, (uow) =>
+        uow.enqueueEffect({ kind: "test.ping", idempotencyKey: "late", payload: null }),
+      );
       await stop();
     };
+    const stopRetention = retention.stop.bind(retention);
+    retention.stop = async () => {
+      order.push("retention");
+      await stopRetention();
+    };
     await app.dispose();
-    expect(order).toEqual(["stop", "store"]);
+    expect(calls).toEqual([]);
+    expect(order.at(-1)).toBe("store");
+    expect([...order].toSorted()).toEqual(["dispatcher", "retention", "store"]);
   }, 5000);
 
   test("failed forge effects are retried at the next start", async () => {
     const ts = await createTestStore<AppDatabase>({ modules: MODULES });
     await using _ts = ts;
     const clock = new ManualClock(new Date(0));
-    const first = await setup({ ts, clock, withForge: false });
+    const first = await setupApp({ ts, clock, withForge: false });
     const id = await approvable(first.app, first.projectId);
     const approved = await first.app.resolve(ShapingsToken).approve(id, "user");
     if (!approved.ok) throw new Error(approved.error.code);
@@ -1660,12 +1592,12 @@ describe("wireApp shapings", () => {
     await first.app.dispose();
 
     const reopened = openStore<AppDatabase>(ts.path);
-    const second = await setup({ ts, clock, store: reopened, existing: true });
+    const second = await setupApp({ ts, clock, store: reopened, existing: true });
     const again = await second.app.resolve(ShapingsToken).get(id);
     expect(again.ok).toBe(true);
     await startEffects(second.app);
     await second.app.resolve(EffectDispatcherToken).runDue();
-    const issue = await second.forge.getIssue(REPO, 1);
+    const issue = await second.forge.getIssue(SHAPING_REPO, 1);
     if (!issue.ok) throw new Error(issue.error.code);
     expect(issue.value.labels).toHaveLength(1);
     expect(issue.value.comments).toHaveLength(1);
@@ -1673,7 +1605,7 @@ describe("wireApp shapings", () => {
   }, 10000);
 
   test("settings change activates queued Shapings", async () => {
-    const { ts, app, projectId } = await setup();
+    const { ts, app, projectId } = await setupApp();
     await using _ts = ts;
     const settings = app.resolve(AppSettingsToken);
     const current = await settings.get();
@@ -1716,7 +1648,7 @@ describe("wireApp shapings", () => {
       },
       transformResult: async (args) => args.result,
     });
-    const { app, bus, projectId } = await setup({ ts, store });
+    const { app, bus, projectId } = await setupApp({ ts, store });
     const twoChanges = {
       ...BRIEF,
       changes: [BRIEF.changes[0], { ...BRIEF.changes[0], base: "per-user-cap", covers: [] }],

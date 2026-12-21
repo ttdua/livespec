@@ -79,6 +79,8 @@ import {
   McpOriginToken,
   ModelPoolsToken,
   OrchestratorModelSourceToken,
+  FailedEffectsToken,
+  OutboxRetentionToken,
   RetentionSweepToken,
   UsagePricesToken,
   UsageReportsToken,
@@ -289,6 +291,8 @@ describe("composeApp", () => {
     expect(await app.resolve(ChangesToken).boardVersion(idOf("project", "p"))).toBe(0);
     expect(await app.resolve(ShapingsToken).shapingsVersion(idOf("project", "p"))).toBe(0);
     app.resolve(EffectDispatcherToken);
+    expect(await app.resolve(FailedEffectsToken).list()).toEqual([]);
+    app.resolve(OutboxRetentionToken);
     expect(await app.resolve(McpLibraryToken).listServers()).toEqual([]);
     expect(await app.resolve(RequestsToken).listWaiting(idOf("project", "p"))).toEqual([]);
     app.resolve(UserAnswersToken);

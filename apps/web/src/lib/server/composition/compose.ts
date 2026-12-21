@@ -82,6 +82,7 @@ import {
   AppSettingsToken,
   DeciderStoreToken,
   PacksToken,
+  OutboxRetentionToken,
   RetentionSweepToken,
   ShapingsToken,
   VerifyRunnerToken,
@@ -93,6 +94,7 @@ import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
 import type { ItemSource, ReferenceSearch } from "@livespec/references/server";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import { startEffects, wireApp } from "./wire.ts";
 import { startTuning } from "./wire-deciders.ts";
 import { startNotifications } from "./wire-notifications.ts";
@@ -110,6 +112,8 @@ import { startChat } from "./wire-chat.ts";
 export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
   attention?: AttentionSource;
+  /** Effect handlers after those of the modules. */
+  effectHandlers?: readonly EffectHandlerContribution[];
   waitingRequests?: WaitingRequests;
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   decorateBoardService?: (service: BoardService) => BoardService;
@@ -318,6 +322,7 @@ export async function composeApp(
         ? {}
         : { waitingRequests: deps.ui.waitingRequests }),
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
+      ...(deps.ui?.effectHandlers === undefined ? {} : { effectHandlers: deps.ui.effectHandlers }),
       ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
       ...(deps.ui?.decorateSettingsServices === undefined
         ? {}
@@ -354,6 +359,7 @@ export async function composeApp(
       await installBundledPacks(scope.resolve(PacksToken));
       await scope.resolve(DeciderStoreToken).seed();
       scope.resolve(RetentionSweepToken).start();
+      scope.resolve(OutboxRetentionToken).start();
       // Answers missed while stopped are recorded first, so their follow-up effects run at start.
       await startReviews(scope);
       bindScoutEvents(scope);

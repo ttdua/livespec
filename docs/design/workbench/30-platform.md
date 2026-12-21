@@ -499,6 +499,8 @@ Where the current code stands, by priority:
 |---|---|---|
 | Shaping approval, review request (`shapings`) | R3 | follows |
 | Shaping forge writes, review follow-ups (`review-findings`) | R4, R7 | follows |
+| Effects dispatcher (one app-wide, woken per commit with effects) | R4 | follows |
+| Outbox retention, failed effects shown and retryable | R10b, R11 | follows |
 | Change Start session (`ensureMainSession`), interrupt | R5 | follows |
 | References index (`attachProjectors`) | R8 | follows |
 | **Wrong data or wasted cost: fix first** | | |
@@ -512,9 +514,7 @@ Where the current code stands, by priority:
 | Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix (#240) |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#244) |
 | **Deferred until triggered** | | |
-| Effects dispatcher woken per event type, handlers listed in the Shapings wiring | R4 | generalise with the third outbox user (#241) |
 | Holder check of pack switch and project delete | R2 | trigger not met (#216) |
-| `store_effects` never pruned; `failed` effects only logged | R10b, R11 | trigger not met (#247) |
 
 Alternatives rejected: in-unit everywhere (every target module needs
 `*InUnit` ports, and outside calls cannot join a SQLite transaction anyway);
