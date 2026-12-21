@@ -4,7 +4,12 @@ import { isRecord } from "@livespec/contracts";
 import { ROOT } from "./helpers";
 
 type Command = { run?: string; priority?: number; stage_fixed?: boolean };
-type Hook = { piped?: boolean; parallel?: boolean; commands?: Record<string, Command> };
+type Hook = {
+  piped?: boolean;
+  parallel?: boolean;
+  skip?: string[];
+  commands?: Record<string, Command>;
+};
 type Lefthook = Record<string, unknown>;
 type Taskfile = { tasks: Record<string, { cmds?: unknown[] }> };
 
@@ -24,6 +29,7 @@ if (!isTaskfile(taskfile)) {
 test("hooks run the local gate", () => {
   expect(preCommit.piped).toBe(true);
   expect(preCommit.parallel).not.toBe(true);
+  expect(preCommit.skip).toEqual(["merge", "rebase"]);
   expect(preCommit.commands?.fmt?.run).toBe("task fmt");
   expect(preCommit.commands?.fmt?.priority).toBe(1);
   expect(preCommit.commands?.fmt?.stage_fixed).toBe(true);
