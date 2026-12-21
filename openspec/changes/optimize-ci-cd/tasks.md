@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Rewrite `tests/repo/scripts.test.ts` as the Taskfile guard (specs `ci-pipeline` *Task command surface*, *Grouped task names*, *OS-specific tests*; `repo-scaffold` *Single quality command*): parse `Taskfile.yml` with `Bun.YAML`, assert umbrella and leaf names, `desc`/`internal` on every task, strict `set`, `check` runs `lint` → `test` → `build:web` as sequential `cmds`, `lint:ts` has `--deny-warnings`, `lint:types` covers `scripts/design`, `crates/pi-acp` and `bun run --cwd apps/web typecheck`, `test:macos` limited to `darwin`, and root `package.json` has no `scripts`; watch it fail
-- [ ] 1.2 Add root `Taskfile.yml` per design Decision 1–2 (leaf commands moved from root `package.json` scripts and from `ci.yml` Rust/Go steps; internal `e2e:data`; `bunx` tasks guarded by a `node_modules` precondition) and remove `scripts` from root `package.json`
-- [ ] 1.3 Update `tests/repo/journeys.test.ts` (journey data dir and `CI=1` now asserted on `e2e:data` / `e2e:journeys:replay` tasks)
-- [ ] 1.4 Verify: `task --list`, `task check`, `task test:os`, `task lint:rust`, `task test:go` pass locally
+- [x] 1.1 Rewrite `tests/repo/scripts.test.ts` as the Taskfile guard (specs `ci-pipeline` *Task command surface*, *Grouped task names*, *OS-specific tests*; `repo-scaffold` *Single quality command*): parse `Taskfile.yml` with `Bun.YAML`, assert umbrella and leaf names, `desc`/`internal` on every task, strict `set`, `check` runs `lint` → `test` → `build:web` as sequential `cmds`, `lint:ts` has `--deny-warnings`, `lint:types` covers `scripts/design`, `crates/pi-acp` and `bun run --cwd apps/web typecheck`, `test:macos` limited to `darwin`, and root `package.json` has no `scripts`; watch it fail
+- [x] 1.2 Add root `Taskfile.yml` per design Decision 1–2 (leaf commands moved from root `package.json` scripts and from `ci.yml` Rust/Go steps; internal `e2e:data`; `bunx` tasks guarded by a `node_modules` precondition) and remove `scripts` from root `package.json`
+- [x] 1.3 Update `tests/repo/journeys.test.ts` (journey data dir and `CI=1` now asserted on `e2e:data` / `e2e:journeys:replay` tasks)
+- [x] 1.4 Verify: `task --list`, `task check`, `task test:os`, `task lint:rust`, `task test:go` pass locally
 
 ## 2. Local git hooks
 
