@@ -1,6 +1,7 @@
 import type { AppEvent } from "@livespec/contracts";
 import type { Kysely, Transaction } from "kysely";
 import type { Clock } from "./clock";
+import { notifyCommit } from "./commit-listeners";
 import {
   enqueueEffect,
   type EnqueuedEffect,
@@ -33,6 +34,7 @@ export interface TransactResult<T, E> {
 /**
  * Runs `work` in one immediate transaction. Domain events, app events (separate list; projectors never see them) and newly added effects are
  * returned only after commit; any thrown error rolls everything back and propagates.
+ * After commit, listeners from `attachCommitListener` are told of newly added effects; their errors never fail the unit.
  * Callers annotate the unit parameter or pass `E` explicitly; otherwise `E` is `unknown`.
  */
 export async function transact<DB extends OutboxTables, E, T>(
@@ -40,7 +42,7 @@ export async function transact<DB extends OutboxTables, E, T>(
   clock: Clock,
   work: (uow: UnitOfWork<DB, E>) => Promise<T>,
 ): Promise<TransactResult<T, E>> {
-  return db.transaction().execute(async (trx) => {
+  const committed = await db.transaction().execute(async (trx) => {
     const events: E[] = [];
     const appEvents: AppEvent[] = [];
     const enqueuedEffects: EnqueuedEffect[] = [];
@@ -72,4 +74,6 @@ export async function transact<DB extends OutboxTables, E, T>(
     }
     return { value, events, appEvents, enqueuedEffects };
   });
+  if (committed.enqueuedEffects.length > 0) notifyCommit(db, committed.enqueuedEffects);
+  return committed;
 }

@@ -1,4 +1,5 @@
 export type { Clock } from "./clock";
+export { attachCommitListener, type CommitListener } from "./commit-listeners";
 export { openStore } from "./connection";
 export {
   MigrationNameError,
