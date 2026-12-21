@@ -4,8 +4,8 @@ import type { Clock } from "../clock";
 import { defaultScheduler, type Scheduler } from "./dispatch-loop";
 import type { OutboxTables } from "./schema";
 
-export const OUTBOX_RETENTION_INTERVAL_MS = 86_400_000;
 const DAY_MS = 86_400_000;
+export const OUTBOX_RETENTION_INTERVAL_MS = DAY_MS;
 
 /**
  * Replaces the payload of `done` effects last updated before `beforeMs` with the JSON text `null`

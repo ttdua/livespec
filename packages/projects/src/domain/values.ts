@@ -14,6 +14,7 @@ export type SpecConcurrency = (typeof SPEC_CONCURRENCIES)[number];
 
 export const OUTBOX_RETENTION_CHOICES = [1, 7, 30] as const;
 export type OutboxRetentionDays = (typeof OUTBOX_RETENTION_CHOICES)[number];
+export const DEFAULT_OUTBOX_RETENTION_DAYS: OutboxRetentionDays = 30;
 
 export type ProjectRepo = RepoRef & { readonly forge: ForgeKind };
 

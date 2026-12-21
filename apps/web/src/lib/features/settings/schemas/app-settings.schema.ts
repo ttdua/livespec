@@ -1,3 +1,4 @@
+import { OUTBOX_RETENTION_CHOICES } from "@livespec/projects";
 import * as v from "valibot";
 
 /**
@@ -10,5 +11,8 @@ export const appSettingsFormSchema = v.object({
   projectsRoot: v.string(),
   totalSessions: v.number(),
   shapingSessions: v.number(),
-  outboxRetentionDays: v.pipe(v.picklist(["1", "7", "30"]), v.transform(Number)),
+  outboxRetentionDays: v.pipe(
+    v.picklist(OUTBOX_RETENTION_CHOICES.map(String)),
+    v.transform(Number),
+  ),
 });

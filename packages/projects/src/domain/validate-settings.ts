@@ -2,6 +2,7 @@ import { PROJECT_MODES, err, isRecord, ok, type ModelRef, type Result } from "@l
 import { checkEnum, checkModel, isAbsolutePath, nonEmpty } from "./fields.ts";
 import { IssueCollector, invalidSettings, type InvalidSettings } from "./issues.ts";
 import {
+  DEFAULT_OUTBOX_RETENTION_DAYS,
   DEPENDENCY_BLOCKS,
   OUTBOX_RETENTION_CHOICES,
   PLAN_GATES,
@@ -33,9 +34,11 @@ const oneOf =
   <const T extends readonly string[]>(values: T): Check<T[number]> =>
   (c, path, v) =>
     checkEnum(c, path, values, v) ? v : undefined;
+const RETENTION_CHOICES_TEXT = OUTBOX_RETENTION_CHOICES.slice(0, -1).join(", ");
+const RETENTION_MESSAGE = `must be ${RETENTION_CHOICES_TEXT} or ${OUTBOX_RETENTION_CHOICES.at(-1)}`;
 const retention: Check<OutboxRetentionDays> = (c, path, v) => {
   for (const days of OUTBOX_RETENTION_CHOICES) if (v === days) return days;
-  c.at(path, "must be 1, 7 or 30");
+  c.at(path, RETENTION_MESSAGE);
   return undefined;
 };
 const positiveInt: Check<number> = (c, path, v) => {
@@ -176,12 +179,12 @@ function checkIndependence(c: IssueCollector, raw: Record<string, unknown>): boo
   return bool(c, "settings.reviewerIndependence", raw["reviewerIndependence"]);
 }
 
-/** A stored app settings value written before the retention setting existed omits it; it reads as 30. */
+/** A stored app settings value written before the retention setting existed omits it; it reads as the default. */
 function checkRetention(
   c: IssueCollector,
   raw: Record<string, unknown>,
 ): OutboxRetentionDays | undefined {
-  if (!Object.hasOwn(raw, "outboxRetentionDays")) return 30;
+  if (!Object.hasOwn(raw, "outboxRetentionDays")) return DEFAULT_OUTBOX_RETENTION_DAYS;
   return retention(c, "settings.outboxRetentionDays", raw["outboxRetentionDays"]);
 }
 
@@ -227,17 +230,18 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
   });
 }
 
+const APP_SETTING_KEYS: ReadonlySet<string> = new Set([
+  "projectsRoot",
+  "limits",
+  "reviewerIndependence",
+  "outboxRetentionDays",
+]);
+
 export function validateAppSettings(value: unknown): Result<AppSettings, InvalidSettings> {
   if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
   for (const key of Object.keys(value)) {
-    if (
-      key !== "projectsRoot" &&
-      key !== "limits" &&
-      key !== "reviewerIndependence" &&
-      key !== "outboxRetentionDays"
-    )
-      c.at(`settings.${key}`, "unknown setting");
+    if (!APP_SETTING_KEYS.has(key)) c.at(`settings.${key}`, "unknown setting");
   }
   const root = Object.hasOwn(value, "projectsRoot")
     ? checkRoot(c, value["projectsRoot"])

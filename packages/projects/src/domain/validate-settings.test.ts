@@ -110,6 +110,12 @@ describe("validateAppSettingsPatch", () => {
       { path: "settings.outboxRetentionDays", message: "must be 1, 7 or 30" },
     ]);
   });
+  test("a fractional retention is refused", () => {
+    const r = validateAppSettingsPatch({ outboxRetentionDays: 7.5 }, current);
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.outboxRetentionDays", message: "must be 1, 7 or 30" },
+    ]);
+  });
   test("retention accepts each choice", () => {
     for (const days of [1, 7, 30] as const) {
       const r = validateAppSettingsPatch({ outboxRetentionDays: days }, current);

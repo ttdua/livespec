@@ -40,6 +40,18 @@ function recordingLogger(): Logger & { entries: Entry[] } {
   return logger;
 }
 
+/** A manual scheduler that counts the timer callbacks it runs. */
+class CountingScheduler extends ManualScheduler {
+  fired = 0;
+
+  override schedule(callback: () => void, delayMs: number): () => void {
+    return super.schedule(() => {
+      this.fired++;
+      callback();
+    }, delayMs);
+  }
+}
+
 const deferred = () => {
   let resolve: () => void = () => {};
   const promise = new Promise<void>((r) => {
@@ -67,7 +79,7 @@ const stateOf = async (db: Awaited<ReturnType<typeof setup>>["ts"]["db"]) =>
 
 describe("app-wide effects dispatcher", () => {
   test("any command's effect runs without the timer", async () => {
-    const scheduler = new ManualScheduler();
+    const scheduler = new CountingScheduler();
     const ran = deferred();
     let calls = 0;
     const { ts, app, clock } = await setup({
@@ -87,7 +99,8 @@ describe("app-wide effects dispatcher", () => {
     await app.resolve(EffectDispatcherToken).wake();
     expect(calls).toBe(1);
     expect(await stateOf(ts.db)).toEqual(["test.ping:done"]);
-    expect(scheduler.pending()).toBeLessThanOrEqual(pendingTimers);
+    expect(scheduler.fired).toBe(0);
+    expect(scheduler.pending()).toBe(pendingTimers);
     await app.dispose();
   }, 5000);
 
@@ -96,17 +109,10 @@ describe("app-wide effects dispatcher", () => {
       effectHandlers: [contribution("shaping.issue-comment", async () => {})],
     });
     await using _clash = clash.ts;
-    let error: unknown;
-    try {
-      clash.app.resolve(EffectDispatcherToken);
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(DuplicateEffectKindError);
-    const message = (error as Error).message;
-    expect(message).toContain("shaping.issue-comment");
-    expect(message).toContain("shapings");
-    expect(message).toContain("test");
+    expect(() => clash.app.resolve(EffectDispatcherToken)).toThrow(DuplicateEffectKindError);
+    expect(() => clash.app.resolve(EffectDispatcherToken)).toThrow(
+      /shaping\.issue-comment.*shapings.*test/s,
+    );
     await clash.app.dispose();
   }, 5000);
 

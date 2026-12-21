@@ -2,7 +2,12 @@ import { err, ok, type DomainError, type Result } from "@livespec/contracts";
 import { decideChange, type SettingsChange } from "./decide.ts";
 import { isAbsolutePath } from "./fields.ts";
 import { invalidSettings, type InvalidSettings } from "./issues.ts";
-import type { AppSettings, AppSettingsPatch, Versioned } from "./values.ts";
+import {
+  DEFAULT_OUTBOX_RETENTION_DAYS,
+  type AppSettings,
+  type AppSettingsPatch,
+  type Versioned,
+} from "./values.ts";
 
 export function defaultAppSettings(home: string): Result<AppSettings, InvalidSettings> {
   if (!isAbsolutePath(home)) {
@@ -12,7 +17,7 @@ export function defaultAppSettings(home: string): Result<AppSettings, InvalidSet
     projectsRoot: `${home.replace(/\/+$/, "")}/ls_projects`,
     limits: { totalSessions: 8, shapingSessions: 2 },
     reviewerIndependence: false,
-    outboxRetentionDays: 30,
+    outboxRetentionDays: DEFAULT_OUTBOX_RETENTION_DAYS,
   });
 }
 

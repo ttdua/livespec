@@ -84,6 +84,14 @@ test("throwing listener does not fail the unit", async () => {
   expect(result.value).toBe(42);
   expect(onError).toHaveBeenCalledWith(boom);
   expect(b.calls).toHaveLength(1);
+  expect(result.enqueuedEffects).toHaveLength(1);
+  expect(
+    await db
+      .selectFrom("store_effects")
+      .select("idempotency_key")
+      .where("idempotency_key", "=", "a")
+      .execute(),
+  ).toHaveLength(1);
 });
 
 test("throwing error callback does not fail the unit", async () => {

@@ -197,8 +197,6 @@ test("stop waits for the run and ends the task", async () => {
   await stopping;
   expect(stopped).toBe(true);
 
-  scheduler.fire();
-  await retention.settled();
-  expect(calls).toBe(1);
   expect(scheduler.pending).toEqual([]);
+  expect(calls).toBe(1);
 });
