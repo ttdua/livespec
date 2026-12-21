@@ -14,6 +14,7 @@ describe("defaultAppSettings", () => {
         projectsRoot: "/home/u/ls_projects",
         limits: { totalSessions: 8, shapingSessions: 2 },
         reviewerIndependence: false,
+        outboxRetentionDays: 30,
       },
     });
   });

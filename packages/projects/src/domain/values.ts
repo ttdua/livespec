@@ -12,6 +12,9 @@ export type DependencyBlock = (typeof DEPENDENCY_BLOCKS)[number];
 export const SPEC_CONCURRENCIES = ["lock", "detect"] as const;
 export type SpecConcurrency = (typeof SPEC_CONCURRENCIES)[number];
 
+export const OUTBOX_RETENTION_CHOICES = [1, 7, 30] as const;
+export type OutboxRetentionDays = (typeof OUTBOX_RETENTION_CHOICES)[number];
+
 export type ProjectRepo = RepoRef & { readonly forge: ForgeKind };
 
 export type ProjectSettings = Readonly<{
@@ -43,12 +46,14 @@ export type AppSettings = Readonly<{
   projectsRoot: string;
   limits: Readonly<{ totalSessions: number; shapingSessions: number }>;
   reviewerIndependence: boolean;
+  outboxRetentionDays: OutboxRetentionDays;
 }>;
 
 export type AppSettingsPatch = {
   projectsRoot?: string;
   limits?: { totalSessions?: number; shapingSessions?: number };
   reviewerIndependence?: boolean;
+  outboxRetentionDays?: OutboxRetentionDays;
 };
 
 export type NewProjectInput = {

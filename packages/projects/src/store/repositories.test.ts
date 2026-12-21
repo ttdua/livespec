@@ -99,6 +99,39 @@ describe("sqlite specifics", () => {
     expect((await repos.appSettings.get())?.value.reviewerIndependence).toBe(false);
   });
 
+  test("a legacy stored app settings value without outboxRetentionDays reads it as 30", async () => {
+    const repos = sqliteRepositories(store.db);
+    const legacy = JSON.stringify({
+      projectsRoot: "/data",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+      reviewerIndependence: true,
+    });
+    await store.db
+      .insertInto("app_settings")
+      .values({ id: 1, version: 1, settings: legacy })
+      .execute();
+    const value = (await repos.appSettings.get())?.value;
+    expect(value?.reviewerIndependence).toBe(true);
+    expect(value?.outboxRetentionDays).toBe(30);
+  });
+
+  test("a stored retention outside the choices makes get reject", async () => {
+    const repos = sqliteRepositories(store.db);
+    const bad = JSON.stringify({
+      projectsRoot: "/data",
+      limits: { totalSessions: 8, shapingSessions: 2 },
+      reviewerIndependence: false,
+      outboxRetentionDays: 14,
+    });
+    await store.db
+      .insertInto("app_settings")
+      .values({ id: 1, version: 1, settings: bad })
+      .execute();
+    await expect(repos.appSettings.get()).rejects.toThrow(
+      /^corrupt app settings.*settings\.outboxRetentionDays/,
+    );
+  });
+
   test("a stored non-boolean reviewerIndependence makes get reject", async () => {
     const repos = sqliteRepositories(store.db);
     const bad = JSON.stringify({

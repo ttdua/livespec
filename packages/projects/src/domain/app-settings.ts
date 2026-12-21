@@ -12,6 +12,7 @@ export function defaultAppSettings(home: string): Result<AppSettings, InvalidSet
     projectsRoot: `${home.replace(/\/+$/, "")}/ls_projects`,
     limits: { totalSessions: 8, shapingSessions: 2 },
     reviewerIndependence: false,
+    outboxRetentionDays: 30,
   });
 }
 
@@ -26,6 +27,7 @@ export function changeAppSettings(
     projectsRoot: patch.projectsRoot ?? value.projectsRoot,
     limits: { ...value.limits, ...patch.limits },
     reviewerIndependence: patch.reviewerIndependence ?? value.reviewerIndependence,
+    outboxRetentionDays: patch.outboxRetentionDays ?? value.outboxRetentionDays,
   };
   return decideChange(current, expectedVersion, merged, now);
 }

@@ -13,6 +13,7 @@ test("defaults on first start", async () => {
       projectsRoot: "/home/u/ls_projects",
       limits: { totalSessions: 8, shapingSessions: 2 },
       reviewerIndependence: false,
+      outboxRetentionDays: 30,
     },
   });
 });
@@ -121,6 +122,30 @@ test("independence change is versioned and announced", async () => {
     type: "app.settings-changed",
     payload: { version: 2, changed: ["reviewerIndependence"] },
   });
+});
+
+test("retention change is versioned and announced", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { outboxRetentionDays: 7 });
+  expect(r.ok && r.value).toEqual({
+    version: 2,
+    value: expect.objectContaining({ outboxRetentionDays: 7 }),
+  });
+  expect((await s.appSettings.history())[0]?.changed).toEqual(["outboxRetentionDays"]);
+  expect(s.bus.published).toHaveLength(1);
+  expect(s.bus.published[0]).toMatchObject({
+    type: "app.settings-changed",
+    payload: { version: 2, changed: ["outboxRetentionDays"] },
+  });
+});
+
+test("retention outside the choices is refused", async () => {
+  const s = await setup();
+  const r = await s.appSettings.change(1, { outboxRetentionDays: 14 });
+  expect(!r.ok && r.error.code).toBe("invalid-settings");
+  expect(!r.ok && JSON.stringify(r.error.details)).toContain("settings.outboxRetentionDays");
+  expect((await s.appSettings.get()).version).toBe(1);
+  expect(s.bus.published).toEqual([]);
 });
 
 test("unchanged independence publishes nothing", async () => {
