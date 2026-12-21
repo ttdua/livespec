@@ -40,6 +40,7 @@
 | `lefthook.yml` | new | `pre-commit: { piped: true, commands: { fmt: { priority: 1, run: task fmt, stage_fixed: true }, lint: { priority: 2, run: task lint } } }`, `pre-push: { parallel: true, commands: { test: { run: task test }, test-os: { run: task test:os } } }` | yes |
 | `.github/actions/setup-task` | new | composite, no inputs; step `uses: go-task/setup-task@<sha>` with `version: 3.55.0` | no |
 | `scripts/release-preflight.sh` | new | `release-preflight.sh <tag> <sha>`; env `GH_TOKEN`, `GITHUB_REPOSITORY`; reads `Cargo.toml`/`cargo metadata` for crate `pi-acp`; on success writes `prerelease=<true\|false>` to `$GITHUB_OUTPUT` (stdout when unset); reads check runs with `gh api … | jq` so the filter runs for real; fails `e2e-ok` when no completed run exists or the latest completed one is not `success`; on failure exits 1 with `preflight: <check> failed: <detail>` on stderr, `<check>` ∈ `tag-format`, `on-main`, `crate-version`, `e2e-ok` | no |
+| `lint:types:*` leaves | new | `lint:types:root|design|pi-acp` = `bun check --no-script -p <project>`, `lint:types:web` = `bun run --cwd apps/web typecheck`; `lint:types` = umbrella with `failfast: true` | yes (contributor CLI) |
 | `test:unit` task | modified | `deps: [deps:node, build:web]`, cmd `bun test --parallel {{.CLI_ARGS}}` | yes (contributor CLI; name unchanged) |
 | `builtServerDir()` (`tests/support/web-binary.ts`) | modified | same signature; uses prepared `apps/web/build/server`, throws when missing | no |
 | `pi-acp-release.yml` jobs | modified | `preflight` (step `id: check`, job output `prerelease`) → `build` (matrix, unchanged targets) → `release` | no |
@@ -218,9 +219,34 @@
 
 ---
 
+## Task 7: Faster lint hook — implements 7
+
+**Covers:** 7.1, 7.2, 7.3
+**Difficulty:** Normal
+**Blocked by:** Task 6 (same Taskfile and scripts.test.ts)
+
+**Files:**
+- Create: `tests/repo/fixtures/typecheck-error/tsconfig.json`, `tests/repo/fixtures/typecheck-error/bad.ts`
+- Modify: `Taskfile.yml`, `.gitignore`, `tests/repo/scripts.test.ts`, `tests/repo/gitignore.test.ts`, `AGENTS.md`, `tests/repo/agents-md.test.ts` (only if names it asserts change)
+
+**Interfaces:**
+- Produces: tasks `lint:types:root`, `lint:types:design`, `lint:types:pi-acp`, `lint:types:web` (contract table).
+
+- [ ] **Step 1: Tests first.** In `tests/repo/scripts.test.ts`: `lint:types.deps` = the four leaves, `failfast: true`; `lint:types:root|design|pi-acp` cmds are `bun check --no-script -p <project>` (`.`, `scripts/design`, `crates/pi-acp`); `lint:types:web` runs `bun run --cwd apps/web typecheck`; each leaf and `build:web` has `sources` containing `bun.lock` and the tsconfig path(s) it reads plus its project glob; `test:unit` cmd contains `--timings .task/bun-test-timings.json --update-timings`. Spawn `bun check --no-script -p tests/repo/fixtures/typecheck-error` and expect non-zero exit naming `bad.ts` (spec *Type error fails the fast check*). In `tests/repo/gitignore.test.ts` assert `.task/x` is ignored. Exclude the fixture from the root tsconfig/oxlint/oxfmt if they would pick it up. Watch them fail.
+- [ ] **Step 2: Taskfile.** Per design Decision 10. Root project `sources`: `tsconfig.json`, every tsconfig it extends, `packages/**/*.ts`, `apps/web/src/**/*.ts`, `tests/**/*.ts`, `e2e/**/*.ts`, `*.ts`, `bun.lock` (derive the real list from `tsconfig.json` `include`); design: `scripts/design/**`; pi-acp: `crates/pi-acp/tsconfig.json`, `crates/pi-acp/extension/**`; web: `apps/web/src/**`, `apps/web/*.{ts,js,json}`, `packages/**/*.ts`, `bun.lock`. `build:web` `sources` = web sources + `packages/adapter-bun/**`, `generates: [apps/web/build/server]`. `test:unit` gets the timings flags. `.gitignore`: add `.task/`.
+- [ ] **Step 3:** `AGENTS.md` step list: `task lint:types` → `bun check` for root, `scripts/design`, pi-acp, plus `svelte-check` for `apps/web`.
+- [ ] **Step 4:** Tests from Step 1 → PASS; `bun test tests/repo` → PASS.
+- [ ] **Step 5: Measure** (foreground, one at a time): `task lint` with no change (twice: cold then warm), after touching one `packages/*/src/*.ts`, after touching one `docs/*.md`; `task test:unit` twice (second run reads timings), each green with the Task 6 pass count; `task check` once → exit 0. Record wall times in the report.
+- [ ] **Step 6: Commit** `build: type check with bun check and skip unchanged lint leaves`.
+
+---
+
 ## Scenario → test
 
 **ci-pipeline**
+- Type error fails the fast check → `scripts.test.ts` spawn of `bun check` on `tests/repo/fixtures/typecheck-error`
+- Unchanged leaf is skipped → Task 7 Step 5 warm `task lint` run
+- Sources are guarded → `scripts.test.ts` sources assertions + `gitignore.test.ts` `.task/`
 - Parallel run passes → Task 6 Step 8 (three consecutive green `task test:unit` runs, same count as serial)
 - Unit task shape is guarded → `scripts.test.ts` "test:unit builds the web app once and runs in parallel"
 - Grouped tasks are listed → manual `task --list` in Task 1 Step 7; names guarded by `scripts.test.ts` "Taskfile declares the grouped tasks"

@@ -52,3 +52,11 @@ Blocked by: 1, 5
 - [x] 6.3 Run the three idle-stream cases in `tests/web/live/idle-stream.test.ts` with `test.concurrent`, keeping every assertion and the real idle wait
 - [x] 6.4 Verify: serial `bun test` count recorded; `task test:unit` three times in a row, each green with the same count; record wall times; `task check` green
 
+## 7. Faster lint hook
+
+Blocked by: 6
+
+- [ ] 7.1 Add repository tests (spec `ci-pipeline` *Fast type check*, *Skipped when unchanged*): `lint:types` umbrella over the four leaves with `bun check --no-script -p <project>` for root, `scripts/design`, `crates/pi-acp` and `svelte-check` for the web app; each leaf and `build:web` declare `sources` including `bun.lock` and their tsconfig chain; `test:unit` uses `--timings .task/bun-test-timings.json --update-timings`; `.task/` is gitignored; a fixture project with a deliberate type error makes `bun check` fail; watch them fail
+- [ ] 7.2 Update `Taskfile.yml` and `.gitignore` per design Decision 10; update `AGENTS.md` `task check` step list
+- [ ] 7.3 Verify: `task lint` wall time after a TS edit, after a docs-only edit and with no change; `task test:unit` twice (second uses timings), each green with the Task 6 count; `task check` green
+

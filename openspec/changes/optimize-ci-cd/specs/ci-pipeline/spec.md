@@ -33,6 +33,24 @@ Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint
 - **WHEN** `task test:unit` runs
 - **THEN** a repository test asserts that `test:unit` depends on `build:web` and runs `bun test --parallel`
 
+### Requirement: Fast type check
+`task lint:types` SHALL check each plain TypeScript project (the root project, `scripts/design`, `crates/pi-acp`) with `bun check` and the web app with `svelte-check`, as parallel leaves, and MUST fail on any type error either reports.
+
+#### Scenario: Type error fails the fast check
+- **WHEN** a `.ts` file in a plain TypeScript project contains a type error and `task lint:types` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+### Requirement: Skipped when unchanged
+Leaf tasks of `lint:types` and `build:web` SHALL declare the files they read as `sources` (including `bun.lock` and their tsconfig files) so that go-task skips a leaf whose inputs did not change. The checksum state SHALL live under the gitignored `.task/` directory.
+
+#### Scenario: Unchanged leaf is skipped
+- **WHEN** `task lint:types` runs twice with no file change in between
+- **THEN** the second run skips every `lint:types` leaf as up to date
+
+#### Scenario: Sources are guarded
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asserts that each `lint:types` leaf and `build:web` lists its project directory, its tsconfig files and `bun.lock` in `sources`, and that `.task/` is gitignored
+
 ### Requirement: OS-specific tests
 `task test` SHALL run only OS-neutral tests. macOS is the only supported OS for OS-specific tests: `test:macos` SHALL be limited to `darwin` and run only macOS-specific tests, and `test:os` SHALL run the OS-specific task of the current machine. While no macOS-specific test exists, `test:macos` SHALL succeed and state that there are no macOS-specific tests yet. On a machine whose OS has no OS-specific task, `test:os` SHALL succeed and say so.
 
