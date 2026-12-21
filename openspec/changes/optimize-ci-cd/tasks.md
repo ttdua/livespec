@@ -19,10 +19,10 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Rewrite `tests/repo/ci.test.ts` for the new shape (specs `ci-pipeline` *Pull request workflow*, *E2E after merge*, *Pinned CI actions*; `user-journeys` *CI replay gate*): workflow set `e2e.yml` + `pi-acp-release.yml`, no `pull_request` trigger, `e2e.yml` jobs call `task e2e:playwright` / `task e2e:journeys:replay` via `./.github/actions/setup-task`, no direct `bun run`/`bun test`/`bunx`/`cargo`/`go` in `e2e.yml`, `timeout-minutes` on every job, SHA pins kept; watch it fail
-- [ ] 3.2 Add `.github/actions/setup-task` composite pinning `go-task/setup-task` by SHA with Task 3.55.0
-- [ ] 3.3 Delete `.github/workflows/ci.yml`; switch `e2e.yml` jobs to `setup-task` + `task` commands
-- [ ] 3.4 Verify: `actionlint` clean, `task test:unit` green
+- [x] 3.1 Rewrite `tests/repo/ci.test.ts` for the new shape (specs `ci-pipeline` *Pull request workflow*, *E2E after merge*, *Pinned CI actions*; `user-journeys` *CI replay gate*): workflow set `e2e.yml` + `pi-acp-release.yml`, no `pull_request` trigger, `e2e.yml` jobs call `task e2e:playwright` / `task e2e:journeys:replay` via `./.github/actions/setup-task`, no direct `bun run`/`bun test`/`bunx`/`cargo`/`go` in `e2e.yml`, `timeout-minutes` on every job, SHA pins kept; watch it fail
+- [x] 3.2 Add `.github/actions/setup-task` composite pinning `go-task/setup-task` by SHA with Task 3.55.0
+- [x] 3.3 Delete `.github/workflows/ci.yml`; switch `e2e.yml` jobs to `setup-task` + `task` commands
+- [x] 3.4 Verify: `actionlint` clean, `task test:unit` green
 
 ## 4. pi-acp release hardening
 
