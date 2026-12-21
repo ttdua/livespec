@@ -181,6 +181,10 @@ test("skippable leaves declare complete sources", () => {
       "tests/**",
       "e2e/**",
       "e2e.config.ts",
+      "apps/web/package.json",
+      "apps/web/*.ts",
+      "packages/adapter-bun/*.d.ts",
+      "packages/**/*.json",
     ],
     "lint:types:design": ["tsconfig.json", "scripts/design/**"],
     "lint:types:pi-acp": [
@@ -212,6 +216,12 @@ test("skippable leaves declare complete sources", () => {
         listed: true,
       });
     }
+  }
+  for (const name of ["lint:types:root", "lint:types:web", "build:web"]) {
+    expect({ name, sources: taskOf(name).sources }).toEqual({
+      name,
+      sources: expect.arrayContaining([{ exclude: "packages/**/node_modules/**" }]),
+    });
   }
   expect(taskOf("build:web").generates).toEqual(["apps/web/build/server"]);
 });
