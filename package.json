@@ -7,19 +7,6 @@
     "packages/*"
   ],
   "type": "module",
-  "scripts": {
-    "typecheck": "tsc -p . && tsc -p scripts/design && tsc -p crates/pi-acp && bun run --filter @livespec/web typecheck",
-    "lint": "oxlint --type-aware --deny-warnings && bun scripts/lint/check-exceptions.ts",
-    "format": "oxfmt",
-    "format:check": "oxfmt --check",
-    "test": "bun test",
-    "build": "bun run --filter @livespec/web build",
-    "test:smoke": "bun test packages/session-pool/src/acp/smoke",
-    "test:e2e": "playwright test",
-    "test:journeys": "rm -rf .e2e/data && mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
-    "test:journeys:replay": "rm -rf .e2e/data && mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
-    "check": "bun run typecheck && bun run lint && bun run format:check && bun run test && bun run build"
-  },
   "devDependencies": {
     "@ai-sdk/openai-compatible": "3.0.104",
     "@e2e-dev/web": "0.17.2",

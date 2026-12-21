@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson } from "./helpers";
 import { journeyApp } from "../../e2e/app.ts";
 import { checkJourneys, collectScenarios, loadScenarios, parseScenarios } from "./journeys-check";
@@ -25,14 +26,31 @@ test("playwright is not added as a dependency", async () => {
   expect(deps.playwright).toBeUndefined();
 });
 
-test("journey scripts create the data dir before running e2e", async () => {
-  const pkg = await readJson("package.json", packageJson);
-  expect(pkg.scripts?.["test:journeys"]).toBe(
-    "rm -rf .e2e/data && mkdir -p .e2e/data && LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
-  );
-  expect(pkg.scripts?.["test:journeys:replay"]).toBe(
-    "rm -rf .e2e/data && mkdir -p .e2e/data && CI=1 LIVESPEC_DATA_DIR=$PWD/.e2e/data e2e run",
-  );
+test("journey tasks create the data dir before running e2e", async () => {
+  const taskfile: unknown = Bun.YAML.parse(await Bun.file(resolve(ROOT, "Taskfile.yml")).text());
+  const tasks = isRecord(taskfile) && isRecord(taskfile.tasks) ? taskfile.tasks : {};
+  const task = (name: string): Record<string, unknown> => {
+    const found = tasks[name];
+    if (!isRecord(found)) {
+      throw new Error(`Taskfile.yml: missing task ${name}`);
+    }
+    return found;
+  };
+  expect(task("e2e:data").cmds).toEqual(["rm -rf .e2e/data && mkdir -p .e2e/data"]);
+  const dataDir = "{{.ROOT_DIR}}/.e2e/data";
+  for (const name of ["e2e:journeys:replay", "e2e:journeys:record"]) {
+    const { cmds, env } = task(name);
+    expect({ name, first: Array.isArray(cmds) ? cmds[0] : undefined }).toEqual({
+      name,
+      first: { task: "e2e:data" },
+    });
+    expect({ name, dir: isRecord(env) ? env.LIVESPEC_DATA_DIR : undefined }).toEqual({
+      name,
+      dir: dataDir,
+    });
+  }
+  expect(task("e2e:journeys:replay").env).toEqual({ CI: "1", LIVESPEC_DATA_DIR: dataDir });
+  expect(task("e2e:journeys:record").env).toEqual({ LIVESPEC_DATA_DIR: dataDir });
 });
 
 const JOURNEYS = resolve(ROOT, "tests/journeys");

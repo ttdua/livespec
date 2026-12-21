@@ -1,0 +1,200 @@
+# pre-commit hook = fmt + lint, pre-push = test + test:os; CI runs only e2e (and test:<os> once OS-specific tests exist).
+version: "3"
+
+set: [errexit, nounset, pipefail]
+silent: true
+output: prefixed
+
+tasks:
+  default:
+    desc: List the available tasks
+    cmds:
+      - "{{.TASK_EXE}} --list"
+
+  setup:
+    desc: Install the lefthook git hooks
+    cmds:
+      - lefthook install
+
+  check:
+    desc: Full gate (lint, test, build:web), stops at the first failing step
+    cmds:
+      - task: lint
+      - task: test
+      - task: build:web
+
+  deps:node:
+    internal: true
+    preconditions:
+      - sh: test -x node_modules/.bin/oxlint
+        msg: "run `bun install` first"
+
+  # --- fmt ---
+  fmt:
+    desc: Write formatting for TypeScript, Rust and Go
+    failfast: true
+    deps: [fmt:ts, fmt:rust, fmt:go]
+
+  fmt:ts:
+    desc: Format TypeScript with oxfmt
+    deps: [deps:node]
+    cmds:
+      - bunx --no-install oxfmt
+
+  fmt:rust:
+    desc: Format Rust with cargo fmt
+    cmds:
+      - cargo fmt --all
+
+  fmt:go:
+    desc: Format Go with gofmt
+    dir: crates/pi-acp/pig-bridge
+    cmds:
+      - gofmt -w .
+
+  # --- lint ---
+  lint:
+    desc: Typecheck, lint and check formatting for every language
+    failfast: true
+    deps: [lint:types, lint:ts, lint:format, lint:rust, lint:go]
+
+  lint:types:
+    desc: Typecheck the root project, design scripts, pi-acp and the web app
+    deps: [deps:node]
+    cmds:
+      - bunx --no-install tsc -p .
+      - bunx --no-install tsc -p scripts/design
+      - bunx --no-install tsc -p crates/pi-acp
+      - bun run --cwd apps/web typecheck
+
+  lint:ts:
+    desc: Lint TypeScript with oxlint (warnings fail) and check lint exceptions
+    deps: [deps:node]
+    cmds:
+      - bunx --no-install oxlint --type-aware --deny-warnings
+      - bun scripts/lint/check-exceptions.ts
+
+  lint:format:
+    desc: Check TypeScript formatting
+    deps: [deps:node]
+    cmds:
+      - bunx --no-install oxfmt --check
+
+  lint:rust:
+    desc: Check Rust formatting and run clippy
+    cmds:
+      - cargo fmt --all -- --check
+      - cargo clippy --workspace --all-targets -- -D warnings
+
+  lint:go:
+    desc: Check Go formatting and run go vet
+    dir: crates/pi-acp/pig-bridge
+    cmds:
+      - test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - go vet ./...
+
+  # --- test ---
+  test:
+    desc: Run the unit tests of every language
+    failfast: true
+    deps: [test:unit, test:rust, test:go]
+
+  test:unit:
+    desc: Run bun tests (extra args are forwarded)
+    deps: [deps:node]
+    cmds:
+      - bun test {{.CLI_ARGS}}
+
+  test:rust:
+    desc: Run cargo tests
+    cmds:
+      - cargo test --workspace
+
+  test:go:
+    desc: Run go tests
+    dir: crates/pi-acp/pig-bridge
+    cmds:
+      - go test ./...
+
+  test:os:
+    desc: Run the OS-specific tests of the current OS
+    vars:
+      OS_NAME: "{{.OS_OVERRIDE | default OS}}"
+    cmds:
+      - cmd: |
+          case "{{.OS_NAME}}" in
+            darwin) {{.TASK_EXE}} test:macos ;;
+            *) echo "no OS-specific tests for {{.OS_NAME}}" ;;
+          esac
+
+  test:macos:
+    desc: Run the macOS-specific tests
+    platforms: [darwin]
+    cmds:
+      - echo "no macOS-specific tests yet"
+
+  test:smoke:
+    desc: Run the real-agent ACP smoke tests (extra args are forwarded)
+    deps: [deps:node]
+    cmds:
+      - bun test packages/session-pool/src/acp/smoke {{.CLI_ARGS}}
+
+  # --- e2e ---
+  e2e:
+    desc: Run Playwright checks, then replay the journeys
+    cmds:
+      - task: e2e:playwright
+      - task: e2e:journeys:replay
+
+  e2e:data:
+    internal: true
+    cmds:
+      - rm -rf .e2e/data && mkdir -p .e2e/data
+
+  e2e:playwright:
+    desc: Run the Playwright technical checks (extra args are forwarded)
+    deps: [deps:node, build:web]
+    cmds:
+      - bunx --no-install playwright test {{.CLI_ARGS}}
+
+  e2e:journeys:replay:
+    desc: Replay the committed journey cache strictly (no model)
+    deps: [deps:node]
+    env:
+      CI: "1"
+      LIVESPEC_DATA_DIR: "{{.ROOT_DIR}}/.e2e/data"
+    cmds:
+      - task: e2e:data
+      - bunx --no-install e2e run
+
+  e2e:journeys:record:
+    desc: Run the journeys and record missing cache entries (extra args are forwarded)
+    deps: [deps:node]
+    env:
+      LIVESPEC_DATA_DIR: "{{.ROOT_DIR}}/.e2e/data"
+    cmds:
+      - task: e2e:data
+      - bunx --no-install e2e run {{.CLI_ARGS}}
+
+  # --- build / dev ---
+  build:
+    desc: Build the web app and pi-acp
+    failfast: true
+    deps: [build:web, build:pi-acp]
+
+  build:web:
+    desc: Build the web app
+    deps: [deps:node]
+    cmds:
+      - bun run --cwd apps/web build
+
+  build:pi-acp:
+    desc: Build the pi-acp release binary
+    cmds:
+      - cargo build --release -p pi-acp
+
+  dev:web:
+    desc: Start the web app dev server (extra args are forwarded)
+    deps: [deps:node]
+    cmds:
+      - bun run --cwd apps/web dev {{.CLI_ARGS}}
