@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "#lib/shared/components/ui/button/index.ts";
+  import { RETENTION_OPTIONS, retentionValue } from "../domain/retention-options.ts";
   import { issuesFor, rootIssues } from "../domain/issues.ts";
   import { useAppSettingsLive } from "../hooks/use-app-settings-live.svelte.ts";
   import FieldIssues from "./FieldIssues.svelte";
@@ -40,6 +41,22 @@
           {...aria}
           class={inputClass}
         />
+      {/snippet}
+    </SettingsField>
+    <SettingsField
+      label="Outbox retention"
+      issues={issuesFor(fields.allIssues(), "outboxRetentionDays")}
+    >
+      {#snippet control(aria)}
+        <select
+          {...fields.outboxRetentionDays.as("select", retentionValue(stored.value.outboxRetentionDays))}
+          {...aria}
+          class={inputClass}
+        >
+          {#each RETENTION_OPTIONS as option (option.value)}
+            <option value={option.value}>{option.label}</option>
+          {/each}
+        </select>
       {/snippet}
     </SettingsField>
     <div><Button type="submit" size="sm">Save</Button></div>

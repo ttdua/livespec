@@ -2,11 +2,14 @@ import { PROJECT_MODES, err, isRecord, ok, type ModelRef, type Result } from "@l
 import { checkEnum, checkModel, isAbsolutePath, nonEmpty } from "./fields.ts";
 import { IssueCollector, invalidSettings, type InvalidSettings } from "./issues.ts";
 import {
+  DEFAULT_OUTBOX_RETENTION_DAYS,
   DEPENDENCY_BLOCKS,
+  OUTBOX_RETENTION_CHOICES,
   PLAN_GATES,
   SPEC_CONCURRENCIES,
   type AppSettings,
   type AppSettingsPatch,
+  type OutboxRetentionDays,
   type ProjectSettings,
   type ProjectSettingsPatch,
 } from "./values.ts";
@@ -31,6 +34,13 @@ const oneOf =
   <const T extends readonly string[]>(values: T): Check<T[number]> =>
   (c, path, v) =>
     checkEnum(c, path, values, v) ? v : undefined;
+const RETENTION_CHOICES_TEXT = OUTBOX_RETENTION_CHOICES.slice(0, -1).join(", ");
+const RETENTION_MESSAGE = `must be ${RETENTION_CHOICES_TEXT} or ${OUTBOX_RETENTION_CHOICES.at(-1)}`;
+const retention: Check<OutboxRetentionDays> = (c, path, v) => {
+  for (const days of OUTBOX_RETENTION_CHOICES) if (v === days) return days;
+  c.at(path, RETENTION_MESSAGE);
+  return undefined;
+};
 const positiveInt: Check<number> = (c, path, v) => {
   if (typeof v === "number" && Number.isInteger(v) && v >= 1) return v;
   c.at(path, "must be a positive integer");
@@ -149,6 +159,9 @@ export function validateAppSettingsPatch(
     } else if (key === "reviewerIndependence") {
       const independence = bool(c, "settings.reviewerIndependence", value);
       if (independence !== undefined) out.reviewerIndependence = independence;
+    } else if (key === "outboxRetentionDays") {
+      const days = retention(c, "settings.outboxRetentionDays", value);
+      if (days !== undefined) out.outboxRetentionDays = days;
     } else c.at(`settings.${key}`, "unknown setting");
   }
   return c.finish(out);
@@ -164,6 +177,15 @@ function requireKeys(c: IssueCollector, prefix: string, raw: object, keys: Itera
 function checkIndependence(c: IssueCollector, raw: Record<string, unknown>): boolean | undefined {
   if (!Object.hasOwn(raw, "reviewerIndependence")) return false;
   return bool(c, "settings.reviewerIndependence", raw["reviewerIndependence"]);
+}
+
+/** A stored app settings value written before the retention setting existed omits it; it reads as the default. */
+function checkRetention(
+  c: IssueCollector,
+  raw: Record<string, unknown>,
+): OutboxRetentionDays | undefined {
+  if (!Object.hasOwn(raw, "outboxRetentionDays")) return DEFAULT_OUTBOX_RETENTION_DAYS;
+  return retention(c, "settings.outboxRetentionDays", raw["outboxRetentionDays"]);
 }
 
 /** Validates a complete stored value: the patch checks plus every key present. */
@@ -208,12 +230,18 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
   });
 }
 
+const APP_SETTING_KEYS: ReadonlySet<string> = new Set([
+  "projectsRoot",
+  "limits",
+  "reviewerIndependence",
+  "outboxRetentionDays",
+]);
+
 export function validateAppSettings(value: unknown): Result<AppSettings, InvalidSettings> {
   if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
   for (const key of Object.keys(value)) {
-    if (key !== "projectsRoot" && key !== "limits" && key !== "reviewerIndependence")
-      c.at(`settings.${key}`, "unknown setting");
+    if (!APP_SETTING_KEYS.has(key)) c.at(`settings.${key}`, "unknown setting");
   }
   const root = Object.hasOwn(value, "projectsRoot")
     ? checkRoot(c, value["projectsRoot"])
@@ -229,6 +257,7 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
     checkShapingWithinTotal(c, limits.shapingSessions, limits.totalSessions);
   }
   const reviewerIndependence = checkIndependence(c, value);
+  const outboxRetentionDays = checkRetention(c, value);
   const { totalSessions, shapingSessions } = limits;
   // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
   if (
@@ -236,7 +265,8 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
     root === undefined ||
     totalSessions === undefined ||
     shapingSessions === undefined ||
-    reviewerIndependence === undefined
+    reviewerIndependence === undefined ||
+    outboxRetentionDays === undefined
   ) {
     return err(invalidSettings(c.issues));
   }
@@ -244,5 +274,6 @@ export function validateAppSettings(value: unknown): Result<AppSettings, Invalid
     projectsRoot: root,
     limits: { totalSessions, shapingSessions },
     reviewerIndependence,
+    outboxRetentionDays,
   });
 }

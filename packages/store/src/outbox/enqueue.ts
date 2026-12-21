@@ -25,6 +25,7 @@ export type EnqueueResult =
 /**
  * Stores a pending effect due now inside `trx`. Commit or roll back with the caller's writes.
  * Throws if the payload is not JSON-serialisable.
+ * Calling this outside `transact` notifies no commit listener.
  */
 export async function enqueueEffect(
   trx: Transaction<OutboxTables>,

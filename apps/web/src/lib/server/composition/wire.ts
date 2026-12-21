@@ -121,7 +121,7 @@ import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
-import { attachProjectors, type Scheduler } from "@livespec/store";
+import { attachProjectors, listFailedEffects, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
   noopWebTelemetry,
@@ -214,6 +214,7 @@ import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-review
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 import { modelGuardOf, modelUsageOf } from "./wire-orchestrator-providers.ts";
 import { bindChat } from "./wire-chat.ts";
+import { bindEffects, type EffectHandlerContribution } from "./wire-effects.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   store: Store;
@@ -272,7 +273,9 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   telemetry?: DaemonTelemetry;
   /** Absent → pi's model catalog. */
   priceCatalog?: PriceCatalog;
-  /** Absent → the default timer-based scheduler (retention sweep and effects dispatcher). */
+  /** Effect handlers after those of the modules; a kind a module already handles fails composition. */
+  effectHandlers?: readonly EffectHandlerContribution[];
+  /** Absent → the default timer-based scheduler (retention sweep, outbox retention and effects dispatcher). */
   scheduler?: Scheduler;
   /** Dialog item sources by kind; absent → none. */
   dialogItemSources?: DialogItemSources;
@@ -845,29 +848,32 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
-  return bindChat(
-    bindOrchestrator(
-      bindReviews(
-        bindUnits(
-          bindNotifications(
-            bindShapings(
-              bindRequests(
-                bindScouts(
-                  bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+  return bindEffects(
+    bindChat(
+      bindOrchestrator(
+        bindReviews(
+          bindUnits(
+            bindNotifications(
+              bindShapings(
+                bindRequests(
+                  bindScouts(
+                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                  ),
+                  a,
                 ),
                 a,
+                changesDepsOf,
               ),
               a,
-              changesDepsOf,
             ),
             a,
           ),
-          a,
         ),
+        a,
+        changesDepsOf,
+        inputsDeps,
       ),
       a,
-      changesDepsOf,
-      inputsDeps,
     ),
     a,
   ).build();
@@ -879,12 +885,8 @@ export function wireApp(a: AppAdapters): Scope {
  */
 export async function startEffects(scope: Resolver): Promise<void> {
   const dispatcher = scope.resolve(EffectDispatcherToken);
-  const failed = await scope
-    .resolve(StoreToken)
-    .selectFrom("store_effects")
-    .select("id")
-    .where("state", "=", "failed")
-    .execute();
-  for (const { id } of failed) await dispatcher.retryFailed(id);
+  for (const { id } of await listFailedEffects(scope.resolve(StoreToken))) {
+    await dispatcher.retryFailed(id);
+  }
   await dispatcher.start();
 }

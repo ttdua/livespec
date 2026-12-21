@@ -196,6 +196,7 @@ describe("fixture modes", () => {
       "decorateSettingsServices",
       "decorateUsageReports",
       "dialogItemSources",
+      "effectHandlers",
       "environment",
       "forge",
       "forgeFactories",

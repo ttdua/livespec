@@ -71,7 +71,8 @@ import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import type { McpOrigin, SessionPool, ShapingSessions } from "@livespec/session-pool/server";
 import type { SkillLibrary, SkillsTables } from "@livespec/skills/server";
-import type { EffectDispatcher, openStore, OutboxTables } from "@livespec/store";
+import type { EffectDispatcher, openStore, OutboxRetention, OutboxTables } from "@livespec/store";
+import type { FailedEffects } from "./wire-effects.ts";
 import type { TracePropagator, WebTelemetry } from "@livespec/telemetry";
 import type {
   RetentionSweep,
@@ -153,6 +154,8 @@ export const SkillLibraryToken = token<SkillLibrary>("SkillLibrary");
 export const ChangesToken = token<ChangesService>("Changes");
 export const ShapingsToken = token<ShapingsService>("Shapings");
 export const EffectDispatcherToken = token<EffectDispatcher>("EffectDispatcher");
+export const FailedEffectsToken = token<FailedEffects>("FailedEffects");
+export const OutboxRetentionToken = token<OutboxRetention>("OutboxRetention");
 export const PacksToken = token<PacksService>("Packs");
 export const McpLibraryToken = token<McpLibrary>("McpLibrary");
 export const DialogDraftsToken = token<DialogDrafts>("DialogDrafts");

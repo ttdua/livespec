@@ -15,6 +15,7 @@ describe("dev adapters", () => {
     expect(a.skillFolderRoots).toEqual([join("/data", "fixture-skills")]);
     expect(a.specInit).toBeDefined();
     expect(Object.keys(a.decorateSettingsServices ?? {}).toSorted()).toEqual([
+      "failedEffects",
       "mcp",
       "packs",
       "projects",

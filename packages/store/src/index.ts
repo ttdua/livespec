@@ -1,4 +1,5 @@
 export type { Clock } from "./clock";
+export { attachCommitListener, type CommitListener } from "./commit-listeners";
 export { openStore } from "./connection";
 export {
   MigrationNameError,
@@ -34,3 +35,11 @@ export {
 } from "./outbox/effect-dispatcher";
 export { type EffectHandler, type EffectToRun, type FailedEffect } from "./outbox/effect-runner";
 export { parseStoredJson, storedId } from "./stored";
+export { listFailedEffects, type FailedEffectRow } from "./outbox/failed-effects";
+export {
+  createOutboxRetention,
+  OUTBOX_RETENTION_INTERVAL_MS,
+  pruneDoneEffects,
+  type OutboxRetention,
+  type OutboxRetentionDeps,
+} from "./outbox/retention";

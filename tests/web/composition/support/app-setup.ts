@@ -1,0 +1,172 @@
+import type { Logger } from "@livespec/contracts";
+import type { EffectHandlerContribution } from "../../../../apps/web/src/lib/server/composition/wire-effects.ts";
+import { verifyFakes } from "../verify-fakes.ts";
+import {
+  ManualClock,
+  noopLogger,
+  InMemoryEventBus,
+  InMemoryForge,
+  noopTracer,
+  InMemoryGit,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
+import { ok, type ProjectId } from "@livespec/contracts";
+import { docsMigrations } from "@livespec/durable-docs";
+import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
+import { mcpMigrations } from "@livespec/mcp/server";
+import { forgeMigrations } from "@livespec/forge";
+import { fakeForgeAdapters } from "@livespec/forge/testing";
+import { inputsMigrations } from "@livespec/inputs";
+import { decidersMigrations } from "@livespec/decider-system-one/server";
+import { poolsMigrations } from "@livespec/model-pools/server";
+import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
+import { projectsMigrations } from "@livespec/projects";
+import { referencesMigrations } from "@livespec/references/server";
+import { changesMigrations } from "@livespec/changes";
+import { shapingsMigrations } from "@livespec/shapings";
+import { fakeProjectForge } from "@livespec/mcp/testing";
+import { requestsMigrations } from "@livespec/requests";
+import { unitsMigrations } from "@livespec/units";
+import { reviewsMigrations } from "@livespec/reviews";
+import { scoutsMigrations } from "@livespec/scouts";
+import { FakeMainSessions } from "@livespec/changes/fakes";
+import { installBundledPacks, packsMigrations } from "@livespec/packs";
+import { skillsMigrations } from "@livespec/skills/server";
+import { usageMigrations } from "@livespec/usage";
+import { ManualScheduler } from "@livespec/usage/testing";
+import { createTestStore } from "@livespec/store/testing";
+import { dialogsMigrations } from "../../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
+import {
+  AppSettingsToken,
+  ShapingsToken,
+  ForgeConnectionsToken,
+  PacksToken,
+  ProjectsToken,
+  type AppDatabase,
+  type Store,
+} from "../../../../apps/web/src/lib/server/composition/tokens.ts";
+import { wireApp } from "../../../../apps/web/src/lib/server/composition/wire.ts";
+
+export const MODULES = [
+  forgeMigrations,
+  projectsMigrations,
+  docsMigrations,
+  referencesMigrations,
+  mcpMigrations,
+  inputsMigrations,
+  poolsMigrations,
+  decidersMigrations,
+  usageMigrations,
+  skillsMigrations,
+  packsMigrations,
+  mcpLibraryMigrations,
+  dialogsMigrations,
+  changesMigrations,
+  shapingsMigrations,
+  requestsMigrations,
+  unitsMigrations,
+  reviewsMigrations,
+  scoutsMigrations,
+];
+
+export const REPO = { host: "github.com", owner: "acme", name: "api" };
+export const BRIEF = {
+  decisions: ["cap it"],
+  changes: [
+    {
+      base: "per-ip-cap",
+      intent: "Cap requests per IP",
+      scope: "api",
+      outOfScope: "ui",
+      covers: [1],
+    },
+  ],
+};
+export const issueSource = { kind: "issue", number: 1, version: "v1", title: "Cap per IP" };
+
+export const setup = async (
+  opts: {
+    withForge?: boolean;
+    /** No `projectForge`: the default one reads through fake factories and a connected account. */
+    defaultForge?: true;
+    store?: Store;
+    ts?: Awaited<ReturnType<typeof createTestStore<AppDatabase>>>;
+    scheduler?: ManualScheduler;
+    /** Effect handler contributions passed to the wiring. */
+    effectHandlers?: readonly EffectHandlerContribution[];
+    logger?: Logger;
+    clock?: ManualClock;
+    /** The project already stored in `ts`. */
+    existing?: boolean;
+  } = {},
+) => {
+  const ts = opts.ts ?? (await createTestStore<AppDatabase>({ modules: MODULES }));
+  const clock = opts.clock ?? new ManualClock(new Date(0));
+  const forge = new InMemoryForge({ marker: "<!-- m -->", clock });
+  forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
+  const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
+  if (!created.ok) throw new Error("fixture issue");
+  const bus = new InMemoryEventBus();
+  const adapters = fakeForgeAdapters();
+  const connection = opts.defaultForge === true ? "github:github.com:octo" : "conn-1";
+  const app = wireApp({
+    bus,
+    store: opts.store ?? ts.db,
+    clock,
+    ids: new SequentialIdGenerator(),
+    logger: opts.logger ?? noopLogger,
+    tracer: noopTracer,
+    forge: adapters,
+    git: new InMemoryGit(),
+    ...verifyFakes(),
+    skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+    agentProbe: new ScriptedAgentProbe({}),
+    modelRegistry: new StaticModelRegistry([]),
+    mainSessions: new FakeMainSessions(),
+    ...(opts.defaultForge === true
+      ? {
+          forgeFactories: {
+            github: { forConnection: () => ok(forge) },
+            gitea: { forConnection: () => ok(forge) },
+          },
+        }
+      : opts.withForge === false
+        ? {}
+        : { projectForge: fakeProjectForge({ "project-1": { forge, repo: REPO } }) }),
+    ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
+    ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
+  });
+  if (opts.existing === true) {
+    const [only] = await app.resolve(ProjectsToken).list();
+    if (only === undefined) throw new Error("no stored project");
+    return { ts, app, bus, forge, clock, projectId: only.id };
+  }
+  await app.resolve(AppSettingsToken).ensure("/home/u");
+  await installBundledPacks(app.resolve(PacksToken));
+  if (opts.defaultForge === true) {
+    adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
+    const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
+    if (!connected.ok) throw new Error(connected.error.code);
+  }
+  const added = await app.resolve(ProjectsToken).add({
+    repo: { forge: "github", ...REPO },
+    integrationBranch: "main",
+    connection,
+    orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+  });
+  if (!added.ok) throw new Error(added.error.code);
+  return { ts, app, bus, forge, clock, projectId: added.value.id };
+};
+
+export const approvable = async (
+  app: Awaited<ReturnType<typeof setup>>["app"],
+  projectId: ProjectId,
+  brief: unknown = BRIEF,
+) => {
+  const shapings = app.resolve(ShapingsToken);
+  const opened = await shapings.open({ projectId, title: "Cap", sources: [issueSource] }, "agent");
+  if (!opened.ok) throw new Error(opened.error.code);
+  const submitted = await shapings.submitBrief(opened.value.id, brief, "agent");
+  if (!submitted.ok) throw new Error(submitted.error.code);
+  return opened.value.id;
+};

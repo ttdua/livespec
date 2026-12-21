@@ -18,6 +18,7 @@ const current: AppSettings = {
   projectsRoot: "/home/u/ls_projects",
   limits: { totalSessions: 8, shapingSessions: 2 },
   reviewerIndependence: false,
+  outboxRetentionDays: 30,
 };
 
 function appPaths(patch: unknown): string[] {
@@ -103,6 +104,24 @@ describe("validateAppSettingsPatch", () => {
   test("null limits", () => {
     expect(appPaths({ limits: null })).toEqual(["settings.limits"]);
   });
+  test("retention outside the choices is refused", () => {
+    const r = validateAppSettingsPatch({ outboxRetentionDays: 14 }, current);
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.outboxRetentionDays", message: "must be 1, 7 or 30" },
+    ]);
+  });
+  test("a fractional retention is refused", () => {
+    const r = validateAppSettingsPatch({ outboxRetentionDays: 7.5 }, current);
+    expect(!r.ok && r.error.details.issues).toEqual([
+      { path: "settings.outboxRetentionDays", message: "must be 1, 7 or 30" },
+    ]);
+  });
+  test("retention accepts each choice", () => {
+    for (const days of [1, 7, 30] as const) {
+      const r = validateAppSettingsPatch({ outboxRetentionDays: days }, current);
+      expect(r.ok && r.value).toEqual({ outboxRetentionDays: days });
+    }
+  });
 });
 
 describe("validateProjectSettings", () => {
@@ -159,10 +178,11 @@ describe("validateProjectSettings", () => {
 });
 
 describe("validateAppSettings", () => {
-  const full = {
+  const full: AppSettings = {
     projectsRoot: "/data",
     limits: { totalSessions: 8, shapingSessions: 2 },
     reviewerIndependence: false,
+    outboxRetentionDays: 30,
   };
   const paths = (v: unknown): string[] => {
     const r = validateAppSettings(v);
@@ -186,6 +206,14 @@ describe("validateAppSettings", () => {
   });
   test("non-object", () => {
     expect(paths("x")).toEqual(["settings"]);
+  });
+  test("a value without outboxRetentionDays reads it as 30", () => {
+    const { outboxRetentionDays: _omit, ...legacy } = full;
+    const r = validateAppSettings(legacy);
+    expect(r.ok && r.value.outboxRetentionDays).toBe(30);
+  });
+  test("a stored retention outside the choices is refused", () => {
+    expect(paths({ ...full, outboxRetentionDays: 14 })).toEqual(["settings.outboxRetentionDays"]);
   });
 });
 

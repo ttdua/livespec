@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
-import { resetFixture, seedSettings, settingsCalls, whenHydrated } from "./support/fixture.ts";
+import {
+  resetFixture,
+  seedFailedEffect,
+  seedSettings,
+  settingsCalls,
+  whenHydrated,
+} from "./support/fixture.ts";
 import { measureRequests } from "./support/request-count.ts";
 import { quietFor } from "./support/quiet.ts";
 
@@ -34,6 +40,28 @@ test("Library page requests do not grow with rows", async ({ browser, page }) =>
     expect(one.serviceCalls, tab).toBeGreaterThan(0);
     expect(twenty, tab).toEqual(one);
   }
+});
+
+test("Failed effects reads do not grow with rows", async ({ browser, page }) => {
+  const measure = async (rows: 1 | 20) => {
+    await resetFixture(page);
+    for (let n = 1; n <= rows; n += 1) {
+      await seedFailedEffect(page, { key: `fixture:${n}`, lastError: "forge unavailable" });
+    }
+    return measureRequests(browser, page, {
+      path: "/settings?tab=app",
+      ready: async (p) => {
+        await whenHydrated(p);
+        await expect(p.getByRole("button", { name: "Retry" })).toHaveCount(rows);
+      },
+      serviceCalls: settingsCalls,
+    });
+  };
+  const one = await measure(1);
+  const twenty = await measure(20);
+  expect(one.requests).toBeGreaterThan(0);
+  expect(one.serviceCalls).toBeGreaterThan(0);
+  expect(twenty).toEqual(one);
 });
 
 test("Project settings requests do not grow with rows", async ({ browser, page }) => {

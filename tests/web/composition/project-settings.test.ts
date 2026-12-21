@@ -64,6 +64,7 @@ describe("session pool app settings adapter", () => {
             projectsRoot: "/home/u/ls_projects",
             limits: { totalSessions: 4, shapingSessions: 2 },
             reviewerIndependence: value,
+            outboxRetentionDays: 30,
           },
         }),
       });

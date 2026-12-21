@@ -169,6 +169,14 @@ export async function seedSettings(
   return v.parse(seededSettingsSchema, JSON.parse(json));
 }
 
+/** Stores a failed `fixture.effect` through the dev fixture; retrying it succeeds. */
+export async function seedFailedEffect(
+  browser: Browser,
+  effect: { key: string; lastError: string },
+): Promise<void> {
+  await callFixture(browser, "seedFailedEffect", effect);
+}
+
 const seededBoardSchema = v.object({
   projectId: v.string(),
   ids: v.record(v.string(), v.string()),

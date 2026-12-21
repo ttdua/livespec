@@ -28,6 +28,7 @@ type RemoteArg =
   | { projectId: string; change: string; op: SpecDeltaOp; target: string; apply: boolean }
   | { days: number }
   | { rows?: 1 | 20; variant?: SettingsVariant }
+  | { key: string; lastError: string }
   | { window: string; timeZone: string; groupBy: string }
   | { scenario: string; count?: number }
   | { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] }
@@ -444,6 +445,15 @@ export async function seedSettings(
   await ensureApp(page);
   const json = await callRemote(page, REMOTE, "seedSettings", options);
   return v.parse(seededSettingsSchema, JSON.parse(v.parse(v.string(), json)));
+}
+
+/** Stores a failed `fixture.effect` (the dev fixture handler succeeds on retry). */
+export async function seedFailedEffect(
+  page: Page,
+  effect: { key: string; lastError: string },
+): Promise<void> {
+  await ensureApp(page);
+  await callRemote(page, REMOTE, "seedFailedEffect", effect);
 }
 
 /** Total read calls the settings services served since the last reset. */

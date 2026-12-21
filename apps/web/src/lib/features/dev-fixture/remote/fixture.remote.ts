@@ -19,6 +19,8 @@ import {
 import { watchItems } from "#lib/features/dialogs/index.ts";
 import {
   ChangesToken,
+  ClockToken,
+  StoreToken,
   ConnectionsViewToken,
   DurableDocsToken,
   BrowserFeedsToken,
@@ -78,6 +80,7 @@ import {
 import { restoreFixturePricing, seedUsageScenario } from "../server/usage-seed.ts";
 import { usageSeedPorts } from "../server/usage-seed-ports.ts";
 import { resetSettingsScenario } from "../server/settings-reset.ts";
+import { seedFailedEffect as seedFailedEffectOn } from "../server/fixture-effects.ts";
 import { seedSettingsScenario } from "../server/settings-seed.ts";
 import { settingsResetPorts, settingsSeedPorts } from "../server/settings-ports.ts";
 
@@ -403,6 +406,16 @@ export const chatCalls = command(async () => {
 export const boardCalls = command(async () => {
   return requireFixtures().board.current?.calls() ?? { reads: 0, versions: 0 };
 });
+
+/** Stores a failed `fixture.effect`, as three failed attempts would leave it. */
+export const seedFailedEffect = command(
+  object({ key: pipe(string(), minLength(1)), lastError: string() }),
+  async (input) => {
+    requireFixtures();
+    const scope = getRequestEvent().locals.scope;
+    await seedFailedEffectOn(scope.resolve(StoreToken), scope.resolve(ClockToken), input);
+  },
+);
 
 export const settingsCalls = command(async () => fixtureHandles().settingsCounter.calls());
 

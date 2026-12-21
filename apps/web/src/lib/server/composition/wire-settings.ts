@@ -5,6 +5,7 @@ import type { PacksService } from "@livespec/packs";
 import type { ProjectService } from "@livespec/projects";
 import type { SkillLibrary } from "@livespec/skills/server";
 import { unavailableSpecInit } from "#lib/features/settings/server/spec-init.ts";
+import type { FailedEffects } from "./wire-effects.ts";
 import { ConfigSettingsToken, SpecInitToken } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
 
@@ -14,6 +15,7 @@ export interface SettingsDecorators {
   mcp?: (s: McpLibrary) => McpLibrary;
   packs?: (s: PacksService) => PacksService;
   projects?: (s: ProjectService) => ProjectService;
+  failedEffects?: (s: FailedEffects) => FailedEffects;
 }
 
 /** The service, wrapped by `decorator` when there is one. */
