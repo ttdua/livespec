@@ -27,12 +27,12 @@ Blocked by: none
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 Add `apps/web/src/lib/server/composition/wire-effects.ts`: `EffectHandlerContribution`, `mergeEffectHandlers` with `DuplicateEffectKindError`, and the `EffectDispatcherToken` binding moved out of `wire-shapings.ts`, with the Shaping forge, reviews and scouts contributions plus the `effectHandlers` wiring adapter
-- [ ] 4.2 Export the Shaping forge contribution from `wire-shapings.ts`, turn `reviewsEffectHandlers` and `scoutsHandlers` into contributions, and remove the three wake subscriptions
-- [ ] 4.3 Attach `dispatcher.wake` as the store commit listener (errors logged at `error`), detach first on dispose, then stop
-- [ ] 4.4 Bind `FailedEffectsToken` (`list`, `retry` awaiting the wake) and `OutboxRetentionToken` (retention from `AppSettingsToken`), add tokens in `tokens.ts`, start the retention in `compose.ts`, and make `startEffects` in `wire.ts` use the failed effects service
-- [ ] 4.5 Tests in `tests/web/composition/effects.test.ts` (shared setup moved to `tests/web/composition/support/app-setup.ts`) and `wire.test.ts` for every new and changed scenario of `specs/composition-root/spec.md` and `specs/scout-results/spec.md` (except the dev fixture scenario, group 5); keep the existing outbox tests green
-- [ ] 4.6 Update the §7 status rows for #241 and #247 in `docs/design/workbench/30-platform.md`
+- [x] 4.1 Add `apps/web/src/lib/server/composition/wire-effects.ts`: `EffectHandlerContribution`, `mergeEffectHandlers` with `DuplicateEffectKindError`, and the `EffectDispatcherToken` binding moved out of `wire-shapings.ts`, with the Shaping forge, reviews and scouts contributions plus the `effectHandlers` wiring adapter
+- [x] 4.2 Export the Shaping forge contribution from `wire-shapings.ts`, turn `reviewsEffectHandlers` and `scoutsHandlers` into contributions, and remove the three wake subscriptions
+- [x] 4.3 Attach `dispatcher.wake` as the store commit listener (errors logged at `error`), detach first on dispose, then stop
+- [x] 4.4 Bind `FailedEffectsToken` (`list`, `retry` awaiting the wake) and `OutboxRetentionToken` (retention from `AppSettingsToken`), add tokens in `tokens.ts`, start the retention in `compose.ts`, and make `startEffects` in `wire.ts` use the failed effects service
+- [x] 4.5 Tests in `tests/web/composition/effects.test.ts` (shared setup moved to `tests/web/composition/support/app-setup.ts`) and `wire.test.ts` for every new and changed scenario of `specs/composition-root/spec.md` and `specs/scout-results/spec.md` (except the dev fixture scenario, group 5); keep the existing outbox tests green
+- [x] 4.6 Update the §7 status rows for #241 and #247 in `docs/design/workbench/30-platform.md`
 
 ## 5. Settings UI for retention and failed effects
 
