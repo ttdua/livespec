@@ -15,6 +15,7 @@ type Task = {
   preconditions?: unknown[];
   sources?: unknown[];
   generates?: string[];
+  vars?: Record<string, unknown>;
 };
 type Taskfile = { version: string; set?: string[]; tasks: Record<string, Task> };
 
@@ -73,8 +74,13 @@ const CONTRACT = [
   "deps:node",
 ];
 
-async function runTask(args: string[]) {
-  const proc = Bun.spawn(["task", ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe" });
+async function runTask(args: string[], env: Record<string, string> = {}) {
+  const proc = Bun.spawn(["task", ...args], {
+    cwd: ROOT,
+    env: { ...process.env, ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -109,9 +115,27 @@ test("check runs lint, test and build:web in order", () => {
 test("test:unit builds the web app once and runs in parallel", () => {
   const unit = taskOf("test:unit");
   expect(depNames(unit)).toEqual(["deps:node", "build:web"]);
-  expect(JSON.stringify(unit.cmds)).toContain("bun test --parallel");
-  expect(JSON.stringify(unit.cmds)).toContain(
-    "--timings .task/bun-test-timings.json --update-timings",
+  const cmds = JSON.stringify(unit.cmds);
+  expect(cmds).toContain("bun test --parallel={{.TEST_WORKERS}}");
+  expect(cmds).not.toMatch(/--parallel(?!=)/);
+  expect(cmds).toContain("--timings .task/bun-test-timings.json --update-timings");
+});
+
+test("test workers default to half the cores and can be overridden", async () => {
+  const vars = JSON.stringify(taskOf("test:unit").vars);
+  expect(vars).toContain("LIVESPEC_TEST_WORKERS");
+  expect(vars).toContain("_NPROCESSORS_ONLN");
+  const dry = ["--dry", "--verbose", "test:unit"];
+  const override = await runTask(dry, { LIVESPEC_TEST_WORKERS: "3" });
+  expect(override.code).toBe(0);
+  expect(override.stdout + override.stderr).toContain("bun test --parallel=3 ");
+  const invalid = await runTask(dry, { LIVESPEC_TEST_WORKERS: "abc" });
+  expect(invalid.stdout + invalid.stderr).toContain("bun test --parallel=1 ");
+  const cores = Number((await Bun.$`getconf _NPROCESSORS_ONLN`.text()).trim());
+  // An empty value falls back to the default, like an unset one (`${VAR:-default}`).
+  const byDefault = await runTask(dry, { LIVESPEC_TEST_WORKERS: "" });
+  expect(byDefault.stdout + byDefault.stderr).toContain(
+    `bun test --parallel=${Math.max(1, Math.floor(cores / 2))} `,
   );
 });
 

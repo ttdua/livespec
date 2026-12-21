@@ -8,7 +8,7 @@ Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install 
 
 - `task check`: the full gate, stops at the first failing step:
   1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `oxlint --deny-warnings`; `task lint:format`: `oxfmt --check`; `task lint:rust`; `task lint:go`)
-  2. `task test` (runs `task test:unit`: `bun test`; `task test:rust`; `task test:go`)
+  2. `task test` (runs `task test:unit`: `bun test --parallel` on half the cores, `LIVESPEC_TEST_WORKERS=<n>` overrides; `task test:rust`; `task test:go`)
   3. `task build:web`: web app build
 - `task fmt`: write formatting (`oxfmt`, `cargo fmt`, `gofmt`)
 - `task dev:web`: start the web app dev server

@@ -173,8 +173,13 @@ tasks:
   test:unit:
     desc: Run bun tests (extra args are forwarded)
     deps: [deps:node, build:web]
+    vars:
+      # Half the cores by default: tests spawn git, cargo and the server, so a worker per core
+      # starves them when other work runs on the machine (shared-resource class, #272).
+      TEST_WORKERS:
+        sh: 'n="${LIVESPEC_TEST_WORKERS:-$(( $(getconf _NPROCESSORS_ONLN) / 2 ))}"; [ "$n" -ge 1 ] 2>/dev/null || n=1; echo "$n"'
     cmds:
-      - bun test --parallel --timings .task/bun-test-timings.json --update-timings {{.CLI_ARGS}}
+      - bun test --parallel={{.TEST_WORKERS}} --timings .task/bun-test-timings.json --update-timings {{.CLI_ARGS}}
 
   test:rust:
     desc: Run cargo tests
