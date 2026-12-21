@@ -1,0 +1,44 @@
+## 1. Taskfile command surface
+
+Blocked by: none
+
+- [ ] 1.1 Rewrite `tests/repo/scripts.test.ts` as the Taskfile guard (specs `ci-pipeline` *Task command surface*, *Grouped task names*, *OS-specific tests*; `repo-scaffold` *Single quality command*): parse `Taskfile.yml` with `Bun.YAML`, assert umbrella and leaf names, `desc`/`internal` on every task, strict `set`, `check` runs `lint` → `test` → `build:web` as sequential `cmds`, `lint:ts` has `--deny-warnings`, `lint:types` covers `scripts/design`, `crates/pi-acp` and `bun run --cwd apps/web typecheck`, `test:macos` limited to `darwin`, and root `package.json` has no `scripts`; watch it fail
+- [ ] 1.2 Add root `Taskfile.yml` per design Decision 1–2 (leaf commands moved from root `package.json` scripts and from `ci.yml` Rust/Go steps; internal `e2e:data`; `bunx` tasks guarded by a `node_modules` precondition) and remove `scripts` from root `package.json`
+- [ ] 1.3 Update `tests/repo/journeys.test.ts` (journey data dir and `CI=1` now asserted on `e2e:data` / `e2e:journeys:replay` tasks)
+- [ ] 1.4 Verify: `task --list`, `task check`, `task test:os`, `task lint:rust`, `task test:go` pass locally
+
+## 2. Local git hooks
+
+Blocked by: 1
+
+- [ ] 2.1 Add a hook-shape test (spec `ci-pipeline` *Local git hooks* / *Hook shape is guarded*) in `tests/repo/hooks.test.ts`; watch it fail
+- [ ] 2.2 Add `lefthook.yml` (pre-commit `piped: true`: `task fmt` with `stage_fixed`, then `task lint`; pre-push `task test`, `task test:os`) and the `setup` task
+- [ ] 2.3 Verify with `lefthook install`, `lefthook run pre-commit`, `lefthook run pre-push`, a throw-away commit with an oxlint error that is rejected, and one with an unformatted lint-clean file that is fixed and committed
+
+## 3. CI workflows
+
+Blocked by: 1, 2
+
+- [ ] 3.1 Rewrite `tests/repo/ci.test.ts` for the new shape (specs `ci-pipeline` *Pull request workflow*, *E2E after merge*, *Pinned CI actions*; `user-journeys` *CI replay gate*): workflow set `e2e.yml` + `pi-acp-release.yml`, no `pull_request` trigger, `e2e.yml` jobs call `task e2e:playwright` / `task e2e:journeys:replay` via `./.github/actions/setup-task`, no direct `bun run`/`bun test`/`bunx`/`cargo`/`go` in `e2e.yml`, `timeout-minutes` on every job, SHA pins kept; watch it fail
+- [ ] 3.2 Add `.github/actions/setup-task` composite pinning `go-task/setup-task` by SHA with Task 3.55.0
+- [ ] 3.3 Delete `.github/workflows/ci.yml`; switch `e2e.yml` jobs to `setup-task` + `task` commands
+- [ ] 3.4 Verify: `actionlint` clean, `task test:unit` green
+
+## 4. pi-acp release hardening
+
+Blocked by: 3
+
+- [ ] 4.1 Extend `tests/repo/ci.test.ts` with release assertions (spec `pi-acp` *Release binaries* / *Release workflow shape*): tag-only trigger, non-cancelling `release-${{ github.ref }}` concurrency, build needs preflight, preflight runs `scripts/release-preflight.sh`, no per-build version step, publish creates a draft before publishing, no `softprops/action-gh-release`; add `tests/repo/release-preflight.test.ts` that runs the script against a temp git repo (env scrubbed of `GIT_*`) with a fake `gh` returning check-runs JSON, for each failing check (including pending and stale-success `e2e-ok`) and the pre-release output; watch both fail
+- [ ] 4.2 Add `scripts/release-preflight.sh` (tag pattern, ancestor of `origin/main`, crate version, latest completed `e2e-ok` is `success`; outputs `prerelease`) with `set -euo pipefail`
+- [ ] 4.3 Update `pi-acp-release.yml`: concurrency, `timeout-minutes` and minimal `permissions` per job, preflight with `fetch-depth: 0` calling the script, drop the build-job version check, artifact `retention-days: 7`, publish with `gh release create --draft --verify-tag … && gh release edit --draft=false`, fail when a release or draft for the tag exists
+- [ ] 4.4 Verify: `actionlint`, `shellcheck scripts/release-preflight.sh`, `task test:unit` green
+
+## 5. Docs and spec wording
+
+Blocked by: 1, 2, 3
+
+- [ ] 5.1 Update `tests/repo/agents-md.test.ts` for the `task` names, `task setup`, and the go-task / lefthook install line (spec `repo-scaffold` *Contributor conventions*, `user-journeys` *Rule for later changes*); watch it fail
+- [ ] 5.2 Rewrite `AGENTS.md` Commands section around `task` (setup, check and its steps, e2e, journeys record/replay, smoke, Playwright port) plus the release recovery note; add the install + `task setup` line to `README.md`
+- [ ] 5.3 Rename `bun run <script>` mentions in `packages/adapter-bun/README.md`, `packages/session-pool/README.md`, `scripts/check-web-structure.ts`, `tests/e2e/binary.e2e.ts`, `tests/e2e/support/port.ts`, `packages/references/src/server/item-source.types.test.ts` per design Decision 7
+- [ ] 5.4 Verify: `task check` green and `rg 'bun run (check|typecheck|lint|format|test|build)'` finds no hit outside `openspec/`, `docs/design/`, `scripts/design/`
+- [ ] 5.5 At sync/archive, edit the Purpose lines of `openspec/specs/repo-scaffold/spec.md` (`task check`, CI moved to `ci-pipeline`) and `openspec/specs/test-determinism/spec.md` (`task test:unit`) by hand

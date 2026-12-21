@@ -1,0 +1,70 @@
+## Context
+
+The repository is a Bun workspace plus one Rust crate (`crates/pi-acp`) with a Go bridge (`crates/pi-acp/pig-bridge`). Commands are root `package.json` scripts; `ci.yml` re-implements Rust and Go commands inline. `tests/repo/ci.test.ts`, `scripts.test.ts`, `agents-md.test.ts` and `journeys.test.ts` pin today's workflow shape and script strings, so they change with this design. `playwright.config.ts` and `e2e/app.ts` spawn the dev server through `bun run --cwd apps/web dev`, a package-local script that stays.
+
+## Goals / Non-Goals
+
+**Goals:**
+- `Taskfile.yml` is the only source of repository commands; CI and hooks call `task <name>`.
+- Hooks enforce fmt/lint (pre-commit) and OS-neutral tests (pre-push) locally.
+- Workflows follow the stage split: no PR workflow yet, `e2e.yml` on `main`, tag-triggered release with a full preflight.
+- Repository tests keep guarding the shape (Taskfile tasks, hook commands, workflow set, release preflight).
+
+**Non-Goals:**
+- Cosign signing, Homebrew, container images.
+- A `cache.yml`: the only sizeable cache is Rust, used by the release only; a cold release build is accepted.
+- Adding macOS-specific tests or the `test-macos` job.
+- Changing what any existing `bun run` command does (the Rust and Go commands join the local gate; see Risks).
+
+## Decisions
+
+1. **Task layout.** Leaf tasks hold the commands; umbrella tasks fan out with `deps` (parallel, `failfast: true`) except `e2e` (sequential: both suites share the dev fixture store) and `check`, which use sequential `cmds` with `{task: …}` so the first failure stops it (keeps *Single quality command*).
+
+   | Umbrella | Leaves (command) |
+   |---|---|
+   | `fmt` | `fmt:ts` (`bunx oxfmt`), `fmt:rust` (`cargo fmt --all`), `fmt:go` (`gofmt -w .` in the bridge) |
+   | `lint` | `lint:types` (`tsc -p .`, `tsc -p scripts/design`, `tsc -p crates/pi-acp`, `bun run --cwd apps/web typecheck`), `lint:ts` (`bunx oxlint --type-aware --deny-warnings` then `bun scripts/lint/check-exceptions.ts`), `lint:format` (`bunx oxfmt --check`), `lint:rust` (`cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`), `lint:go` (`gofmt -l` must be empty, `go vet ./...`) |
+   | `test` | `test:unit` (`bun test {{.CLI_ARGS}}`), `test:rust` (`cargo test --workspace`), `test:go` (`go test ./...`) |
+   | `test:os` | `test:macos` (`platforms: [darwin]`, echoes "no macOS-specific tests yet") |
+   | `e2e` | `e2e:playwright` (`deps: [build:web]`, `bunx playwright test`), `e2e:journeys:replay` (fresh `.e2e/data`, `CI=1`, `bunx e2e run`) |
+   | manual | `e2e:journeys:record` (fresh `.e2e/data`, `bunx e2e run {{.CLI_ARGS}}`), `test:smoke` (`bun test packages/session-pool/src/acp/smoke`) |
+   | `build` | `build:web` (`bun run --cwd apps/web build`), `build:pi-acp` (`cargo build --release -p pi-acp`) |
+   | other | `dev:web`, `check` (`lint` → `test` → `build:web`), `setup` (`lefthook install`), `default` (`task --list`) |
+
+   `check` builds only the web app, as today; Rust/Go lint and tests join `check` through `lint`/`test`, which is new local coverage replacing the CI `rust`/`go` jobs. Commands longer than five lines go to `scripts/*.sh`.
+
+   `bunx <tool>` resolves the pinned devDependency in `node_modules/.bin`, so no version drifts. The journey data dir setup (`rm -rf .e2e/data && mkdir -p …`) becomes an internal task `e2e:data` shared by record and replay.
+
+2. **Strict shell.** Root `set: [errexit, nounset, pipefail]`, `silent: true`, `output: prefixed`. No `dotenv`: the repo forbids `.env` for e2e model variables, and the app reads `LIVESPEC_*` from the shell.
+
+3. **Go-task in CI.** Pin `go-task/setup-task` by full SHA with `version: 3.55.0`, inside the existing composite pattern: a new `.github/actions/setup-task` composite so the pin lives in one place. `e2e.yml` jobs use it next to `setup-bun`.
+
+4. **Hooks.** `lefthook.yml`: `pre-commit` (`piped: true`, so fmt finishes before lint reads the files; `skip: [merge, rebase]`) `task fmt` with `stage_fixed: true`, then `task lint`; `pre-push` `task test` and `task test:os`. Lefthook and go-task are machine installs (`brew install go-task lefthook`), documented in `AGENTS.md` and `README.md`; `task setup` runs `lefthook install`.
+
+5. **No PR workflow.** `ci.yml` is deleted. `tests/repo/ci.test.ts` asserts the workflow set is `e2e.yml` and `pi-acp-release.yml`, and that no workflow triggers on `pull_request` while `Taskfile.yml`'s `test:macos` has no tests — simplest form: assert no workflow has `pull_request`. Adding `test-macos` later updates that test deliberately.
+
+6. **Release.** `pi-acp-release.yml`:
+   - `concurrency: { group: release-${{ github.ref }}, cancel-in-progress: false }`.
+   - `preflight` (checkout with `fetch-depth: 0`) runs `scripts/release-preflight.sh`: tag matches `^pi-acp-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`; `git merge-base --is-ancestor "$GITHUB_SHA" origin/main`; tag version equals the `pi-acp` crate version; latest completed `e2e-ok` check run on the commit is `success`. Outputs `prerelease`.
+   - The per-build version check is removed (preflight owns it).
+   - `release` job: fail if `gh release list` (drafts included) already has the tag; then `gh release create "$TAG" --draft --verify-tag --generate-notes [--prerelease] dist/*` and `gh release edit "$TAG" --draft=false`, with `GH_TOKEN` and `GH_REPO` set. `softprops/action-gh-release` is removed.
+   - Build/upload stays; artifact `retention-days: 7`.
+   - Top-level `permissions: contents: read`; `preflight` adds `checks: read`, `release` adds `contents: write`; every job gets `timeout-minutes`.
+
+7. **Renames in specs and docs.** Mapping: `bun run check`→`task check`, `typecheck`→`task lint:types`, `lint`→`task lint:ts`, `format:check`→`task lint:format`, `format`→`task fmt:ts`, `test`→`task test:unit`, `build`→`task build:web`, `test:e2e`→`task e2e:playwright`, `test:journeys`→`task e2e:journeys:record`, `test:journeys:replay`→`task e2e:journeys:replay`, `test:smoke`→`task test:smoke`. A bare `bun test` that means the tool (e.g. "tested with `bun test`") stays. Archived changes and `docs/design/workbench/04-change-briefs.md` / `scripts/design/briefs.ts` are historical briefs and stay as written.
+
+8. **Repository tests.** `scripts.test.ts` becomes a Taskfile test: parses `Taskfile.yml` with `Bun.YAML`, asserts `check` runs `lint`, `test`, `build:web` in order via `cmds`, `lint:ts` has `--deny-warnings`, `lint:types` covers `scripts/design` and `crates/pi-acp`, every task has `desc` or `internal`, and root `package.json` has no `scripts`. `journeys.test.ts` asserts the `e2e:data` setup and the `CI=1` replay. `agents-md.test.ts` asserts the `task` names. `ci.test.ts` adapts to the new set and release preflight. A new assertion checks `lefthook.yml` hook commands.
+
+## Risks / Trade-offs
+
+- [Contributors skip hooks (`--no-verify`) or lack go-task, PRs land unchecked] → `AGENTS.md` and README state `task setup` after clone; `e2e-ok` on `main` and release preflight block a broken release; reintroduce `ci-ok` when the first macOS test exists.
+- [Rust/Go now run in `task check`/pre-push, needing cargo and go locally] → documented; pre-push runs them in parallel and cargo caches incrementally.
+- [`bunx` resolving a non-pinned tool when `node_modules` is missing] → tasks that use `bunx` declare `preconditions` that `node_modules` exists with a message to run `bun install`.
+- [Wide rename in living specs mis-edits a requirement] → rename is mechanical by the mapping above; spec review checks only names changed.
+- [*Strict TypeScript* says scripts under `scripts/` are not type-checked, yet `typecheck` already runs `tsc -p scripts/design`] → pre-existing wording drift, left unchanged here (rename-only); fix in a follow-up (issue: pending).
+- [`repo-scaffold` and `test-determinism` Purpose lines name `bun run …` and deltas cannot edit Purpose] → edit them by hand at sync/archive (tasks 5.5).
+- [Release now fails on an existing release] → intended; recovery (delete stray draft, re-run) documented in `AGENTS.md`.
+
+## Migration Plan
+
+One pull request. After merge, contributors run `brew install go-task lefthook && task setup`. Rollback is a revert of the merge commit. No release is cut by this change; the next `pi-acp-v*` tag exercises the new release flow.

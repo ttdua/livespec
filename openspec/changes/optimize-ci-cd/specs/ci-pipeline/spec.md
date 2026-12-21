@@ -1,0 +1,78 @@
+## ADDED Requirements
+
+### Requirement: Task command surface
+The repository root SHALL contain a `Taskfile.yml` (go-task, `version: '3'`) that is the only home of repository commands for local work, git hooks and CI. Every task MUST have a `desc` or be `internal`, and each command MUST run with `errexit`, `nounset` and `pipefail`. Hooks, `e2e.yml` and any pull request workflow MUST call `task <name>` instead of inlining the commands; the release workflow's cross-compilation, smoke and packaging steps are release-only and stay in `pi-acp-release.yml`.
+
+#### Scenario: Grouped tasks are listed
+- **WHEN** a contributor runs `task` with no arguments
+- **THEN** it lists every public task with its description, including each umbrella task and its `:` leaves
+
+#### Scenario: Umbrella runs its group
+- **WHEN** `task lint` runs and `lint:rust` fails while the other leaves pass
+- **THEN** `task lint` exits with a non-zero status and names the failing leaf
+
+#### Scenario: Taskfile shape is guarded
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asserts the umbrella and leaf task names, that each has a `desc` or is `internal`, the strict shell settings, and that no step of `e2e.yml` runs `bun run`, `bun test`, `bunx`, `cargo` or `go` directly
+
+### Requirement: Grouped task names
+Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint`, `test`, `e2e` and `build` SHALL run their leaves: `fmt:ts`, `fmt:rust`, `fmt:go`; `lint:types`, `lint:ts`, `lint:format`, `lint:rust`, `lint:go`; `test:unit`, `test:rust`, `test:go`; `e2e:playwright`, `e2e:journeys:replay`; `build:web`, `build:pi-acp`. The Taskfile SHALL also provide `test:os`, `test:macos`, `e2e:journeys:record`, `test:smoke`, `dev:web`, `check`, `setup` and a `default` task that lists the tasks.
+
+#### Scenario: Leaves are callable on their own
+- **WHEN** a contributor runs `task lint:rust`
+- **THEN** only the Rust format check and clippy run
+
+### Requirement: OS-specific tests
+`task test` SHALL run only OS-neutral tests. macOS is the only supported OS for OS-specific tests: `test:macos` SHALL be limited to `darwin` and run only macOS-specific tests, and `test:os` SHALL run the OS-specific task of the current machine. While no macOS-specific test exists, `test:macos` SHALL succeed and state that there are no macOS-specific tests yet. On a machine whose OS has no OS-specific task, `test:os` SHALL succeed and say so.
+
+#### Scenario: Other OS has no OS-specific task
+- **WHEN** `task test:os` runs on Linux
+- **THEN** it exits with status 0 and prints that there are no OS-specific tests for `linux`
+
+#### Scenario: No OS-specific tests yet
+- **WHEN** `task test:os` runs on macOS with no macOS-specific test in the repository
+- **THEN** it exits with status 0 and prints that there are no macOS-specific tests yet
+
+### Requirement: Local git hooks
+The repository SHALL commit a `lefthook.yml` whose `pre-commit` hook runs `task fmt` (restaging the files it fixed) and then `task lint`, in that order and never in parallel, and whose `pre-push` hook runs `task test` and `task test:os`. `task setup` SHALL install the hooks with `lefthook install`. Lefthook and go-task SHALL be machine installs, not package dependencies, and `AGENTS.md` and `README.md` MUST tell contributors to install them and run `task setup` after cloning.
+
+#### Scenario: Push runs the tests
+- **WHEN** a contributor with the hooks installed runs `git push` and a package test fails
+- **THEN** the push is aborted and the failing test is reported
+
+#### Scenario: Unformatted file is fixed on commit
+- **WHEN** a contributor with the hooks installed commits a TypeScript file that is lint-clean but not formatted
+- **THEN** the hook formats and restages it and the commit succeeds
+
+#### Scenario: Commit runs lint
+- **WHEN** a contributor with the hooks installed commits a TypeScript file with an oxlint error
+- **THEN** the commit is aborted and the lint error is reported
+
+#### Scenario: Hook shape is guarded
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asserts the `pre-commit` commands `task fmt` then `task lint` run sequentially, the `pre-push` commands `task test` and `task test:os`, and that `setup` runs `lefthook install`
+
+### Requirement: Pull request workflow
+CI MUST NOT run formatting, lint, OS-neutral tests or builds on pull requests. While no OS-specific test exists, the repository MUST contain no workflow triggered by `pull_request`. Once one exists, a pull request workflow SHALL run one `test-<os>` job per supported OS calling `task test:<os>` on that OS's runner, gated by path filters, and a final `ci-ok` job that needs every other job, always runs, and fails when any of them failed or was cancelled.
+
+#### Scenario: No pull request workflow yet
+- **WHEN** the repository tests list `.github/workflows/`
+- **THEN** the workflow set is `e2e.yml` and `pi-acp-release.yml` and no workflow triggers on `pull_request`
+
+### Requirement: E2E after merge
+`.github/workflows/e2e.yml` SHALL run on every push to `main` and on manual dispatch, never on pull requests, with non-cancelling concurrency. Its `playwright` and `journeys` jobs SHALL run in parallel, call `task e2e:playwright` and `task e2e:journeys:replay`, and install go-task through one shared composite action that pins its version. A final `e2e-ok` job SHALL need both, always run, and fail when either failed or was cancelled; the release preflight checks it.
+
+#### Scenario: Merge to main runs e2e
+- **WHEN** a commit is pushed to `main`
+- **THEN** `e2e.yml` runs both e2e jobs and reports `e2e-ok`
+
+#### Scenario: E2E workflow shape
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asserts the triggers, the concurrency, the two parallel jobs calling their `task` names through the shared go-task action, and that `e2e-ok` needs both and runs `always()`
+
+### Requirement: Pinned CI actions
+Every third-party action used by a workflow or composite action SHALL be pinned to a full commit SHA, and every job SHALL set `timeout-minutes` and the minimal `permissions` it needs.
+
+#### Scenario: Actions are SHA-pinned
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test fails if any non-local `uses:` reference is not followed by a 40-character commit SHA
