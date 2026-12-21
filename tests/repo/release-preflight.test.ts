@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { chmod, mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
+import { afterAll, expect, test } from "bun:test";
+import { chmod, mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./helpers";
@@ -12,6 +12,8 @@ type Options = {
   crateVersion?: string;
   onMain?: boolean;
   checkRuns?: CheckRun[];
+  /** Variables set in the parent process, as a git hook would export them. */
+  parentEnv?: Record<string, string>;
 };
 type Outcome = { code: number; stderr: string; output: string; ghLog: string };
 
@@ -20,12 +22,19 @@ const done = (completedAt: string, conclusion: string): CheckRun => ({
   conclusion,
   completed_at: completedAt,
 });
+const tempDirs: string[] = [];
+afterAll(async () => {
+  await Promise.all(tempDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+});
 const success: CheckRun[] = [done("2026-01-01T00:00:00Z", "success")];
 
 /** Environment without any `GIT_*` key, so a hook's GIT_DIR never reaches the child. */
-function scrubbedEnv(extra: Record<string, string>): Record<string, string> {
+function scrubbedEnv(
+  extra: Record<string, string>,
+  parent: Record<string, string | undefined> = process.env,
+): Record<string, string> {
   const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(process.env)) {
+  for (const [key, value] of Object.entries(parent)) {
     if (value !== undefined && !key.startsWith("GIT_")) env[key] = value;
   }
   return { ...env, ...extra };
@@ -55,7 +64,20 @@ async function writeFakeGh(bin: string, runs: CheckRun[]) {
 
 async function git(dir: string, args: string[]) {
   const result = await run(
-    ["git", "-c", "init.defaultBranch=main", "-c", "user.name=t", "-c", "user.email=t@t", ...args],
+    [
+      "git",
+      "-c",
+      "init.defaultBranch=main",
+      "-c",
+      "commit.gpgsign=false",
+      "-c",
+      "tag.gpgsign=false",
+      "-c",
+      "user.name=t",
+      "-c",
+      "user.email=t@t",
+      ...args,
+    ],
     dir,
     scrubbedEnv({}),
   );
@@ -66,8 +88,9 @@ async function git(dir: string, args: string[]) {
 /** Temp repo with a minimal `pi-acp` crate, an `origin/main` ref and a fake `gh` on PATH. */
 async function fixture(options: Options): Promise<Outcome> {
   const { crateVersion = "0.2.0", onMain = true, checkRuns = success } = options;
-  const { tag = `pi-acp-v${crateVersion}` } = options;
+  const { tag = `pi-acp-v${crateVersion}`, parentEnv = {} } = options;
   const dir = await mkdtemp(join(tmpdir(), "preflight-"));
+  tempDirs.push(dir);
   await mkdir(join(dir, "src"));
   await writeFile(
     join(dir, "Cargo.toml"),
@@ -90,12 +113,15 @@ async function fixture(options: Options): Promise<Outcome> {
   const result = await run(
     ["bash", SCRIPT, tag, sha],
     dir,
-    scrubbedEnv({
-      PATH: `${bin}:${process.env.PATH ?? ""}`,
-      GITHUB_OUTPUT: outputFile,
-      GITHUB_REPOSITORY: "owner/repo",
-      GH_TOKEN: "t",
-    }),
+    scrubbedEnv(
+      {
+        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        GITHUB_OUTPUT: outputFile,
+        GITHUB_REPOSITORY: "owner/repo",
+        GH_TOKEN: "t",
+      },
+      { ...process.env, ...parentEnv },
+    ),
   );
   const ghLog = await readFile(join(bin, "gh.log"), "utf8").catch(() => "");
   return {
@@ -155,12 +181,8 @@ test("rejects a missing, pending or failed e2e-ok", async () => {
 });
 
 test("ignores git variables inherited from a hook", async () => {
-  process.env.GIT_DIR = "/nonexistent";
-  try {
-    const outcome = await fixture({});
-    expect(outcome.stderr).toBe("");
-    expect(outcome.code).toBe(0);
-  } finally {
-    delete process.env.GIT_DIR;
-  }
+  const outcome = await fixture({ parentEnv: { GIT_DIR: "/nonexistent" } });
+  expect(outcome.stderr).toBe("");
+  expect(outcome.code).toBe(0);
+  expect(scrubbedEnv({}, { GIT_DIR: "/nonexistent", KEEP: "1" })).toEqual({ KEEP: "1" });
 });
