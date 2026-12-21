@@ -6,8 +6,10 @@ import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
-import { fixtureEffectKind } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-effects.ts";
-import { seedFailedEffect } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-effects.ts";
+import {
+  fixtureEffectKind,
+  seedFailedEffect,
+} from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-effects.ts";
 import { resetFixtureState } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
 import {
   devFixtureAdapters,

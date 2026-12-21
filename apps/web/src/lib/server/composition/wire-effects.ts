@@ -7,6 +7,7 @@ import {
   type EffectHandler,
   type FailedEffectRow,
 } from "@livespec/store";
+import { errorName } from "@livespec/session-pool";
 import { reviewsEffectContribution } from "./wire-reviews.ts";
 import { scoutsEffectContribution } from "./wire-scouts.ts";
 import { shapingsEffectContribution } from "./wire-shapings.ts";
@@ -62,12 +63,12 @@ export interface FailedEffects {
   retry(id: number): Promise<boolean>;
 }
 
-const errorName = (error: unknown): string => (error instanceof Error ? error.name : "unknown");
-
 /**
  * Binds the app-wide effects dispatcher (woken by a commit listener after every unit that
- * enqueued effects), the failed effects service and the outbox retention. Bound last so disposal
- * stops them before every module whose handlers they run.
+ * enqueued effects), the failed effects service and the outbox retention. `@livespec/di` disposes
+ * in instantiation order, newest first: the commit listener is detached before the dispatcher
+ * stops, and the dispatcher is instantiated by `startEffects`, so services resolved after it are
+ * disposed before it (no handler depends on those today).
  */
 export function bindEffects(registry: Registry, a: AppAdapters): Registry {
   const detachers = new WeakMap<object, () => void>();

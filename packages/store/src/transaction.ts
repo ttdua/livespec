@@ -35,6 +35,7 @@ export interface TransactResult<T, E> {
  * Runs `work` in one immediate transaction. Domain events, app events (separate list; projectors never see them) and newly added effects are
  * returned only after commit; any thrown error rolls everything back and propagates.
  * After commit, listeners from `attachCommitListener` are told of newly added effects; their errors never fail the unit.
+ * Listeners run before the caller publishes the returned events.
  * Callers annotate the unit parameter or pass `E` explicitly; otherwise `E` is `unknown`.
  */
 export async function transact<DB extends OutboxTables, E, T>(

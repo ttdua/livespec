@@ -63,7 +63,9 @@ export function createOutboxRetention(deps: OutboxRetentionDeps): OutboxRetentio
       const pruned = await run();
       deps.logger.info("outbox retention finished", { pruned });
     } catch (error) {
-      deps.logger.warn("outbox retention failed", { error: String(error) });
+      deps.logger.warn("outbox retention failed", {
+        error: error instanceof Error ? error.name : "unknown",
+      });
     } finally {
       if (!stopped) cancelTimer = scheduler.schedule(tick, OUTBOX_RETENTION_INTERVAL_MS);
     }

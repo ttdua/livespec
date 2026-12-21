@@ -11,7 +11,10 @@ export interface CommitListener {
 // Per database handle, in attach order.
 const attached = new WeakMap<object, CommitListener[]>();
 
-/** Attaches `listener` to the handle; returns a function that detaches it. */
+/**
+ * Attaches `listener` to the handle; returns a function that detaches it. Listeners are per Kysely
+ * handle: a copy made with `withPlugin` does not notify them.
+ */
 export function attachCommitListener<DB>(db: Kysely<DB>, listener: CommitListener): () => void {
   const list = attached.get(db) ?? [];
   list.push(listener);

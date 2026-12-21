@@ -121,7 +121,7 @@ import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
-import { attachProjectors, type Scheduler } from "@livespec/store";
+import { attachProjectors, listFailedEffects, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
   noopWebTelemetry,
@@ -156,7 +156,6 @@ import {
   DurableDocsToken,
   EffectDispatcherToken,
   EventBusToken,
-  FailedEffectsToken,
   ForgeConnectionsToken,
   GitToken,
   GiteaForgeFactoryToken,
@@ -886,7 +885,7 @@ export function wireApp(a: AppAdapters): Scope {
  */
 export async function startEffects(scope: Resolver): Promise<void> {
   const dispatcher = scope.resolve(EffectDispatcherToken);
-  for (const { id } of await scope.resolve(FailedEffectsToken).list()) {
+  for (const { id } of await listFailedEffects(scope.resolve(StoreToken))) {
     await dispatcher.retryFailed(id);
   }
   await dispatcher.start();

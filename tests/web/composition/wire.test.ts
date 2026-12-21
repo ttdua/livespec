@@ -524,6 +524,35 @@ limits: {}
     await app.dispose();
   });
 
+  test("startup reads failed effects from the store, not through the failedEffects decorator", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const calls: string[] = [];
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      decorateSettingsServices: {
+        failedEffects: (s) => ({
+          ...s,
+          list: () => {
+            calls.push("failedEffects");
+            return s.list();
+          },
+        }),
+      },
+    });
+    await startEffects(app);
+    expect(calls).toEqual([]);
+    await app.dispose();
+  });
+
   test("without settings adapters the unavailable spec init and the plain services are bound", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const app = wireApp({

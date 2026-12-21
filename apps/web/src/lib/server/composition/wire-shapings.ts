@@ -36,7 +36,7 @@ export type ShapingAdapters = {
   shapingSignals?: ShapingSignals;
 };
 
-/** The Shaping forge effect handlers over the bound project forge, resolved when an effect runs. */
+/** The Shaping forge effect handlers, built when the dispatcher is created; only reviews and scouts resolve their dependencies per effect. */
 export const shapingsEffectContribution: EffectHandlerContribution = {
   module: "shapings",
   handlers: (r) => shapingEffectHandlers(shapingForgeOf(r.resolve(ProjectForgeToken))),
