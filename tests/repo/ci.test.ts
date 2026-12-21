@@ -112,7 +112,7 @@ test("e2e.yml inlines no command the Taskfile owns", () => {
   }
 });
 
-// shortcut: only e2e.yml is covered, Task 4 extends the next two tests to pi-acp-release.yml
+// shortcut: covers only e2e.yml, extend to pi-acp-release.yml in optimize-ci-cd Task 4 (issue: pending)
 test("every job sets timeout-minutes", () => {
   for (const job of Object.values(e2eDoc.jobs)) {
     expect(job["timeout-minutes"]).toBeGreaterThan(0);
@@ -155,9 +155,9 @@ test("every bun job uses the shared setup action instead of inline setup", () =>
 });
 
 test("all third-party actions are pinned to a full commit SHA", async () => {
-  const actions = readdirSync(resolve(ROOT, ".github/actions")).map((name) =>
-    load(`.github/actions/${name}/action.yml`),
-  );
+  const actions = readdirSync(resolve(ROOT, ".github/actions"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => load(`.github/actions/${entry.name}/action.yml`));
   const all = [e2e.text, release.text, ...(await Promise.all(actions)).map((f) => f.text)].join(
     "\n",
   );
