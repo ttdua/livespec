@@ -2,7 +2,7 @@ import {
   DEFAULT_OUTBOX_RETENTION_DAYS,
   OUTBOX_RETENTION_CHOICES,
   type OutboxRetentionDays,
-} from "@livespec/projects";
+} from "@livespec/projects/retention";
 
 const dayLabel = (days: OutboxRetentionDays): string => (days === 1 ? "1 day" : `${days} days`);
 

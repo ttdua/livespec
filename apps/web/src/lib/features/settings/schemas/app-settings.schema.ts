@@ -1,4 +1,4 @@
-import { OUTBOX_RETENTION_CHOICES } from "@livespec/projects";
+import { OUTBOX_RETENTION_CHOICES } from "@livespec/projects/retention";
 import * as v from "valibot";
 
 /**

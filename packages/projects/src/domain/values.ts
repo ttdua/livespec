@@ -1,5 +1,7 @@
 import type { ModelRef, ProjectId, ProjectMode, RepoRef } from "@livespec/contracts";
 
+import type { OutboxRetentionDays } from "./retention.ts";
+
 export const FORGE_KINDS = ["github", "gitea"] as const;
 export type ForgeKind = (typeof FORGE_KINDS)[number];
 
@@ -12,9 +14,8 @@ export type DependencyBlock = (typeof DEPENDENCY_BLOCKS)[number];
 export const SPEC_CONCURRENCIES = ["lock", "detect"] as const;
 export type SpecConcurrency = (typeof SPEC_CONCURRENCIES)[number];
 
-export const OUTBOX_RETENTION_CHOICES = [1, 7, 30] as const;
-export type OutboxRetentionDays = (typeof OUTBOX_RETENTION_CHOICES)[number];
-export const DEFAULT_OUTBOX_RETENTION_DAYS: OutboxRetentionDays = 30;
+export { DEFAULT_OUTBOX_RETENTION_DAYS, OUTBOX_RETENTION_CHOICES } from "./retention.ts";
+export type { OutboxRetentionDays } from "./retention.ts";
 
 export type ProjectRepo = RepoRef & { readonly forge: ForgeKind };
 
