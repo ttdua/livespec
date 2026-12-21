@@ -9,14 +9,17 @@ type Step = {
   uses?: string;
   run?: string;
   if?: string;
-  with?: Record<string, string>;
+  with?: Record<string, string | number>;
   "working-directory"?: string;
+  env?: Record<string, string>;
 };
 type Job = {
+  permissions?: Record<string, string>;
   needs?: string | string[];
   if?: string;
   steps?: Step[];
   "timeout-minutes"?: number;
+  outputs?: Record<string, string>;
 };
 type Workflow = {
   on: {
@@ -112,15 +115,17 @@ test("e2e.yml inlines no command the Taskfile owns", () => {
   }
 });
 
-// shortcut: covers only e2e.yml, extend to pi-acp-release.yml in optimize-ci-cd Task 4 (issue: pending)
 test("every job sets timeout-minutes", () => {
-  for (const job of Object.values(e2eDoc.jobs)) {
-    expect(job["timeout-minutes"]).toBeGreaterThan(0);
+  for (const doc of [e2eDoc, releaseDoc]) {
+    for (const job of Object.values(doc.jobs)) {
+      expect(job["timeout-minutes"]).toBeGreaterThan(0);
+    }
   }
 });
 
 test("workflows default to read-only permissions", () => {
   expect(e2eDoc.permissions).toEqual({ contents: "read" });
+  expect(releaseDoc.permissions).toEqual({ contents: "read" });
 });
 
 test("setup-task pins Task 3.55.0", () => {
@@ -169,11 +174,41 @@ test("all third-party actions are pinned to a full commit SHA", async () => {
   }
 });
 
-test("release preflight requires a green e2e-ok on the tagged commit before building", () => {
+test("release is tag-only, serialized and preflighted", () => {
+  expect(releaseDoc.on.push?.tags).toEqual(["pi-acp-v*"]);
+  expect(releaseDoc.on.workflow_dispatch).toBeUndefined();
+  expect(releaseDoc.on.pull_request).toBeUndefined();
+  expect(releaseDoc.concurrency?.group).toBe("release-${{ github.ref }}");
+  expect(releaseDoc.concurrency?.["cancel-in-progress"]).toBe(false);
   const preflight = jobOf(releaseDoc, "preflight");
-  expect(preflight).toBeDefined();
-  expect(runs(preflight).join("\n")).toContain("e2e-ok");
-  expect(needs(jobOf(releaseDoc, "build"))).toContain("preflight");
+  const build = jobOf(releaseDoc, "build");
+  expect(needs(build)).toContain("preflight");
+  const checkout = (preflight.steps ?? []).find((s) => s.uses?.startsWith("actions/checkout@"));
+  expect(checkout?.with?.["fetch-depth"]).toBe(0);
+  expect(runs(preflight).join("\n")).toContain("scripts/release-preflight.sh");
+  expect(runs(build).join("\n")).not.toContain("cargo metadata");
+  expect(preflight.permissions).toEqual({ contents: "read", checks: "read" });
+});
+
+test("release publishes through a draft after a draft-aware existence guard", () => {
+  const job = jobOf(releaseDoc, "release");
+  expect(needs(job).toSorted()).toEqual(["build", "preflight"]);
+  expect(job.permissions).toEqual({ contents: "write" });
+  expect(release.text).not.toContain("softprops/action-gh-release");
+  const step = (job.steps ?? []).find((s) => s.run?.includes("gh release create"));
+  if (step?.run === undefined) throw new Error("missing publish step");
+  expect(step.env?.GH_TOKEN).toBe("${{ github.token }}");
+  expect(step.env?.GH_REPO).toBe("${{ github.repository }}");
+  const text = step.run;
+  const guard = text.indexOf("gh release list");
+  expect(guard).toBeGreaterThanOrEqual(0);
+  expect(text).toContain("--json tagName");
+  expect(guard).toBeLessThan(text.indexOf("gh release create"));
+  expect(text).toMatch(/gh release create .*--draft .*--verify-tag/);
+  expect(text).toContain("--prerelease");
+  expect(step.env?.PRERELEASE).toBe("${{ needs.preflight.outputs.prerelease }}");
+  expect(text.indexOf("gh release edit")).toBeGreaterThan(text.indexOf("gh release create"));
+  expect(text).toContain("--draft=false");
 });
 
 test("browser action verifies a sha256 before unzip, checks libs and exports the path", () => {
