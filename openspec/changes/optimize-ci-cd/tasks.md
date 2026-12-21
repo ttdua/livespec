@@ -37,8 +37,8 @@ Blocked by: 3
 
 Blocked by: 1, 2, 3
 
-- [ ] 5.1 Update `tests/repo/agents-md.test.ts` for the `task` names, `task setup`, and the go-task / lefthook install line (spec `repo-scaffold` *Contributor conventions*, `user-journeys` *Rule for later changes*); watch it fail
-- [ ] 5.2 Rewrite `AGENTS.md` Commands section around `task` (setup, check and its steps, e2e, journeys record/replay, smoke, Playwright port) plus the release recovery note; add the install + `task setup` line to `README.md`
-- [ ] 5.3 Rename `bun run <script>` mentions in `packages/adapter-bun/README.md`, `packages/session-pool/README.md`, `scripts/check-web-structure.ts`, `tests/e2e/binary.e2e.ts`, `tests/e2e/support/port.ts`, `packages/references/src/server/item-source.types.test.ts` per design Decision 7
-- [ ] 5.4 Verify: `task check` green and `rg 'bun run (check|typecheck|lint|format|test|build)'` finds no hit outside `openspec/`, `docs/design/`, `scripts/design/`
+- [x] 5.1 Update `tests/repo/agents-md.test.ts` for the `task` names, `task setup`, and the go-task / lefthook install line (spec `repo-scaffold` *Contributor conventions*, `user-journeys` *Rule for later changes*); watch it fail
+- [x] 5.2 Rewrite `AGENTS.md` Commands section around `task` (setup, check and its steps, e2e, journeys record/replay, smoke, Playwright port) plus the release recovery note; add the install + `task setup` line to `README.md`
+- [x] 5.3 Rename `bun run <script>` mentions in `packages/adapter-bun/README.md`, `packages/session-pool/README.md`, `scripts/check-web-structure.ts`, `tests/e2e/binary.e2e.ts`, `tests/e2e/support/port.ts`, `packages/references/src/server/item-source.types.test.ts` per design Decision 7
+- [x] 5.4 Verify: `task check` green and `rg 'bun run (check|typecheck|lint|format|test|build)'` finds no hit outside `openspec/`, `docs/design/`, `scripts/design/`
 - [ ] 5.5 At sync/archive, edit the Purpose lines of `openspec/specs/repo-scaffold/spec.md` (`task check`, CI moved to `ci-pipeline`) and `openspec/specs/test-determinism/spec.md` (`task test:unit`) by hand
