@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `6834b858..<receipt commit>` (implementation `6834b858..988b6b80`, plus this receipt)
+- **Range**: `6834b858..5c6e55ab` (implementation `6834b858..988b6b80`, plus this receipt)
 - **Count**: `16`
 
 ---
