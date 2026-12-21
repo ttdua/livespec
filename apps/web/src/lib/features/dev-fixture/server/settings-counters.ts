@@ -2,6 +2,7 @@ import type { McpLibrary } from "@livespec/mcp-library";
 import type { PacksService } from "@livespec/packs";
 import type { ProjectService } from "@livespec/projects";
 import type { SkillLibrary } from "@livespec/skills/server";
+import type { FailedEffects } from "#lib/server/composition/wire-effects.ts";
 import type { SettingsDecorators } from "#lib/server/composition/wire-settings.ts";
 
 /** Dev-only counter of the read calls the settings pages make, for the request-count proofs. */
@@ -36,6 +37,10 @@ export function settingsCounters(): SettingsCounter {
     packs: (s): PacksService => ({
       ...s,
       list: (id) => counted("packs.list", () => s.list(id)),
+    }),
+    failedEffects: (s): FailedEffects => ({
+      ...s,
+      list: () => counted("failedEffects.list", () => s.list()),
     }),
     projects: (s): ProjectService => ({
       ...s,

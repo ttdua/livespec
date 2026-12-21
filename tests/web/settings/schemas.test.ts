@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import * as v from "valibot";
 import * as orchestratorProviderSchema from "../../../apps/web/src/lib/features/settings/schemas/orchestrator-provider.schema.ts";
+import { appSettingsFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/app-settings.schema.ts";
 import { appConfigFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/app-config.schema.ts";
 import {
   deleteProjectFormSchema,
@@ -99,4 +100,12 @@ test("orchestrator provider schemas", () => {
   expect(passes(s.poolModelAddFormSchema, { modelId: "" })).toBe(false);
   expect(passes(s.poolModelRemoveFormSchema, { modelId: "p/m" })).toBe(true);
   expect(passes(s.discoverArgumentSchema, "")).toBe(false);
+});
+
+test("outboxRetentionDays arrives as a string and becomes a number", () => {
+  const base = { expectedVersion: 1, projectsRoot: "/p", totalSessions: 8, shapingSessions: 2 };
+  expect(parsed(appSettingsFormSchema, { ...base, outboxRetentionDays: "7" })).toMatchObject({
+    outboxRetentionDays: 7,
+  });
+  expect(passes(appSettingsFormSchema, { ...base, outboxRetentionDays: "14" })).toBe(false);
 });

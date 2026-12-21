@@ -2,6 +2,7 @@
   import { useAppConfig } from "../hooks/use-app-config.svelte.ts";
   import AppConfigForm from "./AppConfigForm.svelte";
   import AppSettingsForm from "./AppSettingsForm.svelte";
+  import FailedEffectsSection from "./FailedEffectsSection.svelte";
 
   const app = useAppConfig();
   const config = $derived(await app.config);
@@ -16,3 +17,4 @@
   {/if}
 </section>
 <AppSettingsForm />
+<FailedEffectsSection />

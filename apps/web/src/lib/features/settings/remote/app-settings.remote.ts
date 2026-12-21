@@ -19,10 +19,17 @@ export const getAppSettingsVersion = query.live(async () => {
 
 export const saveAppSettings = form(
   appSettingsFormSchema,
-  async ({ expectedVersion, projectsRoot, totalSessions, shapingSessions }) => {
+  async ({
+    expectedVersion,
+    projectsRoot,
+    totalSessions,
+    shapingSessions,
+    outboxRetentionDays,
+  }) => {
     const result = await settings().change(expectedVersion, {
       projectsRoot,
       limits: { totalSessions, shapingSessions },
+      outboxRetentionDays,
     });
     if (!result.ok) invalidFromDomain(appSettingsFormError(result.error));
     getAppSettings().set(result.value);

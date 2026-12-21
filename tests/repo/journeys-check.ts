@@ -8,6 +8,7 @@ const SEED_ALLOWED = new Set([
   "seedSpecs",
   "seedUsage",
   "seedSettings",
+  "seedFailedEffect",
   "seedBoard",
   "seedWaitingRequest",
   "seedChat",

@@ -1,9 +1,13 @@
 import * as v from "valibot";
 
-/** Types only: ranges and the shaping ≤ total rule are refused by the app settings service. */
+/**
+ * Types only: ranges and the shaping ≤ total rule are refused by the app settings service. The
+ * retention `select` posts a string, so it is a picklist of the choices turned into a number.
+ */
 export const appSettingsFormSchema = v.object({
   expectedVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
   projectsRoot: v.string(),
   totalSessions: v.number(),
   shapingSessions: v.number(),
+  outboxRetentionDays: v.pipe(v.picklist(["1", "7", "30"]), v.transform(Number)),
 });

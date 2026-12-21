@@ -9,6 +9,7 @@ import {
   TokenSourceToken,
   type Store,
 } from "#lib/server/composition/tokens.ts";
+import { resetFixtureEffects } from "./fixture-effects.ts";
 import type { Handles } from "./handles.ts";
 
 /** The projects root of a reset fixture; the in-memory git needs no real folder. */
@@ -63,6 +64,7 @@ export async function clearChatData(db: Pick<Store, "deleteFrom">): Promise<void
 
 async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
   await clearBoardData(scope.resolve(StoreToken));
+  await resetFixtureEffects(scope.resolve(StoreToken));
   await clearChatData(scope.resolve(StoreToken));
   handles.signals.clear();
   handles.gates.clear();

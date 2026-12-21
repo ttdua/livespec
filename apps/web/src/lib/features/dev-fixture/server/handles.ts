@@ -37,6 +37,7 @@ import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
 import { createFixtureSource, type FixtureSource } from "./fixture-source.ts";
 import type { ItemSource } from "@livespec/references/server";
 import type { AppDatabase } from "#lib/server/composition/tokens.ts";
+import { fixtureEffectContribution } from "./fixture-effects.ts";
 import { fixtureReferenceSource } from "./fixture-reference-source.ts";
 import { fixtureRelatedSource } from "./fixture-related-source.ts";
 import { createFixtureSpecInit, type FixtureSpecInit } from "./fixture-spec-init.ts";
@@ -217,6 +218,7 @@ export function devFixtureAdapters(
     mcpLibrary: { secrets: mcp.secrets, probe: mcp.probe },
     specInit: specInit.port,
     decorateSettingsServices: settingsCounter.decorators,
+    effectHandlers: [fixtureEffectContribution],
     skillFolderRoots: [handles.paths.skillsRoot],
   };
 }

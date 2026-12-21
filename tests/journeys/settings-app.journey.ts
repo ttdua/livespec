@@ -1,6 +1,6 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { resetFixture, seedSettings } from "./support/seed.ts";
+import { resetFixture, seedFailedEffect, seedSettings } from "./support/seed.ts";
 
 beforeEach(async ({ app, browser }) => {
   await app.open("/");
@@ -70,6 +70,50 @@ describe("default config", () => {
     await expect(screen.getByLabel("Total sessions")).toHaveValue("12");
     await app.open("/settings");
     await expect(screen.getByLabel("Total sessions")).toHaveValue("12");
+  });
+
+  test("App settings form / Change the outbox retention", async ({ app, agent, screen }) => {
+    await app.open("/settings");
+    await expect(screen.getByLabel("Outbox retention")).toBeVisible();
+    await agent.act(
+      "Choose {days} for the Outbox retention and click the Save button of the App settings form",
+      {
+        params: { days: "7 days" },
+      },
+    );
+    await expect(screen.getByLabel("Outbox retention")).toHaveValue("7");
+    await app.open("/settings");
+    await expect(screen.getByLabel("Outbox retention")).toHaveValue("7");
+  });
+
+  test("Failed effects section / No failed effects", async ({ app, screen }) => {
+    await app.open("/settings");
+    await expect(screen.getByRole("heading", { name: "Failed effects" })).toBeVisible();
+    await expect(screen.getByText("No failed effects.")).toBeVisible();
+  });
+
+  test("Failed effects section / Failed effect is shown", async ({ app, browser, screen }) => {
+    await seedFailedEffect(browser, { key: "fixture:1", lastError: "forge unavailable" });
+    await app.open("/settings");
+    await expect(screen.getByText("fixture.effect")).toBeVisible();
+    await expect(screen.getByText("fixture:1")).toBeVisible();
+    await expect(screen.getByText("forge unavailable")).toBeVisible();
+    await expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
+  });
+
+  test("Failed effects section / Retry runs the effect", async ({
+    app,
+    agent,
+    browser,
+    screen,
+  }) => {
+    await seedFailedEffect(browser, { key: "fixture:1", lastError: "forge unavailable" });
+    await app.open("/settings");
+    await expect(screen.getByText("fixture:1")).toBeVisible();
+    await agent.act("Click the Retry button of the failed effect fixture:1");
+    await expect(screen.getByText("No failed effects.")).toBeVisible();
+    await app.open("/settings");
+    await expect(screen.getByText("No failed effects.")).toBeVisible();
   });
 
   test("App settings form / Shaping limit above the total is refused", async ({
