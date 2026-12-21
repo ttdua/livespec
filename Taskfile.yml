@@ -79,6 +79,13 @@ tasks:
       - tests/**
       - e2e/**
       - e2e.config.ts
+      - Taskfile.yml
+      - package.json
+      - apps/web/package.json
+      - apps/web/*.ts
+      - packages/adapter-bun/*.d.ts
+      - packages/**/*.json
+      - exclude: packages/**/node_modules/**
     cmds:
       - bun check --no-script -p .
 
@@ -89,6 +96,8 @@ tasks:
       - tsconfig.json
       - scripts/design/**
       - bun.lock
+      - Taskfile.yml
+      - package.json
     cmds:
       - bun check --no-script -p scripts/design
 
@@ -101,6 +110,8 @@ tasks:
       - crates/pi-acp/extension/**
       - crates/pi-acp/tests/support/**
       - bun.lock
+      - Taskfile.yml
+      - package.json
     cmds:
       - bun check --no-script -p crates/pi-acp
 
@@ -120,6 +131,10 @@ tasks:
       - packages/**/*.svelte
       - packages/*/package.json
       - bun.lock
+      - Taskfile.yml
+      - package.json
+      - packages/**/*.json
+      - exclude: packages/**/node_modules/**
     cmds:
       - bun run --cwd apps/web typecheck
 
@@ -257,6 +272,11 @@ tasks:
       - packages/**/*.svelte
       - packages/*/package.json
       - packages/adapter-bun/**
+      - Taskfile.yml
+      - package.json
+      - packages/**/*.json
+      - packages/**/*.d.ts
+      - exclude: packages/**/node_modules/**
     generates:
       - apps/web/build/server
     cmds:

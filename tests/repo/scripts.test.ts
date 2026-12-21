@@ -13,7 +13,7 @@ type Task = {
   deps?: unknown[];
   platforms?: string[];
   preconditions?: unknown[];
-  sources?: string[];
+  sources?: unknown[];
   generates?: string[];
 };
 type Taskfile = { version: string; set?: string[]; tasks: Record<string, Task> };
@@ -189,11 +189,22 @@ test("skippable leaves declare complete sources", () => {
       "crates/pi-acp/extension/**",
     ],
     "lint:types:web": ["apps/web/src/**", "apps/web/tsconfig.json", "packages/**/*.ts"],
-    "build:web": ["apps/web/src/**", "apps/web/*.ts", "packages/adapter-bun/**"],
+    "build:web": [
+      "apps/web/src/**",
+      "apps/web/*.ts",
+      "packages/adapter-bun/**",
+      "packages/**/*.json",
+    ],
   };
   for (const [name, wanted] of Object.entries(expected)) {
     const sources = taskOf(name).sources ?? [];
-    expect({ name, bunLock: sources.includes("bun.lock") }).toEqual({ name, bunLock: true });
+    for (const shared of ["bun.lock", "Taskfile.yml", "package.json"]) {
+      expect({ name, shared, listed: sources.includes(shared) }).toEqual({
+        name,
+        shared,
+        listed: true,
+      });
+    }
     for (const source of wanted) {
       expect({ name, source, listed: sources.includes(source) }).toEqual({
         name,
