@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `6834b858..<receipt commit>` (iteration 1 `6834b858..a8235c30`; iteration 2 Task 6 `29cf08d1..4e37630f`; iteration 3 Task 7 `e2cf0cc2..7876e80c` and this receipt)
+- **Range**: `6834b858..0163f65f` (iteration 1 `6834b858..a8235c30`; iteration 2 Task 6 `29cf08d1..4e37630f`; iteration 3 Task 7 `e2cf0cc2..7876e80c` and this receipt)
 - **Count**: see `git log 6834b858..HEAD`
 
 ---
