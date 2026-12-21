@@ -38,8 +38,8 @@ Blocked by: 1, 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 Add the outbox retention `select` (`1 day`, `7 days`, `30 days`) to `AppSettingsForm.svelte`, `appSettingsFormSchema` and `saveAppSettings`, with schema and service tests under `tests/web/settings/`
-- [ ] 5.2 Add `features/settings/remote/failed-effects.remote.ts` (`getFailedEffects` query, `retryFailedEffect` form `.for(id)` that `.set`s the query) and `FailedEffectsSection.svelte` on the `App` tab after the app settings
-- [ ] 5.3 Dev fixture: a `fixture.effect` handler contribution passed through the `effectHandlers` adapter, a `seedFailedEffect` fixture command and its `tests/journeys/support/seed.ts` helper, and fixture reset removing `fixture.effect` effects; test "Dev fixture effect can be seeded failed"
-- [ ] 5.4 Request-count test "Failed effects reads do not grow with rows" beside the existing settings remote request-count tests
-- [ ] 5.5 Journeys in `tests/journeys/settings-app.journey.ts` for "Change the outbox retention", "Failed effect is shown", "Retry runs the effect" and "No failed effects", and commit the recorded `.e2e/cache/` entries
+- [x] 5.1 Add the outbox retention `select` (`1 day`, `7 days`, `30 days`) to `AppSettingsForm.svelte`, `appSettingsFormSchema` and `saveAppSettings`, with schema and service tests under `tests/web/settings/`
+- [x] 5.2 Add `features/settings/remote/failed-effects.remote.ts` (`getFailedEffects` query, `retryFailedEffect` form `.for(id)` that `.set`s the query) and `FailedEffectsSection.svelte` on the `App` tab after the app settings
+- [x] 5.3 Dev fixture: a `fixture.effect` handler contribution passed through the `effectHandlers` adapter, a `seedFailedEffect` fixture command and its `tests/journeys/support/seed.ts` helper, and fixture reset removing `fixture.effect` effects; test "Dev fixture effect can be seeded failed"
+- [x] 5.4 Request-count test "Failed effects reads do not grow with rows" beside the existing settings remote request-count tests
+- [x] 5.5 Journeys in `tests/journeys/settings-app.journey.ts` for "Change the outbox retention", "Failed effect is shown", "Retry runs the effect" and "No failed effects", and commit the recorded `.e2e/cache/` entries
