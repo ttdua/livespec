@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `6834b858..5c6e55ab` (implementation `6834b858..988b6b80`, plus this receipt)
+- **Range**: `6834b858..74c720ac` (iteration 1 `6834b858..a8235c30`; iteration 2 adds Task 6 `29cf08d1..4e37630f` and this receipt)
 - **Count**: `16`
 
 ---
