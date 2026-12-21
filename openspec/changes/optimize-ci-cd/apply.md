@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `6834b858..<receipt commit>` (iteration 1 `6834b858..a8235c30`; iteration 2 Task 6 `29cf08d1..4e37630f`; iteration 3 Task 7 `e2cf0cc2..7876e80c`; verify `27c4f377`; iteration 4 design fix `3b5c9ea6` and Task 8 `6dcbf911..caa6624d`, plus this receipt)
+- **Range**: `6834b858..a3b53143` (iteration 1 `6834b858..a8235c30`; iteration 2 Task 6 `29cf08d1..4e37630f`; iteration 3 Task 7 `e2cf0cc2..7876e80c`; verify `27c4f377`; iteration 4 design fix `3b5c9ea6` and Task 8 `6dcbf911..caa6624d`, plus this receipt)
 - **Count**: see `git log 6834b858..HEAD`
 
 ---
