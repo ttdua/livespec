@@ -66,7 +66,9 @@ test("documents the test server ports", () => {
 
 test("documents release recovery", () => {
   expect(agents).toContain("pi-acp-v");
-  expect(agents).toContain("draft");
+  expect(agents).toContain(
+    "delete the stray draft release, then re-run all jobs. The publish step refuses to run when a release or draft for the tag already exists.",
+  );
 });
 
 test("documents the user-journey commands and rule", () => {

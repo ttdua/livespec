@@ -17,7 +17,7 @@ Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install 
 - `task test:smoke`: real-agent ACP smoke tests (`packages/session-pool/README.md`); set `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` for `PI`, `PIG`, `OPENCODE` or `CLAUDE`, unset ones are skipped
 - `task e2e:playwright`: Playwright technical checks. This and both `e2e:journeys:*` tasks need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners); it serves on `127.0.0.1:4399`, and `LIVESPEC_E2E_PORT=<port>` runs it beside another worktree
 
-Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. CI does not rerun them, so a bypassed hook reaches CI unchecked.
+Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. There is no pull request check: fmt, lint, unit tests and build are not rerun remotely, so a bypassed hook goes unchecked until `e2e` (Playwright and journeys) runs after merge to `main`.
 
 ## Layout
 
