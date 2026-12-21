@@ -52,6 +52,7 @@ export const APP: AppSettings = {
   projectsRoot: "/data",
   limits: { totalSessions: 8, shapingSessions: 2 },
   reviewerIndependence: false,
+  outboxRetentionDays: 30,
 };
 
 export function describeRepositoryContract(label: string, setup: Setup): void {
