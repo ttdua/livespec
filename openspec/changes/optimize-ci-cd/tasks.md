@@ -11,9 +11,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add a hook-shape test (spec `ci-pipeline` *Local git hooks* / *Hook shape is guarded*) in `tests/repo/hooks.test.ts`; watch it fail
-- [ ] 2.2 Add `lefthook.yml` (pre-commit `piped: true`: `task fmt` with `stage_fixed`, then `task lint`; pre-push `task test`, `task test:os`) and the `setup` task
-- [ ] 2.3 Verify with `lefthook install`, `lefthook run pre-commit`, `lefthook run pre-push`, a throw-away commit with an oxlint error that is rejected, and one with an unformatted lint-clean file that is fixed and committed
+- [x] 2.1 Add a hook-shape test (spec `ci-pipeline` *Local git hooks* / *Hook shape is guarded*) in `tests/repo/hooks.test.ts`; watch it fail
+- [x] 2.2 Add `lefthook.yml` (pre-commit `piped: true`: `task fmt` with `stage_fixed`, then `task lint`; pre-push `task test`, `task test:os`) and the `setup` task
+- [x] 2.3 Verify with `lefthook install`, `lefthook run pre-commit`, `lefthook run pre-push`, a throw-away commit with an oxlint error that is rejected, and one with an unformatted lint-clean file that is fixed and committed
 
 ## 3. CI workflows
 
