@@ -211,7 +211,7 @@ The composition root SHALL migrate the store with the `scouts` migrations after 
 - **THEN** the two scout tools are listed with the four read tools
 
 ### Requirement: Scout effects and reconcile in the app
-The composition root SHALL add the scouts effect handlers to the effects dispatcher, wake it after every `scouts.changed`, and attach the survey item source to the references projector. It SHALL subscribe to `session.ended` before the session pool recovers, and reconcile the task of every ended `scout` session. At start, after the effects dispatcher starts, it SHALL reconcile every open survey; sessions that the pool's recovery ends later reach the subscription.
+The composition root SHALL contribute the scouts effect handlers to the effects dispatcher, which runs their effects without waiting for its timer because every commit that enqueues effects wakes it, and SHALL attach the survey item source to the references projector. It SHALL subscribe to `session.ended` before the session pool recovers, and reconcile the task of every ended `scout` session. At start, after the effects dispatcher starts, it SHALL reconcile every open survey; sessions that the pool's recovery ends later reach the subscription.
 
 #### Scenario: Shaping scout loop through the app
 - **WHEN** a Shaping session of the app container calls `dispatch_subagent`, the scout session calls `record_scout_findings` with one valid finding and then `submit_scout_result`, and the effects run
