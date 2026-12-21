@@ -1,8 +1,8 @@
 # Verification Report
 
 **Change**: `optimize-ci-cd`
-**Verified at**: `2026-12-21 23:55`
-**Iteration**: `3`
+**Verified at**: `2026-12-22 00:40`
+**Iteration**: `4`
 **Verifier**: parent session (fresh `task check`, hook runs, structural checks) + `superspec.verifier` (independent requirement, scenario and contract evidence, read-only)
 
 ---
@@ -25,7 +25,7 @@ exit=0
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-`openspec instructions apply` progress: 26 of 27 complete.
+`openspec instructions apply` progress: 29 of 30 complete (Task 8 added in iteration 4).
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -43,6 +43,7 @@ exit=0
 |---|---|---|---|
 | ci-pipeline / Task command surface | ADDED | Pass | `Taskfile.yml:4-6` (strict `set`, `silent`, `output: prefixed`); every task has `desc`/`internal` (`tests/repo/scripts.test.ts` "every task has a desc or is internal") |
 | ci-pipeline / Grouped task names | ADDED | Pass | `task --list` lists all umbrellas and leaves; `scripts.test.ts` "Taskfile declares the grouped tasks" |
+| ci-pipeline / Test worker cap | ADDED | Pass | `Taskfile.yml` `test:unit` `vars.TEST_WORKERS` (`$LIVESPEC_TEST_WORKERS` or half of `getconf _NPROCESSORS_ONLN`, min 1), cmd `bun test --parallel={{.TEST_WORKERS}}`; `task --dry --verbose test:unit` prints `--parallel=5` (10 cores), `=3` with `LIVESPEC_TEST_WORKERS=3`, `=1` with `abc` |
 | ci-pipeline / Parallel unit tests | ADDED | Pass | `Taskfile.yml:173-177` (`deps: [deps:node, build:web]`, `bun test --parallel …`); `build:web` `run: once`; fresh `task check` below ran it green |
 | ci-pipeline / Fast type check | ADDED | Pass | `Taskfile.yml:61-139` (`bun check --no-script -p .`, `scripts/design`, `crates/pi-acp`; `svelte-check` leaf); fresh run: "No type errors in 2,354 files [1246.77ms]", "svelte-check found 0 errors and 0 warnings" |
 | ci-pipeline / Skipped when unchanged | ADDED | Pass | `sources` on the four `lint:types:*` leaves and `build:web` incl. `bun.lock`, `Taskfile.yml`, `package.json`; `.task/` in `.gitignore` |
@@ -68,8 +69,14 @@ exit=0
 - [x] Every scenario maps to a test or a recorded check
 - [x] The project test command was run fresh in this step
 
-**Test command**: `rm -rf .task && task check` (cwd: worktree; checksum cache cleared so no leaf is skipped)
-**Result**: exit 0 in 187 s — `test:unit` 8035 pass, 4 skip, 0 fail (8039 tests, 847 files); `test:rust` 259 passed, 0 failed; `test:go` ok; `lint:types` 0 errors (all four leaves); `build:web` ok.
+**Test command**: `rm -rf .task && task check` (cwd: worktree; checksum cache cleared so no leaf is skipped; load average 7.8, no outside build)
+**Result**: exit 0 in 190 s — `test:unit` 8036 pass, 4 skip, 0 fail (8040 tests, 847 files); `test:rust` 259 passed, 0 failed; `test:go` ok; `lint:types` 0 errors; `build:web` ok.
+
+Busy-machine run (spec *Parallel run passes on a busy machine*): one `yes > /dev/null` per online core (10) beside `task test:unit` → exit 0 in 136 s, 8036 pass, 0 fail, load average 69 at the end.
+
+Code is unchanged since these runs (`git diff --name-only caa6624d..HEAD -- . ':!openspec'` is empty); `openspec validate --strict`, `actionlint`, `shellcheck` re-run green on HEAD.
+
+Earlier in this iteration: the first finalize `task check` (before the worker cap) failed 6 tests by timeout at load average 41 caused by an unrelated cargo build; the same 3 files passed 44/44 alone. Root cause: one test worker per core starves spawned git/cargo/server processes (shared-resource class). Fixed by the worker cap; CPU independence of the affected tests is tracked in #272.
 
 Additional fresh checks in this run:
 
@@ -85,6 +92,8 @@ Additional fresh checks in this run:
 | ci-pipeline / Taskfile shape is guarded | `scripts.test.ts` + `ci.test.ts` "e2e.yml inlines no command the Taskfile owns" |
 | ci-pipeline / Leaves are callable on their own | `task --dry lint:rust` + leaf assertions |
 | ci-pipeline / Parallel run passes | fresh `task check` (this run) + three consecutive runs recorded in apply.md iteration 2 |
+| ci-pipeline / Parallel run passes on a busy machine | busy-machine `task test:unit` (this run) |
+| ci-pipeline / Worker count can be overridden | `scripts.test.ts` "test workers default to half the cores and can be overridden" |
 | ci-pipeline / Unit task shape is guarded | `scripts.test.ts` "test:unit builds the web app once and runs in parallel" |
 | ci-pipeline / Type error fails the fast check | `scripts.test.ts` spawn of `bun check` on `tests/repo/fixtures/typecheck-error` |
 | ci-pipeline / Unchanged leaf is skipped | recorded in apply.md iteration 3 (second `task lint:types` fully skipped) |
@@ -119,7 +128,7 @@ Additional fresh checks in this run:
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [ ] Decisions in design.md match the code — one drift
+- [x] Decisions in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 | Contract | Result | Files compared |
@@ -132,13 +141,13 @@ Additional fresh checks in this run:
 | `pi-acp-release.yml` jobs | Matched with deviation (only `prerelease` output) | `.github/workflows/pi-acp-release.yml`, apply.md |
 | `.github/workflows/ci.yml` (deleted) | Matched | `.github/workflows/` |
 | `lint:types:*` leaves | Matched with deviation | `Taskfile.yml:61-139`, apply.md |
-| `test:unit` task | Matched with deviation (`--timings` flags per Decision 10) | `Taskfile.yml:173-177`, apply.md |
+| `test:unit` task | Matched with deviation (`--timings` flags per Decision 10; `--parallel={{.TEST_WORKERS}}` per Decision 11) | `Taskfile.yml` `test:unit`, apply.md |
 | `builtServerDir()` | Matched with deviation (no build, throws when missing) | `tests/support/web-binary.ts:12-18`, apply.md |
 | `test:os` | Matched with deviation (shell `case`) | `Taskfile.yml:190-199`, apply.md |
 
 **Drift warnings** (non-blocking):
 
-- design.md Decision 1 table still lists `lint:types` as `tsc -p …` (design.md, Decision 1, `lint` row); Decision 10 and the code use `bun check` for the three plain-TS projects plus `svelte-check`.
+None. (The iteration 3 drift in design.md Decision 1 was fixed in `3b5c9ea6`.)
 
 ---
 
@@ -146,7 +155,7 @@ Additional fresh checks in this run:
 
 - [x] Working tree is clean (`git status --porcelain` → 0 lines after removing the verify scratch files)
 
-**Commit range**: `6834b858..fc1a50e0` (before this receipt)
+**Commit range**: `6834b858..97c89096` (before this receipt)
 
 ---
 
@@ -157,7 +166,7 @@ Additional fresh checks in this run:
 **WARNING**
 
 1. Not verified until after merge: *Merge to main runs e2e*, *CI job passes without a secret* (first `e2e.yml` run on `main`) and *Tagged release* (next `pi-acp-v*` tag). Recommendation: after the squash merge, watch the `e2e` run and confirm `e2e-ok` is green; on the next pi-acp release, confirm the release has four archives and their `.sha256` files.
-2. design.md Decision 1 drift (section 5). Recommendation: in finalize, change the `lint` row to "`lint:types` (umbrella: `bun check --no-script -p` for `.`, `scripts/design`, `crates/pi-acp`; `svelte-check` for `apps/web`; see Decision 10)".
+2. Under outside load far above one process per core (cargo build plus 10 `yes`, load 56–70), `packages/repo-git/test/git-cli.test.ts` "planted hooks and fsmonitor do not run with a token" still timed out once at 5000 ms (passes alone in ~1.1 s). Recommendation: implement #272 (remove CPU dependence: stub `cargo`, build git fixtures once, inject readiness deadlines); avoid running `git push` while a heavy build runs until then.
 3. Task 5.5 is open by design. Recommendation: during `/opsx-archive`, edit the Purpose lines of `openspec/specs/repo-scaffold/spec.md` (single `task check` gate; CI moved to `ci-pipeline`) and `openspec/specs/test-determinism/spec.md` (`task test:unit`), then tick 5.5.
 
 **SUGGESTION**
@@ -169,9 +178,9 @@ Additional fresh checks in this run:
 ## Overall Decision
 
 - [ ] PASS
-- [x] PASS_WITH_WARNINGS: no CRITICAL issues and fresh `task check` is green; three scenarios can only be checked after merge or on the next release, design.md Decision 1 has a drift line, and task 5.5 is deliberately left for archive.
+- [x] PASS_WITH_WARNINGS: no CRITICAL issues; fresh `task check` and the busy-machine run are green; three scenarios can only be checked after merge or on the next release, heavy outside load can still time out one git test (#272), and task 5.5 is deliberately left for archive.
 - [ ] FAIL
 
 **Next step**:
 
-Run `/opsx-continue` in the worktree to create the finalize artifact (fix the design.md Decision 1 line there), then `/opsx-archive` (do task 5.5 there).
+Run `/opsx-continue` in the worktree to create the finalize artifact, then `/opsx-archive` (do task 5.5 there).
