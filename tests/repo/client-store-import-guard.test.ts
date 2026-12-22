@@ -13,15 +13,19 @@ function importsProjectsRootValue(source: string): boolean {
   return false;
 }
 
+const CLIENT_FEATURE_FOLDER =
+  /^apps\/web\/src\/lib\/features\/[^/]+\/(domain|schemas|components|hooks)\//;
+
 async function clientFiles(): Promise<string[]> {
-  const patterns = [
+  const files = await repoFiles([
     "apps/web/src/**/*.svelte",
     "apps/web/src/**/*.svelte.ts",
-    "apps/web/src/lib/features/*/domain/**/*.ts",
-    "apps/web/src/lib/features/*/schemas/**/*.ts",
-    "apps/web/src/lib/features/*/hooks/**/*.ts",
-  ];
-  return repoFiles(patterns);
+    "apps/web/src/lib/features/*/**/*.ts",
+  ]);
+  return files.filter(
+    (path) =>
+      path.endsWith(".svelte") || path.endsWith(".svelte.ts") || CLIENT_FEATURE_FOLDER.test(path),
+  );
 }
 
 describe("client graph never reaches the store", () => {

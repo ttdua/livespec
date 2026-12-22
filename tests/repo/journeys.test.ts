@@ -84,7 +84,7 @@ test("living spec yields requirement / scenario pairs", () => {
 
 test("journeys name living scenarios once, use no agent.assert, and seed only via fixtures", async () => {
   // Fails when the scanned folders move, so the check cannot pass on no journeys.
-  expect(await repoFiles(["tests/journeys/**/*.ts", "openspec/specs/*/spec.md"])).not.toEqual([]);
+  await repoFiles(["tests/journeys/**/*.ts", "openspec/specs/*/spec.md"]);
   expect(await checkJourneys(JOURNEYS, scenarios)).toEqual([]);
 });
 

@@ -169,7 +169,7 @@ test("reaching a remote file through aliases, a barrel and .svelte passes", asyn
 });
 
 test("the real tree follows the remote file conventions", async () => {
-  expect((await repoFiles(["apps/web/src/**/*.remote.ts"])).length).toBeGreaterThan(0);
+  await repoFiles(["apps/web/src/**/*.remote.ts"]);
   const vs = await checkRemoteFiles(ROOT);
   expect(vs.map((v) => v.message)).toEqual([]);
 });

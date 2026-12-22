@@ -24,8 +24,14 @@ function serveArguments(source: string): string[] {
 // so a client calling 127.0.0.1 reaches that process instead (#163).
 test("every Bun.serve object literal binds an explicit loopback hostname", async () => {
   const offenders: string[] = [];
-  for (const file of await repoFiles(["{apps,packages,scripts,tests}/**/*.ts"])) {
-    if (file.includes("node_modules/") || PROSE.has(file)) continue;
+  const files = await repoFiles([
+    "apps/**/*.ts",
+    "packages/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+  ]);
+  for (const file of files) {
+    if (PROSE.has(file)) continue;
     const source = await Bun.file(`${ROOT}/${file}`).text();
     for (const args of serveArguments(source)) {
       if (args.startsWith("{") && !args.includes('hostname: "127.0.0.1"')) offenders.push(file);
