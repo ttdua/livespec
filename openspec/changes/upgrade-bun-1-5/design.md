@@ -52,7 +52,7 @@
 11. **Lint covers `.svelte` script blocks, as it does today.** Both linters reported the same two deliberate errors in a component's script. The non-goal in `brainstorm.md` means that this coverage is not extended to markup or formatting.
 
 12. **SvelteKit's generated types get their own internal task, `web:sync`.** On a clean clone, type-aware lint fails today because `apps/web/tsconfig.json` extends `$app/tsconfig`, which only `svelte-kit sync` or a build creates. In `task lint` this is a race with the web type check.
-    - `lint:ts` and `lint:types:web` depend on `web:sync`, which runs once per invocation and is skipped while `apps/web/src` is unchanged and the generated file exists. The `typecheck` script no longer syncs, so two syncs never run at once.
+    - `lint:ts` and `lint:types:web` depend on `web:sync`, which runs once per invocation and is skipped while `apps/web/src` is unchanged and the generated file exists. The `typecheck` script no longer syncs. `svelte-check` still refreshes `.svelte-kit/types/route_meta_data.json` itself; nothing else reads that file during a run.
 
 13. **The adapter is merged from extracted tarballs, without a baseline commit.** A commit with the pristine files would not type-check, because `apps/web` uses the fork's `Entry` type, so the pre-commit hook refuses it. The README's rebase steps change accordingly.
 

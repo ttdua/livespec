@@ -32,10 +32,10 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Accept exact npm aliases and refuse ranged ones in `tests/repo/versions.test.ts`
-- [ ] 4.2 Add failing repository tests: the web check names TypeScript 7.1 and reports a type error, a Svelte warning, an unchecked index and a missing component through the real check config; no type check command is incremental; `lint:types:web` lists the new config in `sources`
-- [ ] 4.3 Add `@typescript/native`, `@sveltejs/ts-content-mapper` and `svelte-check` 4.8.2, `apps/web/tsconfig.check.json` and `apps/web/src/svelte-shim.d.ts`; switch the `typecheck` script; add the internal `web:sync` task before `lint:ts` and `lint:types:web`
-- [ ] 4.4 Verify: diagnostics equal those of TypeScript 6 on the broken component; `task lint:ts` reports nothing right after a clean install and again after a forced `task lint:types`; `task check` is green
+- [x] 4.1 Accept exact npm aliases and refuse ranged ones in `tests/repo/versions.test.ts`
+- [x] 4.2 Add failing repository tests: the web check names TypeScript 7.1 and reports a type error, a Svelte warning, an unchecked index and a missing component through the real check config; no type check command is incremental; `lint:types:web` lists the new config in `sources`
+- [x] 4.3 Add `@typescript/native`, `@sveltejs/ts-content-mapper` and `svelte-check` 4.8.2, `apps/web/tsconfig.check.json` and `apps/web/src/svelte-shim.d.ts`; switch the `typecheck` script; add the internal `web:sync` task before `lint:ts` and `lint:types:web`
+- [x] 4.4 Verify: diagnostics equal those of TypeScript 6 on the broken component; `task lint:ts` reports nothing right after a clean install and again after a forced `task lint:types`; `task check` is green
 
 ## 5. bun lint and bun fmt
 

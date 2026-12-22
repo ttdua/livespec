@@ -37,7 +37,7 @@
 | `scripts/measure-binary.ts` output | modified | JSON `{ sizeBytes: number, startMs: number, rssBytes: number }` | no |
 | `apps/web/tsconfig.check.json` | new | `{ "extends": "./tsconfig.json", "exclude": ["src/service-worker", "src/svelte-shim.d.ts"], "contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*", "test/**/*"] }] }` | no |
 | `apps/web` script `typecheck` | modified | `svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings --tsgo` | no |
-| `web:sync` task | new | `internal: true`, `run: once`, `deps: [deps:node]`, `dir: apps/web`, sources `apps/web/src/**`, `apps/web/*.ts`, `apps/web/package.json`, `bun.lock` (written relative to `dir`), `status: test -f 'node_modules/$app/tsconfig.json'`, command `bunx --no-install svelte-kit sync`; a dependency of `lint:ts` and `lint:types:web` | no |
+| `web:sync` task | new | `internal: true`, `run: once`, `deps: [deps:node]`, `dir: apps/web`, sources `apps/web/src/**`, `apps/web/static/**`, `apps/web/*.ts`, `apps/web/package.json`, `bun.lock` (written relative to `dir`), `status`: `test -f 'node_modules/$app/tsconfig.json'` and `test -f .svelte-kit/types/route_meta_data.json` (changed after the Task 4 review: `sync` also writes the second file, and a deleted `.svelte-kit` would otherwise not be noticed), command `bunx --no-install svelte-kit sync`; a dependency of `lint:ts` and `lint:types:web` | no |
 | `lint:ts`, `lint:format`, `fmt:ts` commands | modified | `bun lint --no-script --type-aware --deny-warnings` (then `bun scripts/lint/check-exceptions.ts`), `bun fmt --no-script --check`, `bun fmt --no-script` | no |
 | Root `engines.bun` / `packageManager` | modified | `>=1.5` / `bun@1.5.0` | no |
 | Web `buildOptions` | modified | `{ compile: { aot: true, autoloadDotenv: false } }` | no |
@@ -196,7 +196,7 @@ declare module "*.svelte" {
 **Blocked by:** Task 4
 
 **Files:**
-- Modify: `Taskfile.yml`, `package.json`, `bun.lock`, `tests/repo/{lint-rules,format-scope,scripts,versions}.test.ts`, `AGENTS.md`, `scripts/lint/livespec-plugin.ts` (comments), `packages/adapter-bun/README.md`, `packages/requests/src/server/lifecycle.test.ts` and any other file `bun fmt` reformats, `openspec/changes/upgrade-bun-1-5/measurements.md`
+- Modify: `Taskfile.yml`, `package.json`, `bun.lock`, `tests/repo/{lint-rules,format-scope,scripts,versions,web-typecheck}.test.ts`, `packages/adapter-bun/test/entry.test.ts`, `AGENTS.md`, `scripts/lint/livespec-plugin.ts` (comments), `packages/adapter-bun/README.md`, `packages/requests/src/server/lifecycle.test.ts` and any other file `bun fmt` reformats, `openspec/changes/upgrade-bun-1-5/measurements.md`
 
 **Interfaces:**
 - Consumes: the lint shim of Task 4.
@@ -215,6 +215,7 @@ declare module "*.svelte" {
 - [ ] **Step 4:** Run `task fmt:ts` and review the diff; expected: `lifecycle.test.ts` and at most small manifest or JSON edits from this change. A wider reformat means the ignore scope is not honoured: stop and report.
 - [ ] **Step 5:** Run `task lint:ts`; expected: exit 0 without new suppressions.
 - [ ] **Step 6:** Replace the oxlint and oxfmt mentions in `AGENTS.md` (check steps, `task fmt`, layout, lint convention; note that editors show no inline lint findings yet) and in the plugin comments. The config file names and `oxlint-disable` comments stay.
+- [ ] **Step 7a (review follow-ups of Tasks 3 and 4):** `web:sync` as in Contracts, with a test in `scripts.test.ts` that pins `run`, `status` and `sources`; `web-typecheck.test.ts` asserts that the lines with the type error and with `a11y_missing_attribute` name `Broken.svelte`; `entry.test.ts` uses a non-empty `routes` value and checks it with `toBe`; the adapter README's rebase loop sets `old` and `new` before using them.
 - [ ] **Step 7:** Run `task check`; expected: exit 0. Commit `build(repo-scaffold): bun lint and bun fmt replace oxlint and oxfmt`.
 - [ ] **Step 8:** With the task committed and `git status` empty, try the hook: committing a new `packages/sample/src/scratch.ts` with a `debugger;` line is refused; remove it with `git rm -f`, because lint reads the whole tree; then committing an unformatted, lint-clean `packages/sample/src/scratch.ts` succeeds with the file formatted. Undo the scratch commit with `git reset --hard HEAD~1` after `git log -1` shows it is the scratch commit.
 
