@@ -10,7 +10,7 @@ setDefaultTimeout(60_000);
 const DSN = "http://bundle-check@127.0.0.1:1/1";
 const SECRET = "bundle-check";
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:\d+\/)/;
-const CLIENT_DIRS = ["apps/web/.svelte-kit/output/client", "apps/web/build/client"];
+const CLIENT_DIRS = ["apps/web/.svelte-kit/output/client"];
 
 let dir = "";
 
@@ -23,7 +23,7 @@ afterAll(async () => {
 });
 
 async function filesUnder(root: string): Promise<string[]> {
-  const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
+  const entries = await readdir(root, { recursive: true, withFileTypes: true });
   return entries.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name));
 }
 
@@ -76,7 +76,7 @@ test("DSN never bundled: the server renders it, no client asset contains it", as
   const files = (await Promise.all(CLIENT_DIRS.map((d) => filesUnder(resolve(ROOT, d))))).flat();
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
-    expect(await readFile(file, "utf8").catch(() => ""), file).not.toContain(SECRET);
+    expect(await readFile(file, "utf8"), file).not.toContain(SECRET);
   }
 }, 120_000);
 
@@ -86,7 +86,7 @@ test("browser tracing uses the Svelte 5 variant: no client asset bundles the rem
   const files = (await Promise.all(CLIENT_DIRS.map((d) => filesUnder(resolve(ROOT, d))))).flat();
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
-    expect(await readFile(file, "utf8").catch(() => ""), file).not.toContain("app_stores_removed");
+    expect(await readFile(file, "utf8"), file).not.toContain("app_stores_removed");
   }
 });
 
@@ -96,7 +96,7 @@ test("Production build has no fixtures: no fixture command name in the build out
   expect(files.length).toBeGreaterThan(0);
   const names = ["seedAccounts", "seedConnection", "seedRepositories", "LIVESPEC_DEV_FIXTURE"];
   for (const file of files) {
-    const text = await readFile(file, "latin1").catch(() => "");
+    const text = await readFile(file, "latin1");
     for (const name of names) expect(text, `${file} contains ${name}`).not.toContain(name);
   }
 });

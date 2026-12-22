@@ -6,6 +6,7 @@ import {
   injectedDeadlines,
   meaningTimers,
   gitEnvLeaks,
+  nestedWebBuilds,
   ownWebBuilds,
   reconcile,
   timeoutOverrides,
@@ -265,6 +266,22 @@ describe("ownWebBuilds", () => {
   });
 });
 
+describe("nestedWebBuilds", () => {
+  test("flags a nested task that builds the web app", () => {
+    expect(
+      nestedWebBuilds("a.test.ts", `Bun.spawnSync(["task", "test:unit", "--", "x"]);`),
+    ).toEqual([1]);
+  });
+  test("accepts a file that checks the prepared build first", () => {
+    const source = `requirePreparedWebBuild();\nBun.spawnSync(["task", "test:unit"]);`;
+    expect(nestedWebBuilds("a.test.ts", source)).toEqual([]);
+  });
+  test("accepts a task that builds nothing and mentions in comments", () => {
+    const source = `Bun.spawn(["task", "lint"]);\n// Bun.spawn(["task", "check"])`;
+    expect(nestedWebBuilds("a.test.ts", source)).toEqual([]);
+  });
+});
+
 describe("gitEnvLeaks", () => {
   test("flags a git spawn that spreads process.env", () => {
     const source = `const p = Bun.spawnSync(["git", ...args], { cwd, env: { ...process.env, ...env } });`;
@@ -391,6 +408,7 @@ describe("repository rules", () => {
   test("R7: tests use the prepared web build", async () => {
     const sources = await loadNonEmpty(["tests/**/*.ts"]);
     expect(offences(sources, ownWebBuilds)).toEqual([]);
+    expect(offences(sources, nestedWebBuilds)).toEqual([]);
   });
 
   test("R8: git spawns in tests drop hook variables", async () => {

@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
+import { requirePreparedWebBuild } from "../support/web-binary.ts";
 import { ROOT } from "./helpers";
 
 const created: string[] = [];
@@ -68,6 +69,7 @@ function snapshot(dir: string) {
 }
 
 test("test tasks leave the hook's repository alone", () => {
+  requirePreparedWebBuild();
   const canary = realpathSync(mkdtempSync(join(tmpdir(), "hook-canary-")));
   created.push(canary);
   git(canary, "init", "--initial-branch=main");
