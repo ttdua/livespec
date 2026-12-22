@@ -199,6 +199,32 @@ test("type check leaves use bun check, the web leaf uses svelte-check", () => {
   expect(cmdText(taskOf("lint:types:web")).trim()).toBe("bun run --cwd apps/web typecheck");
 });
 
+test("the web typecheck runs svelte-check on TypeScript 7.1", async () => {
+  const web = await readJson("apps/web/package.json", packageJson);
+  expect(web.scripts?.typecheck).toBe(
+    "svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings --tsgo",
+  );
+});
+
+test("tasks that read SvelteKit's generated types sync them first", () => {
+  for (const name of ["lint:ts", "lint:types:web"]) {
+    expect({ name, synced: depNames(taskOf(name)).includes("web:sync") }).toEqual({
+      name,
+      synced: true,
+    });
+  }
+});
+
+test("type checks are never incremental", async () => {
+  const web = await readJson("apps/web/package.json", packageJson);
+  const commands = Object.entries(tasks)
+    .filter(([name]) => name.startsWith("lint:types:"))
+    .map(([, task]) => cmdText(task));
+  for (const command of [...commands, web.scripts?.typecheck ?? ""]) {
+    expect(command).not.toMatch(/(^|\s)(-i|--incremental)(\s|$)/);
+  }
+});
+
 test("skippable leaves declare complete sources", () => {
   const expected: Record<string, string[]> = {
     "lint:types:root": [
@@ -219,7 +245,12 @@ test("skippable leaves declare complete sources", () => {
       "crates/pi-acp/tsconfig.json",
       "crates/pi-acp/extension/**",
     ],
-    "lint:types:web": ["apps/web/src/**", "apps/web/tsconfig.json", "packages/**/*.ts"],
+    "lint:types:web": [
+      "apps/web/src/**",
+      "apps/web/tsconfig.json",
+      "apps/web/*.json",
+      "packages/**/*.ts",
+    ],
     "build:web": [
       "apps/web/src/**",
       "apps/web/*.ts",

@@ -15,3 +15,16 @@ Machine: macOS (Darwin 24.6.0), 10 cores, heavily loaded by unrelated processes.
 | Memory after 200 requests (`rssBytes`, median of 5) | 145227776 | same run | | |
 
 The first three rows ran one after another in that order; the load varies enough that single timings are only indicative. The binary rows come from `bun scripts/measure-binary.ts`; the edit for the second row appends a comment to `packages/sample/src/index.ts`.
+
+## Web type check on TypeScript 7.1
+
+2026-12-22, `svelte-check` 4.8.2. A type error (`const n: number = "x"`), an unchecked index (`const first: string = xs[0]`) and an `<img>` without `alt` were added to `ProjectList.svelte`, then the file was restored.
+
+| Command | Findings (line:column) | Exit |
+|---|---|---|
+| `svelte-check --tsconfig ./tsconfig.json --fail-on-warnings` (TypeScript 6.0.3) | type error 6:9, unchecked index 7:34, `a11y_missing_attribute` 25:1 | 1 |
+| `svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings --tsgo` (TypeScript 7.1.2) | the same three, at the same positions | 1 |
+
+Missing component: with `src/svelte-shim.d.ts` removed from the `exclude` of `tsconfig.check.json`, `tests/repo/web-typecheck.test.ts` failed because `NoSuch.svelte` was no longer reported; the other findings stayed.
+
+Clean install (all `node_modules`, `apps/web/.svelte-kit` and `.task` removed, then `bun install --frozen-lockfile`): `task lint:ts`, `task --force lint:types` and `task lint:ts` each exited 0. The installed `svelte/types/index.d.ts` declared `*.svelte` before the type check and no longer after it.

@@ -55,3 +55,8 @@ export async function workspaceManifests(): Promise<{ path: string; json: Packag
 export function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
 }
+
+/** An exact version, a `workspace:` reference, or an npm alias (`npm:<name>@<version>`) of an exact version. */
+export function isExactVersion(version: string): boolean {
+  return /^(workspace:.*|(npm:(@[^/@]+\/)?[^/@]+@)?\d+\.\d+\.\d+(-[\w.]+)?)$/.test(version);
+}
