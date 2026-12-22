@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the vendored thin fork of `@sveltejs/adapter-bun` 1.0.3 that serves the livespec web application. The fork lets the application own server start-up through an entry module, tolerates the application's own prefixed environment variables, and builds one executable with embedded assets. It keeps its divergence from upstream documented and reproducible.
+Defines the vendored thin fork of `@sveltejs/adapter-bun` 1.0.4 that serves the livespec web application. The fork lets the application own server start-up through an entry module, tolerates the application's own prefixed environment variables, and builds one executable with embedded assets. It keeps its divergence from upstream documented and reproducible.
 
 ## Requirements
 

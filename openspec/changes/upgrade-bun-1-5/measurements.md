@@ -6,15 +6,30 @@ Machine: macOS (Darwin 24.6.0), 10 cores, heavily loaded by unrelated processes.
 
 | Measurement | Before | Load (Before) | After | Load (After) |
 |---|---|---|---|---|
-| `task lint`, `.task` removed | 19.7 s | 87.5 103.3 90.5 → 80.7 100.7 89.8 | | |
-| `task lint` after editing one `packages/*/src` file | 29.7 s | 80.7 100.7 89.8 → 82.4 99.1 89.6 | | |
-| `task test` (includes a web build) | 199.3 s | 82.4 99.1 89.6 → 122.7 111.4 96.6 | | |
-| Unit tests | 8046 in 848 files (8042 pass, 4 skip, 0 fail) | same run | | |
-| Binary size (`sizeBytes`) | 142163586 | 155.3 127.8 90.5 → 111.6 120.2 89.3 | | |
-| Start to first healthy response (`startMs`, median of 5) | 125 ms | same run | | |
-| Memory after 200 requests (`rssBytes`, median of 5) | 145227776 | same run | | |
+| `task lint`, `.task` removed | 19.7 s | 87.5 103.3 90.5 → 80.7 100.7 89.8 | 8.7 s | 149.4 74.6 46.6 → 144.3 75.9 47.4 |
+| `task lint` after editing one `packages/*/src` file | 29.7 s | 80.7 100.7 89.8 → 82.4 99.1 89.6 | 9.4 s | 144.3 75.9 47.4 → 145.9 78.5 48.7 |
+| `task test` (includes a web build) | 199.3 s | 82.4 99.1 89.6 → 122.7 111.4 96.6 | 210.5 s | 145.9 78.5 48.7 → 62.5 81.6 57.5 |
+| Unit tests | 8046 in 848 files (8042 pass, 4 skip, 0 fail) | same run | 8067 in 851 files (8063 pass, 4 skip, 0 fail) | same run |
+| Binary size (`sizeBytes`) | 142163586 | 155.3 127.8 90.5 → 111.6 120.2 89.3 | 107578978 (old binary, same state: 192186450) | 149.4 74.6 46.6 |
+| Start to first healthy response (`startMs`, median of 5) | 125 ms | same run | 76 ms (old: 182 ms) | same run |
+| Memory after 200 requests (`rssBytes`, median of 5) | 145227776 | same run | 91684864 (old: 140115968) | same run |
 
 The first three rows ran one after another in that order; the load varies enough that single timings are only indicative. The binary rows come from `bun scripts/measure-binary.ts`; the edit for the second row appends a comment to `packages/sample/src/index.ts`.
+
+`After`: Bun 1.5.0, Task 6, the same day. `Binary` rows: the old binary is the Bun 1.5.0 JIT build with `bytecode` at `7c64af38`, the new one is ahead of time; both were measured back to back with the measuring code of `scripts/measure-binary.ts` without its build step (`old` in the `Before` column is Bun 1.4.5). An earlier pair under load 135 gave 272 ms and 139345920 for the old binary, 111 ms and 92487680 for the new one.
+
+## Ahead-of-time binary
+
+2026-12-22. With the adapter's default `sourcemap: "external"`, every stack frame of the ahead-of-time binary was `./compiled.js <anonymous>`; a minimal `Bun.build` on 1.5.0 reproduced it, and `linked`, `inline` or no source map kept the positions. The web build sets `sourcemap: "linked"` (size 95128930 with `external`, 107578978 with `linked`).
+
+Rustrak, `raiseTestError` sent from the page:
+
+| Item | Old binary (JIT) | New binary (ahead of time) |
+|---|---|---|
+| Error event, stack names source chunks | yes | yes |
+| `http.server` transaction of the POST | yes | yes |
+| Page load sharing the error's trace id | yes | yes |
+| `unexpected server error` log line, same trace id | yes | yes |
 
 ## Web type check on TypeScript 7.1
 

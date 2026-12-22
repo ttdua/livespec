@@ -15,6 +15,12 @@ test("vite config enables runes, async and remote functions", async () => {
   expect(text).toContain("remoteFunctions: true");
 });
 
+test("the web binary is compiled ahead of time and ignores .env", async () => {
+  const text = await Bun.file(`${ROOT}/apps/web/vite.config.ts`).text();
+  expect(text).toContain("compile: { aot: true, autoloadDotenv: false }");
+  expect(text).not.toContain("bytecode");
+});
+
 test("#lib resolves through package imports", async () => {
   const pkg = await readJson("apps/web/package.json", packageJson);
   expect(pkg.imports).toEqual({

@@ -132,11 +132,14 @@ async function doctor(...args: string[]): Promise<string> {
   return out + err;
 }
 
+/** The heading `--doctor` prints above the configured rules it cannot run. */
+const RULES_NOT_RUN = /rules? do(es)? not run/;
+
 test("every configured rule runs", async () => {
   const out = await doctor();
 
   expect(out).toContain("rules run natively");
-  expect(out).not.toMatch(/rules? do(es)? not run/);
+  expect(out).not.toMatch(RULES_NOT_RUN);
 });
 
 test("the doctor check notices an unknown rule", async () => {
@@ -145,7 +148,10 @@ test("the doctor check notices an unknown rule", async () => {
     JSON.stringify({ rules: { "eslint/no-such-rule": "error" } }),
   );
 
-  expect(await doctor("-c", config)).toContain("is not supported: no-such-rule");
+  const out = await doctor("-c", config);
+
+  expect(out).toMatch(RULES_NOT_RUN);
+  expect(out).toContain("is not supported: no-such-rule");
 });
 
 test("a lint error in a component script is reported", async () => {

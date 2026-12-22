@@ -24,6 +24,7 @@ test("bun fmt honours the ignore scope", async () => {
   try {
     await Bun.write(join(dir, ".oxfmtrc.json"), Bun.file(join(ROOT, ".oxfmtrc.json")));
     await Bun.write(join(dir, "scripts/a.ts"), "const  a={b:1}\n");
+    await Bun.write(join(dir, "notes.md"), "#   T\n*  x\n");
     for (const path of ["docs/a.md", "openspec/a.md", "LICENSE.md"]) {
       await Bun.write(join(dir, path), "#   T\n*  x\n");
     }
@@ -41,6 +42,7 @@ test("bun fmt honours the ignore scope", async () => {
 
     expect(code).not.toBe(0);
     expect(out + err).toContain("scripts/a.ts");
+    expect(out + err).toContain("notes.md");
     for (const ignored of ["docs/a.md", "openspec/a.md", "LICENSE.md", "A.svelte"]) {
       expect(out + err).not.toContain(ignored);
     }

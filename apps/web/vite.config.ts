@@ -35,7 +35,10 @@ export default defineConfig({
       adapter: adapter({
         entry: "src/main.ts",
         envPrefix: "LIVESPEC_",
-        buildOptions: { compile: true, bytecode: true },
+        // livespec runs inside other repositories: their `.env` must not configure it.
+        // With the adapter's default `external` source map, an ahead-of-time binary reports
+        // every stack frame as `./compiled.js <anonymous>`; `linked` keeps the source positions.
+        buildOptions: { compile: { aot: true, autoloadDotenv: false }, sourcemap: "linked" },
       }),
       compilerOptions: { runes: true, experimental: { async: true } },
       experimental: { remoteFunctions: true },
