@@ -7,6 +7,8 @@
  * - `livespec/approved-exceptions`: production code may suppress a check
  *   (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`,
  *   `@ts-nocheck`) only where `lint/exceptions.json` records the owner's approval.
+ * - `livespec/no-test-code-in-src`: a production `src/` folder holds no test code: no test-like
+ *   file or folder name, and no `bun:test` import.
  */
 
 import { readFileSync } from "node:fs";
@@ -231,10 +233,67 @@ const approvedExceptions = {
   },
 };
 
+// ---- livespec/no-test-code-in-src --------------------------------------------------
+
+/** Test-like file names and folders; a production file whose path matches holds test code. */
+const TEST_NAME =
+  /\.(?:test|spec|fake)\.[cm]?[jt]sx?$|\/(?:test|tests|testing|fakes|test-support)\/|\/(?:testing|test-support|testkit|fake)\.[cm]?[jt]sx?$|-test-kit\.[cm]?[jt]sx?$/;
+const PRODUCTION_SRC = /^(packages|apps)\/([^/]+)\/src\/(.*)$/;
+/** Packages whose test folder is not `packages/<name>/tests/`. */
+const TEST_FOLDER_OVERRIDES: Readonly<Record<string, string>> = {
+  "packages/adapter-bun": "packages/adapter-bun/test/",
+};
+const BUN_TEST = "bun:test";
+
+/** Where a production file's test code belongs; undefined outside `<kind>/<name>/src/`. */
+function testFolderOf(file: string): string | undefined {
+  const match = PRODUCTION_SRC.exec(file);
+  if (match === null) return undefined;
+  const [, kind = "", name = ""] = match;
+  if (kind === "apps") return `tests/${name}/`;
+  return TEST_FOLDER_OVERRIDES[`packages/${name}`] ?? `packages/${name}/tests/`;
+}
+
+/** Test-like names are judged inside `src/` only, so a package called `test` is not flagged. */
+const isTestNamed = (file: string): boolean => {
+  const match = PRODUCTION_SRC.exec(file);
+  return match !== null && TEST_NAME.test(`/${match[3] ?? ""}`);
+};
+
+const noTestCodeInSrc = {
+  create(context: Context) {
+    const file = relative(context.cwd, context.filename);
+    const folder = testFolderOf(file);
+    if (folder === undefined) return {};
+    const refuseBunTest = (node: Node): void => {
+      if (child(node, "source")?.["value"] === BUN_TEST) {
+        context.report({
+          node,
+          message: `bun:test in production code; move the test to ${folder}.`,
+        });
+      }
+    };
+    return {
+      Program(node: Node) {
+        if (!isTestNamed(file)) return;
+        context.report({
+          node,
+          message: `Test code in a production folder; move it to ${folder}.`,
+        });
+      },
+      ImportDeclaration: refuseBunTest,
+      ExportAllDeclaration: refuseBunTest,
+      ExportNamedDeclaration: refuseBunTest,
+      ImportExpression: refuseBunTest,
+    };
+  },
+};
+
 export default {
   meta: { name: "livespec" },
   rules: {
     "await-async-expect": awaitAsyncExpect,
     "approved-exceptions": approvedExceptions,
+    "no-test-code-in-src": noTestCodeInSrc,
   },
 };
