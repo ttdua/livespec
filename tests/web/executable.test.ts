@@ -605,8 +605,21 @@ test("a reported error names its source file", async () => {
   }
 });
 
+/**
+ * The `.js` files `task build:web` compiles into the binary. An ahead-of-time binary keeps function
+ * names unevenly, so names can only be searched in this readable input.
+ */
+async function binaryInput(): Promise<string> {
+  const cwd = resolve(ROOT, "apps/web/.svelte-kit/output/server");
+  const files = await Array.fromAsync(new Bun.Glob("**/*.js").scan({ cwd, absolute: true }));
+  const texts = await Promise.all(files.map((file) => readFile(file, "utf8")));
+  return texts.join("\n");
+}
+
 test("the built server contains no development fixture code", async () => {
-  const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
+  const input = await binaryInput();
+  // Positive control: a production function name, so an empty or moved input cannot pass.
+  expect(input.includes("wireApp"), "wireApp").toBe(true);
   for (const needle of [
     "bumpFixture",
     "createFixtureSource",
@@ -619,6 +632,13 @@ test("the built server contains no development fixture code", async () => {
     "usageCalls",
     "setCostTarget",
   ]) {
+    expect(input.includes(needle), needle).toBe(false);
+  }
+
+  // String literals survive compilation; the binary also embeds the client assets.
+  const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
+  expect(bytes.includes("/_livespec/health"), "/_livespec/health").toBe(true);
+  for (const needle of ["dev-fixture", "r pressed"]) {
     expect(bytes.includes(needle), needle).toBe(false);
   }
 });
