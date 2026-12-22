@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { Tree } from "../../../../src/ports/git/parts/commit-graph.ts";
-import { mergeTrees } from "../../../../src/ports/git/parts/merge-trees.ts";
+import type { Tree } from "./commit-graph.ts";
+import { mergeTrees } from "./merge-trees.ts";
 
 type Files = Record<string, string>;
 const tree = (files: Files): Tree => new Map(Object.entries(files));

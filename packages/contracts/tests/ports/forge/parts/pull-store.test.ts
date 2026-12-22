@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { PullStore } from "../../../../src/ports/forge/parts/pull-store.ts";
+import { PullStore } from "./pull-store.ts";
 
 function store() {
   let n = 0;

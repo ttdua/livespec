@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import type { ModuleMigrations } from "../src/migrations";
 import type { OutboxTables } from "../src/outbox/schema";
-import { createTestStoreIn, type TestStore } from "../src/test-store";
+import { createTestStoreIn, type TestStore } from "./test-store";
 
 export type { TestStore };
 

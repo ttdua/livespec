@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CommitGraph, type Tree } from "../../../../src/ports/git/parts/commit-graph.ts";
+import { CommitGraph, type Tree } from "./commit-graph.ts";
 
 function counter() {
   let n = 0;

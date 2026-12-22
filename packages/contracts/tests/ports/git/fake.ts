@@ -1,14 +1,14 @@
 import { domainError, type DomainError } from "../../../src/kernel/errors.ts";
 import { err, ok, type Result } from "../../../src/kernel/result.ts";
-import { CommitGraph, type Commit, type Tree } from "../../../src/ports/git/parts/commit-graph.ts";
-import { mergeTrees } from "../../../src/ports/git/parts/merge-trees.ts";
-import { RemoteRegistry } from "../../../src/ports/git/parts/remotes.ts";
+import { CommitGraph, type Commit, type Tree } from "./parts/commit-graph.ts";
+import { mergeTrees } from "./parts/merge-trees.ts";
+import { RemoteRegistry } from "./parts/remotes.ts";
 import {
   compareCodePoints,
   isWorkingPath,
   isWorkingPrefix,
 } from "../../../src/ports/git/parts/working-paths.ts";
-import { isExcluded, WorkingTree } from "../../../src/ports/git/parts/working-tree.ts";
+import { isExcluded, WorkingTree } from "./parts/working-tree.ts";
 import type {
   CloneOptions,
   CommitInfo,

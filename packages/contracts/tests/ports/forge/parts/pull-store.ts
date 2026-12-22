@@ -1,5 +1,5 @@
-import { domainError, type DomainError } from "../../../kernel/errors.ts";
-import { err, ok, type Result } from "../../../kernel/result.ts";
+import { domainError, type DomainError } from "../../../../src/kernel/errors.ts";
+import { err, ok, type Result } from "../../../../src/kernel/result.ts";
 import type {
   CheckRun,
   CheckSummary,
@@ -9,7 +9,7 @@ import type {
   NewPullRequest,
   PullRequest,
   PullRequestPatch,
-} from "../port.ts";
+} from "../../../../src/ports/forge/port.ts";
 
 type PullRecord = {
   number: number;

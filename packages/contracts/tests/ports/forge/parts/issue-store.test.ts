@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { IssueStore } from "../../../../src/ports/forge/parts/issue-store.ts";
+import { IssueStore } from "./issue-store.ts";
 
 function store() {
   let n = 0;

@@ -1,9 +1,9 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { Kysely } from "kysely";
-import { openStore } from "./connection";
-import { migrateToLatest, type ModuleMigrations } from "./migrations";
-import { storeMigrations, type OutboxTables } from "./outbox/schema";
+import { openStore } from "../src/connection";
+import { migrateToLatest, type ModuleMigrations } from "../src/migrations";
+import { storeMigrations, type OutboxTables } from "../src/outbox/schema";
 
 /** A migrated store in a temporary directory; `dispose` closes it and deletes the directory. */
 export interface TestStore<DB> extends AsyncDisposable {

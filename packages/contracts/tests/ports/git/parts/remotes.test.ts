@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { RemoteRegistry } from "../../../../src/ports/git/parts/remotes.ts";
+import { RemoteRegistry } from "./remotes.ts";
 
 const AUTH = { username: "u", token: "t" };
 

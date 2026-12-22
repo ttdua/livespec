@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { Tree } from "../../../../src/ports/git/parts/commit-graph.ts";
-import { WorkingTree } from "../../../../src/ports/git/parts/working-tree.ts";
+import type { Tree } from "./commit-graph.ts";
+import { WorkingTree } from "./working-tree.ts";
 
 const tree = (files: Record<string, string>): Tree => new Map(Object.entries(files));
 const HEAD = tree({ "a.txt": "a", "b.txt": "b" });

@@ -1,15 +1,15 @@
 import { PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
-import { SKILL_MD as IMPLEMENTING } from "./core-skills/implementing.ts";
-import { SKILL_MD as REVIEWING } from "./core-skills/reviewing.ts";
-import { SKILL_MD as ROUTING } from "./core-skills/routing.ts";
-import { SKILL_MD as SCOUTING } from "./core-skills/scouting.ts";
-import { SKILL_MD as SHAPING } from "./core-skills/shaping.ts";
-import { SKILL_MD as VERIFYING } from "./core-skills/verifying.ts";
-import { SKILL_MD as WORKING } from "./core-skills/working.ts";
-import { LABELS } from "./labels.ts";
-import { PHASE_ASKS, PHASE_OUTPUTS, SHARED_RULES } from "./phase/phase-texts.ts";
-import { COMMIT_RULE, PACK_RULE, PROTOCOL } from "./role/protocol.ts";
-import { PERSONA_SECTIONS, REVIEWER_PERSONAS, ROLE_SECTIONS } from "./role/roles.ts";
+import { SKILL_MD as IMPLEMENTING } from "../src/core-skills/implementing.ts";
+import { SKILL_MD as REVIEWING } from "../src/core-skills/reviewing.ts";
+import { SKILL_MD as ROUTING } from "../src/core-skills/routing.ts";
+import { SKILL_MD as SCOUTING } from "../src/core-skills/scouting.ts";
+import { SKILL_MD as SHAPING } from "../src/core-skills/shaping.ts";
+import { SKILL_MD as VERIFYING } from "../src/core-skills/verifying.ts";
+import { SKILL_MD as WORKING } from "../src/core-skills/working.ts";
+import { LABELS } from "../src/labels.ts";
+import { PHASE_ASKS, PHASE_OUTPUTS, SHARED_RULES } from "../src/phase/phase-texts.ts";
+import { COMMIT_RULE, PACK_RULE, PROTOCOL } from "../src/role/protocol.ts";
+import { PERSONA_SECTIONS, REVIEWER_PERSONAS, ROLE_SECTIONS } from "../src/role/roles.ts";
 
 /**
  * Every shipped text, in a fixed order, as `[name, text]`. The fingerprint test hashes this list,

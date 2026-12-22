@@ -1,4 +1,4 @@
-import type { Trailer } from "../port.ts";
+import type { Trailer } from "../../../../src/ports/git/port.ts";
 
 export type Tree = ReadonlyMap<string, string>;
 

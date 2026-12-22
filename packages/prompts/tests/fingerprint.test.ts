@@ -12,7 +12,7 @@ import {
   type TaskPacketRequest,
 } from "../src/index.ts";
 import { LABELS } from "../src/labels.ts";
-import { SHIPPED_TEXTS } from "../src/texts.ts";
+import { SHIPPED_TEXTS } from "./texts.ts";
 import { PROMPT_SET_VERSION } from "../src/version.ts";
 
 /** Fingerprint of the shipped texts and fixed renders per prompt set version (design D3). */

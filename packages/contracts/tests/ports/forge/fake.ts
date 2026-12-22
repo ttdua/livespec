@@ -21,8 +21,8 @@ import {
   type PullRequest,
   type PullRequestPatch,
 } from "../../../src/ports/forge/port.ts";
-import { IssueStore } from "../../../src/ports/forge/parts/issue-store.ts";
-import { PullStore } from "../../../src/ports/forge/parts/pull-store.ts";
+import { IssueStore } from "./parts/issue-store.ts";
+import { PullStore } from "./parts/pull-store.ts";
 
 type R<T> = Result<T, DomainError<ForgeErrorCode>>;
 

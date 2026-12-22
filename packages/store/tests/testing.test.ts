@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { sql, type Generated, type Kysely } from "kysely";
 import type { ModuleMigrations } from "../src/migrations";
 import type { OutboxTables } from "../src/outbox/schema";
-import { createTestStoreIn } from "../src/test-store";
+import { createTestStoreIn } from "./test-store";
 import { createTestStore } from "./testing";
 
 interface ItemTables {

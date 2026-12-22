@@ -1,6 +1,12 @@
-import { domainError, type DomainError } from "../../../kernel/errors.ts";
-import { err, ok, type Result } from "../../../kernel/result.ts";
-import type { ForgeComment, ForgeErrorCode, ForgeIssue, ForgeLabel, NewIssue } from "../port.ts";
+import { domainError, type DomainError } from "../../../../src/kernel/errors.ts";
+import { err, ok, type Result } from "../../../../src/kernel/result.ts";
+import type {
+  ForgeComment,
+  ForgeErrorCode,
+  ForgeIssue,
+  ForgeLabel,
+  NewIssue,
+} from "../../../../src/ports/forge/port.ts";
 
 type IssueRecord = {
   number: number;

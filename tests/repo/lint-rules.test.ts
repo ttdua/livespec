@@ -296,6 +296,8 @@ const lintConfig = v.looseObject({
 test("no lint pattern can turn a file in src into test code", async () => {
   const config = await readJson(".oxlintrc.json", lintConfig);
   const testFiles = config.settings.livespec.testFiles;
+  // A second override could relax the rules in src/ without showing up below.
+  expect(config.overrides).toHaveLength(1);
   const overrideFiles = config.overrides[0]?.files ?? [];
   expect(testFiles).toEqual(TEST_FILE_PATTERNS);
   expect(overrideFiles).toEqual(TEST_FILE_PATTERNS);
