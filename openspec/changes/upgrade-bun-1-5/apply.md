@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `b58574b5..ef1452e7`
-- **Count**: `16` (before this receipt). The branch also holds `84913647` (archive of `optimize-ci-cd`) and `b58574b5` (planning artifacts).
+- **Range**: `b58574b5..eb3128bc`
+- **Count**: `18` (before this receipt). The branch also holds `84913647` (archive of `optimize-ci-cd`) and `b58574b5` (planning artifacts).
 
 ---
 
@@ -50,11 +50,13 @@
 | Task 6 | sequential | `7c64af38..d913c158` | PASS | none |
 | Whole branch | sequential | `b58574b5..d75fb08f` | CHANGES_REQUESTED | none |
 | Final fix wave | sequential | `d75fb08f..ef1452e7` | PASS | none |
+| Owner request: `sourcemap: "none"` | sequential | `c8daf06e..eb3128bc` | not reviewed separately; covered by the code review gate | none |
 
 ---
 
 ## Evidence
 
+- `task check` on `eb3128bc` with `.task` removed: exit 0, same counts as below.
 - `task check` on `ef1452e7` with `.task` removed: exit 0; 8063 pass, 4 skip, 0 fail (8067 tests in 851 files; 8046 before the change).
 - `task test:unit` three times in a row: green on Bun 1.5.0 (Task 2) and on the ahead-of-time binary (Task 6).
 - Playwright 172 passed, journeys replay 175 passed, on `876ea882`. Later commits touch the binary only through `autoloadBunfig: false`, which is already the ahead-of-time default.
