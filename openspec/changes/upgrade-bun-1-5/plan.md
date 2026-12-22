@@ -226,7 +226,7 @@ declare module "*.svelte" {
 **Blocked by:** Task 5
 
 **Files:**
-- Modify: `apps/web/vite.config.ts`, `tests/repo/web.test.ts`, `tests/web/executable.test.ts`, `AGENTS.md`, `openspec/specs/adapter-bun-fork/spec.md` (Purpose line only), `openspec/changes/upgrade-bun-1-5/measurements.md`
+- Modify: `apps/web/vite.config.ts`, `tests/repo/{web,lint-rules,format-scope}.test.ts`, `tests/web/executable.test.ts`, `AGENTS.md`, `openspec/specs/adapter-bun-fork/spec.md` (Purpose line only), `openspec/changes/upgrade-bun-1-5/measurements.md`
 
 **Interfaces:**
 - Consumes: the in-process adapter build of Task 3, `scripts/measure-binary.ts` of Task 1.
@@ -238,7 +238,8 @@ declare module "*.svelte" {
 - [ ] **Step 5:** Rustrak check, for the old and the new binary: start each with a temp `LIVESPEC_DATA_DIR` and the project's DSN in `LIVESPEC_TELEMETRY_DSN`, open the page in a browser, then run in that page's console `fetch("/_app/remote/<hash>/raiseTestError", { method: "POST", headers: { "content-type": "application/json" }, body: '{"payload":""}' })`, where `<hash>` is `kitHash("src/routes/telemetry.remote.ts")` from `apps/web/remote-files-plugin.ts`. The browser SDK adds the page's trace. Expected for both: the error, the `http.server` transaction, the page load with the same trace id as the error, and the `unexpected server error` log line. Never commit the DSN.
 - [ ] **Step 6:** Fill the `After` column of `measurements.md` with the same commands and load note as in Task 1, for both binaries on the same machine state.
 - [ ] **Step 7:** If Step 4 or 5 fails only with the new binary, set `{ compile: { autoloadDotenv: false }, bytecode: true }`, drop "compiled ahead of time" and the scenario *Web build compiles ahead of time* from the delta, adjust the test and record the reason.
-- [ ] **Step 8:** Update `AGENTS.md`: the binary reads no `.env`; replace the 403 note in the telemetry section with the binary steps of Step 5.
+- [ ] **Step 8:** Update `AGENTS.md`: the binary reads no `.env`; replace the 403 note in the telemetry section with the binary steps of Step 5, and drop its sentence about Bun older than 1.4.6.
+- [ ] **Step 8a (review follow-ups of Task 5):** in `lint-rules.test.ts`, the unknown-rule test also matches the heading pattern that the main doctor test refuses, through one shared constant; in `format-scope.test.ts`, an unformatted `notes.md` outside the ignored folders is reported.
 - [ ] **Step 9:** Change 1.0.3 to 1.0.4 in the Purpose line of `openspec/specs/adapter-bun-fork/spec.md`; run `openspec validate --specs`; expected: no failure.
 - [ ] **Step 10:** Run `task check` once and `task test:unit` three times in a row; expected: exit 0 each. Commit `perf(web): compile the livespec binary ahead of time`.
 

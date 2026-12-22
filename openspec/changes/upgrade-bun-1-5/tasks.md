@@ -41,11 +41,11 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Move `tests/repo/lint-rules.test.ts` to `bun lint`; add the failing check that every configured rule runs, one that the oxc packages are not dependencies, one that a lint error in a `.svelte` script is reported, and one that `bun fmt` honours the ignore scope
-- [ ] 5.2 Switch `lint:ts`, `lint:format` and `fmt:ts` in `Taskfile.yml`; remove `oxlint`, `oxlint-tsgolint` and `oxfmt`; make `deps:node` test for another installed tool; reformat the files that differ
-- [ ] 5.3 Compare findings of `bun lint` and the removed oxlint 1.96 on a file of deliberate violations and record the result in `measurements.md`
-- [ ] 5.4 Update `AGENTS.md`, the comments in `scripts/lint/livespec-plugin.ts` and `packages/adapter-bun/README.md`
-- [ ] 5.5 Verify: a commit with a lint error is refused and an unformatted file is fixed by the hook; `task check` is green
+- [x] 5.1 Move `tests/repo/lint-rules.test.ts` to `bun lint`; add the failing check that every configured rule runs, one that the oxc packages are not dependencies, one that a lint error in a `.svelte` script is reported, and one that `bun fmt` honours the ignore scope
+- [x] 5.2 Switch `lint:ts`, `lint:format` and `fmt:ts` in `Taskfile.yml`; remove `oxlint`, `oxlint-tsgolint` and `oxfmt`; make `deps:node` test for another installed tool; reformat the files that differ
+- [x] 5.3 Compare findings of `bun lint` and the removed oxlint 1.96 on a file of deliberate violations and record the result in `measurements.md`
+- [x] 5.4 Update `AGENTS.md`, the comments in `scripts/lint/livespec-plugin.ts` and `packages/adapter-bun/README.md`
+- [x] 5.5 Verify: a commit with a lint error is refused and an unformatted file is fixed by the hook; `task check` is green
 
 ## 6. Ahead-of-time binary
 

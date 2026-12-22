@@ -27,7 +27,7 @@ The first three rows ran one after another in that order; the load varies enough
 
 Missing component: with `src/svelte-shim.d.ts` removed from the `exclude` of `tsconfig.check.json`, `tests/repo/web-typecheck.test.ts` failed because `NoSuch.svelte` was no longer reported; the other findings stayed.
 
-Clean install (all `node_modules`, `apps/web/.svelte-kit` and `.task` removed, then `bun install --frozen-lockfile`): `task lint:ts`, `task --force lint:types` and `task lint:ts` each exited 0. The installed `svelte/types/index.d.ts` declared `*.svelte` before the type check and no longer after it.
+Clean install (all `node_modules`, `apps/web/.svelte-kit` and `.task` removed, then `bun install --frozen-lockfile`): `task lint:ts`, `task --force lint:types` and `task lint:ts` each exited 0. The installed `svelte/types/index.d.ts` declared `*.svelte` before the type check and no longer after it. Repeated at `d4a6f6fc` with `bun lint`: the same three commands and `task lint:format` each exited 0.
 
 ## bun lint against oxlint 1.96
 
