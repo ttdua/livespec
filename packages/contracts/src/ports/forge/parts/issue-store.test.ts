@@ -28,7 +28,7 @@ describe("IssueStore", () => {
       s.addComment(9, comment),
       s.close(9),
     ].map((r) => (r.ok ? "ok" : r.error.code));
-    expect(codes).toEqual(Array.from({ length: 5 }, () => "not-found"));
+    expect(codes).toEqual(Array.from({ length: 5 }, () => "not-found" as const));
   });
 
   test("listOpen skips closed issues", () => {

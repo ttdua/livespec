@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines the vendored thin fork of `@sveltejs/adapter-bun` 1.0.3 that serves the livespec web application. The fork lets the application own server start-up through an entry module, tolerates the application's own prefixed environment variables, and builds one executable with embedded assets. It keeps its divergence from upstream documented and reproducible.
+Defines the vendored thin fork of `@sveltejs/adapter-bun` 1.0.4 that serves the livespec web application. The fork lets the application own server start-up through an entry module, tolerates the application's own prefixed environment variables, and builds one executable with embedded assets. It keeps its divergence from upstream documented and reproducible.
 
 ## Requirements
 
@@ -18,7 +18,7 @@ The repository SHALL contain the workspace package `packages/adapter-bun`, named
 - **THEN** it contains the upstream MIT `LICENSE` file, and its README names that file as the license of the vendored code
 
 #### Scenario: Vendored files pass the gate
-- **WHEN** `bun run lint` and `bun run format:check` run
+- **WHEN** `task lint:ts` and `task lint:format` run
 - **THEN** neither reports a file under `packages/adapter-bun`
 
 ### Requirement: Application-owned entry
@@ -98,7 +98,7 @@ The package README SHALL list every change from upstream `@sveltejs/adapter-bun`
 - **THEN** the diff touches only the files the README lists, excluding the fork's tests, README and lint and format configuration
 
 ### Requirement: Web application served through the fork
-`bun run build` SHALL build the web application through the fork, with `envPrefix` `LIVESPEC_`, `buildOptions.compile` and `entry` set to the application's entry module, into one executable. The entry's detailed behaviour (arguments, single instance, request checks, browser launch, shutdown hooks) is specified by the `app-daemon` capability; the scenarios below only show that the built executable runs that entry. The placeholder's `LIVESPEC_PORT` variable is replaced by the `--port` argument.
+`task build:web` SHALL build the web application through the fork, with `envPrefix` `LIVESPEC_`, `buildOptions.compile` and `entry` set to the application's entry module, into one executable. The entry's detailed behaviour (arguments, single instance, request checks, browser launch, shutdown hooks) is specified by the `app-daemon` capability; the scenarios below only show that the built executable runs that entry. The placeholder's `LIVESPEC_PORT` variable is replaced by the `--port` argument.
 
 #### Scenario: App entry chooses the port
 - **WHEN** the built executable starts with `--no-open --port <n>` and port `n` free

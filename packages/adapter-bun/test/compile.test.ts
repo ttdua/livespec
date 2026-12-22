@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +21,7 @@ function fakeBuilder(root: string) {
 	);
 	const quiet = (_message: string) => {};
 	return {
+		root,
 		config: { appDir: '_app', paths: { base: '', origin: undefined } },
 		log: { minor: quiet, warn: quiet, error: quiet, info: quiet },
 		prerendered: { pages: new Map(), redirects: new Map() },
@@ -35,20 +36,32 @@ function fakeBuilder(root: string) {
 	};
 }
 
-test('compile bundles in a fresh process, away from this process resolver cache', async () => {
+test('finds the handoff file while another build is running', async () => {
 	const root = mkdtempSync(join(tmpdir(), 'adapter-bun-compile-'));
 	temps.push(root);
 	const builder = fakeBuilder(root);
+	const server = builder.getServerDirectory();
 	const out = join(root, 'build');
-	// Bun 1.4.5 can reuse a directory listing cached before the handoff file was written (#225)
-	const build = spyOn(Bun, 'build');
-	try {
-		await adapter({ out, buildOptions: { compile: true } }).adapt(builder as never);
-		expect(build).not.toHaveBeenCalled();
-	} finally {
-		build.mockRestore();
+	writeFileSync(join(root, 'output/seed.js'), '');
+	writeFileSync(join(server, 'warm.js'), "import '../seed.js';\n");
+	mkdirSync(join(root, 'busy'));
+	const modules = Array.from({ length: 300 }, (_, index) => `m${index}`);
+	for (const name of modules) {
+		writeFileSync(join(root, 'busy', `${name}.js`), `export const ${name} = 0;\n`);
 	}
+	writeFileSync(
+		join(root, 'busy/index.js'),
+		modules.map((name) => `export * from './${name}.js';\n`).join('')
+	);
+
+	// `warm` has read the directory of the handoff file; `busy` keeps the bundler occupied (#225).
+	// Bun 1.4.5 then reuses that listing for the in-process build and cannot resolve the file
+	const warm = Bun.build({ entrypoints: [join(server, 'warm.js')] });
+	const busy = Bun.build({ entrypoints: [join(root, 'busy/index.js')] });
+	await warm;
+	await adapter({ out, buildOptions: { compile: true } }).adapt(builder as never);
 	expect(existsSync(join(out, 'server'))).toBe(true);
+	await busy;
 }, 60_000);
 
 test('compile failures surface the bundler messages', async () => {

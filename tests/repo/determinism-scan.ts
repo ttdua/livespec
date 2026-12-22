@@ -20,6 +20,9 @@
  *   a const or a spread is not seen. A test case is the text from one `test(`/`it(` call to the
  *   next, so a helper defined between tests belongs to the test before it, and a `ManualTimers`
  *   created in a hook or at describe level is not seen (a false positive: inline it or list it).
+ * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
+ *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
+ *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -320,6 +323,26 @@ export function ownWebBuilds(_file: string, source: string): number[] {
   for (const call of code.matchAll(/\b(?:Bun\.)?spawn(?:Sync)?\s*\(\s*\[/g)) {
     const argv = source.slice(call.index, source.indexOf("]", call.index) + 1);
     if (WEB_BUILD_ARGV.some((pattern) => pattern.test(argv))) {
+      lines.push(lineAt(source, call.index));
+    }
+  }
+  return lines;
+}
+
+const WEB_BUILDING_TASK = /"(?:test|test:unit|check|build|build:web|e2e|e2e:playwright)"/;
+
+/**
+ * R7: a spawn of a task that depends on `build:web`. With a stale checksum the nested task
+ * rebuilds the web app while parallel workers read the output, so the file must first call
+ * `requirePreparedWebBuild`.
+ */
+export function nestedWebBuilds(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  if (/\brequirePreparedWebBuild\s*\(/.test(code)) return [];
+  const lines: number[] = [];
+  for (const call of code.matchAll(/\b(?:Bun\.)?spawn(?:Sync)?\s*\(\s*\[/g)) {
+    const argv = source.slice(call.index, source.indexOf("]", call.index) + 1);
+    if (/\[\s*"task"/.test(argv) && WEB_BUILDING_TASK.test(argv)) {
       lines.push(lineAt(source, call.index));
     }
   }

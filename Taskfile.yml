@@ -26,8 +26,27 @@ tasks:
   deps:node:
     internal: true
     preconditions:
-      - sh: test -x node_modules/.bin/oxlint
+      - sh: test -x node_modules/.bin/playwright
         msg: "run `bun install` first"
+
+  # `apps/web/tsconfig.json` extends a file only SvelteKit generates, so lint and the web type check
+  # share one sync instead of each running their own.
+  web:sync:
+    internal: true
+    run: once
+    deps: [deps:node]
+    dir: apps/web
+    sources:
+      - src/**
+      - static/**
+      - "*.ts"
+      - package.json
+      - ../../bun.lock
+    status:
+      - test -f 'node_modules/$app/tsconfig.json'
+      - test -f .svelte-kit/types/route_meta_data.json
+    cmds:
+      - bunx --no-install svelte-kit sync
 
   # --- fmt ---
   fmt:
@@ -36,10 +55,10 @@ tasks:
     deps: [fmt:ts, fmt:rust, fmt:go]
 
   fmt:ts:
-    desc: Format TypeScript with oxfmt
+    desc: Format TypeScript with bun fmt
     deps: [deps:node]
     cmds:
-      - bunx --no-install oxfmt
+      - bun fmt --no-script
 
   fmt:rust:
     desc: Format Rust with cargo fmt
@@ -79,6 +98,7 @@ tasks:
       - tests/**
       - e2e/**
       - e2e.config.ts
+      - playwright.config.ts
       - Taskfile.yml
       - package.json
       - apps/web/package.json
@@ -117,7 +137,7 @@ tasks:
 
   lint:types:web:
     desc: Type check the web app with svelte-check
-    deps: [deps:node]
+    deps: [deps:node, web:sync]
     sources:
       - tsconfig.json
       - apps/web/tsconfig.json
@@ -139,17 +159,17 @@ tasks:
       - bun run --cwd apps/web typecheck
 
   lint:ts:
-    desc: Lint TypeScript with oxlint (warnings fail) and check lint exceptions
-    deps: [deps:node]
+    desc: Lint TypeScript with bun lint (warnings fail) and check lint exceptions
+    deps: [deps:node, web:sync]
     cmds:
-      - bunx --no-install oxlint --type-aware --deny-warnings
+      - bun lint --no-script --type-aware --deny-warnings
       - bun scripts/lint/check-exceptions.ts
 
   lint:format:
     desc: Check TypeScript formatting
     deps: [deps:node]
     cmds:
-      - bunx --no-install oxfmt --check
+      - bun fmt --no-script --check
 
   lint:rust:
     desc: Check Rust formatting and run clippy

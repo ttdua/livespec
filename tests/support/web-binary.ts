@@ -9,6 +9,19 @@ import { ROOT } from "../repo/helpers";
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:\d+\/)/;
 
 /**
+ * Fails when `build:web` is stale in `root`, without running it. Call it before a test spawns a
+ * task that depends on `build:web`: that task would rebuild while other workers read the output.
+ */
+export function requirePreparedWebBuild(root: string = ROOT): void {
+  const status = Bun.spawnSync(["task", "--status", "build:web"], { cwd: root });
+  if (status.exitCode !== 0) {
+    throw new Error(
+      `the web build in ${root} is not current: run \`task build:web\` first\n${status.stderr.toString()}`,
+    );
+  }
+}
+
+/**
  * Copies the compiled `server` that `task build:web` prepared into a new temp directory and
  * returns it. Tests never build: parallel workers would collide on Vite's one-build lock.
  */

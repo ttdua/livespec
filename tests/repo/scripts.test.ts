@@ -9,6 +9,7 @@ type Task = {
   failfast?: boolean;
   internal?: boolean;
   run?: string;
+  status?: string[];
   cmds?: Command[];
   deps?: unknown[];
   platforms?: string[];
@@ -175,6 +176,15 @@ test("warnings fail lint and web typecheck", async () => {
   expect(web.scripts?.typecheck).toContain("--fail-on-warnings");
 });
 
+test("lint and format run on Bun's own tools", () => {
+  expect(cmdText(taskOf("lint:ts")).split("\n")).toEqual([
+    "bun lint --no-script --type-aware --deny-warnings",
+    "bun scripts/lint/check-exceptions.ts",
+  ]);
+  expect(cmdText(taskOf("lint:format"))).toBe("bun fmt --no-script --check");
+  expect(cmdText(taskOf("fmt:ts"))).toBe("bun fmt --no-script");
+});
+
 test("lint:types fans out to four project leaves and stops at the first failure", () => {
   const types = taskOf("lint:types");
   expect(types.failfast).toBe(true);
@@ -199,6 +209,42 @@ test("type check leaves use bun check, the web leaf uses svelte-check", () => {
   expect(cmdText(taskOf("lint:types:web")).trim()).toBe("bun run --cwd apps/web typecheck");
 });
 
+test("the web typecheck runs svelte-check on TypeScript 7.1", async () => {
+  const web = await readJson("apps/web/package.json", packageJson);
+  expect(web.scripts?.typecheck).toBe(
+    "svelte-check --tsconfig ./tsconfig.check.json --fail-on-warnings --tsgo",
+  );
+});
+
+test("tasks that read SvelteKit's generated types sync them first", () => {
+  for (const name of ["lint:ts", "lint:types:web"]) {
+    expect({ name, synced: depNames(taskOf(name)).includes("web:sync") }).toEqual({
+      name,
+      synced: true,
+    });
+  }
+});
+
+test("web:sync runs once and notices changed sources and deleted output", () => {
+  const sync = taskOf("web:sync");
+  expect(sync.run).toBe("once");
+  expect(sync.status).toEqual([
+    "test -f 'node_modules/$app/tsconfig.json'",
+    "test -f .svelte-kit/types/route_meta_data.json",
+  ]);
+  expect(sync.sources).toEqual(["src/**", "static/**", "*.ts", "package.json", "../../bun.lock"]);
+});
+
+test("type checks are never incremental", async () => {
+  const web = await readJson("apps/web/package.json", packageJson);
+  const commands = Object.entries(tasks)
+    .filter(([name]) => name.startsWith("lint:types:"))
+    .map(([, task]) => cmdText(task));
+  for (const command of [...commands, web.scripts?.typecheck ?? ""]) {
+    expect(command).not.toMatch(/(^|\s)(-i|--incremental)(\s|$)/);
+  }
+});
+
 test("skippable leaves declare complete sources", () => {
   const expected: Record<string, string[]> = {
     "lint:types:root": [
@@ -207,6 +253,7 @@ test("skippable leaves declare complete sources", () => {
       "tests/**",
       "e2e/**",
       "e2e.config.ts",
+      "playwright.config.ts",
       "apps/web/package.json",
       "apps/web/*.ts",
       "packages/adapter-bun/*.d.ts",
@@ -218,7 +265,12 @@ test("skippable leaves declare complete sources", () => {
       "crates/pi-acp/tsconfig.json",
       "crates/pi-acp/extension/**",
     ],
-    "lint:types:web": ["apps/web/src/**", "apps/web/tsconfig.json", "packages/**/*.ts"],
+    "lint:types:web": [
+      "apps/web/src/**",
+      "apps/web/tsconfig.json",
+      "apps/web/*.json",
+      "packages/**/*.ts",
+    ],
     "build:web": [
       "apps/web/src/**",
       "apps/web/*.ts",

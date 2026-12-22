@@ -7,10 +7,10 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install once: `bun install` (use `bun install --frozen-lockfile` in CI), then `brew install go-task lefthook` and `task setup` (installs the git hooks).
 
 - `task check`: the full gate, stops at the first failing step:
-  1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `oxlint --deny-warnings`; `task lint:format`: `oxfmt --check`; `task lint:rust`; `task lint:go`)
+  1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `bun lint --type-aware --deny-warnings`; `task lint:format`: `bun fmt --check`; `task lint:rust`; `task lint:go`)
   2. `task test` (runs `task test:unit`: `bun test --parallel` on half the cores, `LIVESPEC_TEST_WORKERS=<n>` overrides; `task test:rust`; `task test:go`)
   3. `task build:web`: web app build
-- `task fmt`: write formatting (`oxfmt`, `cargo fmt`, `gofmt`)
+- `task fmt`: write formatting (`bun fmt`, `cargo fmt`, `gofmt`)
 - `task dev:web`: start the web app dev server
 - `task e2e:journeys:record -- --workers 1`: run the user journeys (e2e Army) and record missing cache entries; record with `--workers 1` because journeys share the dev fixture store. Journeys start their own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so parallel worktrees need no setup; export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
 - `task e2e:journeys:replay`: replay the committed cache strictly (`CI=1`); needs no model
@@ -28,7 +28,7 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - `.e2e/cache/`: recorded journey cache, committed; the rest of `.e2e/` is ignored output
 - `tests/e2e`: Playwright technical checks, not journeys
 - `scripts/design`: design helper scripts, type-checked by their own tsconfig
-- `scripts/lint`: oxlint JS plugin with `bun:test` rules oxlint lacks
+- `scripts/lint`: lint JS plugin with `bun:test` rules `bun lint` lacks
 
 ## Adding a package
 
@@ -47,6 +47,7 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
+- `bun lint` and `bun fmt` read `.oxlintrc.json` and `.oxfmtrc.json`; always pass `--no-script`. Editors show no inline lint findings yet, so run `task lint:ts`.
 - Lint is strict for production code and relaxed for test code (the `testFiles` globs in `.oxlintrc.json`). In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
@@ -62,10 +63,8 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 Telemetry is off unless `LIVESPEC_TELEMETRY_DSN` is set. To check the whole path against the local Rustrak (`http://127.0.0.1:18080`, container `vr-rustrak`):
 
 1. In Rustrak, create a project and copy its DSN. Never commit it.
-2. Start the dev server (not the compiled binary; remote commands from it get 403, see #77): `LIVESPEC_DATA_DIR=<existing dir> LIVESPEC_TELEMETRY_DSN=<dsn> task dev:web`.
-3. Open the page so the browser SDK sends a pageload transaction, then call `raiseTestError` from the page (dev console: `await (await import('/src/routes/telemetry.remote.ts')).raiseTestError()`).
-4. In Rustrak, expect: the error event, an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and the `unexpected server error` log line (written by `raiseTestError`'s failure) with the same trace id.
-
-The dev server needs an existing data dir (it does not create one). On Bun < 1.4.6 it logs `No diagnostics-channel injection detected`; harmless here, and traces still work.
+2. Build and start the binary (it loads no `.env` file): `task build:web`, then `LIVESPEC_DATA_DIR=<temp dir> LIVESPEC_TELEMETRY_DSN=<dsn> apps/web/build/server --port <free port>` (the default 4317 may be in use).
+3. Open the page so the browser SDK sends a pageload transaction, then run in the page's console `fetch("/_app/remote/<hash>/raiseTestError", { method: "POST", headers: { "content-type": "application/json" }, body: '{"payload":""}' })`, where `<hash>` is `kitHash("src/routes/telemetry.remote.ts")` from `apps/web/remote-files-plugin.ts`. The SDK adds the page's trace to the request.
+4. In Rustrak, expect: the error event whose stack names the server chunk `telemetry.remote.js` (named after the source module `telemetry.remote.ts`, not `compiled.js`), an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and the `unexpected server error` log line with the same trace id.
 
 The shared DSN reaches pi-acp once the session pool spawns it with `piAcpEnv(...)` and puts `propagator.inject()` into `session/prompt` `_meta`; until then pi-acp telemetry is verified by `cargo test -p pi-acp` (fake ingest).

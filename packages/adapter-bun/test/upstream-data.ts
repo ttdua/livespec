@@ -1,5 +1,5 @@
 export const UPSTREAM_INTEGRITY =
-	'sha512-jnrqedr/fC/iO1O0fxZ1s5akbHO1Vv88kiFqam0sZwu+LQjAVSF+q509SpLADyr4SEegi7D2/bEvfJeinlLFSg==';
+	'sha512-554WS75O9U3a/w+OimCZeuMT+tDGkJzQJTi7Fuo8SYZHqpUCE4I7d602ujE0xf4uRVEoxsR06xiI54D1CV07Hg==';
 
 export const UNCHANGED_SHA256: Record<string, string> = {
 	LICENSE: 'ac6ecdc526c9e6aec1db76f0e8dfe344d792380e974686476e7c512152ae2636',
@@ -10,7 +10,7 @@ export const UNCHANGED_SHA256: Record<string, string> = {
 
 export const UPSTREAM_ORIGINAL: Record<string, string> = {
 	...UNCHANGED_SHA256,
-	'index.js': 'f2f9d0613feccb38ea16a323bb42e81eaaf498f74950d06914e99958b6851383',
+	'index.js': '0c058540874dc9bd20def3af26d8efba86596e4a3eba91448dc5de5d31fcc009',
 	'index.d.ts': '88a8825c6c7fbbe8a9e6c3aad637691d155ccdf1e29ab735c4241a4b7c40f39a',
 	'src/env.js': 'c34acc3e01ceaefb891007c3eca0a27895b36be2bb4ea1721b3619a47d0f594c',
 	'src/handler.js': 'f0a9c1b7e1421f8eddba309d5e869ae857ab1f2bed801a04b8237dd589027109'

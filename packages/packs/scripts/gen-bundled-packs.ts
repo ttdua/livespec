@@ -18,7 +18,7 @@ async function listFiles(dir: string): Promise<string[]> {
   return nested.flat();
 }
 
-/** The source of `bundled-files.ts`, formatted the way `oxfmt` leaves it. */
+/** The source of `bundled-files.ts`, formatted the way `bun fmt` leaves it. */
 export async function renderBundledFiles(): Promise<string> {
   const paths = (await listFiles(PACK_DIR)).map((p) => relative(PACK_DIR, p)).toSorted();
   const entries: string[] = [];

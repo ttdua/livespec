@@ -25,7 +25,10 @@ afterEach(async () => {
   await h.dispose();
 });
 
-const changeEvent = (type: "change.abandoned" | "change.merged", changeId: ChangeId): DomainEvent =>
+const changeEvent = (
+  type: "change.abandoned" | "change.merged",
+  changeId: ChangeId,
+): DomainEvent =>
   type === "change.abandoned"
     ? {
         id: idOf("event", "x1"),

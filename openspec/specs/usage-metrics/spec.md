@@ -10,7 +10,7 @@ Defines `@livespec/usage`: the store of per-step usage records behind `UsagePort
 The repository SHALL contain the workspace package `@livespec/usage` at `packages/usage`, following the workspace package conventions, with the entries `.` (domain, store and services) and `./testing` (fakes). Modules under `src/domain/` MUST import only `@livespec/contracts` and relative modules, and MUST NOT call `Date.now()`, `new Date()` without arguments, `Math.random()`, `crypto.randomUUID()`, `Bun.*` or `process.*`.
 
 #### Scenario: Entries resolve
-- **WHEN** a test in another workspace imports `UsageReports` from `@livespec/usage` and `StaticPriceCatalog` from `@livespec/usage/testing`, and `bun run check` runs
+- **WHEN** a test in another workspace imports `UsageReports` from `@livespec/usage` and `StaticPriceCatalog` from `@livespec/usage/testing`, and `task check` runs
 - **THEN** both imports resolve and the check passes
 
 #### Scenario: Impure domain code is refused
@@ -21,7 +21,7 @@ The repository SHALL contain the workspace package `@livespec/usage` at `package
 The package SHALL provide a `UsagePort` adapter that stores usage records in the app's SQLite store under the migration module `usage`, and it SHALL pass `describeUsageContract`. Token counts and the duration MUST be non-negative integers; the adapter SHALL throw on a record that breaks this and store nothing, because producers are application code, not user input.
 
 #### Scenario: Adapter passes the port contract
-- **WHEN** `bun run test` runs the usage contract suite against the SQLite adapter on a test store
+- **WHEN** `task test:unit` runs the usage contract suite against the SQLite adapter on a test store
 - **THEN** every case passes
 
 #### Scenario: Records survive a restart

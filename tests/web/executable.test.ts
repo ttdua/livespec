@@ -5,6 +5,7 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { kitHash } from "../../apps/web/remote-files-plugin.ts";
 import { ROOT } from "../repo/helpers";
+import { itemsOf, startFakeIngest } from "../support/fake-ingest.ts";
 import { copyPreparedServer } from "../support/web-binary.ts";
 
 setDefaultTimeout(30_000);
@@ -44,16 +45,24 @@ interface Launch {
   args?: string[];
   env?: Record<string, string>;
   dataDir?: string;
+  /** Working directory of the server (default: the directory holding the binary). */
+  cwd?: string;
   /** Inject a free `LIVESPEC_PORT` unless the launch picks its own port (default true). */
   autoPort?: boolean;
 }
 
-async function spawnServer({ args = [], env = {}, dataDir, autoPort = true }: Launch = {}) {
+async function spawnServer({
+  args = [],
+  env = {},
+  dataDir,
+  cwd = dir,
+  autoPort = true,
+}: Launch = {}) {
   const ownPort = args.includes("--port") || "LIVESPEC_PORT" in env;
   const portEnv = autoPort && !ownPort ? { LIVESPEC_PORT: String(freePort()) } : {};
   const data = dataDir ?? (await tempDir());
-  const proc = Bun.spawn(["./server", ...args], {
-    cwd: dir,
+  const proc = Bun.spawn([join(dir, "server"), ...args], {
+    cwd,
     env: {
       PATH: process.env.PATH ?? "",
       LIVESPEC_DATA_DIR: data,
@@ -204,6 +213,29 @@ test("serves on the requested port", async () => {
   const response = await fetch(`http://127.0.0.1:${port}/`);
   expect(response.status).toBe(200);
   expect(await response.text()).toContain("Add project");
+});
+
+test("a .env in the working directory is ignored", async () => {
+  const cwd = await tempDir();
+  // A level the app refuses: start-up fails if the file is loaded.
+  await writeFile(join(cwd, ".env"), "LIVESPEC_LOG_LEVEL=verbose\n");
+
+  // No `--port`: `spawnServer` picks one, so the retry in `start` gets a new one.
+  const { port } = await start({ args: ["--no-open"], cwd });
+
+  const response = await fetch(`http://127.0.0.1:${port}/_livespec/health`);
+  expect(response.status).toBe(200);
+});
+
+test("a bunfig.toml in the working directory is ignored", async () => {
+  const cwd = await tempDir();
+  const marker = join(cwd, "preloaded");
+  await writeFile(join(cwd, "preload.js"), `await Bun.write(${JSON.stringify(marker)}, "");\n`);
+  await writeFile(join(cwd, "bunfig.toml"), 'preload = ["./preload.js"]\n');
+
+  await start({ args: ["--no-open"], cwd });
+
+  expect(await Bun.file(marker).exists()).toBe(false);
 });
 
 test("serves embedded immutable assets", async () => {
@@ -559,8 +591,46 @@ test("a quiet live query stays open, gets a heartbeat, and closing it leaves the
   expect(await health.text()).toBe("ok");
 }, 60_000);
 
+test("a reported error names its source file", async () => {
+  const ingest = await startFakeIngest();
+  try {
+    const { proc, port } = await start({
+      args: ["--no-open"],
+      env: { LIVESPEC_TELEMETRY_DSN: ingest.dsn },
+    });
+    const hash = kitHash("src/routes/telemetry.remote.ts");
+    await fetch(`http://127.0.0.1:${port}/_app/remote/${hash}/raiseTestError`, {
+      method: "POST",
+      headers: { origin: `http://127.0.0.1:${port}`, "content-type": "application/json" },
+      body: JSON.stringify({ payload: "" }),
+    });
+    // Shutdown flushes the telemetry queue.
+    proc.kill("SIGTERM");
+    await proc.exited;
+
+    const error = itemsOf(ingest.envelopes()).find((item) => item.type === "event");
+    // The stack must name the server chunk of the source module, not the compiled bundle.
+    expect(JSON.stringify(error?.payload.exception)).toContain("telemetry.remote");
+  } finally {
+    await ingest.stop();
+  }
+});
+
+/**
+ * The `.js` files `task build:web` compiles into the binary. An ahead-of-time binary keeps function
+ * names unevenly, so names can only be searched in this readable input.
+ */
+async function binaryInput(): Promise<string> {
+  const cwd = resolve(ROOT, "apps/web/.svelte-kit/output/server");
+  const files = await Array.fromAsync(new Bun.Glob("**/*.js").scan({ cwd, absolute: true }));
+  const texts = await Promise.all(files.map((file) => readFile(file, "utf8")));
+  return texts.join("\n");
+}
+
 test("the built server contains no development fixture code", async () => {
-  const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
+  const input = await binaryInput();
+  // Positive control: a production function name, so an empty or moved input cannot pass.
+  expect(input.includes("wireApp"), "wireApp").toBe(true);
   for (const needle of [
     "bumpFixture",
     "createFixtureSource",
@@ -573,6 +643,13 @@ test("the built server contains no development fixture code", async () => {
     "usageCalls",
     "setCostTarget",
   ]) {
+    expect(input.includes(needle), needle).toBe(false);
+  }
+
+  // String literals survive compilation; the binary also embeds the client assets.
+  const bytes = await readFile(resolve(ROOT, "apps/web/build/server"), "latin1");
+  expect(bytes.includes("/_livespec/health"), "/_livespec/health").toBe(true);
+  for (const needle of ["dev-fixture", "r pressed"]) {
     expect(bytes.includes(needle), needle).toBe(false);
   }
 });

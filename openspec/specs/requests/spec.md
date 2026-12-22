@@ -276,7 +276,7 @@ Requests, rounds and thread messages SHALL be stored in the module `requests` ta
 - **THEN** exactly one succeeds, the other is `request-closed`, and one `request.answered` is published
 
 #### Scenario: Repositories pass the contract
-- **WHEN** `bun run test` runs
+- **WHEN** `task test:unit` runs
 - **THEN** the repository contract suite passes against the SQLite and in-memory repositories
 
 ### Requirement: Gate decision milestone

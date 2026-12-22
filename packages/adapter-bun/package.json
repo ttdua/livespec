@@ -1,12 +1,11 @@
 {
 	"name": "@livespec/adapter-bun",
-	"version": "1.0.3",
+	"version": "1.0.4",
 	"private": true,
 	"license": "SEE LICENSE IN LICENSE.md",
 	"files": [
 		"src/*.js",
 		"index.js",
-		"compile.js",
 		"index.d.ts",
 		"ambient.d.ts"
 	],
@@ -20,10 +19,10 @@
 		"./package.json": "./package.json"
 	},
 	"dependencies": {
-		"@sveltejs/adapter-server": "0.2.0",
-		"bun-types": "1.4.5"
+		"@sveltejs/adapter-server": "0.2.1",
+		"bun-types": "1.5.0"
 	},
 	"peerDependencies": {
-		"@sveltejs/kit": "3.5.0"
+		"@sveltejs/kit": "3.6.0"
 	}
 }

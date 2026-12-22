@@ -14,7 +14,7 @@ The web app SHALL style its UI with Tailwind CSS 4 and shadcn-svelte components 
 - **THEN** the page background is the dark theme's `--background` token value, and in a browser preferring light it is the light theme's value
 
 #### Scenario: No `$lib` imports
-- **WHEN** `bun run test` runs
+- **WHEN** `task test:unit` runs
 - **THEN** a repository test fails if any file under `apps/web/src/` imports from `$lib`
 
 ### Requirement: Project navigation

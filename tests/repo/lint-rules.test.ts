@@ -1,4 +1,7 @@
-import { expect, test } from "bun:test";
+import { afterAll, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { ROOT } from "./helpers";
 
 const DIR = "tests/repo/fixtures/lint";
@@ -8,8 +11,9 @@ const FIXTURE = `${DIR}/floating-async-expect.ts`;
 async function reportedLines(): Promise<string[]> {
   const proc = Bun.spawn(
     [
-      "bunx",
-      "oxlint",
+      "bun",
+      "lint",
+      "--no-script",
       "-f",
       "unix",
       "-c",
@@ -41,11 +45,14 @@ test("the repository lint config enables the bun:test rule", async () => {
 
 /** Lints `files` with `config`; returns `<line> <rule>` per finding. */
 async function findings(config: string, files: readonly string[]): Promise<string[]> {
-  const proc = Bun.spawn(["bunx", "oxlint", "-f", "unix", "-c", config, "--no-ignore", ...files], {
-    cwd: ROOT,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
+  const proc = Bun.spawn(
+    ["bun", "lint", "--no-script", "-f", "unix", "-c", config, "--no-ignore", ...files],
+    {
+      cwd: ROOT,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
   const out = await new Response(proc.stdout).text();
   await proc.exited;
   return out
@@ -94,4 +101,68 @@ test("an approved exception whose suppression is gone is reported as stale", asy
     "no suppression of no-console above `gone();`",
   );
   expect(await proc.exited).toBe(1);
+});
+
+const dirs: string[] = [];
+
+afterAll(async () => {
+  await Promise.all(dirs.map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function tempFile(name: string, content: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "lint-rules-"));
+  dirs.push(dir);
+  const path = join(dir, name);
+  await Bun.write(path, content);
+  return path;
+}
+
+/** `bun lint --doctor` output, which lists the configured rules that do not run; it exits 0 anyway. */
+async function doctor(...args: string[]): Promise<string> {
+  const proc = Bun.spawn(["bun", "lint", "--no-script", "--type-aware", "--doctor", ...args], {
+    cwd: ROOT,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [out, err] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return out + err;
+}
+
+/** The heading `--doctor` prints above the configured rules it cannot run. */
+const RULES_NOT_RUN = /rules? do(es)? not run/;
+
+test("every configured rule runs", async () => {
+  const out = await doctor();
+
+  expect(out).toContain("rules run natively");
+  expect(out).not.toMatch(RULES_NOT_RUN);
+});
+
+test("the doctor check notices an unknown rule", async () => {
+  const config = await tempFile(
+    "unknown-rule.oxlintrc.json",
+    JSON.stringify({ rules: { "eslint/no-such-rule": "error" } }),
+  );
+
+  const out = await doctor("-c", config);
+
+  expect(out).toMatch(RULES_NOT_RUN);
+  expect(out).toContain("is not supported: no-such-rule");
+});
+
+test("a lint error in a component script is reported", async () => {
+  const component = await tempFile("Broken.svelte", '<script lang="ts">\n  debugger;\n</script>\n');
+  const proc = Bun.spawn(
+    ["bun", "lint", "--no-script", "-c", ".oxlintrc.json", "--no-ignore", component],
+    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
+  );
+  const [out, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+
+  expect(out).toContain("Broken.svelte");
+  expect(out).toContain("no-debugger");
+  expect(code).not.toBe(0);
 });
