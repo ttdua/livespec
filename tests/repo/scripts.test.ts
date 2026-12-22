@@ -310,3 +310,11 @@ test("root package.json declares no scripts", async () => {
 test("build:web runs once per task invocation", () => {
   expect(taskOf("build:web").run).toBe("once");
 });
+
+test("test tasks drop the git hook environment", () => {
+  for (const name of ["test:unit", "test:rust", "test:go", "test:macos"]) {
+    const lines = cmdText(taskOf(name)).split("\n").filter(Boolean);
+    const wrapped = lines.every((line) => line.startsWith("scripts/without-git-env.sh "));
+    expect({ name, wrapped }).toEqual({ name, wrapped: true });
+  }
+});

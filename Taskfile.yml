@@ -179,18 +179,17 @@ tasks:
       TEST_WORKERS:
         sh: 'n="${LIVESPEC_TEST_WORKERS:-$(( $(getconf _NPROCESSORS_ONLN) / 2 ))}"; [ "$n" -ge 1 ] 2>/dev/null || n=1; echo "$n"'
     cmds:
-      - bun test --parallel={{.TEST_WORKERS}} --timings .task/bun-test-timings.json --update-timings {{.CLI_ARGS}}
+      - scripts/without-git-env.sh bun test --parallel={{.TEST_WORKERS}} --timings .task/bun-test-timings.json --update-timings {{.CLI_ARGS}}
 
   test:rust:
     desc: Run cargo tests
     cmds:
-      - cargo test --workspace
+      - scripts/without-git-env.sh cargo test --workspace
 
   test:go:
     desc: Run go tests
-    dir: crates/pi-acp/pig-bridge
     cmds:
-      - go test ./...
+      - scripts/without-git-env.sh go -C crates/pi-acp/pig-bridge test ./...
 
   test:os:
     desc: Run the OS-specific tests of the current OS
@@ -207,7 +206,7 @@ tasks:
     desc: Run the macOS-specific tests
     platforms: [darwin]
     cmds:
-      - echo "no macOS-specific tests yet"
+      - scripts/without-git-env.sh echo "no macOS-specific tests yet"
 
   test:smoke:
     desc: Run the real-agent ACP smoke tests (extra args are forwarded)

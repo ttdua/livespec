@@ -28,9 +28,21 @@ export function isolatedGitEnv(home: string): Record<string, string> {
   };
 }
 
+/** Copy of `env` without `GIT_*` keys (a git hook exports GIT_DIR and friends) and undefined values. */
+export function withoutGitEnv(env: Record<string, string | undefined>): Record<string, string> {
+  const clean: Record<string, string> = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && !key.startsWith("GIT_")) clean[key] = value;
+  }
+  return clean;
+}
+
 /** Run git synchronously in tests; throws on a non-zero exit. */
 export function gitSync(cwd: string, env: Record<string, string>, ...args: string[]): string {
-  const proc = Bun.spawnSync(["git", ...args], { cwd, env: { ...process.env, ...env } });
+  const proc = Bun.spawnSync(["git", ...args], {
+    cwd,
+    env: { ...withoutGitEnv(process.env), ...env },
+  });
   if (proc.exitCode !== 0) {
     throw new Error(`git ${args.join(" ")} failed: ${proc.stderr.toString()}`);
   }
