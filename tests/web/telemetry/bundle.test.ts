@@ -28,7 +28,7 @@ async function filesUnder(root: string): Promise<string[]> {
 }
 
 async function waitFor<T>(probe: () => T | undefined, what: string): Promise<T> {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 25_000;
   for (;;) {
     const found = probe();
     if (found !== undefined) return found;

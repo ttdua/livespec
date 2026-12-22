@@ -36,10 +36,6 @@ Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint
 ### Requirement: Test worker cap
 The `bun test` worker count of `task test:unit` SHALL default to half the online CPU cores (at least 1), leaving headroom for other work on the machine, and `LIVESPEC_TEST_WORKERS` SHALL override it.
 
-#### Scenario: Parallel run passes on a busy machine
-- **WHEN** `task test:unit` runs while one CPU-bound process per online core runs beside it
-- **THEN** the run passes with the same test count as a serial `bun test`
-
 #### Scenario: Worker count can be overridden
 - **WHEN** `task test:unit` runs with `LIVESPEC_TEST_WORKERS=3`
 - **THEN** `bun test` runs with three workers

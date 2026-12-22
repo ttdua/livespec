@@ -118,6 +118,8 @@ test("test:unit builds the web app once and runs in parallel", () => {
   const cmds = JSON.stringify(unit.cmds);
   expect(cmds).toContain("bun test --parallel={{.TEST_WORKERS}}");
   expect(cmds).not.toMatch(/--parallel(?!=)/);
+  // Room for a busy machine; tests that need another limit set their own.
+  expect(cmds).toContain("--timeout=30000");
   expect(cmds).toContain("--timings .task/bun-test-timings.json --update-timings");
 });
 

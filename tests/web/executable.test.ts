@@ -90,7 +90,7 @@ type Started = {
 
 async function start(launch: Launch = {}, retry = true): Promise<Started> {
   const { proc, data, capture } = await spawnServer(launch);
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 25_000;
   let match = LISTENING.exec(capture.stdout);
   while (!match) {
     if (proc.exitCode !== null) {

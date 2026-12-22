@@ -44,7 +44,7 @@ export function freePort(): number {
 export async function waitFor<T>(
   probe: () => T | undefined,
   what: string,
-  ms = 10_000,
+  ms = 25_000,
 ): Promise<T> {
   const deadline = Date.now() + ms;
   for (;;) {

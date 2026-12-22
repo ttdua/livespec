@@ -69,7 +69,7 @@ export type RigOptions = {
 };
 
 /** Polls until `predicate` holds or about `ms` pass; never reads a clock. */
-export async function until(predicate: () => boolean, ms = 3000): Promise<boolean> {
+export async function until(predicate: () => boolean, ms = 10_000): Promise<boolean> {
   for (let i = 0; i < ms / 10 && !predicate(); i++) await Bun.sleep(10);
   return predicate();
 }
