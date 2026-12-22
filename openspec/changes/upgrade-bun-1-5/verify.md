@@ -1,13 +1,13 @@
 # Verification Report
 
 **Change**: `upgrade-bun-1-5`
-**Verified at**: `2026-12-22 17:13`
-**Iteration**: `1`
+**Verified at**: `2026-12-22 19:38`
+**Iteration**: `2`
 **Verifier**: parent session (fresh gate, e2e, clean clone, hooks, Linux container) + `superspec.verifier` (independent requirement, scenario and contract evidence, read-only)
 
 **Outcome**: `PASS_WITH_WARNINGS`
 
-All commands ran on 2026-12-22 on HEAD `46fa64c6` with Bun 1.5.0, in the worktree unless noted. "Clone" is a temporary `git clone` of that commit.
+Iteration 2 adds one test, one scenario and receipt text; no product file changed since iteration 1. Structure, tasks, the test command and the new scenario were run again on `7c382afa`. The e2e suites, the clean-clone, hook and Linux checks and the file evidence are from iteration 1, on `46fa64c6`, the same day. All ran with Bun 1.5.0, in the worktree unless noted. "Clone" is a temporary `git clone` of that commit.
 
 ---
 
@@ -66,9 +66,9 @@ exit 0
 - [x] The project test command was run fresh in this step
 
 **Test command**: `rm -rf .task && task check`
-**Result**: exit 0. Unit: 8063 pass, 4 skip, 0 fail (8067 tests in 851 files). Rust: 259 pass, 0 fail. Go: pass.
+**Result** (on `7c382afa`): exit 0. Unit: 8064 pass, 4 skip, 0 fail (8068 tests in 851 files). Rust: 259 pass, 0 fail. Go: pass.
 
-Also run on the same binary (sha256 `cae0ef30ad8d2bf5…`):
+Run in iteration 1, on a binary built from the same sources (builds are not byte-identical, so the hash differs):
 
 - `task e2e:playwright`: exit 0, 172 passed
 - `task e2e:journeys:replay`: exit 0, 175 tests in 26 files, 220 replayed
@@ -107,7 +107,7 @@ Also run on the same binary (sha256 `cae0ef30ad8d2bf5…`):
 | Freshly written files, bundler errors | `packages/adapter-bun/test/compile.test.ts` |
 | License, README | `packages/adapter-bun/test/{upstream,readme}.test.ts` |
 | Vendored files pass the gate | `task lint:ts` and `task lint:format` inside `task check` |
-| Empty directory, assets, port, default port, health, signal, `.env`, reported error | `tests/web/executable.test.ts` |
+| Empty directory, assets, port, default port, health, signal, `.env`, `bunfig.toml`, reported error | `tests/web/executable.test.ts` |
 | Web build compiles ahead of time | `tests/repo/web.test.ts` |
 | All test-determinism scenarios | `tests/repo/test-determinism.test.ts`, `tests/repo/prepared-build.test.ts` |
 
@@ -136,7 +136,7 @@ Decisions 1 to 13 match. Trial counts and the TypeScript 7.1 build crash (Decisi
 
 **Drift warnings** (non-blocking):
 
-- W1 below: one outdated sentence in `apply.md`.
+- None.
 
 ---
 
@@ -144,7 +144,7 @@ Decisions 1 to 13 match. Trial counts and the TypeScript 7.1 build crash (Decisi
 
 - [x] Working tree is clean
 
-**Commit range**: `b58574b5..eb3128bc` (18 commits; `46fa64c6` only extends `apply.md`)
+**Commit range**: `b58574b5..7c382afa`
 
 ---
 
@@ -154,10 +154,9 @@ Decisions 1 to 13 match. Trial counts and the TypeScript 7.1 build crash (Decisi
 
 **WARNING**
 
-- **W1.** `apply.md:62` says that commits after the recorded e2e run touch the binary only through `autoloadBunfig: false`. `eb3128bc` also changed `sourcemap` to `none`. The e2e runs in section 4 cover the final binary. Correct the sentence when `apply.md` is next edited.
-- **W2.** The requirement that the binary does not load `bunfig.toml` has no scenario, and `tests/repo/web.test.ts:18` only compares source text. Behaviour checked here: started in a directory whose `bunfig.toml` preloads a script, the binary did not run it, while plain `bun` did. Add a scenario and an executable test beside the `.env` one.
-- **W3.** The owner has not yet confirmed that the binary stops reading `bunfig.toml` from the directory it is started in (`apply.md`, Contract deviations). Decide at the code review gate.
 - **W4.** CI has not run on this branch. On Linux arm64 (`oven/bun:1.5.0` container) the binary built ahead of time, started, served the page and an asset, ignored `.env` and stopped on SIGTERM, and 65 executable, telemetry and adapter tests passed. Playwright and journeys on Linux x64 are not verified. Run `e2e.yml` with `workflow_dispatch` before merge.
+
+Closed since iteration 1: W1 (sentence in `apply.md` corrected), W2 (scenario and executable test added; the test fails on a JIT build that loads `bunfig.toml`, while an ahead-of-time build runs no `preload` with either value), W3 (confirmed by the owner at the code review gate).
 
 **SUGGESTION**
 
@@ -172,9 +171,9 @@ Decisions 1 to 13 match. Trial counts and the TypeScript 7.1 build crash (Decisi
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 to W4; none blocks finalize, W3 and W4 must be closed before merge
+- [x] PASS_WITH_WARNINGS: proceed, noting: W4, which must be closed before merge
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`.
+Resume finalize at its step 3, then `/opsx-archive`.
