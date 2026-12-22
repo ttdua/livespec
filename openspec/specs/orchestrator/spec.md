@@ -444,7 +444,7 @@ The chat list read MUST run at most four store queries whatever the page size (p
 Chat messages, their references and widgets, and the project conversations SHALL be stored in the `orchestrator` module tables of the app store, and the SQLite and in-memory repositories MUST pass the same repository contract suite.
 
 #### Scenario: Repositories pass the contract
-- **WHEN** `bun run test` runs
+- **WHEN** `task test:unit` runs
 - **THEN** the repository contract suite passes against the SQLite and in-memory repositories
 
 ### Requirement: Orchestrator tracing and logs

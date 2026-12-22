@@ -11,7 +11,7 @@ The repository SHALL contain the workspace package `@livespec/packs` at `package
 
 #### Scenario: Entries are importable
 - **WHEN** a test imports the root entry, `@livespec/packs/fakes` and `@livespec/packs/testing`
-- **THEN** each resolves and `bun run check` passes
+- **THEN** each resolves and `task check` passes
 
 ### Requirement: Core check catalog
 The package SHALL export the core check catalog: twelve named checks, each with the phase kinds it is allowed in. The catalog owns names and kinds only; it MUST NOT run any check.
@@ -166,10 +166,10 @@ Resolving a pin SHALL take a project id, read the project's `workflowPack` setti
 - **THEN** resolving fails with `pack-not-installed`
 
 ### Requirement: Holder source port
-The package SHALL define a `HolderSource` port returning, for a project id, the holders of the pack lock: each holder has a kind (`change` for a started and not closed change, `shaping` for an open Shaping), an id and a title when known. It SHALL ship an in-memory fake, and a contract suite that the fake passes in `bun run test`. `change-lifecycle` provides the source for changes and `shaping` the source for Shapings; the composition root binds both.
+The package SHALL define a `HolderSource` port returning, for a project id, the holders of the pack lock: each holder has a kind (`change` for a started and not closed change, `shaping` for an open Shaping), an id and a title when known. It SHALL ship an in-memory fake, and a contract suite that the fake passes in `task test:unit`. `change-lifecycle` provides the source for changes and `shaping` the source for Shapings; the composition root binds both.
 
 #### Scenario: Fake passes the contract
-- **WHEN** `bun run test` runs
+- **WHEN** `task test:unit` runs
 - **THEN** the `HolderSource` contract suite runs against the in-memory fake and passes
 
 ### Requirement: Pack switch guard
@@ -210,14 +210,14 @@ The package SHALL provide the real `PackSkills` adapter over stored versions: fo
 - **THEN** the adapter returns `not-found`
 
 #### Scenario: Adapter passes the contract
-- **WHEN** `bun run test` runs
+- **WHEN** `task test:unit` runs
 - **THEN** `describePackSkillsContract` runs against the adapter with a stored version and passes
 
 ### Requirement: Packs persistence
 The package SHALL contribute the migration set `packs` creating the tables `workflow_pack` and `workflow_pack_version`, with a SQLite repository and an in-memory fake that pass the same contract suite. Migration names MUST follow the store's naming rule.
 
 #### Scenario: Repositories pass the contract
-- **WHEN** `bun run test` runs
+- **WHEN** `task test:unit` runs
 - **THEN** the repository contract suite runs against the SQLite and in-memory repositories and passes
 
 #### Scenario: Versions survive restart
