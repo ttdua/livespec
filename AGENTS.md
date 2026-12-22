@@ -63,8 +63,8 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 Telemetry is off unless `LIVESPEC_TELEMETRY_DSN` is set. To check the whole path against the local Rustrak (`http://127.0.0.1:18080`, container `vr-rustrak`):
 
 1. In Rustrak, create a project and copy its DSN. Never commit it.
-2. Build and start the binary (it loads no `.env` file): `task build:web`, then `LIVESPEC_DATA_DIR=<temp dir> LIVESPEC_TELEMETRY_DSN=<dsn> apps/web/build/server`.
+2. Build and start the binary (it loads no `.env` file): `task build:web`, then `LIVESPEC_DATA_DIR=<temp dir> LIVESPEC_TELEMETRY_DSN=<dsn> apps/web/build/server --port <free port>` (the default 4317 may be in use).
 3. Open the page so the browser SDK sends a pageload transaction, then run in the page's console `fetch("/_app/remote/<hash>/raiseTestError", { method: "POST", headers: { "content-type": "application/json" }, body: '{"payload":""}' })`, where `<hash>` is `kitHash("src/routes/telemetry.remote.ts")` from `apps/web/remote-files-plugin.ts`. The SDK adds the page's trace to the request.
-4. In Rustrak, expect: the error event with source file names in its stack, an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and the `unexpected server error` log line with the same trace id.
+4. In Rustrak, expect: the error event whose stack names the server chunk `telemetry.remote.js` (named after the source module `telemetry.remote.ts`, not `compiled.js`), an `http.server` transaction, a browser pageload transaction sharing the error's trace id, and the `unexpected server error` log line with the same trace id.
 
 The shared DSN reaches pi-acp once the session pool spawns it with `piAcpEnv(...)` and puts `propagator.inject()` into `session/prompt` `_meta`; until then pi-acp telemetry is verified by `cargo test -p pi-acp` (fake ingest).

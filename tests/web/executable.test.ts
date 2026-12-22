@@ -219,9 +219,9 @@ test("a .env in the working directory is ignored", async () => {
   const cwd = await tempDir();
   // A level the app refuses: start-up fails if the file is loaded.
   await writeFile(join(cwd, ".env"), "LIVESPEC_LOG_LEVEL=verbose\n");
-  const chosen = freePort();
 
-  const { port } = await start({ args: ["--no-open", "--port", String(chosen)], cwd });
+  // No `--port`: `spawnServer` picks one, so the retry in `start` gets a new one.
+  const { port } = await start({ args: ["--no-open"], cwd });
 
   const response = await fetch(`http://127.0.0.1:${port}/_livespec/health`);
   expect(response.status).toBe(200);
@@ -598,7 +598,7 @@ test("a reported error names its source file", async () => {
     await proc.exited;
 
     const error = itemsOf(ingest.envelopes()).find((item) => item.type === "event");
-    // The stack must point into the sources, not into the compiled bundle.
+    // The stack must name the server chunk of the source module, not the compiled bundle.
     expect(JSON.stringify(error?.payload.exception)).toContain("telemetry.remote");
   } finally {
     await ingest.stop();

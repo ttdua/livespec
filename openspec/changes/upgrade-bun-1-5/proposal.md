@@ -1,6 +1,6 @@
 ## Why
 
-Type checking and linting are the slowest parts of the pre-commit hook, and the repository maintains three separate oxc packages plus a build workaround for a Bun 1.4 bug. Bun 1.5.0 fixes that bug and ships a type checker on TypeScript 7.1, a linter, a formatter and an ahead-of-time compiler. Upgrading now makes the local gate faster with fewer dependencies, returns `adapter-bun` closer to its new upstream release, and halves the size of the `livespec` binary. Sources: #270 and #271.
+Type checking and linting are the slowest parts of the pre-commit hook, and the repository maintains three separate oxc packages plus a build workaround for a Bun 1.4 bug. Bun 1.5.0 fixes that bug and ships a type checker on TypeScript 7.1, a linter, a formatter and an ahead-of-time compiler. Upgrading now makes the local gate faster with fewer dependencies, returns `adapter-bun` closer to its new upstream release, and shrinks the `livespec` binary to 108 MB: 24 % smaller than on Bun 1.4.5 (142 MB) and 44 % smaller than a JIT build on 1.5.0 (192 MB). Sources: #270 and #271.
 
 ## What Changes
 
@@ -27,7 +27,7 @@ Type checking and linting are the slowest parts of the pre-commit hook, and the 
 **`livespec` binary**
 - From: JIT with bytecode
 - To: compiled ahead of time
-- Impact: smaller, faster start, less memory. **Behaviour change:** the binary no longer loads a `.env` file from the directory it is started in
+- Impact: smaller, faster start, less memory. **Behaviour change:** the binary no longer loads a `.env` or `bunfig.toml` file from the directory it is started in
 
 **Test determinism**
 - From: a test that runs `task test:unit` can rebuild the web app while other tests read it

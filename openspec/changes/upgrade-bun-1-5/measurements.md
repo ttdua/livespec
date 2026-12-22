@@ -16,7 +16,7 @@ Machine: macOS (Darwin 24.6.0), 10 cores, heavily loaded by unrelated processes.
 
 The first three rows ran one after another in that order; the load varies enough that single timings are only indicative. The binary rows come from `bun scripts/measure-binary.ts`; the edit for the second row appends a comment to `packages/sample/src/index.ts`.
 
-`After`: Bun 1.5.0, Task 6, the same day. `Binary` rows: the old binary is the Bun 1.5.0 JIT build with `bytecode` at `7c64af38`, the new one is ahead of time; both were measured back to back with the measuring code of `scripts/measure-binary.ts` without its build step (`old` in the `Before` column is Bun 1.4.5). An earlier pair under load 135 gave 272 ms and 139345920 for the old binary, 111 ms and 92487680 for the new one.
+`After`: Bun 1.5.0, Task 6, the same day. `Binary` rows: the old binary is the Bun 1.5.0 JIT build with `bytecode` at `7c64af38`, the new one is ahead of time; both were measured back to back with the measuring code of `scripts/measure-binary.ts` without its build step. The `old` values in the `After` column are that Bun 1.5.0 JIT build; the `Before` column is Bun 1.4.5. The load after these binary runs was not recorded. An earlier pair under load 135 gave 272 ms and 139345920 for the old binary, 111 ms and 92487680 for the new one.
 
 ## Ahead-of-time binary
 
@@ -26,7 +26,7 @@ Rustrak, `raiseTestError` sent from the page:
 
 | Item | Old binary (JIT) | New binary (ahead of time) |
 |---|---|---|
-| Error event, stack names source chunks | yes | yes |
+| Error event, stack names the server chunk `telemetry.remote.js` (not the `.ts` source) | yes | yes |
 | `http.server` transaction of the POST | yes | yes |
 | Page load sharing the error's trace id | yes | yes |
 | `unexpected server error` log line, same trace id | yes | yes |

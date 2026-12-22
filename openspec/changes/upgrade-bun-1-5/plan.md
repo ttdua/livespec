@@ -40,7 +40,7 @@
 | `web:sync` task | new | `internal: true`, `run: once`, `deps: [deps:node]`, `dir: apps/web`, sources `apps/web/src/**`, `apps/web/static/**`, `apps/web/*.ts`, `apps/web/package.json`, `bun.lock` (written relative to `dir`), `status`: `test -f 'node_modules/$app/tsconfig.json'` and `test -f .svelte-kit/types/route_meta_data.json` (changed after the Task 4 review: `sync` also writes the second file, and a deleted `.svelte-kit` would otherwise not be noticed), command `bunx --no-install svelte-kit sync`; a dependency of `lint:ts` and `lint:types:web` | no |
 | `lint:ts`, `lint:format`, `fmt:ts` commands | modified | `bun lint --no-script --type-aware --deny-warnings` (then `bun scripts/lint/check-exceptions.ts`), `bun fmt --no-script --check`, `bun fmt --no-script` | no |
 | Root `engines.bun` / `packageManager` | modified | `>=1.5` / `bun@1.5.0` | no |
-| Web `buildOptions` | modified | `{ compile: { aot: true, autoloadDotenv: false }, sourcemap: "linked" }` (`sourcemap` added in Task 6: with the adapter's default `external`, an ahead-of-time binary reports every stack frame as `./compiled.js <anonymous>`) | no |
+| Web `buildOptions` | modified | `{ compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false }, sourcemap: "linked" }` (`autoloadBunfig` added after the whole-branch review; `sourcemap` added in Task 6: with the adapter's default `external`, an ahead-of-time binary reports every stack frame as `./compiled.js <anonymous>`) | no |
 | `livespec` executable and `.env` | modified | No `.env` file is loaded; sources stay arguments, `LIVESPEC_*`, `config.toml`, defaults | yes |
 
 ---

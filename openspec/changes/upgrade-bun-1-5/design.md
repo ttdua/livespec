@@ -41,9 +41,10 @@
    - The regression test starts a small build and a large one, waits for the small one, then runs the adapter. With in-process builds it failed 5 of 5 times on Bun 1.4.5 and passed 5 of 5 on 1.5.0.
    - The fork needs SvelteKit 3.6.0, because `builder.root` is undefined before it.
 
-8. **Ahead-of-time compilation is set in `buildOptions`:** `{ compile: { aot: true, autoloadDotenv: false }, sourcemap: "linked" }`. `bytecode` is dropped because it only serves the JIT.
+8. **Ahead-of-time compilation is set in `buildOptions`:** `{ compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false }, sourcemap: "linked" }`. `bytecode` is dropped because it only serves the JIT.
    - `autoloadDotenv: false` is written out. An ahead-of-time build already skips `.env` by default, but a JIT build does not, and the behaviour should not flip if `aot` is ever turned off. The current JIT binary loads `.env` from its working directory. `livespec` is started inside other people's repositories, whose `.env` should not configure the daemon, and `app-config` lists arguments, environment, `config.toml` and defaults as the only sources.
-   - `sourcemap: "linked"` was added during implementation. With the adapter's default `external`, reported errors lose file and function names. It costs 12 MB (95 MB to 108 MB); the binary is still 44 % smaller than before. `tests/web/executable.test.ts` checks that a reported error names its source file.
+   - `autoloadBunfig: false` is written out for the same reason: a JIT build loads the working directory's `bunfig.toml`, `preload` included.
+   - `sourcemap: "linked"` was added during implementation. With the adapter's default `external`, reported errors lose file and function names. It costs 12 MB (95 MB to 108 MB); the binary (108 MB) is still 24 % smaller than on Bun 1.4.5 (142 MB) and 44 % smaller than a JIT build on 1.5.0 (192 MB). `tests/web/executable.test.ts` checks that the stack names the server chunk `telemetry.remote.js`, named after the source module.
    - Rejected: `autoloadDotenv: true` to keep today's behaviour. It would preserve an unspecified configuration source.
 
 9. **`scripts/measure-binary.ts` is repaired and extended.** It calls a root `build` script that no longer exists. It will call `task build:web` and also report memory use.
@@ -53,7 +54,7 @@
 11. **Lint covers `.svelte` script blocks, as it does today.** Both linters reported the same two deliberate errors in a component's script. The non-goal in `brainstorm.md` means that this coverage is not extended to markup or formatting.
 
 12. **SvelteKit's generated types get their own internal task, `web:sync`.** On a clean clone, type-aware lint fails today because `apps/web/tsconfig.json` extends `$app/tsconfig`, which only `svelte-kit sync` or a build creates. In `task lint` this is a race with the web type check.
-    - `lint:ts` and `lint:types:web` depend on `web:sync`, which runs once per invocation and is skipped while `apps/web/src` is unchanged and the generated file exists. The `typecheck` script no longer syncs. `svelte-check` still refreshes `.svelte-kit/types/route_meta_data.json` itself; nothing else reads that file during a run.
+    - `lint:ts` and `lint:types:web` depend on `web:sync`, which runs once per invocation and is skipped while its sources (`src`, `static`, the root `*.ts` files and `package.json` of `apps/web`, and `bun.lock`) are unchanged and both status files exist: `node_modules/$app/tsconfig.json` and `.svelte-kit/types/route_meta_data.json`. The `typecheck` script no longer syncs. `svelte-check` still refreshes `.svelte-kit/types/route_meta_data.json` itself; nothing else reads that file during a run.
 
 13. **The adapter is merged from extracted tarballs, without a baseline commit.** A commit with the pristine files would not type-check, because `apps/web` uses the fork's `Entry` type, so the pre-commit hook refuses it. The README's rebase steps change accordingly.
 

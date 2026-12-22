@@ -15,9 +15,9 @@ test("vite config enables runes, async and remote functions", async () => {
   expect(text).toContain("remoteFunctions: true");
 });
 
-test("the web binary is compiled ahead of time and ignores .env", async () => {
+test("the web binary is compiled ahead of time and ignores .env and bunfig.toml", async () => {
   const text = await Bun.file(`${ROOT}/apps/web/vite.config.ts`).text();
-  expect(text).toContain("compile: { aot: true, autoloadDotenv: false }");
+  expect(text).toContain("compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false }");
   expect(text).not.toContain("bytecode");
 });
 
