@@ -22,11 +22,11 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Check the integrity of the 1.0.4 tarball and merge it into the fork with a three-way merge from the extracted tarballs
-- [ ] 3.2 Drop the child-process build and `compile.js`; move to SvelteKit 3.6.0 and `@sveltejs/adapter-server` 0.2.1; update the hashes and the manifest test
-- [ ] 3.3 Replace the fresh-process test in `packages/adapter-bun/test/compile.test.ts` with the freshly-written-file regression test (spec `adapter-bun-fork` / *Single executable with embedded assets*); show it failing on Bun 1.4.5; add a test of `src/entry.js` (spec *Application-owned entry* / *Entry receives handler and routes*)
-- [ ] 3.4 Update the fork's README and its test: version, integrity, changed files, minimum Bun, rebase steps without a baseline commit
-- [ ] 3.5 Verify: the README's diff recipe lists only the documented files; `task check` is green
+- [x] 3.1 Check the integrity of the 1.0.4 tarball and merge it into the fork with a three-way merge from the extracted tarballs
+- [x] 3.2 Drop the child-process build and `compile.js`; move to SvelteKit 3.6.0 and `@sveltejs/adapter-server` 0.2.1; update the hashes and the manifest test
+- [x] 3.3 Replace the fresh-process test in `packages/adapter-bun/test/compile.test.ts` with the freshly-written-file regression test (spec `adapter-bun-fork` / *Single executable with embedded assets*); show it failing on Bun 1.4.5; add a test of `src/entry.js` (spec *Application-owned entry* / *Entry receives handler and routes*)
+- [x] 3.4 Update the fork's README and its test: version, integrity, changed files, minimum Bun, rebase steps without a baseline commit
+- [x] 3.5 Verify: the README's diff recipe lists only the documented files; `task check` is green
 
 ## 4. Web type check on TypeScript 7.1
 
