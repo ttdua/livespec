@@ -54,7 +54,10 @@ export function findViolations(files: SourceFile[]): string[] {
 
 async function loadSources(): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
-  for (const path of await repoFiles(["packages/contracts/{src,tests}/**/*.ts"])) {
+  for (const path of await repoFiles([
+    "packages/contracts/src/**/*.ts",
+    "packages/contracts/tests/**/*.ts",
+  ])) {
     files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
   }
   return files;

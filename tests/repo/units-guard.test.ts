@@ -73,7 +73,7 @@ export function findUnitsViolations(files: SourceFile[]): string[] {
 describe("units guard", () => {
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
-    for (const path of await repoFiles([`${PKG}{src,tests}/**/*.ts`])) {
+    for (const path of await repoFiles([`${PKG}src/**/*.ts`, `${PKG}tests/**/*.ts`])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
     expect(findUnitsViolations(files)).toEqual([]);

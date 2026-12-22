@@ -17,7 +17,9 @@ async function clientFiles(): Promise<string[]> {
   const patterns = [
     "apps/web/src/**/*.svelte",
     "apps/web/src/**/*.svelte.ts",
-    "apps/web/src/lib/features/*/{domain,schemas,components,hooks}/**/*.ts",
+    "apps/web/src/lib/features/*/domain/**/*.ts",
+    "apps/web/src/lib/features/*/schemas/**/*.ts",
+    "apps/web/src/lib/features/*/hooks/**/*.ts",
   ];
   return repoFiles(patterns);
 }

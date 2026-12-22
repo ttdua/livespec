@@ -168,7 +168,8 @@ describe("requests guard: only the user entry answers", () => {
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
     for (const path of await repoFiles([
-      "packages/*/{src,tests}/**/*.ts",
+      "packages/*/src/**/*.ts",
+      "packages/*/tests/**/*.ts",
       "apps/web/src/**/*.{ts,svelte}",
     ])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });

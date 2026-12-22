@@ -318,6 +318,7 @@ describe("reconcile", () => {
 type Scan = (file: string, source: string) => number[];
 type Source = { readonly file: string; readonly text: string };
 
+/** Loads a rule's sources; `repoFiles` fails when a pattern matches nothing, so a moved directory cannot silence a rule. */
 async function load(
   patterns: readonly string[],
   exclude: (file: string) => boolean = () => false,
@@ -343,12 +344,9 @@ const SHARED_SOURCES = [
   "tests/**/support/**/*.ts",
 ];
 
-/** Loads a rule's sources; `repoFiles` fails when a pattern matches nothing, so a moved directory cannot silence a rule. */
-const loadNonEmpty = load;
-
 describe("repository rules", () => {
   test("R1: fakes, seeds and fixtures carry no meaning-carrying timer", async () => {
-    const sources = await loadNonEmpty(
+    const sources = await load(
       [
         "packages/*/tests/**/*.ts",
         "packages/adapter-bun/test/**/*.ts",
@@ -364,17 +362,17 @@ describe("repository rules", () => {
   });
 
   test("R2: no call to a just-freed port", async () => {
-    const sources = await loadNonEmpty(SHARED_SOURCES);
+    const sources = await load(SHARED_SOURCES);
     expect(offences(sources, freedPortCalls)).toEqual([]);
   });
 
   test("R3: no write-then-exec in tests", async () => {
-    const sources = await loadNonEmpty(SHARED_SOURCES);
+    const sources = await load(SHARED_SOURCES);
     expect(offences(sources, writeThenExec)).toEqual([]);
   });
 
   test("R4: timeout overrides carry a reason or sit in the baseline", async () => {
-    const sources = await loadNonEmpty(["**/*.test.ts"]);
+    const sources = await load(["**/*.test.ts"]);
     const found = sources.flatMap(({ file, text }) =>
       timeoutOverrides(file, text).map(({ line }) => ({ file, line: trimmedLine(text, line) })),
     );
@@ -389,24 +387,28 @@ describe("repository rules", () => {
   });
 
   test("R6: timeout tests inject their deadline or are listed", async () => {
-    const sources = await loadNonEmpty(["**/*.test.ts"]);
+    const sources = await load(["**/*.test.ts"]);
     const { unlisted, stale } = reconcile(offences(sources, injectedDeadlines), DEADLINE_ALLOWED);
     expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
   });
 
   test("R7: tests use the prepared web build", async () => {
-    const sources = await loadNonEmpty(["tests/**/*.ts"]);
+    const sources = await load(["tests/**/*.ts"]);
     expect(offences(sources, ownWebBuilds)).toEqual([]);
     expect(offences(sources, nestedWebBuilds)).toEqual([]);
   });
 
   test("R8: git spawns in tests drop hook variables", async () => {
-    const sources = await loadNonEmpty(["packages/*/{test,tests}/**/*.ts", "tests/**/*.ts"]);
+    const sources = await load([
+      "packages/*/tests/**/*.ts",
+      "packages/adapter-bun/test/**/*.ts",
+      "tests/**/*.ts",
+    ]);
     expect(offences(sources, gitEnvLeaks)).toEqual([]);
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {
-    const sources = await loadNonEmpty(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
+    const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
     expect(offences(sources, bareWaits)).toEqual([]);
   });
 });
