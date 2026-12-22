@@ -11,7 +11,7 @@
 - **Branch**: `change/move-tests-out-of-src`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `@@URL@@`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/287`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `@@COMMENT@@`
+- **PR comment status**: `posted`
 
 ---
 
