@@ -16,12 +16,12 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Record the list of tests that `task test:unit` runs before the move
-- [ ] 3.2 Write failing tests for the package layout, the package entries and the lint configuration
-- [ ] 3.3 Move the files with the throwaway script and fix the paths it does not cover
-- [ ] 3.4 Select test code by folder in `.oxlintrc.json` and `packages/adapter-bun/.oxlintrc.json`, turn the new rule on, and update `tsconfig.json`, `Taskfile.yml`, `.oxfmtrc.json` and `.gitignore`
-- [ ] 3.5 Update the paths in the allow-lists and the timeout baseline under `tests/repo`
-- [ ] 3.6 Compare the list of tests with the one from 3.1
+- [x] 3.1 Record the list of tests that `task test:unit` runs before the move
+- [x] 3.2 Write failing tests for the package layout, the package entries and the lint configuration
+- [x] 3.3 Move the files with the throwaway script and fix the paths it does not cover
+- [x] 3.4 Select test code by folder in `.oxlintrc.json` and `packages/adapter-bun/.oxlintrc.json`, turn the new rule on, and update `tsconfig.json`, `Taskfile.yml`, `.oxfmtrc.json` and `.gitignore`
+- [x] 3.5 Update the paths in the allow-lists and the timeout baseline under `tests/repo`
+- [x] 3.6 Compare the list of tests with the one from 3.1
 
 ## 4. Path-based guards
 

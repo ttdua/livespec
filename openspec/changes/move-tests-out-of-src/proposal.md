@@ -43,7 +43,7 @@ None.
 
 ## Impact
 
-- **Files**: 792 files of the packages move, and import paths in them and in root `tests/` change. No test or production logic changes.
+- **Files**: 800 files of the packages move, and import paths in them and in root `tests/` change. No test or production logic changes.
 - **Configuration**: `.oxlintrc.json`, `packages/adapter-bun/.oxlintrc.json`, `.oxfmtrc.json`, `.gitignore`, `tsconfig.json`, `Taskfile.yml`, and the `exports` of the packages that declare `/fakes` or `/testing`.
 - **Tooling**: one new rule in `scripts/lint/livespec-plugin.ts`.
 - **Rust**: two test paths in `crates/pi-acp` that read JSON from a package.

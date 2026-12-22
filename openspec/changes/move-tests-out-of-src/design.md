@@ -23,7 +23,7 @@ Facts that shape the design, from trials at 52d5f6ce:
 
 ## Decisions
 
-**1. The move is done by a throwaway script, which is not committed.** It moves the files, rewrites relative paths in imports, `new URL(...)` and `import.meta.dir` joins, and updates the `exports` targets. By hand, about 1,400 path edits would invite mistakes. The script has no use after the merge, so `plan.md` holds it for review and re-runs.
+**1. The move is done by a throwaway script, which is not committed.** It moves the files, rewrites relative paths in imports, `new URL(...)` and `import.meta.dir` joins, and updates the `exports` targets. By hand, about 1,400 path edits would invite mistakes. The script has no use after the merge, so `plan.md` holds it for review and re-runs. It picks files by name, so it misses test support with an ordinary name. An import graph found eight such files, reachable only from tests: six parts of the `contracts` git and forge fakes, `test-store.ts` in `store` and `texts.ts` in `prompts`. They moved in a second commit.
 
 **2. Test code is selected by folder in both lists of the root file.** The list becomes `packages/*/tests/**`, `packages/*/scripts/**`, `tests/**`, `e2e/**`, `e2e.config.ts`, `playwright.config.ts`, `scripts/**` and `crates/*/tests/**`. `**/scripts/**` is narrowed to `packages/*/scripts/**`, which matches the same files as today without reaching into `src/`. A repository test checks that no pattern matches a path under `src/` and that both lists are equal.
 
