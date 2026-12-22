@@ -250,6 +250,8 @@ test("skippable leaves declare complete sources", () => {
     "lint:types:root": [
       "tsconfig.json",
       "packages/*/src/**",
+      "packages/*/tests/**",
+      "packages/adapter-bun/test/**",
       "tests/**",
       "e2e/**",
       "e2e.config.ts",

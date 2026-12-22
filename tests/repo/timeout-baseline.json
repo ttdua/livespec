@@ -7,19 +7,19 @@
       "count": 2
     },
     {
-      "file": "packages/model-pools/src/adapters/acp-probe/acp-probe.test.ts",
+      "file": "packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts",
       "line": "const error = await failure({ mode: \"exit-after-initialize\" }, 10_000);",
       "ms": 10000,
       "count": 1
     },
     {
-      "file": "packages/repo-git/test/acceptance.e2e.test.ts",
+      "file": "packages/repo-git/tests/acceptance.e2e.test.ts",
       "line": "}, 30_000);",
       "ms": 30000,
       "count": 23
     },
     {
-      "file": "packages/repo-git/test/git-cli.http.test.ts",
+      "file": "packages/repo-git/tests/git-cli.http.test.ts",
       "line": "}, 20_000);",
       "ms": 20000,
       "count": 1

@@ -449,7 +449,7 @@ fn steer_timeout_is_a_runtime_failure() {
 #[test]
 fn recorded_exchange_matches_pi_acp() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../packages/session-pool/src/testing/fixtures/pi-acp-steering.json");
+        .join("../../packages/session-pool/tests/testing/fixtures/pi-acp-steering.json");
     let recorded: Value =
         serde_json::from_str(&std::fs::read_to_string(path).expect("read fixture"))
             .expect("parse fixture");

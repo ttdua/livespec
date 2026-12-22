@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { ROOT } from "./helpers";
+import { join, matchesGlob } from "node:path";
+import * as v from "valibot";
+import { ROOT, readJson } from "./helpers";
 
 const DIR = "tests/repo/fixtures/lint";
 const FIXTURE = `${DIR}/floating-async-expect.ts`;
@@ -271,4 +272,65 @@ test("a lint error in a component script is reported", async () => {
   expect(out).toContain("Broken.svelte");
   expect(out).toContain("no-debugger");
   expect(code).not.toBe(0);
+});
+
+const TEST_FILE_PATTERNS = [
+  "packages/*/tests/**",
+  "packages/*/scripts/**",
+  "tests/**",
+  "e2e/**",
+  "e2e.config.ts",
+  "playwright.config.ts",
+  "scripts/**",
+  "crates/*/tests/**",
+];
+
+const lintConfig = v.looseObject({
+  jsPlugins: v.optional(v.array(v.string())),
+  settings: v.object({ livespec: v.object({ testFiles: v.array(v.string()) }) }),
+  overrides: v.array(
+    v.object({ files: v.array(v.string()), rules: v.record(v.string(), v.unknown()) }),
+  ),
+});
+
+test("no lint pattern can turn a file in src into test code", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const testFiles = config.settings.livespec.testFiles;
+  const overrideFiles = config.overrides[0]?.files ?? [];
+  expect(testFiles).toEqual(TEST_FILE_PATTERNS);
+  expect(overrideFiles).toEqual(TEST_FILE_PATTERNS);
+
+  const production = [
+    "packages/a/src/x.test.ts",
+    "packages/a/src/harness.ts",
+    "packages/a/src/scripts/x.ts",
+    "packages/a/src/testing/x.ts",
+    "apps/web/src/lib/fakes/x.ts",
+  ];
+  const matched = production.filter((file) =>
+    [...testFiles, ...overrideFiles].some((pattern) => matchesGlob(file, pattern)),
+  );
+  expect(matched).toEqual([]);
+});
+
+test("a file name does not relax the rules", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const source = 'const m = new Map<string, string>();\nexport const x = m.get("a")!;\n';
+
+  const lines = await lintTree(
+    { ...config, jsPlugins: (config.jsPlugins ?? []).map((plugin) => join(ROOT, plugin)) },
+    { "packages/a/src/harness.ts": source, "packages/a/tests/x.ts": source },
+  );
+
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("packages/a/src/harness.ts:");
+  expect(lines[0]).toContain("no-non-null-assertion");
+});
+
+test("the fork's tests get the same relaxed rules", async () => {
+  const root = await readJson(".oxlintrc.json", lintConfig);
+  const fork = await readJson("packages/adapter-bun/.oxlintrc.json", lintConfig);
+
+  expect(fork.settings.livespec.testFiles).toEqual(["packages/adapter-bun/test/**"]);
+  expect(fork.overrides).toEqual([{ files: ["test/**"], rules: root.overrides[0]?.rules ?? {} }]);
 });

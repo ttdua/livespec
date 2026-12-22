@@ -6,8 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
-    "./fakes": "./src/fakes/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./fakes": "./tests/fakes/index.ts",
+    "./testing": "./tests/testing/index.ts"
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "2.13.0",

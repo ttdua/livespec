@@ -1,6 +1,6 @@
 //! Secret and content scrubbing applied before telemetry leaves the
 //! process. Same rules as the TypeScript scrubber; both pass the shared
-//! `packages/telemetry/src/scrub.vectors.json`.
+//! `packages/telemetry/tests/scrub.vectors.json`.
 
 use std::sync::LazyLock;
 
@@ -98,7 +98,7 @@ mod tests {
     use sentry::protocol::{LogAttribute, LogLevel};
     use std::time::SystemTime;
 
-    const VECTORS: &str = include_str!("../../../packages/telemetry/src/scrub.vectors.json");
+    const VECTORS: &str = include_str!("../../../packages/telemetry/tests/scrub.vectors.json");
 
     fn vectors(kind: &str) -> Vec<(String, Value, Value)> {
         let file: Value = serde_json::from_str(VECTORS).expect("vectors file is JSON");

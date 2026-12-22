@@ -8,7 +8,7 @@ import {
   must,
   setupChanges,
   type Harness,
-} from "../../../packages/changes/src/server/test-support.ts";
+} from "../../../packages/changes/tests/server/test-support.ts";
 
 let h: Harness | undefined;
 afterEach(async () => {

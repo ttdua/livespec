@@ -17,7 +17,8 @@
   },
   "include": [
     "packages/*/src",
-    "packages/*/test",
+    "packages/*/tests",
+    "packages/adapter-bun/test",
     "packages/*/scripts",
     "scripts/*.ts",
     "scripts/lint",

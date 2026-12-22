@@ -55,7 +55,7 @@ export function findViolations(files: SourceFile[]): string[] {
 
 async function loadSources(): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
-  for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+  for await (const path of new Glob("packages/contracts/{src,tests}/**/*.ts").scan({ cwd: ROOT })) {
     files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
   }
   return files;
@@ -119,12 +119,12 @@ describe("findViolations", () => {
   });
 });
 
-const ENTRIES = ["index.ts", "fakes/index.ts", "system/index.ts", "app/index.ts"];
+const ENTRIES = ["src/index.ts", "tests/fakes/index.ts", "src/system/index.ts", "src/app/index.ts"];
 
 function reachable(files: SourceFile[], entry: string): SourceFile[] {
   const byPath = new Map(files.map((file) => [file.path, file]));
   const seen = new Set<string>();
-  const queue = [`${SRC}${entry}`];
+  const queue = [`packages/contracts/${entry}`];
   while (queue.length > 0) {
     const path = queue.pop();
     if (path === undefined) break;

@@ -1,4 +1,4 @@
-// Records packages/forge/test/fixtures/gitea/contract.json against a throwaway Gitea container.
+// Records packages/forge/tests/fixtures/gitea/contract.json against a throwaway Gitea container.
 // Usage: bun packages/forge/scripts/record-gitea.ts   (needs Docker; writes only to the container)
 import { randomBytes } from "node:crypto";
 import { rename, rm } from "node:fs/promises";
@@ -8,9 +8,9 @@ const IMAGE = "gitea/gitea:1.27.3";
 const USER = "livespec";
 const REPO = "sandbox";
 const TIMEOUT_MS = 15 * 60_000;
-const FIXTURE = new URL("../test/fixtures/gitea/contract.json", import.meta.url).pathname;
+const FIXTURE = new URL("../tests/fixtures/gitea/contract.json", import.meta.url).pathname;
 const TMP = `${FIXTURE}.tmp`;
-const TEST_FILE = new URL("../src/gitea/contract.test.ts", import.meta.url).pathname;
+const TEST_FILE = new URL("../tests/gitea/contract.test.ts", import.meta.url).pathname;
 const ROOT = new URL("../../..", import.meta.url).pathname;
 
 const CassetteSchema = v.object({

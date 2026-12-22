@@ -3,8 +3,8 @@
     "docs/**",
     "openspec/**",
     "LICENSE.md",
-    "packages/durable-docs/src/domain/fixtures/**",
-    "packages/forge/test/fixtures/**",
+    "packages/durable-docs/tests/domain/fixtures/**",
+    "packages/forge/tests/fixtures/**",
     "tests/repo/fixtures/remote-files/**",
     "tests/repo/fixtures/typecheck-error/**"
   ]

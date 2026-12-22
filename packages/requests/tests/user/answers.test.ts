@@ -1,0 +1,306 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf, type RequestId } from "@livespec/contracts";
+import {
+  C1,
+  P1,
+  S1,
+  codeOf,
+  doc,
+  gate,
+  must,
+  present,
+  question,
+  setupRequests,
+  type Harness,
+} from "../server/test-support.ts";
+import { createUserAnswers, type UserAnswers } from "../../src/user/answers.ts";
+
+let h: Harness;
+let user: UserAnswers;
+beforeEach(async () => {
+  h = await setupRequests();
+  user = createUserAnswers(h.deps);
+});
+afterEach(() => h.dispose());
+
+const versionOf = async (id: RequestId) => must(await h.service.get(id)).contentVersion;
+const stored = async (id: RequestId) => present(await h.repo().get(id), "request");
+const answered = () => h.eventTypes().filter((t) => t === "request.answered");
+
+describe("answer", () => {
+  test("moves the request, queues one answer input and clears the draft", async () => {
+    const r = must(await h.service.open(question()));
+    const done = must(
+      await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) }),
+    );
+    expect(done.state).toMatchObject({ stage: "answered", answer: { actor: "user" } });
+    expect(await stored(r.id)).toEqual(done);
+    expect(answered()).toHaveLength(1);
+    expect(h.inputs.inputs).toEqual([
+      {
+        projectId: P1,
+        sessionId: S1,
+        class: "answer",
+        key: `request:${r.id}:answer`,
+        text: "Chose: Socket",
+      },
+    ]);
+    expect(h.drafts.cleared).toEqual([`request:${r.id}`]);
+  });
+
+  test("answering again is request-closed", async () => {
+    const r = must(await h.service.open(question()));
+    const input = { optionId: "a", contentVersion: await versionOf(r.id) };
+    must(await user.answer(r.id, input));
+    expect(codeOf(await user.answer(r.id, input))).toBe("request-closed");
+    expect(answered()).toHaveLength(1);
+  });
+
+  test("an unknown request is request-not-found", async () => {
+    const res = await user.answer(idOf("request", "nope"), { optionId: "a", contentVersion: "x" });
+    expect(codeOf(res)).toBe("request-not-found");
+  });
+
+  test("stale after the evidence version changed; the draft is kept", async () => {
+    const r = must(await h.service.open(question()));
+    const version = await versionOf(r.id);
+    h.evidence.set(doc(), "changed", 4);
+    expect(codeOf(await user.answer(r.id, { optionId: "a", contentVersion: version }))).toBe(
+      "stale",
+    );
+    expect(h.drafts.cleared).toEqual([]);
+    expect(h.inputs.inputs).toEqual([]);
+    expect((await stored(r.id)).state.stage).toBe("open");
+  });
+
+  test("a revision makes the earlier version stale", async () => {
+    const r = must(await h.service.open(question()));
+    const version = await versionOf(r.id);
+    must(await h.service.revise(r.id, { ...r.content, ask: "Which port?" }, { sessionId: S1 }));
+    expect(codeOf(await user.answer(r.id, { optionId: "a", contentVersion: version }))).toBe(
+      "stale",
+    );
+  });
+
+  test("a change reference version bump is not stale", async () => {
+    const changeRef = { kind: "change", id: C1, version: 1 } as const;
+    const r = must(await h.service.open(question({}, { evidence: [doc(), changeRef] })));
+    const version = await versionOf(r.id);
+    h.evidence.set(changeRef, "changed", 9);
+    expect((await user.answer(r.id, { optionId: "a", contentVersion: version })).ok).toBe(true);
+  });
+
+  test("a finding opened after the gate was raised is open-findings", async () => {
+    const g = must(await h.service.open(gate("define-gate")));
+    h.findings.set({ changeId: C1, phaseId: "define", iteration: 1, review: "spec" }, [
+      { id: "f1", title: "t", severity: "major", open: true },
+    ]);
+    const res = await user.answer(g.id, {
+      optionId: "approve",
+      contentVersion: await versionOf(g.id),
+    });
+    expect(codeOf(res)).toBe("open-findings");
+    expect(h.drafts.cleared).toEqual([]);
+  });
+
+  test("a gate with clear findings is approved", async () => {
+    const g = must(await h.service.open(gate("define-gate")));
+    const res = await user.answer(g.id, {
+      optionId: "approve",
+      contentVersion: await versionOf(g.id),
+    });
+    expect(res.ok).toBe(true);
+    expect(await h.service.gateApproved(C1, "define", 1)).toBe(true);
+  });
+
+  test("approving a Define gate whose review did not run succeeds", async () => {
+    h.findings.set({ changeId: C1, phaseId: "define", iteration: 1, review: "spec" }, [], false);
+    const g = must(await h.service.open(gate("define-gate")));
+    const res = await user.answer(g.id, {
+      optionId: "approve",
+      contentVersion: await versionOf(g.id),
+    });
+    expect(res.ok).toBe(true);
+  });
+
+  test("a refused answer keeps the draft", async () => {
+    const r = must(await h.service.open(question()));
+    expect(codeOf(await user.answer(r.id, { optionId: "zzz", contentVersion: "x" }))).toBe(
+      "unknown-option",
+    );
+    expect(h.drafts.cleared).toEqual([]);
+  });
+
+  test("an application-raised Stuck answer reaches the main session", async () => {
+    h.mainSessions.set(C1, idOf("session", "main"));
+    const id = await h.service.raiseIterationStuck({
+      projectId: P1,
+      changeId: C1,
+      changeVersion: 1,
+      origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
+      iterations: 3,
+      reason: "cap",
+    });
+    must(await user.answer(id, { optionId: "stop", contentVersion: await versionOf(id) }));
+    expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([idOf("session", "main")]);
+    expect(h.inputs.inputs[0]?.trigger).toEqual({ kind: "answer", id: `request:${id}:answer` });
+  });
+
+  test("Failed enqueue keeps the answer", async () => {
+    const g = must(await h.service.open(gate("ship-gate")));
+    h.inputs.failNext();
+    const res = await user.answer(g.id, {
+      optionId: "approve",
+      contentVersion: await versionOf(g.id),
+    });
+    expect(res.ok).toBe(true);
+    expect(h.logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "request input not queued",
+        fields: { requestId: g.id, projectId: P1, sessionId: S1, code: "invalid-input" },
+      },
+    ]);
+  });
+
+  test("Each round of a gate is its own milestone", async () => {
+    const g = must(await h.service.open(gate("ship-gate")));
+    must(
+      await user.requestChanges(g.id, { notes: "rework", contentVersion: await versionOf(g.id) }),
+    );
+    must(await h.service.revise(g.id, { ...g.content, ask: "Ship it now?" }, { sessionId: S1 }));
+    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    const triggers = h.inputs.inputs.filter((i) => i.class === "answer").map((i) => i.trigger);
+    expect(triggers).toEqual([
+      { kind: "gate", id: `request:${g.id}:round:1` },
+      { kind: "gate", id: `request:${g.id}:round:2` },
+    ]);
+  });
+
+  test("Shaping review answer carries gate", async () => {
+    const shaper = idOf("session", "sh-1");
+    const g = must(
+      await h.service.open(
+        question(
+          {
+            kind: "shaping-review",
+            subject: { kind: "shaping", shapingId: idOf("shaping", "shp1") },
+            origin: undefined,
+            asker: shaper,
+          },
+          { options: [], ask: "review the shaping" },
+        ),
+      ),
+    );
+    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    expect(h.inputs.inputs).toEqual([
+      expect.objectContaining({
+        sessionId: shaper,
+        class: "answer",
+        trigger: { kind: "gate", id: `request:${g.id}:round:1` },
+      }),
+    ]);
+  });
+
+  test("no session: the answer commits, no input, a warning with ids only", async () => {
+    const id = await h.service.raiseIterationStuck({
+      projectId: P1,
+      changeId: C1,
+      changeVersion: 1,
+      origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
+      iterations: 3,
+      reason: "cap",
+    });
+    const res = await user.answer(id, {
+      optionId: "stop",
+      notes: "private note",
+      contentVersion: await versionOf(id),
+    });
+    expect(res.ok).toBe(true);
+    expect(h.inputs.inputs).toEqual([]);
+    expect(h.logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "request input skipped: no session",
+        fields: { requestId: id, projectId: P1 },
+      },
+    ]);
+  });
+
+  test("a throwing input port does not undo the committed answer", async () => {
+    const r = must(await h.service.open(question()));
+    Object.assign(h.inputs, {
+      enqueue: async () => {
+        throw new Error("boom secret");
+      },
+    });
+    const res = await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) });
+    expect(res.ok).toBe(true);
+    expect(h.drafts.cleared).toEqual([`request:${r.id}`]);
+    expect(JSON.stringify(h.logger.logs)).not.toContain("secret");
+  });
+
+  test("two concurrent answers: one ok, one request-closed, one event", async () => {
+    const r = must(await h.service.open(question()));
+    const input = { optionId: "a", contentVersion: await versionOf(r.id) };
+    const results = await Promise.all([user.answer(r.id, input), user.answer(r.id, input)]);
+    expect(results.filter((x) => x.ok)).toHaveLength(1);
+    expect(results.map((x) => (x.ok ? "ok" : x.error.code)).toSorted()).toEqual([
+      "ok",
+      "request-closed",
+    ]);
+    expect(answered()).toHaveLength(1);
+  });
+});
+
+describe("requestChanges", () => {
+  test("closes the round, queues an input, clears the draft; approve then awaits revision", async () => {
+    const r = must(await h.service.open(question()));
+    const done = must(
+      await user.requestChanges(r.id, { notes: "rework", contentVersion: await versionOf(r.id) }),
+    );
+    expect(done.state).toEqual({ stage: "open", awaitingRevision: true });
+    expect((await h.repo().rounds(r.id)).map((x) => x.outcome)).toEqual(["changes-requested"]);
+    expect(h.inputs.inputs).toHaveLength(1);
+    expect(h.drafts.cleared).toEqual([`request:${r.id}`]);
+    expect(h.eventTypes()).toContain("request.changes-requested");
+    const again = await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) });
+    expect(codeOf(again)).toBe("awaiting-revision");
+  });
+
+  test("a stale content version is stale and keeps the draft", async () => {
+    const r = must(await h.service.open(question()));
+    const version = await versionOf(r.id);
+    must(await h.service.revise(r.id, { ...r.content, ask: "Which port?" }, { sessionId: S1 }));
+    const res = await user.requestChanges(r.id, { notes: "rework", contentVersion: version });
+    expect(codeOf(res)).toBe("stale");
+    expect(h.drafts.cleared).toEqual([]);
+    expect(h.inputs.inputs).toEqual([]);
+  });
+
+  test("empty notes is invalid-answer and keeps the draft", async () => {
+    const r = must(await h.service.open(question()));
+    const res = await user.requestChanges(r.id, { notes: " ", contentVersion: "x" });
+    expect(codeOf(res)).toBe("invalid-answer");
+    expect(h.drafts.cleared).toEqual([]);
+  });
+});
+
+describe("discuss", () => {
+  test("an answered request is request-closed", async () => {
+    const r = must(await h.service.open(question()));
+    must(await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) }));
+    expect(codeOf(await user.discuss(r.id, "too late"))).toBe("request-closed");
+  });
+
+  test("stores the message and queues one instruction; the state is unchanged", async () => {
+    const r = must(await h.service.open(question()));
+    const m = must(await user.discuss(r.id, "why?"));
+    expect(m).toMatchObject({ author: "user", text: "why?" });
+    expect(h.inputs.inputs.map((i) => [i.class, i.key])).toEqual([
+      ["instruction", `request:${r.id}:msg:${m.seq}`],
+    ]);
+    expect(await stored(r.id)).toEqual(r);
+    expect(h.drafts.cleared).toEqual([]);
+  });
+});

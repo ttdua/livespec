@@ -360,9 +360,9 @@ describe("repository rules", () => {
   test("R1: fakes, seeds and fixtures carry no meaning-carrying timer", async () => {
     const sources = await loadNonEmpty(
       [
-        "packages/*/src/testing/**/*.ts",
-        "packages/*/src/fakes/**/*.ts",
-        "packages/*/test/fixtures/**/*.ts",
+        "packages/*/tests/testing/**/*.ts",
+        "packages/*/tests/fakes/**/*.ts",
+        "packages/*/tests/fixtures/**/*.ts",
         "apps/web/src/lib/features/dev-fixture/**/*.ts",
         "tests/*/support/**/*.ts",
         "tests/support/**/*.ts",
@@ -412,7 +412,7 @@ describe("repository rules", () => {
   });
 
   test("R8: git spawns in tests drop hook variables", async () => {
-    const sources = await loadNonEmpty(["packages/**/test/**/*.ts", "tests/**/*.ts"]);
+    const sources = await loadNonEmpty(["packages/*/{test,tests}/**/*.ts", "tests/**/*.ts"]);
     expect(offences(sources, gitEnvLeaks)).toEqual([]);
   });
 

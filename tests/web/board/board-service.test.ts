@@ -12,11 +12,11 @@ import {
   create,
   setupChanges,
   type Harness as ChangesHarness,
-} from "../../../packages/changes/src/server/test-support.ts";
+} from "../../../packages/changes/tests/server/test-support.ts";
 import {
   setupShapings,
   type Harness as ShapingsHarness,
-} from "../../../packages/shapings/src/server/test-support.ts";
+} from "../../../packages/shapings/tests/server/test-support.ts";
 
 /** Flows of installed versions; the harness pin's version is `v1`. */
 const flowFixtures: readonly PinnedFlow[] = [

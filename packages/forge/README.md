@@ -12,7 +12,7 @@ Forge accounts for the livespec workbench: domain types, ports and in-memory fak
 
 ## Re-recording the contract fixture
 
-The contract test replays `test/fixtures/github/contract.json` by default. Re-record it against a sandbox repo:
+The contract test replays `tests/fixtures/github/contract.json` by default. Re-record it against a sandbox repo:
 
 Prerequisites:
 
@@ -21,8 +21,8 @@ Prerequisites:
 
 ```sh
 LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_USER=<user> \
-  bun test --timeout 180000 packages/forge/src/github/contract.test.ts \
-  && mv packages/forge/test/fixtures/github/contract.json.tmp packages/forge/test/fixtures/github/contract.json
+  bun test --timeout 180000 packages/forge/tests/github/contract.test.ts \
+  && mv packages/forge/tests/fixtures/github/contract.json.tmp packages/forge/tests/fixtures/github/contract.json
 ```
 
 - The run writes to the sandbox: issues, pull requests, branches and squash merges. It waits 8 s after each write because GitHub listings lag.
@@ -41,7 +41,7 @@ LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_
 
 ## Re-recording the Gitea contract fixture
 
-`gitea/contract.test.ts` replays `test/fixtures/gitea/contract.json` by default. Re-record it against a throwaway Gitea:
+`gitea/contract.test.ts` replays `tests/fixtures/gitea/contract.json` by default. Re-record it against a throwaway Gitea:
 
 ```sh
 bun packages/forge/scripts/record-gitea.ts

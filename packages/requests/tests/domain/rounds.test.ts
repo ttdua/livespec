@@ -1,0 +1,121 @@
+import { describe, expect, test } from "bun:test";
+import { decideRequestChanges, decideRevise, decideWithdraw } from "../../src/domain/rounds.ts";
+import { content, facts, noAsker, openRequest, rid, sid, valid } from "./testkit.ts";
+import type { Decision } from "../../src/domain/decision.ts";
+
+const CV = "1|document/d1@1";
+const code = (d: Decision): string => (d.ok ? "ok" : d.error.code);
+const input = {
+  notes: "Split the scenario",
+  comments: [{ target: "s1", text: "too big" }],
+  contentVersion: CV,
+};
+const ctx = { contentVersion: CV };
+const awaiting = openRequest({ round: 1, state: { stage: "open", awaitingRevision: true } });
+
+describe("decideRequestChanges", () => {
+  test("closes the round and awaits a revision", () => {
+    const d = decideRequestChanges(openRequest(), input, ctx, facts());
+    if (!d.ok) throw new Error("expected ok");
+    expect(d.value.request.state).toEqual({ stage: "open", awaitingRevision: true });
+    expect(d.value.rounds[0]).toMatchObject({
+      round: 1,
+      outcome: "changes-requested",
+      notes: "Split the scenario",
+    });
+    expect(d.value.events.map((e) => e.type)).toEqual(["request.changes-requested"]);
+    expect(d.value.inputs[0]).toMatchObject({ class: "answer", key: `request:${rid}:round:1` });
+    expect(d.value.inputs[0]?.text).toContain("Split the scenario");
+    expect(d.value.inputs[0]?.text).toContain("s1: too big");
+    expect(d.value.clearDraft).toBe(true);
+  });
+  test("refusals", () => {
+    const run = (r = openRequest(), i = input, c = ctx) =>
+      code(decideRequestChanges(r, i, c, facts()));
+    expect(run(openRequest(), { ...input, notes: " " })).toBe("invalid-answer");
+    expect(run(openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } }))).toBe(
+      "request-closed",
+    );
+    expect(run(awaiting)).toBe("awaiting-revision");
+    expect(run(noAsker())).toBe("no-asker");
+    expect(run(openRequest(), input, { contentVersion: "other" })).toBe("stale");
+  });
+});
+
+describe("decideRevise", () => {
+  const revised = valid({ content: { ...content, ask: "New ask" } });
+  test("after changes requested starts round 2", () => {
+    const d = decideRevise(awaiting, revised, { sessionId: sid("s1") }, facts());
+    if (!d.ok) throw new Error("expected ok");
+    expect(d.value.request).toMatchObject({ round: 2, revision: 2, version: 2 });
+    expect(d.value.request.state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(d.value.rounds[0]).toMatchObject({ round: 2, outcome: "open" });
+    expect(d.value.events.map((e) => e.type)).toEqual(["request.revised"]);
+  });
+  test("open round keeps its number", () => {
+    const d = decideRevise(openRequest(), revised, { application: true }, facts());
+    expect(d.ok && d.value.request).toMatchObject({ round: 1, revision: 2 });
+    expect(d.ok && d.value.request.content.ask).toBe("New ask");
+  });
+  test("refusals", () => {
+    expect(code(decideRevise(openRequest(), revised, { sessionId: sid("s2") }, facts()))).toBe(
+      "not-the-asker",
+    );
+    expect(code(decideRevise(noAsker(), revised, { sessionId: sid("s1") }, facts()))).toBe(
+      "not-the-asker",
+    );
+    const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
+    expect(code(decideRevise(closed, revised, { application: true }, facts()))).toBe(
+      "request-closed",
+    );
+  });
+});
+
+describe("decideWithdraw", () => {
+  test("open request is withdrawn", () => {
+    const d = decideWithdraw(openRequest(), "abandoned", facts());
+    if (!d.ok) throw new Error("expected ok");
+    expect(d.value.request.state).toMatchObject({ stage: "withdrawn", reason: "abandoned" });
+    expect(d.value.events.map((e) => e.type)).toEqual(["request.withdrawn"]);
+    expect(d.value.rounds[0]?.outcome).toBe("withdrawn");
+  });
+  test("awaiting revision is withdrawn too", () => {
+    const d = decideWithdraw(awaiting, "merged", facts());
+    expect(d.ok && d.value.request.state.stage).toBe("withdrawn");
+    expect(d.ok && d.value.events).toHaveLength(1);
+  });
+  test("closed request is a no-op", () => {
+    const answered = openRequest({
+      state: {
+        stage: "answered",
+        answer: { optionId: "a", notes: "", comments: [], at: new Date(0), actor: "user" },
+      },
+    });
+    const d = decideWithdraw(answered, "x", facts());
+    expect(d.ok && d.value.events).toEqual([]);
+    expect(d.ok && d.value.request).toBe(answered);
+  });
+});
+
+describe("request-changes trigger", () => {
+  const gate = (round: number) => openRequest({ kind: "define-gate", round });
+  test("Request changes on a gate carries gate", () => {
+    const d = decideRequestChanges(gate(1), input, ctx, facts());
+    expect(d.ok && d.value.inputs[0]?.trigger).toEqual({
+      kind: "gate",
+      id: `request:${rid}:round:1`,
+    });
+  });
+  test("Each round of a gate is its own milestone", () => {
+    const first = decideRequestChanges(gate(1), input, ctx, facts());
+    const second = decideRequestChanges(gate(2), input, ctx, facts());
+    const ids = [first, second].map((d) => d.ok && d.value.inputs[0]?.trigger?.id);
+    expect(ids).toEqual([`request:${rid}:round:1`, `request:${rid}:round:2`]);
+  });
+  test("Questions and stuck carry no trigger", () => {
+    for (const kind of ["question", "stuck"] as const) {
+      const d = decideRequestChanges(openRequest({ kind }), input, ctx, facts());
+      expect(d.ok && d.value.inputs[0]).not.toHaveProperty("trigger");
+    }
+  });
+});
