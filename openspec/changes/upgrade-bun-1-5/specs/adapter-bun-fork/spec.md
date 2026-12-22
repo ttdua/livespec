@@ -89,7 +89,7 @@ The package README SHALL list every change from upstream `@sveltejs/adapter-bun`
 - **THEN** the diff touches only the files the README lists, excluding the fork's tests, README and lint and format configuration
 
 ### Requirement: Web application served through the fork
-`task build:web` SHALL build the web application through the fork, with `envPrefix` `LIVESPEC_`, `buildOptions.compile` and `entry` set to the application's entry module, into one executable compiled ahead of time. The executable MUST NOT load `.env` or `bunfig.toml` files from the directory it is started in, and the errors it reports MUST keep the names of their source modules. The entry's detailed behaviour (arguments, single instance, request checks, browser launch, shutdown hooks) is specified by the `app-daemon` capability; the scenarios below only show that the built executable runs that entry. The placeholder's `LIVESPEC_PORT` variable is replaced by the `--port` argument.
+`task build:web` SHALL build the web application through the fork, with `envPrefix` `LIVESPEC_`, `buildOptions.compile` and `entry` set to the application's entry module, into one executable compiled ahead of time. The executable MUST NOT load `.env` or `bunfig.toml` files from the directory it is started in, and the errors it reports MUST name the server module each stack frame comes from. The entry's detailed behaviour (arguments, single instance, request checks, browser launch, shutdown hooks) is specified by the `app-daemon` capability; the scenarios below only show that the built executable runs that entry. The placeholder's `LIVESPEC_PORT` variable is replaced by the `--port` argument.
 
 #### Scenario: App entry chooses the port
 - **WHEN** the built executable starts with `--no-open --port <n>` and port `n` free
@@ -117,4 +117,4 @@ The package README SHALL list every change from upstream `@sveltejs/adapter-bun`
 
 #### Scenario: Reported error names its source
 - **WHEN** a remote function fails in the built executable with telemetry on
-- **THEN** the stack of the reported error names the source module of that function
+- **THEN** the stack of the reported error names the server module built from that function's file, not only the compiled bundle
