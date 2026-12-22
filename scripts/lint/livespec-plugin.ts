@@ -237,7 +237,7 @@ const approvedExceptions = {
 
 /** Test-like file names and folders; a production file whose path matches holds test code. */
 const TEST_NAME =
-  /\.(?:test|spec|fake)\.[cm]?[jt]sx?$|\/(?:test|tests|testing|fakes|test-support)\/|\/(?:testing|test-support|testkit|fake)\.[cm]?[jt]sx?$|-test-kit\.[cm]?[jt]sx?$/;
+  /\.(?:test|spec|fake)(?:\.(?:svelte|d))?\.[cm]?[jt]sx?$|\/(?:test|tests|testing|fakes|test-support)\/|\/(?:testing|test-support|testkit|fake)(?:\.(?:svelte|d))?\.[cm]?[jt]sx?$|-test-kit(?:\.(?:svelte|d))?\.[cm]?[jt]sx?$/;
 const PRODUCTION_SRC = /^(packages|apps)\/([^/]+)\/src\/(.*)$/;
 /** Packages whose test folder is not `packages/<name>/tests/`. */
 const TEST_FOLDER_OVERRIDES: Readonly<Record<string, string>> = {

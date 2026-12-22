@@ -205,6 +205,9 @@ test("test code in a production folder is refused with the folder it belongs in"
     "packages/a/src/test-support.ts",
     "packages/a/src/x-test-kit.ts",
     "packages/a/src/fake.tsx",
+    "packages/a/src/x.test.svelte.ts",
+    "packages/a/src/x.test.d.ts",
+    "packages/a/src/fake.svelte.ts",
     "packages/a/src/testing.mjs",
     "packages/a/src/testing/x.ts",
     "packages/a/src/fakes/x.ts",
@@ -251,6 +254,7 @@ test("ordinary names and test folders are not reported", async () => {
   const lines = await lintTree(NO_TEST_CODE_CONFIG, {
     "packages/a/src/harness.ts": EXPORT_ONE,
     "packages/a/src/latest.ts": EXPORT_ONE,
+    "packages/a/src/latest.svelte.ts": EXPORT_ONE,
     "packages/a/src/contest.ts": EXPORT_ONE,
     "packages/a/src/noop.ts": EXPORT_ONE,
     "packages/a/src/testimony/x.ts": EXPORT_ONE,
