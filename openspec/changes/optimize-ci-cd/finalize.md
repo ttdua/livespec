@@ -1,7 +1,7 @@
 # Finalize Receipt
 
 **Change**: `optimize-ci-cd`
-**Finalized at**: `2026-12-22 00:21`
+**Finalized at**: `2026-12-22 08:48`
 **Outcome**: `pr-created`
 
 ---
@@ -11,7 +11,7 @@
 - **Branch**: `ci/optimize-ci-cd`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `<pr url>`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/273`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `<pr comment status>`
+- **PR comment status**: `posted`
 
 ---
 
@@ -38,6 +38,7 @@
 
 ## Tests
 
+- **Pushed commit** (`d9f28e13`): the pre-push hook ran `task test` and `task test:os`, both green: 8042 unit pass, 0 fail, Rust 259 pass; `.git/config` and HEAD unchanged. The `task check` below started in the same second as the limit edits, so this run is the firm evidence for the final code.
 - **After Task 9 and the wait limits** (`e53c661c`): `rm -rf .task && task check` exit 0 in 218 s, 8042 pass, 0 fail, Rust 259 pass.
 - **Baseline status at finish**: `passing` — after `git merge --ff-only optimize-ci-cd` on `ci/optimize-ci-cd`: `rm -rf .task && task check` exit 0 in 208 s; `test:unit` 8036 pass, 4 skip, 0 fail; Rust 259 pass. A first run on this freshly copied worktree failed `lint:types:root` with TS2307 for workspace packages (incomplete `node_modules` from the worktree copy hook); `bun install --frozen-lockfile` (no lockfile change) fixed it and the re-run is the result above.
 
