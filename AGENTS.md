@@ -22,13 +22,13 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 ## Layout
 
 - `apps/web`: SvelteKit 3 web app (`@livespec/web`)
-- `packages/*`: shared packages (`@livespec/<name>`), source in `src/`
+- `packages/*`: shared packages (`@livespec/<name>`); `src/` is production only, tests, fakes and contract suites live in `packages/<name>/tests/`, mirroring `src/`
 - `tests/repo`: repository invariant tests (manifests, CI, license, conventions)
 - `tests/journeys`: user journeys (`*.journey.ts`, e2e Army); `e2e/`: e2e Army support files
 - `.e2e/cache/`: recorded journey cache, committed; the rest of `.e2e/` is ignored output
 - `tests/e2e`: Playwright technical checks, not journeys
 - `scripts/design`: design helper scripts, type-checked by their own tsconfig
-- `scripts/lint`: lint JS plugin with `bun:test` rules `bun lint` lacks
+- `scripts/lint`: lint JS plugin with `bun:test` rules `bun lint` lacks, plus the repository's own rules such as `livespec/no-test-code-in-src`
 
 ## Adding a package
 
@@ -43,12 +43,13 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - English for code, docs, comments and commits.
 - Follow the `coding-standards` skill; use `ddd-standards` for business logic and `svelte-coding-standards` for Svelte code.
 - TDD: write the failing test first.
+- Test location: never put test code under `packages/*/src` or `apps/*/src`; the lint rule `livespec/no-test-code-in-src` stops the commit. Tests of `apps/web` live in `tests/web/`. The fork keeps `packages/adapter-bun/test/`.
 - Flaky tests: an issue names its class (time, readiness or shared resource) and the fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one; no retries or timeout raises as a fix.
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
 - `bun lint` and `bun fmt` read `.oxlintrc.json` and `.oxfmtrc.json`; always pass `--no-script`. Editors show no inline lint findings yet, so run `task lint:ts`.
-- Lint is strict for production code and relaxed for test code (the `testFiles` globs in `.oxlintrc.json`). In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
+- Lint is strict for production code and relaxed for test code; test code is selected by folder (`testFiles` in `.oxlintrc.json`), never by file name. In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
 
