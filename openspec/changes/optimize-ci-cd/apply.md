@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `6834b858..6f15969a` plus this receipt (iteration 5 Task 9 `4de94509..6f15969a`; iteration 1 `6834b858..a8235c30`; iteration 2 Task 6 `29cf08d1..4e37630f`; iteration 3 Task 7 `e2cf0cc2..7876e80c`; verify `27c4f377`; iteration 4 design fix `3b5c9ea6` and Task 8 `6dcbf911..caa6624d`)
+- **Range**: `6834b858..e53c661c` plus the receipts (iteration 5 Task 9 `4de94509..6f15969a` and wait limits `e53c661c`; iteration 1 `6834b858..a8235c30`; iteration 2 Task 6 `29cf08d1..4e37630f`; iteration 3 Task 7 `e2cf0cc2..7876e80c`; verify `27c4f377`; iteration 4 design fix `3b5c9ea6` and Task 8 `6dcbf911..caa6624d`)
 - **Count**: see `git log 6834b858..HEAD`
 
 ---
@@ -32,6 +32,7 @@
 
 ## Contract deviations
 
+- Wait limits raised with the user's approval (design Decision 13), an exception to the "no timeout raises" rule: bun default 30 s, adapter frames 30 s, web server start 25 s, ACP `until` 10 s.
 - Task 9 (internal): `withoutGitEnv` filters only `process.env`; the explicit env is merged after it, because `isolatedGitEnv` sets `GIT_CONFIG_*` and `GIT_AUTHOR_*` on purpose. `test:go` runs `go -C crates/pi-acp/pig-bridge test ./...` instead of `dir:`. R8 fixtures are inline, as for R7. Step 7 ran against a probe clone, not the real repository.
 - spec `ci-pipeline` *Pinned CI actions*: wording aligned with the workflows (read-only at workflow level, job override where needed).
 - `pi-acp-release.yml jobs` / plan Task 4 Step 5: preflight exposes only `prerelease`, not `version` (nothing consumes it; the Contracts row already said so). plan.md Step 5 text aligned. Internal contract, no user decision needed.
@@ -64,7 +65,7 @@ Second whole-branch review, Tasks 6-9, at `6f15969a`: verdict "fix first". Outco
 - Script exec bits unverified: checked, both are `100755`.
 - `build:web` runs unwrapped in the hook: run with `GIT_*` pointing at a canary and git calls logged; `fmt` made none, `lint` and `build:web` only `git rev-parse HEAD`; canary unchanged. Not wrapped.
 - Task 9 unticked and unrecorded: done in this receipt.
-- *Parallel run passes on a busy machine* may promise too much: kept, because its condition (one CPU-bound process per core) passes; heavier load is #272.
+- *Parallel run passes on a busy machine* may promise too much: scenario removed; heavy outside load is not a requirement (user decision, design Decision 13).
 - `task fmt` rewrites files that are not staged: true, but in a throwaway repository `stage_fixed` committed only the staged file.
 - Job-level `permissions`: spec wording fixed. R8 being lexical: accepted, the wrapper is the primary guard.
 
@@ -72,6 +73,7 @@ Second whole-branch review, Tasks 6-9, at `6f15969a`: verdict "fix first". Outco
 
 ## Validation evidence
 
+- Iteration 5, final: `rm -rf .task && task check` on the code of `e53c661c`: exit 0 in 218 s at load 34-37, 8042 pass, 4 skip, 0 fail, Rust 259 pass. The run on `c0917728` just before failed 6 cases of `config_options.rs` at the old 10 s limit (load 41-48).
 - Iteration 5, incident: the first pre-push of the finalize step ran `task test` with git's hook variables; test helpers then wrote `core.bare=true` and `http.receivepack=true` to the shared `.git/config`, added a `seed` commit deleting every file to `ci/optimize-ci-cd` and replaced the worktree index. Nothing reached the remote. Config, ref and index were restored with the user's approval.
 - Iteration 5, fix: canary test RED before, GREEN after. `task check` at `6f15969a`: first run failed 2 tests by timeout (`turns.test.ts`, `loopback-servers.test.ts`; load rose to 44; both files passed 3 of 3 alone; #272), second run exit 0 in 205 s, 8042 pass, 0 fail, Rust 259 pass. Busy-machine run (10 `yes`, load 66 at the end): exit 0 in 201 s, 8042 pass. Real `.git/config` and refs unchanged after each.
 - Iteration 4: finalize `task check` first failed 6 tests by timeout at load average 41 (unrelated cargo build on the machine); the same 3 files passed 44/44 alone. After the worker cap: baseline `rm -rf .task && task check` exit 0 in 190 s (8036 pass, 4 skip, 0 fail; Rust 259 pass); busy-machine run (10 `yes` processes, load 69) `task test:unit` exit 0 in 136 s, 8036 pass, 0 fail. Under heavier outside load (cargo build plus 10 `yes`, load 56–70) one `git-cli.test.ts` case still timed out; tracked in #272.

@@ -32,12 +32,13 @@
 
 - **Code review**: `approved` (user, in chat, 2026-12-22)
 - **Reviewer tier**: human (project owner); prior per-task reviews by `superspec.task-reviewer` and a whole-branch review for Tasks 1–5
-- **Commit range reviewed**: `6834b858..b2de1975` (36 commits, `ci/optimize-ci-cd`..`optimize-ci-cd`)
+- **Commit range reviewed**: `6834b858..b2de1975`. The commits after it (Task 9 and the wait limits, up to `e53c661c`) were described to the user in chat but not covered by that approval; they are reviewed in the PR.
 
 ---
 
 ## Tests
 
+- **After Task 9 and the wait limits** (`e53c661c`): `rm -rf .task && task check` exit 0 in 218 s, 8042 pass, 0 fail, Rust 259 pass.
 - **Baseline status at finish**: `passing` — after `git merge --ff-only optimize-ci-cd` on `ci/optimize-ci-cd`: `rm -rf .task && task check` exit 0 in 208 s; `test:unit` 8036 pass, 4 skip, 0 fail; Rust 259 pass. A first run on this freshly copied worktree failed `lint:types:root` with TS2307 for workspace packages (incomplete `node_modules` from the worktree copy hook); `bun install --frozen-lockfile` (no lockfile change) fixed it and the re-run is the result above.
 
 ---
