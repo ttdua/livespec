@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Record the "before" numbers on Bun 1.4.5 in `measurements.md`: `task lint` cold and with a one-file edit, `task test`, test counts; repair `scripts/measure-binary.ts` (it calls a root `build` script that no longer exists), add memory use, and record size, start and memory of the binary; note the machine load
-- [ ] 1.2 Extend guard R7 in `tests/repo/determinism-scan.ts` with failing cases in `tests/repo/test-determinism.test.ts`: a spawned `task` that builds the web app needs the prepared-build check (spec `test-determinism` / *Test determinism guards*)
-- [ ] 1.3 Add `requirePreparedWebBuild()` to `tests/support/web-binary.ts`, test it on a temporary Taskfile project, and call it in `tests/repo/hook-env.test.ts` before the nested `task test:unit`
-- [ ] 1.4 Make `tests/web/telemetry/bundle.test.ts` report directory-read errors and read only directories a compiled build creates
-- [ ] 1.5 Verify: with a stale build the hook environment test fails fast and leaves `.svelte-kit/output` untouched; `task check` is green
+- [x] 1.1 Record the "before" numbers on Bun 1.4.5 in `measurements.md`: `task lint` cold and with a one-file edit, `task test`, test counts; repair `scripts/measure-binary.ts` (it calls a root `build` script that no longer exists), add memory use, and record size, start and memory of the binary; note the machine load
+- [x] 1.2 Extend guard R7 in `tests/repo/determinism-scan.ts` with failing cases in `tests/repo/test-determinism.test.ts`: a spawned `task` that builds the web app needs the prepared-build check (spec `test-determinism` / *Test determinism guards*)
+- [x] 1.3 Add `requirePreparedWebBuild()` to `tests/support/web-binary.ts`, test it on a temporary Taskfile project, and call it in `tests/repo/hook-env.test.ts` before the nested `task test:unit`
+- [x] 1.4 Make `tests/web/telemetry/bundle.test.ts` report directory-read errors and read only directories a compiled build creates
+- [x] 1.5 Verify: with a stale build the hook environment test fails fast and leaves `.svelte-kit/output` untouched; `task check` is green
 
 ## 2. Bun 1.5.0
 
