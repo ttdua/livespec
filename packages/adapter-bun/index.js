@@ -1,7 +1,6 @@
 /** @import { Builder } from '@sveltejs/kit' */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { bundleRuntime, isHidden } from '@sveltejs/adapter-server';
 
 // bounds open file handles while every asset hashes concurrently
@@ -55,10 +54,9 @@ async function asset_meta(file, precompress = false) {
 	return meta;
 }
 
-/** @type {import('./index.js').default} */
+/** @type {typeof import('./index.js').default} */
 export default function (opts = {}) {
 	const {
-		out = 'build',
 		envPrefix = '',
 		precompress = false,
 		entry,
@@ -75,6 +73,9 @@ export default function (opts = {}) {
 					'adapter-bun requires running the SvelteKit build with Bun. Use `bun run --bun build`.'
 				);
 			}
+
+			// `builder.root` is undefined before SvelteKit 3.6
+			const out = path.resolve(builder.root ?? '', opts.out ?? 'build');
 
 			fs.rmSync(out, { recursive: true, force: true });
 
@@ -126,13 +127,14 @@ export default function (opts = {}) {
 				return;
 			}
 
-			const result = await build_in_fresh_process({
+			const result = await Bun.build({
 				...buildOptions,
 				sourcemap: buildOptions.sourcemap ?? 'external',
 				entrypoints: [entrypoint],
 				target: 'bun',
 				format: 'esm',
 				conditions: ['bun', 'node'],
+				throw: false,
 				outdir: out,
 				compile: {
 					outfile: 'server',
@@ -141,12 +143,14 @@ export default function (opts = {}) {
 				}
 			});
 			if (!result.success) {
-				for (const { level, message } of result.logs) {
-					if (level === 'error') builder.log.error(message);
-					else if (level === 'warning') builder.log.warn(message);
+				for (const log of result.logs) {
+					// BuildMessage properties are not enumerable, so console.error(log) prints `{}`
+					const message = log.message ?? String(log);
+					if (log.level === 'error') builder.log.error(message);
+					else if (log.level === 'warning') builder.log.warn(message);
 					else builder.log.info(message);
 				}
-				throw new AggregateError(result.logs.map(({ message }) => new Error(message)));
+				throw new AggregateError(result.logs);
 			}
 		},
 
@@ -168,25 +172,6 @@ export default function (opts = {}) {
 			}
 		}
 	};
-}
-
-/**
- * `Bun.build` in a new process (see `compile.js`), so no resolver cache from this one applies.
- * @param {import('bun').BuildConfig} config
- * @returns {Promise<{ success: boolean, logs: Array<{ level: string, message: string }> }>}
- */
-async function build_in_fresh_process(config) {
-	const child = Bun.spawn(
-		[process.execPath, fileURLToPath(new URL('./compile.js', import.meta.url))],
-		{
-			stdin: new Blob([JSON.stringify(config)]),
-			stdout: 'pipe',
-			stderr: 'inherit'
-		}
-	);
-	const [code, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
-	if (code !== 0) throw new Error(`adapter-bun: the compile process exited with code ${code}`);
-	return JSON.parse(stdout);
 }
 
 /**

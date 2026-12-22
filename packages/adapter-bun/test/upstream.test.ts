@@ -16,7 +16,7 @@ async function hashAll(expected: Record<string, string>): Promise<Record<string,
 	return Object.fromEntries(entries);
 }
 
-test('unchanged upstream files match 1.0.3', async () => {
+test('unchanged upstream files match 1.0.4', async () => {
 	expect(await hashAll(UNCHANGED_SHA256)).toEqual(UNCHANGED_SHA256);
 });
 
@@ -33,8 +33,8 @@ test('manifest is the livespec fork', async () => {
 	expect(manifest.name).toBe('@livespec/adapter-bun');
 	expect(manifest.license).toBe('SEE LICENSE IN LICENSE.md');
 	expect(manifest.dependencies).toEqual({
-		'@sveltejs/adapter-server': '0.2.0',
+		'@sveltejs/adapter-server': '0.2.1',
 		'bun-types': '1.5.0'
 	});
-	expect(manifest.peerDependencies).toEqual({ '@sveltejs/kit': '3.5.0' });
+	expect(manifest.peerDependencies).toEqual({ '@sveltejs/kit': '3.6.0' });
 });

@@ -5,7 +5,7 @@ const readme = await Bun.file(new URL('../README.md', import.meta.url)).text();
 
 test('readme documents the fork', () => {
 	expect(readme).toContain('@sveltejs/adapter-bun');
-	expect(readme).toContain('1.0.3');
+	expect(readme).toContain('1.0.4');
 	expect(readme).toContain('[MIT](LICENSE)');
 	expect(readme).toContain(UPSTREAM_INTEGRITY);
 
