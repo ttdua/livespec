@@ -36,6 +36,6 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 State the test location rule in `AGENTS.md`, with a failing test in `tests/repo/agents-md.test.ts` first
-- [ ] 5.2 Show that a commit with a test under `src/` is stopped by the hook, and that a type error in a moved test fails `task lint:types`
-- [ ] 5.3 Search for old paths and run `task check`
+- [x] 5.1 State the test location rule in `AGENTS.md`, with a failing test in `tests/repo/agents-md.test.ts` first
+- [x] 5.2 Show that a commit with a test under `src/` is stopped by the hook, and that a type error in a moved test fails `task lint:types`
+- [x] 5.3 Search for old paths and run `task check`
