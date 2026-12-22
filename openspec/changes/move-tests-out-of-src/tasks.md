@@ -27,10 +27,10 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Add a file listing helper that fails when a pattern matches no file, and use it in the guards
-- [ ] 4.2 Point the timer guard at all package test support code, and give the five newly seen calls a reasoned allow-list entry
-- [ ] 4.3 Point the guards whose rule also covers fakes or tests at `src/` and `tests/`
-- [ ] 4.4 Plant a violation for each path-based guard and record that it fails
+- [x] 4.1 Add a file listing helper that fails when a pattern matches no file, and use it in the guards
+- [x] 4.2 Point the timer guard at all package test support code, and give the five newly seen calls a reasoned allow-list entry
+- [x] 4.3 Point the guards whose rule also covers fakes or tests at `src/` and `tests/`
+- [x] 4.4 Plant a violation for each path-based guard and record that it fails
 
 ## 5. Contributor rules and final check
 

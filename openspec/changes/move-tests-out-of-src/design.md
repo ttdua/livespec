@@ -35,7 +35,7 @@ Facts that shape the design, from trials at 52d5f6ce:
 
 **6. A guard scans the code its rule is about.** Rules about production code (domain purity, what an entry may load, reads of the environment) scan `src/` only, so fakes and helpers leave their reach when they leave `src/`. Rules that are also meant for fakes or tests scan `{src,tests}`: `contracts`, `di`, the user entry check of `requests`, and the package bans of `reviews` and `units`. The living spec `domain-contracts` speaks of modules under `testing/` and of test files; that stays true for `packages/contracts/tests/testing/`, so it needs no change. Without this, the fakes of `contracts` would lose their rule against ambient time and foreign imports.
 
-**7. A guard pattern that matches no file fails.** `loadNonEmpty` in `test-determinism.test.ts` checks the sum of all patterns today, so one dead pattern stays hidden. It will check each one. Guards without any such check get one.
+**7. A guard pattern that matches no file fails.** `loadNonEmpty` in `test-determinism.test.ts` checks the sum of all patterns today, so one dead pattern stays hidden. It will check each one. Guards without any such check get one. Folders are listed as separate patterns, not as `{src,tests}`, because a dead branch would hide behind a live one.
 
 **8. Files that production code uses are renamed before the move.** `noop.ts` and the dev fixture's `in-memory-spec-init.ts` go first in their own commit, so the script can treat every `fake.ts` as test code.
 

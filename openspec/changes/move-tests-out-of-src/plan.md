@@ -38,7 +38,7 @@
 | `settings.livespec.testFiles` and `overrides[0].files` in `.oxlintrc.json` | modified | Both exactly `["packages/*/tests/**", "packages/*/scripts/**", "tests/**", "e2e/**", "e2e.config.ts", "playwright.config.ts", "scripts/**", "crates/*/tests/**"]` | no |
 | `packages/adapter-bun/.oxlintrc.json` | modified | `testFiles: ["packages/adapter-bun/test/**"]`; `overrides: [{ files: ["test/**"], rules }]` where `rules` equals `overrides[0].rules` of the root file | no |
 | `exports` of the packages with `/fakes` or `/testing` | modified | Subpaths unchanged; targets `./tests/fakes/index.ts`, and `./tests/testing/index.ts` or `./tests/testing.ts` | subpaths yes, unchanged |
-| `repoFiles` in `tests/repo/helpers.ts` | new | `repoFiles(patterns: readonly string[]): Promise<string[]>`: sorted, unique paths relative to `ROOT`, without `node_modules/`; throws `no file matches <pattern>` when any single pattern matches nothing | no |
+| `repoFiles` in `tests/repo/helpers.ts` | new | `repoFiles(patterns: readonly string[]): Promise<string[]>`: sorted, unique paths relative to `ROOT`, without `node_modules/`; throws `no file matches <pattern>` when any single pattern matches nothing outside `node_modules/`. Callers list folders as separate patterns, not in braces (changed after the Task 4 review) | no |
 | `lintTree` in `tests/repo/lint-rules.test.ts` | new | `lintTree(config: Record<string, unknown>, files: Record<string, string>): Promise<string[]>`: writes the files and the config to a temporary folder, lints there, returns the sorted lines that contain `[Error/` | no |
 
 ---
