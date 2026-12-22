@@ -25,5 +25,5 @@
     "e2e.config.ts",
     "e2e"
   ],
-  "exclude": ["tests/repo/fixtures/remote-files"]
+  "exclude": ["tests/repo/fixtures/remote-files", "tests/repo/fixtures/typecheck-error"]
 }

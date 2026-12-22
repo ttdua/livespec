@@ -1,7 +1,7 @@
 const DEFAULT_PORT = 4399;
 
 /**
- * Dev server port for `bun run test:e2e`. Unset or blank falls back to the
+ * Dev server port for `task e2e:playwright`. Unset or blank falls back to the
  * default. Anything else must be a whole number from 1 to 65535: a value like
  * `4500x` is rejected, not silently read as 4500.
  */

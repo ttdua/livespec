@@ -62,12 +62,6 @@
     },
     {
       "file": "tests/web/executable.test.ts",
-      "line": "}, 180_000);",
-      "ms": 180000,
-      "count": 1
-    },
-    {
-      "file": "tests/web/executable.test.ts",
       "line": "}, 60_000);",
       "ms": 60000,
       "count": 1
@@ -94,12 +88,6 @@
       "file": "tests/web/telemetry/bundle.test.ts",
       "line": "}, 120_000);",
       "ms": 120000,
-      "count": 1
-    },
-    {
-      "file": "tests/web/telemetry/bundle.test.ts",
-      "line": "}, 180_000);",
-      "ms": 180000,
       "count": 1
     },
     {

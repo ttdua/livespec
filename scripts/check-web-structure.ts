@@ -1,5 +1,5 @@
 // Local pre-commit step: runs the svelte-coding-standards structure check on apps/web.
-// Not part of `bun run check` or CI because the skill lives outside the repo.
+// Not part of `task check` or CI because the skill lives outside the repo.
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";

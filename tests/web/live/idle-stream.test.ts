@@ -51,7 +51,7 @@ function watch(response: Response) {
  * open past the idle timeout and keep receiving comments, so a later change has a live
  * connection to travel on. Delivery of the change itself is unit-tested (live-value tests).
  */
-test("live streams stay open and alive past the connection idle timeout", async () => {
+test.concurrent("live streams stay open and alive past the connection idle timeout", async () => {
   const server = await launchServer();
   try {
     const abort = new AbortController();
@@ -111,7 +111,7 @@ async function launchWithProject(data: string) {
   }
 }
 
-test("the specs live stream stays open and alive past the connection idle timeout", async () => {
+test.concurrent("the specs live stream stays open and alive past the connection idle timeout", async () => {
   const data = await mkdtemp(join(tmpdir(), "livespec-idle-specs-"));
   const { server, projectId } = await launchWithProject(data);
   try {
@@ -141,7 +141,7 @@ test("the specs live stream stays open and alive past the connection idle timeou
   }
 });
 
-test("the chat live stream stays open and alive past the connection idle timeout", async () => {
+test.concurrent("the chat live stream stays open and alive past the connection idle timeout", async () => {
   const data = await mkdtemp(join(tmpdir(), "livespec-idle-chat-"));
   const { server, projectId } = await launchWithProject(data);
   try {

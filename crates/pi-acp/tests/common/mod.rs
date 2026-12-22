@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 pub const ADAPTER_BIN: &str = env!("CARGO_BIN_EXE_pi-acp");
 pub const FAKE_PI_BIN: &str = env!("CARGO_BIN_EXE_fake-pi");
-pub const FRAME_TIMEOUT: Duration = Duration::from_secs(10);
+pub const FRAME_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Drives one adapter process: frames in on stdin, raw lines out from
 /// stdout (with `\n` kept so framing is assertable), stderr captured

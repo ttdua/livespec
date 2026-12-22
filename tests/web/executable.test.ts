@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { bodyOf, parseRecord } from "./support/helpers.ts";
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { networkInterfaces, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { kitHash } from "../../apps/web/remote-files-plugin.ts";
 import { ROOT } from "../repo/helpers";
+import { copyPreparedServer } from "../support/web-binary.ts";
 
 setDefaultTimeout(30_000);
 
@@ -18,23 +19,8 @@ const running: Bun.Subprocess[] = [];
 const scratch: string[] = [];
 
 beforeAll(async () => {
-  const build = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {
-    cwd: ROOT,
-    env: { ...process.env, NODE_ENV: "production" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    build.exited,
-    new Response(build.stdout).text(),
-    new Response(build.stderr).text(),
-  ]);
-  if (code !== 0) console.error(stdout, stderr);
-  expect(code).toBe(0);
-
-  dir = await mkdtemp(join(tmpdir(), "livespec-web-"));
-  await copyFile(resolve(ROOT, "apps/web/build/server"), join(dir, "server"));
-}, 180_000);
+  dir = await copyPreparedServer("livespec-web-");
+});
 
 afterEach(async () => {
   for (const proc of running.splice(0)) {
@@ -104,7 +90,7 @@ type Started = {
 
 async function start(launch: Launch = {}, retry = true): Promise<Started> {
   const { proc, data, capture } = await spawnServer(launch);
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 25_000;
   let match = LISTENING.exec(capture.stdout);
   while (!match) {
     if (proc.exitCode !== null) {

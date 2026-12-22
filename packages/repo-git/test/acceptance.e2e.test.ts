@@ -20,7 +20,7 @@ import {
 import { GitCli, RepoWorkspace, SpecsExport, type ChangeRef, type RepoRef } from "../src/index.ts";
 import { recordingLogger, recordingTracer } from "./support/recording.ts";
 import { type GitServer, startGitServer } from "./support/http-git-server.ts";
-import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "./support/temp.ts";
+import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp, withoutGitEnv } from "./support/temp.ts";
 
 const USER = "alice";
 const TOKEN = "s3cret-token-value";
@@ -104,7 +104,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     commit(change.path, "login.ts", "x\n");
     const proc = Bun.spawnSync(["git", "push", "origin", "HEAD"], {
       cwd: change.path,
-      env: { ...process.env, ...env },
+      env: { ...withoutGitEnv(process.env), ...env },
     });
     expect(proc.exitCode).not.toBe(0);
     expect(proc.stderr.toString()).toContain("disabled");

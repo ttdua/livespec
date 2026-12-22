@@ -1,0 +1,9 @@
+name: setup-task
+description: Install the pinned go-task
+runs:
+  using: composite
+  steps:
+    - uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2
+      with:
+        version: 3.55.0
+        repo-token: ${{ github.token }}

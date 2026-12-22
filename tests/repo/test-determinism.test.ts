@@ -5,6 +5,8 @@ import {
   freedPortCalls,
   injectedDeadlines,
   meaningTimers,
+  gitEnvLeaks,
+  ownWebBuilds,
   reconcile,
   timeoutOverrides,
   trimmedLine,
@@ -245,6 +247,39 @@ describe("injectedDeadlines", () => {
   });
 });
 
+describe("ownWebBuilds", () => {
+  test("flags a spawn of the filtered web build", () => {
+    const source = `const b = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {});`;
+    expect(ownWebBuilds("a.test.ts", source)).toEqual([1]);
+  });
+  test("flags the --cwd form and vite build", () => {
+    const source = [
+      `Bun.spawn(["bun", "run", "--cwd", "apps/web", "build"]);`,
+      `spawn(["bunx", "vite", "build"]);`,
+    ].join("\n");
+    expect(ownWebBuilds("a.test.ts", source)).toEqual([1, 2]);
+  });
+  test("accepts other spawns and mentions in comments", () => {
+    const source = `// Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"])\nBun.spawn(["./server"]);`;
+    expect(ownWebBuilds("a.test.ts", source)).toEqual([]);
+  });
+});
+
+describe("gitEnvLeaks", () => {
+  test("flags a git spawn that spreads process.env", () => {
+    const source = `const p = Bun.spawnSync(["git", ...args], { cwd, env: { ...process.env, ...env } });`;
+    expect(gitEnvLeaks("a.test.ts", source)).toEqual([1]);
+  });
+  test("accepts a spawn that wraps the environment in withoutGitEnv", () => {
+    const source = `Bun.spawnSync(["git", ...args], { env: withoutGitEnv({ ...process.env, ...env }) });`;
+    expect(gitEnvLeaks("a.test.ts", source)).toEqual([]);
+  });
+  test("accepts a git spawn without process.env", () => {
+    const source = `Bun.spawnSync(["git", "status"], { env });\nBun.spawn(["ls"], { env: { ...process.env } });`;
+    expect(gitEnvLeaks("a.test.ts", source)).toEqual([]);
+  });
+});
+
 describe("reconcile", () => {
   const found: Keyed[] = [
     { file: "a.ts", line: "x" },
@@ -351,6 +386,16 @@ describe("repository rules", () => {
     const sources = await loadNonEmpty(["**/*.test.ts"]);
     const { unlisted, stale } = reconcile(offences(sources, injectedDeadlines), DEADLINE_ALLOWED);
     expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
+  });
+
+  test("R7: tests use the prepared web build", async () => {
+    const sources = await loadNonEmpty(["tests/**/*.ts"]);
+    expect(offences(sources, ownWebBuilds)).toEqual([]);
+  });
+
+  test("R8: git spawns in tests drop hook variables", async () => {
+    const sources = await loadNonEmpty(["packages/**/test/**/*.ts", "tests/**/*.ts"]);
+    expect(offences(sources, gitEnvLeaks)).toEqual([]);
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {

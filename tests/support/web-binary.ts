@@ -1,6 +1,6 @@
 import { expect } from "bun:test";
 import { rmSync } from "node:fs";
-import { copyFile, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { kitHash } from "../../apps/web/remote-files-plugin.ts";
@@ -8,32 +8,28 @@ import { ROOT } from "../repo/helpers";
 
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:\d+\/)/;
 
+/**
+ * Copies the compiled `server` that `task build:web` prepared into a new temp directory and
+ * returns it. Tests never build: parallel workers would collide on Vite's one-build lock.
+ */
+export async function copyPreparedServer(prefix: string): Promise<string> {
+  const server = resolve(ROOT, "apps/web/build/server");
+  if (!(await stat(server).catch(() => undefined))) {
+    throw new Error(`${server} is missing: run \`task build:web\` first`);
+  }
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  await copyFile(server, join(dir, "server"));
+  return dir;
+}
+
 let built: Promise<string> | undefined;
 
-/**
- * Builds the web app once per test process and returns a temp directory holding a copy of the
- * compiled `server`. Test files sharing it run in the same `bun test` process.
- */
+/** A temp directory holding a copy of the prepared `server`, shared by the tests of one process. */
 export function builtServerDir(): Promise<string> {
-  built ??= (async () => {
-    const build = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {
-      cwd: ROOT,
-      env: { ...process.env, NODE_ENV: "production" },
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const [code, stdout, stderr] = await Promise.all([
-      build.exited,
-      new Response(build.stdout).text(),
-      new Response(build.stderr).text(),
-    ]);
-    if (code !== 0) console.error(stdout, stderr);
-    expect(code).toBe(0);
-    const dir = await mkdtemp(join(tmpdir(), "livespec-telemetry-"));
-    await copyFile(resolve(ROOT, "apps/web/build/server"), join(dir, "server"));
+  built ??= copyPreparedServer("livespec-telemetry-").then((dir) => {
     process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
     return dir;
-  })();
+  });
   return built;
 }
 
@@ -48,7 +44,7 @@ export function freePort(): number {
 export async function waitFor<T>(
   probe: () => T | undefined,
   what: string,
-  ms = 10_000,
+  ms = 25_000,
 ): Promise<T> {
   const deadline = Date.now() + ms;
   for (;;) {

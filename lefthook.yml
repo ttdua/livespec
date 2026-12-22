@@ -1,0 +1,21 @@
+# Local gate. Hooks only call `task <name>`; Taskfile.yml owns the commands.
+# Install once per clone: `task setup`.
+pre-commit:
+  piped: true
+  skip: [merge, rebase]
+  commands:
+    fmt:
+      priority: 1
+      run: task fmt
+      stage_fixed: true
+    lint:
+      priority: 2
+      run: task lint
+
+pre-push:
+  parallel: true
+  commands:
+    test:
+      run: task test
+    test-os:
+      run: task test:os

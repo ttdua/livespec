@@ -18,6 +18,7 @@ test("generated and local files are ignored", () => {
     ".e2e/results/x",
     ".e2e/logs/app.log",
     ".e2e/data/x",
+    ".task/x",
   ]) {
     expect({ path, ignored: isIgnored(path) }).toEqual({ path, ignored: true });
   }

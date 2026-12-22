@@ -105,4 +105,4 @@ git diff "$(git log --grep='vendor @sveltejs/adapter-bun' --format=%H -1)" -- pa
 2. On a baseline commit, replace the pristine files (`LICENSE`, `index.js`, `index.d.ts`, `ambient.d.ts`, `src/*.js`) with the new release. Commit it as `chore(adapter-bun): vendor @sveltejs/adapter-bun <version>`.
 3. Re-apply the fork commits on top, resolving conflicts in `index.js`, `index.d.ts`, `src/env.js`, `src/handler.js` and `src/entry.js`. Update `package.json` and this README if the version or the change list changes.
 4. Update `UPSTREAM_INTEGRITY`, `UNCHANGED_SHA256` and `UPSTREAM_ORIGINAL` in `packages/adapter-bun/test/upstream-data.ts` with the new hashes.
-5. Run `bun run check` from the repository root and fix any failure before merging.
+5. Run `task check` from the repository root and fix any failure before merging.

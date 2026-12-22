@@ -303,3 +303,55 @@ export function reconcile(
     .map((a) => `${a.file}: ${a.line}`);
   return { unlisted, stale };
 }
+
+const WEB_BUILD_ARGV = [
+  /"@livespec\/web"[^\]]*"build"/,
+  /"--cwd"\s*,\s*"apps\/web"[^\]]*"build"/,
+  /"vite"\s*,\s*"build"/,
+];
+
+/**
+ * R7: a spawn of the web build. Parallel workers each building it collide on Vite's one-build
+ * lock; tests use the build `task build:web` prepared. Sees only a literal argv array.
+ */
+export function ownWebBuilds(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const lines: number[] = [];
+  for (const call of code.matchAll(/\b(?:Bun\.)?spawn(?:Sync)?\s*\(\s*\[/g)) {
+    const argv = source.slice(call.index, source.indexOf("]", call.index) + 1);
+    if (WEB_BUILD_ARGV.some((pattern) => pattern.test(argv))) {
+      lines.push(lineAt(source, call.index));
+    }
+  }
+  return lines;
+}
+
+/** Source text from the `(` at `open` to its matching `)` (end of text when unbalanced). */
+function callText(code: string, source: string, open: number): string {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    if (code[i] === "(") depth++;
+    else if (code[i] === ")" && --depth === 0) return source.slice(open, i + 1);
+  }
+  return source.slice(open);
+}
+
+/**
+ * R8: a spawn of `["git", …]` whose call spreads `...process.env` without `withoutGitEnv(`.
+ * A git hook exports `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE`; a test git child that
+ * inherits them runs against the real repository. Sees only a literal argv array that starts
+ * with `"git"` and a literal `...process.env` in the same call.
+ */
+export function gitEnvLeaks(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const lines: number[] = [];
+  for (const call of code.matchAll(/\b(?:Bun\.)?spawn(?:Sync)?\s*\(/g)) {
+    const open = call.index + call[0].length - 1;
+    const text = callText(code, source, open);
+    if (!/^\(\s*\[\s*"git"/.test(text)) continue;
+    if (/\.\.\.\s*process\.env\b/.test(text) && !text.includes("withoutGitEnv(")) {
+      lines.push(lineAt(source, call.index));
+    }
+  }
+  return lines;
+}

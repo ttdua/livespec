@@ -1,0 +1,9 @@
+version: "3"
+silent: true
+tasks:
+  lint:
+    deps: [leaf-ok, leaf-broken]
+  leaf-ok:
+    cmds: ["echo leaf-ok done"]
+  leaf-broken:
+    cmds: ["echo leaf-broken failed; exit 1"]

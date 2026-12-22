@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { copyFile, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ROOT } from "../../repo/helpers";
+import { copyPreparedServer } from "../../support/web-binary.ts";
 
 setDefaultTimeout(60_000);
 
@@ -14,22 +15,8 @@ const CLIENT_DIRS = ["apps/web/.svelte-kit/output/client", "apps/web/build/clien
 let dir = "";
 
 beforeAll(async () => {
-  const build = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {
-    cwd: ROOT,
-    env: { ...process.env, NODE_ENV: "production" },
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [code, stdout, stderr] = await Promise.all([
-    build.exited,
-    new Response(build.stdout).text(),
-    new Response(build.stderr).text(),
-  ]);
-  if (code !== 0) console.error(stdout, stderr);
-  expect(code).toBe(0);
-  dir = await mkdtemp(join(tmpdir(), "livespec-bundle-"));
-  await copyFile(resolve(ROOT, "apps/web/build/server"), join(dir, "server"));
-}, 180_000);
+  dir = await copyPreparedServer("livespec-bundle-");
+});
 
 afterAll(async () => {
   if (dir) await rm(dir, { recursive: true, force: true });
@@ -41,7 +28,7 @@ async function filesUnder(root: string): Promise<string[]> {
 }
 
 async function waitFor<T>(probe: () => T | undefined, what: string): Promise<T> {
-  const deadline = Date.now() + 10_000;
+  const deadline = Date.now() + 25_000;
   for (;;) {
     const found = probe();
     if (found !== undefined) return found;

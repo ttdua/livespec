@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runHttpBackend } from "./cgi.ts";
-import { gitSync, isolatedGitEnv } from "./temp.ts";
+import { gitSync, isolatedGitEnv, withoutGitEnv } from "./temp.ts";
 
 export type GitServer = {
   url(repo: string): string;
@@ -60,7 +60,7 @@ export async function startGitServer(opts: GitServerOptions): Promise<GitServer>
   function headOf(repo: string, branch: string): string | null {
     const proc = Bun.spawnSync(["git", "rev-parse", "--verify", "-q", `refs/heads/${branch}`], {
       cwd: bare(repo),
-      env: { ...process.env, ...env },
+      env: { ...withoutGitEnv(process.env), ...env },
     });
     return proc.exitCode === 0 ? proc.stdout.toString().trim() : null;
   }

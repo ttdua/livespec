@@ -9,14 +9,17 @@ type Step = {
   uses?: string;
   run?: string;
   if?: string;
-  with?: Record<string, string>;
+  with?: Record<string, string | number>;
   "working-directory"?: string;
+  env?: Record<string, string>;
 };
 type Job = {
+  permissions?: Record<string, string>;
   needs?: string | string[];
   if?: string;
   steps?: Step[];
   "timeout-minutes"?: number;
+  outputs?: Record<string, string>;
 };
 type Workflow = {
   on: {
@@ -52,82 +55,30 @@ const jobOf = (doc: Workflow, name: string): Job => {
   if (job === undefined) throw new Error(`missing job ${name}`);
   return job;
 };
-const ci = await load(".github/workflows/ci.yml");
 const e2e = await load(".github/workflows/e2e.yml");
 const release = await load(".github/workflows/pi-acp-release.yml");
 const browser = await load(".github/actions/chrome-headless-shell/action.yml");
 const setupBun = await load(".github/actions/setup-bun/action.yml");
-const ciDoc = workflow(ci);
+const setupTask = await load(".github/actions/setup-task/action.yml");
 const e2eDoc = workflow(e2e);
 const releaseDoc = workflow(release);
 const browserDoc = composite(browser);
 const setupBunDoc = composite(setupBun);
+const setupTaskDoc = composite(setupTask);
 
 const SETUP = "./.github/actions/setup-bun";
+const TASK = "./.github/actions/setup-task";
 const BROWSER = "./.github/actions/chrome-headless-shell";
 const runs = (job: Job) => (job.steps ?? []).map((step) => step.run ?? "");
 const uses = (job: Job) => (job.steps ?? []).map((step) => step.uses ?? "");
 const needs = (job: Job) => [job.needs ?? []].flat();
 
-test("workflow set is ci, e2e and pi-acp-release", () => {
-  expect(readdirSync(WORKFLOWS).toSorted()).toEqual(["ci.yml", "e2e.yml", "pi-acp-release.yml"]);
+test("workflow set is e2e and pi-acp-release", () => {
+  expect(readdirSync(WORKFLOWS).toSorted()).toEqual(["e2e.yml", "pi-acp-release.yml"]);
 });
 
-test("ci runs on pull requests only, with cancelling concurrency and read-only permissions", () => {
-  expect(ciDoc.on.pull_request).toBeDefined();
-  expect(ciDoc.on.push).toBeUndefined();
-  expect(ciDoc.concurrency?.["cancel-in-progress"]).toBe(true);
-  expect(ciDoc.concurrency?.group).toContain("head_ref");
-  expect(ciDoc.permissions?.contents).toBe("read");
-});
-
-test("ci gates are independent parallel jobs", () => {
-  for (const name of ["lint", "unit", "build", "rust", "go"]) {
-    const job = jobOf(ciDoc, name);
-    expect(job).toBeDefined();
-    expect(needs(job)).toEqual(["changes"]);
-    expect(job["timeout-minutes"]).toBeGreaterThan(0);
-  }
-  const lintRuns = runs(jobOf(ciDoc, "lint"));
-  for (const command of ["bun run typecheck", "bun run lint", "bun run format:check"]) {
-    expect(lintRuns).toContain(command);
-  }
-  expect(runs(jobOf(ciDoc, "unit"))).toContain("bun run test");
-  expect(runs(jobOf(ciDoc, "build"))).toContain("bun run build");
-});
-
-test("go job runs gofmt, vet and tests", () => {
-  const job = jobOf(ciDoc, "go");
-  expect(needs(job)).toEqual(["changes"]);
-  expect(job.steps?.find((step) => step.uses?.startsWith("actions/setup-go@"))?.with).toEqual(
-    expect.objectContaining({ "go-version-file": "crates/pi-acp/pig-bridge/go.mod" }),
-  );
-  const goSteps = (job.steps ?? []).filter((step) => step.run !== undefined);
-  for (const command of ["gofmt -l", "go vet ./...", "go test ./..."]) {
-    const step = goSteps.find((s) => s.run?.includes(command));
-    expect(step?.["working-directory"]).toBe("crates/pi-acp/pig-bridge");
-  }
-});
-
-test("ci never runs e2e or journeys", () => {
-  expect(ci.text).not.toContain("test:e2e");
-  expect(ci.text).not.toContain("test:journeys");
-  expect(ci.text).not.toContain(BROWSER);
-});
-
-test("ci-ok needs every other job and fails on failure or cancel", () => {
-  const ok = jobOf(ciDoc, "ci-ok");
-  const others = Object.keys(ciDoc.jobs).filter((name) => name !== "ci-ok");
-  expect(needs(ok).toSorted()).toEqual(others.toSorted());
-  expect(ok.if).toBe("always()");
-  expect(runs(ok).join("\n")).toMatch(/failure.*cancelled|cancelled.*failure/);
-});
-
-test("rust job runs fmt, clippy and tests", () => {
-  const all = runs(jobOf(ciDoc, "rust")).join("\n");
-  expect(all).toContain("cargo fmt --all -- --check");
-  expect(all).toContain("cargo clippy --workspace --all-targets -- -D warnings");
-  expect(all).toContain("cargo test --workspace");
+test("no workflow runs on pull requests", () => {
+  for (const doc of [e2eDoc, releaseDoc]) expect(doc.on.pull_request).toBeUndefined();
 });
 
 test("e2e runs on main and manual dispatch, never on pull requests", () => {
@@ -140,15 +91,48 @@ test("e2e runs on main and manual dispatch, never on pull requests", () => {
 test("e2e runs playwright and journeys replay in parallel and reports e2e-ok", () => {
   const playwright = jobOf(e2eDoc, "playwright");
   const journeys = jobOf(e2eDoc, "journeys");
-  expect(runs(playwright)).toContain("bun run test:e2e");
-  expect(runs(journeys)).toContain("bun run test:journeys:replay");
-  for (const job of [playwright, journeys]) {
-    expect(needs(job)).toEqual([]);
-    expect(uses(job)).toContain(BROWSER);
-  }
+  for (const job of [playwright, journeys]) expect(needs(job)).toEqual([]);
   const ok = jobOf(e2eDoc, "e2e-ok");
   expect(needs(ok).toSorted()).toEqual(["journeys", "playwright"]);
   expect(ok.if).toBe("always()");
+});
+
+test("e2e jobs call task through the shared setup-task action", () => {
+  const expected = { playwright: "task e2e:playwright", journeys: "task e2e:journeys:replay" };
+  for (const [name, command] of Object.entries(expected)) {
+    const job = jobOf(e2eDoc, name);
+    const taskStep = runs(job).indexOf(command);
+    expect(taskStep).toBeGreaterThanOrEqual(0);
+    const order = [SETUP, TASK, BROWSER].map((action) => uses(job).indexOf(action));
+    expect(order.every((index) => index >= 0 && index < taskStep)).toBe(true);
+    expect(order).toEqual(order.toSorted((a, b) => a - b));
+  }
+});
+
+test("e2e.yml inlines no command the Taskfile owns", () => {
+  for (const job of Object.values(e2eDoc.jobs)) {
+    for (const run of runs(job)) expect(run).not.toMatch(/\b(bun run|bun test|bunx|cargo|go) /);
+  }
+});
+
+test("every job sets timeout-minutes", () => {
+  for (const doc of [e2eDoc, releaseDoc]) {
+    for (const job of Object.values(doc.jobs)) {
+      expect(job["timeout-minutes"]).toBeGreaterThan(0);
+    }
+  }
+});
+
+test("workflows default to read-only permissions", () => {
+  expect(e2eDoc.permissions).toEqual({ contents: "read" });
+  expect(releaseDoc.permissions).toEqual({ contents: "read" });
+});
+
+test("setup-task pins Task 3.55.0", () => {
+  expect(setupTaskDoc.runs.using).toBe("composite");
+  const step = setupTaskDoc.runs.steps.find((s) => s.uses?.startsWith("go-task/setup-task@"));
+  expect(step?.uses).toMatch(/^go-task\/setup-task@[0-9a-f]{40}/);
+  expect(step?.with?.version).toBe("3.55.0");
 });
 
 test("journeys failure artifacts upload both report and results only on failure", () => {
@@ -169,17 +153,19 @@ test("setup-bun action pins Bun from package.json and installs the frozen lockfi
 });
 
 test("every bun job uses the shared setup action instead of inline setup", () => {
-  for (const job of [...Object.values(ciDoc.jobs), ...Object.values(e2eDoc.jobs)]) {
+  for (const job of Object.values(e2eDoc.jobs)) {
     expect(runs(job)).not.toContain("bun install --frozen-lockfile");
     expect(uses(job).some((u) => u.startsWith("oven-sh/setup-bun"))).toBe(false);
   }
-  for (const name of ["lint", "unit", "build"]) {
-    expect(uses(jobOf(ciDoc, name))).toContain(SETUP);
-  }
 });
 
-test("all third-party actions are pinned to a full commit SHA", () => {
-  const all = [ci.text, e2e.text, release.text, browser.text, setupBun.text].join("\n");
+test("all third-party actions are pinned to a full commit SHA", async () => {
+  const actions = readdirSync(resolve(ROOT, ".github/actions"), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => load(`.github/actions/${entry.name}/action.yml`));
+  const all = [e2e.text, release.text, ...(await Promise.all(actions)).map((f) => f.text)].join(
+    "\n",
+  );
   const refs = [...all.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1] ?? "");
   expect(refs.length).toBeGreaterThan(0);
   for (const ref of refs) {
@@ -188,11 +174,41 @@ test("all third-party actions are pinned to a full commit SHA", () => {
   }
 });
 
-test("release preflight requires a green e2e-ok on the tagged commit before building", () => {
+test("release is tag-only, serialized and preflighted", () => {
+  expect(releaseDoc.on.push?.tags).toEqual(["pi-acp-v*"]);
+  expect(releaseDoc.on.workflow_dispatch).toBeUndefined();
+  expect(releaseDoc.on.pull_request).toBeUndefined();
+  expect(releaseDoc.concurrency?.group).toBe("release-${{ github.ref }}");
+  expect(releaseDoc.concurrency?.["cancel-in-progress"]).toBe(false);
   const preflight = jobOf(releaseDoc, "preflight");
-  expect(preflight).toBeDefined();
-  expect(runs(preflight).join("\n")).toContain("e2e-ok");
-  expect(needs(jobOf(releaseDoc, "build"))).toContain("preflight");
+  const build = jobOf(releaseDoc, "build");
+  expect(needs(build)).toContain("preflight");
+  const checkout = (preflight.steps ?? []).find((s) => s.uses?.startsWith("actions/checkout@"));
+  expect(checkout?.with?.["fetch-depth"]).toBe(0);
+  expect(runs(preflight).join("\n")).toContain("scripts/release-preflight.sh");
+  expect(runs(build).join("\n")).not.toContain("cargo metadata");
+  expect(preflight.permissions).toEqual({ contents: "read", checks: "read" });
+});
+
+test("release publishes through a draft after a draft-aware existence guard", () => {
+  const job = jobOf(releaseDoc, "release");
+  expect(needs(job).toSorted()).toEqual(["build", "preflight"]);
+  expect(job.permissions).toEqual({ contents: "write" });
+  expect(release.text).not.toContain("softprops/action-gh-release");
+  const step = (job.steps ?? []).find((s) => s.run?.includes("gh release create"));
+  if (step?.run === undefined) throw new Error("missing publish step");
+  expect(step.env?.GH_TOKEN).toBe("${{ github.token }}");
+  expect(step.env?.GH_REPO).toBe("${{ github.repository }}");
+  const text = step.run;
+  const guard = text.indexOf("gh release list");
+  expect(guard).toBeGreaterThanOrEqual(0);
+  expect(text).toContain("--json tagName");
+  expect(guard).toBeLessThan(text.indexOf("gh release create"));
+  expect(text).toMatch(/gh release create .*--draft .*--verify-tag/);
+  expect(text).toContain("--prerelease");
+  expect(step.env?.PRERELEASE).toBe("${{ needs.preflight.outputs.prerelease }}");
+  expect(text.indexOf("gh release edit")).toBeGreaterThan(text.indexOf("gh release create"));
+  expect(text).toContain("--draft=false");
 });
 
 test("browser action verifies a sha256 before unzip, checks libs and exports the path", () => {
@@ -215,8 +231,8 @@ test("release archives pack the Go bridge", () => {
   }
 });
 
-test("ci never references model credentials", () => {
-  for (const text of [ci.text, e2e.text, browser.text, setupBun.text]) {
+test("workflows never reference model credentials", () => {
+  for (const text of [e2e.text, browser.text, setupBun.text]) {
     expect(text).not.toContain("E2E_MODEL_");
   }
 });
