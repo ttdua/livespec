@@ -122,7 +122,7 @@ CI MUST NOT run formatting, lint, OS-neutral tests or builds on pull requests. W
 - **THEN** a repository test asserts the triggers, the concurrency, the two parallel jobs calling their `task` names through the shared go-task action, and that `e2e-ok` needs both and runs `always()`
 
 ### Requirement: Pinned CI actions
-Every third-party action used by a workflow or composite action SHALL be pinned to a full commit SHA, and every job SHALL set `timeout-minutes` and the minimal `permissions` it needs.
+Every third-party action used by a workflow or composite action SHALL be pinned to a full commit SHA, and every job SHALL set `timeout-minutes` and run with the minimal `permissions` it needs: read-only at workflow level, with a job-level override only where a job needs more.
 
 #### Scenario: Actions are SHA-pinned
 - **WHEN** `task test:unit` runs

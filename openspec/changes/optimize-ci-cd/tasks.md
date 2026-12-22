@@ -72,7 +72,7 @@ Blocked by: 7
 
 Blocked by: 8
 
-- [ ] 9.1 Add tests (spec `ci-pipeline` *Hook-safe test environment*): a canary test that runs `task test:unit -- <one small git test file>` with `GIT_DIR`/`GIT_INDEX_FILE`/`GIT_WORK_TREE` pointing at a temp canary repo and asserts its config, refs, index and files are unchanged; a Taskfile shape assertion that every `test:*` command runs through `scripts/without-git-env.sh`; determinism rule R8 (git spawn spreading `process.env` without `withoutGitEnv`) with fixtures; watch them fail
-- [ ] 9.2 Add `scripts/without-git-env.sh`, route the `test:unit`, `test:rust`, `test:go` and `test:macos` commands through it, add `withoutGitEnv` to `packages/repo-git/test/support/temp.ts` and use it in `gitSync`, `http-git-server.ts` `headOf` and `acceptance.e2e.test.ts`
-- [ ] 9.3 Verify: canary test green; `shellcheck`; `task check` green; a real `git push --dry-run`-style hook run (`lefthook run pre-push` from inside a git hook environment) leaves `.git/config` and the branch ref unchanged
+- [x] 9.1 Add tests (spec `ci-pipeline` *Hook-safe test environment*): a canary test that runs `task test:unit -- <one small git test file>` with `GIT_DIR`/`GIT_INDEX_FILE`/`GIT_WORK_TREE` pointing at a temp canary repo and asserts its config, refs, index and files are unchanged; a Taskfile shape assertion that every `test:*` command runs through `scripts/without-git-env.sh`; determinism rule R8 (git spawn spreading `process.env` without `withoutGitEnv`) with fixtures; watch them fail
+- [x] 9.2 Add `scripts/without-git-env.sh`, route the `test:unit`, `test:rust`, `test:go` and `test:macos` commands through it, add `withoutGitEnv` to `packages/repo-git/test/support/temp.ts` and use it in `gitSync`, `http-git-server.ts` `headOf` and `acceptance.e2e.test.ts`
+- [x] 9.3 Verify: canary test green; `shellcheck`; `task check` green; a real `git push --dry-run`-style hook run (`lefthook run pre-push` from inside a git hook environment) leaves `.git/config` and the branch ref unchanged
 
