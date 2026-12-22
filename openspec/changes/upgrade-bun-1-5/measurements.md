@@ -28,3 +28,14 @@ The first three rows ran one after another in that order; the load varies enough
 Missing component: with `src/svelte-shim.d.ts` removed from the `exclude` of `tsconfig.check.json`, `tests/repo/web-typecheck.test.ts` failed because `NoSuch.svelte` was no longer reported; the other findings stayed.
 
 Clean install (all `node_modules`, `apps/web/.svelte-kit` and `.task` removed, then `bun install --frozen-lockfile`): `task lint:ts`, `task --force lint:types` and `task lint:ts` each exited 0. The installed `svelte/types/index.d.ts` declared `*.svelte` before the type check and no longer after it.
+
+## bun lint against oxlint 1.96
+
+2026-12-22. One file of deliberate violations, copied into `packages/sample/src` as production code and as `.test.ts`, linted by both with `--type-aware -f json`, then removed. Findings are compared by file, line and rule.
+
+| File | oxlint 1.96.0 | `bun lint` (Bun 1.5.0) |
+|---|---|---|
+| Production | 89 | 90 |
+| `.test.ts` | 59 | 60 |
+
+No oxlint finding is missing from `bun lint`, over 61 distinct rules. The one extra finding per file is `promise/no-multiple-resolved` on a second `resolve()` call.

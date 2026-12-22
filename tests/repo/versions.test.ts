@@ -25,6 +25,14 @@ test("npm aliases need an exact version", () => {
   }
 });
 
+test("no oxc packages", async () => {
+  for (const { path, json } of await workspaceManifests()) {
+    const declared = Object.keys({ ...json.dependencies, ...json.devDependencies });
+    const oxc = declared.filter((name) => ["oxlint", "oxlint-tsgolint", "oxfmt"].includes(name));
+    expect({ path, oxc }).toEqual({ path, oxc: [] });
+  }
+});
+
 test("lockfile pins SvelteKit 3 and Svelte 5", async () => {
   const lock = await Bun.file(`${ROOT}/bun.lock`).text();
   expect(lock).toContain('"@sveltejs/kit@3.');

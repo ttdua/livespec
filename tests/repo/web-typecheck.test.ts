@@ -59,8 +59,9 @@ test("the web check reports component and import errors on TypeScript 7.1", asyn
 
   expect(code).not.toBe(0);
   expect(out).toContain("TypeScript 7.1");
-  expect(out).toContain("Type 'string' is not assignable to type 'number'.");
-  expect(out).toContain("a11y_missing_attribute");
+  const lineWith = (text: string) => out.split("\n").find((line) => line.includes(text));
+  expect(lineWith("Type 'string' is not assignable to type 'number'.")).toContain("Broken.svelte");
+  expect(lineWith("a11y_missing_attribute")).toContain("Broken.svelte");
   expect(out).toContain("NoSuch.svelte");
   expect(out).toContain("Type 'string | undefined' is not assignable to type 'string'.");
 });

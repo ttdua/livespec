@@ -9,6 +9,7 @@ type Task = {
   failfast?: boolean;
   internal?: boolean;
   run?: string;
+  status?: string[];
   cmds?: Command[];
   deps?: unknown[];
   platforms?: string[];
@@ -175,6 +176,15 @@ test("warnings fail lint and web typecheck", async () => {
   expect(web.scripts?.typecheck).toContain("--fail-on-warnings");
 });
 
+test("lint and format run on Bun's own tools", () => {
+  expect(cmdText(taskOf("lint:ts")).split("\n")).toEqual([
+    "bun lint --no-script --type-aware --deny-warnings",
+    "bun scripts/lint/check-exceptions.ts",
+  ]);
+  expect(cmdText(taskOf("lint:format"))).toBe("bun fmt --no-script --check");
+  expect(cmdText(taskOf("fmt:ts"))).toBe("bun fmt --no-script");
+});
+
 test("lint:types fans out to four project leaves and stops at the first failure", () => {
   const types = taskOf("lint:types");
   expect(types.failfast).toBe(true);
@@ -213,6 +223,16 @@ test("tasks that read SvelteKit's generated types sync them first", () => {
       synced: true,
     });
   }
+});
+
+test("web:sync runs once and notices changed sources and deleted output", () => {
+  const sync = taskOf("web:sync");
+  expect(sync.run).toBe("once");
+  expect(sync.status).toEqual([
+    "test -f 'node_modules/$app/tsconfig.json'",
+    "test -f .svelte-kit/types/route_meta_data.json",
+  ]);
+  expect(sync.sources).toEqual(["src/**", "static/**", "*.ts", "package.json", "../../bun.lock"]);
 });
 
 test("type checks are never incremental", async () => {

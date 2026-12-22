@@ -98,9 +98,11 @@ The output lists only `index.js`, `index.d.ts`, `src/env.js`, `src/handler.js`, 
 
 1. Download the new upstream tarball, verify its sha512 integrity, and extract it into a new empty directory.
 2. Download the current upstream release (see [Reproducing the diff](#reproducing-the-diff)) into another new empty directory. It is the merge base.
-3. Merge each changed upstream file into the fork with `git merge-file`, from the repository root. `$old` and `$new` are the two extracted `package/` directories:
+3. Merge each changed upstream file into the fork with `git merge-file`, from the repository root. Set `old` and `new` to the two extracted `package/` directories first:
 
    ```sh
+   old=/path/to/current/package # merge base
+   new=/path/to/new/package
    for f in index.js index.d.ts src/env.js src/handler.js; do
    	git merge-file "packages/adapter-bun/$f" "$old/$f" "$new/$f" || echo "resolve: $f"
    done

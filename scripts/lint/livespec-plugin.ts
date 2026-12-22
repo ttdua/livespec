@@ -1,7 +1,7 @@
 /**
- * oxlint JS plugin with the repository's own rules.
+ * `bun lint` JS plugin with the repository's own rules.
  *
- * - `livespec/await-async-expect`: oxlint's `jest/valid-expect` only recognises
+ * - `livespec/await-async-expect`: the built-in `jest/valid-expect` only recognises
  *   `jest`/`vitest` imports, and `await-thenable` cannot judge `.rejects`/`.resolves`
  *   because bun-types declare their matchers as returning `void`.
  * - `livespec/approved-exceptions`: production code may suppress a check
