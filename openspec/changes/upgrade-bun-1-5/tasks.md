@@ -12,11 +12,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Raise the version tests in `tests/repo/workspace.test.ts` to 1.5; watch them fail
-- [ ] 2.2 Set `packageManager`, `engines.bun`, `@types/bun` and `bun-types` to 1.5.0 and update `bun.lock`
-- [ ] 2.3 Add `playwright.config.ts` to the root `tsconfig.json` and the `lint:types:root` sources; fix the findings of the new `bun check` in the `contracts` port tests and the unnecessary assertion in `packages/units/src/domain/evidence.test.ts`
-- [ ] 2.4 Search the repository for code hit by the Bun 1.5 breaking changes (un-awaited async assertions, module mocks, `Bun.serve` development mode) and fix what applies
-- [ ] 2.5 Verify: `task check` and three `task test:unit` runs in a row are green with the test count of 1.1 plus the tests added since
+- [x] 2.1 Raise the version tests in `tests/repo/workspace.test.ts` to 1.5; watch them fail
+- [x] 2.2 Set `packageManager`, `engines.bun`, `@types/bun` and `bun-types` to 1.5.0 and update `bun.lock`
+- [x] 2.3 Add `playwright.config.ts` to the root `tsconfig.json` and the `lint:types:root` sources; fix the findings of the new `bun check` in the `contracts` port tests and the unnecessary assertion in `packages/units/src/domain/evidence.test.ts`
+- [x] 2.4 Search the repository for code hit by the Bun 1.5 breaking changes (un-awaited async assertions, module mocks, `Bun.serve` development mode) and fix what applies
+- [x] 2.5 Verify: `task check` and three `task test:unit` runs in a row are green with the test count of 1.1 plus the tests added since
 
 ## 3. adapter-bun on upstream 1.0.4
 
