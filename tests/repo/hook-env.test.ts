@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
 import { afterAll, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { ROOT } from "./helpers";
 
 const created: string[] = [];
@@ -35,6 +42,18 @@ function git(cwd: string, ...args: string[]): string {
   return proc.stdout.toString();
 }
 
+/** Hash of every working-tree file outside `.git`, keyed by relative path. */
+function workTreeHashes(dir: string): Record<string, string> {
+  const hashes: Record<string, string> = {};
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    const path = join(entry.parentPath, entry.name);
+    const rel = relative(dir, path);
+    if (!entry.isFile() || rel === ".git" || rel.startsWith(".git/")) continue;
+    hashes[rel] = createHash("sha256").update(readFileSync(path)).digest("hex");
+  }
+  return hashes;
+}
+
 function snapshot(dir: string) {
   return {
     config: readFileSync(join(dir, ".git/config"), "utf8"),
@@ -43,6 +62,8 @@ function snapshot(dir: string) {
       .update(readFileSync(join(dir, ".git/index")))
       .digest("hex"),
     files: git(dir, "ls-files"),
+    head: readFileSync(join(dir, ".git/HEAD"), "utf8"),
+    tree: workTreeHashes(dir),
   };
 }
 
