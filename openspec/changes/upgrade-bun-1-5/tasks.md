@@ -52,7 +52,7 @@ Blocked by: 4
 Blocked by: 5
 
 - [ ] 6.1 Add failing tests: the web build configuration compiles ahead of time and does not load `.env`; the executable ignores a `.env` in its working directory
-- [ ] 6.2 Set `buildOptions: { compile: { aot: true, autoloadDotenv: false } }` in `apps/web/vite.config.ts` and note the `.env` change in `AGENTS.md`; replace the outdated 403 note in its telemetry section with the steps for the binary
+- [ ] 6.2 Set `buildOptions: { compile: { aot: true, autoloadDotenv: false }, sourcemap: "linked" }` in `apps/web/vite.config.ts` and note the `.env` change in `AGENTS.md`; replace the outdated 403 note in its telemetry section with the steps for the binary
 - [ ] 6.3 Run `task e2e:playwright` and `task e2e:journeys:replay` against the new binary and Bun
 - [ ] 6.4 Run the Rustrak telemetry smoke check on the binary built before and after 6.2 and compare the events
 - [ ] 6.5 Record the "after" numbers in `measurements.md`; `task check` and three `task test:unit` runs in a row are green. If 6.3 or 6.4 fails because of ahead-of-time compilation, use `{ compile: { autoloadDotenv: false }, bytecode: true }`, drop only the ahead-of-time wording and scenario from the delta, and record why

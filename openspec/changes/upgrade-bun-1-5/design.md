@@ -41,8 +41,9 @@
    - The regression test starts a small build and a large one, waits for the small one, then runs the adapter. With in-process builds it failed 5 of 5 times on Bun 1.4.5 and passed 5 of 5 on 1.5.0.
    - The fork needs SvelteKit 3.6.0, because `builder.root` is undefined before it.
 
-8. **Ahead-of-time compilation is one setting:** `buildOptions: { compile: { aot: true, autoloadDotenv: false } }`. `bytecode` is dropped because it only serves the JIT.
+8. **Ahead-of-time compilation is set in `buildOptions`:** `{ compile: { aot: true, autoloadDotenv: false }, sourcemap: "linked" }`. `bytecode` is dropped because it only serves the JIT.
    - `autoloadDotenv: false` is written out. An ahead-of-time build already skips `.env` by default, but a JIT build does not, and the behaviour should not flip if `aot` is ever turned off. The current JIT binary loads `.env` from its working directory. `livespec` is started inside other people's repositories, whose `.env` should not configure the daemon, and `app-config` lists arguments, environment, `config.toml` and defaults as the only sources.
+   - `sourcemap: "linked"` was added during implementation. With the adapter's default `external`, reported errors lose file and function names. It costs 12 MB (95 MB to 108 MB); the binary is still 44 % smaller than before. `tests/web/executable.test.ts` checks that a reported error names its source file.
    - Rejected: `autoloadDotenv: true` to keep today's behaviour. It would preserve an unspecified configuration source.
 
 9. **`scripts/measure-binary.ts` is repaired and extended.** It calls a root `build` script that no longer exists. It will call `task build:web` and also report memory use.
