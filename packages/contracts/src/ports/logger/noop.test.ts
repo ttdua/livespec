@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { describeLoggerContract } from "../../testing/logger.ts";
-import { noopLogger } from "./fake.ts";
+import { noopLogger } from "./noop.ts";
 
 describeLoggerContract("noopLogger", () => ({ logger: noopLogger }));
 

@@ -5,7 +5,7 @@ import type { DomainEvent } from "../events/catalog.ts";
 import { InMemoryEventBus } from "../events/fake.ts";
 import type { EventBus } from "../events/port.ts";
 import type { LogFields, Logger } from "../ports/logger/port.ts";
-import { noopLogger } from "../ports/logger/fake.ts";
+import { noopLogger } from "../ports/logger/noop.ts";
 import { publishAfterCommit } from "./publish.ts";
 
 type RecordedLog = { level: string; msg: string; fields?: LogFields };

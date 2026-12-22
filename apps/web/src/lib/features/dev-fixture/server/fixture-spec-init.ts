@@ -1,5 +1,5 @@
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
-import { InMemorySpecInit } from "#lib/features/settings/server/spec-init.fake.ts";
+import { InMemorySpecInit } from "./in-memory-spec-init.ts";
 
 /** The dev `SpecInit`: unavailable until a variant makes it available, back to unavailable on reset. */
 export interface FixtureSpecInit {

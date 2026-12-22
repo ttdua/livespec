@@ -1,5 +1,9 @@
 import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
-import { SPEC_INIT_UNAVAILABLE, type SpecInit, type SpecInitState } from "./spec-init.ts";
+import {
+  SPEC_INIT_UNAVAILABLE,
+  type SpecInit,
+  type SpecInitState,
+} from "#lib/features/settings/server/spec-init.ts";
 
 type OpenChange = { id: string; name: string };
 

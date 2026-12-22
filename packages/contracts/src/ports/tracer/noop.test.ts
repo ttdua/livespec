@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { describeTracerContract } from "../../testing/tracer.ts";
-import { noopTracer } from "./fake.ts";
+import { noopTracer } from "./noop.ts";
 
 describeTracerContract("noopTracer", () => ({ tracer: noopTracer }));
 
