@@ -1,7 +1,6 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, stripComments } from "./helpers.ts";
+import { ROOT, repoFiles, stripComments } from "./helpers.ts";
 
 type SourceFile = { path: string; text: string };
 
@@ -76,10 +75,9 @@ export function findUserEntryImports(files: SourceFile[]): string[] {
 describe("requests guard: domain purity", () => {
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
-    for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+    for (const path of await repoFiles([`${SRC}**/*.ts`])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
-    expect(files.length).toBeGreaterThan(0);
     expect(findRequestsViolations(files)).toEqual([]);
   });
 
@@ -169,12 +167,12 @@ describe("requests guard: only the user entry answers", () => {
 
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
-    for (const pattern of ["packages/*/src/**/*.ts", "apps/web/src/**/*.{ts,svelte}"]) {
-      for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
-        files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
-      }
+    for (const path of await repoFiles([
+      "packages/*/{src,tests}/**/*.ts",
+      "apps/web/src/**/*.{ts,svelte}",
+    ])) {
+      files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
-    expect(files.length).toBeGreaterThan(0);
     expect(findUserEntryImports(files)).toEqual([]);
   });
 });

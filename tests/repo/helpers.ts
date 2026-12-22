@@ -52,6 +52,23 @@ export async function workspaceManifests(): Promise<{ path: string; json: Packag
   );
 }
 
+/**
+ * Repository paths matching `patterns`, sorted and unique, without `node_modules/`.
+ * Each pattern is checked on its own, so a dead pattern fails instead of hiding behind live ones.
+ */
+export async function repoFiles(patterns: readonly string[]): Promise<string[]> {
+  const files = new Set<string>();
+  for (const pattern of patterns) {
+    let matched = 0;
+    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
+      matched++;
+      if (!path.includes("node_modules/")) files.add(path);
+    }
+    if (matched === 0) throw new Error(`no file matches ${pattern}`);
+  }
+  return [...files].toSorted();
+}
+
 export function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|\s)\/\/.*$/gm, "$1");
 }

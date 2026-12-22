@@ -1,6 +1,5 @@
-import { Glob } from "bun";
 import { expect, test } from "bun:test";
-import { ROOT } from "./helpers";
+import { ROOT, repoFiles } from "./helpers";
 
 const CALL = "Bun.serve(";
 /** Prose that names `Bun.serve(` without calling it. */
@@ -25,7 +24,7 @@ function serveArguments(source: string): string[] {
 // so a client calling 127.0.0.1 reaches that process instead (#163).
 test("every Bun.serve object literal binds an explicit loopback hostname", async () => {
   const offenders: string[] = [];
-  for await (const file of new Glob("{apps,packages,scripts,tests}/**/*.ts").scan({ cwd: ROOT })) {
+  for (const file of await repoFiles(["{apps,packages,scripts,tests}/**/*.ts"])) {
     if (file.includes("node_modules/") || PROSE.has(file)) continue;
     const source = await Bun.file(`${ROOT}/${file}`).text();
     for (const args of serveArguments(source)) {

@@ -1,6 +1,5 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
-import { ROOT, stripComments } from "./helpers.ts";
+import { ROOT, repoFiles, stripComments } from "./helpers.ts";
 
 const IMPORT = /\bimport\s+(type\s+)?([^;]*?)\s*from\s*["']@livespec\/projects["']/g;
 
@@ -20,11 +19,7 @@ async function clientFiles(): Promise<string[]> {
     "apps/web/src/**/*.svelte.ts",
     "apps/web/src/lib/features/*/{domain,schemas,components,hooks}/**/*.ts",
   ];
-  const files = new Set<string>();
-  for (const pattern of patterns) {
-    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) files.add(path);
-  }
-  return [...files].toSorted();
+  return repoFiles(patterns);
 }
 
 describe("client graph never reaches the store", () => {

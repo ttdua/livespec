@@ -1,7 +1,6 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, stripComments } from "./helpers.ts";
+import { ROOT, repoFiles, stripComments } from "./helpers.ts";
 
 type SourceFile = { path: string; text: string };
 
@@ -32,7 +31,7 @@ const allowedDomainImport = (spec: string) =>
   spec.startsWith("../");
 
 const PI_SCOPE = "@earendil-works/";
-const MAY_USE_PI = [`${SRC}runtime/`, `${SRC}testing/`];
+const MAY_USE_PI = [`${SRC}runtime/`];
 
 function importsOf(code: string): string[] {
   return IMPORT_PATTERNS.flatMap((re) => [...code.matchAll(re)].map((m) => m[1] ?? ""));
@@ -70,10 +69,9 @@ export function findOrchestratorViolations(files: SourceFile[]): string[] {
 describe("orchestrator guard", () => {
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
-    for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+    for (const path of await repoFiles([`${SRC}**/*.ts`])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
-    expect(files.length).toBeGreaterThan(0);
     expect(findOrchestratorViolations(files)).toEqual([]);
   });
 
@@ -87,12 +85,14 @@ describe("orchestrator guard", () => {
     expect(findOrchestratorViolations([f]).some((m) => m.includes(f.path))).toBe(true);
   });
 
-  test("@earendil-works imports are reported outside runtime and testing", () => {
+  test("@earendil-works imports are reported outside runtime", () => {
     const code = 'import { x } from "@earendil-works/pi-durable";';
-    const bad = { path: `${SRC}server/x.ts`, text: code };
-    expect(findOrchestratorViolations([bad]).some((m) => m.includes(bad.path))).toBe(true);
-    const fine = [`${SRC}runtime/x.ts`, `${SRC}testing/x.ts`].map((path) => ({ path, text: code }));
-    expect(findOrchestratorViolations(fine)).toEqual([]);
+    const bad = [`${SRC}server/x.ts`, `${SRC}testing/x.ts`].map((path) => ({ path, text: code }));
+    for (const f of bad) {
+      expect(findOrchestratorViolations([f]).some((m) => m.includes(f.path))).toBe(true);
+    }
+    const fine = { path: `${SRC}runtime/x.ts`, text: code };
+    expect(findOrchestratorViolations([fine])).toEqual([]);
   });
 
   test("the domain may import references but not stores", () => {

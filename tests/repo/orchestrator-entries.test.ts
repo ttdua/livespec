@@ -1,7 +1,6 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
-import { packageJson, readJson, ROOT } from "./helpers.ts";
+import { packageJson, readJson, repoFiles, ROOT } from "./helpers.ts";
 
 describe("@livespec/orchestrator entries", () => {
   test("Entries resolve", async () => {
@@ -58,17 +57,15 @@ describe("@livespec/orchestrator runtime split", () => {
   });
   test("Only the composition root imports the runtime", async () => {
     const hits: string[] = [];
-    const globs = ["apps/**/*.ts", "apps/**/*.svelte", "packages/**/src/**/*.ts"];
-    for (const pattern of globs) {
-      for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
-        if (path.includes("node_modules") || path.endsWith(".test.ts")) continue;
-        const text = await Bun.file(`${ROOT}/${path}`).text();
-        if (text.includes("@livespec/orchestrator/runtime")) hits.push(path);
-      }
+    const paths = await repoFiles(["apps/**/*.ts", "apps/**/*.svelte", "packages/**/src/**/*.ts"]);
+    for (const path of paths) {
+      if (path.endsWith(".test.ts")) continue;
+      const text = await Bun.file(`${ROOT}/${path}`).text();
+      if (text.includes("@livespec/orchestrator/runtime")) hits.push(path);
     }
     expect(hits.length).toBeGreaterThan(0);
     for (const hit of hits) {
-      expect(hit.startsWith("apps/web/src/lib/server/composition/")).toBe(true);
+      expect(hit).toMatch(/^apps\/web\/src\/lib\/server\/composition\//);
     }
   });
 });

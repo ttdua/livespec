@@ -1,11 +1,11 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, stripComments } from "./helpers.ts";
+import { ROOT, repoFiles, stripComments } from "./helpers.ts";
 
 type SourceFile = { path: string; text: string };
 
-const SRC = "packages/reviews/src/";
+const PKG = "packages/reviews/";
+const SRC = `${PKG}src/`;
 const DOMAIN = `${SRC}domain/`;
 
 const IMPORT_PATTERNS = [
@@ -64,7 +64,7 @@ function packageViolations(path: string, code: string): string[] {
 export function findReviewsViolations(files: SourceFile[]): string[] {
   const violations: string[] = [];
   for (const { path, text } of files) {
-    if (!path.startsWith(SRC)) continue;
+    if (!path.startsWith(PKG)) continue;
     const code = stripComments(text);
     violations.push(...packageViolations(path, code));
     if (path.startsWith(DOMAIN) && !isTest(path)) violations.push(...domainViolations(path, code));
@@ -75,10 +75,9 @@ export function findReviewsViolations(files: SourceFile[]): string[] {
 describe("reviews guard", () => {
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
-    for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+    for (const path of await repoFiles([`${PKG}{src,tests}/**/*.ts`])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
-    expect(files.length).toBeGreaterThan(0);
     expect(findReviewsViolations(files)).toEqual([]);
   });
 

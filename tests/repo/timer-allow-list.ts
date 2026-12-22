@@ -103,4 +103,34 @@ export const TIMER_ALLOWED: readonly Reasoned[] = [
     count: 1,
     reason: "`until` poll, bounded by its timeout",
   },
+  {
+    file: "packages/contracts/tests/ports/timers/fake.ts",
+    line: "setTimeout(fn: () => void, _ms: number): TimerHandle {",
+    count: 1,
+    reason: "declares the `setTimeout` method of `ManualTimers`; starts no timer",
+  },
+  {
+    file: "packages/forge/tests/support/cassette.ts",
+    line: "const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));",
+    count: 1,
+    reason: "record mode only: the default pause for a real forge's eventually consistent lists",
+  },
+  {
+    file: "packages/forge/tests/support/cassette.ts",
+    line: 'if (settleMs > 0 && sent.method !== "GET") await sleep(settleMs);',
+    count: 1,
+    reason: "record mode only: the one use of that pause; replay never waits",
+  },
+  {
+    file: "packages/session-pool/tests/acp/smoke/support.ts",
+    line: "for (let waited = 0; find() === undefined && waited < ms; waited += 50) await Bun.sleep(50);",
+    count: 1,
+    reason: "`waitForTurnEnd` poll of a real agent, bounded by `ms`",
+  },
+  {
+    file: "packages/session-pool/tests/acp/test-support.ts",
+    line: "for (let i = 0; i < ms / 10 && !predicate(); i++) await Bun.sleep(10);",
+    count: 1,
+    reason: "`until` poll, bounded by an iteration count",
+  },
 ];

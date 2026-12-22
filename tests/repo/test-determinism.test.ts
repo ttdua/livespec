@@ -1,4 +1,3 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import {
   bareWaits,
@@ -16,7 +15,7 @@ import {
   type Keyed,
 } from "./determinism-scan";
 import { DEADLINE_ALLOWED } from "./deadline-allow-list";
-import { ROOT } from "./helpers";
+import { ROOT, repoFiles } from "./helpers";
 import { TIMER_ALLOWED } from "./timer-allow-list";
 
 describe("meaningTimers", () => {
@@ -323,16 +322,9 @@ async function load(
   patterns: readonly string[],
   exclude: (file: string) => boolean = () => false,
 ): Promise<Source[]> {
-  const files = new Set<string>();
-  for (const pattern of patterns) {
-    for await (const file of new Glob(pattern).scan({ cwd: ROOT })) {
-      if (!file.includes("node_modules/") && !exclude(file)) files.add(file);
-    }
-  }
+  const files = (await repoFiles(patterns)).filter((file) => !exclude(file));
   return Promise.all(
-    [...files]
-      .toSorted()
-      .map(async (file) => ({ file, text: await Bun.file(`${ROOT}/${file}`).text() })),
+    files.map(async (file) => ({ file, text: await Bun.file(`${ROOT}/${file}`).text() })),
   );
 }
 
@@ -344,25 +336,22 @@ function offences(sources: readonly Source[], scan: Scan): Keyed[] {
 
 const isTestFile = (file: string) => file.endsWith(".test.ts");
 
-const SHARED_SOURCES = ["**/*.test.ts", "**/testing/**/*.ts", "tests/**/support/**/*.ts"];
+const SHARED_SOURCES = [
+  "**/*.test.ts",
+  "packages/*/tests/**/*.ts",
+  "packages/adapter-bun/test/**/*.ts",
+  "tests/**/support/**/*.ts",
+];
 
-/** Loads a rule's sources and fails when the globs match nothing, so a moved directory cannot silence a rule. */
-async function loadNonEmpty(
-  patterns: readonly string[],
-  exclude?: (file: string) => boolean,
-): Promise<Source[]> {
-  const sources = await load(patterns, exclude);
-  expect(sources.length).toBeGreaterThan(0);
-  return sources;
-}
+/** Loads a rule's sources; `repoFiles` fails when a pattern matches nothing, so a moved directory cannot silence a rule. */
+const loadNonEmpty = load;
 
 describe("repository rules", () => {
   test("R1: fakes, seeds and fixtures carry no meaning-carrying timer", async () => {
     const sources = await loadNonEmpty(
       [
-        "packages/*/tests/testing/**/*.ts",
-        "packages/*/tests/fakes/**/*.ts",
-        "packages/*/tests/fixtures/**/*.ts",
+        "packages/*/tests/**/*.ts",
+        "packages/adapter-bun/test/**/*.ts",
         "apps/web/src/lib/features/dev-fixture/**/*.ts",
         "tests/*/support/**/*.ts",
         "tests/support/**/*.ts",
