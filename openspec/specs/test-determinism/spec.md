@@ -40,7 +40,7 @@ An e2e test or journey that checks that nothing more happens SHALL wait through 
 - **THEN** the guard accepts it
 
 ### Requirement: Test determinism guards
-`tests/repo/test-determinism.test.ts` SHALL fail `task test:unit`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; a bare `waitForTimeout`; a test that spawns its own web app build instead of using the build `task test:unit` prepares (concurrent builds collide on Vite's build lock when test files run in parallel workers); and a test case that passes a numeric `timeoutMs` and asserts a timeout outcome without injecting `ManualTimers`, outside its reasoned allow-list. A stale allow-list or baseline entry MUST also fail it.
+`tests/repo/test-determinism.test.ts` SHALL fail `task test:unit`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; a bare `waitForTimeout`; a test that spawns its own web app build instead of using the build `task test:unit` prepares (concurrent builds collide on Vite's build lock when test files run in parallel workers); a test that spawns, with a literal argument list, a task which builds the web app without first checking that the prepared build is current; and a test case that passes a numeric `timeoutMs` and asserts a timeout outcome without injecting `ManualTimers`, outside its reasoned allow-list. A stale allow-list or baseline entry MUST also fail it.
 
 #### Scenario: New meaning-carrying timer is refused
 - **WHEN** a fake under `packages/session-pool/src/testing/` ends a turn with `setTimeout`
@@ -81,3 +81,11 @@ An e2e test or journey that checks that nothing more happens SHALL wait through 
 #### Scenario: Timeout-only test is allowed with a reason
 - **WHEN** a test passes a small numeric `timeoutMs`, asserts only the timeout result and observes no process start-up side effect, and the allow-list names that line with that reason
 - **THEN** the guard accepts it, and removing that test makes the entry stale and fails `task test:unit`
+
+#### Scenario: Nested task that may rebuild is refused
+- **WHEN** a test file under `tests/` spawns `task test:unit` and does not call the prepared-build check
+- **THEN** `task test:unit` fails and names that test file
+
+#### Scenario: Stale build stops the nested task
+- **WHEN** the prepared-build check runs in a project whose `build:web` task is out of date
+- **THEN** it throws an error that says to run `task build:web` first and does not run the task

@@ -58,11 +58,19 @@ The test tasks (`test:unit`, `test:rust`, `test:go`, `test:os`) SHALL run their 
 - **THEN** every helper that spreads `process.env` into a git child's environment removes the `GIT_*` keys, and the scan fails naming any helper that does not
 
 ### Requirement: Fast type check
-`task lint:types` SHALL check each plain TypeScript project (the root project, `scripts/design`, `crates/pi-acp`) with `bun check` and the web app with `svelte-check`, as parallel leaves, and MUST fail on any type error either reports.
+`task lint:types` SHALL check each plain TypeScript project (the root project, `scripts/design`, `crates/pi-acp`) with `bun check` and the web app with `svelte-check` on TypeScript 7.1, as parallel leaves, and MUST fail on any type error either reports. Every type check SHALL be a full check, never an incremental one.
 
 #### Scenario: Type error fails the fast check
 - **WHEN** a `.ts` file in a plain TypeScript project contains a type error and `task lint:types` runs
 - **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Web check runs on TypeScript 7.1
+- **WHEN** a `.svelte` component contains a type error and a Svelte compiler warning and `task lint:types:web` runs
+- **THEN** the output names TypeScript 7.1, reports both findings with the component's path, and the command exits with a non-zero status
+
+#### Scenario: Type checks are full checks
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asserts that no type check command uses an incremental mode
 
 ### Requirement: Skipped when unchanged
 Leaf tasks of `lint:types` and `build:web` SHALL declare the files they read as `sources` (including `bun.lock` and their tsconfig files) so that go-task skips a leaf whose inputs did not change. The checksum state SHALL live under the gitignored `.task/` directory.
@@ -98,7 +106,7 @@ The repository SHALL commit a `lefthook.yml` whose `pre-commit` hook runs `task 
 - **THEN** the hook formats and restages it and the commit succeeds
 
 #### Scenario: Commit runs lint
-- **WHEN** a contributor with the hooks installed commits a TypeScript file with an oxlint error
+- **WHEN** a contributor with the hooks installed commits a TypeScript file with a lint error
 - **THEN** the commit is aborted and the lint error is reported
 
 #### Scenario: Hook shape is guarded
