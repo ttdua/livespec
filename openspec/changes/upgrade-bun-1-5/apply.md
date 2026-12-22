@@ -33,7 +33,7 @@
 ## Contract deviations
 
 - `web:sync` (internal): `static/**` added to the sources and a second `status` check on `.svelte-kit/types/route_meta_data.json`, because `svelte-kit sync` writes that file too.
-- Web `buildOptions` (internal): `sourcemap: "linked"`. With the adapter's default, every stack frame of the ahead-of-time binary was `./compiled.js <anonymous>`. Costs 12 MB.
+- Web `buildOptions` (internal): `sourcemap: "none"`. With the adapter's default, every stack frame of the ahead-of-time binary was `./compiled.js <anonymous>`. Keeping the names costs 12 MB. Task 6 used `linked`; the owner chose `none` after apply, with the same stacks and size.
 - Web `buildOptions` (internal): `autoloadBunfig: false` written out. The previous JIT binary loaded `bunfig.toml` from its working directory, the ahead-of-time default does not. This is user-visible like the approved `.env` change and was not named when the plan was approved: confirm it at the code review gate.
 
 ---

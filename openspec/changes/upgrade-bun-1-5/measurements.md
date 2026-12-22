@@ -20,7 +20,17 @@ The first three rows ran one after another in that order; the load varies enough
 
 ## Ahead-of-time binary
 
-2026-12-22. With the adapter's default `sourcemap: "external"`, every stack frame of the ahead-of-time binary was `./compiled.js <anonymous>`; a minimal `Bun.build` on 1.5.0 reproduced it, and `linked`, `inline` or no source map kept the positions. The web build sets `sourcemap: "linked"` (size 95128930 with `external`, 107578978 with `linked`).
+2026-12-22. With the adapter's default `sourcemap: "external"`, every stack frame of the ahead-of-time binary was `./compiled.js <anonymous>`; a minimal `Bun.build` on 1.5.0 reproduced it, and `linked`, `inline` or no source map kept the positions. The size is 95128930 with `external` and 107578978 with `linked`.
+
+Options compared after apply, on a copy of `c8daf06e` (load 8 to 13, two rounds of 9 starts, medians). The web build now sets `sourcemap: "none"`.
+
+| `buildOptions` | Size | Start | Memory | Stack of a reported error |
+|---|---|---|---|---|
+| `aot`, `linked` | 107.6 MB | 114 / 87 ms | 87 / 87 MB | function, chunk, line |
+| `aot`, `none` | 107.6 MB | 91 / 79 ms | 88 / 87 MB | the same |
+| `aot`, `none`, `minify` | 106.7 MB | 72 / 71 ms | 88 / 87 MB | function names replaced (`Jxmw`) |
+| `aot`, `bytecode` | refused by Bun | | | |
+| JIT, `none`, `minify`, `bytecode` | 175.0 MB | 124 / 104 ms | 134 / 132 MB | `/$bunfs/root/server` only |
 
 Rustrak, `raiseTestError` sent from the page:
 

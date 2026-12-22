@@ -41,10 +41,11 @@
    - The regression test starts a small build and a large one, waits for the small one, then runs the adapter. With in-process builds it failed 5 of 5 times on Bun 1.4.5 and passed 5 of 5 on 1.5.0.
    - The fork needs SvelteKit 3.6.0, because `builder.root` is undefined before it.
 
-8. **Ahead-of-time compilation is set in `buildOptions`:** `{ compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false }, sourcemap: "linked" }`. `bytecode` is dropped because it only serves the JIT.
+8. **Ahead-of-time compilation is set in `buildOptions`:** `{ compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false }, sourcemap: "none" }`. `bytecode` is dropped: Bun refuses it together with `aot`.
    - `autoloadDotenv: false` is written out. An ahead-of-time build already skips `.env` by default, but a JIT build does not, and the behaviour should not flip if `aot` is ever turned off. The current JIT binary loads `.env` from its working directory. `livespec` is started inside other people's repositories, whose `.env` should not configure the daemon, and `app-config` lists arguments, environment, `config.toml` and defaults as the only sources.
    - `autoloadBunfig: false` is written out for the same reason: a JIT build loads the working directory's `bunfig.toml`, `preload` included.
-   - `sourcemap: "linked"` was added during implementation. With the adapter's default `external`, reported errors lose file and function names. It costs 12 MB (95 MB to 108 MB); the binary (108 MB) is still 24 % smaller than on Bun 1.4.5 (142 MB) and 44 % smaller than a JIT build on 1.5.0 (192 MB). `tests/web/executable.test.ts` checks that the stack names the server chunk `telemetry.remote.js`, named after the source module.
+   - `sourcemap: "none"` replaces the adapter's default `external`, with which reported errors lose file and function names. Keeping them costs 12 MB (95 MB to 108 MB), with `none` and `linked` alike; `none` is used because no map file is produced either way; the binary (108 MB) is still 24 % smaller than on Bun 1.4.5 (142 MB) and 44 % smaller than a JIT build on 1.5.0 (192 MB). `tests/web/executable.test.ts` checks that the stack names the server chunk `telemetry.remote.js`, named after the source module.
+   - Rejected: `minify`. It saves 0.9 MB and no measurable start time or memory, and turns function names in reported stacks into `Jxmw`.
    - Rejected: `autoloadDotenv: true` to keep today's behaviour. It would preserve an unspecified configuration source.
 
 9. **`scripts/measure-binary.ts` is repaired and extended.** It calls a root `build` script that no longer exists. It will call `task build:web` and also report memory use.

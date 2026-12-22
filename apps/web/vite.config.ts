@@ -38,10 +38,10 @@ export default defineConfig({
         // livespec runs inside other repositories: their `.env` and `bunfig.toml` (which can
         // `preload` code) must not reach it. Written out because a JIT build loads both by default.
         // With the adapter's default `external` source map, an ahead-of-time binary reports
-        // every stack frame as `./compiled.js <anonymous>`; `linked` keeps the chunk names and positions.
+        // every stack frame as `./compiled.js <anonymous>`; `none` keeps the chunk names and positions.
         buildOptions: {
           compile: { aot: true, autoloadDotenv: false, autoloadBunfig: false },
-          sourcemap: "linked",
+          sourcemap: "none",
         },
       }),
       compilerOptions: { runes: true, experimental: { async: true } },
