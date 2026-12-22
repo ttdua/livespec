@@ -2,15 +2,15 @@
 
 Blocked by: none
 
-- [ ] 1.1 Rename `fake.ts` and `fake.test.ts` to `noop.ts` and `noop.test.ts` in `packages/contracts/src/ports/logger` and `packages/contracts/src/ports/tracer`, and update their importers
-- [ ] 1.2 Move `apps/web/src/lib/features/settings/server/spec-init.fake.ts` to `apps/web/src/lib/features/dev-fixture/server/in-memory-spec-init.ts`, and update its two importers
+- [x] 1.1 Rename `fake.ts` and `fake.test.ts` to `noop.ts` and `noop.test.ts` in `packages/contracts/src/ports/logger` and `packages/contracts/src/ports/tracer`, and update their importers
+- [x] 1.2 Move `apps/web/src/lib/features/settings/server/spec-init.fake.ts` to `apps/web/src/lib/features/dev-fixture/server/in-memory-spec-init.ts`, and update its two importers
 
 ## 2. Lint rule against test code in production folders
 
 Blocked by: none
 
-- [ ] 2.1 Write failing tests in `tests/repo/lint-rules.test.ts` that lint a temporary tree with the rule turned on
-- [ ] 2.2 Add `livespec/no-test-code-in-src` to `scripts/lint/livespec-plugin.ts`; the repository configuration turns it on in group 3
+- [x] 2.1 Write failing tests in `tests/repo/lint-rules.test.ts` that lint a temporary tree with the rule turned on
+- [x] 2.2 Add `livespec/no-test-code-in-src` to `scripts/lint/livespec-plugin.ts`; the repository configuration turns it on in group 3
 
 ## 3. Move the test code
 
