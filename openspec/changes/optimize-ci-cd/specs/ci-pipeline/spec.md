@@ -44,6 +44,17 @@ The `bun test` worker count of `task test:unit` SHALL default to half the online
 - **WHEN** `task test:unit` runs with `LIVESPEC_TEST_WORKERS=3`
 - **THEN** `bun test` runs with three workers
 
+### Requirement: Hook-safe test environment
+The test tasks (`test:unit`, `test:rust`, `test:go`, `test:os`) SHALL run their commands with every `GIT_*` variable removed from the environment, so that tests that spawn git never act on the repository a git hook runs in. Test helpers that spawn git with an environment derived from `process.env` SHALL also drop every `GIT_*` variable.
+
+#### Scenario: Pre-push tests leave the pushing repository alone
+- **WHEN** `task test:unit` runs with `GIT_DIR`, `GIT_INDEX_FILE` and `GIT_WORK_TREE` pointing at a canary repository, as git sets them for a hook
+- **THEN** the run passes and the canary's config, refs, index and working tree are unchanged
+
+#### Scenario: Git helper drops inherited git variables
+- **WHEN** a repository test scans the git-spawning test helpers
+- **THEN** every helper that spreads `process.env` into a git child's environment removes the `GIT_*` keys, and the scan fails naming any helper that does not
+
 ### Requirement: Fast type check
 `task lint:types` SHALL check each plain TypeScript project (the root project, `scripts/design`, `crates/pi-acp`) with `bun check` and the web app with `svelte-check`, as parallel leaves, and MUST fail on any type error either reports.
 

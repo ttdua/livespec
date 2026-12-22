@@ -68,3 +68,11 @@ Blocked by: 7
 - [x] 8.2 Update `Taskfile.yml` `test:unit` per design Decision 11 and document `LIVESPEC_TEST_WORKERS` in `AGENTS.md`
 - [x] 8.3 Verify (spec *Parallel run passes on a busy machine*): `task test:unit` while one CPU-bound process per online core runs beside it, green with the serial count; then `task check` once green
 
+## 9. Hook-safe test environment
+
+Blocked by: 8
+
+- [ ] 9.1 Add tests (spec `ci-pipeline` *Hook-safe test environment*): a canary test that runs `task test:unit -- <one small git test file>` with `GIT_DIR`/`GIT_INDEX_FILE`/`GIT_WORK_TREE` pointing at a temp canary repo and asserts its config, refs, index and files are unchanged; a Taskfile shape assertion that every `test:*` command runs through `scripts/without-git-env.sh`; determinism rule R8 (git spawn spreading `process.env` without `withoutGitEnv`) with fixtures; watch them fail
+- [ ] 9.2 Add `scripts/without-git-env.sh`, route the `test:unit`, `test:rust`, `test:go` and `test:macos` commands through it, add `withoutGitEnv` to `packages/repo-git/test/support/temp.ts` and use it in `gitSync`, `http-git-server.ts` `headOf` and `acceptance.e2e.test.ts`
+- [ ] 9.3 Verify: canary test green; `shellcheck`; `task check` green; a real `git push --dry-run`-style hook run (`lefthook run pre-push` from inside a git hook environment) leaves `.git/config` and the branch ref unchanged
+

@@ -41,6 +41,8 @@
 | `.github/actions/setup-task` | new | composite, no inputs; step `uses: go-task/setup-task@<sha>` with `version: 3.55.0` | no |
 | `scripts/release-preflight.sh` | new | `release-preflight.sh <tag> <sha>`; env `GH_TOKEN`, `GITHUB_REPOSITORY`; reads `Cargo.toml`/`cargo metadata` for crate `pi-acp`; on success writes `prerelease=<true\|false>` to `$GITHUB_OUTPUT` (stdout when unset); reads check runs with `gh api … | jq` so the filter runs for real; fails `e2e-ok` when no completed run exists or the latest completed one is not `success`; on failure exits 1 with `preflight: <check> failed: <detail>` on stderr, `<check>` ∈ `tag-format`, `on-main`, `crate-version`, `e2e-ok` | no |
 | `lint:types:*` leaves | new | `lint:types:root|design|pi-acp` = `bun check --no-script -p <project>`, `lint:types:web` = `bun run --cwd apps/web typecheck`; `lint:types` = umbrella with `failfast: true` | yes (contributor CLI) |
+| `scripts/without-git-env.sh` | new | `without-git-env.sh <cmd> [args…]`: execs `<cmd>` with every `GIT_*` variable unset | no |
+| `withoutGitEnv()` (`packages/repo-git/test/support/temp.ts`) | new | `(env: Record<string, string \| undefined>) => Record<string, string>` without `GIT_*` keys | no |
 | `test:unit` task | modified | `deps: [deps:node, build:web]`, cmd `bun test --parallel={{.TEST_WORKERS}} …` (`TEST_WORKERS` = `$LIVESPEC_TEST_WORKERS` or half the online cores, min 1) | yes (contributor CLI; name unchanged) |
 | `builtServerDir()` (`tests/support/web-binary.ts`) | modified | same signature; uses prepared `apps/web/build/server`, throws when missing | no |
 | `pi-acp-release.yml` jobs | modified | `preflight` (step `id: check`, job output `prerelease`) → `build` (matrix, unchanged targets) → `release` | no |
@@ -258,9 +260,32 @@
 
 ---
 
+## Task 9: Hook-safe test environment — implements 9
+
+**Covers:** 9.1, 9.2, 9.3
+**Difficulty:** Normal
+**Blocked by:** Task 8 (same Taskfile and scripts.test.ts)
+
+**Files:**
+- Create: `scripts/without-git-env.sh`, `tests/repo/hook-env.test.ts`, R8 fixtures under the existing determinism fixture layout
+- Modify: `Taskfile.yml` (`test:unit`, `test:rust`, `test:go`, `test:macos`), `tests/repo/scripts.test.ts`, `tests/repo/determinism-scan.ts`, `tests/repo/test-determinism.test.ts`, `packages/repo-git/test/support/temp.ts`, `packages/repo-git/test/support/http-git-server.ts`, `packages/repo-git/test/acceptance.e2e.test.ts`
+
+- [ ] **Step 1: Canary test** `tests/repo/hook-env.test.ts` "test tasks leave the hook's repository alone": build a canary repo in a temp dir (scrubbed env: `GIT_*` removed, `-c commit.gpgsign=false`, one commit); snapshot `config` text, `git for-each-ref` output, `index` bytes hash and the file list; spawn `task test:unit -- packages/repo-git/test/git-cli.test.ts` from the repo root with `GIT_DIR=<canary>/.git`, `GIT_INDEX_FILE=<canary>/.git/index`, `GIT_WORK_TREE=<canary>`, `LIVESPEC_TEST_WORKERS=1`; expect exit 0 and an identical snapshot. Before the fix this must fail (the canary gets `core.bare=true` or a seed commit). Mark `// timeout: <reason>` if it needs more than 5 s (it runs one git test file).
+- [ ] **Step 2: Shape test** in `scripts.test.ts`: the cmds of `test:unit`, `test:rust`, `test:go`, `test:macos` start with `scripts/without-git-env.sh `.
+- [ ] **Step 3: R8** in `determinism-scan.ts` `gitEnvLeaks(text)`: a `spawn`/`spawnSync`/`Bun.spawn(Sync)` of `["git", …]` whose `env` contains `...process.env` without `withoutGitEnv(` in the same call; fixtures: positive (current `gitSync` shape), negative (`withoutGitEnv({ ...process.env, ...env })`), negative (no `process.env`). Repository rule "R8: git spawns in tests drop hook variables" over `packages/**/test/**` and `tests/**`.
+- [ ] **Step 4:** Run Steps 1–3 → FAIL.
+- [ ] **Step 5:** `scripts/without-git-env.sh`: `#!/usr/bin/env bash`, `set -euo pipefail`, header comment (why: hooks export `GIT_*`), build `unset_args` from `compgen -e | grep '^GIT_'`, `exec env "${unset_args[@]}" "$@"`. Taskfile: prefix the four test commands. `temp.ts`: `export function withoutGitEnv(env: Record<string, string | undefined>): Record<string, string>` returning a copy without `GIT_*` keys and undefined values; use it in `gitSync`, `headOf`, the acceptance push.
+- [ ] **Step 6:** Steps 1–3 → PASS; `shellcheck scripts/without-git-env.sh`; `bun test tests/repo` → PASS.
+- [ ] **Step 7:** `rm -rf .task && task check` → exit 0. Then a real hook run: from the worktree, `git -c core.hooksPath=<lefthook hooks dir> push --dry-run origin HEAD:refs/heads/hook-env-probe` is not allowed (network); instead run `GIT_DIR="$(git rev-parse --git-dir)" GIT_INDEX_FILE="$(git rev-parse --git-path index)" lefthook run pre-push` and assert `.git/config` hash, `git rev-parse HEAD` and `git status --porcelain` are unchanged before/after.
+- [ ] **Step 8: Commit** `fix(tests): test tasks drop the git hook environment`.
+
+---
+
 ## Scenario → test
 
 **ci-pipeline**
+- Pre-push tests leave the pushing repository alone → `hook-env.test.ts` "test tasks leave the hook's repository alone" + Task 9 Step 7 hook run
+- Git helper drops inherited git variables → `test-determinism.test.ts` R8 + `gitEnvLeaks` fixtures
 - Type error fails the fast check → `scripts.test.ts` spawn of `bun check` on `tests/repo/fixtures/typecheck-error`
 - Unchanged leaf is skipped → Task 7 Step 5 warm `task lint` run
 - Sources are guarded → `scripts.test.ts` sources assertions + `gitignore.test.ts` `.task/`
