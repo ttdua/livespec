@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, type CommitInfo, type EventId } from "@livespec/contracts";
+import { idOf, type CommitInfo } from "@livespec/contracts";
 import { changeInfo, planOf, receiptOf, unitOf, verifyRun } from "../testing/builders.ts";
 import { merged } from "../testing/evidence.ts";
 import {
@@ -19,7 +19,7 @@ const lock = { at: new Date(0), phaseId: "plan", iteration: 1 };
 const build = changeInfo({ phase: { id: "build", kind: "build", iteration: 1 } });
 const ctx: Ctx = {
   now: new Date(9),
-  eventId: () => idOf("event", "e1") as EventId,
+  eventId: () => idOf("event", "e1"),
   actor: "agent",
 };
 

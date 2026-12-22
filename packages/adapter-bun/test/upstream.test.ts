@@ -34,7 +34,7 @@ test('manifest is the livespec fork', async () => {
 	expect(manifest.license).toBe('SEE LICENSE IN LICENSE.md');
 	expect(manifest.dependencies).toEqual({
 		'@sveltejs/adapter-server': '0.2.0',
-		'bun-types': '1.4.5'
+		'bun-types': '1.5.0'
 	});
 	expect(manifest.peerDependencies).toEqual({ '@sveltejs/kit': '3.5.0' });
 });

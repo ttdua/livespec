@@ -5,20 +5,20 @@ import { ROOT, readJson, workspaceManifests, packageJson } from "./helpers";
 
 const pkg = await readJson("package.json", packageJson);
 
-function isBunAtLeast_1_4(spec: string): boolean {
+function isBunAtLeast_1_5(spec: string): boolean {
   const match = /^bun@(\d+)\.(\d+)\.(\d+)$/.exec(spec);
   if (!match) return false;
   const major = Number(match[1]);
   const minor = Number(match[2]);
-  return major > 1 || (major === 1 && minor >= 4);
+  return major > 1 || (major === 1 && minor >= 5);
 }
 
-test("isBunAtLeast_1_4 accepts 1.4+ and rejects older or patch-less specs", () => {
-  for (const spec of ["bun@1.4.0", "bun@1.10.2", "bun@2.0.0"]) {
-    expect(isBunAtLeast_1_4(spec)).toBe(true);
+test("isBunAtLeast_1_5 accepts 1.5+ and rejects older or patch-less specs", () => {
+  for (const spec of ["bun@1.5.0", "bun@1.10.2", "bun@2.0.0"]) {
+    expect(isBunAtLeast_1_5(spec)).toBe(true);
   }
-  for (const spec of ["bun@1.3.9", "npm@10.0.0", "bun@1.4"]) {
-    expect(isBunAtLeast_1_4(spec)).toBe(false);
+  for (const spec of ["bun@1.4.5", "npm@10.0.0", "bun@1.5"]) {
+    expect(isBunAtLeast_1_5(spec)).toBe(false);
   }
 });
 
@@ -26,9 +26,9 @@ test("root declares apps/* and packages/* workspaces", () => {
   expect(pkg.workspaces).toEqual(["apps/*", "packages/*"]);
 });
 
-test("root declares Bun 1.4 or later", () => {
-  expect(isBunAtLeast_1_4(pkg.packageManager ?? "")).toBe(true);
-  expect(pkg.engines?.bun).toBe(">=1.4");
+test("root declares Bun 1.5 or later", () => {
+  expect(isBunAtLeast_1_5(pkg.packageManager ?? "")).toBe(true);
+  expect(pkg.engines?.bun).toBe(">=1.5");
 });
 
 test("only the Bun lockfile exists", () => {

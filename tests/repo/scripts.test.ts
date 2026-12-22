@@ -207,6 +207,7 @@ test("skippable leaves declare complete sources", () => {
       "tests/**",
       "e2e/**",
       "e2e.config.ts",
+      "playwright.config.ts",
       "apps/web/package.json",
       "apps/web/*.ts",
       "packages/adapter-bun/*.d.ts",

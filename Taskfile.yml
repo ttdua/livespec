@@ -79,6 +79,7 @@ tasks:
       - tests/**
       - e2e/**
       - e2e.config.ts
+      - playwright.config.ts
       - Taskfile.yml
       - package.json
       - apps/web/package.json
