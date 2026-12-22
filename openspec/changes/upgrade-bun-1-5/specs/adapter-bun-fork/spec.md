@@ -111,6 +111,10 @@ The package README SHALL list every change from upstream `@sveltejs/adapter-bun`
 - **WHEN** the built executable starts with `--no-open` in a directory whose `.env` sets `LIVESPEC_LOG_LEVEL=verbose`, a value that would stop start-up, and the process environment sets only the data directory
 - **THEN** it prints `Listening on` and serves requests
 
+#### Scenario: Working directory bunfig.toml is ignored
+- **WHEN** the built executable starts with `--no-open` in a directory whose `bunfig.toml` preloads a script
+- **THEN** it prints `Listening on` and the script does not run
+
 #### Scenario: Web build compiles ahead of time
 - **WHEN** `task test:unit` runs
 - **THEN** a repository test asserts that the web build configuration enables ahead-of-time compilation

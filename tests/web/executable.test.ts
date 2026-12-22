@@ -227,6 +227,17 @@ test("a .env in the working directory is ignored", async () => {
   expect(response.status).toBe(200);
 });
 
+test("a bunfig.toml in the working directory is ignored", async () => {
+  const cwd = await tempDir();
+  const marker = join(cwd, "preloaded");
+  await writeFile(join(cwd, "preload.js"), `await Bun.write(${JSON.stringify(marker)}, "");\n`);
+  await writeFile(join(cwd, "bunfig.toml"), 'preload = ["./preload.js"]\n');
+
+  await start({ args: ["--no-open"], cwd });
+
+  expect(await Bun.file(marker).exists()).toBe(false);
+});
+
 test("serves embedded immutable assets", async () => {
   const { url } = await start({ args: ["--no-open"] });
   const html = await (await fetch(url)).text();

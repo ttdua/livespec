@@ -307,6 +307,7 @@ declare module "*.svelte" {
 - Health route is served by the entry → `tests/web/executable.test.ts` (existing)
 - Signal stops the server → `tests/web/executable.test.ts` (existing)
 - Working directory .env is ignored → `tests/web/executable.test.ts` (Task 6)
+- Working directory bunfig.toml is ignored → `tests/web/executable.test.ts` `a bunfig.toml in the working directory is ignored` (iteration 2)
 - Web build compiles ahead of time → `tests/repo/web.test.ts` (Task 6)
 - Reported error names its source → `tests/web/executable.test.ts` `a reported error names its source file` (Task 6)
 
