@@ -64,6 +64,7 @@ A context key without a sequence number (written before this change) counts as c
 - [A change closes between the closed check and the redirect] → the history link is lost; the label stays, because the handler checks the state again.
 - [The user adds the same label by hand after the application did] → the two cannot be told apart, so a later redirect removes it.
 - [The label of a deleted issue can never be added] → the effect ends as failed and shows in the failed effects list, as Shaping labels do.
+- [The 10 second limit stops waiting, but the forge calls run on to their own timeout] → accepted: they are reads. To be ended with a signal once `ForgePort` takes one.
 - [An issue has more comments than an adapter reads (1 000 on GitHub)] → `getIssue` answers `unavailable`, so the issue cannot be shaped or labelled. Accepted: the port has no read without comments, and adding one belongs to the forge adapters.
 - [A new issue version from a thread reply has no tags] → as `shaping` specifies; tags only size the launch, which is already decided for a live session.
 - [Many unrouted thread replies with chips at start while the forge hangs] → each waits up to 10 seconds. Accepted: such replies exist only after a stop between storing and routing, or while the model was unavailable too.
