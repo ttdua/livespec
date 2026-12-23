@@ -88,7 +88,7 @@ A stop is simulated by disposing the app before any effect ran, not by killing t
 
 | Finding | Decision | When |
 |---|---|---|
-| One unreadable request row fails the whole outcomes read, and repeated failures add one `units.resume` per start | Not now: needs a corrupt row and a change of the port contract | Proposed issue `isolate-unreadable-request-answers`, waiting for the owner's approval |
+| One unreadable request row fails the whole outcomes read, and repeated failures add one `units.resume` per start | Not now: needs a corrupt row and a change of the port contract | #319 (`isolate-unreadable-request-answers`), approved by the owner |
 | The 30 ms window in `recovery.test.ts` can miss a regression under load | Not now: it cannot fail falsely | When #305 changes this code |
 | A hung delivery holds its session's chain and `pool.dispose()` | Not here: older than this change | #305 |
 | A failed trigger write can skip one effort decision | Not here: the answer still arrives | `ui-timelines` (#56) stores both in one transaction |
