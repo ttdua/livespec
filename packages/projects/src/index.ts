@@ -8,8 +8,11 @@ export * from "./domain/validate-settings.ts";
 export * from "./domain/values.ts";
 export type {
   AppSettingsRepository,
+  GuardedProjectUnits,
+  ProjectGuards,
   ProjectRepository,
   RepositoryFactory,
+  SettingsUnit,
 } from "./server/ports.ts";
 export { projectsMigrations, sqliteRepositories, type ProjectsTables } from "./store/index.ts";
 export {

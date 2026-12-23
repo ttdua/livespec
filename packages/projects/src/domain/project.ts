@@ -1,8 +1,9 @@
-import type { EventOf, ProjectId } from "@livespec/contracts";
+import { domainError, type DomainError, type EventOf, type ProjectId } from "@livespec/contracts";
 import type { DecideContext } from "./decide.ts";
 import {
   DEFAULT_PROJECT_SETTINGS,
   type HistoryEntry,
+  type Holder,
   type NewProjectInput,
   type Project,
   type ProjectSettings,
@@ -55,4 +56,14 @@ export function projectRemoved(project: Project, ctx: DecideContext): EventOf<"p
     projectId: project.id,
     payload: { repo: { host, owner, name } },
   };
+}
+
+/** The refusal of a removal while work is in progress; names every holder by title, else id. */
+export function projectHeld(holders: readonly Holder[]): DomainError<"project-held"> {
+  const list = holders.map((h) => `${h.kind} ${h.title ?? h.id}`).join(", ");
+  return domainError(
+    "project-held",
+    `The project cannot be deleted while work is in progress: ${list}`,
+    { holders },
+  );
 }

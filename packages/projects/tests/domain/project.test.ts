@@ -1,6 +1,6 @@
 import { idOf } from "@livespec/contracts";
 import { describe, expect, test } from "bun:test";
-import { clonePathFor, createProject } from "../../src/domain/project.ts";
+import { clonePathFor, createProject, projectHeld } from "../../src/domain/project.ts";
 import { DEFAULT_PROJECT_SETTINGS, type NewProjectInput } from "../../src/domain/values.ts";
 
 const input: NewProjectInput = {
@@ -45,5 +45,20 @@ describe("createProject", () => {
     );
     expect(createProject(input, "/", id, ctx).project.clonePath).toBe("/acme/api");
     expect(clonePathFor("/a", "o", "n")).toBe("/a/o/n");
+  });
+});
+
+describe("projectHeld", () => {
+  test("names every holder by title, else id", () => {
+    const holders = [
+      { kind: "change", id: "c1", title: "Rate limit" },
+      { kind: "shaping", id: "s1" },
+    ] as const;
+    const error = projectHeld(holders);
+    expect(error.code).toBe("project-held");
+    expect(error.message).toBe(
+      "The project cannot be deleted while work is in progress: change Rate limit, shaping s1",
+    );
+    expect(error.details).toEqual({ holders });
   });
 });

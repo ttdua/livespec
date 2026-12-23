@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { idOf } from "@livespec/contracts";
+import { domainError, err, idOf, ok } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   ManualClock,
@@ -10,17 +10,20 @@ import {
   noopLogger,
   noopTracer,
 } from "@livespec/contracts/fakes";
-import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import {
   createAppSettingsService,
   createProjectService,
+  projectHeld,
   projectsMigrations,
   sqliteRepositories,
+  type ProjectService,
   type ProjectsTables,
 } from "@livespec/projects";
+import { fakeProjectUnits } from "@livespec/projects/fakes";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import { deleteProject } from "../../../apps/web/src/lib/features/settings/server/delete-project.ts";
+import { deleteProjectOutcome } from "../../../apps/web/src/lib/features/settings/server/delete-project.ts";
+import type { ProjectSettingsView } from "../../../apps/web/src/lib/features/settings/server/project-settings.service.ts";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -45,8 +48,10 @@ async function setup() {
     tracer: noopTracer,
   };
   await createAppSettingsService(deps).ensure(root);
-  const projects = createProjectService(deps);
-  const holders = new InMemoryHolderSource();
+  const projects = createProjectService({
+    ...deps,
+    guarded: fakeProjectUnits(store.db, deps.clock),
+  });
   async function add() {
     const added = await projects.add({
       repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
@@ -57,59 +62,79 @@ async function setup() {
     if (!added.ok) throw new Error(added.error.code);
     return added.value;
   }
-  const remove = (id: ReturnType<typeof idOf<"project">>) =>
-    deleteProject({ projects, holders }, id);
   const removed = () => bus.published.filter((e) => e.type === "project.removed");
-  return { projects, holders, bus, add, remove, removed };
+  return { projects, bus, add, removed };
 }
 
-test("removes a project without holders", async () => {
+const VIEW: ProjectSettingsView = {
+  project: {
+    id: "p1",
+    name: "acme/api",
+    settingsVersion: 1,
+    workflowPack: "superpowers",
+    clonePath: "/home/u/api",
+  },
+  packs: { packs: [], holders: [] },
+  skills: [],
+  mcp: [],
+  runtime: [],
+  specInit: { available: false, reason: "not available" },
+};
+
+const HELD = projectHeld([{ kind: "change", id: "c1", title: "Rate limit" }]);
+const MISSING = domainError("project-not-found", "Project not found");
+
+async function outcomeOf(
+  remove: ProjectService["remove"],
+  read: () => ReturnType<Parameters<typeof deleteProjectOutcome>[0]["view"]> = async () => ok(VIEW),
+) {
+  let reads = 0;
+  const view = () => {
+    reads += 1;
+    return read();
+  };
+  const outcome = await deleteProjectOutcome({ projects: { remove }, view }, idOf("project", "p1"));
+  return { outcome, reads };
+}
+
+test("a removed project is gone", async () => {
   const t = await setup();
   const project = await t.add();
-  const result = await t.remove(project.id);
-  expect(result.ok).toBe(true);
-  expect(await t.projects.list()).toEqual([]);
-  expect(t.removed()).toHaveLength(1);
+  const { outcome, reads } = await outcomeOf(async () => ok(project));
+  expect(outcome).toEqual({ kind: "gone" });
+  expect(reads).toBe(0);
 });
 
-test("refuses while a change holds the project", async () => {
-  const t = await setup();
-  const project = await t.add();
-  t.holders.add(project.id, { kind: "change", id: "c1", title: "Rate limit" });
-  const before = t.bus.published.length;
-  const result = await t.remove(project.id);
-  expect(result.ok).toBe(false);
-  if (result.ok) return;
-  expect(result.error.code).toBe("project-held");
-  expect(result.error.message).toBe(
+test("an already deleted project is gone", async () => {
+  const { outcome, reads } = await outcomeOf(async () => err(MISSING));
+  expect(outcome).toEqual({ kind: "gone" });
+  expect(reads).toBe(0);
+});
+
+test("a held project is refused with a fresh page", async () => {
+  const { outcome, reads } = await outcomeOf(async () => err(HELD));
+  expect(outcome.kind).toBe("refused");
+  if (outcome.kind !== "refused") return;
+  expect(outcome.error.message).toBe(
     "The project cannot be deleted while work is in progress: change Rate limit",
   );
-  expect(result.error.details?.holders).toHaveLength(1);
-  expect(await t.projects.list()).toHaveLength(1);
-  expect(t.bus.published.length).toBe(before);
-  expect(t.removed()).toHaveLength(0);
+  expect(outcome.view).toBe(VIEW);
+  expect(reads).toBe(1);
 });
 
-test("lists every holder, falling back to the id", async () => {
-  const t = await setup();
-  const project = await t.add();
-  t.holders.add(project.id, { kind: "change", id: "c1", title: "Rate limit" });
-  t.holders.add(project.id, { kind: "shaping", id: "s1" });
-  const result = await t.remove(project.id);
-  expect(!result.ok && result.error.message.endsWith("change Rate limit, shaping s1")).toBe(true);
-});
-
-test("unknown project is project-not-found", async () => {
-  const t = await setup();
-  const result = await t.remove(idOf("project", "nope"));
-  expect(!result.ok && result.error.code).toBe("project-not-found");
+test("a project gone after a refusal is gone", async () => {
+  const { outcome } = await outcomeOf(
+    async () => err(HELD),
+    async () => err(MISSING),
+  );
+  expect(outcome).toEqual({ kind: "gone" });
 });
 
 test("deleting twice publishes one event", async () => {
   const t = await setup();
   const project = await t.add();
-  expect((await t.remove(project.id)).ok).toBe(true);
-  const second = await t.remove(project.id);
+  expect((await t.projects.remove(project.id)).ok).toBe(true);
+  const second = await t.projects.remove(project.id);
   expect(!second.ok && second.error.code).toBe("project-not-found");
   expect(t.removed()).toHaveLength(1);
 });
@@ -120,14 +145,14 @@ test("clone folder survives", async () => {
   await mkdir(project.clonePath, { recursive: true });
   const file = join(project.clonePath, "README.md");
   await writeFile(file, "hello");
-  expect((await t.remove(project.id)).ok).toBe(true);
+  expect((await t.projects.remove(project.id)).ok).toBe(true);
   expect(await readFile(file, "utf8")).toBe("hello");
 });
 
 test("re-adding after delete gives a new id", async () => {
   const t = await setup();
   const first = await t.add();
-  await t.remove(first.id);
+  await t.projects.remove(first.id);
   const again = await t.add();
   expect(again.id).not.toBe(first.id);
 });

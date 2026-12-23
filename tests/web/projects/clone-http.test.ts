@@ -93,7 +93,7 @@ test("Token stays on the server", async () => {
     {
       tokens: { token: async () => ok(TOKEN), fresh: async () => ok(TOKEN), clear: () => {} },
       workspace,
-      projects: { remove: async () => ok(project) },
+      projects: { discard: async () => ok(project) },
       store,
       logger,
     },

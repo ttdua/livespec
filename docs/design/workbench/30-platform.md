@@ -489,7 +489,7 @@ Conditional rules, with the trigger that makes them required:
 
 | # | Rule | Trigger |
 |---|---|---|
-| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction. | Work that becomes a holder without a user action (for example the orchestrator starting changes). |
+| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction. When the caller's package cannot name the tables the check reads, its port opens the transaction and hands the command guards bound to it (`GuardedProjectUnits`). | Work that becomes a holder without a user action; met for holders, because the orchestrator opens Shapings when it routes a message. |
 | R10b | A `failed` effect is shown to the user and can be retried; until then it is logged at `error`. | A failed effect the user must act on, or more than one user. |
 | R11 | Outbox retention: `done` effects older than the retention period lose their payload and last error but keep their row, so the idempotency key still blocks a second run. | `store_effects` size becomes noticeable (measure before acting). |
 
@@ -506,6 +506,7 @@ Where the current code stands, by priority:
 | Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
 | Inputs of a request to its asker (`requests`) | R4 | follows |
 | Answers and withdrawals `units` waits for | R7 | follows |
+| Holder check of pack switch and project delete | R2 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |
 | Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit, no repair: to fix (#238) |
@@ -513,10 +514,9 @@ Where the current code stands, by priority:
 | Withdrawing a closed change's open requests (`requests` on `change.abandoned`/`merged`) | R9 | bus only: to fix (#243) |
 | Review-round Stuck request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | Finding decision request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
+| Project check of change Start and Shaping open (`changes`, `shapings`) | R2 | read before the unit: to fix (#325) |
 | **Lost work the user can redo: fix next** | | |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#244) |
-| **Deferred until triggered** | | |
-| Holder check of pack switch and project delete | R2 | trigger not met (#216) |
 
 Alternatives rejected: in-unit everywhere (every target module needs
 `*InUnit` ports, and outside calls cannot join a SQLite transaction anyway);

@@ -4,11 +4,12 @@ import {
   type Async,
   type ModelRef,
   type ProjectId,
+  type Result,
   type Span,
   domainError,
 } from "@livespec/contracts";
 import { transact } from "@livespec/store";
-import { createProject, projectRemoved } from "../domain/project.ts";
+import { createProject, projectHeld, projectRemoved } from "../domain/project.ts";
 import { changeProjectSettings } from "../domain/project-settings.ts";
 import { validateNewProject } from "../domain/validate-project.ts";
 import { validateProjectSettingsPatch } from "../domain/validate-settings.ts";
@@ -24,7 +25,10 @@ import { publishAfterCommit, traced } from "@livespec/contracts/app";
 export type ProjectService = {
   add(input: unknown): Async<Project, ProjectErrorCode>;
   get(id: ProjectId): Async<Project, "project-not-found">;
-  remove(id: ProjectId): Async<Project, "project-not-found">;
+  /** Removes the project, refusing while it has holders. */
+  remove(id: ProjectId): Async<Project, "project-held" | "project-not-found">;
+  /** Removes the project without reading its holders: failed setup and fixture reset only. */
+  discard(id: ProjectId): Async<Project, "project-not-found">;
   list(): Promise<readonly Project[]>;
   changeSettings(
     id: ProjectId,
@@ -64,41 +68,44 @@ async function addProject(
   return value;
 }
 
+async function removeFound(
+  deps: ProjectServiceDeps,
+  uow: SettingsUnit,
+  project: Project,
+): Promise<Result<Project, never>> {
+  await reposFor(deps.repos, uow).projects.remove(project.id);
+  uow.recordEvent(
+    projectRemoved(project, { now: deps.clock.now(), eventId: deps.ids.next("event") }),
+  );
+  return ok(project);
+}
+
 async function removeProject(
   deps: ProjectServiceDeps,
   id: ProjectId,
-): Async<Project, "project-not-found"> {
-  const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
-    const { projects } = reposFor(deps.repos, uow);
-    const project = await projects.findById(id);
+): Async<Project, "project-held" | "project-not-found"> {
+  const { value, events } = await deps.guarded.transact(async (uow, guards) => {
+    const project = await reposFor(deps.repos, uow).projects.findById(id);
     if (project === undefined) return notFound(id);
-    await projects.remove(id);
-    uow.recordEvent(
-      projectRemoved(project, { now: deps.clock.now(), eventId: deps.ids.next("event") }),
-    );
-    return ok(project);
+    const holders = await guards.holders(id);
+    if (holders.length > 0) return err(projectHeld(holders));
+    return removeFound(deps, uow, project);
   });
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }
 
-/**
- * Runs the pack guard OUTSIDE the settings unit: the guard queries through the outer store, which
- * would deadlock inside a transaction. A missing project or stale version skips the guard so the
- * unit reports not-found / settings-conflict; the unit re-checks the version when it saves.
- */
-async function guardPackSwitch(
+async function discardProject(
   deps: ProjectServiceDeps,
   id: ProjectId,
-  expectedVersion: number,
-  target: string | undefined,
-) {
-  if (deps.packGuard === undefined || target === undefined) return undefined;
-  const project = await deps.repos(deps.db).projects.findById(id);
-  if (project === undefined || project.settings.version !== expectedVersion) return undefined;
-  if (target === project.settings.value.workflowPack) return undefined;
-  const guarded = await deps.packGuard.check(id, target);
-  return guarded.ok ? undefined : guarded.error;
+): Async<Project, "project-not-found"> {
+  const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
+    const project = await reposFor(deps.repos, uow).projects.findById(id);
+    if (project === undefined) return notFound(id);
+    return removeFound(deps, uow, project);
+  });
+  await publishAfterCommit(deps.bus, events, deps.logger);
+  return value;
 }
 
 async function checkModel(deps: ProjectServiceDeps, ref: ModelRef) {
@@ -107,7 +114,7 @@ async function checkModel(deps: ProjectServiceDeps, ref: ModelRef) {
   return guarded.ok ? undefined : guarded.error;
 }
 
-/** Like `guardPackSwitch`: skipped for a missing project, a stale version or an unchanged model. */
+/** The model refusal, if any; skipped for a missing project, a stale version or an unchanged model. */
 async function guardModelSwitch(
   deps: ProjectServiceDeps,
   id: ProjectId,
@@ -130,16 +137,13 @@ async function changeSettings(
 ): Async<Project, ProjectErrorCode> {
   const patch = validateProjectSettingsPatch(patchInput);
   if (!patch.ok) return err(patch.error);
-  const refused = await guardPackSwitch(deps, id, expectedVersion, patch.value.workflowPack);
-  if (refused !== undefined) return err(refused);
   const modelRefused = await guardModelSwitch(
     deps,
     id,
     expectedVersion,
     patch.value.orchestratorModel,
   );
-  if (modelRefused !== undefined) return err(modelRefused);
-  const { value, events } = await transact(deps.db, deps.clock, async (uow: SettingsUnit) => {
+  const { value, events } = await deps.guarded.transact(async (uow, guards) => {
     const { projects } = reposFor(deps.repos, uow);
     const project = await projects.findById(id);
     if (project === undefined) return notFound(id);
@@ -150,6 +154,12 @@ async function changeSettings(
     if (!decided.ok) return err(decided.error);
     const { change, event } = decided.value;
     if (change.kind === "unchanged") return ok(project);
+    const target = patch.value.workflowPack;
+    if (target !== undefined && target !== project.settings.value.workflowPack) {
+      const allowed = await guards.pack.check(id, target);
+      if (!allowed.ok) return err(allowed.error);
+    }
+    if (modelRefused !== undefined) return err(modelRefused);
     const saved = await projects.saveSettings(id, expectedVersion, change.next, change.history);
     if (!saved.ok) return err(saved.error);
     if (event !== undefined) uow.recordEvent(event);
@@ -183,6 +193,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     get: (id) => getProject(deps, id),
     remove: (id) =>
       traced(deps.tracer, "projects.remove", { "project.id": id }, () => removeProject(deps, id)),
+    discard: (id) =>
+      traced(deps.tracer, "projects.discard", { "project.id": id }, () => discardProject(deps, id)),
     list: () => deps.repos(deps.db).projects.list(),
     changeSettings: (id, expectedVersion, patch) =>
       traced(deps.tracer, "projects.change-settings", { "project.id": id }, () =>

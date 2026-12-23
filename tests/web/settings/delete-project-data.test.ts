@@ -27,11 +27,9 @@ import { createTestStore } from "@livespec/store/testing";
 import { usageMigrations } from "@livespec/usage";
 import { usageRecord } from "@livespec/usage/testing";
 import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
-import { deleteProject } from "../../../apps/web/src/lib/features/settings/server/delete-project.ts";
 import {
   AppSettingsToken,
   ChangesToken,
-  ProjectHoldersToken,
   ProjectsToken,
   UsageToken,
   type AppDatabase,
@@ -101,10 +99,7 @@ test("deleting a project keeps changes and usage", async () => {
   expect(closed.value.state.stage).toBe("closed");
   await app.resolve(UsageToken).record(usageRecord({ projectId }));
 
-  const removed = await deleteProject(
-    { projects, holders: app.resolve(ProjectHoldersToken) },
-    projectId,
-  );
+  const removed = await projects.remove(projectId);
 
   expect(removed.ok).toBe(true);
   expect((await app.resolve(ChangesToken).get(created.value.id)).ok).toBe(true);

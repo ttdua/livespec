@@ -14,6 +14,7 @@ import {
   projectsMigrations,
   sqliteRepositories,
 } from "@livespec/projects";
+import { fakeProjectUnits } from "@livespec/projects/fakes";
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import type { ProjectsTables } from "@livespec/projects";
@@ -117,7 +118,7 @@ describe("seedProjects.repositories", () => {
       tracer: noopTracer,
     };
     await createAppSettingsService(deps).ensure("/home/u");
-    return createProjectService(deps);
+    return createProjectService({ ...deps, guarded: fakeProjectUnits(store.db, deps.clock) });
   }
 
   test("the schema accepts named repositories and refuses a bad one", () => {

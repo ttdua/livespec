@@ -8,7 +8,7 @@ import { cloneUrl } from "./clone-url.ts";
 export type CloneJobDeps = {
   tokens: TokenSource;
   workspace: Pick<RepoWorkspace, "openProject">;
-  projects: Pick<ProjectService, "remove">;
+  projects: Pick<ProjectService, "discard">;
   store: CloneJobStore;
   logger: Logger;
 };
@@ -69,7 +69,7 @@ async function attempt(
 
 async function removeProject(d: CloneJobDeps, project: Project): Promise<void> {
   try {
-    const removed = await d.projects.remove(project.id);
+    const removed = await d.projects.discard(project.id);
     if (!removed.ok) {
       d.logger.error("clone job could not remove its project", {
         projectId: project.id,
