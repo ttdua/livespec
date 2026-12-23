@@ -51,7 +51,8 @@ export function shapingBody(input: ShapingRelatedInput): ShapingBody {
     reasons: [],
     actions: shapingActions(detail, sessions),
     groups: shapingRelated(input),
-    findings: detail.findings.map(({ claim, status, evidence }) => ({
+    findings: detail.findings.map(({ seq, claim, status, evidence }) => ({
+      seq,
       claim,
       status,
       evidence: evidence.map(evidenceText),

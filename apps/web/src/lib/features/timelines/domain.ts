@@ -39,7 +39,6 @@ export {
 } from "./domain/first-load.ts";
 export { refusalOf } from "./domain/refusal.ts";
 export {
-  mayHoldChips,
   outcomeLabel,
   rowMark,
   unitLineKey,
@@ -47,6 +46,7 @@ export {
   unitStepTitle,
   type Outcome,
 } from "./domain/row-view.ts";
-export { keyedItems, type KeyedItem } from "./domain/keyed-items.ts";
+export { focusAfterUpdate, type ActionFocus } from "./domain/action-focus.ts";
+export { keyed, keyedItems, keyedReferences, type Keyed } from "./domain/keyed-items.ts";
 export { actionButtons, type ActionButton } from "./domain/action-view.ts";
 export { referenceView, relatedKindLabel, type ReferenceView } from "./domain/reference-view.ts";

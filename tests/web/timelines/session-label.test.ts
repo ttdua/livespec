@@ -43,6 +43,13 @@ test("Labels of sessions", () => {
   expect(label("sc", "scout")).toBe("scout · Survey the rate limiter");
 });
 
+test("a chip in a scout's task reads as its label", () => {
+  const survey = surveyOf("sc", "Survey @[the limiter](ref:change/c1@3)\nand more");
+  expect(sessionLabel(sessionOf("sc", { role: "scout" }), [], [], [survey])).toBe(
+    "scout · Survey the limiter",
+  );
+});
+
 test("a reviewer is labelled with the unit it reviewed, if any", () => {
   expect(label("rev", "reviewer")).toBe("reviewer · client-ip");
   expect(label("whole", "reviewer")).toBe("reviewer");

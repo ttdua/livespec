@@ -24,6 +24,7 @@ const groups = v.array(
 );
 
 const finding = v.object({
+  seq: v.number(),
   claim: v.string(),
   status: v.picklist(["confirmed", "refuted", "unclear"]),
   evidence: v.array(v.string()),

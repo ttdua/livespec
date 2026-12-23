@@ -106,6 +106,8 @@ export type ChangeBody = Readonly<{
 }>;
 
 export type ShapingFindingView = Readonly<{
+  /** Unique within the Shaping. */
+  seq: number;
   claim: string;
   status: FindingStatus;
   evidence: readonly string[];

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { RichText } from "#lib/features/references/index.ts";
-  import type { ShapingOutcomeView } from "../domain.ts";
+  import { keyedReferences, type ShapingOutcomeView } from "../domain.ts";
   import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
   import ReferenceItem from "./ReferenceItem.svelte";
 
@@ -20,13 +20,13 @@
     <p>Approved</p>
     {#if outcome.changes.length > 0}
       <ul class="flex flex-wrap gap-2">
-        {#each outcome.changes as change, i (i)}
-          <li class="max-w-full"><ReferenceItem {projectId} item={change} {live} /></li>
+        {#each keyedReferences(outcome.changes) as change (change.key)}
+          <li class="max-w-full"><ReferenceItem {projectId} item={change.item} {live} /></li>
         {/each}
       </ul>
     {/if}
     {#if outcome.noChangeReason !== undefined}
-      <p class="break-words whitespace-pre-wrap">{outcome.noChangeReason}</p>
+      <p class="break-words"><RichText {projectId} text={outcome.noChangeReason} /></p>
     {/if}
   {:else}
     <p>Declined</p>

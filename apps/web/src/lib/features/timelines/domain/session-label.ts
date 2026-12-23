@@ -1,6 +1,7 @@
 import type { RoundView } from "@livespec/reviews";
 import type { Survey } from "@livespec/scouts";
 import type { UnitView } from "@livespec/units";
+import { plainText } from "#lib/features/references/domain.ts";
 import { firstLine } from "./row-parts.ts";
 import type { SessionFacts } from "./types.ts";
 
@@ -33,7 +34,7 @@ export function sessionLabel(
   if (role === "main") return role;
   const about =
     role === "scout"
-      ? firstLine(surveys.find((s) => s.id === session.id)?.task ?? "")
+      ? firstLine(plainText(surveys.find((s) => s.id === session.id)?.task ?? ""))
       : unitNames(session, units, rounds);
   return about === undefined ? role : `${role} · ${about}`;
 }

@@ -30,10 +30,6 @@ export function outcomeLabel({ kind, outcome }: TimelineRow): string | undefined
   return outcome === "current" || outcome === "done" ? REQUEST_STATES[outcome] : undefined;
 }
 
-/** The texts of the row are a request's or were written by the user, so they can hold chips. */
-export const mayHoldChips = ({ kind, actor }: TimelineRow): boolean =>
-  kind === "request" || (kind === "shaping" && actor === "you");
-
 /** `review · security`: a unit step with its reviewer persona. */
 export const unitStepTitle = ({ name, persona }: UnitStep): string =>
   persona === undefined ? name : `${name} · ${persona}`;

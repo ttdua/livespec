@@ -446,7 +446,12 @@ describe("Shaping", () => {
     expect(title).toBe("Rate limits");
     expect(body).toMatchObject({ projectId: "p1", actions: [], reasons: [] });
     expect(body.findings).toEqual([
-      { claim: "The cap is global", status: "confirmed", evidence: ["src/limits/check.ts:12"] },
+      {
+        seq: 1,
+        claim: "The cap is global",
+        status: "confirmed",
+        evidence: ["src/limits/check.ts:12"],
+      },
     ]);
     expect(body.outcome).toBeUndefined();
     expect(titles(body.groups, "Sources")).toEqual(["#12 Issue 12"]);

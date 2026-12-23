@@ -38,6 +38,8 @@
       <Button
         size="sm"
         aria-describedby={uid}
+        aria-disabled={busy}
+        class="aria-disabled:opacity-50"
         onclick={confirm.confirm}
         {@attach (node: HTMLElement) => node.focus()}
       >

@@ -140,7 +140,7 @@ describe("bodies", () => {
   test("a body keeps every field", () => {
     const shaping: ShapingBody = {
       ...change,
-      findings: [{ claim: "no cap", status: "confirmed", evidence: ["src/a.ts:12"] }],
+      findings: [{ seq: 1, claim: "no cap", status: "confirmed", evidence: ["src/a.ts:12"] }],
       outcome: { kind: "approved", changes: [{ label: "login", ref: "ref:change/c1" }] },
     };
     const session: SessionBody = {

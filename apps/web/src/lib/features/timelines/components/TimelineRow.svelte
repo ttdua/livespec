@@ -2,7 +2,7 @@
   import { RichText } from "#lib/features/references/index.ts";
   import { Badge } from "#lib/shared/components/ui/badge/index.ts";
   import { formatSince } from "#lib/shared/domain/since.ts";
-  import { mayHoldChips, outcomeLabel, type TimelineRow } from "../domain.ts";
+  import { outcomeLabel, type TimelineRow } from "../domain.ts";
   import type { TimelinePanel } from "../hooks/use-timeline-panel.svelte.ts";
   import ReferenceItem from "./ReferenceItem.svelte";
   import RowButton from "./RowButton.svelte";
@@ -20,7 +20,6 @@
   const uid = $props.id();
   const expanded = $derived(panel.isExpanded(row.key));
   const outcome = $derived(outcomeLabel(row));
-  const chips = $derived(mayHoldChips(row));
 </script>
 
 <li class="py-0.5">
@@ -50,14 +49,12 @@
           item={{ label: row.note, ref: row.reference }}
           live={panel.live}
         />
-      {:else if chips}
-        <RichText projectId={panel.projectId} text={row.note} />
       {:else}
-        {row.note}
+        <RichText projectId={panel.projectId} text={row.note} />
       {/if}
     </div>
   {/if}
-  {#if expanded}<RowDetail id="{uid}-detail" {panel} {row} {chips} />{/if}
+  {#if expanded}<RowDetail id="{uid}-detail" {panel} {row} />{/if}
   {#if row.units.length > 0}
     <ul aria-label="Units of {row.title}" class="ml-5">
       {#each row.units as line (line.unitId)}

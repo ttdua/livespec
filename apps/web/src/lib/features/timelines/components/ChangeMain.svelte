@@ -1,10 +1,9 @@
 <script lang="ts">
   import * as v from "valibot";
   import type { MainPanelProps } from "#lib/features/dialogs/index.ts";
-  import { statusText } from "#lib/shared/domain/status-text.ts";
   import { useTimelinePanel } from "../hooks/use-timeline-panel.svelte.ts";
   import { changeBodySchema } from "../schemas/body.schema.ts";
-  import ActionBar from "./ActionBar.svelte";
+  import PanelHeader from "./PanelHeader.svelte";
   import Timeline from "./Timeline.svelte";
 
   let { item, latest }: MainPanelProps = $props();
@@ -17,10 +16,6 @@
 </script>
 
 <div class="flex flex-col gap-4">
-  <div class="flex flex-col gap-1">
-    <h2 class="text-lg font-medium">{item.title}</h2>
-    <p class="text-sm text-muted-foreground">{statusText(body)}</p>
-  </div>
-  <ActionBar ref={panel.ref} actions={body.actions} />
+  <PanelHeader ref={panel.ref} title={item.title} {body} />
   <Timeline {panel} />
 </div>

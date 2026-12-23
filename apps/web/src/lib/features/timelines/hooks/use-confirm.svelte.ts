@@ -4,7 +4,7 @@ export interface Confirm {
   /** Shows the question, or hides it again; does nothing while busy. */
   toggle(): void;
   cancel(): void;
-  /** Hides the question and runs the action. */
+  /** Hides the question and runs the action; while busy it does nothing and the question stays. */
   confirm(): void;
 }
 
@@ -30,6 +30,7 @@ class ConfirmState implements Confirm {
   };
 
   confirm = (): void => {
+    if (this.#busy()) return;
     this.cancel();
     this.#action();
   };

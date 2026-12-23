@@ -4,6 +4,7 @@ import { formatReference } from "@livespec/references";
 import {
   changeRelated,
   keyedItems,
+  keyedReferences,
   sessionRelated,
   shapingRelated,
   type RelatedGroup,
@@ -127,7 +128,11 @@ test("the related items of a Shaping", () => {
         { kind: "issue", number: 12, version: "1", title: "Old title" },
         { kind: "issue", number: 12, version: "2", title: "Cap requests" },
         { kind: "message", messageId: "m1", version: "1" },
+        { kind: "reference", ref: "change/per-ip-cap", version: "3" },
         { kind: "reference", ref: "change/c9", version: "3" },
+        { kind: "reference", ref: "requirement/d1", version: "2" },
+        { kind: "reference", ref: "pull-request/30", version: "1" },
+        { kind: "reference", ref: "requirement/d2", version: "x" },
         { kind: "reference", ref: "notes on limits", version: "x" },
       ],
       related: [{ number: 13, title: "Bursts", state: "open", reason: "same limiter" }],
@@ -149,7 +154,11 @@ test("the related items of a Shaping", () => {
   expect(itemsOf(groups, "Sources")).toEqual([
     ["#12 Cap requests", undefined],
     ["Chat message", "", undefined],
-    ["change/c9", undefined],
+    ["per-ip-cap", undefined],
+    ["Change", undefined],
+    ["Requirement", undefined],
+    ["#30", undefined],
+    ["Requirement", undefined],
     ["notes on limits", "", undefined],
   ]);
   expect(itemsOf(groups, "Related issues")).toEqual([["#13 Bursts", "same limiter"]]);
@@ -180,4 +189,13 @@ test("a related item keeps its key when others are added, also when listed twice
   expect(keys([item("s2"), item("s1", "running")])[1]).toBe(first);
   const added = { kind: "reference", label: "Product (add)" } as const;
   expect(new Set(keys([item("s1"), item("s1"), added, added])).size).toBe(4);
+});
+
+test("a reference keeps its key when others are added, one without a reference by its label", () => {
+  const base = { label: "base", ref: "ref:change/base@1" };
+  const added = { label: "Cap (add)" };
+  const keys = (items: Parameters<typeof keyedReferences>[0]) =>
+    keyedReferences(items).map((k) => k.key);
+  expect(keys([added, base])).toEqual([...keys([added]), ...keys([base])]);
+  expect(new Set(keys([added, added, base, base])).size).toBe(4);
 });

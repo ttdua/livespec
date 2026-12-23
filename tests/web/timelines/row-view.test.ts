@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  mayHoldChips,
   outcomeLabel,
   rowMark,
   unitLineKey,
@@ -70,19 +69,6 @@ test("each outcome has its own mark", () => {
   expect(new Set(marks).size).toBe(marks.length);
   expect(rowMark("green")).toBe(rowMark("done"));
   expect(rowMark("running")).toBe(rowMark("current"));
-});
-
-describe("mayHoldChips", () => {
-  test("requests and the notes the user left on a Shaping", () => {
-    expect(mayHoldChips(rowOf({ kind: "request" }))).toBe(true);
-    expect(mayHoldChips(rowOf({ kind: "shaping", actor: "you" }))).toBe(true);
-  });
-
-  test("agent text and recorded reasons are plain", () => {
-    expect(mayHoldChips(rowOf({ kind: "shaping", actor: "agent" }))).toBe(false);
-    expect(mayHoldChips(rowOf({ kind: "phase", actor: "you" }))).toBe(false);
-    expect(mayHoldChips(rowOf({ kind: "review" }))).toBe(false);
-  });
 });
 
 describe("unit lines", () => {

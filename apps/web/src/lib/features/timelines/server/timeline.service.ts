@@ -2,6 +2,7 @@ import { domainError, err, ok, type Async, type Logger } from "@livespec/contrac
 import type { PacksService, PinnedFlow } from "@livespec/packs";
 import { errorName } from "@livespec/session-pool";
 import type { DialogRef, ItemView } from "#lib/features/dialogs/domain.ts";
+import { plainText } from "#lib/features/references/domain.ts";
 import {
   changeBody,
   changeRows,
@@ -82,7 +83,7 @@ async function shapingItem(
   if (read === undefined) return null;
   const { value: detail, version } = read;
   const surroundings = await readShapingSurroundings(deps, detail);
-  return itemView(ref, detail.title, version, shapingBody({ detail, ...surroundings }));
+  return itemView(ref, plainText(detail.title), version, shapingBody({ detail, ...surroundings }));
 }
 
 async function sessionItem(

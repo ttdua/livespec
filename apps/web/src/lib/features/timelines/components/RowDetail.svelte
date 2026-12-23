@@ -7,11 +7,9 @@
     id: string;
     panel: TimelinePanel;
     row: ExpandedRow;
-    /** The texts may hold reference chips. */
-    chips?: boolean;
   }
 
-  let { id, panel, row, chips = false }: Props = $props();
+  let { id, panel, row }: Props = $props();
   const { projectId, live } = $derived(panel);
   const read = useRowDetail(
     () => panel.ref,
@@ -22,9 +20,9 @@
 
 <div {id} class="my-1 ml-5 flex flex-col gap-3 rounded-md border p-3 text-sm">
   {#if read.detail !== undefined}
-    <DetailBlocks {projectId} {chips} {live} label="Brief" blocks={read.detail.brief} />
-    <DetailBlocks {projectId} {chips} {live} label="Report" blocks={read.detail.report} />
-    <DetailBlocks {projectId} {chips} {live} label="Documents" blocks={read.detail.documents} />
+    <DetailBlocks {projectId} {live} label="Brief" blocks={read.detail.brief} />
+    <DetailBlocks {projectId} {live} label="Report" blocks={read.detail.report} />
+    <DetailBlocks {projectId} {live} label="Documents" blocks={read.detail.documents} />
   {:else if read.failed}
     <p role="alert" class="text-destructive">Details unavailable</p>
   {:else}
