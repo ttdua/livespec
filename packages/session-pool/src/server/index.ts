@@ -22,3 +22,10 @@ export type {
 } from "./deps.ts";
 export type { ActivityRow } from "../domain/values.ts";
 export type { TriggerRef } from "../domain/trigger-ref.ts";
+export {
+  createSessionScratch,
+  type ScratchOwner,
+  type ScratchPlace,
+  type SessionScratch,
+  type SessionScratchDeps,
+} from "../scratch/session-scratch.ts";
