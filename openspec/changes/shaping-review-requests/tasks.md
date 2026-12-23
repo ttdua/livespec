@@ -37,10 +37,10 @@ Blocked by: 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 `shapingReviewsOf` replaces `statelessShapingReviews`; the description of `submit_shaping_brief` no longer says the request is not stored
-- [ ] 5.2 Remove `approve` and `requestChanges` from the Shapings service; its tests decide through the `review` entry
-- [ ] 5.3 The development board seed and the composition tests approve through the review request
-- [ ] 5.4 `tests/web/composition/shaping-reviews.test.ts`: a test per scenario of "Shaping review wiring", with forced failures on both sides
+- [x] 5.1 `shapingReviewsOf` replaces `statelessShapingReviews`; the description of `submit_shaping_brief` no longer says the request is not stored
+- [x] 5.2 Remove `approve` and `requestChanges` from the Shapings service; its tests decide through the `review` entry
+- [x] 5.3 The development board seed and the composition tests approve through the review request
+- [x] 5.4 `tests/web/composition/shaping-reviews.test.ts`: a test per scenario of "Shaping review wiring", with forced failures on both sides
 
 ## 6. Docs and the full check
 
