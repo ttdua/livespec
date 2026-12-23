@@ -25,9 +25,9 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Compare `dialogs` (14), `drafts` (6), `deep-links` (6) and `shell` (6) with the journeys, assertion by assertion, in `migration.md`
-- [ ] 3.2 Move the checks no journey fully covers, and `live` (14)
-- [ ] 3.3 Record, replay, and list the native actions that remain
+- [x] 3.1 Compare `dialogs` (14), `drafts` (6), `deep-links` (6) and `shell` (6) with the journeys, assertion by assertion, in `migration.md`
+- [x] 3.2 Move the checks no journey fully covers, and `live` (14)
+- [x] 3.3 Record, replay, and list the native actions that remain
 
 ## 4. Move board, specs, usage and request count checks
 
