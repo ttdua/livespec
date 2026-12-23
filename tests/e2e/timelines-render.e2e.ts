@@ -156,3 +156,20 @@ test("Timelines update live: a failed reload is tried again", async ({ page }) =
   await untilQuiet(() => reloads.length);
   expect(reloads.length - opened).toBe(2);
 });
+
+test("Timelines update live: a failed first read does not hold the dialog back", async ({
+  page,
+}) => {
+  const { ids } = await seedTimeline(page, "shaping");
+  // Every read fails: a single failure is read again at once by the live follower.
+  await page.route(
+    (url) => remoteName(url.href) === "getTimeline",
+    (route) => route.abort(),
+  );
+  await openDialog(page, "shaping", ids["Rate limits"]);
+  await expect(topDialog(page).getByText("Timeline unavailable")).toBeVisible();
+  await expect(topDialog(page).getByRole("list", { name: "Thread" })).toContainText(
+    "The survey covers it",
+  );
+  await expect(dialogGroup(page, "Sources")).toContainText("#12");
+});

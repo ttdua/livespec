@@ -4,22 +4,16 @@
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { messageTime } from "#lib/shared/domain/message-time.ts";
   import { useActionFocus } from "../hooks/use-action-focus.svelte.ts";
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
-  import { useThread } from "../hooks/use-thread.svelte.ts";
+  import type { Thread } from "../hooks/use-thread.svelte.ts";
 
   interface Props {
     projectId: string;
-    shapingId: string;
-    live: LiveItem;
+    thread: Thread;
   }
 
-  let { projectId, shapingId, live }: Props = $props();
+  let { projectId, thread }: Props = $props();
   const uid = $props.id();
   const dialogs = getDialogStack();
-  const thread = useThread(() => shapingId, {
-    version: () => live.version(),
-    latest: () => live.latest(),
-  });
   let heading = $state<HTMLElement | null>(null);
   let older = $state<HTMLElement | null>(null);
   useActionFocus(() => thread.log?.next, { group: () => older, heading: () => heading });

@@ -58,3 +58,4 @@ export {
 } from "./domain/session-view.ts";
 export { followingAfter, scrollTarget, type FollowSignal } from "./domain/follow-end.ts";
 export { itemLink } from "./domain/item-link.ts";
+export { shownSubject, type FirstRead } from "./domain/first-reads.ts";

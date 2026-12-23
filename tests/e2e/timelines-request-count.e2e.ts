@@ -3,6 +3,7 @@ import { chipMarkup, remoteName } from "./support/chat.ts";
 import {
   chatPost,
   resetFixture,
+  seedChat,
   seedTimeline,
   shapingOpenRequest,
   timelineCalls,
@@ -138,11 +139,13 @@ test("Small and large timeline: a Shaping with an outcome, a waiting request and
   await chatPost(page, {
     projectId,
     author: "orchestrator",
-    text: `see ${change} ${chipMarkup("#12", "issue", 12)}`,
+    text: `see ${change} ${chipMarkup("ghost", "change", "gone")} ${chipMarkup("#12", "issue", 12)}`,
     thread: shapingId,
   });
   const large = await measureDialog(browser, page, `/?d=shaping:${shapingId}`, async (own) => {
     await expect(thread(own).getByRole("button", { name: /login-hardening/ })).toBeVisible();
+    // Only the thread holds this chip.
+    await expect(thread(own).getByRole("button", { name: /ghost/ })).toContainText("not found");
     await expect(topDialog(own).getByRole("region", { name: "Outcome" })).toBeVisible();
     await expect(timelineList(own)).toContainText("Waiting for you");
     await expect(timelineList(own)).toContainText("Cap the burst too?");
@@ -150,8 +153,31 @@ test("Small and large timeline: a Shaping with an outcome, a waiting request and
   expect(small.fixed.length).toBeGreaterThan(0);
   expect(budget(large)).toEqual(budget(small));
   expectOneBatchEach(small);
-  // Known defect: the outcome chip comes with the dialog item and the waiting request chip with the
-  // timeline, so they are resolved in two reference batches. Remove with the fix.
-  test.fail();
   expectOneBatchEach(large);
+});
+
+test("Small and large timeline: a change with a chip in a status reason and a waiting request", async ({
+  browser,
+  page,
+}) => {
+  test.slow();
+  const ask = `Cap like ${chipMarkup("ghost", "change", "gone")}?`;
+  const { ids } = await seedChat(page, {
+    changes: [{ name: "per-ip-cap", start: true }],
+    requests: [{ change: "per-ip-cap", ask, whyNow: "The cap needs it" }],
+    messages: [{ author: "orchestrator", text: "hello" }],
+  });
+  const opened = await measureDialog(
+    browser,
+    page,
+    `/?d=change:${ids["per-ip-cap"]}`,
+    async (own) => {
+      const status = topDialog(own).locator("h2 + p").last();
+      await expect(status.getByRole("button", { name: /ghost/ })).toContainText("not found");
+      await expect(timelineList(own)).toContainText("Waiting for you");
+      await expect(timelineList(own).getByRole("button", { name: /Cap like/ })).toBeVisible();
+    },
+  );
+  expect(opened.batches["resolveRef"]).toBe(1);
+  expectOneBatchEach(opened);
 });
