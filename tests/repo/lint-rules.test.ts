@@ -346,13 +346,95 @@ test("the fork is not linted", async () => {
   expect(lines[0]).toContain("no-debugger");
 });
 
+const NO_DROPPED_CALL_CONFIG = {
+  jsPlugins: [join(ROOT, "scripts/lint/livespec-plugin.ts")],
+  rules: { "livespec/no-dropped-call-in-component": "error" },
+};
+
+/** Lints each of `scripts` as the instance script of its own component; returns the refused ones. */
+async function refusedScripts(scripts: readonly string[]): Promise<string[]> {
+  const files = scripts.map((code, index): [string, string] => [
+    `apps/web/src/C${String(index)}.svelte`,
+    `<script lang="ts">\n${code}\n</script>\n`,
+  ]);
+  const lines = await lintTree(NO_DROPPED_CALL_CONFIG, Object.fromEntries(files));
+  return scripts.filter((_, index) =>
+    lines.some((line) => line.startsWith(`apps/web/src/C${String(index)}.svelte:2:`)),
+  );
+}
+
+test("a call whose result is dropped in a component script is refused", async () => {
+  const dropped = [
+    "load();",
+    "api.load();",
+    "api?.load();",
+    "ready && load();",
+    "ready ? load() : undefined;",
+    "load().then(show);",
+    "load().catch();",
+    "new Promise(run);",
+    'import("./a.ts");',
+    "const save = () => { load(); };",
+    "$effect(() => { load(); });",
+    "if (ready) load();",
+    "setConfig(value);",
+    "function f() { useThing(); }",
+  ];
+
+  expect(await refusedScripts(dropped)).toEqual(dropped);
+});
+
+test("a handled call in a component script is accepted", async () => {
+  const handled = [
+    "await load();",
+    "void load();",
+    "load().catch(report);",
+    "const result = load();",
+    "count += 1;",
+    "count++;",
+    "const save = () => load();",
+    "$effect(() => scroll.attach(list));",
+    "$effect.pre(() => undefined);",
+    "$inspect(count);",
+    "useThing(() => id);",
+    "setThing(useThing());",
+  ];
+
+  expect(await refusedScripts(handled)).toEqual([]);
+});
+
+test("the module script is checked and other files are left to the type-aware rules", async () => {
+  const lines = await lintTree(NO_DROPPED_CALL_CONFIG, {
+    "apps/web/src/A.svelte": '<script lang="ts" module>\n  load();\n</script>\n',
+    "apps/web/src/a.svelte.ts": "load();\n",
+    "apps/web/src/a.ts": "load();\n",
+  });
+
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("apps/web/src/A.svelte:2:");
+});
+
+test("the repository configuration refuses a dropped call in a component", async () => {
+  const config = await readJson(
+    ".oxlintrc.json",
+    v.looseObject({ jsPlugins: v.array(v.string()) }),
+  );
+
+  const lines = await lintTree(
+    { ...config, jsPlugins: config.jsPlugins.map((plugin) => join(ROOT, plugin)) },
+    { "apps/web/src/A.svelte": '<script lang="ts">\n  load();\n</script>\n' },
+  );
+
+  expect(lines.join("\n")).toContain("livespec(no-dropped-call-in-component)");
+});
+
 const TYPE_AWARE_SCRIPT = `const load = async (): Promise<number> => 1;
 load();
 const names = new Map<string, string>();
 console.log(names.get("a")!);
 `;
 
-/** Pins a limit of bun lint; when it fails, update repo-scaffold and close #302. */
+/** When this fails, bun lint reads types in components: `livespec/no-dropped-call-in-component` can go. */
 test("type-aware rules do not run in a component script", async () => {
   const dir = await realpath(await mkdtemp(join(tmpdir(), "lint-type-aware-")));
   dirs.push(dir);

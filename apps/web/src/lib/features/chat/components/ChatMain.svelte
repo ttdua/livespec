@@ -5,6 +5,7 @@
   import { useChat } from "../hooks/use-chat.svelte.ts";
   import { useChatScroll } from "../hooks/use-chat-scroll.svelte.ts";
   import { useComposer } from "../hooks/use-composer.svelte.ts";
+  import { useOlderPages } from "../hooks/use-older-pages.svelte.ts";
   import Composer from "./Composer.svelte";
   import MessageItem from "./MessageItem.svelte";
 
@@ -39,22 +40,12 @@
 
   // Attached once per list element; the position is restored when the first messages are rendered.
   $effect(() => (list === undefined ? undefined : scroll.attach(list)));
-
-  // Loading the next older page when the top of the conversation scrolls into view.
-  $effect(() => {
-    const node = top;
-    const root = list;
-    if (node === undefined || root === undefined) return;
-    const observer = new IntersectionObserver(
-      (hits) => {
-        if (hits.some((h) => h.isIntersecting) && pages.hasOlder)
-          void scroll.keepView(pages.loadOlder);
-      },
-      { root },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  });
+  useOlderPages(
+    () => list,
+    () => top,
+    pages,
+    scroll,
+  );
 </script>
 
 <div class="relative flex min-h-0 flex-1 flex-col">
