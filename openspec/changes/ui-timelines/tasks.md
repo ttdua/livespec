@@ -61,11 +61,11 @@ Blocked by: 2, 3, 5
 
 Blocked by: 6, 7
 
-- [ ] 8.1 `createTimelineStamps` over the events of design D2
-- [ ] 8.2 `TimelineService`: items, timelines, details, activity, Inputs, thread, with a fixed number of module reads
-- [ ] 8.3 `TimelineActions`: pause, resume, interrupt, new session, stop, with their refusals
-- [ ] 8.4 Item sources `change`, `shaping`, `session`, `timeline-step`
-- [ ] 8.5 Composition: tokens, `bindTimelines`, `startTimelines`, `agentSessions` and `decorateTimelineService` seams
+- [x] 8.1 `createTimelineStamps` over the events of design D2
+- [x] 8.2 `TimelineService`: items, timelines, details, activity, Inputs, thread, with a fixed number of module reads
+- [x] 8.3 `TimelineActions`: pause, resume, interrupt, new session, stop, with their refusals
+- [x] 8.4 Item sources `change`, `shaping`, `session`, `timeline-step`
+- [x] 8.5 Composition: tokens, `bindTimelines`, `startTimelines`, `agentSessions` and `decorateTimelineService` seams
 
 ## 9. Remote functions and hooks (`ui-timelines`)
 
