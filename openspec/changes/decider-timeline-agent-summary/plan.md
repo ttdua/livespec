@@ -49,7 +49,9 @@
 | `SessionRepository.interruptRunningTurns` | new | `(id: SessionId) => Promise<void>`: running turns become `interrupted`; `at` is unchanged | yes |
 | `withoutFences` | new | `(text: string) => { readonly text: string; readonly open: boolean }`; `open` when a block is not closed at the end, `domain/fences.ts` | no |
 | `ReportFilter` | new | `{ readonly secrets: readonly string[]; readonly scrub: (text: string) => string }`, `domain/agent-report.ts`. Changed during apply: `mask` is gone, because masking values one after another splits an overlapping or longer secret and leaves parts of it | no |
-| `withoutSecrets` | new (added during apply) | `(message: string, secrets: readonly string[]) => string`, `domain/known-secrets.ts` | no |
+| `withoutSecrets` | new (added during apply) | `(text: string, secrets: readonly string[], hidden: readonly TextRange[]) => string`; `hidden` ranges of `text` are replaced as whole secrets; `domain/known-secrets.ts` | no |
+| `TextRange` | new (added during apply) | `{ readonly start: number; readonly end: number }`, `domain/known-secrets.ts` | no |
+| `tokenWords` | new (added during apply) | `(text: string, scrub: (text: string) => string) => readonly TextRange[]`, `domain/token-words.ts` | no |
 | `agentReport` | new | `(message: string, filter: ReportFilter) => { readonly report?: AgentReport; readonly fenceOpen: boolean }`, `domain/agent-report.ts` | no |
 | `sessionSecrets` | new | `(servers: readonly McpServerSpec[]) => readonly string[]`, `domain/session-secrets.ts` | no |
 | `OpenTurn` | new | `{ readonly record: TurnRecord; readonly message: string; readonly broken: boolean; readonly fenceOpen: boolean }`, `domain/turn.ts` | no |
@@ -242,9 +244,9 @@ Expected: 0 fail, for SQLite and in-memory.
 **Blocked by:** Task 3
 
 **Files:**
-- Create: `packages/session-pool/src/domain/{known-secrets,fences,agent-report,session-secrets}.ts`
+- Create: `packages/session-pool/src/domain/{known-secrets,token-words,fences,agent-report,session-secrets}.ts`
 - Modify: `packages/telemetry/src/scrub.ts`, `packages/telemetry/src/index.ts`
-- Test: `packages/telemetry/tests/scrub.test.ts`, `packages/session-pool/tests/domain/{known-secrets,fences,agent-report,session-secrets}.test.ts`
+- Test: `packages/telemetry/tests/scrub.test.ts`, `packages/session-pool/tests/domain/{known-secrets,token-words,fences,agent-report,session-secrets}.test.ts`
 
 **Interfaces:**
 - Consumes: `AgentReport` (Task 3). Tests pass `scrubText` into the filter; the domain does not import it.
@@ -308,7 +310,7 @@ Expected: FAIL, the modules do not exist.
 - `scrub.ts`: rename `scrubString` to `scrubText`, export it from the file and the package root. The patterns stay.
 - `fences.ts` works line by line (`/\r\n|\r|\n/`). A run is `` /`{3,}|~{3,}/ ``. Keep the text before the first run of a line. The fence is `{ prefix, run }` when only whitespace and `>` stand before the run and no second run follows on the line; otherwise `"unclosable"`; this state stays inside `withoutFences`. While a block is open, a line without `run` in it changes nothing. A line with it closes the block when the line matches `` /^([\s>]*)(`{3,}|~{3,})\s*$/ `` with the same prefix and character; any other such line makes the fence `"unclosable"`.
 - `agent-report.ts`, in this order: `withoutSecrets`; `withoutFences`; `filter.scrub`; collapse `/\s+/g` and trim; cut to `TIMELINE_REPORT_MAX_CHARS` (declare `REPORT_MAX_CHARS = 300` here if Task 1 is not merged yet, and replace it in Task 8), dropping a trailing high surrogate.
-- `agent-report.ts` adds to the secrets every word of the message (split at whitespace, backticks and tildes) that `filter.scrub` changes on its own.
+- `token-words.ts` gives the ranges of the words of the message (split at whitespace, backticks and tildes) that hold a token format: a word `filter.scrub` changes on its own, and a word whose pair with the word before it, joined by one space, `filter.scrub` changes although it changes neither alone. `agent-report.ts` passes them to `withoutSecrets`.
 - `known-secrets.ts` trims each secret and finds every range on the unchanged message before it replaces any: all occurrences of each secret, overlapping ones too, and for each secret its longest part, from `SECRET_PART_MIN_CHARS = 4` characters up and shorter than the secret, at the end (a beginning of it) and at the start (an end of it). Touching or overlapping ranges merge. A merged range that holds a whole secret becomes `***`; one that holds only parts is removed. Line endings of the message and the secrets are read as `\n`.
 - `session-secrets.ts`: a header value also without its first word when it has more than one.
 
@@ -575,7 +577,7 @@ Expected: exit 0.
 - Turn counts its tool calls; Last complete message is the report; Finished call does not split a message; Unfinished message is not used; Message with nothing left keeps the earlier report; Fence in an unused message still counts; Forgotten closing fence hides the next messages; Block split by a tool call stays removed; Part of a secret at the edge of a message is removed → Task 7, `turn.test.ts`
 - Message cut by a reported token limit is not used → Task 7, `turn.test.ts` (warning, then a completed end); that the adapter sends this order → existing `turns.test.ts`
 - Turn end reason is kept; Update outside a turn is not recorded; Turns survive a restart; A turn that cannot be stored; Known secrets are masked → Task 7, `turn-log.test.ts`
-- Token formats are masked; Short secret does not hide a token; Filtering comes before the cut; Fenced code is removed; A token word before a fence does not open the block → Task 4, `agent-report.test.ts`
+- Token formats are masked; Short secret does not hide a token; Short secret does not hide a token after its keyword; Filtering comes before the cut; Fenced code is removed; A token word before a fence does not open the block → Task 4, `agent-report.test.ts`
 - Unusual fences are removed; Fence-like line inside a block does not close it; Inline run does not turn a fence around → Task 4, `fences.test.ts`
 - Report is not logged or recorded; Secret of an earlier run stays masked → Task 8, `turn-log.test.ts`
 - Repeated tool failures reach the next re-decision → Task 8, `effort-batch.test.ts`; Task 9, `milestones.test.ts`
