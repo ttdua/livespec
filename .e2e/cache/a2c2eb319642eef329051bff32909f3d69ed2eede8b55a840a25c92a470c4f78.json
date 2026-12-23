@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T21:04:07.383Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"1. Use SQLite superseded by 2\"",
+        "target": {
+          "role": "button",
+          "name": "1. Use SQLite superseded by 2"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/specs-view.journey.ts::Item%20dialog%20related%20groups%20%2F%20Decision%20shows%20its%20successor",
+      "targetId": "journeys",
+      "instructionDigest": "ab3743f52136956a8b3846130f65e4169fc8f6e2b2c0e145fd889fd1f4095e97",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the decision “Use SQLite.” Its dialog opened and shows “Superseded by” with the successor decision “2. Use files” (living).",
+    "startPath": "/projects/01a2a4b7-cb6a-7542-94d5-a83c640909ce/specs",
+    "endPath": "/projects/01a2a4b7-cb6a-7542-94d5-a83c640909ce/specs?d=spec-decision%3A01a2a4b7-cb6a-7542-94d5-a83c640909ce%7E01a2a4b7-cb6e-76cb-b896-b6549f410ec0",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "1. Use SQLite"
+      },
+      {
+        "role": "link",
+        "name": "1. Use SQLite"
+      },
+      {
+        "role": "button",
+        "name": "Chat"
+      },
+      {
+        "text": "superseded"
+      },
+      {
+        "text": "Store state in SQLite."
+      },
+      {
+        "role": "heading",
+        "name": "History"
+      },
+      {
+        "text": "version 2 by supersede-sqlite"
+      },
+      {
+        "text": "version 1 by seed-docs"
+      }
+    ],
+    "endWaitMs": 12975,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

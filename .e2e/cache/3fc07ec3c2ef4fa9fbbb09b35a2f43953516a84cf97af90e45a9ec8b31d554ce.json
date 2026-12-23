@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:22:07.153Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"site\" into searchbox \"Search repositories\" in \"Repository\"",
+        "target": {
+          "role": "searchbox",
+          "name": "Search repositories",
+          "placeholder": "Search owner/name",
+          "within": "Repository"
+        },
+        "value": "site"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Add%20project::repositories%20are%20reachable::Repository%20permission%20in%20search%20results%20%2F%20Read-only%20repository%20cannot%20be%20picked",
+      "targetId": "journeys",
+      "instructionDigest": "6dfcceb9ee60e292bc0965ad51c07331e3356277fdff88903b02999f45287d4d",
+      "paramsDigest": "bbc0273006c01060bee787acdb5550413ea496157cfb98a795f3c68f41f28ae1",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed \"site\" into the Search repositories box.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name",
+        "value": "site"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name"
+      },
+      {
+        "role": "radio",
+        "name": "acme/api"
+      },
+      {
+        "text": "acme/api"
+      },
+      {
+        "role": "radio",
+        "name": "acme/web"
+      },
+      {
+        "text": "acme/web"
+      },
+      {
+        "role": "radio",
+        "name": "bob/notes"
+      },
+      {
+        "text": "bob/notes"
+      },
+      {
+        "role": "listitem",
+        "name": "acme/api"
+      }
+    ],
+    "endWaitMs": 12224,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

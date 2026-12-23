@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:17:23.346Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"#\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "#"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::an%20issue%2012%20and%20a%20pull%20request%2030::Forge%20references%20in%20the%20composer%20%2F%20Issues%20and%20pull%20requests%20together",
+      "targetId": "journeys",
+      "instructionDigest": "ca5aedaabcd6d4bc8950ea9119b29d74c4ae83127818a1f661c305bfa7249818",
+      "paramsDigest": "8a55666a40fa59e35377c0dc090b8bdffaae4a56fd1018a519330b338df10e2c",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed '#' into the Message box; the Issues and pull requests list is now displayed with issue #12 and PR #30.",
+    "startPath": "/?d=chat:01a2a3b1-5666-7484-b1f6-69b35be8e960",
+    "endPath": "/?d=chat:01a2a3b1-5666-7484-b1f6-69b35be8e960",
+    "endAnchors": [
+      {
+        "text": "issue"
+      },
+      {
+        "text": "#12"
+      },
+      {
+        "text": "Rate limit bug"
+      },
+      {
+        "text": "open"
+      },
+      {
+        "text": "PR"
+      },
+      {
+        "text": "#30"
+      },
+      {
+        "text": "Add Retry-After header"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "#",
+        "value": "#"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message"
+      }
+    ],
+    "endWaitMs": 12455,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

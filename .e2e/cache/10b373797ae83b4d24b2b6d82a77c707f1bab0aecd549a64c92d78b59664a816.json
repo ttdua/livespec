@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:43:35.897Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "scrollUntil",
+        "summary": "scroll up on list until \"filler 1\" shows (2 screens)",
+        "text": "filler 1",
+        "direction": "up",
+        "target": {
+          "role": "list"
+        },
+        "spans": 0.55
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-read.journey.ts::45%20messages::Conversation%20%2F%20Older%20messages%20load%20on%20scroll",
+      "targetId": "journeys",
+      "instructionDigest": "b3969b97bd5a690f02e7a77b7ccbf9d36860e48df20c3115ba1d9b3380240171",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Scrolled the conversation to its top; the first message, “filler 1,” is now visible.",
+    "startPath": "/?d=chat:01a2a3c9-34e6-75e2-925f-851ee565d531",
+    "endPath": "/?d=chat:01a2a3c9-34e6-75e2-925f-851ee565d531",
+    "endAnchors": [
+      {
+        "text": "filler 1"
+      },
+      {
+        "text": "filler 2"
+      },
+      {
+        "text": "filler 3"
+      },
+      {
+        "text": "filler 4"
+      },
+      {
+        "text": "filler 5"
+      },
+      {
+        "text": "filler 6"
+      },
+      {
+        "text": "filler 7"
+      },
+      {
+        "text": "filler 8"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "Loading older messages…"
+      }
+    ],
+    "endWaitMs": 14720,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

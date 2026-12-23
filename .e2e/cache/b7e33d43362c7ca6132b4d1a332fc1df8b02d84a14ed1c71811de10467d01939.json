@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T17:01:35.268Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Retry\" in \"fixture.effect\"",
+        "target": {
+          "role": "button",
+          "name": "Retry",
+          "within": "fixture.effect"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-app.journey.ts::default%20config::Failed%20effects%20section%20%2F%20Retry%20runs%20the%20effect",
+      "targetId": "journeys",
+      "instructionDigest": "940afd02a05d98f8fe7bd0eb8f7f034bcf200466f9ffb78d7ef190eed0781725",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Retry for failed effect fixture:1; the failed-effects list was cleared and the screen now shows “No failed effects.”.",
+    "startPath": "/settings",
+    "endPath": "/settings",
+    "endAnchors": [
+      {
+        "text": "No failed effects."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "fixture.effect"
+      },
+      {
+        "text": "fixture:1"
+      },
+      {
+        "text": "forge unavailable"
+      },
+      {
+        "role": "button",
+        "name": "Retry"
+      }
+    ],
+    "endWaitMs": 13466,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

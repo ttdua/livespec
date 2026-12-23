@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T21:07:08.486Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"30\" into spinbutton \"Retention (days)\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Retention (days)"
+        },
+        "value": "30"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\"",
+        "target": {
+          "role": "button",
+          "name": "Save"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/usage-retention.journey.ts::Retention%20setting%20%2F%20Change%20the%20retention",
+      "targetId": "journeys",
+      "instructionDigest": "6724c7c621bdb66ac8bb00ad48767cda72abc3582b22c6af413bdf4ab03d1031",
+      "paramsDigest": "68160a6bcf0658d01ed11f96dab7aec11038fb6ad003ce818c521d7dbd61cdd7",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set Retention (days) to 30 and clicked Save. The field remains at 30 on the Usage settings screen.",
+    "startPath": "/usage",
+    "endPath": "/usage",
+    "endAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Retention (days)",
+        "value": "30"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Retention (days)",
+        "value": "92"
+      }
+    ],
+    "endWaitMs": 18035,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
