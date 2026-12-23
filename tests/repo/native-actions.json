@@ -68,8 +68,8 @@
     "line": "await screen.evaluate((to: number) => {",
     "count": 1,
     "test": "closing the top restores the one below",
-    "kind": "not-expressible",
-    "reason": "Scrolls the main panel to the exact offset 400, which the restore check compares; no user goal names an offset."
+    "kind": "not-replayable",
+    "reason": "Recording the goal \"Scroll the open dialog down\" ended in write: no-change, so strict replay could not repeat it."
   },
   {
     "file": "tests/e2e/dialogs.check.ts",
@@ -118,5 +118,13 @@
     "test": "back after leaving the page keeps closing in the app",
     "kind": "not-expressible",
     "reason": "Leaves for another view in the app while two dialogs cover the navigation; no user goal can reach a link there."
+  },
+  {
+    "file": "tests/e2e/live.check.ts",
+    "line": "expect(await screen.evaluate(() => Reflect.get(window, \"__rPresses\"))).toBe(2);",
+    "count": 1,
+    "test": "typing does not trigger shortcuts",
+    "kind": "not-an-action",
+    "reason": "Reads the count of r keydown events an init script keeps, which proves the recording pressed the keys."
   }
 ]

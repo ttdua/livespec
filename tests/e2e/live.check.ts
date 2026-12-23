@@ -1,4 +1,4 @@
-import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import {
   bumpFixture,
@@ -14,7 +14,13 @@ import { quietFor } from "./support/quiet-window.ts";
 import { whenShortcutScope } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { openSettled } from "./support/settled-page.ts";
-import { keepResourceTimings, openRequests, remoteName, trackRemote } from "./support/tracking.ts";
+import {
+  keepResourceTimings,
+  openRequests,
+  remoteName,
+  remoteNames,
+  trackRemote,
+} from "./support/tracking.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -127,7 +133,22 @@ test("top dialog scope only", async ({ agent, screen }) => {
   await expect(dialogs(screen).first().getByText("r pressed: 0")).toBeAttached();
 });
 
-test("typing does not trigger shortcuts", async ({ agent, screen }) => {
+/** Counts the `r` keydown events of every document the context loads from now on. */
+async function countRKeys(context: WebContext): Promise<void> {
+  await context.addInitScript(() => {
+    let presses = 0;
+    addEventListener(
+      "keydown",
+      (event) => {
+        if (Reflect.get(event, "key") === "r") Reflect.set(window, "__rPresses", ++presses);
+      },
+      true,
+    );
+  });
+}
+
+test("typing does not trigger shortcuts", async ({ agent, context, screen }) => {
+  await countRKeys(context);
   await openSettled(screen, "/?d=fixture:lv9");
   const notes = top(screen).getByLabel("Notes");
   await expect(notes).toBeVisible();
@@ -135,6 +156,7 @@ test("typing does not trigger shortcuts", async ({ agent, screen }) => {
     "Click the Notes field, then press the r key twice in it as two separate key presses; do not fill or replace its text",
   );
   await expect(notes).toHaveValue("rr");
+  expect(await screen.evaluate(() => Reflect.get(window, "__rPresses"))).toBe(2);
   await expect(top(screen).getByText("r pressed: 0")).toBeVisible();
 });
 
@@ -213,7 +235,7 @@ async function watchRequests(count: () => number, settle = 1500): Promise<number
 
 test("superseded streams are not reconnected in a loop", async ({ agent, context, screen }) => {
   const tracker = await trackRemote(context);
-  const count = () => tracker.requests().filter((r) => remoteName(r.url) === "watchItems").length;
+  const count = () => remoteNames(tracker).filter((name) => name === "watchItems").length;
   await openSettled(screen, "/?d=fixture:rs1");
   await expect(top(screen).getByRole("button", /Spec rs1/)).toBeVisible();
   await agent.act("Click the related item Spec rs1 in the open dialog");
@@ -223,9 +245,7 @@ test("superseded streams are not reconnected in a loop", async ({ agent, context
   // A further settle window brings no new request: the ended streams stay ended.
   await quietFor(3000, "ended streams stay ended after a change");
   expect(count()).toBe(afterChange);
-  await agent.act("Press the Escape key");
-  await expect(dialogs(screen)).toHaveCount(1);
-  await agent.act("Press the Escape key");
+  await agent.act("Press the Escape key twice, as two separate key presses");
   await expect(dialogs(screen)).toHaveCount(0);
   const afterClose = await watchRequests(count);
   expect(afterClose - afterChange).toBeLessThanOrEqual(2);

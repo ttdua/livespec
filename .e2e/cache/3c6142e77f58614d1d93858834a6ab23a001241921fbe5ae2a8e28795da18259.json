@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T23:09:20.515Z",
+  "createdAt": "2026-12-23T23:36:15.732Z",
   "payload": {
     "actions": [
       {
@@ -9,6 +9,15 @@
         "target": {
           "role": "dialog",
           "name": "Fixture rs1-spec"
+        },
+        "key": "Escape"
+      },
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on dialog \"Fixture rs1\"",
+        "target": {
+          "role": "dialog",
+          "name": "Fixture rs1"
         },
         "key": "Escape"
       }
@@ -20,7 +29,7 @@
     "recordedFor": {
       "testId": "tests/e2e/live.check.ts::superseded%20streams%20are%20not%20reconnected%20in%20a%20loop",
       "targetId": "technical",
-      "instructionDigest": "e261e2b50e4dc6d044349f574332b8c71fcbf66a2f28833e4a922f1ef27fdcd5",
+      "instructionDigest": "2fd79903961b61b5ebe04b6352040f5ea554ded0d189de1f1603a914426f33b0",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
@@ -29,37 +38,12 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Pressed Escape. The superseding Fixture rs1-spec dialog closed and the parent Fixture rs1 dialog is now displayed at /?d=fixture:rs1.",
+    "summary": "Pressed Escape twice as two separate key presses; the nested fixture dialog closed first, followed by the parent dialog, returning to the projects page.",
     "startPath": "/?d=fixture%3Ars1&d=fixture%3Ars1-spec",
-    "endPath": "/?d=fixture:rs1",
+    "endPath": "/",
     "endAnchors": [
       {
         "text": "untitled page"
-      },
-      {
-        "role": "heading",
-        "name": "Fixture rs1"
-      },
-      {
-        "text": "Details of fixture rs1"
-      },
-      {
-        "text": "Spec rs1"
-      },
-      {
-        "text": "Origin rs1"
-      },
-      {
-        "role": "dialog",
-        "name": "Fixture rs1"
-      },
-      {
-        "role": "button",
-        "name": "fixture Spec rs1 open"
-      },
-      {
-        "role": "button",
-        "name": "fixture Origin rs1 open"
       }
     ],
     "goneAnchors": [
@@ -72,28 +56,28 @@
       },
       {
         "role": "link",
+        "name": "Fixture rs1"
+      },
+      {
+        "role": "link",
         "name": "Fixture rs1-spec"
       },
       {
-        "text": "Spec rs1-spec"
+        "text": "0",
+        "testId": "version"
       },
       {
-        "text": "Origin rs1-spec"
+        "text": "r pressed: 0"
       },
       {
-        "role": "dialog",
-        "name": "Fixture rs1-spec"
+        "role": "radio",
+        "name": "Option A"
       },
       {
-        "role": "listitem",
-        "name": "Fixture rs1-spec"
-      },
-      {
-        "role": "button",
-        "name": "fixture Spec rs1-spec open"
+        "text": "Option A"
       }
     ],
-    "endWaitMs": 12283,
+    "endWaitMs": 14688,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

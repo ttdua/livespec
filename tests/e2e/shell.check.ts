@@ -43,4 +43,6 @@ test("badge hidden at zero", async ({ context, screen }) => {
   // The count arrives over a live query: without a window a badge would not have shown yet.
   await quietFor(1000, "no badge appears once the live count has arrived");
   await expect(screen.getByText(/waiting for you/)).toHaveCount(0);
+  await setAttention(screen, id, 1);
+  await expect(screen.getByText("1 waiting for you", { exact: false })).toBeVisible();
 });
