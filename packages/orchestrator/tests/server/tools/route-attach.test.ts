@@ -139,6 +139,30 @@ describe("route_message attach with named issues", () => {
     expect(await linked(s)).toEqual([[c2, [12]]]);
   });
 
+  test("a replay after the Input but before the routing links the named issues once", async () => {
+    const s = await setup();
+    s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const m = await s.user(text, "k1");
+    await s.queue.enqueue({
+      projectId: P1,
+      sessionId: idOf("session", "s1"),
+      class: "instruction",
+      text: m.text,
+      idempotencyKey: "chat:p1:msg-1:1",
+    });
+    expect((await s.call("route_message", named("ref:change/c1@1"))).outcome).toBe("ok");
+    const inputs = await s.queue.list({ sessionId: idOf("session", "s1") });
+    expect(inputs).toHaveLength(1);
+    const records = await s.db.selectFrom("routing_records").select("message_id").execute();
+    expect(records).toEqual([{ message_id: "msg-1" }]);
+    const stored = await s.routing.get(P1, "msg-1");
+    expect(stored.ok && stored.value.current).toMatchObject({
+      inputId: inputs[0]?.id,
+      issues: [12],
+    });
+    expect(await linked(s)).toEqual([[idOf("change", "c1"), [12]]]);
+  });
+
   test("Refused attach links nothing", async () => {
     const s = await setup();
     s.changes.add({ id: "c3", projectId: P1, stage: "closed" });
