@@ -96,6 +96,9 @@ export type SessionDecisionRequest = {
   readonly facts?: WorkFacts;
 };
 
+/** Probability per risk question; keys among `irreversible` and `security`. */
+export type RiskProbabilities = Readonly<{ irreversible?: number; security?: number }>;
+
 export type SessionDecision = {
   readonly model: ModelRef;
   readonly effort: Effort;
@@ -105,8 +108,7 @@ export type SessionDecision = {
   /** Aligned with `request.candidates`. */
   readonly modelProbabilities?: readonly number[];
   readonly effortProbabilities?: Readonly<Partial<Record<Effort, number>>>;
-  /** Probability per risk question; keys among `irreversible` and `security`. */
-  readonly riskProbabilities?: Readonly<{ irreversible?: number; security?: number }>;
+  readonly riskProbabilities?: RiskProbabilities;
 };
 
 export type TimelineEvent = { readonly at: Date } & (
@@ -150,6 +152,7 @@ export type EffortDecision = {
   readonly effort: Effort;
   readonly reason: string;
   readonly probabilities?: Readonly<Partial<Record<Effort, number>>>;
+  readonly riskProbabilities?: RiskProbabilities;
 };
 
 export type BuildModeRequest = {

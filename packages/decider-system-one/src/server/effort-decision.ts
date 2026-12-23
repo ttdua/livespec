@@ -176,7 +176,7 @@ export function createEffortDecision(deps: Deps) {
       level: mapped.level,
       offered,
       signals: knownSignals(ctx.riskSignals),
-      probabilities: undefined,
+      probabilities: answer.riskProbabilities,
       threshold: SESSION_RUBRIC.riskThreshold,
     });
     const choice: EffortChoice = {

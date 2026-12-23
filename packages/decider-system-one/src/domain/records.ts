@@ -4,6 +4,7 @@ import type {
   ModelTier,
   ProjectId,
   ProjectMode,
+  RiskProbabilities,
   SessionId,
   SessionRole,
 } from "@livespec/contracts";
@@ -31,7 +32,7 @@ export type SessionTierBlock = {
 /** The risk data an effort decision saw and how it moved the level; stored inside `effort`. */
 export type RiskBlock = {
   readonly signals: readonly RiskSignal[];
-  readonly probabilities?: Readonly<{ irreversible?: number; security?: number }>;
+  readonly probabilities?: RiskProbabilities;
   readonly threshold: number;
   readonly floor?: {
     readonly from: Effort;
@@ -62,7 +63,7 @@ export type DecisionRecord = {
   readonly reason: string;
   readonly tier?: SessionTierBlock;
   readonly answeredBy?: string;
-  /** The rubric version a session decision was asked under; absent on older records. */
+  /** The rubric version a session or effort decision was asked under; absent on older records. */
   readonly rubricVersion?: number;
   /** Length of the brief's JSON, 0 without one; the brief itself is never stored. */
   readonly briefChars?: number;
