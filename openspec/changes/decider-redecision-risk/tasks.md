@@ -16,9 +16,9 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 `packages/decider-system-one/src/domain/wire.ts`: the effort request asks both risk questions and its answer is read into `riskProbabilities` (design D2)
-- [ ] 3.2 `packages/decider-system-one/src/server/effort-decision.ts`: the floor uses the risk answers of this decision (design D4)
-- [ ] 3.3 Service tests for the floor, low answers, threshold, no carry-over, invalid answer and the no-call case
+- [x] 3.1 `packages/decider-system-one/src/domain/wire.ts`: the effort request asks both risk questions and its answer is read into `riskProbabilities` (design D2)
+- [x] 3.2 `packages/decider-system-one/src/server/effort-decision.ts`: the floor uses the risk answers of this decision (design D4)
+- [x] 3.3 Service tests for the floor, low answers, threshold, no carry-over, invalid answer and the no-call case
 
 ## 4. End-to-end check through the wired app
 
