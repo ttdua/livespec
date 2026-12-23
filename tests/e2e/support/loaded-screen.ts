@@ -13,7 +13,8 @@ export interface LoadedScreen {
 /**
  * Opens `path` and waits until the app has hydrated and has sent each remote request in `due`.
  * `data-hydrated` alone does not cover a live query opened in an effect: that request can follow
- * the marker, and would then be counted as caused by the test's own action.
+ * the marker, and would then be counted as caused by the test's own action. Requests are counted
+ * per context, not per screen, so `context` must hold only `screen`; open a second one with `launch`.
  */
 export async function openLoaded(
   context: WebContext,

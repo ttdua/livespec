@@ -51,7 +51,7 @@
     "file": "tests/e2e/theme.check.ts",
     "line": "return session.screen.evaluate(() => {",
     "count": 1,
-    "test": "tokenColors",
+    "test": "dark tokens, light tokens",
     "kind": "not-an-action",
     "reason": "Reads computed colours through a probe element that it removes again."
   }

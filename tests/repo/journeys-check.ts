@@ -25,8 +25,9 @@ const TITLE = /\btest\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g;
 
 /**
  * The texts a Svelte component shows as a whole element content and that end in `…`, which is how
- * the app writes a pending placeholder. A text built by an expression, such as a button label while
- * its form is pending, is not one.
+ * the app writes a pending placeholder. Limit: a text built by an expression is not read, whether it
+ * is a button label while its form is pending or a page load placeholder such as the `Searching…` of
+ * `MentionPicker.svelte`.
  */
 export function placeholderTexts(component: string): string[] {
   const markup = component.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/g, "");

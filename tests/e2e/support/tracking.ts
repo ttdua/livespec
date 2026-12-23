@@ -30,7 +30,8 @@ export async function keepResourceTimings(context: WebContext): Promise<void> {
 
 /**
  * Records the remote requests of every screen of `context` from now on, without their bodies.
- * Start it before the page opens, or after `openLoaded`.
+ * Start it before the page opens, or after `openLoaded`. It counts per context, not per screen, so
+ * `context` must hold one screen; open a second one with `launch`.
  */
 export async function trackRemote(context: WebContext): Promise<RequestTracker> {
   return context.trackRequests(REMOTE_REQUEST, { captureBodies: false });
