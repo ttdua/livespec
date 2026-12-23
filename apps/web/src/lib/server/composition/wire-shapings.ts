@@ -8,6 +8,7 @@ import {
   type ShapingSignals,
   type ShapingsServiceDeps,
 } from "@livespec/shapings";
+import { requestUnitDepsOf } from "./request-unit-deps.ts";
 import { openRequestShapingSignals } from "./shaping-agent-adapters.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
 import {
@@ -15,7 +16,7 @@ import {
   packPinsOf,
   shapingForgeOf,
   shapingLimitOf,
-  statelessShapingReviews,
+  shapingReviewsOf,
   type AppUnit,
 } from "./shapings-adapters.ts";
 import {
@@ -59,7 +60,7 @@ function shapingsDeps(
     pins: packPinsOf(r.resolve(PacksToken)),
     limit: shapingLimitOf(r.resolve(AppSettingsToken)),
     unitOf: (x) => x,
-    reviews: a.shapingReviews ?? statelessShapingReviews,
+    reviews: a.shapingReviews ?? shapingReviewsOf(requestUnitDepsOf(r), r.resolve(LoggerToken)),
     signals: a.shapingSignals ?? openRequestShapingSignals(r.resolve(RequestsToken)),
     changes: changeCreatorOf(changesDepsOf(r)),
     clock: r.resolve(ClockToken),

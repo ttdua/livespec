@@ -225,14 +225,6 @@ export const prepareRequestChanges =
   ): Promise<ShapingResult<Prepared>> =>
     prepared(decideRequestChanges(before, note, f));
 
-export const requestChanges = <DB extends ShapingsDb>(
-  deps: ShapingsServiceDeps<DB>,
-  span: Span,
-  id: ShapingId,
-  note: string,
-  actor: Actor,
-) => runCommand(deps, span, id, actor, prepareRequestChanges(note));
-
 export const decline = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
   span: Span,

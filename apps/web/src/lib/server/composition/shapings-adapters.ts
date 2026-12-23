@@ -5,10 +5,12 @@ import {
   type ChangesServiceDeps,
   type ChangeUnit,
 } from "@livespec/changes";
-import { idOf, ok, type DomainEvent } from "@livespec/contracts";
+import { domainError, err, ok, type DomainEvent, type Logger } from "@livespec/contracts";
 import type { ProjectForge } from "@livespec/mcp";
 import type { PacksService } from "@livespec/packs";
 import type { AppSettingsService } from "@livespec/projects";
+import type { Reference } from "@livespec/references";
+import { openInUnit, withdrawInUnit, type InUnitDeps, type NewRequest } from "@livespec/requests";
 import type {
   ChangeCreator,
   PackPins,
@@ -69,8 +71,35 @@ export function shapingForgeOf(projectForge: ProjectForge): ShapingForge {
   return { forProject: (projectId) => projectForge.forProject(projectId) };
 }
 
-/** Answers a deterministic request id per key and stores nothing: idempotent, nothing to roll back. */
-export const statelessShapingReviews: ShapingReviews<AppUnit> = {
-  open: async (_unit, req) => ok(idOf("request", req.key)),
-  withdraw: async () => {},
-};
+/** The Shaping review as a request: it cites only the Shaping, and so does every briefing claim. */
+function reviewRequestOf(req: Parameters<ShapingReviews<AppUnit>["open"]>[1]): NewRequest {
+  const { projectId, shapingId, version, content, key } = req;
+  const evidence: readonly Reference[] = [{ kind: "shaping", id: shapingId, version }];
+  return {
+    projectId,
+    kind: "shaping-review",
+    subject: { kind: "shaping", shapingId },
+    content: {
+      ask: content.ask,
+      whyNow: content.whyNow,
+      evidence,
+      briefing: content.briefing.map((text) => ({ text, evidence })),
+      ifNotAnswered: { blocking: true, onLater: "The Shaping stays in review" },
+    },
+    key,
+  };
+}
+
+/** Stores and withdraws the Shaping review request inside the Shaping's unit. */
+export function shapingReviewsOf(requests: InUnitDeps, logger: Logger): ShapingReviews<AppUnit> {
+  return {
+    open: async (unit, req) => {
+      const opened = await openInUnit(requests, unit, reviewRequestOf(req));
+      if (opened.ok) return ok(opened.value.id);
+      const { code } = opened.error;
+      logger.warn("shaping review request refused", { shapingId: req.shapingId, code });
+      return err(domainError("unavailable", `the review request was refused: ${code}`));
+    },
+    withdraw: (unit, requestId, reason) => withdrawInUnit(requests, unit, requestId, reason),
+  };
+}

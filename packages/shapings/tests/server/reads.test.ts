@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import {
   P1,
+  approveReview,
   codeOf,
   countingRepos,
   inReview,
@@ -71,7 +72,7 @@ describe("Shaping list read", () => {
     hh.signals.set(P1, [asking.id]);
     const review = await inReview(hh, undefined, { title: "d" });
     const approved = await inReview(hh, undefined, { title: "e" });
-    must(await hh.service.approve(approved.id, "user"));
+    must(await approveReview(hh.deps, approved.id));
     const declined = await open(hh, { title: "f" });
     must(await hh.service.decline(declined.id, "no", "user"));
     hh.limit.set(1);
@@ -176,7 +177,7 @@ describe("Change issues read", () => {
     numbers: number[] = [12],
   ) => {
     const s = await inReview(hh, b, { title, sources: numbers.map((n) => issue(n)) });
-    const approved = must(await hh.service.approve(s.id, "user"));
+    const approved = must(await approveReview(hh.deps, s.id));
     if (approved.state.stage !== "approved") throw new Error("expected approved");
     return approved.state.outcome;
   };
@@ -239,7 +240,7 @@ describe("Change issues read", () => {
       sources: [issue(12)],
     });
     hh.changes.refuseOn(0, "invalid-change");
-    const refused = await hh.service.approve(s.id, "user");
+    const refused = await approveReview(hh.deps, s.id);
     expect(refused.ok ? undefined : refused.error.code).toBe("change-refused");
     expect((await hh.service.changeIssues(P1)).size).toBe(0);
   });
@@ -250,7 +251,7 @@ describe("Change issues read", () => {
       title: "a",
       sources: [issue(12)],
     });
-    const approved = must(await hh.service.approve(s.id, "user"));
+    const approved = must(await approveReview(hh.deps, s.id));
     if (approved.state.stage !== "approved") throw new Error("expected approved");
     const created = approved.state.outcome.created[0]!.id;
     await hh.store.db.updateTable("shaping").set({ brief: "{" }).where("id", "=", s.id).execute();

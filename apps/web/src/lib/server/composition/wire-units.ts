@@ -46,7 +46,7 @@ import {
   VerifyRunnerToken,
 } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
-import { requestUnitDepsOf } from "./wire-requests.ts";
+import { requestUnitDepsOf } from "./request-unit-deps.ts";
 import { unitReviewsOf } from "./wire-reviews.ts";
 
 type UnitsAdapters = Pick<AppAdapters, "unitReviews" | "knownSecrets">;

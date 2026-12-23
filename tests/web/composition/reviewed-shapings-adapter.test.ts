@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type RequestId, type SessionId, type ShapingId } from "@livespec/contracts";
+import { idOf, type SessionId, type ShapingId } from "@livespec/contracts";
 import { SequentialIdGenerator, noopTracer } from "@livespec/contracts/fakes";
 import {
   openInUnit,
@@ -10,7 +10,6 @@ import {
 } from "@livespec/requests";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
-import { transact } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import {
   reviewedShapingsOf,
@@ -23,7 +22,10 @@ import {
   type AppDatabase,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { ShapingsDepsToken } from "../../../apps/web/src/lib/server/composition/wire-shapings.ts";
-import { approvable, issueSource, setup } from "./support/app-setup.ts";
+import { answerReview, approvable, issueSource, setup } from "./support/app-setup.ts";
+
+/** A second review of the Shaping, standing for the rows the caller writes through the unit. */
+const WRITTEN = idOf("request", "written-in-the-unit");
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -50,12 +52,12 @@ async function inReview() {
   const { state } = await shaping();
   if (state.stage !== "active" || state.review === undefined) throw new Error("not in review");
   const requestId = state.review.requestId;
-  const requestDeps = (id: RequestId): InUnitDeps => {
+  const requestDeps = (): InUnitDeps => {
     const ids = new SequentialIdGenerator();
     return {
       repos: sqliteRequestRepositories,
       clock: w.clock,
-      ids: { next: (kind) => (kind === "request" ? idOf(kind, id) : ids.next(kind)) },
+      ids: { next: (kind) => (kind === "request" ? idOf(kind, WRITTEN) : ids.next(kind)) },
       tracer: noopTracer,
     };
   };
@@ -70,9 +72,9 @@ async function inReview() {
       ifNotAnswered: { blocking: true, onLater: "The shaping waits" },
     },
   };
-  /** Stores the review request under the id the Shaping holds. */
+  /** Stores the request `WRITTEN` through `unit`. */
   const openReview = async (unit: RequestUnit) => {
-    const opened = await openInUnit(requestDeps(requestId), unit, review);
+    const opened = await openInUnit(requestDeps(), unit, review);
     if (!opened.ok) throw new Error(opened.error.code);
   };
   return {
@@ -83,7 +85,7 @@ async function inReview() {
     requestId,
     shaping,
     openReview,
-    storedRequest: () => sqliteRequestRepositories(w.ts.db).get(requestId),
+    storedRequest: () => sqliteRequestRepositories(w.ts.db).get(WRITTEN),
     changeNames: async () =>
       (await w.ts.db.selectFrom("change").select("name").execute()).map((c) => c.name),
   };
@@ -184,7 +186,6 @@ describe("reviewedShapingsOf", () => {
 
   test("the wired user answers approve the Shaping of a stored review", async () => {
     const h = await inReview();
-    await transact(h.ts.db, h.clock, (unit: RequestUnit) => h.openReview(unit));
     const read = await h.app.resolve(RequestsToken).get(h.requestId);
     if (!read.ok) throw new Error(read.error.code);
     const answered = await h.app.resolve(UserAnswersToken).answer(h.requestId, {
@@ -204,12 +205,17 @@ describe("Any resolution order", () => {
   const answers = (app: App) => app.resolve(UserAnswersToken);
 
   test.each([
-    { first: "the Shapings service", order: [shapings, requests, answers] },
-    { first: "the requests service", order: [requests, answers, shapings] },
-    { first: "the user answers", order: [answers, shapings, requests] },
-  ])("$first first", async ({ order }) => {
-    const { app } = await wired();
-    for (const resolve of order) expect(resolve(app)).toBeDefined();
+    { first: "the Shapings service", resolveFirst: shapings, others: [requests, answers] },
+    { first: "the requests service", resolveFirst: requests, others: [answers, shapings] },
+    { first: "the user answers", resolveFirst: answers, others: [shapings, requests] },
+  ])("$first first", async ({ resolveFirst, others }) => {
+    const { app, projectId } = await wired();
+    expect(resolveFirst(app)).toBeDefined();
+    const id = await approvable(app, projectId);
+    expect((await answerReview(app, id, "approve")).ok).toBe(true);
+    const approved = await app.resolve(ShapingsToken).get(id);
+    expect(approved.ok && approved.value.state.stage).toBe("approved");
+    for (const resolve of others) expect(resolve(app)).toBeDefined();
   });
 });
 

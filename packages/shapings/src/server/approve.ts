@@ -1,4 +1,4 @@
-import { err, ok, type ChangeId, type ShapingId, type Span } from "@livespec/contracts";
+import { err, ok, type ChangeId } from "@livespec/contracts";
 import { issuesByChange } from "../domain/change-issues.ts";
 import { approvalOrder, decideApproved } from "../domain/approval.ts";
 import { contextOf, latestSources } from "../domain/context.ts";
@@ -6,17 +6,10 @@ import { refuse } from "../domain/decision.ts";
 import { planEffects } from "../domain/effects.ts";
 import { invalidBrief } from "../domain/issues.ts";
 import { checkReviewDecision } from "../domain/review-guard.ts";
-import type { Actor, Brief, Shaping, ShapingIssue, ShapingOutcome } from "../domain/shaping.ts";
+import type { Brief, Shaping, ShapingIssue, ShapingOutcome } from "../domain/shaping.ts";
 import type { ShapingsDb } from "../store/schema.ts";
-import type { ShapingsServiceDeps } from "./deps.ts";
 import type { ChangeStageOf } from "./ports.ts";
-import {
-  Rollback,
-  runCommand,
-  type Prepared,
-  type ShapingResult,
-  type UnitCtx,
-} from "./run-command.ts";
+import { Rollback, type Prepared, type ShapingResult, type UnitCtx } from "./run-command.ts";
 
 type Stages = ReadonlyMap<ChangeId, ChangeStageOf | "missing">;
 
@@ -157,11 +150,3 @@ export async function prepareApproval<DB extends ShapingsDb>(
     write: (repo) => repo.addChangeIssues(before.projectId, issuesByChange([{ brief, outcome }])),
   });
 }
-
-/** Approval in one unit: a refusal by the changes ports rolls everything back (`change-refused`). */
-export const approve = <DB extends ShapingsDb>(
-  deps: ShapingsServiceDeps<DB>,
-  span: Span,
-  id: ShapingId,
-  actor: Actor,
-) => runCommand(deps, span, id, actor, prepareApproval);

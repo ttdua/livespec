@@ -5,8 +5,6 @@ import {
   createRequestsService,
   INPUT_EFFECT,
   requestEffectHandlers,
-  sqliteRequestRepositories,
-  type InUnitDeps,
   type RequestQueries,
   type RequestsServiceDeps,
 } from "@livespec/requests";
@@ -21,12 +19,12 @@ import {
   requestInputsOf,
   stuckRequestsOf,
 } from "./requests-adapters.ts";
+import { requestUnitDepsOf } from "./request-unit-deps.ts";
 import { reviewedShapingsOf, shapingSessionOf } from "./reviewed-shapings.ts";
 import {
   ClockToken,
   DialogDraftsToken,
   EventBusToken,
-  IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
   ReferenceSearchToken,
@@ -34,7 +32,6 @@ import {
   RequestsToken,
   SessionPoolToken,
   StoreToken,
-  TracerToken,
   UserAnswersToken,
 } from "./tokens.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
@@ -44,19 +41,6 @@ import { ShapingsDepsToken } from "./wire-shapings.ts";
 
 /** The requests deps, built once and shared by the service and the user answers. */
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
-
-/**
- * Deps to open a request inside another package's transaction; does not resolve the requests
- * service.
- */
-export function requestUnitDepsOf(r: Resolver): InUnitDeps {
-  return {
-    repos: sqliteRequestRepositories,
-    clock: r.resolve(ClockToken),
-    ids: r.resolve(IdGeneratorToken),
-    tracer: r.resolve(TracerToken),
-  };
-}
 
 /**
  * Deps of the requests service. Change facts come from the changes repository on the store, never

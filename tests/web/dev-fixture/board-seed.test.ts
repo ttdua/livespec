@@ -25,7 +25,11 @@ import {
   noopTracer,
 } from "@livespec/contracts/fakes";
 import { createRoutingLog, sqliteInputsRepositories } from "@livespec/inputs";
-import { createShapingsService, sqliteShapingRepositories } from "@livespec/shapings";
+import {
+  createShapingsService,
+  sqliteShapingRepositories,
+  type ShapingsServiceDeps,
+} from "@livespec/shapings";
 import { FakePackPins, FakeShapingLimit } from "@livespec/shapings/fakes";
 import { createTestStore } from "@livespec/store/testing";
 import type { PackList, PacksService, PackSource } from "@livespec/packs";
@@ -37,6 +41,7 @@ import { createFixtureSessions } from "../../../apps/web/src/lib/features/dev-fi
 import { createFixtureSignals } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-signals.ts";
 import { clearBoardData } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
 import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { approveReview, must } from "../../../packages/shapings/tests/server/test-support.ts";
 import { MODULES } from "../support/app-modules.ts";
 import { mergedChangeIssues } from "../../../apps/web/src/lib/server/composition/change-issues.ts";
 import { changeCreatorOf } from "../../../apps/web/src/lib/server/composition/shapings-adapters.ts";
@@ -142,7 +147,7 @@ async function setup() {
   const pins = new FakePackPins();
   const limit = new FakeShapingLimit();
   limit.set(2);
-  const shapings = createShapingsService({
+  const shapingDeps: ShapingsServiceDeps<AppDatabase> = {
     db: store.db,
     dbOf: (x) => x,
     repos: sqliteShapingRepositories,
@@ -160,7 +165,8 @@ async function setup() {
     bus,
     logger: noopLogger,
     tracer: noopTracer,
-  });
+  };
+  const shapings = createShapingsService(shapingDeps);
   const routing = createRoutingLog({
     db: store.db,
     repos: sqliteInputsRepositories,
@@ -187,6 +193,9 @@ async function setup() {
     },
     changes,
     shapings,
+    approveReview: async (id) => {
+      must(await approveReview(shapingDeps, id));
+    },
     gates,
     signals,
     setShapingLimit: async (n) => limit.set(n),

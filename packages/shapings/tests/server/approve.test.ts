@@ -2,6 +2,8 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import {
   P1,
+  approveReview,
+  requestReviewChanges,
   brief,
   codeOf,
   inReview,
@@ -38,7 +40,7 @@ describe("approval", () => {
       ],
     });
     const s = await inReview(hh, b);
-    const approved = must(await hh.service.approve(s.id, "user"));
+    const approved = must(await approveReview(hh.deps, s.id));
     const changes = await hh.changes.changes(hh.store.db);
     expect(changes.map((c) => c.name)).toEqual(["rate-limit", "per-ip-cap"]);
     expect(changes[1]?.dependsOn).toEqual(changes[0] === undefined ? [] : [changes[0].id]);
@@ -64,7 +66,7 @@ describe("approval", () => {
       stage: "closed",
     });
     const s = await inReview(hh);
-    const approved = must(await hh.service.approve(s.id, "user"));
+    const approved = must(await approveReview(hh.deps, s.id));
     expect(approved.state).toMatchObject({
       outcome: { created: [{ name: "rate-limit-2", index: 0 }] },
     });
@@ -80,7 +82,7 @@ describe("approval", () => {
     });
     const b = brief({ amendments: [{ changeId: "c-1", note: "n", covers: [] }] });
     const s = await inReview(hh, b);
-    const r = await hh.service.approve(s.id, "user");
+    const r = await approveReview(hh.deps, s.id);
     expect(codeOf(r)).toBe("amend-not-allowed");
     expect(r.ok === false && r.error.details).toMatchObject({ changeId: "c-1" });
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
@@ -93,7 +95,7 @@ describe("approval", () => {
       changes: [proposed("rate-limit", { dependsOn: [{ change: "ghost" }] })],
     });
     const s = await inReview(hh, b);
-    const r = await hh.service.approve(s.id, "user");
+    const r = await approveReview(hh.deps, s.id);
     expect(codeOf(r)).toBe("invalid-brief");
     expect(r.ok === false && r.error.details).toMatchObject({
       issues: [{ path: "changes.0.dependsOn.0" }],
@@ -114,7 +116,7 @@ describe("approval", () => {
       amendments: [{ changeId: "c-1", note: "also cover #12", covers: [12] }],
     });
     const s = await inReview(hh, b);
-    const approved = must(await hh.service.approve(s.id, "user"));
+    const approved = must(await approveReview(hh.deps, s.id));
     expect(await hh.changes.notes(hh.store.db)).toEqual([
       { change_id: "c-1", note: "also cover #12" },
     ]);
@@ -129,7 +131,7 @@ describe("approval", () => {
     const s = await open(hh, { sources: [issue(12, "v1")] });
     must(await hh.service.recordFindings(s.id, [finding], "agent"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     const [change] = await hh.changes.changes(hh.store.db);
     const context = present(change, "change").context;
     expect(context.summary).toContain("Intent of rate-limit");
@@ -143,7 +145,7 @@ describe("approval", () => {
     const s = await inReview(hh);
     const q = await open(hh);
     const before = await hh.service.shapingsVersion(P1);
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     expect(must(await hh.service.get(q.id)).state.stage).toBe("active");
     expect(await hh.service.shapingsVersion(P1)).toBe(before + 1);
   });
@@ -160,7 +162,7 @@ describe("approval is all or nothing", () => {
     const s = await inReview(hh, three());
     const mark = hh.bus.published.length;
     hh.changes.refuseOn(1, "invalid-change");
-    const r = await hh.service.approve(s.id, "user");
+    const r = await approveReview(hh.deps, s.id);
     expect(codeOf(r)).toBe("change-refused");
     expect(r.ok === false && r.error.details).toEqual({ step: "create:1", code: "invalid-change" });
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
@@ -173,7 +175,7 @@ describe("approval is all or nothing", () => {
     const hh = await setup();
     const s = await inReview(hh, three());
     hh.changes.refuseOn(1, "invalid-change");
-    await hh.service.approve(s.id, "user");
+    await approveReview(hh.deps, s.id);
     must(await hh.service.decline(s.id, "no", "user"));
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
     expect(must(await hh.service.get(s.id)).status).toBe("declined");
@@ -183,8 +185,8 @@ describe("approval is all or nothing", () => {
     const hh = await setup();
     const s = await inReview(hh, three());
     hh.changes.refuseOn(1, "invalid-change");
-    await hh.service.approve(s.id, "user");
-    const next = must(await hh.service.requestChanges(s.id, "split", "user"));
+    await approveReview(hh.deps, s.id);
+    const next = must(await requestReviewChanges(hh.deps, s.id, "split"));
     expect(next.round).toBe(2);
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
   });
@@ -200,7 +202,7 @@ describe("approval is all or nothing", () => {
     });
     const s = await inReview(hh, b);
     await hh.store.db.deleteFrom("shapingfake_change").execute();
-    const r = await hh.service.approve(s.id, "user");
+    const r = await approveReview(hh.deps, s.id);
     expect(codeOf(r)).toBe("amend-not-allowed");
   });
 });
@@ -221,7 +223,7 @@ describe("approval amend refusals", () => {
     const s = await inReview(hh, b);
     const mark = hh.bus.published.length;
     hh.changes.refuseNoteOn(changeId("c-1"), "note-refused");
-    const r = await hh.service.approve(s.id, "user");
+    const r = await approveReview(hh.deps, s.id);
     expect(codeOf(r)).toBe("change-refused");
     expect(r.ok === false && r.error.details).toEqual({ step: "amend:c-1", code: "note-refused" });
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
@@ -245,7 +247,7 @@ describe("forge effects planned at approval", () => {
       ),
     );
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
-    must(await hh.service.requestChanges(s.id, "n", "user"));
+    must(await requestReviewChanges(hh.deps, s.id, "n"));
     expect(await hh.effects()).toEqual([]);
   });
 
@@ -285,7 +287,7 @@ describe("forge effects planned at approval", () => {
         "agent",
       ),
     );
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     const effects = await hh.effects();
     expect(effects.map((e) => e.idempotency_key).toSorted()).toEqual([
       `shaping:${s.id}:comment:10`,
@@ -306,7 +308,7 @@ describe("forge effects planned at approval", () => {
         "agent",
       ),
     );
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     expect(await hh.effects()).toEqual([]);
   });
 
@@ -320,7 +322,7 @@ describe("forge effects planned at approval", () => {
         "agent",
       ),
     );
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     const effects = await hh.effects();
     expect(effects.map((e) => e.kind)).toEqual(["shaping.issue-comment"]);
     expect(effects[0]?.payload).toContain("already fixed by add-login");

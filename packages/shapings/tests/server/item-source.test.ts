@@ -11,7 +11,16 @@ import { attachProjectors } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { FakeDb } from "../fakes/index.ts";
 import { shapingItemSource } from "../../src/server/item-source.ts";
-import { P1, brief, issue, must, open, setupShapings, type Harness } from "./test-support.ts";
+import {
+  P1,
+  approveReview,
+  brief,
+  issue,
+  must,
+  open,
+  setupShapings,
+  type Harness,
+} from "./test-support.ts";
 
 type DB = FakeDb & ReferencesTables;
 
@@ -71,6 +80,13 @@ test("Declined Shaping is indexed closed", async () => {
   const s = await atVersionTwo();
   must(await h.service.decline(s.id, "not needed", "user"));
   expect(await indexed(s.id)).toMatchObject({ state: "declined", open: false });
+});
+
+test("Approved Shaping is indexed closed", async () => {
+  const s = await atVersionTwo();
+  must(await h.service.submitBrief(s.id, brief(), "agent"));
+  must(await approveReview(h.deps, s.id));
+  expect(await indexed(s.id)).toMatchObject({ version: 2, state: "approved", open: false });
 });
 
 test("Queued Shaping is indexed open", async () => {

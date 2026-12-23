@@ -1,19 +1,21 @@
-import type { ProjectId } from "@livespec/contracts";
+import type { ProjectId, ShapingId } from "@livespec/contracts";
 import type { Resolver } from "@livespec/di";
 import {
   AppSettingsToken,
   ChangesToken,
   PacksToken,
   ProjectsToken,
+  RequestsToken,
   ShapingsToken,
   ModelPoolsToken,
   RoutingLogToken,
   StoreToken,
+  UserAnswersToken,
 } from "#lib/server/composition/tokens.ts";
 import type { PackSource } from "@livespec/packs";
 import { ensureFixtureModel } from "./fixture-model.ts";
 import type { Handles } from "./handles.ts";
-import type { BoardSeedPorts } from "./board-seed-steps.ts";
+import { unwrap, type BoardSeedPorts } from "./board-seed-steps.ts";
 
 /** One seed step moves the fixture clock by this much, so update times differ. */
 const TICK_MS = 2;
@@ -63,6 +65,20 @@ async function raiseShapingLimit(scope: Resolver, limit: number): Promise<void> 
   if (!changed.ok) throw new Error(changed.error.message);
 }
 
+async function approveReview(scope: Resolver, id: ShapingId): Promise<void> {
+  const { state } = unwrap(await scope.resolve(ShapingsToken).get(id));
+  if (state.stage !== "active" || state.review === undefined) {
+    throw new Error(`seed: shaping ${id} is not in review`);
+  }
+  const { requestId } = state.review;
+  const { contentVersion } = unwrap(await scope.resolve(RequestsToken).get(requestId));
+  unwrap(
+    await scope
+      .resolve(UserAnswersToken)
+      .answer(requestId, { optionId: "approve", contentVersion }),
+  );
+}
+
 /** Binds the board seed ports to the services of an app scope. */
 export function boardSeedPorts(
   scope: Resolver,
@@ -72,6 +88,7 @@ export function boardSeedPorts(
     projects: { ensure: (repo) => ensureProject(scope, repo) },
     changes: scope.resolve(ChangesToken),
     shapings: scope.resolve(ShapingsToken),
+    approveReview: (id) => approveReview(scope, id),
     routing: scope.resolve(RoutingLogToken),
     gates: handles.gates,
     signals: handles.signals,

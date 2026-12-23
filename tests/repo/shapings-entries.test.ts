@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { createShapingsService } from "@livespec/shapings";
+import { setupShapings } from "../../packages/shapings/tests/server/test-support.ts";
 import { ROOT, packageJson, readJson, repoFiles } from "./helpers.ts";
 
 const SRC = "packages/shapings/src/";
@@ -15,6 +17,17 @@ describe("@livespec/shapings entries", () => {
       "requestChangesInUnit",
       "shapingVersionInUnit",
     ]);
+  });
+  test("the service neither approves nor requests changes", async () => {
+    const h = await setupShapings();
+    try {
+      const commands = Object.keys(createShapingsService(h.deps));
+      expect(commands).toContain("decline");
+      expect(commands).not.toContain("approve");
+      expect(commands).not.toContain("requestChanges");
+    } finally {
+      await h.dispose();
+    }
   });
   test("fakes entry is importable", async () => {
     expect(await import("@livespec/shapings/fakes")).toBeDefined();
