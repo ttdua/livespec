@@ -6,8 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./user": "./src/user/index.ts",
-    "./fakes": "./src/fakes/index.ts",
-    "./testing": "./src/testing/index.ts"
+    "./fakes": "./tests/fakes/index.ts",
+    "./testing": "./tests/testing/index.ts"
   },
   "dependencies": {
     "@livespec/contracts": "workspace:*",

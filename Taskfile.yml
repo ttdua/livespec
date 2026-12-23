@@ -89,7 +89,8 @@ tasks:
       - tsconfig.json
       - bun.lock
       - packages/*/src/**
-      - packages/*/test/**
+      - packages/*/tests/**
+      - packages/adapter-bun/test/**
       - packages/*/scripts/**
       - packages/*/package.json
       - apps/web/src/**
@@ -232,7 +233,7 @@ tasks:
     desc: Run the real-agent ACP smoke tests (extra args are forwarded)
     deps: [deps:node]
     cmds:
-      - scripts/without-git-env.sh bun test packages/session-pool/src/acp/smoke {{.CLI_ARGS}}
+      - scripts/without-git-env.sh bun test packages/session-pool/tests/acp/smoke {{.CLI_ARGS}}
 
   # --- e2e ---
   e2e:

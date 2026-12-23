@@ -17,13 +17,13 @@ import { runCloneJob } from "../../../apps/web/src/lib/features/projects/server/
 import {
   type GitServer,
   startGitServer,
-} from "../../../packages/repo-git/test/support/http-git-server.ts";
+} from "../../../packages/repo-git/tests/support/http-git-server.ts";
 import {
   cleanupTemp,
   gitSync,
   isolatedGitEnv,
   makeTemp,
-} from "../../../packages/repo-git/test/support/temp.ts";
+} from "../../../packages/repo-git/tests/support/temp.ts";
 
 const USER = "alice";
 const TOKEN = "tok-123";

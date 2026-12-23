@@ -41,15 +41,31 @@ export function readJson<const S extends v.GenericSchema>(
 }
 
 export async function workspaceManifests(): Promise<{ path: string; json: PackageJson }[]> {
-  const paths = ["package.json"];
-  for (const pattern of ["apps/*/package.json", "packages/*/package.json"]) {
-    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
-      paths.push(path);
-    }
-  }
+  const paths = [
+    "package.json",
+    ...(await repoFiles(["apps/*/package.json", "packages/*/package.json"])),
+  ];
   return Promise.all(
     paths.map(async (path) => ({ path, json: await readJson(path, packageJson) })),
   );
+}
+
+/**
+ * Repository paths matching `patterns`, sorted and unique, without `node_modules/`.
+ * Each pattern is checked on its own, so a dead pattern fails instead of hiding behind live ones.
+ */
+export async function repoFiles(patterns: readonly string[]): Promise<string[]> {
+  const files = new Set<string>();
+  for (const pattern of patterns) {
+    let matched = 0;
+    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) {
+      if (path.includes("node_modules/")) continue;
+      matched++;
+      files.add(path);
+    }
+    if (matched === 0) throw new Error(`no file matches ${pattern}`);
+  }
+  return [...files].toSorted();
 }
 
 export function stripComments(text: string): string {

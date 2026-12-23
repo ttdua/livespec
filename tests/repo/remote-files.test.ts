@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
-import { ROOT, packageJson, readJsonFile, stripComments } from "./helpers";
+import { ROOT, packageJson, readJsonFile, repoFiles, stripComments } from "./helpers";
 
 export type Violation = { file: string; rule: "location" | "export" | "import"; message: string };
 
@@ -169,6 +169,7 @@ test("reaching a remote file through aliases, a barrel and .svelte passes", asyn
 });
 
 test("the real tree follows the remote file conventions", async () => {
+  await repoFiles(["apps/web/src/**/*.remote.ts"]);
   const vs = await checkRemoteFiles(ROOT);
   expect(vs.map((v) => v.message)).toEqual([]);
 });

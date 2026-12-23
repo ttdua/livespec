@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { InMemorySpecInit } from "../../../apps/web/src/lib/features/settings/server/spec-init.fake.ts";
+import { InMemorySpecInit } from "../../../apps/web/src/lib/features/dev-fixture/server/in-memory-spec-init.ts";
 import {
   unavailableSpecInit,
   type SpecInit,

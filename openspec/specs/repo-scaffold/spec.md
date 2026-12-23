@@ -7,10 +7,10 @@ Defines the Bun monorepo foundation of the livespec workbench: the workspace lay
 ## Requirements
 
 ### Requirement: Bun workspace layout
-The repository SHALL be a Bun workspace whose root `package.json` declares the workspaces `apps/*` and `packages/*`, contains a web application at `apps/web` and at least one package under `packages/`, and declares Bun 1.4 or later as its package manager and required engine. Bun SHALL be the only package manager: the repository MUST NOT contain a lockfile of another package manager.
+The repository SHALL be a Bun workspace whose root `package.json` declares the workspaces `apps/*` and `packages/*`, contains a web application at `apps/web` and at least one package under `packages/`, and declares Bun 1.5 or later as its package manager and required engine. Bun SHALL be the only package manager: the repository MUST NOT contain a lockfile of another package manager.
 
 #### Scenario: Clean clone installs
-- **WHEN** a contributor clones the repository on macOS or Linux with Bun 1.4 or later and runs `bun install --frozen-lockfile`
+- **WHEN** a contributor clones the repository on macOS or Linux with Bun 1.5 or later and runs `bun install --frozen-lockfile`
 - **THEN** the install succeeds without changing `bun.lock`
 
 #### Scenario: Workspaces are discovered
@@ -19,14 +19,14 @@ The repository SHALL be a Bun workspace whose root `package.json` declares the w
 
 #### Scenario: Bun version is declared
 - **WHEN** the root `package.json` is read
-- **THEN** its `packageManager` field names Bun at version 1.4 or later and its `engines.bun` field is `>=1.4`
+- **THEN** its `packageManager` field names Bun at version 1.5 or later and its `engines.bun` field is `>=1.5`
 
 #### Scenario: Only the Bun lockfile exists
 - **WHEN** the repository root is listed
 - **THEN** `bun.lock` exists and no `package-lock.json`, `pnpm-lock.yaml` or `yarn.lock` exists
 
 ### Requirement: Pinned core versions
-The lockfile SHALL pin SvelteKit at major version 3 and Svelte at major version 5, and every dependency declared in any workspace `package.json` MUST use an exact version.
+The lockfile SHALL pin SvelteKit at major version 3 and Svelte at major version 5, and every dependency declared in any workspace `package.json` MUST use an exact version, either directly or through an npm alias of the form `npm:<name>@<exact version>`.
 
 #### Scenario: Lockfile pins SvelteKit 3 and Svelte 5
 - **WHEN** `bun.lock` is inspected
@@ -34,11 +34,15 @@ The lockfile SHALL pin SvelteKit at major version 3 and Svelte at major version 
 
 #### Scenario: Declared versions are exact
 - **WHEN** the `dependencies` and `devDependencies` of the root and every workspace `package.json` are read
-- **THEN** each version is an exact version with no range operator such as `^`, `~` or `>=`, except `workspace:` references to other workspaces
+- **THEN** each version is an exact version with no range operator such as `^`, `~` or `>=`, except `workspace:` references to other workspaces, and an npm alias names an exact version
 
 #### Scenario: Lockfile drift fails install
 - **WHEN** a `package.json` in the workspace changes a dependency without updating `bun.lock` and `bun install --frozen-lockfile` runs
 - **THEN** the install fails
+
+#### Scenario: Alias with a range is refused
+- **WHEN** a workspace `package.json` declares `npm:typescript@^7.1.2`
+- **THEN** `task test:unit` fails and names the package and the manifest
 
 ### Requirement: Web application configuration
 The web application SHALL be a SvelteKit application whose SvelteKit and Svelte options are set only in `apps/web/vite.config.ts`, with Svelte runes mode, Svelte async mode and SvelteKit remote functions enabled. The `#lib` import specifier SHALL resolve, through the `imports` field of `apps/web/package.json`, to the application's `src/lib` directory.
@@ -60,7 +64,7 @@ The web application SHALL be a SvelteKit application whose SvelteKit and Svelte 
 - **THEN** it contains `vite.config.ts` and no `svelte.config.js` or `svelte.config.ts`
 
 ### Requirement: Strict TypeScript
-All TypeScript in `apps/web` and in `packages/*` SHALL be type-checked in strict mode with unchecked indexed access reported, and any type error or Svelte compiler warning MUST fail the typecheck. Scripts under `scripts/` are not type-checked; they are linted and format-checked like other files.
+All TypeScript in `apps/web`, `packages/*` (package tests included), `scripts/`, `tests/`, `e2e/`, the root `e2e.config.ts` and `playwright.config.ts`, and the pi-acp extension SHALL be type-checked in strict mode with unchecked indexed access reported, and any type error or Svelte compiler warning MUST fail the typecheck. `scripts/design` and the pi-acp extension are checked by their own tsconfig. Test fixtures that are broken on purpose are excluded.
 
 #### Scenario: Type error fails typecheck
 - **WHEN** a file in a package or a `.svelte` component in the web application contains a type error and `task lint:types` runs
@@ -74,8 +78,20 @@ All TypeScript in `apps/web` and in `packages/*` SHALL be type-checked in strict
 - **WHEN** a `.svelte` component produces a Svelte compiler warning and `task lint:types` runs
 - **THEN** the command exits with a non-zero status
 
+#### Scenario: Design script type error fails typecheck
+- **WHEN** a file under `scripts/design` contains a type error and `task lint:types` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Missing component import fails typecheck
+- **WHEN** a `.ts` file in the web application imports a `.svelte` file that does not exist and `task lint:types` runs
+- **THEN** the command exits with a non-zero status and names the import
+
+#### Scenario: Type error in a package test fails typecheck
+- **WHEN** a file under `packages/<name>/tests/`, or under `packages/adapter-bun/test/`, contains a type error and `task lint:types` runs
+- **THEN** the command exits with a non-zero status and names the file
+
 ### Requirement: Package tests with bun test
-Packages SHALL be tested with `bun test`, and the repository SHALL contain at least one package with at least one passing test.
+Packages SHALL be tested with `bun test`, and the repository SHALL contain at least one package with at least one passing test. The test code of a package (tests, fakes, contract suites, fixtures and test helpers) SHALL live in `packages/<name>/tests/`, mirroring the layout of `src/`; everything in `packages/<name>/src/` is production code. The only other test folder is `packages/adapter-bun/test/`, because that package is a fork of an outside project. A package that offers fakes or contract suites to other packages SHALL export them as `@livespec/<name>/fakes` and `@livespec/<name>/testing`, which resolve to files under `tests/`.
 
 #### Scenario: Sample package test runs
 - **WHEN** `task test:unit` runs on a clean clone
@@ -85,19 +101,65 @@ Packages SHALL be tested with `bun test`, and the repository SHALL contain at le
 - **WHEN** a package test fails and `task test:unit` runs
 - **THEN** the command exits with a non-zero status
 
+#### Scenario: Package test entries resolve
+- **WHEN** a test imports the `/fakes` or `/testing` entry of a package that declares it
+- **THEN** the import resolves to a file under `packages/<name>/tests/`
+
 ### Requirement: Lint and format
-The repository SHALL lint JavaScript and TypeScript files with oxlint and check formatting with oxfmt, excluding `docs/`, `openspec/` and `LICENSE.md` from the format check, and a lint error or an unformatted file MUST fail the respective command. `.svelte` files are covered by the typecheck only, not by lint or format.
+The repository SHALL lint JavaScript and TypeScript files with `bun lint` and check formatting with `bun fmt`, excluding `docs/`, `openspec/` and `LICENSE.md` from the format check, and a lint error or an unformatted file MUST fail the respective command. The script blocks of `.svelte` files are linted; `.svelte` files are not format-checked. Every rule in the lint configuration MUST run: a configured rule that the linter does not support fails the repository tests. The lint result MUST NOT depend on whether a typecheck or a build ran before. The repository MUST NOT depend on `oxlint`, `oxlint-tsgolint` or `oxfmt`.
+
+The relaxed lint rules for test code SHALL be selected by folder, never by a file name or folder name that can occur under `src/`: every file under `packages/*/src` and `apps/*/src` gets the production rules. The repository's own lint plugin SHALL refuse test code there with the rule `livespec/no-test-code-in-src`: a JavaScript or TypeScript file whose name or folder marks it as test code (`*.test.*`, `*.spec.*`, `*.fake.*`, `fake.*`, `testing.*`, `testkit.*`, `test-support.*`, `*-test-kit.*`, or a folder named `test`, `tests`, `testing`, `fakes` or `test-support`), and any import or re-export of `bun:test`. The message MUST name the folder the code belongs in.
 
 #### Scenario: Lint error fails lint
-- **WHEN** a TypeScript file contains an oxlint error and `task lint:ts` runs
+- **WHEN** a TypeScript file contains a lint error and `task lint:ts` runs
 - **THEN** the command exits with a non-zero status
 
 #### Scenario: Unformatted file fails format check
-- **WHEN** a TypeScript or JSON file outside `docs/` and `openspec/` is not formatted per oxfmt and `task lint:format` runs
+- **WHEN** a TypeScript or JSON file outside `docs/` and `openspec/` is not formatted per `bun fmt` and `task lint:format` runs
 - **THEN** the command exits with a non-zero status and lists the file
 
 #### Scenario: Docs and license are not format-checked
-- **WHEN** a Markdown file under `docs/` or `openspec/`, or `LICENSE.md`, is not formatted per oxfmt and `task lint:format` runs
+- **WHEN** a Markdown file under `docs/` or `openspec/`, or `LICENSE.md`, is not formatted per `bun fmt` and `task lint:format` runs
+- **THEN** the command does not report that file
+
+#### Scenario: Lint error in a component script fails lint
+- **WHEN** the `<script lang="ts">` block of a `.svelte` file contains a lint error and `task lint:ts` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Unformatted component is not reported
+- **WHEN** a `.svelte` file is not formatted per `bun fmt` and `task lint:format` runs
+- **THEN** the command does not report that file
+
+#### Scenario: No oxc packages
+- **WHEN** `task test:unit` reads every `package.json`
+- **THEN** a repository test fails if any declares `oxlint`, `oxlint-tsgolint` or `oxfmt`
+
+#### Scenario: Every configured rule runs
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test asks the linter which configured rules do not run and fails if there is any
+
+#### Scenario: Lint result does not depend on an earlier typecheck
+- **WHEN** `task lint:ts` runs right after `bun install` on a clean clone, and again after `task lint:types` has checked every project
+- **THEN** both runs report no finding
+
+#### Scenario: A file name does not relax the rules
+- **WHEN** `packages/<name>/src/harness.ts` uses a non-null assertion and `task lint:ts` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Test file in a production folder is refused
+- **WHEN** a file `packages/<name>/src/x.test.ts`, `packages/<name>/src/testing/x.ts` or `apps/web/src/lib/fakes/x.ts` exists and `task lint:ts` runs
+- **THEN** the command exits with a non-zero status, names the file and says which folder it belongs in
+
+#### Scenario: Test runner import in a production folder is refused
+- **WHEN** a file under `packages/*/src` or `apps/*/src` with an ordinary name imports, dynamically imports or re-exports from `bun:test` and `task lint:ts` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Commit with a test in a production folder is stopped
+- **WHEN** the hooks are installed, a contributor stages `packages/<name>/src/x.test.ts` and runs `git commit`
+- **THEN** the `pre-commit` hook fails and no commit is created
+
+#### Scenario: Test code stays free in its own folder
+- **WHEN** a file under `packages/<name>/tests/` or `packages/adapter-bun/test/` uses a non-null assertion and imports `bun:test`, and `task lint:ts` runs
 - **THEN** the command does not report that file
 
 ### Requirement: Single quality command
@@ -120,7 +182,7 @@ The root `Taskfile.yml` SHALL provide `task check`, which runs, in this order, `
 - **THEN** it has no `scripts` field
 
 ### Requirement: Contributor conventions
-The repository root SHALL contain an `AGENTS.md` that states the install, setup and quality commands (`task setup` after clone, `task check`, and the `task` names of each step), the workspace layout, how to add a package, and the conventions (Bun only, English for code, docs and commits, the coding-standards skills, TDD, and the flaky test rule), and a `.gitignore` that excludes dependencies, build output, generated SvelteKit files and local environment files except an example file. The flaky test rule SHALL say that a flaky test issue names its class (time, readiness or shared resource) and that its fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one.
+The repository root SHALL contain an `AGENTS.md` that states the install, setup and quality commands (`task setup` after clone, `task check`, and the `task` names of each step), the workspace layout, how to add a package, and the conventions (Bun only, English for code, docs and commits, the coding-standards skills, TDD, where package tests live and that `src/` holds no test code, and the flaky test rule), and a `.gitignore` that excludes dependencies, build output, generated SvelteKit files and local environment files except an example file. The flaky test rule SHALL say that a flaky test issue names its class (time, readiness or shared resource) and that its fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one.
 
 #### Scenario: Generated and local files stay untracked
 - **WHEN** a contributor runs `bun install && task check`, creates a `.env` file, and then runs `git status`
@@ -141,6 +203,10 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 #### Scenario: Flaky test rule
 - **WHEN** `AGENTS.md` is read
 - **THEN** `AGENTS.md` names the three flaky classes and `tests/repo/test-determinism.test.ts`
+
+#### Scenario: Test location rule
+- **WHEN** `AGENTS.md` is read
+- **THEN** it says package tests live in `packages/<name>/tests/`, that `src/` is production only, and names the lint rule `livespec/no-test-code-in-src`
 
 ### Requirement: Project license
 The repository root SHALL contain `LICENSE.md` with a required notice naming the copyright holder followed by the unmodified text of the PolyForm Strict License 1.0.0, which permits only noncommercial use and grants no right to distribute the software or to make changes or new works based on it. Every `package.json` in the repository MUST declare `"license": "SEE LICENSE IN LICENSE.md"`, and `README.md` MUST name the license and link to `LICENSE.md`.

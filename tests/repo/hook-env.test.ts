@@ -79,7 +79,7 @@ test("test tasks leave the hook's repository alone", () => {
   const before = snapshot(canary);
 
   const proc = Bun.spawnSync(
-    ["task", "test:unit", "--", "packages/repo-git/test/git-cli.test.ts"],
+    ["task", "test:unit", "--", "packages/repo-git/tests/git-cli.test.ts"],
     {
       cwd: ROOT,
       env: {

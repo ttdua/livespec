@@ -1,0 +1,192 @@
+import { describe, expect, test } from "bun:test";
+import type { RepoRef } from "../../../src/kernel/records.ts";
+import { describeForgeContract } from "../../testing/forge.ts";
+import { ManualClock } from "../clock/fake.ts";
+import { InMemoryForge } from "./fake.ts";
+import { mergeItemHits, withMarker } from "../../../src/ports/forge/port.ts";
+
+const MARKER = "<!-- livespec -->";
+const REPO: RepoRef = { host: "forge.test", owner: "acme", name: "app" };
+
+function newForge(): InMemoryForge {
+  const forge = new InMemoryForge({
+    marker: MARKER,
+    clock: new ManualClock(new Date("2026-01-01T00:00:00Z")),
+  });
+  forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
+  forge.setBranchHead(REPO, "livespec/x", "sha-1");
+  forge.setBranchHead(REPO, "main", "sha-0");
+  return forge;
+}
+
+describe("InMemoryForge permissions", () => {
+  test("Fake reports a read-only repository", async () => {
+    const forge = newForge();
+    const other: RepoRef = { host: "forge.test", owner: "acme", name: "ro" };
+    forge.addRepository({
+      repo: other,
+      defaultBranch: "main",
+      private: false,
+      permissions: { push: false, issues: false },
+    });
+    const res = await forge.listRepositories();
+    if (!res.ok) throw new Error("list failed");
+    const find = (n: string) => res.value.find((r) => r.repo.name === n)?.permissions;
+    expect(find("ro")).toEqual({ push: false, issues: false });
+    expect(find("app")).toEqual({ push: true, issues: true });
+  });
+});
+
+describeForgeContract("InMemoryForge", () => ({
+  forge: newForge(),
+  repo: REPO,
+  marker: MARKER,
+  headBranch: "livespec/x",
+  baseBranch: "main",
+  settleMs: 0,
+}));
+
+const PR = { title: "T", body: "B", head: "livespec/x", base: "main" };
+
+async function scenario(forge: InMemoryForge) {
+  const issue = await forge.createIssue(REPO, { title: "I", body: "B" });
+  const comment = await forge.comment(REPO, issue.ok ? issue.value.number : 0, "C");
+  const pr = await forge.createPullRequest(REPO, PR);
+  const number = pr.ok ? pr.value.number : 0;
+  const merged = await forge.squashMerge(REPO, number, {
+    expectedHeadSha: "sha-1",
+    title: "T",
+    message: "M",
+  });
+  const after = await forge.getPullRequest(REPO, number);
+  return { issue, comment, pr, merged, after };
+}
+
+describe("InMemoryForge", () => {
+  test("withMarker puts the marker, a blank line and the body", () => {
+    expect(withMarker("M", "B")).toBe("M\n\nB");
+  });
+
+  test("same calls give same results", async () => {
+    expect(await scenario(newForge())).toEqual(await scenario(newForge()));
+  });
+
+  test("setChecks with one failing check gives state failure listing it", async () => {
+    const forge = newForge();
+    const pr = await forge.createPullRequest(REPO, PR);
+    const number = pr.ok ? pr.value.number : 0;
+    const check = { name: "ci", state: "failure" as const };
+    forge.setChecks(REPO, number, [check]);
+    const checks = await forge.getChecks(REPO, number);
+    expect(checks.ok && checks.value).toEqual({ state: "failure", checks: [check] });
+  });
+
+  test("failNext fails one call with the given code", async () => {
+    const forge = newForge();
+    forge.failNext("createIssue", "rate-limited");
+    const first = await forge.createIssue(REPO, { title: "T", body: "B" });
+    expect(!first.ok && first.error.code).toBe("rate-limited");
+    const second = await forge.createIssue(REPO, { title: "T", body: "B" });
+    expect(second.ok).toBe(true);
+  });
+
+  test("returned values are copies", async () => {
+    const forge = newForge();
+    const created = await forge.createIssue(REPO, { title: "T", body: "B", labels: ["a"] });
+    if (!created.ok) throw new Error("create failed");
+    Reflect.apply(Array.prototype.push, created.value.labels, ["tampered"]);
+    const read = await forge.getIssue(REPO, created.value.number);
+    expect(read.ok && read.value.labels).toEqual(["a"]);
+  });
+
+  test("operations on a repository that was not added are not found", async () => {
+    const forge = newForge();
+    const other = { host: "forge.test", owner: "acme", name: "other" };
+    const result = await forge.getIssue(other, 1);
+    expect(!result.ok && result.error.code).toBe("not-found");
+  });
+
+  test("seedItem places a merged pull request that search finds", async () => {
+    const forge = newForge();
+    forge.seedItem(REPO, {
+      number: 30,
+      kind: "pull-request",
+      title: "seeded merged",
+      state: "merged",
+    });
+    const hits = await forge.searchItems(REPO, "seeded merged");
+    expect(hits.ok && hits.value).toEqual([
+      {
+        number: 30,
+        kind: "pull-request",
+        title: "seeded merged",
+        state: "merged",
+        url: "https://forge.test/acme/app/pull/30",
+      },
+    ]);
+  });
+
+  test("items search keeps a pull request when issues fill the cap", async () => {
+    const forge = newForge();
+    for (let n = 1; n <= 50; n++) {
+      forge.seedItem(REPO, { number: n, kind: "issue", title: "flood", state: "open" });
+    }
+    forge.seedItem(REPO, { number: 100, kind: "pull-request", title: "flood pr", state: "open" });
+    const hits = await forge.searchItems(REPO, "flood");
+    expect(hits.ok && hits.value.length).toBe(50);
+    expect(hits.ok && hits.value.some((h) => h.kind === "pull-request")).toBe(true);
+  });
+
+  test("seedItem raises the number counter past the seeded number", async () => {
+    const forge = newForge();
+    forge.seedItem(REPO, { number: 30, kind: "issue", title: "seeded", state: "open" });
+    const next = await forge.createIssue(REPO, { title: "T", body: "B" });
+    expect(next.ok && next.value.number).toBe(31);
+  });
+
+  test("seedItem refuses a used number and a merged issue", () => {
+    const forge = newForge();
+    forge.seedItem(REPO, { number: 5, kind: "issue", title: "a", state: "open" });
+    expect(() =>
+      forge.seedItem(REPO, { number: 5, kind: "issue", title: "b", state: "open" }),
+    ).toThrow();
+    expect(() =>
+      forge.seedItem(REPO, { number: 6, kind: "issue", title: "c", state: "merged" }),
+    ).toThrow();
+  });
+
+  test("issues and pull requests share one number space", async () => {
+    const forge = newForge();
+    const issue = await forge.createIssue(REPO, { title: "T", body: "B" });
+    const pr = await forge.createPullRequest(REPO, PR);
+    expect(issue.ok && pr.ok && issue.value.number !== pr.value.number).toBe(true);
+  });
+});
+
+describe("mergeItemHits", () => {
+  const hit = (number: number, kind: "issue" | "pull-request") => ({
+    number,
+    kind,
+    title: "t",
+    state: "open" as const,
+    url: "u",
+  });
+
+  test("keeps the first kind when a number appears in both lists", () => {
+    const merged = mergeItemHits(
+      [hit(7, "issue")],
+      [hit(7, "pull-request"), hit(8, "pull-request")],
+    );
+    expect(merged.map((h) => [h.number, h.kind])).toEqual([
+      [7, "issue"],
+      [8, "pull-request"],
+    ]);
+  });
+
+  test("interleaves so a full list of one kind keeps the other", () => {
+    const issues = Array.from({ length: 60 }, (_, i) => hit(i + 1, "issue"));
+    const merged = mergeItemHits(issues, [hit(500, "pull-request")]);
+    expect(merged.length).toBe(50);
+    expect(merged.some((h) => h.kind === "pull-request")).toBe(true);
+  });
+});

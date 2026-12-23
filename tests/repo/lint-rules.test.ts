@@ -1,8 +1,9 @@
 import { afterAll, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { ROOT } from "./helpers";
+import { join, matchesGlob } from "node:path";
+import * as v from "valibot";
+import { ROOT, readJson } from "./helpers";
 
 const DIR = "tests/repo/fixtures/lint";
 const FIXTURE = `${DIR}/floating-async-expect.ts`;
@@ -154,6 +155,116 @@ test("the doctor check notices an unknown rule", async () => {
   expect(out).toContain("is not supported: no-such-rule");
 });
 
+/**
+ * Writes `files` and `config` to a temporary folder, lints it there and returns the
+ * sorted finding lines (`[Error/…]`). Paths in the output are relative to that folder.
+ */
+async function lintTree(
+  config: Record<string, unknown>,
+  files: Record<string, string>,
+): Promise<string[]> {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "lint-tree-")));
+  dirs.push(dir);
+  await Bun.write(join(dir, ".oxlintrc.json"), JSON.stringify(config));
+  await Bun.write(join(dir, "lint/exceptions.json"), "[]");
+  for (const [path, content] of Object.entries(files)) {
+    await Bun.write(join(dir, path), content);
+  }
+  const proc = Bun.spawn(
+    ["bun", "lint", "--no-script", "-f", "unix", "-c", ".oxlintrc.json", "."],
+    {
+      cwd: dir,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  );
+  const out = await new Response(proc.stdout).text();
+  await proc.exited;
+  return out
+    .split("\n")
+    .filter((line) => line.includes("[Error/"))
+    .toSorted();
+}
+
+const NO_TEST_CODE_CONFIG = {
+  jsPlugins: [join(ROOT, "scripts/lint/livespec-plugin.ts")],
+  rules: { "livespec/no-test-code-in-src": "error" },
+};
+
+const EXPORT_ONE = "export const a = 1;\n";
+const BUN_TEST_IMPORT = 'import { test } from "bun:test";\ntest("a", () => {});\n';
+
+test("test code in a production folder is refused with the folder it belongs in", async () => {
+  const names = [
+    "packages/a/src/x.test.ts",
+    "packages/a/src/x.spec.ts",
+    "packages/a/src/x.fake.ts",
+    "packages/a/src/fake.ts",
+    "packages/a/src/testing.ts",
+    "packages/a/src/testkit.ts",
+    "packages/a/src/test-support.ts",
+    "packages/a/src/x-test-kit.ts",
+    "packages/a/src/fake.tsx",
+    "packages/a/src/x.test.svelte.ts",
+    "packages/a/src/x.test.d.ts",
+    "packages/a/src/fake.svelte.ts",
+    "packages/a/src/testing.mjs",
+    "packages/a/src/testing/x.ts",
+    "packages/a/src/fakes/x.ts",
+    "packages/a/src/test/x.ts",
+    "packages/a/src/tests/x.ts",
+    "packages/a/src/test-support/x.ts",
+  ];
+  const files: Record<string, string> = {
+    "apps/web/src/lib/fakes/x.ts": EXPORT_ONE,
+    "packages/adapter-bun/src/x.test.ts": EXPORT_ONE,
+  };
+  for (const name of names) files[name] = EXPORT_ONE;
+
+  const lines = await lintTree(NO_TEST_CODE_CONFIG, files);
+
+  expect(lines).toHaveLength(names.length + 2);
+  for (const name of names) {
+    expect(lines.join("\n")).toContain(
+      `${name}:1:1: Test code in a production folder; move it to packages/a/tests/. [Error/livespec(no-test-code-in-src)]`,
+    );
+  }
+  expect(lines.join("\n")).toContain(
+    "apps/web/src/lib/fakes/x.ts:1:1: Test code in a production folder; move it to tests/web/. [Error/livespec(no-test-code-in-src)]",
+  );
+  expect(lines.join("\n")).toContain(
+    "packages/adapter-bun/src/x.test.ts:1:1: Test code in a production folder; move it to packages/adapter-bun/test/. [Error/livespec(no-test-code-in-src)]",
+  );
+});
+
+test("a bun:test import in a production folder is refused", async () => {
+  const lines = await lintTree(NO_TEST_CODE_CONFIG, {
+    "packages/a/src/i.ts": BUN_TEST_IMPORT,
+    "packages/a/src/d.ts": 'export const m = import("bun:test");\n',
+    "packages/a/src/r.ts": 'export { test } from "bun:test";\n',
+    "packages/a/src/s.ts": 'export * from "bun:test";\n',
+    "apps/web/src/Q.svelte": '<script lang="ts">\n  import { test } from "bun:test";\n</script>\n',
+  });
+
+  expect(lines).toHaveLength(5);
+  expect(lines.filter((line) => line.includes("bun:test in production code"))).toHaveLength(5);
+});
+
+test("ordinary names and test folders are not reported", async () => {
+  const lines = await lintTree(NO_TEST_CODE_CONFIG, {
+    "packages/a/src/harness.ts": EXPORT_ONE,
+    "packages/a/src/latest.ts": EXPORT_ONE,
+    "packages/a/src/latest.svelte.ts": EXPORT_ONE,
+    "packages/a/src/contest.ts": EXPORT_ONE,
+    "packages/a/src/noop.ts": EXPORT_ONE,
+    "packages/a/src/testimony/x.ts": EXPORT_ONE,
+    "packages/a/tests/x.test.ts": BUN_TEST_IMPORT,
+    "packages/adapter-bun/test/x.test.ts": BUN_TEST_IMPORT,
+  });
+
+  expect(lines).toEqual([]);
+});
+
 test("a lint error in a component script is reported", async () => {
   const component = await tempFile("Broken.svelte", '<script lang="ts">\n  debugger;\n</script>\n');
   const proc = Bun.spawn(
@@ -165,4 +276,67 @@ test("a lint error in a component script is reported", async () => {
   expect(out).toContain("Broken.svelte");
   expect(out).toContain("no-debugger");
   expect(code).not.toBe(0);
+});
+
+const TEST_FILE_PATTERNS = [
+  "packages/*/tests/**",
+  "packages/*/scripts/**",
+  "tests/**",
+  "e2e/**",
+  "e2e.config.ts",
+  "playwright.config.ts",
+  "scripts/**",
+  "crates/*/tests/**",
+];
+
+const lintConfig = v.looseObject({
+  jsPlugins: v.optional(v.array(v.string())),
+  settings: v.object({ livespec: v.object({ testFiles: v.array(v.string()) }) }),
+  overrides: v.array(
+    v.object({ files: v.array(v.string()), rules: v.record(v.string(), v.unknown()) }),
+  ),
+});
+
+test("no lint pattern can turn a file in src into test code", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const testFiles = config.settings.livespec.testFiles;
+  // A second override could relax the rules in src/ without showing up below.
+  expect(config.overrides).toHaveLength(1);
+  const overrideFiles = config.overrides[0]?.files ?? [];
+  expect(testFiles).toEqual(TEST_FILE_PATTERNS);
+  expect(overrideFiles).toEqual(TEST_FILE_PATTERNS);
+
+  const production = [
+    "packages/a/src/x.test.ts",
+    "packages/a/src/harness.ts",
+    "packages/a/src/scripts/x.ts",
+    "packages/a/src/testing/x.ts",
+    "apps/web/src/lib/fakes/x.ts",
+  ];
+  const matched = production.filter((file) =>
+    [...testFiles, ...overrideFiles].some((pattern) => matchesGlob(file, pattern)),
+  );
+  expect(matched).toEqual([]);
+});
+
+test("a file name does not relax the rules", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const source = 'const m = new Map<string, string>();\nexport const x = m.get("a")!;\n';
+
+  const lines = await lintTree(
+    { ...config, jsPlugins: (config.jsPlugins ?? []).map((plugin) => join(ROOT, plugin)) },
+    { "packages/a/src/harness.ts": source, "packages/a/tests/x.ts": source },
+  );
+
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("packages/a/src/harness.ts:");
+  expect(lines[0]).toContain("no-non-null-assertion");
+});
+
+test("the fork's tests get the same relaxed rules", async () => {
+  const root = await readJson(".oxlintrc.json", lintConfig);
+  const fork = await readJson("packages/adapter-bun/.oxlintrc.json", lintConfig);
+
+  expect(fork.settings.livespec.testFiles).toEqual(["packages/adapter-bun/test/**"]);
+  expect(fork.overrides).toEqual([{ files: ["test/**"], rules: root.overrides[0]?.rules ?? {} }]);
 });

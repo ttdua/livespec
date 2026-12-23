@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { ROOT, readJson, packageJson } from "./helpers";
+import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 
 test("web app is configured in vite.config.ts only", () => {
   expect(existsSync(`${ROOT}/apps/web/vite.config.ts`)).toBe(true);
@@ -34,9 +34,8 @@ test("#lib resolves through package imports", async () => {
 });
 
 test("apps/web/src never imports $lib", async () => {
-  const glob = new Bun.Glob("apps/web/src/**/*.{ts,svelte}");
   const offenders: string[] = [];
-  for await (const file of glob.scan({ cwd: ROOT })) {
+  for (const file of await repoFiles(["apps/web/src/**/*.{ts,svelte}"])) {
     const text = await Bun.file(`${ROOT}/${file}`).text();
     if (/from ["']\$lib/.test(text)) offenders.push(file);
   }

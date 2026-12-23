@@ -1,7 +1,6 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, packageJson, readJson } from "./helpers.ts";
+import { ROOT, packageJson, readJson, repoFiles } from "./helpers.ts";
 
 const SRC = "packages/shapings/src/";
 const FORBIDDEN = ["packs", "changes", "projects", "mcp", "di"];
@@ -29,7 +28,7 @@ describe("@livespec/shapings entries", () => {
   test("no non-test source imports a forbidden package", async () => {
     const offenders: string[] = [];
     const re = new RegExp(`["']@livespec/(${FORBIDDEN.join("|")})(["'/])`);
-    for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+    for (const path of await repoFiles([`${SRC}**/*.ts`])) {
       if (path.endsWith(".test.ts")) continue;
       const text = await Bun.file(resolve(ROOT, path)).text();
       if (re.test(text)) offenders.push(path);

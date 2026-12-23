@@ -6,11 +6,11 @@ import { P1, setupOrchestrator, type OrchestratorTestbed } from "@livespec/orche
 import {
   setupChanges,
   type Harness as ChangesHarness,
-} from "../../../packages/changes/src/server/test-support.ts";
+} from "../../../packages/changes/tests/server/test-support.ts";
 import {
   setupShapings,
   type Harness as ShapingsHarness,
-} from "../../../packages/shapings/src/server/test-support.ts";
+} from "../../../packages/shapings/tests/server/test-support.ts";
 import { InMemoryForge, ManualClock } from "@livespec/contracts/fakes";
 import {
   seedChatOn,

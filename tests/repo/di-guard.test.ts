@@ -1,9 +1,8 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
 import * as v from "valibot";
-import { ROOT, readJson, stripComments, packageJson } from "./helpers.ts";
+import { ROOT, readJson, repoFiles, stripComments, packageJson } from "./helpers.ts";
 
 const DI = "@livespec/di";
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
@@ -42,23 +41,22 @@ export function findDiViolations(files: SourceFile[], manifests: Manifest[]): st
   return violations;
 }
 
-async function scan<T>(pattern: string, load: (path: string) => Promise<T>): Promise<T[]> {
-  const out: T[] = [];
-  for await (const path of new Glob(pattern).scan({ cwd: ROOT })) out.push(await load(path));
-  return out;
-}
-
 describe("di guard", () => {
   test("invariant holds on the repository", async () => {
-    const files = await scan("packages/*/src/**/*.ts", async (path) => ({
-      path,
-      text: await Bun.file(resolve(ROOT, path)).text(),
-    }));
-    const manifests = await scan("packages/*/package.json", async (path) => ({
-      path,
-      json: await readJson(path, v.record(v.string(), v.unknown())),
-    }));
-    expect(files.length).toBeGreaterThan(0);
+    const files = await Promise.all(
+      (await repoFiles(["packages/*/src/**/*.ts", "packages/*/tests/**/*.ts"])).map(
+        async (path) => ({
+          path,
+          text: await Bun.file(resolve(ROOT, path)).text(),
+        }),
+      ),
+    );
+    const manifests = await Promise.all(
+      (await repoFiles(["packages/*/package.json"])).map(async (path) => ({
+        path,
+        json: await readJson(path, v.record(v.string(), v.unknown())),
+      })),
+    );
     expect(findDiViolations(files, manifests)).toEqual([]);
   });
 

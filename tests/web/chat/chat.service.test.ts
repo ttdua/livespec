@@ -9,12 +9,12 @@ import {
   setupChanges,
   started,
   type Harness as ChangesHarness,
-} from "../../../packages/changes/src/server/test-support.ts";
+} from "../../../packages/changes/tests/server/test-support.ts";
 import {
   open as openShaping,
   setupShapings,
   type Harness as ShapingsHarness,
-} from "../../../packages/shapings/src/server/test-support.ts";
+} from "../../../packages/shapings/tests/server/test-support.ts";
 import {
   createChatService,
   PAGE_SIZE,

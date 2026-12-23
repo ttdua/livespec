@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
-import { ROOT, readJson, packageJson } from "./helpers";
+import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 import { journeyApp } from "../../e2e/app.ts";
 import { checkJourneys, collectScenarios, loadScenarios, parseScenarios } from "./journeys-check";
 
@@ -83,6 +83,8 @@ test("living spec yields requirement / scenario pairs", () => {
 });
 
 test("journeys name living scenarios once, use no agent.assert, and seed only via fixtures", async () => {
+  // Fails when the scanned folders move, so the check cannot pass on no journeys.
+  await repoFiles(["tests/journeys/**/*.ts", "openspec/specs/*/spec.md"]);
   expect(await checkJourneys(JOURNEYS, scenarios)).toEqual([]);
 });
 

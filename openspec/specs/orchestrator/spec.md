@@ -26,11 +26,11 @@ The workspace SHALL contain `@livespec/orchestrator` at `packages/orchestrator` 
 - **THEN** the chat message, chat reference, conversation and own-request tables exist and the migration is recorded under the `orchestrator` module
 
 ### Requirement: Package import boundaries
-Files under `packages/orchestrator/src/domain/` MUST import nothing but `@livespec/contracts`, the root entry of `@livespec/references` and relative paths and MUST NOT read a clock, randomness or the environment. Only files under `src/runtime/` and `src/testing/` MAY import a `@earendil-works/*` package.
+Files under `packages/orchestrator/src/domain/` MUST import nothing but `@livespec/contracts`, the root entry of `@livespec/references` and relative paths and MUST NOT read a clock, randomness or the environment. Only files under `packages/orchestrator/src/runtime/` and `packages/orchestrator/tests/` MAY import a `@earendil-works/*` package.
 
 #### Scenario: Guard holds
 - **WHEN** the repository guard scans `packages/orchestrator/src/`
-- **THEN** no file outside `src/runtime/` and `src/testing/` imports a `@earendil-works/*` package, and no file under `src/domain/` imports anything but `@livespec/contracts`, `@livespec/references` and relative paths or uses `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`
+- **THEN** no file under `packages/orchestrator/src/` outside `src/runtime/` imports a `@earendil-works/*` package, and no file under `src/domain/` imports anything but `@livespec/contracts`, `@livespec/references` and relative paths or uses `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`
 
 ### Requirement: Chat messages
 A chat message SHALL belong to one project and hold its id `msg-<sequence>` (sequence per project), its author (`user` or `orchestrator`), its text, the time from the `Clock`, its references (every chip in its text, in order), its widgets (orchestrator messages only), and optionally its thread (a change or a Shaping of the project) and the message it replies to. Text MUST be 1 to 20000 characters and not only whitespace, else `invalid-message`. Messages MUST NOT be changed or deleted once stored.

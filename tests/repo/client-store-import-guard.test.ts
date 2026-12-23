@@ -1,6 +1,5 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
-import { ROOT, stripComments } from "./helpers.ts";
+import { ROOT, repoFiles, stripComments } from "./helpers.ts";
 
 const IMPORT = /\bimport\s+(type\s+)?([^;]*?)\s*from\s*["']@livespec\/projects["']/g;
 
@@ -14,17 +13,19 @@ function importsProjectsRootValue(source: string): boolean {
   return false;
 }
 
+const CLIENT_FEATURE_FOLDER =
+  /^apps\/web\/src\/lib\/features\/[^/]+\/(domain|schemas|components|hooks)\//;
+
 async function clientFiles(): Promise<string[]> {
-  const patterns = [
+  const files = await repoFiles([
     "apps/web/src/**/*.svelte",
     "apps/web/src/**/*.svelte.ts",
-    "apps/web/src/lib/features/*/{domain,schemas,components,hooks}/**/*.ts",
-  ];
-  const files = new Set<string>();
-  for (const pattern of patterns) {
-    for await (const path of new Glob(pattern).scan({ cwd: ROOT })) files.add(path);
-  }
-  return [...files].toSorted();
+    "apps/web/src/lib/features/*/**/*.ts",
+  ]);
+  return files.filter(
+    (path) =>
+      path.endsWith(".svelte") || path.endsWith(".svelte.ts") || CLIENT_FEATURE_FOLDER.test(path),
+  );
 }
 
 describe("client graph never reaches the store", () => {

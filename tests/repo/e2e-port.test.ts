@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { ROOT } from "./helpers";
+import { ROOT, repoFiles } from "./helpers";
 import { e2ePort } from "../e2e/support/port.ts";
 
 test("the default port is 4399 when LIVESPEC_E2E_PORT is unset or blank", () => {
@@ -22,7 +22,7 @@ test("LIVESPEC_E2E_PORT rejects anything that is not an integer from 1 to 65535"
 
 test("Playwright tests do not hardcode the app origin", async () => {
   const hits: string[] = [];
-  for await (const file of new Bun.Glob("tests/e2e/**/*.ts").scan({ cwd: ROOT })) {
+  for (const file of await repoFiles(["tests/e2e/**/*.ts"])) {
     if ((await Bun.file(`${ROOT}/${file}`).text()).includes("127.0.0.1:4399")) hits.push(file);
   }
   expect(hits).toEqual([]);

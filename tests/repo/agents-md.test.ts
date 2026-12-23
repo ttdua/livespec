@@ -59,6 +59,17 @@ test("Flaky test rule", () => {
   }
 });
 
+test("Test location rule", () => {
+  for (const text of [
+    "packages/<name>/tests/",
+    "production only",
+    "packages/adapter-bun/test/",
+    "livespec/no-test-code-in-src",
+  ]) {
+    expect(agents).toContain(text);
+  }
+});
+
 test("documents the test server ports", () => {
   expect(agents).toContain("LIVESPEC_E2E_PORT");
   expect(agents).toContain("free port");

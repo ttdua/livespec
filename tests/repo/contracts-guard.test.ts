@@ -1,7 +1,6 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, readJson, stripComments, packageJson } from "./helpers.ts";
+import { ROOT, readJson, repoFiles, stripComments, packageJson } from "./helpers.ts";
 
 const SRC = "packages/contracts/src/";
 
@@ -55,7 +54,10 @@ export function findViolations(files: SourceFile[]): string[] {
 
 async function loadSources(): Promise<SourceFile[]> {
   const files: SourceFile[] = [];
-  for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+  for (const path of await repoFiles([
+    "packages/contracts/src/**/*.ts",
+    "packages/contracts/tests/**/*.ts",
+  ])) {
     files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
   }
   return files;
@@ -69,7 +71,6 @@ describe("contracts guard", () => {
 
   test("sources are infrastructure-free", async () => {
     const files = await loadSources();
-    expect(files.length).toBeGreaterThan(0);
     expect(findViolations(files)).toEqual([]);
   });
 });
@@ -119,12 +120,12 @@ describe("findViolations", () => {
   });
 });
 
-const ENTRIES = ["index.ts", "fakes/index.ts", "system/index.ts", "app/index.ts"];
+const ENTRIES = ["src/index.ts", "tests/fakes/index.ts", "src/system/index.ts", "src/app/index.ts"];
 
 function reachable(files: SourceFile[], entry: string): SourceFile[] {
   const byPath = new Map(files.map((file) => [file.path, file]));
   const seen = new Set<string>();
-  const queue = [`${SRC}${entry}`];
+  const queue = [`packages/contracts/${entry}`];
   while (queue.length > 0) {
     const path = queue.pop();
     if (path === undefined) break;

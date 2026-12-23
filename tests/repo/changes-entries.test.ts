@@ -1,7 +1,6 @@
-import { Glob } from "bun";
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT, packageJson, readJson } from "./helpers.ts";
+import { ROOT, packageJson, readJson, repoFiles } from "./helpers.ts";
 
 const SRC = "packages/changes/src/";
 
@@ -29,7 +28,7 @@ describe("@livespec/changes entries", () => {
   });
   test("no source outside tests imports @livespec/packs", async () => {
     const offenders: string[] = [];
-    for await (const path of new Glob(`${SRC}**/*.ts`).scan({ cwd: ROOT })) {
+    for (const path of await repoFiles([`${SRC}**/*.ts`])) {
       if (path.endsWith(".test.ts")) continue;
       const text = await Bun.file(resolve(ROOT, path)).text();
       if (/["']@livespec\/packs/.test(text)) offenders.push(path);
