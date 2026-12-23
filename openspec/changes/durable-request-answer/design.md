@@ -64,7 +64,9 @@ Subscribe `units`, run `resumeAnswers`, then start the effects dispatcher, next 
 - [The asker can be replaced between the commit and the effect, or during its retries; the Input then waits on the closed session, without a warning] → The gap of #315, slightly wider than today; recorded there.
 - [Until #306, a start can apply an old `continue` to a unit that is stuck again under the same request] → Noted on #306, which must cover it.
 - [Applying a missed approval of an `add` amendment asks the build-mode decider, which delays the app start by up to its timeout] → Rare, and the advisor falls back to rules.
-- [An answer that can never be applied adds one failed effect per app start] → Visible in the failed effects list with its code; the log names the request.
+- [An answer that can never be applied adds one failed effect per app start, and every start retries the older ones, so the recovery pass repeats once per stored effect] → Visible in the failed effects list; the log names the request. Applying is idempotent, so the repeats cost time only.
+- [One request row that cannot be read fails the whole outcomes read, so no missed answer is applied until it is repaired] → Needs a corrupt row; answers given while the app runs are not affected. Proposed follow-up: `isolate-unreadable-request-answers`.
+- [Storing an Input's effort trigger can fail without a crash, and the Input can be delivered before the retry stores it; that effort decision is then skipped] → The answer still arrives. `ui-timelines` (#56) stores both in one transaction.
 - [An Input without a trigger is stored but does not wake an idle session] → Unchanged; `ui-timelines` (#56) adds that for every producer.
 
 ## Migration Plan
