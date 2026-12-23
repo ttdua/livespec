@@ -1,7 +1,7 @@
 import type { SessionId, SessionUpdate } from "@livespec/contracts";
 import { appendActivity } from "../domain/activity.ts";
 import { redactSecrets } from "../domain/redact.ts";
-import { toolDetail, toolSummary, type ToolContent } from "../domain/tool-detail.ts";
+import { pathIn, toolDetail, toolSummary, type ToolContent } from "../domain/tool-detail.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
@@ -10,13 +10,14 @@ type Target = Pick<SessionRecord, "id" | "projectId" | "cwd">;
 
 type Redact = (text: string) => string;
 
-function redactContent(c: ToolContent, redact: Redact): ToolContent {
+/** Paths become relative first: a secret holding the working directory would break that. */
+function redactContent(c: ToolContent, cwd: string, redact: Redact): ToolContent {
   return {
     ...(c.diffs === undefined
       ? {}
       : {
           diffs: c.diffs.map((d) => ({
-            path: redact(d.path),
+            path: redact(pathIn(cwd, d.path)),
             ...(d.oldText === undefined ? {} : { oldText: redact(d.oldText) }),
             newText: redact(d.newText),
           })),
@@ -35,31 +36,35 @@ async function store(
   row: ActivityRow,
   content: ToolContent = {},
 ): Promise<void> {
-  const secrets = [...(core.live.get(s.id)?.secrets ?? []), ...core.deps.knownSecrets()];
+  const live = core.live.get(s.id);
+  const secrets = [...(live?.secrets ?? []), ...core.deps.knownSecrets()];
   const redact: Redact = (text) => redactSecrets(text, secrets);
-  const clean = redactContent(content, redact);
+  const clean = redactContent(content, s.cwd, redact);
   const summary = toolSummary(clean, s.cwd);
   const version = await core.deps.repo.appendActivity(
     s.id,
     { ...row, text: redact(row.text), ...(summary === undefined ? {} : { summary }) },
     toolDetail(clean, s.cwd),
   );
+  if (live !== undefined) {
+    live.openMessage = row.kind === "message" ? { turn: live.turn, text: row.text } : undefined;
+  }
   core.activity.notify(s, version);
 }
 
 /** Appends the rows an update shows. Call only under the session's serial chain. */
 export async function appendUpdate(core: PoolCore, s: Target, u: SessionUpdate): Promise<void> {
   const live = core.live.get(s.id);
-  const turn = live?.turn ?? 0;
+  const open = live?.openMessage;
   const last = await core.deps.repo.lastActivity(s.id);
-  const lastTurn = live?.lastRowTurn;
-  const change = appendActivity(last, u, turn, {
+  // A chunk joins the raw text: a stored, redacted one would hide the start of a split secret.
+  const raw = last?.kind === "message" && open !== undefined ? { ...last, text: open.text } : last;
+  const change = appendActivity(raw, u, live?.turn ?? 0, {
     at: core.deps.clock.now(),
-    ...(lastTurn === undefined ? {} : { lastTurn }),
+    ...(open === undefined ? {} : { lastTurn: open.turn }),
   });
   const row = change.replace ?? change.add;
   if (row === undefined) return;
-  if (live !== undefined) live.lastRowTurn = turn;
   await store(core, s, row, u.kind === "tool-call" ? u : {});
 }
 

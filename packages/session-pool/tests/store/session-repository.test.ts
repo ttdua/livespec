@@ -110,3 +110,42 @@ test("A stored brief with a wrong field type fails parsing", async () => {
     await store.dispose();
   }
 });
+
+test("Pages and the last row never read the detail", async () => {
+  const store = await createTestStore<OutboxTables & SessionsTables>({
+    modules: [sessionsMigrations],
+  });
+  try {
+    const columns: string[][] = [];
+    const repo = sqliteSessionRepository(
+      store.db.withPlugin({
+        transformQuery: (a) => a.node,
+        transformResult: async (a) => {
+          columns.push(...a.result.rows.map((r) => Object.keys(r)));
+          return a.result;
+        },
+      }),
+    );
+    const id = idOf("session", "s1");
+    await store.db
+      .insertInto("session_activity")
+      .values({
+        session_id: id,
+        seq: 1,
+        kind: "tool-call",
+        text: "t",
+        at: "2026-12-01",
+        detail: "{}",
+      })
+      .execute();
+    await repo.activity(id, 0, 10);
+    await repo.latestActivity(id, { limit: 10 });
+    await repo.lastActivity(id);
+    expect(columns).toHaveLength(3);
+    for (const read of columns) {
+      expect(read).toEqual(["session_id", "seq", "kind", "text", "at", "summary"]);
+    }
+  } finally {
+    await store.dispose();
+  }
+});

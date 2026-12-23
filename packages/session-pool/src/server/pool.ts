@@ -95,11 +95,13 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       unsubscribe();
       core.activity.dispose();
       core.scheduler.clear();
-      await Promise.all([...core.opening].map((s) => closeOpening(core, s)));
-      await core.serial.idle();
-      await core.scheduler.idle();
-      // Only now: a row still being written needs its session's secrets.
-      for (const id of core.live.ids()) core.live.untrack(id);
+      try {
+        await core.serial.idle();
+        await core.scheduler.idle();
+      } finally {
+        // Only now: a row still being written needs its session's secrets.
+        for (const id of core.live.ids()) core.live.untrack(id);
+      }
     },
   };
 }

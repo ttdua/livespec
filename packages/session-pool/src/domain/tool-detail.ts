@@ -30,7 +30,8 @@ export type ToolSummary = {
 const hasContent = (u: ToolContent): boolean =>
   (u.diffs?.length ?? 0) > 0 || (u.output ?? "") !== "";
 
-function pathIn(cwd: string, path: string): string {
+/** A path inside `cwd` relative to it; any other as it is. */
+export function pathIn(cwd: string, path: string): string {
   if (!isAbsolute(path)) return path;
   const inside = relative(cwd, path);
   return inside === "" || inside === ".." || inside.startsWith("../") ? path : inside;

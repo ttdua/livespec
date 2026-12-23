@@ -96,6 +96,7 @@ async function apply(
     case "turn-started":
       if (live !== undefined) {
         live.turn += 1;
+        live.openMessage = undefined;
         live.turnStartedAt = core.deps.clock.now();
       }
       await moveTo(core, rec, "turn-start");

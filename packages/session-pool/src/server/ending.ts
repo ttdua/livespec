@@ -21,12 +21,12 @@ export async function endSession(core: PoolCore, rec: SessionRecord, e: Ending):
   deps.tokens.revoke(rec.id);
   core.scheduler.cancel(rec.id);
   core.decisions.forget(rec.id);
-  core.live.untrack(rec.id);
   const moved = await moveTo(core, rec, e.event, {
     endedAt: deps.clock.now(),
     endReason: e.storedReason ?? e.reason,
   });
-  if (moved !== undefined || isOver(rec.state)) discardPlace(core, rec);
+  // After the write: while the state is still live, later updates need the session's secrets.
+  core.live.untrack(rec.id);
   if (moved === undefined) return;
   await core.events.ended(rec, e.reason);
   core.kick();

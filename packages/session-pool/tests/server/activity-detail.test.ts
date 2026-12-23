@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { SessionId, SessionUpdate } from "@livespec/contracts";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import { createBed, ORIGIN, type Bed, type BedOptions } from "../testing/index.ts";
-import { openIdle, scoutRequest, tokenOf, until } from "../testing/support.ts";
+import { openIdle, openOk, scoutRequest, tokenOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -91,6 +91,86 @@ describe("secrets in activity", () => {
     expect(detail?.output?.text).toBe("[redacted]");
     expect(detail?.diffs[0]?.newText).toBe("key=[redacted]");
     expect(await everything(id)).not.toContain(SECRET);
+  });
+
+  test("a longer secret split after a shorter one that is its prefix leaves no rest", async () => {
+    const short = "https://api.example.com";
+    const rest = "/hooks/T0/abc123";
+    const id = await session({ API: short, HOOK: short + rest });
+    const rows = await record(
+      id,
+      [
+        { kind: "message", text: short },
+        { kind: "message", text: rest },
+      ],
+      1,
+    );
+    expect(rows[0]?.text).toBe("[redacted]");
+  });
+
+  test("a secret holding the working directory leaves a diff path relative", async () => {
+    bed = await createBed({ sqlite: true, knownSecrets: () => ["/w/private"] });
+    const id = await openIdle(bed, scoutRequest({ cwd: "/w/private/repo" }));
+    const diffs = [{ path: "/w/private/repo/src/a.ts", newText: "n" }];
+    await record(id, [completed({ diffs })]);
+    expect((await bed.pool.activityDetail(id, 1))?.diffs[0]?.path).toBe("src/a.ts");
+    const [row] = await bed.pool.activity(id, { after: 0, limit: 5 });
+    expect(row?.summary?.files[0]?.path).toBe("src/a.ts");
+  });
+
+  test("an update queued behind a failed ending is still redacted", async () => {
+    const id = await session({ TOKEN: SECRET });
+    const setState = bed.repo.setState.bind(bed.repo);
+    Object.assign(bed.repo, {
+      setState: async (...a: Parameters<typeof setState>) => {
+        if (a[1] === "failed") throw new Error("write refused");
+        await setState(...a);
+      },
+    });
+    bed.port.emit(id, { kind: "exited", code: 1 });
+    bed.port.emit(id, { kind: "warning", message: SECRET });
+    await until(async () => (await bed.repo.find(id))?.activityVersion === 1);
+    expect((await bed.pool.activity(id, { after: 0, limit: 5 }))[0]?.text).toBe("[redacted]");
+  });
+
+  test("a dispose that fails to drain still ends the watches", async () => {
+    bed = await createBed({ sqlite: true });
+    let started = 0;
+    let ended = 0;
+    const subscribe = bed.port.subscribe.bind(bed.port);
+    bed.port.subscribe = (...a) => {
+      const stop = subscribe(...a);
+      started += 1;
+      return () => {
+        ended += 1;
+        stop();
+      };
+    };
+    await openIdle(bed, scoutRequest());
+    // The scheduling pass of a second launch hangs on a read that then fails.
+    const reading = Promise.withResolvers<void>();
+    const read = Promise.withResolvers<never>();
+    const insert = bed.repo.insert.bind(bed.repo);
+    Object.assign(bed.repo, {
+      insert: async (...a: Parameters<typeof insert>) => {
+        const stored = await insert(...a);
+        Object.assign(bed.repo, {
+          listBySubject: () => {
+            reading.resolve();
+            return read.promise;
+          },
+        });
+        return stored;
+      },
+    });
+    await openOk(bed, scoutRequest({ taskId: "task-2" }));
+    await reading.promise;
+    const disposed = bed.pool.dispose();
+    read.reject(new Error("read failed"));
+    await expect(disposed).rejects.toThrow("read failed");
+    expect(started).toBeGreaterThan(0);
+    expect(ended).toBe(started);
+    bed.pool.dispose = async () => undefined;
   });
 
   test("a secret across the output's cut leaves no part of it", async () => {

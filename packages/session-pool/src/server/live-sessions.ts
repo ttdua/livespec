@@ -24,8 +24,11 @@ export type LiveSession = {
   /** Number of turns started since the session was watched. */
   turn: number;
   turnStartedAt: Date | undefined;
-  /** The turn of the last activity row. */
-  lastRowTurn: number | undefined;
+  /**
+   * The unredacted text and the turn of the last activity row while it is a message that the
+   * next chunk may join; kept in memory only.
+   */
+  openMessage: { readonly turn: number; readonly text: string } | undefined;
   lastCacheRead: number | undefined;
   /** An effort change was sent and the next turn has not ended yet. */
   effortChanged: boolean;
@@ -53,7 +56,7 @@ export function createLiveSessions(): LiveSessions {
         closing: false,
         turn: 0,
         turnStartedAt: undefined,
-        lastRowTurn: undefined,
+        openMessage: undefined,
         lastCacheRead: undefined,
         effortChanged: false,
         effortBatch: undefined,

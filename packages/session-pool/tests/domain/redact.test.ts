@@ -9,6 +9,20 @@ describe("redactSecrets", () => {
     );
   });
 
+  test("partly overlapping secrets leave no part of either", () => {
+    expect(redactSecrets("<abcdefghijkl>", ["abcdefgh", "efghijkl"])).toBe("<[redacted]>");
+  });
+
+  test("overlapping occurrences of one secret go whole", () => {
+    expect(redactSecrets("abababababX", ["abababab"])).toBe("[redacted]X");
+  });
+
+  test("secrets that only touch are replaced one by one", () => {
+    expect(redactSecrets("abcdefghijklmnop", ["abcdefgh", "ijklmnop"])).toBe(
+      "[redacted][redacted]",
+    );
+  });
+
   test("a value shorter than 8 characters is left alone", () => {
     expect(redactSecrets("true 1234567 12345678", ["true", "", "1234567", "12345678"])).toBe(
       "true 1234567 [redacted]",
