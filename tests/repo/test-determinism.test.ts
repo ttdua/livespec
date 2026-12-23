@@ -266,7 +266,7 @@ describe("injectedDeadlines through a helper", () => {
   });
   test("flags an arrow helper with a default deadline", () => {
     const helper = `const failure = async (respond: () => void, timeoutMs = 1000) => {};`;
-    const call = `const e = await failure(() => {}, 30);`;
+    const call = `const e = await failure(() => reply(a, b), 30);`;
     expect(scan(helper, call, PROTOCOL_ERROR)).toEqual([3]);
   });
   test("accepts a test case that injects ManualTimers", () => {

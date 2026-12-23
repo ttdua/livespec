@@ -19,9 +19,11 @@
  *   when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter of a
  *   helper declared in the same file (`function name(` or `const name = (`), whatever the case
  *   asserts. A deadline from a const, a spread, a parameter default, an options object of a helper or
- *   a helper in another file is not seen. A test case is the text from one `test(`/`it(` call to the
- *   next, so a helper defined between tests belongs to the test before it, and a `ManualTimers`
- *   created in a hook or at describe level is not seen (a false positive: inline it or list it).
+ *   a helper in another file is not seen. A parameter not named exactly `timeoutMs` is not seen, a
+ *   comparison (`<`, `>`) inside an argument shifts the position, and `ManualTimers` is matched by
+ *   its text only. A test case is the text from one `test(`/`it(` call to the next, so a helper
+ *   defined between tests belongs to the test before it, and a `ManualTimers` created in a hook or
+ *   at describe level is not seen (a false positive: inline it or list it).
  * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
  *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
  *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
