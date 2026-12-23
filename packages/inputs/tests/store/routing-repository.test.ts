@@ -117,3 +117,46 @@ test("stored evidence that is not a string list throws naming the record", async
     await expect(repo.find(P, "m1")).rejects.toThrow(`corrupt routing ${P}/m1`);
   }
 });
+
+test("issues round-trip on a record and a redirect through find and findMany", async () => {
+  await repo.insert({ ...base, routing: { decision: "reply", issues: [12, 9] } });
+  await repo.appendRedirect(P, "m1", { decision: "shape", issues: [] }, new Date(6000));
+  for (const found of [await repo.find(P, "m1"), (await repo.findMany(P, ["m1"])).get("m1")]) {
+    expect(found?.routing).toEqual({ decision: "reply", issues: [12, 9] });
+    expect(found?.redirects).toEqual([{ decision: "shape", issues: [], at: new Date(6000) }]);
+    expect(found?.current).toEqual({ decision: "shape", issues: [] });
+  }
+});
+
+test("links are added once and removed", async () => {
+  const links = [
+    { changeId: C, issue: 12 },
+    { changeId: C, issue: 9 },
+  ];
+  expect(await repo.addLinks(P, "m1", links)).toEqual(links);
+  expect(await repo.addLinks(P, "m1", links)).toEqual([]);
+  expect(await repo.removeLinks(P, "m1", [{ changeId: C, issue: 12 }])).toEqual([
+    { changeId: C, issue: 12 },
+  ]);
+  expect(await repo.removeLinks(P, "m1", [{ changeId: C, issue: 12 }])).toEqual([]);
+  expect(await repo.changeIssues(P)).toEqual(new Map([[C, [9]]]));
+});
+
+test("a kept link is not removed", async () => {
+  const link = { changeId: C, issue: 12 };
+  await repo.addLinks(P, "m1", [link]);
+  await repo.keepLinks(P, "m1", [link]);
+  expect(await repo.removeLinks(P, "m1", [link])).toEqual([]);
+  expect(await repo.changeIssues(P)).toEqual(new Map([[C, [12]]]));
+});
+
+test("changeIssues merges messages, distinct and ascending, for one project", async () => {
+  const other = idOf("change", "c2");
+  await repo.addLinks(P, "m1", [{ changeId: C, issue: 12 }]);
+  await repo.addLinks(P, "m2", [
+    { changeId: C, issue: 9 },
+    { changeId: C, issue: 12 },
+  ]);
+  await repo.addLinks(idOf("project", "p2"), "m3", [{ changeId: other, issue: 5 }]);
+  expect(await repo.changeIssues(P)).toEqual(new Map([[C, [9, 12]]]));
+});

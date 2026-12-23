@@ -71,3 +71,35 @@ describe("currentRouting", () => {
     expect(currentRouting({ routing: original, redirects }).decision).toBe("shape");
   });
 });
+
+describe("named issues", () => {
+  test("issues are kept for every decision", () => {
+    for (const raw of [
+      { decision: "reply", issues: [12] },
+      { decision: "command", issues: [12] },
+      { decision: "shape", issues: [12] },
+      { decision: "attach", changeId: "c1", issues: [12] },
+      { decision: "attach", changeId: "c1", inputId: "i1", issues: [12] },
+    ]) {
+      const r = validateRouting(raw);
+      expect(r.ok && r.value.issues).toEqual([12]);
+    }
+  });
+  test("an empty list is kept apart from none", () => {
+    const empty = validateRouting({ decision: "reply", issues: [] });
+    expect(empty.ok && empty.value).toEqual({ decision: "reply", issues: [] });
+    const none = validateRouting({ decision: "reply" });
+    expect(none.ok && "issues" in none.value).toBe(false);
+  });
+  test("20 named issues are accepted", () => {
+    const issues = Array.from({ length: 20 }, (_, i) => i + 1);
+    expect(validateRouting({ decision: "reply", issues }).ok).toBe(true);
+  });
+  test("invalid issues are refused", () => {
+    const tooMany = Array.from({ length: 21 }, (_, i) => i + 1);
+    for (const issues of [[0], [1.5], [12, 12], tooMany, "12", ["12"], null]) {
+      const r = validateRouting({ decision: "reply", issues });
+      expect(!r.ok && r.error.code).toBe("invalid-routing");
+    }
+  });
+});
