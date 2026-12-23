@@ -24,8 +24,14 @@ export class FakeLoopUnits implements LoopUnits {
   readonly finished: { unitId: UnitId; sessionId?: SessionId }[] = [];
   /** Unit names whose worktree has uncommitted changes. */
   readonly dirty = new Set<string>();
+  /** The units a Stuck request was raised for. */
+  readonly stuckRaised = new Set<UnitId>();
+  /** Runs while a start is in progress. */
+  duringStart: ((unitId: UnitId) => void | Promise<void>) | undefined;
   /** Runs while a finish is in progress. */
   duringFinish: ((unitId: UnitId) => void | Promise<void>) | undefined;
+  /** Runs after a finish receipt is recorded. */
+  afterFinish: ((unitId: UnitId) => void) | undefined;
   readonly #units = new Map<ChangeId, LoopUnit[]>();
   readonly #starts = new Map<UnitId, ScriptedReceipt[]>();
   readonly #finishes = new Map<UnitId, ScriptedReceipt[]>();
@@ -57,7 +63,12 @@ export class FakeLoopUnits implements LoopUnits {
   async start(unitId: UnitId, o: { signal: AbortSignal }): Async<LoopReceipt, string> {
     this.faults.check("start");
     this.started.push(unitId);
+    await this.duringStart?.(unitId);
     if (o.signal.aborted) return this.#cancelled();
+    if (this.#statusOf(unitId) === "stuck") {
+      this.stuckRaised.add(unitId);
+      return err(domainError("unit-stuck", "the unit used its budget"));
+    }
     return this.#record(unitId, "start", this.#starts.get(unitId)?.shift());
   }
 
@@ -69,16 +80,26 @@ export class FakeLoopUnits implements LoopUnits {
     this.finished.push({ unitId, ...(o.sessionId ? { sessionId: o.sessionId } : {}) });
     await this.duringFinish?.(unitId);
     if (o.signal.aborted) return this.#cancelled();
-    return this.#record(unitId, "finish", this.#finishes.get(unitId)?.shift(), o.sessionId);
+    const scripted = this.#finishes.get(unitId)?.shift();
+    const result = this.#record(unitId, "finish", scripted, o.sessionId);
+    this.afterFinish?.(unitId);
+    return result;
   }
 
   worktree(
     _changeId: ChangeId,
     unitName: string,
   ): Async<{ path: string; clean: boolean }, "workspace-failed"> {
-    return this.faults.run("worktree", () =>
-      ok({ path: `/work/${unitName}`, clean: !this.dirty.has(unitName) }),
-    );
+    return this.faults.run("worktree", () => {
+      if (this.faults.refusal("worktree")) {
+        return err(domainError("workspace-failed", "the worktree could not be opened"));
+      }
+      return ok({ path: `/work/${unitName}`, clean: !this.dirty.has(unitName) });
+    });
+  }
+
+  #statusOf(unitId: UnitId): LoopUnit["status"] | undefined {
+    return [...this.#units.values()].flat().find((u) => u.id === unitId)?.status;
   }
 
   #cancelled() {
@@ -99,6 +120,7 @@ export class FakeLoopUnits implements LoopUnits {
     if (unit === undefined) return err(domainError("unit-not-found", "the unit does not exist"));
     const receipt = receiptOf(unit, kind, scripted?.receipt ?? {}, sessionId);
     this.patch(unitId, { receipts: [...unit.receipts, receipt], ...movedBy(unit, receipt) });
+    if (this.#statusOf(unitId) === "stuck") this.stuckRaised.add(unitId);
     return ok(receipt);
   }
 }

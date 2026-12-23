@@ -25,6 +25,10 @@ export class FakeLoopReviews implements LoopReviews {
   head = "head-1";
   readonly #rounds: { changeId: ChangeId; round: LoopRound }[] = [];
 
+  add(changeId: ChangeId, round: LoopRound): void {
+    this.#rounds.push({ changeId, round });
+  }
+
   update(id: ReviewId, patch: Partial<LoopRound>): void {
     for (const entry of this.#rounds) {
       if (entry.round.id === id) entry.round = { ...entry.round, ...patch };

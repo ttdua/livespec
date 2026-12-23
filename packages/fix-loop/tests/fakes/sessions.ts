@@ -17,9 +17,11 @@ type Entry = {
   session: LoopSession;
   readonly taskId: string;
   readonly changeId: ChangeId;
-  readonly inputs: LoopInput[];
-  /** Waking Inputs no turn has read yet. */
-  unread: number;
+  inputs: LoopInput[];
+  /** Inputs of the running turn. */
+  taken: LoopInput[];
+  /** Inputs that wait for the next turn. */
+  waiting: LoopInput[];
 };
 type Blocked = "no-model" | "no-sandbox";
 type Ended = "closed" | "exited";
@@ -27,6 +29,7 @@ type Ended = "closed" | "exited";
 const isOver = (s: LoopSession) => s.state === "closed" || s.state === "failed";
 const isBusy = (s: LoopSession) =>
   s.state === "pending" || s.state === "starting" || s.state === "running";
+const wakes = (i: LoopInput) => i.class !== "notice";
 
 function listeners<A extends unknown[]>() {
   const all = new Set<(...args: A) => void>();
@@ -51,9 +54,14 @@ export class FakeLoopSessions implements LoopSessions {
   /** What a session opened without a pin gets. */
   decided: { model: ModelRef; tier: ModelTier; effort: Effort } | undefined;
   main: ModelRef | undefined;
+  /** The highest level a fix round effort reaches. */
+  highest: Effort = "max";
+  /** Sees every new Input before it is queued. */
+  onInput: ((s: SessionId, i: LoopInput) => void) | undefined;
   /** What `recovered` answers. */
   recovery: Promise<void> = Promise.resolve();
   readonly #entries = new Map<SessionId, Entry>();
+  #held: { method: string | undefined; until: Promise<void> } | undefined;
   readonly #turnEnds = listeners<[SessionId]>();
   readonly #blocks = listeners<[SessionId, Blocked]>();
   readonly #ends = listeners<[SessionId, Ended]>();
@@ -66,6 +74,16 @@ export class FakeLoopSessions implements LoopSessions {
     return this.#blocks.add(f);
   }
 
+  /**
+   * Holds the calls that change a session, or only those of `method`, until the returned release
+   * runs.
+   */
+  holdChain(method?: string): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.#held = { method, until: promise };
+    return () => resolve();
+  }
+
   /** Stands for the `session.ended` event. */
   onEnded(f: (s: SessionId, reason: Ended) => void): () => void {
     return this.#ends.add(f);
@@ -76,6 +94,10 @@ export class FakeLoopSessions implements LoopSessions {
     entry.session = { ...entry.session, ...patch };
   }
 
+  sessionOf(id: SessionId): LoopSession {
+    return this.#of(id).session;
+  }
+
   stateOf(id: SessionId): LoopSession["state"] {
     return this.#of(id).session.state;
   }
@@ -84,13 +106,30 @@ export class FakeLoopSessions implements LoopSessions {
     return this.#of(id).inputs;
   }
 
-  /** Ends a turn; unread waking Inputs start the next one at once. */
+  /** Ends a turn; waiting Inputs that wake start the next one at once. */
   endTurn(id: SessionId): void {
     const entry = this.#of(id);
-    const next = entry.unread > 0 ? "running" : "idle";
-    entry.unread = 0;
+    if (isOver(entry.session)) throw new Error(`session ${id} is over and has no turn`);
+    const next = entry.waiting.some(wakes) ? "running" : "idle";
+    entry.taken = next === "running" ? entry.waiting : [];
+    entry.waiting = next === "running" ? [] : entry.waiting;
     this.set(id, { state: next });
     this.#turnEnds.emit(id);
+  }
+
+  /** Tells the turn listeners without a turn, as a late signal does. */
+  endTurnSignal(id: SessionId): void {
+    this.#turnEnds.emit(id);
+  }
+
+  /** Moves the Inputs no ended turn has read to a successor, as the pool's recovery does. */
+  transfer(from: SessionId, to: SessionId): void {
+    const source = this.#of(from);
+    const moved = [...source.taken, ...source.waiting];
+    source.inputs = source.inputs.filter((i) => !moved.includes(i));
+    source.taken = [];
+    source.waiting = [];
+    for (const input of moved) this.#queue(to, input);
   }
 
   die(id: SessionId): void {
@@ -120,7 +159,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   open(r: LoopOpenRequest): Async<SessionId, string> {
-    return this.faults.run("open", () => {
+    return this.#chained("open", () => {
       const refused = this.faults.refusal("open");
       if (refused) return refused;
       if (!this.#entries.has(r.id)) this.#add(r);
@@ -129,22 +168,20 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   enqueue(s: SessionId, i: LoopInput): Async<void, string> {
-    return this.faults.run("enqueue", () => {
+    return this.#chained("enqueue", () => {
       const refused = this.faults.refusal("enqueue");
       if (refused) return refused;
       const entry = this.#entries.get(s);
       if (entry === undefined || isOver(entry.session)) return this.#missing();
-      if (entry.inputs.some((q) => q.key === i.key)) return ok(undefined);
-      entry.inputs.push({ ...i });
-      if (i.class === "notice") return ok(undefined);
-      if (entry.session.state === "idle") this.set(s, { state: "running" });
-      else entry.unread += 1;
+      if (this.#keys().has(i.key)) return ok(undefined);
+      this.onInput?.(s, i);
+      this.#queue(s, { ...i });
       return ok(undefined);
     });
   }
 
   close(s: SessionId): Promise<void> {
-    return this.faults.run("close", () => {
+    return this.#chained("close", () => {
       this.closed.push(s);
       const entry = this.#entries.get(s);
       if (entry === undefined || isOver(entry.session)) return;
@@ -154,7 +191,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   rest(s: SessionId): Promise<"done" | "busy"> {
-    return this.faults.run("rest", () => {
+    return this.#chained("rest", () => {
       const { session } = this.#of(s);
       if (isBusy(session)) return "busy";
       this.rested.push(s);
@@ -164,7 +201,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   reattach(s: SessionId): Async<void, string> {
-    return this.faults.run("reattach", () => {
+    return this.#chained("reattach", () => {
       const refused = this.faults.refusal("reattach");
       if (refused) return refused;
       const entry = this.#entries.get(s);
@@ -176,25 +213,48 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   setFixRoundEffort(s: SessionId, fixRound: number): Async<void, string> {
-    return this.faults.run("setFixRoundEffort", () => {
+    return this.#chained("setFixRoundEffort", () => {
       const refused = this.faults.refusal("setFixRoundEffort");
       if (refused) return refused;
       if (!this.#entries.has(s)) return this.#missing();
       this.efforts.push({ sessionId: s, fixRound });
-      this.set(s, { effort: "max" });
+      this.set(s, { effort: this.highest });
       return ok(undefined);
     });
   }
 
   isQuiet(s: SessionId): Promise<boolean> {
-    return this.faults.run("isQuiet", () => {
+    return this.#chained("isQuiet", () => {
       const entry = this.#of(s);
-      return !isBusy(entry.session) && entry.unread === 0;
+      return !isBusy(entry.session) && !entry.waiting.some(wakes);
     });
   }
 
   recovered(): Promise<void> {
     return this.recovery;
+  }
+
+  #keys(): ReadonlySet<string> {
+    return new Set([...this.#entries.values()].flatMap((e) => e.inputs.map((i) => i.key)));
+  }
+
+  /** A waking Input starts the turn of an idle session; any other waits. */
+  #queue(id: SessionId, input: LoopInput): void {
+    const entry = this.#of(id);
+    entry.inputs.push(input);
+    if (entry.session.state !== "idle" || !wakes(input)) {
+      entry.waiting.push(input);
+      return;
+    }
+    this.set(id, { state: "running" });
+    entry.taken = [...entry.waiting, input];
+    entry.waiting = [];
+  }
+
+  async #chained<T>(method: string, work: () => T): Promise<T> {
+    const held = this.#held;
+    if (held !== undefined && (held.method ?? method) === method) await held.until;
+    return this.faults.run(method, work);
   }
 
   #add(r: LoopOpenRequest): void {
@@ -206,7 +266,8 @@ export class FakeLoopSessions implements LoopSessions {
       taskId: r.taskId,
       changeId: r.changeId,
       inputs: [],
-      unread: 0,
+      taken: [],
+      waiting: [],
       session: {
         id: r.id,
         state: "idle",
