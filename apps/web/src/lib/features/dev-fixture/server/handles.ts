@@ -19,11 +19,12 @@ import type { UsageReports } from "@livespec/usage";
 import { systemIdGenerator } from "@livespec/contracts/system";
 import { appScope } from "#lib/server/composition/app-scope.ts";
 import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
-import { EventBusToken, RequestsToken } from "#lib/server/composition/tokens.ts";
+import { EventBusToken, RequestsToken, SessionPoolToken } from "#lib/server/composition/tokens.ts";
 import { countingBoard, type CountingBoard } from "./board-counter.ts";
 import { chatCounters, type ChatCounter } from "./chat-counters.ts";
 import { createFixtureGates, noUnitIssues, type FixtureGates } from "./fixture-gates.ts";
-import { createFixtureSessions } from "./fixture-sessions.ts";
+import { createFixtureAgent, type FixtureAgent } from "./fixture-agent.ts";
+import { createFixtureSessions, type FixtureSessions } from "./fixture-sessions.ts";
 import { createFixtureSignals, type FixtureSignals } from "./fixture-signals.ts";
 import { countingReports } from "./counting-reports.ts";
 import { createEnvironmentFixture, type EnvironmentFixture } from "./environment-fixture.ts";
@@ -47,6 +48,7 @@ import { createGitFixture, type GitFixture } from "./git-fixture.ts";
 import { createModelsFixture, type ModelsFixture } from "./models-fixture.ts";
 import type { SeedLedger } from "./settings-seed.ts";
 import { settingsCounters, type SettingsCounter } from "./settings-counters.ts";
+import { timelineCounter, type TimelineCounter } from "./timeline-counter.ts";
 
 type Attention = ReturnType<typeof createFixtureAttention>;
 type Counter = ReturnType<typeof countingReports>;
@@ -77,6 +79,12 @@ export type Handles = {
   board: { current?: CountingBoard };
   /** Chat read counters (`decorateChatService`, `decorateReferenceSearch`). */
   chat: ChatCounter;
+  /** The scripted agent every pool session of the dev server runs on. */
+  agent: FixtureAgent;
+  /** Main sessions: of the pool for a seeded timeline project, fake ids otherwise. */
+  sessions: FixtureSessions;
+  /** Timeline service call counter (`decorateTimelineService`). */
+  timeline: TimelineCounter;
   /** Set by `devFixtureAdapters`, which the dev composer calls before any fixture command runs. */
   paths?: FixturePaths;
 };
@@ -119,6 +127,9 @@ function createHandles(): Handles {
     clock: createFixtureClock(),
     board: {},
     chat: chatCounters(),
+    agent: createFixtureAgent(),
+    sessions: createFixtureSessions(async () => (await appScope()).resolve(SessionPoolToken)),
+    timeline: timelineCounter(),
   };
 }
 
@@ -204,7 +215,9 @@ export function devFixtureAdapters(
     wrapProjects: (service) => counters.wrapProjects(service),
     holderSources: [holders.source],
     referenceSources: [fixtureReferenceSource<AppDatabase>()],
-    mainSessions: createFixtureSessions(),
+    mainSessions: handles.sessions,
+    agentSessions: handles.agent,
+    decorateTimelineService: handles.timeline.decorateTimelineService,
     statusSignals: [handles.signals.changes],
     shapingSignals: handles.signals.shapings,
     gateStatus: handles.gates,
