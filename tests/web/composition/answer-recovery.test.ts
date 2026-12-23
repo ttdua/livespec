@@ -5,15 +5,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testAppConfig } from "@livespec/config/testing";
 import { idOf, type RequestId, type SessionId } from "@livespec/contracts";
+import { ManualClock } from "@livespec/contracts/fakes";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { sqliteRequestRepositories } from "@livespec/requests";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { transact } from "@livespec/store";
+import { RESUME_ANSWERS_EFFECT } from "@livespec/units";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import { requestAnswersOf } from "../../../apps/web/src/lib/server/composition/unit-requests.ts";
 import {
   ChangesToken,
+  EffectDispatcherToken,
   InputQueueToken,
   RequestsToken,
   StoreToken,
@@ -88,6 +92,34 @@ describe("units answer recovery", () => {
     const w = await reopen(planned.w, { units: true });
     try {
       expect((await formOf(w, planned))?.status).not.toBe("stuck");
+    } finally {
+      await w.dispose();
+    }
+  }, 10_000); // timeout: wires the whole app and drives a change to build
+
+  test("The composed dispatcher runs the units.resume effect", async () => {
+    const planned = await missedContinue({ loops: { fix_rounds: 1 } });
+    const { w } = planned;
+    try {
+      const store = w.app.resolve(StoreToken);
+      await transact(store, new ManualClock(new Date(0)), (uow) =>
+        uow.enqueueEffect({
+          kind: RESUME_ANSWERS_EFFECT,
+          idempotencyKey: "units-resume:test",
+          payload: {},
+        }),
+      );
+      expect((await formOf(w, planned))?.status).toBe("stuck");
+
+      await w.app.resolve(EffectDispatcherToken).runDue();
+
+      expect((await formOf(w, planned))?.status).not.toBe("stuck");
+      const effects = await store
+        .selectFrom("store_effects")
+        .select(["state", "last_error"])
+        .where("kind", "=", RESUME_ANSWERS_EFFECT)
+        .execute();
+      expect(effects).toEqual([{ state: "done", last_error: null }]);
     } finally {
       await w.dispose();
     }

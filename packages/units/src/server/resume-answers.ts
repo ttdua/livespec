@@ -1,6 +1,7 @@
 import type { ChangeId, RequestId } from "@livespec/contracts";
 import { transact, type EffectHandler } from "@livespec/store";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
+import { errorNameOf } from "./error-name.ts";
 import type { RequestOutcome, UnitRepository } from "./ports.ts";
 import { applyOutcome } from "./request-answers.ts";
 
@@ -13,9 +14,14 @@ type FailureCode = "answers-unread" | "change-unread" | "answer-failed";
 function warnNotApplied(
   deps: UnitsServiceDeps,
   code: FailureCode,
+  error: unknown,
   ids: { changeId?: ChangeId; requestId?: RequestId } = {},
 ): void {
-  deps.logger.warn("units request answer not applied", { ...ids, code });
+  deps.logger.warn("units request answer not applied", {
+    ...ids,
+    code,
+    errorName: errorNameOf(error),
+  });
 }
 
 /** `read`, or undefined after a logged failure. */
@@ -25,8 +31,8 @@ async function readOrWarn<T>(
 ): Promise<T | undefined> {
   try {
     return await read();
-  } catch {
-    warnNotApplied(deps, "answers-unread");
+  } catch (error) {
+    warnNotApplied(deps, "answers-unread", error);
     return undefined;
   }
 }
@@ -38,9 +44,9 @@ async function ofStartedChanges(deps: UnitsServiceDeps, awaited: AwaitedRequests
   for (const { changeId, requestId } of awaited) {
     try {
       if ((await deps.changes.get(changeId))?.stage === "started") kept.push(requestId);
-    } catch {
+    } catch (error) {
       unread += 1;
-      warnNotApplied(deps, "change-unread", { changeId, requestId });
+      warnNotApplied(deps, "change-unread", error, { changeId, requestId });
     }
   }
   return { kept, unread };
@@ -55,8 +61,8 @@ async function tryApply(
   try {
     await applyOutcome(deps, requestId, outcome);
     return true;
-  } catch {
-    warnNotApplied(deps, "answer-failed", { requestId });
+  } catch (error) {
+    warnNotApplied(deps, "answer-failed", error, { requestId });
     return false;
   }
 }

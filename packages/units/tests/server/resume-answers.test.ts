@@ -93,6 +93,22 @@ describe("resumeAnswers", () => {
     expect(h.unitsChanged()).toHaveLength(before + 1);
   });
 
+  test("an event and the recovery at once restart the budget once", async () => {
+    await missedContinues("form");
+    const before = h.unitsChanged().length;
+    const stop = attachUnitsLifecycle(h.bus, h.service, h.deps);
+
+    await Promise.all([
+      h.bus.publish([answered(stuckRequest(0), "continue")]),
+      h.service.resumeAnswers(),
+    ]);
+    stop();
+    await h.runEffects();
+
+    expect(h.unitsChanged()).toHaveLength(before + 1);
+    expect(await statusOf("form")).not.toBe("stuck");
+  });
+
   test("Missed amendment answers are applied", async () => {
     await planInBuild(h, "form", "api");
     const ask = (unitName: string) =>
@@ -154,7 +170,7 @@ describe("resumeAnswers", () => {
     expect(await statusOf("form")).toBe("stuck");
     expect(await statusOf("api")).not.toBe("stuck");
     expect(warnings().map((log) => log.fields)).toEqual([
-      { changeId: CHANGE, requestId: stuckRequest(0), code: "change-unread" },
+      { changeId: CHANGE, requestId: stuckRequest(0), code: "change-unread", errorName: "Error" },
     ]);
     expect(await h.effects()).toEqual([pendingResume]);
   });
@@ -169,7 +185,9 @@ describe("resumeAnswers", () => {
 
     await h.service.resumeAnswers();
 
-    expect(warnings().map((log) => log.fields)).toEqual([{ code: "answers-unread" }]);
+    expect(warnings().map((log) => log.fields)).toEqual([
+      { code: "answers-unread", errorName: "Error" },
+    ]);
     expect(await h.effects()).toEqual([pendingResume]);
     await h.runEffects();
     expect(await statusOf("form")).not.toBe("stuck");
@@ -189,7 +207,9 @@ describe("resumeAnswers", () => {
 
     await service.resumeAnswers();
 
-    expect(warnings().map((log) => log.fields)).toEqual([{ code: "answers-unread" }]);
+    expect(warnings().map((log) => log.fields)).toEqual([
+      { code: "answers-unread", errorName: "Error" },
+    ]);
     expect(await h.effects()).toEqual([pendingResume]);
     await h.runEffects();
     expect(await statusOf("form")).not.toBe("stuck");
@@ -222,7 +242,7 @@ describe("resumeAnswers", () => {
 
     expect(report.failures).toEqual([]);
     expect(warnings().map((log) => log.fields)).toEqual([
-      { requestId: stuckRequest(0), code: "answer-failed" },
+      { requestId: stuckRequest(0), code: "answer-failed", errorName: "Error" },
     ]);
     expect(await h.effects()).toEqual([pendingResume]);
     await h.runEffects();
