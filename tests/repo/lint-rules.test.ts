@@ -217,13 +217,12 @@ test("test code in a production folder is refused with the folder it belongs in"
   ];
   const files: Record<string, string> = {
     "apps/web/src/lib/fakes/x.ts": EXPORT_ONE,
-    "packages/adapter-bun/src/x.test.ts": EXPORT_ONE,
   };
   for (const name of names) files[name] = EXPORT_ONE;
 
   const lines = await lintTree(NO_TEST_CODE_CONFIG, files);
 
-  expect(lines).toHaveLength(names.length + 2);
+  expect(lines).toHaveLength(names.length + 1);
   for (const name of names) {
     expect(lines.join("\n")).toContain(
       `${name}:1:1: Test code in a production folder; move it to packages/a/tests/. [Error/livespec(no-test-code-in-src)]`,
@@ -231,9 +230,6 @@ test("test code in a production folder is refused with the folder it belongs in"
   }
   expect(lines.join("\n")).toContain(
     "apps/web/src/lib/fakes/x.ts:1:1: Test code in a production folder; move it to tests/web/. [Error/livespec(no-test-code-in-src)]",
-  );
-  expect(lines.join("\n")).toContain(
-    "packages/adapter-bun/src/x.test.ts:1:1: Test code in a production folder; move it to packages/adapter-bun/test/. [Error/livespec(no-test-code-in-src)]",
   );
 });
 
@@ -259,7 +255,6 @@ test("ordinary names and test folders are not reported", async () => {
     "packages/a/src/noop.ts": EXPORT_ONE,
     "packages/a/src/testimony/x.ts": EXPORT_ONE,
     "packages/a/tests/x.test.ts": BUN_TEST_IMPORT,
-    "packages/adapter-bun/test/x.test.ts": BUN_TEST_IMPORT,
   });
 
   expect(lines).toEqual([]);
@@ -333,10 +328,146 @@ test("a file name does not relax the rules", async () => {
   expect(lines[0]).toContain("no-non-null-assertion");
 });
 
-test("the fork's tests get the same relaxed rules", async () => {
-  const root = await readJson(".oxlintrc.json", lintConfig);
-  const fork = await readJson("packages/adapter-bun/.oxlintrc.json", lintConfig);
+test("the fork is not linted", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const source = "debugger;\n";
 
-  expect(fork.settings.livespec.testFiles).toEqual(["packages/adapter-bun/test/**"]);
-  expect(fork.overrides).toEqual([{ files: ["test/**"], rules: root.overrides[0]?.rules ?? {} }]);
+  const lines = await lintTree(
+    { ...config, jsPlugins: (config.jsPlugins ?? []).map((plugin) => join(ROOT, plugin)) },
+    {
+      "packages/adapter-bun/src/handler.js": source,
+      "packages/adapter-bun/test/a.test.ts": source,
+      "packages/a/src/a.ts": source,
+    },
+  );
+
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("packages/a/src/a.ts:");
+  expect(lines[0]).toContain("no-debugger");
+});
+
+const NO_DROPPED_CALL_CONFIG = {
+  jsPlugins: [join(ROOT, "scripts/lint/livespec-plugin.ts")],
+  rules: { "livespec/no-dropped-call-in-component": "error" },
+};
+
+/** Lints each of `scripts` as the instance script of its own component; returns the refused ones. */
+async function refusedScripts(scripts: readonly string[]): Promise<string[]> {
+  const files = scripts.map((code, index): [string, string] => [
+    `apps/web/src/C${String(index)}.svelte`,
+    `<script lang="ts">\n${code}\n</script>\n`,
+  ]);
+  const lines = await lintTree(NO_DROPPED_CALL_CONFIG, Object.fromEntries(files));
+  return scripts.filter((_, index) =>
+    lines.some((line) => line.startsWith(`apps/web/src/C${String(index)}.svelte:2:`)),
+  );
+}
+
+test("a call whose result is dropped in a component script is refused", async () => {
+  const dropped = [
+    "load();",
+    "api.load();",
+    "api?.load();",
+    "ready && load();",
+    "ready ? load() : undefined;",
+    "load().then(show);",
+    "load().catch();",
+    "new Promise(run);",
+    'import("./a.ts");',
+    "const save = () => { load(); };",
+    "$effect(() => { load(); });",
+    "if (ready) load();",
+    "setConfig(value);",
+    "function f() { useThing(); }",
+  ];
+
+  expect(await refusedScripts(dropped)).toEqual(dropped);
+});
+
+test("a handled call in a component script is accepted", async () => {
+  const handled = [
+    "await load();",
+    "void load();",
+    "load().catch(report);",
+    "const result = load();",
+    "count += 1;",
+    "count++;",
+    "const save = () => load();",
+    "$effect(() => scroll.attach(list));",
+    "$effect.pre(() => undefined);",
+    "$inspect(count);",
+    "useThing(() => id);",
+    "setThing(useThing());",
+  ];
+
+  expect(await refusedScripts(handled)).toEqual([]);
+});
+
+test("the module script is checked and other files are left to the type-aware rules", async () => {
+  const lines = await lintTree(NO_DROPPED_CALL_CONFIG, {
+    "apps/web/src/A.svelte": '<script lang="ts" module>\n  load();\n</script>\n',
+    "apps/web/src/a.svelte.ts": "load();\n",
+    "apps/web/src/a.ts": "load();\n",
+  });
+
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("apps/web/src/A.svelte:2:");
+});
+
+test("the repository configuration refuses a dropped call in a component", async () => {
+  const config = await readJson(
+    ".oxlintrc.json",
+    v.looseObject({ jsPlugins: v.array(v.string()) }),
+  );
+
+  const lines = await lintTree(
+    { ...config, jsPlugins: config.jsPlugins.map((plugin) => join(ROOT, plugin)) },
+    { "apps/web/src/A.svelte": '<script lang="ts">\n  load();\n</script>\n' },
+  );
+
+  expect(lines.join("\n")).toContain("livespec(no-dropped-call-in-component)");
+});
+
+const TYPE_AWARE_SCRIPT = `const load = async (): Promise<number> => 1;
+load();
+const names = new Map<string, string>();
+console.log(names.get("a")!);
+`;
+
+/** When this fails, bun lint reads types in components: `livespec/no-dropped-call-in-component` can go. */
+test("type-aware rules do not run in a component script", async () => {
+  const dir = await realpath(await mkdtemp(join(tmpdir(), "lint-type-aware-")));
+  dirs.push(dir);
+  await Bun.write(
+    join(dir, "tsconfig.json"),
+    JSON.stringify({ compilerOptions: { strict: true }, include: ["src"] }),
+  );
+  await Bun.write(
+    join(dir, ".oxlintrc.json"),
+    JSON.stringify({
+      plugins: ["typescript"],
+      rules: {
+        "typescript/no-floating-promises": "error",
+        "typescript/no-non-null-assertion": "error",
+      },
+    }),
+  );
+  await Bun.write(join(dir, "src/a.ts"), TYPE_AWARE_SCRIPT);
+  await Bun.write(join(dir, "src/A.svelte"), `<script lang="ts">\n${TYPE_AWARE_SCRIPT}</script>\n`);
+  const proc = Bun.spawn(["bun", "lint", "--no-script", "--type-aware", "-f", "unix", "."], {
+    cwd: dir,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const out = await new Response(proc.stdout).text();
+  await proc.exited;
+  const reported = (rule: string): string[] =>
+    out
+      .split("\n")
+      .filter((line) => line.includes(rule))
+      .map((line) => line.split(":")[0] ?? "")
+      .toSorted();
+
+  expect(reported("no-non-null-assertion")).toEqual(["src/A.svelte", "src/a.ts"]);
+  expect(reported("no-floating-promises")).toEqual(["src/a.ts"]);
 });

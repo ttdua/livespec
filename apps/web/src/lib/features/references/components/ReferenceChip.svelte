@@ -68,8 +68,11 @@
     <span
       id={tipId}
       role="tooltip"
-      class={[tipClass, open ? "block" : "hidden", hoverable && "group-hover:block group-focus-visible:block"]}
-      >{text}</span
+      class={[
+        tipClass,
+        open ? "block" : "hidden",
+        hoverable && "group-hover:block group-focus-visible:block",
+      ]}>{text}</span
     >
   {/if}
 {/snippet}

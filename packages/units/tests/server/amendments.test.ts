@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { CHANGE, rawUnit } from "../testing/builders.ts";
 import { must, planInBuild, setupUnits, SESSION, type Harness } from "./test-support.ts";
 
@@ -35,6 +36,7 @@ describe("requestAmendment", () => {
         reason: "the test moved",
         sessionId: SESSION,
         key: `amend:${CHANGE}:form:1`,
+        planVersion: before + 1,
         id: amendment.requestId,
       },
     ]);
@@ -69,9 +71,25 @@ describe("requestAmendment", () => {
     await planInBuild(h, "form");
     h.requests.refuseAmendments("no such unit");
     const before = h.unitsChanged().length;
-    expect(await ask(edit)).toMatchObject({ ok: false, error: { code: "invalid-amendment" } });
+    const version = (await h.repo().plan(CHANGE))?.version;
+    expect(await ask(edit)).toMatchObject({
+      ok: false,
+      error: { code: "invalid-amendment", message: "no such unit" },
+    });
     expect(await h.repo().amendments(CHANGE)).toEqual([]);
+    expect((await h.repo().plan(CHANGE))?.version).toBe(version);
     expect(h.unitsChanged()).toHaveLength(before);
+  });
+
+  test("Failed amendment request stores nothing", async () => {
+    await planInBuild(h, "form");
+    const version = (await h.repo().plan(CHANGE))?.version;
+    h.requests.openAmendment = async () => {
+      throw new Error("down");
+    };
+    await expect(ask(edit)).rejects.toThrow("down");
+    expect(await h.repo().amendments(CHANGE)).toEqual([]);
+    expect((await h.repo().plan(CHANGE))?.version).toBe(version);
   });
 
   test("Dropping a dependency is refused and no request is opened", async () => {
@@ -112,25 +130,51 @@ describe("requestAmendment", () => {
     expect(h.requests.amendments).toEqual([]);
   });
 
-  test("a refusal after the request opened warns once about the orphaned request", async () => {
+  /** Runs `write` once, while the command gathers its spec facts. */
+  function duringGather(write: () => Promise<unknown>) {
+    const of = h.spec.of.bind(h.spec);
+    let written = false;
+    h.spec.of = async (changeId) => {
+      if (!written) {
+        written = true;
+        await write();
+      }
+      return of(changeId);
+    };
+  }
+
+  test("Refused on the reloaded plan", async () => {
     await planInBuild(h, "form");
-    const open = h.requests.openAmendment.bind(h.requests);
-    h.requests.openAmendment = async (req) => {
-      const opened = await open(req);
-      // Another pending amendment of the unit lands before the decision: the decide refuses.
-      const other = {
-        ...edit,
+    duringGather(() =>
+      h.repo().putAmendment({
         id: "other",
         changeId: CHANGE,
-        requestId: opened.ok ? opened.value : "x",
-      };
-      await h.repo().putAmendment({ ...other, state: "pending" } as never);
-      return opened;
-    };
+        unitName: "form",
+        op: "drop",
+        reason: "r",
+        requestId: idOf("request", "other"),
+        state: "pending",
+      }),
+    );
     expect(await ask(edit)).toMatchObject({ ok: false, error: { code: "invalid-amendment" } });
-    const warns = h.logger.logs.filter((l) => l.fields?.["code"] === "amendment-request-orphaned");
-    expect(warns).toHaveLength(1);
-    expect(warns[0]?.fields).toMatchObject({ changeId: CHANGE });
+    expect(h.requests.amendments).toEqual([]);
+  });
+
+  test("A lost plan version opens one request", async () => {
+    await planInBuild(h, "form");
+    duringGather(async () => {
+      const plan = (await h.repo().plan(CHANGE))!;
+      await h.repo().savePlan({ ...plan, version: plan.version + 1 }, plan.version);
+    });
+    const open = h.requests.openAmendment.bind(h.requests);
+    let opens = 0;
+    h.requests.openAmendment = (req) => {
+      opens += 1;
+      return open(req);
+    };
+    must(await ask(edit));
+    expect(opens).toBe(1);
+    expect(await h.repo().amendments(CHANGE)).toHaveLength(1);
   });
 
   test("a missed phase-entered event locks the plan first", async () => {

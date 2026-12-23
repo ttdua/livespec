@@ -11,7 +11,11 @@
 </script>
 
 {#each issues as issue, i (i)}
-  <p id={id === undefined ? undefined : `${id}-${i}`} role="alert" class="text-destructive text-xs whitespace-pre-line">
+  <p
+    id={id === undefined ? undefined : `${id}-${i}`}
+    role="alert"
+    class="text-destructive text-xs whitespace-pre-line"
+  >
     {issue.message}
   </p>
 {/each}

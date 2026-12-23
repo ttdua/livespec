@@ -185,6 +185,15 @@ test("lint and format run on Bun's own tools", () => {
   expect(cmdText(taskOf("fmt:ts"))).toBe("bun fmt --no-script");
 });
 
+test("lint:rust runs the production rules", () => {
+  expect(cmdText(taskOf("lint:rust")).split("\n")).toEqual([
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets -- -D warnings",
+    "cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes",
+    "bun scripts/lint/check-rust-attributes.ts",
+  ]);
+});
+
 test("lint:types fans out to four project leaves and stops at the first failure", () => {
   const types = taskOf("lint:types");
   expect(types.failfast).toBe(true);
@@ -323,7 +332,7 @@ test("type error fails the fast check and names the file", async () => {
 test("fixture with a type error is outside the root project, lint and format", async () => {
   const root = await Bun.file(resolve(ROOT, "tsconfig.json")).text();
   const lint = await Bun.file(resolve(ROOT, ".oxlintrc.json")).text();
-  const fmt = await Bun.file(resolve(ROOT, ".oxfmtrc.json")).text();
+  const fmt = await Bun.file(resolve(ROOT, "bunfig.toml")).text();
   for (const text of [root, lint, fmt]) {
     expect(text).toContain("tests/repo/fixtures/typecheck-error");
   }

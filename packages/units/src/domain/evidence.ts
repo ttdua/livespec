@@ -231,13 +231,13 @@ export function decideFinish(f: UnitState & FinishResults, ctx: Ctx): Decided {
       plan: bump(plan),
       receipts: [receipt],
       events: [event],
-      followUps: stuckFollowUp(f, unit, receipt),
+      ...stuckAfter(f, unit, receipt),
     }),
   );
 }
 
-/** Raise Stuck when the last round was used and the unit is not done. */
-function stuckFollowUp(f: UnitState & FinishResults, unit: Unit, receipt: Receipt) {
+/** The Stuck request the unit needs when the last round was used and it is not done. */
+function stuckAfter(f: UnitState & FinishResults, unit: Unit, receipt: Receipt) {
   const budget = f.status?.budget ?? 0;
   const after = deriveStatus(unit, [...f.receipts, receipt], {
     locked: true,
@@ -245,7 +245,5 @@ function stuckFollowUp(f: UnitState & FinishResults, unit: Unit, receipt: Receip
     budget,
     ...(f.review ? { review: f.review } : {}),
   });
-  return after.status === "stuck"
-    ? [{ kind: "raise-stuck" as const, unitId: unit.id, rounds: budget }]
-    : [];
+  return after.status === "stuck" ? { stuck: { unitId: unit.id, rounds: budget } } : {};
 }

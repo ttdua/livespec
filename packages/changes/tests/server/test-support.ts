@@ -127,6 +127,7 @@ export async function setupChanges(options: SetupOptions = {}) {
   const store = await createTestStore<Db>({
     modules: [changesMigrations, ...(options.modules ?? [])],
   });
+  const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const fakes = {
     flows: new FakePackFlows(),
     projects: new FakeProjectRules(),
@@ -138,13 +139,12 @@ export async function setupChanges(options: SetupOptions = {}) {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    stuck: new FakeStuckRequests(),
+    stuck: new FakeStuckRequests(store.db, clock),
   };
   fakes.flows.setPin(P1, PIN_V2);
   fakes.flows.setFlow(PIN_V2.versionId, AGENT_FLOW);
   fakes.projects.set(P1, options.rules ?? BUILD_RULES);
   fakes.projects.set(P2, options.rules ?? BUILD_RULES);
-  const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
   const logger = recordingLogger();

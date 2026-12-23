@@ -4,6 +4,7 @@ import {
   attachRequestLifecycle,
   createRequestsService,
   sqliteRequestRepositories,
+  type InUnitDeps,
   type RequestQueries,
   type RequestsServiceDeps,
 } from "@livespec/requests";
@@ -39,6 +40,19 @@ import { reviewFindingsOf } from "./wire-reviews.ts";
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
 
 /**
+ * Deps to open a request inside another package's transaction; does not resolve the requests
+ * service.
+ */
+export function requestUnitDepsOf(r: Resolver): InUnitDeps {
+  return {
+    repos: sqliteRequestRepositories,
+    clock: r.resolve(ClockToken),
+    ids: r.resolve(IdGeneratorToken),
+    tracer: r.resolve(TracerToken),
+  };
+}
+
+/**
  * Deps of the requests service. Change facts come from the changes repository on the store, never
  * from the changes service: only the changes service depends on requests, so there is no cycle.
  */
@@ -46,18 +60,15 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
   return {
+    ...requestUnitDepsOf(r),
     db: store,
-    repos: sqliteRequestRepositories,
     evidence: evidenceResolverOf(changes, r.resolve(ReferenceSearchToken)),
     findings: a.reviewFindings ?? reviewFindingsOf(r),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     mainSessions: mainSessionOf(changes),
     drafts: answerDraftsOf(r.resolve(DialogDraftsToken)),
-    clock: r.resolve(ClockToken),
-    ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
     logger: r.resolve(LoggerToken),
-    tracer: r.resolve(TracerToken),
   };
 }
 
@@ -102,7 +113,13 @@ export function requestAdaptersOf(
   return {
     gates: a.gateStatus ?? gateStatusOf(queries),
     stuck:
-      a.stuckRequests ?? stuckRequestsOf(queries, sqliteChangeRepositories(r.resolve(StoreToken))),
+      a.stuckRequests ??
+      stuckRequestsOf({
+        store: r.resolve(StoreToken),
+        clock: r.resolve(ClockToken),
+        requests: requestUnitDepsOf(r),
+        queries,
+      }),
     signals,
   };
 }

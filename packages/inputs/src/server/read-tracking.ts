@@ -32,8 +32,7 @@ export function watchReads(
 }
 
 type ReadUpdate =
-  | Extract<SessionUpdate, { kind: "turn-started" }>
-  | Extract<SessionUpdate, { kind: "turn-ended" }>;
+  Extract<SessionUpdate, { kind: "turn-started" }> | Extract<SessionUpdate, { kind: "turn-ended" }>;
 
 const marksRead = (u: SessionUpdate): u is ReadUpdate =>
   u.kind === "turn-started" || (u.kind === "turn-ended" && u.reason === "completed");

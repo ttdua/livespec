@@ -2,8 +2,6 @@
 //! process. Same rules as the TypeScript scrubber; both pass the shared
 //! `packages/telemetry/tests/scrub.vectors.json`.
 
-use std::sync::LazyLock;
-
 use regex::{Regex, RegexSet};
 use sentry::protocol::Log;
 use serde_json::Value;
@@ -11,84 +9,112 @@ use serde_json::Value;
 /// Replacement for every filtered value.
 pub const FILTERED: &str = "[Filtered]";
 
-/// Keys whose whole value is replaced (matched against the full key,
-/// case-insensitive).
-static KEY_PATTERNS: LazyLock<RegexSet> = LazyLock::new(|| {
-    RegexSet::new([
-        r"(?i)^(cookie|set-cookie|authorization)$",
-        r"(?i)token|secret|password|api[-_]?key|private[-_]?key|dsn",
-        r"(?i)^(env|environ|prompts?|contents?|text|diff|patch|body|args|arguments)$",
-    ])
-    .expect("key patterns are valid regexes")
-});
-
-/// String patterns; each match is replaced by the paired replacement.
-static STRING_PATTERNS: LazyLock<[(Regex, &'static str); 3]> = LazyLock::new(|| {
-    let re = |p: &str| Regex::new(p).expect("string patterns are valid regexes");
-    [
-        (re(r"\bgh[pousr]_[A-Za-z0-9]{20,}"), FILTERED),
-        (re(r"\bgithub_pat_[A-Za-z0-9_]{20,}"), FILTERED),
-        (re(r#"(?i)\b(?:token|bearer)\s+[^\s,;"']+"#), FILTERED),
-    ]
-});
-
 /// Fields removed from any object stored under the key `request`.
 const REQUEST_REMOVED: [&str; 4] = ["cookies", "data", "env", "query_string"];
 
-/// Deep-scrub an event, transaction or breadcrumb in its JSON form.
-pub fn scrub_value(value: &mut Value) {
-    walk(value, "");
+/// A scrubbing rule does not compile.
+#[derive(Debug, thiserror::Error)]
+#[error("invalid scrubbing rule")]
+pub struct InvalidRule(#[from] regex::Error);
+
+/// Compiled scrubbing rules: key patterns and string patterns.
+#[derive(Debug)]
+pub struct Scrubber {
+    keys: RegexSet,
+    strings: Vec<Regex>,
 }
 
-/// Scrub a log record: the attributes like an event, the body by string
-/// patterns only (the body is never key-filtered).
-pub fn scrub_log(log: &mut Log) {
-    log.body = scrub_string(&log.body);
-    let attributes = std::mem::take(&mut log.attributes);
-    for (key, mut attribute) in attributes {
-        if is_filtered_key(&key) {
-            attribute.0 = Value::String(FILTERED.to_owned());
-        } else {
-            walk(&mut attribute.0, &key);
-        }
-        log.attributes.insert(key, attribute);
+impl Scrubber {
+    /// The shipped rules. Keys whose whole value is replaced match the full
+    /// key, case-insensitively; string matches are replaced by [`FILTERED`].
+    ///
+    /// # Errors
+    ///
+    /// [`InvalidRule`] when a shipped rule does not compile.
+    pub fn new() -> Result<Self, InvalidRule> {
+        Self::compile(
+            &[
+                r"(?i)^(cookie|set-cookie|authorization)$",
+                r"(?i)token|secret|password|api[-_]?key|private[-_]?key|dsn",
+                r"(?i)^(env|environ|prompts?|contents?|text|diff|patch|body|args|arguments)$",
+            ],
+            &[
+                r"\bgh[pousr]_[A-Za-z0-9]{20,}",
+                r"\bgithub_pat_[A-Za-z0-9_]{20,}",
+                r#"(?i)\b(?:token|bearer)\s+[^\s,;"']+"#,
+            ],
+        )
     }
-}
 
-fn scrub_string(text: &str) -> String {
-    STRING_PATTERNS
-        .iter()
-        .fold(text.to_owned(), |out, (pattern, replacement)| {
-            pattern.replace_all(&out, *replacement).into_owned()
-        })
-}
+    /// Deep-scrub an event, transaction or breadcrumb in its JSON form.
+    pub fn scrub_value(&self, value: &mut Value) {
+        self.walk(value, "");
+    }
 
-fn is_filtered_key(key: &str) -> bool {
-    KEY_PATTERNS.is_match(key)
-}
-
-/// Walk `value` (stored under `key`), filtering keys and string patterns.
-fn walk(value: &mut Value, key: &str) {
-    match value {
-        Value::String(text) => *text = scrub_string(text),
-        Value::Array(items) => {
-            for item in items {
-                walk(item, "");
+    /// Scrub a log record: the attributes like an event, the body by string
+    /// patterns only (the body is never key-filtered).
+    pub fn scrub_log(&self, log: &mut Log) {
+        log.body = self.scrub_string(&log.body);
+        let attributes = std::mem::take(&mut log.attributes);
+        for (key, mut attribute) in attributes {
+            if self.is_filtered_key(&key) {
+                attribute.0 = Value::String(FILTERED.to_owned());
+            } else {
+                self.walk(&mut attribute.0, &key);
             }
+            log.attributes.insert(key, attribute);
         }
-        Value::Object(fields) => {
-            if key == "request" {
-                fields.retain(|field, _| !REQUEST_REMOVED.contains(&field.as_str()));
-            }
-            for (field, child) in fields.iter_mut() {
-                if is_filtered_key(field) {
-                    *child = Value::String(FILTERED.to_owned());
-                } else {
-                    walk(child, field);
+    }
+
+    /// Compile both rule lists.
+    ///
+    /// # Errors
+    ///
+    /// [`InvalidRule`] for the first rule that does not compile.
+    pub(crate) fn compile(keys: &[&str], strings: &[&str]) -> Result<Self, InvalidRule> {
+        Ok(Self {
+            keys: RegexSet::new(keys)?,
+            strings: strings
+                .iter()
+                .copied()
+                .map(Regex::new)
+                .collect::<Result<_, _>>()?,
+        })
+    }
+
+    fn scrub_string(&self, text: &str) -> String {
+        self.strings.iter().fold(text.to_owned(), |out, pattern| {
+            pattern.replace_all(&out, FILTERED).into_owned()
+        })
+    }
+
+    fn is_filtered_key(&self, key: &str) -> bool {
+        self.keys.is_match(key)
+    }
+
+    /// Walk `value` (stored under `key`), filtering keys and string patterns.
+    fn walk(&self, value: &mut Value, key: &str) {
+        match value {
+            Value::String(text) => *text = self.scrub_string(text),
+            Value::Array(items) => {
+                for item in items {
+                    self.walk(item, "");
                 }
             }
+            Value::Object(fields) => {
+                if key == "request" {
+                    fields.retain(|field, _| !REQUEST_REMOVED.contains(&field.as_str()));
+                }
+                for (field, child) in fields.iter_mut() {
+                    if self.is_filtered_key(field) {
+                        *child = Value::String(FILTERED.to_owned());
+                    } else {
+                        self.walk(child, field);
+                    }
+                }
+            }
+            Value::Null | Value::Bool(_) | Value::Number(_) => {}
         }
-        Value::Null | Value::Bool(_) | Value::Number(_) => {}
     }
 }
 
@@ -150,33 +176,48 @@ mod tests {
     }
 
     #[test]
+    fn broken_rules_are_refused_in_one_line() {
+        for built in [
+            Scrubber::compile(&["("], &[]),
+            Scrubber::compile(&[], &["("]),
+        ] {
+            let error = built.expect_err("a broken rule is refused");
+            assert_eq!(error.to_string(), "invalid scrubbing rule");
+            assert!(std::error::Error::source(&error).is_some());
+        }
+    }
+
+    #[test]
     fn event_vectors_pass() {
+        let scrubber = Scrubber::new().expect("shipped rules compile");
         let cases = vectors("event");
         assert!(!cases.is_empty(), "no event vectors");
         for (name, mut input, expected) in cases {
-            scrub_value(&mut input);
+            scrubber.scrub_value(&mut input);
             assert_eq!(input, expected, "vector {name:?}");
         }
     }
 
     #[test]
     fn log_vectors_pass() {
+        let scrubber = Scrubber::new().expect("shipped rules compile");
         let cases = vectors("log");
         assert!(!cases.is_empty(), "no log vectors");
         for (name, input, expected) in cases {
             let mut log = log_from(&input);
-            scrub_log(&mut log);
+            scrubber.scrub_log(&mut log);
             assert_eq!(log_to_json(&log), expected, "vector {name:?}");
         }
     }
 
     #[test]
     fn scrubbing_is_idempotent() {
+        let scrubber = Scrubber::new().expect("shipped rules compile");
         let mut value =
             serde_json::json!({"msg": "ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8", "token": "x"});
-        scrub_value(&mut value);
+        scrubber.scrub_value(&mut value);
         let once = value.clone();
-        scrub_value(&mut value);
+        scrubber.scrub_value(&mut value);
         assert_eq!(value, once);
     }
 }

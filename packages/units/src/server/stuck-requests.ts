@@ -1,67 +1,54 @@
-import { ok, type UnitId } from "@livespec/contracts";
+import { ok, type ChangeId, type UnitId } from "@livespec/contracts";
 import { noChange } from "../domain/decision.ts";
 import { deriveStatuses } from "../domain/status.ts";
-import { decideContinue, decideStuckStored, stuckKey } from "../domain/stuck.ts";
+import { decideContinue, decideMissingStuck } from "../domain/stuck.ts";
 import type { Unit } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
-import { plainDecision, runPlain } from "./run-command.ts";
+import { plainDecision, runPlain, type UnitsState } from "./run-command.ts";
 import { latestFinishSeq } from "./unit-statuses.ts";
 
 const errorNameOf = (error: unknown): string =>
   error instanceof Error ? error.constructor.name : typeof error;
 
+/** The foreign facts a unit's status is derived from, read outside any unit of work. */
+async function statusFacts(deps: UnitsServiceDeps, changeId: ChangeId) {
+  const { fixRounds } = await deps.limits.of(changeId);
+  return { budget: fixRounds, reviews: await deps.reviews.ofChange(changeId) };
+}
+
+type StatusFacts = Awaited<ReturnType<typeof statusFacts>>;
+
+const statusIn = (state: UnitsState, facts: StatusFacts, unitId: UnitId) =>
+  deriveStatuses(state.units, state.receipts, {
+    ...facts,
+    locked: state.plan?.lock !== undefined,
+  }).get(unitId);
+
 /**
- * Raises the unit's Stuck request (idempotent by key per unit and budget) and stores its id in
- * a write of its own. A failure is logged with ids and a code: the next refused start or finish
- * raises it again.
+ * After a `unit-stuck` refusal: opens the unit's missing Stuck request and stores its id in one
+ * write, only while the unit is still stuck and has none. Never throws: a failure is logged with
+ * ids and a code, and the refusal it follows must still be returned.
  */
-export async function raiseStuck(
-  deps: UnitsServiceDeps,
-  unitId: UnitId,
-  rounds: number,
-): Promise<void> {
-  const repo = readRepo(deps);
-  const unit = await repo.unitById(unitId);
-  const plan = unit && (await repo.plan(unit.changeId));
-  if (!unit || !plan) return;
+export async function raiseMissingStuck(deps: UnitsServiceDeps, unitId: UnitId): Promise<void> {
+  let changeId: ChangeId | undefined;
   try {
-    const requestId = await deps.requests.raiseStuck({
-      projectId: plan.projectId,
-      changeId: unit.changeId,
-      unitId,
-      rounds,
-      key: stuckKey(unit),
-    });
-    const raised = { unitId, budgetFrom: unit.budgetFrom, requestId };
-    await runPlain(deps, unit.changeId, {
-      name: "storeStuck",
-      gather: async () => ok(undefined),
-      decide: (state) => plainDecision(decideStuckStored(state.plan, state.units, raised)),
+    const found = await readRepo(deps).unitById(unitId);
+    if (!found || found.stuckRequestId !== undefined) return;
+    changeId = found.changeId;
+    await runPlain(deps, found.changeId, {
+      name: "raiseMissingStuck",
+      gather: async () => ok(await statusFacts(deps, found.changeId)),
+      decide: (state, facts) => {
+        const unit = state.units.find((u) => u.id === unitId);
+        const status = statusIn(state, facts, unitId);
+        return plainDecision(decideMissingStuck(state.plan, unit, status));
+      },
     });
   } catch (error) {
     deps.logger.warn("units Stuck request not raised", {
-      changeId: unit.changeId,
+      ...(changeId === undefined ? {} : { changeId }),
       unitId,
       code: "stuck-raise-failed",
-      errorName: errorNameOf(error),
-    });
-  }
-}
-
-/**
- * After a `unit-stuck` refusal: raises the Stuck request again when its id was never stored.
- * Never throws: the refusal it follows must still be returned.
- */
-export async function reraiseStuck(deps: UnitsServiceDeps, unitId: UnitId): Promise<void> {
-  try {
-    const unit = await readRepo(deps).unitById(unitId);
-    if (!unit || unit.stuckRequestId !== undefined) return;
-    const { fixRounds } = await deps.limits.of(unit.changeId);
-    await raiseStuck(deps, unitId, fixRounds);
-  } catch (error) {
-    deps.logger.warn("units Stuck request not raised again", {
-      unitId,
-      code: "stuck-reraise-failed",
       errorName: errorNameOf(error),
     });
   }
@@ -73,19 +60,12 @@ export async function continueStuck(deps: UnitsServiceDeps, unit: Unit): Promise
   if (requestId === undefined) return;
   await runPlain(deps, unit.changeId, {
     name: "continueStuck",
-    gather: async () => {
-      const { fixRounds } = await deps.limits.of(unit.changeId);
-      return ok({ budget: fixRounds, reviews: await deps.reviews.ofChange(unit.changeId) });
-    },
+    gather: async () => ok(await statusFacts(deps, unit.changeId)),
     decide: (state, facts) => {
       const current = state.units.find((u) => u.id === unit.id);
       if (!current) return plainDecision(noChange());
       // Re-checked on the reloaded state, not on the state gathered before it.
-      const statuses = deriveStatuses(state.units, state.receipts, {
-        ...facts,
-        locked: state.plan?.lock !== undefined,
-      });
-      const stuck = statuses.get(unit.id)?.status === "stuck";
+      const stuck = statusIn(state, facts, unit.id)?.status === "stuck";
       const answer = { requestId, stuck, latestFinish: latestFinishSeq(state, unit.id) };
       return plainDecision(decideContinue(state.plan, current, answer));
     },

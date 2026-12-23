@@ -5,9 +5,13 @@ import {
   ok,
   type Async,
   type ChangeId,
+  type Clock,
   type CommitInfo,
   type RequestId,
 } from "@livespec/contracts";
+import { transact } from "@livespec/store";
+import type { Kysely } from "kysely";
+import type { UnitsDb } from "../../src/server/deps.ts";
 import type { ChangeInfo, SpecFacts } from "../../src/domain/facts.ts";
 import type { VerifyResult } from "../../src/domain/unit.ts";
 import type {
@@ -16,8 +20,10 @@ import type {
   ChangeSpec,
   PlanGates,
   PlanLimits,
+  UnitRequestOpener,
   UnitRequests,
   UnitReviews,
+  UnitsUnit,
   UnitWorkspace,
   VerifyRunListing,
   VerifyRuns,
@@ -223,15 +229,40 @@ export class FakeBuildModeAdvisor implements BuildModeAdvisor {
   }
 }
 
-type AmendmentReq = Parameters<UnitRequests["openAmendment"]>[0];
-type StuckReq = Parameters<UnitRequests["raiseStuck"]>[0];
+type AmendmentReq = Parameters<UnitRequestOpener["openAmendment"]>[0];
+type StuckReq = Parameters<UnitRequestOpener["raiseStuck"]>[0];
 
-/** Records opened amendments and raised Stuck requests; both are idempotent by key. */
+/**
+ * Records opened amendments and raised Stuck requests; both are idempotent by key. `transact`
+ * runs a real transaction and drops what it recorded when the work throws.
+ */
 export class FakeUnitRequests implements UnitRequests {
   readonly amendments: (AmendmentReq & { id: RequestId })[] = [];
   readonly stuck: (StuckReq & { id: RequestId })[] = [];
   private refuse: string | undefined;
   private seq = 0;
+
+  constructor(
+    private readonly db: Kysely<UnitsDb>,
+    private readonly clock: Clock,
+  ) {}
+
+  transact<T>(work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>) {
+    const open: UnitRequestOpener = {
+      openAmendment: (req) => this.openAmendment(req),
+      raiseStuck: (req) => this.raiseStuck(req),
+    };
+    return transact(this.db, this.clock, async (unit: UnitsUnit) => {
+      const kept = { amendments: this.amendments.length, stuck: this.stuck.length };
+      try {
+        return await work(unit, open);
+      } catch (error) {
+        this.amendments.length = kept.amendments;
+        this.stuck.length = kept.stuck;
+        throw error;
+      }
+    });
+  }
 
   refuseAmendments(message: string | undefined): void {
     this.refuse = message;

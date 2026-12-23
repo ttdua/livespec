@@ -4,8 +4,6 @@ import {
   ok,
   type Async,
   type ChangeId,
-  type RequestId,
-  type Result,
   type SessionId,
 } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
@@ -18,17 +16,19 @@ import {
   type ApplyFacts,
 } from "../domain/amend.ts";
 import { mergeTags } from "../domain/classification.ts";
-import { noChange, refuse, type UnitsRefusal } from "../domain/decision.ts";
+import { noChange, refuse } from "../domain/decision.ts";
 import type { Amendment, UnitsErrorCode } from "../domain/unit.ts";
 import { parseAmendmentRequest } from "../validate/validate-amendment.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
 import { lockIfMissed } from "./plan-commands.ts";
-import { decided, plainDecision, runPlain, type UnitsState } from "./run-command.ts";
+import type { UnitRequestOpener } from "./ports.ts";
+import { decided, plainDecision, runPlain, type Decision, type UnitsState } from "./run-command.ts";
 import { doneNamesIn, latestFinishSeq, statusesOf } from "./unit-statuses.ts";
 
 export type AmendmentContext = { readonly sessionId?: SessionId };
 
-type Gathered = { readonly f: AmendmentFacts; readonly key: string; readonly requestId: RequestId };
+/** What an amendment request reads outside any unit of work. */
+type ForeignFacts = Pick<AmendmentFacts, "change" | "doneNames" | "spec">;
 
 /** One key per unit name and amendment: the n-th amendment of a name is `…:<n>`. */
 const amendmentKey = (changeId: ChangeId, state: UnitsState, unitName: string): string => {
@@ -36,58 +36,66 @@ const amendmentKey = (changeId: ChangeId, state: UnitsState, unitName: string): 
   return `amend:${changeId}:${unitName}:${seq}`;
 };
 
-/** Opens the amendment request (idempotent by key); a port refusal is `invalid-amendment`. */
-async function openRequest(
-  deps: UnitsServiceDeps,
-  f: AmendmentFacts,
-  r: AmendmentRequest,
-  ctx: AmendmentContext & { readonly key: string },
-): Promise<Result<RequestId, UnitsRefusal>> {
-  if (!f.plan) return refuse("plan-not-locked", "the plan is not locked");
-  // An add is about the change: the unit does not exist yet.
-  const unitId = r.op === "add" ? undefined : f.units.find((u) => u.name === r.unitName)?.id;
-  const opened = await deps.requests.openAmendment({
-    projectId: f.plan.projectId,
-    changeId: f.plan.changeId,
-    unitName: r.unitName,
-    op: r.op,
-    reason: r.reason,
-    key: ctx.key,
-    ...(unitId === undefined ? {} : { unitId }),
-    ...(ctx.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
-  });
-  if (opened.ok) return opened;
-  return refuse("invalid-amendment", opened.error.message, {
-    issues: [{ path: "", message: opened.error.message }],
-  });
-}
-
-/** Facts, refusals, then the request: nothing opens for a refused amendment. */
-async function gatherRequest(
+async function gatherFacts(
   deps: UnitsServiceDeps,
   changeId: ChangeId,
-  r: AmendmentRequest,
-  ctx: AmendmentContext,
   state: UnitsState,
-): Promise<Result<Gathered, UnitsRefusal>> {
-  const f: AmendmentFacts = {
+): Promise<ForeignFacts> {
+  return {
     change: await deps.changes.get(changeId),
-    plan: state.plan,
-    units: state.units,
-    amendments: state.amendments,
     doneNames: doneNamesIn(state.units, await statusesOf(deps, changeId, state)),
     spec: await deps.spec.of(changeId),
   };
+}
+
+type Ask = {
+  readonly r: AmendmentRequest;
+  readonly sessionId: SessionId | undefined;
+};
+
+/**
+ * Checks the amendment on the reloaded state, then opens its request and decides the pending
+ * amendment: a refused one opens nothing. A refusal of the opener is `invalid-amendment`.
+ */
+async function openAndDecide(
+  open: UnitRequestOpener,
+  state: UnitsState,
+  foreign: ForeignFacts,
+  { r, sessionId }: Ask,
+): Promise<Decision<Amendment>> {
+  const { plan, units, amendments } = state;
+  const f: AmendmentFacts = { ...foreign, plan, units, amendments };
   const checked = checkAmendment(f, r);
   if (!checked.ok) return checked;
-  const key = amendmentKey(changeId, state, r.unitName);
-  const requestId = await openRequest(deps, f, r, { ...ctx, key });
-  return requestId.ok ? ok({ f, key, requestId: requestId.value }) : requestId;
+  if (!plan) return refuse("plan-not-locked", "the plan is not locked");
+  const key = amendmentKey(plan.changeId, state, r.unitName);
+  const existingUnitId = r.op === "add" ? undefined : units.find((u) => u.name === r.unitName)?.id;
+  const opened = await open.openAmendment({
+    projectId: plan.projectId,
+    changeId: plan.changeId,
+    unitName: r.unitName,
+    op: r.op,
+    reason: r.reason,
+    key,
+    planVersion: plan.version + 1,
+    ...(existingUnitId === undefined ? {} : { unitId: existingUnitId }),
+    ...(sessionId === undefined ? {} : { sessionId }),
+  });
+  if (!opened.ok) {
+    const { message } = opened.error;
+    return refuse("invalid-amendment", message, { issues: [{ path: "", message }] });
+  }
+  const ids = { amendmentId: key, requestId: opened.value };
+  return decided(decideRequestAmendment(f, r, ids), (d) => {
+    const amendment = d.amendments[0];
+    if (!amendment) throw new Error("an amendment decision stored no amendment");
+    return amendment;
+  });
 }
 
 /**
- * Opens one amendment request and stores the amendment pending; a missed lock is taken first.
- * The amendment id is its request key.
+ * Opens one amendment request and stores the amendment pending in one transaction; a missed lock
+ * is taken first. The amendment id is its request key.
  */
 export async function requestAmendment(
   deps: UnitsServiceDeps,
@@ -103,38 +111,12 @@ export async function requestAmendment(
     );
   }
   await lockIfMissed(deps, changeId);
-  const r = parsed.value;
-  // A retried gather opens again: only the last opened request id is warned about.
-  let opened: RequestId | undefined;
+  const asked: Ask = { r: parsed.value, sessionId: ctx.sessionId };
   const committed = await runPlain(deps, changeId, {
     name: "requestAmendment",
-    gather: async (state) => {
-      const g = await gatherRequest(deps, changeId, r, ctx, state);
-      if (g.ok) opened = g.value.requestId;
-      return g;
-    },
-    decide: (state, g) => {
-      const decision = decideRequestAmendment(
-        { ...g.f, plan: state.plan, units: state.units, amendments: state.amendments },
-        r,
-        { amendmentId: g.key, requestId: g.requestId },
-      );
-      return decided(decision, (d) => {
-        const amendment = d.amendments[0];
-        if (!amendment) throw new Error("an amendment decision stored no amendment");
-        return amendment;
-      });
-    },
+    gather: async (state) => ok(await gatherFacts(deps, changeId, state)),
+    decide: (state, foreign, open) => openAndDecide(open, state, foreign, asked),
   });
-  if (!committed.ok && opened !== undefined) {
-    // The request was opened while gathering; a refusal after that leaves it without an
-    // amendment. Logged here, once, because a lost plan version decides the command twice.
-    deps.logger.warn("units amendment request orphaned", {
-      changeId,
-      requestId: opened,
-      code: "amendment-request-orphaned",
-    });
-  }
   return committed.ok ? ok(committed.value.value) : committed;
 }
 

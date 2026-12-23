@@ -205,6 +205,34 @@ describe("validateEffortDecision", () => {
     });
     expect(code(r)).toBe("invalid-answer");
   });
+
+  const answered = { effort: "high", reason: "x" };
+  const probabilities = { low: 0.4, high: 0.6 };
+
+  test("effort answer carries risk probabilities", () => {
+    const riskProbabilities = { security: 0.9 };
+    for (const answer of [
+      { ...answered, riskProbabilities },
+      { ...answered, probabilities, riskProbabilities },
+    ]) {
+      const r = validateEffortDecision(effortReq, answer);
+      expect(r.ok && r.value.riskProbabilities).toEqual(riskProbabilities);
+    }
+    const plain = validateEffortDecision(effortReq, { ...answered, probabilities });
+    expect(plain.ok).toBe(true);
+    expect(plain.ok && "riskProbabilities" in plain.value).toBe(false);
+  });
+
+  test("invalid effort risk probabilities are invalid", () => {
+    for (const riskProbabilities of [{ security: 1.4 }, { other: 0.2 }, 0.5]) {
+      expect(code(validateEffortDecision(effortReq, { ...answered, riskProbabilities }))).toBe(
+        "invalid-answer",
+      );
+      expect(
+        code(validateEffortDecision(effortReq, { ...answered, probabilities, riskProbabilities })),
+      ).toBe("invalid-answer");
+    }
+  });
 });
 
 describe("validateBuildModeDecision", () => {

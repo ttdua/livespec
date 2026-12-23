@@ -250,6 +250,7 @@ describe("decideFinish", () => {
       payload: { round: 1, outcome: "green" },
     });
     expect(r.value.followUps).toEqual([]);
+    expect(r.value.stuck).toBeUndefined();
   });
   test("a cannot-run unit run counts no round", () => {
     expect(code(finish({ unitRun: verifyRun("cannot-run", { reason: "not-found" }) }))).toBe(
@@ -269,7 +270,8 @@ describe("decideFinish", () => {
     const r = finish({ unitRun: verifyRun("red"), merge: undefined, changeRun: undefined }, s);
     if (!r.ok) throw new Error("refused");
     expect(r.value.receipts[0]?.round).toBe(5);
-    expect(r.value.followUps).toEqual([{ kind: "raise-stuck", unitId: form.id, rounds: 5 }]);
+    expect(r.value.stuck).toEqual({ unitId: form.id, rounds: 5 });
+    expect(r.value.followUps).toEqual([]);
   });
   test("round restarts after budgetFrom", () => {
     const unit = { ...form, budgetFrom: 5 };

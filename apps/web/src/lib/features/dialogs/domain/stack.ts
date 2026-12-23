@@ -34,9 +34,7 @@ export function chunkRefs(stack: DialogStack, size: number): DialogStack[] {
 }
 
 export type OpenOrReturn =
-  | { kind: "none" }
-  | { kind: "close-above"; index: number }
-  | { kind: "open"; stack: DialogStack };
+  { kind: "none" } | { kind: "close-above"; index: number } | { kind: "open"; stack: DialogStack };
 
 /**
  * Opens `ref` unless it is already in the stack: the top is a no-op, a lower entry (the highest

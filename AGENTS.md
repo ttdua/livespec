@@ -46,10 +46,12 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - Test location: never put test code under `packages/*/src` or `apps/*/src`; the lint rule `livespec/no-test-code-in-src` stops the commit. Tests of `apps/web` live in `tests/web/`. The fork keeps `packages/adapter-bun/test/`.
 - Flaky tests: an issue names its class (time, readiness or shared resource) and the fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one; no retries or timeout raises as a fix.
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
+- Component scripts: a `.svelte` script may not drop the result of a call (`livespec/no-dropped-call-in-component`), because lint cannot see there whether it is a promise. Await it, or move the logic to a `use-*.svelte.ts` hook.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
-- `bun lint` and `bun fmt` read `.oxlintrc.json` and `.oxfmtrc.json`; always pass `--no-script`. Editors show no inline lint findings yet, so run `task lint:ts`.
+- `bun lint` reads `.oxlintrc.json` and `bun fmt` reads `[fmt]` in `bunfig.toml`; always pass `--no-script`. Exclusions live only in these two root files and need the owner's approval; `packages/adapter-bun` is exempt from both checks. Editors show no inline lint findings yet, so run `task lint:ts`.
 - Lint is strict for production code and relaxed for test code; test code is selected by folder (`testFiles` in `.oxlintrc.json`), never by file name. In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
+- Rust: `task lint:rust` refuses `unwrap`, `expect` and lint attributes (`#[allow]`, `#[expect]`, also through `cfg_attr`) in production code: `crates/*/src/` and `build.rs`. Items under `#[cfg(test)]` and `crates/*/tests/` are free.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
 

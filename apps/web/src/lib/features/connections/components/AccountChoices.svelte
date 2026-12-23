@@ -15,7 +15,8 @@
 
 {#each failures as failure (failure.forge)}
   <p class="text-sm text-destructive" role="alert">
-    {failure.forge === "github" ? "GitHub" : "Gitea"} accounts could not be read: {failure.error.code}
+    {failure.forge === "github" ? "GitHub" : "Gitea"} accounts could not be read: {failure.error
+      .code}
   </p>
 {/each}
 

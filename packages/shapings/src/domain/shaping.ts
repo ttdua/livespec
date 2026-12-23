@@ -95,12 +95,7 @@ export type Shaping = Readonly<{
 }>;
 
 export type ShapingStatus =
-  | "queued"
-  | "investigating"
-  | "discussing"
-  | "waiting-for-you"
-  | "approved"
-  | "declined";
+  "queued" | "investigating" | "discussing" | "waiting-for-you" | "approved" | "declined";
 
 export type Actor = "user" | "agent" | "application";
 

@@ -14,10 +14,7 @@ import type { FixtureSpecInit } from "./fixture-spec-init.ts";
 import { ensureFixtureModel } from "./fixture-model.ts";
 
 export type SettingsVariant =
-  | "skills-imported"
-  | "skill-changed"
-  | "spec-init-available"
-  | "dsn-stored";
+  "skills-imported" | "skill-changed" | "spec-init-available" | "dsn-stored";
 
 export type SettingsSeedOptions = { rows?: 1 | 20; variant?: SettingsVariant };
 

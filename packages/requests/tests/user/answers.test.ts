@@ -10,6 +10,7 @@ import {
   must,
   present,
   question,
+  raiseStuckStored,
   setupRequests,
   type Harness,
 } from "../server/test-support.ts";
@@ -133,7 +134,7 @@ describe("answer", () => {
 
   test("an application-raised Stuck answer reaches the main session", async () => {
     h.mainSessions.set(C1, idOf("session", "main"));
-    const id = await h.service.raiseIterationStuck({
+    const id = await raiseStuckStored(h, {
       projectId: P1,
       changeId: C1,
       changeVersion: 1,
@@ -203,7 +204,7 @@ describe("answer", () => {
   });
 
   test("no session: the answer commits, no input, a warning with ids only", async () => {
-    const id = await h.service.raiseIterationStuck({
+    const id = await raiseStuckStored(h, {
       projectId: P1,
       changeId: C1,
       changeVersion: 1,

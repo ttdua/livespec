@@ -47,9 +47,4 @@ export type VerifierWork = {
 };
 
 export type Work =
-  | ShapingWork
-  | MainWork
-  | ScoutWork
-  | ImplementerWork
-  | ReviewerWork
-  | VerifierWork;
+  ShapingWork | MainWork | ScoutWork | ImplementerWork | ReviewerWork | VerifierWork;

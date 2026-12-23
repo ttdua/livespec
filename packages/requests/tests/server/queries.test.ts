@@ -7,8 +7,8 @@ import {
   answerStored,
   gate,
   must,
-  present,
   question,
+  raiseStuckStored,
   setupRequests,
   withdrawStored,
   type Harness,
@@ -62,60 +62,16 @@ describe("gateRequested", () => {
   });
 });
 
-describe("raiseIterationStuck", () => {
-  const raise = (iterations = 4, changeId = C1, changeVersion = 1) =>
-    h.service.raiseIterationStuck({
+describe("stuckAnswer", () => {
+  const raise = (iterations: number) =>
+    raiseStuckStored(h, {
       projectId: P1,
-      changeId,
-      changeVersion,
+      changeId: C1,
+      changeVersion: 1,
       origin: { phaseId: "build", phaseKind: "build", iteration: 4 },
       iterations,
       reason: "Tests keep failing",
     });
-
-  test("raised once per change and count, stored with the application content", async () => {
-    const first = await raise();
-    const second = await raise();
-    expect(second).toBe(first);
-    expect(h.eventTypes()).toEqual(["request.opened"]);
-    const r = present(await h.repo().get(first), "stuck request");
-    expect(r.kind).toBe("stuck");
-    expect(r.asker).toBeUndefined();
-    expect(r.subject).toEqual({ kind: "change", changeId: C1 });
-    expect(r.content).toEqual({
-      ask: "Change iterations cap reached (4)",
-      whyNow: "Tests keep failing",
-      evidence: [{ kind: "change", id: C1, version: 1 }],
-      options: [
-        {
-          id: "continue",
-          label: "Continue",
-          consequence: "The change returns and its iteration budget restarts",
-          recommended: false,
-          requiresNotes: false,
-        },
-        {
-          id: "stop",
-          label: "Stop",
-          consequence: "The change stays where it is",
-          recommended: false,
-          requiresNotes: false,
-        },
-      ],
-      ifNotAnswered: { blocking: true, onLater: "The change stays stuck" },
-      briefing: [],
-      allowOwnAnswer: false,
-    });
-    expect(await raise(5)).not.toBe(first);
-  });
-
-  test("cites the current change version as evidence", async () => {
-    const id = await raise(4, C1, 5);
-    const r = present(await h.repo().get(id), "stuck request");
-    expect(r.content.evidence).toEqual([{ kind: "change", id: C1, version: 5 }]);
-    const view = must(await h.service.get(id));
-    expect(view.evidence.map((e) => e.status)).toEqual(["current"]);
-  });
 
   test("its answer reads allowing, not-allowing or pending", async () => {
     const open = await raise(4);

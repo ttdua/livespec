@@ -15,13 +15,17 @@
       id="{id}-days"
       {...retention.fields.retentionDays.as("number", settings.value.retentionDays)}
       aria-invalid={retention.fields.retentionDays.issues() === undefined ? undefined : "true"}
-      aria-describedby={retention.fields.retentionDays.issues() === undefined ? undefined : `${id}-days-error`}
+      aria-describedby={retention.fields.retentionDays.issues() === undefined
+        ? undefined
+        : `${id}-days-error`}
       class="border-input bg-background h-8 rounded-lg border px-2 text-sm"
     />
   </label>
   <Button type="submit" size="sm">Save</Button>
   {#each retention.fields.retentionDays.issues() ?? [] as issue, i (i)}
-    <p id={i === 0 ? `${id}-days-error` : undefined} role="alert" class="text-destructive text-xs">{issue.message}</p>
+    <p id={i === 0 ? `${id}-days-error` : undefined} role="alert" class="text-destructive text-xs">
+      {issue.message}
+    </p>
   {/each}
   {#each retention.fields.allIssues() ?? [] as issue, i (i)}
     {#if issue.path.length === 0}

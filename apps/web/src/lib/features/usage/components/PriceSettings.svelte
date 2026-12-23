@@ -58,11 +58,36 @@
       {/each}
     </ul>
     <form {...forms.overrideForm} class="mt-2 flex flex-wrap items-end gap-2">
-      {@render field("Model id", forms.overrideFields.modelId.as("text"), forms.overrideFields.modelId.issues(), "model")}
-      {@render field("Input", { ...rates.input.as("number"), step: "any" }, rates.input.issues(), "input")}
-      {@render field("Output", { ...rates.output.as("number"), step: "any" }, rates.output.issues(), "output")}
-      {@render field("Cache read", { ...rates.cacheRead.as("number"), step: "any" }, rates.cacheRead.issues(), "cache-read")}
-      {@render field("Cache write", { ...rates.cacheWrite.as("number"), step: "any" }, rates.cacheWrite.issues(), "cache-write")}
+      {@render field(
+        "Model id",
+        forms.overrideFields.modelId.as("text"),
+        forms.overrideFields.modelId.issues(),
+        "model",
+      )}
+      {@render field(
+        "Input",
+        { ...rates.input.as("number"), step: "any" },
+        rates.input.issues(),
+        "input",
+      )}
+      {@render field(
+        "Output",
+        { ...rates.output.as("number"), step: "any" },
+        rates.output.issues(),
+        "output",
+      )}
+      {@render field(
+        "Cache read",
+        { ...rates.cacheRead.as("number"), step: "any" },
+        rates.cacheRead.issues(),
+        "cache-read",
+      )}
+      {@render field(
+        "Cache write",
+        { ...rates.cacheWrite.as("number"), step: "any" },
+        rates.cacheWrite.issues(),
+        "cache-write",
+      )}
       <Button type="submit" size="sm">Set price</Button>
     </form>
     {@render issues(
@@ -84,8 +109,18 @@
       {/each}
     </ul>
     <form {...forms.aliasForm} class="mt-2 flex flex-wrap items-end gap-2">
-      {@render field("From", forms.aliasFields.from.as("text"), forms.aliasFields.from.issues(), "alias-from")}
-      {@render field("To", forms.aliasFields.to.as("text"), forms.aliasFields.to.issues(), "alias-to")}
+      {@render field(
+        "From",
+        forms.aliasFields.from.as("text"),
+        forms.aliasFields.from.issues(),
+        "alias-from",
+      )}
+      {@render field(
+        "To",
+        forms.aliasFields.to.as("text"),
+        forms.aliasFields.to.issues(),
+        "alias-to",
+      )}
       <Button type="submit" size="sm">Set alias</Button>
     </form>
   </div>

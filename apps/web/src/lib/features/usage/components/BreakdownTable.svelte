@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { UsageAggregate } from "@livespec/usage";
   import { formatCost, formatRate } from "../domain/format.ts";
-  import { BREAKDOWN_DIMENSIONS, parseDimension, type BreakdownDimension } from "../domain/page-state.ts";
+  import {
+    BREAKDOWN_DIMENSIONS,
+    parseDimension,
+    type BreakdownDimension,
+  } from "../domain/page-state.ts";
   import CostAmount from "./CostAmount.svelte";
 
   interface Props {

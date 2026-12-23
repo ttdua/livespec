@@ -155,10 +155,19 @@ describe("toQuestions", () => {
     expect(JSON.stringify({ ...state, facts: undefined })).not.toContain(path);
   });
 
-  test("effort request carries the signals and only the effort question", () => {
+  test("Effort request carries signals and the risk questions", () => {
     const w = toQuestions("effort", withContext(effort, ["migration", "payments"]));
     expect(w.state["riskSignals"]).toEqual([MEANT]);
-    expect(Object.keys(w.questions)).toEqual(["effort"]);
+    expect(Object.keys(w.questions)).toEqual(["effort", "risk:irreversible", "risk:security"]);
+  });
+
+  test("Creation and re-decision share the risk questions", () => {
+    const e = toQuestions("effort", effort).questions;
+    const s = toQuestions("session", session).questions;
+    for (const key of ["risk:irreversible", "risk:security"]) {
+      expect(e[key]).toBeDefined();
+      expect(e[key]).toEqual(s[key]);
+    }
   });
 
   test("levels are anchored and ordered", () => {
@@ -481,6 +490,30 @@ describe("fromAnswers", () => {
         "risk:security": pick("x", ["x"]),
       });
       expect(r.ok).toBe(false);
+    });
+
+    const effortBase = () => ({ effort: score(effort.offeredEfforts, [0.1, 0.2, 0.6, 0.1]) });
+
+    test("Risk answers of an effort decision are read", () => {
+      const r = fromAnswers("effort", effort, {
+        ...effortBase(),
+        "risk:irreversible": noulOf(0.2),
+        "risk:security": noulOf(0.9),
+      });
+      expect(r.ok && r.value.riskProbabilities).toEqual({ irreversible: 0.2, security: 0.9 });
+    });
+
+    test("an effort answer without risk answers holds no probability", () => {
+      const r = fromAnswers("effort", effort, effortBase());
+      expect(r.ok).toBe(true);
+      expect(r.ok && "riskProbabilities" in r.value).toBe(false);
+    });
+
+    test("an invalid risk answer makes the effort answer invalid", () => {
+      for (const bad of [noulOf(1.4), pick("x", ["x"])]) {
+        const answers = { ...effortBase(), "risk:security": bad };
+        expect(fromAnswers("effort", effort, answers).ok).toBe(false);
+      }
     });
   });
 

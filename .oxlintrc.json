@@ -20,6 +20,7 @@
     }
   },
   "ignorePatterns": [
+    "packages/adapter-bun/**",
     "tests/repo/fixtures/remote-files/**",
     "tests/repo/fixtures/lint/**",
     "tests/repo/fixtures/typecheck-error/**"
@@ -82,6 +83,7 @@
     "livespec/await-async-expect": "error",
     "livespec/approved-exceptions": "error",
     "livespec/no-test-code-in-src": "error",
+    "livespec/no-dropped-call-in-component": "error",
     "eslint/no-console": "error",
     "eslint/no-promise-executor-return": "error",
     "typescript/strict-void-return": "error",

@@ -19,7 +19,8 @@
           <strong>{server.name}</strong>
           <span>{server.transport.kind}</span>
           <span class="text-muted-foreground">{transportSummary(server.transport)}</span>
-          <span>{server.variables.length === 0 ? "No variables" : server.variables.join(", ")}</span>
+          <span>{server.variables.length === 0 ? "No variables" : server.variables.join(", ")}</span
+          >
         </div>
         <McpCheckResult check={server.check} />
         <div class="flex flex-wrap items-start gap-3">

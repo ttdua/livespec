@@ -69,7 +69,7 @@ export default start;
 | `src/env.js`     | Removes the throw on unknown `${envPrefix}*` variables. The `env` and `*_env` parsers are unchanged.                                                                                                                                                                          | Application-specific `${envPrefix}*` names (not upstream names) were rejected at start-up.             |
 | `package.json`   | Renamed to `@livespec/adapter-bun`, `private: true`, licence pointer to `LICENSE.md`, `engines.bun` dropped. Also removes `devDependencies`, `scripts`, `description`, `keywords`, `repository` and `homepage`. Pins `dependencies` and `peerDependencies` to exact versions. | Fork identity; the runtime guard in `src/entry.js` and `src/index.js` still enforces Bun 1.4 or newer. |
 
-`README.md`, `test/`, `virtual-entry.d.ts`, `.oxfmtrc.json` and `.oxlintrc.json` are fork-only and not part of the upstream diff. `.oxlintrc.json` extends the root lint config but ignores the upstream-derived files (`index.js`, `index.d.ts`, `src/{assets,env,handler,index}.js`) so they stay close to upstream for rebasing.
+`README.md`, `test/` and `virtual-entry.d.ts` are fork-only and not part of the upstream diff. The repository's root configuration exempts this package from lint and format, so that it stays close to upstream for rebasing.
 
 ## Reproducing the diff
 
@@ -87,7 +87,7 @@ tar -xzf adapter-bun.tgz
 Then, from the repository root, diff against the extracted `package/` directory:
 
 ```sh
-diff -rq -x test -x node_modules -x README.md -x .oxfmtrc.json -x .oxlintrc.json \
+diff -rq -x test -x node_modules -x README.md \
 	-x virtual-entry.d.ts \
 	"$dir/package" packages/adapter-bun
 ```

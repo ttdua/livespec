@@ -13,12 +13,16 @@
 </script>
 
 <Collapsible.Root>
-  <Collapsible.Trigger class="text-xs underline">Versions<span class="sr-only"> of {name}</span></Collapsible.Trigger>
+  <Collapsible.Trigger class="text-xs underline"
+    >Versions<span class="sr-only"> of {name}</span></Collapsible.Trigger
+  >
   <Collapsible.Content>
     <ol class="text-xs">
       {#each versions as version (version.version)}
         <li>
-          v{version.version} · {shortHash(version.contentHash)} · {version.revision.slice(0, 12)} · {formatTime(version.fetchedAt)}
+          v{version.version} · {shortHash(version.contentHash)} · {version.revision.slice(0, 12)} · {formatTime(
+            version.fetchedAt,
+          )}
         </li>
       {/each}
     </ol>

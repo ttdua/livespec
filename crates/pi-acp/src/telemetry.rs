@@ -84,6 +84,31 @@ pub fn parse(env: impl Fn(&str) -> Option<String>) -> Result<Option<Settings>, I
     }))
 }
 
+/// Telemetry cannot start: a variable is invalid or a scrubbing rule does not compile.
+#[derive(Debug, thiserror::Error)]
+pub enum StartError {
+    #[error(transparent)]
+    Var(#[from] InvalidVar),
+    #[error(transparent)]
+    Rule(#[from] scrub::InvalidRule),
+}
+
+/// Read the settings and compile the scrubbing rules; `Ok(None)` without a
+/// DSN, and then `scrubber` is not called.
+///
+/// # Errors
+///
+/// [`StartError`] for an invalid variable or a rule that does not compile.
+pub fn prepare(
+    env: impl Fn(&str) -> Option<String>,
+    scrubber: impl FnOnce() -> Result<scrub::Scrubber, scrub::InvalidRule>,
+) -> Result<Option<(Settings, scrub::Scrubber)>, StartError> {
+    let Some(settings) = parse(env)? else {
+        return Ok(None);
+    };
+    Ok(Some((settings, scrubber()?)))
+}
+
 /// Keeps the client bound for the process lifetime; dropping it drains
 /// the queued envelopes (bounded by the shutdown timeout).
 #[must_use = "dropping the guard shuts telemetry down"]
@@ -98,12 +123,12 @@ impl Drop for Guard {
 }
 
 /// Start the client on the current hub and the tracing subscriber.
-pub fn init(settings: Settings) -> Guard {
+pub fn init(settings: Settings, scrubber: scrub::Scrubber) -> Guard {
     use sentry::integrations::tracing::{BreadcrumbLayer, LogLayer};
     use tracing_subscriber::layer::SubscriberExt;
     use tracing_subscriber::util::SubscriberInitExt;
 
-    let client = Arc::new(Client::from(build_options(&settings)));
+    let client = Arc::new(Client::from(build_options(&settings, Arc::new(scrubber))));
     sentry::Hub::main().bind_client(Some(Arc::clone(&client)));
     // `tracing` events go to Sentry only (breadcrumbs and logs), never to
     // stdout; stderr diagnostics stay plain `eprintln!`.
@@ -117,11 +142,15 @@ pub fn init(settings: Settings) -> Guard {
 /// The final client options: SDK defaults (integrations, HTTP
 /// transport), the settings re-applied over anything the SDK read from
 /// the environment, and the scrubbing transport.
-fn build_options(settings: &Settings) -> ClientOptions {
-    let mut options = enforce_settings(sentry::apply_defaults(client_options(settings)), settings);
+fn build_options(settings: &Settings, scrubber: Arc<scrub::Scrubber>) -> ClientOptions {
+    let mut options = enforce_settings(
+        sentry::apply_defaults(client_options(settings, Arc::clone(&scrubber))),
+        settings,
+    );
     let inner = options.transport.take();
-    options.transport = inner
-        .map(|inner| Arc::new(ScrubbingTransportFactory { inner }) as Arc<dyn TransportFactory>);
+    options.transport = inner.map(|inner| {
+        Arc::new(ScrubbingTransportFactory { inner, scrubber }) as Arc<dyn TransportFactory>
+    });
     options
 }
 
@@ -144,64 +173,69 @@ fn enforce_settings(mut options: ClientOptions, settings: &Settings) -> ClientOp
 /// The client options for `settings`: no default PII, the `service`
 /// tag, and every send hook scrubs (transactions are scrubbed by
 /// [`ScrubbingTransport`], the SDK has no transaction hook).
-fn client_options(settings: &Settings) -> ClientOptions {
+fn client_options(settings: &Settings, scrubber: Arc<scrub::Scrubber>) -> ClientOptions {
     let logs = settings.logs;
+    let event_scrubber = Arc::clone(&scrubber);
     let mut options = ClientOptions::new()
         .environment(settings.environment.clone())
         .traces_sample_rate(settings.traces_sample_rate)
         .send_default_pii(false)
         .shutdown_timeout(SHUTDOWN_TIMEOUT)
-        .before_send(scrub_event)
-        .before_send_log(move |log| logs.then(|| prepare_log(log)));
+        .before_send(move |event| scrub_event(&event_scrubber, event))
+        .before_send_log(move |log| logs.then(|| prepare_log(&scrubber, log)));
     options.dsn = Some(settings.dsn.clone());
     options.release = settings.release.clone().map(Cow::Owned);
     options
 }
 
-fn scrub_event(mut event: Event<'static>) -> Option<Event<'static>> {
+fn scrub_event(scrubber: &scrub::Scrubber, mut event: Event<'static>) -> Option<Event<'static>> {
     event.tags.insert("service".to_owned(), SERVICE.to_owned());
-    scrubbed(event)
+    scrubbed(scrubber, event)
 }
 
-fn prepare_log(mut log: Log) -> Log {
-    scrub::scrub_log(&mut log);
+fn prepare_log(scrubber: &scrub::Scrubber, mut log: Log) -> Log {
+    scrubber.scrub_log(&mut log);
     log.attributes
         .insert("service".to_owned(), LogAttribute(SERVICE.into()));
     log
 }
 
 fn scrub_transaction(
+    scrubber: &scrub::Scrubber,
     mut transaction: sentry::protocol::Transaction<'static>,
 ) -> Option<sentry::protocol::Transaction<'static>> {
     transaction
         .tags
         .insert("service".to_owned(), SERVICE.to_owned());
-    scrubbed(transaction)
+    scrubbed(scrubber, transaction)
 }
 
 /// Scrub `item` through its JSON form; `None` (the item is dropped,
 /// never sent unscrubbed) if it does not round-trip.
-fn scrubbed<T: Serialize + DeserializeOwned>(item: T) -> Option<T> {
+fn scrubbed<T: Serialize + DeserializeOwned>(scrubber: &scrub::Scrubber, item: T) -> Option<T> {
     let mut value = serde_json::to_value(&item).ok()?;
-    scrub::scrub_value(&mut value);
+    scrubber.scrub_value(&mut value);
     serde_json::from_value(value).ok()
 }
 
 /// Wraps the HTTP transport to scrub transactions before they leave.
 struct ScrubbingTransportFactory {
     inner: Arc<dyn TransportFactory>,
+    scrubber: Arc<scrub::Scrubber>,
 }
 
 impl TransportFactory for ScrubbingTransportFactory {
     fn create_transport_with_options(&self, options: TransportOptions) -> Arc<dyn Transport> {
         Arc::new(ScrubbingTransport {
             inner: self.inner.create_transport_with_options(options),
+            scrubber: Arc::clone(&self.scrubber),
         })
     }
 }
 
 struct ScrubbingTransport<T: ?Sized = dyn Transport> {
     inner: Arc<T>,
+    scrubber: Arc<scrub::Scrubber>,
 }
 
 impl<T: Transport + ?Sized> Transport for ScrubbingTransport<T> {
@@ -211,7 +245,7 @@ impl<T: Transport + ?Sized> Transport for ScrubbingTransport<T> {
         for item in envelope.into_items() {
             match item {
                 EnvelopeItem::Transaction(transaction) => {
-                    if let Some(transaction) = scrub_transaction(*transaction) {
+                    if let Some(transaction) = scrub_transaction(&self.scrubber, *transaction) {
                         out.add_item(transaction);
                         empty = false;
                     }
@@ -251,6 +285,10 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         move |k| map.get(k).cloned()
+    }
+
+    fn scrubber() -> Arc<scrub::Scrubber> {
+        Arc::new(scrub::Scrubber::new().expect("shipped rules compile"))
     }
 
     fn settings(pairs: &[(&str, &str)]) -> Settings {
@@ -295,6 +333,34 @@ mod tests {
     }
 
     #[test]
+    fn a_broken_rule_stops_telemetry() {
+        let error = prepare(env(&[(DSN_VAR, DSN)]), || {
+            scrub::Scrubber::compile(&["("], &[])
+        })
+        .expect_err("a broken rule stops telemetry");
+        assert_eq!(error.to_string(), "invalid scrubbing rule");
+    }
+
+    #[test]
+    fn an_invalid_variable_stops_telemetry() {
+        let error = prepare(
+            env(&[(DSN_VAR, DSN), (TRACES_SAMPLE_RATE_VAR, "2")]),
+            scrub::Scrubber::new,
+        )
+        .expect_err("an invalid variable stops telemetry");
+        assert_eq!(
+            error.to_string(),
+            "invalid PI_ACP_SENTRY_TRACES_SAMPLE_RATE"
+        );
+    }
+
+    #[test]
+    fn without_a_dsn_the_rules_are_not_compiled() {
+        let started = prepare(env(&[]), || panic!("compiled"));
+        assert!(matches!(started, Ok(None)), "{started:?}");
+    }
+
+    #[test]
     fn invalid_values_name_the_variable() {
         let cases = [
             (DSN_VAR, "not a dsn"),
@@ -326,7 +392,7 @@ mod tests {
                     client.flush(None);
                 }
             },
-            client_options(settings),
+            client_options(settings, scrubber()),
         )
     }
 
@@ -367,11 +433,11 @@ mod tests {
     #[test]
     fn options_carry_service_environment_and_release_only_when_set() {
         let with_release = settings(&[(ENVIRONMENT_VAR, "dev"), (RELEASE_VAR, "0.3.0")]);
-        let options = client_options(&with_release);
+        let options = client_options(&with_release, scrubber());
         assert!(!options.send_default_pii);
         assert_eq!(options.environment.as_deref(), Some("dev"));
         assert_eq!(options.release.as_deref(), Some("0.3.0"));
-        assert_eq!(client_options(&settings(&[])).release, None);
+        assert_eq!(client_options(&settings(&[]), scrubber()).release, None);
 
         let sent = events(&capture(&with_release, || {
             sentry::capture_message("boom", sentry::Level::Error);
@@ -413,7 +479,7 @@ mod tests {
     #[test]
     fn built_options_keep_settings_and_wrap_the_transport() {
         let s = settings(&[(ENVIRONMENT_VAR, "dev")]);
-        let options = build_options(&s);
+        let options = build_options(&s, scrubber());
         assert_eq!(options.release, None);
         assert_eq!(options.environment.as_deref(), Some("dev"));
         assert!(!options.accept_invalid_certs);
@@ -426,6 +492,7 @@ mod tests {
         let inner = sentry::test::TestTransport::new();
         let transport = ScrubbingTransport {
             inner: inner.clone(),
+            scrubber: scrubber(),
         };
         transport.send_envelope(Envelope::new());
         assert!(inner.fetch_and_clear_envelopes().is_empty());
@@ -465,6 +532,7 @@ mod tests {
         let inner = sentry::test::TestTransport::new();
         let transport = ScrubbingTransport {
             inner: inner.clone(),
+            scrubber: scrubber(),
         };
         let mut transaction = sentry::protocol::Transaction {
             name: Some("turn".into()),
