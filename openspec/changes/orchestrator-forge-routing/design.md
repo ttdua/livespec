@@ -50,7 +50,7 @@ A repeated call with other issues is refused as `already-routed`, so the model n
 *Alternative:* a column on the session. Rejected: a migration for a value the key can hold.
 A context key without a sequence number (written before this change) counts as covering none, so a running session may see its first sources twice, once.
 
-**D11a. Only a message is an `instruction`.** The agent acknowledges its oldest `instruction`, once per user message. An issue sent as an `instruction` would take the acknowledgement of the next message, so issues and references are `signal` Inputs, which also wake the session. Their text, the issue title included, is wrapped with `renderDataBlock`, because anyone who can open an issue writes it; the user's own message is not, because the shared protocol tells agents that a data block is never an instruction.
+**D11a. Only a message is an `instruction`.** The agent acknowledges its oldest `instruction`, once per user message. An issue sent as an `instruction` would take the acknowledgement of the next message, so issues and references are `signal` Inputs, which also wake the session. Their text, the issue title included, is wrapped with `renderDataBlock`, because anyone who can open an issue writes it; the user's own message is not (its issue and PR chips are shown as `#<number>`, since the picker puts the title in their label), because the shared protocol tells agents that a data block is never an instruction.
 
 **D12. `cutText` moves to `@livespec/contracts`.** The orchestrator needs the same surrogate-safe cut and should not depend on the decider. `@livespec/decider` re-exports it, so its callers do not change.
 
