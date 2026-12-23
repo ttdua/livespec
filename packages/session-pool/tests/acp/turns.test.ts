@@ -713,6 +713,30 @@ describe("SessionTurns after an interrupt", () => {
     expect(s.prompts).toEqual([["a"], ["b"]]);
   });
 
+  test("a failed second cancel keeps the first", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, false);
+    await turns.deliver({ inputId: i1, text: "a" });
+    await turns.interrupt();
+    s.io.cancel = () => Promise.reject(new Error("pipe closed"));
+    await expect(turns.interrupt()).rejects.toThrow("pipe closed");
+    s.answer("end_turn");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    expect(endings(updates)).toEqual(["interrupted"]);
+  });
+
+  test("two cancels that both fail leave the turn as it was", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, false);
+    await turns.deliver({ inputId: i1, text: "a" });
+    s.io.cancel = () => Promise.reject(new Error("pipe closed"));
+    const both = await Promise.allSettled([turns.interrupt(), turns.interrupt()]);
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    s.answer();
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    expect(endings(updates)).toEqual(["completed"]);
+  });
+
   test("a cancel that fails leaves the turn as it was", async () => {
     const s = scripted();
     const { turns, updates } = turnsWith(s, false);

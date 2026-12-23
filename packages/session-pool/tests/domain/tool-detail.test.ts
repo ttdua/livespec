@@ -15,6 +15,17 @@ describe("toolDetail", () => {
     expect(detail?.diffs.map((d) => d.path)).toEqual(paths);
   });
 
+  test("the working directory itself and paths that are not plainly inside stay as they are", () => {
+    const paths = ["/w", "/w/", "/w//etc/a.ts", "/w/src/../../x", "src/a.ts"];
+    const detail = toolDetail({ diffs: paths.map((p) => diff(p)) }, "/w");
+    expect(detail?.diffs.map((d) => d.path)).toEqual(paths);
+  });
+
+  test("a working directory with a trailing slash works", () => {
+    const detail = toolDetail({ diffs: [diff("/w/src/a..b.ts"), diff("/w2/a.ts")] }, "/w/");
+    expect(detail?.diffs.map((d) => d.path)).toEqual(["src/a..b.ts", "/w2/a.ts"]);
+  });
+
   test("output keeps its last 8192 bytes", () => {
     const output = "a".repeat(11_808) + "b".repeat(8192);
     expect(toolDetail({ output }, "/w")).toStrictEqual({

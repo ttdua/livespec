@@ -482,6 +482,53 @@ describe("an interrupt does not wait for the agent", () => {
   });
 });
 
+describe("stopping the running subagents", () => {
+  /** A running main session with two running subagents. */
+  async function withSubagents() {
+    const bed = await newBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "basic" },
+      ],
+    });
+    const main = await openIdle(bed, mainRequest());
+    const first = await openIdle(bed, scoutRequest());
+    const second = await openIdle(bed, scoutRequest({ taskId: "task-2" }));
+    for (const id of [main, first, second]) {
+      await enqueueOk(bed, id, "instruction", "go");
+      await until(isState(bed, id, "running"));
+    }
+    return { bed, main, first, second };
+  }
+
+  test("a hung subagent does not keep the others running", async () => {
+    const { bed, main, first, second } = await withSubagents();
+    const hung = hangOn(bed, "steer");
+    void enqueueOk(bed, first, "signal", "steer");
+    await until(hung.asked);
+    const interrupted = bed.pool.interrupt(main);
+    await until(isState(bed, second, "closed"));
+    expect(await stateOf(bed, first)).toBe("running");
+    for (const g of gates) g.open();
+    expect((await interrupted).ok).toBe(true);
+    expect(await stateOf(bed, first)).toBe("closed");
+  });
+
+  test("a stop that throws is logged and the others are stopped", async () => {
+    const { bed, main, first, second } = await withSubagents();
+    const close = bed.port.close.bind(bed.port);
+    bed.port.close = async (s) => {
+      if (s === first) throw new TypeError("secret in the message");
+      return close(s);
+    };
+    await interruptOk(bed, main);
+    expect(await stateOf(bed, second)).toBe("closed");
+    const failures = bed.logger.logs.filter((l) => l.msg === "subagent stop failed");
+    expect(failures.map((l) => l.fields)).toEqual([{ sessionId: first, error: "TypeError" }]);
+    bed.port.close = close;
+  });
+});
+
 describe("a delivery under way", () => {
   test("an interrupt stops the rest of the batch", async () => {
     const { bed, id } = await runningMain();

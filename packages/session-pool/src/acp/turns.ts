@@ -47,8 +47,8 @@ export class SessionTurns {
   /** Inputs held for the next prompt; kept across an interrupt or a failed prompt they missed. */
   #inbox: InputDelivery[] = [];
   #usage: TokenUsage = ZERO_USAGE;
-  /** The last turn was interrupted: it takes nothing more. */
-  #interrupted = false;
+  /** The cancels of the last turn that did not fail. */
+  readonly #cancels = new Set<symbol>();
   /** Interrupts so far: an Input steered before one starts no turn, however late its answer. */
   #interrupts = 0;
 
@@ -75,12 +75,13 @@ export class SessionTurns {
   async interrupt(): Promise<void> {
     if (this.#phase !== "running") return;
     // Before the cancel is sent: the prompt may return while it is on its way.
-    this.#interrupted = true;
+    const cancel = Symbol("cancel");
+    this.#cancels.add(cancel);
     this.#interrupts += 1;
     try {
       await this.#o.io.cancel();
     } catch (error) {
-      this.#interrupted = false;
+      this.#cancels.delete(cancel);
       this.#interrupts -= 1;
       throw error;
     }
@@ -96,6 +97,11 @@ export class SessionTurns {
   exit(): void {
     if (this.#phase === "running") this.#end("failed");
     this.#phase = "closed";
+  }
+
+  /** The last turn was interrupted: it takes nothing more. */
+  get #interrupted(): boolean {
+    return this.#cancels.size > 0;
   }
 
   async #accept(input: InputDelivery): Promise<DeliverResult> {
@@ -140,7 +146,7 @@ export class SessionTurns {
   #start(input: InputDelivery): "started" {
     const batch = [...this.#inbox.splice(0), input];
     this.#phase = "running";
-    this.#interrupted = false;
+    this.#cancels.clear();
     this.#usage = ZERO_USAGE;
     this.#o.emit({ kind: "turn-started", inputIds: batch.map((i) => i.inputId) });
     const blocks = batch.map((i) => i.text);

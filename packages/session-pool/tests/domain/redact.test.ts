@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { redactSecrets } from "../../src/domain/redact.ts";
+import { redactPath, redactSecrets } from "../../src/domain/redact.ts";
 
 describe("redactSecrets", () => {
   test("the longer of two overlapping secrets wins", () => {
@@ -27,5 +27,18 @@ describe("redactSecrets", () => {
     expect(redactSecrets("true 1234567 12345678", ["true", "", "1234567", "12345678"])).toBe(
       "true 1234567 [redacted]",
     );
+  });
+});
+
+describe("redactPath", () => {
+  test("a secret inside cwd is matched without cwd up to a path boundary", () => {
+    const secrets = ["/long/cwd/a", "/long/cwd/keys/"];
+    const paths = ["apps/x.ts", "a", "a/x.ts", "keys/a.ts"];
+    expect(paths.map((path) => redactPath(path, "/long/cwd", secrets))).toEqual([
+      "apps/x.ts",
+      "[redacted]",
+      "[redacted]/x.ts",
+      "[redacted]a.ts",
+    ]);
   });
 });

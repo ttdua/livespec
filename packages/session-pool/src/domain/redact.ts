@@ -41,7 +41,8 @@ export function redactSecrets(text: string, secrets: readonly string[]): string 
 
 /**
  * `redactSecrets` for a path that may be relative to `cwd`: a secret that is a path inside `cwd`
- * is also matched without `cwd`, only at the start, so a short rest does not hit other names.
+ * is also matched without `cwd`, only at the start and up to a path boundary, so a short rest does
+ * not hit other names.
  */
 export function redactPath(path: string, cwd: string, secrets: readonly string[]): string {
   const base = cwd.endsWith("/") ? cwd : `${cwd}/`;
@@ -49,7 +50,7 @@ export function redactPath(path: string, cwd: string, secrets: readonly string[]
   const relative = known
     .filter((secret) => secret.startsWith(base) && secret.length > base.length)
     .map((secret) => secret.slice(base.length))
-    .filter((rest) => path.startsWith(rest))
+    .filter((rest) => path === rest || path.startsWith(rest.endsWith("/") ? rest : `${rest}/`))
     .map((rest): Range => ({ start: 0, end: rest.length }));
   return replaceRanges(path, [
     ...relative,

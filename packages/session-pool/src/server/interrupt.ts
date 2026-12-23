@@ -8,17 +8,30 @@ import {
   type SessionId,
 } from "@livespec/contracts";
 import { isLive } from "../domain/session.ts";
+import { errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { stopSession } from "./lifecycle.ts";
 
+async function stopSubagent(core: PoolCore, s: SessionId): Promise<void> {
+  const { logger } = core.deps;
+  try {
+    const stopped = await stopSession(core, s);
+    if (!stopped.ok)
+      logger.warn("subagent stop failed", { sessionId: s, code: stopped.error.code });
+  } catch (error) {
+    logger.warn("subagent stop failed", { sessionId: s, error: errorName(error) });
+  }
+}
+
+/** All at once: a stop waits for its subagent's chain, which a hung agent can hold. */
 async function stopRunningSubagents(core: PoolCore, main: SessionRecord): Promise<void> {
   const siblings = await core.deps.repo.listBySubject(main.subject);
-  for (const sib of siblings) {
-    if (sib.role === "main" || sib.role === "shaping") continue;
-    if (sib.state === "running") await stopSession(core, sib.id);
-  }
+  const running = siblings.filter(
+    (sib) => sib.role !== "main" && sib.role !== "shaping" && sib.state === "running",
+  );
+  await Promise.all(running.map((sib) => stopSubagent(core, sib.id)));
 }
 
 /** `idle` when no turn ran, so nothing was cancelled. */
@@ -116,6 +129,7 @@ export async function interruptSession(
     const rec = await core.deps.repo.find(s);
     if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
     if (!isLive(rec.state)) return ok({ rec, cancelled: false });
+    // shortcut: an interrupted subagent gets no wait and no follow-up delivery, handle it when a caller interrupts one (issue: pending)
     const result = await (rec.role === "main" ? cancelAndWait(core, s) : cancelTurn(core, s));
     return result.ok ? ok({ rec, cancelled: result.value === "cancelled" }) : result;
   });

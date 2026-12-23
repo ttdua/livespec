@@ -1,4 +1,3 @@
-import { isAbsolute, relative } from "node:path";
 import { OUTPUT_TAIL_BYTES, redactAndTail, type FileDiff } from "@livespec/contracts";
 import { lineDiff } from "./line-diff.ts";
 
@@ -30,11 +29,16 @@ export type ToolSummary = {
 const hasContent = (u: ToolContent): boolean =>
   (u.diffs?.length ?? 0) > 0 || (u.output ?? "") !== "";
 
-/** A path inside `cwd` relative to it; any other as it is. */
+/**
+ * A path inside `cwd` relative to it; any other as it is, also one that reaches inside only after
+ * resolving `.`, `..` or an empty segment.
+ */
 export function pathIn(cwd: string, path: string): string {
-  if (!isAbsolute(path)) return path;
-  const inside = relative(cwd, path);
-  return inside === "" || inside === ".." || inside.startsWith("../") ? path : inside;
+  const base = cwd.endsWith("/") ? cwd : `${cwd}/`;
+  if (!path.startsWith(base)) return path;
+  const inside = path.slice(base.length);
+  const plain = inside.split("/").every((part) => part !== "" && part !== "." && part !== "..");
+  return plain ? inside : path;
 }
 
 /** The first `maxBytes` of UTF-8, ending before a character that does not fit. */
