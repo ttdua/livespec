@@ -132,6 +132,11 @@ async function runStubbed(root: string, task: string, env: Record<string, string
       'printf "TMPDIR=%s\\nCI=%s\\nARGS=%s\\n" "$TMPDIR" "${CI:-}" "$*"',
     ].join("\n"),
   );
+  // The web build of the technical tasks; it only prints where it would put temporary files.
+  await writeExecutable(
+    join(root, "stubs/bun"),
+    'if [ -d "$TMPDIR" ]; then printf "BUILD_TMPDIR=%s\\n" "$TMPDIR"; fi',
+  );
   const proc = Bun.spawn(["task", task, "--", "one.journey.ts"], {
     cwd: root,
     env: { ...process.env, ...env, PWD: root, PATH: `${join(root, "stubs")}:${process.env.PATH}` },
@@ -144,7 +149,7 @@ async function runStubbed(root: string, task: string, env: Record<string, string
     proc.exited,
   ]);
   const printed = (name: string): string | undefined =>
-    new RegExp(`${name}=(.*)$`, "m").exec(stdout)?.[1];
+    new RegExp(`(?<![A-Z_])${name}=(.*)$`, "m").exec(stdout)?.[1];
   return { code, stderr, printed };
 }
 
@@ -174,6 +179,16 @@ test("journey recording is not made strict by an exported STRICT", async () => {
     expect(run.printed("EMPTY_tmp")).toBe("1");
     expect(await readdir(join(root, ".e2e/run/journeys/data"))).toEqual([]);
     expect(await readdir(join(root, ".e2e/run/journeys/tmp"))).toEqual([]);
+  });
+});
+
+// Vite runs on Node, which caches compiled code in the temp folder.
+test("the technical tasks build the web app with temporary files inside the worktree", async () => {
+  await inTempRoot(async (root) => {
+    const run = await runStubbed(root, "e2e:technical:replay", { TMPDIR: "/elsewhere" });
+    expect({ code: run.code, stderr: run.stderr }).toMatchObject({ code: 0 });
+    expect(run.printed("BUILD_TMPDIR")).toBe(join(root, ".task/tmp"));
+    expect(run.printed("TMPDIR")).toBe(join(root, ".e2e/run/technical/tmp"));
   });
 });
 

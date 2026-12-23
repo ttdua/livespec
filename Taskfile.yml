@@ -328,7 +328,8 @@ tasks:
     generates:
       - apps/web/build/server
     cmds:
-      - bun run --cwd apps/web build
+      # Vite runs on Node, which caches compiled code in TMPDIR; a test run leaves nothing outside.
+      - mkdir -p .task/tmp && TMPDIR="{{.ROOT_DIR}}/.task/tmp" bun run --cwd apps/web build
 
   build:pi-acp:
     desc: Build the pi-acp release binary

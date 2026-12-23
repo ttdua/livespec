@@ -43,6 +43,7 @@
 | `e2e.config.ts` | modified | `services: { journeysApp, technicalApp }`; targets `journeys` (`tests/journeys/**/*.journey.ts`) and `technical` (`tests/e2e/**/*.check.ts`), each `{ ...appIdentity, engine: web({ browser: chromeHeadless(…), app: { service } }) }`. Agents, `retries: 0`, `workers: 1` and cache modes unchanged | no |
 | `e2e:run-dir`, `e2e:run` (Taskfile) | new, internal | `e2e:run-dir` needs `GROUP`; `e2e:run` needs `GROUP`, takes `STRICT` and `ARGS` | no |
 | `e2e:technical:replay`, `e2e:technical:record` | new | Same behaviour as the journey tasks, after `build:web` | yes (contributors) |
+| `build:web` (Taskfile) | modified | Runs the build with `TMPDIR=<repo root>/.task/tmp`. Added because Node's compile cache of a Vite build landed in the system temp folder, which "No leftovers in the system temp folder" forbids for a technical run | no |
 | `e2e:playwright`, `e2e:data`, `LIVESPEC_E2E_PORT` | removed | — | yes (contributors) |
 | `nativeCalls` (`tests/repo/native-actions.ts`) | new | `(file: string, source: string) => number[]` (1-based lines) | no |
 | `parseNativeActions`, `judgedAgentCalls` (`tests/repo/native-actions.ts`) | new | `(raw: unknown) => NativeAction[]`, throws naming each bad entry; `(file, source) => number[]`. Added so the schema and the model-judged calls are testable scans | no |
