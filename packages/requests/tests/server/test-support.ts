@@ -14,7 +14,7 @@ import {
   noopLogger,
 } from "@livespec/contracts/fakes";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import { transact, type OutboxTables } from "@livespec/store";
+import { createEffectDispatcher, transact, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { SelectQueryNode, TableNode, type KyselyPlugin } from "kysely";
 import { decideAnswer } from "../../src/domain/answer.ts";
@@ -34,6 +34,7 @@ import {
 } from "../../src/store/index.ts";
 import type { RequestUnit, RequestsServiceDeps } from "../../src/server/deps.ts";
 import { raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
+import { INPUT_EFFECT, requestEffectHandlers } from "../../src/server/input-effect.ts";
 import type { RequestRepositoryFactory } from "../../src/server/ports.ts";
 import { createRequestsService, type IterationStuck } from "../../src/server/requests-service.ts";
 
@@ -130,9 +131,27 @@ export async function setupRequests(options: { repos?: RequestRepositoryFactory 
     logger,
     tracer,
   };
+  const dispatcher = createEffectDispatcher({
+    db: store.db,
+    handlers: requestEffectHandlers(deps),
+    clock,
+    onFailed: () => {},
+    onError: (error) => {
+      throw error;
+    },
+  });
   return {
     store,
     deps,
+    /** Runs every due effect; returns the number of attempts. */
+    runInputs: () => dispatcher.runDue(),
+    inputEffects: () =>
+      store.db
+        .selectFrom("store_effects")
+        .selectAll()
+        .where("kind", "=", INPUT_EFFECT)
+        .orderBy("id")
+        .execute(),
     service: createRequestsService(deps),
     clock,
     bus,

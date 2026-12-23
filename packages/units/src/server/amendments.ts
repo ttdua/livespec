@@ -120,7 +120,7 @@ export async function requestAmendment(
   return committed.ok ? ok(committed.value.value) : committed;
 }
 
-export type AmendmentAnswer = "approve" | "reject" | "withdrawn";
+type AmendmentAnswer = "approve" | "reject";
 
 /** What an approved amendment needs besides the state: digest, new id, advice, restart. */
 async function gatherApply(
@@ -161,7 +161,7 @@ const pendingIn = (state: UnitsState, id: string): Amendment | undefined =>
 
 const NOTHING_KNOWN = { doneNames: new Set<string>(), known: new Map() } as const;
 
-/** Applies a pending amendment on `approve`; any other answer or a withdrawal rejects it. */
+/** Applies a pending amendment on `approve`; any other answer rejects it. */
 export async function answerAmendment(
   deps: UnitsServiceDeps,
   amendment: Pick<Amendment, "id" | "changeId">,

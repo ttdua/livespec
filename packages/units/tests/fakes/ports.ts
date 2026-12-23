@@ -20,6 +20,8 @@ import type {
   ChangeSpec,
   PlanGates,
   PlanLimits,
+  RequestAnswers,
+  RequestOutcome,
   UnitRequestOpener,
   UnitRequests,
   UnitReviews,
@@ -281,6 +283,22 @@ export class FakeUnitRequests implements UnitRequests {
     const id = idOf("request", `stuck-${(this.seq += 1)}`);
     this.stuck.push({ ...req, id });
     return id;
+  }
+}
+
+/** Every request is open until `answer` or `withdraw` ends it; logs each `outcomes` call. */
+export class FakeRequestAnswers implements RequestAnswers {
+  readonly calls: (readonly RequestId[])[] = [];
+  private readonly ended = new Map<RequestId, RequestOutcome>();
+  answer(id: RequestId, optionId: string): void {
+    this.ended.set(id, { kind: "answered", optionId });
+  }
+  withdraw(id: RequestId): void {
+    this.ended.set(id, { kind: "withdrawn" });
+  }
+  async outcomes(ids: readonly RequestId[]) {
+    this.calls.push(ids);
+    return new Map([...this.ended].filter(([id]) => ids.includes(id)));
   }
 }
 

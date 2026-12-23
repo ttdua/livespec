@@ -3,6 +3,8 @@ import { singleton, token, type Registry, type Resolver } from "@livespec/di";
 import {
   attachRequestLifecycle,
   createRequestsService,
+  INPUT_EFFECT,
+  requestEffectHandlers,
   sqliteRequestRepositories,
   type InUnitDeps,
   type RequestQueries,
@@ -33,6 +35,7 @@ import {
   TracerToken,
   UserAnswersToken,
 } from "./tokens.ts";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 import { reviewFindingsOf } from "./wire-reviews.ts";
 
@@ -97,6 +100,18 @@ export function bindRequests(registry: Registry, a: Pick<AppAdapters, "reviewFin
       ),
     );
 }
+
+/**
+ * The handler of the requests module's Input effect; the requests deps are resolved when an
+ * effect runs, so the dispatcher (bound before the services) forms no resolution cycle.
+ */
+export const requestsEffectContribution: EffectHandlerContribution = {
+  module: "requests",
+  handlers: (r) => ({
+    [INPUT_EFFECT]: (effect) =>
+      requestEffectHandlers(r.resolve(RequestsDepsToken))[INPUT_EFFECT](effect),
+  }),
+};
 
 /** Subscribes the requests service to change events; an app-start step. */
 export function startRequests(r: Resolver): void {

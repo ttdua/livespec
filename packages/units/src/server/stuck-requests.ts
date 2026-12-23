@@ -4,11 +4,9 @@ import { deriveStatuses } from "../domain/status.ts";
 import { decideContinue, decideMissingStuck } from "../domain/stuck.ts";
 import type { Unit } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
+import { errorNameOf } from "./error-name.ts";
 import { plainDecision, runPlain, type UnitsState } from "./run-command.ts";
 import { latestFinishSeq } from "./unit-statuses.ts";
-
-const errorNameOf = (error: unknown): string =>
-  error instanceof Error ? error.constructor.name : typeof error;
 
 /** The foreign facts a unit's status is derived from, read outside any unit of work. */
 async function statusFacts(deps: UnitsServiceDeps, changeId: ChangeId) {

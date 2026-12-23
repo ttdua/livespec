@@ -75,16 +75,14 @@ export class FakeReviewFindings implements ReviewFindings {
 
 export class RecordingRequestInputs implements RequestInputs {
   readonly inputs: Parameters<RequestInputs["enqueue"]>[0][] = [];
-  private rejections = 0;
-  /** The next `enqueue` fails with `invalid-input`, once. */
-  failNext(): void {
-    this.rejections += 1;
+  private rejections: ("invalid-input" | "session-not-found")[] = [];
+  /** The next `enqueue` fails with `code`, once. */
+  failNext(code: "invalid-input" | "session-not-found" = "invalid-input"): void {
+    this.rejections.push(code);
   }
   async enqueue(req: Parameters<RequestInputs["enqueue"]>[0]) {
-    if (this.rejections > 0) {
-      this.rejections -= 1;
-      return err(domainError("invalid-input", "input rejected"));
-    }
+    const rejection = this.rejections.shift();
+    if (rejection !== undefined) return err(domainError(rejection, "input rejected"));
     if (!this.inputs.some((i) => i.sessionId === req.sessionId && i.key === req.key)) {
       this.inputs.push(req);
     }

@@ -17,7 +17,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
-import type { ModuleMigrations } from "@livespec/store";
+import { createEffectDispatcher, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { ChangeInfo } from "../../src/domain/facts.ts";
 import {
@@ -26,6 +26,7 @@ import {
   FakeChangeSpec,
   FakePlanGates,
   FakePlanLimits,
+  FakeRequestAnswers,
   FakeUnitRequests,
   FakeUnitReviews,
   FakeUnitWorkspace,
@@ -36,6 +37,7 @@ import { CHANGE, changeInfo, knownSpec, PROJECT, rawUnit, verifyRun } from "../t
 import type { UnitsDb, UnitsServiceDeps } from "../../src/server/deps.ts";
 import { sha256Digest } from "../../src/server/digest.ts";
 import type { ChangeFacts, UnitRepositoryFactory } from "../../src/server/ports.ts";
+import { unitEffectHandlers } from "../../src/server/resume-answers.ts";
 import { createUnitsService } from "../../src/server/units-service.ts";
 
 export type RecordedSpan = { name: string; attributes: Record<string, string | number | boolean> };
@@ -101,6 +103,7 @@ export async function setupUnits(options: SetupOptions = {}) {
     advisor: new FakeBuildModeAdvisor(),
     requests: new FakeUnitRequests(store.db, clock),
     reviews: new FakeUnitReviews(),
+    answers: new FakeRequestAnswers(),
   };
   fakes.changeFacts.set(CHANGE, changeInfo());
   fakes.spec.set(CHANGE, { hasDelta: false, known: knownSpec(), delta: [], capabilities: 0 });
@@ -127,9 +130,26 @@ export async function setupUnits(options: SetupOptions = {}) {
         pastPlan: !["specify", "plan"].includes(kind),
       }),
     );
+  const dispatcher = createEffectDispatcher({
+    db: store.db,
+    handlers: unitEffectHandlers(deps),
+    clock,
+    onFailed: () => {},
+    onError: (error) => {
+      throw error;
+    },
+  });
   return {
     store,
     deps,
+    /** Runs every due effect; returns the number of attempts. */
+    runEffects: () => dispatcher.runDue(),
+    effects: () =>
+      store.db
+        .selectFrom("store_effects")
+        .select(["kind", "state", "consecutive_failures"])
+        .orderBy("id")
+        .execute(),
     service: createUnitsService(deps),
     clock,
     bus,
@@ -197,6 +217,17 @@ export async function round(
   h.workspace.setCommits(CHANGE, unit, [trailered(head, unit)]);
   h.verify.script(target, verifyRun(outcome));
   must(await h.service.finish(id, {}));
+}
+
+/** Plans the named units in `build` and fails each until it is stuck; returns their ids. */
+export async function stuckUnits(h: Harness, ...names: string[]): Promise<UnitId[]> {
+  const ids = await planInBuild(h, ...names);
+  for (const [index, id] of ids.entries()) {
+    for (let n = 0; n < 5; n++) await round(h, id, names[index]!, "red");
+  }
+  const stuck = (await h.service.listUnits(CHANGE)).units.filter((u) => u.status === "stuck");
+  if (stuck.length !== ids.length) throw new Error(`only ${stuck.length} units are stuck`);
+  return ids;
 }
 
 let events = 0;

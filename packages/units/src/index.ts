@@ -10,6 +10,7 @@ export { sha256Digest } from "./server/digest.ts";
 export type { UnitsServiceDeps } from "./server/deps.ts";
 export type * from "./server/ports.ts";
 export { attachUnitsLifecycle } from "./server/lifecycle.ts";
+export { RESUME_ANSWERS_EFFECT, unitEffectHandlers } from "./server/resume-answers.ts";
 export {
   createUnitsService,
   type UnitsService,

@@ -29,6 +29,10 @@ export type UnitRepository = {
   amendments(changeId: ChangeId): Promise<readonly Amendment[]>;
   amendmentByRequest(requestId: RequestId): Promise<Amendment | undefined>;
   unitByStuck(requestId: RequestId): Promise<Unit | undefined>;
+  /** The Stuck requests of units not dropped, by unit id, then those of pending amendments, by id. */
+  awaitedRequests(): Promise<
+    readonly { readonly changeId: ChangeId; readonly requestId: RequestId }[]
+  >;
   /** Inserts the plan at version 1 when `expectedVersion` is 0; else writes `plan` if the stored version is `expectedVersion`. */
   savePlan(plan: UnitPlan, expectedVersion: number): Promise<boolean>;
   /** Inserts or replaces by unit id. */
@@ -146,6 +150,15 @@ export type UnitRequestOpener = {
     /** The plan version the transaction is about to write. */
     planVersion: number;
   }): Promise<RequestId>;
+};
+
+/** How a request that no longer waits ended. */
+export type RequestOutcome =
+  { readonly kind: "answered"; readonly optionId: string } | { readonly kind: "withdrawn" };
+
+export type RequestAnswers = {
+  /** The outcomes of the requests in `ids`; open and unknown requests are absent. */
+  outcomes(ids: readonly RequestId[]): Promise<ReadonlyMap<RequestId, RequestOutcome>>;
 };
 
 export type UnitRequests = {

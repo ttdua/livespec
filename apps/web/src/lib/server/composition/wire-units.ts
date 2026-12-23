@@ -1,20 +1,24 @@
 import { sqliteChangeRepositories, type PhaseExitCheck } from "@livespec/changes";
 import { singleton, token, type Registry, type Resolver } from "@livespec/di";
 import { sqliteRepository as sqlitePacksRepository } from "@livespec/packs";
+import { sqliteRequestRepositories } from "@livespec/requests";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import {
   attachUnitsLifecycle,
   createUnitsService,
+  RESUME_ANSWERS_EFFECT,
   sha256Digest,
   sqliteUnitRepositories,
+  unitEffectHandlers,
   type UnitsServiceDeps,
 } from "@livespec/units";
 import { packFlowsOf } from "./changes-adapters.ts";
 import { changeRefsOf } from "./change-refs.ts";
 import { buildModeAdvisorOf } from "./unit-advisor.ts";
-import { unitRequestsOf } from "./unit-requests.ts";
+import { requestAnswersOf, unitRequestsOf } from "./unit-requests.ts";
 import { verifyRunsOf } from "./unit-verify-runs.ts";
 import { unitWorkspaceOf } from "./unit-workspace.ts";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import {
   changeFactsOf,
   changeSpecOf,
@@ -94,6 +98,7 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
       requests: requestUnitDepsOf(r),
     }),
     reviews: a.unitReviews ?? unitReviewsOf(r),
+    answers: requestAnswersOf(sqliteRequestRepositories(store)),
     digest: sha256Digest,
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
@@ -129,9 +134,25 @@ export function bindUnits(registry: Registry, a: UnitsAdapters): Registry {
     );
 }
 
-/** Subscribes the units service to change and request events; an app-start step. */
-export function startUnits(r: Resolver): void {
+/**
+ * The handler of the units module's recovery effect; the units deps are resolved when an effect
+ * runs, so the dispatcher (bound before the services) forms no resolution cycle.
+ */
+export const unitsEffectContribution: EffectHandlerContribution = {
+  module: "units",
+  handlers: (r) => ({
+    [RESUME_ANSWERS_EFFECT]: (effect) =>
+      unitEffectHandlers(r.resolve(UnitsDepsToken))[RESUME_ANSWERS_EFFECT](effect),
+  }),
+};
+
+/**
+ * Subscribes the units service to change and request events, then applies the request answers
+ * missed while it was not subscribed; an app-start step.
+ */
+export async function startUnits(r: Resolver): Promise<void> {
   r.resolve(UnitsLifecycleToken);
+  await r.resolve(UnitsToken).resumeAnswers();
 }
 
 /** The units exit check of the changes service, resolving the units service on first use. */

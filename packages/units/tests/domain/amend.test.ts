@@ -99,7 +99,7 @@ const pending = (patch: Partial<Amendment> = {}): Amendment => ({
 });
 const apply = (
   a: Amendment,
-  answer: "approve" | "reject" | "withdrawn",
+  answer: "approve" | "reject",
   f: Partial<Parameters<typeof decideApplyAmendment>[2]> = {},
 ) => {
   const r = decideApplyAmendment(a, answer, {
@@ -126,12 +126,10 @@ describe("applying an amendment", () => {
     expect(d.units[0]?.budgetFrom).toBe(5);
     expect(d.units[0]).not.toHaveProperty("stuckRequestId");
   });
-  test("Unapproved amendment changes nothing (reject and withdrawn)", () => {
-    for (const answer of ["reject", "withdrawn"] as const) {
-      const d = apply(pending({ op: "drop" }), answer);
-      expect(d.units).toEqual([]);
-      expect(d.amendments[0]?.state).toBe("rejected");
-    }
+  test("Unapproved amendment changes nothing (reject)", () => {
+    const d = apply(pending({ op: "drop" }), "reject");
+    expect(d.units).toEqual([]);
+    expect(d.amendments[0]?.state).toBe("rejected");
   });
   test("approved drop marks the unit dropped", () => {
     const d = apply(pending({ unitName: "api", op: "drop" }), "approve");

@@ -12,6 +12,7 @@ export type { SessionRepository } from "../store/index.ts";
 export type {
   ChangeProgress,
   CoreSkillPaths,
+  EnqueueOptions,
   McpOrigin,
   OpenSessionRequest,
   PoolTimers,

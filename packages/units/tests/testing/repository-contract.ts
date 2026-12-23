@@ -124,6 +124,20 @@ export function describeUnitRepositoryContract(label: string, setup: Setup): voi
       expect((await repo.amendments(CHANGE))[0]).toEqual(rejected);
     });
 
+    test("awaitedRequests lists Stuck requests of kept units, then pending amendments", async () => {
+      await repo.putUnits([
+        unitOf("b", { stuckRequestId: idOf("request", "stuck-b") }),
+        unitOf("a", { stuckRequestId: idOf("request", "stuck-a"), dropped: true }),
+        unitOf("c"),
+      ]);
+      await repo.putAmendment(amendmentOf("a2", { state: "applied" }));
+      await repo.putAmendment(amendmentOf("a1"));
+      expect(await repo.awaitedRequests()).toEqual([
+        { changeId: CHANGE, requestId: idOf("request", "stuck-b") },
+        { changeId: CHANGE, requestId: idOf("request", "req-a1") },
+      ]);
+    });
+
     test("unitByStuck finds the unit holding the request", async () => {
       await repo.putUnits([unitOf("a", { stuckRequestId: REQ }), unitOf("b")]);
       expect((await repo.unitByStuck(REQ))?.name).toBe("a");
