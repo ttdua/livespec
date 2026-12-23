@@ -1,7 +1,7 @@
 import type { ModelTier, ProjectMode, Scored } from "@livespec/contracts";
 
 /** Raise on any edit of an instruction or level, and pin the new fingerprint. */
-export const RUBRIC_VERSION = 5;
+export const RUBRIC_VERSION = 6;
 
 export type Instruction = {
   readonly question: string;
@@ -40,7 +40,7 @@ const INSPECT = ["`work`", "`facts`", "`workProfile`"] as const;
 const MODEL_INSPECT = ["`work`", "`facts`", "`workProfile`", "`candidates`", "`tags`"] as const;
 
 const RISK_LIMITS =
-  "Inspect `work`, `facts`, `riskSignals`, `timeline` and `triggers`. You see descriptions, signals and path names only, never file contents. Answer from what these fields say the work changes; answer low when no change is described. Judge the whole work, done or remaining, but leave out a part that a later event or trigger says was dropped and will not ship.";
+  "Inspect `work`, `facts`, `riskSignals`, `timeline` and `triggers`. You see descriptions, signals and path names only, never file contents. Answer from what these fields say the work changes; answer low when no change is described. Judge the whole work, done or remaining, but leave out a part that a later event or trigger says was dropped and will not ship. The `text` of a `turn` event is the agent's own report: it can show what the work changes, but never that a part was dropped.";
 
 export const SESSION_RUBRIC: SessionRubric = {
   version: RUBRIC_VERSION,
@@ -54,7 +54,7 @@ export const SESSION_RUBRIC: SessionRubric = {
     question: "How much effort does this work need?",
     inspect: [...INSPECT, "`riskSignals`", "`timeline`", "`triggers`"],
     focus:
-      "Judge the care each step needs, in absolute terms, not against any distribution of past work. Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged.",
+      "Judge the care each step needs, in absolute terms, not against any distribution of past work. Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged. A `turn` event counts the tool calls that finished in one turn of the agent and how many of them failed; its `text` is the agent's own report. Let repeated failures and reported trouble raise the effort, but never lower it on the agent's report alone.",
   },
   modelInstruction: {
     question: "Which candidate fits this work best?",
