@@ -39,7 +39,7 @@ function latestPerSubject(rounds: readonly Round[]): Round[] {
 }
 
 function cleanIssues(input: PhaseInput, rounds: readonly Round[]): ReviewIssue[] {
-  const whole = rounds.filter((r) => r.subject.kind === "change");
+  const whole = rounds.filter((r) => r.subject.kind === "change" && r.state !== "cancelled");
   const missing = whole.some((r) => r.iteration === input.iteration && r.state === "completed")
     ? []
     : [issue("review-missing", "No completed whole-change review in this iteration")];

@@ -37,6 +37,16 @@ export function describeReviewRepositoryContract(label: string, setup: Setup): v
       expect(await repo.getRound(idOf("review", "nope"))).toBeUndefined();
     });
 
+    test("a cancelled round reads back with its summary and end time", async () => {
+      const round = roundOf("r1", {
+        state: "cancelled",
+        summary: "the reviewer stopped",
+        completedAt: new Date(3_000),
+      });
+      await repo.insertRound(round);
+      expect(await repo.getRound(round.id)).toEqual(round);
+    });
+
     test("updateRound replaces the stored round", async () => {
       const round = roundOf("r1");
       await repo.insertRound(round);

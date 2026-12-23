@@ -174,6 +174,57 @@ describe("completeReview", () => {
   });
 });
 
+describe("cancelRound", () => {
+  test("Round cancelled", async () => {
+    const { round, ids } = await roundWith(findingItem());
+    h.clock.advance(1_000);
+    const before = h.published("reviews.changed").length;
+    const cancelled = must(await h.service.cancelRound(round.id, "the reviewer stopped"));
+    expect(cancelled).toMatchObject({
+      state: "cancelled",
+      summary: "the reviewer stopped",
+      completedAt: h.clock.now(),
+    });
+    expect(await h.repo().getRound(round.id)).toEqual(cancelled);
+    const finding = await h.repo().getFinding(idOf("finding", String(ids[0])));
+    expect(finding?.disposition).toBeUndefined();
+    expect(h.versions()).toEqual([1, 2, 3]);
+    expect(
+      h
+        .published("reviews.changed")
+        .slice(before)
+        .map((e) => e.payload),
+    ).toEqual([{ changeId: CHANGE, version: 3 }]);
+    expect(h.published("review.finished")).toEqual([]);
+    expect(h.tracer.spans.find((s) => s.name === "reviews.cancelRound")?.attributes).toMatchObject({
+      "change.id": CHANGE,
+    });
+  });
+
+  test("Cancelled round is closed for good", async () => {
+    const round = must(await h.open());
+    must(await h.service.cancelRound(round.id, "stopped"));
+    const results = [
+      await h.service.submitFindings(round.id, [findingItem()]),
+      await h.service.completeReview(round.id),
+      await h.service.cancelRound(round.id, "again"),
+    ];
+    expect(results.map((r) => !r.ok && r.error.code)).toEqual([
+      "round-not-open",
+      "round-not-open",
+      "round-not-open",
+    ]);
+    expect(await h.repo().getRound(round.id)).toMatchObject({ summary: "stopped" });
+    expect(await h.repo().findingsOfChange(CHANGE)).toEqual([]);
+  });
+
+  test("an unknown round cannot be cancelled", async () => {
+    const unknown = await h.service.cancelRound(idOf("review", "ghost"), "stopped");
+    expect(!unknown.ok && unknown.error.code).toBe("round-not-found");
+    expect(h.versions()).toEqual([]);
+  });
+});
+
 describe("submitVerdicts", () => {
   test("Refuted finding stays open", async () => {
     const { ids } = await roundWith(findingItem());

@@ -37,6 +37,26 @@ describe("evaluatePhase", () => {
       "review-open",
     ]);
   });
+  test("Cancelled review is not a review", () => {
+    const r = done("r1", { state: "cancelled" });
+    expect(codes(input({ rounds: [r] }))).toEqual(["review-missing"]);
+  });
+  test("a cancelled round neither is stale nor replaces the latest round", () => {
+    const stale = done("r1", { state: "cancelled", headSha: "old" });
+    const persona = done("r2", { state: "cancelled", persona: "sec", headSha: "old" });
+    const whole = done("r3");
+    const later = done("r4", { number: 2, state: "cancelled", headSha: "old" });
+    expect(codes(input({ rounds: [stale, persona] }))).toEqual(["review-missing"]);
+    expect(codes(input({ rounds: [whole, later] }))).toEqual([]);
+  });
+  test("a cancelled round is not open, and its open findings still block", () => {
+    const r = done("r1", { state: "cancelled" });
+    const checks = { id: "review", checks: [] };
+    expect(codes(input({ phase: checks, rounds: [r] }))).toEqual([]);
+    expect(codes(input({ phase: checks, rounds: [r], findings: [findingOf("f1", r)] }))).toEqual([
+      "open-finding",
+    ]);
+  });
   test("a new commit makes the review stale, only with review-clean", () => {
     const r = done("r1");
     expect(codes(input({ rounds: [r], head: "abc2" }))).toEqual(["review-stale"]);

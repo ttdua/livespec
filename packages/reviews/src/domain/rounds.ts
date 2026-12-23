@@ -59,7 +59,9 @@ export function decideOpen(input: OpenInput): OpenDecision {
   if (blocked !== undefined) return blocked;
   const first = input.prior[0];
   const number = (input.prior.at(-1)?.number ?? 0) + 1;
-  const since = input.prior.filter((r) => r.number >= input.budget.budgetFrom).length;
+  const since = input.prior.filter(
+    (r) => r.number >= input.budget.budgetFrom && r.state !== "cancelled",
+  ).length;
   if (first === undefined || since < input.cap) {
     return { kind: "open", number, budget: input.budget };
   }
