@@ -27,7 +27,33 @@ const attempt = (minute: number): TimelineEvent => ({
   outcome: "red",
 });
 
+const turn = (minute: number, text?: string): TimelineEvent => ({
+  at: at(minute),
+  type: "turn",
+  state: "completed",
+  toolCalls: 14,
+  failedToolCalls: 9,
+  ...(text === undefined ? {} : { text }),
+});
+
 describe("mergeTimeline", () => {
+  test("turn text is cut and marks the timeline", () => {
+    const events = [turn(1, "x".repeat(1000))];
+    const merged = mergeTimeline([], { events, truncated: false }, false);
+    const [event] = merged.events;
+    expect(event?.type === "turn" ? event.text?.length : -1).toBe(300);
+    expect(merged.truncated).toBe(true);
+  });
+
+  test("turns share the bound of the timeline", () => {
+    const attempts = Array.from({ length: 18 }, (_, i) => attempt(i + 1));
+    const turns = Array.from({ length: 5 }, (_, i) => turn(i + 30));
+    const events = [...attempts, ...turns];
+    const merged = mergeTimeline([creation(0)], { events, truncated: false }, false);
+    expect(merged.events).toEqual([creation(0), ...attempts.slice(4), ...turns]);
+    expect(merged.truncated).toBe(true);
+  });
+
   test("orders decisions and outcomes", () => {
     const input: TimelineEvent = { at: at(35), type: "input", inputClass: "chat", text: "go" };
     const review: TimelineEvent = { at: at(40), type: "review", round: 1, findings: 3 };
