@@ -1,7 +1,7 @@
-import { mkdtemp, realpath } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import type { SessionUpdate } from "@livespec/contracts";
+import type { SessionConfinement, SessionUpdate } from "@livespec/contracts";
 
 export type SmokeName = "PI" | "PIG" | "OPENCODE" | "CLAUDE";
 export type SmokeAgent = { command: string; args: string[]; model: string } | { skip: string };
@@ -44,14 +44,33 @@ async function git(cwd: string, args: string[]): Promise<void> {
   if ((await proc.exited) !== 0) throw new Error(await new Response(proc.stderr).text());
 }
 
-/** A fresh git repository with one commit. */
-export async function tempWorktree(): Promise<string> {
-  const dir = await realpath(await mkdtemp(join(tmpdir(), "livespec-smoke-")));
-  await git(dir, ["init", "-q"]);
-  await Bun.write(join(dir, "README.md"), "smoke\n");
-  await git(dir, ["add", "."]);
-  await git(dir, ["commit", "-q", "-m", "init"]);
-  return dir;
+/** A git repository under a projects root, with a reviewer's scratch folder beside it. */
+export type TempProject = {
+  readonly root: string;
+  readonly repo: string;
+  readonly confinement: SessionConfinement;
+  remove(): Promise<void>;
+};
+
+/** A fresh `<temp>/projects/o/r` with one commit and `<temp>/projects/.livespec/i/s`, all real paths. */
+export async function tempProject(): Promise<TempProject> {
+  const temp = await realpath(await mkdtemp(join(tmpdir(), "livespec-smoke-")));
+  const root = join(temp, "projects");
+  const repo = join(root, "o", "r");
+  const scratch = join(root, ".livespec", "i", "s");
+  const tmp = join(scratch, "tmp");
+  await mkdir(repo, { recursive: true });
+  await mkdir(tmp, { recursive: true });
+  await git(repo, ["init", "-q"]);
+  await Bun.write(join(repo, "README.md"), "smoke\n");
+  await git(repo, ["add", "."]);
+  await git(repo, ["commit", "-q", "-m", "init"]);
+  return {
+    root,
+    repo,
+    confinement: { lockedPaths: [root], scratch, tmp },
+    remove: () => rm(temp, { recursive: true, force: true }),
+  };
 }
 
 /** Polls until a `turn-ended` update is collected or `ms` pass; resolves the update or undefined. */

@@ -619,7 +619,7 @@ A successful decision MUST name only a candidate and an effort that its request 
 - **THEN** the result is an error with code `invalid-answer`
 
 ### Requirement: Agent session lifecycle
-`AgentSessionPort` SHALL create a session (agent, model, effort, working directory, role, tool allowlist, optional excluded tools, skill paths, MCP servers, and an optional preamble that the agent receives ahead of the first Input of the session only, never on resume) returning the agent's own session id, resume a session from that id, set the effort for the next step, interrupt the running turn, close a session, and report its state (`idle`, `running` or `closed`). Failures SHALL use only `not-found`, `closed`, `unavailable` and `failed`. Each MCP server of a request SHALL carry a required `transport` discriminant and be either an HTTP server (`transport: "http"`, `name`, `url`, optional `headers`) or a stdio server (`transport: "stdio"`, `name`, `command`, `args`, `env`); a server without `transport` MUST NOT type-check.
+`AgentSessionPort` SHALL create a session (agent, model, effort, working directory, role, tool allowlist, optional excluded tools, skill paths, MCP servers, an optional confinement of locked paths, scratch folder and temporary folder, and an optional preamble that the agent receives ahead of the first Input of the session only, never on resume) returning the agent's own session id, resume a session from that id, set the effort for the next step, interrupt the running turn, close a session, and report its state (`idle`, `running` or `closed`). Closing a session that is still being created or resumed SHALL succeed and make that call fail with `closed`, with no agent session left open. Failures SHALL use only `not-found`, `closed`, `unavailable` and `failed`. Each MCP server of a request SHALL carry a required `transport` discriminant and be either an HTTP server (`transport: "http"`, `name`, `url`, optional `headers`) or a stdio server (`transport: "stdio"`, `name`, `command`, `args`, `env`); a server without `transport` MUST NOT type-check.
 
 #### Scenario: Session with stdio and HTTP MCP servers
 - **WHEN** a session is created with a stdio MCP server `docs` (`command` `/usr/local/bin/docs-mcp`, `args` `["--ro"]`, `env` `{ DOCS_TOKEN: "t" }`) and an HTTP MCP server `sentry` with URL `https://mcp.sentry.dev/mcp`
@@ -648,6 +648,14 @@ A successful decision MUST name only a candidate and an effort that its request 
 #### Scenario: Effort can be set on an open session
 - **WHEN** the effort of an idle session is set to `high`
 - **THEN** the call succeeds, and it fails with `closed` after the session is closed
+
+#### Scenario: Close while the session is being created
+- **WHEN** a session is closed while its creation has not been answered
+- **THEN** the close succeeds, the creation fails with `closed`, and no session is open under that id
+
+#### Scenario: Confinement is recorded
+- **WHEN** a `scout` session is created with locked paths `["/p"]`, scratch folder `/p/.livespec/i/s` and temporary folder `/p/.livespec/i/s/tmp`
+- **THEN** the in-memory fake records the confinement unchanged; the fake accepts a read-only role without one, because refusing it is the ACP adapter's rule
 
 ### Requirement: Agent session Input delivery
 Delivering an Input (input id and text) to an idle session SHALL start a turn (`started`); delivering to a running session SHALL steer the running turn at its next step without starting another turn (`steered`). Delivery MUST be idempotent per input id: a repeated input id returns the first result and delivers nothing.

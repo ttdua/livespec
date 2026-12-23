@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { idOf, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
+import { passThroughSandbox, type PassThroughSandbox } from "@livespec/session-pool/fakes";
+import { fakeAcpAgentCommand, linkFakeAgent } from "@livespec/session-pool/testing";
 import {
   AppSettingsToken,
   DeciderListToken,
@@ -61,6 +67,106 @@ async function liveMainSession(w: SessionWorld, port: ScriptedAcpSessions) {
   await until(async () => (await stateOf(app, changeId, session)) === "idle", "idle session", 2000);
   return { app, changeId, session };
 }
+
+describe("read-only sessions in the app", () => {
+  /** The app on a real data directory, with a scout session opened in the change worktree. */
+  async function openScout(o: {
+    port?: ScriptedAcpSessions;
+    sandbox?: PassThroughSandbox;
+    agent?: { command: string; args: readonly string[] };
+    beforeOpen?: (app: Scope) => Promise<void>;
+  }) {
+    const w = await createWorld();
+    world = w;
+    const dataDir = join(w.dir, "data dir");
+    await mkdir(dataDir);
+    const app = wireSessions(w, {
+      ...(o.port === undefined ? {} : { agentSessions: o.port }),
+      extra: { dataDir, ...(o.sandbox === undefined ? {} : { agentSandbox: o.sandbox }) },
+    });
+    apps.push(app);
+    const agent = o.agent ?? { command: "claude-agent-acp", args: [] };
+    const { projectId, agentId } = await seedProject(w, app, agent);
+    await app.resolve(ModelPoolsToken).editModel({ agentId, modelId: MODEL_ID }, { tier: "basic" });
+    await o.beforeOpen?.(app);
+    app.resolve(McpOriginToken).set(ORIGIN);
+    const changeId = idOf("change", "change-1");
+    const opened = await app.resolve(SessionPoolToken).open({
+      projectId,
+      subject: { kind: "change", id: changeId },
+      role: "scout",
+      cwd: changeWorktreeOf(w),
+      work: { kind: "scout" },
+      taskId: "task-1",
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    await until(async () => (await stateOf(app, changeId, opened.value)) === "idle", "idle scout");
+    return { app, id: opened.value, dataDir, projectsRoot: join(w.dir, "ls_projects") };
+  }
+
+  test("A scout is locked in, with a scratch folder that goes with its session", async () => {
+    const port = new ScriptedAcpSessions();
+    const { app, id, dataDir, projectsRoot } = await openScout({ port });
+    const confinement = port.requestOf(id)?.confinement;
+    if (confinement === undefined) throw new Error("no confinement");
+    expect(confinement.lockedPaths.toSorted()).toEqual([dataDir, projectsRoot].toSorted());
+    expect(confinement.scratch.startsWith(`${projectsRoot}/.livespec/`)).toBe(true);
+    expect((await stat(confinement.tmp)).isDirectory()).toBe(true);
+    await app.resolve(SessionPoolToken).close(id);
+    apps.splice(apps.indexOf(app), 1);
+    await app.dispose();
+    expect(existsSync(confinement.scratch)).toBe(false);
+  });
+
+  test("Project under an earlier root", async () => {
+    const port = new ScriptedAcpSessions();
+    let newRoot = "";
+    const { id, dataDir, projectsRoot } = await openScout({
+      port,
+      async beforeOpen(app) {
+        newRoot = join(world?.dir ?? "", "new_root");
+        await mkdir(newRoot);
+        const settings = app.resolve(AppSettingsToken);
+        const { version } = await settings.get();
+        const changed = await settings.change(version, { projectsRoot: newRoot });
+        if (!changed.ok) throw new Error(changed.error.code);
+      },
+    });
+    const locked = port.requestOf(id)?.confinement?.lockedPaths ?? [];
+    expect(locked.toSorted()).toEqual([dataDir, projectsRoot, newRoot].toSorted());
+  });
+
+  test("Pool and adapter use the same sandbox", async () => {
+    const sandbox = passThroughSandbox();
+    const agentDir = await mkdtemp(join(tmpdir(), "livespec-agent-"));
+    try {
+      const scenario = join(agentDir, "scenario.json");
+      const configOptions = [
+        { id: "model", category: "model", current: MODEL_ID, values: [MODEL_ID] },
+        {
+          id: "level",
+          category: "thought_level",
+          current: "medium",
+          values: ["low", "medium", "high"],
+        },
+      ];
+      await writeFile(
+        scenario,
+        JSON.stringify({ record: join(agentDir, "record.jsonl"), configOptions }),
+      );
+      const { args } = fakeAcpAgentCommand(scenario);
+      const command = await linkFakeAgent(agentDir, "pi-acp");
+      const { projectsRoot, dataDir } = await openScout({ sandbox, agent: { command, args } });
+      expect(sandbox.checks).toBeGreaterThan(0);
+      expect(sandbox.wrapped.map((c) => c.lockedPaths.toSorted())).toEqual([
+        [dataDir, projectsRoot].toSorted(),
+      ]);
+    } finally {
+      for (const app of apps.splice(0)) await app.dispose();
+      await rm(agentDir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe("session pool composition", () => {
   test("Started change gets a main session", async () => {

@@ -1,5 +1,5 @@
 import { mkdir, rm } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import {
   domainError,
   err,
@@ -25,7 +25,8 @@ import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
 import { canonicalPath } from "./paths.ts";
 import { parseCommit, parseStatus, parseWorktrees } from "./parse.ts";
-import { repositoryRoot } from "./repo.ts";
+import { projectHooksPath } from "./project-hooks.ts";
+import { commonGitDir, repositoryRoot } from "./repo.ts";
 import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseLsFiles } from "./working-files.ts";
 import type { CommandRunner } from "./runner.ts";
 
@@ -113,10 +114,10 @@ export class GitCli implements GitPort {
   async addExcludes(repoDir: string, patterns: readonly string[]): G<void> {
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
-    const common = await this.#exec.run(["rev-parse", "--git-common-dir"], { cwd: cwd.value });
+    const common = await commonGitDir(this.#exec, cwd.value);
     if (!common.ok) return common;
     try {
-      await appendExcludes(resolve(cwd.value, common.value.stdout.trim()), patterns);
+      await appendExcludes(common.value, patterns);
       return ok(undefined);
     } catch (error) {
       return err(domainError("failed", `cannot write exclude file: ${String(error)}`));
@@ -144,9 +145,8 @@ export class GitCli implements GitPort {
     const cwd = await repositoryRoot(this.#exec, repoDir);
     if (!cwd.ok) return cwd;
     const path = await canonicalPath(opts.path);
-    const added = await this.#exec.run(["worktree", "add", "-b", opts.branch, path, opts.from], {
-      cwd: cwd.value,
-    });
+    const args = ["worktree", "add", "-b", opts.branch, path, opts.from];
+    const added = await this.#runWithHooks(cwd.value, args, path);
     if (!added.ok) return added;
     const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: path });
     if (!head.ok) return head;
@@ -234,9 +234,7 @@ export class GitCli implements GitPort {
     if (!pending.ok) return pending;
     if (pending.value.code === 0) return err(domainError("nothing-to-commit", "nothing to commit"));
     const trailers = (opts.trailers ?? []).flatMap((t) => ["--trailer", `${t.key}: ${t.value}`]);
-    const made = await this.#exec.run(["commit", "-m", opts.message, ...trailers], {
-      cwd: cwd.value,
-    });
+    const made = await this.#runWithHooks(cwd.value, ["commit", "-m", opts.message, ...trailers]);
     if (!made.ok) return made;
     return this.readCommit(dir, "HEAD");
   }
@@ -288,7 +286,9 @@ export class GitCli implements GitPort {
     const clean = await this.#requireClean(cwd.value);
     if (!clean.ok) return clean;
     const args = ["merge", "--no-ff", "-m", opts.message, ref];
-    const merged = await this.#exec.raw(args, { cwd: cwd.value });
+    const hooksPath = await projectHooksPath(this.#exec, cwd.value);
+    if (!hooksPath.ok) return hooksPath;
+    const merged = await this.#exec.raw(args, { cwd: cwd.value, hooksPath: hooksPath.value });
     if (!merged.ok) return merged;
     if (merged.value.code !== 0) return this.#mergeFailure(cwd.value, args, merged.value);
     const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
@@ -302,7 +302,7 @@ export class GitCli implements GitPort {
     if (!cwd.ok) return cwd;
     const clean = await this.#requireClean(cwd.value);
     if (!clean.ok) return clean;
-    const merged = await this.#exec.run(["merge", "--ff-only", ref], { cwd: cwd.value });
+    const merged = await this.#runWithHooks(cwd.value, ["merge", "--ff-only", ref]);
     if (!merged.ok) return merged;
     const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
     return head.ok ? ok(head.value.stdout.trim()) : head;
@@ -385,6 +385,13 @@ export class GitCli implements GitPort {
     } catch (error) {
       return err(domainError("failed", `cannot remove files: ${String(error)}`));
     }
+  }
+
+  /** Runs a command in the top level `cwd` with the project's hooks, which run in `checkout`. */
+  async #runWithHooks(cwd: string, args: readonly string[], checkout = cwd) {
+    const hooksPath = await projectHooksPath(this.#exec, cwd, checkout);
+    if (!hooksPath.ok) return hooksPath;
+    return this.#exec.run(args, { cwd, hooksPath: hooksPath.value });
   }
 
   #discard(result: GitResult<unknown>): GitResult<void> {

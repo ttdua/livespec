@@ -90,6 +90,8 @@ const scenarioSchema = v.object({
   defaultTurn: v.optional(turnSchema),
   replay: v.optional(v.array(v.string())),
   exitDuring: v.optional(v.string()),
+  /** Session setup methods that are recorded and never answered. */
+  silentOn: v.optional(v.array(v.string())),
   steeringError: v.optional(v.number()),
   /** Raw answer returned during a turn instead of `injected`. */
   steeringReply: v.optional(v.unknown()),
@@ -128,6 +130,11 @@ class FakeAgentState {
 
   exitIf(method: string): void {
     if (this.scenario.exitDuring === method) process.exit(4);
+  }
+
+  /** Never resolves for a method of `silentOn`. */
+  async answering(method: string): Promise<void> {
+    if (this.scenario.silentOn?.includes(method) === true) await new Promise<never>(() => {});
   }
 
   nextTurn(): Turn {
@@ -382,17 +389,19 @@ function sessionHandlers(state: FakeAgentState): AgentApp {
       state.exitIf("initialize");
       return initializeAnswer(scenario);
     })
-    .onRequest("session/new", raw, ({ params }) => {
+    .onRequest("session/new", raw, async ({ params }) => {
       state.record({ method: "session/new", params });
       state.exitIf("session/new");
+      await state.answering("session/new");
       return {
         sessionId: scenario.sessionId ?? "agent-session-1",
         configOptions: state.configOptions(),
         ...state.modes(),
       };
     })
-    .onRequest("session/resume", ({ params }) => {
+    .onRequest("session/resume", async ({ params }) => {
       state.record({ method: "session/resume", params });
+      await state.answering("session/resume");
       refuse();
       return { configOptions: state.configOptions(), ...state.modes() };
     })

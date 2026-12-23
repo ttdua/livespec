@@ -53,6 +53,10 @@ describe("updates", () => {
     ).toBe(true);
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
     expect(bed.tokens.resolve(token)).toBeUndefined();
+    await bed.pool.dispose();
+    expect(bed.scratch.calls.filter((c) => c.method === "remove")).toEqual([
+      { method: "remove", id },
+    ]);
   });
 
   test("Activity events are coalesced", async () => {

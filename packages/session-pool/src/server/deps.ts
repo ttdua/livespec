@@ -40,6 +40,8 @@ import type { Kysely } from "kysely";
 import type { AgentProfile } from "../domain/profiles.ts";
 import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
 import type { TriggerRef } from "../domain/trigger-ref.ts";
+import type { AgentSandbox } from "../sandbox/sandbox.ts";
+import type { SessionScratch } from "../scratch/session-scratch.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 
 export type SessionPoolErrorCode =
@@ -111,7 +113,10 @@ export type SessionPool = {
   activity(s: SessionId, q: { after: number; limit: number }): Promise<readonly ActivityRow[]>;
   /** Resumes the stored sessions after a restart; `origin` is the daemon's MCP origin. */
   recover(origin: string): Promise<void>;
-  /** Stops agent processes and timers; stored sessions keep their state for the next start. */
+  /**
+   * Stops agent processes and timers and waits for scratch folders being removed; stored sessions
+   * keep their state for the next start.
+   */
   dispose(): Promise<void>;
 };
 
@@ -128,6 +133,10 @@ export type SessionPoolDeps = {
   readonly db: Kysely<OutboxTables & SessionsTables>;
   readonly repo: SessionRepository;
   readonly port: AgentSessionPort;
+  /** Tells whether read-only sessions can be locked in on this host. */
+  readonly sandbox: Pick<AgentSandbox, "check">;
+  /** The writable folders of read-only sessions. */
+  readonly scratch: SessionScratch;
   readonly pools: Pick<
     ModelPools,
     "candidates" | "offeredEfforts" | "listModels" | "listAgents" | "reportCacheLoss" | "slots"
