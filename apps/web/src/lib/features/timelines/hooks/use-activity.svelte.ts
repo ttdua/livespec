@@ -14,6 +14,7 @@ export type Activity = PagedLog<ActivityLog>;
 export function useActivity(sessionId: () => string, item: LiveItem): Activity {
   return usePagedLog<ActivityPage, ActivityLog>(
     {
+      name: "activity",
       subject: sessionId,
       newest: (id) => getActivity({ sessionId: id }),
       withNewest: withNewestActivity,

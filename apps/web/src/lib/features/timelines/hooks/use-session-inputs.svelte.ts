@@ -1,7 +1,7 @@
 import type { InputView } from "../domain.ts";
 import { getSessionInputs } from "../remote/timelines.remote.ts";
 import { useLiveRefresh, type LiveItem } from "./use-live-refresh.svelte.ts";
-import { versionAtOpen } from "./version-at-open.ts";
+import { useVersionAtOpen } from "./use-version-at-open.svelte.ts";
 
 export interface SessionInputs {
   /** In order; `undefined` until loaded. A failed refresh keeps the shown ones. */
@@ -20,7 +20,7 @@ class SessionInputsState implements SessionInputs {
       subject: sessionId,
       query,
       latest: item.latest,
-      shown: versionAtOpen(sessionId, query, item.version),
+      shown: useVersionAtOpen("inputs", sessionId, query, item.version),
     });
   }
 

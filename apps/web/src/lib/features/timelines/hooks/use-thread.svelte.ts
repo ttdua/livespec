@@ -9,6 +9,7 @@ export type Thread = PagedLog<ThreadPage>;
 export function useThread(shapingId: () => string, item: LiveItem): Thread {
   return usePagedLog<ThreadPage, ThreadPage>(
     {
+      name: "thread",
       subject: shapingId,
       newest: (id) => getThread({ shapingId: id }),
       withNewest: withNewestMessages,

@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import type { RemoteQuery } from "$app/server";
 import { useLiveRefresh, type LiveItem } from "./use-live-refresh.svelte.ts";
-import { versionAtOpen } from "./version-at-open.ts";
+import { useVersionAtOpen } from "./use-version-at-open.svelte.ts";
 
 export interface PagedLog<L> {
   /** Everything loaded, oldest first; `undefined` until the newest page has arrived. */
@@ -16,6 +16,8 @@ export interface PagedLog<L> {
 }
 
 export type PagedLogSource<P, L> = Readonly<{
+  /** Names the kind of log; unique among the paged logs. */
+  name: string;
   subject: () => string;
   newest: (subject: string) => RemoteQuery<P>;
   withNewest: (log: L | undefined, page: P) => L;
@@ -32,15 +34,17 @@ async function pageOf<P>(query: RemoteQuery<P>): Promise<P> {
   return query;
 }
 
+/** The last read of an older page, unless it succeeded. */
+type OlderRead = Readonly<{ subject: string; state: "loading" | "failed" }>;
+
 class PagedLogState<P, L> implements PagedLog<L> {
   readonly #source: PagedLogSource<P, L>;
   readonly #newest: RemoteQuery<P>;
   #loaded = $state.raw<Readonly<{ subject: string; log: L }> | undefined>();
-  #loadingOlder = $state(false);
-  #olderFailed = $state(false);
+  #older = $state.raw<OlderRead | undefined>();
 
   constructor(source: PagedLogSource<P, L>, item: LiveItem) {
-    const { subject, newest } = source;
+    const { name, subject, newest } = source;
     this.#source = source;
     this.#newest = $derived(newest(subject()));
     const query = () => this.#newest;
@@ -48,7 +52,7 @@ class PagedLogState<P, L> implements PagedLog<L> {
       subject,
       query,
       latest: item.latest,
-      shown: versionAtOpen(subject, query, item.version),
+      shown: useVersionAtOpen(name, subject, query, item.version),
     });
     $effect(() => this.#absorb(subject(), this.#newest.current));
   }
@@ -62,29 +66,32 @@ class PagedLogState<P, L> implements PagedLog<L> {
   }
 
   get loadingOlder(): boolean {
-    return this.#loadingOlder;
+    return this.#olderState === "loading";
   }
 
   get olderFailed(): boolean {
-    return this.#olderFailed;
+    return this.#olderState === "failed";
+  }
+
+  get #olderState(): OlderRead["state"] | undefined {
+    return this.#older?.subject === this.#source.subject() ? this.#older.state : undefined;
   }
 
   loadOlder = async (): Promise<void> => {
     const subject = this.#source.subject();
     const next = this.log === undefined ? undefined : this.#source.older(subject, this.log);
-    if (next === undefined || this.#loadingOlder) return;
-    this.#loadingOlder = true;
-    this.#olderFailed = false;
+    if (next === undefined || this.loadingOlder) return;
+    const read: OlderRead = { subject, state: "loading" };
+    this.#older = read;
     try {
       const page = await pageOf(next.query);
       const { log } = this;
       if (log !== undefined && subject === this.#source.subject()) {
         this.#loaded = { subject, log: next.join(log, page) };
       }
+      if (this.#older === read) this.#older = undefined;
     } catch {
-      this.#olderFailed = true;
-    } finally {
-      this.#loadingOlder = false;
+      if (this.#older === read) this.#older = { subject, state: "failed" };
     }
   };
 

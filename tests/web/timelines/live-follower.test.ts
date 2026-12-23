@@ -32,6 +32,7 @@ function setup(options: { carriesVersion: boolean } = { carriesVersion: true }) 
   return {
     world,
     follower,
+    onRelease: (listener: () => void) => cover.onRelease(COVER_KEY, listener),
     /** The server moved to `token` and the stream says so. */
     async live(token: string, final = false) {
       world.server = token;
@@ -133,7 +134,13 @@ describe("while a command of the page runs", () => {
   test("a second command started at the release is waited for", async () => {
     const t = setup();
     const first = t.command();
-    const second = t.command();
+    let second = async (): Promise<void> => {
+      throw new Error("the second command did not start");
+    };
+    const off = t.onRelease(() => {
+      off();
+      second = t.command();
+    });
     await t.live("2");
     await first();
     expect(t.world.reads).toBe(0);

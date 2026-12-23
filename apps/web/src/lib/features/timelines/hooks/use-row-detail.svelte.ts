@@ -1,7 +1,14 @@
 import * as v from "valibot";
 import { getItem } from "#lib/features/dialogs/index.ts";
-import { TIMELINE_STEP_KIND, timelineStepId, type RowDetail, type TimelineRef } from "../domain.ts";
+import {
+  isLastRead,
+  TIMELINE_STEP_KIND,
+  timelineStepId,
+  type RowDetail,
+  type TimelineRef,
+} from "../domain.ts";
 import { rowDetailSchema } from "../schemas/body.schema.ts";
+import { useFirstLoad } from "./use-first-load.svelte.ts";
 import { useLiveRefresh, type LiveItem } from "./use-live-refresh.svelte.ts";
 
 export interface RowDetailHook {
@@ -25,11 +32,13 @@ class RowDetailState implements RowDetailHook {
       const parsed = v.safeParse(rowDetailSchema, this.#query.current?.body);
       return parsed.success ? parsed.output : undefined;
     });
-    const readFinal = row().final && !this.#query.ready ? id() : undefined;
-    const isComplete = () => readFinal === id() && this.#query.ready;
+    const query = () => this.#query;
+    const first = useFirstLoad(TIMELINE_STEP_KIND, id, query);
+    const isFirstLast = isLastRead(first.load, row().final);
+    const isComplete = () => isFirstLast && first.subject === id() && this.#query.ready;
     useLiveRefresh({
       subject: id,
-      query: () => this.#query,
+      query,
       latest: () => (isComplete() ? undefined : latest()),
       shown: () => this.#query.current?.version,
       final: () => row().final,

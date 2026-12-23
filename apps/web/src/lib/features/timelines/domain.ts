@@ -30,4 +30,11 @@ export { createRefreshGate, type RefreshGate } from "./domain/refresh-gate.ts";
 export { createLiveFollower, type LiveFollower } from "./domain/live-follower.ts";
 export { withNewestActivity, withOlderActivity, type ActivityLog } from "./domain/activity-log.ts";
 export { withNewestMessages, withOlderMessages } from "./domain/thread-log.ts";
+export {
+  createRequestsInFlight,
+  firstLoadVersion,
+  isLastRead,
+  type FirstLoad,
+  type RequestsInFlight,
+} from "./domain/first-load.ts";
 export { refusalOf } from "./domain/refusal.ts";
