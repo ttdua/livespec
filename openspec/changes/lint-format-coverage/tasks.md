@@ -11,11 +11,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Write failing tests for the attribute check: refused forms, test code, `#[cfg(test)] mod name;` files, comments and strings
-- [ ] 2.2 Add the attribute check under `scripts/lint/`
-- [ ] 2.3 Write failing tests that run the Clippy command of `lint:rust` on a temporary crate: `unwrap`, `expect`, suppressed `unwrap`, and test code
-- [ ] 2.4 Add the production Clippy run and the attribute check to `lint:rust` in `Taskfile.yml`
-- [ ] 2.5 Describe the rules in `AGENTS.md`, with its repository test
+- [x] 2.1 Write failing tests for the attribute check: refused forms, test code, `#[cfg(test)] mod name;` files, comments and strings
+- [x] 2.2 Add the attribute check under `scripts/lint/`
+- [x] 2.3 Write failing tests that run the Clippy command of `lint:rust` on a temporary crate: `unwrap`, `expect`, suppressed `unwrap`, and test code
+- [x] 2.4 Add the production Clippy run and the attribute check to `lint:rust` in `Taskfile.yml`
+- [x] 2.5 Describe the rules in `AGENTS.md`, with its repository test
 
 ## 3. Exemptions, format configuration and one-time formatting
 
