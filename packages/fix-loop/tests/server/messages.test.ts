@@ -99,6 +99,29 @@ describe("Messages to the main agent", () => {
     await h.dispose();
   });
 
+  test("a question without a main session sets no wait, so the reminder and halt apply", async () => {
+    const h = await setupLoop();
+    h.changes.set({
+      id: CHANGE,
+      projectId: idOf("project", "prj-1"),
+      name: "login",
+      stage: "started",
+      paused: false,
+      phase: { id: "build", kind: "build", iteration: 1 },
+    });
+    must(await h.dispatch());
+    must(await h.service.askParent(await h.taskOf(), "which field?"));
+    await h.mainInputs();
+    expect(h.logger.logs.map((l) => l.fields)).toContainEqual({
+      changeId: CHANGE,
+      code: "no-main-session",
+    });
+    await h.endTurn();
+    await h.endTurn();
+    expect(await h.stateOf()).toBe("halted:no-report@1");
+    await h.dispose();
+  });
+
   test("the close-review effect closes every session of the task", async () => {
     const h = await setupLoop();
     must(await h.dispatch());

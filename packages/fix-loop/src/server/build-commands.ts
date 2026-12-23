@@ -183,12 +183,15 @@ async function storeQuestion(
   const unit = await unitOf(rt, found);
   const message = questionMessage(unit?.name ?? found.unitId, question);
   const key = inputKeys.question(rt.ids.next("event"));
+  const answerable = (await rt.changes.get(found.changeId))?.mainSession !== undefined;
   return inUnit(rt, async (repo, uow) => {
     const current = building(await repo.build(found.unitId), taskId);
     if (current === undefined) return refuse("round-not-open");
     const { build, state } = current;
-    const counters = { ...state.counters, asked: true };
-    await repo.putBuild({ ...build, state: { ...state, counters } });
+    if (answerable) {
+      const counters = { ...state.counters, asked: true };
+      await repo.putBuild({ ...build, state: { ...state, counters } });
+    }
     await uow.enqueueEffect(messageEffect(build.changeId, message, key));
     return ok(undefined);
   });
