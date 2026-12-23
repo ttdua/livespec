@@ -278,4 +278,39 @@ describe("fix loop driver", () => {
     expect(timers.delays).toEqual([1000, 5000, 30_000, 30_000, 30_000]);
     await driver.dispose();
   });
+
+  test("retryLater does not delay a runNow that arrived while failed was running", async () => {
+    const timers = recordingTimers();
+    const held = gate();
+    const entered = gate();
+    let tries = 0;
+    const driver = createDriver({
+      step: async () => {
+        tries += 1;
+        if (tries <= 4) throw new Error("boom");
+        return "wait";
+      },
+      failed: async (key) => {
+        entered.open();
+        await held.promise;
+        driver.retryLater(key);
+      },
+      timers,
+      logger: recordingLogger(),
+    });
+    driver.open();
+    driver.request("a");
+    await driver.idle();
+    for (let i = 0; i < 2; i++) {
+      timers.runPending();
+      await driver.idle();
+    }
+    timers.runPending();
+    await entered.promise;
+    driver.runNow("a");
+    held.open();
+    await driver.idle();
+    expect(tries).toBe(5);
+    expect(timers.pending()).toBe(0);
+  });
 });

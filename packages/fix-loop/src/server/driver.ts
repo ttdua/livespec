@@ -27,7 +27,7 @@ export type Driver = {
    * running step that then throws is not counted.
    */
   runNow(key: string): void;
-  /** For `failed`: runs the key again after the longest delay. */
+  /** For `failed`: runs the key again after the longest delay, unless `runNow` asked meanwhile. */
   retryLater(key: string): void;
   /** Resolves when no step is running; an armed retry is not waited for. */
   idle(): Promise<void>;
@@ -67,7 +67,7 @@ export function createDriver(d: DriverDeps): Driver {
 
   const retryLater = (key: string): void => {
     const slot = slots.get(key);
-    if (slot !== undefined) arm(key, slot, LONGEST_DELAY_MS);
+    if (slot !== undefined && !slot.overtaken) arm(key, slot, LONGEST_DELAY_MS);
   };
 
   const failedStep = async (key: string, slot: Slot, error: unknown): Promise<void> => {
