@@ -99,6 +99,7 @@ async function setup(
     loop?: boolean;
     breaksCache?: boolean;
     fetch?: (url: string, init: RequestInit) => Promise<Response>;
+    knownSecrets?: () => readonly string[];
   } = {},
 ) {
   world = await createWorld();
@@ -108,6 +109,7 @@ async function setup(
     agentSessions: port,
     extra: {
       env: { DECIDER_KEY: "key" },
+      ...(o.knownSecrets === undefined ? {} : { knownSecrets: o.knownSecrets }),
       referenceSources: [requirementSource],
       systemOneTransport: {
         fetch:
@@ -443,6 +445,64 @@ describe("milestones through the session pool", () => {
     expect(await effortAfterChat("chat:3", "leave authentication out")).toBe("medium");
     expect(bodies).toHaveLength(3);
     expect(bodies.every((b) => hasQuestion(b, "risk:security"))).toBe(true);
+  });
+
+  test("Repeated tool failures show in the next re-decision", async () => {
+    const bodies: unknown[] = [];
+    const { app, port, projectId, changeId, session } = await setup({
+      knownSecrets: () => ["forge-marker"],
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+        return systemOneAnswer({
+          model: "unused",
+          effortProbabilities: [0.15, 0.85, 0],
+          risk: 0.05,
+        });
+      },
+    });
+    const send = async (id: string, trigger?: { kind: "chat"; id: string }) => {
+      const before = port.delivered(session).length;
+      const input = { projectId, class: "instruction", text: "go on", idempotencyKey: id } as const;
+      const sent = await app.resolve(SessionPoolToken).enqueue(session, input, trigger);
+      if (!sent.ok) throw new Error(sent.error.code);
+      await until(() => port.delivered(session).length > before, `${id} delivered`);
+    };
+
+    await send("work");
+    const name = "cat /etc/secret-path";
+    for (let i = 0; i < 3; i++) {
+      port.emit(session, { kind: "tool-call", name, status: "started" });
+      port.emit(session, { kind: "tool-call", name, status: "failed" });
+    }
+    const fence = "```";
+    port.emit(session, {
+      kind: "message",
+      text: `The forge-marker key fails:\n${fence}\nOUTPUT-MARKER\n${fence}\nStill stuck.`,
+    });
+    port.finishTurn(session);
+    // A chat sent while these updates are still queued is decided in the middle of the turn.
+    await until(async () => {
+      const listed = await app.resolve(SessionPoolToken).listSessions({ changeId });
+      return listed.find((s) => s.id === session)?.state === "idle";
+    }, "work turn ended");
+    await send("chat:1", { kind: "chat", id: "chat:1" });
+    port.finishTurn(session);
+    await until(() => settled(app, "chat:1"), "chat:1 settled");
+
+    const last = bodies.filter((b) => hasQuestion(b, "effort")).at(-1) as EffortBody;
+    expect(last.state.timeline.events).toContainEqual(
+      expect.objectContaining({
+        type: "turn",
+        state: "completed",
+        toolCalls: 3,
+        failedToolCalls: 3,
+        text: "The *** key fails: Still stuck.",
+      }),
+    );
+    const sentOut = JSON.stringify(bodies);
+    expect(sentOut).not.toContain("forge-marker");
+    expect(sentOut).not.toContain("secret-path");
+    expect(sentOut).not.toContain("OUTPUT-MARKER");
   });
 });
 

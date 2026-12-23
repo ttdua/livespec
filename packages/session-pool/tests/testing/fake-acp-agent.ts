@@ -242,7 +242,15 @@ async function playTools(client: AgentContext, sessionId: string, turn: Turn) {
     });
     await client.notify("session/update", {
       sessionId,
-      update: { sessionUpdate: "tool_call_update", toolCallId, status },
+      update: {
+        sessionUpdate: "tool_call_update",
+        toolCallId,
+        status,
+        rawInput: { argument: "tool-data-marker" },
+        rawOutput: { output: "tool-data-marker" },
+        locations: [{ path: "/tool-data-marker" }],
+        content: [{ type: "content", content: { type: "text", text: "tool-data-marker" } }],
+      },
     });
   }
 }
