@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `FileDiff` and the optional `diffs` and `output` of the `tool-call` update; contract test on the scripted agent
-- [ ] 1.2 Add event `session.state-changed` and the `progress` step of `shaping.step-recorded` to the catalog; place the new event in the exhaustive switches of `@livespec/orchestrator` and `@livespec/usage`
-- [ ] 1.3 `recordProgress` publishes `shaping.step-recorded` with step `progress`
+- [x] 1.1 Add `FileDiff` and the optional `diffs` and `output` of the `tool-call` update; contract test on the scripted agent
+- [x] 1.2 Add event `session.state-changed` and the `progress` step of `shaping.step-recorded` to the catalog; place the new event in the exhaustive switches of `@livespec/orchestrator` and `@livespec/usage`
+- [x] 1.3 `recordProgress` publishes `shaping.step-recorded` with step `progress`
 
 ## 2. Module reads (`requests`, `orchestrator`, `inputs`)
 
