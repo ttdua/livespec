@@ -1,6 +1,9 @@
 import type { Difficulty, ModelRef, ModelTier, PhaseKind, Scored } from "@livespec/contracts";
 
-export type ReviewerPersona = "security" | "ui";
+export type ReviewerPersona = "security" | "performance" | "ui";
+
+/** First fix round that is a retry; round 1 is the first build. */
+export const RETRY_FROM_ROUND = 2;
 
 export type ShapingWork = {
   readonly kind: "shaping";
@@ -26,7 +29,7 @@ export type ImplementerWork = {
   readonly difficulty: Difficulty;
   readonly tags: readonly Scored[];
   readonly files: readonly string[];
-  /** 0 is the first attempt. */
+  /** The unit's round number: 1 is the first build. */
   readonly fixRound: number;
   /** Tier the implementer used in fix rounds 1–3. */
   readonly previousTier?: ModelTier;

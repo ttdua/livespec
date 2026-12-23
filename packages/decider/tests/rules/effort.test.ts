@@ -9,7 +9,7 @@ const shaping: Work = { kind: "shaping" };
 const reviewer: Work = { kind: "reviewer" };
 const verifier: Work = { kind: "verifier" };
 const main = (phase: PhaseKind): Work => ({ kind: "main", phase, areas: [], ui: false });
-const implementer = (difficulty: "low" | "medium" | "high", fixRound = 0): Work => ({
+const implementer = (difficulty: "low" | "medium" | "high", fixRound = 1): Work => ({
   kind: "implementer",
   difficulty,
   tags: [],
@@ -30,7 +30,7 @@ const ALL_WORK: readonly Work[] = [
   implementer("low"),
   implementer("medium"),
   implementer("high"),
-  implementer("high", 1),
+  implementer("high", 2),
   implementer("low", 4),
 ];
 
@@ -55,9 +55,14 @@ describe("effort by rules", () => {
     ["shaping", shaping, "xhigh"],
     ["reviewer", reviewer, "high"],
     ["verifier", verifier, "high"],
-    ["implementer fix round 1", implementer("low", 1), "xhigh"],
-  ])("efforts by work: %s", (_name, work, expected) => {
+    ["implementer fix round 2", implementer("low", 2), "xhigh"],
+  ])("Efforts by work: %s", (_name, work, expected) => {
     expect(workEffort(work)).toBe(expected);
+  });
+
+  test("First build is not a retry", () => {
+    expect(workEffort(implementer("medium", 1))).toBe("high");
+    expect(workEffort(implementer("medium", 2))).toBe("xhigh");
   });
 
   test("risk floor", () => {

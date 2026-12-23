@@ -1,6 +1,6 @@
 import { cutText, type Size, type WorkBrief } from "@livespec/contracts";
 import { assertNever } from "./exhaustive.ts";
-import type { ReviewerPersona } from "./work.ts";
+import { RETRY_FROM_ROUND, type ReviewerPersona } from "./work.ts";
 
 export const LONG_TEXT_MAX = 2000;
 export const SHORT_TEXT_MAX = 300;
@@ -178,7 +178,9 @@ function rawBrief(source: WorkBriefSource): WorkBrief {
         kind: source.kind,
         ...text("title", source.title),
         ...text("description", source.description),
-        ...(source.fixRound >= 1 ? text("lastFailure", source.lastFailure ?? "") : {}),
+        ...(source.fixRound >= RETRY_FROM_ROUND
+          ? text("lastFailure", source.lastFailure ?? "")
+          : {}),
         ...list("acceptance", source.acceptance),
         ...list("files", source.files),
       };

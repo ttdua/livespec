@@ -42,7 +42,7 @@ function rulesOf(req: AdviceRequest): BuildModeDecision {
     difficulty: req.difficulty,
     mainContextUsage: MAIN_CONTEXT_USAGE,
     mainFit: MAIN_FIT,
-    fixRound: 0,
+    fixRound: 1,
   });
   return { buildMode, reason: `rules: ${rule}` };
 }

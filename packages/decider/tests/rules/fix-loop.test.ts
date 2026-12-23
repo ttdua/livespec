@@ -13,16 +13,17 @@ const candidate = (name: string, tier: ModelTier): RuleCandidate => ({
 
 describe("fixLoopStep", () => {
   test.each<[number, FixLoopStep]>([
-    [1, { kind: "resume-implementer" }],
+    [1, { kind: "new-implementer" }],
+    [2, { kind: "resume-implementer" }],
     [3, { kind: "resume-implementer" }],
     [4, { kind: "fresh-implementer" }],
     [5, { kind: "resume-round-four", effort: "max" }],
-    [6, { kind: "stuck" }],
-  ])("steps by round %p", (round, step) => {
+    [6, { kind: "resume-round-four", effort: "max" }],
+  ])("Steps by round %p", (round, step) => {
     expect(fixLoopStep(round)).toEqual(step);
   });
 
-  test("invalid round throws RangeError", () => {
+  test("Invalid round", () => {
     expect(() => fixLoopStep(0)).toThrow(RangeError);
     expect(() => fixLoopStep(1.5)).toThrow(RangeError);
   });

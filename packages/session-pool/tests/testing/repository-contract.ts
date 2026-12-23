@@ -106,6 +106,13 @@ export function describeSessionRepositoryContract(
         expect(await repo.find(b.session.id)).not.toHaveProperty("brief");
       }));
 
+    test("a performance reviewer brief is stored with the session", () =>
+      withRepo(async (repo) => {
+        const brief = { kind: "reviewer", persona: "performance" } as const;
+        const { session } = await repo.insert(newSession({ role: "reviewer", brief }));
+        expect((await repo.find(session.id))?.brief).toEqual(brief);
+      }));
+
     test("priority and paused are stored per subject and set for the whole subject", () =>
       withRepo(async (repo) => {
         const a = await repo.insert(newSession({ priority: "high" }));
