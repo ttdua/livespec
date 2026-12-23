@@ -166,7 +166,6 @@ import {
   OrchestratorCredentialsToken,
   PacksToken,
   ProjectForgeToken,
-  ProjectHoldersToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -199,7 +198,6 @@ import { phaseEntriesOf } from "./phase-entries.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
-import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
@@ -279,7 +277,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   scheduler?: Scheduler;
   /** Dialog item sources by kind; absent → none. */
   dialogItemSources?: DialogItemSources;
-  /** Work that holds a project's pack; absent → none. Read inside transactions: must not query the store. */
+  /** Work that holds a project: blocks its delete and pack switch; absent → none. Read inside transactions: must not query the store. */
   holderSources?: readonly HolderSource[];
   /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
@@ -441,12 +439,6 @@ export function wireApp(a: AppAdapters): Scope {
           a.decorateSettingsServices?.projects,
           a.wrapProjects?.(projects) ?? projects,
         );
-      }),
-    )
-    .bind(
-      ProjectHoldersToken,
-      value<ProjectHolders>({
-        holders: async (id) => (await Promise.all(holderSources.map((s) => s.holders(id)))).flat(),
       }),
     )
     .bind(

@@ -24,7 +24,7 @@ export interface DevExtensions {
 export interface DevAdapters {
   /** `env` is the process environment as the config loader read it. */
   adapters(env: Readonly<Record<string, string | undefined>>): UiAdapters & {
-    /** Work that holds a project's workflow pack; goes to `composeApp`'s `holderSources`. */
+    /** Work that holds a project: blocks its delete and pack switch; goes to `composeApp`'s `holderSources`. Read inside transactions: must not query the store. */
     holderSources?: readonly HolderSource[];
     /** Extra reference index sources; go to `composeApp`'s `referenceSources`. */
     referenceSources?: readonly ItemSource<AppDatabase>[];
