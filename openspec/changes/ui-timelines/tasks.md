@@ -86,9 +86,9 @@ Blocked by: 9
 
 Blocked by: 10
 
-- [ ] 11.1 `SessionMain` with activity, tool detail and Inputs; kind `session`
-- [ ] 11.2 `session` references open the session dialog
-- [ ] 11.3 Board rows open dialogs; the old routes redirect through `itemPage`
+- [x] 11.1 `SessionMain` with activity, tool detail and Inputs; kind `session`
+- [x] 11.2 `session` references open the session dialog
+- [x] 11.3 Board rows open dialogs; the old routes redirect through `itemPage`
 
 ## 12. Dev fixture (`user-journeys`)
 
