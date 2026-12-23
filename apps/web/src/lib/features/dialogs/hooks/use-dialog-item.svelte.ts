@@ -1,5 +1,5 @@
 import { isStale, type DialogRef, type ItemView } from "../domain.ts";
-import { liveStep } from "../domain/live-item.ts";
+import { liveStep, reloadRetryDelay, type LiveAttempt } from "../domain/live-item.ts";
 import { getItem } from "../remote/item.remote.ts";
 import { dialogMutations } from "./dialog-mutations.ts";
 
@@ -19,8 +19,10 @@ class DialogItemState implements DialogItem {
   readonly #live: () => boolean;
   readonly #query: ReturnType<typeof getItem>;
   #reloading = $state(false);
-  #releases = $state(0);
-  #tried: string | null | undefined;
+  // Bumped by what `#follow` cannot track itself: a released cover and a passed retry delay.
+  #wakes = $state(0);
+  #tried: LiveAttempt | undefined;
+  #retry: ReturnType<typeof setTimeout> | undefined;
 
   constructor(ref: () => DialogRef, latest: () => string | null | undefined, live: () => boolean) {
     this.#ref = ref;
@@ -29,10 +31,12 @@ class DialogItemState implements DialogItem {
     this.#query = $derived(getItem(ref()));
     $effect(() =>
       dialogMutations.onRelease("stack", () => {
-        this.#releases++;
+        this.#wakes++;
       }),
     );
     $effect(() => this.#follow());
+    // On destroy only: the effect reads nothing reactive.
+    $effect(() => () => this.#forget());
   }
 
   get ready(): boolean {
@@ -53,9 +57,10 @@ class DialogItemState implements DialogItem {
   };
 
   #follow(): void {
-    // `covered` is not reactive: a release re-runs the effect through this count.
-    void this.#releases;
+    // `covered` is not reactive, nor is `#tried`: a release or a passed delay re-runs through this.
+    void this.#wakes;
     const latest = this.#latest();
+    if (latest !== undefined && latest !== this.#tried?.value) this.#forget();
     const step = liveStep({
       live: this.#live(),
       rendered: this.#query.current?.version,
@@ -63,20 +68,40 @@ class DialogItemState implements DialogItem {
       tried: this.#tried,
       busy: this.#reloading || this.#query.loading || dialogMutations.covered("stack"),
     });
-    if (step === "none") return;
-    this.#tried = latest;
-    void this.#reloadOnce();
+    if (step === "none" || latest === undefined) return;
+    const attempt = { value: latest, failures: this.#tried?.failures ?? 0, waited: false };
+    this.#tried = attempt;
+    void this.#reloadOnce(attempt);
   }
 
-  async #reloadOnce(): Promise<void> {
+  async #reloadOnce(attempt: LiveAttempt): Promise<void> {
     this.#reloading = true;
     try {
       await this.reload();
+      if (this.#tried === attempt) this.#tried = { ...attempt, failures: 0 };
     } catch {
-      // The query holds the error and the shown item stays; the next live value tries again.
+      // The query holds the error and the shown item stays. A newer value or a destroyed dialog
+      // has dropped the attempt: nothing to retry then.
+      if (this.#tried === attempt) this.#retryLater({ ...attempt, failures: attempt.failures + 1 });
     } finally {
       this.#reloading = false;
     }
+  }
+
+  #retryLater(failed: LiveAttempt): void {
+    this.#tried = failed;
+    const delay = reloadRetryDelay(failed.failures);
+    if (delay === undefined) return;
+    this.#retry = setTimeout(() => {
+      this.#tried = { ...failed, waited: true };
+      this.#wakes++;
+    }, delay);
+  }
+
+  /** Drops the last attempt and its pending retry. */
+  #forget(): void {
+    clearTimeout(this.#retry);
+    this.#tried = undefined;
   }
 }
 
