@@ -11,9 +11,7 @@ import type { ProjectForge } from "@livespec/mcp";
 
 /** What a scripted read answers: the item, a forge error, or nothing at all. */
 export type ScriptedItem =
-  | Readonly<{ title: string; body: string }>
-  | Readonly<{ error: ForgeErrorCode }>
-  | "never";
+  Readonly<{ title: string; body: string }> | Readonly<{ error: ForgeErrorCode }> | "never";
 
 const REPO: RepoRef = { host: "github.com", owner: "acme", name: "shop" };
 const failed = (code: ForgeErrorCode) => err(domainError(code, "scripted forge failure"));
