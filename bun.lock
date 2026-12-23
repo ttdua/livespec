@@ -14,6 +14,7 @@
         "@livespec/decider-system-one": "workspace:*",
         "@livespec/di": "workspace:*",
         "@livespec/durable-docs": "workspace:*",
+        "@livespec/fix-loop": "workspace:*",
         "@livespec/forge": "workspace:*",
         "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
@@ -161,6 +162,17 @@
       "devDependencies": {
         "@livespec/forge": "workspace:*",
         "@livespec/projects": "workspace:*",
+      },
+    },
+    "packages/fix-loop": {
+      "name": "@livespec/fix-loop",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/decider": "workspace:*",
+        "@livespec/prompts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
       },
     },
     "packages/forge": {
@@ -526,6 +538,8 @@
     "@livespec/di": ["@livespec/di@workspace:packages/di"],
 
     "@livespec/durable-docs": ["@livespec/durable-docs@workspace:packages/durable-docs"],
+
+    "@livespec/fix-loop": ["@livespec/fix-loop@workspace:packages/fix-loop"],
 
     "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
 
