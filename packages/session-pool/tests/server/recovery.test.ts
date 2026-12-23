@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, idOf, type SessionId } from "@livespec/contracts";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
-import { createBed, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
+import { createBed, modelRef, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
 import {
   CHANGE,
   enqueueOk,
@@ -13,6 +13,7 @@ import {
   stateOf,
   tokenOf,
   until,
+  USAGE,
 } from "../testing/support.ts";
 
 const beds: Bed[] = [];
@@ -400,6 +401,43 @@ describe("recovery", () => {
     );
     const all = await next.repo.listBySubject({ kind: "change", id: CHANGE });
     expect(all.find((s) => s.id !== id)?.brief).toEqual(brief);
+  });
+
+  test("Successor keeps the pin", async () => {
+    const bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b" }], tier: "broad" });
+    beds.push(bed);
+    const model = modelRef("model-b");
+    const unitId = idOf("unit", "u-1");
+    const facts = {
+      unitId,
+      attempt: 2,
+      triedModels: [modelRef("model-a")],
+      pin: { model, effort: "high" },
+    } as const;
+    const id = await openIdle(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 2 },
+        ...facts,
+      }),
+    );
+    await bed.repo.setState(id, "starting");
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    const successor = async () =>
+      (await next.repo.listBySubject({ kind: "change", id: CHANGE })).find((s) => s.id !== id);
+    await until(async () => (await successor())?.state === "idle");
+    const after = await successor();
+    if (after === undefined) throw new Error("no successor");
+    expect(after).toMatchObject(facts);
+    expect(next.port.requestOf(after.id)?.model).toEqual(model);
+    expect(bed.decider.requests).toHaveLength(0);
+    await enqueueOk(next, after.id, "instruction", "go");
+    await until(async () => (await stateOf(next, after.id)) === "running");
+    next.port.finishTurn(after.id, USAGE);
+    await until(async () => (await next.usage.list({})).length === 1);
+    expect((await next.usage.list({}))[0]?.unitId).toBe(unitId);
   });
 
   test("dispose during start", async () => {

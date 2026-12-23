@@ -27,7 +27,7 @@ export async function openSession(
   try {
     const inherited = await subjectState(deps.repo, r.subject);
     const stored = await deps.repo.insert({
-      id: deps.ids.next("session"),
+      id: r.id ?? deps.ids.next("session"),
       projectId: r.projectId,
       subject: r.subject,
       role: r.role,
@@ -37,6 +37,10 @@ export async function openSession(
       work: r.work,
       phaseKind: r.phaseKind ?? null,
       pack: r.pack ?? null,
+      unitId: r.unitId ?? null,
+      attempt: r.attempt ?? 1,
+      triedModels: r.triedModels ?? [],
+      pin: r.pin ?? null,
       ...(r.brief === undefined ? {} : { brief: boundWorkBrief(r.brief) }),
       priority: r.priority ?? inherited.priority,
       paused: inherited.paused,

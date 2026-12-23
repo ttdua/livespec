@@ -17,6 +17,7 @@ import type {
   SessionId,
   SessionRole,
   ShapingId,
+  UnitId,
   Tracer,
   TimelineEvents,
   UsagePort,
@@ -43,6 +44,7 @@ import type { TriggerRef } from "../domain/trigger-ref.ts";
 import type { AgentSandbox } from "../sandbox/sandbox.ts";
 import type { SessionScratch } from "../scratch/session-scratch.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
+import type { SessionPin } from "../store/records.ts";
 
 export type SessionPoolErrorCode =
   "invalid-role" | "session-not-found" | "unavailable" | "store-failed";
@@ -75,6 +77,16 @@ export type OpenSessionRequest = {
   /** The work brief for the launch decision; bounded when stored. */
   readonly brief?: WorkBrief;
   readonly pack?: { readonly versionId: string; readonly phaseId: string };
+  /** Caller-chosen id: opening again with a stored id returns that session. */
+  readonly id?: SessionId;
+  /** The unit the session works on; named on its usage records. */
+  readonly unitId?: UnitId;
+  /** 1 (the default) for the first attempt. */
+  readonly attempt?: number;
+  /** Models earlier attempts ran on. */
+  readonly triedModels?: readonly ModelRef[];
+  /** Launches on the pinned model when eligible; the pinned effort applies either way. */
+  readonly pin?: SessionPin;
 };
 
 export type SessionView = {

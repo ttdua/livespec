@@ -97,5 +97,13 @@ export const sessionsMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701040000_sessions_dispatch_facts": {
+      up: async (trx) => {
+        await sql`alter table sessions add column unit_id text`.execute(trx);
+        await sql`alter table sessions add column attempt integer`.execute(trx);
+        await sql`alter table sessions add column tried_models text`.execute(trx);
+        await sql`alter table sessions add column pin text`.execute(trx);
+      },
+    },
   },
 };
