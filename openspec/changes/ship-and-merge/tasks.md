@@ -45,12 +45,12 @@ Blocked by: 1, 2
 
 Blocked by: 5
 
-- [ ] 6.1 Ports, their fakes, the per-change queue and the write helper that publishes `shipment.changed`
-- [ ] 6.2 Publish an approval, with the approved head, retries and a found pull request
-- [ ] 6.3 Read open pull requests and publish check changes; polling schedule
-- [ ] 6.4 Land a merged pull request, `unrecorded` included
-- [ ] 6.5 Merge command
-- [ ] 6.6 `sync` and the watcher
+- [x] 6.1 Ports, their fakes, the per-change queue and the write helper that publishes `shipment.changed`
+- [x] 6.2 Publish an approval, with the approved head, retries and a found pull request
+- [x] 6.3 Read open pull requests and publish check changes; polling schedule
+- [x] 6.4 Land a merged pull request, `unrecorded` included
+- [x] 6.5 Merge command
+- [x] 6.6 `sync` and the watcher
 
 ## 7. Shipping service: after the close, issues and status
 
