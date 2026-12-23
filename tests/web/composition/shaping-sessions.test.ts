@@ -6,15 +6,18 @@ import {
   type LogFields,
   type Logger,
   type ProjectId,
+  type SessionId,
   type ShapingId,
 } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
 import type { ProjectService } from "@livespec/projects";
+import type { ShapingSource } from "@livespec/shapings";
 import {
   AppSettingsToken,
   DeciderListToken,
   EventBusToken,
+  InputQueueToken,
   McpOriginToken,
   ProjectsToken,
   SessionPoolToken,
@@ -118,6 +121,34 @@ async function launched(app: Scope, port: ScriptedAcpSessions, id: ShapingId) {
   return first.id;
 }
 
+const inputsOf = (app: Scope, sessionId: SessionId) =>
+  app.resolve(InputQueueToken).list({ sessionId });
+
+const replySource = {
+  kind: "message",
+  messageId: "m-9",
+  version: "1",
+  content: "drop the CLI part",
+} as const;
+const issueSource = (number: number, content: string) =>
+  ({ kind: "issue", number, version: "v1", title: `Issue ${number}`, content }) as const;
+
+async function addSources(app: Scope, id: ShapingId, sources: readonly ShapingSource[]) {
+  const added = await app.resolve(ShapingsToken).addSources(id, sources, "user");
+  if (!added.ok) throw new Error(added.error.code);
+}
+
+/** An active Shaping whose session has received its context. */
+async function runningShaping(s: Awaited<ReturnType<typeof seeded>>) {
+  const id = await openShaping(s.app, s.projectId);
+  const session = await launched(s.app, s.port, id);
+  await until(
+    async () => (await inputsOf(s.app, session)).some((i) => i.state === "read"),
+    "context read",
+  );
+  return { id, session };
+}
+
 async function decliner(app: Scope, id: ShapingId) {
   const declined = await app.resolve(ShapingsToken).decline(id, "no", "user");
   if (!declined.ok) throw new Error(declined.error.code);
@@ -180,6 +211,86 @@ describe("Shaping sessions composition", () => {
     expect(await shapingSessionsOf(app, two)).toHaveLength(0);
     await decliner(app, one);
     await until(async () => (await shapingSessionsOf(app, two)).length === 1, "second session");
+  });
+
+  test("added source reaches the running session", async () => {
+    const s = await seeded();
+    const { id, session } = await runningShaping(s);
+    await addSources(s.app, id, [issueSource(14, "Cap per key")]);
+    await until(() => s.port.delivered(session).length === 2, "source delivered");
+    const [context, source, ...rest] = await inputsOf(s.app, session);
+    expect(rest).toEqual([]);
+    expect(context?.text).not.toContain("Cap per key");
+    expect(source?.text).toContain("A source was added to this Shaping.");
+    expect(source?.text).toContain("Cap per key");
+  });
+
+  test("source added to a queued Shaping waits", async () => {
+    const { app, projectId } = await seeded();
+    const settings = app.resolve(AppSettingsToken);
+    const current = await settings.get();
+    const lowered = await settings.change(current.version, { limits: { shapingSessions: 1 } });
+    if (!lowered.ok) throw new Error(lowered.error.code);
+    const active = await openShaping(app, projectId, { title: "A", number: 1 });
+    const queued = await openShaping(app, projectId, { title: "B", number: 2 });
+    await addSources(app, queued, [issueSource(14, "Cap per key")]);
+    // Ensures of the active Shaping started after the queued one's have finished too.
+    await addSources(app, active, [issueSource(15, "Other")]);
+    await until(async () => {
+      const [first] = await shapingSessionsOf(app, active);
+      return first !== undefined && (await inputsOf(app, first.id)).length === 2;
+    }, "active source");
+    expect(await shapingSessionsOf(app, queued)).toHaveLength(0);
+    await decliner(app, active);
+    await until(async () => {
+      const [first] = await shapingSessionsOf(app, queued);
+      return first !== undefined && (await inputsOf(app, first.id)).length > 0;
+    }, "context of the activated Shaping");
+    const [session] = await shapingSessionsOf(app, queued);
+    if (session === undefined) throw new Error("no session");
+    const inputs = await inputsOf(app, session.id);
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]?.text).toContain("Cap per key");
+  });
+
+  test("reply of the user is an instruction", async () => {
+    const s = await seeded();
+    const { id, session } = await runningShaping(s);
+    const queue = s.app.resolve(InputQueueToken);
+    const context = await queue.acknowledgeNext(session, "on it");
+    if (!context.ok) throw new Error(context.error.code);
+    // The issue comes first, so the acknowledgement must pass over it.
+    await addSources(s.app, id, [issueSource(14, "Cap per key"), replySource]);
+    await until(
+      async () => (await inputsOf(s.app, session)).filter((i) => i.state !== "queued").length === 3,
+      "sources delivered",
+    );
+    const acknowledged = await queue.acknowledgeNext(session, "dropping it");
+    const [, issue, reply] = await inputsOf(s.app, session);
+    expect(issue?.class).toBe("signal");
+    expect(issue?.text).toContain("Issue 14");
+    expect(reply?.class).toBe("instruction");
+    expect(reply?.text).toContain("drop the CLI part");
+    expect(reply?.text).not.toContain("<data");
+    expect(acknowledged.ok && acknowledged.value.id).toBe(reply!.id);
+  });
+
+  test("other steps of a Shaping ensure nothing", async () => {
+    const s = await seeded();
+    const { id, session } = await runningShaping(s);
+    const reads = s.knobs.calls;
+    const recorded = await s.app
+      .resolve(ShapingsToken)
+      .recordFindings(
+        id,
+        [{ claim: "c", status: "confirmed", evidence: [{ kind: "file", path: "a.ts", line: 1 }] }],
+        "agent",
+      );
+    if (!recorded.ok) throw new Error(recorded.error.code);
+    // Ensures of one Shaping run in order: this one ends after any the findings had started.
+    await addSources(s.app, id, [issueSource(14, "Cap per key")]);
+    await until(async () => (await inputsOf(s.app, session)).length === 2, "source");
+    expect(s.knobs.calls - reads).toBe(1);
   });
 
   test("approving or declining closes the session", async () => {
@@ -357,6 +468,13 @@ describe("Shaping sessions composition", () => {
         projectId,
         type: "shaping.activated",
         payload: { shapingId: id },
+      },
+      {
+        id: idOf("event", "e-2"),
+        occurredAt: new Date(0),
+        projectId,
+        type: "shaping.step-recorded",
+        payload: { shapingId: id, step: "sources-added" },
       },
     ]);
     await Bun.sleep(50);

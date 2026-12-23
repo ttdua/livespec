@@ -16,9 +16,10 @@ import {
 
 /**
  * Binds the Shaping sessions and the event subscriptions that keep them in step: activation
- * ensures a session, approval and decline close it, and a failed or exited session is ensured
- * again (replaced). Handlers start their work without awaiting it: `session.ended` is published
- * inside the ended session's serial chain, which `ensure` (replacing that session) also waits on.
+ * and added sources ensure a session, approval and decline close it, and a failed or exited
+ * session is ensured again (replaced). Handlers start their work without awaiting it:
+ * `session.ended` is published inside the ended session's serial chain, which `ensure` (replacing
+ * that session) also waits on.
  */
 export function bindShapingSessions(registry: Registry): Registry {
   const unsubscribers = new WeakMap<object, () => void>();
@@ -48,6 +49,9 @@ export function bindShapingSessions(registry: Registry): Registry {
         const unsubscribe = [
           bus.subscribe("shaping.activated", ({ payload: { shapingId } }) => {
             start(shapingId, () => sessions.ensure(shapingId));
+          }),
+          bus.subscribe("shaping.step-recorded", ({ payload: { shapingId, step } }) => {
+            if (step === "sources-added") start(shapingId, () => sessions.ensure(shapingId));
           }),
           bus.subscribe("shaping.approved", ({ payload: { shapingId } }) => {
             start(shapingId, () => sessions.close(shapingId));

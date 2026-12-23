@@ -1,5 +1,5 @@
 import type { Logger, SessionId, ShapingId } from "@livespec/contracts";
-import type { InputQueue } from "@livespec/inputs";
+import type { InputQueue, NewInput } from "@livespec/inputs";
 import { errorName } from "../error-name.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
 import type { OpenSessionRequest, SessionPool } from "./deps.ts";
@@ -7,17 +7,35 @@ import type { OpenSessionRequest, SessionPool } from "./deps.ts";
 /** A Shaping session is replaced after failures without a finished turn only up to this run. */
 export const SHAPING_FAILURE_CAP = 3;
 
-/** The key of the context Input of a session of a Shaping. */
-export const shapingContextKey = (shapingId: ShapingId, sessionId: SessionId): string =>
-  `shaping:${shapingId}:context:${sessionId}`;
+/** Starts the key of every context Input of a Shaping, whatever its session. */
+const contextKeyPrefix = (shapingId: ShapingId): string => `shaping:${shapingId}:context:`;
 
-/** What the pool knows of a Shaping: the open request of its session and its context text. */
+/**
+ * The key of the context Input written for a session of a Shaping; `covers` is the highest
+ * sequence number of the sources the context holds.
+ */
+export const shapingContextKey = (
+  shapingId: ShapingId,
+  sessionId: SessionId,
+  covers: number,
+): string => `${contextKeyPrefix(shapingId)}${sessionId}:${covers}`;
+
+/** The key of the Input of one later source; without a session id, so a moved Input keeps it. */
+export const shapingSourceKey = (shapingId: ShapingId, seq: number): string =>
+  `shaping:${shapingId}:source:${seq}`;
+
+type ShapingSessionAnswer = {
+  request: OpenSessionRequest;
+  context: string;
+  /** The highest sequence number of the sources the context holds; 0 without sources. */
+  covers: number;
+  sources: readonly { seq: number; class: "instruction" | "signal"; text: string }[];
+};
+
+/** What the pool knows of a Shaping: its session's open request, context text and sources. */
 export type ShapingSessionSource = {
   /** `undefined` when the Shaping cannot have a session (not active, project unreadable). */
-  read(
-    shapingId: ShapingId,
-    generation: number,
-  ): Promise<{ request: OpenSessionRequest; context: string } | undefined>;
+  read(shapingId: ShapingId, generation: number): Promise<ShapingSessionAnswer | undefined>;
 };
 
 export type ShapingSessions = {
@@ -55,9 +73,69 @@ async function settle(p: Promise<void>): Promise<void> {
   }
 }
 
+/**
+ * The highest source number the contexts behind `keys` hold, or `undefined` without a context
+ * key. A key may name a predecessor, whose unread context moved here; one written before sources
+ * were numbered covers none.
+ */
+function coveredBy(shapingId: ShapingId, keys: readonly string[]): number | undefined {
+  const prefix = contextKeyPrefix(shapingId);
+  const covered = keys
+    .filter((key) => key.startsWith(prefix))
+    .map((key) => Number(/^[^:]+:(\d+)$/.exec(key.slice(prefix.length))?.[1] ?? 0));
+  return covered.length === 0 ? undefined : Math.max(...covered);
+}
+
+/**
+ * Gives `session` the context once, then every source numbered above what its context covers.
+ * Without a context no source is sent: the next ensure sends both.
+ */
+async function deliverSources(
+  deps: Pick<ShapingSessionsDeps, "pool" | "queue" | "logger">,
+  shapingId: ShapingId,
+  session: SessionId,
+  answer: ShapingSessionAnswer,
+): Promise<void> {
+  const held = (await deps.queue.list({ sessionId: session })).map((i) => i.idempotencyKey);
+  const send = (input: Pick<NewInput, "class" | "text" | "idempotencyKey">) =>
+    deps.pool.enqueue(session, { projectId: answer.request.projectId, ...input });
+
+  let covers = coveredBy(shapingId, held);
+  if (covers === undefined) {
+    const queued = await send({
+      class: "instruction",
+      text: answer.context,
+      idempotencyKey: shapingContextKey(shapingId, session, answer.covers),
+    });
+    if (!queued.ok) {
+      deps.logger.warn("shaping context not enqueued", {
+        shapingId,
+        sessionId: session,
+        error: queued.error.code,
+      });
+      return;
+    }
+    covers = answer.covers;
+  }
+
+  for (const source of answer.sources.toSorted((a, b) => a.seq - b.seq)) {
+    const key = shapingSourceKey(shapingId, source.seq);
+    if (source.seq <= covers || held.includes(key)) continue;
+    const queued = await send({ class: source.class, text: source.text, idempotencyKey: key });
+    if (!queued.ok) {
+      deps.logger.warn("shaping source not enqueued", {
+        shapingId,
+        sessionId: session,
+        seq: source.seq,
+        error: queued.error.code,
+      });
+    }
+  }
+}
+
 /** Shaping sessions over the pool; `ensure` and `close` run one at a time per Shaping. */
 export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSessions {
-  const { pool, repo, queue, source, logger } = deps;
+  const { pool, repo, source, logger } = deps;
   const chains = new Map<ShapingId, Promise<void>>();
 
   function serial(id: ShapingId, work: () => Promise<void>): Promise<void> {
@@ -68,29 +146,6 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       if (chains.get(id) === tail) chains.delete(id);
     });
     return run;
-  }
-
-  async function enqueueContext(
-    id: ShapingId,
-    session: SessionId,
-    answer: { request: OpenSessionRequest; context: string },
-  ): Promise<void> {
-    const held = await queue.list({ sessionId: session }, { states: ["queued", "delivered"] });
-    const prefix = `shaping:${id}:context:`;
-    if (held.some((i) => i.idempotencyKey.startsWith(prefix))) return;
-    const queued = await pool.enqueue(session, {
-      projectId: answer.request.projectId,
-      class: "instruction",
-      text: answer.context,
-      idempotencyKey: shapingContextKey(id, session),
-    });
-    if (!queued.ok) {
-      logger.warn("shaping context not enqueued", {
-        shapingId: id,
-        sessionId: session,
-        error: queued.error.code,
-      });
-    }
   }
 
   async function openNext(
@@ -115,7 +170,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       logger.warn("shaping session not opened", { shapingId: id, error: opened.error.code });
       return;
     }
-    await enqueueContext(id, opened.value, answer);
+    await deliverSources(deps, id, opened.value, answer);
   }
 
   async function doEnsure(id: ShapingId, retry: boolean): Promise<void> {
@@ -125,7 +180,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     const live = rows.findLast(isLive);
     if (live === undefined) return openNext(id, rows, retry);
     const answer = await source.read(id, live.generation ?? 1);
-    if (answer !== undefined) await enqueueContext(id, live.id, answer);
+    if (answer !== undefined) await deliverSources(deps, id, live.id, answer);
   }
 
   async function stop(id: ShapingId, session: SessionId): Promise<void> {

@@ -21,7 +21,7 @@ type Part = "phase" | "outcomes" | "inputs";
 /** A read that failed or was late; its part is left out. */
 const FAILED: unique symbol = Symbol("failed");
 
-const CONTEXT_KEY = /^(change:[^:]+:context|shaping:[^:]+:context:[^:]+)$/;
+const CONTEXT_KEY = /^(change:[^:]+:context|shaping:[^:]+:context:[^:]+(:\d+)?)$/;
 
 /** Whether `key` is the idempotency key of a context Input (change or shaping). */
 export const isContextInputKey = (key: string): boolean => CONTEXT_KEY.test(key);
