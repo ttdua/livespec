@@ -86,7 +86,8 @@ describe("pull request text", () => {
     ["Fixes:GH-9", "Refs GH-9"],
     ["fix:https://github.com/o/r/pull/9", "Refs https://github.com/o/r/pull/9"],
     ["the fix_#1 note", "the Refs_#1 note"],
-    ["fix -------- #1", "Refs -------- #1"],
+    [`Fixes${" ".repeat(11)}#12`, `Refs${" ".repeat(11)}#12`],
+    [`fix ${"-".repeat(198)} #1`, `Refs ${"-".repeat(198)} #1`],
   ])("%p is defused", (summary, written) => {
     expect(text({ summary }).body).toStartWith(`${written}\n`);
   });
@@ -98,7 +99,7 @@ describe("pull request text", () => {
     "fix the bug in #12",
     "fixtures/x#1 changed",
     "2fix #1",
-    "fix --------- #1",
+    `fix ${"-".repeat(199)} #1`,
   ])("%p is unchanged", (summary) => {
     expect(text({ summary }).body).toStartWith(`${summary}\n`);
   });

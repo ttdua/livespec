@@ -2,7 +2,7 @@ const MAX_TITLE_CHARS = 120;
 
 const WORD = String.raw`[\p{L}\p{N}]`;
 const KEYWORD = String.raw`(?<!${WORD})(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)(?!${WORD})`;
-const GAP = String.raw`[^\p{L}\p{N}]{0,10}`;
+const GAP = String.raw`[^\p{L}\p{N}]{0,200}`;
 const NUMBER = String.raw`(?:#|GH-)\d`;
 const QUALIFIED = String.raw`[\w.-]{1,100}\/[\w.-]{1,100}#\d`;
 const ISSUE_URL = String.raw`https?:\/\/\S{1,500}?\/(?:issues|pulls?)\/\d`;
@@ -12,7 +12,7 @@ const CLOSING = new RegExp(`${KEYWORD}(?=${GAP}(?:${NUMBER}|${QUALIFIED}|${ISSUE
 const GLUES_TO_REFS = /^[#\p{L}\p{N}]/u;
 
 /**
- * Replaces every closing keyword, and a colon directly after it, that has at most 10 characters
+ * Replaces every closing keyword, and a colon directly after it, that has at most 200 characters
  * other than letters and digits before an issue reference, so the forge closes nothing.
  */
 const defused = (text: string): string =>
