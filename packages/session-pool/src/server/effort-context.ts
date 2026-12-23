@@ -119,7 +119,7 @@ const eventsOf = (s: TimelineEvents | typeof FAILED | undefined): TimelineEvents
   s === undefined || s === FAILED ? NONE : s;
 
 /**
- * The work context of an effort request: role, current phase, launch brief, facts as at launch
+ * The work context of an effort request: role, current phase, launch brief, facts as at launch,
  * the Input and outcome events since creation and the latest turns. A failed or late read leaves
  * its part out.
  */
