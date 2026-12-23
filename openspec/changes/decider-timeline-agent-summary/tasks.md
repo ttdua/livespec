@@ -32,7 +32,7 @@ Blocked by: 3
 
 Blocked by: none
 
-- [ ] 5.1 `crates/pi-acp`: crash, lost-context and dialog notices carry `_meta.piAcp.warning` through one helper; README updated (design D7)
+- [x] 5.1 `crates/pi-acp`: crash, lost-context and dialog notices carry `_meta.piAcp.warning` through one helper; README updated (design D7)
 
 ## 6. Marked chunks become warnings
 
