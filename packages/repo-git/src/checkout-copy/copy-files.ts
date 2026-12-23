@@ -5,7 +5,14 @@ export type CopyFiles = (
   from: string,
   to: string,
   names: readonly string[],
-) => Promise<{ readonly ok: boolean }>;
+) => Promise<CopyOutcome>;
+
+export type CopyOutcome = {
+  readonly ok: boolean;
+  /** Exit status of a failed copy command; null or absent when it has none. */
+  readonly exitCode?: number | null;
+  readonly timedOut?: boolean;
+};
 
 const COPY_TIMEOUT_MS = 600_000;
 /** Links stay links, and file systems that can share blocks do. */
@@ -24,5 +31,5 @@ export const systemCopyFiles: CopyFiles = async (from, to, names) => {
     env: inheritedEnv(),
     timeoutMs: COPY_TIMEOUT_MS,
   });
-  return { ok: result.code === 0 };
+  return { ok: result.code === 0, exitCode: result.code, timedOut: result.timedOut };
 };

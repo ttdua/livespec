@@ -41,6 +41,17 @@ const cancelled = (): GitFailure =>
   domainError("failed", "git command cancelled", { cancelled: true });
 const BASE_ENV = { GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" };
 
+/** `env` with `core.fsmonitor` turned off after the git config that `env` already passes. */
+function withFsmonitorOff(env: Readonly<Record<string, string>>): Record<string, string> {
+  const index = Number(env["GIT_CONFIG_COUNT"] ?? 0);
+  return {
+    ...env,
+    GIT_CONFIG_COUNT: String(index + 1),
+    [`GIT_CONFIG_KEY_${index}`]: "core.fsmonitor",
+    [`GIT_CONFIG_VALUE_${index}`]: "",
+  };
+}
+
 function versionTooOld(output: string): boolean {
   const match = /(\d+)\.(\d+)/.exec(output);
   if (match === null) return true;
@@ -48,7 +59,10 @@ function versionTooOld(output: string): boolean {
   return major < MIN_VERSION[0] || (major === MIN_VERSION[0] && minor < MIN_VERSION[1]);
 }
 
-/** Runs git commands with a stable environment, timeouts, redaction and a one-time version check. */
+/**
+ * Runs git commands with a stable environment, timeouts, redaction and a one-time version check.
+ * No command runs a `core.fsmonitor` program named in a git config file.
+ */
 export class GitExec {
   readonly #runner: CommandRunner;
   readonly #env: Readonly<Record<string, string>>;
@@ -69,7 +83,8 @@ export class GitExec {
     const tooOld = await this.#version;
     if (tooOld !== null) return err(tooOld);
     if (opts.signal?.aborted === true) return err(cancelled());
-    const env = opts.auth === undefined ? this.#env : { ...this.#env, ...credentialEnv(opts.auth) };
+    const own = opts.auth === undefined ? this.#env : { ...this.#env, ...credentialEnv(opts.auth) };
+    const env = withFsmonitorOff(own);
     const timeoutMs = opts.network === true ? this.#networkTimeoutMs : this.#localTimeoutMs;
     try {
       const result = await this.#runner(args, {
@@ -81,7 +96,9 @@ export class GitExec {
         ...(opts.onSpawn === undefined ? {} : { onSpawn: opts.onSpawn }),
       });
       if (result.aborted === true) return err(cancelled());
-      if (result.timedOut) return err(domainError("failed", `git ${args[0]} timed out`));
+      if (result.timedOut) {
+        return err(domainError("failed", `git ${args[0]} timed out`, { timedOut: true }));
+      }
       return ok(result);
     } catch (error) {
       const message = redact(error instanceof Error ? error.message : String(error), opts.auth);

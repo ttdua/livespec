@@ -33,4 +33,4 @@ export {
   type CheckoutCopierOptions,
   type CheckoutCopyErrorCode,
 } from "./checkout-copy/copier.ts";
-export type { CopyFiles } from "./checkout-copy/copy-files.ts";
+export type { CopyFiles, CopyOutcome } from "./checkout-copy/copy-files.ts";

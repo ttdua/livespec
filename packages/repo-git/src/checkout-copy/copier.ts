@@ -3,9 +3,11 @@ import { join, resolve } from "node:path";
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import { GitExec, type ExecConfig } from "../git-cli/exec.ts";
 import { errnoCode } from "../git-cli/fs-errors.ts";
+import { PUSH_GUARD } from "../push-guard.ts";
 import { repositoryRoot } from "../git-cli/repo.ts";
 import { systemCopyFiles, type CopyFiles } from "./copy-files.ts";
 import { discardPartial } from "./discard-partial.ts";
+import { commandFailed, stepFailureMessage } from "./step-failure.ts";
 import { dropSubmoduleGit } from "./submodules.ts";
 
 /** `moved`: `HEAD` of the checkout changed during every try; `failed`: any other error. */
@@ -16,7 +18,8 @@ type Copied<T> = Async<T, CheckoutCopyErrorCode>;
 export type CheckoutCopier = {
   /**
    * Copies the checkout at `from` to the new folder `to`, with its own complete git state.
-   * `to` appears only when the copy is complete; error messages name the step and hold no path.
+   * `to` appears only when the copy is complete. Error messages name the step and, when known, the
+   * errno code, exit code or timeout; they hold no path.
    */
   copy(from: string, to: string): Copied<void>;
 };
@@ -29,12 +32,10 @@ export type CheckoutCopierOptions = {
 /** `ref` is null when detached, `sha` is null on a branch without commits. */
 type Head = { readonly ref: string | null; readonly sha: string | null };
 type Source = { readonly root: string; readonly commonDir: string; readonly head: Head };
-type Step = "read head" | "copy files" | "copy git data";
+type Step = "read head" | "copy files" | "copy git data" | "place copy" | "remove partial copy";
 
 const COPY_TIMEOUT_MS = 600_000;
 const MAX_TRIES = 3;
-/** Push URL of the copy's `origin`; an ordinary push to it fails. */
-const PUSH_GUARD = "disabled://agents-cannot-push";
 const NOT_COPIED: ReadonlySet<string> = new Set([".git", ".worktrees"]);
 const ORIGIN_HEAD = "refs/remotes/origin/HEAD";
 /** Git options of a mirror clone that shares no file with its source and names it `origin`. */
@@ -46,12 +47,12 @@ const INDEPENDENT_MIRROR_CLONE = [
   "--no-hardlinks",
 ];
 
-/** Runs one step; whatever it throws becomes an error that names the step only. */
+/** Runs one step; whatever it throws becomes an error that names the step and a safe cause. */
 async function step<T>(name: Step, run: () => Promise<T>): Copied<T> {
   try {
     return ok(await run());
-  } catch {
-    return err(domainError("failed", `${name} failed`));
+  } catch (error) {
+    return err(domainError("failed", stepFailureMessage(name, error)));
   }
 }
 
@@ -79,18 +80,24 @@ class StepGit {
   }
 
   async run(cwd: string, ...args: string[]): Promise<string> {
-    const result = await this.#exec.run(args, { cwd });
-    if (!result.ok) throw new Error(result.error.message);
-    return result.value.stdout.replace(/\n$/, "");
+    const result = await this.#raw(cwd, args);
+    if (result.code !== 0) throw commandFailed(result.code);
+    return result.stdout.replace(/\n$/, "");
   }
 
   /** Like `run`, for commands that exit with 1 when there is no such value. */
   async find(cwd: string, ...args: string[]): Promise<string | null> {
+    const result = await this.#raw(cwd, args);
+    if (result.code === 1) return null;
+    if (result.code !== 0) throw commandFailed(result.code);
+    return result.stdout.replace(/\n$/, "");
+  }
+
+  async #raw(cwd: string, args: readonly string[]) {
     const result = await this.#exec.raw(args, { cwd });
-    if (!result.ok) throw new Error(result.error.message);
-    if (result.value.code === 1) return null;
-    if (result.value.code !== 0) throw new Error(this.#exec.failure(args, result.value).message);
-    return result.value.stdout.replace(/\n$/, "");
+    if (result.ok) return result.value;
+    if (result.error.details?.["timedOut"] === true) throw commandFailed(null, true);
+    throw new Error(result.error.message);
   }
 }
 
@@ -157,7 +164,7 @@ async function copyCheckoutFiles(copyFiles: CopyFiles, from: string, to: string)
   await mkdir(to, { recursive: true });
   const names = (await readdir(from)).filter((name) => !NOT_COPIED.has(name));
   const copied = await copyFiles(from, to, names);
-  if (!copied.ok) throw new Error("the copy command failed");
+  if (!copied.ok) throw commandFailed(copied.exitCode, copied.timedOut);
 }
 
 type Tools = { readonly git: StepGit; readonly copyFiles: CopyFiles };
@@ -199,12 +206,12 @@ export function createCheckoutCopier(options: CheckoutCopierOptions = {}): Check
     async copy(from, to) {
       const partial = `${to}.partial`;
       const built = await buildSettled(tools, from, partial);
-      const placed = built.ok ? await step("copy git data", () => rename(partial, to)) : built;
+      const placed = built.ok ? await step("place copy", () => rename(partial, to)) : built;
       if (placed.ok) return placed;
-      const removed = await step("copy files", () => discardPartial(partial));
+      const removed = await step("remove partial copy", () => discardPartial(partial));
       if (removed.ok) return placed;
       const { code, message } = placed.error;
-      return err(domainError(code, `${message}; the partial copy could not be removed`));
+      return err(domainError(code, `${message}; ${removed.error.message}`));
     },
   };
 }

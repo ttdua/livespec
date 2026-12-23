@@ -12,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { systemCopyFiles } from "../src/checkout-copy/copy-files.ts";
 import { discardPartial } from "../src/checkout-copy/discard-partial.ts";
 import { dropSubmoduleGit } from "../src/checkout-copy/submodules.ts";
@@ -418,6 +418,55 @@ describe("Failed working copy", () => {
     await expectFailure(s, () => Promise.resolve({ ok: false }), "failed", "copy files");
   });
 
+  test.each([
+    [{ ok: false, exitCode: 23 }, "copy files failed (exit code 23)"],
+    [{ ok: false, exitCode: null, timedOut: true }, "copy files failed (timed out)"],
+  ])("a failed copy command gives its cause: %p", async (outcome, message) => {
+    const s = setUp();
+    const copyFiles: CopyFiles = () => Promise.resolve(outcome);
+    const result = await createCheckoutCopier({ exec: { env: s.env }, copyFiles }).copy(
+      s.worktree,
+      s.to,
+    );
+    expect(result).toMatchObject({ ok: false, error: { message } });
+  });
+
+  test("a thrown system error gives its code", async () => {
+    const s = setUp();
+    const copyFiles: CopyFiles = () =>
+      Promise.reject(Object.assign(new Error("/secret"), { code: "ENOSPC" }));
+    const result = await createCheckoutCopier({ exec: { env: s.env }, copyFiles }).copy(
+      s.worktree,
+      s.to,
+    );
+    expect(result).toMatchObject({ error: { message: "copy files failed (ENOSPC)" } });
+  });
+
+  test.skipIf(process.getuid?.() === 0)(
+    "a partial copy that cannot be removed is reported as its own step",
+    async () => {
+      const s = setUp();
+      const parent = dirname(s.to);
+      const copyFiles: CopyFiles = async () => {
+        chmodSync(parent, 0o555);
+        return { ok: false, exitCode: 1 };
+      };
+      try {
+        const result = await createCheckoutCopier({ exec: { env: s.env }, copyFiles }).copy(
+          s.worktree,
+          s.to,
+        );
+        expect(result).toMatchObject({
+          error: {
+            message: "copy files failed (exit code 1); remove partial copy failed (EACCES)",
+          },
+        });
+      } finally {
+        chmodSync(parent, 0o755);
+      }
+    },
+  );
+
   test("a copy error caused by a move is tried again", async () => {
     const s = setUp();
     const state = { calls: 0 };
@@ -476,7 +525,7 @@ describe("Failed working copy", () => {
       await Bun.write(join(to, ".git/blocker"), "x");
       return { ok: true };
     };
-    await expectFailure(s, blocksGitData, "failed", "copy git data");
+    await expectFailure(s, blocksGitData, "failed", "copy git data failed (exit code 128)");
   });
 
   test("a folder that is not a checkout fails while reading HEAD", async () => {
@@ -492,7 +541,10 @@ describe("Failed working copy", () => {
     const s = setUp();
     await Bun.write(join(s.to, "mine.txt"), "mine\n");
     const result = await createCheckoutCopier({ exec: { env: s.env } }).copy(s.worktree, s.to);
-    expect(result).toMatchObject({ ok: false, error: { code: "failed" } });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "failed", message: expect.stringMatching(/^place copy failed \(E[A-Z]+\)$/) },
+    });
     expect(readdirSync(s.to)).toEqual(["mine.txt"]);
     expect(existsSync(`${s.to}.partial`)).toBe(false);
   });
