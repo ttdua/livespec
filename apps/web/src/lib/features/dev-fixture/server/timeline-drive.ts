@@ -36,6 +36,12 @@ export async function finishTurn(ports: DrivePorts, id: SessionId): Promise<void
   await until(`the end of a turn of session ${id}`, async () => (await warmUntil()) !== before);
 }
 
+/** Acknowledges the oldest instruction the session has not acknowledged, as its agent would. */
+async function acknowledge(ports: DrivePorts, id: SessionId, line: string): Promise<void> {
+  await ports.tick();
+  unwrap(await ports.inputs.acknowledgeNext(id, line));
+}
+
 /** Runs the steps on the scripted agent of a seeded session, each stored before the next. */
 export async function driveSessionOn(
   ports: DrivePorts,
@@ -45,6 +51,7 @@ export async function driveSessionOn(
   for (const step of steps) {
     if (step.kind === "start-turn") await startTurn(ports, id, "Go on");
     else if (step.kind === "finish-turn") await finishTurn(ports, id);
+    else if (step.kind === "acknowledge") await acknowledge(ports, id, step.line);
     else await emitUpdate(ports, id, step);
   }
 }

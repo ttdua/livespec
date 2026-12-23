@@ -1,23 +1,18 @@
 <script lang="ts">
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { useActionFocus } from "../hooks/use-action-focus.svelte.ts";
-  import { useActivity } from "../hooks/use-activity.svelte.ts";
+  import type { Activity } from "../hooks/use-activity.svelte.ts";
   import { useFollowEnd } from "../hooks/use-follow-end.svelte.ts";
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
   import ActivityRow from "./ActivityRow.svelte";
 
   interface Props {
     projectId: string;
     sessionId: string;
-    live: LiveItem;
+    activity: Activity;
   }
 
-  let { projectId, sessionId, live }: Props = $props();
+  let { projectId, sessionId, activity }: Props = $props();
   const uid = $props.id();
-  const activity = useActivity(() => sessionId, {
-    version: () => live.version(),
-    latest: () => live.latest(),
-  });
   const follow = useFollowEnd();
   let heading = $state<HTMLElement | null>(null);
   let older = $state<HTMLElement | null>(null);

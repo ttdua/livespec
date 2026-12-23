@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { chipMarkup, remoteName } from "./support/chat.ts";
 import {
   chatPost,
+  driveSession,
   resetFixture,
   seedChat,
   seedTimeline,
@@ -47,6 +48,7 @@ async function measureDialog(
   setup: Page,
   path: string,
   ready: (page: Page) => Promise<void>,
+  arrange: (page: Page) => Promise<void> = async () => undefined,
 ): Promise<Measured> {
   const before = (await timelineCalls(setup)).reads;
   const context = await browser.newContext();
@@ -57,6 +59,7 @@ async function measureDialog(
       const name = remoteName(r.url());
       if (name !== undefined) names.push(name);
     });
+    await arrange(page);
     await page.goto(path);
     await ready(page);
     await untilQuiet(() => names.length);
@@ -69,6 +72,18 @@ async function measureDialog(
 async function changeShown(page: Page): Promise<void> {
   await expect(timelineList(page).getByRole("listitem").first()).toBeVisible();
   await expect(dialogGroup(page, "Sessions")).toBeVisible();
+}
+
+/** The worst order of the two reads: Inputs are only asked once the activity has been answered. */
+async function inputsAfterActivity(page: Page): Promise<void> {
+  const activity = page.waitForResponse((r) => remoteName(r.url()) === "getActivity");
+  await page.route(
+    (url) => remoteName(url.href) === "getSessionInputs",
+    async (route) => {
+      await activity;
+      await route.continue();
+    },
+  );
 }
 
 const thread = (page: Page) => topDialog(page).getByRole("list", { name: "Thread" });
@@ -177,6 +192,34 @@ test("Small and large timeline: a change with a chip in a status reason and a wa
       await expect(timelineList(own)).toContainText("Waiting for you");
       await expect(timelineList(own).getByRole("button", { name: /Cap like/ })).toBeVisible();
     },
+  );
+  expect(opened.batches["resolveRef"]).toBe(1);
+  expectOneBatchEach(opened);
+});
+
+test("Small and large timeline: a session with chips in its activity and an ack line", async ({
+  browser,
+  page,
+}) => {
+  test.slow();
+  const { ids } = await seedTimeline(page, "idle");
+  const main = ids["main"] ?? "";
+  await driveSession(page, main, [
+    { kind: "start-turn" },
+    { kind: "acknowledge", line: `On ${chipMarkup("acked", "change", "gone-ack")}` },
+    { kind: "message", text: `Reading ${chipMarkup("said", "change", "gone-said")}` },
+  ]);
+  const shown = async (own: Page) => {
+    const list = (name: string) => topDialog(own).getByRole("list", { name, exact: true });
+    await expect(list("Activity").getByRole("button", { name: /said/ })).toContainText("not found");
+    await expect(list("Inputs").getByRole("button", { name: /acked/ })).toContainText("not found");
+  };
+  const opened = await measureDialog(
+    browser,
+    page,
+    `/?d=session:${main}`,
+    shown,
+    inputsAfterActivity,
   );
   expect(opened.batches["resolveRef"]).toBe(1);
   expectOneBatchEach(opened);

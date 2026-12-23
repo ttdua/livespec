@@ -38,6 +38,7 @@ const diff = object({ path: line, oldText: exactOptional(content), newText: cont
 const sessionStep = variant("kind", [
   object({ kind: literal("start-turn") }),
   object({ kind: literal("finish-turn") }),
+  object({ kind: literal("acknowledge"), line }),
   object({ kind: literal("message"), text: pipe(string(), minLength(1), maxLength(10_000)) }),
   object({
     kind: literal("tool-call"),

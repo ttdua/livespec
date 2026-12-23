@@ -1,6 +1,11 @@
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 import { shownSubject, type FirstRead } from "../domain.ts";
-import { getThread, getTimeline } from "../remote/timelines.remote.ts";
+import {
+  getActivity,
+  getSessionInputs,
+  getThread,
+  getTimeline,
+} from "../remote/timelines.remote.ts";
 
 export interface FirstReads {
   /**
@@ -10,10 +15,11 @@ export interface FirstReads {
   readonly ready: boolean;
 }
 
-/** The queries of the panels, read through the cache they share; a session's panels wait for none. */
+/** The queries of the panels, read through the cache they share. */
 function queriesOf({ kind, id }: DialogRef): readonly FirstRead[] {
   if (kind === "change") return [getTimeline({ kind, id })];
   if (kind === "shaping") return [getTimeline({ kind, id }), getThread({ shapingId: id })];
+  if (kind === "session") return [getActivity({ sessionId: id }), getSessionInputs(id)];
   return [];
 }
 

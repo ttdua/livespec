@@ -60,6 +60,7 @@ type SeedArg =
 export type SessionStep =
   | { kind: "start-turn" }
   | { kind: "finish-turn" }
+  | { kind: "acknowledge"; line: string }
   | { kind: "message"; text: string }
   | {
       kind: "tool-call";

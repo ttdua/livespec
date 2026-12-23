@@ -173,3 +173,17 @@ test("Timelines update live: a failed first read does not hold the dialog back",
   );
   await expect(dialogGroup(page, "Sources")).toContainText("#12");
 });
+
+test("Session dialog: a failed first read of the Inputs does not hold the activity back", async ({
+  page,
+}) => {
+  const { ids } = await seedTimeline(page, "activity");
+  await page.route(
+    (url) => remoteName(url.href) === "getSessionInputs",
+    (route) => route.abort(),
+  );
+  await openDialog(page, "session", ids["main"]);
+  await expect(topDialog(page).getByText("Inputs unavailable")).toBeVisible();
+  await expect(activity(page).getByRole("listitem")).toHaveCount(50);
+  await expect.poll(() => fromEnd(scroller(page))).toBeLessThanOrEqual(1);
+});

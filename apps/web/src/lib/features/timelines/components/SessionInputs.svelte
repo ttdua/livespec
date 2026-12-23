@@ -1,20 +1,14 @@
 <script lang="ts">
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
-  import { useSessionInputs } from "../hooks/use-session-inputs.svelte.ts";
+  import type { SessionInputs } from "../hooks/use-session-inputs.svelte.ts";
   import InputItem from "./InputItem.svelte";
 
   interface Props {
     projectId: string;
-    sessionId: string;
-    live: LiveItem;
+    read: SessionInputs;
   }
 
-  let { projectId, sessionId, live }: Props = $props();
+  let { projectId, read }: Props = $props();
   const uid = $props.id();
-  const read = useSessionInputs(() => sessionId, {
-    version: () => live.version(),
-    latest: () => live.latest(),
-  });
 </script>
 
 <section aria-labelledby={uid} class="max-h-1/3 shrink-0 overflow-y-auto border-t px-4 py-3 text-sm">
