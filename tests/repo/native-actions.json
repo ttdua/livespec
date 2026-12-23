@@ -54,5 +54,69 @@
     "test": "dark tokens, light tokens",
     "kind": "not-an-action",
     "reason": "Reads computed colours through a probe element that it removes again."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "return screen.evaluate(",
+    "count": 1,
+    "test": "closing the top restores the one below",
+    "kind": "not-an-action",
+    "reason": "Reads the scroll offset of the main panel of the top dialog."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "await screen.evaluate((to: number) => {",
+    "count": 1,
+    "test": "closing the top restores the one below",
+    "kind": "not-expressible",
+    "reason": "Scrolls the main panel to the exact offset 400, which the restore check compares; no user goal names an offset."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "await expect(lower.getByRole(\"button\", \"Submit\").click({ timeout: 500 })).rejects.toThrow();",
+    "count": 1,
+    "test": "lower dialogs are inert",
+    "kind": "not-expressible",
+    "reason": "Aims a click at a control of an inert dialog and expects it to be refused; the agent does not see inert content, so no goal can aim there."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "await navigateInApp(screen, \"/?d=fixture:b1\");",
+    "count": 1,
+    "test": "back closes the top",
+    "kind": "not-expressible",
+    "reason": "Opens the dialog through a link the app does not render, so that Back has an in-app history entry under it."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "const before = await screen.evaluate(() => history.length);",
+    "count": 1,
+    "test": "opening adds a history entry",
+    "kind": "not-an-action",
+    "reason": "Reads history.length."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "expect(await screen.evaluate(() => history.length)).toBe(before + 2);",
+    "count": 1,
+    "test": "opening adds a history entry",
+    "kind": "not-an-action",
+    "reason": "Reads history.length."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "await navigateInApp(screen, \"/?d=fixture:l6\");",
+    "count": 1,
+    "test": "opening adds a history entry",
+    "kind": "not-expressible",
+    "reason": "Opens a dialog over the page through a link the app does not render, so that the history entry it adds can be counted."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "await navigateInApp(screen, `${path}/specs`);",
+    "count": 1,
+    "test": "back after leaving the page keeps closing in the app",
+    "kind": "not-expressible",
+    "reason": "Leaves for another view in the app while two dialogs cover the navigation; no user goal can reach a link there."
   }
 ]
