@@ -158,3 +158,34 @@ For the roles `shaping`, `scout`, `reviewer` and `verifier`, a session SHALL be 
 #### Scenario: Smoke reviewer cannot write through the shell
 - **WHEN** the smoke test of an agent asks a `reviewer` to run a shell command that writes `smoke.txt` into the real checkout and `ran.txt` into the scratch folder
 - **THEN** `ran.txt` exists, which shows that the command ran, and `smoke.txt` does not
+
+### Requirement: Interrupt and stop
+Interrupting a main session SHALL cancel its running turn and close every running subagent session of the same change; its unread Inputs MUST stay queued or delivered for later turns, and an interrupt MUST NOT count as a failed attempt. Interrupting a session with no running turn SHALL do nothing and succeed. Stopping a session SHALL close its agent session if one exists, revoke its token, release its slot and make it `closed`; stopping a closed or failed session SHALL do nothing. Stopping a session whose agent is still starting, or disposing the pool, SHALL end that agent and MUST NOT wait for its answer; the stopped session becomes `closed`, and a disposed pool leaves the stored state as it is. Inputs held by the adapter for a turn boundary when the turn is interrupted SHALL be sent with the next turn.
+
+#### Scenario: Interrupt stops subagents
+- **WHEN** a change's main session and an implementer session of the same change are running and the main session is interrupted
+- **THEN** the main turn ends `interrupted`, the implementer session is `closed`, and the main session is `idle`
+
+#### Scenario: Token is refused after close
+- **WHEN** a session is stopped and its former bearer token is sent to `POST /mcp`
+- **THEN** the endpoint answers 401
+
+#### Scenario: Held Input survives an interrupt
+- **WHEN** an Input is held by an agent without steering and the turn is interrupted, and another Input then wakes the session
+- **THEN** the next prompt carries the held Input's text before the new one
+
+#### Scenario: Stopping a pending session
+- **WHEN** a session waiting for a slot is stopped
+- **THEN** it is `closed` and no agent session is created for it
+
+#### Scenario: Stopped session refuses Inputs
+- **WHEN** a session is stopped and an Input is then enqueued for it
+- **THEN** the Input stays `queued` and the agent receives nothing
+
+#### Scenario: Stop while the agent is starting
+- **WHEN** a session is stopped while its agent has not answered `session/new`
+- **THEN** the stop finishes without that answer, the agent process is gone, the session is `closed`, and `session.ended` is published once
+
+#### Scenario: Dispose while the agent is starting
+- **WHEN** the pool is disposed while an agent has not answered
+- **THEN** the disposal finishes without that answer and the stored session keeps its state

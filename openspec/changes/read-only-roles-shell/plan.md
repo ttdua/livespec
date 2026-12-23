@@ -307,6 +307,8 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 
 **session-pool**
 - Host without a sandbox keeps a reviewer pending; Host without a sandbox still runs writing roles → `server/launch.test.ts`
+- Stop while the agent is starting; Dispose while the agent is starting → `server/silent-start.test.ts`, `acp/adapter.test.ts`
+- Interrupt stops subagents; Token is refused after close; Held Input survives an interrupt; Stopping a pending session; Stopped session refuses Inputs → existing, `session-pool/tests`
 - Reviewer works in its copy → `server/assemble.test.ts`
 - Reviewer writes through the shell → `tests/os/sandbox.os.ts`
 - Smoke reviewer cannot write through the shell → `acp/smoke/agents.smoke.test.ts` (opt-in)
@@ -323,6 +325,7 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 - Every role renders; Prompt names no session detail → existing, `role/render-role-prompt.test.ts`
 
 **domain-contracts**
+- Close while the session is being created → `contracts/tests/testing/agent-session.ts`
 - Confinement is recorded → `contracts/tests/ports/agent-session/fake.test.ts`
 - Session with stdio and HTTP MCP servers; Excluded tools and preamble are recorded → existing, same file
 - Interrupt ends the turn; Resume keeps the agent session; Unknown session is not found; Close ends the session; Effort can be set on an open session → existing, `contracts/tests/testing/agent-session.ts`
