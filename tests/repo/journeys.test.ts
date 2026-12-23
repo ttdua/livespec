@@ -109,9 +109,21 @@ async function runStubbed(root: string, task: string, env: Record<string, string
   await mkdir(join(root, "stubs"), { recursive: true });
   await writeExecutable(join(root, "node_modules/.bin/e2e"), "exit 0");
   await writeExecutable(join(root, "node_modules/.bin/playwright"), "exit 0");
+  // Stale leftovers of a previous run, read-only where a real run leaves them.
+  const stale = join(root, ".e2e/run/journeys/data/skills/v/h1");
+  await mkdir(stale, { recursive: true });
+  await writeFile(join(stale, "SKILL.md"), "skill");
+  await chmod(join(stale, "SKILL.md"), 0o444);
+  await chmod(stale, 0o555);
+  await mkdir(join(root, ".e2e/run/journeys/tmp"), { recursive: true });
+  await writeFile(join(root, ".e2e/run/journeys/tmp/leftover"), "x");
+  // The stub records whether each run dir is empty when the runner starts.
   await writeExecutable(
     join(root, "stubs/bunx"),
-    'printf "TMPDIR=%s\\nCI=%s\\nARGS=%s\\n" "$TMPDIR" "${CI:-}" "$*"',
+    [
+      'for d in data tmp; do if [ -d ".e2e/run/journeys/$d" ] && [ -z "$(ls -A ".e2e/run/journeys/$d")" ]; then echo "EMPTY_$d=1"; else echo "EMPTY_$d=0"; fi; done',
+      'printf "TMPDIR=%s\\nCI=%s\\nARGS=%s\\n" "$TMPDIR" "${CI:-}" "$*"',
+    ].join("\n"),
   );
   const proc = Bun.spawn(["task", task, "--", "one.journey.ts"], {
     cwd: root,
@@ -138,6 +150,10 @@ test("journey replay is strict and keeps temporary files in the run dir, whateve
     expect(run.printed("ARGS")).toContain("--target journeys");
     expect(run.printed("ARGS")).toContain("--output .e2e/journeys");
     expect(run.printed("ARGS")).toContain("one.journey.ts");
+    expect(run.printed("EMPTY_data")).toBe("1");
+    expect(run.printed("EMPTY_tmp")).toBe("1");
+    expect(await readdir(join(root, ".e2e/run/journeys/data"))).toEqual([]);
+    expect(await readdir(join(root, ".e2e/run/journeys/tmp"))).toEqual([]);
   });
 });
 
@@ -147,6 +163,10 @@ test("journey recording is not made strict by an exported STRICT", async () => {
     expect({ code: run.code, stderr: run.stderr }).toMatchObject({ code: 0 });
     expect(run.printed("CI")).toBe("");
     expect(run.printed("TMPDIR")).toBe(join(root, ".e2e/run/journeys/tmp"));
+    expect(run.printed("EMPTY_data")).toBe("1");
+    expect(run.printed("EMPTY_tmp")).toBe("1");
+    expect(await readdir(join(root, ".e2e/run/journeys/data"))).toEqual([]);
+    expect(await readdir(join(root, ".e2e/run/journeys/tmp"))).toEqual([]);
   });
 });
 
