@@ -1,10 +1,10 @@
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
-import { isOver } from "../domain/session.ts";
+import { isLive, isOver } from "../domain/session.ts";
 import { errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { isBusy } from "./quiet.ts";
-import { failResume, resumeOne } from "./recovery.ts";
+import { failBroken, resumeOne } from "./recovery.ts";
 import { moveTo } from "./state.ts";
 
 const notFound = (s: SessionId) => err(domainError("session-not-found", `no session ${s}`));
@@ -35,8 +35,13 @@ export function restSession(
     if (await isBusy(core, rec)) {
       return err(domainError("session-busy", `session ${s} is not idle`));
     }
-    await endAgent(core, rec);
-    await moveTo(core, rec, "rest");
+    try {
+      await endAgent(core, rec);
+      await moveTo(core, rec, "rest");
+    } catch (error) {
+      await failBroken(core, s, isLive);
+      throw error;
+    }
     core.kick();
     return ok(undefined);
   });
@@ -55,8 +60,7 @@ async function resumeResting(
       sessionId: rec.id,
       error: errorName(error),
     });
-    await failResume(core, rec, "unavailable");
-    await core.deps.port.close(rec.id);
+    await failBroken(core, rec.id, (state) => !isOver(state));
   }
   return unavailable("the agent session could not be resumed");
 }

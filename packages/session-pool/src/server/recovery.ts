@@ -1,6 +1,7 @@
 import { errorName } from "../error-name.ts";
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
-import { isOver } from "../domain/session.ts";
+import { isLive, isOver } from "../domain/session.ts";
+import type { PoolSessionState } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
 import { assemble } from "./assemble.ts";
 import type { PoolCore } from "./context.ts";
@@ -43,7 +44,8 @@ export type ResumeOutcome = "resumed" | "failed" | "called-off";
 
 /**
  * Resumes the agent session of a stored session and makes it `idle`, or `failed` when it cannot be
- * resumed. Call only under the session's serial chain.
+ * resumed. A cut turn's signal is queued before `idle` is stored; rejects when a step cannot be
+ * completed, leaving the session to `failBroken`. Call only under the session's serial chain.
  */
 export async function resumeOne(
   core: PoolCore,
@@ -83,12 +85,12 @@ export async function resumeOne(
     await failResume(core, rec, resumed.error.code);
     return "failed";
   }
-  if (rec.state === "resting") await moveTo(core, rec, "reattach");
-  else await deps.repo.setState(rec.id, "idle");
   await interruptLeftTurns(core, rec.id);
   watchSession(core, rec.id);
   await deps.delivery.requeue(rec.id);
   await continueCutTurn(core, rec);
+  if (rec.state === "resting") await moveTo(core, rec, "reattach");
+  else await deps.repo.setState(rec.id, "idle");
   void scheduleDelivery(core, rec.id);
   return "resumed";
 }
@@ -100,6 +102,31 @@ export async function failResume(core: PoolCore, rec: SessionRecord, code: strin
 }
 
 /**
+ * Ends a session an operation broke off on as `failed`, when `applies` to its stored state, and
+ * closes its agent session. Never rejects; what cannot be stored or closed is logged. Call only
+ * under the session's serial chain.
+ */
+export async function failBroken(
+  core: PoolCore,
+  s: SessionId,
+  applies: (state: PoolSessionState) => boolean,
+): Promise<void> {
+  const { deps } = core;
+  try {
+    const rec = await deps.repo.find(s);
+    if (rec === undefined || !applies(rec.state)) return;
+    await endSession(core, rec, { event: "agent-exited", reason: "failed" });
+  } catch (error) {
+    deps.logger.warn("broken session not ended", { sessionId: s, error: errorName(error) });
+  }
+  try {
+    await deps.port.close(s);
+  } catch (error) {
+    deps.logger.warn("agent session close failed", { sessionId: s, error: errorName(error) });
+  }
+}
+
+/**
  * A session that was `starting` is failed and replaced by a pending successor. The successor is
  * stored first so `session.ended` listeners already see it; a failed `reopen` (it logs) still ends the session.
  */
@@ -108,10 +135,13 @@ async function failAndReopen(core: PoolCore, rec: SessionRecord): Promise<void> 
   await endSession(core, rec, { event: "launch-failed", reason: "failed" });
 }
 
+function isBroughtUp(core: PoolCore, s: SessionId): boolean {
+  return core.launched.has(s) || core.live.get(s) !== undefined;
+}
+
 /** Whether recovery leaves the session alone: over, resting, or already brought up by this pool. */
 function isSettled(core: PoolCore, rec: SessionRecord): boolean {
-  if (isOver(rec.state) || rec.state === "resting") return true;
-  return core.launched.has(rec.id) || core.live.get(rec.id) !== undefined;
+  return isOver(rec.state) || rec.state === "resting" || isBroughtUp(core, rec.id);
 }
 
 /** Brings back one session as it is stored now, unless recovery leaves it alone. */
@@ -127,13 +157,20 @@ async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise
   }
 }
 
-/** One session's failure is logged and does not cut the recovery of the others short. */
+/**
+ * One session's failure is logged, ends that session as `failed` and does not cut the recovery of
+ * the others short.
+ */
 function recoverLogged(core: PoolCore, s: SessionId, origin: string): Promise<void> {
-  return core.serial
-    .run(s, () => recoverOne(core, s, origin))
-    .catch((error: unknown) => {
+  return core.serial.run(s, async () => {
+    const broughtUp = isBroughtUp(core, s);
+    try {
+      await recoverOne(core, s, origin);
+    } catch (error) {
       core.deps.logger.warn("session recovery failed", { sessionId: s, error: errorName(error) });
-    });
+      if (!broughtUp && !core.flags.disposed) await failBroken(core, s, isLive);
+    }
+  });
 }
 
 /** Whether the scratch folder of `s` is still in use, by the state stored now. */

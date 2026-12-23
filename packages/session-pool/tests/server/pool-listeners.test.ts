@@ -80,6 +80,19 @@ describe("turn end listeners", () => {
     });
   });
 
+  test("A rejecting async listener is logged", async () => {
+    const id = await runningSession();
+    const rejecting = (): unknown => Promise.reject(new RangeError("listener bug"));
+    bed.pool.onTurnEnded(rejecting);
+    await finishTurn(id);
+    expect(await stateOf(bed, id)).toBe("idle");
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "pool listener failed",
+      fields: { sessionId: id, error: "RangeError" },
+    });
+  });
+
   test("An unsubscribed listener is not called", async () => {
     const id = await runningSession();
     const calls: SessionId[] = [];

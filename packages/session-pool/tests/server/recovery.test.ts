@@ -4,6 +4,7 @@ import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import { createBed, modelRef, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
 import {
   CHANGE,
+  endedReasons,
   enqueueOk,
   mainRequest,
   openIdle,
@@ -342,6 +343,94 @@ describe("recovery", () => {
       msg: "session recovery failed",
       fields: { sessionId: ids[0]!, error: "Error" },
     });
+  });
+
+  /** A restarted bed with two idle sessions to recover. */
+  async function twoToRecover() {
+    const bed = await createBed();
+    beds.push(bed);
+    const broken = await openIdle(bed, scoutRequest({ taskId: "t-1" }));
+    const healthy = await openIdle(bed, scoutRequest({ taskId: "t-2" }));
+    return { next: await restart(bed, true), broken, healthy };
+  }
+
+  test("A session whose resume throws fails and does not stop the others", async () => {
+    const { next, broken, healthy } = await twoToRecover();
+    const resume = next.port.resume.bind(next.port);
+    next.port.resume = async (r) => {
+      const resumed = await resume(r);
+      if (next.port.requestOf(broken) === r) throw new Error("agent crashed");
+      return resumed;
+    };
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, broken)).toBe("failed");
+    expect(endedReasons(next, broken)).toEqual(["failed"]);
+    expect(await next.port.state(broken)).toEqual({ ok: true, value: "closed" });
+    expect(await stateOf(next, healthy)).toBe("idle");
+    expect(endedReasons(next, healthy)).toEqual([]);
+  });
+
+  test("A session whose resume cannot be stored fails", async () => {
+    const { next, broken, healthy } = await twoToRecover();
+    const setState = next.repo.setState.bind(next.repo);
+    next.repo.setState = async (id, state, patch) => {
+      if (id === broken && state === "idle") throw new Error("store down");
+      return setState(id, state, patch);
+    };
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, broken)).toBe("failed");
+    expect(endedReasons(next, broken)).toEqual(["failed"]);
+    expect(await stateOf(next, healthy)).toBe("idle");
+  });
+
+  test("A broken session that cannot be stored as failed is logged", async () => {
+    const { next, broken, healthy } = await twoToRecover();
+    const setState = next.repo.setState.bind(next.repo);
+    next.repo.setState = async (id, state, patch) => {
+      if (id === broken) throw new TypeError("store down");
+      return setState(id, state, patch);
+    };
+    await next.pool.recover(ORIGIN);
+    expect(next.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "broken session not ended",
+      fields: { sessionId: broken, error: "TypeError" },
+    });
+    expect(endedReasons(next, broken)).toEqual([]);
+    expect(await stateOf(next, healthy)).toBe("idle");
+  });
+
+  test("A session this pool already brought up is kept when its recovery throws", async () => {
+    const { next, broken } = await twoToRecover();
+    next.origin.set(ORIGIN);
+    expect(await next.pool.rest(broken)).toEqual({ ok: true, value: undefined });
+    expect(await next.pool.reattach(broken)).toEqual({ ok: true, value: undefined });
+    const find = next.repo.find.bind(next.repo);
+    let thrown = false;
+    next.repo.find = async (id) => {
+      if (id !== broken || thrown) return find(id);
+      thrown = true;
+      throw new Error("store down");
+    };
+    await next.pool.recover(ORIGIN);
+    expect(thrown).toBe(true);
+    expect(await stateOf(next, broken)).toBe("idle");
+    expect(endedReasons(next, broken)).toEqual([]);
+  });
+
+  test("A resume that throws while the pool is disposed leaves the session stored", async () => {
+    const { next, broken } = await twoToRecover();
+    let disposing: Promise<void> | undefined;
+    const requeue = next.delivery.requeue.bind(next.delivery);
+    next.delivery.requeue = async (s) => {
+      if (s !== broken) return requeue(s);
+      disposing = next.pool.dispose();
+      throw new Error("shutting down");
+    };
+    await next.pool.recover(ORIGIN);
+    await disposing;
+    expect(await stateOf(next, broken)).toBe("idle");
+    expect(endedReasons(next, broken)).toEqual([]);
   });
 
   test("The recovery promise resolves when the recovery itself fails", async () => {

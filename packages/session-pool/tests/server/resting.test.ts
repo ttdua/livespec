@@ -219,6 +219,51 @@ describe("resting a session", () => {
   });
 });
 
+describe("a rest that cannot be completed", () => {
+  const expectFailed = async (bed: Bed, id: SessionId) => {
+    expect(await stateOf(bed, id)).toBe("failed");
+    expect(endedReasons(bed, id)).toEqual(["failed"]);
+    expect(await bed.port.state(id)).toEqual({ ok: true, value: "closed" });
+  };
+
+  test("A throwing close of the agent session fails the session", async () => {
+    const { bed, id } = await idleSession();
+    const close = bed.port.close.bind(bed.port);
+    let calls = 0;
+    bed.port.close = async (s) => {
+      calls += 1;
+      if (calls === 1) throw new Error("agent crashed");
+      return close(s);
+    };
+    await expect(bed.pool.rest(id)).rejects.toThrow("agent crashed");
+    await expectFailed(bed, id);
+  });
+
+  test("A resting state that cannot be stored fails the session", async () => {
+    const { bed, id } = await idleSession();
+    const setState = bed.repo.setState.bind(bed.repo);
+    bed.repo.setState = async (s, state, patch) => {
+      if (state === "resting") throw new Error("store down");
+      return setState(s, state, patch);
+    };
+    await expect(bed.pool.rest(id)).rejects.toThrow("store down");
+    await expectFailed(bed, id);
+  });
+
+  test("A store that takes no state at all is logged", async () => {
+    const { bed, id } = await idleSession();
+    bed.repo.setState = async () => {
+      throw new TypeError("store down");
+    };
+    await expect(bed.pool.rest(id)).rejects.toThrow("store down");
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "broken session not ended",
+      fields: { sessionId: id, error: "TypeError" },
+    });
+  });
+});
+
 describe("reattach beside the recovery", () => {
   test("A session reattached before the recovery lists it is resumed once", async () => {
     const { bed, id } = await idleSession();
