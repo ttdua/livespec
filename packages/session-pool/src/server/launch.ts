@@ -17,6 +17,7 @@ import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import type { Decided } from "./launch-decisions.ts";
 import { decideLaunch } from "./launch-decision.ts";
+import { isCalledOff, openAgent } from "./opening.ts";
 import {
   discardPlace,
   preparePlace,
@@ -94,7 +95,7 @@ async function startAgent(
   const agent = (await deps.pools.listAgents()).find((a) => a.id === decided.model.agentId);
   if (agent === undefined) return { failed: "unavailable" };
   const place = await preparePlace(core, starting);
-  if (core.flags.disposed || core.stopping.has(starting.id)) return "served";
+  if (isCalledOff(core, starting.id)) return "served";
   if (!place.ok) {
     await warnFolderNotReady(core, starting, place.error.message);
     return { failed: place.error.code };
@@ -123,13 +124,11 @@ async function createAgent(
     origin,
   );
   if (!assembled.ok) return { failed: assembled.error.code };
-  const handle = await deps.port.create(assembled.value.request);
-  if (handle.ok) progress.agentCreated = true;
-  if (core.flags.disposed) {
-    if (handle.ok) await deps.port.close(starting.id);
-    return "served";
-  }
+  const { request, warnings } = assembled.value;
+  const handle = await openAgent(core, starting.id, () => deps.port.create(request));
+  if (handle === "called-off") return "served";
   if (!handle.ok) return { failed: "unavailable" };
+  progress.agentCreated = true;
   const now = await deps.repo.find(starting.id);
   if (now?.state !== "starting") {
     await deps.port.close(starting.id);
@@ -147,7 +146,7 @@ async function createAgent(
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
   watchSession(core, starting.id);
-  for (const message of assembled.value.warnings) {
+  for (const message of warnings) {
     await appendUpdate(core, launched, { kind: "warning", message });
   }
   await created(core, launched);

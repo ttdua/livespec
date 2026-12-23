@@ -3,15 +3,20 @@ import { isLive, isOver } from "../domain/session.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { endSession } from "./ending.ts";
+import { closeOpening } from "./opening.ts";
 
 /**
  * Stops one session, also one whose launch is running: agent session closed when there is one,
- * token and slot released, state `closed`.
+ * token and slot released, state `closed`. An agent that is still starting is ended, not waited for.
  */
 export async function stopSession(core: PoolCore, s: SessionId): Async<void, "session-not-found"> {
   core.stopping.add(s);
   try {
-    return await core.serial.run(s, () => closeStored(core, s));
+    const [, stopped] = await Promise.all([
+      closeOpening(core, s),
+      core.serial.run(s, () => closeStored(core, s)),
+    ]);
+    return stopped;
   } finally {
     core.stopping.delete(s);
   }

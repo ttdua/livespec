@@ -95,12 +95,18 @@ export type SessionUpdate =
 type C = AgentSessionErrorCode;
 
 export interface AgentSessionPort {
+  /** Fails with `closed` when the session is closed before the agent has opened it. */
   create(req: CreateSessionRequest): Async<SessionHandle, C>;
+  /** Fails with `closed` when the session is closed before the agent has reopened it. */
   resume(req: CreateSessionRequest & { readonly agentSessionId: string }): Async<SessionHandle, C>;
   /** Idempotent per input id: a repeated id returns the first result and delivers nothing. */
   deliver(id: SessionId, input: InputDelivery): Async<DeliverResult, C>;
   setEffort(id: SessionId, effort: Effort): Async<void, C>;
   interrupt(id: SessionId): Async<void, C>;
+  /**
+   * Ends the session. One whose `create` or `resume` is still pending is ended too: that call fails
+   * promptly, and the session id can be created or resumed again.
+   */
   close(id: SessionId): Async<void, C>;
   state(id: SessionId): Async<SessionState, C>;
   subscribe(id: SessionId, listener: (u: SessionUpdate) => void): () => void;

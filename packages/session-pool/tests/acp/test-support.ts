@@ -57,6 +57,8 @@ export type Rig = {
   /** A read-only role gets a confinement under `dir` unless `over` names one. */
   request(id: string, over?: Partial<CreateSessionRequest>): CreateSessionRequest;
   received(method?: string): Received[];
+  /** Agent processes started from here on never answer `methods`. */
+  silence(...methods: string[]): Promise<void>;
   /** Ends the fake's held prompt, optionally with usage. */
   finish(usage?: Record<string, number>): void;
   /** Collects the session's updates. */
@@ -73,6 +75,8 @@ export type RigOptions = {
   /** Profile chosen for the agent row; defaults to `profileFor`. */
   readonly forAgent?: (a: WorkerAgent) => AgentProfile;
   readonly sandbox?: Pick<AgentSandbox, "wrap">;
+  /** Holds the lookup of the agent row, which comes before the spawn. */
+  readonly agentLookup?: Promise<void>;
 };
 
 /** Polls until `predicate` holds or about `ms` pass; never reads a clock. */
@@ -95,7 +99,8 @@ export async function rig(
   const control = join(dir, "control.jsonl");
   const scenarioPath = join(dir, "scenario.json");
   const configOptions = [{ id: "model", category: "model", current: "a/x", values: ["a/x"] }];
-  await writeFile(scenarioPath, JSON.stringify({ record, control, configOptions, ...scenario }));
+  const written = { record, control, configOptions, ...scenario };
+  await writeFile(scenarioPath, JSON.stringify(written));
   const fake = fakeAcpAgentCommand(scenarioPath);
   const command = o.command === undefined ? fake.command : await linkFakeAgent(dir, o.command);
   const agent: WorkerAgent = {
@@ -112,7 +117,10 @@ export async function rig(
   const sandbox = passThroughSandbox();
   const sessions = createAcpAgentSessions({
     sandbox: o.sandbox ?? sandbox,
-    agents: async (id) => (id === AGENT_ID ? agent : undefined),
+    agents: async (id) => {
+      await o.agentLookup;
+      return id === AGENT_ID ? agent : undefined;
+    },
     spawner: {
       spawn(a) {
         const proc = inner.spawn(a);
@@ -163,6 +171,7 @@ export async function rig(
       ...over,
     }),
     received,
+    silence: (...silentOn) => writeFile(scenarioPath, JSON.stringify({ ...written, silentOn })),
     finish: (usage) => {
       appendFileSync(
         control,

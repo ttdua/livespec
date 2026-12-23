@@ -19,6 +19,8 @@ export type PoolCore = {
   readonly flags: { disposed: boolean };
   /** Sessions with a requested stop that is not done yet. */
   readonly stopping: Set<SessionId>;
+  /** Sessions whose agent is being created or resumed. */
+  readonly opening: Set<SessionId>;
   /** Sessions this pool has moved to `starting`. */
   readonly launched: Set<SessionId>;
   /** Scratch folders being removed. */

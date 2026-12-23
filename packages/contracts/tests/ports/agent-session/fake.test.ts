@@ -31,6 +31,7 @@ function subject(): AgentSessionSubject {
   return {
     sessions,
     request,
+    holdStarts: async () => void sessions.holdStarts(),
     finishTurn: async (id, usage) => sessions.finishTurn(id, usage),
     receivedInputs: (id) => sessions.delivered(id).map((d) => d.inputId),
     receivedPreambles: (id) => sessions.receivedPreambles(id),

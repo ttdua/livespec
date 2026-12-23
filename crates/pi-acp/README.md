@@ -232,9 +232,11 @@ scrubbed environment and a scripted `fake-pi` binary (test-only, not shipped).
 the PiG server file at startup) and `FAKE_PI_FAIL_START_GATE` (one-shot startup
 failure). Fixtures live in `crates/pi-acp/tests/fixtures/`.
 
-`PI_ACP_TEST_RPC_TIMEOUT_MS` is a test-only knob on `pi-acp` itself: it
-shortens the 10 s pi RPC timeout (read once; absent, empty, zero or
-non-numeric values keep the default). Do not set it in production.
+`PI_ACP_TEST_RPC_TIMEOUT_MS` and `PI_ACP_TEST_START_TIMEOUT_MS` are test-only
+knobs on `pi-acp` itself. A pi process has 60 s for its first answer and 10 s
+for every later command; the second knob shortens the former, the first one the
+latter (each read once; absent, empty, zero or non-numeric values keep the
+default). Do not set them in production.
 
 ### Real pi (opt-in)
 

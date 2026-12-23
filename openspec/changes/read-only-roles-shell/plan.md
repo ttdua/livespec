@@ -53,6 +53,7 @@
 | Task `ci:macos-paths` and `scripts/macos-paths.sh` | new | `scripts/macos-paths.sh <base sha> <head sha>` prints `macos=true` or `macos=false` | no |
 | Scratch layout on disk | new | `<root>/.livespec/<first 8 hex of sha256(real data dir)>/<session id>/{tmp,work}` | no |
 | `PROMPT_SET_VERSION` | modified | `2` | no |
+| `SessionStarts` (`session-pool/src/acp/session-starts.ts`), `Openings` (`session-pool/src/server/opening.ts`) | new (Task 9 review) | keep the agents that are still starting, so that a close can end them | no |
 | `RunOptions` (`repo-git/src/git-cli/runner.ts`) | modified | adds `readonly hooksPath?: string`; absent means no hooks | no |
 | `PI_ACP_TEST_START_TIMEOUT_MS` | new | test-only variable of `pi-acp`, milliseconds | no |
 | `.github/workflows/ci.yml` | new | jobs `changes`, `test-macos`, `ci-ok` on `pull_request` | no |
@@ -327,7 +328,7 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 - Interrupt ends the turn; Resume keeps the agent session; Unknown session is not found; Close ends the session; Effort can be set on an open session → existing, `contracts/tests/testing/agent-session.ts`
 
 **repo-workspace**
-- Lefthook hooks run; Failing project hook stops the commit; Hook of the user configuration does not run; Template hooks do not reach a clone → `repo-git/tests/project-hooks.test.ts`
+- Lefthook hooks run; Failing project hook stops the commit; Hook of the user configuration does not run; Hook defined in a configuration file does not run; Template hooks do not reach a clone → `repo-git/tests/project-hooks.test.ts`
 - Fsmonitor of the user configuration does not run → existing, `repo-git/tests`
 - Adapter passes the contract suite; Token is not in the process arguments; Planted hook does not see the token; No prompt without credentials → existing, `repo-git/tests`
 

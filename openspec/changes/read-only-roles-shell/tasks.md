@@ -65,4 +65,4 @@ Blocked by: 2, 5
 
 Blocked by: none
 
-- [ ] 9.1 Give the first command of a runtime process 60 seconds
+- [x] 9.1 Give the first command of a runtime process 60 seconds
