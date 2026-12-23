@@ -367,6 +367,38 @@ describe("ACP adapter: turns over the fake agent", () => {
   });
 });
 
+describe("fake agent: finish ahead of the prompt", () => {
+  test("a finish read before any prompt ends the next held prompt", async () => {
+    const r = await open({ turns: [{}, { hold: true }] });
+    const updates = await started(r);
+    r.finish({ inputTokens: 7 });
+    expect(await until(() => r.received("control/finish").length === 1)).toBe(true);
+    // The first prompt is not held, so it leaves the finish for the second.
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    await r.sessions.deliver(S1, { inputId: i2, text: "b" });
+    expect(await until(() => ended(updates).length === 2)).toBe(true);
+    expect(ended(updates)).toEqual([
+      { kind: "turn-ended", reason: "completed", usage: ZERO_USAGE },
+      { kind: "turn-ended", reason: "completed", usage: { ...ZERO_USAGE, input: 7 } },
+    ]);
+  });
+
+  test("two finishes at once end two held prompts in order", async () => {
+    const r = await open({ turns: [{ hold: true }, { hold: true }] });
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    expect(await until(() => promptTexts(r).length === 1)).toBe(true);
+    r.finish({ inputTokens: 1 });
+    r.finish({ inputTokens: 2 });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    expect(await until(() => r.received("control/finish").length === 2)).toBe(true);
+    await r.sessions.deliver(S1, { inputId: i2, text: "b" });
+    expect(await until(() => ended(updates).length === 2)).toBe(true);
+    expect(ended(updates).map((u) => u.usage.input)).toEqual([1, 2]);
+  });
+});
+
 /** Scripted IO: prompts wait for `answer()`; steering answers come from `steerWith`. */
 function scripted() {
   const prompts: string[][] = [];

@@ -26,6 +26,8 @@
  * - R9 (`lateRequestListeners`) sees only a literal `.goto(` then `.on("request"` in one test case;
  *   a navigation or a listener inside a helper is not seen, nor is a request missing from the names
  *   given to `openLoaded`.
+ * - R10 (`droppedPollEffects`) sees only an optional call written inside the `setInterval(...)` call;
+ *   a drop behind an `if`, in a named callback or in a method the poll calls is not seen.
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -404,4 +406,21 @@ export function lateRequestListeners(_file: string, source: string): number[] {
     if (last?.startsWith(`${m[1]}.goto`) === true) lines.push(lineAt(source, m.index));
   }
   return lines;
+}
+
+/**
+ * R10: an optional call (`a?.b(`, `f?.(`) inside a `setInterval` poll. A polled control line races
+ * the protocol, so its receiver may not exist yet; the optional call then drops the line silently.
+ * Hand it to code that keeps it until the receiver is there.
+ */
+export function droppedPollEffects(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const lines = new Set<number>();
+  for (const poll of code.matchAll(/\bsetInterval\s*\(/g)) {
+    const open = poll.index + poll[0].length - 1;
+    for (const call of callText(code, code, open).matchAll(/\?\.\s*(?:[\w$]+\s*)?\(/g)) {
+      lines.add(lineAt(source, open + call.index));
+    }
+  }
+  return [...lines];
 }

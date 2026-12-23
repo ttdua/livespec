@@ -1,7 +1,8 @@
 // Scriptable fake ACP v1 agent, started through `fakeAcpAgentCommand` (`bun -e`, which calls
 // `runFakeAcpAgent` with the scenario path, so the script reads no argv).
 // Every received request and notification is appended to `record` (JSONL); lines appended to
-// `control` after start-up (`{"finish": {"usage"?: {...}}}`) end a held prompt.
+// `control` after start-up (`{"finish": {"usage"?: {...}}}`) end one held prompt each, in order; a
+// `finish` read while no held prompt waits is kept for the next one.
 import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
 import {
   agent,
@@ -101,7 +102,7 @@ export type FakeAcpScenario = v.InferInput<typeof scenarioSchema>;
 export type FakeAcpTurn = v.InferInput<typeof turnSchema>;
 
 type Finish = { stopReason?: (typeof STOP_REASONS)[number]; usage?: unknown };
-type Inflight = { readonly turn: Turn; finish(r: Finish): void };
+type Inflight = { readonly turn: Turn; finished: boolean; finish(r: Finish): void };
 
 /** Mutable state of one fake agent process: options, the prompt in flight, the record file. */
 class FakeAgentState {
@@ -110,6 +111,8 @@ class FakeAgentState {
   inflight: Inflight | undefined;
   /** The named steering request (JSON-RPC id) and the turn its written answer ends. */
   pendingEnd: { id: string | number | null; turn: Inflight } | undefined;
+  /** Control finishes no held prompt has taken yet, oldest first. */
+  readonly #keptFinishes: Finish[] = [];
   #prompts = 0;
   #mode: string | undefined;
 
@@ -131,6 +134,33 @@ class FakeAgentState {
     const turn = this.scenario.turns?.[this.#prompts] ?? this.scenario.defaultTurn ?? {};
     this.#prompts += 1;
     return turn;
+  }
+
+  /** Puts `turn` in flight and returns its end; a held turn takes the oldest kept finish. */
+  startTurn(turn: Turn): Promise<Finish> {
+    const { promise, resolve } = Promise.withResolvers<Finish>();
+    const inflight: Inflight = {
+      turn,
+      finished: false,
+      finish(r) {
+        inflight.finished = true;
+        resolve(r);
+      },
+    };
+    this.inflight = inflight;
+    const kept = turn.hold === undefined ? undefined : this.#keptFinishes.shift();
+    if (kept !== undefined) inflight.finish(kept);
+    return promise;
+  }
+
+  /** Ends the waiting held prompt. The control file races stdin, so an early finish is kept. */
+  finishHeld(finish: Finish): void {
+    const current = this.inflight;
+    if (current === undefined || current.turn.hold === undefined || current.finished) {
+      this.#keptFinishes.push(finish);
+      return;
+    }
+    current.finish(finish);
   }
 
   setOption(configId: string, value: string): boolean {
@@ -174,7 +204,7 @@ const finishLine = v.pipe(
   v.object({ finish: v.object({ usage: v.optional(usageSchema) }) }),
 );
 
-/** Polls the control file; each `finish` line appended after start-up ends the held prompt. */
+/** Polls the control file; each `finish` line appended after start-up ends one held prompt. */
 function watchControl(state: FakeAgentState): void {
   const path = state.scenario.control;
   if (path === undefined) return;
@@ -189,7 +219,8 @@ function watchControl(state: FakeAgentState): void {
       const parsed = v.safeParse(finishLine, line);
       if (!parsed.success) continue;
       const { usage } = parsed.output.finish;
-      state.inflight?.finish(usage === undefined ? {} : { usage });
+      state.record({ method: "control/finish", params: parsed.output.finish });
+      state.finishHeld(usage === undefined ? {} : { usage });
     }
   }, 5);
 }
@@ -252,11 +283,7 @@ function answerOf(turn: Turn, finish: Finish) {
 async function runPrompt(state: FakeAgentState, client: AgentContext, sessionId: string) {
   const turn = state.nextTurn();
   if (turn.exit !== undefined) process.exit(turn.exit);
-  let finish: (r: Finish) => void = () => {};
-  const done = new Promise<Finish>((resolve) => {
-    finish = resolve;
-  });
-  state.inflight = { turn, finish };
+  const done = state.startTurn(turn);
   try {
     for (const t of turn.messages ?? []) await client.notify("session/update", text(sessionId, t));
     await playTools(client, sessionId, turn);
