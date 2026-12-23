@@ -87,7 +87,7 @@ describe("a running change with a history", () => {
       .getByRole("listitem")
       .filter({ hasText: "Define gate" });
     await expect(gate).toContainText(/answered\s*you/);
-    await expect(gate).toContainText("Approve");
+    await expect(gate.getByText("Approve", { exact: true })).toBeVisible();
   });
 
   test("Waiting requests on rows / Open question marks its row", async ({ screen }) => {
@@ -206,6 +206,5 @@ test("Change dialog / Unknown change", async ({ app, screen }) => {
   await app.open("/?d=change:no-such-change");
   const dialog = screen.getByRole("dialog");
   await expect(dialog.getByText("Not found")).toBeVisible();
-  await expect(dialog).toContainText("change");
-  await expect(dialog).toContainText("no-such-change");
+  await expect(dialog).toContainText(/change:\s*no-such-change/);
 });
