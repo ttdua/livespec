@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, rename } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { domainError, err, ok, type Async } from "@livespec/contracts";
 import { GitExec, type ExecConfig } from "../git-cli/exec.ts";
@@ -46,11 +46,12 @@ async function step<T>(name: Step, run: () => Promise<T>): Copied<T> {
   }
 }
 
-async function copyIfPresent(from: string, to: string): Promise<void> {
+async function readIfPresent(path: string): Promise<Uint8Array | null> {
   try {
-    await copyFile(from, to);
+    return await readFile(path);
   } catch (error) {
-    if (errnoCode(error) !== "ENOENT") throw error;
+    if (errnoCode(error) === "ENOENT") return null;
+    throw error;
   }
 }
 
@@ -127,16 +128,20 @@ async function pointHeads(git: StepGit, source: Source, to: string): Promise<voi
 
 async function copyGitData(git: StepGit, source: Source, to: string): Promise<void> {
   const gitDir = join(to, ".git");
+  // Read before the clone: a file staged later would name an object that the clone did not copy.
+  const indexPath = await git.run(source.root, "rev-parse", "--git-path", "index");
+  const index = await readIfPresent(resolve(source.root, indexPath));
   // Without hard links the copy cannot damage the source's objects, and a prune there cannot reach
   // it. The user's config may name the remote otherwise.
   const clone = ["-c", "clone.defaultRemoteName=origin", "clone", "--mirror", "--no-hardlinks"];
   await git.run(source.root, ...clone, "--", source.commonDir, gitDir);
   await configure(git, source, to);
   await pointHeads(git, source, to);
-  const index = await git.run(source.root, "rev-parse", "--git-path", "index");
-  await copyIfPresent(resolve(source.root, index), join(gitDir, "index"));
+  if (index !== null) await writeFile(join(gitDir, "index"), index);
+  const excludes = await readIfPresent(join(source.commonDir, "info/exclude"));
+  if (excludes === null) return;
   await mkdir(join(gitDir, "info"), { recursive: true });
-  await copyIfPresent(join(source.commonDir, "info/exclude"), join(gitDir, "info/exclude"));
+  await writeFile(join(gitDir, "info/exclude"), excludes);
 }
 
 async function copyCheckoutFiles(copyFiles: CopyFiles, from: string, to: string): Promise<void> {

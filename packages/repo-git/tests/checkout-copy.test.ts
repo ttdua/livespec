@@ -12,7 +12,12 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { systemCopyFiles } from "../src/checkout-copy/copy-files.ts";
-import { createCheckoutCopier, type CopyFiles } from "../src/index.ts";
+import {
+  bunCommandRunner,
+  createCheckoutCopier,
+  type CommandRunner,
+  type CopyFiles,
+} from "../src/index.ts";
 import {
   cleanupTemp,
   gitSync,
@@ -195,6 +200,22 @@ describe("Working copy is separate from the clone", () => {
     expect(s.git(s.to, "log", "--format=%H")).toContain(commit);
     expect(s.git(s.to, "diff", "main...HEAD")).toContain("+reviewed.txt");
   });
+});
+
+test("a file staged while the git data is copied leaves no missing object", async () => {
+  const s = setUp();
+  const stagesAfterClone: CommandRunner = async (args, opts) => {
+    const result = await bunCommandRunner(args, opts);
+    if (args.includes("clone")) {
+      writeFileSync(join(s.worktree, "late.txt"), "late\n");
+      s.git(s.worktree, "add", "late.txt");
+    }
+    return result;
+  };
+  const copier = createCheckoutCopier({ exec: { env: s.env, runner: stagesAfterClone } });
+  expect((await copier.copy(s.worktree, s.to)).ok).toBe(true);
+  // Writes a tree from the index, which fails when a staged object is missing.
+  expect(s.git(s.to, "write-tree")).toBe(s.git(s.to, "rev-parse", "HEAD^{tree}"));
 });
 
 describe("file names and kinds", () => {
