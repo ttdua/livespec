@@ -1,5 +1,6 @@
 import { isStale, type DialogRef, type ItemView } from "../domain.ts";
-import { liveStep, reloadRetryDelay, type LiveAttempt } from "../domain/live-item.ts";
+import { retryDelay } from "#lib/shared/domain/retry-delay.ts";
+import { liveStep, type LiveAttempt } from "../domain/live-item.ts";
 import { getItem } from "../remote/item.remote.ts";
 import { dialogMutations } from "./dialog-mutations.ts";
 
@@ -90,7 +91,7 @@ class DialogItemState implements DialogItem {
 
   #retryLater(failed: LiveAttempt): void {
     this.#tried = failed;
-    const delay = reloadRetryDelay(failed.failures);
+    const delay = retryDelay(failed.failures);
     if (delay === undefined) return;
     this.#retry = setTimeout(() => {
       this.#tried = { ...failed, waited: true };

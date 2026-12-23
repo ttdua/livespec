@@ -7,12 +7,6 @@ export type LiveAttempt = Readonly<{
   waited: boolean;
 }>;
 
-const RETRY_DELAYS_MS = [1000, 2000, 4000] as const;
-
-/** The wait before trying a failed reload again; `undefined` once the retries are used up. */
-export const reloadRetryDelay = (failures: number): number | undefined =>
-  RETRY_DELAYS_MS[failures - 1];
-
 export type LiveState = Readonly<{
   /** The dialog's kind follows live data. */
   live: boolean;

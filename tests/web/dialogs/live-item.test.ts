@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
   liveStep,
-  reloadRetryDelay,
   type LiveState,
 } from "../../../apps/web/src/lib/features/dialogs/domain/live-item.ts";
 
@@ -66,9 +65,5 @@ describe("a failed reload", () => {
   test("its retry waits while busy, and is dropped once the item shows the value", () => {
     expect(liveStep(state({ tried: failed("2", true), busy: true }))).toBe("none");
     expect(liveStep(state({ rendered: "2", tried: failed("2", true) }))).toBe("none");
-  });
-
-  test("retries 3 times, after 1, 2 and 4 seconds", () => {
-    expect([1, 2, 3, 4].map(reloadRetryDelay)).toEqual([1000, 2000, 4000, undefined]);
   });
 });
