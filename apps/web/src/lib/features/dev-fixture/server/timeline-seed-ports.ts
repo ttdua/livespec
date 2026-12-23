@@ -22,6 +22,7 @@ import {
   ChangesToken,
   ClockToken,
   DurableDocsToken,
+  EffectDispatcherToken,
   EventBusToken,
   IdGeneratorToken,
   InputQueueToken,
@@ -74,6 +75,8 @@ export type TimelineSeedPorts = Pick<BoardSeedPorts, "projects" | "gates" | "sig
   usePool(projectId: ProjectId): void;
   /** Resumes the stored open sessions; needs the MCP origin, which the first request sets. */
   recover(): Promise<void>;
+  /** Runs the effects that are due, so what a command left to them is done. */
+  runEffects(): Promise<void>;
   /** Puts the prices of the fixture models in place. */
   restorePricing(): Promise<void>;
   /** Projects the events and publishes them, as a service does after its write. */
@@ -137,6 +140,7 @@ export function timelineSeedPorts(
     addAgent: () => addAgent(scope),
     usePool: (projectId) => handles.sessions.usePool(projectId),
     recover: () => recover(scope),
+    runEffects: () => scope.resolve(EffectDispatcherToken).wake(),
     restorePricing: () => restoreFixturePricing(usageSeedPorts(scope)),
     publish: (events) => publish(scope, events),
   };

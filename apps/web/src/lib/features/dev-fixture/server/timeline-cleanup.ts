@@ -20,6 +20,7 @@ const OPEN_STATES = ["pending", "starting", "idle", "running"] as const;
 const TIMELINE_TABLES = [
   "session_activity",
   "session_effort_triggers",
+  "session_turns",
   "sessions",
   "input_transitions",
   "inputs",

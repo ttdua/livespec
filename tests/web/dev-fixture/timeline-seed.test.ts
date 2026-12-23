@@ -465,6 +465,7 @@ describe("resetFixture", () => {
       "sessions",
       "session_activity",
       "session_effort_triggers",
+      "session_turns",
       "inputs",
       "input_transitions",
       "unit_plan",

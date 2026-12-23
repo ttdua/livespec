@@ -94,7 +94,8 @@ import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
 import type { TimelineService } from "#lib/features/timelines/server/timeline.service.ts";
-import type { AcpAgentSessions } from "@livespec/session-pool/acp";
+import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
+import type { SessionScratch } from "@livespec/session-pool/server";
 import type { ItemSource, ReferenceSearch } from "@livespec/references/server";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
@@ -128,6 +129,10 @@ export type UiAdapters = {
   decorateTimelineService?: (service: TimelineService) => TimelineService;
   /** Agent sessions of the pool; absent → the ACP adapter spawning the pool's agent commands. */
   agentSessions?: AcpAgentSessions;
+  /** Locks read-only sessions in; absent → the sandbox of the operating system. */
+  agentSandbox?: AgentSandbox;
+  /** Writable folders of read-only sessions; absent → folders under the projects root. */
+  sessionScratch?: SessionScratch;
   /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
@@ -361,6 +366,8 @@ export async function composeApp(
         ? {}
         : { decorateTimelineService: deps.ui.decorateTimelineService }),
       ...(deps.ui?.agentSessions === undefined ? {} : { agentSessions: deps.ui.agentSessions }),
+      ...(deps.ui?.agentSandbox === undefined ? {} : { agentSandbox: deps.ui.agentSandbox }),
+      ...(deps.ui?.sessionScratch === undefined ? {} : { sessionScratch: deps.ui.sessionScratch }),
       ...(deps.ui?.decorateReferenceSearch === undefined
         ? {}
         : { decorateReferenceSearch: deps.ui.decorateReferenceSearch }),

@@ -187,6 +187,7 @@ describe("fixture modes", () => {
   test("flag on: every override is present", () => {
     const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
     expect(Object.keys(adapters).toSorted()).toEqual([
+      "agentSandbox",
       "agentSessions",
       "attention",
       "clock",
@@ -210,6 +211,7 @@ describe("fixture modes", () => {
       "modelRegistry",
       "referenceSources",
       "reviewsExitCheck",
+      "sessionScratch",
       "shapingSignals",
       "skillFolderRoots",
       "specInit",

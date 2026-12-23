@@ -40,6 +40,7 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { sessionsMigrations } from "@livespec/session-pool";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import {
   migrateToLatest,
@@ -1022,12 +1023,27 @@ describe("composeApp", () => {
       scoutsMigrations,
       orchestratorMigrations,
     ]);
+    const at = "2026-12-24T00:00:00.000Z";
+    for (const insert of [
+      `insert into sessions (id, project_id, subject_kind, subject_id, role, generation, task_id, cwd, work, state, created_at)
+        values ('s-1', 'p-1', 'change', 'c-1', 'main', 1, 'change:c-1', '/w',
+          '{"kind":"main","phase":"build","areas":[],"ui":false}', 'closed', '${at}')`,
+      `insert into session_activity (session_id, seq, kind, text, at)
+        values ('s-1', 1, 'tool-call', 'Edit a.ts completed', '${at}')`,
+      `insert into session_turns (session_id, seq, state, tool_calls, failed_tool_calls, at)
+        values ('s-1', 1, 'completed', 2, 1, '${at}')`,
+    ]) {
+      await store.executeQuery(rawQuery(insert));
+    }
     await store.destroy();
     app = await compose(config());
-    const columns = await app
-      .resolve(StoreToken)
-      .executeQuery(rawQuery("pragma table_info(session_activity)"));
-    expect(columns.rows.map((c) => (c as { name: string }).name)).toContain("detail");
+    const sessions = sqliteSessionRepository(app.resolve(StoreToken));
+    const id = idOf("session", "s-1");
+    expect(await sessions.find(id)).toMatchObject({ state: "closed", holdAfter: null });
+    const row = { seq: 1, kind: "tool-call", text: "Edit a.ts completed", at: new Date(at) };
+    expect(await sessions.activity(id, 0, 10)).toStrictEqual([row] as never);
+    expect(await sessions.activityDetail(id, 1)).toBeUndefined();
+    expect(await sessions.lastTurn(id)).toMatchObject({ toolCalls: 2, failedToolCalls: 1 });
   });
 
   test("Data directory from before the changes migrations", async () => {

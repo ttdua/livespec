@@ -37,8 +37,9 @@ async function store(
 ): Promise<void> {
   const live = core.live.get(s.id);
   const secrets = [...(live?.secrets ?? []), ...core.deps.knownSecrets()];
-  const clean = redactContent(content, s.cwd, secrets);
-  const summary = toolSummary(clean, s.cwd);
+  const cwd = live?.cwd ?? s.cwd;
+  const clean = redactContent(content, cwd, secrets);
+  const summary = toolSummary(clean, cwd);
   const version = await core.deps.repo.appendActivity(
     s.id,
     {
@@ -46,7 +47,7 @@ async function store(
       text: redactSecrets(row.text, secrets),
       ...(summary === undefined ? {} : { summary }),
     },
-    toolDetail(clean, s.cwd),
+    toolDetail(clean, cwd),
   );
   if (live !== undefined) {
     live.openMessage = row.kind === "message" ? { turn: live.turn, text: row.text } : undefined;

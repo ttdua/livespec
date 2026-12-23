@@ -17,6 +17,7 @@ import type { UiAdapters } from "#lib/server/composition/compose.ts";
 import type { HolderSource } from "@livespec/packs";
 import type { UsageReports } from "@livespec/usage";
 import { systemIdGenerator } from "@livespec/contracts/system";
+import { passThroughSandbox, recordingScratch } from "@livespec/session-pool/fakes";
 import { appScope } from "#lib/server/composition/app-scope.ts";
 import { gateStatusOf } from "#lib/server/composition/requests-adapters.ts";
 import { EventBusToken, RequestsToken, SessionPoolToken } from "#lib/server/composition/tokens.ts";
@@ -217,6 +218,8 @@ export function devFixtureAdapters(
     referenceSources: [fixtureReferenceSource<AppDatabase>()],
     mainSessions: handles.sessions,
     agentSessions: handles.agent,
+    agentSandbox: passThroughSandbox(),
+    sessionScratch: recordingScratch(),
     decorateTimelineService: handles.timeline.decorateTimelineService,
     statusSignals: [handles.signals.changes],
     shapingSignals: handles.signals.shapings,

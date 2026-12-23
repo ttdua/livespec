@@ -63,7 +63,7 @@ export async function openDefineGate(
   return unwrap(opened).id;
 }
 
-/** Answers the request as the user. */
+/** Answers the request as the user; its Input is stored when this returns. */
 export async function answerRequest(
   { ports }: TimelineContext,
   id: RequestId,
@@ -72,6 +72,7 @@ export async function answerRequest(
   await ports.tick();
   const { contentVersion } = unwrap(await ports.requests.get(id));
   unwrap(await ports.answers.answer(id, { optionId, contentVersion }));
+  await ports.runEffects();
 }
 
 type PlannedUnit = Readonly<{ name: string; files: readonly string[]; depends?: string[] }>;

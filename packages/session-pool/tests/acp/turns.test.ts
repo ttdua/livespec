@@ -347,7 +347,7 @@ describe("ACP adapter: turns over the fake agent", () => {
     ]);
   });
 
-  test("Tool arguments and output leave no trace in updates", async () => {
+  test("Tool arguments, raw output and locations leave no trace in updates", async () => {
     const r = await open({
       turns: [{ tools: [{ id: "t1", title: "Run", status: "failed" }] }],
     });

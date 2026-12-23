@@ -51,6 +51,14 @@ describe("tool call detail", () => {
     });
   });
 
+  test("A reviewer's diff is relative to its working copy", async () => {
+    bed = await createBed({ sqlite: true, tier: "broad" });
+    const work = { kind: "reviewer", persona: "security" } as const;
+    const id = await openIdle(bed, scoutRequest({ role: "reviewer", cwd: "/w", work }));
+    await record(id, [completed({ diffs: [{ path: "/w/.copy/src/a.ts", newText: "two" }] })]);
+    expect((await bed.pool.activityDetail(id, 1))?.diffs[0]?.path).toBe("src/a.ts");
+  });
+
   test("Long output keeps its end", async () => {
     const id = await session();
     await record(id, [completed({ output: "a".repeat(11_808) + "b".repeat(8192) })]);
