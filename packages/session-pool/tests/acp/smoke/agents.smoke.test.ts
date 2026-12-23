@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 import {
@@ -15,6 +15,7 @@ import { WRITE_TOOLS } from "../../../src/domain/roles.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "../../../src/acp/adapter.ts";
 import { nodePathResolver } from "../../../src/acp/permissions.ts";
 import { bunSpawner } from "../../../src/acp/process.ts";
+import { createAgentSandbox } from "../../../src/sandbox/sandbox.ts";
 import {
   pathWithoutNode,
   smokeAgent,
@@ -58,6 +59,7 @@ function adapter(
     paths: nodePathResolver,
     logger: silent,
     profiles: { forAgent: (a) => profileFor(a) },
+    sandbox: createAgentSandbox(),
   });
 }
 
@@ -179,11 +181,15 @@ describe("real ACP agents (opt-in)", () => {
             const two = await turn(second, req, "Reply with the word ok again.", "i2");
             expect(endedUsage(two)).toBeGreaterThan(0);
 
+            const scratch = join(dir, ".scratch");
             // The pool excludes the write tools for read-only roles (server/assemble.ts).
             const reviewer = {
               ...request("smoke-2", dir, agent.model, "reviewer"),
               excludeTools: WRITE_TOOLS,
+              // The checkout is locked, so only the scratch folder inside it stays writable.
+              confinement: { lockedPaths: [dir], scratch, tmp: scratch },
             };
+            await mkdir(scratch);
             const opened = await second.create(reviewer);
             if (!opened.ok) throw new Error(opened.error.message);
             const rev = await turn(

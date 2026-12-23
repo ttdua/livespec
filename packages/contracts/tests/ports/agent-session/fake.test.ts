@@ -81,6 +81,20 @@ describe("ScriptedAgentSession", () => {
     expect(transportless.name).toBe("x");
   });
 
+  test("Confinement is recorded", async () => {
+    const fake = new ScriptedAgentSession();
+    const confinement = {
+      lockedPaths: ["/p"],
+      scratch: "/p/.livespec/i/s",
+      tmp: "/p/.livespec/i/s/tmp",
+    };
+    const req = { ...request("s"), role: "scout", confinement } satisfies CreateSessionRequest;
+    await fake.create(req);
+    expect(fake.requestOf(req.sessionId)?.confinement).toEqual(confinement);
+    const bare = { ...request("s2"), role: "scout" } satisfies CreateSessionRequest;
+    expect((await fake.create(bare)).ok).toBe(true);
+  });
+
   test("delivered Inputs are recorded", async () => {
     const fake = new ScriptedAgentSession();
     const req = request("s");

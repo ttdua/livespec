@@ -27,6 +27,17 @@ export type PermissionReason =
   | "outside-worktree"
   | "role-read-only";
 
+/**
+ * What a sandboxed agent process may not change. Every path must be absolute and real
+ * (symbolic links resolved). Of the locked paths, only `scratch` stays writable.
+ */
+export type SessionConfinement = {
+  readonly lockedPaths: readonly string[];
+  readonly scratch: string;
+  /** Temporary folder inside `scratch`. */
+  readonly tmp: string;
+};
+
 export type CreateSessionRequest = {
   readonly sessionId: SessionId;
   readonly agentId: AgentId;
@@ -40,6 +51,8 @@ export type CreateSessionRequest = {
   readonly excludeTools?: readonly string[];
   /** Text the agent receives once, with the first Input of the session. */
   readonly preamble?: string;
+  /** Required by the ACP adapter for read-only roles; ignored for other roles. */
+  readonly confinement?: SessionConfinement;
 };
 
 export type SessionHandle = {
