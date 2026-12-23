@@ -27,11 +27,14 @@ export async function deliverNow(core: PoolCore, rec: SessionRecord): Promise<nu
   return sent.value.delivered.length;
 }
 
-/** Decides what a live session needs after an Input arrived or a turn ended. Not awaited by callers on the chain. */
+/**
+ * Decides what a live session needs after an Input arrived or a turn ended; does nothing for a
+ * session the pool does not watch. Never rejects. Not awaited by callers on the chain.
+ */
 export function scheduleDelivery(core: PoolCore, s: SessionId): Promise<void> {
   return core.serial
     .run(s, async () => {
-      if (core.flags.disposed) return;
+      if (core.flags.disposed || core.live.get(s) === undefined) return;
       const rec = await core.deps.repo.find(s);
       if (rec === undefined) return;
       if (rec.state === "running") {

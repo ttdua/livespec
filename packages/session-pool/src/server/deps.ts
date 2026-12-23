@@ -88,12 +88,19 @@ export type SessionView = {
 
 export type { ActivityRow, TriggerRef };
 
+/**
+ * How `enqueue` hands the stored Input to the agent: `awaited` returns after the delivery step,
+ * `background` returns once the Input and its trigger are stored and only logs a failed delivery.
+ */
+export type EnqueueOptions = { readonly delivery?: "awaited" | "background" };
+
 export type SessionPool = {
   open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed">;
   enqueue(
     s: SessionId,
     input: Omit<NewInput, "sessionId">,
     trigger?: TriggerRef,
+    options?: EnqueueOptions,
   ): Async<Input, "invalid-input" | "session-not-found">;
   interrupt(s: SessionId): Async<void, "session-not-found" | "unavailable">;
   close(s: SessionId): Async<void, "session-not-found">;
