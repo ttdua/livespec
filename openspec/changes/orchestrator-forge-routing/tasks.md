@@ -28,9 +28,9 @@ Blocked by: none
 
 Blocked by: 1, 3
 
-- [ ] 4.1 Accept `issues` in `route_message` and store them for every decision (`orchestrator` › Named issues of a message, Attach routing, Routing once)
-- [ ] 4.2 Carry the current issues over on redirects and keep the links of a closed change (`orchestrator` › Named issues of a message routed again, Links of a message routed elsewhere)
-- [ ] 4.3 Make an issue that is not named a `reference` source (`orchestrator` › Source of a forge item)
+- [x] 4.1 Accept `issues` in `route_message` and store them for every decision (`orchestrator` › Named issues of a message, Attach routing, Routing once)
+- [x] 4.2 Carry the current issues over on redirects and keep the links of a closed change (`orchestrator` › Named issues of a message routed again, Links of a message routed elsewhere)
+- [x] 4.3 Make an issue that is not named a `reference` source (`orchestrator` › Source of a forge item)
 
 ## 5. Issue labels, merged issues and the board
 
