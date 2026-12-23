@@ -5,7 +5,7 @@ import { isWithin } from "../sandbox/confinement.ts";
 
 const INSTALLATION_ID_LENGTH = 8;
 
-/** Only these mean "not there"; any other failure must not silently leave a path unlocked. */
+/** The codes that mean a path is not there. */
 const MISSING_CODES: readonly unknown[] = ["ENOENT", "ENOTDIR"];
 
 const realPathIfAny = (path: string) =>

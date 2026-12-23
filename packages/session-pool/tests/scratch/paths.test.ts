@@ -34,6 +34,12 @@ test("a missing path is left out", async () => {
   expect(await lockedPaths([join(base, "gone")], data)).toEqual([data]);
 });
 
+test("a path that cannot be resolved is not left out as if missing", async () => {
+  const data = await folder("data");
+  await symlink(join(base, "loop"), join(base, "loop"));
+  await expect(lockedPaths([join(base, "loop")], data)).rejects.toThrow();
+});
+
 test("duplicates are returned once", async () => {
   const [root, data] = [await folder("root"), await folder("data")];
   await symlink(root, join(base, "link"));

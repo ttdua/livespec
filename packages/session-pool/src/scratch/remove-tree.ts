@@ -8,7 +8,6 @@ import { join } from "node:path";
 async function openFolders(path: string): Promise<void> {
   const stats = await lstat(path);
   if (!stats.isDirectory()) return;
-  // No link can be swapped in before the chmod: the caller has renamed the tree off the path the session's sandbox may write.
   if ((stats.mode & 0o700) !== 0o700) await chmod(path, stats.mode | 0o700).catch(() => {});
   const names = await readdir(path);
   await Promise.allSettled(names.map((name) => openFolders(join(path, name))));
@@ -17,6 +16,7 @@ async function openFolders(path: string): Promise<void> {
 /**
  * Removes a file, a link or a folder with everything in it, read-only folders included.
  * Nothing behind a symbolic link is removed or has its mode changed. A missing path is fine.
+ * No sandboxed process may be able to write `path`, or it could swap a link in under the walk.
  */
 export async function removeTree(path: string): Promise<void> {
   await openFolders(path).catch(() => {});

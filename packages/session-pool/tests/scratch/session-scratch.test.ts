@@ -25,6 +25,9 @@ import {
 } from "../../src/scratch/session-scratch.ts";
 import { recordingLogger } from "../testing/testbed.ts";
 
+/** Root passes every mode and access list check, so these tests would prove nothing. */
+const asRoot = process.getuid?.() === 0;
+
 let base: string;
 let root: string;
 let data: string;
@@ -269,7 +272,7 @@ test("reopen restores the permissions of the scratch folder", async () => {
   expect((await lstat(p.confinement.scratch)).mode & 0o777).toBe(0o700);
 });
 
-test("reopen fails when tmp cannot be opened without following it", async () => {
+test.skipIf(asRoot)("reopen fails when tmp cannot be opened without following it", async () => {
   const p = await place(scratch().prepare(owner()));
   await chmod(p.confinement.tmp, 0o000);
   expect(await scratch().reopen(owner())).toMatchObject({
@@ -294,7 +297,7 @@ test("remove deletes the folder, and a second call is fine", async () => {
   expect(logger.logs.filter((l) => l.level === "warn")).toEqual([]);
 });
 
-test("a removal that fails is logged and resolves", async () => {
+test.skipIf(asRoot)("a removal that fails is logged and resolves", async () => {
   await place(scratch().prepare(owner()));
   await chmod(home(), 0o555);
   await scratch().remove(ID);
@@ -380,12 +383,19 @@ test("prepare replaces a leftover folder of the same session", async () => {
 test.each<[string, (git: string) => Promise<unknown>]>([
   ["HEAD missing", (git) => rm(join(git, "HEAD"))],
   ["HEAD not a ref or commit", (git) => writeFile(join(git, "HEAD"), "junk")],
-  ["HEAD unreadable", (git) => chmod(join(git, "HEAD"), 0o000)],
   ["objects missing", (git) => rm(join(git, "objects"), { recursive: true })],
-  ["refs closed", (git) => chmod(join(git, "refs"), 0o000)],
 ])("a copy git would not take as its own is refused: %s", async (_case, tamper) => {
   const p = await place(scratch().prepare(owner("reviewer")));
   await tamper(join(p.cwd, ".git"));
+  expect((await scratch().reopen(owner("reviewer"))).ok).toBe(false);
+});
+
+test.skipIf(asRoot).each<[string, string]>([
+  ["HEAD unreadable", "HEAD"],
+  ["refs closed", "refs"],
+])("a copy the daemon cannot read is refused: %s", async (_case, name) => {
+  const p = await place(scratch().prepare(owner("reviewer")));
+  await chmod(join(p.cwd, ".git", name), 0o000);
   expect((await scratch().reopen(owner("reviewer"))).ok).toBe(false);
 });
 
@@ -411,7 +421,7 @@ test("a scout whose checkout is gone is not resumed", async () => {
   });
 });
 
-test("a failure after the folder was made leaves no folder", async () => {
+test.skipIf(asRoot)("a failure after the folder was made leaves no folder", async () => {
   await place(scratch().prepare(owner("scout", OTHER)));
   // New folders get no permissions at all, so `tmp` cannot be opened.
   const umask = process.umask(0o777);
@@ -422,14 +432,17 @@ test("a failure after the folder was made leaves no folder", async () => {
   expect(await readdir(home())).toEqual([OTHER]);
 });
 
-test.each([0o500, 0o000])("remove deletes a folder the agent closed to %d", async (mode) => {
-  const p = await place(scratch().prepare(owner()));
-  await chmod(p.confinement.scratch, mode);
-  await scratch().remove(ID);
-  expect(await readdir(home())).toEqual([]);
-});
+test.skipIf(asRoot).each([0o500, 0o000])(
+  "remove deletes a folder the agent closed to %d",
+  async (mode) => {
+    const p = await place(scratch().prepare(owner()));
+    await chmod(p.confinement.scratch, mode);
+    await scratch().remove(ID);
+    expect(await readdir(home())).toEqual([]);
+  },
+);
 
-test.skipIf(process.platform !== "darwin")(
+test.skipIf(process.platform !== "darwin" || asRoot)(
   "a removal that stops halfway has left the session's path, and the sweep finishes it",
   async () => {
     const p = await place(scratch().prepare(owner()));
@@ -475,6 +488,7 @@ test("removal while files are still being written into the folder resolves", asy
   })().catch(() => started.resolve());
   await started.promise;
   await scratch().remove(ID);
+  expect(logger.logs.filter((l) => l.msg === "session scratch not removed")).toEqual([]);
   await writing;
   await scratch().sweep(async () => true);
   expect(await readdir(home())).toEqual([]);

@@ -1,4 +1,4 @@
-import { chmod, constants, mkdir, open, readdir, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, readdir, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   domainError,
@@ -21,7 +21,13 @@ import {
   SCRATCH_DIR,
   type Area,
 } from "./area.ts";
-import { ensureRealFolder, isRealFolder, OWNER_ONLY, ScratchRefused } from "./folder.ts";
+import {
+  chmodFolderItself,
+  ensureRealFolder,
+  isRealFolder,
+  OWNER_ONLY,
+  ScratchRefused,
+} from "./folder.ts";
 import { requireOwnCopy } from "./own-copy.ts";
 import { realPaths, rootOf } from "./paths.ts";
 import { REMOVING_PREFIX, removeSessionFolder } from "./removal.ts";
@@ -54,16 +60,25 @@ export type SessionScratchDeps = {
 /** Roles that build and test, so they work in a copy of the checkout. */
 const COPY_ROLES: readonly SessionRole[] = ["reviewer", "verifier"];
 
+const OUTSIDE_ROOTS = "the checkout is outside every projects root";
+
+/** The real checkout, `undefined` when it is gone. Throws when it lies where nothing is locked. */
+async function lockedCheckoutIfAny(cwd: string, area: Area): Promise<string | undefined> {
+  const [checkout] = await realPaths([cwd]);
+  if (checkout !== undefined && rootOf(checkout, area.roots) === undefined) {
+    throw new ScratchRefused(OUTSIDE_ROOTS);
+  }
+  return checkout;
+}
+
 /** The real checkout and the empty place for its session's folder. */
 async function placeFor(s: ScratchOwner, area: Area) {
   const checkout = await realpath(s.cwd);
   const root = rootOf(checkout, area.roots);
-  if (root === undefined) throw new ScratchRefused("the checkout is outside every projects root");
+  if (root === undefined) throw new ScratchRefused(OUTSIDE_ROOTS);
   const home = homeUnder(root, area);
   return { checkout, root, home, folder: join(home, s.id) };
 }
-
-const OPEN_FOLDER_ITSELF = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_DIRECTORY;
 
 /** Makes `tmp` inside the session's folder; anything else found under that name is unlinked. */
 async function ensureTmp(folder: string): Promise<void> {
@@ -73,14 +88,7 @@ async function ensureTmp(folder: string): Promise<void> {
     await rm(tmp, { force: true });
     await mkdir(tmp);
   }
-  // A process of the session may still swap `tmp` for a link, so the mode is changed through
-  // a handle on the folder itself.
-  const handle = await open(tmp, OPEN_FOLDER_ITSELF);
-  try {
-    await handle.chmod(OWNER_ONLY);
-  } finally {
-    await handle.close();
-  }
+  await chmodFolderItself(tmp, OWNER_ONLY);
 }
 
 async function makeFolder(s: ScratchOwner, area: Area) {
@@ -116,7 +124,6 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
 
   async function copyInto(s: ScratchOwner, checkout: string, work: string): Promise<void> {
     const startedAt = performance.now();
-    // shortcut: a running copy cannot be cancelled, so stop and dispose wait for it and the scheduler serves nothing else; add a signal and copy outside the pass once the app opens reviewers (issue: pending)
     const copied = await d.copyCheckout(checkout, work);
     if (!copied.ok) throw new ScratchRefused(copied.error.message);
     d.logger.info("working copy made", {
@@ -138,21 +145,19 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     return place;
   }
 
-  async function reuse(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
-    // A checkout that is gone cannot be written to; one that is there must be locked.
-    const [checkout] = await realPaths([s.cwd]);
-    if (checkout !== undefined && rootOf(checkout, area.roots) === undefined) {
-      throw new ScratchRefused("the checkout is outside every projects root");
-    }
+  async function reuseCopy(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
     const folder = await findFolder(s.id, area);
-    if (COPY_ROLES.includes(s.role)) {
-      // The copy stands on its own: the checkout it came from may be gone by now.
-      if (folder === undefined) throw new ScratchRefused("the working copy is missing");
-      await ensureTmp(folder);
-      await requireOwnCopy(join(folder, "work"));
-      return placeOf(s, folder, area);
-    }
+    if (folder === undefined) throw new ScratchRefused("the working copy is missing");
+    await ensureTmp(folder);
+    await requireOwnCopy(join(folder, "work"));
+    return placeOf(s, folder, area);
+  }
+
+  async function reuse(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
+    const checkout = await lockedCheckoutIfAny(s.cwd, area);
+    if (COPY_ROLES.includes(s.role)) return reuseCopy(s, area);
     if (checkout === undefined) throw new ScratchRefused("the checkout is missing");
+    const folder = await findFolder(s.id, area);
     if (folder === undefined) return create(s, area);
     await ensureTmp(folder);
     return placeOf(s, folder, area);

@@ -14,6 +14,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeTree } from "../../src/scratch/remove-tree.ts";
 
+/** Root passes every mode and access list check, so these tests would prove nothing. */
+const asRoot = process.getuid?.() === 0;
+
 let base: string;
 let tree: string;
 let outside: string;
@@ -39,7 +42,7 @@ afterEach(async () => {
   await rm(base, { recursive: true, force: true });
 });
 
-test("Read-only files are removed", async () => {
+test.skipIf(asRoot)("Read-only files are removed", async () => {
   const closed = join(tree, "cache/closed");
   const sealed = join(tree, "cache/sealed");
   await mkdir(closed, { recursive: true });
@@ -87,7 +90,7 @@ test("two calls at once on the same tree both resolve", async () => {
 });
 
 // The walk cannot read this folder's attributes, but `rm` can still remove it.
-test.skipIf(process.platform !== "darwin")(
+test.skipIf(process.platform !== "darwin" || asRoot)(
   "a folder the walk cannot open does not stop the removal",
   async () => {
     const shut = join(tree, "shut");

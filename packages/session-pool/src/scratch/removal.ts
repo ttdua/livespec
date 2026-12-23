@@ -14,18 +14,23 @@ const ignoreMissing = (error: unknown) => {
 };
 
 /**
- * Renames the session's folder inside the locked installation folder, then deletes it. The new
- * name is outside what the session's sandbox may write. A missing folder is already removed.
+ * macOS renames a folder only when its owner can write it. Best effort: the rename decides.
+ * `folder` must lie in a locked parent, so that no link can be swapped in under the `chmod`.
+ */
+async function tryAllowRename(folder: string): Promise<void> {
+  const stats = await statIfAny(folder);
+  if (stats?.isDirectory() !== true) return;
+  await chmod(folder, stats.mode | OWNER_ONLY).catch(() => {});
+}
+
+/**
+ * Removes the session's folder from the locked installation folder `home`: renames it to a
+ * `REMOVING_PREFIX` name, off the path the session's sandbox may write, then deletes it. A
+ * missing folder is fine.
  */
 export async function removeSessionFolder(home: string, id: SessionId): Promise<void> {
   const folder = join(home, id);
-  const stats = await statIfAny(folder);
-  if (stats === undefined) return;
-  // macOS does not rename a folder its owner cannot write. The locked parent keeps this one
-  // from being swapped for a link.
-  if (stats.isDirectory()) {
-    await chmod(folder, stats.mode | OWNER_ONLY).catch(ignoreMissing);
-  }
+  await tryAllowRename(folder);
   const aside = join(home, `${REMOVING_PREFIX}${id}-${randomUUID()}`);
   const renamed = await rename(folder, aside).then(
     () => true,
