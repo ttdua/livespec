@@ -56,7 +56,7 @@ docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconf
 - Absolute links or paths in a checkout (a Python virtual environment, for example) still lead from a working copy to the locked original.
 - A projects root or the data directory that starts to lead elsewhere (a redirected link, a removed folder) stops read-only sessions until the daemon is restarted.
 - `pig` with the real sandbox and `ocd` were not tested.
-- A read-only session has an empty temporary folder, so pi extensions rebuild their caches when it starts. If pi then needs more than the 10 s `pi-acp` waits for an answer, the session does not open. This was seen with `pi` 1.11.0 and locally installed extensions.
+- A read-only session has an empty temporary folder, so pi extensions rebuild their caches when it starts. If pi then needs more than the 60 s `pi-acp` waits for its first answer, the session does not open.
 - An agent that starts its own macOS sandbox inside this one fails to do so. Apple marks `sandbox-exec` deprecated.
 - Files written outside the scratch folder (such as directly in `/tmp`, or by macOS `mktemp` without a template) are not cleaned up.
 - Scratch folders under a root that no setting and no project names any more are not swept; delete them by hand.

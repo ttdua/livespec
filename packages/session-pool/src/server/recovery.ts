@@ -5,6 +5,7 @@ import { assemble } from "./assemble.ts";
 import type { PoolCore } from "./context.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
+import { openAgent } from "./opening.ts";
 import {
   isReadOnly,
   reopenPlace,
@@ -59,7 +60,10 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
     return;
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
-  const resumed = await deps.port.resume({ ...request, agentSessionId });
+  const resumed = await openAgent(core, rec.id, () =>
+    deps.port.resume({ ...request, agentSessionId }),
+  );
+  if (resumed === "called-off") return;
   if (!resumed.ok) {
     await failResume(core, rec, resumed.error.code);
     return;
