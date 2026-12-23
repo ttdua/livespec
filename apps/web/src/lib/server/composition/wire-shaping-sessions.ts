@@ -24,9 +24,9 @@ import type { AppAdapters } from "./wire.ts";
  * Binds the Shaping sessions and the event subscriptions that keep them in step: activation
  * and added sources ensure a session, approval and decline close it, and a failed or exited
  * session is ensured again, which replaces it after a delay and within a budget; disposal
- * releases the subscriptions and cancels the waiting replacements. Handlers start their work without awaiting it:
- * `session.ended` is published inside the ended session's serial chain, which `ensure` (replacing
- * that session) also waits on.
+ * releases the subscriptions and cancels the waiting replacements. Handlers start their work
+ * without awaiting it: `session.ended` is published inside the ended session's serial chain,
+ * which `ensure` (replacing that session) also waits on.
  */
 export function bindShapingSessions(
   registry: Registry,
