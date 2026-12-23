@@ -1,5 +1,5 @@
 import { domainError, ok, type Async, type Result, type UnitId } from "@livespec/contracts";
-import type { Decided, FollowUp, UnitsRefusal } from "../domain/decision.ts";
+import type { Decided, UnitsRefusal } from "../domain/decision.ts";
 import {
   decideFinish,
   decideStart,
@@ -21,7 +21,7 @@ import {
   type EffectFacts,
   type EffectState,
 } from "./run-command.ts";
-import { raiseStuck, reraiseStuck } from "./stuck-requests.ts";
+import { raiseMissingStuck } from "./stuck-requests.ts";
 
 export type { EvidenceContext } from "./evidence-state.ts";
 
@@ -124,13 +124,9 @@ async function afterCommit(
   result: Result<Committed<Receipt>, UnitsRefusal>,
 ): Async<Receipt, UnitsErrorCode> {
   if (!result.ok) {
-    if (result.error.code === "unit-stuck") await reraiseStuck(deps, unitId);
+    if (result.error.code === "unit-stuck") await raiseMissingStuck(deps, unitId);
     return result;
   }
-  const stuck = result.value.followUps.filter(
-    (f): f is Extract<FollowUp, { kind: "raise-stuck" }> => f.kind === "raise-stuck",
-  );
-  for (const f of stuck) await raiseStuck(deps, f.unitId, f.rounds);
   return ok(result.value.value);
 }
 

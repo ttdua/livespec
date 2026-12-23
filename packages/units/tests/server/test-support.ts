@@ -90,6 +90,7 @@ export async function setupUnits(options: SetupOptions = {}) {
   const store = await createTestStore<UnitsDb>({
     modules: [...(options.modules ?? []), unitsMigrations],
   });
+  const clock = new ManualClock(new Date("2026-12-25T10:00:00Z"));
   const fakes = {
     changeFacts: new FakeChangeFacts(),
     spec: new FakeChangeSpec(),
@@ -98,12 +99,11 @@ export async function setupUnits(options: SetupOptions = {}) {
     workspace: new FakeUnitWorkspace(),
     verify: new FakeVerifyRuns(),
     advisor: new FakeBuildModeAdvisor(),
-    requests: new FakeUnitRequests(),
+    requests: new FakeUnitRequests(store.db, clock),
     reviews: new FakeUnitReviews(),
   };
   fakes.changeFacts.set(CHANGE, changeInfo());
   fakes.spec.set(CHANGE, { hasDelta: false, known: knownSpec(), delta: [], capabilities: 0 });
-  const clock = new ManualClock(new Date("2026-12-25T10:00:00Z"));
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
   const logger = recordingLogger();

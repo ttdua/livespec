@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type CommitInfo, type UnitId } from "@livespec/contracts";
+import { sql } from "kysely";
 import { CHANGE, verifyRun } from "../testing/builders.ts";
 import type { VerifyTarget } from "../../src/server/ports.ts";
 import { must, rawPlan, SESSION, setupUnits, type Harness } from "./test-support.ts";
@@ -368,15 +369,17 @@ describe("attempt events and the budget", () => {
     ]);
   });
 
-  /** Five red rounds: start and finish red at heads h1..h5. */
-  async function fiveRedRounds(form: UnitId) {
-    for (let n = 1; n <= 5; n++) {
+  /** Red rounds 1..count: start and finish red at heads h1..h<count>. */
+  async function redRounds(form: UnitId, count: number) {
+    for (let n = 1; n <= count; n++) {
       await startAt(form, `h${n - 1}`);
       commitAt(`h${n}`);
       h.verify.script(FORM, red);
       must(await h.service.finish(form, {}));
     }
   }
+
+  const fiveRedRounds = (form: UnitId) => redRounds(form, 5);
 
   test("Five red rounds raise Stuck once; a sixth start is unit-stuck", async () => {
     const [form] = await planAndLock("form");
@@ -398,56 +401,111 @@ describe("attempt events and the budget", () => {
     expect(h.requests.stuck).toHaveLength(1);
   });
 
-  test("storing the Stuck request id is its own write", async () => {
+  test("Last round is stored with its Stuck request", async () => {
     const [form] = await planAndLock("form");
     await fiveRedRounds(form!);
     const versions = h.unitsChanged();
-    // writePlan, lock, then 5 × (start, finish), then the stored Stuck id.
-    expect(versions).toHaveLength(2 + 10 + 1);
-    expect(versions.at(-1)).toBe((await h.repo().plan(CHANGE))?.version);
+    // writePlan, lock, then 5 × (start, finish); the Stuck id is part of the fifth finish.
+    expect(versions).toHaveLength(2 + 10);
+    const version = (await h.repo().plan(CHANGE))!.version;
+    expect(versions.at(-1)).toBe(version);
+    expect(h.requests.stuck[0]).toMatchObject({ planVersion: version, unitName: "form" });
   });
 
-  test("a throwing PlanLimits on re-raise still yields unit-stuck and a warn log", async () => {
+  test("Failed Stuck request records no round", async () => {
     const [form] = await planAndLock("form");
+    await redRounds(form!, 4);
+    await startAt(form!, "h4");
+    commitAt("h5");
+    h.verify.script(FORM, red);
+    const raise = h.requests.raiseStuck.bind(h.requests);
     h.requests.raiseStuck = async () => {
       throw new Error("down");
     };
-    await fiveRedRounds(form!);
-    // The cleanup and the start read the limits once each; the re-raise after the refusal throws.
-    const of = h.limits.of.bind(h.limits);
-    let reads = 0;
-    h.limits.of = async (changeId) => {
-      if ((reads += 1) > 2) throw new TypeError("limits down");
-      return of(changeId);
-    };
-    expect(await h.service.start(form!, {})).toMatchObject({
-      ok: false,
-      error: { code: "unit-stuck" },
-    });
-    expect(h.logger.logs.at(-1)).toMatchObject({
-      level: "warn",
-      fields: { code: "stuck-reraise-failed", errorName: "TypeError" },
-    });
+    await expect(h.service.finish(form!, {})).rejects.toThrow("down");
+    expect(await finishReceipts()).toHaveLength(4);
+    expect((await statusOf(form!))?.status).toBe("running");
+    expect(attempts()).toHaveLength(4);
+    h.requests.raiseStuck = raise;
+    expect(must(await h.service.finish(form!, {})).round).toBe(5);
+    expect(h.requests.stuck).toHaveLength(1);
   });
 
-  test("a stuck unit without a stored Stuck id gets it raised again on a refused start", async () => {
+  /** Green on the last round, then a finding: the unit is stuck and no request was raised. */
+  async function lateFinding(form: UnitId) {
+    await redRounds(form, 4);
+    await startAt(form, "h4");
+    commitAt("h5");
+    h.verify.script(FORM, green);
+    must(await h.service.finish(form, {}));
+    h.reviews.set(CHANGE, new Map([[form, { latestClean: false, openFindings: 1 }]]));
+  }
+
+  const storedStuckId = async (id: UnitId) => (await h.repo().unitById(id))?.stuckRequestId;
+  const unitStuck = { ok: false, error: { code: "unit-stuck" } };
+
+  test("Finding after a green last round raises Stuck on the next start", async () => {
     const [form] = await planAndLock("form");
-    const raise = h.requests.raiseStuck.bind(h.requests);
-    let crash = true;
-    h.requests.raiseStuck = async (req) => {
-      const id = await raise(req);
-      if (crash) throw new Error("crashed after the raise");
-      return id;
-    };
-    await fiveRedRounds(form!);
-    expect((await h.repo().unitById(form!))?.stuckRequestId).toBeUndefined();
-    crash = false;
-    expect(await h.service.start(form!, {})).toMatchObject({
-      ok: false,
-      error: { code: "unit-stuck" },
-    });
+    await lateFinding(form!);
+    expect(h.requests.stuck).toEqual([]);
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
     expect(h.requests.stuck).toHaveLength(1);
-    expect((await h.repo().unitById(form!))?.stuckRequestId).toBe(h.requests.stuck[0]!.id);
+    expect(await storedStuckId(form!)).toBe(h.requests.stuck[0]!.id);
+  });
+
+  test("Missing Stuck request publishes once", async () => {
+    const [form] = await planAndLock("form");
+    await lateFinding(form!);
+    const before = h.unitsChanged().length;
+    await h.service.start(form!, {});
+    expect(h.unitsChanged()).toHaveLength(before + 1);
+    await h.service.start(form!, {});
+    expect(h.unitsChanged()).toHaveLength(before + 1);
+  });
+
+  test("Failed raise keeps the refusal", async () => {
+    const [form] = await planAndLock("form");
+    await lateFinding(form!);
+    const raise = h.requests.raiseStuck.bind(h.requests);
+    h.requests.raiseStuck = async () => {
+      throw new TypeError("down");
+    };
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(h.logger.logs.at(-1)).toMatchObject({
+      level: "warn",
+      fields: {
+        changeId: CHANGE,
+        unitId: form!,
+        code: "stuck-raise-failed",
+        errorName: "TypeError",
+      },
+    });
+    h.requests.raiseStuck = raise;
+    await h.service.start(form!, {});
+    expect(await storedStuckId(form!)).toBe(h.requests.stuck[0]!.id);
+  });
+
+  test("The missing request and its id are stored together", async () => {
+    const [form] = await planAndLock("form");
+    await lateFinding(form!);
+    await sql`create trigger fail_unit before insert on unit
+      begin select raise(abort, 'boom'); end`.execute(h.store.db);
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(h.requests.stuck).toEqual([]);
+    expect(h.logger.logs.at(-1)).toMatchObject({ fields: { code: "stuck-raise-failed" } });
+    await sql`drop trigger fail_unit`.execute(h.store.db);
+    await h.service.start(form!, {});
+    expect(h.requests.stuck).toHaveLength(1);
+    expect(await storedStuckId(form!)).toBe(h.requests.stuck[0]!.id);
+  });
+
+  test("A refused finish publishes no attempt", async () => {
+    const [form] = await planAndLock("form");
+    await lateFinding(form!);
+    const before = attempts();
+    expect(await h.service.finish(form!, {})).toMatchObject(unitStuck);
+    expect(attempts()).toEqual(before);
   });
 });
 

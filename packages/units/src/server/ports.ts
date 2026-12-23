@@ -5,12 +5,14 @@ import type {
   ChangeId,
   CommitInfo,
   Difficulty,
+  DomainEvent,
   ProjectId,
   RequestId,
   SessionId,
   UnitId,
   VerifyRunId,
 } from "@livespec/contracts";
+import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ChangeInfo, SpecFacts } from "../domain/facts.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, VerifyResult } from "../domain/unit.ts";
@@ -117,7 +119,10 @@ export type BuildModeAdvisor = {
   }): Promise<{ buildMode: BuildMode; source: "decider" | "rules" }>;
 };
 
-export type UnitRequests = {
+export type UnitsUnit = UnitOfWork<OutboxTables & UnitsTables, DomainEvent>;
+
+/** Opens requests in the transaction of the unit it was handed with; both are idempotent by key. */
+export type UnitRequestOpener = {
   openAmendment(req: {
     projectId: ProjectId;
     changeId: ChangeId;
@@ -127,14 +132,32 @@ export type UnitRequests = {
     reason: string;
     sessionId?: SessionId;
     key: string;
+    /** The plan version the transaction is about to write. */
+    planVersion: number;
   }): Async<RequestId, "invalid-request">;
+  /** Rejects when the request cannot be opened. */
   raiseStuck(req: {
     projectId: ProjectId;
     changeId: ChangeId;
     unitId: UnitId;
+    unitName: string;
     rounds: number;
     key: string;
+    /** The plan version the transaction is about to write. */
+    planVersion: number;
   }): Promise<RequestId>;
+};
+
+export type UnitRequests = {
+  /**
+   * Runs `work` in one transaction that holds both the units and the requests; `open` writes
+   * through it. `work` must read and write only through `unit`, and must open a request only
+   * after every check has passed: a returned refusal still commits. A throw rolls back both.
+   * The caller publishes the returned events.
+   */
+  transact<T>(
+    work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>>;
 };
 
 /** An absent unit means no review ran. */

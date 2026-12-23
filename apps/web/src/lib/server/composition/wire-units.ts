@@ -42,6 +42,7 @@ import {
   VerifyRunnerToken,
 } from "./tokens.ts";
 import type { AppAdapters } from "./wire.ts";
+import { requestUnitDepsOf } from "./wire-requests.ts";
 import { unitReviewsOf } from "./wire-reviews.ts";
 
 type UnitsAdapters = Pick<AppAdapters, "unitReviews" | "knownSecrets">;
@@ -87,7 +88,11 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
       sessions: sqliteSessionRepository(store),
       pools: r.resolve(ModelPoolsToken),
     }),
-    requests: unitRequestsOf({ requests, changes, units }),
+    requests: unitRequestsOf({
+      store,
+      clock: r.resolve(ClockToken),
+      requests: requestUnitDepsOf(r),
+    }),
     reviews: a.unitReviews ?? unitReviewsOf(r),
     digest: sha256Digest,
     clock: r.resolve(ClockToken),

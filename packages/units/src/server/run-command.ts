@@ -8,13 +8,13 @@ import {
   type UnitId,
 } from "@livespec/contracts";
 import { publishAfterCommit, traced } from "@livespec/contracts/app";
-import { transact } from "@livespec/store";
 import type { Decided, FollowUp, UnitsDecision, UnitsRefusal } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
 import type { ReviewFacts } from "../domain/status.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "../domain/unit.ts";
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
-import type { UnitRepository } from "./ports.ts";
+import type { UnitRepository, UnitRequestOpener } from "./ports.ts";
+import { withStuckRequest } from "./stuck-requests.ts";
 import { createUnitMutex, type UnitMutex } from "./unit-mutex.ts";
 
 /** A plain command that lost the plan version is read, gathered and decided once more. */
@@ -57,8 +57,11 @@ export type PlainCommand<F, V> = {
   readonly name: string;
   /** Port facts read outside any unit of work (the store has one connection). */
   gather(state: UnitsState): Promise<Result<F, UnitsRefusal>>;
-  /** Pure decision on the state reloaded inside the unit. */
-  decide(state: UnitsState, facts: F): Decision<V>;
+  /**
+   * Decides on the state reloaded inside the unit. It may write through `open` only, and only
+   * once every check has passed: a returned refusal still commits.
+   */
+  decide(state: UnitsState, facts: F, open: UnitRequestOpener): Decision<V> | Promise<Decision<V>>;
 };
 
 export type EffectCommand<P, E, V> = {
@@ -144,20 +147,26 @@ type Attempt<V> =
   | { readonly kind: "stale" }
   | { readonly kind: "done"; readonly result: Result<Committed<V>, UnitsRefusal> };
 
-/** Reloads in one unit, decides when the plan version is still `expected`, and saves. */
+type Decide<S, V> = (state: S, open: UnitRequestOpener) => Decision<V> | Promise<Decision<V>>;
+
+/**
+ * Reloads in one unit, decides when the plan version is still `expected`, opens the Stuck
+ * request the decision asks for, and saves.
+ */
 async function commit<S extends UnitsState, V>(
   deps: UnitsServiceDeps,
   expected: number,
   load: (repo: UnitRepository) => Promise<S>,
-  decide: (state: S) => Decision<V>,
+  decide: Decide<S, V>,
 ) {
-  return transact(deps.db, deps.clock, async (uow: UnitsUnit): Promise<Attempt<V>> => {
+  return deps.requests.transact(async (uow, open): Promise<Attempt<V>> => {
     const repo = unitRepo(deps, uow);
     const state = await load(repo);
     if (versionOf(state.plan) !== expected) return { kind: "stale" };
-    const decision = decide(state);
+    const decision = await decide(state, open);
     if (!decision.ok) return { kind: "done", result: decision };
-    const { change, value } = decision.value;
+    const { value } = decision.value;
+    const change = await withStuckRequest(open, state.units, decision.value.change);
     await writeDecision(deps, repo, uow, state.plan, change);
     const saved = change.plan === undefined ? {} : { plan: change.plan };
     return { kind: "done", result: ok({ value, followUps: change.followUps, ...saved }) };
@@ -168,7 +177,7 @@ async function commit<S extends UnitsState, V>(
 async function commitWithRetries<S extends UnitsState, V>(
   deps: UnitsServiceDeps,
   attempts: number,
-  read: () => Promise<{ expected: number; decide: (state: S) => Decision<V> } | Attempt<V>>,
+  read: () => Promise<{ expected: number; decide: Decide<S, V> } | Attempt<V>>,
   load: (repo: UnitRepository) => Promise<S>,
   what: string,
 ): Promise<Result<Committed<V>, UnitsRefusal>> {
@@ -224,7 +233,7 @@ export function runPlain<F, V>(
         if (!facts.ok) return { kind: "done", result: facts };
         return {
           expected: versionOf(state.plan),
-          decide: (s: UnitsState) => cmd.decide(s, facts.value),
+          decide: (s: UnitsState, open: UnitRequestOpener) => cmd.decide(s, facts.value, open),
         };
       },
       load,

@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import type { Change, Flow } from "@livespec/changes";
+import {
+  changesMigrations,
+  sqliteChangeRepositories,
+  type Change,
+  type Flow,
+} from "@livespec/changes";
 import {
   domainError,
   err,
@@ -11,18 +16,26 @@ import {
   type ProjectId,
   type VerifyRunId,
 } from "@livespec/contracts";
-import { InMemoryGit, noopLogger } from "@livespec/contracts/fakes";
+import {
+  InMemoryGit,
+  ManualClock,
+  noopLogger,
+  noopTracer,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import { capability, deltaOp, requirement } from "@livespec/durable-docs/testing";
 import type { PackVersion } from "@livespec/packs";
 import type { Project } from "@livespec/projects";
-import type { Request } from "@livespec/requests";
+import { requestsMigrations, sqliteRequestRepositories } from "@livespec/requests";
 import type { ChangeRef, UnitRef, VerifyRun, VerifyRunRequest } from "@livespec/repo-git";
 import type { SessionRecord } from "@livespec/session-pool";
+import { createTestStore } from "@livespec/store/testing";
 import type { PlanIssue, Unit } from "@livespec/units";
 import type { ChangeRefs } from "../../../apps/web/src/lib/server/composition/change-refs.ts";
 import { changeRefsOf } from "../../../apps/web/src/lib/server/composition/change-refs.ts";
+import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { buildModeAdvisorOf } from "../../../apps/web/src/lib/server/composition/unit-advisor.ts";
 import { unitRequestsOf } from "../../../apps/web/src/lib/server/composition/unit-requests.ts";
 import {
@@ -722,47 +735,65 @@ describe("VerifyRuns", () => {
 });
 
 describe("UnitRequests", () => {
-  function recorder() {
-    const opened: unknown[] = [];
-    const byKey = new Map<string, Request>();
-    return {
-      opened,
-      open: async (raw: unknown) => {
-        opened.push(raw);
-        const key = (raw as { key: string }).key;
-        const existing = byKey.get(key);
-        if (existing !== undefined) return ok(existing);
-        // Only the id is read by the adapter.
-        const request = { id: idOf("request", `r-${opened.length}`) } as unknown as Request;
-        byKey.set(key, request);
-        return ok(request);
+  async function world(change: Change = changeAt("build")) {
+    const store = await createTestStore<AppDatabase>({
+      modules: [changesMigrations, requestsMigrations],
+    });
+    await sqliteChangeRepositories(store.db).insert(change);
+    const clock = new ManualClock(new Date(0));
+    const requests = unitRequestsOf({
+      store: store.db,
+      clock,
+      requests: {
+        repos: sqliteRequestRepositories,
+        clock,
+        ids: new SequentialIdGenerator(),
+        tracer: noopTracer,
       },
+    });
+    return {
+      requests,
+      stored: (key: string) => sqliteRequestRepositories(store.db).byKey(P1, key),
+      [Symbol.asyncDispose]: () => store.dispose(),
     };
   }
-  const units = {
-    plan: async () => undefined,
-    unitById: async () => ({ id: U1, name: "form", changeId: C1 }) as unknown as Unit,
+
+  const edit = {
+    projectId: P1,
+    changeId: C1,
+    unitId: U1,
+    unitName: "form",
+    op: "edit",
+    reason: "the verify command is wrong",
+    sessionId: S1,
+    key: "amend:c1:form:1",
+    planVersion: 7,
+  } as const;
+  const add = {
+    projectId: P1,
+    changeId: C1,
+    unitName: "extra",
+    op: "add",
+    reason: "missing unit",
+    key: "amend:c1:extra:1",
+    planVersion: 7,
+  } as const;
+  const stuck = {
+    projectId: P1,
+    changeId: C1,
+    unitId: U1,
+    unitName: "form",
+    rounds: 5,
+    key: "stuck:u1:0",
+    planVersion: 7,
   };
 
   test("openAmendment opens an amendment with approve/reject, change and unit evidence, the change origin", async () => {
-    const r = recorder();
-    const requests = unitRequestsOf({
-      requests: r,
-      changes: changesOf(changeAt("build")),
-      units,
-    });
-    const id = await requests.openAmendment({
-      projectId: P1,
-      changeId: C1,
-      unitId: U1,
-      unitName: "form",
-      op: "edit",
-      reason: "the verify command is wrong",
-      sessionId: S1,
-      key: "amend:c1:form:1",
-    });
-    expect(id).toEqual(ok(idOf("request", "r-1")));
-    expect(r.opened[0]).toMatchObject({
+    await using w = await world();
+    const { value: id } = await w.requests.transact((_unit, open) => open.openAmendment(edit));
+    const stored = await w.stored(edit.key);
+    expect(id).toEqual(ok(stored!.id));
+    expect(stored).toMatchObject({
       projectId: P1,
       kind: "amendment",
       subject: { kind: "change", changeId: C1, unitId: U1 },
@@ -771,87 +802,77 @@ describe("UnitRequests", () => {
       content: {
         evidence: [
           { kind: "change", id: C1, version: 4 },
-          { kind: "unit", id: U1 },
+          { kind: "unit", id: U1, version: 7 },
         ],
         options: [{ id: "approve" }, { id: "reject" }],
         ifNotAnswered: { blocking: true },
       },
-      key: "amend:c1:form:1",
     });
-    const raw = r.opened[0] as { content: { ask: string; whyNow: string } };
-    expect(raw.content.ask).toContain("form");
-    expect(raw.content.whyNow).toBe("the verify command is wrong");
+    expect(stored?.content.ask).toContain("form");
+    expect(stored?.content.whyNow).toBe("the verify command is wrong");
   });
 
-  test("openAmendment of an add is about the change; a refusal is invalid-request", async () => {
-    const r = recorder();
-    const requests = unitRequestsOf({ requests: r, changes: changesOf(changeAt("build")), units });
-    await requests.openAmendment({
-      projectId: P1,
-      changeId: C1,
-      unitName: "extra",
-      op: "add",
-      reason: "missing unit",
-      key: "amend:c1:extra:1",
-    });
-    expect(r.opened[0]).toMatchObject({
-      subject: { kind: "change", changeId: C1 },
-      content: { evidence: [{ kind: "change", id: C1, version: 4 }] },
-    });
-    expect((r.opened[0] as { subject: object }).subject).not.toHaveProperty("unitId");
-    const refusing = unitRequestsOf({
-      requests: { open: async () => err(domainError("incomplete-request", "nope")) },
-      changes: changesOf(changeAt("build")),
-      units,
-    });
-    const refused = await refusing.openAmendment({
-      projectId: P1,
-      changeId: C1,
-      unitName: "extra",
-      op: "add",
-      reason: "r",
-      key: "k",
-    });
-    expect(!refused.ok && refused.error.code).toBe("invalid-request");
-    const unknown = unitRequestsOf({ requests: r, changes: changesOf(undefined), units });
-    const missing = await unknown.openAmendment({
-      projectId: P1,
-      changeId: C1,
-      unitName: "extra",
-      op: "add",
-      reason: "r",
-      key: "k",
-    });
-    expect(!missing.ok && missing.error.code).toBe("invalid-request");
+  test("openAmendment of an add is about the change", async () => {
+    await using w = await world();
+    await w.requests.transact((_unit, open) => open.openAmendment(add));
+    const stored = await w.stored(add.key);
+    expect(stored?.subject).toEqual({ kind: "change", changeId: C1 });
+    expect(stored?.content.evidence).toEqual([{ kind: "change", id: C1, version: 4 }]);
   });
 
   test("raiseStuck opens a stuck request with continue/stop, idempotent by key", async () => {
-    const r = recorder();
-    const requests = unitRequestsOf({ requests: r, changes: changesOf(changeAt("build")), units });
-    const req = { projectId: P1, changeId: C1, unitId: U1, rounds: 5, key: "stuck:u1:0" };
-    const first = await requests.raiseStuck(req);
-    const again = await requests.raiseStuck(req);
+    await using w = await world();
+    const { value: first } = await w.requests.transact((_unit, open) => open.raiseStuck(stuck));
+    const { value: again } = await w.requests.transact((_unit, open) => open.raiseStuck(stuck));
     expect(again).toBe(first);
-    expect(r.opened[0]).toMatchObject({
+    expect(await w.stored(stuck.key)).toMatchObject({
+      id: first,
       kind: "stuck",
       subject: { kind: "change", changeId: C1, unitId: U1 },
       origin: { phaseId: "build", phaseKind: "build", iteration: 2, unitId: U1 },
       content: {
+        ask: "Unit form is stuck after 5 fix rounds",
         evidence: [
           { kind: "change", id: C1, version: 4 },
-          { kind: "unit", id: U1 },
+          { kind: "unit", id: U1, version: 7 },
         ],
         options: [{ id: "continue" }, { id: "stop" }],
         ifNotAnswered: { blocking: true },
       },
-      key: "stuck:u1:0",
     });
-    const refusing = unitRequestsOf({
-      requests: { open: async () => err(domainError("incomplete-request", "nope")) },
-      changes: changesOf(changeAt("build")),
-      units,
+  });
+
+  test("work that throws after opening leaves no request", async () => {
+    await using w = await world();
+    const failed = w.requests.transact(async (_unit, open) => {
+      await open.openAmendment(edit);
+      await open.raiseStuck(stuck);
+      throw new Error("down");
     });
-    await expect(refusing.raiseStuck(req)).rejects.toThrow();
+    await expect(failed).rejects.toThrow("down");
+    expect(await w.stored(edit.key)).toBeUndefined();
+    expect(await w.stored(stuck.key)).toBeUndefined();
+  });
+
+  test("a change that is not started refuses an amendment and rejects a Stuck request", async () => {
+    await using w = await world(changeAt(undefined));
+    const { value } = await w.requests.transact((_unit, open) => open.openAmendment(edit));
+    expect(!value.ok && value.error.code).toBe("invalid-request");
+    await expect(w.requests.transact((_unit, open) => open.raiseStuck(stuck))).rejects.toThrow(
+      "not started",
+    );
+    expect(await w.stored(edit.key)).toBeUndefined();
+  });
+
+  test("a request the requests rules refuse is invalid-request or a rejection", async () => {
+    await using w = await world();
+    const { value } = await w.requests.transact((_unit, open) =>
+      open.openAmendment({ ...edit, reason: "" }),
+    );
+    expect(!value.ok && value.error.code).toBe("invalid-request");
+    await expect(
+      w.requests.transact((_unit, open) => open.raiseStuck({ ...stuck, key: "" })),
+    ).rejects.toThrow("refused");
   });
 });
 
