@@ -79,7 +79,7 @@ The sweep reads the session's state when it reaches each folder, not from a list
 - [Socket paths under a long temporary folder can pass the OS limit of about 104 bytes] → folder names are kept short.
 - [An agent that starts its own macOS sandbox fails] → none of the tested agents did in the spike.
 - [Temporary files of macOS `mktemp` without a template land in the user's own temporary folder and are not cleaned] → documented; it is not a locked path.
-- [Stopping a session or the daemon waits for a running copy, and the scheduler starts nothing else meanwhile] → accepted while nothing opens reviewers; a `shortcut:` comment marks where to cancel it (issue: pending).
+- [Stopping a session or the daemon waits for a running copy, and the scheduler starts nothing else meanwhile] → accepted while nothing opens reviewers. Before the app opens them, the copy needs a cancel signal and has to run outside the scheduler's pass (issue to be opened with the owner's approval).
 - [Scratch folders under a root that no setting and no project names any more are not swept] → delete by hand; documented.
 - [Stdio MCP servers run inside the sandbox and cannot write to locked paths] → intended.
 

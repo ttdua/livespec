@@ -12,7 +12,7 @@
 ## Global Constraints
 
 - Follow `AGENTS.md`: tests live in `packages/<name>/tests/`, never under `src/`; test first; exact versions; no new package dependency.
-- Read and apply the `coding-standards` skill. No lint suppression in production code.
+- Read and apply the `coding-standards` skill. No lint suppression in production code. No comment in production code except JSDoc that tells the caller what a declaration does (owner decision #275, in force since 2026-12-23): the reasons live in `design.md`, in names and in tests, and debt in an issue.
 - Logs and warnings name steps, codes and session ids. They never hold environment values, tokens or agent output beyond the check's first stderr line (200 characters).
 - Every path handed to the sandbox is absolute and real. Paths are arguments, never profile text.
 - Nothing the daemon does on an agent-written folder may follow a symbolic link.
@@ -167,7 +167,7 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
   - `reopen` still finds the folder after a deeper root was added.
   - `remove`: the folder is gone; a second call is fine; a removal that fails logs `session scratch not removed` with the session id and resolves.
   - `sweep`: "Leftover of a crash", "Two daemons share a projects root" (another installation's folder stays), a file and a link in the installation folder are left alone, and a `keep` that rejects keeps that folder and goes on with the rest.
-- [ ] **Step 5:** Implement `session-scratch.ts`. `reopen` and `remove` look for `<root>/.livespec/<installation>/<id>` under every locked root. Log the copy duration at `info`. Put this comment where `copyCheckout` is awaited: `// shortcut: a running copy cannot be cancelled, so stop and dispose wait for it and the scheduler serves nothing else; add a signal and copy outside the pass once the app opens reviewers (issue: pending)`.
+- [ ] **Step 5:** Implement `session-scratch.ts`. `reopen` and `remove` look for `<root>/.livespec/<installation>/<id>` under every locked root. Log the copy duration at `info`. The copy cannot be cancelled; that limit is recorded in `design.md` under Risks, not in the code.
 - [ ] **Step 6:** Add the fake `recordingScratch()`: `prepare` and `reopen` return the session's `cwd` (or `<cwd>/.copy` for reviewers and verifiers) with a fixed confinement; it records all calls, has a settable `failure`, and lets a test hold `prepare` and `remove`. Run `bun test packages/session-pool/tests/scratch` and `task lint`; pass. Commit `feat(session-pool): scratch folders for read-only sessions`.
 
 ---
