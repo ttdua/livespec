@@ -38,14 +38,14 @@ None.
 
 ### Modified Capabilities
 
-- `repo-scaffold`: `Lint and format` is replaced by `Lint and format checks`, which covers component format, states the type-aware limit and names the exemptions; `No unwrap or expect in Rust production code` and `No lint attributes in Rust production code` are added.
+- `repo-scaffold`: `Single quality command` names the Rust production rules; `Lint and format` is replaced by `Lint and format checks`, which covers component format, states the type-aware limit and names the exemptions; `No unwrap or expect in Rust production code` and `No lint attributes in Rust production code` are added.
 - `adapter-bun-fork`: `Vendored adapter package` is replaced by `Vendored adapter package exempt from lint and format`; `Documented divergence from upstream` no longer mentions lint and format configuration in the package.
 - `ci-pipeline`: `Grouped task names` says that `task lint:rust` also runs the check for lint attributes.
 - `observability`: a new requirement, `pi-acp telemetry needs a working scrubber`.
 
 ## Impact
 
-- **Configuration:** `bunfig.toml` (new), `.oxlintrc.json`, `Taskfile.yml`; removed: `.oxfmtrc.json`, `packages/adapter-bun/.oxfmtrc.json`, `packages/adapter-bun/.oxlintrc.json`.
+- **Configuration:** `bunfig.toml` and `clippy.toml` (new), `.oxlintrc.json`, `Taskfile.yml`; removed: `.oxfmtrc.json`, `packages/adapter-bun/.oxfmtrc.json`, `packages/adapter-bun/.oxlintrc.json`.
 - **Code:** `crates/pi-acp/src/{scrub,telemetry,main}.rs`, `scripts/lint/`, repository tests in `tests/repo/`, plus the one-time formatting.
 - **Docs:** `AGENTS.md`, `packages/adapter-bun/README.md`.
 - **Dependencies:** none added.

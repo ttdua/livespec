@@ -43,6 +43,7 @@
 | `testModules` (`scripts/lint/rust-attributes.ts`) | new | `(source: string) => string[]`; names `x` of every `#[cfg(test)] mod x;`, with any visibility and other attributes in between | no |
 | `scripts/lint/check-rust-attributes.ts` | new | `bun scripts/lint/check-rust-attributes.ts [root]`, `root` defaults to the working directory; prints `<file>:<line>: lint attribute in production code: <text>` per finding on stderr, exits 1 if there is any, else 0 | no |
 | `lint:rust` task | modified | `deps: [deps:node]`; commands in order: `cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets -- -D warnings`; `cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes`; `bun scripts/lint/check-rust-attributes.ts` | no |
+| `clippy.toml` | new | `allow-unwrap-in-consts = false`, `allow-expect-in-consts = false`. Added after the whole-branch review: by default Clippy skips constant expressions | no |
 | `bunfig.toml` | new | `[fmt]` with `printWidth = 100` and `ignorePatterns`, in this order: `docs/**`, `openspec/**`, `LICENSE.md`, `packages/adapter-bun/**`, `packages/packs/bundled/**`, `packages/durable-docs/tests/domain/fixtures/**`, `packages/forge/tests/fixtures/**`, `tests/repo/fixtures/remote-files/**`, `tests/repo/fixtures/typecheck-error/**` | no |
 | `.oxlintrc.json` | modified | `ignorePatterns`: `packages/adapter-bun/**` first, then the three existing fixture patterns | no |
 
@@ -209,7 +210,7 @@
 
 **repo-scaffold**
 
-- Unwrap in production code fails lint → `tests/repo/rust-rules.test.ts`, Task 2 Step 7
+- Unwrap in production code fails lint → `tests/repo/rust-rules.test.ts`, Task 2 Step 7, with constant expressions added in the final fix wave
 - Unwrap in test code passes → Task 2 Step 7
 - Suppressed unwrap still fails → Task 2 Step 7
 - Lint attribute in production code fails lint → Task 2 Steps 1 and 5

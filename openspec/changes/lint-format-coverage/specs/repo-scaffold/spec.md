@@ -1,10 +1,10 @@
 ## ADDED Requirements
 
 ### Requirement: No unwrap or expect in Rust production code
-`task lint:rust` SHALL refuse every call of `unwrap`, `expect`, `unwrap_err` and `expect_err` on an `Option` or `Result` in production Rust code, and an attribute in the source MUST NOT lift the rule. Production code is everything under `crates/*/src/` outside items marked exactly `#[cfg(test)]`, including binaries that only tests use, and `crates/*/build.rs`. Test code, meaning `#[cfg(test)]` items and `crates/*/tests/`, SHALL stay free of the rule and still pass Clippy without warnings.
+`task lint:rust` SHALL refuse every call of `unwrap`, `expect`, `unwrap_err` and `expect_err` on an `Option` or `Result` in production Rust code, constant expressions included, and an attribute in the source MUST NOT lift the rule. Production code is everything under `crates/*/src/` outside items marked exactly `#[cfg(test)]`, including binaries that only tests use, and `crates/*/build.rs`. Test code, meaning `#[cfg(test)]` items and `crates/*/tests/`, SHALL stay free of the rule and still pass Clippy without warnings.
 
 #### Scenario: Unwrap in production code fails lint
-- **WHEN** a production Rust file gains a call of `.unwrap()` or `.expect("...")` and `task lint:rust` runs
+- **WHEN** a production Rust file gains a call of `.unwrap()` or `.expect("...")`, in a function or in the initializer of a `const` or `static`, and `task lint:rust` runs
 - **THEN** the command exits with a non-zero status and names the file
 
 #### Scenario: Unwrap in test code passes
@@ -39,7 +39,7 @@ The exclusions are exactly these, and a repository test SHALL compare both lists
 - lint only: the test inputs `tests/repo/fixtures/lint/`;
 - format only: `docs/`, `openspec/`, `LICENSE.md`, the vendored `packages/packs/bundled/`, and the test inputs `packages/durable-docs/tests/domain/fixtures/` and `packages/forge/tests/fixtures/`.
 
-They SHALL be declared only in the root configuration: `.oxlintrc.json` for lint and `bunfig.toml` for format. The root `bunfig.toml` MUST hold a `[fmt]` section and no `[lint]` section, which would override `.oxlintrc.json`. The repository MUST NOT contain another file that configures or narrows either check: a second `bunfig.toml`, a second oxlint configuration, any oxfmt configuration, a Prettier configuration (also as a `prettier` key in a `package.json`), `.prettierignore` or `.eslintignore`. The repository uses neither Prettier nor ESLint; these files are refused only because `bun lint` and `bun fmt` read them. The configurations under `tests/repo/fixtures/lint-config/` are allowed: repository tests pass them explicitly, and no check discovers them.
+They SHALL be declared only in the root configuration: `.oxlintrc.json` for lint and `bunfig.toml` for format. The root `bunfig.toml` MUST hold a `[fmt]` section and no `[lint]` section, which would override `.oxlintrc.json`. The repository MUST NOT contain another file that configures or narrows either check: a second `bunfig.toml`, a second oxlint configuration, any oxfmt configuration, a Prettier configuration (also as a `prettier` key in a `package.json`), `.prettierignore` or `.eslintignore`. The repository uses neither Prettier nor ESLint; these files are refused only because `bun lint` and `bun fmt` read them. `.editorconfig` is allowed: it can change style but cannot skip a file. The configurations under `tests/repo/fixtures/lint-config/` are allowed: repository tests pass them explicitly, and no check discovers them.
 
 Every rule in the lint configuration MUST run: a configured rule that the linter does not support fails the repository tests. The lint result MUST NOT depend on whether a typecheck or a build ran before. The repository MUST NOT depend on `oxlint`, `oxlint-tsgolint` or `oxfmt`.
 
@@ -124,6 +124,27 @@ The relaxed lint rules for test code SHALL be selected by folder, never by a fil
 #### Scenario: Test code stays free in its own folder
 - **WHEN** a file under `packages/<name>/tests/` uses a non-null assertion and imports `bun:test`, and `task lint:ts` runs
 - **THEN** the command does not report that file
+
+## MODIFIED Requirements
+
+### Requirement: Single quality command
+The root `Taskfile.yml` SHALL provide `task check`, which runs, in this order, `task lint` (typecheck, TypeScript lint, format check, Rust fmt, clippy and production rules, Go fmt and vet), `task test` (package tests, Rust tests, Go tests) and `task build:web`, stops at the first failing step and exits with a non-zero status when any step fails. The root `package.json` MUST NOT declare `scripts`; repository commands live only in `Taskfile.yml`.
+
+#### Scenario: Clean clone passes check
+- **WHEN** a contributor runs `bun install && task check` on a clean clone
+- **THEN** every step runs and the command exits with status 0
+
+#### Scenario: Any failing step fails check
+- **WHEN** any one of typecheck, lint, format check, tests or build fails
+- **THEN** `task check` exits with a non-zero status
+
+#### Scenario: Later steps do not run after a failure
+- **WHEN** the typecheck step fails
+- **THEN** `task check` does not run tests or build
+
+#### Scenario: No root package scripts
+- **WHEN** the repository tests read the root `package.json`
+- **THEN** it has no `scripts` field
 
 ## REMOVED Requirements
 

@@ -51,6 +51,8 @@ Configuration and formatting are two commits of one task. The configuration come
 - *`[workspace.lints]` in `Cargo.toml`*: applies to test targets too, where these calls stay free.
 - *`allow-unwrap-in-tests` in `clippy.toml`*: tried; it covers `#[test]` functions and test modules but still reports the helpers in `crates/pi-acp/tests/` (113 findings).
 
+Clippy allows `unwrap` and `expect` in constant expressions by default. A root `clippy.toml` sets `allow-unwrap-in-consts` and `allow-expect-in-consts` to `false`; the existing run is not affected, because it does not enable these lints.
+
 ### 4. A small attribute check for what Clippy misses
 
 `scripts/lint/check-rust-attributes.ts` reads `crates/*/src/**/*.rs` and `crates/*/build.rs` and refuses every attribute that contains `allow(...)` or `expect(...)`, including through `cfg_attr`. It is split into a pure function over source text and a small command around it, so tests need no files on disk.
@@ -77,6 +79,7 @@ A test lints the same script as `.ts` and as `.svelte` and expects the unawaited
 - [Formatting changes whitespace that matters in markup] → Bun keeps significant whitespace; the web type check passed on the formatted tree. The unit tests and web build run on it before the commit, and `e2e` runs after merge.
 - [Conflicts with open branches] → the formatting is a commit of its own, so a branch can take `main` and run `task fmt`.
 - [The attribute check reads text, not syntax] → an attribute produced by a macro is not seen. Accepted until #280.
+- [Clippy does not report a method passed as a value, such as `v.map(Option::unwrap)`] → none exists in production code; review covers it.
 - [Clippy sees only code compiled for the current OS] → production Rust has no OS-specific code today.
 - [Errors in the fork are no longer linted] → its tests, upstream hashes and type checks still run.
 - [`task lint:rust` takes longer] → the second run took 1.6 s after a change and 0.4 s cached.
