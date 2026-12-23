@@ -308,5 +308,6 @@ Tasks 3 to 7 all write `migration.md`, `tests/repo/native-actions.json` and `.e2
 - The scenarios of Strict TypeScript → unchanged tests; `scripts.test.ts` and `lint-rules.test.ts` for the dropped file
 
 **test-determinism**
+- Navigation outside openPage is refused → `test-determinism.test.ts`
 - Bare wait is refused; The helper may wait → `test-determinism.test.ts`
 - The scenarios of Test determinism guards → unchanged tests in `test-determinism.test.ts`
