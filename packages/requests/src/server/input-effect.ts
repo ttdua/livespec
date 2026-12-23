@@ -101,9 +101,8 @@ async function deliver(deps: RequestsServiceDeps, payload: unknown): Promise<voi
 
 /**
  * Enqueues the Input of a `requests.input` effect for the request's asker, or else the current
- * session of its change or Shaping. A
- * gone request or session ends the effect with a warning; any other failure throws an error
- * that carries a code only, so the dispatcher retries it.
+ * session of its change or Shaping. A gone request or session ends the effect with a warning;
+ * any other failure throws an error that carries a code only, so the dispatcher retries it.
  */
 export function requestEffectHandlers(
   deps: RequestsServiceDeps,
