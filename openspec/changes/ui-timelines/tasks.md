@@ -52,10 +52,10 @@ Blocked by: none
 
 Blocked by: 2, 3, 5
 
-- [ ] 7.1 Move `formatSince` and `phaseLabel` to `lib/shared/domain`
-- [ ] 7.2 `changeRows`, `phaseOutcome`, `unitLines`, `expectedPhases`, `shapingRows`
-- [ ] 7.3 `rowDetail` for every row type, with the replaced-document rule
-- [ ] 7.4 `sessionLabel`, related groups, `changeActions`, `shapingActions`, `mergeActivity`
+- [x] 7.1 Move `formatSince` and `phaseLabel` to `lib/shared/domain`
+- [x] 7.2 `changeRows`, `phaseOutcome`, `unitLines`, `expectedPhases`, `shapingRows`
+- [x] 7.3 `rowDetail` for every row type, with the replaced-document rule
+- [x] 7.4 `sessionLabel`, related groups, `changeActions`, `shapingActions`, `mergeActivity`
 
 ## 8. Timeline service and wiring (`ui-timelines`, `composition-root`)
 
