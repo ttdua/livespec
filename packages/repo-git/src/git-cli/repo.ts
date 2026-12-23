@@ -1,4 +1,5 @@
 import { stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import { domainError, err, ok } from "@livespec/contracts";
 import type { GitExec, GitResult } from "./exec.ts";
 import { canonicalPath } from "./paths.ts";
@@ -25,4 +26,10 @@ export async function repositoryRoot(exec: GitExec, dir: string): Promise<GitRes
     return err(domainError("not-found", `not a git repository: ${dir}`));
   }
   return ok(canonical);
+}
+
+/** Absolute git folder that the clone and all its worktrees share, for the top level `root` of one of them. */
+export async function commonGitDir(exec: GitExec, root: string): Promise<GitResult<string>> {
+  const common = await exec.run(["rev-parse", "--git-common-dir"], { cwd: root });
+  return common.ok ? ok(resolve(root, common.value.stdout.trim())) : common;
 }

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { chmod, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathWithoutNode, smokeAgent } from "./support.ts";
+import { isLockingConfinement } from "../../../src/sandbox/confinement.ts";
+import { pathWithoutNode, smokeAgent, tempProject } from "./support.ts";
 
 describe("Agent smoke tests", () => {
   test("Smoke test without the agent", () => {
@@ -41,5 +43,20 @@ describe("Agent smoke tests", () => {
       args: ["acp", "--x"],
       model: "p/m",
     });
+  });
+
+  test("the reviewer's checkout is locked and its scratch folder lies beside it", async () => {
+    const project = await tempProject();
+    try {
+      const { root, repo, confinement } = project;
+      expect(repo).toBe(join(root, "o", "r"));
+      expect(existsSync(join(repo, ".git"))).toBe(true);
+      expect(confinement.lockedPaths).toEqual([root]);
+      expect(confinement.scratch).toBe(join(root, ".livespec", "i", "s"));
+      expect(existsSync(confinement.tmp)).toBe(true);
+      expect(isLockingConfinement(confinement)).toBe(true);
+    } finally {
+      await project.remove();
+    }
   });
 });

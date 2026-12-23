@@ -6,6 +6,7 @@ import {
   openIdle,
   openOk,
   scoutRequest,
+  settled,
   stateOf,
   tokenOf,
   until,
@@ -21,6 +22,62 @@ const running = async (id: Parameters<typeof stateOf>[1]) => {
   await enqueueOk(bed, id, "instruction", "go");
   await until(async () => (await stateOf(bed, id)) === "running");
 };
+
+const removals = () => bed.scratch.calls.filter((c) => c.method === "remove");
+
+describe("scratch removal", () => {
+  test("Removed at the end of a stopped session", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest());
+    expect(removals()).toEqual([]);
+    await bed.pool.close(id);
+    await bed.pool.dispose();
+    expect(removals()).toEqual([{ method: "remove", id }]);
+  });
+
+  test("Removed after the ended state is stored", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest());
+    const setState = bed.repo.setState.bind(bed.repo);
+    let removalsAtStore: number | undefined;
+    bed.repo.setState = async (s, state, patch) => {
+      await setState(s, state, patch);
+      if (state === "closed") removalsAtStore = removals().length;
+    };
+    await bed.pool.close(id);
+    expect(removalsAtStore).toBe(0);
+    expect(removals()).toHaveLength(1);
+  });
+
+  test("Stopping does not wait for the removal, disposing does", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest());
+    const release = bed.scratch.hold("remove");
+    await bed.pool.close(id);
+    expect(await stateOf(bed, id)).toBe("closed");
+    const order: string[] = [];
+    const disposing = bed.pool.dispose().then(() => order.push("disposed"));
+    await settled();
+    order.push("released");
+    release();
+    await disposing;
+    expect(order).toEqual(["released", "disposed"]);
+  });
+
+  test("A writing role causes no removal", async () => {
+    bed = await createBed({ tier: "broad" });
+    const id = await openIdle(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 0 },
+      }),
+    );
+    await bed.pool.close(id);
+    await bed.pool.dispose();
+    expect(bed.scratch.calls).toEqual([]);
+  });
+});
 
 describe("interrupt and stop", () => {
   test("Interrupt stops subagents", async () => {

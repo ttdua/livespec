@@ -10,6 +10,8 @@ import type {
 export type AgentSessionSubject = {
   sessions: AgentSessionPort;
   request(id: string): CreateSessionRequest;
+  /** Later `create` and `resume` calls stay pending: the agent never answers. */
+  holdStarts(): Promise<void>;
   finishTurn(id: SessionId, usage?: TokenUsage): Promise<void>;
   receivedInputs(id: SessionId): readonly InputId[];
   /** One entry per received Input: the preamble it came with, `undefined` for none. */
@@ -191,6 +193,31 @@ export function describeAgentSessionContract(
       expect(resumed.ok && resumed.value.agentSessionId).toBe(handle.agentSessionId);
       const state = await sessions.state(id);
       expect(state.ok && state.value).toBe("idle");
+    });
+
+    test("closing a session that is still being created ends its start", async () => {
+      const subject = await setup();
+      const { sessions } = subject;
+      const req = subject.request("session-1");
+      await subject.holdStarts();
+      const creating = sessions.create(req);
+      expect((await sessions.close(req.sessionId)).ok).toBe(true);
+      const created = await creating;
+      expect(!created.ok && created.error.code).toBe("closed");
+      const result = await sessions.deliver(req.sessionId, { inputId: i1, text: "a" });
+      expect(result.ok).toBe(false);
+    });
+
+    test("closing a session that is still being resumed ends its start", async () => {
+      const { subject, sessions, id, req, handle } = await open();
+      await sessions.close(id);
+      await subject.holdStarts();
+      const resuming = sessions.resume({ ...req, agentSessionId: handle.agentSessionId });
+      expect((await sessions.close(id)).ok).toBe(true);
+      const resumed = await resuming;
+      expect(!resumed.ok && resumed.error.code).toBe("closed");
+      const result = await sessions.deliver(id, { inputId: i1, text: "a" });
+      expect(!result.ok && result.error.code).toBe("closed");
     });
 
     test("preamble is received with the first Input only", async () => {

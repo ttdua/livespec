@@ -7,6 +7,9 @@ const LIVE: readonly PoolSessionState[] = ["starting", "idle", "running"];
 
 export const isLive = (state: PoolSessionState): boolean => LIVE.includes(state);
 
+export const isOver = (state: PoolSessionState): boolean =>
+  state === "closed" || state === "failed";
+
 const TABLE: Partial<Record<PoolSessionState, Partial<Record<SessionEvent, PoolSessionState>>>> = {
   pending: { launch: "starting", "launch-failed": "failed", stop: "closed" },
   starting: {

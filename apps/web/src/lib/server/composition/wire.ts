@@ -120,8 +120,8 @@ import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
-import type { AcpAgentSessions } from "@livespec/session-pool/acp";
-import type { PoolTimers } from "@livespec/session-pool/server";
+import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
+import type { PoolTimers, SessionScratch } from "@livespec/session-pool/server";
 import { attachProjectors, listFailedEffects, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
@@ -289,6 +289,12 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   agentSessions?: AcpAgentSessions;
   /** Waits out the delay of a Shaping session replacement; absent → `systemTimers`. */
   shapingSessionTimers?: PoolTimers;
+  /** The app's data directory, locked for read-only sessions; absent (and no `sessionScratch`) → they fail to start. */
+  dataDir?: string;
+  /** Locks read-only sessions in; absent → the sandbox of the operating system. */
+  agentSandbox?: AgentSandbox;
+  /** Writable folders of read-only sessions; absent → folders under the projects root. */
+  sessionScratch?: SessionScratch;
   /** Telemetry variables for the spawned agents (`piAcpEnv`); absent → none. */
   agentTelemetryEnv?: Record<string, string>;
   /** Gate approvals and escalations; absent → the requests service's gates. */
