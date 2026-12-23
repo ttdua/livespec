@@ -27,10 +27,10 @@ Blocked by: none
 
 Blocked by: 3
 
-- [ ] 4.1 `ChangeUnits` and `ChangeClosing` ports in `packages/changes`; every command runs through `ChangeUnits`; `StuckRequests` keeps only `answer`; fakes and test setups follow
-- [ ] 4.2 `recordMerge`, `abandon` and `returnToPhase` call `ChangeClosing`; `merge-in-progress`
-- [ ] 4.3 `mergeIssues` read
-- [ ] 4.4 Composition adapter that applies and discards the delta in the app transaction
+- [x] 4.1 `ChangeUnits` and `ChangeClosing` ports in `packages/changes`; every command runs through `ChangeUnits`; `StuckRequests` keeps only `answer`; fakes and test setups follow
+- [x] 4.2 `recordMerge`, `abandon` and `returnToPhase` call `ChangeClosing`; `merge-in-progress`
+- [x] 4.3 `mergeIssues` read
+- [x] 4.4 Composition adapter that applies and discards the delta in the app transaction
 
 ## 5. Shipping package: domain and store
 
