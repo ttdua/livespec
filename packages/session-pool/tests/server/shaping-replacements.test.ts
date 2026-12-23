@@ -272,7 +272,8 @@ describe("Shaping session replacement budget", () => {
     addSource(answers);
     await sessions.ensure(SHAPING);
     expect(await rows(bed)).toHaveLength(6);
-    expect(budgetErrors()).toHaveLength(2);
+    const spent = { shapingId: SHAPING, count: 5, windowMs: 1_800_000 };
+    expect(budgetErrors().map((l) => l.fields)).toEqual([spent, spent]);
   });
 
   test("the count survives a restart", async () => {
