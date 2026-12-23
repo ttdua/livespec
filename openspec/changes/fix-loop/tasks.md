@@ -34,10 +34,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 5.1 Session id, unit, attempt, tried models and pin: request, record, migration, repositories, recovery successor
-- [ ] 5.2 Attempt history and round-4 candidates in the session decision
-- [ ] 5.3 Pinned launch
-- [ ] 5.4 Unit on usage records
+- [x] 5.1 Session id, unit, attempt, tried models and pin: request, record, migration, repositories, recovery successor
+- [x] 5.2 Attempt history and round-4 candidates in the session decision
+- [x] 5.3 Pinned launch
+- [x] 5.4 Unit on usage records
 
 ## 6. Session lifecycle for the fix loop
 
