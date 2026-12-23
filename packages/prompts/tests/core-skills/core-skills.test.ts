@@ -110,6 +110,8 @@ describe("core skills", () => {
       "spam",
       "`issues`: only the issues the request asks to handle",
       "`issues: []`",
+      "Give `issues` with `attach` and `shape`",
+      "on `attach` an omitted list links nothing",
       "already-routed",
       "`tags`",
       "The forge fails",

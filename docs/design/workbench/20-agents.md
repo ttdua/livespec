@@ -499,7 +499,7 @@ Shaping brief  ── Shaping review screen ── request changes ────�
         │ approve
         ▼
 Changes created (not started), each with its full context;
-issue/PR gets one comment + labels
+each issue source gets one comment + labels
 ```
 
 1. **Open.** The user sends issues, PRs or an idea to the orchestrator. The
@@ -518,7 +518,7 @@ issue/PR gets one comment + labels
    **shaping brief** (structured, below) and requests the **Shaping review**.
 5. **Approve.** On approval the application creates the changes, not started,
    with their dependencies, and writes to the forge: one comment on each source
-   issue or PR, and the `livespec:<change>` labels.
+   issue, and the `livespec:<change>` labels. A PR source gets neither.
 
 ### Shaping brief (structured record)
 
@@ -546,7 +546,7 @@ to its Shaping, shown on the timeline as its first row.
 A PR that goes to a Shaping (for example, an external contribution) is
 shaped like an issue: the shaping agent reads its diff and discussion and
 proposes, for example, a change that adopts the PR's branch, a change that
-reimplements it, or declining with a comment. The PR is never merged or edited
+reimplements it, or declining. The PR is never merged or edited
 by the Shaping.
 
 ### Where it shows
@@ -659,13 +659,13 @@ not straight to a change).
 ## Issues in shaping (decided)
 
 The orchestrator routes an issue by its content: to an open Shaping or an open
-change that holds it or handles the same problem, to a new Shaping, or to a
-reply. A PR is routed the same way, but is stored as a reference source and gets
+change that holds it, or handles the same problem and whose scope covers it, to
+a new Shaping, or to a reply. A PR is routed the same way, but is stored as a reference source and gets
 no label. What a Shaping does depends on whether the issue was shaped before:
 
 | Issue state | Shaping starts from | Typical outcomes |
 |---|---|---|
-| **Already shaped** (has `livespec:<change>` labels) | the linked changes, their state and the previous shaping brief; the user's new message and the issue's comments since then | adjust a linked change (by the scope rule: amend, or a new change that depends on it); no change needed (reply on the issue) |
+| **Already linked** (has `livespec:<change>` labels) | the linked changes, their state and the previous shaping brief, if any; the user's new message and the issue's comments since then | adjust a linked change (by the scope rule: amend, or a new change that depends on it); no change needed (reply on the issue) |
 | **New** | a search of every open change, and of changes closed recently, for one that already handles the same problem (capabilities, requirements, intent, linked issues) | **attach** to that change: add its label to the issue, one comment, and adjust the change to cover the issue (by the scope rule); or new changes; or no change |
 
 - Adjusting a change follows the scope rule: before the define gate it is a
@@ -694,7 +694,7 @@ no label. What a Shaping does depends on whether the issue was shaped before:
 
 - **Issues as inputs**, as planned above: the user picks open issues in the
   chat dialog and sends them to the orchestrator; each is routed by its content
-  (an issue in a Shaping that was shaped before starts from its linked changes);
+  (in a Shaping, an already linked issue starts from its linked changes);
   the compact issue rules apply.
 - **The change's own PR and issues**: PR description, push, review comments on
   it, CI, merge, labels and comments on linked issues.

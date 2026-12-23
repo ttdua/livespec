@@ -374,13 +374,14 @@ spec diff. On merge the delta becomes the new version. Project setting
 |---|---|
 | Shaping approved | label `livespec:<change>` on related issues, one comment each; a new issue for every change without one |
 | attached from the chat | label `livespec:<change>` on the named issues, no comment |
+| attached message routed elsewhere | the label the application added is removed when nothing else links the issue, no comment |
 | ship gate approved | push, open the PR |
 | merged (in app) | squash merge; issues whose changes are all merged closed with one comment |
 | abandoned | PR closed if any; labels removed from issues with a one-line comment |
 
 Writes happen only after the user approved the step that causes them, except
-the label of an attach from the chat. All
-writes use the user's connected account (`gh` / `tea` login), with a fixed
+the label of an attach from the chat and its removal when the message is routed
+elsewhere. All writes use the user's connected account (`gh` / `tea` login), with a fixed
 marker line added by the application. **Not in v1:** PRs whose code comes from
 others, other people's PR reviews.
 
