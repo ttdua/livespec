@@ -44,10 +44,10 @@ Blocked by: none
 
 Blocked by: 3, 4, 6
 
-- [ ] 7.1 `packages/session-pool/src/domain/turn.ts`: how an update changes a turn (design D4, D8)
-- [ ] 7.2 `packages/session-pool/src/server/turn-log.ts`: record before the step boundary, best effort, with the session's and the application's secrets (design D3, D6)
-- [ ] 7.3 Leftover running turns become `interrupted` at recovery (design D9)
-- [ ] 7.4 `apps/web` composition passes `knownSecrets` to the pool
+- [x] 7.1 `packages/session-pool/src/domain/turn.ts`: how an update changes a turn (design D4, D8)
+- [x] 7.2 `packages/session-pool/src/server/turn-log.ts`: record before the step boundary, best effort, with the session's and the application's secrets (design D3, D6)
+- [x] 7.3 Leftover running turns become `interrupted` at recovery (design D9)
+- [x] 7.4 `apps/web` composition passes `knownSecrets` to the pool
 
 ## 8. Turns reach the effort request
 
