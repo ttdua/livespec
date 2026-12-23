@@ -5,7 +5,9 @@
  * - A call is found by its member name: `x.tap(` counts whatever `x` is, so a method of another
  *   object with a counted name needs an entry too.
  * - `x["tap"](`, a method taken as a value (`const tap = x.tap`) and a destructured method are not
- *   seen.
+ *   seen; nor is a destructured `const { assert } = agent` by `judgedAgentCalls`.
+ * - `navigateInApp(` counts like a native call, since it clicks inside the page for its caller. A
+ *   renamed import of it is not seen.
  * - Calls written inside `evaluate(...)` run in the page; only the `evaluate` itself counts.
  * - `clear` is not counted on a receiver named `storage` or `…tracker`, or declared in the same file
  *   from `trackRequests(` or `trackRemote(`.
@@ -57,7 +59,13 @@ const ACTIONS = new Set(
   ).split(" "),
 );
 const INPUT_DEVICES = new Set(["keyboard", "mouse"]);
-const MEMBER_CALL = /(?:([\w$]+)\s*\??)?\.\s*([\w$]+)\s*(?:<[^()]*>)?\s*\(/g;
+const PLAYWRIGHT_SUPPORT = new Set(
+  ["fixture", "chat", "loaded-page", "notification-stub", "quiet", "request-count", "port"].map(
+    (name) => `tests/e2e/support/${name}.ts`,
+  ),
+);
+const MEMBER_NAME = /(?:([\w$]+)\s*\??)?\.\s*([\w$]+)(?=\s*[<(])/g;
+const HELPER_CALL = /(?<![\w$])(?<!\bfunction\s+)navigateInApp(?![\w$])/g;
 const TRACKER = /\b(?:const|let)\s+([\w$]+)\s*=\s*await\s+[\w$.]*\btrack(?:Requests|Remote)\s*\(/g;
 
 /** Offset after the `)` that closes the `(` at `open`; the end of the text when unbalanced. */
@@ -70,21 +78,61 @@ function closingParen(code: string, open: number): number {
   return code.length;
 }
 
+/** Offset after the `>` that closes the `<` at `open`; `undefined` when unbalanced. */
+function closingAngle(code: string, open: number): number | undefined {
+  let depth = 0;
+  for (let i = open; i < code.length; i++) {
+    if (code[i] === "<") depth++;
+    else if (code[i] === ">" && code[i - 1] !== "=" && --depth === 0) return i + 1;
+    else if (/^(?:&&|\|\|)/.test(code.slice(i, i + 2))) return undefined;
+  }
+  return undefined;
+}
+
+/** Offset of the `(` of a call whose name ends at `from`, generics skipped; else `undefined`. */
+function callParen(code: string, from: number): number | undefined {
+  const skipSpace = (at: number) => at + (/^\s*/.exec(code.slice(at))?.[0].length ?? 0);
+  let at = skipSpace(from);
+  if (code[at] === "<") {
+    const end = closingAngle(code, at);
+    if (end === undefined) return undefined;
+    at = skipSpace(end);
+  }
+  return code[at] === "(" ? at : undefined;
+}
+
+/**
+ * The files of `files` whose native calls must be listed: all but the old Playwright specs and
+ * their support files, named one by one so that a new file is never left out.
+ */
+export function guardedFiles(files: readonly string[]): string[] {
+  return files.filter((file) => !file.endsWith(".e2e.ts") && !PLAYWRIGHT_SUPPORT.has(file));
+}
+
 /** The 1-based line of each native call in `source`, one item per call. */
 export function nativeCalls(_file: string, source: string): number[] {
   const code = codeOnly(source);
   const trackers = new Set([...code.matchAll(TRACKER)].map((m) => m[1]));
   const keepsHistory = (receiver: string) =>
     receiver === "storage" || /tracker$/i.test(receiver) || trackers.has(receiver);
-  const lines: number[] = [];
-  let pageCodeEnd = 0;
-  for (const call of code.matchAll(MEMBER_CALL)) {
-    const [text, receiver = "", name = ""] = call;
-    if (call.index < pageCodeEnd) continue;
+  const calls: { at: number; open: number; name: string }[] = [];
+  for (const member of code.matchAll(MEMBER_NAME)) {
+    const [text, receiver = "", name = ""] = member;
     if (!ACTIONS.has(name) && !INPUT_DEVICES.has(receiver)) continue;
     if (name === "clear" && keepsHistory(receiver)) continue;
-    lines.push(lineAt(source, call.index + text.lastIndexOf(name)));
-    if (name === "evaluate") pageCodeEnd = closingParen(code, call.index + text.length - 1);
+    const open = callParen(code, member.index + text.length);
+    if (open !== undefined) calls.push({ at: member.index + text.lastIndexOf(name), open, name });
+  }
+  for (const helper of code.matchAll(HELPER_CALL)) {
+    const open = callParen(code, helper.index + helper[0].length);
+    if (open !== undefined) calls.push({ at: helper.index, open, name: helper[0] });
+  }
+  const lines: number[] = [];
+  let pageCodeEnd = 0;
+  for (const call of calls.toSorted((a, b) => a.at - b.at)) {
+    if (call.at < pageCodeEnd) continue;
+    lines.push(lineAt(source, call.at));
+    if (call.name === "evaluate") pageCodeEnd = closingParen(code, call.open);
   }
   return lines;
 }
@@ -92,7 +140,7 @@ export function nativeCalls(_file: string, source: string): number[] {
 /** The 1-based line of each `agent.assert`, `agent.waitFor` and `agent.extract` call. */
 export function judgedAgentCalls(_file: string, source: string): number[] {
   const code = codeOnly(source);
-  return [...code.matchAll(/\bagent\s*\.\s*(?:assert|waitFor|extract)\b/g)].map((m) =>
+  return [...code.matchAll(/\bagent\s*\??\.\s*(?:assert|waitFor|extract)\b/g)].map((m) =>
     lineAt(source, m.index),
   );
 }

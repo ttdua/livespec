@@ -47,6 +47,11 @@ export const remoteNames = (tracker: RequestTracker): string[] =>
 const isStream = (request: TrackedRequest): boolean =>
   request.response?.headers["content-type"]?.includes("event-stream") === true;
 
+async function bodyOf(request: TrackedRequest): Promise<string> {
+  if (request.response === undefined) throw new Error(`${request.url} has no response`);
+  return request.response.text();
+}
+
 /** URLs of the requests the page of `screen` has finished, one item per finished request. */
 async function finishedUrls(screen: WebScreen): Promise<string[]> {
   const finished = await screen.evaluate(
@@ -80,20 +85,33 @@ async function finishedStreams(
   return ended;
 }
 
+export interface FinishedBodies {
+  /** The bodies of the recorded responses, in request order. */
+  bodies: string[];
+  /** The URL of each event stream left out as still open, one item per request. */
+  skipped: string[];
+}
+
 /**
- * The bodies of the recorded responses, in request order, without the event streams still open.
- * The tracker must capture bodies. A response that cannot be read throws. When there are event
- * streams, the context needs `keepResourceTimings`, and one URL with both a finished and an open
- * stream throws.
+ * Reads the recorded responses, except the event streams treated as still open: a finished stream
+ * of an earlier document or of another screen looks open too, so assert the exact `skipped` set.
+ * The tracker must capture bodies. A response that cannot be read throws, and so does a tracker
+ * that has seen more requests than it keeps. When there are event streams, the context needs
+ * `keepResourceTimings`, and one URL with both a finished and an open stream throws.
  */
 export async function finishedBodies(
   screen: WebScreen,
   tracker: RequestTracker,
-): Promise<string[]> {
+): Promise<FinishedBodies> {
+  const kept = tracker.requests().length;
+  if (tracker.count > kept) {
+    throw new Error(`the tracker keeps only ${kept} of ${tracker.count} requests`);
+  }
   const answered = tracker.requests().filter((r) => r.response !== undefined);
   const ended = await finishedStreams(screen, answered.filter(isStream));
-  const readable = answered.filter((r) => !isStream(r) || ended.has(r));
-  return Promise.all(readable.map((r) => r.response?.text() ?? ""));
+  const open = (r: TrackedRequest) => isStream(r) && !ended.has(r);
+  const bodies = await Promise.all(answered.filter((r) => !open(r)).map(bodyOf));
+  return { bodies, skipped: answered.filter(open).map((r) => r.url) };
 }
 
 /** Resolves once `count()` has not changed over several samples in a row. */

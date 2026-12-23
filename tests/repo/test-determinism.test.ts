@@ -268,6 +268,27 @@ describe("injectedDeadlines", () => {
   });
 });
 
+describe("a test.step", () => {
+  const source = (...body: string[]) => [`test("a", async () => {`, ...body, `});`].join("\n");
+  test("does not start a new test case for a late tracker", () => {
+    const text = source(
+      `  await screen.navigate("/");`,
+      `  await test.step("count", async () => {`,
+      `    const t = await trackRemote(context);`,
+      `  });`,
+    );
+    expect(lateRequestListeners("a.check.ts", text)).toEqual([4]);
+  });
+  test("keeps the ManualTimers of its test case in scope", () => {
+    const text = source(
+      `  const timers = new ManualTimers();`,
+      `  await test.step("probe", () => probe({ timeoutMs: 200 }));`,
+      `  expect(code).toBe("timeout");`,
+    );
+    expect(injectedDeadlines("a.test.ts", text)).toEqual([]);
+  });
+});
+
 describe("injectedDeadlines through a helper", () => {
   const FUNCTION_HELPER = `async function failure(scenario: Record<string, unknown>, timeoutMs: number) {}`;
   const scan = (helper: string, call: string, assertion: string) =>

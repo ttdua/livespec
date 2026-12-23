@@ -49,7 +49,7 @@ New helpers get new file names in `tests/e2e/support/` for the same reason. The 
 ### D5. A scan and a list enforce agent-first
 `tests/repo/native-actions.ts` scans `tests/e2e/**/*.ts` and `tests/journeys/**/*.ts` for native actions and reconciles them with `tests/repo/native-actions.json`, using the existing `reconcile` helper (file plus trimmed line plus count).
 
-- **Counted:** locator actions (`tap`, `click`, `fill`, `press`, `check`, `selectOption`, `hover`, `focus`, …), `keyboard.*`, `mouse.*`, `screen.back`, `screen.forward`, scrolling and tapping at a point, and every `evaluate(`.
+- **Counted:** locator actions (`tap`, `click`, `fill`, `press`, `check`, `selectOption`, `hover`, `focus`, …), `keyboard.*`, `mouse.*`, `screen.back`, `screen.forward`, scrolling and tapping at a point, every `evaluate(`, and every call of `navigateInApp`, which clicks inside the page for its caller.
 - **Not counted:** `navigate` and `reload` (opening a page), `route`, `trackRequests`, `clock`, `launch`, `newScreen`, `addInitScript`.
 - **Why every `evaluate`:** a scan cannot tell a read from a change. Each one gets an entry whose `kind` says which it is, and a reviewer checks it. The entry also names the test, for the reader; matching uses file, line and count.
 
@@ -84,7 +84,7 @@ New helpers get new file names in `tests/e2e/support/` for the same reason. The 
 
 **No direct equivalent:** `requestfinished`, used by "eight stacked dialogs keep the app responsive" to count open streams. A tracked request becomes `responded` when its headers arrive, not when it ends. The page's own resource timing lists only finished requests, so open streams are the tracked requests without such an entry, compared per URL and count. The spike confirmed this. The page needs a larger timing buffer (`performance.setResourceTimingBufferSize`) set by an init script, because Chrome keeps 250 entries by default and the dev server loads more modules than that.
 
-`finishedBodies` reads every response that is not an event stream straight from the tracker, documents and requests from before a reload included. Only event streams go through the timing test, because reading an open stream never returns and the runner fails a test that leaves the read behind. If one URL has both a finished and an open stream, the helper throws instead of skipping one; then the owner decides.
+`finishedBodies` reads every response that is not an event stream straight from the tracker, documents and requests from before a reload included. Only event streams go through the timing test, because reading an open stream never returns and the runner fails a test that leaves the read behind. A finished stream of an earlier document or of another screen has no timing entry and so looks open. The helper therefore returns `{ bodies, skipped }`, with the URL of each stream it treated as open, and a check asserts that exact set. It throws when the tracker has dropped requests (it keeps 2,000). If one URL has both a finished and an open stream, the helper throws instead of skipping one; then the owner decides.
 
 ### D7. Failure code of a missing recording
 With strict cache the beta stops with `REPLAY_MISSING` (no recording) or `REPLAY_STALE` (no longer matches) before it reaches the model. The `CI_MODEL_CALL_FORBIDDEN` guard in `e2e/model.ts` stays as a second barrier.

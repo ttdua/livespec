@@ -291,7 +291,8 @@ export function bareNavigations(file: string, source: string): number[] {
   return matchLines(source, codeOnly(source), /\.\s*(?:navigate|reload)\s*\(/g);
 }
 
-const TEST_CASE_START = /(?<![\w$.])(?:test|it)(?:\.\w+)*\s*\(/g;
+// `test.step` is a part of its test case, not a new one.
+const TEST_CASE_START = /(?<![\w$.])(?:test|it)(?!\.step\b)(?:\.\w+)*\s*\(/g;
 
 /** First token of each comma-separated item of the list whose `(` is `tokens[open]`. */
 function listItems(tokens: readonly Token[], open: number): (Token | undefined)[] {
