@@ -176,7 +176,7 @@
 - [ ] **Step 1:** Write failing tests in `tests/repo/check-config.test.ts`:
   - `exclusions are exactly the named ones`: `ignorePatterns` of `.oxlintrc.json`, and of `fmt` in `bunfig.toml` parsed with `Bun.TOML.parse`, equal the contract lists.
   - `bunfig.toml configures only the formatter`: its keys are `["fmt"]`.
-  - `no other file configures lint or format`: run `strayConfigFiles` over `git ls-files --cached --others --exclude-standard` with files that no longer exist left out; expect `[]`. Also expect no `prettier` key in any listed `package.json`.
+  - `no other file configures lint or format`: run `strayConfigFiles` over `git ls-files -z --cached --others --exclude-standard` with files that no longer exist left out; expect `[]`. Also expect no `prettier` key in any listed `package.json`.
   - `stray configuration files are recognised`: `strayConfigFiles(["bunfig.toml", ".oxlintrc.json", "tests/repo/fixtures/lint-config/production.oxlintrc.json", "a.ts"])` is `[]`, and each of these alone is returned: `packages/a/bunfig.toml`, `packages/a/.oxlintrc.json`, `.oxlintrc.jsonc`, `packages/a/oxlint.config.ts`, `.oxfmtrc.json`, `packages/a/.oxfmtrc.jsonc`, `oxfmt.config.ts`, `.prettierrc`, `packages/a/.prettierrc.json`, `prettier.config.js`, `.prettierignore`, `packages/a/.eslintignore`.
 
   `strayConfigFiles(files: readonly string[]): string[]` lives in the test file. It allows the paths `bunfig.toml` and `.oxlintrc.json`, and returns every other path whose base name is `bunfig.toml`, `.eslintignore` or `.prettierignore`, or starts with `.oxlintrc`, `.oxfmtrc`, `oxlint.config.`, `oxfmt.config.`, `.prettierrc` or `prettier.config.`. The fixture configurations are named `<name>.oxlintrc.json` and do not match.
