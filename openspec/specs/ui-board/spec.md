@@ -78,11 +78,15 @@ Every row SHALL show, in one row: a dot labelled "Waiting for you" when its stat
 - **THEN** its row shows no dot, `Rate limits`, `#12`, `chat` and the status `investigating`
 
 ### Requirement: Change row details
-A change row SHALL show the change name, the issue numbers covered by the change in the Shapings that created or amended it (none for a change outside any Shaping), and a status line that lists every status reason of the change with its detail.
+A change row SHALL show the change name, the issue numbers linked to the change, by the Shapings that created or amended it or by a chat message attached to it, each once in ascending order (none when nothing links one), and a status line that lists every status reason of the change with its detail.
 
 #### Scenario: Row shows every reason
 - **WHEN** the user opens the Changes view and a started, paused change `auth-refresh` covering issue #15 has an open request "Define gate to review" and an external wait "CI running"
 - **THEN** its row shows the waiting dot, `auth-refresh`, `#15` and a status line with the open request, `paused` and the external wait
+
+#### Scenario: Issue attached from the chat
+- **WHEN** the user opens the Changes view and a chat message was attached to change `per-ip-cap` naming issue #12
+- **THEN** the row of `per-ip-cap` shows `#12`
 
 ### Requirement: Time since the last update
 A row SHALL show the time since its last update: `just now` under 1 minute, else whole minutes rounded down as `<n>m` under 60 minutes, else whole hours rounded down as `<n>h` under 24 hours, else whole days rounded down as `<n>d`. The shown time SHALL advance while the view stays open, without a request to the server.
@@ -132,7 +136,7 @@ A row whose change is started, open and not paused SHALL offer `Pause`, whatever
 - **THEN** its row offers `Pause` and no `Start`
 
 ### Requirement: Board updates live
-While a board view is open, its rows SHALL update without a reload or polling after any event of the project of these types: `change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished` and `unit.attempt-finished`.
+While a board view is open, its rows SHALL update without a reload or polling after any event of the project of these types: `change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished` and `message.routed`.
 
 #### Scenario: New waiting reason appears live
 - **WHEN** the Changes view is open and a request for change `auth-refresh` is opened on the server
@@ -141,6 +145,10 @@ While a board view is open, its rows SHALL update without a reload or polling af
 #### Scenario: Created change appears live
 - **WHEN** the Changes view is open and a change is created in the project on the server
 - **THEN** it appears in `Not started` without a reload
+
+#### Scenario: Linked issue appears live
+- **WHEN** the Changes view is open and a message is attached to change `per-ip-cap` naming issue #12 on the server
+- **THEN** the row of `per-ip-cap` gains `#12` without a reload
 
 ### Requirement: Board read
 The board SHALL read through one `query` `getBoard(projectId)`. It returns every change row and every Shaping row of the project, already grouped and ordered, with their reasons, references, outcome, update times and allowed actions, and the versions it was read at. It SHALL be built from a fixed number of service reads, with no read per row. The flows of the pinned workflow pack versions SHALL come from one packs read given only the distinct pinned version ids of the project's started, open changes, so its cost MUST NOT depend on other installed packs or versions; with no started, open change it is still one call, given no id. An unknown or malformed project id SHALL give a 404 "Project not found".

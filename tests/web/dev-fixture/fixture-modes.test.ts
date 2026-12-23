@@ -475,6 +475,18 @@ describe("dev fixture chat", () => {
 
     // the reset leaves no chat state behind
     const store = scope.resolve(StoreToken);
+    const linked = await scope.resolve(RoutingLogToken).record({
+      projectId: seeded.projectId,
+      messageId: "msg-linked",
+      routing: { decision: "attach", changeId: idOf("change", "c1"), issues: [12] },
+      reason: "routed by the fixture",
+      evidence: ["fixture"],
+    });
+    expect(linked.ok).toBe(true);
+    await store
+      .insertInto("orchestrator_issue_labels")
+      .values({ project_id: seeded.projectId, issue: 12, label: "livespec:c1" })
+      .execute();
     await store.insertInto("orchestrator_own_requests").values({ request_id: "r" }).execute();
     await store
       .insertInto("orchestrator_pending_scope_decisions")
@@ -491,10 +503,17 @@ describe("dev fixture chat", () => {
       "orchestrator_own_requests",
       "orchestrator_pending_scope_decisions",
       "orchestrator_undelivered_events",
+      "orchestrator_issue_labels",
       "routing_records",
+      "routing_issue_links",
     ] as const) {
       expect(await db.selectFrom(table).selectAll().execute()).toEqual([]);
     }
+    const linkEffects = db
+      .selectFrom("store_effects")
+      .selectAll()
+      .where("kind", "=", "routing.issue-link");
+    expect(await linkEffects.execute()).toEqual([]);
     expect(handles.chat.calls().versions).toBe(0);
     resetAppScopeForTest();
   });

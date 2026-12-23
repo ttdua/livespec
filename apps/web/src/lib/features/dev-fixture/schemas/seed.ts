@@ -88,6 +88,7 @@ export const BOARD_SCENARIOS = [
   "count",
   "missing-pack",
   "two-reviews",
+  "linked-issue",
 ] as const;
 
 export const seedBoardSchema = object({
@@ -108,6 +109,12 @@ export const setBoardSignalSchema = object({
     ),
     maxLength(10),
   ),
+});
+
+export const linkBoardIssueSchema = object({
+  projectId: text,
+  changeId: text,
+  issue: pipe(number(), integer(), minValue(1)),
 });
 
 export const addBoardChangeSchema = object({

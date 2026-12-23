@@ -83,6 +83,12 @@ test("Change row details / Row shows every reason", async ({ app, browser, scree
   await expect(row).toContainText("CI running");
 });
 
+test("Change row details / Issue attached from the chat", async ({ app, browser, screen }) => {
+  const board = await seedBoard(browser, "linked-issue");
+  await app.open(`/projects/${board.projectId}`);
+  await expect(screen.getByRole("link", /per-ip-cap/)).toContainText("#12");
+});
+
 test("Board row links / Row opens the change page", async ({ app, agent, browser }) => {
   const board = await seedBoard(browser, "reasons");
   await app.open(`/projects/${board.projectId}`);

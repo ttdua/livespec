@@ -32,6 +32,8 @@ export interface RoutingRecordsTable {
   change_id: string | null;
   input_id: string | null;
   reason: string;
+  /** JSON array of issue numbers; null when none were named. */
+  issues: string | null;
   /** JSON array of quotes. */
   evidence: string;
   at: number;
@@ -44,7 +46,18 @@ export interface RoutingRedirectsTable {
   decision: string;
   change_id: string | null;
   input_id: string | null;
+  /** As in `routing_records`. */
+  issues: string | null;
   at: number;
+}
+
+export interface RoutingIssueLinksTable {
+  project_id: string;
+  message_id: string;
+  change_id: string;
+  issue: number;
+  /** 1 once a redirect kept the link; it is never removed after that. */
+  kept: Generated<number>;
 }
 
 export interface InputsTables {
@@ -52,6 +65,7 @@ export interface InputsTables {
   input_transitions: InputTransitionsTable;
   routing_records: RoutingRecordsTable;
   routing_redirects: RoutingRedirectsTable;
+  routing_issue_links: RoutingIssueLinksTable;
 }
 
 /** What the repositories and services run against: the inputs tables plus the shared outbox. */

@@ -1,4 +1,5 @@
 import type { Scope } from "@livespec/di";
+import { ISSUE_LINK_EFFECT } from "@livespec/inputs";
 import {
   AppSettingsToken,
   CloneJobsToken,
@@ -55,11 +56,18 @@ export async function clearChatData(db: Pick<Store, "deleteFrom">): Promise<void
     "orchestrator_own_requests",
     "orchestrator_pending_scope_decisions",
     "orchestrator_undelivered_events",
+    "orchestrator_issue_labels",
+    "routing_issue_links",
     "routing_redirects",
     "routing_records",
   ] as const) {
     await db.deleteFrom(table).execute();
   }
+  await deleteEffectsOfRemovedLinks(db);
+}
+
+async function deleteEffectsOfRemovedLinks(db: Pick<Store, "deleteFrom">): Promise<void> {
+  await db.deleteFrom("store_effects").where("kind", "=", ISSUE_LINK_EFFECT).execute();
 }
 
 async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {

@@ -189,7 +189,8 @@ export type BoardScenario =
   | "shapings"
   | "count"
   | "missing-pack"
-  | "two-reviews";
+  | "two-reviews"
+  | "linked-issue";
 
 export type SeededBoard = v.InferOutput<typeof seededBoardSchema>;
 

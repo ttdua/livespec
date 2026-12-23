@@ -12,6 +12,7 @@ import type { ShapingsDb } from "../store/schema.ts";
 import { approve } from "./approve.ts";
 import * as commands from "./commands.ts";
 import type { ShapingsServiceDeps } from "./deps.ts";
+import type { StoredSource } from "./ports.ts";
 import * as reads from "./reads.ts";
 
 export type { ListedSource, ShapingDetail, ShapingRow } from "./reads.ts";
@@ -32,6 +33,8 @@ export type ShapingsService = {
   decline(id: ShapingId, reason: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
   activateQueued(): Promise<readonly ShapingId[]>;
   get(id: ShapingId): Async<reads.ShapingDetail, "shaping-not-found">;
+  /** Every stored source version with its sequence number, in order; empty for an unknown id. */
+  sources(id: ShapingId): Promise<readonly StoredSource[]>;
   listShapings(projectId: ProjectId): Promise<readonly reads.ShapingRow[]>;
   timeline(id: ShapingId): Promise<readonly ShapingStep[]>;
   shapingsVersion(projectId: ProjectId): Promise<number>;
@@ -73,6 +76,7 @@ export function createShapingsService<DB extends ShapingsDb>(
     get: (id) => read("get", { "shaping.id": id }, () => reads.getShaping(deps, id)),
     listShapings: (projectId) =>
       read("listShapings", { "project.id": projectId }, () => reads.listShapings(deps, projectId)),
+    sources: (id) => read("sources", { "shaping.id": id }, () => reads.sources(deps, id)),
     timeline: (id) => read("timeline", { "shaping.id": id }, () => reads.timeline(deps, id)),
     changeIssues: (projectId) =>
       read("changeIssues", { "project.id": projectId }, () => reads.changeIssues(deps, projectId)),

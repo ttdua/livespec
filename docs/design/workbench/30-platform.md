@@ -154,7 +154,7 @@ verdict), code aggregates them. Tools that take one action (`request_gate`,
 
 | Tool | What it does | When it is used |
 |---|---|---|
-| `route_message` | Records the decision for one user message: `reply`, `attach` (to a change, forwarded verbatim), `shape` (open or extend a Shaping), or `command`, with the reason and the quoted words it relied on. | Every user message in the chat. |
+| `route_message` | Records the decision for one user message: `reply`, `attach` (to a change, forwarded verbatim), `shape` (open or extend a Shaping), or `command`, with the reason and the quoted words it relied on; `issues` names the issues the request asks to handle and `tags` the capability tags of a `shape`. | Every user message in the chat. |
 | `post_chat_message` | Writes a message to the user in the chat, with widgets (live references). | Answering the user; telling the user a result or what waits for them. Never for routine progress. |
 | `run_user_command` | Performs an action only the user may take (start, pause, resume, set priority, open a dialog), citing the user's message that asked for it. | The user asks for it in the chat ("start per-ip-cap"). |
 | `request_scope_decision` | Creates a scope-decision request: amend the change or open a new one, with the cost of each option. | A correction to a change whose plan is already approved. |

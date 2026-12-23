@@ -1,6 +1,7 @@
 import type { ChangeId, ShapingId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
 import type { Kysely } from "kysely";
+import { sourceIdentity } from "../domain/context.ts";
 import type { ShapingSource } from "../domain/shaping.ts";
 import type { FindingCounts, ShapingRepository } from "../server/ports.ts";
 import {
@@ -17,9 +18,6 @@ import {
   stepToRow,
 } from "./rows.ts";
 import type { ShapingsDb } from "./schema.ts";
-
-const sourceIdentity = (s: ShapingSource): string =>
-  s.kind === "issue" ? `i${s.number}` : s.kind === "message" ? `m${s.messageId}` : `r${s.ref}`;
 
 export function sqliteShapingRepository(db: Kysely<ShapingsDb>): ShapingRepository {
   const sourceRows = (id: string) =>

@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import type { ProjectId } from "@livespec/contracts";
 import type { ChangesService } from "@livespec/changes";
+import type { ChangeIssuesRead } from "@livespec/orchestrator";
 import type { ShapingsService } from "@livespec/shapings";
 import type { PacksService, PinnedFlow } from "@livespec/packs";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
@@ -68,15 +69,15 @@ async function build(rows: number) {
       return ch!.service.listChanges(p);
     },
   };
-  const shapings: Pick<ShapingsService, "listShapings" | "changeIssues"> = {
+  const shapings: Pick<ShapingsService, "listShapings"> = {
     listShapings: (p) => {
       calls.listShapings++;
       return sh!.service.listShapings(p);
     },
-    changeIssues: (p) => {
-      calls.changeIssues++;
-      return sh!.service.changeIssues(p);
-    },
+  };
+  const changeIssues: ChangeIssuesRead = (p) => {
+    calls.changeIssues++;
+    return sh!.service.changeIssues(p);
   };
   const bus = new InMemoryEventBus();
   const stamps = createBoardStamps(bus, "e");
@@ -87,7 +88,7 @@ async function build(rows: number) {
     },
   };
   return {
-    service: createBoardService({ changes, shapings, packs, stamps: stamped }),
+    service: createBoardService({ changes, shapings, changeIssues, packs, stamps: stamped }),
     calls,
     log,
     bus,
@@ -102,6 +103,18 @@ for (const rows of [1, 20]) {
     expect(calls).toEqual({ listChanges: 1, listShapings: 1, changeIssues: 1, flows: 1 });
   });
 }
+
+test("an attached issue shows as #12 on its change row", async () => {
+  const row = changeRow("per-ip-cap", { stage: "not-started" }, "running");
+  const board = await createBoardService({
+    changes: { listChanges: async () => [row] },
+    shapings: { listShapings: async () => [] },
+    changeIssues: async () => new Map([[row.id, [12]]]),
+    packs: fakePacks([]),
+    stamps: { stamp: () => "0" },
+  }).read(P1);
+  expect(board.changes.flatMap((g) => g.rows).map((r) => r.refs)).toEqual([["#12"]]);
+});
 
 test("read carries the event stamp of the project", async () => {
   const { service } = await build(1);
@@ -127,7 +140,8 @@ const onV2 = (name: string) =>
 function boardOf(rows: ReturnType<typeof changeRow>[], flowCalls: (readonly string[])[]) {
   return createBoardService({
     changes: { listChanges: async () => rows },
-    shapings: { listShapings: async () => [], changeIssues: async () => new Map() },
+    shapings: { listShapings: async () => [] },
+    changeIssues: async () => new Map(),
     packs: fakePacks(flowCalls),
     stamps: { stamp: () => "0" },
   });

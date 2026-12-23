@@ -1,4 +1,4 @@
-import type { Size, WorkBrief } from "@livespec/contracts";
+import { cutText, type Size, type WorkBrief } from "@livespec/contracts";
 import { assertNever } from "./exhaustive.ts";
 import type { ReviewerPersona } from "./work.ts";
 
@@ -38,15 +38,6 @@ export type WorkBriefSource =
     }
   | { kind: "verifier"; target: string; scope: string }
   | { kind: "scout"; question: string; scope: string };
-
-const isHighSurrogate = (unit: number) => unit >= 0xd800 && unit <= 0xdbff;
-
-export function cutText(text: string, max: number): string {
-  if (text.length <= max) return text;
-  let end = max - 1;
-  if (end > 0 && isHighSurrogate(text.charCodeAt(end - 1))) end -= 1;
-  return `${text.slice(0, end)}…`;
-}
 
 /** A bounded value and whether the bound changed it. */
 type Bounded<T> = { readonly value: T | undefined; readonly hit: boolean };

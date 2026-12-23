@@ -707,7 +707,7 @@ A failed read of a session's unit files SHALL count as no files and log a warnin
 - **THEN** the effort decision is asked with no risk signal and a warning is logged
 
 ### Requirement: Shaping session source
-The pool package SHALL provide Shaping sessions over the pool that read a Shaping only through a `ShapingSessionSource` port. For a Shaping and a generation the port SHALL answer the open request of its Shaping session and the text of its context, or nothing when the Shaping cannot have a session; on nothing, ensuring MUST open no session and enqueue no Input.
+The pool package SHALL provide Shaping sessions over the pool that read a Shaping only through a `ShapingSessionSource` port. For a Shaping and a generation the port SHALL answer the open request of its Shaping session, the text of its context, the highest sequence number of the sources that context holds, and the sources with their sequence numbers, texts and Input classes, or nothing when the Shaping cannot have a session; on nothing, ensuring MUST open no session and enqueue no Input.
 
 #### Scenario: A source without an answer opens nothing
 - **WHEN** the source answers nothing for Shaping `sh-1` and its session is ensured
@@ -725,7 +725,7 @@ Ensuring the session of a Shaping SHALL run one at a time per Shaping and MUST o
 - **THEN** a generation 2 Shaping session is opened with the same work brief and holds the queued Input, and generation 1 stays `failed`
 
 ### Requirement: Shaping session context
-After ensuring, the live, pending or opened Shaping session SHALL hold the source's context, read for that session's generation, as an `instruction` with key `shaping:<shaping id>:context:<session id>`. It MUST NOT be enqueued when the session already holds a queued or delivered context Input of that Shaping, so each session gets the context once.
+After ensuring, the live, pending or opened Shaping session SHALL hold the source's context, read for that session's generation, as an `instruction` with key `shaping:<shaping id>:context:<session id>:<n>`, `n` being the highest sequence number of the sources it holds. It MUST NOT be enqueued when the session already holds a context Input of that Shaping in any state, its own or one moved from a predecessor, so each session gets the context once.
 
 #### Scenario: The context is enqueued once
 - **WHEN** the session of Shaping `sh-1` is ensured twice
@@ -734,6 +734,10 @@ After ensuring, the live, pending or opened Shaping session SHALL hold the sourc
 #### Scenario: An unread context moves with the replacement
 - **WHEN** a Shaping session fails before reading its context and its successor is opened
 - **THEN** the successor holds the moved context and no second one
+
+#### Scenario: A read context is not sent again
+- **WHEN** the session of `sh-1` has read its context, a source is added, and the session is ensured
+- **THEN** the session holds one context Input
 
 ### Requirement: Shaping session failure cap
 When the newest Shaping sessions of a Shaping form a run of three or more that are `failed` without a finished turn (the run ends at the first session that is not `failed` or finished a turn), ensuring MUST open none and SHALL log an error naming the Shaping and the count, unless the call asks for a retry; a retry SHALL ensure as if the cap were not reached.
@@ -776,7 +780,7 @@ The pool SHALL send as `input` events the session's delivered Inputs (class, tex
 - **THEN** the effort request's events hold the 10:20 attempt and the review with 3 findings, and not the 09:50 attempt
 
 #### Scenario: Shaping session sends Inputs and no outcomes
-- **WHEN** a `chat` batch of a Shaping session that received its context Input (key `shaping:<id>:context:<session id>`) and then one `answer` is decided
+- **WHEN** a `chat` batch of a Shaping session that received its context Input (key `shaping:<id>:context:<session id>:<n>`) and then one `answer` is decided
 - **THEN** the change progress port is not called, the request holds the stored phase kind, and its events hold that `answer` only
 
 #### Scenario: Sources are bounded with a flag
@@ -801,3 +805,33 @@ The phase, outcome and Input reads of an effort request SHALL run in parallel, s
 #### Scenario: Failed Input read keeps the decision
 - **WHEN** reading the session's Inputs fails while a milestone of a main session is decided
 - **THEN** the effort request holds its attempt and review events and no `input` event, a warning naming the Input part is logged, and the decision is made
+
+### Requirement: Later sources of a Shaping session
+After ensuring and enqueueing the context, the pool SHALL enqueue to the Shaping's live, pending or opened session every source the port answers with a sequence number above the one the session's context covers, in sequence order, each with the source's text and class and with key `shaping:<shaping id>:source:<sequence number>`. A repeated ensure or a replacement MUST NOT enqueue a source again.
+
+#### Scenario: Added source reaches the live session once
+- **WHEN** the session of Shaping `sh-1` holds a context covering sources up to 2, source 3 is added, and the session is ensured twice
+- **THEN** the session holds one Input for source 3 and none for sources 1 and 2
+
+#### Scenario: Sources in the first context are not repeated
+- **WHEN** a Shaping with two sources gets its session
+- **THEN** the session holds the context Input and no source Input
+
+#### Scenario: Unread source moves with the replacement
+- **WHEN** a session holds an unread context covering source 1 and an unread Input for source 2, fails, and its successor is opened
+- **THEN** the successor holds the moved context and one Input for source 2
+
+#### Scenario: Replacement after a read context
+- **WHEN** a session read its context and its Input for source 2, then fails, and its successor is opened
+- **THEN** the successor holds a new context covering source 2 and no Input for source 2
+
+#### Scenario: Context written before sources were numbered
+- **WHEN** a live session holds a context with key `shaping:sh-1:context:<session id>` without a number, and its session is ensured
+- **THEN** no second context is enqueued and every source is enqueued once
+
+### Requirement: Failed source delivery
+While the session holds no context Input, because enqueueing it failed, it MUST enqueue no source. A failure to enqueue one SHALL be logged by ids and code only.
+
+#### Scenario: Failed context holds the sources back
+- **WHEN** enqueueing the context fails, and the session is ensured again with the queue working
+- **THEN** after the first ensure the session holds no source Input, and after the second it holds the context
