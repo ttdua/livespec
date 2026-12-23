@@ -43,10 +43,10 @@ Blocked by: 4
 
 Blocked by: none
 
-- [ ] 6.1 `DialogItemSource.version` used by `stackVersions`
-- [ ] 6.2 `DialogKind.live`, `MainPanelProps.latest`, self-reloading `useDialogItem` that waits for the page's own commands, no banner for live kinds
-- [ ] 6.3 `RelatedRow` is plain text when its kind has no dialog; export `activeWatches`
-- [ ] 6.4 Fixture kind `fixture-live` for the Playwright checks
+- [x] 6.1 `DialogItemSource.version` used by `stackVersions`
+- [x] 6.2 `DialogKind.live`, `MainPanelProps.latest`, self-reloading `useDialogItem` that waits for the page's own commands, no banner for live kinds
+- [x] 6.3 `RelatedRow` is plain text when its kind has no dialog; export `activeWatches`
+- [x] 6.4 Fixture kind `fixture-live` for the Playwright checks
 
 ## 7. Timeline domain (`ui-timelines`)
 
