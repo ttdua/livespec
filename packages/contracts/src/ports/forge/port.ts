@@ -64,6 +64,8 @@ export type PullRequest = {
   readonly state: "open" | "closed" | "merged";
   readonly comments: readonly ForgeComment[];
   readonly url: string;
+  /** The merge commit. Present only when `state` is `merged`. */
+  readonly mergeSha?: string;
 };
 
 export type NewPullRequest = {
@@ -82,8 +84,15 @@ export type CheckRun = {
   readonly name: string;
   readonly state: "pending" | "success" | "failure";
   readonly url?: string;
+  /** Set when the forge requires this check to merge into the pull request's base branch. */
+  readonly required?: true;
 };
 
+/**
+ * The checks of a pull request's head. A required check that has not reported is listed as
+ * `pending` and counts in `state`. No check is marked when the forge does not show which checks
+ * are required.
+ */
 export type CheckSummary = {
   readonly state: "none" | "pending" | "success" | "failure";
   readonly checks: readonly CheckRun[];
@@ -131,6 +140,8 @@ export interface ForgePort {
     n: number,
     opts: { readonly expectedHeadSha: string; readonly title: string; readonly message: string },
   ): F<MergeResult>;
+  /** Deletes a branch of the repository. A branch that does not exist succeeds. */
+  deleteBranch(repo: RepoRef, branch: string): F<void>;
 }
 
 /** Cap on combined item searches. */

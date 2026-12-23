@@ -18,6 +18,8 @@ const pull = (extra: object = {}) => ({
 const status = (context: string, s: string) => ({ context, status: s, target_url: null });
 const checks = (...s: ReturnType<typeof status>[]) => ({ state: "x", statuses: s });
 
+const unprotected = { status: 200, body: { enable_status_check: false } };
+
 describe("Gitea pull requests", () => {
   test("createPullRequest sends the marker body; 409 is conflict", async () => {
     const t = setup([{ status: 201, body: pull() }]);
@@ -79,6 +81,7 @@ describe("Gitea pull requests", () => {
     const none = setup([
       { status: 200, body: pull() },
       { status: 200, body: { state: "pending", statuses: [] } },
+      unprotected,
     ]);
     const r = await none.forge.getChecks(REPO, 9);
     expect(r.ok && r.value.state).toBe("none");
@@ -89,6 +92,7 @@ describe("Gitea pull requests", () => {
     const bad = setup([
       { status: 200, body: pull() },
       { status: 200, body: checks(status("a", "success"), status("b", "warning")) },
+      unprotected,
     ]);
     const rb = await bad.forge.getChecks(REPO, 9);
     expect(rb.ok && [rb.value.state, rb.value.checks.length]).toEqual(["failure", 2]);
@@ -96,6 +100,7 @@ describe("Gitea pull requests", () => {
     const pend = setup([
       { status: 200, body: pull() },
       { status: 200, body: checks(status("a", "success"), status("b", "pending")) },
+      unprotected,
     ]);
     const rp = await pend.forge.getChecks(REPO, 9);
     expect(rp.ok && rp.value.state).toBe("pending");
@@ -105,6 +110,7 @@ describe("Gitea pull requests", () => {
     const nul = setup([
       { status: 200, body: pull() },
       { status: 200, body: { state: "pending", statuses: null } },
+      unprotected,
     ]);
     const r = await nul.forge.getChecks(REPO, 9);
     expect(r.ok && r.value).toEqual({ state: "none", checks: [] });

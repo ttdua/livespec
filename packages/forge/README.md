@@ -9,6 +9,8 @@ Forge accounts for the livespec workbench: domain types, ports and in-memory fak
 - Every body the adapter writes starts with the livespec marker line, which attributes the write to the connected user.
 - Rate limits: a limit that resets within 10 s is waited out once; a longer one fails at once as `rate-limited` with the reset time.
 - Tokens: read per request; a 401 triggers one token re-read and one retry, then `unauthorized`.
+- Required checks: `getChecks` marks the names listed in the base branch's protection and in the `required_status_checks` rules that apply to it (exact match); a required name without a report is listed as `pending`. A source the connection is not shown (403 or 404) marks nothing; a rate limit or any other failure fails the call.
+- `deleteBranch` deletes `refs/heads/<branch>`; a branch that does not exist succeeds.
 
 ## Reading items by number
 
@@ -40,6 +42,8 @@ LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_
 - Labels are resolved to ids by name and created with colour `#ededed` when missing.
 - After merging, the merge commit sha is read back from the pull request.
 - `getChecks` is built from commit statuses; `warning` counts as a failure.
+- Required checks: the base branch's `status_check_contexts`, when `enable_status_check` is true, are globs over the whole status name (`*` also crosses `/`); a pattern that cannot be read matches only itself, and one without a report is listed as `pending`. A branch the connection is not shown (403 or 404) marks nothing; a rate limit or any other failure fails the call.
+- `deleteBranch` deletes the branch; a branch that does not exist succeeds.
 - Pagination uses `page` and `limit=50` on the base URL; the `Link` header URL is never followed.
 - Policies are shared with the GitHub adapter: one token re-read on a 401, one short rate-limit wait (up to 10 s), a 10-page cap, no redirects and a 30 s timeout.
 

@@ -178,6 +178,7 @@ export function describeForgeContract(
       expect(pr.head).toBe(s.headBranch);
       expect(pr.base).toBe(s.baseBranch);
       expect(pr.headSha.length).toBeGreaterThan(0);
+      expect(pr.mergeSha).toBeUndefined();
     });
 
     test("pull request without checks", async () => {
@@ -211,7 +212,9 @@ export function describeForgeContract(
         }),
       );
       expect(merged.sha.length).toBeGreaterThan(0);
-      expect(must(await s.forge.getPullRequest(s.repo, number)).state).toBe("merged");
+      const read = must(await s.forge.getPullRequest(s.repo, number));
+      expect(read.state).toBe("merged");
+      expect(read.mergeSha).toBe(merged.sha);
     });
 
     test("merged pull request cannot merge again", async () => {
@@ -294,6 +297,19 @@ export function describeForgeContract(
     test("unknown issue is not found", async () => {
       const s = await setup();
       expect(codeOf(await s.forge.getIssue(s.repo, 999999))).toBe("not-found");
+    });
+
+    test("deleted branch", async () => {
+      const s = await setup();
+      expect(codeOf(await s.forge.deleteBranch(s.repo, s.headBranch))).toBe("ok");
+      expect(codeOf(await s.forge.deleteBranch(s.repo, s.headBranch))).toBe("ok");
+      const created = await s.forge.createPullRequest(s.repo, {
+        title: "Pull",
+        body: "P",
+        head: s.headBranch,
+        base: s.baseBranch,
+      });
+      expect(created.ok).toBe(false);
     });
   });
 }

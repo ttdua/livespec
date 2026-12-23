@@ -52,6 +52,7 @@ export const GhPullSchema = v.object({
   head: v.object({ ref: v.string(), sha: v.string() }),
   base: v.object({ ref: v.string() }),
   html_url: v.string(),
+  merge_commit_sha: v.optional(v.nullable(v.string())),
 });
 export type GhPull = v.InferOutput<typeof GhPullSchema>;
 
@@ -135,7 +136,7 @@ export function toPullRequest(json: GhPull, comments: readonly GhComment[]): Pul
       : json.state === "open"
         ? "open"
         : "closed";
-  return {
+  const pull: PullRequest = {
     number: json.number,
     title: json.title,
     body: json.body ?? "",
@@ -146,6 +147,10 @@ export function toPullRequest(json: GhPull, comments: readonly GhComment[]): Pul
     comments: comments.map(toComment),
     url: json.html_url,
   };
+  const sha = json.merge_commit_sha;
+  return state === "merged" && typeof sha === "string" && sha !== ""
+    ? { ...pull, mergeSha: sha }
+    : pull;
 }
 
 const PASSING = new Set(["success", "neutral", "skipped"]);

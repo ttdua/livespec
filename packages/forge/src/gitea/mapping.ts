@@ -125,7 +125,7 @@ export function isPullRequestItem(json: { readonly pull_request?: unknown }): bo
 
 export function toPullRequest(json: GtPull, comments: readonly GtComment[]): PullRequest {
   const state = json.merged ? "merged" : json.state === "open" ? "open" : "closed";
-  return {
+  const pull: PullRequest = {
     number: json.number,
     title: json.title,
     body: json.body ?? "",
@@ -136,6 +136,10 @@ export function toPullRequest(json: GtPull, comments: readonly GtComment[]): Pul
     comments: comments.map(toComment),
     url: json.html_url,
   };
+  const sha = json.merge_commit_sha;
+  return state === "merged" && typeof sha === "string" && sha !== ""
+    ? { ...pull, mergeSha: sha }
+    : pull;
 }
 
 const PASSING = new Set(["success", "skipped"]);

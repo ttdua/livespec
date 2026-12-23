@@ -32,6 +32,8 @@ type RepoState = {
   readonly issues: IssueStore;
   readonly pulls: PullStore;
   readonly heads: Map<string, string>;
+  /** Required check names per base branch. */
+  readonly required: Map<string, readonly string[]>;
   /** Raises the shared number counter past `n`. */
   readonly reserve: (n: number) => void;
 };
@@ -63,6 +65,7 @@ export class InMemoryForge implements ForgePort {
     const key = keyOf(r.repo);
     if (this.#repos.has(key)) return;
     const heads = new Map<string, string>();
+    const required = new Map<string, readonly string[]>();
     let number = 0;
     const next = () => ++number;
     const reserve = (n: number) => {
@@ -79,14 +82,36 @@ export class InMemoryForge implements ForgePort {
         next,
         (n) => `${base}/pull/${n}`,
         (b) => heads.get(b),
+        (b) => required.get(b) ?? [],
       ),
       heads,
+      required,
       reserve,
     });
   }
 
+  /** Also moves the head of the open pull requests from `branch`. */
   setBranchHead(repo: RepoRef, branch: string, sha: string): void {
-    this.#must(repo).heads.set(branch, sha);
+    const state = this.#must(repo);
+    state.heads.set(branch, sha);
+    state.pulls.moveHead(branch, sha);
+  }
+
+  /** Replaces the check names required to merge into `base`. */
+  setRequiredChecks(repo: RepoRef, base: string, names: string[]): void {
+    this.#must(repo).required.set(base, [...names]);
+  }
+
+  /** Merges an open pull request as someone on the forge would; returns the merge commit sha. */
+  mergeOnForge(repo: RepoRef, prNumber: number): string {
+    const result = this.#must(repo).pulls.merge(prNumber);
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value.sha;
+  }
+
+  retarget(repo: RepoRef, prNumber: number, base: string): void {
+    const result = this.#must(repo).pulls.retarget(prNumber, base);
+    if (!result.ok) throw new Error(result.error.message);
   }
 
   setChecks(repo: RepoRef, prNumber: number, checks: CheckRun[]): void {
@@ -250,6 +275,13 @@ export class InMemoryForge implements ForgePort {
     opts: { readonly expectedHeadSha: string; readonly title: string; readonly message: string },
   ): Promise<R<MergeResult>> {
     return this.#in("squashMerge", repo, (s) => s.pulls.squashMerge(n, opts.expectedHeadSha));
+  }
+
+  async deleteBranch(repo: RepoRef, branch: string): Promise<R<void>> {
+    return this.#in("deleteBranch", repo, (s) => {
+      s.heads.delete(branch);
+      return ok(undefined);
+    });
   }
 
   // --- internals ---

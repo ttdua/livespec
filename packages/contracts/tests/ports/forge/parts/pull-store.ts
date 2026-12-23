@@ -31,15 +31,18 @@ export class PullStore {
   readonly #nextNumber: () => number;
   readonly #url: (n: number) => string;
   readonly #branchHead: (branch: string) => string | undefined;
+  readonly #requiredChecks: (base: string) => readonly string[];
 
   constructor(
     nextNumber: () => number,
     url: (n: number) => string,
     branchHead: (branch: string) => string | undefined,
+    requiredChecks: (base: string) => readonly string[] = () => [],
   ) {
     this.#nextNumber = nextNumber;
     this.#url = url;
     this.#branchHead = branchHead;
+    this.#requiredChecks = requiredChecks;
   }
 
   create(pr: NewPullRequest, body: string): R<PullRequest> {
@@ -135,11 +138,25 @@ export class PullStore {
     return ok(undefined);
   }
 
+  /** Moves the head of every open pull request from `branch`. */
+  moveHead(branch: string, sha: string): void {
+    for (const record of this.#pulls.values()) {
+      if (record.state === "open" && record.head === branch) record.headSha = sha;
+    }
+  }
+
+  retarget(n: number, base: string): R<void> {
+    const record = this.#pulls.get(n);
+    if (record === undefined) return err(notFound(n));
+    record.base = base;
+    return ok(undefined);
+  }
+
   /** `none` without runs, else `failure` > `pending` > `success`. */
   checks(n: number): R<CheckSummary> {
     const record = this.#pulls.get(n);
     if (record === undefined) return err(notFound(n));
-    const runs = record.checks;
+    const runs = withRequired(record.checks, this.#requiredChecks(record.base));
     const state =
       runs.length === 0
         ? "none"
@@ -151,6 +168,16 @@ export class PullStore {
     return ok({ state, checks: structuredClone(runs) });
   }
 
+  /** Merges an open pull request whatever its head is. */
+  merge(n: number): R<MergeResult> {
+    const record = this.#pulls.get(n);
+    if (record === undefined) return err(notFound(n));
+    if (record.state !== "open")
+      return err(domainError("conflict", `pull request ${n} is not open`));
+    record.state = "merged";
+    return ok({ sha: mergeShaOf(n) });
+  }
+
   squashMerge(n: number, expectedHeadSha: string): R<MergeResult> {
     const record = this.#pulls.get(n);
     if (record === undefined) return err(notFound(n));
@@ -159,14 +186,28 @@ export class PullStore {
     if (record.headSha !== expectedHeadSha) {
       return err(domainError("conflict", `head of pull request ${n} moved`));
     }
-    record.state = "merged";
-    return ok({ sha: `squash-${n}` });
+    return this.merge(n);
   }
 
   #view(record: PullRecord): PullRequest {
     const { checks: _checks, ...rest } = record;
-    return structuredClone({ ...rest, url: this.#url(record.number) });
+    const view = structuredClone({ ...rest, url: this.#url(record.number) });
+    return record.state === "merged" ? { ...view, mergeSha: mergeShaOf(record.number) } : view;
   }
+}
+
+const mergeShaOf = (n: number): string => `squash-${n}`;
+
+/** Marks the runs named in `required` and lists each unreported required name once as pending. */
+function withRequired(runs: readonly CheckRun[], required: readonly string[]): CheckRun[] {
+  const marked = runs.map((run): CheckRun =>
+    required.includes(run.name) ? { ...run, required: true } : run,
+  );
+  const reported = new Set(runs.map((run) => run.name));
+  for (const name of new Set(required)) {
+    if (!reported.has(name)) marked.push({ name, state: "pending", required: true });
+  }
+  return marked;
 }
 
 function notFound(n: number): DomainError<"not-found"> {
