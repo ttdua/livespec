@@ -186,7 +186,7 @@ The progress page SHALL show that state live from one `query.live` per project t
 - **THEN** the outcome stays `succeeded` and the project stays listed
 
 ### Requirement: Failed or cancelled clone removes the project
-When the clone of a project added by Add project fails or is cancelled, the application SHALL remove that project with `ProjectService.remove` before the job's outcome becomes `failed` or `cancelled`, so the repository can be added again (a failing removal is logged and does not change the outcome), and the progress page SHALL show the failure code, or the cancel, with a link back to Add project.
+When the clone of a project added by Add project fails or is cancelled, the application SHALL remove that project with `ProjectService.discard`, without a holder check, before the job's outcome becomes `failed` or `cancelled`, so the repository can be added again (a failing removal is logged and does not change the outcome), and the progress page SHALL show the failure code, or the cancel, with a link back to Add project.
 
 #### Scenario: Wrong token
 - **WHEN** the user adds a project whose clone fails with `unauthorized`
@@ -203,6 +203,10 @@ When the clone of a project added by Add project fails or is cancelled, the appl
 #### Scenario: Existing clone is reused
 - **WHEN** `/home/u/ls_projects/acme/api` already holds a clone of `https://github.com/acme/api` and the user adds the project
 - **THEN** the progress page shows the project ready without cloning
+
+#### Scenario: Held project is still removed after a failed clone
+- **WHEN** a clone fails while the project already has a holder
+- **THEN** the project is removed and the progress page shows the failure code
 
 ### Requirement: Initialise specs offer
 After the first successful clone of a project, the progress page SHALL offer **Initialise specs**, on that page only; it is not offered again after the clone job is gone (an app restart). Until the spec-init flow exists, the offer MUST be shown disabled with a note that it becomes available with spec init. It SHALL NOT be shown on the project list or the project board.
