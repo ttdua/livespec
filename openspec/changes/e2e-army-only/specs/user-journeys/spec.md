@@ -20,7 +20,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project
-- **THEN** the hook creates it through `seedProject` and the journey opens it with `screen.navigate`, with no click, key press or form input made by the hook
+- **THEN** the hook creates it through `seedProject` and the journey opens it with `openPage`, with no click, key press or form input made by the hook
 
 #### Scenario: Usage is seeded through the fixture
 - **WHEN** a journey needs usage records
@@ -32,11 +32,11 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Waiting requests are seeded through the fixture
 - **WHEN** a journey needs requests waiting for the user in a project
-- **THEN** the hook stores them through `seedWaitingRequest`, which publishes `request.opened` for each, and the journey opens the project with `screen.navigate`
+- **THEN** the hook stores them through `seedWaitingRequest`, which publishes `request.opened` for each, and the journey opens the project with `openPage`
 
 #### Scenario: Chat is seeded through the fixture
 - **WHEN** a journey needs chat messages, their routing and forge issues or pull requests
-- **THEN** the hook stores them through `seedChat`, which returns the seeded message ids, and the journey opens the chat with `screen.navigate`
+- **THEN** the hook stores them through `seedChat`, which returns the seeded message ids, and the journey opens the chat with `openPage`
 
 #### Scenario: Clone progress is held by the fixture
 - **WHEN** a journey needs a clone that pauses at 40 percent
