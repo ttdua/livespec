@@ -84,21 +84,21 @@ Tasks 1 to 3 are done and merged on this branch; they also built an excerpt of t
 - Modify: `packages/contracts/src/ports/decider/port.ts`, `packages/session-pool/src/domain/{turn,turn-record}.ts`, `packages/session-pool/src/server/{turn-log,live-sessions,recovery,effort-context,index}.ts`, `packages/session-pool/src/store/{migrations,schema,rows,records,session-repository}.ts`, `packages/session-pool/tests/fakes/session-repository.ts`
 - Test: `packages/contracts/tests/ports/decider/validate.test.ts`, `packages/decider-system-one/tests/domain/{timeline,wire}.test.ts`, `packages/session-pool/tests/{domain/turn,server/turn-log,server/effort-context,server/effort-batch,store/migrations,testing/repository-contract}`, `tests/web/composition/milestones.test.ts`
 
-- [ ] **Step 1: Restore the untouched paths.** `git restore --source=f05b3552 --staged --worktree -- <the "equal to BASE" paths>` and `git rm` the deleted files.
-- [ ] **Step 2: Change the tests first.**
+- [x] **Step 1: Restore the untouched paths.** `git restore --source=f05b3552 --staged --worktree -- <the "equal to BASE" paths>` and `git rm` the deleted files.
+- [x] **Step 2: Change the tests first.**
   - Remove every test and assertion about a report, message, secret, fence or warning. Remove `TIMELINE_REPORT_MAX_CHARS`, the `text` cases of `timeline.test.ts` and `wire.test.ts`, and `at` moving on a message.
   - `turn.test.ts` keeps: counts, end states, started call returns the same object, ended turn takes no update, instant of the last recorded change; and gains "Messages, warnings and permissions change nothing" (same object).
   - The contract suite: `latestTurns` leaves out every turn without a finished tool call.
   - `effort-batch.test.ts`: "Tool data and agent text are not sent" also emits a message `agent-text-marker`; the sent `turn` event has exactly the keys `at`, `failedToolCalls`, `state`, `toolCalls`, `type`.
   - `wire.test.ts`, "turn events reach the entry": the timeline holds a creation decision, an attempt and a turn, and the state keeps that order.
   - `milestones.test.ts`, "Repeated tool failures show in the next re-decision": `setup` loses its `knownSecrets` option. After `send("work")`, wait until the session is `running` before emitting. The last effort body holds a `turn` event with `state` `completed`, `toolCalls` 3 and `failedToolCalls` 3 and no `text` key; no body holds `secret-path`, `OUTPUT-MARKER` or `Still stuck`.
-- [ ] **Step 3: Run them to see them fail.** `bun test packages/session-pool packages/contracts packages/decider-system-one tests/web/composition/milestones.test.ts`; expected: assertion failures from the old shapes.
-- [ ] **Step 4: Implement** the Contracts table. `advanceTurn`: while `running`, a `completed` or `failed` tool call counts and sets `at`; `turn-ended` sets the state and `at`; everything else returns `turn`. `recordTurn` keeps its order, numbering and error handling.
-- [ ] **Step 5: Verify.**
+- [x] **Step 3: Run them to see them fail.** `bun test packages/session-pool packages/contracts packages/decider-system-one tests/web/composition/milestones.test.ts`; expected: assertion failures from the old shapes.
+- [x] **Step 4: Implement** the Contracts table. `advanceTurn`: while `running`, a `completed` or `failed` tool call counts and sets `at`; `turn-ended` sets the state and `at`; everything else returns `turn`. `recordTurn` keeps its order, numbering and error handling.
+- [x] **Step 5: Verify.**
   - `bun test packages/session-pool packages/contracts packages/decider-system-one tests/web/composition tests/repo/session-pool-guard.test.ts && task lint:types`; expected: 0 fail.
   - `git diff --stat f05b3552 -- <the "equal to BASE" paths>`; expected: empty. `git diff --stat f05b3552 -- . ':!openspec'` lists only files named under Tasks 1 to 5.
   - `rg -n 'AgentReport|agentReport|knownSecrets|report_cut|scrubText' packages/session-pool`; expected: no match.
-- [ ] **Step 6: Commit** `refactor(session-pool): send turn counts without the agent's text (#228)`
+- [x] **Step 6: Commit** `refactor(session-pool): send turn counts without the agent's text (#228)`
 
 ---
 
@@ -112,8 +112,8 @@ Tasks 1 to 3 are done and merged on this branch; they also built an excerpt of t
 - Modify: none; the proof in Step 1 is reverted
 - Kept as they are: `packages/session-pool/tests/acp/turns.test.ts`, `packages/session-pool/tests/testing/fake-acp-agent.ts` ("Tool arguments and output leave no trace in updates")
 
-- [ ] **Step 1: Prove that "Repeated tool failures show in the next re-decision" can fail.** Make `turnEvents` return no events, see the test fail, restore it.
-- [ ] **Step 2: Run `task check`.** Expected: exit 0. Commit only if a fix was needed.
+- [x] **Step 1: Prove that "Repeated tool failures show in the next re-decision" can fail.** Make `turnEvents` return no events, see the test fail, restore it.
+- [x] **Step 2: Run `task check`.** Expected: exit 0. Commit only if a fix was needed.
 
 ---
 

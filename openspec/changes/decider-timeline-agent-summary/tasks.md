@@ -22,13 +22,13 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 Take out rubric version 6, the `pi-acp` markers, the warning decoding, the text filter and the secrets wiring; these paths equal the branch base again
-- [ ] 4.2 Take the report out of the contract, the turn fold, the record, the table and the effort request; export `TurnRecord`
-- [ ] 4.3 Tests cover the counts-only specs, with `tests/web/composition/milestones.test.ts`: repeated tool failures show in the decider request, and no text of the turn does (issue #228 acceptance)
+- [x] 4.1 Take out rubric version 6, the `pi-acp` markers, the warning decoding, the text filter and the secrets wiring; these paths equal the branch base again
+- [x] 4.2 Take the report out of the contract, the turn fold, the record, the table and the effort request; export `TurnRecord`
+- [x] 4.3 Tests cover the counts-only specs, with `tests/web/composition/milestones.test.ts`: repeated tool failures show in the decider request, and no text of the turn does (issue #228 acceptance)
 
 ## 5. End-to-end check through the wired app
 
 Blocked by: 4
 
-- [ ] 5.1 Prove that the composition test fails when no turn is sent
-- [ ] 5.2 Run `task check` and fix every failure
+- [x] 5.1 Prove that the composition test fails when no turn is sent
+- [x] 5.2 Run `task check` and fix every failure
