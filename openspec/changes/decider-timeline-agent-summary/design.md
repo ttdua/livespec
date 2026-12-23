@@ -63,7 +63,7 @@ The edge rule covers cuts nobody reports: `pi-acp` answers `end_turn` for everyt
 - `assemble` returns them, and `watchSession` keeps them on `LiveSession`, in memory only.
 - `SessionPoolDeps.knownSecrets()` gives the app-wide ones. The composition root passes the function it already gives the verify runner.
 
-Values are masked whatever their length. A variable set to `1` then masks every `1` of a report, which costs readability but never leaks.
+Values are masked whatever their length. A variable set to `1` then masks every `1` of a report, which costs readability. It hides nothing from the later steps, because D5 finds all secrets and token words on the unchanged message.
 
 ### D7. Notices of `pi-acp` are not the agent's words
 `pi-acp` writes three texts itself as `agent_message_chunk`: a cancelled dialog (already marked `_meta.piAcp.warning`), a crash and a lost context (unmarked). It now marks all three through one helper, and the pool's decoder turns any chunk with a text marker into a `warning`. That is what they are, and the warning rule of D4 then drops a message the crash cut off.
