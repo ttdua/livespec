@@ -161,10 +161,15 @@ describe("publishing", () => {
     expect(forgetMerged(s)).toEqual({ ...shipmentIn.publishing(), version: 3 });
   });
 
-  test.each(Object.values(shipmentIn))("beginPublish with the stored request id throws", (make) => {
-    const s = make();
-    expect(() => beginPublish(s, { requestId: s.requestId, head: "head-2" })).toThrow();
-  });
+  test.each(["publishing", "open", "unrecorded"] as const)(
+    "beginPublish of a %s shipment with the stored request id throws",
+    (stage) => {
+      const s = shipmentIn[stage]();
+      expect(() => beginPublish(s, { requestId: s.requestId, head: "head-2" })).toThrow(
+        `request ${s.requestId} is already stored`,
+      );
+    },
+  );
 });
 
 describe("merge outcome", () => {

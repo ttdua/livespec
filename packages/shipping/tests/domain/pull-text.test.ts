@@ -51,18 +51,61 @@ describe("pull request text", () => {
     "resolved",
   ])("%s is defused in any case, with and without a colon", (word) => {
     for (const written of [word, word.toUpperCase()]) {
-      for (const gap of [" ", ": ", ":", " : ", "\n"]) {
-        expect(text({ summary: `It ${written}${gap}#12` }).body).toStartWith("It Refs #12\n");
+      for (const [gap, left] of [
+        [" ", " "],
+        [": ", " "],
+        [":", " "],
+        ["", " "],
+        [" : ", " : "],
+        ["\n", "\n"],
+      ]) {
+        expect(text({ summary: `It ${written}${gap}#12` }).body).toStartWith(`It Refs${left}#12\n`);
       }
     }
   });
 
-  test.each(["prefixes #12", "Fix the parser", "fixtures/x#1 changed", "the fix_#1 note"])(
-    "%p is unchanged",
-    (summary) => {
-      expect(text({ summary }).body).toStartWith(`${summary}\n`);
-    },
-  );
+  test("Closing keyword in markup", () => {
+    const summary = "**Fixes** #12, Fixes GH-9 and closes <https://github.com/acme/api/issues/7>";
+    const { body } = text({ summary });
+    expect(body).toStartWith(
+      "**Refs** #12, Refs GH-9 and Refs <https://github.com/acme/api/issues/7>\n",
+    );
+  });
+
+  test.each([
+    ["Fixes GH-12", "Refs GH-12"],
+    ["fixes gh-12", "Refs gh-12"],
+    ["**Fixes** #12", "**Refs** #12"],
+    ["__Fixes__ #12", "__Refs__ #12"],
+    ["_Fixes_ #12", "_Refs_ #12"],
+    ["Fixes <https://github.com/o/r/issues/9>", "Refs <https://github.com/o/r/issues/9>"],
+    ["Fixes [#12](https://x.test/a)", "Refs [#12](https://x.test/a)"],
+    ["Fixes **#12**", "Refs **#12**"],
+    ["**Fixes:** #12", "**Refs** #12"],
+    ["Fixes (acme/api#7)", "Refs (acme/api#7)"],
+    ["Fixes:GH-9", "Refs GH-9"],
+    ["fix:https://github.com/o/r/pull/9", "Refs https://github.com/o/r/pull/9"],
+    ["the fix_#1 note", "the Refs_#1 note"],
+    ["fix -------- #1", "Refs -------- #1"],
+  ])("%p is defused", (summary, written) => {
+    expect(text({ summary }).body).toStartWith(`${written}\n`);
+  });
+
+  test.each([
+    "prefixes #12",
+    "Fix the parser",
+    "fixed 12 bugs",
+    "fix the bug in #12",
+    "fixtures/x#1 changed",
+    "2fix #1",
+    "fix --------- #1",
+  ])("%p is unchanged", (summary) => {
+    expect(text({ summary }).body).toStartWith(`${summary}\n`);
+  });
+
+  test("an issue listed twice gets one Refs line", () => {
+    expect(text({ issues: [20, 12, 20, 12] }).refs).toBe("Refs #12\nRefs #20");
+  });
 
   test("a keyword in a spec item name is defused", () => {
     const { body } = text({ deltaLines: ["- Added requirement: Fixes #3"] });
