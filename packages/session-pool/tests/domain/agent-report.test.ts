@@ -74,6 +74,33 @@ describe("agentReport", () => {
     expect(report(`Use \`${token}\` now`, ["1"])?.text).toBe("Use `***` now");
   });
 
+  test.each([
+    ["er", "sent Bearer abc.def ok"],
+    ["en", "sent token abc.def ok"],
+    ["en", "sent token\nabc.def ok"],
+    ["en", "sent token\r\nabc.def ok"],
+    ["en", "sent token `abc.def` ok"],
+  ])("a short secret %j does not hide a two-word token: %j", (secret, message) => {
+    const text = report(message, [secret])?.text;
+    expect(text?.endsWith("ok")).toBe(true);
+    expect(text).not.toContain("abc.def");
+  });
+
+  test("a token word before a fence leaves the block removed", () => {
+    const text = report(`Invalid token\n${F}\nERROR 42\n${F}\nTrying again.`, ["en"])?.text;
+    expect(text?.endsWith("again.")).toBe(true);
+    expect(text).not.toContain("ERROR 42");
+  });
+
+  test("a word hidden after a keyword stays elsewhere", () => {
+    const text = report("the token is expired and this is it")?.text;
+    expect(text?.endsWith("this is it")).toBe(true);
+  });
+
+  test("a secret of several lines is masked in a CRLF message", () => {
+    expect(report("key:\r\nline-one\r\nline-two", ["line-one\nline-two"])?.text).toBe("key: ***");
+  });
+
   test("Four characters are a part", () => {
     expect(report("ends with s3cr", ["s3cret-value"])?.text).toBe("ends with");
   });

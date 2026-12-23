@@ -1,9 +1,13 @@
 const MASK = "***";
 const SECRET_PART_MIN_CHARS = 4;
 
-type Range = { readonly start: number; readonly end: number; readonly whole: boolean };
+/** The characters of a text from `start` up to, not including, `end`. */
+export type TextRange = { readonly start: number; readonly end: number };
 
-const readLineEndings = (text: string): string => text.replace(/\r\n?/g, "\n");
+type Range = TextRange & { readonly whole: boolean };
+
+/** `text` with every line ending read as `\n`. */
+export const readLineEndings = (text: string): string => text.replace(/\r\n?/g, "\n");
 
 function occurrences(text: string, secret: string): Range[] {
   const found: Range[] = [];
@@ -50,14 +54,18 @@ function merged(ranges: readonly Range[]): Range[] {
 }
 
 /**
- * `message` without the known secrets, all found on the unchanged message: every occurrence, and at
- * either edge a beginning or end of one of at least 4 characters. Touching or overlapping finds
- * become one, replaced by `***` when it holds a whole secret and removed otherwise. Line endings of
- * the message and the secrets are read, and returned, as `\n`.
- * Secrets are searched without their surrounding whitespace; one of only whitespace is ignored.
+ * `text` without the known secrets and the `hidden` ranges, all found on the unchanged text: every
+ * occurrence of a secret, and at either edge a beginning or end of one of at least 4 characters.
+ * Touching or overlapping finds become one, replaced by `***` when it holds a whole secret or a
+ * hidden range and removed otherwise. `text` must have `\n` line endings, as `readLineEndings`
+ * gives, and `hidden` must be positions in it. Secrets are searched with `\n` line endings and
+ * without their surrounding whitespace; one of only whitespace is ignored.
  */
-export function withoutSecrets(message: string, secrets: readonly string[]): string {
-  const text = readLineEndings(message);
+export function withoutSecrets(
+  text: string,
+  secrets: readonly string[],
+  hidden: readonly TextRange[],
+): string {
   const ranges = secrets
     .map((secret) => readLineEndings(secret).trim())
     .filter((secret) => secret !== "")
@@ -66,6 +74,7 @@ export function withoutSecrets(message: string, secrets: readonly string[]): str
       ...partsAtEnd(text, secret),
       ...partsAtStart(text, secret),
     ]);
+  ranges.push(...hidden.map(({ start, end }) => ({ start, end, whole: true })));
   let out = "";
   let kept = 0;
   for (const { start, end, whole } of merged(ranges)) {
