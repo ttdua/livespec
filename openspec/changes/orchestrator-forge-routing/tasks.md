@@ -36,16 +36,16 @@ Blocked by: 1, 3
 
 Blocked by: 4
 
-- [ ] 5.1 Remember the labels the application added (`orchestrator` › Limits of the issue label)
-- [ ] 5.2 Reconcile the label of a linked issue (`orchestrator` › Issue label of a linked change, Limits of the issue label, Issue label logs)
-- [ ] 5.3 Merge the issues of a change from both sources and wire the label effect (`composition-root` › Issue link wiring)
-- [ ] 5.4 Name the issues in the project status (`orchestrator` › Project status for the orchestrator, `mcp-server` › Status tool)
-- [ ] 5.5 Show linked issues on the board and update it when a message is routed (`ui-board` › Change row details, Board updates live)
-- [ ] 5.6 Record the user journey of a linked issue on the board
+- [x] 5.1 Remember the labels the application added (`orchestrator` › Limits of the issue label)
+- [x] 5.2 Reconcile the label of a linked issue (`orchestrator` › Issue label of a linked change, Limits of the issue label, Issue label logs)
+- [x] 5.3 Merge the issues of a change from both sources and wire the label effect (`composition-root` › Issue link wiring)
+- [x] 5.4 Name the issues in the project status (`orchestrator` › Project status for the orchestrator, `mcp-server` › Status tool)
+- [x] 5.5 Show linked issues on the board and update it when a message is routed (`ui-board` › Change row details, Board updates live)
+- [x] 5.6 Record the user journey of a linked issue on the board
 
 ## 6. Skills and design documents
 
 Blocked by: 4
 
-- [ ] 6.1 Update the routing, working and shaping skills and the prompt set version (`role-prompts` › Core livespec skills)
-- [ ] 6.2 Update the workbench design documents
+- [x] 6.1 Update the routing, working and shaping skills and the prompt set version (`role-prompts` › Core livespec skills)
+- [x] 6.2 Update the workbench design documents
