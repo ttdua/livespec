@@ -1,5 +1,6 @@
 import type { ChangeId, ProjectId, RequestId, Span } from "@livespec/contracts";
 import type { Request } from "../domain/request.ts";
+import type { NewRequest } from "../domain/validate-request.ts";
 import { open } from "./commands.ts";
 import { readRepo, type RequestsServiceDeps } from "./deps.ts";
 import type { IterationStuck, OpenBlocking, StuckAnswer } from "./requests-service.ts";
@@ -30,7 +31,7 @@ export async function gateRequested(
 }
 
 /** The application's Stuck request of the change-iterations cap. */
-function stuckRequest(q: IterationStuck) {
+export function stuckRequest(q: IterationStuck): NewRequest {
   return {
     projectId: q.projectId,
     kind: "stuck",
