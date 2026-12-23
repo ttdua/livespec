@@ -62,8 +62,8 @@ export function tokens(
 
 export function removable(opts: { throws?: boolean } = {}) {
   const removed: string[] = [];
-  const projects: Pick<ProjectService, "remove"> = {
-    async remove(id) {
+  const projects: Pick<ProjectService, "discard"> = {
+    async discard(id) {
       if (opts.throws === true) throw new Error("db gone");
       removed.push(id);
       return ok(project);

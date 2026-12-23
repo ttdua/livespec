@@ -128,6 +128,65 @@ describe("remove", () => {
   });
 });
 
+const HOLDERS = [
+  { kind: "change", id: "c1", title: "Rate limit" },
+  { kind: "shaping", id: "s1" },
+] as const;
+const held = async () => {
+  const s = await setup({ holders: async () => HOLDERS });
+  return { s, p: must(await s.projects.add(apiRepo())) };
+};
+
+describe("remove of a held project", () => {
+  test("a held project is not removed", async () => {
+    const { s, p } = await held();
+    const r = await s.projects.remove(p.id);
+    if (r.ok) throw new Error("removed");
+    expect(r.error.code).toBe("project-held");
+    expect(r.error.message).toBe(
+      "The project cannot be deleted while work is in progress: change Rate limit, shaping s1",
+    );
+    expect(r.error.details?.["holders"]).toEqual(HOLDERS);
+    expect((await s.projects.list()).map((x) => x.id)).toEqual([p.id]);
+    expect(must(await s.projects.history(p.id))).toHaveLength(1);
+    expect(s.bus.published).toHaveLength(1);
+  });
+
+  test("a missing project with a holder is not found", async () => {
+    const { s } = await held();
+    const r = await s.projects.remove(idOf("project", "nope"));
+    expect(!r.ok && r.error.code).toBe("project-not-found");
+  });
+});
+
+describe("discard", () => {
+  test("a held project is discarded", async () => {
+    const { s, p } = await held();
+    expect(must(await s.projects.discard(p.id)).id).toBe(p.id);
+    expect(await s.projects.list()).toEqual([]);
+    const history = await s.projects.history(p.id);
+    expect(!history.ok && history.error.code).toBe("project-not-found");
+    expect(s.bus.published.filter((e) => e.type === "project.removed")).toHaveLength(1);
+  });
+
+  test("discarding an unknown project publishes nothing", async () => {
+    const s = await setup();
+    const r = await s.projects.discard(idOf("project", "nope"));
+    expect(!r.ok && r.error.code).toBe("project-not-found");
+    expect(s.bus.published).toHaveLength(0);
+  });
+
+  test("discard is traced", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    s.tracer.spans.length = 0;
+    must(await s.projects.discard(p.id));
+    expect(s.tracer.spans).toEqual([
+      { name: "projects.discard", attributes: { "project.id": p.id } },
+    ]);
+  });
+});
+
 describe("changeSettings", () => {
   const added = async () => {
     const s = await setup();
@@ -238,6 +297,26 @@ describe("pack switch guard", () => {
     must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
     const r = await s.projects.changeSettings(p.id, 1, { workflowPack: "superpowers" });
     expect(!r.ok && r.error.code).toBe("settings-conflict");
+  });
+
+  test("the pack guard is not asked for a stale version or an unknown project", async () => {
+    let asked = 0;
+    const s = await setup({
+      packGuard: {
+        check: async () => {
+          asked += 1;
+          return ok(undefined);
+        },
+      },
+    });
+    const p = must(await s.projects.add(apiRepo()));
+    must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
+    const patch = { workflowPack: "superpowers" };
+    const stale = await s.projects.changeSettings(p.id, 1, patch);
+    const unknown = await s.projects.changeSettings(idOf("project", "nope"), 1, patch);
+    expect(!stale.ok && stale.error.code).toBe("settings-conflict");
+    expect(!unknown.ok && unknown.error.code).toBe("project-not-found");
+    expect(asked).toBe(0);
   });
 
   test("an uninstalled pack is refused", async () => {
@@ -407,7 +486,15 @@ describe("orchestrator model guard", () => {
     expect(r.settings.value.mode).toBe("premium");
   });
 
-  test("a stale version conflicts before the guard", async () => {
+  test("an unknown project wins over the model guard", async () => {
+    const { s } = await withPool([]);
+    const r = await s.projects.changeSettings(idOf("project", "nope"), 1, {
+      orchestratorModel: other,
+    });
+    expect(!r.ok && r.error.code).toBe("project-not-found");
+  });
+
+  test("a stale version wins over the model guard", async () => {
     const { s, p } = await withPool([]);
     must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));
     const r = await s.projects.changeSettings(p.id, 1, { orchestratorModel: other });

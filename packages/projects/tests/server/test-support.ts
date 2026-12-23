@@ -16,6 +16,8 @@ import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import { projectsMigrations, sqliteRepositories, type ProjectsTables } from "../../src/index.ts";
 import type { OrchestratorModelGuard, WorkflowPackGuard } from "../../src/server/guard.ts";
+import type { ProjectGuards } from "../../src/server/ports.ts";
+import { fakeProjectUnits } from "../fakes/units.ts";
 import { createAppSettingsService } from "../../src/server/app-settings-service.ts";
 import { createProjectService } from "../../src/server/project-service.ts";
 
@@ -75,6 +77,7 @@ export async function setupServices(
     ensure?: boolean;
     ids?: IdGenerator;
     packGuard?: WorkflowPackGuard;
+    holders?: ProjectGuards["holders"];
     modelGuard?: OrchestratorModelGuard;
   } = {},
 ) {
@@ -94,7 +97,10 @@ export async function setupServices(
     bus,
     logger,
     tracer,
-    ...(options.packGuard === undefined ? {} : { packGuard: options.packGuard }),
+    guarded: fakeProjectUnits(store.db, clock, {
+      ...(options.packGuard === undefined ? {} : { pack: options.packGuard }),
+      ...(options.holders === undefined ? {} : { holders: options.holders }),
+    }),
     ...(options.modelGuard === undefined ? {} : { modelGuard: options.modelGuard }),
   };
   const projects = createProjectService(deps);

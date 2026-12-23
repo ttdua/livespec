@@ -18,6 +18,7 @@ import {
   sqliteRepositories,
   type ProjectsTables,
 } from "@livespec/projects";
+import { fakeProjectUnits } from "@livespec/projects/fakes";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { deleteProject } from "../../../apps/web/src/lib/features/settings/server/delete-project.ts";
@@ -45,7 +46,10 @@ async function setup() {
     tracer: noopTracer,
   };
   await createAppSettingsService(deps).ensure(root);
-  const projects = createProjectService(deps);
+  const projects = createProjectService({
+    ...deps,
+    guarded: fakeProjectUnits(store.db, deps.clock),
+  });
   const holders = new InMemoryHolderSource();
   async function add() {
     const added = await projects.add({

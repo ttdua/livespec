@@ -23,7 +23,11 @@ export type PackRepository = {
   insertVersion(version: PackVersion): Promise<void>;
 };
 
-/** Reports work that currently holds a project's pack (changes, shapings). */
+/**
+ * Reports work that currently holds a project's pack (changes, shapings). A store-backed source
+ * reads through the repository it is given: pass one bound to the unit when the answer guards a
+ * write.
+ */
 export type HolderSource = { holders(projectId: ProjectId): Promise<readonly Holder[]> };
 
 /** Input of `install`: where the snapshot came from and the snapshot itself. */

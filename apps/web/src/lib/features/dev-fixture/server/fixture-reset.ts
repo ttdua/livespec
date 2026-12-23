@@ -77,7 +77,7 @@ async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
   handles.signals.clear();
   handles.gates.clear();
   const projects = scope.resolve(ProjectsToken);
-  for (const project of await projects.list()) await projects.remove(project.id);
+  for (const project of await projects.list()) await projects.discard(project.id);
   const pools = scope.resolve(ModelPoolsToken);
   for (const model of await pools.listOrchestrator()) {
     await pools.removeOrchestratorModel(model.ref.modelId);
