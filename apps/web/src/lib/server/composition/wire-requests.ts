@@ -40,8 +40,8 @@ import { reviewFindingsOf } from "./wire-reviews.ts";
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
 
 /**
- * Deps to open a request inside another package's transaction. Never resolves the requests
- * service, so a service that needs them cannot form a cycle with it.
+ * Deps to open a request inside another package's transaction; does not resolve the requests
+ * service.
  */
 export function requestUnitDepsOf(r: Resolver): InUnitDeps {
   return {
@@ -113,7 +113,13 @@ export function requestAdaptersOf(
   return {
     gates: a.gateStatus ?? gateStatusOf(queries),
     stuck:
-      a.stuckRequests ?? stuckRequestsOf(queries, sqliteChangeRepositories(r.resolve(StoreToken))),
+      a.stuckRequests ??
+      stuckRequestsOf({
+        store: r.resolve(StoreToken),
+        clock: r.resolve(ClockToken),
+        requests: requestUnitDepsOf(r),
+        queries,
+      }),
     signals,
   };
 }

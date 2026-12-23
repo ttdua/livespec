@@ -43,7 +43,6 @@ export type RequestsService = {
   listByItem(projectId: ProjectId, ref: ItemRef): Promise<readonly RequestRow[]>;
   gateApproved(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
   gateRequested(changeId: ChangeId, phaseId: string, iteration: number): Promise<boolean>;
-  raiseIterationStuck(q: IterationStuck): Promise<RequestId>;
   stuckAnswer(changeId: ChangeId, id: RequestId): Promise<StuckAnswer>;
   openBlockingByChange(
     projectId: ProjectId,
@@ -53,7 +52,7 @@ export type RequestsService = {
 /** The narrow view the changes adapters take. */
 export type RequestQueries = Pick<
   RequestsService,
-  "gateApproved" | "gateRequested" | "raiseIterationStuck" | "stuckAnswer" | "openBlockingByChange"
+  "gateApproved" | "gateRequested" | "stuckAnswer" | "openBlockingByChange"
 >;
 
 type Run<V, C extends string> = (span: Span) => Async<V, C>;
@@ -108,10 +107,6 @@ function queriesOf(deps: RequestsServiceDeps): RequestQueries {
     gateRequested: (changeId, phaseId, iteration) =>
       read("gateRequested", { "change.id": changeId }, () =>
         queries.gateRequested(deps, changeId, phaseId, iteration),
-      ),
-    raiseIterationStuck: (q) =>
-      read("raiseIterationStuck", { "change.id": q.changeId, "project.id": q.projectId }, (s) =>
-        queries.raiseIterationStuck(deps, s, q),
       ),
     stuckAnswer: (changeId, id) =>
       read("stuckAnswer", { "change.id": changeId, "request.id": id }, () =>

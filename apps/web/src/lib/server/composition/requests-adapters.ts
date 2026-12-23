@@ -1,28 +1,35 @@
-import type {
-  Change,
-  ChangeRepository,
-  GateStatus,
-  StatusReason,
-  StatusSignalSource,
-  StuckRequests,
+import {
+  sqliteChangeRepositories,
+  type Change,
+  type ChangeRepository,
+  type ChangeUnit,
+  type GateStatus,
+  type StatusReason,
+  type StatusSignalSource,
+  type StuckRaiser,
+  type StuckRequests,
 } from "@livespec/changes";
-import { ok, parseId, type ChangeId, type ProjectId } from "@livespec/contracts";
+import { ok, parseId, type ChangeId, type Clock, type ProjectId } from "@livespec/contracts";
 import type { InputQueue } from "@livespec/inputs";
 import type { SessionPool } from "@livespec/session-pool/server";
 import type { Reference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
-import type {
-  AnswerDrafts,
-  EvidenceResolution,
-  EvidenceResolver,
-  MainSessionOf,
-  RequestInputs,
-  RequestOrigin,
-  RequestQueries,
+import {
+  raiseIterationStuckInUnit,
+  type AnswerDrafts,
+  type EvidenceResolution,
+  type EvidenceResolver,
+  type InUnitDeps,
+  type MainSessionOf,
+  type RequestInputs,
+  type RequestOrigin,
+  type RequestQueries,
+  type RequestUnit,
 } from "@livespec/requests";
+import { transact } from "@livespec/store";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
-
-type ChangeReads = Pick<ChangeRepository, "get" | "byIds">;
+import type { AppUnit } from "./shapings-adapters.ts";
+import type { Store } from "./tokens.ts";
 
 /** `change` references against the stored changes of the project; others `missing`. */
 async function resolveChanges(
@@ -135,24 +142,38 @@ function originOf(change: Change): RequestOrigin {
   return { phaseId, phaseKind: kind, iteration };
 }
 
-export function stuckRequestsOf(
-  queries: Pick<RequestQueries, "raiseIterationStuck" | "stuckAnswer">,
-  changes: Pick<ChangeReads, "get">,
-): StuckRequests {
+/** Reads the change and its version through the unit, as the cited evidence. */
+async function raiseForChange(
+  requests: InUnitDeps,
+  changeUnit: ChangeUnit,
+  requestUnit: RequestUnit,
+  req: Parameters<StuckRaiser["raise"]>[0],
+) {
+  const change = await sqliteChangeRepositories(changeUnit.trx).get(req.changeId);
+  if (change === undefined) throw new Error(`stuck request of unknown change ${req.changeId}`);
+  return raiseIterationStuckInUnit(requests, requestUnit, {
+    projectId: change.projectId,
+    changeId: change.id,
+    changeVersion: change.version,
+    origin: originOf(change),
+    iterations: req.iterations,
+    reason: req.reason,
+  });
+}
+
+/** Stuck requests of the iterations cap, raised in one transaction of the app database. */
+export function stuckRequestsOf(deps: {
+  store: Store;
+  clock: Clock;
+  requests: InUnitDeps;
+  queries: Pick<RequestQueries, "stuckAnswer">;
+}): StuckRequests {
   return {
-    raise: async ({ changeId, iterations, reason }) => {
-      const change = await changes.get(changeId);
-      if (change === undefined) throw new Error(`stuck request of unknown change ${changeId}`);
-      return queries.raiseIterationStuck({
-        projectId: change.projectId,
-        changeId,
-        changeVersion: change.version,
-        origin: originOf(change),
-        iterations,
-        reason,
-      });
-    },
-    answer: ({ changeId, id }) => queries.stuckAnswer(changeId, id),
+    transact: (work) =>
+      transact(deps.store, deps.clock, (uow: AppUnit) =>
+        work(uow, { raise: (req) => raiseForChange(deps.requests, uow, uow, req) }),
+      ),
+    answer: ({ changeId, id }) => deps.queries.stuckAnswer(changeId, id),
   };
 }
 
