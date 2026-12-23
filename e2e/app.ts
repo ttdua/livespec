@@ -11,7 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 /**
  * Options of the app service of `group`: the dev server with the dev fixture, on the port the run
  * picks, with its data and log inside the group's run directory. It starts only for a target that
- * names it.
+ * names it. It bypasses Vite's lock, which is per project and would refuse the other group's
+ * server: each run has its own port and data directory.
  */
 export function appOptions(group: Group): {
   executable: string;
@@ -33,6 +34,7 @@ export function appOptions(group: Group): {
       "--port",
       String(port),
       "--strictPort",
+      "--bypass-lock",
     ],
     env: {
       LIVESPEC_DATA_DIR: path.join(ROOT, runDir, "data"),

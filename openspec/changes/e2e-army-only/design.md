@@ -27,6 +27,7 @@ The spike did not run livespec itself. That is the first task.
 
 - Each service sets `LIVESPEC_DATA_DIR` in its own `env`, which wins over an inherited value. A developer's exported variable can never point a test at real data.
 - Both targets pin the identity `http://127.0.0.1:4410/` and the environment `test`.
+- Each dev server gets `--bypass-lock`, because Vite's lock is per project and would refuse the second one; port and data directory are already separate. Limit: both servers share Vite's dependency cache (`node_modules/.vite`), so one that re-optimizes dependencies can disturb the other.
 - *Two config files* were rejected: they duplicate the model, cache and browser settings.
 
 ### D2. One run directory per group
@@ -84,7 +85,7 @@ New helpers get new file names in `tests/e2e/support/` for the same reason. The 
 
 **No direct equivalent:** `requestfinished`, used by "eight stacked dialogs keep the app responsive" to count open streams. A tracked request becomes `responded` when its headers arrive, not when it ends. The page's own resource timing lists only finished requests, so open streams are the tracked requests without such an entry, compared per URL and count. The spike confirmed this. The page needs a larger timing buffer (`performance.setResourceTimingBufferSize`) set by an init script, because Chrome keeps 250 entries by default and the dev server loads more modules than that.
 
-`finishedBodies` reads every response that is not an event stream straight from the tracker, documents and requests from before a reload included. Only event streams go through the timing test, because reading an open stream never returns and the runner fails a test that leaves the read behind. A finished stream of an earlier document or of another screen has no timing entry and so looks open. The helper therefore returns `{ bodies, skipped }`, with the URL of each stream it treated as open, and a check asserts that exact set. It throws when the tracker has dropped requests (it keeps 2,000). If one URL has both a finished and an open stream, the helper throws instead of skipping one; then the owner decides.
+`finishedBodies` reads every response that is not an event stream straight from the tracker, documents and requests from before a reload included. Only event streams go through the timing test, because reading an open stream never returns and the runner fails a test that leaves the read behind. A finished stream of an earlier document or of another screen has no timing entry and so looks open. The helper therefore returns `{ bodies, skipped, pending, failed }`: the URL of each stream it treated as open, and of each request still pending or failed, which has no body. A check asserts those exact sets. It throws when the tracker has dropped requests (it keeps 2,000). If one URL has both a finished and an open stream, the helper throws instead of skipping one; then the owner decides.
 
 ### D7. Failure code of a missing recording
 With strict cache the beta stops with `REPLAY_MISSING` (no recording) or `REPLAY_STALE` (no longer matches) before it reaches the model. The `CI_MODEL_CALL_FORBIDDEN` guard in `e2e/model.ts` stays as a second barrier.

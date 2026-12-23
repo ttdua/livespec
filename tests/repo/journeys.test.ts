@@ -296,10 +296,21 @@ test("the journey app service takes the picked port and keeps its data in the ru
     "--port",
     "5123",
     "--strictPort",
+    "--bypass-lock",
   ]);
   expect(options.env.LIVESPEC_DATA_DIR).toBe(resolve(ROOT, ".e2e/run/journeys/data"));
   expect(options.log).toBe(".e2e/run/journeys/app.log");
 });
+
+// Vite's per-project lock would refuse the second group's dev server.
+test.each(["journeys", "technical"] as const)(
+  "the %s dev server keeps its own port and runs beside the other group's",
+  (group) => {
+    const args = appOptions(group).args({ port: 5123 });
+    expect(args.join(" ")).toContain("--port 5123 --strictPort");
+    expect(args).toContain("--bypass-lock");
+  },
+);
 
 test("each target runs its own files against its own app service, started only for it", async () => {
   // In a child: outside CI the config reads the model from the shell, which this test must not need.
