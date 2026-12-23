@@ -59,7 +59,7 @@ import type { AppSettingsService, ProjectService, ProjectsTables } from "@livesp
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
-import type { OrchestratorService } from "@livespec/orchestrator";
+import type { ChangeIssuesRead, OrchestratorService } from "@livespec/orchestrator";
 import type { OrchestratorTables } from "@livespec/orchestrator/server";
 import type { PacksService, PacksTables } from "@livespec/packs";
 import type { RequestsService, RequestsTables } from "@livespec/requests";
@@ -202,6 +202,8 @@ export const DesktopNotificationsToken = token<{ ready: Promise<void>; stop(): v
 );
 export const ProjectHoldersToken = token<ProjectHolders>("ProjectHolders");
 export const OrchestratorToken = token<OrchestratorService>("Orchestrator");
+/** The merged read of each change's issues: routing links and approved Shapings. */
+export const ChangeIssuesToken = token<ChangeIssuesRead>("ChangeIssues");
 /** The orchestrator runtime of the app: opened by `startOrchestrator`, closed on dispose. */
 export type OrchestratorRuntimeHolder = Readonly<{
   /** Opens the runtime, connects the service to it and subscribes the project events. */

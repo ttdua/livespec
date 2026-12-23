@@ -288,10 +288,12 @@ describe("orchestrator ports over the app services", () => {
       const closed = await changes.abandon(created.value.id, "user");
       if (!closed.ok) throw new Error(closed.error.code);
     };
+    const orchestrator = s.app.resolve(OrchestratorToken);
     const measure = async () => {
       const before = s.queries();
-      const units = await s.port.listOpen(s.projectId);
-      return { units, queries: s.queries() - before };
+      const status = await orchestrator.projectStatus(s.projectId);
+      if (!status.ok) throw new Error(status.error.code);
+      return { units: status.value.units, queries: s.queries() - before };
     };
     await abandon("closed-0");
     const few = await measure();
@@ -311,7 +313,12 @@ describe("orchestrator ports over the app services", () => {
       {
         projectId: s.projectId,
         title: "Rate limits",
-        sources: [{ kind: "issue", number: 12, version: "v1", title: "Issue 12" }],
+        sources: [15, 12].map((number) => ({
+          kind: "issue",
+          number,
+          version: "v1",
+          title: `Issue ${number}`,
+        })),
       },
       "application",
     );
@@ -346,6 +353,7 @@ describe("orchestrator ports over the app services", () => {
     if (!status.ok) throw new Error(status.error.code);
     expect(status.value.units.map((u) => u.id)).toEqual([s.changeId, shaping.value.id]);
     expect(status.value.units.every((u) => u.status !== "")).toBe(true);
+    expect(status.value.units.map((u) => u.issues)).toEqual([undefined, [12, 15]]);
     expect(status.value.openRequests.map((r) => r.id)).toEqual([question.value.id]);
   });
 

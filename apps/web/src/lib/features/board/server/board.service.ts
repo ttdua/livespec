@@ -1,5 +1,6 @@
 import type { ChangeRow, ChangesService } from "@livespec/changes";
 import type { ProjectId } from "@livespec/contracts";
+import type { ChangeIssuesRead } from "@livespec/orchestrator";
 import type { PacksService } from "@livespec/packs";
 import type { ShapingsService } from "@livespec/shapings";
 import { changeGroups } from "../domain/change-groups.ts";
@@ -15,7 +16,8 @@ export type BoardService = {
 
 export type BoardServiceDeps = {
   changes: Pick<ChangesService, "listChanges">;
-  shapings: Pick<ShapingsService, "listShapings" | "changeIssues">;
+  shapings: Pick<ShapingsService, "listShapings">;
+  changeIssues: ChangeIssuesRead;
   packs: Pick<PacksService, "flows">;
   stamps: Pick<BoardStamps, "stamp">;
 };
@@ -24,6 +26,7 @@ export type BoardServiceDeps = {
 export function createBoardService({
   changes,
   shapings,
+  changeIssues,
   packs,
   stamps,
 }: BoardServiceDeps): BoardService {
@@ -43,7 +46,7 @@ export function createBoardService({
       const stamp = await version(projectId);
       const [{ rows, flows }, issues, shapingRows] = await Promise.all([
         readChangesWithFlows(projectId),
-        shapings.changeIssues(projectId),
+        changeIssues(projectId),
         shapings.listShapings(projectId),
       ]);
       return {

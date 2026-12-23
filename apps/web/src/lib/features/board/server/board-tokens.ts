@@ -9,6 +9,8 @@ const EXTRA: readonly EventType[] = [
   "pull-request.checks-changed",
   "verify.finished",
   "unit.attempt-finished",
+  // Does not say whether issue links changed; the board read has a fixed cost.
+  "message.routed",
 ];
 
 /** Events that can change what the board shows. */

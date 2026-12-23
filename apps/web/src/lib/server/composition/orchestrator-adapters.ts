@@ -146,7 +146,12 @@ export function shapingsPortOf(shapings: ShapingsService): ShapingsPort {
     listOpen: async (projectId) =>
       (await shapings.listShapings(projectId))
         .filter((row) => row.state.stage !== "approved" && row.state.stage !== "declined")
-        .map((row) => ({ id: row.id, title: row.title, status: row.status })),
+        .map((row) => {
+          const unit = { id: row.id, title: row.title, status: row.status };
+          const numbers = row.sources.flatMap((s) => (s.kind === "issue" ? [s.number] : []));
+          const issues = [...new Set(numbers)].toSorted((a, b) => a - b);
+          return issues.length === 0 ? unit : { ...unit, issues };
+        }),
   };
 }
 

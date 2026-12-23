@@ -24,6 +24,7 @@ import {
   noopLogger,
   noopTracer,
 } from "@livespec/contracts/fakes";
+import { createRoutingLog, sqliteInputsRepositories } from "@livespec/inputs";
 import { createShapingsService, sqliteShapingRepositories } from "@livespec/shapings";
 import { FakePackPins, FakeShapingLimit } from "@livespec/shapings/fakes";
 import { createTestStore } from "@livespec/store/testing";
@@ -37,6 +38,7 @@ import { createFixtureSignals } from "../../../apps/web/src/lib/features/dev-fix
 import { clearBoardData } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts";
 import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { MODULES } from "../support/app-modules.ts";
+import { mergedChangeIssues } from "../../../apps/web/src/lib/server/composition/change-issues.ts";
 import { changeCreatorOf } from "../../../apps/web/src/lib/server/composition/shapings-adapters.ts";
 
 const PIN = { packId: "agent-skills", versionId: "v1", number: 1 } as const;
@@ -156,7 +158,17 @@ async function setup() {
     logger: noopLogger,
     tracer: noopTracer,
   });
+  const routing = createRoutingLog({
+    db: store.db,
+    repos: sqliteInputsRepositories,
+    clock,
+    ids,
+    bus,
+    logger: noopLogger,
+    tracer: noopTracer,
+  });
   const ports: BoardSeedPorts = {
+    routing,
     projects: {
       ensure: async (repo) => {
         let id = projectIds.get(repo);
@@ -193,13 +205,15 @@ async function setup() {
         .filter((v) => versionIds.includes(v.id))
         .map((v) => ({ id: v.id, number: v.number, phaseIds: v.phases.map((ph) => ph.id) })),
   };
+  const changeIssues = mergedChangeIssues(shapings, routing);
   const board = createBoardService({
     changes,
     shapings,
+    changeIssues,
     packs,
     stamps: { stamp: () => "0" },
   });
-  return { ports, changes, shapings, board, setPacks, installed, signals, store };
+  return { ports, changes, shapings, routing, board, setPacks, installed, signals, store };
 }
 
 type Group = { label: string; rows: readonly { name: string }[] };
@@ -319,6 +333,16 @@ describe("seedBoardScenario", () => {
     expect(t.installed).toHaveLength(1);
     expect(labels(await rowsOf(t, seeded.projectId))).toEqual(["Review 1", "Review 2"]);
     expect(Object.keys(seeded.ids).toSorted()).toEqual(["review-one", "review-two"]);
+  });
+
+  test("linked-issue: a message attached to per-ip-cap names issue 12", async () => {
+    const t = await setup();
+    const seeded = await seedBoardScenario(t.ports, { scenario: "linked-issue" });
+    const id = idOf("change", seeded.ids["per-ip-cap"] ?? "");
+    expect((await t.routing.changeIssues(seeded.projectId)).get(id)).toEqual([12]);
+    const rows = (await rowsOf(t, seeded.projectId)).flatMap((g) => g.rows);
+    expect(rows.map((r) => [r.name, r.refs])).toEqual([["per-ip-cap", ["#12"]]]);
+    expect(await seedBoardScenario(t.ports, { scenario: "linked-issue" })).toEqual(seeded);
   });
 
   test("seeding twice reuses the rows", async () => {
