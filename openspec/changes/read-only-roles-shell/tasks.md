@@ -19,7 +19,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 State the locked files and the disposable copy in the role sections, and record prompt set version 2
+- [x] 3.1 State the locked files and the disposable copy in the role sections, and record prompt set version 2
 
 ## 4. Session scratch folders
 
