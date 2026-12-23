@@ -382,6 +382,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Stop during an abandoned publish → `S/server/effect-handlers.test.ts`
 - Standard description → `S/domain/pull-text.test.ts`
 - Closing keyword is defused → `S/domain/pull-text.test.ts`
+- Closing keyword in markup → `S/domain/pull-text.test.ts`
 - Change without a delta or issues → `S/domain/pull-text.test.ts`
 - Check result is stored and published once → `S/server/read-pull.test.ts`
 - Polling slows down when checks are settled → `S/server/sync.test.ts`

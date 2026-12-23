@@ -110,7 +110,7 @@ A failed publish SHALL keep the shipment `publishing` with the problem's step an
 - **THEN** the pull request is found by its head branch and closed
 
 ### Requirement: Pull request text
-The pull request title SHALL be `<change name>: <first line of the change's summary>`, at most 120 characters. Its body SHALL hold the summary, one line per spec item the change adds, changes or removes (or `No spec change.`), and one line `Refs #<n>` per linked issue in ascending order. No title, body or squash commit message written by the application MUST contain a closing keyword (`close`, `fix`, `resolve` and their forms, in any case, with or without a colon) followed by an issue reference (`#n`, `owner/repo#n` or an issue URL); such a keyword and its colon SHALL be replaced by `Refs`.
+The pull request title SHALL be `<change name>: <first line of the change's summary>`, at most 120 characters. Its body SHALL hold the summary, one line per spec item the change adds, changes or removes (or `No spec change.`), and one line `Refs #<n>` per linked issue in ascending order. No title, body or squash commit message written by the application MUST contain a closing keyword (`close`, `fix`, `resolve` and their forms, in any case) followed by an issue reference (`#n`, `GH-n`, `owner/repo#n` or an issue URL), also when only spaces, punctuation or Markdown markup stand between them; such a keyword and a colon after it SHALL be replaced by `Refs`, and the markup SHALL stay.
 
 #### Scenario: Standard description
 - **WHEN** change `per-ip-cap` with summary `Cap requests per IP`, one added requirement `Per-IP cap` and linked issues 20 and 12 is published
@@ -119,6 +119,10 @@ The pull request title SHALL be `<change name>: <first line of the change's summ
 #### Scenario: Closing keyword is defused
 - **WHEN** the summary contains `Fixes: #12`, `closes acme/api#7` and `Resolved https://github.com/acme/api/issues/9`
 - **THEN** the body contains `Refs #12`, `Refs acme/api#7` and `Refs https://github.com/acme/api/issues/9`, and no closing keyword before an issue reference
+
+#### Scenario: Closing keyword in markup
+- **WHEN** the summary contains `**Fixes** #12`, `Fixes GH-9` and `closes <https://github.com/acme/api/issues/7>`
+- **THEN** the body contains `**Refs** #12`, `Refs GH-9` and `Refs <https://github.com/acme/api/issues/7>`
 
 #### Scenario: Change without a delta or issues
 - **WHEN** a change without a spec delta and without linked issues is published
