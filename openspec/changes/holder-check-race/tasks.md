@@ -22,5 +22,5 @@ Blocked by: 1
 
 Blocked by: 1, 2
 
-- [ ] 3.1 `docs/design/workbench/30-platform.md` §7: R2's trigger is met, the holder check follows R2, and #325 is listed as to fix
-- [ ] 3.2 `task check` passes, and the Playwright settings, clone and chat checks pass
+- [x] 3.1 `docs/design/workbench/30-platform.md` §7: R2's trigger is met, the holder check follows R2, and #325 is listed as to fix
+- [x] 3.2 `task check` passes, and the Playwright settings, clone and chat checks pass
