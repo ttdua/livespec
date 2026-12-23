@@ -108,6 +108,20 @@ describe("secrets in activity", () => {
     expect(rows[0]?.text).toBe("[redacted]");
   });
 
+  test("a secret path inside the working directory is removed from a diff path", async () => {
+    bed = await createBed({ sqlite: true, knownSecrets: () => ["/w/keys/", "/w/k1.pem"] });
+    const id = await openIdle(bed, scoutRequest({ cwd: "/w" }));
+    const diffs = ["/w/keys/a.ts", "keys/b.ts", "/w/k1.pem", "/w/src/a.ts"].map((path) => ({
+      path,
+      newText: "n",
+    }));
+    await record(id, [completed({ diffs })]);
+    const clean = ["[redacted]a.ts", "[redacted]b.ts", "[redacted]", "src/a.ts"];
+    expect((await bed.pool.activityDetail(id, 1))?.diffs.map((d) => d.path)).toEqual(clean);
+    const [row] = await bed.pool.activity(id, { after: 0, limit: 5 });
+    expect(row?.summary?.files.map((f) => f.path)).toEqual(clean);
+  });
+
   test("a secret holding the working directory leaves a diff path relative", async () => {
     bed = await createBed({ sqlite: true, knownSecrets: () => ["/w/private"] });
     const id = await openIdle(bed, scoutRequest({ cwd: "/w/private/repo" }));

@@ -1,6 +1,6 @@
 import type { SessionId, SessionUpdate } from "@livespec/contracts";
 import { appendActivity } from "../domain/activity.ts";
-import { redactSecrets } from "../domain/redact.ts";
+import { redactPath, redactSecrets } from "../domain/redact.ts";
 import { pathIn, toolDetail, toolSummary, type ToolContent } from "../domain/tool-detail.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
@@ -8,16 +8,15 @@ import type { PoolCore } from "./context.ts";
 
 type Target = Pick<SessionRecord, "id" | "projectId" | "cwd">;
 
-type Redact = (text: string) => string;
-
 /** Paths become relative first: a secret holding the working directory would break that. */
-function redactContent(c: ToolContent, cwd: string, redact: Redact): ToolContent {
+function redactContent(c: ToolContent, cwd: string, secrets: readonly string[]): ToolContent {
+  const redact = (text: string): string => redactSecrets(text, secrets);
   return {
     ...(c.diffs === undefined
       ? {}
       : {
           diffs: c.diffs.map((d) => ({
-            path: redact(pathIn(cwd, d.path)),
+            path: redactPath(pathIn(cwd, d.path), cwd, secrets),
             ...(d.oldText === undefined ? {} : { oldText: redact(d.oldText) }),
             newText: redact(d.newText),
           })),
@@ -38,12 +37,15 @@ async function store(
 ): Promise<void> {
   const live = core.live.get(s.id);
   const secrets = [...(live?.secrets ?? []), ...core.deps.knownSecrets()];
-  const redact: Redact = (text) => redactSecrets(text, secrets);
-  const clean = redactContent(content, s.cwd, redact);
+  const clean = redactContent(content, s.cwd, secrets);
   const summary = toolSummary(clean, s.cwd);
   const version = await core.deps.repo.appendActivity(
     s.id,
-    { ...row, text: redact(row.text), ...(summary === undefined ? {} : { summary }) },
+    {
+      ...row,
+      text: redactSecrets(row.text, secrets),
+      ...(summary === undefined ? {} : { summary }),
+    },
     toolDetail(clean, s.cwd),
   );
   if (live !== undefined) {
