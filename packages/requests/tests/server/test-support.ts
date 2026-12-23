@@ -24,6 +24,7 @@ import {
   FakeEvidenceResolver,
   FakeMainSessionOf,
   FakeReviewFindings,
+  FakeReviewedShapings,
   RecordingAnswerDrafts,
   RecordingRequestInputs,
 } from "../fakes/ports.ts";
@@ -32,7 +33,7 @@ import {
   sqliteRequestRepositories,
   type RequestsTables,
 } from "../../src/store/index.ts";
-import type { RequestUnit, RequestsServiceDeps } from "../../src/server/deps.ts";
+import type { RequestUnit, UserAnswersDeps } from "../../src/server/deps.ts";
 import { raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
 import { INPUT_EFFECT, requestEffectHandlers } from "../../src/server/input-effect.ts";
 import type { RequestRepositoryFactory } from "../../src/server/ports.ts";
@@ -109,19 +110,20 @@ export function countingRepos(): { repos: RequestRepositoryFactory; requestReads
 /** A migrated store, the service over every fake, and helpers. */
 export async function setupRequests(options: { repos?: RequestRepositoryFactory } = {}) {
   const store = await createTestStore<Db>({ modules: [requestsMigrations] });
+  const clock = new ManualClock(new Date("2026-12-21T10:00:00Z"));
   const fakes = {
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     inputs: new RecordingRequestInputs(),
     mainSessions: new FakeMainSessionOf(),
     drafts: new RecordingAnswerDrafts(),
+    reviewedShapings: new FakeReviewedShapings(store.db, clock),
   };
-  const clock = new ManualClock(new Date("2026-12-21T10:00:00Z"));
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
   const logger = recordingLogger();
   const repos = options.repos ?? sqliteRequestRepositories;
-  const deps: RequestsServiceDeps = {
+  const deps: UserAnswersDeps = {
     db: store.db,
     repos,
     ...fakes,

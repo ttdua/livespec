@@ -106,7 +106,8 @@ export type RequestErrorCode =
   | "invalid-answer"
   | "stale"
   | "not-the-asker"
-  | "no-asker";
+  | "no-asker"
+  | "shaping-refused";
 
 export type RequestError = DomainError<RequestErrorCode>;
 

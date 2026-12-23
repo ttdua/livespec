@@ -111,7 +111,7 @@ export function requestInputsOf(
 }
 
 /** The change's stored main session, read through the repository, never the changes service. */
-export function mainSessionOf(changes: Pick<ChangeRepository, "get">): MainSessionOf {
+export function mainSessionOf(changes: Pick<ChangeRepository, "get">): Pick<MainSessionOf, "of"> {
   return {
     of: async (changeId) => {
       const change = await changes.get(changeId);
