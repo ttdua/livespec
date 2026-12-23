@@ -1,5 +1,6 @@
 import { isMilestoneKind, type InputId, type SessionId } from "@livespec/contracts";
 import { isLive } from "../../src/domain/session.ts";
+import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import type { ActivityRow } from "../../src/domain/values.ts";
 import type {
   NewSession,
@@ -13,6 +14,16 @@ export function inMemorySessionRepository(): SessionRepository {
   const sessions = new Map<SessionId, SessionRecord>();
   const activity = new Map<SessionId, ActivityRow[]>();
   const triggers = new Map<InputId, StoredTrigger>();
+  const turns = new Map<SessionId, TurnRecord[]>();
+
+  const turnsOf = (id: SessionId): readonly TurnRecord[] =>
+    (turns.get(id) ?? []).toSorted((a, b) => a.seq - b.seq);
+  const interruptRunning = (id: SessionId): void => {
+    turns.set(
+      id,
+      turnsOf(id).map((t) => (t.state === "running" ? { ...t, state: "interrupted" } : t)),
+    );
+  };
 
   const update = (id: SessionId, patch: Partial<SessionRecord>): void => {
     const s = sessions.get(id);
@@ -115,6 +126,20 @@ export function inMemorySessionRepository(): SessionRepository {
         .toSorted((a, b) => a.seq - b.seq)
         .slice(0, limit);
     },
+    async saveTurn(id, turn) {
+      if (turn.state === "running") interruptRunning(id);
+      turns.set(id, [...turnsOf(id).filter((t) => t.seq !== turn.seq), turn]);
+    },
+    lastTurn: async (id) => turnsOf(id).at(-1),
+    async latestTurns(id, limit) {
+      return turnsOf(id)
+        .filter((t) => t.toolCalls > 0 || t.report !== undefined)
+        .slice(-limit);
+    },
+    async interruptRunningTurns(id) {
+      interruptRunning(id);
+    },
+
     async saveTrigger(t) {
       if (triggers.has(t.inputId)) return;
       triggers.set(t.inputId, { ...t, outcome: null, decidedAt: null, decisionId: null });
