@@ -7,6 +7,7 @@ import {
   ProjectsToken,
   ShapingsToken,
   ModelPoolsToken,
+  RoutingLogToken,
   StoreToken,
 } from "#lib/server/composition/tokens.ts";
 import type { PackSource } from "@livespec/packs";
@@ -71,6 +72,7 @@ export function boardSeedPorts(
     projects: { ensure: (repo) => ensureProject(scope, repo) },
     changes: scope.resolve(ChangesToken),
     shapings: scope.resolve(ShapingsToken),
+    routing: scope.resolve(RoutingLogToken),
     gates: handles.gates,
     signals: handles.signals,
     setShapingLimit: (limit) => raiseShapingLimit(scope, limit),

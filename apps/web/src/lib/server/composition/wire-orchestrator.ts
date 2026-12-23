@@ -5,11 +5,14 @@ import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator"
 import {
   createConversationLink,
   createOrchestratorService,
+  orchestratorEffectHandlers,
   sqliteChatStore,
+  sqliteIssueLabelStore,
   subscribeOrchestratorEvents,
 } from "@livespec/orchestrator/server";
 import { openOrchestratorRuntime, type OrchestratorRuntime } from "@livespec/orchestrator/runtime";
 import { systemTimers } from "@livespec/contracts/system";
+import { mergedChangeIssues } from "./change-issues.ts";
 import {
   changesPortOf,
   projectsPortOf,
@@ -17,6 +20,7 @@ import {
   shapingsPortOf,
 } from "./orchestrator-adapters.ts";
 import {
+  ChangeIssuesToken,
   ChangesToken,
   ClockToken,
   EventBusToken,
@@ -38,6 +42,7 @@ import {
   type OrchestratorRuntimeHolder,
 } from "./tokens.ts";
 import { bindOrchestratorProviders } from "./wire-orchestrator-providers.ts";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 
 /** The service's conversation, filled with the runtime by `startOrchestrator`. */
@@ -67,6 +72,8 @@ function orchestratorDeps(
     requests: requestsPortOf(r.resolve(RequestsToken)),
     projects: projectsPortOf(r.resolve(ProjectsToken)),
     forge: r.resolve(ProjectForgeToken),
+    changeIssues: r.resolve(ChangeIssuesToken),
+    labels: sqliteIssueLabelStore(r.resolve(StoreToken)),
     timers: systemTimers,
     conversation: r.resolve(ConversationLinkToken),
     clock: r.resolve(ClockToken),
@@ -76,6 +83,18 @@ function orchestratorDeps(
     tracer: r.resolve(TracerToken),
   };
 }
+
+/**
+ * The issue link effect handler; the orchestrator deps are resolved when an effect runs, so the
+ * dispatcher (bound before the services) forms no resolution cycle.
+ */
+export const orchestratorEffectContribution: EffectHandlerContribution = {
+  module: "orchestrator",
+  handlers: (r) => ({
+    "routing.issue-link": (effect) =>
+      orchestratorEffectHandlers(r.resolve(OrchestratorDepsToken))["routing.issue-link"](effect),
+  }),
+};
 
 /**
  * Opens the runtime on `piDbPath` with the orchestrator model source, fills the link, then
@@ -142,6 +161,10 @@ export function bindOrchestrator(
     .bind(
       ConversationLinkToken,
       singleton(() => createConversationLink()),
+    )
+    .bind(
+      ChangeIssuesToken,
+      singleton((r) => mergedChangeIssues(r.resolve(ShapingsToken), r.resolve(RoutingLogToken))),
     )
     .bind(
       OrchestratorDepsToken,

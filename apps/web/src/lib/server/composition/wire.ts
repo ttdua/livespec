@@ -178,6 +178,7 @@ import {
   ScopeCheckToken,
   BoardStampsToken,
   BoardToken,
+  ChangeIssuesToken,
   SpecsServiceToken,
   SessionPoolToken,
   SkillLibraryToken,
@@ -831,6 +832,7 @@ export function wireApp(a: AppAdapters): Scope {
         const board = createBoardService({
           changes: r.resolve(ChangesToken),
           shapings: r.resolve(ShapingsToken),
+          changeIssues: r.resolve(ChangeIssuesToken),
           packs: r.resolve(PacksToken),
           stamps: r.resolve(BoardStampsToken),
         });

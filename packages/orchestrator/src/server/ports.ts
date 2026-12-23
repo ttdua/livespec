@@ -62,7 +62,28 @@ export interface ChangesPort {
   listOpen(projectId: ProjectId): Promise<readonly OpenUnit[]>;
 }
 
-export type OpenUnit = Readonly<{ id: string; title: string; status: string }>;
+export type OpenUnit = Readonly<{
+  id: string;
+  title: string;
+  status: string;
+  /** Issue numbers it handles, distinct and ascending; absent when none. */
+  issues?: readonly number[];
+}>;
+
+/** The issue numbers of each change of a project, from routing links and approved Shapings. */
+export type ChangeIssuesRead = (
+  projectId: ProjectId,
+) => Promise<ReadonlyMap<ChangeId, readonly number[]>>;
+
+export type IssueLabel = Readonly<{ projectId: ProjectId; issue: number; label: string }>;
+
+/** The issue labels the application added itself; only those may be removed. */
+export interface IssueLabelStore {
+  has(k: IssueLabel): Promise<boolean>;
+  /** Idempotent. */
+  add(k: IssueLabel): Promise<void>;
+  remove(k: IssueLabel): Promise<void>;
+}
 
 export interface ShapingsPort {
   open(input: {

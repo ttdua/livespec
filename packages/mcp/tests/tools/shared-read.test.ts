@@ -155,7 +155,7 @@ describe("shared read tools", () => {
       phase: "",
       status: "",
       openRequests: [],
-      units: [{ id: "c1", title: "C", status: "active" }],
+      units: [{ id: "c1", title: "C", status: "active", issues: [12] }],
       allowedActions: [],
     };
     s.statuses.set("p1", projectStatus);

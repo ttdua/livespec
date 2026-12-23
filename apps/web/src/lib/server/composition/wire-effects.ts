@@ -8,6 +8,7 @@ import {
   type FailedEffectRow,
 } from "@livespec/store";
 import { errorName } from "@livespec/session-pool";
+import { orchestratorEffectContribution } from "./wire-orchestrator.ts";
 import { reviewsEffectContribution } from "./wire-reviews.ts";
 import { scoutsEffectContribution } from "./wire-scouts.ts";
 import { shapingsEffectContribution } from "./wire-shapings.ts";
@@ -85,6 +86,7 @@ export function bindEffects(registry: Registry, a: AppAdapters): Registry {
               shapingsEffectContribution,
               reviewsEffectContribution,
               scoutsEffectContribution,
+              orchestratorEffectContribution,
               ...(a.effectHandlers ?? []),
             ]),
             clock: r.resolve(ClockToken),

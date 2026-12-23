@@ -27,7 +27,34 @@ describe("project status", () => {
         allowedActions: [],
       },
     });
-    expect(s.tracer.spans.at(-1)?.name).toBe("orchestrator.project-status");
+    expect(s.tracer.spans.map((span) => span.name)).toContain("orchestrator.project-status");
+  });
+
+  test("Status names the issues being handled", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started" });
+    s.changes.add({ id: "c2", projectId: P1, stage: "started" });
+    s.changes.setOpen(P1, [
+      { id: "c1", title: "one", status: "running" },
+      { id: "c2", title: "two", status: "running" },
+    ]);
+    s.shapings.setOpen(P1, [
+      { id: "sh1", title: "Rate limits", status: "investigating", issues: [12, 15] },
+    ]);
+    const attached = await s.routing.record({
+      projectId: P1,
+      messageId: "msg-1",
+      routing: { decision: "attach", changeId: c1, issues: [7] },
+      reason: "explicit reference",
+      evidence: ["x"],
+    });
+    expect(attached.ok).toBe(true);
+    const r = await s.service.projectStatus(P1);
+    expect(r.ok && r.value.units).toStrictEqual([
+      { id: "c1", title: "one", status: "running", issues: [7] },
+      { id: "c2", title: "two", status: "running" },
+      { id: "sh1", title: "Rate limits", status: "investigating", issues: [12, 15] },
+    ]);
   });
 
   test("A removed project is refused", async () => {

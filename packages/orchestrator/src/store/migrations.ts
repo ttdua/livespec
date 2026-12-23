@@ -107,5 +107,17 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701020001_orchestrator_issue_labels": {
+      up: async (trx) => {
+        await sql`
+          create table orchestrator_issue_labels (
+            project_id text not null,
+            issue integer not null,
+            label text not null,
+            primary key (project_id, issue, label)
+          )
+        `.execute(trx);
+      },
+    },
   },
 };

@@ -157,6 +157,21 @@ async function twoReviews(ctx: SeedContext): Promise<Ids> {
   return { "review-one": one, "review-two": two };
 }
 
+/** A chat message attached to `per-ip-cap` asking to handle issue 12. */
+async function linkedIssue(ctx: SeedContext): Promise<Ids> {
+  const cap = await createChange(ctx, "per-ip-cap");
+  const routed = await ctx.ports.routing.record({
+    projectId: ctx.projectId,
+    messageId: "message-linked",
+    routing: { decision: "attach", changeId: cap, issues: [12] },
+    reason: "attached by the fixture",
+    evidence: ["#12"],
+  });
+  // Seeding again keeps the record of the first run.
+  if (!routed.ok && routed.error.code !== "already-routed") throw new Error(routed.error.message);
+  return { "per-ip-cap": cap };
+}
+
 const SEEDS: Record<BoardScenario, Seed> = {
   "flow-order": flowOrder,
   "phases-only": phasesOnly,
@@ -168,6 +183,7 @@ const SEEDS: Record<BoardScenario, Seed> = {
   count,
   "missing-pack": missingPack,
   "two-reviews": twoReviews,
+  "linked-issue": linkedIssue,
 };
 
 /** Seeds one board scenario into the project `acme/board-<scenario>`; returns the row ids by name. */
