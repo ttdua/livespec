@@ -23,7 +23,7 @@ A repeated call with other issues is refused as `already-routed`, so the model n
 *Alternative:* a table in `orchestrator`. Rejected: it could not commit with the routing without a second in-unit port on every path.
 *Alternative:* derive links from routing entries on each read. Rejected: the board would read every message ever routed.
 
-**D3. A redirect can keep the links.** A redirect away from a closed change passes `keepLinks`, because `inputs` does not know change states. The orchestrator decides it in one helper used by every redirect path.
+**D3. A redirect can keep the links.** A redirect away from a closed change passes `keepLinks`, because `inputs` does not know change states. The orchestrator decides it in one helper used by every redirect path. A link kept this way is marked `kept` in its row, so no later redirect of the message removes it.
 
 **D4. The label effect reconciles; it does not add or remove.** Each link added or removed enqueues `routing.issue-link` with the project, change and issue. The handler reads the current state and makes the label match: add when any link or approved Shaping covers the issue, remove otherwise. Order and repeats do not matter.
 *Alternative:* separate add and remove effects. Rejected: a retried add can run after a later remove.

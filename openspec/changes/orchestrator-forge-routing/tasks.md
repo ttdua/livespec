@@ -2,18 +2,18 @@
 
 Blocked by: none
 
-- [ ] 1.1 Validate and store `issues` on routing records and redirects (`inputs` › Routing records, Routing redirects)
-- [ ] 1.2 Store and update issue links in the routing's transaction, with `keepLinks` (`inputs` › Routing issue links)
-- [ ] 1.3 Enqueue one `routing.issue-link` effect per link added or removed (`inputs` › Routing issue link effects)
-- [ ] 1.4 Read the issue links of a project by change (`inputs` › Change issue links read)
+- [x] 1.1 Validate and store `issues` on routing records and redirects (`inputs` › Routing records, Routing redirects)
+- [x] 1.2 Store and update issue links in the routing's transaction, with `keepLinks` (`inputs` › Routing issue links)
+- [x] 1.3 Enqueue one `routing.issue-link` effect per link added or removed (`inputs` › Routing issue link effects)
+- [x] 1.4 Read the issue links of a project by change (`inputs` › Change issue links read)
 
 ## 2. Later sources of a Shaping session
 
 Blocked by: none
 
-- [ ] 2.1 Read a Shaping's stored sources with their sequence numbers, and store a source that returns to an earlier version (`shaping` › Stored sources read, Adding sources)
-- [ ] 2.2 Number the context key and send later sources once (`session-pool` › Shaping session context, Later sources of a Shaping session, Failed source delivery)
-- [ ] 2.3 Give source texts and ensure the session when sources are added (`composition-root` › Shaping source text, Shaping source Input class, Shaping session context text, Shaping sessions wiring)
+- [x] 2.1 Read a Shaping's stored sources with their sequence numbers, and store a source that returns to an earlier version (`shaping` › Stored sources read, Adding sources)
+- [x] 2.2 Number the context key and send later sources once (`session-pool` › Shaping session context, Later sources of a Shaping session, Failed source delivery)
+- [x] 2.3 Give source texts and ensure the session when sources are added (`composition-root` › Shaping source text, Shaping source Input class, Shaping session context text, Shaping sessions wiring)
 
 ## 3. Shape sources read from the forge
 
