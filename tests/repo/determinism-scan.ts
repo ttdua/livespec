@@ -264,6 +264,17 @@ export function bareWaits(file: string, source: string): number[] {
   return matchLines(source, code, /\b(?:waitForTimeout|setTimeout|Bun\.sleep)\s*\(/g);
 }
 
+const OPEN_PAGE_HELPER = "tests/journeys/support/open-page.ts";
+
+/**
+ * R11: a journey that calls `navigate` itself. It resolves at DOMContentLoaded, so the next step
+ * can act on a page that has not hydrated; `openPage` waits for the marker.
+ */
+export function bareNavigations(file: string, source: string): number[] {
+  if (file === OPEN_PAGE_HELPER) return [];
+  return matchLines(source, codeOnly(source), /\.\s*navigate\s*\(/g);
+}
+
 const TEST_CASE_START = /(?<![\w$.])(?:test|it)(?:\.\w+)*\s*\(/g;
 
 /** First token of each comma-separated item of the list whose `(` is `tokens[open]`. */

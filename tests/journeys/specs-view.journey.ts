@@ -1,17 +1,18 @@
 import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedSpecs } from "./support/seed.ts";
+import { openPage } from "./support/open-page.ts";
 
 let projectId = "";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
-  projectId = await seedSpecs(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
+  projectId = await seedSpecs(screen);
 });
 
-test("Specs view sections / Sections list the living docs", async ({ app, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Specs view sections / Sections list the living docs", async ({ screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("heading")).toHaveText([
     "acme/specs-demo",
     "Capabilities",
@@ -29,23 +30,23 @@ test("Specs view sections / Sections list the living docs", async ({ app, screen
   await expect(screen.getByRole("button", /Use files/)).toBeVisible();
 });
 
-test("Glossary search / Search filters terms", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Glossary search / Search filters terms", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /^Cap /)).toBeVisible();
   await agent.act("Type {text} in the Search glossary box", { params: { text: "unit" } });
   await expect(screen.getByRole("button", /^Unit /)).toBeVisible();
   await expect(screen.getByRole("button", /^Cap /)).toHaveCount(0);
 });
 
-test("Glossary search / No match", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Glossary search / No match", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /^Cap /)).toBeVisible();
   await agent.act("Type {text} in the Search glossary box", { params: { text: "zzz" } });
   await expect(screen.getByText("No matching terms")).toBeVisible();
 });
 
-test("Item dialogs / Glossary term opens its dialog", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Item dialogs / Glossary term opens its dialog", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /^Cap /)).toBeVisible();
   await agent.act("Click the glossary term Cap");
   await expect(screen.getByRole("dialog")).toHaveCount(1);
@@ -53,8 +54,8 @@ test("Item dialogs / Glossary term opens its dialog", async ({ app, agent, scree
   await expect(screen.getByRole("dialog")).toContainText("The most requests allowed.");
 });
 
-test("Item dialog content / Capability opens its dialog", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Item dialog content / Capability opens its dialog", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /rate-limit/)).toBeVisible();
   await agent.act("Click the capability rate-limit");
   const dialog = screen.getByRole("dialog");
@@ -66,8 +67,8 @@ test("Item dialog content / Capability opens its dialog", async ({ app, agent, s
   await expect(dialog.getByRole("button", /Burst/)).toBeVisible();
 });
 
-test("Item dialog content / Constraints opens its dialog", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Item dialog content / Constraints opens its dialog", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("heading", "Constraints")).toBeVisible();
   await agent.act("Click the Constraints row in the Constraints section");
   const dialog = screen.getByRole("dialog");
@@ -77,11 +78,10 @@ test("Item dialog content / Constraints opens its dialog", async ({ app, agent, 
 });
 
 test("Item dialog related groups / Requirement opens from its capability", async ({
-  app,
   agent,
   screen,
 }) => {
-  await app.open(`/projects/${projectId}/specs`);
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /rate-limit/)).toBeVisible();
   await agent.act("Click the capability rate-limit");
   await expect(screen.getByRole("dialog")).toHaveCount(1);
@@ -98,12 +98,8 @@ test("Item dialog related groups / Requirement opens from its capability", async
   await expect(top.getByRole("button", /rate-limit/)).toBeVisible();
 });
 
-test("Item dialog related groups / Decision shows its successor", async ({
-  app,
-  agent,
-  screen,
-}) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Item dialog related groups / Decision shows its successor", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /Use SQLite/)).toBeVisible();
   await agent.act("Click the decision Use SQLite");
   const dialog = screen.getByRole("dialog");
@@ -113,8 +109,8 @@ test("Item dialog related groups / Decision shows its successor", async ({
   await expect(dialog.getByRole("button", /Use files/)).toBeVisible();
 });
 
-test("Item history / Requirement history names its changes", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Item history / Requirement history names its changes", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /rate-limit/)).toBeVisible();
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Per-IP cap in the open dialog");
@@ -122,8 +118,8 @@ test("Item history / Requirement history names its changes", async ({ app, agent
   await expect(top).toContainText(/version 2 by tighten-limits[\s\S]*version 1 by seed-docs/);
 });
 
-test("Being changed badges / Badge on the changed item", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Being changed badges / Badge on the changed item", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await expect(screen.getByRole("button", /rate-limit/)).toBeVisible();
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Per-IP cap in the open dialog");

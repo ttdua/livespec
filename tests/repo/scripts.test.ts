@@ -71,7 +71,8 @@ const CONTRACT = [
   "build:web",
   "build:pi-acp",
   "dev:web",
-  "e2e:data",
+  "e2e:run-dir",
+  "e2e:run",
   "deps:node",
 ];
 

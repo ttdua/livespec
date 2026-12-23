@@ -1,15 +1,16 @@
 import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedBoard } from "./support/seed.ts";
+import { openPage } from "./support/open-page.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
-test("Changes list groups / Groups in flow order", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "flow-order");
-  await app.open(`/projects/${board.projectId}`);
+test("Changes list groups / Groups in flow order", async ({ screen }) => {
+  const board = await seedBoard(screen, "flow-order");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByText("Not started (1)")).toBeVisible();
   await expect(screen.getByText("Define (1)")).toBeVisible();
   await expect(screen.getByText("Build (1)")).toBeVisible();
@@ -19,62 +20,51 @@ test("Changes list groups / Groups in flow order", async ({ app, browser, screen
   ).toHaveText(["Not started (1)", "Define (1)", "Build (1)", "Closed (1)"]);
 });
 
-test("Changes list groups / Two phases of one kind are two groups", async ({
-  app,
-  browser,
-  screen,
-}) => {
-  const board = await seedBoard(browser, "two-reviews");
-  await app.open(`/projects/${board.projectId}`);
+test("Changes list groups / Two phases of one kind are two groups", async ({ screen }) => {
+  const board = await seedBoard(screen, "two-reviews");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(
     screen.getByText(/^(Not started|Define|Build|Review 1|Review 2|Ship|Closed) \(/),
   ).toHaveText(["Review 1 (1)", "Review 2 (1)"]);
 });
 
 test("Changes list groups / A change without a spec delta stays in its phase group", async ({
-  app,
-  browser,
   screen,
 }) => {
-  const board = await seedBoard(browser, "phases-only");
-  await app.open(`/projects/${board.projectId}`);
+  const board = await seedBoard(screen, "phases-only");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByText("Build (1)")).toBeVisible();
   await expect(screen.getByRole("link", /auth-refresh/)).toBeVisible();
 });
 
-test("Board group display / Empty groups are hidden", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "phases-only");
-  await app.open(`/projects/${board.projectId}`);
+test("Board group display / Empty groups are hidden", async ({ screen }) => {
+  const board = await seedBoard(screen, "phases-only");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(
     screen.getByText(/^(Not started|Define|Plan|Build|Review|Ship|Closed) \(/),
   ).toHaveText(["Define (1)", "Build (1)"]);
 });
 
-test("Board group display / Closed is folded", async ({ app, agent, browser, screen }) => {
-  const board = await seedBoard(browser, "closed");
-  await app.open(`/projects/${board.projectId}`);
+test("Board group display / Closed is folded", async ({ agent, screen }) => {
+  const board = await seedBoard(screen, "closed");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByText("Closed (2)")).toBeVisible();
   await expect(screen.getByText("old-cache")).not.toBeVisible();
   await agent.act("Unfold the Closed group");
   await expect(screen.getByText("old-cache")).toBeVisible();
 });
 
-test("Closed outcome / Shipped and abandoned are told apart", async ({
-  app,
-  agent,
-  browser,
-  screen,
-}) => {
-  const board = await seedBoard(browser, "closed");
-  await app.open(`/projects/${board.projectId}`);
+test("Closed outcome / Shipped and abandoned are told apart", async ({ agent, screen }) => {
+  const board = await seedBoard(screen, "closed");
+  await openPage(screen, `/projects/${board.projectId}`);
   await agent.act("Unfold the Closed group");
   await expect(screen.getByRole("link", /old-cache/)).toContainText("Shipped");
   await expect(screen.getByRole("link", /dead-end/)).toContainText("Abandoned");
 });
 
-test("Change row details / Row shows every reason", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "reasons");
-  await app.open(`/projects/${board.projectId}`);
+test("Change row details / Row shows every reason", async ({ screen }) => {
+  const board = await seedBoard(screen, "reasons");
+  await openPage(screen, `/projects/${board.projectId}`);
   const row = screen.getByRole("link", /auth-refresh/);
   await expect(row.getByRole("img", "Waiting for you")).toBeVisible();
   await expect(row).toContainText("#15");
@@ -83,23 +73,23 @@ test("Change row details / Row shows every reason", async ({ app, browser, scree
   await expect(row).toContainText("CI running");
 });
 
-test("Change row details / Issue attached from the chat", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "linked-issue");
-  await app.open(`/projects/${board.projectId}`);
+test("Change row details / Issue attached from the chat", async ({ screen }) => {
+  const board = await seedBoard(screen, "linked-issue");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByRole("link", /per-ip-cap/)).toContainText("#12");
 });
 
-test("Board row links / Row opens the change page", async ({ app, agent, browser }) => {
-  const board = await seedBoard(browser, "reasons");
-  await app.open(`/projects/${board.projectId}`);
+test("Board row links / Row opens the change page", async ({ agent, screen }) => {
+  const board = await seedBoard(screen, "reasons");
+  await openPage(screen, `/projects/${board.projectId}`);
   await agent.act("Click the row of change auth-refresh");
   const id = board.ids["auth-refresh"];
-  await expect(browser).toHaveURL(new RegExp(`/projects/${board.projectId}/changes/${id}$`));
+  await expect(screen).toHaveURL(new RegExp(`/projects/${board.projectId}/changes/${id}$`));
 });
 
-test("Board row order / Waiting rows come first", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "ordering");
-  await app.open(`/projects/${board.projectId}`);
+test("Board row order / Waiting rows come first", async ({ screen }) => {
+  const board = await seedBoard(screen, "ordering");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByText("Define (3)")).toBeVisible();
   await expect(screen.getByRole("link", /(alpha|beta|gamma)/)).toHaveText([
     /beta/,
@@ -108,14 +98,9 @@ test("Board row order / Waiting rows come first", async ({ app, browser, screen 
   ]);
 });
 
-test("Start from the board / User starts a ready change", async ({
-  app,
-  agent,
-  browser,
-  screen,
-}) => {
-  const board = await seedBoard(browser, "actions");
-  await app.open(`/projects/${board.projectId}`);
+test("Start from the board / User starts a ready change", async ({ agent, screen }) => {
+  const board = await seedBoard(screen, "actions");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByText("Not started (3)")).toBeVisible();
   await agent.act("Click Start on the row per-ip-cap");
   await expect(screen.getByText("Not started (2)")).toBeVisible();
@@ -124,31 +109,26 @@ test("Start from the board / User starts a ready change", async ({
   await expect(screen.getByRole("button", "Pause per-ip-cap")).toBeVisible();
 });
 
-test("Start from the board / Blocked change offers no Start", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "actions");
-  await app.open(`/projects/${board.projectId}`);
+test("Start from the board / Blocked change offers no Start", async ({ screen }) => {
+  const board = await seedBoard(screen, "actions");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByRole("link", /audit-log/)).toContainText("blocked");
   await expect(screen.getByRole("link", /audit-log/)).toContainText("waits for old-dep");
   await expect(screen.getByRole("button", "Start audit-log")).toHaveCount(0);
   await expect(screen.getByRole("button", "Start per-ip-cap")).toBeVisible();
 });
 
-test("Pause from the board / User pauses a running change", async ({
-  app,
-  agent,
-  browser,
-  screen,
-}) => {
-  const board = await seedBoard(browser, "actions");
-  await app.open(`/projects/${board.projectId}`);
+test("Pause from the board / User pauses a running change", async ({ agent, screen }) => {
+  const board = await seedBoard(screen, "actions");
+  await openPage(screen, `/projects/${board.projectId}`);
   await agent.act("Click Pause on the row search-index");
   await expect(screen.getByRole("link", /search-index/)).toContainText("paused");
   await expect(screen.getByRole("button", "Pause search-index")).toHaveCount(0);
 });
 
-test("Pause from the board / A waiting change can be paused", async ({ app, browser, screen }) => {
-  const board = await seedBoard(browser, "actions");
-  await app.open(`/projects/${board.projectId}`);
+test("Pause from the board / A waiting change can be paused", async ({ screen }) => {
+  const board = await seedBoard(screen, "actions");
+  await openPage(screen, `/projects/${board.projectId}`);
   await expect(screen.getByRole("button", "Pause auth-refresh")).toBeVisible();
   await expect(screen.getByRole("button", "Start auth-refresh")).toHaveCount(0);
 });

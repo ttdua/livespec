@@ -1,14 +1,15 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedProject, seedWaitingRequest } from "./support/seed.ts";
+import { openPage } from "./support/open-page.ts";
 
 let projectId = "";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
-  projectId = await seedProject(browser);
-  await seedWaitingRequest(browser, {
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
+  projectId = await seedProject(screen);
+  await seedWaitingRequest(screen, {
     projectId,
     requestId: "r-a",
     ask: "Which port should the limiter use?",
@@ -17,11 +18,10 @@ beforeEach(async ({ app, browser }) => {
 });
 
 test("Notification links / Opening a notification link opens the request dialog", async ({
-  app,
   agent,
   screen,
 }) => {
-  await app.open(`/projects/${projectId}?d=request:r-a`);
+  await openPage(screen, `/projects/${projectId}?d=request:r-a`);
   await expect(screen.getByRole("dialog")).toHaveCount(1);
   await expect(screen.getByRole("dialog")).toContainText("request");
   await expect(screen.getByRole("dialog")).toContainText("r-a");
@@ -30,8 +30,8 @@ test("Notification links / Opening a notification link opens the request dialog"
   await expect(screen.getByRole("heading", "acme/demo")).toBeVisible();
 });
 
-test("Notification permission control / Blocked by the browser", async ({ app, agent, screen }) => {
-  await app.open("/");
+test("Notification permission control / Blocked by the browser", async ({ agent, screen }) => {
+  await openPage(screen, "/");
   await expect(screen.getByText("Notifications blocked by the browser")).toHaveCount(0);
   await agent.act("Click the project github.com/acme/demo in the project list");
   await expect(screen.getByText("Notifications blocked by the browser")).toBeVisible();
@@ -39,8 +39,8 @@ test("Notification permission control / Blocked by the browser", async ({ app, a
 });
 
 describe("two waiting requests", () => {
-  beforeEach(async ({ browser }) => {
-    await seedWaitingRequest(browser, {
+  beforeEach(async ({ screen }) => {
+    await seedWaitingRequest(screen, {
       projectId,
       requestId: "r-b",
       ask: "Approve the plan?",
@@ -48,17 +48,17 @@ describe("two waiting requests", () => {
     });
   });
 
-  test("Tab title badge / Title carries the waiting count", async ({ app, agent, browser }) => {
-    await app.open("/");
-    await expect(browser).not.toHaveTitle(/^\(2\) /);
+  test("Tab title badge / Title carries the waiting count", async ({ agent, screen }) => {
+    await openPage(screen, "/");
+    await expect(screen).not.toHaveTitle(/^\(2\) /);
     await agent.act("Click the project github.com/acme/demo in the project list");
-    await expect(browser).toHaveTitle(/^\(2\) /);
+    await expect(screen).toHaveTitle(/^\(2\) /);
   });
 });
 
-test("Tab title badge / Page title is kept", async ({ app, agent, browser }) => {
-  await app.open(`/projects/${projectId}`);
-  await expect(browser).not.toHaveTitle("(1) Project settings");
+test("Tab title badge / Page title is kept", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}`);
+  await expect(screen).not.toHaveTitle("(1) Project settings");
   await agent.act("Click the Settings link in the project header");
-  await expect(browser).toHaveTitle("(1) Project settings");
+  await expect(screen).toHaveTitle("(1) Project settings");
 });

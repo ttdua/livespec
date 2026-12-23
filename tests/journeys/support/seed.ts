@@ -1,7 +1,7 @@
 import type { ForgeErrorCode } from "@livespec/contracts";
-// Owner-approved `browser.evaluate` use: seeding and reset only, never UI operations.
+// Owner-approved `screen.evaluate` use: seeding and reset only, never UI operations.
 // Journeys operate the UI through `agent.act` and assert through `expect`.
-import type { Browser } from "@e2e-dev/web";
+import type { WebScreen } from "@e2e-dev/web";
 import * as v from "valibot";
 
 /** The repository `seedSpecs` uses; `seedChat({ repo })` with it puts a chat on the same project. */
@@ -14,10 +14,9 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 /** A fixture command takes at most one JSON argument and returns JSON (or nothing). */
 type Arg = { [key: string]: Json } | null;
 
-/** Call `app.open('/')` first: the dynamic import resolves against the dev server of the open page. */
-async function callFixture(browser: Browser, fn: string, arg: Arg = null): Promise<Json> {
-  await browser.locator("html[data-hydrated]").waitFor({ state: "attached" });
-  return browser.evaluate(
+/** Call `openPage(screen, '/')` first: the dynamic import resolves against the dev server of the open page. */
+async function callFixture(screen: WebScreen, fn: string, arg: Arg = null): Promise<Json> {
+  return screen.evaluate(
     async (call: { module: string; fn: string; arg: Arg }) => {
       // the page function is serialised, so it cannot call helpers from this module
       let loaded: unknown;
@@ -44,19 +43,19 @@ async function callFixture(browser: Browser, fn: string, arg: Arg = null): Promi
   );
 }
 
-export async function seedProject(browser: Browser): Promise<string> {
-  const id = await callFixture(browser, "seedProject");
+export async function seedProject(screen: WebScreen): Promise<string> {
+  const id = await callFixture(screen, "seedProject");
   if (typeof id !== "string") throw new Error("seedProject returned no project id");
   return id;
 }
 
 /** `requirements` adds named requirements to `rate-limit`; `seedChat({ repo: SPECS_REPO })` shares the project. */
 export async function seedSpecs(
-  browser: Browser,
+  screen: WebScreen,
   requirements: readonly string[] = [],
 ): Promise<string> {
   // own repo: seeded docs must not leak into the empty `acme/demo` project of other journeys
-  const id = await callFixture(browser, "seedSpecs", {
+  const id = await callFixture(screen, "seedSpecs", {
     repo: SPECS_REPO,
     requirements: [...requirements],
   });
@@ -64,12 +63,12 @@ export async function seedSpecs(
   return id;
 }
 
-export async function resetFixture(browser: Browser): Promise<void> {
-  await callFixture(browser, "resetFixture");
+export async function resetFixture(screen: WebScreen): Promise<void> {
+  await callFixture(screen, "resetFixture");
 }
 
 export async function seedAccounts(
-  browser: Browser,
+  screen: WebScreen,
   accounts: {
     github: string[];
     gitea: string[];
@@ -77,34 +76,34 @@ export async function seedAccounts(
     dropAfterListings?: number;
   },
 ): Promise<void> {
-  await callFixture(browser, "seedAccounts", accounts);
+  await callFixture(screen, "seedAccounts", accounts);
 }
 
 export async function seedConnection(
-  browser: Browser,
+  screen: WebScreen,
   connection: { ref: string; scopes: string[]; checkFails?: ForgeErrorCode },
 ): Promise<void> {
-  await callFixture(browser, "seedConnection", connection);
+  await callFixture(screen, "seedConnection", connection);
 }
 
 export async function seedRepositories(
-  browser: Browser,
+  screen: WebScreen,
   input: {
     connection: string;
     repos: { name: string; push?: boolean; issues?: boolean }[];
     afterListing?: { name: string; push?: boolean; issues?: boolean }[];
   },
 ): Promise<void> {
-  await callFixture(browser, "seedRepositories", input);
+  await callFixture(screen, "seedRepositories", input);
 }
 
 export async function seedClone(
-  browser: Browser,
+  screen: WebScreen,
   behaviour: string,
   later?: string,
 ): Promise<void> {
   await callFixture(
-    browser,
+    screen,
     "seedClone",
     later === undefined ? { behaviour } : { behaviour, later },
   );
@@ -112,22 +111,22 @@ export async function seedClone(
 
 /** Stores projects on github.com without cloning them, each with its connection reference. */
 export async function seedProjects(
-  browser: Browser,
+  screen: WebScreen,
   repositories: { name: string; connection: string }[],
 ): Promise<void> {
-  await callFixture(browser, "seedProjects", { repositories });
+  await callFixture(screen, "seedProjects", { repositories });
 }
 
-export async function releaseClone(browser: Browser): Promise<void> {
-  await callFixture(browser, "releaseClone");
+export async function releaseClone(screen: WebScreen): Promise<void> {
+  await callFixture(screen, "releaseClone");
 }
 
-export async function seedOrchestratorModel(browser: Browser, modelId: string): Promise<void> {
-  await callFixture(browser, "seedOrchestratorModel", { modelId });
+export async function seedOrchestratorModel(screen: WebScreen, modelId: string): Promise<void> {
+  await callFixture(screen, "seedOrchestratorModel", { modelId });
 }
 
-export async function seedEnvironment(browser: Browser, gitVersion: string | null): Promise<void> {
-  await callFixture(browser, "seedEnvironment", { gitVersion });
+export async function seedEnvironment(screen: WebScreen, gitVersion: string | null): Promise<void> {
+  await callFixture(screen, "seedEnvironment", { gitVersion });
 }
 
 const seededUsageSchema = v.object({
@@ -138,8 +137,8 @@ const seededUsageSchema = v.object({
 export type SeededUsage = v.InferOutput<typeof seededUsageSchema>;
 
 /** Seeds the fixed usage scenario (design D11) through the dev fixture. */
-export async function seedUsage(browser: Browser): Promise<SeededUsage> {
-  const json = v.parse(v.string(), await callFixture(browser, "seedUsage"));
+export async function seedUsage(screen: WebScreen): Promise<SeededUsage> {
+  const json = v.parse(v.string(), await callFixture(screen, "seedUsage"));
   return v.parse(seededUsageSchema, JSON.parse(json));
 }
 
@@ -156,22 +155,22 @@ export type SettingsVariant =
 
 /** Seeds the settings scenario (design D10) through the dev fixture; `variant` adds one precondition. */
 export async function seedSettings(
-  browser: Browser,
+  screen: WebScreen,
   variant?: SettingsVariant,
 ): Promise<SeededSettings> {
   const json = v.parse(
     v.string(),
-    await callFixture(browser, "seedSettings", variant === undefined ? null : { variant }),
+    await callFixture(screen, "seedSettings", variant === undefined ? null : { variant }),
   );
   return v.parse(seededSettingsSchema, JSON.parse(json));
 }
 
 /** Stores a failed `fixture.effect` through the dev fixture; retrying it succeeds. */
 export async function seedFailedEffect(
-  browser: Browser,
+  screen: WebScreen,
   effect: { key: string; lastError: string },
 ): Promise<void> {
-  await callFixture(browser, "seedFailedEffect", effect);
+  await callFixture(screen, "seedFailedEffect", effect);
 }
 
 const seededBoardSchema = v.object({
@@ -196,20 +195,20 @@ export type SeededBoard = v.InferOutput<typeof seededBoardSchema>;
 
 /** Seeds one board scenario (`acme/board-<scenario>`); `ids` maps row names to ids. */
 export async function seedBoard(
-  browser: Browser,
+  screen: WebScreen,
   scenario: BoardScenario,
   count?: number,
 ): Promise<SeededBoard> {
   const arg = count === undefined ? { scenario } : { scenario, count };
-  return v.parse(seededBoardSchema, await callFixture(browser, "seedBoard", arg));
+  return v.parse(seededBoardSchema, await callFixture(screen, "seedBoard", arg));
 }
 
 /** Stores a waiting request through the fixture and announces it as opened. */
 export async function seedWaitingRequest(
-  browser: Browser,
+  screen: WebScreen,
   row: { projectId: string; requestId: string; ask: string; whyNow: string; round?: number },
 ): Promise<void> {
-  await callFixture(browser, "seedWaitingRequest", row);
+  await callFixture(screen, "seedWaitingRequest", row);
 }
 
 const seededChatSchema = v.object({
@@ -250,6 +249,6 @@ export type ChatSeed = {
 };
 
 /** Seeds one chat (design D14): messages with routing, changes, requests, Shapings and forge items. */
-export async function seedChat(browser: Browser, chat: ChatSeed): Promise<SeededChat> {
-  return v.parse(seededChatSchema, await callFixture(browser, "seedChat", { ...chat }));
+export async function seedChat(screen: WebScreen, chat: ChatSeed): Promise<SeededChat> {
+  return v.parse(seededChatSchema, await callFixture(screen, "seedChat", { ...chat }));
 }

@@ -72,11 +72,13 @@ New helpers get new file names in `tests/e2e/support/` for the same reason. The 
 | `toHaveJSProperty("inert")` | `toHaveAttribute("inert")` |
 | `toHaveAccessibleDescription` | The text of the element named by `aria-describedby` |
 | `page.waitForTimeout` in `quietFor` | A timer in the same single helper |
-| Journeys: `app.open(path)`, `expect(browser)` | `screen.navigate(path)`, `expect(screen)` |
+| Journeys: `app.open(path)`, `expect(browser)` | `openPage(screen, path)`, `expect(screen)` |
 | `route` with a function, `{ times }` | A RegExp or `{ method, url }`; `{ times: 1 }` instead of `unroute` |
 | `route.fulfill({ response })` | `status`, `headers` without `content-encoding` and `content-length`, and `body` from `route.fetch()` |
 | `locator.evaluate` | `screen.evaluate(fn, selector)` |
 | `isNavigationRequest()` | `resourceType === "document"` |
+
+**Opening a page in a journey.** `screen.navigate` resolves at `DOMContentLoaded`, earlier than `app.open` did. A step could then start before hydration: a click was lost, or text that appears on hydration was recorded as its effect and strict replay ended in `end-mismatch`. `openPage` (`tests/journeys/support/open-page.ts`) navigates and waits for `<html data-hydrated>`, and `test-determinism` refuses `navigate` elsewhere under `tests/journeys/`.
 
 **String matching differs.** A beta string query matches the whole text and its case; Playwright matched a case-insensitive part. A moved positive assertion then fails loudly, but a negative one can pass without testing anything. So every moved negative assertion needs a positive control.
 

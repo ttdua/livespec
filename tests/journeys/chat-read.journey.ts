@@ -1,21 +1,22 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat } from "./support/seed.ts";
+import { openPage } from "./support/open-page.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 describe("45 messages", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       messages: Array.from({ length: 45 }, (_, n) => ({
         author: "orchestrator" as const,
         text: `filler ${n + 1}`,
       })),
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Conversation / Older messages load on scroll", async ({ agent, screen }) => {
@@ -27,12 +28,12 @@ describe("45 messages", () => {
 });
 
 describe("a widget posted while change per-ip-cap was in define", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", phase: "define", advanceTo: "build" }],
       messages: [{ author: "orchestrator", text: "Started.", widgets: ["{change:per-ip-cap}"] }],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Widgets / Widget shows the current state", async ({ screen }) => {
@@ -44,12 +45,12 @@ describe("a widget posted while change per-ip-cap was in define", () => {
 });
 
 describe("a widget of an abandoned change", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", start: true, abandon: true }],
       messages: [{ author: "orchestrator", text: "Dropped.", widgets: ["{change:per-ip-cap}"] }],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Widgets / Widget of an abandoned change", async ({ screen }) => {
@@ -60,13 +61,13 @@ describe("a widget of an abandoned change", () => {
 });
 
 describe("a change in build with a waiting question", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", phase: "build" }],
       requests: [{ change: "per-ip-cap", ask: "Which status code?", whyNow: "Build is blocked" }],
       messages: [{ author: "orchestrator", text: "Status.", widgets: ["{change:per-ip-cap}"] }],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Widget cards / Change card content", async ({ screen }) => {
@@ -78,8 +79,8 @@ describe("a change in build with a waiting question", () => {
 });
 
 describe("routed messages", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", start: true }],
       messages: [
         {
@@ -97,7 +98,7 @@ describe("routed messages", () => {
         { author: "user", text: "anything yet?" },
       ],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Routing line / Attached message", async ({ screen }) => {
@@ -128,13 +129,13 @@ describe("routed messages", () => {
 });
 
 describe("a project with a waiting request", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", start: true }],
       requests: [{ change: "per-ip-cap", ask: "Define gate (2)", whyNow: "Gate review is due" }],
       messages: [],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Related panel / Waiting request is listed", async ({ screen }) => {
@@ -145,8 +146,8 @@ describe("a project with a waiting request", () => {
 });
 
 describe("a change in build, a merged change and an open Shaping", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [
         { name: "per-ip-cap", phase: "build" },
         { name: "old-cache", start: true, merge: true },
@@ -154,7 +155,7 @@ describe("a change in build, a merged change and an open Shaping", () => {
       shapings: [{ title: "Rate limits" }],
       messages: [],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Related panel / Running now", async ({ screen }) => {
@@ -168,9 +169,9 @@ describe("a change in build, a merged change and an open Shaping", () => {
 });
 
 describe("a project with no messages, no running work and no waiting request", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, { messages: [] });
-    await app.open(`/?d=chat:${projectId}`);
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, { messages: [] });
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Related panel / Empty groups", async ({ screen }) => {
@@ -179,8 +180,8 @@ describe("a project with no messages, no running work and no waiting request", (
 });
 
 describe("messages citing change per-ip-cap and issue 12", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       // Not started: the change is not in `Running now`, so it shows once in `In this conversation`.
       changes: [{ name: "per-ip-cap" }],
       forgeItems: [{ number: 12, kind: "issue", title: "Rate limit bug", state: "open" }],
@@ -193,7 +194,7 @@ describe("messages citing change per-ip-cap and issue 12", () => {
         { author: "orchestrator", text: "Third on {change:per-ip-cap}." },
       ],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Related panel / Referenced items are listed once", async ({ screen }) => {

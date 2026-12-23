@@ -1,18 +1,19 @@
 import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedSettings } from "./support/seed.ts";
+import { openPage } from "./support/open-page.ts";
 
 const HINT = "Stored as plain text. Put secrets in variables and reference them as ${NAME}.";
 const DAEMON = "livespec uses this variable itself; its value would be passed to the server.";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
-  await seedSettings(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
+  await seedSettings(screen);
 });
 
-test("MCP library management / Add a server", async ({ app, agent, screen }) => {
-  await app.open("/settings?tab=mcp");
+test("MCP library management / Add a server", async ({ agent, screen }) => {
+  await openPage(screen, "/settings?tab=mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act(
     "Open Add a server, enter the name {name}, keep transport stdio, enter the command {command}, enter the variable {variable} and click Add server",
@@ -24,8 +25,8 @@ test("MCP library management / Add a server", async ({ app, agent, screen }) => 
   await expect(row).toContainText("Not checked yet.");
 });
 
-test("MCP library management / Stored-text hint", async ({ app, agent, screen }) => {
-  await app.open("/settings?tab=mcp");
+test("MCP library management / Stored-text hint", async ({ agent, screen }) => {
+  await openPage(screen, "/settings?tab=mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Open Add a server");
   const form = screen.getByRole("form", "Add a server");
@@ -38,8 +39,8 @@ test("MCP library management / Stored-text hint", async ({ app, agent, screen })
   await expect(form.getByLabel("Arguments")).not.toBeVisible();
 });
 
-test("MCP library management / Daemon variable warning", async ({ app, agent, screen }) => {
-  await app.open("/settings?tab=mcp");
+test("MCP library management / Daemon variable warning", async ({ agent, screen }) => {
+  await openPage(screen, "/settings?tab=mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Open Add a server and enter the variable {variable} in the Variables field", {
     params: { variable: "LIVESPEC_TELEMETRY_DSN" },
@@ -51,11 +52,10 @@ test("MCP library management / Daemon variable warning", async ({ app, agent, sc
 });
 
 test("MCP library management / Invalid command is shown on its field", async ({
-  app,
   agent,
   screen,
 }) => {
-  await app.open("/settings?tab=mcp");
+  await openPage(screen, "/settings?tab=mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act(
     "Open Add a server, enter the name {name}, keep transport stdio, enter the command {command} and click Add server",
@@ -67,20 +67,16 @@ test("MCP library management / Invalid command is shown on its field", async ({
   await expect(screen.getByRole("listitem", "bad")).not.toBeVisible();
 });
 
-test("MCP library management / Remove a server", async ({ app, agent, screen }) => {
-  await app.open("/settings?tab=mcp");
+test("MCP library management / Remove a server", async ({ agent, screen }) => {
+  await openPage(screen, "/settings?tab=mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Click Remove for the server docs and confirm the removal");
   await expect(screen.getByRole("listitem", "docs")).not.toBeVisible();
   await expect(screen.getByRole("listitem", "wiki")).toBeVisible();
 });
 
-test("MCP server check / Check lists tools and variable sources", async ({
-  app,
-  agent,
-  screen,
-}) => {
-  await app.open("/settings?tab=mcp");
+test("MCP server check / Check lists tools and variable sources", async ({ agent, screen }) => {
+  await openPage(screen, "/settings?tab=mcp");
   const row = screen.getByRole("listitem", "docs");
   await expect(row).toBeVisible();
   await agent.act("Click Check for the server docs");
@@ -91,8 +87,8 @@ test("MCP server check / Check lists tools and variable sources", async ({
   await expect(row).toContainText("DOCS_URL: keychain");
 });
 
-test("MCP server check / Missing variable is named", async ({ app, agent, screen }) => {
-  await app.open("/settings?tab=mcp");
+test("MCP server check / Missing variable is named", async ({ agent, screen }) => {
+  await openPage(screen, "/settings?tab=mcp");
   const row = screen.getByRole("listitem", "wiki");
   await expect(row).toBeVisible();
   await agent.act("Click Check for the server wiki");

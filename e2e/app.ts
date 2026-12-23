@@ -1,19 +1,29 @@
-import type { TargetApp } from "e2e";
+import path from "node:path";
+
+/** Group of browser tests: it has its own app service, run directory and report. */
+export type Group = "journeys" | "technical";
+
+/** Identity that both targets pin, so cache keys do not depend on the assigned port. */
+export const appIdentity = { identity: "http://127.0.0.1:4410/", environment: "test" } as const;
+
+const ROOT = path.resolve(import.meta.dirname, "..");
 
 /**
- * App under test for the journeys.
- *
- * Port `0` makes e2e Army pick a free loopback port per run, so worktrees can run journeys at the
- * same time. `identity` pins the recorded origin (with its trailing slash) so cache keys stay
- * valid whatever port is assigned. `reuseExisting` is refused together with port `0`.
+ * Options of the app service of `group`: the dev server with the dev fixture, on the port the run
+ * picks, with its data and log inside the group's run directory. It starts only for a target that
+ * names it.
  */
-export const journeyApp = {
-  url: "http://127.0.0.1:0",
-  identity: "http://127.0.0.1:4410/",
-  environment: "test",
-  command: {
+export function appOptions(group: Group): {
+  executable: string;
+  args: (info: { port: number }) => string[];
+  env: Record<string, string>;
+  log: string;
+  autoStart: false;
+} {
+  const runDir = path.join(".e2e/run", group);
+  return {
     executable: "bun",
-    args: [
+    args: ({ port }) => [
       "run",
       "--cwd",
       "apps/web",
@@ -21,11 +31,15 @@ export const journeyApp = {
       "--host",
       "127.0.0.1",
       "--port",
-      "{port}",
+      String(port),
       "--strictPort",
     ],
-    inheritEnv: ["LIVESPEC_DATA_DIR"],
-    env: { LIVESPEC_DEV_FIXTURE: "1", LIVESPEC_NOTIFICATIONS_DESKTOP: "0" },
-    log: ".e2e/logs/app.log",
-  },
-} satisfies TargetApp;
+    env: {
+      LIVESPEC_DATA_DIR: path.join(ROOT, runDir, "data"),
+      LIVESPEC_DEV_FIXTURE: "1",
+      LIVESPEC_NOTIFICATIONS_DESKTOP: "0",
+    },
+    log: path.join(runDir, "app.log"),
+    autoStart: false,
+  };
+}

@@ -9,7 +9,7 @@ type Step = {
   uses?: string;
   run?: string;
   if?: string;
-  with?: Record<string, string | number>;
+  with?: Record<string, string | number | boolean>;
   "working-directory"?: string;
   env?: Record<string, string>;
 };
@@ -135,15 +135,15 @@ test("setup-task pins Task 3.55.0", () => {
   expect(step?.with?.version).toBe("3.55.0");
 });
 
-test("journeys failure artifacts upload both report and results only on failure", () => {
+test("journeys failure artifacts upload the journey output folder only on failure", () => {
   const journeys = jobOf(e2eDoc, "journeys");
   const uploads = (journeys.steps ?? []).filter(
     (step) => step.uses?.startsWith("actions/upload-artifact@") === true,
   );
   expect(uploads.length).toBe(1);
   expect(uploads[0]?.if).toBe("failure()");
-  expect(uploads[0]?.with?.path).toContain(".e2e/report.json");
-  expect(uploads[0]?.with?.path).toContain(".e2e/results");
+  expect(uploads[0]?.with?.path).toContain(".e2e/journeys/");
+  expect(uploads[0]?.with?.["include-hidden-files"]).toBe(true);
 });
 
 test("setup-bun action pins Bun from package.json and installs the frozen lockfile", () => {

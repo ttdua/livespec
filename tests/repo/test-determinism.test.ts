@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  bareNavigations,
   bareWaits,
   droppedPollEffects,
   freedPortCalls,
@@ -202,6 +203,18 @@ describe("bareWaits", () => {
   });
   test("leaves timers in support helpers to R1", () => {
     expect(bareWaits("tests/e2e/support/port.ts", `setTimeout(a, 1);`)).toEqual([]);
+  });
+});
+
+describe("bareNavigations", () => {
+  test("flags a journey that navigates without waiting for hydration", () => {
+    const source = `await screen.navigate("/");\nawait other.navigate("/x");`;
+    expect(bareNavigations("tests/journeys/a.journey.ts", source)).toEqual([1, 2]);
+  });
+  test("accepts the openPage helper itself and ignores a comment", () => {
+    const source = `await screen.navigate(path);`;
+    expect(bareNavigations("tests/journeys/support/open-page.ts", source)).toEqual([]);
+    expect(bareNavigations("tests/journeys/a.journey.ts", `// screen.navigate("/")`)).toEqual([]);
   });
 });
 
@@ -513,5 +526,10 @@ describe("repository rules", () => {
   test("R5: no bare wait or timer in e2e and journey specs", async () => {
     const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
     expect(offences(sources, bareWaits)).toEqual([]);
+  });
+
+  test("R11: journeys open a page through openPage", async () => {
+    const sources = await load(["tests/journeys/**/*.ts"]);
+    expect(offences(sources, bareNavigations)).toEqual([]);
   });
 });

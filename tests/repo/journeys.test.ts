@@ -1,16 +1,25 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  realpath,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
-import { journeyApp } from "../../e2e/app.ts";
+import { appIdentity, appOptions } from "../../e2e/app.ts";
 import { checkJourneys, collectScenarios, loadScenarios, parseScenarios } from "./journeys-check";
 
 const PINNED = {
-  e2e: "0.26.1",
-  "@e2e-dev/web": "0.17.2",
+  e2e: "0.27.0-beta.0",
+  "@e2e-dev/web": "0.18.0-beta.0",
   ai: "7.1.4",
   "@ai-sdk/openai-compatible": "3.0.104",
 };
@@ -38,61 +47,107 @@ async function loadTask(name: string): Promise<Record<string, unknown>> {
   return found;
 }
 
-/** Runs the commands of the internal task `e2e:data` in `cwd`, stopping at the first failure. */
-async function runDataTask(cwd: string): Promise<{ exitCode: number; stderr: string }> {
-  const { cmds } = await loadTask("e2e:data");
+/** Runs the commands of the internal task `e2e:run-dir` for `group` in `cwd`, stopping at the first failure. */
+async function runDirTask(
+  cwd: string,
+  group: string,
+): Promise<{ exitCode: number; stderr: string }> {
+  const { cmds } = await loadTask("e2e:run-dir");
   if (!Array.isArray(cmds) || cmds.length === 0) {
-    throw new Error("Taskfile.yml: e2e:data has no commands");
+    throw new Error("Taskfile.yml: e2e:run-dir has no commands");
   }
-  const { exitCode, stderr } = await Bun.$`sh -ec ${cmds.join("\n")}`.cwd(cwd).quiet().nothrow();
+  const script = cmds.join("\n").replaceAll("{{.GROUP}}", group);
+  const { exitCode, stderr } = await Bun.$`sh -ec ${script}`.cwd(cwd).quiet().nothrow();
   return { exitCode, stderr: stderr.toString() };
 }
 
-test("the journey data dir is created when missing", async () => {
-  const root = await mkdtemp(join(tmpdir(), "journeys-data-"));
+/** Runs `use` in a temporary root whose name has a space, then removes it, read-only files included. */
+async function inTempRoot(use: (root: string) => Promise<void>): Promise<void> {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "journeys run-")));
   try {
-    expect(await runDataTask(root)).toEqual({ exitCode: 0, stderr: "" });
-    expect(await readdir(join(root, ".e2e/data"))).toEqual([]);
+    await use(root);
   } finally {
+    await Bun.$`chmod -R u+w ${root}`.quiet().nothrow();
     await rm(root, { recursive: true, force: true });
   }
+}
+
+test("the run directory gets an empty data and tmp dir", async () => {
+  await inTempRoot(async (root) => {
+    expect(await runDirTask(root, "journeys")).toEqual({ exitCode: 0, stderr: "" });
+    expect(await readdir(join(root, ".e2e/run/journeys/data"))).toEqual([]);
+    expect(await readdir(join(root, ".e2e/run/journeys/tmp"))).toEqual([]);
+  });
 });
 
-test("the journey data dir is emptied of read-only materialised skills", async () => {
-  const root = await mkdtemp(join(tmpdir(), "journeys-data-"));
-  const version = join(root, ".e2e/data/skills/v/h1");
-  try {
+test("the run directory is emptied of read-only materialised skills", async () => {
+  await inTempRoot(async (root) => {
+    const version = join(root, ".e2e/run/journeys/data/skills/v/h1");
     await mkdir(version, { recursive: true });
     await writeFile(join(version, "SKILL.md"), "skill");
     await chmod(join(version, "SKILL.md"), 0o444);
     await chmod(version, 0o555);
 
-    expect(await runDataTask(root)).toEqual({ exitCode: 0, stderr: "" });
-    expect(await readdir(join(root, ".e2e/data"))).toEqual([]);
-  } finally {
-    await Bun.$`chmod -R u+w ${root}`.quiet().nothrow();
-    await rm(root, { recursive: true, force: true });
-  }
+    expect(await runDirTask(root, "journeys")).toEqual({ exitCode: 0, stderr: "" });
+    expect(await readdir(join(root, ".e2e/run/journeys/data"))).toEqual([]);
+    expect(await readdir(join(root, ".e2e/run/journeys/tmp"))).toEqual([]);
+  });
 });
 
-test("journey tasks create the data dir before running e2e", async () => {
-  const dataDir = "{{.ROOT_DIR}}/.e2e/data";
-  for (const name of ["e2e:journeys:replay", "e2e:journeys:record"]) {
-    const { cmds, env } = await loadTask(name);
-    expect({ name, first: Array.isArray(cmds) ? cmds[0] : undefined }).toEqual({
-      name,
-      first: { task: "e2e:data" },
-    });
-    expect({ name, dir: isRecord(env) ? env.LIVESPEC_DATA_DIR : undefined }).toEqual({
-      name,
-      dir: dataDir,
-    });
-  }
-  expect((await loadTask("e2e:journeys:replay")).env).toEqual({
-    CI: "1",
-    LIVESPEC_DATA_DIR: dataDir,
+async function writeExecutable(path: string, script: string): Promise<void> {
+  await writeFile(path, `#!/bin/sh\n${script}\n`);
+  await chmod(path, 0o755);
+}
+
+/**
+ * Runs a journey task on a copy of the Taskfile in `root`, with a `bunx` that only prints what it
+ * gets. Never run it on the repository: the task deletes the data of a run in progress.
+ */
+async function runStubbed(root: string, task: string, env: Record<string, string>) {
+  await copyFile(resolve(ROOT, "Taskfile.yml"), join(root, "Taskfile.yml"));
+  await mkdir(join(root, "node_modules/.bin"), { recursive: true });
+  await mkdir(join(root, "stubs"), { recursive: true });
+  await writeExecutable(join(root, "node_modules/.bin/e2e"), "exit 0");
+  await writeExecutable(join(root, "node_modules/.bin/playwright"), "exit 0");
+  await writeExecutable(
+    join(root, "stubs/bunx"),
+    'printf "TMPDIR=%s\\nCI=%s\\nARGS=%s\\n" "$TMPDIR" "${CI:-}" "$*"',
+  );
+  const proc = Bun.spawn(["task", task, "--", "one.journey.ts"], {
+    cwd: root,
+    env: { ...process.env, ...env, PWD: root, PATH: `${join(root, "stubs")}:${process.env.PATH}` },
+    stdout: "pipe",
+    stderr: "pipe",
   });
-  expect((await loadTask("e2e:journeys:record")).env).toEqual({ LIVESPEC_DATA_DIR: dataDir });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  const printed = (name: string): string | undefined =>
+    new RegExp(`${name}=(.*)$`, "m").exec(stdout)?.[1];
+  return { code, stderr, printed };
+}
+
+test("journey replay is strict and keeps temporary files in the run dir, whatever the shell exports", async () => {
+  await inTempRoot(async (root) => {
+    const run = await runStubbed(root, "e2e:journeys:replay", { TMPDIR: "/elsewhere", CI: "0" });
+    expect({ code: run.code, stderr: run.stderr }).toMatchObject({ code: 0 });
+    expect(run.printed("TMPDIR")).toBe(join(root, ".e2e/run/journeys/tmp"));
+    expect(run.printed("CI")).toBe("1");
+    expect(run.printed("ARGS")).toContain("--target journeys");
+    expect(run.printed("ARGS")).toContain("--output .e2e/journeys");
+    expect(run.printed("ARGS")).toContain("one.journey.ts");
+  });
+});
+
+test("journey recording is not made strict by an exported STRICT", async () => {
+  await inTempRoot(async (root) => {
+    const run = await runStubbed(root, "e2e:journeys:record", { STRICT: "1", CI: "" });
+    expect({ code: run.code, stderr: run.stderr }).toMatchObject({ code: 0 });
+    expect(run.printed("CI")).toBe("");
+    expect(run.printed("TMPDIR")).toBe(join(root, ".e2e/run/journeys/tmp"));
+  });
 });
 
 const JOURNEYS = resolve(ROOT, "tests/journeys");
@@ -184,9 +239,12 @@ test("Chat is seeded through the fixture: the checker accepts a seed helper call
   expect(await checkJourneys(resolve(FIXTURES, "good-seed-chat"), scenarios)).toEqual([]);
 });
 
-test("journeys ask for a free port and never reuse a running server", () => {
-  expect(new URL(journeyApp.url).port).toBe("0");
-  expect(journeyApp.command.args).toEqual([
+test("the journey app service takes the picked port and keeps its data in the run dir", () => {
+  const options = appOptions("journeys");
+  expect("port" in options).toBe(false);
+  expect("reuseExisting" in options).toBe(false);
+  expect(options.autoStart).toBe(false);
+  expect(options.args({ port: 5123 })).toEqual([
     "run",
     "--cwd",
     "apps/web",
@@ -194,18 +252,21 @@ test("journeys ask for a free port and never reuse a running server", () => {
     "--host",
     "127.0.0.1",
     "--port",
-    "{port}",
+    "5123",
     "--strictPort",
   ]);
-  expect("reuseExisting" in journeyApp.command).toBe(false);
+  expect(options.env.LIVESPEC_DATA_DIR).toBe(resolve(ROOT, ".e2e/run/journeys/data"));
+  expect(options.log).toBe(".e2e/run/journeys/app.log");
 });
 
 // Mirrors e2e Army's `appIdentity` (JCS digest of identity and environment); a pinned e2e bump
 // that changes the recipe fails here, before CI replays go stale.
 test("the pinned identity keys every committed cache entry", async () => {
-  expect(journeyApp.environment).toBe("test");
+  expect(appIdentity.environment).toBe("test");
   const digest = createHash("sha256")
-    .update(JSON.stringify({ environment: journeyApp.environment, identity: journeyApp.identity }))
+    .update(
+      JSON.stringify({ environment: appIdentity.environment, identity: appIdentity.identity }),
+    )
     .digest("hex");
   const files = [...new Bun.Glob("*.json").scanSync({ cwd: resolve(ROOT, ".e2e/cache") })];
   expect(files.length).toBeGreaterThan(0);

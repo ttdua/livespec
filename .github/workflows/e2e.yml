@@ -37,9 +37,9 @@ jobs:
         if: failure()
         with:
           name: journeys-report
-          path: |
-            .e2e/report.json
-            .e2e/results
+          path: .e2e/journeys/
+          # The action skips dot folders without this.
+          include-hidden-files: true
 
   e2e-ok:
     needs: [playwright, journeys]
