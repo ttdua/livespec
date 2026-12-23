@@ -8,7 +8,7 @@ export type MainMessage = { readonly class: "signal" | "notice"; readonly text: 
 export type BuildEnd =
   | {
       readonly kind: "green";
-      readonly openFindings: readonly LoopFinding[];
+      readonly openFindings: readonly LoopFinding[] | "unread";
       readonly stuckRaised: boolean;
     }
   | { readonly kind: "stuck" }
@@ -46,6 +46,7 @@ export function buildEndMessage(i: {
 function greenMessage(summary: string, end: Extract<BuildEnd, { kind: "green" }>): MainMessage {
   const stuck = end.stuckRaised ? " A Stuck request was raised." : "";
   const open = end.openFindings;
+  if (open === "unread") return signal(`${summary}${stuck} The open findings could not be read.`);
   if (open.length === 0) return signal(`${summary}${stuck}`);
   const ids = open.map((f) => f.id).join(", ");
   return signal(

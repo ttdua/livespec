@@ -8,6 +8,7 @@ import { endBuild, type BuildOutcome } from "./build-end.ts";
 import { isOpen, latestSession, readFacts, stopOf, type BuildFacts } from "./build-facts.ts";
 import { activeState, putBuildState, readRepo } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
+import { finishReceipt } from "./round-records.ts";
 import { sentBackText } from "./message-text.ts";
 
 type Finishing = Extract<BuildState, { kind: "finishing" }>;
@@ -19,9 +20,6 @@ const end = (rt: LoopRuntime, s: Step, outcome: BuildOutcome, unit: LoopUnit | u
 
 const halt = (rt: LoopRuntime, s: Step, reason: string, unit: LoopUnit | undefined) =>
   end(rt, s, { kind: "halted", reason }, unit);
-
-const recorded = (unit: LoopUnit | undefined, startSeq: number): LoopReceipt | undefined =>
-  unit?.receipts.find((r) => r.kind === "finish" && r.seq > startSeq);
 
 /** What a stored finish receipt leads to; a stop wins over any receipt that is not green. */
 async function afterReceipt(
@@ -154,7 +152,7 @@ export async function finishRound(
 ): Promise<Next> {
   const s = { build, state, span };
   const facts = await readFacts(rt, build);
-  const receipt = recorded(facts.unit, state.startSeq);
+  const receipt = finishReceipt(facts.unit, state.startSeq);
   if (receipt !== undefined) return afterReceipt(rt, s, receipt, facts);
   const stop = await stopOf(rt, build, facts);
   if (stop !== undefined) return halt(rt, s, stop, facts.unit);

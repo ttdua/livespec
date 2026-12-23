@@ -21,7 +21,7 @@ const closes = (end: BuildOutcome): boolean =>
 function messageEnd(
   end: BuildOutcome,
   unit: LoopUnit | undefined,
-  findings: readonly LoopFinding[],
+  findings: readonly LoopFinding[] | "unread",
 ): BuildEnd {
   if (end.kind !== "green") return end;
   return { kind: "green", openFindings: findings, stuckRaised: unit?.status === "stuck" };
@@ -40,6 +40,25 @@ async function releaseOf(
   return { taskId, how: owed || closes(end) ? "close" : "rest" };
 }
 
+/** The open findings of a green end; `say-so` answers `unread` when they cannot be read. */
+async function findingsOf(
+  deps: FixLoopServiceDeps,
+  build: Build,
+  unread: "throw" | "say-so",
+): Promise<readonly LoopFinding[] | "unread"> {
+  try {
+    return await openFindings(deps, build);
+  } catch (error) {
+    if (unread === "throw") throw error;
+    deps.logger.warn("fix loop open findings not read", {
+      changeId: build.changeId,
+      unitId: build.unitId,
+      code: "findings-unread",
+    });
+    return "unread";
+  }
+}
+
 /**
  * Ends the build, its release and its one message in one transaction. `again` performs the
  * release, or decides anew when the build has moved.
@@ -48,12 +67,18 @@ export async function endBuild(
   deps: FixLoopServiceDeps,
   build: Build,
   end: BuildOutcome,
-  o: { readonly unit: LoopUnit | undefined; readonly span: Span },
+  o: {
+    readonly unit: LoopUnit | undefined;
+    readonly span: Span;
+    /** `say-so` ends a green build even when its findings cannot be read. */
+    readonly unreadFindings?: "say-so";
+  },
 ): Promise<"again"> {
   const { round } = build.state;
   const at = deps.clock.now();
   const release = await releaseOf(deps, build, end);
-  const findings = end.kind === "green" ? await openFindings(deps, build) : [];
+  const findings =
+    end.kind === "green" ? await findingsOf(deps, build, o.unreadFindings ?? "throw") : [];
   const message = buildEndMessage({
     unitName: o.unit?.name ?? build.unitId,
     round,
