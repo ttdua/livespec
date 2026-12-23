@@ -38,13 +38,15 @@ A finished tool call costs one small upsert. A message chunk costs none.
 ### D5. Filter when the message is complete, then store
 `agentReport(message, filter)` (`domain/agent-report.ts`, pure) runs in this order:
 
-1. mask known secrets (`filter.mask`), then remove a part of one, from 4 characters up, at either edge of the message;
+1. replace known secrets and remove a part of one, from 4 characters up, at either edge of the message (`withoutSecrets`);
 2. remove fenced code blocks;
 3. mask known token formats (`filter.scrub`);
 4. collapse whitespace and trim;
 5. cut to 300 characters.
 
-`server/turn-log.ts` fills the filter with `maskSecrets` of `@livespec/mcp-library` and telemetry's string patterns, exported as `scrubText`. They are passed in because the domain of the pool may import only `@livespec/contracts` (`tests/repo/session-pool-guard.test.ts`).
+`server/turn-log.ts` passes telemetry's string patterns, exported as `scrubText`, because the domain of the pool may import only `@livespec/contracts` (`tests/repo/session-pool-guard.test.ts`).
+
+All ranges of known secrets are found on the unchanged message and replaced together. Replacing one value after another, as `maskSecrets` of `@livespec/mcp-library` does, breaks a longer or overlapping secret into pieces that are no longer recognised (found during apply).
 
 Known secrets come first so that one spanning lines or a fence is still whole. Token formats come after the fences: the pattern for `token <value>` also matches across a line break, so on "Invalid token" followed by a fence it would swallow the opening fence and expose the block. The cut comes last so that it cannot split a secret.
 
@@ -83,6 +85,7 @@ Two sentences are added: one to the effort focus, one to the limits both risk qu
 - [The rubric rule on self-reports is an instruction, not a check] → signals and risk answers still set the floor in code; revisit if tuning shows lowered efforts after optimistic reports.
 - [The token pattern also hits prose: "token limit" becomes "[Filtered]"] → harmless loss; the patterns are shared with telemetry and its test vectors, so they are not changed here.
 - [An inline triple backtick or a forgotten closing fence silences the rest of the turn] → a shorter or missing report, never a leak; the counts are unaffected.
+- [A known secret made only of backticks or tildes breaks the fences around it] → contrived; accepted.
 - [A tool call that starts between the backticks of one fence hides that fence from the filter] → very unlikely; accepted.
 - [An agent that reports a call only once finished never ends its message by a tool call] → its messages of one turn are read as one, and the excerpt shows the first; the counts are unaffected.
 - [`pi-acp` ends a turn cut by a token limit like a normal one, so the start of an unknown token, such as `ghp_` and ten characters, can end a report] → known secrets are covered by the edge rule; reporting the real stop reason is a separate change to `pi-acp`.

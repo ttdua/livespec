@@ -48,7 +48,8 @@
 | `SessionRepository.latestTurns` | new | `(id: SessionId, limit: number) => Promise<readonly TurnRecord[]>`: the latest turns with a finished tool call or a report, ascending `seq` | yes |
 | `SessionRepository.interruptRunningTurns` | new | `(id: SessionId) => Promise<void>`: running turns become `interrupted`; `at` is unchanged | yes |
 | `withoutFences` | new | `(text: string) => { readonly text: string; readonly open: boolean }`; `open` when a block is not closed at the end, `domain/fences.ts` | no |
-| `ReportFilter` | new | `{ readonly secrets: readonly string[]; readonly mask: (text: string, secrets: readonly string[]) => string; readonly scrub: (text: string) => string }`, `domain/agent-report.ts` | no |
+| `ReportFilter` | new | `{ readonly secrets: readonly string[]; readonly scrub: (text: string) => string }`, `domain/agent-report.ts`. Changed during apply: `mask` is gone, because masking values one after another splits an overlapping or longer secret and leaves parts of it | no |
+| `withoutSecrets` | new (added during apply) | `(message: string, secrets: readonly string[]) => string`, `domain/known-secrets.ts` | no |
 | `agentReport` | new | `(message: string, filter: ReportFilter) => { readonly report?: AgentReport; readonly fenceOpen: boolean }`, `domain/agent-report.ts` | no |
 | `sessionSecrets` | new | `(servers: readonly McpServerSpec[]) => readonly string[]`, `domain/session-secrets.ts` | no |
 | `OpenTurn` | new | `{ readonly record: TurnRecord; readonly message: string; readonly broken: boolean; readonly fenceOpen: boolean }`, `domain/turn.ts` | no |
@@ -241,13 +242,13 @@ Expected: 0 fail, for SQLite and in-memory.
 **Blocked by:** Task 3
 
 **Files:**
-- Create: `packages/session-pool/src/domain/{fences,agent-report,session-secrets}.ts`
+- Create: `packages/session-pool/src/domain/{known-secrets,fences,agent-report,session-secrets}.ts`
 - Modify: `packages/telemetry/src/scrub.ts`, `packages/telemetry/src/index.ts`
-- Test: `packages/telemetry/tests/scrub.test.ts`, `packages/session-pool/tests/domain/{fences,agent-report,session-secrets}.test.ts`
+- Test: `packages/telemetry/tests/scrub.test.ts`, `packages/session-pool/tests/domain/{known-secrets,fences,agent-report,session-secrets}.test.ts`
 
 **Interfaces:**
-- Consumes: `AgentReport` (Task 3). Tests pass `maskSecrets` and `scrubText` into the filter; the domain does not import them.
-- Produces: `withoutFences`, `ReportFilter`, `agentReport`, `sessionSecrets`, `scrubText`.
+- Consumes: `AgentReport` (Task 3). Tests pass `scrubText` into the filter; the domain does not import it.
+- Produces: `withoutSecrets`, `withoutFences`, `ReportFilter`, `agentReport`, `sessionSecrets`, `scrubText`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -278,7 +279,7 @@ Each result must not contain `ERROR 42`. The list, quoted, longer, tilde and CRL
 - "a block left open is reported": `` withoutFences(`Log:\n${F}`) `` has `open: true`; the quoted case has `open: false`.
 - "an inline run never closes": `` withoutFences(`Use ${F}x${F}\n${F}`).open `` is `true`.
 
-`agent-report.test.ts`, with `const report = (m: string, secrets: readonly string[] = []) => agentReport(m, { secrets, mask: maskSecrets, scrub: scrubText }).report;`:
+`agent-report.test.ts`, with `const report = (m: string, secrets: readonly string[] = []) => agentReport(m, { secrets, scrub: scrubText }).report;`:
 
 | Test | Input | Expected |
 |---|---|---|
@@ -305,7 +306,8 @@ Expected: FAIL, the modules do not exist.
 
 - `scrub.ts`: rename `scrubString` to `scrubText`, export it from the file and the package root. The patterns stay.
 - `fences.ts` works line by line (`/\r\n|\r|\n/`). A run is `` /`{3,}|~{3,}/ ``. Keep the text before the first run of a line. The fence is `{ prefix, run }` when only whitespace and `>` stand before the run and no second run follows on the line; otherwise `"unclosable"`; this state stays inside `withoutFences`. While a block is open, a line without `run` in it changes nothing. A line with it closes the block when the line matches `` /^([\s>]*)(`{3,}|~{3,})\s*$/ `` with the same prefix and character; any other such line makes the fence `"unclosable"`.
-- `agent-report.ts`, in this order: `filter.mask`; remove the longest part of a secret, from `SECRET_PART_MIN_CHARS = 4` characters up and shorter than the secret, first at the end (a beginning of it), then at the start (an end of it); `withoutFences`; `filter.scrub`; collapse `/\s+/g` and trim; cut to `TIMELINE_REPORT_MAX_CHARS` (declare `REPORT_MAX_CHARS = 300` here if Task 1 is not merged yet, and replace it in Task 8), dropping a trailing high surrogate.
+- `agent-report.ts`, in this order: `withoutSecrets`; `withoutFences`; `filter.scrub`; collapse `/\s+/g` and trim; cut to `TIMELINE_REPORT_MAX_CHARS` (declare `REPORT_MAX_CHARS = 300` here if Task 1 is not merged yet, and replace it in Task 8), dropping a trailing high surrogate.
+- `known-secrets.ts` finds every range on the unchanged message before it replaces any: all occurrences of each secret, overlapping ones too, and for each secret its longest part, from `SECRET_PART_MIN_CHARS = 4` characters up and shorter than the secret, at the end (a beginning of it) and at the start (an end of it). Touching or overlapping ranges merge. A merged range that holds a whole secret becomes `***`; one that holds only parts is removed. Line endings of the message and the secrets are read as `\n`.
 - `session-secrets.ts`: a header value also without its first word when it has more than one.
 
 - [ ] **Step 4: Run to see them pass**
@@ -456,7 +458,7 @@ Expected: FAIL, no turn is stored.
 
 - [ ] **Step 6: Implement the recorder and its wiring**
 
-- `recordTurn`: without a `LiveSession`, do nothing. On `turn-started`, take the number after `live.openTurn?.record.seq ?? (await repo.lastTurn(id))?.seq ?? 0`, set `live.openTurn`, then save. Otherwise advance `live.openTurn` with the filter `{ secrets: [...live.secrets, ...core.deps.knownSecrets()], mask: maskSecrets, scrub: scrubText }` and save only when `record` is a new object. Set `live.openTurn` before saving. Catch every error and log `turn not recorded`.
+- `recordTurn`: without a `LiveSession`, do nothing. On `turn-started`, take the number after `live.openTurn?.record.seq ?? (await repo.lastTurn(id))?.seq ?? 0`, set `live.openTurn`, then save. Otherwise advance `live.openTurn` with the filter `{ secrets: [...live.secrets, ...core.deps.knownSecrets()], scrub: scrubText }` and save only when `record` is a new object. Set `live.openTurn` before saving. Catch every error and log `turn not recorded`.
 - `updates.ts`: `apply` awaits `recordTurn` before its `switch`.
 - `assemble` returns `secrets: sessionSecrets(request.mcpServers)`. `launch.ts` and `recovery.ts` pass it to `watchSession`. `recovery.ts` awaits `interruptLeftTurns` just before `watchSession`.
 - `testbed.ts`: `BedOptions.knownSecrets?: readonly string[]`, default none.
