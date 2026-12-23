@@ -13,7 +13,8 @@
 | Source added while a replacement is waiting | The delay stands; the source reaches the next session |
 | Source added while the budget is spent | No session opens; the source stays with the Shaping and reaches the next session |
 | App start, no live session stored | One try at once, past the delay, the budget and the failure cap |
-| App start, a session was still live when the app stopped | That session is resumed; if this fails, its replacement follows the normal rules |
+| App start, a session was idle or running when the app stopped | That session is resumed; if this fails, its replacement follows the normal rules |
+| App start, a session was still starting when the app stopped | The pool fails it and opens its successor at once, past every limit, as before this change; the successor counts toward the budget |
 | Shaping approved or declined, or app stopped, while a replacement is waiting | The waiting replacement is cancelled |
 
 An agent whose sessions each last less than about five minutes thus stops after five replacements, about five minutes of waiting in total. One that lasts between about five and 70 minutes slips past that limit, because its oldest replacement leaves the 30 minutes first; the daily limit stops it after 20 replacements.
