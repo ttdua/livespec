@@ -4,11 +4,11 @@ Counts in parentheses are `test(` declarations in the current Playwright files; 
 
 Blocked by: none
 
-- [ ] 1.1 Update the repository tests for the new versions, the `journeys` target, the run directory and the temp folder; see them fail
-- [ ] 1.2 Upgrade `e2e` and `@e2e-dev/web`; declare the `journeys` target and its app service
-- [ ] 1.3 Add the run directory and runner tasks; point the journey tasks and the `journeys` CI artifact at them
-- [ ] 1.4 Move all journeys and their seed helper to the new API
-- [ ] 1.5 Record all journeys again and replay them strictly without a model
+- [x] 1.1 Update the repository tests for the new versions, the `journeys` target, the run directory and the temp folder; see them fail
+- [x] 1.2 Upgrade `e2e` and `@e2e-dev/web`; declare the `journeys` target and its app service
+- [x] 1.3 Add the run directory and runner tasks; point the journey tasks and the `journeys` CI artifact at them
+- [x] 1.4 Move all journeys and their seed helper to the new API
+- [x] 1.5 Record all journeys again and replay them strictly without a model
 
 ## 2. Technical target, helpers and the native action guard
 

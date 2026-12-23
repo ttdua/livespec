@@ -92,7 +92,7 @@
 ```
 
   `e2e:journeys:replay` calls `e2e:run` with `STRICT: "1"` and `ARGS: "{{.CLI_ARGS}}"`; `e2e:journeys:record` with `STRICT: ""` and the same `ARGS`. Always pass both: go-task fills an unset variable from the shell. Delete `e2e:data`.
-- [ ] **Step 5: Move the journeys to the new API.** `app.open(path)` → `screen.navigate(path)` (212 calls); `expect(browser)` → `expect(screen)` (27); `browser.url()` → `screen.url()`; `browser.addInitScript` → `context.addInitScript`; `browser.evaluate` and `browser.locator` → the same on `screen`. The seed helpers take a `WebScreen` instead of a `Browser`. Titles, goals and assertions stay the same.
+- [ ] **Step 5: Move the journeys to the new API.** `app.open(path)` → `openPage(screen, path)` (212 calls; changed during Task 1: `navigate` resolves before hydration, see design D6); `expect(browser)` → `expect(screen)` (27); `browser.url()` → `screen.url()`; `browser.addInitScript` → `context.addInitScript`; `browser.evaluate` and `browser.locator` → the same on `screen`. The seed helpers take a `WebScreen` instead of a `Browser`. Titles, goals and assertions stay the same.
 - [ ] **Step 6: Type check and run the repository tests.** `task lint:types` and step 2's command → pass.
 - [ ] **Step 7: Try one journey first.** `task e2e:journeys:record -- tests/journeys/dialogs.journey.ts` → 4 passed. If the beta cannot drive livespec, stop and report to the owner.
 - [ ] **Step 8: Record all.** `git rm -q .e2e/cache/*.json`, then `task e2e:journeys:record` → 26 files pass and the summary has no "not saved".
