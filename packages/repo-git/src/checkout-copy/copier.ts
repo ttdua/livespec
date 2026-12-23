@@ -6,6 +6,7 @@ import { errnoCode } from "../git-cli/fs-errors.ts";
 import { repositoryRoot } from "../git-cli/repo.ts";
 import { systemCopyFiles, type CopyFiles } from "./copy-files.ts";
 import { discardPartial } from "./discard-partial.ts";
+import { dropSubmoduleGit } from "./submodules.ts";
 
 /** `moved`: `HEAD` of the checkout changed during every try; `failed`: any other error. */
 export type CheckoutCopyErrorCode = "failed" | "moved";
@@ -160,7 +161,10 @@ async function build(tools: Tools, source: Source, partial: string): Copied<void
     copyCheckoutFiles(tools.copyFiles, source.root, partial),
   );
   if (!files.ok) return files;
-  return step("copy git data", () => copyGitData(tools.git, source, partial));
+  return step("copy git data", async () => {
+    await copyGitData(tools.git, source, partial);
+    await dropSubmoduleGit(tools.git, partial);
+  });
 }
 
 /** Builds `partial` until `HEAD` of the checkout was the same before and after a try. */

@@ -7,11 +7,13 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { systemCopyFiles } from "../src/checkout-copy/copy-files.ts";
+import { dropSubmoduleGit } from "../src/checkout-copy/submodules.ts";
 import {
   bunCommandRunner,
   createCheckoutCopier,
@@ -250,6 +252,78 @@ describe("file names and kinds", () => {
     await copy(s, s.worktree);
     expect(status(s, s.to)).toBe(status(s, s.worktree));
   });
+});
+
+const SUBMODULE = "libs/two words é";
+
+/** Commits an initialised submodule at `SUBMODULE` in `dir`. */
+function addSubmodule(s: Setup, dir: string): void {
+  const env = { ...s.env, GIT_ALLOW_PROTOCOL: "file" };
+  gitSync(dir, env, "submodule", "--quiet", "add", s.remote, SUBMODULE);
+  s.git(dir, "commit", "-q", "-m", "add submodule");
+}
+
+function expectWorkingGitWithoutSubmoduleGit(s: Setup, from: string): void {
+  expect(existsSync(join(from, SUBMODULE, ".git"))).toBe(true);
+  expect(tryGit(s, s.to, "status")).toEqual({ code: 0, stderr: "" });
+  expect(tryGit(s, s.to, "diff")).toEqual({ code: 0, stderr: "" });
+  expect(status(s, s.to)).toBe(status(s, from));
+  expect(readdirSync(join(s.to, SUBMODULE))).toEqual(["README.md"]);
+}
+
+describe("submodules", () => {
+  test.each(["clone", "worktree"] as const)(
+    "git works in the copy of a %s with an initialised submodule",
+    async (kind) => {
+      const s = setUp();
+      addSubmodule(s, s[kind]);
+      await copy(s, s[kind]);
+      expectWorkingGitWithoutSubmoduleGit(s, s[kind]);
+    },
+  );
+
+  test("a submodule that keeps its git data in its own folder loses it in the copy", async () => {
+    const s = setUp();
+    s.git(s.worktree, "clone", "-q", s.remote, SUBMODULE);
+    s.git(s.worktree, "-c", "advice.addEmbeddedRepo=false", "add", SUBMODULE);
+    await copy(s, s.worktree);
+    expectWorkingGitWithoutSubmoduleGit(s, s.worktree);
+  });
+
+  test("a submodule that is not initialised is copied", async () => {
+    const s = setUp();
+    addSubmodule(s, s.worktree);
+    s.git(s.worktree, "submodule", "--quiet", "deinit", "--force", SUBMODULE);
+    await copy(s, s.worktree);
+    expect(status(s, s.to)).toBe(status(s, s.worktree));
+  });
+
+  test("a submodule below a link to an outside folder leaves that folder alone", async () => {
+    const s = setUp();
+    addSubmodule(s, s.worktree);
+    const outsideGit = join(s.root, "outside", "two words é", ".git");
+    await Bun.write(outsideGit, "outside\n");
+    rmSync(join(s.worktree, "libs"), { recursive: true });
+    symlinkSync(join(s.root, "outside"), join(s.worktree, "libs"));
+    await copy(s, s.worktree);
+
+    expect(lstatSync(join(s.to, "libs")).isSymbolicLink()).toBe(true);
+    expect(readFileSync(outsideGit, "utf8")).toBe("outside\n");
+  });
+
+  // Git lists such paths from a damaged index, and an agent can write the index of its checkout.
+  test.each(["../outside", ".", "sub/../../outside"])(
+    "the index path %s removes nothing",
+    async (path) => {
+      const root = makeTemp();
+      const kept = [join(root, "outside/.git"), join(root, "copy/.git")];
+      for (const file of kept) await Bun.write(file, "kept\n");
+      mkdirSync(join(root, "copy/sub"));
+      const entry = `160000 ${"0".repeat(40)} 0\t${path}\0`;
+      await dropSubmoduleGit({ run: () => Promise.resolve(entry) }, join(root, "copy"));
+      expect(kept.filter((file) => !existsSync(file))).toEqual([]);
+    },
+  );
 });
 
 /** Copies like production, then calls `after` with the number of the call. */
