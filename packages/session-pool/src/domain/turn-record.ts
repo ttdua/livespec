@@ -1,5 +1,11 @@
-export const TURN_STATES = ["running", "completed", "interrupted", "failed"] as const;
-export type TurnState = (typeof TURN_STATES)[number];
+import type { TurnState } from "@livespec/contracts";
+
+export const TURN_STATES = [
+  "running",
+  "completed",
+  "interrupted",
+  "failed",
+] as const satisfies readonly TurnState[];
 
 /** Excerpt of what the agent wrote; `cut` is true when the text was shortened. */
 export type AgentReport = { readonly text: string; readonly cut: boolean };

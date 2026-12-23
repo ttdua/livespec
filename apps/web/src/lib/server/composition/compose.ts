@@ -148,7 +148,7 @@ const APP_GIT_IDENTITY = {
   GIT_COMMITTER_EMAIL: "livespec@localhost",
 };
 
-/** Secrets redacted from verify output: every known forge token plus the telemetry DSN. */
+/** Secrets redacted from verify output and turn reports: known forge tokens and telemetry DSN. */
 export function knownSecretsOf(knownTokens: KnownTokens, config: AppConfig): readonly string[] {
   return [
     ...knownTokens.list(),
