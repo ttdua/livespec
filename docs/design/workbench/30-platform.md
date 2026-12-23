@@ -489,7 +489,7 @@ Conditional rules, with the trigger that makes them required:
 
 | # | Rule | Trigger |
 |---|---|---|
-| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction. | Work that becomes a holder without a user action (the orchestrator starts changes and opens Shapings on routed messages); met for holders. |
+| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction. | Work that becomes a holder without a user action; met for holders, because the orchestrator opens Shapings when it routes a message. |
 | R10b | A `failed` effect is shown to the user and can be retried; until then it is logged at `error`. | A failed effect the user must act on, or more than one user. |
 | R11 | Outbox retention: `done` effects older than the retention period lose their payload and last error but keep their row, so the idempotency key still blocks a second run. | `store_effects` size becomes noticeable (measure before acting). |
 
