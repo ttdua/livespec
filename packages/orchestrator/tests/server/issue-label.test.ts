@@ -93,6 +93,8 @@ describe("issue label of a linked change", () => {
   test("Late effects end in the last state", async () => {
     const s = await setup();
     await s.attach("msg-1");
+    s.forge.failNext("getIssue", "unavailable");
+    await expect(s.run()).rejects.toThrow("getIssue failed: unavailable");
     await s.reply("msg-1");
     await s.run();
     await s.run();
@@ -189,13 +191,12 @@ describe("limits of the issue label", () => {
   });
 });
 
-describe("issue label logs", () => {
-  test("Failed label names the code", async () => {
+describe("issue label errors", () => {
+  test("a failed label write throws the code only", async () => {
     const s = await setup();
     await s.attach("msg-1");
     s.forge.failNext("ensureLabel", "unauthorized");
     const failure: unknown = await s.run().catch((error: unknown) => error);
     expect(failure).toEqual(new Error("ensureLabel failed: unauthorized"));
-    expect(JSON.stringify(s.logger.logs)).not.toContain(TITLE);
   });
 });

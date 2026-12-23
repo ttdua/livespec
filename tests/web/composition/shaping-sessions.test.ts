@@ -1,17 +1,19 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import {
   err,
   domainError,
   idOf,
+  ok,
   type LogFields,
   type Logger,
   type ProjectId,
   type SessionId,
   type ShapingId,
 } from "@livespec/contracts";
-import { InMemoryEventBus } from "@livespec/contracts/fakes";
+import { InMemoryEventBus, InMemoryForge, ManualClock } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
 import type { ProjectService } from "@livespec/projects";
+import { formatChip } from "@livespec/references";
 import type { ShapingSource } from "@livespec/shapings";
 import {
   AppSettingsToken,
@@ -19,10 +21,12 @@ import {
   EventBusToken,
   InputQueueToken,
   McpOriginToken,
+  OrchestratorToken,
   ProjectsToken,
   SessionPoolToken,
   ShapingsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
 import {
   createWorld,
@@ -76,7 +80,14 @@ const newKnobs = (): Knobs => ({
   gate: undefined,
 });
 
-async function setup(opts: { port?: ScriptedAcpSessions; logs?: Line[]; knobs?: Knobs } = {}) {
+type SetupOptions = {
+  port?: ScriptedAcpSessions;
+  logs?: Line[];
+  knobs?: Knobs;
+  projectForge?: AppAdapters["projectForge"];
+};
+
+async function setup(opts: SetupOptions = {}) {
   world ??= await createWorld();
   const port = opts.port ?? new ScriptedAcpSessions();
   const knobs = opts.knobs ?? newKnobs();
@@ -85,6 +96,7 @@ async function setup(opts: { port?: ScriptedAcpSessions; logs?: Line[]; knobs?: 
     agentSessions: port,
     bus,
     extra: {
+      ...(opts.projectForge === undefined ? {} : { projectForge: opts.projectForge }),
       ...(opts.logs === undefined ? {} : { logger: recordingLogger(opts.logs) }),
       wrapProjects: (s: ProjectService): ProjectService => ({
         ...s,
@@ -233,13 +245,13 @@ describe("Shaping sessions composition", () => {
     if (!lowered.ok) throw new Error(lowered.error.code);
     const active = await openShaping(app, projectId, { title: "A", number: 1 });
     const queued = await openShaping(app, projectId, { title: "B", number: 2 });
+    const reads = spyOn(app.resolve(ShapingsToken), "sources");
+    const readsOfQueued = () => reads.mock.calls.filter(([id]) => id === queued).length;
     await addSources(app, queued, [issueSource(14, "Cap per key")]);
-    // Ensures of the active Shaping started after the queued one's have finished too.
-    await addSources(app, active, [issueSource(15, "Other")]);
-    await until(async () => {
-      const [first] = await shapingSessionsOf(app, active);
-      return first !== undefined && (await inputsOf(app, first.id)).length === 2;
-    }, "active source");
+    await until(() => readsOfQueued() === 1, "source read");
+    // Ensures of one Shaping run in order: this one reads after the first has ended.
+    await addSources(app, queued, [issueSource(15, "Other")]);
+    await until(() => readsOfQueued() === 2, "first ensure ended");
     expect(await shapingSessionsOf(app, queued)).toHaveLength(0);
     await decliner(app, active);
     await until(async () => {
@@ -253,7 +265,47 @@ describe("Shaping sessions composition", () => {
     expect(inputs[0]?.text).toContain("Cap per key");
   });
 
-  test("reply of the user is an instruction", async () => {
+  test("Reply of the user is an instruction", async () => {
+    const forge = new InMemoryForge({ marker: "<!-- m -->", clock: new ManualClock(new Date(0)) });
+    const repo = { host: "github.com", owner: "acme", name: "api" };
+    forge.addRepository({ repo, defaultBranch: "main", private: false });
+    // The next number the forge gives out is then 12.
+    forge.seedItem(repo, { number: 11, kind: "issue", title: "Other", state: "open" });
+    const created = await forge.createIssue(repo, {
+      title: "Per-IP cap",
+      body: "Limit requests per IP",
+    });
+    expect(created.ok && created.value.number).toBe(12);
+    const s = await seeded({ projectForge: { forProject: async () => ok({ forge, repo }) } });
+    const { id, session } = await runningShaping(s);
+    const queue = s.app.resolve(InputQueueToken);
+    const context = await queue.acknowledgeNext(session, "on it");
+    if (!context.ok) throw new Error(context.error.code);
+    const chip = formatChip("#12", { kind: "issue", id: "12", version: 1 });
+    const posted = await s.app.resolve(OrchestratorToken).postUserMessage({
+      projectId: s.projectId,
+      text: `drop the CLI part ${chip}`,
+      thread: { kind: "shaping", id },
+      key: "k1",
+    });
+    if (!posted.ok) throw new Error(posted.error.code);
+    await until(
+      async () => (await inputsOf(s.app, session)).filter((i) => i.state !== "queued").length === 3,
+      "reply delivered",
+    );
+    const [, ...added] = await inputsOf(s.app, session);
+    expect(added.map((i) => i.class)).toEqual(["instruction", "signal"]);
+    const [reply, issue] = added;
+    expect(reply?.text).toContain("drop the CLI part");
+    expect(reply?.text).not.toContain("<data");
+    expect(issue?.text).toMatch(
+      /#12 Per-IP cap[\s\S]*<data[\s\S]*Limit requests per IP[\s\S]*<\/data/,
+    );
+    const acknowledged = await queue.acknowledgeNext(session, "dropping it");
+    expect(acknowledged.ok && acknowledged.value.id).toBe(reply!.id);
+  });
+
+  test("a message source is acknowledged before an earlier issue source", async () => {
     const s = await seeded();
     const { id, session } = await runningShaping(s);
     const queue = s.app.resolve(InputQueueToken);

@@ -1,5 +1,8 @@
-import { describe, expect, test } from "bun:test";
-import { idOf, type ProjectId } from "@livespec/contracts";
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type Logger, type ProjectId } from "@livespec/contracts";
+import { ManualClock } from "@livespec/contracts/fakes";
+import { ISSUE_LINK_EFFECT } from "@livespec/inputs";
+import { recordingLogger } from "@livespec/inputs/testing";
 import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { formatChip } from "@livespec/references";
 import { createTestStore } from "@livespec/store/testing";
@@ -25,14 +28,27 @@ const issueSource = (number: number) => ({
   title: `Issue ${number}`,
 });
 
-async function wired() {
+let current: { dispose(): Promise<void> } | undefined;
+afterEach(async () => {
+  await current?.dispose();
+  current = undefined;
+});
+
+async function wired(opts: { logger?: Logger; clock?: ManualClock } = {}) {
   const ts = await createTestStore<AppDatabase>({
     modules: [...MODULES, orchestratorMigrations],
   });
-  const s = await setup({ ts });
+  const s = await setup({ ts, ...opts });
+  current = {
+    async dispose() {
+      await s.app.dispose();
+      await ts.dispose();
+    },
+  };
   s.forge.seedItem(REPO, { number: 12, kind: "issue", title: "Cap per IP", state: "open" });
   return {
     ...s,
+    ts,
     /** Calls a tool as the project's orchestrator; returns its data. */
     async call(name: string, args: unknown) {
       const result = await s.app.resolve(ToolCallsToken).call(
@@ -55,10 +71,6 @@ async function wired() {
         .postUserMessage({ projectId, text, key });
       if (!posted.ok) throw new Error(posted.error.code);
       return posted.value.id;
-    },
-    async dispose() {
-      await s.app.dispose();
-      await ts.dispose();
     },
   };
 }
@@ -106,7 +118,6 @@ describe("issue link wiring", () => {
     expect(stored.ok).toBe(true);
     const merged = await s.app.resolve(ChangeIssuesToken)(s.projectId);
     expect(Object.fromEntries(merged)).toEqual({ [c1]: [9, 12, 20] });
-    await s.dispose();
   });
 
   test("Attach labels the issue in the wired app", async () => {
@@ -121,7 +132,37 @@ describe("issue link wiring", () => {
     await s.app.resolve(EffectDispatcherToken).wake();
     const issue = await s.forge.getIssue(REPO, 12);
     expect(issue.ok && issue.value.labels).toEqual(["livespec:per-ip-cap"]);
-    await s.dispose();
+  });
+
+  test("Failed label names the code", async () => {
+    const title = "Secret per-IP cap";
+    const logger = recordingLogger();
+    const clock = new ManualClock(new Date(0));
+    const s = await wired({ logger, clock });
+    s.forge.seedItem(REPO, { number: 30, kind: "issue", title, state: "open" });
+    await startEffects(s.app);
+    const change = await createCap(s);
+    const chip30 = formatChip("#30", { kind: "issue", id: "30", version: 1 });
+    const messageId = await s.post(`cap ${chip30}`, "k1");
+    // Every attempt the dispatcher makes, so it also logs the effect as failed.
+    for (let i = 0; i < 3; i++) s.forge.failNext("ensureLabel", "unauthorized");
+    await s.call(
+      "route_message",
+      routed(messageId, { decision: "attach", target: `ref:change/${change}@1`, issues: [30] }),
+    );
+    const dispatcher = s.app.resolve(EffectDispatcherToken);
+    for (let i = 0; i < 3; i++) {
+      await dispatcher.wake();
+      clock.advance(60_000);
+    }
+    const effect = await s.ts.db
+      .selectFrom("store_effects")
+      .select(["state", "last_error"])
+      .where("kind", "=", ISSUE_LINK_EFFECT)
+      .executeTakeFirstOrThrow();
+    expect(effect).toEqual({ state: "failed", last_error: "ensureLabel failed: unauthorized" });
+    expect(logger.logs.map((l) => l.msg)).toContain("effect failed");
+    expect(JSON.stringify(logger.logs)).not.toContain(title);
   });
 
   test("Duplicate issue joins the open Shaping in the wired app", async () => {
@@ -143,6 +184,5 @@ describe("issue link wiring", () => {
       first,
       second,
     ]);
-    await s.dispose();
   });
 });
