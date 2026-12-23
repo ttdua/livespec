@@ -1,6 +1,7 @@
 import {
   TIMELINE_INPUT_MAX_CHARS,
   TIMELINE_MAX_EVENTS,
+  TIMELINE_MAX_TURNS,
   type EffortDecisionRequest,
   type PhaseKind,
   type TimelineEvent,
@@ -13,10 +14,10 @@ import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { withRisk } from "./risk-signals.ts";
 
-/** How long the phase, outcome and Input reads of an effort request may take, together. */
+/** How long the phase, outcome, Input and turn reads of an effort request may take, together. */
 export const WORK_CONTEXT_TIMEOUT_MS = 2000;
 
-type Part = "phase" | "outcomes" | "inputs";
+type Part = "phase" | "outcomes" | "inputs" | "turns";
 
 /** A read that failed or was late; its part is left out. */
 const FAILED: unique symbol = Symbol("failed");
@@ -96,6 +97,22 @@ async function inputEvents(
   return { events, truncated: kept.length > latest.length };
 }
 
+/** The latest `TIMELINE_MAX_TURNS` recorded turns that finished a tool call or have a report. */
+async function turnEvents(core: ContextCore, rec: SessionRecord): Promise<TimelineEvents> {
+  const read = await core.deps.repo.latestTurns(rec.id, TIMELINE_MAX_TURNS + 1);
+  const latest = read.slice(-TIMELINE_MAX_TURNS);
+  const events: readonly TimelineEvent[] = latest.map((t) => ({
+    at: t.at,
+    type: "turn",
+    state: t.state,
+    toolCalls: t.toolCalls,
+    failedToolCalls: t.failedToolCalls,
+    ...(t.report === undefined ? {} : { text: t.report.text }),
+  }));
+  const cut = latest.some((t) => t.report?.cut === true);
+  return { events, truncated: read.length > latest.length || cut };
+}
+
 const NONE: TimelineEvents = { events: [], truncated: false };
 
 const eventsOf = (s: TimelineEvents | typeof FAILED | undefined): TimelineEvents =>
@@ -103,7 +120,8 @@ const eventsOf = (s: TimelineEvents | typeof FAILED | undefined): TimelineEvents
 
 /**
  * The work context of an effort request: role, current phase, launch brief, facts as at launch
- * and the Input and outcome events since creation. A failed or late read leaves its part out.
+ * the Input and outcome events since creation and the latest turns. A failed or late read leaves
+ * its part out.
  */
 export async function effortContextOf(
   core: ContextCore,
@@ -113,7 +131,7 @@ export async function effortContextOf(
 ): Promise<Pick<EffortDecisionRequest, "role" | "phaseKind" | "brief" | "facts" | "events">> {
   const { progress } = core.deps;
   const changeId = rec.subject.kind === "change" ? rec.subject.id : undefined;
-  const [phase, outcomes, inputs] = await Promise.all([
+  const [phase, outcomes, inputs, turns] = await Promise.all([
     changeId === undefined
       ? undefined
       : guarded(core, rec, "phase", () => progress.phase(changeId)),
@@ -123,10 +141,11 @@ export async function effortContextOf(
           progress.outcomes(changeId, rec.createdAt, TIMELINE_MAX_EVENTS),
         ),
     guarded(core, rec, "inputs", () => inputEvents(core, rec, batch)),
+    guarded(core, rec, "turns", () => turnEvents(core, rec)),
   ]);
   const stored: PhaseKind | null = rec.phaseKind;
   const phaseKind = typeof phase === "string" ? phase : stored;
-  const sources = [eventsOf(outcomes), eventsOf(inputs)];
+  const sources = [eventsOf(outcomes), eventsOf(inputs), eventsOf(turns)];
   return {
     role: rec.role,
     ...(phaseKind === null ? {} : { phaseKind }),
