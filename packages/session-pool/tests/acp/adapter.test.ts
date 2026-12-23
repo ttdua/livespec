@@ -425,6 +425,17 @@ describe("ACP adapter: ending a start before its process exists", () => {
     expect(!created.ok && created.error.code).toBe("closed");
     expect(r.spawned).toEqual([]);
   });
+
+  test("a lookup that fails after a close answers closed and logs no error", async () => {
+    const lookup = Promise.withResolvers<void>();
+    const r = await open({ configOptions: MODEL_OPTIONS }, { agentLookup: lookup.promise });
+    const creating = r.sessions.create(r.request("s1"));
+    await r.sessions.close(idOf("session", "s1"));
+    lookup.reject(new Error("lookup failed"));
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.logs.filter((l) => l.level === "error")).toEqual([]);
+  });
 });
 
 describe("setup failure logging", () => {

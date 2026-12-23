@@ -75,6 +75,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
       if (agent === undefined) return fail("unavailable", `Unknown agent ${req.agentId}`);
       return await launch(agent, req, resumeId, starting);
     } catch (error) {
+      if (starting.ended) return closedError(req.sessionId);
       // Class name only: an unexpected error's message may carry request values.
       logger.error("session start failed unexpectedly", {
         error: errorName(error),
