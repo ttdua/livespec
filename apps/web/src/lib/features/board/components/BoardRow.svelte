@@ -1,15 +1,15 @@
 <script lang="ts">
   import { getDialogStack } from "#lib/features/dialogs/index.ts";
+  import { itemLink } from "#lib/features/timelines/domain.ts";
   import { formatSince } from "#lib/shared/domain/since.ts";
   import type { BoardHook } from "../hooks/use-board.svelte.ts";
   import { openOnPlainClick } from "../domain/link-click.ts";
-  import { rowHref } from "../domain/row-href.ts";
   import type { BoardRow } from "../domain/types.ts";
   import StatusLine from "./StatusLine.svelte";
 
   let { projectId, row, board }: { projectId: string; row: BoardRow; board: BoardHook } = $props();
 
-  const href = $derived(rowHref(projectId, row));
+  const href = $derived(itemLink(projectId, row));
   const dialogs = getDialogStack();
   const error = $derived(board.error(row.id));
 </script>

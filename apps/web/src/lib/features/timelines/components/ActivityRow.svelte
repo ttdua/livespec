@@ -30,6 +30,7 @@
     <button
       type="button"
       class="flex w-full flex-col rounded-md px-2 py-1 text-left hover:bg-muted"
+      data-fold
       aria-expanded={isOpen}
       aria-controls={isOpen ? uid : undefined}
       onclick={() => (isOpen = !isOpen)}

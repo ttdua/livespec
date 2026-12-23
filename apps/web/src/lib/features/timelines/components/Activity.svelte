@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from "#lib/shared/components/ui/button/index.ts";
+  import { useActionFocus } from "../hooks/use-action-focus.svelte.ts";
   import { useActivity } from "../hooks/use-activity.svelte.ts";
   import { useFollowEnd } from "../hooks/use-follow-end.svelte.ts";
   import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
@@ -17,11 +18,14 @@
     version: () => live.version(),
     latest: () => live.latest(),
   });
-  const follow = useFollowEnd(() => activity.log?.rows);
+  const follow = useFollowEnd();
+  let heading = $state<HTMLElement | null>(null);
+  let older = $state<HTMLElement | null>(null);
+  useActionFocus(() => activity.log?.hasOlder, { group: () => older, heading: () => heading });
 </script>
 
 <section aria-labelledby={uid} class="flex min-h-0 flex-1 flex-col text-sm">
-  <h3 id={uid} class="px-4 pt-3 font-medium">Activity</h3>
+  <h3 bind:this={heading} tabindex="-1" id={uid} class="px-4 pt-3 font-medium">Activity</h3>
   <div
     class="min-h-0 flex-1 overflow-y-auto px-4 pb-3 [overflow-anchor:none]"
     {@attach follow.attach}
@@ -29,7 +33,7 @@
     <div class="flow-root">
       {#if activity.log !== undefined}
         {#if activity.log.hasOlder}
-          <div class="pt-2">
+          <div bind:this={older} tabindex="-1" class="pt-2">
             <Button
               variant="outline"
               size="sm"

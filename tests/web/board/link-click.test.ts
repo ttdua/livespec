@@ -1,15 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import { openOnPlainClick } from "../../../apps/web/src/lib/features/board/domain/link-click.ts";
-import { rowHref } from "../../../apps/web/src/lib/features/board/domain/row-href.ts";
-
-describe("rowHref", () => {
-  test("a change row links to the Changes view with its dialog open", () => {
-    expect(rowHref("p1", { kind: "change", id: "c1" })).toBe("/projects/p1?d=change:c1");
-  });
-  test("a Shaping row links to the Shapings view with its dialog open", () => {
-    expect(rowHref("p1", { kind: "shaping", id: "s1" })).toBe("/projects/p1/shapings?d=shaping:s1");
-  });
-});
 
 describe("openOnPlainClick", () => {
   const click = (over: Partial<MouseEvent> = {}) => {

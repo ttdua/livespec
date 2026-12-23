@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   activityLabel,
-  activityScroll,
+  followingAfter,
   lineCounts,
+  scrollTarget,
   sessionFields,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
 
@@ -50,17 +51,34 @@ test("activityLabel names the rows that are not the agent's own words", () => {
   expect(activityLabel("effort")).toBe("Effort");
 });
 
-describe("activityScroll", () => {
-  const seen = { opened: true, atEnd: false, prepended: false };
-  test("opening shows the end", () => {
-    expect(activityScroll({ ...seen, opened: false })).toBe("end");
+describe("followingAfter", () => {
+  test("the reader's own scrolling decides by where it ends", () => {
+    expect(followingAfter(true, { kind: "scroll", own: false, atEnd: false })).toBe(false);
+    expect(followingAfter(false, { kind: "scroll", own: false, atEnd: true })).toBe(true);
   });
-  test("older rows keep the reader's place, even at the end", () => {
-    expect(activityScroll({ ...seen, prepended: true })).toBe("keep");
-    expect(activityScroll({ ...seen, prepended: true, atEnd: true })).toBe("keep");
+  test("a scroll the list made itself changes nothing", () => {
+    expect(followingAfter(true, { kind: "scroll", own: true, atEnd: false })).toBe(true);
+    expect(followingAfter(false, { kind: "scroll", own: true, atEnd: true })).toBe(false);
   });
-  test("new rows follow only a reader at the end", () => {
-    expect(activityScroll({ ...seen, atEnd: true })).toBe("end");
-    expect(activityScroll(seen)).toBe("stay");
+  test("unfolding a row stops following", () => {
+    expect(followingAfter(true, { kind: "unfold" })).toBe(false);
+  });
+  test("late growth never stops following, whatever the distance to the end", () => {
+    expect(followingAfter(true, { kind: "resize", shrunk: false, atEnd: false })).toBe(true);
+    expect(followingAfter(false, { kind: "resize", shrunk: false, atEnd: true })).toBe(false);
+  });
+  test("folding that leaves the end in view follows again", () => {
+    expect(followingAfter(false, { kind: "resize", shrunk: true, atEnd: true })).toBe(true);
+    expect(followingAfter(false, { kind: "resize", shrunk: true, atEnd: false })).toBe(false);
+  });
+});
+
+describe("scrollTarget", () => {
+  const place = { scrollTop: 100, scrollHeight: 900, shift: 40 };
+  test("following goes to the end", () => {
+    expect(scrollTarget({ ...place, following: true })).toBe(900);
+  });
+  test("a reader elsewhere moves with the row they look at", () => {
+    expect(scrollTarget({ ...place, following: false })).toBe(140);
   });
 });

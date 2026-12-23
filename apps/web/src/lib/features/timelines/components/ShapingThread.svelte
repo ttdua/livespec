@@ -3,6 +3,7 @@
   import { RichText } from "#lib/features/references/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { messageTime } from "#lib/shared/domain/message-time.ts";
+  import { useActionFocus } from "../hooks/use-action-focus.svelte.ts";
   import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
   import { useThread } from "../hooks/use-thread.svelte.ts";
 
@@ -19,11 +20,14 @@
     version: () => live.version(),
     latest: () => live.latest(),
   });
+  let heading = $state<HTMLElement | null>(null);
+  let older = $state<HTMLElement | null>(null);
+  useActionFocus(() => thread.log?.next, { group: () => older, heading: () => heading });
 </script>
 
 <section aria-labelledby={uid} class="flex flex-col gap-2 text-sm">
   <div class="flex items-center justify-between gap-2">
-    <h3 id={uid} class="font-medium">Thread</h3>
+    <h3 bind:this={heading} tabindex="-1" id={uid} class="font-medium">Thread</h3>
     <Button
       variant="outline"
       size="sm"
@@ -34,7 +38,7 @@
   </div>
   {#if thread.log !== undefined}
     {#if thread.log.next !== undefined}
-      <div>
+      <div bind:this={older} tabindex="-1">
         <Button
           variant="outline"
           size="sm"

@@ -56,4 +56,5 @@ export {
   sessionFields,
   type SessionField,
 } from "./domain/session-view.ts";
-export { activityScroll } from "./domain/activity-scroll.ts";
+export { followingAfter, scrollTarget, type FollowSignal } from "./domain/follow-end.ts";
+export { itemLink } from "./domain/item-link.ts";

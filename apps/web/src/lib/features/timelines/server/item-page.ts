@@ -1,7 +1,7 @@
 import type { ChangesService } from "@livespec/changes";
 import { parseId } from "@livespec/contracts";
 import type { ShapingsService } from "@livespec/shapings";
-import type { TimelineRef } from "../domain.ts";
+import { itemLink, type TimelineRef } from "../domain.ts";
 
 export type ItemPageDeps = Readonly<{
   changes: Pick<ChangesService, "get">;
@@ -31,6 +31,5 @@ export async function itemPageUrl(
   { projectId, kind, id }: TimelineRef & Readonly<{ projectId: string }>,
 ): Promise<string | undefined> {
   if ((await projectOf(deps, { kind, id })) !== projectId) return undefined;
-  const view = kind === "change" ? "" : "/shapings";
-  return `/projects/${projectId}${view}?d=${kind}:${id}`;
+  return itemLink(projectId, { kind, id });
 }
