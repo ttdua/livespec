@@ -19,9 +19,9 @@ function cutReport(text: string): AgentReport {
 /**
  * Filters a complete message into a turn's report: known secrets and parts of them at either edge,
  * fenced blocks and token formats are removed, whitespace is collapsed and the text is cut to
- * `TIMELINE_REPORT_MAX_CHARS`. Words of a token format, as `tokenWords` finds them, are replaced with the
- * secrets. `report` is absent when no text is left; `fenceOpen` is true when the message leaves a
- * fenced block open.
+ * `TIMELINE_REPORT_MAX_CHARS`. Words of a token format, as `tokenWords` finds them, are replaced
+ * with the secrets. `report` is absent when no text is left; `fenceOpen` is true when the message
+ * leaves a fenced block open.
  */
 export function agentReport(
   message: string,

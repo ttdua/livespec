@@ -66,7 +66,7 @@ export function withoutSecrets(
   secrets: readonly string[],
   hidden: readonly TextRange[],
 ): string {
-  const ranges = secrets
+  const found = secrets
     .map((secret) => readLineEndings(secret).trim())
     .filter((secret) => secret !== "")
     .flatMap((secret) => [
@@ -74,7 +74,7 @@ export function withoutSecrets(
       ...partsAtEnd(text, secret),
       ...partsAtStart(text, secret),
     ]);
-  ranges.push(...hidden.map(({ start, end }) => ({ start, end, whole: true })));
+  const ranges = found.concat(hidden.map(({ start, end }) => ({ start, end, whole: true })));
   let out = "";
   let kept = 0;
   for (const { start, end, whole } of merged(ranges)) {

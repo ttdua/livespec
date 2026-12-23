@@ -16,9 +16,17 @@ describe("tokenWords", () => {
     ["sent token abc.def ok"],
     ["sent token\nabc.def ok"],
     ["sent token `abc.def` ok"],
-    ["sent token ~~abc.def~~ ok"],
+    ["sent token ~~~abc.def~~~ ok"],
   ])("the value of a two-word format is found: %j", (text) => {
     expect(words(text)).toEqual(["abc.def"]);
+  });
+
+  test("one or two tildes belong to the word", () => {
+    expect(words("Bearer abc~def~~ghi ok")).toEqual(["abc~def~~ghi"]);
+  });
+
+  test("three or more tildes end a word", () => {
+    expect(words("Bearer abc.def~~~ghi")).toEqual(["abc.def"]);
   });
 
   test("quote marks are no words", () => {

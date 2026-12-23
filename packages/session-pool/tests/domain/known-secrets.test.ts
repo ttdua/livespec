@@ -54,4 +54,10 @@ describe("withoutSecrets", () => {
   test("a secret of only whitespace is ignored", () => {
     expect(withoutSecrets("nothing  to\nhide", ["  ", "\n"], [])).toBe("nothing  to\nhide");
   });
+
+  test("any number of hidden ranges is taken", () => {
+    const count = 1_000_000;
+    const hidden = Array.from({ length: count }, (_, i) => ({ start: 2 * i, end: 2 * i + 1 }));
+    expect(withoutSecrets("a ".repeat(count), [], hidden)).toBe("*** ".repeat(count));
+  });
 });

@@ -115,6 +115,19 @@ describe("agentReport", () => {
     expect(result.report?.text).not.toContain("ERROR 42");
   });
 
+  test.each([["~"], ["~~"]])("a value holding %j is hidden whole", (tildes) => {
+    const text = report(`sent Bearer abc8Q${tildes}def.ghi ok`, ["er"])?.text;
+    expect(text?.endsWith("ok")).toBe(true);
+    expect(text).not.toContain("def.ghi");
+  });
+
+  test("a tilde fence glued to a word opens its block", () => {
+    expect(filtered("Log~~~\nERROR 42")).toEqual({
+      report: { text: "Log", cut: false },
+      fenceOpen: true,
+    });
+  });
+
   test("Four characters are a part", () => {
     expect(report("ends with s3cr", ["s3cret-value"])?.text).toBe("ends with");
   });
