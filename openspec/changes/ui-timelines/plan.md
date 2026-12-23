@@ -65,6 +65,7 @@
 | `DialogItemSource.version` | new (optional) | `version?(id: string): Promise<string \| null>` | no |
 | `DialogKind.live` | new (optional) | `readonly live?: true` | no |
 | `MainPanelProps` | modified | gains `latest: string \| null \| undefined` | no |
+| `reloadRetryDelay` | new (deviation, internal) | `reloadRetryDelay(failures: number): number \| undefined`: 1000, 2000, 4000 ms, then `undefined` (`features/dialogs/domain/live-item.ts`); added in Task 6 fix round 1 because a failed reload of an item's last version was never retried | no |
 | `activeWatches` | new | `activeWatches(): readonly ReturnType<typeof watchItems>[]` (`features/dialogs/index.ts`) | no |
 | `TimelineRef` | new | `{ kind: "change" \| "shaping"; id: string }` | no |
 | `TimelineRow` | new | `{ key: string; kind: "phase" \| "event" \| "request" \| "review" \| "shaping"; title: string; iteration?: number; outcome?: "current" \| "done" \| "returned" \| "stopped"; note?: string; actor: "you" \| "agent" \| "livespec"; at: string; waiting: boolean; sessionId?: string; reference?: string; final: boolean; children: readonly TimelineRow[]; units: readonly UnitLine[] }` | no (remote payload) |

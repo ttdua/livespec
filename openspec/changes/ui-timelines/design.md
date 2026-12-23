@@ -34,7 +34,7 @@ Two pool facts were confirmed with a throwaway test on the pool testbed (2026-12
 `DialogKind` gains `live?: true` and `DialogItemSource` gains an optional `version(id)`.
 
 - `stackVersions` calls `version(id)` when the source has one, else `load(id)` as today. Every signal re-reads all refs of the stream, so a session's activity must not reload the change dialog below it.
-- For a live kind the frame never shows the banner. When the live version differs from the loaded one it reloads the item, one reload at a time and at most once per live value, so an item newer than a lagging stream does not reload in a loop. A version of `null` reloads into the "Not found" dialog.
+- For a live kind the frame never shows the banner. When the live version differs from the loaded one it reloads the item, one reload at a time and at most one successful reload per live value, so an item newer than a lagging stream does not reload in a loop. A failed reload is tried again up to 3 times (after 1, 2 and 4 seconds): the failed value may be the item's last one, and a live dialog has no Reload button. A version of `null` reloads into the "Not found" dialog.
 - While one of the page's own commands runs, its response brings the new data, so live reloads wait and compare versions afterwards. The chat's `createMutationCover` moves to `lib/shared/domain` for this.
 - `MainPanelProps` gains `latest`, the live version, which the panel's hooks follow to refresh their own queries.
 
