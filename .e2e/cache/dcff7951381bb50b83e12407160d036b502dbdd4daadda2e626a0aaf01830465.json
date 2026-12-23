@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T13:55:12.482Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"client-ip\"",
+        "target": {
+          "role": "button",
+          "name": "client-ip"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/timeline-change.journey.ts::a%20change%20in%20build%20with%20units::Row%20detail%20content%20%2F%20Red%20unit%20step%20shows%20its%20output",
+      "targetId": "web",
+      "instructionDigest": "7403d16ba2a2e759928e90500629c98782aba850f599d5058f9d0abe598d56fe",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Expanded the client-ip unit under Build; its Steps of client-ip list is visible with implement, retry, review, fix, and re-review entries.",
+    "startPath": "/?d=change:01a2a32e-f9e9-778b-ba60-5f6d8b9c297b",
+    "endPath": "/?d=change:01a2a32e-f9e9-778b-ba60-5f6d8b9c297b",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "client-ip",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "implement"
+      },
+      {
+        "text": "red"
+      },
+      {
+        "role": "button",
+        "name": "Open session"
+      },
+      {
+        "text": "just now"
+      },
+      {
+        "role": "button",
+        "name": "retry"
+      },
+      {
+        "text": "green"
+      },
+      {
+        "role": "button",
+        "name": "review"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "client-ip"
+      },
+      {
+        "role": "listitem",
+        "name": "client-ip implement → retry → review → fix → re-review clean · done"
+      }
+    ],
+    "endWaitMs": 13181,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:34:50.879Z",
+  "createdAt": "2026-12-23T13:51:50.756Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap link \"Waiting for you auth-refresh #15 waitin…\" in \"auth-refresh\"",
+        "summary": "tap listitem \"Waiting for you auth-refresh #15 waitin…\" in \"Define (1)\"",
         "target": {
-          "role": "link",
+          "role": "listitem",
           "name": "Waiting for you auth-refresh #15 waiting-for-you · Define gate to review · paused · CI running just now",
-          "within": "auth-refresh"
+          "within": "Define (1)"
         }
       }
     ],
@@ -18,8 +18,8 @@
       "version": "2"
     },
     "recordedFor": {
-      "testId": "tests/journeys/board-changes.journey.ts::Board%20row%20links%20%2F%20Row%20opens%20the%20change%20page",
-      "targetId": "journeys",
+      "testId": "tests/journeys/board-changes.journey.ts::Board%20rows%20open%20dialogs%20%2F%20Row%20opens%20the%20change%20dialog",
+      "targetId": "web",
       "instructionDigest": "61f83cb0892bcd8a9563120afa2c936d4cb61b2fc044ad84265ee6917695ee6d",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -29,44 +29,43 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the auth-refresh row; the app opened the change URL /projects/01a2a3c1-4c42-75e0-99d1-24c9a44555ea/changes/01a2a3c1-4c43-7136-b2ca-3457dca00cb3 and displays the change page message “Change is not available yet.”.",
-    "startPath": "/projects/01a2a3c1-4c42-75e0-99d1-24c9a44555ea",
-    "endPath": "/projects/01a2a3c1-4c42-75e0-99d1-24c9a44555ea/changes/01a2a3c1-4c43-7136-b2ca-3457dca00cb3",
+    "summary": "Clicked the auth-refresh row; the auth-refresh change details dialog is open and visible.",
+    "startPath": "/projects/01a2a32c-067e-7451-b513-1ab81718c67d",
+    "endPath": "/projects/01a2a32c-067e-7451-b513-1ab81718c67d?d=change%3A01a2a32c-067e-7453-8929-8b2167851d52",
     "endAnchors": [
       {
-        "text": "Change is not available yet."
-      }
-    ],
-    "goneAnchors": [
+        "role": "heading",
+        "name": "auth-refresh"
+      },
+      {
+        "role": "link",
+        "name": "auth-refresh"
+      },
       {
         "role": "button",
-        "name": "Chat"
+        "name": "Resume"
       },
       {
-        "name": "Define (1)"
+        "role": "button",
+        "name": "New session"
       },
       {
-        "role": "image",
-        "name": "Waiting for you"
+        "role": "heading",
+        "name": "Timeline"
       },
       {
-        "text": "auth-refresh"
+        "role": "button",
+        "name": "Created"
       },
       {
-        "text": "#15"
+        "text": "you · just now"
       },
       {
-        "text": "waiting-for-you · Define gate to review · paused · CI running"
-      },
-      {
-        "text": "just now"
-      },
-      {
-        "role": "listitem",
-        "name": "Waiting for you auth-refresh #15 waiting-for-you · Define gate to review · paused · CI running just now"
+        "role": "button",
+        "name": "Context amended"
       }
     ],
-    "endWaitMs": 14272,
+    "endWaitMs": 14397,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

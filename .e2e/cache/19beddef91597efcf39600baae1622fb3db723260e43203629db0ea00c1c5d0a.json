@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T13:55:12.510Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"implement\"",
+        "target": {
+          "role": "button",
+          "name": "implement"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/timeline-change.journey.ts::a%20change%20in%20build%20with%20units::Row%20detail%20content%20%2F%20Red%20unit%20step%20shows%20its%20output",
+      "targetId": "web",
+      "instructionDigest": "065327e08a21b47d1fd98427a969d467c0aea7a57008b143853b7389c5ba27c7",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Expanded the implement step for client-ip. Its detail shows the brief (verify command and src/net/client-ip.ts) and the red report: verification failed with exit code 1; expected 10.0.0.1, received 127.0.0.1 (1 fail). The output is visible.",
+    "startPath": "/?d=change:01a2a32e-f9e9-778b-ba60-5f6d8b9c297b",
+    "endPath": "/?d=change:01a2a32e-f9e9-778b-ba60-5f6d8b9c297b",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "implement",
+        "states": ["expanded"]
+      },
+      {
+        "text": "Brief"
+      },
+      {
+        "text": "Verify: bun test src/net/client-ip.ts"
+      },
+      {
+        "text": "src/net/client-ip.ts"
+      },
+      {
+        "text": "Report"
+      },
+      {
+        "text": "Verify of the unit failed with exit code 1"
+      },
+      {
+        "text": "expected 10.0.0.1, received 127.0.0.1 1 fail"
+      },
+      {
+        "text": "Documents"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "implement"
+      },
+      {
+        "role": "listitem",
+        "name": "implement red Open session just now"
+      }
+    ],
+    "endWaitMs": 13620,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

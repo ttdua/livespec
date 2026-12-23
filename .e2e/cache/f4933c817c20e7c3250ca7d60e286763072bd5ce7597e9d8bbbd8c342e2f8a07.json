@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T13:57:27.914Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Define\"",
+        "target": {
+          "role": "button",
+          "name": "Define"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/timeline-change.journey.ts::a%20running%20change%20in%20define::Row%20details%20%2F%20Expanded%20rows%20stay%20expanded",
+      "targetId": "web",
+      "instructionDigest": "2f3763c1b97fedb77b5ba864ff4890acae3d14e94a10fd8d4768fd39912d895c",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Expanded the Define row; it now shows Brief, Report, and Documents details.",
+    "startPath": "/?d=change:01a2a32f-8701-7196-b89a-5bbb5a514630",
+    "endPath": "/?d=change:01a2a32f-8701-7196-b89a-5bbb5a514630",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Define",
+        "states": ["expanded"]
+      },
+      {
+        "text": "Brief"
+      },
+      {
+        "text": "<phase-entered version=\"1\"> ## Facts Phase: define (kind: specify) Iteration: 1 Gate: human Checks: spec-format, capabilities-match-diff, product-impact, glossary-terms, behavior-change ## What this phase asks Shape what the change must do: turn the request into requirements and scenarios, and expl…"
+      },
+      {
+        "text": "Report"
+      },
+      {
+        "text": "Documents"
+      },
+      {
+        "role": "listitem",
+        "name": "Define current you · just now Brief Report Documents"
+      },
+      {
+        "role": "group",
+        "name": "Brief"
+      },
+      {
+        "role": "group",
+        "name": "Report"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Define"
+      },
+      {
+        "role": "listitem",
+        "name": "Define current you · just now"
+      }
+    ],
+    "endWaitMs": 12122,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "engineSpiVersion": 1,
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
