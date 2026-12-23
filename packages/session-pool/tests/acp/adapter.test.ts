@@ -526,3 +526,55 @@ describe("ACP adapter: profiles", () => {
     expect(JSON.stringify(r.received("session/new")[0]?.params)).not.toContain("disallowedTools");
   });
 });
+
+describe("ACP adapter: sandbox", () => {
+  const S1 = idOf("session", "s1");
+
+  test("Missing confinement is refused", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
+    const { confinement: _, ...bare } = r.request("s1", { role: "reviewer" });
+    const created = await r.sessions.create(bare);
+    const resumed = await r.sessions.resume({ ...bare, agentSessionId: "stored-1" });
+    expect(!created.ok && created.error.code).toBe("unavailable");
+    expect(!resumed.ok && resumed.error.code).toBe("unavailable");
+    expect(r.spawned).toEqual([]);
+  });
+
+  test("Resumed session is sandboxed", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
+    const request = r.request("s1", { role: "scout" });
+    const resumed = await r.sessions.resume({ ...request, agentSessionId: "stored-1" });
+    expect(resumed.ok).toBe(true);
+    expect(r.sandbox.wrapped).toEqual([request.confinement!]);
+  });
+
+  test("Writing roles are not sandboxed", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { env: { TMPDIR: "/x" } });
+    const confinement = { lockedPaths: [r.dir], scratch: "/s", tmp: "/s/tmp" };
+    await r.sessions.create(r.request("s1", { role: "implementer", confinement }));
+    expect(r.sandbox.wrapped).toEqual([]);
+    expect(r.spawned[0]?.env.TMPDIR).toBe("/x");
+    expect(r.spawned[0]?.env.TMP).toBeUndefined();
+  });
+
+  test("Temporary files go to the scratch folder", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { env: { TMPDIR: "/x" } });
+    const request = r.request("s1", { role: "scout" });
+    await r.sessions.create(request);
+    const tmp = request.confinement!.tmp;
+    expect(r.spawned[0]?.env).toMatchObject({ TMPDIR: tmp, TMP: tmp, TEMP: tmp });
+  });
+
+  test("an agent command that does not exist fails although the wrapper starts", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      { sandbox: { wrap: () => ({ command: "/usr/bin/env", args: ["livespec-no-such-agent"] }) } },
+    );
+    const created = await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(created.ok).toBe(false);
+    expect(r.spawned).toHaveLength(1);
+    expect(await r.spawned[0]?.proc.exited).not.toBeUndefined();
+    const state = await r.sessions.state(S1);
+    expect(!state.ok && state.error.code).toBe("not-found");
+  });
+});

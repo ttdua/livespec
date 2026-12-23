@@ -9,12 +9,15 @@ import {
   type Async,
   type CreateSessionRequest,
   type Logger,
+  type SessionConfinement,
   type SessionHandle,
   type SessionId,
 } from "@livespec/contracts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import type { TracePropagator } from "@livespec/telemetry";
 import type { AgentProfile } from "../domain/profiles.ts";
+import { READ_ONLY_ROLES } from "../domain/roles.ts";
+import type { AgentCommand, AgentSandbox } from "../sandbox/sandbox.ts";
 import { agentEnv } from "./env.ts";
 import type { AgentProcess, AgentSpawner, PathResolver } from "./protocol.ts";
 import { LiveSession, SetupFailure } from "./session-runtime.ts";
@@ -32,6 +35,8 @@ export type AcpAgentSessionsDeps = {
   logger: Logger;
   /** The same selection the pool uses, so both agree on the agent's profile. */
   readonly profiles: { forAgent(a: WorkerAgent): AgentProfile };
+  /** Confines the agent processes of read-only roles. */
+  readonly sandbox: Pick<AgentSandbox, "wrap">;
 };
 
 export type AcpAgentSessions = AgentSessionPort & { disposeAll(): Promise<void> };
@@ -78,14 +83,16 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
   ): Async<SessionHandle, C> {
     const log = logger.child({ sessionId: req.sessionId, agentId: agent.id });
     const profile = deps.profiles.forAgent(agent);
+    const readOnly = READ_ONLY_ROLES.includes(req.role);
+    if (readOnly && req.confinement === undefined) {
+      log.warn("read-only session refused without a confinement");
+      return fail("unavailable", `Session ${req.sessionId} has no sandbox confinement`);
+    }
     let proc: AgentProcess;
     try {
-      proc = deps.spawner.spawn({
-        command: agent.command,
-        args: agent.args,
-        cwd: req.cwd,
-        env: spawnEnv(profile, req, log),
-      });
+      const own = { command: agent.command, args: agent.args };
+      const env = spawnEnv(profile, req, log);
+      proc = spawn(own, req.cwd, env, readOnly ? req.confinement : undefined);
     } catch (error) {
       log.warn("agent process did not start", { error: errorName(error) });
       return fail("unavailable", `cannot start agent ${agent.id}`);
@@ -105,6 +112,22 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     }
     sessions.set(req.sessionId, session);
     return ok({ sessionId: req.sessionId, agentSessionId: session.agentSessionId });
+  }
+
+  /** Starts the command, inside the sandbox with its own temporary folder when confined. */
+  function spawn(
+    own: AgentCommand,
+    cwd: string,
+    env: Record<string, string>,
+    confinement: SessionConfinement | undefined,
+  ): AgentProcess {
+    if (confinement === undefined) return deps.spawner.spawn({ ...own, cwd, env });
+    const { tmp } = confinement;
+    return deps.spawner.spawn({
+      ...deps.sandbox.wrap(own, confinement),
+      cwd,
+      env: { ...env, TMPDIR: tmp, TMP: tmp, TEMP: tmp },
+    });
   }
 
   /** The daemon's agent environment with the profile's variables on top; names only are logged. */

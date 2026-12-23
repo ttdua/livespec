@@ -16,6 +16,9 @@ import * as v from "valibot";
 import { fakeAcpAgentCommand, linkFakeAgent, type FakeAcpScenario } from "../testing/fake-agent.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "../../src/acp/adapter.ts";
 import { nodePathResolver } from "../../src/acp/permissions.ts";
+import { READ_ONLY_ROLES } from "../../src/domain/roles.ts";
+import type { AgentSandbox } from "../../src/sandbox/sandbox.ts";
+import { passThroughSandbox, type PassThroughSandbox } from "../fakes/agent-sandbox.ts";
 import { bunSpawner } from "../../src/acp/process.ts";
 import type { AgentProcess, AgentSpawner } from "../../src/acp/protocol.ts";
 
@@ -49,6 +52,9 @@ export type Rig = {
   readonly sessions: AcpAgentSessions;
   readonly spawned: { readonly env: Readonly<Record<string, string>>; proc: AgentProcess }[];
   readonly logs: LogLine[];
+  /** The default sandbox; it records nothing when `RigOptions.sandbox` replaces it. */
+  readonly sandbox: PassThroughSandbox;
+  /** A read-only role gets a confinement under `dir` unless `over` names one. */
   request(id: string, over?: Partial<CreateSessionRequest>): CreateSessionRequest;
   received(method?: string): Received[];
   /** Ends the fake's held prompt, optionally with usage. */
@@ -66,6 +72,7 @@ export type RigOptions = {
   readonly spawner?: AgentSpawner;
   /** Profile chosen for the agent row; defaults to `profileFor`. */
   readonly forAgent?: (a: WorkerAgent) => AgentProfile;
+  readonly sandbox?: Pick<AgentSandbox, "wrap">;
 };
 
 /** Polls until `predicate` holds or about `ms` pass; never reads a clock. */
@@ -102,7 +109,9 @@ export async function rig(
   const spawned: Rig["spawned"] = [];
   const inner = o.spawner ?? bunSpawner;
   const logs: LogLine[] = [];
+  const sandbox = passThroughSandbox();
   const sessions = createAcpAgentSessions({
+    sandbox: o.sandbox ?? sandbox,
     agents: async (id) => (id === AGENT_ID ? agent : undefined),
     spawner: {
       spawn(a) {
@@ -137,7 +146,11 @@ export async function rig(
     sessions,
     spawned,
     logs,
+    sandbox,
     request: (id, over = {}) => ({
+      ...(READ_ONLY_ROLES.includes(over.role ?? "implementer")
+        ? { confinement: confinementUnder(dir) }
+        : {}),
       sessionId: idOf("session", id),
       agentId: AGENT_ID,
       model: { agentId: AGENT_ID, modelId: "a/x" },
@@ -167,6 +180,11 @@ export async function rig(
       await rm(dir, { recursive: true, force: true });
     },
   };
+}
+
+function confinementUnder(dir: string) {
+  const scratch = join(dir, "scratch");
+  return { lockedPaths: [dir], scratch, tmp: join(scratch, "tmp") };
 }
 
 /** The session/prompt text blocks the fake received, one array per prompt. */

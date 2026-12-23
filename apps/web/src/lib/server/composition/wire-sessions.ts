@@ -8,6 +8,7 @@ import { errorName, profileFor } from "@livespec/session-pool";
 import {
   bunSpawner,
   createAcpAgentSessions,
+  createAgentSandbox,
   nodePathResolver,
   type AcpAgentSessions,
 } from "@livespec/session-pool/acp";
@@ -174,6 +175,7 @@ export function bindSessions(
             paths: nodePathResolver,
             logger: r.resolve(LoggerToken),
             profiles: { forAgent: (agent) => profileFor(agent) },
+            sandbox: createAgentSandbox(),
           }),
         { dispose: (sessions) => sessions.disposeAll() },
       ),
