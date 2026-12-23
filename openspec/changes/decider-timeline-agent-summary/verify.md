@@ -5,11 +5,11 @@
 > as the working directory. Overwritten on every run.
 
 **Change**: `decider-timeline-agent-summary`
-**Verified at**: `2026-12-23 23:17 +0700`
-**Iteration**: `1`
-**Verifier**: `superspec.verifier` collected evidence; the parent ran `task check`, the two probes below and wrote this report
+**Verified at**: `2026-12-23 23:27 +0700`
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` collected evidence; in iteration 1; for iteration 2 the parent reran `task check`, compared the new and moved code, and wrote this report
 
-Paths: `SP` = `packages/session-pool`, `DS` = `packages/decider-system-one`, `CT` = `packages/contracts`. Code verified at `119280d1`.
+Paths: `SP` = `packages/session-pool`, `DS` = `packages/decider-system-one`, `CT` = `packages/contracts`. Code verified at `bde9e7bb`, which includes `main` at `ca6875b5`.
 
 ---
 
@@ -30,7 +30,7 @@ Change 'decider-timeline-agent-summary' is valid
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-10 of 10 ticked, and checked against the code. For 4.1, `git diff --stat f05b3552 HEAD` over the paths to restore is empty. For 5.1, "Repeated tool failures show in the next re-decision" fails when the store returns no turns, and passes unmodified.
+10 of 10 ticked, and checked against the code. For 4.1, the diff against the merged `main` over the paths to restore is empty. For 5.1, "Repeated tool failures show in the next re-decision" fails when the store returns no turns, and passes unmodified.
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -47,13 +47,13 @@ Change 'decider-timeline-agent-summary' is valid
 | Requirement | Operation | Status | Evidence (file:line) or reason |
 |---|---|---|---|
 | Recorded session turns | ADDED | Pass | `SP/src/domain/turn.ts:14-28`, `SP/src/server/turn-log.ts:7-26`, `SP/src/store/migrations.ts:85-98` |
-| Turns after a restart | ADDED | Pass | `SP/src/server/recovery.ts:39-40`, `SP/src/store/session-repository.ts:23-30,239` |
-| Turn recording order and failure | ADDED | Pass, with W1 | `SP/src/server/updates.ts:85`, `SP/src/server/turn-log.ts:34-56` |
+| Turns after a restart | ADDED | Pass | `SP/src/server/recovery.ts:73-74`, `SP/src/store/session-repository.ts:23-30,239` |
+| Turn recording order and failure | ADDED | Pass | `SP/src/server/updates.ts:85`, `SP/src/server/turn-log.ts:34-56` |
 | Effort request events | MODIFIED | Pass | `SP/src/server/effort-context.ts:82-112,136-154` |
 | Failed work context read | MODIFIED | Pass | `SP/src/server/effort-context.ts:18,42-73,132-155` |
 | Request context | MODIFIED | Pass | `CT/src/ports/decider/port.ts:41-44,136-141`, `DS/src/domain/timeline.ts:55-87`, `DS/src/domain/wire.ts:199-211` |
 
-The three MODIFIED requirements differ from the main specs only in turn-related text. No scenario is dropped.
+The three MODIFIED requirements differ from the main specs only in turn-related text, and `main` did not change their baselines. No scenario is dropped.
 
 ---
 
@@ -62,8 +62,8 @@ The three MODIFIED requirements differ from the main specs only in turn-related 
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-**Test command**: `task check` (lint, unit, Rust, Go, web build), started 2026-12-23 23:07
-**Result**: exit 0. Unit 8460 pass, 4 skip (opt-in real-agent smoke tests), 0 fail. Rust 263 pass, 3 ignored, 0 fail. Go and the web build pass.
+**Test command**: `task check` (lint, unit, Rust, Go, web build), started 2026-12-23 23:24
+**Result**: exit 0. Unit 8775 pass, 4 skip (opt-in real-agent smoke tests), 0 fail. Rust 268 pass, 3 ignored, 0 fail. Go and the web build pass.
 
 "Partial" names what the test does not assert.
 
@@ -84,7 +84,7 @@ The three MODIFIED requirements differ from the main specs only in turn-related 
 | Tool data and agent text are not sent | `SP/tests/server/effort-batch.test.ts:90`, `SP/tests/acp/turns.test.ts:350` | full, together |
 | Session without recorded turns | `SP/tests/server/effort-context.test.ts:288` | partial: no other event present |
 | Shaping session sends its turns | `SP/tests/server/effort-context.test.ts:310` | full |
-| Failed turn read keeps the decision | `SP/tests/server/effort-context.test.ts:296` | partial: the decision itself (W3) |
+| Failed turn read keeps the decision | `SP/tests/server/effort-context.test.ts:296`, `SP/tests/server/milestones.test.ts:253` | full, together |
 
 **Unchanged scenarios of session-pool** (`SP/tests/server/effort-context.test.ts` unless named)
 
@@ -141,13 +141,13 @@ The three MODIFIED requirements differ from the main specs only in turn-related 
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions in design.md match the code, apart from the wording in S1
+- [x] Decisions in design.md match the code
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
 | Decision | Result |
 |---|---|
-| D1, D3, D4, D5 | match: `CT/.../port.ts:136-141`, `SP/src/server/updates.ts:85`, `SP/src/domain/turn.ts:17-28`, `SP/src/server/recovery.ts:39` |
-| D2 | match in behaviour; wording drift (S1) |
+| D1, D3, D4, D5 | match: `CT/.../port.ts:136-141`, `SP/src/server/updates.ts:85`, `SP/src/domain/turn.ts:17-28`, `SP/src/server/recovery.ts:73` |
+| D2 | match: `SP/src/domain/turn.ts`, `SP/src/store/session-repository.ts:23-30` |
 | D6 | match: `RUBRIC_VERSION = 5`, `DS/src/domain/rubric.ts:4` |
 
 | Contracts entry | Result |
@@ -160,9 +160,9 @@ The three MODIFIED requirements differ from the main specs only in turn-related 
 | `startTurn`, `advanceTurn` | match, `SP/src/domain/turn.ts` |
 | `recordTurn`, `interruptLeftTurns` | match, `SP/src/server/turn-log.ts` |
 | `LiveSession.openTurn` | match, `SP/src/server/live-sessions.ts` |
-| Contract deviations of `apply.md` | match: the removed names have no match in the code; the sentence itself needs a correction (S4) |
+| Contract deviations of `apply.md` | match: the removed names have no match in the code |
 
-**Drift warnings** (non-blocking): S1 and S4 below.
+**Drift warnings** (non-blocking): None
 
 ---
 
@@ -170,7 +170,7 @@ The three MODIFIED requirements differ from the main specs only in turn-related 
 
 - [x] Working tree is clean
 
-**Commit range**: `f05b3552..24383fe4` (43 commits), followed by the receipt `119280d1`
+**Commit range**: `f05b3552..bde9e7bb`, followed by the receipts
 
 ---
 
@@ -182,19 +182,19 @@ None.
 
 ### WARNING
 
-- **W1. A turn can stay `running` after two failed saves in a row.** `SP/src/store/session-repository.ts:239`. Reproduced: when the save of turn 1's end and of turn 2's start both fail, turn 1 is still `running` after turn 2 ends; it becomes `interrupted` when turn 3 starts. With one failed save it is corrected as specified. The spec's last sentence, "therefore becomes `interrupted` when the next turn starts", is not true in this case.
-  - Recommendation: leave the code, because recording is best effort, and add "if that save succeeds" to the sentence in `specs/session-pool/spec.md` before archive.
-- **W2. The tree merged with `main` is not tested.** `main` is 2 commits ahead (`ca6875b5`) and also changes `SP`. It merges without a text conflict.
-  - Recommendation: merge `main` and run `task check` during finalize, before the pull request.
-- **W3. "Failed turn read keeps the decision" does not assert the decision.** `SP/tests/server/effort-context.test.ts:296` checks the events and the warning only. The existing test for a failed Input read has the same gap.
-  - Recommendation: add a pool test in `effort-batch.test.ts` where `latestTurns` rejects and the decided effort is still applied.
+None open. The three warnings of iteration 1 are closed:
+
+- **W1** (a turn can stay `running` after two failed saves): the spec sentence now says "when a later turn's start is stored", which is what the code does (`SP/src/store/session-repository.ts:239`). Recording stays best effort.
+- **W2** (tree merged with `main` not tested): `main` at `ca6875b5` is merged and `task check` passes on the result.
+- **W3** (failed turn read did not assert the decision): `SP/tests/server/milestones.test.ts:253`, seen to fail without the guard.
 
 ### SUGGESTION
 
-- **S1.** `design.md` D2 says pure functions make every change to a turn, but the repository sets `interrupted`. Reword it.
-- **S2.** A session whose resume fails keeps its last turn `running` in the store (`SP/src/server/recovery.ts:31-38`). Nothing reads it, since the session has ended. No action.
+- **S2.** A session whose resume fails or is stopped keeps its last turn `running` in the store. Nothing reads it, since the session has ended. No action.
 - **S3.** A tool call reported as finished twice counts twice (`SP/src/domain/turn.ts:17-24`). Not seen with any agent; open an issue if logs or a smoke test show it.
-- **S4.** `apply.md`, Contract deviations, lists the `turn` member among the things removed. Only its text field was removed. Correct the sentence.
+- **S5.** Some unchanged scenarios are asserted only in part, as section 4 names. They predate this change. No action here.
+
+S1 and S4 of iteration 1 (wording in `design.md` and `apply.md`) are corrected.
 
 ### Not proven
 
@@ -205,9 +205,9 @@ Whether a real decider raises the effort on these counts: every test scripts the
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 to W3
+- [x] PASS_WITH_WARNINGS: proceed, noting: suggestions S2, S3 and S5, and what is not proven above
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`.
+The code review gate of finalize, then the merge into the feature branch.

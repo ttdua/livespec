@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `decider-timeline-agent-summary`
-**Iteration**: `1`
-**Applied at**: `2026-12-23 23:04 +0700`
+**Iteration**: `2`
+**Applied at**: `2026-12-23 23:27 +0700`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`; task and whole-branch reviews by `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `f05b3552..24383fe4` (production code ends at `037dd4d1`; this receipt follows)
-- **Count**: `43`, lane merges included
+- **Range**: `f05b3552..bde9e7bb` (production code of this change ends at `037dd4d1`; `main` at `ca6875b5` is merged in `239ae9b0`; this receipt follows)
+- **Count**: `31` on the first-parent line; lane and `main` commits come on top
 
 ---
 
@@ -32,7 +32,9 @@
 - **Completed**: `10 of 10` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: `none`
 
-Gate: `task check` exits 0 on `037dd4d1` (unit 8459 pass, 4 opt-in smoke tests skipped, 0 fail; Rust, Go and web build pass). The only later code commit, `24383fe4`, adds one test; `packages/session-pool` passes with it (489 pass, 4 skipped, 0 fail).
+Gate: `task check` exits 0 on `bde9e7bb`, merged with `main` (unit 8775 pass, 4 opt-in smoke tests skipped, 0 fail; Rust, Go and web build pass).
+
+Iteration 2 closes the warnings of the first verify, as the owner agreed: `main` merged and tested, a pool-level test for a failed turn read (`bde9e7bb`), and corrected sentences in the session-pool spec, `design.md` and this file. No production change.
 
 The composition test for issue #228 was seen to fail with no turn sent, and to pass again after the restore.
 
@@ -58,6 +60,7 @@ The composition test for issue #228 was seen to fail with no turn sent, and to p
 | `4` | `sequential` | `31217129..037dd4d1` | PASS, with the whole branch | n/a |
 | `5` | `sequential` | no commit | mutation proof and `task check` | n/a |
 | whole branch | `sequential` | `f05b3552..037dd4d1` | PASS (1 minor, fixed in `24383fe4`; 5 notes) | n/a |
+| iteration 2 | `sequential` | `037dd4d1..bde9e7bb` | PASS on the merged tree (1 minor: refresh `verify.md`) | `239ae9b0` (`main`) |
 
 Lanes of the first plan whose work was removed again: rubric version 6 (`abc7d0fa`), text filter (`abd08218`), `pi-acp` markers (`7260ab9b`), warning decoding (`c1d3dda1`). The first composition test (`3ab68256`) is kept in changed form.
 
@@ -65,8 +68,6 @@ Lanes of the first plan whose work was removed again: rubric version 6 (`abc7d0f
 
 ## Open points for verify and finalize
 
-- `main` moved on; it merges without a text conflict at `ca6875b5`, but `task check` has not run on the merged tree.
-- `24383fe4` (test only) was not reviewed on its own.
 - Whether a real decider raises the effort on these counts is not proven: every test scripts its answers.
 - A local data directory that ran an earlier version of this branch must be deleted, since migration `202701030000_sessions_turns` was edited before its first push.
 - Not doing: `latestTurns` with a limit of 0 differs between SQLite and the in-memory fake (when a caller passes a variable limit); a tool call that an agent reports as finished twice is counted twice (when logs or a smoke test show it); an older turn can stay `running` after two failed saves in a row (recording is best effort).
