@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Reference kind `shaping` with prefix `sh` in `packages/references/src/domain/kinds.ts`; drop the comment in `packages/orchestrator/src/domain/target.ts` that says the kind does not exist
-- [ ] 1.2 `referenceVersion` in `packages/shapings/src/domain/reference-version.ts`, derived from the timeline
-- [ ] 1.3 `shapingItemSource` in `packages/shapings/src/server/item-source.ts`, with the `@livespec/references` dependency and the entry test updated; a test per scenario of "Shaping reference items"
-- [ ] 1.4 Attach it to the references projector in `apps/web/src/lib/server/composition/wire.ts`
+- [x] 1.1 Reference kind `shaping` with prefix `sh` in `packages/references/src/domain/kinds.ts`; drop the comment in `packages/orchestrator/src/domain/target.ts` that says the kind does not exist
+- [x] 1.2 `referenceVersion` in `packages/shapings/src/domain/reference-version.ts`, derived from the timeline
+- [x] 1.3 `shapingItemSource` in `packages/shapings/src/server/item-source.ts`, with the `@livespec/references` dependency and the entry test updated; a test per scenario of "Shaping reference items"
+- [x] 1.4 Attach it to the references projector in `apps/web/src/lib/server/composition/wire.ts`
 
 ## 2. Shaping reviews in the requests module
 
