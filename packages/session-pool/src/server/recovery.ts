@@ -6,6 +6,7 @@ import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import { reopen } from "./reopen.ts";
 import { tracedCommand } from "./traced.ts";
+import { interruptLeftTurns } from "./turn-log.ts";
 import { watchSession } from "./watch.ts";
 
 async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Promise<void> {
@@ -35,7 +36,8 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
     return;
   }
   await deps.repo.setState(rec.id, "idle");
-  watchSession(core, rec.id);
+  await interruptLeftTurns(core, rec.id);
+  watchSession(core, rec.id, assembled.value.secrets);
   await deps.delivery.requeue(rec.id);
   void scheduleDelivery(core, rec.id);
 }
