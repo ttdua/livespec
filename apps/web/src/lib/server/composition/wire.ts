@@ -121,6 +121,7 @@ import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
+import type { PoolTimers } from "@livespec/session-pool/server";
 import { attachProjectors, listFailedEffects, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
@@ -286,6 +287,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   mainSessions?: MainSessions;
   /** Agent sessions of the pool; absent → the ACP adapter spawning the pool's agent commands. */
   agentSessions?: AcpAgentSessions;
+  /** Waits out the delay of a Shaping session replacement; absent → `systemTimers`. */
+  shapingSessionTimers?: PoolTimers;
   /** Telemetry variables for the spawned agents (`piAcpEnv`); absent → none. */
   agentTelemetryEnv?: Record<string, string>;
   /** Gate approvals and escalations; absent → the requests service's gates. */
@@ -859,7 +862,7 @@ export function wireApp(a: AppAdapters): Scope {
               bindShapings(
                 bindRequests(
                   bindScouts(
-                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
                   ),
                   a,
                 ),

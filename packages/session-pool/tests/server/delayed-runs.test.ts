@@ -45,10 +45,16 @@ describe("createDelayedRuns", () => {
     });
     timers.tick(10);
     expect(timers.pending()).toBe(1);
-    runs.arm("b", 10, () => ran.push("b"));
-    runs.cancel("b");
     timers.tick(10);
     expect(ran).toEqual(["first", "second"]);
+  });
+
+  test("a run armed by a firing run can still be cancelled", () => {
+    const { timers, runs } = setup();
+    runs.arm("a", 10, () => runs.arm("a", 10, () => undefined));
+    timers.tick(10);
+    runs.cancel("a");
+    expect(timers.pending()).toBe(0);
   });
 
   test("dispose cancels all and arms nothing later", () => {

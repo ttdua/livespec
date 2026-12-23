@@ -340,6 +340,9 @@ describe("cancelling a waiting replacement", () => {
     const { sessions, timers } = await twoWaiting();
     sessions.dispose();
     expect(timers.pending()).toBe(0);
+    pass(bed, timers, 10_000);
+    expect(await rows(bed)).toHaveLength(1);
+    expect(await rows(bed, OTHER)).toHaveLength(1);
   });
 
   test("a running ensure schedules nothing after disposing", async () => {

@@ -14,6 +14,8 @@ import { InMemoryEventBus, InMemoryForge, ManualClock } from "@livespec/contract
 import type { Scope } from "@livespec/di";
 import type { ProjectService } from "@livespec/projects";
 import { formatChip } from "@livespec/references";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { manualTimers, type ManualTimers } from "@livespec/session-pool/testing";
 import type { ShapingSource } from "@livespec/shapings";
 import {
   AppSettingsToken,
@@ -25,6 +27,7 @@ import {
   ProjectsToken,
   SessionPoolToken,
   ShapingsToken,
+  StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import type { AppAdapters } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { startShapingSessions } from "../../../apps/web/src/lib/server/composition/wire-shaping-sessions.ts";
@@ -85,6 +88,8 @@ type SetupOptions = {
   logs?: Line[];
   knobs?: Knobs;
   projectForge?: AppAdapters["projectForge"];
+  clock?: ManualClock;
+  timers?: ManualTimers;
 };
 
 async function setup(opts: SetupOptions = {}) {
@@ -98,6 +103,8 @@ async function setup(opts: SetupOptions = {}) {
     extra: {
       ...(opts.projectForge === undefined ? {} : { projectForge: opts.projectForge }),
       ...(opts.logs === undefined ? {} : { logger: recordingLogger(opts.logs) }),
+      ...(opts.clock === undefined ? {} : { clock: opts.clock }),
+      ...(opts.timers === undefined ? {} : { shapingSessionTimers: opts.timers }),
       wrapProjects: (s: ProjectService): ProjectService => ({
         ...s,
         get: async (id) => {
@@ -164,6 +171,31 @@ async function runningShaping(s: Awaited<ReturnType<typeof seeded>>) {
 async function decliner(app: Scope, id: ShapingId) {
   const declined = await app.resolve(ShapingsToken).decline(id, "no", "user");
   if (!declined.ok) throw new Error(declined.error.code);
+}
+
+/** An active Shaping whose session's agent exited, so that its replacement is waiting. */
+async function waitingShaping(logs?: Line[]) {
+  const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
+  const timers = manualTimers();
+  const s = await seeded({ clock, timers, ...(logs === undefined ? {} : { logs }) });
+  const id = await openShaping(s.app, s.projectId);
+  const first = await launched(s.app, s.port, id);
+  s.port.emit(first, { kind: "exited", code: 1 });
+  await until(() => timers.pending() === 1, "waiting replacement");
+  const pass = (ms: number): void => {
+    clock.advance(ms);
+    timers.tick(ms);
+  };
+  return { ...s, id, timers, pass };
+}
+
+/** The waiting replacement is gone, and its delay passing opens and logs nothing. */
+async function expectCancelled(s: Awaited<ReturnType<typeof waitingShaping>>, logs: Line[]) {
+  await until(() => s.timers.pending() === 0, "cancelled");
+  s.pass(10_000);
+  await Bun.sleep(50);
+  expect(await shapingRolesOf(s.app, s.id)).toHaveLength(1);
+  expect(logs).toEqual([]);
 }
 
 describe("Shaping sessions composition", () => {
@@ -366,11 +398,43 @@ describe("Shaping sessions composition", () => {
   });
 
   test("a failed Shaping session is replaced", async () => {
-    const { app, port, projectId } = await seeded();
-    const id = await openShaping(app, projectId);
-    const first = await launched(app, port, id);
-    port.emit(first, { kind: "exited", code: 1 });
-    await until(async () => (await shapingRolesOf(app, id)).length === 2, "replacement");
+    const s = await waitingShaping();
+    expect(await shapingRolesOf(s.app, s.id)).toHaveLength(1);
+    s.pass(10_000);
+    await until(async () => (await shapingRolesOf(s.app, s.id)).length === 2, "replacement");
+    const [, second] = await shapingRolesOf(s.app, s.id);
+    if (second === undefined) throw new Error("no replacement");
+    const record = await sqliteSessionRepository(s.app.resolve(StoreToken)).find(second.id);
+    expect(record?.generation).toBe(2);
+  });
+
+  test("declining cancels a waiting replacement", async () => {
+    const logs: Line[] = [];
+    const s = await waitingShaping(logs);
+    await decliner(s.app, s.id);
+    await expectCancelled(s, logs);
+  });
+
+  test("approving cancels a waiting replacement", async () => {
+    const logs: Line[] = [];
+    const s = await waitingShaping(logs);
+    const shapings = s.app.resolve(ShapingsToken);
+    const brief = await shapings.submitBrief(s.id, briefFor(12), "agent");
+    if (!brief.ok) throw new Error(brief.error.code);
+    const done = await shapings.approve(s.id, "user");
+    if (!done.ok) throw new Error(done.error.code);
+    await expectCancelled(s, logs);
+  });
+
+  test("disposed container opens no waiting replacement", async () => {
+    const s = await waitingShaping();
+    const creates = spyOn(s.port, "create");
+    apps.splice(apps.indexOf(s.app), 1);
+    await s.app.dispose();
+    expect(s.timers.pending()).toBe(0);
+    s.pass(10_000);
+    await Bun.sleep(50);
+    expect(creates).not.toHaveBeenCalled();
   });
 
   test("scout exit does not reopen", async () => {
