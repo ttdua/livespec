@@ -12,13 +12,14 @@ const COPY_TIMEOUT_MS = 600_000;
 const COPY_COMMAND =
   process.platform === "darwin" ? ["/bin/cp", "-cRp"] : ["/bin/cp", "-a", "--reflink=auto"];
 
-/** Copies with the system `cp`, which is much faster than Bun's `fs.cp` and uses less memory. */
+/** `name` in the current folder, as an operand that is never read as an option. */
+const asPathOperand = (name: string) => `./${name}`;
+
+/** Copies with the system `cp`. */
 export const systemCopyFiles: CopyFiles = async (from, to, names) => {
-  // `cp` without a source is a usage error.
-  if (names.length === 0) return { ok: true };
-  // The `./` keeps a name that starts with `-` from being read as an option.
-  const sources = names.map((name) => `./${name}`);
-  const result = await runProcess([...COPY_COMMAND, ...sources, `${to}/`], {
+  const nothingToCopy = names.length === 0;
+  if (nothingToCopy) return { ok: true };
+  const result = await runProcess([...COPY_COMMAND, ...names.map(asPathOperand), `${to}/`], {
     cwd: from,
     env: inheritedEnv(),
     timeoutMs: COPY_TIMEOUT_MS,

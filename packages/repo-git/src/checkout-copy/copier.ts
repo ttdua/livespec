@@ -33,10 +33,18 @@ type Step = "read head" | "copy files" | "copy git data";
 
 const COPY_TIMEOUT_MS = 600_000;
 const MAX_TRIES = 3;
-/** Same guard as every project clone: an ordinary push fails before it reaches the remote. */
+/** Push URL of the copy's `origin`; an ordinary push to it fails. */
 const PUSH_GUARD = "disabled://agents-cannot-push";
 const NOT_COPIED: ReadonlySet<string> = new Set([".git", ".worktrees"]);
 const ORIGIN_HEAD = "refs/remotes/origin/HEAD";
+/** Git options of a mirror clone that shares no file with its source and names it `origin`. */
+const INDEPENDENT_MIRROR_CLONE = [
+  "-c",
+  "clone.defaultRemoteName=origin",
+  "clone",
+  "--mirror",
+  "--no-hardlinks",
+];
 
 /** Runs one step; whatever it throws becomes an error that names the step only. */
 async function step<T>(name: Step, run: () => Promise<T>): Copied<T> {
@@ -107,8 +115,8 @@ async function configure(git: StepGit, source: Source, to: string): Promise<void
   };
   await git.run(to, "config", "core.bare", "false");
   await git.run(to, "config", "--unset", "remote.origin.mirror");
-  // `git clone` wrote the source's path here; a source without an `origin` leaves none in the copy.
-  await git.run(to, "config", "--unset", "remote.origin.url");
+  const forgetCloneSource = () => git.run(to, "config", "--unset", "remote.origin.url");
+  await forgetCloneSource();
   await copyValue("remote.origin.url");
   await git.run(to, "config", "remote.origin.pushurl", PUSH_GUARD);
   await git.run(to, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*");
@@ -122,23 +130,22 @@ async function pointHeads(git: StepGit, source: Source, to: string): Promise<voi
   const { ref, sha } = source.head;
   if (ref !== null) await git.run(to, "symbolic-ref", "HEAD", ref);
   else if (sha !== null) await git.run(to, "update-ref", "--no-deref", "HEAD", sha);
-  // A mirror clone turns this symbolic ref into a plain one; tools read the default branch from it.
+  await restoreSymbolicOriginHead(git, source, to);
+}
+
+async function restoreSymbolicOriginHead(git: StepGit, source: Source, to: string): Promise<void> {
   const originHead = await git.find(source.root, "symbolic-ref", "-q", ORIGIN_HEAD);
   if (originHead !== null) await git.run(to, "symbolic-ref", ORIGIN_HEAD, originHead);
 }
 
 async function copyGitData(git: StepGit, source: Source, to: string): Promise<void> {
   const gitDir = join(to, ".git");
-  // Read before the clone: a file staged later would name an object that the clone did not copy.
   const indexPath = await git.run(source.root, "rev-parse", "--git-path", "index");
-  const index = await readIfPresent(resolve(source.root, indexPath));
-  // Without hard links the copy cannot damage the source's objects, and a prune there cannot reach
-  // it. The user's config may name the remote otherwise.
-  const clone = ["-c", "clone.defaultRemoteName=origin", "clone", "--mirror", "--no-hardlinks"];
-  await git.run(source.root, ...clone, "--", source.commonDir, gitDir);
+  const indexBeforeClone = await readIfPresent(resolve(source.root, indexPath));
+  await git.run(source.root, ...INDEPENDENT_MIRROR_CLONE, "--", source.commonDir, gitDir);
   await configure(git, source, to);
   await pointHeads(git, source, to);
-  if (index !== null) await writeFile(join(gitDir, "index"), index);
+  if (indexBeforeClone !== null) await writeFile(join(gitDir, "index"), indexBeforeClone);
   const excludes = await readIfPresent(join(source.commonDir, "info/exclude"));
   if (excludes === null) return;
   await mkdir(join(gitDir, "info"), { recursive: true });
@@ -167,6 +174,9 @@ async function build(tools: Tools, source: Source, partial: string): Copied<void
   });
 }
 
+const hasMoved = (before: Head, after: Head) =>
+  after.ref !== before.ref || after.sha !== before.sha;
+
 /** Builds `partial` until `HEAD` of the checkout was the same before and after a try. */
 async function buildSettled(tools: Tools, from: string, partial: string): Copied<void> {
   for (let tries = 0; tries < MAX_TRIES; tries += 1) {
@@ -174,9 +184,7 @@ async function buildSettled(tools: Tools, from: string, partial: string): Copied
     if (!source.ok) return source;
     const built = await build(tools, source.value, partial);
     const after = await step("read head", () => readHead(tools.git, source.value.root));
-    // A try may also fail because the checkout moved under it; only a settled failure counts.
-    const { ref, sha } = source.value.head;
-    if (after.ok && (after.value.ref !== ref || after.value.sha !== sha)) continue;
+    if (after.ok && hasMoved(source.value.head, after.value)) continue;
     return built.ok && !after.ok ? after : built;
   }
   return err(domainError("moved", `read head: HEAD changed during each of ${MAX_TRIES} tries`));

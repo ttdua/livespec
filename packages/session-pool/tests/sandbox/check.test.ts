@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createAgentSandbox, type SandboxRunner } from "../../src/sandbox/sandbox.ts";
 
@@ -43,6 +43,24 @@ describe("sandbox check", () => {
     const p = prober(() => ["scratch"]);
     expect(await linux(p.run)).toEqual({ ok: true });
     expect(existsSync(p.calls[0] ?? "")).toBe(false);
+  });
+
+  test("a probe folder that cannot be removed does not change the verdict", async () => {
+    let stuck = "";
+    const run: SandboxRunner = async ({ args }) => {
+      const scratch = args.at(-1) ?? "";
+      writeFileSync(join(scratch, "probe"), "x\n");
+      stuck = join(dirname(scratch), "stuck");
+      mkdirSync(join(stuck, "kept"), { recursive: true });
+      chmodSync(stuck, 0o555);
+      return { code: 0, stderr: "" };
+    };
+    try {
+      expect(await linux(run)).toEqual({ ok: true });
+    } finally {
+      chmodSync(stuck, 0o755);
+      rmSync(dirname(stuck), { recursive: true, force: true });
+    }
   });
 
   test("Sandbox that does not lock", async () => {

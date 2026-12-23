@@ -226,14 +226,21 @@ tasks:
   test:macos:
     desc: Run the macOS-specific tests
     platforms: [darwin]
+    deps: [deps:node]
     cmds:
-      - scripts/without-git-env.sh echo "no macOS-specific tests yet"
+      - scripts/without-git-env.sh bun test ./tests/os/sandbox.os.ts --timeout=60000
 
   test:smoke:
     desc: Run the real-agent ACP smoke tests (extra args are forwarded)
     deps: [deps:node]
     cmds:
       - scripts/without-git-env.sh bun test packages/session-pool/tests/acp/smoke {{.CLI_ARGS}}
+
+  # --- ci ---
+  ci:macos-paths:
+    desc: Print whether a pull request (BASE_SHA...HEAD_SHA) needs the macOS tests
+    cmds:
+      - scripts/macos-paths.sh "$BASE_SHA" "$HEAD_SHA"
 
   # --- e2e ---
   e2e:

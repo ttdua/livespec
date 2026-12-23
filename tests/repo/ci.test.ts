@@ -1,7 +1,14 @@
-import { expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
-import { resolve } from "node:path";
+import { afterAll, expect, test } from "bun:test";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
+import {
+  cleanupTemp,
+  gitSync,
+  isolatedGitEnv,
+  makeTemp,
+  withoutGitEnv,
+} from "../../packages/repo-git/tests/support/temp.ts";
 import { ROOT } from "./helpers";
 
 type Step = {
@@ -14,6 +21,7 @@ type Step = {
   env?: Record<string, string>;
 };
 type Job = {
+  "runs-on"?: string;
   permissions?: Record<string, string>;
   needs?: string | string[];
   if?: string;
@@ -55,11 +63,13 @@ const jobOf = (doc: Workflow, name: string): Job => {
   if (job === undefined) throw new Error(`missing job ${name}`);
   return job;
 };
+const ci = await load(".github/workflows/ci.yml");
 const e2e = await load(".github/workflows/e2e.yml");
 const release = await load(".github/workflows/pi-acp-release.yml");
 const browser = await load(".github/actions/chrome-headless-shell/action.yml");
 const setupBun = await load(".github/actions/setup-bun/action.yml");
 const setupTask = await load(".github/actions/setup-task/action.yml");
+const ciDoc = workflow(ci);
 const e2eDoc = workflow(e2e);
 const releaseDoc = workflow(release);
 const browserDoc = composite(browser);
@@ -73,12 +83,173 @@ const runs = (job: Job) => (job.steps ?? []).map((step) => step.run ?? "");
 const uses = (job: Job) => (job.steps ?? []).map((step) => step.uses ?? "");
 const needs = (job: Job) => [job.needs ?? []].flat();
 
-test("workflow set is e2e and pi-acp-release", () => {
-  expect(readdirSync(WORKFLOWS).toSorted()).toEqual(["e2e.yml", "pi-acp-release.yml"]);
+/** Runs a workflow step's script the way a runner does, from the repository root. */
+function runStep(script: string, env: Record<string, string>): number | null {
+  return Bun.spawnSync(["bash", "-eo", "pipefail", "-c", script], {
+    cwd: ROOT,
+    env: { ...withoutGitEnv(process.env), ...env },
+    stdout: "ignore",
+    stderr: "ignore",
+  }).exitCode;
+}
+const stepRunning = (job: Job, text: string): Step => {
+  const step = job.steps?.find((s) => s.run?.includes(text));
+  if (step?.run === undefined) throw new Error(`no step runs ${text}`);
+  return step;
+};
+
+test("Workflow shape", () => {
+  expect(readdirSync(WORKFLOWS).toSorted()).toEqual(["ci.yml", "e2e.yml", "pi-acp-release.yml"]);
+  expect(Object.keys(ciDoc.on)).toEqual(["pull_request"]);
+  for (const doc of [e2eDoc, releaseDoc]) expect(doc.on.pull_request).toBeUndefined();
+  expect(ciDoc.concurrency).toEqual({
+    group: "ci-${{ github.event.pull_request.number }}",
+    "cancel-in-progress": true,
+  });
+
+  const macos = jobOf(ciDoc, "test-macos");
+  expect(macos["runs-on"]).toBe("macos-latest");
+  const order = [
+    uses(macos).findIndex((u) => u.startsWith("actions/checkout@")),
+    uses(macos).indexOf(SETUP),
+    uses(macos).indexOf(TASK),
+    runs(macos).indexOf("task test:macos"),
+  ];
+  expect(order).toEqual([0, 1, 2, 3]);
+
+  const ok = jobOf(ciDoc, "ci-ok");
+  const others = Object.keys(ciDoc.jobs).filter((name) => name !== "ci-ok");
+  expect(needs(ok).toSorted()).toEqual(others.toSorted());
+  expect(ok.if).toBe("always()");
+  // No formatting, lint, OS-neutral tests or builds on pull requests.
+  const commands = Object.values(ciDoc.jobs).flatMap((job) =>
+    [
+      ...runs(job)
+        .join("\n")
+        .matchAll(/\btask (?:--output \S+ )?(\S+)/g),
+    ].map((m) => m[1]),
+  );
+  expect(commands.toSorted((x, y) => String(x).localeCompare(String(y)))).toEqual([
+    "ci:macos-paths",
+    "test:macos",
+  ]);
 });
 
-test("no workflow runs on pull requests", () => {
-  for (const doc of [e2eDoc, releaseDoc]) expect(doc.on.pull_request).toBeUndefined();
+test("Unrelated change skips the macOS job", () => {
+  const changes = jobOf(ciDoc, "changes");
+  const macos = jobOf(ciDoc, "test-macos");
+  expect(needs(macos)).toEqual(["changes"]);
+  expect(macos.if).toBe("needs.changes.outputs.macos == 'true'");
+  const step = stepRunning(changes, "ci:macos-paths");
+  expect(changes.outputs?.macos).toBe("${{ steps.paths.outputs.macos }}");
+  expect(step.env).toEqual({
+    BASE_SHA: "${{ github.event.pull_request.base.sha }}",
+    HEAD_SHA: "${{ github.event.pull_request.head.sha }}",
+  });
+  const checkout = changes.steps?.find((s) => s.uses?.startsWith("actions/checkout@"));
+  expect(checkout?.with?.["fetch-depth"]).toBe(0);
+  expect(uses(changes)).toContain(TASK);
+
+  // What the step writes must be exactly the output line, without the Taskfile's output prefix.
+  const output = join(makeTemp("ci-output-"), "output");
+  writeFileSync(output, "");
+  const env = { BASE_SHA: "HEAD", HEAD_SHA: "HEAD", GITHUB_OUTPUT: output };
+  expect(runStep(step.run ?? "", env)).toBe(0);
+  expect(readFileSync(output, "utf8")).toBe("macos=false\n");
+
+  // A skipped job does not fail `ci-ok`.
+  const [ok] = jobOf(ciDoc, "ci-ok").steps ?? [];
+  expect(ok?.env).toEqual({ RESULTS: "${{ toJSON(needs.*.result) }}" });
+  for (const [results, code] of [
+    [["success", "success"], 0],
+    [["success", "skipped"], 0],
+    [["failure", "skipped"], 1],
+    [["success", "cancelled"], 1],
+  ] as const) {
+    const found = runStep(ok?.run ?? "", { RESULTS: JSON.stringify(results, null, 2) });
+    expect({ results, code: found }).toEqual({ results, code });
+  }
+});
+
+/** A repository with one commit; `change` commits on top of it and asks the script about that. */
+function pathsRepo() {
+  const dir = makeTemp("macos-paths-");
+  const env = isolatedGitEnv(dir);
+  const git = (...args: string[]) => gitSync(dir, env, ...args).trim();
+  const commit = (path: string) => {
+    mkdirSync(join(dir, dirname(path)), { recursive: true });
+    writeFileSync(join(dir, path), `${path}\n`);
+    git("add", "-A");
+    git("commit", "-q", "-m", "change");
+    return git("rev-parse", "HEAD");
+  };
+  git("init", "-q", "--initial-branch=main");
+  const ask = (base: string, head: string) => {
+    const proc = Bun.spawnSync([resolve(ROOT, "scripts/macos-paths.sh"), base, head], {
+      cwd: dir,
+      env: { ...withoutGitEnv(process.env), ...env },
+      stderr: "ignore",
+    });
+    return { code: proc.exitCode, out: proc.stdout.toString() };
+  };
+  const base = commit("seed.txt");
+  const change = (path: string) => {
+    git("checkout", "-q", "--detach", base);
+    return ask(base, commit(path));
+  };
+  return { git, commit, ask, base, change };
+}
+
+afterAll(cleanupTemp);
+
+test("Sandbox change runs the macOS job", () => {
+  const repo = pathsRepo();
+  for (const path of [
+    "packages/session-pool/x",
+    "packages/session-pool/é",
+    "packages/repo-git/x",
+    "packages/contracts/src/ports/agent-session/x",
+    "tests/os/x",
+    ".github/x",
+    "Taskfile.yml",
+    "bun.lock",
+    "package.json",
+    "scripts/macos-paths.sh",
+    "scripts/without-git-env.sh",
+  ]) {
+    expect({ path, ...repo.change(path) }).toEqual({ path, code: 0, out: "macos=true\n" });
+  }
+  for (const path of [
+    "README.md",
+    "packages/contracts/src/x",
+    "docs/packages/session-pool/x",
+    "apps/web/Taskfile.yml",
+    "Taskfile.yml.md",
+    "apps/web/package.json",
+    "scripts/design/x",
+  ]) {
+    expect({ path, ...repo.change(path) }).toEqual({ path, code: 0, out: "macos=false\n" });
+  }
+});
+
+test("the path filter looks at the pull request's own changes, moves out included", () => {
+  const repo = pathsRepo();
+  const start = repo.commit("packages/session-pool/moved");
+  repo.git("mv", "packages/session-pool/moved", "moved");
+  repo.git("commit", "-q", "-m", "move");
+  expect(repo.ask(start, repo.git("rev-parse", "HEAD")).out).toBe("macos=true\n");
+  // The base branch moved on in a locked path; the pull request only touched the README.
+  repo.git("checkout", "-q", "--detach", repo.base);
+  const head = repo.commit("README.md");
+  repo.git("checkout", "-q", "main");
+  expect(repo.ask(repo.commit("packages/session-pool/y"), head).out).toBe("macos=false\n");
+});
+
+test("the path filter fails when it cannot compare", () => {
+  const repo = pathsRepo();
+  const { code, out } = repo.ask(repo.base, "0".repeat(40));
+  expect(code).not.toBe(0);
+  expect(out).toBe("");
 });
 
 test("e2e runs on main and manual dispatch, never on pull requests", () => {
@@ -109,14 +280,14 @@ test("e2e jobs call task through the shared setup-task action", () => {
   }
 });
 
-test("e2e.yml inlines no command the Taskfile owns", () => {
-  for (const job of Object.values(e2eDoc.jobs)) {
+test("e2e.yml and ci.yml inline no command the Taskfile owns", () => {
+  for (const job of [e2eDoc, ciDoc].flatMap((doc) => Object.values(doc.jobs))) {
     for (const run of runs(job)) expect(run).not.toMatch(/\b(bun run|bun test|bunx|cargo|go) /);
   }
 });
 
 test("every job sets timeout-minutes", () => {
-  for (const doc of [e2eDoc, releaseDoc]) {
+  for (const doc of [ciDoc, e2eDoc, releaseDoc]) {
     for (const job of Object.values(doc.jobs)) {
       expect(job["timeout-minutes"]).toBeGreaterThan(0);
     }
@@ -124,6 +295,8 @@ test("every job sets timeout-minutes", () => {
 });
 
 test("workflows default to read-only permissions", () => {
+  expect(ciDoc.permissions).toEqual({ contents: "read" });
+  for (const job of Object.values(ciDoc.jobs)) expect(job.permissions).toBeUndefined();
   expect(e2eDoc.permissions).toEqual({ contents: "read" });
   expect(releaseDoc.permissions).toEqual({ contents: "read" });
 });
@@ -153,7 +326,7 @@ test("setup-bun action pins Bun from package.json and installs the frozen lockfi
 });
 
 test("every bun job uses the shared setup action instead of inline setup", () => {
-  for (const job of Object.values(e2eDoc.jobs)) {
+  for (const job of [e2eDoc, ciDoc].flatMap((doc) => Object.values(doc.jobs))) {
     expect(runs(job)).not.toContain("bun install --frozen-lockfile");
     expect(uses(job).some((u) => u.startsWith("oven-sh/setup-bun"))).toBe(false);
   }
@@ -163,9 +336,12 @@ test("all third-party actions are pinned to a full commit SHA", async () => {
   const actions = readdirSync(resolve(ROOT, ".github/actions"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => load(`.github/actions/${entry.name}/action.yml`));
-  const all = [e2e.text, release.text, ...(await Promise.all(actions)).map((f) => f.text)].join(
-    "\n",
-  );
+  const all = [
+    ci.text,
+    e2e.text,
+    release.text,
+    ...(await Promise.all(actions)).map((f) => f.text),
+  ].join("\n");
   const refs = [...all.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map((m) => m[1] ?? "");
   expect(refs.length).toBeGreaterThan(0);
   for (const ref of refs) {
@@ -232,7 +408,7 @@ test("release archives pack the Go bridge", () => {
 });
 
 test("workflows never reference model credentials", () => {
-  for (const text of [e2e.text, browser.text, setupBun.text]) {
+  for (const text of [ci.text, e2e.text, browser.text, setupBun.text]) {
     expect(text).not.toContain("E2E_MODEL_");
   }
 });

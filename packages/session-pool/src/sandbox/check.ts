@@ -38,7 +38,6 @@ export async function checkSandbox(wrap: Wrap, run: SandboxRunner): Promise<Sand
   try {
     return await probe(wrap, run);
   } catch {
-    // The reason stays fixed: an error's message may carry host details.
     return { ok: false, reason: NOT_STARTED };
   }
 }
@@ -46,25 +45,27 @@ export async function checkSandbox(wrap: Wrap, run: SandboxRunner): Promise<Sand
 async function probe(wrap: Wrap, run: SandboxRunner): Promise<SandboxCheck> {
   const made = await mkdtemp(join(tmpdir(), "livespec-sandbox-"));
   try {
-    // The sandbox matches real paths; the macOS temporary folder is behind a link.
-    const dir = await realpath(made);
-    const locked = join(dir, "locked");
-    const scratch = join(dir, "scratch");
+    const realDir = await realpath(made);
+    const locked = join(realDir, "locked");
+    const scratch = join(realDir, "scratch");
     await mkdir(locked);
     await mkdir(scratch);
     const shell = { command: "/bin/sh", args: ["-c", PROBE, "sh", locked, scratch] };
     const confinement = { lockedPaths: [locked], scratch, tmp: scratch };
-    const { stderr } = await run({ ...wrap(shell, confinement), cwd: dir });
-    // The files are the evidence; the exit code is the locked write's failure either way.
+    const { stderr } = await run({ ...wrap(shell, confinement), cwd: realDir });
     if (!existsSync(join(scratch, "probe"))) return notStarted(stderr);
     if (existsSync(join(locked, "probe"))) {
       return { ok: false, reason: "the sandbox did not lock a folder" };
     }
     return { ok: true };
   } finally {
-    // A leftover in the temporary folder must not change the verdict.
-    await rm(made, { recursive: true, force: true }).catch(() => undefined);
+    await removeIfPossible(made);
   }
+}
+
+/** Removes `folder`; a failure leaves it behind and is not reported. */
+async function removeIfPossible(folder: string): Promise<void> {
+  await rm(folder, { recursive: true, force: true }).catch(() => undefined);
 }
 
 function notStarted(stderr: string): SandboxCheck {

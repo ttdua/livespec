@@ -5,16 +5,16 @@ import type { SessionConfinement } from "@livespec/contracts";
 export const isWithin = (path: string, folder: string) =>
   path === folder || path.startsWith(folder.endsWith(sep) ? folder : `${folder}${sep}`);
 
-/** Absolute, without `.`, `..`, doubled or trailing separators: text comparison is then safe. */
+/** Whether `path` is absolute, without `.`, `..`, doubled or trailing separators. */
 const isNormalised = (path: string) => isAbsolute(path) && resolve(path) === path;
 
 /** Whether the confinement really takes writing away. Pure; it does not follow links. */
 export function isLockingConfinement({ lockedPaths, scratch, tmp }: SessionConfinement): boolean {
+  const scratchReopensLockedPath = lockedPaths.some((locked) => isWithin(locked, scratch));
   return (
     lockedPaths.length > 0 &&
     [...lockedPaths, scratch, tmp].every(isNormalised) &&
-    // The scratch folder is writable, so it must not give a locked path back.
-    !lockedPaths.some((locked) => isWithin(locked, scratch)) &&
+    !scratchReopensLockedPath &&
     isWithin(tmp, scratch)
   );
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
-import { ROOT, readJson, packageJson } from "./helpers";
+import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 
 type Command = string | { cmd?: string; task?: string; if?: string };
 type Task = {
@@ -71,6 +71,7 @@ const CONTRACT = [
   "build:web",
   "build:pi-acp",
   "dev:web",
+  "ci:macos-paths",
   "e2e:data",
   "deps:node",
 ];
@@ -331,6 +332,23 @@ test("fixture with a type error is outside the root project, lint and format", a
 
 test("test:macos runs only on darwin", () => {
   expect(taskOf("test:macos").platforms).toEqual(["darwin"]);
+});
+
+test("macOS tests run the real sandbox", () => {
+  const macos = taskOf("test:macos");
+  expect(cmdText(macos)).toBe(
+    "scripts/without-git-env.sh bun test ./tests/os/sandbox.os.ts --timeout=60000",
+  );
+  expect(depNames(macos)).toEqual(["deps:node"]);
+});
+
+test("Unit tests leave macOS tests out", async () => {
+  const files = await repoFiles(["tests/os/**/*"]);
+  expect(files).not.toEqual([]);
+  // The names `bun test` discovers on its own.
+  const discovered = /[._](test|spec)\.[cm]?[jt]sx?$/;
+  expect(files.filter((path) => discovered.test(path))).toEqual([]);
+  expect(cmdText(taskOf("test:unit"))).not.toContain("tests/os");
 });
 
 test("test:os succeeds on other OSes", async () => {

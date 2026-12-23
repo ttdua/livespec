@@ -23,6 +23,7 @@ export type CommandRunner = (args: readonly string[], opts: RunOptions) => Promi
 
 const KILL_GRACE_MS = 500;
 const INHERITED_ENV = ["PATH", "HOME", "TMPDIR", "LANG"] as const;
+const OWN_PROCESS_GROUP = true;
 
 /** Only the variables a child process needs; everything else in the parent stays out. */
 export function inheritedEnv(): Record<string, string> {
@@ -84,8 +85,7 @@ export async function runProcess(
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    // Own process group, so a kill reaches helpers the command starts (git: upload-pack, remote helpers, ssh).
-    detached: true,
+    detached: OWN_PROCESS_GROUP,
   });
   opts.onSpawn?.();
   // Mutated from timer and abort callbacks; a plain `let` would be narrowed to `false` after the awaits.
