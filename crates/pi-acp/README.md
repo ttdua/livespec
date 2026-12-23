@@ -208,6 +208,10 @@ Known limits:
   `clientCapabilities.session.notices` get a `Notice` update; others get an
   `agent_message_chunk` with
   `_meta: {"piAcp": {"warning": "extension_ui_cancelled", "method": "<method>"}}`.
+- The adapter's other notices are `agent_message_chunk`s marked the same
+  way in `_meta.piAcp.warning`: `"runtime_exited"` when pi exits during a
+  turn, `"context_lost"` when a restarted pi cannot restore the session's
+  earlier context. A chunk without the marker is the agent's own text.
 
 ## Errors
 
