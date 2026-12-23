@@ -7,6 +7,7 @@ import {
   approvedAgain,
   beginPublish,
   forgetMerged,
+  foundMerged,
   published,
   readPull,
   recordHead,
@@ -84,7 +85,25 @@ async function closeAbandoned(
   deps.logger.warn("pull request of an abandoned change not closed", { changeId, number, code });
 }
 
-/** Stores the pull request, also over a return that happened while the forge was called. */
+/**
+ * Stores what `move` makes of a `publishing` shipment, repeated on the reloaded one when a return
+ * moved it. `saved` is false when the change was abandoned instead.
+ */
+async function storeOverReturns(
+  deps: ShippingDeps,
+  s: Publishing,
+  move: (current: Publishing) => Shipment,
+): Promise<Written> {
+  let current = s;
+  for (let attempt = 0; attempt < STORE_ATTEMPTS; attempt++) {
+    const written = await saveOrReload(deps, current, move(current));
+    if (written.saved || written.shipment.stage !== "publishing") return written;
+    current = written.shipment;
+  }
+  throw new Error(`shipment of change ${s.changeId} kept changing`);
+}
+
+/** Opens the shipment with its pull request, which is closed when the change was abandoned. */
 async function storePublished(
   deps: ShippingDeps,
   target: ForgeTarget,
@@ -92,27 +111,25 @@ async function storePublished(
   pr: PullRequest,
 ): Promise<Shipment> {
   const pull = shippedPull(pr, s.pull, deps.clock.now());
-  let current: Shipment = s;
-  for (let attempt = 0; attempt < STORE_ATTEMPTS; attempt++) {
-    const written = await saveOrReload(deps, current, published(current, pull));
-    if (written.saved) return written.shipment;
-    current = written.shipment;
-    if (current.stage === "abandoned") {
-      await closeAbandoned(deps, target, s.changeId, pull.number);
-      return current;
-    }
+  const { shipment } = await storeOverReturns(deps, s, (current) => published(current, pull));
+  if (shipment.stage === "abandoned") {
+    await closeAbandoned(deps, target, s.changeId, pull.number);
   }
-  throw new Error(`shipment of change ${s.changeId} kept changing`);
+  return shipment;
 }
 
 /**
  * Keeps `publishing` when the pull request was closed or merged before its update, so that the next
- * attempt reads it. A merged one that was not stored yet lands now; no later read would find it.
+ * attempt reads it. A merged one that was not stored yet is stored, and lands once the forge names
+ * its merge commit; no later search would find it.
  */
 async function meetEnded(deps: ShippingDeps, s: Publishing, pr: PullRequest): Promise<Shipment> {
-  if (pr.mergeSha === undefined || pr.number === s.pull?.number) return s;
+  if (pr.state !== "merged" || pr.number === s.pull?.number) return s;
+  const { mergeSha } = pr;
   const pull = shippedPull(pr, undefined, deps.clock.now());
-  const written = await saveOrReload(deps, s, readPull(s, pull, pr.mergeSha));
+  const written = await storeOverReturns(deps, s, (current) =>
+    mergeSha === undefined ? foundMerged(current, pull) : readPull(current, pull, mergeSha),
+  );
   return written.saved ? land(deps, written.shipment) : written.shipment;
 }
 

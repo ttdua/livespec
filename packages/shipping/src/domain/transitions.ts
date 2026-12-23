@@ -83,6 +83,15 @@ export function readPull(s: Shipment, pull: ShippedPull, mergeSha?: string): Shi
   return { ...s, pull, version: s.version + 1 };
 }
 
+/**
+ * Stores a merged pull request whose merge commit the forge does not name yet, so that a later
+ * read finds it by its number.
+ */
+export function foundMerged(s: Shipment, pull: ShippedPull): Shipment {
+  if (s.stage !== "publishing") return refuse("foundMerged", s);
+  return { ...s, pull, version: s.version + 1 };
+}
+
 /** Starts the merge of an `open` shipment with the pull request the decision was made on. */
 export function beginMerge(s: Shipment, pull: ShippedPull): Shipment {
   if (s.stage !== "open") return refuse("beginMerge", s);

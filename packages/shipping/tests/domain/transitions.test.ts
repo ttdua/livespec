@@ -8,6 +8,7 @@ import {
   beginPublish,
   failed,
   forgetMerged,
+  foundMerged,
   mergeEnded,
   merged,
   published,
@@ -146,6 +147,12 @@ describe("publishing", () => {
 
   test("beginPublish without a head leaves the approved head absent", () => {
     expect(beginPublish(shipmentIn.open(), { requestId: NEXT })).not.toHaveProperty("approvedHead");
+  });
+
+  test("foundMerged keeps publishing with the merged pull request, and nothing else allows it", () => {
+    const s = failed(shipmentIn.publishing(), problemOf());
+    expect(foundMerged(s, mergedPull)).toEqual({ ...s, pull: mergedPull, version: 3 });
+    expect(() => foundMerged(shipmentIn.open(), mergedPull)).toThrow("foundMerged from open");
   });
 
   test("recordHead sets the head of a publishing shipment that has none", () => {

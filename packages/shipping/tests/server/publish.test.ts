@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { domainError, err } from "@livespec/contracts";
+import { domainError, err, ok } from "@livespec/contracts";
 import { CAP, REPO, gateId, pullIn, setupShipping, type Harness } from "./test-support.ts";
 
 let h: Harness;
@@ -353,7 +353,7 @@ describe("publishing survives failures and stops", () => {
   });
 
   /** Runs `move` while the next attempt reads the branch head. */
-  const duringHead = (move: () => Promise<void>) => {
+  const duringHead = (move: () => Promise<unknown>) => {
     const head = h.git.head.bind(h.git);
     h.git.head = async (id) => {
       h.git.head = head;
@@ -446,6 +446,60 @@ describe("publishing survives failures and stops", () => {
     await h.service.sync();
     expect(await h.shipment()).toMatchObject({ stage: "merged", pull: { number: 1 } });
     expect(await openPulls()).toEqual([]);
+  });
+
+  /** Pull request 1 made by hand; `meanwhile` runs while the next attempt updates it. */
+  const foundByConflict = async (meanwhile: () => Promise<unknown>, answersSha = true) => {
+    const head = "livespec/per-ip-cap";
+    h.forge.setBranchHead(REPO, head, "c1");
+    await h.forge.createPullRequest(REPO, { title: "by hand", body: "", head, base: "main" });
+    h.forge.failNext("createPullRequest", "conflict");
+    h.shipForge.intercept("updatePullRequest", async (run) => {
+      await meanwhile();
+      h.forge.mergeOnForge(REPO, 1);
+      return answersSha ? run() : mergedWithoutCommit();
+    });
+    await h.approve(1);
+  };
+  const mergedWithoutCommit = async () => {
+    const { mergeSha: _sha, ...pr } = await h.pullRequest();
+    return ok(pr);
+  };
+
+  test("a found pull request merged without a named merge commit lands once it is named", async () => {
+    await foundByConflict(async () => {}, false);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      pull: { number: 1, state: "merged" },
+    });
+    for (let i = 0; i < 2; i++) h.shipForge.intercept("getPullRequest", mergedWithoutCommit);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      problem: { code: "merge-commit-unknown" },
+    });
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+  });
+
+  test("a return while a found pull request is merged keeps its number", async () => {
+    await foundByConflict(() => h.returnTo("build"));
+    expect(await h.shipment()).toMatchObject({
+      stage: "unrecorded",
+      pull: { number: 1 },
+      problem: { code: "not-in-ship-phase" },
+    });
+  });
+
+  test("a return while a found pull request is merged without a named commit keeps its number", async () => {
+    await foundByConflict(() => h.returnTo("build"), false);
+    expect(await h.shipment()).toMatchObject({ stage: "publishing", pull: { number: 1 } });
+  });
+
+  test("an abandon while a found pull request is merged stays abandoned", async () => {
+    await foundByConflict(() => h.abandon());
+    expect((await h.shipment())?.stage).toBe("abandoned");
   });
 
   test("a found pull request gets our title and body", async () => {
