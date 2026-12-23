@@ -11,9 +11,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Copy a checkout's files without `.git` and `.worktrees`
-- [ ] 2.2 Give the copy its own complete git state
-- [ ] 2.3 Repeat the copy when `HEAD` moves, publish it by rename, and leave nothing behind on failure
+- [x] 2.1 Copy a checkout's files without `.git` and `.worktrees`
+- [x] 2.2 Give the copy its own complete git state
+- [x] 2.3 Repeat the copy when `HEAD` moves, publish it by rename, and leave nothing behind on failure
 
 ## 3. Role prompts
 
