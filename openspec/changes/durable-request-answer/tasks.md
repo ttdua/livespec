@@ -20,10 +20,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Repository read of the requests `units` waits for
-- [ ] 3.2 `RequestAnswers` port, its fake and one function that applies an outcome
-- [ ] 3.3 `resumeAnswers`, the `units.resume` effect and its handler
-- [ ] 3.4 The event handler falls back to the effect after a failure
-- [ ] 3.5 Wire the port and the handler; run the recovery before the effects start
-- [ ] 3.6 Composition tests: a missed Stuck answer, and the order at start
-- [ ] 3.7 Update the budget restart row of `docs/design/workbench/30-platform.md` §7
+- [x] 3.1 Repository read of the requests `units` waits for
+- [x] 3.2 `RequestAnswers` port, its fake and one function that applies an outcome
+- [x] 3.3 `resumeAnswers`, the `units.resume` effect and its handler
+- [x] 3.4 The event handler falls back to the effect after a failure
+- [x] 3.5 Wire the port and the handler; run the recovery before the effects start
+- [x] 3.6 Composition tests: a missed Stuck answer, and the order at start
+- [x] 3.7 Update the budget restart row of `docs/design/workbench/30-platform.md` §7
