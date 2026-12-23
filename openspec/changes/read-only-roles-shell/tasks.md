@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the optional `confinement` to `CreateSessionRequest` and record it in the in-memory fake
-- [ ] 1.2 Build the `sandbox-exec` and `bwrap` commands from a confinement (pure)
-- [ ] 1.3 Add the sandbox check, which passes only when the lock is proven
-- [ ] 1.4 Start read-only sessions through the sandbox in the ACP adapter, with the temporary folder variables, and refuse them without a confinement
+- [x] 1.1 Add the optional `confinement` to `CreateSessionRequest` and record it in the in-memory fake
+- [x] 1.2 Build the `sandbox-exec` and `bwrap` commands from a confinement (pure)
+- [x] 1.3 Add the sandbox check, which passes only when the lock is proven
+- [x] 1.4 Start read-only sessions through the sandbox in the ACP adapter, with the temporary folder variables, and refuse them without a confinement
 
 ## 2. Working copy of a checkout
 
