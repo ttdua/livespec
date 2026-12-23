@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Move the key and gate checks and the insert of `packages/requests/src/server/commands.ts` into `packages/requests/src/server/insert.ts`, shared by `open` and the in-unit operations; behaviour of `open` unchanged
-- [ ] 1.2 `openInUnit` in `packages/requests/src/server/in-unit.ts`, throwing for gate kinds, with a test per scenario of "Request writes inside a caller's transaction", "Gates are not opened inside a caller's transaction" and "No resolver call inside a transaction"
-- [ ] 1.3 `raiseIterationStuckInUnit` in the same file, with the content the service's `raiseIterationStuck` stores today, and tests for the content and the refusal
-- [ ] 1.4 Export both, `InUnitDeps` and `RequestUnit` from the package root; `requestUnitDepsOf(r)` in `apps/web/src/lib/server/composition/wire-requests.ts`
+- [x] 1.1 Move the key and gate checks and the insert of `packages/requests/src/server/commands.ts` into `packages/requests/src/server/insert.ts`, shared by `open` and the in-unit operations; behaviour of `open` unchanged
+- [x] 1.2 `openInUnit` in `packages/requests/src/server/in-unit.ts`, throwing for gate kinds, with a test per scenario of "Request writes inside a caller's transaction", "Gates are not opened inside a caller's transaction" and "No resolver call inside a transaction"
+- [x] 1.3 `raiseIterationStuckInUnit` in the same file, with the content the service's `raiseIterationStuck` stores today, and tests for the content and the refusal
+- [x] 1.4 Export both, `InUnitDeps` and `RequestUnit` from the package root; `requestUnitDepsOf(r)` in `apps/web/src/lib/server/composition/wire-requests.ts`
 
 ## 2. Return past the iterations cap in one transaction
 
