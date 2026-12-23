@@ -25,13 +25,21 @@ async function stopSubagent(core: PoolCore, s: SessionId): Promise<void> {
   }
 }
 
-/** All at once: a stop waits for its subagent's chain, which a hung agent can hold. */
+/**
+ * All at once: a stop waits for its subagent's chain, which a hung agent can hold. Never rejects:
+ * only `dispose` awaits it.
+ */
 async function stopRunningSubagents(core: PoolCore, main: SessionRecord): Promise<void> {
-  const siblings = await core.deps.repo.listBySubject(main.subject);
-  const running = siblings.filter(
-    (sib) => sib.role !== "main" && sib.role !== "shaping" && sib.state === "running",
-  );
-  await Promise.all(running.map((sib) => stopSubagent(core, sib.id)));
+  const { repo, logger } = core.deps;
+  try {
+    const siblings = await repo.listBySubject(main.subject);
+    const running = siblings.filter(
+      (sib) => sib.role !== "main" && sib.role !== "shaping" && sib.state === "running",
+    );
+    await Promise.all(running.map((sib) => stopSubagent(core, sib.id)));
+  } catch (error) {
+    logger.warn("subagent listing failed", { sessionId: main.id, error: errorName(error) });
+  }
 }
 
 /** `idle` when no turn ran, so nothing was cancelled. */
@@ -116,27 +124,34 @@ async function cancelAndWait(core: PoolCore, s: SessionId): Promise<Cancelled> {
   }
 }
 
+function stopInBackground(core: PoolCore, main: SessionRecord): void {
+  const stop = stopRunningSubagents(core, main);
+  core.stops.add(stop);
+  void stop.finally(() => {
+    core.stops.delete(stop);
+  });
+}
+
 /**
  * Cancels the running turn; a main session then waits for a new instruction or answer, and the
- * running subagents of its change are stopped. Runs off the session's chain, which a delivery
- * holds while the agent has not answered; the stored state is not asked, it lags behind the agent.
+ * running subagents of its change are stopped. Answers once the cancel is sent: those stops go on
+ * in the background. Runs off the session's chain, which a delivery holds while the agent has not
+ * answered; the stored state is not asked, it lags behind the agent.
  */
 export async function interruptSession(
   core: PoolCore,
   s: SessionId,
 ): Async<void, "session-not-found" | "unavailable"> {
-  const done = await core.interrupts.run(s, async () => {
+  return core.interrupts.run(s, async () => {
     const rec = await core.deps.repo.find(s);
     if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
-    if (!isLive(rec.state)) return ok({ rec, cancelled: false });
+    if (!isLive(rec.state)) return ok(undefined);
     // shortcut: an interrupted subagent gets no wait and no follow-up delivery, handle it when a caller interrupts one (issue: pending)
     const result = await (rec.role === "main" ? cancelAndWait(core, s) : cancelTurn(core, s));
-    return result.ok ? ok({ rec, cancelled: result.value === "cancelled" }) : result;
+    if (!result.ok) return result;
+    if (result.value === "cancelled" && rec.role === "main") {
+      stopInBackground(core, rec);
+    }
+    return ok(undefined);
   });
-  if (!done.ok) return done;
-  // Off the interrupt chain: a stop waits for the subagent's chain, which its agent can hold.
-  if (done.value.cancelled && done.value.rec.role === "main") {
-    await stopRunningSubagents(core, done.value.rec);
-  }
-  return ok(undefined);
 }

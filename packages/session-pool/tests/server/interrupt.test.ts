@@ -501,18 +501,28 @@ describe("stopping the running subagents", () => {
     return { bed, main, first, second };
   }
 
-  test("a hung subagent does not keep the others running", async () => {
+  test("Hung subagent does not hold the interrupt", async () => {
     const { bed, main, first, second } = await withSubagents();
     const hung = hangOn(bed, "steer");
     void enqueueOk(bed, first, "signal", "steer");
     await until(hung.asked);
-    const interrupted = bed.pool.interrupt(main);
+    const ends: string[] = [];
+    bed.port.subscribe(main, (u) => {
+      if (u.kind === "turn-ended") ends.push(u.reason);
+    });
+    let answered = false;
+    void interruptOk(bed, main).then(() => (answered = true));
+    await until(() => answered);
+    await until(isState(bed, main, "idle"));
+    expect(ends).toEqual(["interrupted"]);
     await until(isState(bed, second, "closed"));
     expect(await stateOf(bed, first)).toBe("running");
     for (const g of gates) g.open();
-    expect((await interrupted).ok).toBe(true);
-    expect(await stateOf(bed, first)).toBe("closed");
+    await until(isState(bed, first, "closed"));
   });
+
+  const failuresOf = (bed: Bed, msg: string) =>
+    bed.logger.logs.filter((l) => l.msg === msg).map((l) => l.fields);
 
   test("a stop that throws is logged and the others are stopped", async () => {
     const { bed, main, first, second } = await withSubagents();
@@ -522,10 +532,42 @@ describe("stopping the running subagents", () => {
       return close(s);
     };
     await interruptOk(bed, main);
-    expect(await stateOf(bed, second)).toBe("closed");
-    const failures = bed.logger.logs.filter((l) => l.msg === "subagent stop failed");
-    expect(failures.map((l) => l.fields)).toEqual([{ sessionId: first, error: "TypeError" }]);
+    await until(isState(bed, second, "closed"));
+    await until(() => failuresOf(bed, "subagent stop failed").length === 1);
+    expect(failuresOf(bed, "subagent stop failed")).toEqual([
+      { sessionId: first, error: "TypeError" },
+    ]);
     bed.port.close = close;
+  });
+
+  test("a failed listing of the subagents is logged", async () => {
+    const { bed, main } = await withSubagents();
+    bed.repo.listBySubject = async () => {
+      throw new TypeError("secret in the message");
+    };
+    await interruptOk(bed, main);
+    await until(() => failuresOf(bed, "subagent listing failed").length === 1);
+    expect(failuresOf(bed, "subagent listing failed")).toEqual([
+      { sessionId: main, error: "TypeError" },
+    ]);
+  });
+
+  test("dispose waits for the stops an interrupt left running", async () => {
+    const { bed, main, first, second } = await withSubagents();
+    const list = bed.repo.listBySubject.bind(bed.repo);
+    const listing = heldGate();
+    bed.repo.listBySubject = async (subject) => {
+      await listing.opened;
+      return list(subject);
+    };
+    await interruptOk(bed, main);
+    let disposed = false;
+    const disposing = bed.pool.dispose().then(() => (disposed = true));
+    for (let i = 0; i < 20; i++) await Bun.sleep(0);
+    expect(disposed).toBe(false);
+    listing.open();
+    await disposing;
+    expect([await stateOf(bed, first), await stateOf(bed, second)]).toEqual(["closed", "closed"]);
   });
 });
 

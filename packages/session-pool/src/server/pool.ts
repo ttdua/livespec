@@ -27,6 +27,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     live: createLiveSessions(),
     serial: createSessionSerial(),
     interrupts: createSessionSerial(),
+    stops: new Set(),
     scheduler: createScheduler(
       deps.clock,
       deps.logger,
@@ -99,6 +100,8 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       core.scheduler.clear();
       try {
         await core.interrupts.idle();
+        // After the interrupts, which start them; before the chains, which they add work to.
+        await Promise.all(core.stops);
         await core.serial.idle();
         await core.scheduler.idle();
       } finally {
