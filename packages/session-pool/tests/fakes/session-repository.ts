@@ -56,6 +56,7 @@ export function inMemorySessionRepository(): SessionRepository {
     activityVersion: 0,
     endedAt: null,
     endReason: null,
+    holdAfter: null,
   });
 
   const findByKey: SessionRepository["findByKey"] = async (subject, role, generation) =>
@@ -98,6 +99,12 @@ export function inMemorySessionRepository(): SessionRepository {
     },
     async setEffort(id, effort) {
       update(id, { effort });
+    },
+    async setHold(id, after) {
+      update(id, { holdAfter: after });
+    },
+    async restoreHold(id, written, previous) {
+      if (sessions.get(id)?.holdAfter === written) update(id, { holdAfter: previous });
     },
     async setSubjectPriority(subject, priority) {
       for (const s of all()) if (sameSubject(s, subject)) update(s.id, { priority });

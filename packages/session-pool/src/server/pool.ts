@@ -6,9 +6,11 @@ import { subscribeChangeEvents } from "./change-events.ts";
 import { createActivityPublisher, createSessionEvents } from "./events.ts";
 import { createLaunchDecisions } from "./launch-decisions.ts";
 import { serveLaunch } from "./launch.ts";
-import { interruptSession, stopSession } from "./lifecycle.ts";
+import { interruptSession } from "./interrupt.ts";
+import { stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
+import { subscribeQueuedInputs } from "./queued-events.ts";
 import { listSessions, readActivity, readActivityDetail, readLatestActivity } from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
 import { createRemovals } from "./removals.ts";
@@ -24,6 +26,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     deps,
     live: createLiveSessions(),
     serial: createSessionSerial(),
+    interrupts: createSessionSerial(),
     scheduler: createScheduler(
       deps.clock,
       deps.logger,
@@ -56,8 +59,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
 export function createSessionPool(deps: SessionPoolDeps): SessionPool {
   const core = createCore(deps);
   deps.origin.onSet(() => core.kick());
-  const unsubscribe = subscribeChangeEvents(core);
-  const firstRecovery = Promise.withResolvers<void>();
+  const subscriptions = [subscribeChangeEvents(core), subscribeQueuedInputs(core)];
   return {
     open: (r) =>
       tracedCommand(
@@ -92,10 +94,11 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
     recover: (origin) => recoverSessions(core, origin),
     async dispose() {
       core.flags.disposed = true;
-      unsubscribe();
+      for (const unsubscribe of subscriptions) unsubscribe();
       core.activity.dispose();
       core.scheduler.clear();
       try {
+        await core.interrupts.idle();
         await core.serial.idle();
         await core.scheduler.idle();
       } finally {

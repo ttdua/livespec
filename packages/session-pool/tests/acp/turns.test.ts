@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, ZERO_USAGE, type SessionUpdate } from "@livespec/contracts";
+import { idOf, ZERO_USAGE, type InputId, type SessionUpdate } from "@livespec/contracts";
 import * as v from "valibot";
 import type { PromptAnswer, SteeringOutcome } from "../../src/acp/protocol.ts";
 import { promptTexts, rig, until, type Rig } from "./test-support.ts";
@@ -591,6 +591,141 @@ describe("SessionTurns", () => {
     await expect(turns.deliver({ inputId: i2, text: "b" })).rejects.toThrow("session is closed");
     expect(updates.some((u) => u.kind === "warning")).toBe(false);
     expect(s.prompts).toEqual([["a"]]);
+  });
+});
+
+describe("SessionTurns after an interrupt", () => {
+  const endings = (updates: readonly SessionUpdate[]) => ended(updates).map((u) => u.reason);
+
+  /** A running turn with a steering request the agent has not answered yet. */
+  async function steering(first: InputId, second: InputId) {
+    const s = scripted();
+    const t = turnsWith(s, true);
+    await t.turns.deliver({ inputId: first, text: "a" });
+    const answer = Promise.withResolvers<SteeringOutcome>();
+    s.steer = () => answer.promise;
+    const pending = t.turns.deliver({ inputId: second, text: "b" });
+    return { s, ...t, answer, pending };
+  }
+
+  test("Agent finishes as the cancel arrives", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, false);
+    await turns.deliver({ inputId: i1, text: "a" });
+    await turns.deliver({ inputId: i2, text: "b" });
+    await turns.interrupt();
+    s.answer("end_turn");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    expect(endings(updates)).toEqual(["interrupted"]);
+    expect(s.prompts).toEqual([["a"]]);
+    expect(await turns.deliver({ inputId: i3, text: "c" })).toBe("started");
+    expect(s.prompts).toEqual([["a"], ["b", "c"]]);
+  });
+
+  test("Late steering answer", async () => {
+    const { s, turns, updates, answer, pending } = await steering(i1, i2);
+    await turns.interrupt();
+    s.answer("cancelled");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    answer.resolve("prompt-required");
+    expect(await pending).toBe("steered");
+    expect(turns.state()).toBe("idle");
+    expect(s.prompts).toEqual([["a"]]);
+    expect(await turns.deliver({ inputId: i3, text: "c" })).toBe("started");
+    expect(s.prompts).toEqual([["a"], ["b", "c"]]);
+    expect(endings(updates)).toEqual(["interrupted"]);
+  });
+
+  test("a steering answer later than the next turn starts no turn", async () => {
+    const { s, turns, answer, pending } = await steering(i1, i2);
+    await turns.interrupt();
+    s.answer("cancelled");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    await turns.deliver({ inputId: i3, text: "c" });
+    s.answer();
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    answer.resolve("prompt-required");
+    expect(await pending).toBe("steered");
+    expect(s.prompts).toEqual([["a"], ["c"]]);
+    await turns.deliver({ inputId: idOf("input", "i4"), text: "d" });
+    expect(s.prompts.at(-1)).toEqual(["b", "d"]);
+  });
+
+  test("a late steering error starts no turn", async () => {
+    const { s, turns, answer, pending } = await steering(i1, i2);
+    await turns.interrupt();
+    s.answer("cancelled");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    answer.reject(new Error("-32602"));
+    expect(await pending).toBe("steered");
+    expect(turns.state()).toBe("idle");
+    expect(s.prompts).toEqual([["a"]]);
+  });
+
+  test("a steering answer before the interrupted prompt returns continues nothing", async () => {
+    const { s, turns, updates, answer, pending } = await steering(i1, i2);
+    await turns.interrupt();
+    answer.resolve("prompt-required");
+    expect(await pending).toBe("steered");
+    s.answer("end_turn");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    expect(s.prompts).toEqual([["a"]]);
+    expect(endings(updates)).toEqual(["interrupted"]);
+  });
+
+  test("Late injected answer", async () => {
+    const { s, turns, answer, pending } = await steering(i1, i2);
+    await turns.interrupt();
+    s.answer("cancelled");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    answer.resolve("steered");
+    expect(await pending).toBe("steered");
+    expect(await turns.deliver({ inputId: i3, text: "c" })).toBe("started");
+    expect(s.prompts).toEqual([["a"], ["c"]]);
+  });
+
+  test("Instruction during the ending turn", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, true);
+    await turns.deliver({ inputId: i1, text: "a" });
+    await turns.interrupt();
+    // Not offered to the cancelled turn, where the agent could take and drop it.
+    expect(await turns.deliver({ inputId: i2, text: "b" })).toBe("steered");
+    expect(s.steers).toEqual([]);
+    s.answer("cancelled");
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    expect(endings(updates)).toEqual(["interrupted"]);
+    await turns.deliver({ inputId: i3, text: "c" });
+    expect(s.prompts).toEqual([["a"], ["b", "c"]]);
+    s.answer();
+    expect(await until(() => endings(updates).length === 2)).toBe(true);
+    expect(endings(updates)[1]).toBe("completed");
+  });
+
+  test("a steering answer after a failed cancel still starts a turn", async () => {
+    const { s, turns, answer, pending } = await steering(i1, i2);
+    s.io.cancel = () => Promise.reject(new Error("pipe closed"));
+    await expect(turns.interrupt()).rejects.toThrow("pipe closed");
+    s.answer();
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    answer.resolve("prompt-required");
+    expect(await pending).toBe("started");
+    expect(s.prompts).toEqual([["a"], ["b"]]);
+  });
+
+  test("a cancel that fails leaves the turn as it was", async () => {
+    const s = scripted();
+    const { turns, updates } = turnsWith(s, false);
+    await turns.deliver({ inputId: i1, text: "a" });
+    await turns.deliver({ inputId: i2, text: "b" });
+    s.io.cancel = () => Promise.reject(new Error("pipe closed"));
+    await expect(turns.interrupt()).rejects.toThrow("pipe closed");
+    s.answer();
+    expect(await until(() => s.prompts.length === 2)).toBe(true);
+    expect(s.prompts[1]).toEqual(["b"]);
+    s.answer();
+    expect(await until(() => turns.state() === "idle")).toBe(true);
+    expect(endings(updates)).toEqual(["completed"]);
   });
 });
 

@@ -197,6 +197,7 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     createdAt: date(owner, r.created_at),
     endedAt: r.ended_at === null ? null : date(owner, r.ended_at),
     endReason: r.end_reason,
+    holdAfter: r.hold_after,
   };
 }
 

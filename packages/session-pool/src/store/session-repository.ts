@@ -121,6 +121,19 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
       await db.updateTable("sessions").set({ effort }).where("id", "=", id).execute();
     },
 
+    async setHold(id, after) {
+      await db.updateTable("sessions").set({ hold_after: after }).where("id", "=", id).execute();
+    },
+
+    async restoreHold(id, written, previous) {
+      await db
+        .updateTable("sessions")
+        .set({ hold_after: previous })
+        .where("id", "=", id)
+        .where("hold_after", "=", written)
+        .execute();
+    },
+
     async setSubjectPriority(subject, priority) {
       await db
         .updateTable("sessions")
@@ -230,8 +243,9 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
       return json === null ? undefined : detailOf(`activity ${id}/${seq}`, json);
     },
 
-    async saveTrigger(t) {
-      await db
+    async saveTrigger(t, trx) {
+      const target: Kysely<SessionsTables> = trx ?? db;
+      await target
         .insertInto("session_effort_triggers")
         .values({
           input_id: t.inputId,

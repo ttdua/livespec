@@ -18,6 +18,7 @@ import {
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
 import { sessionSecrets } from "./session-secrets.ts";
+import { resumed } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
 import { watchSession } from "./watch.ts";
@@ -77,15 +78,12 @@ export async function resumeOne(
     return "failed";
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
-  const resumed = await openAgent(core, rec.id, () =>
-    deps.port.resume({ ...request, agentSessionId }),
-  );
-  if (resumed === "called-off") return resumed;
-  if (!resumed.ok) {
-    await failResume(core, rec, resumed.error.code);
-    return "failed";
+  const handle = await deps.port.resume({ ...request, agentSessionId });
+  if (!handle.ok) {
+    await failResume(core, rec, handle.error.code);
+    return;
   }
-  await deps.repo.setState(rec.id, "idle");
+  await resumed(core, rec);
   watchSession(core, rec.id, sessionSecrets(assembled.value.request));
   await deps.delivery.requeue(rec.id);
   await continueCutTurn(core, rec);

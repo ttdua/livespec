@@ -1,16 +1,37 @@
 import { errorName } from "../error-name.ts";
 import type { SessionId } from "@livespec/contracts";
+import { wakes, type Input } from "@livespec/inputs";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { wakingInputs } from "./queued.ts";
 import { applyMilestone, firstOpenMilestone } from "./milestones.ts";
 
-/** Hands the session's queued Inputs to the port: a running session at once, an idle one after its slot is held. */
+/**
+ * What may still be handed over, asked before each Input. A wake hands over one: the turn it
+ * starts is stored before anything is steered into it, so a hung agent never looks idle.
+ */
+function proceedFor(core: PoolCore, rec: SessionRecord, queued: readonly Input[]) {
+  // The delivery lists the queue again; an Input it finds there first may be an open milestone.
+  const checked = new Set(queued.map((i) => i.id));
+  let handed = 0;
+  return async (input: Input): Promise<boolean> => {
+    if (rec.state === "idle" && handed > 0) return false;
+    if (!checked.has(input.id)) return false;
+    const current = await core.deps.repo.find(rec.id);
+    if (current?.holdAfter !== null) return false;
+    handed += 1;
+    return true;
+  };
+}
+
+/** Hands the session's queued Inputs to the port: all to a running session, one to an idle one after its slot is held. */
 export async function deliverNow(core: PoolCore, rec: SessionRecord): Promise<number> {
   const { deps } = core;
   const queued = await deps.queue.list({ sessionId: rec.id }, { states: ["queued"] });
   let open = await firstOpenMilestone(core, rec, queued);
-  if (rec.state === "idle" && open?.index === 0) {
+  // Behind Inputs that wake nobody the milestone starts the turn, so it is decided now too.
+  const starts = open !== undefined && !queued.slice(0, open.index).some((i) => wakes(i.class));
+  if (rec.state === "idle" && open !== undefined && starts) {
     await applyMilestone(core, rec, open.input);
     const fresh = await deps.repo.find(rec.id);
     if (fresh !== undefined) rec = fresh;
@@ -18,6 +39,7 @@ export async function deliverNow(core: PoolCore, rec: SessionRecord): Promise<nu
   }
   const sent = await deps.delivery.deliver(rec.id, {
     wake: rec.state === "idle",
+    proceed: proceedFor(core, rec, queued),
     ...(open === undefined ? {} : { holdAt: open.input.id }),
   });
   if (!sent.ok) {
@@ -38,11 +60,13 @@ export function scheduleDelivery(core: PoolCore, s: SessionId): Promise<void> {
       const rec = await core.deps.repo.find(s);
       if (rec === undefined) return;
       if (rec.state === "running") {
+        // An interrupted turn takes nothing more; its end schedules the next delivery.
+        if (rec.holdAfter !== null) return;
         await deliverNow(core, rec);
         return;
       }
       if (rec.state !== "idle") return;
-      if ((await wakingInputs(core, s)).length === 0) return;
+      if ((await wakingInputs(core, rec)).length === 0) return;
       core.scheduler.requestWake(s, rec.warmUntil);
       core.kick();
     })

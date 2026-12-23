@@ -47,6 +47,10 @@ export class SessionTurns {
   /** Inputs held for the next prompt; kept across an interrupt or a failed prompt they missed. */
   #inbox: InputDelivery[] = [];
   #usage: TokenUsage = ZERO_USAGE;
+  /** The last turn was interrupted: it takes nothing more. */
+  #interrupted = false;
+  /** Interrupts so far: an Input steered before one starts no turn, however late its answer. */
+  #interrupts = 0;
 
   constructor(o: TurnOptions) {
     this.#o = o;
@@ -69,7 +73,17 @@ export class SessionTurns {
 
   /** Asks the agent to cancel the running prompt; the turn ends when the prompt returns. */
   async interrupt(): Promise<void> {
-    if (this.#phase === "running") await this.#o.io.cancel();
+    if (this.#phase !== "running") return;
+    // Before the cancel is sent: the prompt may return while it is on its way.
+    this.#interrupted = true;
+    this.#interrupts += 1;
+    try {
+      await this.#o.io.cancel();
+    } catch (error) {
+      this.#interrupted = false;
+      this.#interrupts -= 1;
+      throw error;
+    }
   }
 
   /** The session is closing: a running turn ends `interrupted`, nothing is emitted after. */
@@ -85,9 +99,10 @@ export class SessionTurns {
   }
 
   async #accept(input: InputDelivery): Promise<DeliverResult> {
+    const interrupts = this.#interrupts;
     if (this.state() === "closed") throw new Error("session is closed");
     if (this.state() === "idle") return this.#start(input);
-    if (this.#steering) {
+    if (this.#steering && !this.#interrupted) {
       const outcome = await this.#steer(input);
       // Closed while the steering request was in flight: the Input is refused, not held.
       if (this.state() === "closed") throw new Error("session is closed");
@@ -95,7 +110,7 @@ export class SessionTurns {
       if (outcome === "started-new-turn") return this.#deliveredOnOwnTurn();
     }
     // Steering is off, unavailable, or the agent says the turn already ended.
-    if (this.state() === "idle") return this.#start(input);
+    if (this.state() === "idle" && this.#interrupts === interrupts) return this.#start(input);
     this.#inbox.push(input);
     return "steered";
   }
@@ -125,6 +140,7 @@ export class SessionTurns {
   #start(input: InputDelivery): "started" {
     const batch = [...this.#inbox.splice(0), input];
     this.#phase = "running";
+    this.#interrupted = false;
     this.#usage = ZERO_USAGE;
     this.#o.emit({ kind: "turn-started", inputIds: batch.map((i) => i.inputId) });
     const blocks = batch.map((i) => i.text);
@@ -152,7 +168,8 @@ export class SessionTurns {
       }
       if (this.#phase !== "running") return;
       this.#usage = addUsage(this.#usage, usageOf(this.#o.usageSource, answer.response));
-      const { reason, warning } = turnReason(answer.stopReason);
+      const { reason: stopped, warning } = turnReason(answer.stopReason);
+      const reason = this.#interrupted ? "interrupted" : stopped;
       if (warning !== undefined) this.#o.emit({ kind: "warning", message: warning });
       if (reason !== "completed" || this.#inbox.length === 0) {
         this.#end(reason);

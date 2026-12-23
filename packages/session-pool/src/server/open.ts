@@ -47,6 +47,7 @@ export async function openSession(
       createdAt: deps.clock.now(),
     });
     if (stored.added) {
+      await core.events.stateChanged(stored.session, stored.session.state);
       core.scheduler.requestLaunch(stored.session.id);
       core.kick();
     }

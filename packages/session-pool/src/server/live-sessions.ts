@@ -24,6 +24,8 @@ export type LiveSession = {
   /** Number of turns started since the session was watched. */
   turn: number;
   turnStartedAt: Date | undefined;
+  /** Turn ends the agent reported, counted as they arrive and not when the chain applies them. */
+  turnEnds: number;
   /**
    * The unredacted text and the turn of the last activity row while it is a message that the
    * next chunk may join; kept in memory only.
@@ -56,6 +58,7 @@ export function createLiveSessions(): LiveSessions {
         closing: false,
         turn: 0,
         turnStartedAt: undefined,
+        turnEnds: 0,
         openMessage: undefined,
         lastCacheRead: undefined,
         effortChanged: false,

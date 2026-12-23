@@ -82,6 +82,7 @@ export function describeSessionRepositoryContract(
           activityVersion: 0,
           endedAt: null,
           endReason: null,
+          holdAfter: null,
         });
         expect(await repo.find(s.id)).toEqual(session);
       }));
@@ -229,6 +230,34 @@ export function describeSessionRepositoryContract(
         await repo.setState(session.id, "idle", { warmUntil: at(5) });
         await repo.setState(session.id, "running", { warmUntil: null });
         expect((await repo.find(session.id))?.warmUntil).toBeNull();
+      }));
+
+    test("a hold is set, kept by a state change and cleared", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.setHold(session.id, 7);
+        await repo.setState(session.id, "idle");
+        expect((await repo.find(session.id))?.holdAfter).toBe(7);
+        await repo.setHold(session.id, 0);
+        expect((await repo.find(session.id))?.holdAfter).toBe(0);
+        await repo.setHold(session.id, null);
+        expect((await repo.find(session.id))?.holdAfter).toBeNull();
+      }));
+
+    test("a hold is restored only while it holds the written value", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const other = await repo.insert(newSession({ generation: 2 }));
+        await repo.setHold(session.id, 7);
+        await repo.setHold(other.session.id, 7);
+        await repo.restoreHold(session.id, 7, 3);
+        expect((await repo.find(session.id))?.holdAfter).toBe(3);
+        await repo.restoreHold(session.id, 7, null);
+        expect((await repo.find(session.id))?.holdAfter).toBe(3);
+        await repo.setHold(session.id, null);
+        await repo.restoreHold(session.id, 7, 3);
+        expect((await repo.find(session.id))?.holdAfter).toBeNull();
+        expect((await repo.find(other.session.id))?.holdAfter).toBe(7);
       }));
 
     test("listBySubject is in creation order", () =>

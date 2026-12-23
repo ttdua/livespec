@@ -34,6 +34,7 @@ export async function reopen(
       createdAt: deps.clock.now(),
     });
     if (stored.added) {
+      await core.events.stateChanged(stored.session, stored.session.state);
       core.scheduler.requestLaunch(stored.session.id);
       await deps.delivery.transfer(rec.id, stored.session.id);
     }

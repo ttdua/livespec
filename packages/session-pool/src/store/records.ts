@@ -11,10 +11,12 @@ import type {
   WorkBrief,
   InputId,
 } from "@livespec/contracts";
+import type { Kysely } from "kysely";
 import type { Work } from "@livespec/decider";
 import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
 import type { TriggerRef } from "../domain/trigger-ref.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
+import type { SessionsTables } from "./schema.ts";
 
 export type SessionPack = { readonly versionId: string; readonly phaseId: string };
 
@@ -59,6 +61,8 @@ export type SessionRecord = {
   readonly createdAt: Date;
   readonly endedAt: Date | null;
   readonly endReason: string | null;
+  /** Set while the session waits after an interrupt: the highest Input position at that time. */
+  readonly holdAfter: number | null;
 };
 
 /** A session as opened: `pending`, nothing launched yet. */
@@ -122,6 +126,10 @@ export type SessionRepository = {
   setState(id: SessionId, state: PoolSessionState, patch?: StatePatch): Promise<void>;
   setLaunch(id: SessionId, facts: LaunchFacts): Promise<void>;
   setEffort(id: SessionId, effort: Effort): Promise<void>;
+  /** Starts the wait after an interrupt at Input position `after`; `null` ends it. */
+  setHold(id: SessionId, after: number | null): Promise<void>;
+  /** Sets the wait to `previous`, only while it still holds the value `written`; one statement. */
+  restoreHold(id: SessionId, written: number, previous: number | null): Promise<void>;
   /** Sets the priority on every session of the subject. */
   setSubjectPriority(subject: SessionSubject, priority: Priority): Promise<void>;
   /** Sets the paused flag on every session of the subject. */
@@ -144,7 +152,11 @@ export type SessionRepository = {
   ): Promise<readonly ActivityRow[]>;
   /** The detail stored with the row `seq`. */
   activityDetail(id: SessionId, seq: number): Promise<ToolDetail | undefined>;
-  saveTrigger(t: { inputId: InputId; sessionId: SessionId; trigger: TriggerRef }): Promise<void>;
+  /** With `trx`, written in the caller's transaction. */
+  saveTrigger(
+    t: { inputId: InputId; sessionId: SessionId; trigger: TriggerRef },
+    trx?: Kysely<SessionsTables>,
+  ): Promise<void>;
   /** Sets the outcome, instant and decision id on every listed Input's trigger. */
   decideTriggers(
     inputIds: readonly InputId[],
