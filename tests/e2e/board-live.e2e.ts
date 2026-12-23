@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   addBoardChange,
   boardCalls,
+  linkBoardIssue,
   resetFixture,
   seedBoard,
   setBoardSignal,
@@ -36,6 +37,18 @@ test("Board updates live / Created change appears live", async ({ page }) => {
   await addBoardChange(page, projectId, "fresh-change");
   const group = page.locator("details", { hasText: "Not started" });
   await expect(group.getByRole("listitem").filter({ hasText: "fresh-change" })).toBeVisible();
+});
+
+test("Board updates live / Linked issue appears live", async ({ page }) => {
+  await page.goto("/");
+  await resetFixture(page);
+  const { projectId, ids } = await seedBoard(page, "flow-order");
+  await page.goto(`/projects/${projectId}`);
+  const row = page.getByRole("listitem").filter({ hasText: "per-ip-cap" });
+  await expect(row).toBeVisible();
+  await expect(row).not.toContainText("#12");
+  await linkBoardIssue(page, { projectId, changeId: ids["per-ip-cap"] ?? "", issue: 12 });
+  await expect(row).toContainText("#12");
 });
 
 test("Board live stream / Other project ignored", async ({ page }) => {

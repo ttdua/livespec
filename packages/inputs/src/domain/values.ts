@@ -66,6 +66,13 @@ export type Routing = {
   readonly changeId?: ChangeId;
   /** Only for `attach`. */
   readonly inputId?: InputId;
+  /** Issue numbers the message names, for any decision; `[]` is kept apart from none given. */
+  readonly issues?: readonly number[];
+};
+
+export type RedirectOptions = {
+  /** Remove no issue link; the links the redirect leaves behind stay for good. */
+  readonly keepLinks?: boolean;
 };
 
 export type RoutingRecord = {

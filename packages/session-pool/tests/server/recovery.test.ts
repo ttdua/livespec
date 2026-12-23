@@ -470,4 +470,30 @@ describe("recovery", () => {
     await until(async () => (await next.repo.triggerOf(input.id))?.outcome === "changed");
     expect((await next.repo.find(id))?.effort).toBe(target);
   });
+
+  test("Milestone enqueued before the resume keeps its effort decision", async () => {
+    const bed = await createBed({ tier: "deep" });
+    beds.push(bed);
+    bed.decider.answerNext("session", {
+      model: { agentId: "agent-a", modelId: "model-a" },
+      effort: "medium",
+      reason: "fits",
+    });
+    const id = await openIdle(bed, mainRequest());
+    const next = await restart(bed, true);
+    const asked = next.decider.requests.length;
+    next.decider.answerNext("effort", { effort: "high", reason: "answer" });
+
+    const input = await enqueueOk(next, id, "answer", "approved", { kind: "answer", id: "a-1" });
+
+    await Bun.sleep(30);
+    expect((await next.repo.triggerOf(input.id))?.outcome).toBeNull();
+    expect(next.decider.requests).toHaveLength(asked);
+    await next.pool.recover(ORIGIN);
+    await until(() => next.port.delivered(id).length === 1);
+    expect(next.decider.requests).toHaveLength(asked + 1);
+    expect((await next.repo.triggerOf(input.id))?.outcome).toBe("changed");
+    expect((await next.repo.find(id))?.effort).toBe("high");
+    expect(next.port.delivered(id).map((d) => d.text)).toEqual(["approved"]);
+  });
 });

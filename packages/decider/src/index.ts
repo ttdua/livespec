@@ -54,7 +54,6 @@ export type {
 } from "./rules/work.ts";
 export {
   boundWorkBrief,
-  cutText,
   LIST_MAX,
   LONG_TEXT_MAX,
   SHORT_TEXT_MAX,
@@ -62,4 +61,5 @@ export {
   workBrief,
   type WorkBriefSource,
 } from "./rules/brief.ts";
+export { cutText } from "@livespec/contracts";
 export { workFactsOf } from "./rules/facts.ts";

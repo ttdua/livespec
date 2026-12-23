@@ -9,6 +9,7 @@ import type {
   ChangeSpec,
   PlanGates,
   PlanLimits,
+  RequestAnswers,
   UnitRepository,
   UnitRepositoryFactory,
   UnitRequests,
@@ -32,6 +33,7 @@ export type UnitsServiceDeps = {
   readonly advisor: BuildModeAdvisor;
   readonly requests: UnitRequests;
   readonly reviews: UnitReviews;
+  readonly answers: RequestAnswers;
   readonly digest: (contract: UnitContract) => string;
   readonly clock: Clock;
   readonly ids: IdGenerator;

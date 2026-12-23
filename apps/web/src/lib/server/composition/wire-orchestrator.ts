@@ -1,14 +1,18 @@
 import type { ChangesServiceDeps } from "@livespec/changes";
 import { singleton, token, type Registry, type Resolver } from "@livespec/di";
-import type { InputsDeps } from "@livespec/inputs";
+import { ISSUE_LINK_EFFECT, type InputsDeps } from "@livespec/inputs";
 import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator";
 import {
   createConversationLink,
   createOrchestratorService,
+  orchestratorEffectHandlers,
   sqliteChatStore,
+  sqliteIssueLabelStore,
   subscribeOrchestratorEvents,
 } from "@livespec/orchestrator/server";
 import { openOrchestratorRuntime, type OrchestratorRuntime } from "@livespec/orchestrator/runtime";
+import { systemTimers } from "@livespec/contracts/system";
+import { mergedChangeIssues } from "./change-issues.ts";
 import {
   changesPortOf,
   projectsPortOf,
@@ -16,6 +20,7 @@ import {
   shapingsPortOf,
 } from "./orchestrator-adapters.ts";
 import {
+  ChangeIssuesToken,
   ChangesToken,
   ClockToken,
   EventBusToken,
@@ -25,6 +30,7 @@ import {
   OrchestratorModelSourceToken,
   OrchestratorRuntimeToken,
   OrchestratorToken,
+  ProjectForgeToken,
   ProjectsToken,
   RequestsToken,
   RoutingLogToken,
@@ -36,6 +42,7 @@ import {
   type OrchestratorRuntimeHolder,
 } from "./tokens.ts";
 import { bindOrchestratorProviders } from "./wire-orchestrator-providers.ts";
+import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 
 /** The service's conversation, filled with the runtime by `startOrchestrator`. */
@@ -64,6 +71,10 @@ function orchestratorDeps(
     shapings: shapingsPortOf(r.resolve(ShapingsToken)),
     requests: requestsPortOf(r.resolve(RequestsToken)),
     projects: projectsPortOf(r.resolve(ProjectsToken)),
+    forge: r.resolve(ProjectForgeToken),
+    changeIssues: r.resolve(ChangeIssuesToken),
+    labels: sqliteIssueLabelStore(r.resolve(StoreToken)),
+    timers: systemTimers,
     conversation: r.resolve(ConversationLinkToken),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
@@ -72,6 +83,15 @@ function orchestratorDeps(
     tracer: r.resolve(TracerToken),
   };
 }
+
+/** The issue link effect handler; it resolves the orchestrator deps when an effect runs. */
+export const orchestratorEffectContribution: EffectHandlerContribution = {
+  module: "orchestrator",
+  handlers: (r) => ({
+    [ISSUE_LINK_EFFECT]: (effect) =>
+      orchestratorEffectHandlers(r.resolve(OrchestratorDepsToken))[ISSUE_LINK_EFFECT](effect),
+  }),
+};
 
 /**
  * Opens the runtime on `piDbPath` with the orchestrator model source, fills the link, then
@@ -138,6 +158,10 @@ export function bindOrchestrator(
     .bind(
       ConversationLinkToken,
       singleton(() => createConversationLink()),
+    )
+    .bind(
+      ChangeIssuesToken,
+      singleton((r) => mergedChangeIssues(r.resolve(ShapingsToken), r.resolve(RoutingLogToken))),
     )
     .bind(
       OrchestratorDepsToken,

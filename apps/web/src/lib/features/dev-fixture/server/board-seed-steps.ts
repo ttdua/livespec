@@ -1,5 +1,6 @@
 import type { ChangesService } from "@livespec/changes";
 import type { ChangeId, ProjectId, Result, ShapingId } from "@livespec/contracts";
+import type { RoutingLog } from "@livespec/inputs";
 import type { PackSource } from "@livespec/packs";
 import type { ShapingsService } from "@livespec/shapings";
 import type { FixtureGates } from "./fixture-gates.ts";
@@ -17,6 +18,7 @@ export type BoardSeedPorts = {
     ShapingsService,
     "open" | "recordFindings" | "submitBrief" | "approve" | "decline"
   >;
+  routing: Pick<RoutingLog, "record">;
   gates: Pick<FixtureGates, "approve">;
   signals: Pick<FixtureSignals, "set">;
   /** Raises the app's Shaping session limit (the total limit is raised along with it). */

@@ -2,6 +2,7 @@ import type { Change, ChangeErrorCode } from "@livespec/changes";
 import type {
   Async,
   ChangeId,
+  ForgeErrorCode,
   ModelRef,
   Priority,
   ProjectId,
@@ -10,7 +11,7 @@ import type {
 } from "@livespec/contracts";
 import type { InputErrorCode, RoutingErrorCode, RoutingRecord } from "@livespec/inputs";
 import type { RequestErrorCode } from "@livespec/requests";
-import type { Shaping, ShapingErrorCode } from "@livespec/shapings";
+import type { Shaping, ShapingErrorCode, ShapingSource } from "@livespec/shapings";
 import type { OrchestratorErrorCode } from "../domain/errors.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { NoticeFacts } from "../domain/texts.ts";
@@ -22,11 +23,18 @@ export type ServiceErrorCode =
   | ShapingErrorCode
   | RequestErrorCode
   | InputErrorCode
-  | RoutingErrorCode;
+  | RoutingErrorCode
+  | ForgeErrorCode;
 
 export type RoutingStep =
   | { readonly kind: "record"; readonly raw: unknown }
-  | { readonly kind: "redirect"; readonly messageId: string; readonly raw: unknown };
+  | {
+      readonly kind: "redirect";
+      readonly messageId: string;
+      readonly raw: unknown;
+      /** Remove no issue link: the change being left is closed. */
+      readonly keepLinks?: boolean;
+    };
 
 export interface ChangesPort {
   get(id: ChangeId): Promise<Change | undefined>;
@@ -54,18 +62,37 @@ export interface ChangesPort {
   listOpen(projectId: ProjectId): Promise<readonly OpenUnit[]>;
 }
 
-export type OpenUnit = Readonly<{ id: string; title: string; status: string }>;
+export type OpenUnit = Readonly<{
+  id: string;
+  title: string;
+  status: string;
+  /** Issue numbers it handles, distinct and ascending; absent when none. */
+  issues?: readonly number[];
+}>;
 
-export type MessageSource = Readonly<{ kind: "message"; messageId: string; version: "1" }>;
+/** The issue numbers of each change of a project, from routing links and approved Shapings. */
+export type ChangeIssuesRead = (
+  projectId: ProjectId,
+) => Promise<ReadonlyMap<ChangeId, readonly number[]>>;
+
+export type IssueLabel = Readonly<{ projectId: ProjectId; issue: number; label: string }>;
+
+/** The issue labels the application added itself; only those may be removed. */
+export interface IssueLabelStore {
+  has(k: IssueLabel): Promise<boolean>;
+  /** Idempotent. */
+  add(k: IssueLabel): Promise<void>;
+  remove(k: IssueLabel): Promise<void>;
+}
 
 export interface ShapingsPort {
   open(input: {
     readonly projectId: ProjectId;
     readonly title: string;
-    readonly sources: readonly [MessageSource];
+    readonly sources: readonly [ShapingSource, ...ShapingSource[]];
     readonly key: string;
   }): Async<Shaping, ShapingErrorCode>;
-  addSources(id: ShapingId, sources: readonly MessageSource[]): Async<Shaping, ShapingErrorCode>;
+  addSources(id: ShapingId, sources: readonly ShapingSource[]): Async<Shaping, ShapingErrorCode>;
   get(id: ShapingId): Promise<Shaping | undefined>;
   /** True when the Shaping of the project holds the message as a source; false for an unknown or foreign Shaping. */
   holdsMessage(projectId: ProjectId, id: ShapingId, messageId: string): Promise<boolean>;

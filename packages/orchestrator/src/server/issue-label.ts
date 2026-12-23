@@ -1,0 +1,70 @@
+import type { DomainError, Result } from "@livespec/contracts";
+import { ISSUE_LINK_EFFECT, isIssueLinkPayload, type IssueLinkPayload } from "@livespec/inputs";
+import { LIVESPEC_LABEL_COLOR, LIVESPEC_LABEL_PREFIX } from "@livespec/shapings";
+import type { EffectHandler } from "@livespec/store";
+import type { OrchestratorDeps } from "./deps.ts";
+import type { IssueLabel } from "./ports.ts";
+
+type IssueLabelDeps = Pick<OrchestratorDeps, "changes" | "forge" | "changeIssues" | "labels">;
+
+const failed = (operation: string, code: string) => new Error(`${operation} failed: ${code}`);
+
+/** The value of `result`, or throws an error that carries the operation and the code only. */
+function must<T>(result: Result<T, DomainError<string>>, operation: string): T {
+  if (!result.ok) throw failed(operation, result.error.code);
+  return result.value;
+}
+
+/**
+ * Adds our label, leaving one that someone else set. A failure can leave it recorded as ours but
+ * not yet on the issue; running again adds it.
+ */
+async function addLabel(deps: IssueLabelDeps, key: IssueLabel, ours: boolean): Promise<void> {
+  const { forge, repo } = must(await deps.forge.forProject(key.projectId), "forProject");
+  if (!ours) {
+    const issue = must(await forge.getIssue(repo, key.issue), "getIssue");
+    const setBySomeoneElse = issue.labels.includes(key.label);
+    if (setBySomeoneElse) return;
+    await deps.labels.add(key);
+  }
+  must(
+    await forge.ensureLabel(repo, { name: key.label, color: LIVESPEC_LABEL_COLOR }),
+    "ensureLabel",
+  );
+  must(await forge.addLabels(repo, key.issue, [key.label]), "addLabels");
+}
+
+async function removeLabel(deps: IssueLabelDeps, key: IssueLabel): Promise<void> {
+  const { forge, repo } = must(await deps.forge.forProject(key.projectId), "forProject");
+  const removed = await forge.removeLabel(repo, key.issue, key.label);
+  if (!removed.ok && removed.error.code !== "not-found") {
+    throw failed("removeLabel", removed.error.code);
+  }
+  await deps.labels.remove(key);
+}
+
+/** Makes the label of one issue match the current links, whatever enqueued the effect. */
+async function reconcile(deps: IssueLabelDeps, link: IssueLinkPayload): Promise<void> {
+  const { projectId, changeId, issue } = link;
+  const change = await deps.changes.get(changeId);
+  if (change === undefined || change.projectId !== projectId) return;
+  if (change.state.stage === "closed") return;
+  const key = { projectId, issue, label: `${LIVESPEC_LABEL_PREFIX}${change.name}` };
+  const [issues, ours] = await Promise.all([deps.changeIssues(projectId), deps.labels.has(key)]);
+  if (issues.get(changeId)?.includes(issue) === true) await addLabel(deps, key, ours);
+  else if (ours) await removeLabel(deps, key);
+}
+
+/** The outbox handlers of the orchestrator. */
+export function orchestratorEffectHandlers(
+  deps: IssueLabelDeps,
+): Readonly<Record<typeof ISSUE_LINK_EFFECT, EffectHandler>> {
+  return {
+    [ISSUE_LINK_EFFECT]: async (effect) => {
+      if (!isIssueLinkPayload(effect.payload)) {
+        throw new Error(`malformed payload for ${effect.kind}`);
+      }
+      await reconcile(deps, effect.payload);
+    },
+  };
+}

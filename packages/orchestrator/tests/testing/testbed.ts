@@ -1,10 +1,12 @@
-import { idOf, type ProjectId } from "@livespec/contracts";
+import { idOf, type ChangeId, type ProjectId } from "@livespec/contracts";
+import { ManualTimers } from "@livespec/contracts/fakes";
 import { createRoutingLog } from "@livespec/inputs";
 import { inputsMigrations, type InputsDb } from "@livespec/inputs";
 import { setupInputs } from "@livespec/inputs/testing";
 import { createTestStore } from "@livespec/store/testing";
 import { orchestratorMigrations } from "../../src/store/migrations.ts";
 import { sqliteChatStore } from "../../src/store/chat-repository.ts";
+import { sqliteIssueLabelStore } from "../../src/store/issue-labels.ts";
 import type { OrchestratorDb } from "../../src/store/schema.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
 import type { OrchestratorDeps } from "../../src/server/deps.ts";
@@ -15,6 +17,7 @@ import {
   fakeShapings,
   recordingConversation,
 } from "./fake-ports.ts";
+import { ScriptedForge } from "./scripted-forge.ts";
 
 export const P1 = idOf("project", "p1");
 export const P2 = idOf("project", "p2");
@@ -40,7 +43,23 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
   const projectsPort = fakeProjects();
   for (const p of projects) projectsPort.add(p);
   const chat = sqliteChatStore(db);
+  const forge = new ScriptedForge(inputs.clock);
+  const timers = new ManualTimers();
   const conversation = recordingConversation(chat);
+  const labels = sqliteIssueLabelStore(db);
+  /** Issues approved Shapings cover, merged with the routing links as the composition root does. */
+  const covered = new Map<ChangeId, readonly number[]>();
+  const changeIssues = async (p: ProjectId) => {
+    const merged = new Map(await routing.changeIssues(p));
+    for (const [id, issues] of covered) {
+      const all = [...new Set([...(merged.get(id) ?? []), ...issues])];
+      merged.set(
+        id,
+        all.toSorted((a, b) => a - b),
+      );
+    }
+    return merged;
+  };
   const deps: OrchestratorDeps = {
     chat,
     inputs: inputs.queue,
@@ -50,6 +69,10 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
     shapings,
     requests,
     projects: projectsPort,
+    forge: forge.project,
+    changeIssues,
+    labels,
+    timers,
     conversation,
     clock: inputs.clock,
     ids: inputs.ids,
@@ -76,6 +99,10 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
     requests,
     projects: projectsPort,
     conversation,
+    forge,
+    timers,
+    labels,
+    covered,
     deps,
     service: createOrchestratorService(deps),
     dispose: () => store.dispose(),

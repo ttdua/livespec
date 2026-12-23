@@ -1,3 +1,4 @@
+import { storedId } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { UnitRepository } from "../server/ports.ts";
 import {
@@ -69,6 +70,31 @@ export function sqliteUnitRepository(db: Kysely<UnitsTables>): UnitRepository {
         .where("request_id", "=", requestId)
         .executeTakeFirst();
       return row === undefined ? undefined : rowToAmendment(row);
+    },
+    async awaitedRequests() {
+      const stuck = await db
+        .selectFrom("unit")
+        .select(["change_id", "stuck_request_id as request_id"])
+        .where("stuck_request_id", "is not", null)
+        .where("dropped", "=", 0)
+        .orderBy("id", "asc")
+        .execute();
+      const pending = await db
+        .selectFrom("unit_amendment")
+        .select(["change_id", "request_id"])
+        .where("state", "=", "pending")
+        .orderBy("id", "asc")
+        .execute();
+      return [...stuck, ...pending].flatMap(({ change_id, request_id }) =>
+        request_id === null
+          ? []
+          : [
+              {
+                changeId: storedId("change", "awaited request", change_id),
+                requestId: storedId("request", "awaited request", request_id),
+              },
+            ],
+      );
     },
     async savePlan(plan, expectedVersion) {
       const row = planToRow(plan);

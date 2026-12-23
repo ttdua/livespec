@@ -154,6 +154,14 @@ const releasedInputs = {
   ),
 };
 
+// Before the named issues migration (202701020000), which is newer than the orchestrator tables.
+const inputsBeforeNamedIssues = {
+  ...inputsMigrations,
+  migrations: Object.fromEntries(
+    Object.entries(inputsMigrations.migrations).filter(([name]) => name < "202701020000"),
+  ),
+};
+
 const forgeBeforeScopeReport = {
   module: forgeMigrations.module,
   migrations: Object.fromEntries(
@@ -1045,7 +1053,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      inputsBeforeNamedIssues,
       referencesMigrations,
       docsMigrations,
       poolsBeforeProviders,
@@ -1074,7 +1082,7 @@ describe("composeApp", () => {
       storeMigrations,
       forgeMigrations,
       projectsMigrations,
-      inputsMigrations,
+      inputsBeforeNamedIssues,
       referencesMigrations,
       docsMigrations,
       poolsBeforeProviders,

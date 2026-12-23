@@ -154,7 +154,7 @@ verdict), code aggregates them. Tools that take one action (`request_gate`,
 
 | Tool | What it does | When it is used |
 |---|---|---|
-| `route_message` | Records the decision for one user message: `reply`, `attach` (to a change, forwarded verbatim), `shape` (open or extend a Shaping), or `command`, with the reason and the quoted words it relied on. | Every user message in the chat. |
+| `route_message` | Records the decision for one user message: `reply`, `attach` (to a change, forwarded verbatim), `shape` (open or extend a Shaping), or `command`, with the reason and the quoted words it relied on; `issues` names the issues the request asks to handle and `tags` the capability tags of a `shape`. | Every user message in the chat. |
 | `post_chat_message` | Writes a message to the user in the chat, with widgets (live references). | Answering the user; telling the user a result or what waits for them. Never for routine progress. |
 | `run_user_command` | Performs an action only the user may take (start, pause, resume, set priority, open a dialog), citing the user's message that asked for it. | The user asks for it in the chat ("start per-ip-cap"). |
 | `request_scope_decision` | Creates a scope-decision request: amend the change or open a new one, with the cost of each option. | A correction to a change whose plan is already approved. |
@@ -504,6 +504,8 @@ Where the current code stands, by priority:
 | Change Start session (`ensureMainSession`), interrupt | R5 | follows |
 | References index (`attachProjectors`) | R8 | follows |
 | Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
+| Inputs of a request to its asker (`requests`) | R4 | follows |
+| Answers and withdrawals `units` waits for | R7 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |
 | Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit, no repair: to fix (#238) |
@@ -512,8 +514,6 @@ Where the current code stands, by priority:
 | Review-round Stuck request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | Finding decision request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | **Lost work the user can redo: fix next** | | |
-| The answer Input to the asker (`requests`) | R4 | after commit, can be lost: to fix (#239) |
-| Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix (#240) |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#244) |
 | **Deferred until triggered** | | |
 | Holder check of pack switch and project delete | R2 | trigger not met (#216) |

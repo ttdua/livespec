@@ -28,6 +28,7 @@ import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { inputsMigrations } from "@livespec/inputs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
+import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/fakes";
 import type { AgentProbe } from "@livespec/model-pools/server";
 import { poolsMigrations } from "@livespec/model-pools/server";
@@ -85,6 +86,7 @@ export const SESSION_MODULES = [
   unitsMigrations,
   reviewsMigrations,
   scoutsMigrations,
+  orchestratorMigrations,
   // The units exit check reads the Verify runs of a plan phase.
   verifyMigrations,
 ];

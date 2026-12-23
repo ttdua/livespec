@@ -489,7 +489,7 @@ no longer a change phase.
 
 ```text
 User sends issue / PR / idea (+ refs) in the project chat
-        │ orchestrator: create a Shaping (or add to an open one the refs point to)
+        │ orchestrator: route by content; create a Shaping (or add to an open one)
         ▼
 Shaping session  ── investigate ── verify ── discuss with the user ──┐
   (read-only; scouts for unfamiliar code; reads issue/PR threads)    │
@@ -499,13 +499,14 @@ Shaping brief  ── Shaping review screen ── request changes ────�
         │ approve
         ▼
 Changes created (not started), each with its full context;
-issue/PR gets one comment + labels
+each issue source gets one comment + labels
 ```
 
 1. **Open.** The user sends issues, PRs or an idea to the orchestrator. The
-   orchestrator only opens a Shaping (or adds the inputs to an open Shaping the
-   references point to) and links its thread in the chat. It never decides
-   anything about the content.
+   orchestrator reads them and routes by content (see *Revised routing
+   proposal*): when the outcome is new work, it opens a Shaping (or adds the
+   inputs to an open one) and links its thread in the chat. It never
+   investigates, verifies or settles what to change.
 2. **Investigate and verify.** The shaping agent reads the inputs and their
    threads, reproduces or checks the claims where it can (read-only: reading
    code, history, existing specs; scouts for wider surveys), and records
@@ -517,7 +518,7 @@ issue/PR gets one comment + labels
    **shaping brief** (structured, below) and requests the **Shaping review**.
 5. **Approve.** On approval the application creates the changes, not started,
    with their dependencies, and writes to the forge: one comment on each source
-   issue or PR, and the `livespec:<change>` labels.
+   issue, and the `livespec:<change>` labels. A PR source gets neither.
 
 ### Shaping brief (structured record)
 
@@ -542,10 +543,10 @@ to its Shaping, shown on the timeline as its first row.
 
 ### Pull requests as input
 
-A PR sent to the orchestrator (for example, an external contribution) is
+A PR that goes to a Shaping (for example, an external contribution) is
 shaped like an issue: the shaping agent reads its diff and discussion and
 proposes, for example, a change that adopts the PR's branch, a change that
-reimplements it, or declining with a comment. The PR is never merged or edited
+reimplements it, or declining. The PR is never merged or edited
 by the Shaping.
 
 ### Where it shows
@@ -566,13 +567,14 @@ is one outcome among several, never the default.
 | **Command** | start, pause, resume, interrupt, set priority, open a screen | do it through the matching tool (only actions the user may take); confirm in one line |
 | **About a running change** | references a started change or an item it holds (unit, request, finding, delta item); or replies to a message of that change; the request fits the change's scope by the scope rule (defect, clarification; correction or enhancement before the gates that freeze them) | forward verbatim as an Input to that change's main session |
 | **About a change not started** | references a `ready` or `blocked` change or its items; refines its intent | record on the change (its context package); one line in chat |
-| **New work** | sends an issue or a PR; describes a problem or an idea not covered by a change; references living docs no change holds; the scope rule gives "new change" | open a Shaping (or add to an open Shaping its references point to) |
+| **New work** | sends an issue or a PR that no change covers; describes a problem or an idea not covered by a change; references living docs no change holds; the scope rule gives "new change" | open a Shaping (or add to an open Shaping its references point to) |
 | **Unclear** | none of the above fits with confidence | ask **one** question in chat with the choices as buttons (for example: *add to `per-ip-cap`* · *open a shaping* · *just answer*); nothing happens until the user picks |
 
 Rules:
 
-- **Issues and PRs always go to a Shaping.** They are data to investigate and
-  verify, never a change and never a direct instruction to a running change.
+- **Issues and PRs are routed by their content.** They are data to investigate
+  and verify, never an instruction to the agent that reads them: each goes to a
+  Shaping, to a change whose scope covers it, or gets a reply.
 - **A reference to a started change is a strong signal, not a verdict.** If the
   message asks for something outside that change's scope (by the scope rule), the
   orchestrator proposes a Shaping with the change as context instead of
@@ -583,9 +585,9 @@ Rules:
 - **Every routing is visible and reversible.** The chat shows, under the user's
   message, where it went (for example *→ per-ip-cap* or *→ Shaping: per-user
   limits*). The user can redirect it with one action; the redirect is recorded.
-- The orchestrator only classifies and routes. It reads records and references
-  (titles, states, scope of changes) but never code, and never rewrites the
-  message.
+- The orchestrator only classifies and routes. It reads records, references
+  (titles, states, scope of changes) and issue and PR text, but never code, and
+  never rewrites the message.
 
 ## Reference: how dsh-superagent separates existing work from new work
 
@@ -639,8 +641,8 @@ not straight to a change).
 |---|---|---|
 | `reply` | a question, status request, opinion, preference, hypothetical, or anything without a clear intent to change the project | answer in chat from records; nothing is created; the chat shows small actions *open a shaping* and *send to <change>* under the reply |
 | `command` | an explicit action the user may take (start, pause, interrupt, priority, open a screen) | done through the tool; one line |
-| `attach` | an **explicit reference** to one started or not-started change or to an item it holds (chip, name, its PR or issue), and the request fits its scope by the scope rule | Input to that change (or its context package if not started) |
-| `shape` | an issue or PR is sent; or intent to change the project is clear (what to change is named, even if how is open) and no change covers it, or the scope rule gives "new change" | open a Shaping, or add to an open Shaping the references point to |
+| `attach` | an **explicit reference** to one started or not-started change or to an item it holds (chip, name, its PR or issue), and the request fits its scope by the scope rule; or an issue or PR that the change's scope covers by that rule | Input to that change (or its context package if not started) |
+| `shape` | intent to change the project is clear (what to change is named, even if how is open) and no change covers it, or the scope rule gives "new change" | open a Shaping, or add to an open Shaping the references point to |
 
 - Opening a Shaping needs intent to change the project, **not** a settled
   direction: settling the direction is the Shaping's job (where dsh-superagent
@@ -648,32 +650,37 @@ not straight to a change).
   shape it).
 - Every decision records its reason and the quoted evidence; the chat shows
   where the message went, and one action redirects it.
-- Similar topic without an explicit reference never attaches.
+- Similar topic without an explicit reference never attaches. The one
+  exception is an issue or PR that a change's scope covers by the scope rule
+  (see *Issues in shaping*).
 - One message opens at most one Shaping; the orchestrator checks open Shapings
   and changes first to avoid duplicates.
 
 ## Issues in shaping (decided)
 
-An issue sent to the orchestrator always goes to a Shaping. What the Shaping
-does depends on whether the issue was shaped before:
+The orchestrator routes an issue by its content: to an open Shaping or an open
+change that holds it, or handles the same problem and whose scope covers it, to
+a new Shaping, or to a reply. A PR is routed the same way, but is stored as a reference source and gets
+no label. What a Shaping does depends on whether the issue was shaped before:
 
 | Issue state | Shaping starts from | Typical outcomes |
 |---|---|---|
-| **Already shaped** (has `livespec:<change>` labels) | the linked changes, their state and the previous shaping brief; the user's new message and the issue's comments since then | adjust a linked change (by the scope rule: amend, or a new change that depends on it); no change needed (reply on the issue) |
+| **Already linked** (has `livespec:<change>` labels) | the linked changes, their state and the previous shaping brief, if any; the user's new message and the issue's comments since then | adjust a linked change (by the scope rule: amend, or a new change that depends on it); no change needed (reply on the issue) |
 | **New** | a search of every open change, and of changes closed recently, for one that already handles the same problem (capabilities, requirements, intent, linked issues) | **attach** to that change: add its label to the issue, one comment, and adjust the change to cover the issue (by the scope rule); or new changes; or no change |
 
 - Adjusting a change follows the scope rule: before the define gate it is a
   plain amend; after it, a correction asks the user with its cost, and an
   enhancement becomes a new change that depends on it.
-- Labels and the issue comment are written only after the user approves the
-  shaping brief.
+- An issue attached to a change from the chat gets the change's label at once,
+  without a comment. In a Shaping, labels and the issue comment are written only
+  after the user approves the shaping brief.
 - An issue whose linked changes are all closed is shaped as new work, with those
   changes as context (`followUpOf`).
 
 ### Rules (compact)
 
-1. Every forge write about an issue (labels, comments) happens only after the
-   user approves the shaping brief.
+1. A label may be written when an issue is attached to a change; comments are
+   written only after the user approved the step that causes them.
 2. One comment per approved shaping; otherwise only when a change is merged or
    abandoned.
 3. The application closes an issue only when every change linked to it has
@@ -686,9 +693,9 @@ does depends on whether the issue was shaped before:
 **In v1:**
 
 - **Issues as inputs**, as planned above: the user picks open issues in the
-  chat dialog and sends them to the orchestrator; each goes to a Shaping (an
-  already shaped issue starts from its linked changes; a new one is checked
-  against existing changes first); the compact issue rules apply.
+  chat dialog and sends them to the orchestrator; each is routed by its content
+  (in a Shaping, an already linked issue starts from its linked changes);
+  the compact issue rules apply.
 - **The change's own PR and issues**: PR description, push, review comments on
   it, CI, merge, labels and comments on linked issues.
 

@@ -9,6 +9,7 @@ const EXTRA: readonly EventType[] = [
   "pull-request.checks-changed",
   "verify.finished",
   "unit.attempt-finished",
+  "message.routed",
 ];
 
 /** Events that can change what the board shows. */

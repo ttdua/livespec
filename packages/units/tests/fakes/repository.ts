@@ -38,6 +38,19 @@ export function inMemoryUnitRepositories(): () => UnitRepository {
     async unitByStuck(requestId) {
       return [...units.values()].find((u) => u.stuckRequestId === requestId);
     },
+    async awaitedRequests() {
+      const byId = <T extends { readonly id: string }>(rows: Iterable<T>) =>
+        [...rows].toSorted((a, b) => (a.id < b.id ? -1 : 1));
+      const stuck = byId(units.values()).flatMap((u) =>
+        u.dropped || u.stuckRequestId === undefined
+          ? []
+          : [{ changeId: u.changeId, requestId: u.stuckRequestId }],
+      );
+      const pending = byId(amendments.values()).flatMap((a) =>
+        a.state === "pending" ? [{ changeId: a.changeId, requestId: a.requestId }] : [],
+      );
+      return [...stuck, ...pending];
+    },
     async savePlan(plan, expectedVersion) {
       const stored = plans.get(plan.changeId);
       if (expectedVersion === 0 ? stored !== undefined : stored?.version !== expectedVersion) {

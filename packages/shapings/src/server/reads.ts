@@ -10,7 +10,7 @@ import type {
 } from "../domain/shaping.ts";
 import type { ShapingsDb } from "../store/schema.ts";
 import { readRepo, type ShapingsServiceDeps } from "./deps.ts";
-import type { FindingCounts } from "./ports.ts";
+import type { FindingCounts, StoredSource } from "./ports.ts";
 import { notFound } from "./run-command.ts";
 
 export type ShapingDetail = Shaping &
@@ -90,6 +90,11 @@ export async function listShapings<DB extends ShapingsDb>(
     };
   });
 }
+
+export const sources = <DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  id: ShapingId,
+): Promise<readonly StoredSource[]> => readRepo(deps).sources(id);
 
 export const timeline = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,

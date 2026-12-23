@@ -215,6 +215,19 @@ describe("recording", () => {
     expect(await hh.repo().sources(s.id)).toHaveLength(2);
   });
 
+  test("a source that returns to an earlier version", async () => {
+    const hh = await setup();
+    const s = await open(hh, { sources: [{ ...issue(12, "v1"), content: "first" }] });
+    must(await hh.service.addSources(s.id, [{ ...issue(12, "v2"), content: "second" }], "agent"));
+    const back = { ...issue(12, "v1"), content: "first" };
+    must(await hh.service.addSources(s.id, [back], "agent"));
+    expect(must(await hh.service.get(s.id)).sources).toMatchObject([back]);
+    const mark = hh.bus.published.length;
+    must(await hh.service.addSources(s.id, [back], "agent"));
+    expect(hh.eventTypes(mark)).toEqual([]);
+    expect((await hh.repo().sources(s.id)).map((x) => x.version)).toEqual(["v1", "v2", "v1"]);
+  });
+
   test("source content and tags are kept", async () => {
     const hh = await setup();
     const extras = { content: "Limit requests per IP", tags: ["backend"] };

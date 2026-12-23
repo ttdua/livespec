@@ -63,7 +63,15 @@ export interface UndeliveredEventsTable {
   attempts: Generated<number>;
 }
 
+/** A label the application added to an issue itself. */
+export interface IssueLabelsTable {
+  project_id: string;
+  issue: number;
+  label: string;
+}
+
 export interface OrchestratorTables {
+  orchestrator_issue_labels: IssueLabelsTable;
   orchestrator_undelivered_events: UndeliveredEventsTable;
   orchestrator_chat_messages: ChatMessagesTable;
   orchestrator_chat_refs: ChatRefsTable;

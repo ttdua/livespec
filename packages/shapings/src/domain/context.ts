@@ -7,12 +7,17 @@ export const sourceRef = (s: ShapingSource): string =>
       ? `message:${s.messageId}@${s.version}`
       : `ref:${s.ref}@${s.version}`;
 
-const identity = (s: ShapingSource): string =>
-  s.kind === "issue" ? `i${s.number}` : s.kind === "message" ? `m${s.messageId}` : `r${s.ref}`;
+/** What a source is, whatever its version. */
+export const sourceIdentity = (s: ShapingSource): string =>
+  s.kind === "issue"
+    ? `issue:${s.number}`
+    : s.kind === "message"
+      ? `message:${s.messageId}`
+      : `reference:${s.ref}`;
 
 /** One source per identity: the last one given (sources are in storage order). */
 export const latestSources = (sources: readonly ShapingSource[]): readonly ShapingSource[] => [
-  ...new Map(sources.map((s) => [identity(s), s])).values(),
+  ...new Map(sources.map((s) => [sourceIdentity(s), s])).values(),
 ];
 
 const section = (title: string, lines: readonly string[]): string[] =>

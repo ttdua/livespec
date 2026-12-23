@@ -7,6 +7,7 @@ import * as evidence from "./evidence-commands.ts";
 import type { EvidenceContext } from "./evidence-commands.ts";
 import * as plan from "./plan-commands.ts";
 import { exitIssues, listUnits, type ExitQuery } from "./reads.ts";
+import { resumeAnswers } from "./resume-answers.ts";
 
 export type WritePlanContext = {
   readonly actor: "agent" | "application";
@@ -37,6 +38,11 @@ export type UnitsService = {
   ): Async<Amendment, UnitsErrorCode>;
   exitIssues(q: ExitQuery): Promise<readonly PlanIssue[]>;
   listUnits(changeId: ChangeId): Promise<UnitsView>;
+  /**
+   * Applies the answers and withdrawals the event handlers missed for the awaited requests of
+   * started changes. A failure is logged and left to one `units.resume` effect, not thrown.
+   */
+  resumeAnswers(): Promise<void>;
 };
 
 export function createUnitsService(deps: UnitsServiceDeps): UnitsService {
@@ -58,5 +64,6 @@ export function createUnitsService(deps: UnitsServiceDeps): UnitsService {
       deps.tracer.span("units.listUnits", () => listUnits(deps, changeId), {
         "change.id": changeId,
       }),
+    resumeAnswers: () => deps.tracer.span("units.resumeAnswers", () => resumeAnswers(deps)),
   };
 }

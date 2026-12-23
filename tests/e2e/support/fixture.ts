@@ -30,6 +30,7 @@ type RemoteArg =
   | { scenario: string; count?: number }
   | { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] }
   | { projectId: string; name: string }
+  | { projectId: string; changeId: string; issue: number }
   | SeedArg;
 
 /** Arguments of the connections and projects seed commands. */
@@ -98,7 +99,8 @@ export type BoardScenario =
   | "shapings"
   | "count"
   | "missing-pack"
-  | "two-reviews";
+  | "two-reviews"
+  | "linked-issue";
 
 type SpecDeltaOp = "change-requirement" | "add-term";
 
@@ -479,6 +481,13 @@ export async function setBoardSignal(
   target: { projectId: string; changeId?: string; shapingId?: string; reasons: SignalReason[] },
 ): Promise<void> {
   await callRemote(page, REMOTE, "setBoardSignal", target);
+}
+
+export async function linkBoardIssue(
+  page: Page,
+  input: { projectId: string; changeId: string; issue: number },
+): Promise<void> {
+  await callRemote(page, REMOTE, "linkBoardIssue", input);
 }
 
 /** Creates a not-started change with a unique key; returns its id. */

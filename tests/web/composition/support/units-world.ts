@@ -5,6 +5,7 @@ import {
   type ChangeId,
   type DocId,
   type ProjectId,
+  type UnitId,
   type VerifyOutcome,
   type VerifyPort,
 } from "@livespec/contracts";
@@ -19,9 +20,10 @@ import {
 import type { Scope } from "@livespec/di";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { installBundledPacks } from "@livespec/packs";
-import { verifyMigrations, type ChangeRef } from "@livespec/repo-git";
+import { unitPath, verifyMigrations, type ChangeRef } from "@livespec/repo-git";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { file, skillMd } from "@livespec/skills/testing";
+import { openStore, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import {
   AppSettingsToken,
@@ -32,6 +34,7 @@ import {
   RepoWorkspaceToken,
   UnitsToken,
   type AppDatabase,
+  type Store,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startRequests } from "../../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { startUnits } from "../../../../apps/web/src/lib/server/composition/wire-units.ts";
@@ -91,28 +94,22 @@ export type World = {
   git: InMemoryGit;
   projectId: ProjectId;
   verify: SwitchableVerify;
+  ids: SequentialIdGenerator;
   dispose(): Promise<void>;
 };
 
-export async function setup({
-  loops = {},
-  ...opts
-}: {
-  unitsExitCheck?: PhaseExitCheck;
-  loops?: Readonly<Record<string, number>>;
-} = {}): Promise<World> {
-  const ts = await createTestStore<AppDatabase>({
-    modules: [...MODULES, sessionsMigrations, verifyMigrations],
-  });
-  const git = new InMemoryGit();
-  git.createRemote(REMOTE, { "README.md": "x" });
-  const verify = new SwitchableVerify();
+type Parts = Pick<World, "git" | "verify" | "ids"> & {
+  readonly unitsExitCheck?: PhaseExitCheck;
+};
+
+/** The app over `store`; disposing it closes that connection. */
+function wire(store: Store, { git, verify, ids, ...opts }: Parts) {
   const bus = new InMemoryEventBus();
   const app = wireApp({
     bus,
-    store: ts.db,
+    store,
     clock: new ManualClock(new Date(0)),
-    ids: new SequentialIdGenerator(),
+    ids,
     logger: noopLogger,
     tracer: noopTracer,
     forge: fakeForgeAdapters(),
@@ -123,8 +120,29 @@ export async function setup({
     mainSessions: new FakeMainSessions(),
     ...opts,
   });
+  return { app, bus };
+}
+
+export async function setup({
+  loops = {},
+  modules = [],
+  ...opts
+}: {
+  unitsExitCheck?: PhaseExitCheck;
+  loops?: Readonly<Record<string, number>>;
+  /** Migration sets besides those the wired app needs. */
+  modules?: readonly ModuleMigrations[];
+} = {}): Promise<World> {
+  const ts = await createTestStore<AppDatabase>({
+    modules: [...MODULES, sessionsMigrations, verifyMigrations, ...modules],
+  });
+  const git = new InMemoryGit();
+  git.createRemote(REMOTE, { "README.md": "x" });
+  const verify = new SwitchableVerify();
+  const ids = new SequentialIdGenerator();
+  const { app, bus } = wire(ts.db, { git, verify, ids, ...opts });
   startRequests(app);
-  startUnits(app);
+  await startUnits(app);
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
   const installed = await app.resolve(PacksToken).install({
@@ -154,11 +172,67 @@ export async function setup({
     git,
     projectId: added.value.id,
     verify,
+    ids,
     dispose: async () => {
       await app.dispose();
       await ts.dispose();
     },
   };
+}
+
+/**
+ * Disposes only the app of `w` and wires a new one on the same database, with the same `ids`,
+ * `git` and `verify`; `units` runs the units start step.
+ */
+export async function reopen(w: World, { units }: { units: boolean }): Promise<World> {
+  await w.app.dispose();
+  const { app, bus } = wire(openStore<AppDatabase>(w.storePath), w);
+  startRequests(app);
+  if (units) await startUnits(app);
+  return {
+    ...w,
+    app,
+    bus,
+    dispose: async () => {
+      await app.dispose();
+      await w.dispose();
+    },
+  };
+}
+
+export type Planned = { w: World; changeId: ChangeId; requirementId: DocId; unitId: UnitId };
+
+/** A change in `build` whose locked plan holds unit `form`, with every lock event published. */
+export async function buildWorld(options: Parameters<typeof setup>[0]): Promise<Planned> {
+  const w = await setup(options);
+  const { changeId, requirementId } = await changeInPlan(w);
+  await writeForm(w, changeId, requirementId);
+  const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
+  if (!moved.ok) throw new Error(moved.error.code);
+  const units = w.app.resolve(UnitsToken);
+  await until(async () => {
+    const { plan } = await units.listUnits(changeId);
+    return (
+      plan?.lock !== undefined &&
+      w.bus.published.some((e) => e.type === "units.changed" && e.payload.version === plan.version)
+    );
+  }, "plan lock published");
+  const unit = (await units.listUnits(changeId)).units[0];
+  if (unit === undefined) throw new Error("no unit");
+  return { w, changeId, requirementId, unitId: unit.id };
+}
+
+/** Starts `form` red and commits in its worktree, so that a finish can use its only round. */
+export async function startAndCommit({ w, unitId }: Planned): Promise<void> {
+  const started = await w.app.resolve(UnitsToken).start(unitId, {});
+  if (!started.ok) throw new Error(started.error.code);
+  const dir = unitPath({ ...(await changeRefOf(w)), unit: "form" });
+  await w.git.writeFile(dir, "src/form.ts", "export const cap = 1;\n");
+  const committed = await w.git.commitAll(dir, {
+    message: "add the cap",
+    trailers: [{ key: "Livespec-Unit", value: "per-ip-cap/form" }],
+  });
+  if (!committed.ok) throw new Error(committed.error.code);
 }
 
 /** A started change in `plan` with one delta requirement and its worktree open. */

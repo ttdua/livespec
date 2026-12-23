@@ -205,7 +205,7 @@ The package SHALL provide the tools `get_status`, `read_item`, `search_project` 
 - **THEN** `read_item` answers `ok` with status `missing`, and `search_project` answers `ok` with no result for it
 
 ### Requirement: Status tool
-`get_status` SHALL take no arguments and SHALL return the bound subject's status from the `StatusReader` port: subject kind, id and title, phase, derived status, open requests, units with their states and the actions allowed now. For a project subject the status SHALL hold the project as subject, an empty phase and status, its open requests, and as units its changes that are not closed and its open Shapings with their derived statuses. A port error MUST be answered as `failed` with its code.
+`get_status` SHALL take no arguments and SHALL return the bound subject's status from the `StatusReader` port: subject kind, id and title, phase, derived status, open requests, units with their states and the actions allowed now. For a project subject the status SHALL hold the project as subject, an empty phase and status, its open requests, and as units its changes that are not closed and its open Shapings with their derived statuses and, when they have any, their issue numbers. A port error MUST be answered as `failed` with its code.
 
 #### Scenario: Status of the bound subject
 - **WHEN** a `main` session bound to change `c1` calls `get_status` and the in-memory status reader holds a status for `c1`

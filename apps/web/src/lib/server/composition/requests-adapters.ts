@@ -104,7 +104,7 @@ export function requestInputsOf(
       const queued =
         req.trigger === undefined
           ? await queue.enqueue({ ...input, sessionId: req.sessionId })
-          : await pool().enqueue(req.sessionId, input, req.trigger);
+          : await pool().enqueue(req.sessionId, input, req.trigger, { delivery: "background" });
       return queued.ok ? ok(undefined) : queued;
     },
   };

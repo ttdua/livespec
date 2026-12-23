@@ -1,6 +1,6 @@
 export * from "./domain/shaping.ts";
 export type { Decision, Facts, NewStep, Outcome } from "./domain/decision.ts";
-export { validateOpen, validateSources } from "./domain/validate-open.ts";
+export { SOURCE_CONTENT_MAX, validateOpen, validateSources } from "./domain/validate-open.ts";
 export { validateFindings, type NewFinding } from "./domain/validate-findings.ts";
 export { validateBrief, type BriefContext } from "./domain/validate-brief.ts";
 export { MAX_NAME_LENGTH, NAME_PATTERN } from "./domain/names.ts";
