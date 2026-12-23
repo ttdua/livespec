@@ -11,21 +11,21 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `StuckRequests` in `packages/changes/src/server/ports.ts` becomes `transact` and `answer`, with the `StuckRaiser` handed to the work; `FakeStuckRequests` runs a real transaction and drops requests on rollback
-- [ ] 2.2 `runCommand` runs its unit through `deps.stuck.transact`; `returnToPhase` raises inside the decision and `afterReturn` goes; tests for "Failed Stuck request leaves no row" and "Row without a request gets its request"
-- [ ] 2.3 `stuckRequestsOf` in `requests-adapters.ts` opens the transaction on the app store and raises through `raiseIterationStuckInUnit`, reading the change through the same transaction
-- [ ] 2.4 Remove `raiseIterationStuck` from `RequestsService`, `RequestQueries` and `queries.ts`; move its tests to the in-unit operation
+- [x] 2.1 `StuckRequests` in `packages/changes/src/server/ports.ts` becomes `transact` and `answer`, with the `StuckRaiser` handed to the work; `FakeStuckRequests` runs a real transaction and drops requests on rollback
+- [x] 2.2 `runCommand` runs its unit through `deps.stuck.transact`; `returnToPhase` raises inside the decision and `afterReturn` goes; tests for "Failed Stuck request leaves no row" and "Row without a request gets its request"
+- [x] 2.3 `stuckRequestsOf` in `requests-adapters.ts` opens the transaction on the app store and raises through `raiseIterationStuckInUnit`, reading the change through the same transaction
+- [x] 2.4 Remove `raiseIterationStuck` from `RequestsService`, `RequestQueries` and `queries.ts`; move its tests to the in-unit operation
 
 ## 3. Finish, missing Stuck request and amendment in one transaction
 
 Blocked by: 1
 
-- [ ] 3.1 Domain: `UnitsDecision.stuck` replaces the `raise-stuck` follow-up, the unused `open-amendment` follow-up goes, `decideMissingStuck` replaces `decideStuckStored`
-- [ ] 3.2 `UnitRequests` in `packages/units/src/server/ports.ts` becomes `transact` with a `UnitRequestOpener`; `FakeUnitRequests` runs a real transaction and drops requests on rollback
-- [ ] 3.3 `commit` runs through `deps.requests.transact`, opens the Stuck request a decision asks for and stores its id in the same write; tests for the finish scenarios of "Fix-loop budget"
-- [ ] 3.4 `raiseMissingStuck` replaces `raiseStuck` and `reraiseStuck`; tests for the late finding, the failed raise and "Missing Stuck request publishes once"
-- [ ] 3.5 `requestAmendment` checks, opens and stores inside the transaction; the orphan warning goes; tests for the amendment scenarios
-- [ ] 3.6 `unitRequestsOf` opens the transaction on the app store and opens requests through `openInUnit`; its tests run on a real store
+- [x] 3.1 Domain: `UnitsDecision.stuck` replaces the `raise-stuck` follow-up, the unused `open-amendment` follow-up goes, `decideMissingStuck` replaces `decideStuckStored`
+- [x] 3.2 `UnitRequests` in `packages/units/src/server/ports.ts` becomes `transact` with a `UnitRequestOpener`; `FakeUnitRequests` runs a real transaction and drops requests on rollback
+- [x] 3.3 `commit` runs through `deps.requests.transact`, opens the Stuck request a decision asks for and stores its id in the same write; tests for the finish scenarios of "Fix-loop budget"
+- [x] 3.4 `raiseMissingStuck` replaces `raiseStuck` and `reraiseStuck`; tests for the late finding, the failed raise and "Missing Stuck request publishes once"
+- [x] 3.5 `requestAmendment` checks, opens and stores inside the transaction; the orphan warning goes; tests for the amendment scenarios
+- [x] 3.6 `unitRequestsOf` opens the transaction on the app store and opens requests through `openInUnit`; its tests run on a real store
 
 ## 4. Atomicity on the real wiring, and docs
 
