@@ -35,7 +35,11 @@ const FORGE_CODES: Readonly<Record<ForgeErrorCode, true>> = {
 
 const isForgeCode = (code: string): code is ForgeErrorCode => Object.hasOwn(FORGE_CODES, code);
 
-type Tagged = Readonly<{ tags?: readonly CapabilityTag[] }>;
+type Options = Readonly<{
+  tags?: readonly CapabilityTag[] | undefined;
+  /** The issues the request asks to handle; absent when nobody named any. */
+  issues?: readonly number[] | undefined;
+}>;
 type Forge = Readonly<{ forge: ForgePort; repo: RepoRef }>;
 
 /** Only the code leaves: a forge error text may quote the item. */
@@ -51,13 +55,25 @@ const versionOf = (title: string, body: string): string =>
     .digest("hex")
     .slice(0, VERSION_LENGTH);
 
+/** A source approval writes nothing to: its content is the title and, when there is one, the body. */
+const referenceSource = (ref: string, title: string, body: string): ShapingSource => ({
+  kind: "reference",
+  ref,
+  version: versionOf(title, body),
+  content: cutText(body === "" ? title : `${title}\n\n${body}`, CONTENT_MAX),
+});
+
 async function issueSource(
   { forge, repo }: Forge,
   number: number,
+  named: readonly number[] | undefined,
 ): Async<ShapingSource, ForgeErrorCode> {
   const read = await forge.getIssue(repo, number);
   if (!read.ok) return forgeFailure(read.error.code, `issue #${number}`);
   const { title, body } = read.value;
+  if (named !== undefined && !named.includes(number)) {
+    return ok(referenceSource(`issue/${number}`, title, body));
+  }
   return ok({
     kind: "issue",
     number,
@@ -75,25 +91,21 @@ async function pullRequestSource(
   const read = await forge.getPullRequest(repo, number);
   if (!read.ok) return forgeFailure(read.error.code, `pull request #${number}`);
   const { title, body } = read.value;
-  return ok({
-    kind: "reference",
-    ref: `pull-request/${number}`,
-    version: versionOf(title, body),
-    content: cutText(body === "" ? title : `${title}\n\n${body}`, CONTENT_MAX),
-  });
+  return ok(referenceSource(`pull-request/${number}`, title, body));
 }
 
 async function readItems(
   deps: OrchestratorDeps,
   projectId: ProjectId,
   items: readonly ForgeItem[],
+  named: readonly number[] | undefined,
 ): Async<readonly ShapingSource[], ForgeErrorCode> {
   const resolved = await deps.forge.forProject(projectId);
   if (!resolved.ok) return forgeFailure(resolved.error.code, "the project's items");
   const reads = await Promise.all(
     items.map((item) =>
       item.kind === "issue"
-        ? issueSource(resolved.value, item.number)
+        ? issueSource(resolved.value, item.number, named)
         : pullRequestSource(resolved.value, item.number),
     ),
   );
@@ -129,7 +141,7 @@ async function withinLimit<T>(
 export async function shapeSources(
   deps: OrchestratorDeps,
   message: ChatMessage,
-  opts: Tagged = {},
+  opts: Options = {},
 ): Async<readonly [ShapingSource, ...ShapingSource[]], ServiceErrorCode> {
   const own: ShapingSource = {
     kind: "message",
@@ -146,7 +158,7 @@ export async function shapeSources(
   const read =
     items.length === 0
       ? ok([])
-      : await withinLimit(deps.timers, readItems(deps, message.projectId, items));
+      : await withinLimit(deps.timers, readItems(deps, message.projectId, items, opts.issues));
   if (!read.ok) return read;
   const tag = (source: ShapingSource): ShapingSource =>
     opts.tags === undefined ? source : { ...source, tags: opts.tags };

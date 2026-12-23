@@ -189,6 +189,65 @@ describe("orchestrator ChangesPort.appendContextAndRoute", () => {
     ]);
   });
 
+  test("a redirect with keepLinks keeps the old link; a refused one leaves no note or link", async () => {
+    const s = await setup();
+    const routing = s.app.resolve(RoutingLogToken);
+    const old = idOf("change", "old");
+    const attached = { decision: "attach", changeId: old, issues: [12] };
+    const moved = { decision: "attach", changeId: s.changeId, issues: [12] };
+    for (const messageId of ["msg-1", "msg-2"]) {
+      const stored = await routing.record({
+        ...record(s, messageId, ["x"]).raw,
+        routing: attached,
+      });
+      expect(stored.ok).toBe(true);
+    }
+    const redirect = (messageId: string, raw: object, keepLinks?: boolean) =>
+      s.port.appendContextAndRoute({
+        projectId: s.projectId,
+        changeId: s.changeId,
+        note: `note for ${messageId}`,
+        routing: {
+          kind: "redirect",
+          messageId,
+          raw,
+          ...(keepLinks === undefined ? {} : { keepLinks }),
+        },
+      });
+
+    const refused = await redirect("msg-9", moved, true);
+    expect(!refused.ok && refused.error.code).toBe("routing-not-found");
+    expect(await notesOf(s)).toEqual([]);
+    expect([...(await routing.changeIssues(s.projectId)).keys()]).toEqual([old]);
+
+    expect((await redirect("msg-1", moved, true)).ok).toBe(true);
+    expect((await redirect("msg-2", { decision: "reply", issues: [12] })).ok).toBe(true);
+    expect(Object.fromEntries(await routing.changeIssues(s.projectId))).toEqual({
+      [old]: [12],
+      [s.changeId]: [12],
+    });
+  });
+
+  test("a redirect without keepLinks takes the old link back", async () => {
+    const s = await setup();
+    const routing = s.app.resolve(RoutingLogToken);
+    await routing.record({
+      ...record(s, "msg-1", ["x"]).raw,
+      routing: { decision: "attach", changeId: idOf("change", "old"), issues: [12] },
+    });
+    await s.port.appendContextAndRoute({
+      projectId: s.projectId,
+      changeId: s.changeId,
+      note: "n",
+      routing: {
+        kind: "redirect",
+        messageId: "msg-1",
+        raw: { decision: "attach", changeId: s.changeId, issues: [12] },
+      },
+    });
+    expect([...(await routing.changeIssues(s.projectId)).keys()]).toEqual([s.changeId]);
+  });
+
   test("a change of another project is not found and gets no note", async () => {
     const s = await setup();
     const other = idOf("project", "other");

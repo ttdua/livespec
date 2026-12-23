@@ -64,7 +64,9 @@ async function routeInUnit(
   const stored =
     step.kind === "record"
       ? await recordInUnit(deps, unit, step.raw)
-      : await redirectInUnit(deps, unit, projectId, step.messageId, step.raw);
+      : await redirectInUnit(deps, unit, projectId, step.messageId, step.raw, {
+          keepLinks: step.keepLinks ?? false,
+        });
   if (!stored.ok) throw new RoutingRefused(stored.error);
   return stored.value;
 }

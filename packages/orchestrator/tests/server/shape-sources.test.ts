@@ -202,3 +202,43 @@ describe("forge failures and limits while shaping", () => {
     expect(s.timers.pending()).toBe(0);
   });
 });
+
+describe("sources of a message with named issues", () => {
+  const TEXT = `fix ${issue(12)} like ${issue(7)}`;
+  const read = async (issues: readonly number[] | undefined) => {
+    const s = await setup();
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "Limit per IP" });
+    s.forge.setIssue(7, { title: "Per-user cap", body: "" });
+    const sources = await shapeSources(
+      s.deps,
+      await message(s, TEXT),
+      issues === undefined ? {} : { issues },
+    );
+    if (!sources.ok) throw new Error(`unexpected ${sources.error.code}`);
+    expect(validateSources(sources.value).ok).toBe(true);
+    return sources.value.slice(1);
+  };
+  const reference = (n: number, title: string, body: string): ShapingSource => ({
+    kind: "reference",
+    ref: `issue/${n}`,
+    version: versionOf(title, body),
+    content: body === "" ? title : `${title}\n\n${body}`,
+  });
+
+  test("Issue named for comparison is a reference", async () => {
+    const [named, other] = await read([12]);
+    expect(named).toMatchObject({ kind: "issue", number: 12 });
+    expect(other).toEqual(reference(7, "Per-user cap", ""));
+  });
+
+  test("an empty list makes every issue chip a reference", async () => {
+    expect(await read([])).toEqual([
+      reference(12, "Per-IP cap", "Limit per IP"),
+      reference(7, "Per-user cap", ""),
+    ]);
+  });
+
+  test("without a list every issue chip is an issue source", async () => {
+    expect((await read(undefined)).map((x) => x.kind)).toEqual(["issue", "issue"]);
+  });
+});

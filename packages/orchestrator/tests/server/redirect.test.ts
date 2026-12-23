@@ -4,6 +4,7 @@ import { formatChip } from "@livespec/references";
 import { ANSWER_REDIRECT_REASON } from "../../src/domain/texts.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
 import type { RedirectTarget } from "../../src/server/redirect.ts";
+import { routeMessage } from "../../src/server/tools/route-message.ts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 
 let current: OrchestratorTestbed | undefined;
@@ -413,5 +414,174 @@ describe("redirect when the routing log fails", () => {
       routing: { ...s.deps.routing, get: async () => err(domainError("store-failed", "down")) },
     });
     expect(code(await down.redirectMessage(P1, id, { decision: "reply" }))).toBe("store-failed");
+  });
+});
+
+describe("redirectMessage and the named issues", () => {
+  const chip = formatChip("#12", { kind: "issue", id: "12", version: 1 });
+  const TEXT = `hello ${chip}`;
+  const linked = async (s: OrchestratorTestbed) =>
+    Object.fromEntries(await s.routing.changeIssues(P1)) as Record<string, readonly number[]>;
+  const open = (s: OrchestratorTestbed, id: string) =>
+    s.changes.add({ id, projectId: P1, stage: "started", mainSession: `s-${id}` });
+  const close = (s: OrchestratorTestbed, id: string) =>
+    s.changes.add({ id, projectId: P1, stage: "closed" });
+  /** A message with the chip of issue 12, routed to `routing`. */
+  async function routed(s: OrchestratorTestbed, routing: Record<string, unknown>) {
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "Limit requests per IP" });
+    const id = await post(s, 1, TEXT);
+    await route(s, id, routing);
+    return id;
+  }
+  const attachedC1 = { decision: "attach", changeId: "c1", issues: [12] };
+
+  test("User redirect keeps the named issues", async () => {
+    const s = await setup();
+    open(s, "c1");
+    const id = await routed(s, { decision: "reply", issues: [12] });
+    must(await s.service.redirectMessage(P1, id, change("c1")));
+    expect(await linked(s)).toEqual({ c1: [12] });
+  });
+
+  test("Named issues survive an answer", async () => {
+    const s = await setup();
+    open(s, "c1");
+    open(s, "c2");
+    const id = await routed(s, attachedC1);
+    must(await s.service.redirectMessage(P1, id, { decision: "reply" }));
+    expect((await current_(s, id)).issues).toEqual([12]);
+    must(
+      await routeMessage(s.deps, P1, {
+        messageId: id,
+        decision: "reply",
+        reason: "answered",
+        evidence: ["hello"],
+      }),
+    );
+    must(await s.service.redirectMessage(P1, id, change("c2")));
+    expect(await linked(s)).toEqual({ c2: [12] });
+  });
+
+  test("an empty list stays empty across redirects", async () => {
+    const s = await setup();
+    open(s, "c1");
+    const id = await routed(s, { decision: "reply", issues: [] });
+    must(await s.service.redirectMessage(P1, id, change("c1")));
+    expect((await current_(s, id)).issues).toEqual([]);
+    must(await s.service.redirectMessage(P1, id, { decision: "reply" }));
+    expect((await current_(s, id)).issues).toEqual([]);
+  });
+
+  test("Redirect takes the link back", async () => {
+    const s = await setup();
+    open(s, "c1");
+    const id = await routed(s, attachedC1);
+    must(await s.service.redirectMessage(P1, id, newShaping("Rate limits")));
+    expect(await linked(s)).toEqual({});
+    expect((await current_(s, id)).issues).toEqual([12]);
+  });
+
+  test("A closed change keeps its links", async () => {
+    const s = await setup();
+    open(s, "c2");
+    const id = await routed(s, attachedC1);
+    close(s, "c1");
+    must(await s.service.redirectMessage(P1, id, change("c2")));
+    expect(await linked(s)).toEqual({ c1: [12], c2: [12] });
+  });
+
+  test("a closed change keeps its links when the new target is not started", async () => {
+    const s = await setup();
+    s.changes.add({ id: "c2", projectId: P1, stage: "not-started" });
+    const id = await routed(s, attachedC1);
+    close(s, "c1");
+    must(await s.service.redirectMessage(P1, id, change("c2")));
+    expect(await linked(s)).toEqual({ c1: [12], c2: [12] });
+  });
+
+  test("a closed change keeps its links when redirected to an answer or a Shaping", async () => {
+    for (const target of [{ decision: "reply" }, newShaping("Rate limits")] as const) {
+      const s = await setup();
+      const id = await routed(s, attachedC1);
+      close(s, "c1");
+      must(await s.service.redirectMessage(P1, id, target));
+      expect(await linked(s)).toEqual({ c1: [12] });
+      await s.dispose();
+      current = undefined;
+    }
+  });
+
+  test("a closed change keeps its links when the orchestrator routes a handed-back message", async () => {
+    for (const stage of ["started", "not-started"] as const) {
+      const s = await setup();
+      s.changes.add({ id: "c2", projectId: P1, stage, mainSession: "s2" });
+      const id = await routed(s, attachedC1);
+      must(await s.service.handBack(P1, id, "no"));
+      close(s, "c1");
+      must(
+        await routeMessage(s.deps, P1, {
+          messageId: id,
+          decision: "attach",
+          target: "ref:change/c2@1",
+          reason: "r",
+          evidence: ["hello"],
+        }),
+      );
+      expect(await linked(s)).toEqual({ c1: [12], c2: [12] });
+      await s.dispose();
+      current = undefined;
+    }
+  });
+
+  test("User shapes an issue the orchestrator set aside", async () => {
+    const s = await setup();
+    const id = await routed(s, { decision: "reply", issues: [] });
+    must(await s.service.redirectMessage(P1, id, newShaping("Rate limits")));
+    const [shaping] = s.shapings.all();
+    expect(s.shapings.sourcesOf(shaping?.id ?? idOf("shaping", "none"))).toMatchObject([
+      { kind: "message" },
+      { kind: "issue", number: 12 },
+    ]);
+    expect((await current_(s, id)).issues).toEqual([]);
+  });
+
+  test("a user redirect to a Shaping uses the stored list", async () => {
+    const s = await setup();
+    const other = formatChip("#7", { kind: "issue", id: "7", version: 1 });
+    s.forge.setIssue(12, { title: "a", body: "" });
+    s.forge.setIssue(7, { title: "b", body: "" });
+    const id = await post(s, 1, `hello ${chip} like ${other}`);
+    await route(s, id, { decision: "reply", issues: [12] });
+    must(await s.service.redirectMessage(P1, id, newShaping("Rate limits")));
+    const [shaping] = s.shapings.all();
+    expect(s.shapings.sourcesOf(shaping?.id ?? idOf("shaping", "none"))).toMatchObject([
+      { kind: "message" },
+      { kind: "issue", number: 12 },
+      { kind: "reference", ref: "issue/7" },
+    ]);
+  });
+
+  test("Routed back to the same Shaping", async () => {
+    const s = await setup();
+    open(s, "c1");
+    s.forge.setIssue(12, { title: "a", body: "" });
+    const id = await post(s, 1, TEXT);
+    must(
+      await routeMessage(s.deps, P1, {
+        messageId: id,
+        decision: "shape",
+        title: "Rate limits",
+        issues: [],
+        reason: "r",
+        evidence: ["hello"],
+      }),
+    );
+    const sh = s.shapings.all()[0]?.id ?? idOf("shaping", "none");
+    expect(s.shapings.sourcesOf(sh).map((x) => x.kind)).toEqual(["message", "reference"]);
+    must(await s.service.redirectMessage(P1, id, change("c1")));
+    must(await s.service.redirectMessage(P1, id, { decision: "shape", shapingId: sh }));
+    expect(s.shapings.sourcesOf(sh)).toContainEqual(
+      expect.objectContaining({ kind: "issue", number: 12 }),
+    );
   });
 });

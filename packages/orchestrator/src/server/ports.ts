@@ -28,7 +28,13 @@ export type ServiceErrorCode =
 
 export type RoutingStep =
   | { readonly kind: "record"; readonly raw: unknown }
-  | { readonly kind: "redirect"; readonly messageId: string; readonly raw: unknown };
+  | {
+      readonly kind: "redirect";
+      readonly messageId: string;
+      readonly raw: unknown;
+      /** Remove no issue link: the change being left is closed. */
+      readonly keepLinks?: boolean;
+    };
 
 export interface ChangesPort {
   get(id: ChangeId): Promise<Change | undefined>;

@@ -3,15 +3,19 @@ import { chatInputKey, routingAttempt } from "../domain/attempt.ts";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
-import type { ServiceErrorCode } from "./ports.ts";
+import { withIssues } from "./next-entry.ts";
+import type { RoutingStep, ServiceErrorCode } from "./ports.ts";
 import { markRecordRouted, markRoutedFromLog } from "./routed-marker.ts";
 
 export type ForwardMode = "record" | "redirect";
-export type ForwardRouting = Readonly<{
-  reason: string;
-  evidence: readonly string[];
-  mode: ForwardMode;
-}>;
+export type ForwardRouting = Readonly<
+  {
+    reason: string;
+    evidence: readonly string[];
+    /** The named issues of the entry to store; absent when nobody named any. */
+    issues?: readonly number[];
+  } & ({ mode: "record" } | { mode: "redirect"; keepLinks: boolean })
+>;
 /** `inputId` for a started change (the caller routes), `record` for one not started (already routed). */
 export type Forwarded = Readonly<{ inputId?: InputId; record?: RoutingRecord }>;
 
@@ -74,10 +78,10 @@ async function appendAndRoute(
   changeId: ChangeId,
   routing: ForwardRouting,
 ): Async<Forwarded, ServiceErrorCode> {
-  const attach = { decision: "attach", changeId };
-  const step =
+  const attach = withIssues({ decision: "attach", changeId }, routing.issues);
+  const step: RoutingStep =
     routing.mode === "record"
-      ? ({
+      ? {
           kind: "record",
           raw: {
             projectId: message.projectId,
@@ -86,8 +90,8 @@ async function appendAndRoute(
             reason: routing.reason,
             evidence: routing.evidence,
           },
-        } as const)
-      : ({ kind: "redirect", messageId: message.id, raw: attach } as const);
+        }
+      : { kind: "redirect", messageId: message.id, raw: attach, keepLinks: routing.keepLinks };
   const stored = await deps.changes.appendContextAndRoute({
     projectId: message.projectId,
     changeId,

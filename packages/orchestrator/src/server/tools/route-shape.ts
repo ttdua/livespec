@@ -27,6 +27,8 @@ export type ShapeRoute = Readonly<{
   target?: string | undefined;
   title?: string | undefined;
   tags?: readonly CapabilityTag[] | undefined;
+  /** See `shapeSources`. */
+  issues?: readonly number[] | undefined;
   key?: string;
 }>;
 
@@ -38,7 +40,7 @@ export async function addMessageSources(
   deps: OrchestratorDeps,
   message: ChatMessage,
   id: ShapingId,
-  route: Pick<ShapeRoute, "mode" | "tags">,
+  route: Pick<ShapeRoute, "mode" | "tags" | "issues">,
 ): Async<Shaping | undefined, ServiceErrorCode> {
   if (
     route.mode === "record" &&
@@ -46,7 +48,7 @@ export async function addMessageSources(
   ) {
     return ok(undefined);
   }
-  const sources = await shapeSources(deps, message, route.tags ? { tags: route.tags } : {});
+  const sources = await shapeSources(deps, message, route);
   return sources.ok ? deps.shapings.addSources(id, sources.value) : sources;
 }
 
@@ -73,7 +75,7 @@ export async function shapeRouting(
   message: ChatMessage,
   route: ShapeRoute,
 ): Async<RouteOutcome, ServiceErrorCode> {
-  const { target, title, tags, key = `route:${message.projectId}:${message.id}` } = route;
+  const { target, title, key = `route:${message.projectId}:${message.id}` } = route;
   if (target !== undefined) {
     const parsed = parseTarget(target);
     if (parsed?.kind !== "shaping") {
@@ -84,7 +86,7 @@ export async function shapeRouting(
   if (title === undefined || title.trim() === "" || title.length > TITLE_MAX) {
     return err(domainError("invalid-routing", "shape without a target needs a title"));
   }
-  const sources = await shapeSources(deps, message, tags ? { tags } : {});
+  const sources = await shapeSources(deps, message, route);
   if (!sources.ok) return sources;
   const opened = await deps.shapings.open({
     projectId: message.projectId,

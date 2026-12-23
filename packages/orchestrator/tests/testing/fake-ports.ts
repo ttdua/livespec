@@ -141,7 +141,9 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
       const stored =
         step.kind === "record"
           ? await routing.record(step.raw)
-          : await routing.redirect(projectId, step.messageId, step.raw);
+          : await routing.redirect(projectId, step.messageId, step.raw, {
+              keepLinks: step.keepLinks ?? false,
+            });
       if (!stored.ok) row.notes.pop();
       return stored;
     },
