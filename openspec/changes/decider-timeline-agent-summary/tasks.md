@@ -23,10 +23,10 @@ Blocked by: none
 
 Blocked by: 3
 
-- [ ] 4.1 `packages/telemetry/src/scrub.ts`: export the string scrubbing as `scrubText`
-- [ ] 4.2 `packages/session-pool/src/domain/fences.ts`: remove fenced blocks and tell when one is left open (design D5)
-- [ ] 4.3 `packages/session-pool/src/domain/agent-report.ts`: mask, remove, collapse and cut in the specified order (design D5)
-- [ ] 4.4 `packages/session-pool/src/domain/session-secrets.ts`: the secret values of a session's MCP servers (design D6)
+- [x] 4.1 `packages/telemetry/src/scrub.ts`: export the string scrubbing as `scrubText`
+- [x] 4.2 `packages/session-pool/src/domain/fences.ts`: remove fenced blocks and tell when one is left open (design D5)
+- [x] 4.3 `packages/session-pool/src/domain/agent-report.ts`: mask, remove, collapse and cut in the specified order (design D5)
+- [x] 4.4 `packages/session-pool/src/domain/session-secrets.ts`: the secret values of a session's MCP servers (design D6)
 
 ## 5. pi-acp marks its own notices
 
