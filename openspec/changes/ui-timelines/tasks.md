@@ -94,10 +94,10 @@ Blocked by: 10
 
 Blocked by: 8
 
-- [ ] 12.1 Scripted agent port and pool-backed main sessions for seeded timelines
-- [ ] 12.2 `seedTimeline` scenarios
-- [ ] 12.3 `resetFixture` closes and clears sessions, Inputs, units, reviews and requests of the seeds
-- [ ] 12.4 `driveSession`, `driveChange`, `driveShaping` and `timelineCalls` for Playwright; `seedTimeline` in the journey allowlist
+- [x] 12.1 Scripted agent port and pool-backed main sessions for seeded timelines
+- [x] 12.2 `seedTimeline` scenarios
+- [x] 12.3 `resetFixture` closes and clears sessions, Inputs, units, reviews and requests of the seeds
+- [x] 12.4 `driveSession`, `driveChange`, `driveShaping` and `timelineCalls` for Playwright; `seedTimeline` in the journey allowlist
 
 ## 13. Playwright technical checks
 
