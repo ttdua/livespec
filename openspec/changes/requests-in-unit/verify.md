@@ -129,8 +129,8 @@ The verifier's scoped run gave 1769 pass, 1 fail: `tests/repo/scripts.test.ts` "
 
 **WARNING**
 
-1. **Flaky Rust test, not caused by this change.** `recorded_exchange_matches_pi_acp` failed in both `task check` runs; one of three later `cargo test -p pi-acp` runs also had one failure after 30 s. It passed in the other two, 3 of 3 times by name, 12 of 12 times with its test file alone, and in the final `task test:rust`. `git diff main` is empty for `crates`, the Cargo files, the recorded fixture and `Taskfile.yml`. The machine had a load average between 65 and 300 on 10 cores, but a 30 s wait may also be a lost frame, so the cause is not known. No issue tracks it (#272 covers `test:unit` only). Recommendation: open an issue that names the flaky class, as `AGENTS.md` asks. The pre-push hook runs the same test, so a push can fail on it.
-2. **`composition-root` spec wording.** `openspec/specs/composition-root/spec.md:122` says the units service is built with "the requests service for amendment and Stuck requests". They now go through the requests package's in-unit operation (`COMP/wire-units.ts:91-95`). `design.md` left this deliberately, but nothing tracks it. Recommendation: correct it in #303, which changes the same sentence for `reviews`.
+1. **Flaky Rust test, not caused by this change.** `recorded_exchange_matches_pi_acp` failed in both `task check` runs; one of three later `cargo test -p pi-acp` runs also had one failure after 30 s. It passed in the other two, 3 of 3 times by name, 12 of 12 times with its test file alone, and in the final `task test:rust`. `git diff main` is empty for `crates`, the Cargo files, the recorded fixture and `Taskfile.yml`. The machine had a load average between 65 and 300 on 10 cores, but a 30 s wait may also be a lost frame, so the cause is not known. Tracked in #314 (#272 covers `test:unit` only). The pre-push hook runs the same test, so a push can fail on it.
+2. **`composition-root` spec wording.** `openspec/specs/composition-root/spec.md:122` says the units service is built with "the requests service for amendment and Stuck requests". They now go through the requests package's in-unit operation (`COMP/wire-units.ts:91-95`). `design.md` left this deliberately. Tracked in #303, which corrects it together with the statement about `reviews`.
 
 **SUGGESTION**
 
@@ -139,7 +139,7 @@ The verifier's scoped run gave 1769 pass, 1 fail: `tests/repo/scripts.test.ts` "
 3. "Its contract changes after a green last round" (Fix-loop budget) has no test of its own. The raise depends only on the derived status, which the late-finding tests cover.
 4. `FakeStuckRequests` takes its snapshot outside the transaction. Fix it with the first test that runs concurrent `transact` calls.
 
-**Resolved since apply**: the stale `stuckRequestId` found during apply is tracked in #306.
+**Tracking**: suggestions 1 and 2 are recorded in #303, suggestion 3 in #306; suggestion 4 waits for its trigger. The stale `stuckRequestId` found during apply is tracked in #306.
 
 ---
 
