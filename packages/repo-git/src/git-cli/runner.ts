@@ -129,10 +129,11 @@ function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
 }
 
 /**
- * Spawns the system `git` with an allow-listed environment plus `opts.env`. The command runs
- * only the hooks in `opts.hooksPath`. Git config files and the `GIT_CONFIG_*` entries of `opts.env`
- * cannot name other hooks, a `core.fsmonitor` program or a template folder. Git 2.54 and later also
- * define hooks in config files; those do not run either, except on git 2.54.0.
+ * Spawns the system `git` with an allow-listed environment plus `opts.env`. The command runs the
+ * hooks in `opts.hooksPath`. Git config files and the `GIT_CONFIG_*` entries of `opts.env` cannot
+ * name another hooks folder, a `core.fsmonitor` program or a template folder. Hooks defined in
+ * config files (git 2.54 and later) are off on git 2.56.1; git 2.54.0 does not honour the switch
+ * and runs them; other versions from 2.54 on were not tested.
  */
 export const bunCommandRunner: CommandRunner = (args, opts) =>
   runProcess(["git", ...args], { ...opts, env: childEnv(opts) });
