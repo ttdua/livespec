@@ -65,5 +65,5 @@ Package tests use fakes that run a real transaction and drop recorded requests o
 - [A finish now fails when its request cannot be opened, where it used to succeed with a warning] → The start receipt stays, so the unit is still `running` and the finish can be repeated; a merge already on the change branch is skipped.
 - [The user abandons the change while the last round's `Verify` runs] → The adapter finds the change closed and the finish fails without a receipt, where it used to keep the receipt and log a warning. A repeated finish answers `change-closed`.
 - [A future command opens a request and then refuses, committing the request] → D4 is written on the port's doc comment, and the refusal tests assert that nothing was opened.
-- [`transact` on a request port is an unusual place for it] → The doc comment on each port states why, and §7 describes the pattern.
+- [`transact` on a request port is an unusual place for it] → D1 and §7 record the reason; the doc comment on each port states only its contract.
 - [The `composition-root` spec says the units service uses "the requests service" for these requests] → Left unchanged: the statement names the owning module, and replacing that very long requirement would conflict with parallel changes.
