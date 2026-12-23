@@ -38,17 +38,17 @@
 | `isLockingConfinement` (`session-pool/src/sandbox/confinement.ts`) | new (added in the Task 1 review: a confinement that locks nothing must be refused too) | `(c: SessionConfinement) => boolean`: at least one locked path; every path absolute; the scratch folder neither equals nor contains a locked path; `tmp` inside the scratch folder | no |
 | `AcpAgentSessionsDeps` | modified | adds `readonly sandbox: Pick<AgentSandbox, "wrap">` | no |
 | `CheckoutCopier` (`@livespec/repo-git`) | new | `{ copy(from: string, to: string): Async<void, "failed" \| "moved"> }` | no |
-| `createCheckoutCopier` (`@livespec/repo-git`) | new | `(o?: { exec?: ExecConfig; copyFiles?: CopyFiles }) => CheckoutCopier`, `CopyFiles = (from: string, to: string, names: readonly string[]) => Promise<{ ok: boolean }>` | no |
+| `createCheckoutCopier` (`@livespec/repo-git`) | new | `(o?: { exec?: ExecConfig; copyFiles?: CopyFiles }) => CheckoutCopier`, `CopyFiles = (from: string, to: string, names: readonly string[]) => Promise<CopyOutcome>`, `CopyOutcome = { ok: boolean; exitCode?; timedOut? }` (changed in the final review: a failure names a safe cause) | no |
 | `SessionScratch` (`session-pool/src/scratch/session-scratch.ts`) | new | `{ prepare(s: ScratchOwner): Async<ScratchPlace, "scratch-failed">; reopen(s: ScratchOwner): Async<ScratchPlace, "scratch-failed">; remove(id: SessionId): Promise<void>; sweep(keep: (id: SessionId) => Promise<boolean>): Promise<void> }`, `ScratchOwner = Pick<SessionRecord, "id" \| "role" \| "cwd">`, `ScratchPlace = { readonly cwd: string; readonly confinement: SessionConfinement }`. No method rejects | no |
 | `createSessionScratch` (`@livespec/session-pool/server`) | new | `(d: { roots(): Promise<readonly string[]>; dataDir: string; copyCheckout(from: string, to: string): Async<void, string>; logger: Logger }) => SessionScratch` | no |
 | `SessionPoolDeps` | modified | adds `readonly sandbox: Pick<AgentSandbox, "check">` and `readonly scratch: SessionScratch` | no |
 | `AppAdapters` (`apps/web`) | modified | adds `dataDir?: string`, `agentSandbox?: AgentSandbox`, `sessionScratch?: SessionScratch` | no |
 | `sandboxCommand` (`session-pool/src/sandbox/command.ts`) | new | `(platform: "darwin" \| "linux", a: AgentCommand, c: SessionConfinement, bwrap: string) => AgentCommand` | no |
-| `lockedPaths`, `rootOf`, `installationId` (`scratch/paths.ts`), `removeTree` (`scratch/remove-tree.ts`) | new | signatures in Task 4 | no |
+| `rootOf`, `installationId` (`scratch/paths.ts`), `createLocator` (`scratch/real-location.ts`), `removeTree` (`scratch/remove-tree.ts`) | new | signatures in Task 4; `lockedPaths` was removed in the final review, because resolving the roots a second time could follow a link changed in between: the locked list comes from the remembered real locations | no |
 | `Launch` (`server/launch-decision.ts`) | modified | adds `readonly blocked?: string` | no |
 | `LaunchDecisions` | modified | adds `warnedSandbox(s: SessionId): boolean`, `markWarnedSandbox(s: SessionId): void` | no |
 | `assemble` (`server/assemble.ts`) | modified | `Target` adds `readonly place: { readonly cwd: string; readonly confinement?: SessionConfinement }` | no |
-| `PoolCore` | modified | adds `readonly stopping: Set<SessionId>`, `readonly launched: Set<SessionId>` (ids moved to `starting` in this run), `readonly removals: Removals` with `Removals = { track(p: Promise<void>): void; idle(): Promise<void> }` | no |
+| `PoolCore` | modified | adds `readonly stopping: Set<SessionId>`, `readonly launched: Set<SessionId>` (ids moved to `starting` in this run), `readonly removals: Removals` (from `createRemovals(logger)`, which logs a rejection) with `Removals = { track(p: Promise<void>): void; idle(): Promise<void> }` | no |
 | `passThroughSandbox`, `recordingScratch` (`@livespec/session-pool/fakes`) | new | shapes in Tasks 1 and 4 | no |
 | Task `ci:macos-paths` and `scripts/macos-paths.sh` | new | `scripts/macos-paths.sh <base sha> <head sha>` prints `macos=true` or `macos=false` | no |
 | Scratch layout on disk | new | `<root>/.livespec/<first 8 hex of sha256(real data dir)>/<session id>/{tmp,work}` | no |

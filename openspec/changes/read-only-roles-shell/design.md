@@ -72,7 +72,7 @@ The sweep reads the session's state when it reaches each folder, not from a list
 ## Risks / Trade-offs
 
 - [A process outside the sandbox does the write, for example through Docker, `launchctl` or an already running server] → documented limit; #297 covers judging such commands.
-- [A session writes configuration outside the locks that something unlocked reads later: `~/.gitconfig` (hooks, filters), shell or agent settings in the home folder, a program early on `PATH` before a daemon restart] → the daemon's own git ignores `core.fsmonitor`; the rest is a documented limit, for the owner to decide.
+- [A session writes configuration outside the locks that something unlocked reads later: `~/.gitconfig` (hooks, filters), shell or agent settings in the home folder, a program early on `PATH` before a daemon restart] → every git command of the daemon ignores `core.fsmonitor` (not the git that a project's verify command calls); the rest is a documented limit, for the owner to decide.
 - [On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed] → the exclude file is opened without following a link; the rest has to be closed before the app opens reviewers (issue to be opened with the owner's approval).
 - [Apple removes `sandbox-exec`] → the probe fails, read-only roles stop with a warning, and only the macOS command builder has to change.
 - [Default Ubuntu 24.04+ blocks `bwrap`] → the warning gives the reason; the README names the setting.
