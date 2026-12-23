@@ -52,10 +52,15 @@ export function rowToTransition(row: InputTransitionsTable): InputTransition {
   return { ...base, delivery: row.delivery };
 }
 
-type RoutingColumns = Pick<RoutingRecordsTable, "decision" | "change_id" | "input_id">;
+type RoutingColumns = Pick<RoutingRecordsTable, "decision" | "change_id" | "input_id" | "issues">;
 
 export function routingToColumns(r: Routing): RoutingColumns {
-  return { decision: r.decision, change_id: r.changeId ?? null, input_id: r.inputId ?? null };
+  return {
+    decision: r.decision,
+    change_id: r.changeId ?? null,
+    input_id: r.inputId ?? null,
+    issues: r.issues === undefined ? null : JSON.stringify(r.issues),
+  };
 }
 
 export function columnsToRouting(owner: string, row: RoutingColumns): Routing {
@@ -70,8 +75,13 @@ export function columnsToRouting(owner: string, row: RoutingColumns): Routing {
     ...(row.input_id === null
       ? {}
       : { inputId: storedId("input", `routing ${owner}`, row.input_id) }),
+    ...(row.issues === null
+      ? {}
+      : { issues: parseStoredJson(issuesJson, row.issues, `routing ${owner}: issues`) }),
   };
 }
+
+const issuesJson = v.array(v.number());
 
 const evidenceJson = v.array(v.string());
 

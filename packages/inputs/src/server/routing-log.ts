@@ -3,12 +3,14 @@ import {
   err,
   ok,
   type Async,
+  type ChangeId,
   type DomainEvent,
   type ProjectId,
 } from "@livespec/contracts";
 import { transact } from "@livespec/store";
+import { ISSUE_LINK_EFFECT, linkDiff, type IssueLinkPayload } from "../domain/issue-links.ts";
 import { validateRecord, validateRouting } from "../domain/routing.ts";
-import type { Routing, RoutingRecord } from "../domain/values.ts";
+import type { RedirectOptions, Routing, RoutingRecord } from "../domain/values.ts";
 import { reposFor, type InputsDeps, type InputsUnit } from "./deps.ts";
 
 export type { InputsUnit };
@@ -20,7 +22,10 @@ export type RoutingLog = {
     p: ProjectId,
     m: string,
     raw: unknown,
+    opts?: RedirectOptions,
   ): Async<RoutingRecord, "invalid-routing" | "routing-not-found">;
+  /** Issue numbers linked to each change of the project: distinct, ascending; no empty entry. */
+  changeIssues(p: ProjectId): Promise<ReadonlyMap<ChangeId, readonly number[]>>;
   get(p: ProjectId, m: string): Async<RoutingRecord, "routing-not-found" | "store-failed">;
   /** One entry per id, in order; `undefined` where no record exists. */
   list(
@@ -55,6 +60,42 @@ const notFound = (p: ProjectId, m: string) =>
     }),
   );
 
+type LinkUpdate = {
+  readonly projectId: ProjectId;
+  readonly messageId: string;
+  /** Number of the routing entry being stored; it makes the effect keys unique. */
+  readonly entry: number;
+  readonly before: Routing | undefined;
+  readonly after: Routing;
+  readonly keepLinks: boolean;
+};
+
+/** Writes the link changes of one routing entry and one effect for each, in the caller's unit. */
+async function updateIssueLinks(
+  deps: RoutingDeps,
+  unit: InputsUnit,
+  { projectId, messageId, entry, before, after, keepLinks }: LinkUpdate,
+): Promise<void> {
+  const { routing } = reposFor(deps.repos, unit);
+  if (keepLinks) {
+    const leftBehind = linkDiff(before, after, false).removed;
+    await routing.keepLinks(projectId, messageId, leftBehind);
+  }
+  const diff = linkDiff(before, after, keepLinks);
+  const changed = [
+    ...(await routing.removeLinks(projectId, messageId, diff.removed)),
+    ...(await routing.addLinks(projectId, messageId, diff.added)),
+  ];
+  for (const { changeId, issue } of changed) {
+    const payload: IssueLinkPayload = { projectId, changeId, issue };
+    await unit.enqueueEffect({
+      kind: ISSUE_LINK_EFFECT,
+      idempotencyKey: `routing:${projectId}:${messageId}:${entry}:${changeId}:${issue}`,
+      payload,
+    });
+  }
+}
+
 /** Stores a routing record inside the caller's unit; the caller publishes the unit's events after commit. */
 export async function recordInUnit(
   deps: RoutingDeps,
@@ -74,6 +115,14 @@ export async function recordInUnit(
       }),
     );
   }
+  await updateIssueLinks(deps, unit, {
+    projectId,
+    messageId,
+    entry: 1,
+    before: undefined,
+    after: valid.value.routing,
+    keepLinks: false,
+  });
   unit.recordEvent(messageRouted(deps, projectId, messageId, valid.value.routing));
   const stored = await routing.find(projectId, messageId);
   if (stored === undefined)
@@ -88,13 +137,23 @@ export async function redirectInUnit(
   projectId: ProjectId,
   messageId: string,
   raw: unknown,
+  opts: RedirectOptions = {},
 ): Async<RoutingRecord, "invalid-routing" | "routing-not-found"> {
   const valid = validateRouting(raw);
   if (!valid.ok) return err(valid.error);
   const { routing } = reposFor(deps.repos, unit);
-  if (!(await routing.appendRedirect(projectId, messageId, valid.value, deps.clock.now()))) {
-    return notFound(projectId, messageId);
-  }
+  const before = await routing.find(projectId, messageId);
+  if (before === undefined) return notFound(projectId, messageId);
+  await routing.appendRedirect(projectId, messageId, valid.value, deps.clock.now());
+  await updateIssueLinks(deps, unit, {
+    projectId,
+    messageId,
+    // The record is entry 1.
+    entry: before.redirects.length + 2,
+    before: before.current,
+    after: valid.value,
+    keepLinks: opts.keepLinks ?? false,
+  });
   unit.recordEvent(messageRouted(deps, projectId, messageId, valid.value));
   const stored = await routing.find(projectId, messageId);
   if (stored === undefined) {
@@ -119,9 +178,10 @@ async function redirect(
   p: ProjectId,
   m: string,
   raw: unknown,
+  opts: RedirectOptions | undefined,
 ): Async<RoutingRecord, "invalid-routing" | "routing-not-found"> {
   const { value, events } = await transact(deps.db, deps.clock, (unit: InputsUnit) =>
-    redirectInUnit(deps, unit, p, m, raw),
+    redirectInUnit(deps, unit, p, m, raw, opts),
   );
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
@@ -154,9 +214,9 @@ async function get(
 export function createRoutingLog(deps: RoutingDeps): RoutingLog {
   return {
     record: (raw) => traced(deps.tracer, "routing.record", {}, () => record(deps, raw)),
-    redirect: (p, m, raw) =>
+    redirect: (p, m, raw, opts) =>
       traced(deps.tracer, "routing.redirect", { "project.id": p, "message.id": m }, () =>
-        redirect(deps, p, m, raw),
+        redirect(deps, p, m, raw, opts),
       ),
     list: (p, messageIds) =>
       deps.tracer.span(
@@ -168,6 +228,10 @@ export function createRoutingLog(deps: RoutingDeps): RoutingLog {
         },
         { "project.id": p, "messages.count": messageIds.length },
       ),
+    changeIssues: (p) =>
+      deps.tracer.span("routing.change-issues", () => deps.repos(deps.db).routing.changeIssues(p), {
+        "project.id": p,
+      }),
     get: (p, m) => get(deps, p, m),
   };
 }

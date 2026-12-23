@@ -66,5 +66,25 @@ export const inputsMigrations: ModuleMigrations = {
         await sql`alter table inputs add column ack_line text`.execute(trx);
       },
     },
+    "202701020000_inputs_routing_issues": {
+      up: async (trx) => {
+        await sql`alter table routing_records add column issues text`.execute(trx);
+        await sql`alter table routing_redirects add column issues text`.execute(trx);
+        await sql`
+          create table routing_issue_links (
+            project_id text not null,
+            message_id text not null,
+            change_id text not null,
+            issue integer not null,
+            kept integer not null default 0,
+            primary key (project_id, message_id, change_id, issue)
+          )
+        `.execute(trx);
+        await sql`
+          create index routing_issue_links_change
+          on routing_issue_links (project_id, change_id, issue)
+        `.execute(trx);
+      },
+    },
   },
 };

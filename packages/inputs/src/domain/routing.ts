@@ -9,6 +9,7 @@ import {
   type Result,
 } from "@livespec/contracts";
 import { asText } from "./as-text.ts";
+import { isIssueNumber } from "./issue-links.ts";
 import { ROUTING_DECISIONS, type Routing, type RoutingRecord } from "./values.ts";
 
 type Invalid = DomainError<"invalid-routing">;
@@ -18,8 +19,26 @@ const invalid = (message: string) => err(domainError("invalid-routing", message)
 const isObject = (raw: unknown): raw is Record<string, unknown> =>
   typeof raw === "object" && raw !== null;
 
+const MAX_NAMED_ISSUES = 20;
+
+const isIssueList = (v: unknown): v is number[] =>
+  Array.isArray(v) &&
+  v.length <= MAX_NAMED_ISSUES &&
+  v.every(isIssueNumber) &&
+  new Set(v).size === v.length;
+
 export function validateRouting(raw: unknown): Result<Routing, Invalid> {
   if (!isObject(raw)) return invalid("routing must be an object");
+  const target = validateTarget(raw);
+  if (!target.ok || raw.issues === undefined) return target;
+  if (!isIssueList(raw.issues)) {
+    return invalid(`issues must be at most ${MAX_NAMED_ISSUES} distinct positive integers`);
+  }
+  return ok({ ...target.value, issues: [...raw.issues] });
+}
+
+/** The decision and, for `attach`, the change and Input it names. */
+function validateTarget(raw: Record<string, unknown>): Result<Routing, Invalid> {
   if (!isOneOf(ROUTING_DECISIONS, raw.decision)) return invalid("unknown routing decision");
   if (raw.decision !== "attach") return ok({ decision: raw.decision });
   const changeId = parseId("change", asText(raw.changeId));
