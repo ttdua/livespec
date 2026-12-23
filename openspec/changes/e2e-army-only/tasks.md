@@ -14,12 +14,12 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add the native action scan and list, with tests, and list the native calls of the journeys
-- [ ] 2.2 Add the `technical` target, its app service and its replay and record tasks
-- [ ] 2.3 Add the new helpers under `tests/e2e/support/`
-- [ ] 2.4 Move the late listener, quiet window and hardcoded origin guards to the new API
-- [ ] 2.5 Move `theme` (2) as the first check, and start `migration.md`
-- [ ] 2.6 Prove both groups run side by side and leave an empty `TMPDIR` when they pass, fail and are killed
+- [x] 2.1 Add the native action scan and list, with tests, and list the native calls of the journeys
+- [x] 2.2 Add the `technical` target, its app service and its replay and record tasks
+- [x] 2.3 Add the new helpers under `tests/e2e/support/`
+- [x] 2.4 Move the late listener, quiet window and hardcoded origin guards to the new API
+- [x] 2.5 Move `theme` (2) as the first check, and start `migration.md`
+- [x] 2.6 Prove both groups run side by side and leave an empty `TMPDIR` when they pass, fail and are killed
 
 ## 3. Move dialogs, drafts, deep links, shell and live checks
 
