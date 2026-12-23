@@ -2,6 +2,7 @@ import {
   EFFORTS,
   TIMELINE_INPUT_MAX_CHARS,
   TIMELINE_MAX_EVENTS,
+  TIMELINE_REPORT_MAX_CHARS,
   isOneOf,
   type Effort,
   type TimelineEvent,
@@ -52,14 +53,16 @@ export function decidedEvents(
   return created === undefined ? later : [created, ...later];
 }
 
-const cutText = (e: TimelineEvent): TimelineEvent =>
-  e.type === "input" && e.text.length > TIMELINE_INPUT_MAX_CHARS
-    ? { ...e, text: e.text.slice(0, TIMELINE_INPUT_MAX_CHARS) }
-    : e;
+/** The event with its Input or turn text within the bound; the same object when nothing is cut. */
+function cutText(e: TimelineEvent): TimelineEvent {
+  if (e.type !== "input" && e.type !== "turn") return e;
+  const max = e.type === "input" ? TIMELINE_INPUT_MAX_CHARS : TIMELINE_REPORT_MAX_CHARS;
+  return e.text === undefined || e.text.length <= max ? e : { ...e, text: e.text.slice(0, max) };
+}
 
 /**
  * Orders decisions and caller events by instant (a decision first on a tie), keeps the creation
- * decision first and the latest others within the bound, and cuts Input texts.
+ * decision first and the latest others within the bound, and cuts Input and turn texts.
  */
 export function mergeTimeline(
   decided: readonly TimelineEvent[],
@@ -76,7 +79,7 @@ export function mergeTimeline(
     .map(({ e }) => e);
   const room = created === undefined ? TIMELINE_MAX_EVENTS : TIMELINE_MAX_EVENTS - 1;
   const kept = others.slice(-room);
-  const cutInput = kept.some((e) => e.type === "input" && e.text.length > TIMELINE_INPUT_MAX_CHARS);
+  const textCut = kept.some((e) => cutText(e) !== e);
   return {
     events: [...(created === undefined ? [] : [created]), ...kept].map(cutText),
     truncated:
@@ -84,6 +87,6 @@ export function mergeTimeline(
       (caller?.truncated ?? false) ||
       current.length < all.length ||
       kept.length < others.length ||
-      cutInput,
+      textCut,
   };
 }

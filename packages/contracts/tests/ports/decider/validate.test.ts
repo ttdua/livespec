@@ -4,6 +4,8 @@ import { CAPABILITY_TAGS, OPERATING_TRAITS } from "../../../src/kernel/values.ts
 import {
   TIMELINE_INPUT_MAX_CHARS,
   TIMELINE_MAX_EVENTS,
+  TIMELINE_MAX_TURNS,
+  TIMELINE_REPORT_MAX_CHARS,
   type BuildModeRequest,
   type EffortDecisionRequest,
   type ModelScoringRequest,
@@ -321,5 +323,7 @@ describe("effort decision request work context", () => {
   test("timeline bounds are 20 events and 500 characters", () => {
     expect(TIMELINE_MAX_EVENTS).toBe(20);
     expect(TIMELINE_INPUT_MAX_CHARS).toBe(500);
+    expect(TIMELINE_MAX_TURNS).toBe(5);
+    expect(TIMELINE_REPORT_MAX_CHARS).toBe(300);
   });
 });

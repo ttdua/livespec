@@ -364,6 +364,39 @@ describe("toQuestions", () => {
     });
   });
 
+  test("turn events reach the entry", () => {
+    const completed = {
+      type: "turn" as const,
+      state: "completed" as const,
+      toolCalls: 14,
+      failedToolCalls: 9,
+      text: "Still cannot get the migration test to pass.",
+    };
+    const running = {
+      type: "turn" as const,
+      state: "running" as const,
+      toolCalls: 6,
+      failedToolCalls: 6,
+    };
+    const w = toQuestions("effort", {
+      ...effort,
+      timeline: {
+        events: [
+          { at: new Date("2026-06-01T09:00:00Z"), ...completed },
+          { at: new Date("2026-06-01T09:05:00Z"), ...running },
+        ],
+        truncated: false,
+      },
+    });
+    expect(w.state["timeline"]).toStrictEqual({
+      events: [
+        { at: "2026-06-01T09:00:00.000Z", ...completed },
+        { at: "2026-06-01T09:05:00.000Z", ...running },
+      ],
+      truncated: false,
+    });
+  });
+
   test("absent parts are null, empty timeline", () => {
     const w = toQuestions("effort", effort);
     expect(w.state["workProfile"]).toBeNull();
