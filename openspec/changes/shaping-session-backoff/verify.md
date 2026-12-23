@@ -144,7 +144,7 @@ The probe called the composition as the tests do, not the packaged server, and u
 
 **Commit range**: `b954be56..38617780` (6 commits, 12 files). `c3427171` and `8be1ffa3` follow and change only this change directory; the commit of this report comes after them.
 
-`origin/main` has moved by one commit, `2096b471` (#211), which also changes `session-pool`. A trial merge has no conflict; the merged code was not tested.
+`origin/main` has moved by one commit, `2096b471` (#211), which also changes `session-pool`. A trial merge conflicts in `apps/web/src/lib/server/composition/wire.ts` and merges the rest; the merged code was not tested.
 
 ---
 
@@ -173,4 +173,4 @@ The probe called the composition as the tests do, not the packaged server, and u
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Merge `origin/main` and rerun `task check` before the PR.
+Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Before the PR, merge `origin/main`, resolve the conflict in `wire.ts` and rerun `task check`.
