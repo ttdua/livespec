@@ -1,7 +1,7 @@
 import type { ModelTier, ProjectMode, Scored } from "@livespec/contracts";
 
 /** Raise on any edit of an instruction or level, and pin the new fingerprint. */
-export const RUBRIC_VERSION = 4;
+export const RUBRIC_VERSION = 5;
 
 export type Instruction = {
   readonly question: string;
@@ -40,7 +40,7 @@ const INSPECT = ["`work`", "`facts`", "`workProfile`"] as const;
 const MODEL_INSPECT = ["`work`", "`facts`", "`workProfile`", "`candidates`", "`tags`"] as const;
 
 const RISK_LIMITS =
-  "You see descriptions, signals and path names only, never file contents. Answer from what the work says it changes; answer low when the change is not described.";
+  "Inspect `work`, `facts`, `riskSignals`, `timeline` and `triggers`. You see descriptions, signals and path names only, never file contents. Answer from what these fields say the work changes; answer low when no change is described. Judge the whole work, done or remaining, but leave out a part that a later event or trigger says was dropped and will not ship.";
 
 export const SESSION_RUBRIC: SessionRubric = {
   version: RUBRIC_VERSION,
@@ -138,14 +138,14 @@ export const SESSION_RUBRIC: SessionRubric = {
   riskThreshold: 0.7,
   risks: {
     irreversible: {
-      instructions: `Would a mistake in this work be impossible to undo by reverting the code? Inspect \`work\`, \`facts\` and \`riskSignals\`. ${RISK_LIMITS}`,
+      instructions: `Would a mistake in this work be impossible to undo by reverting the code? ${RISK_LIMITS}`,
       criteria: {
         true: "if a mistake here were merged and released, reverting the code would not undo its effect: stored data or schema changed, a published contract or format others depend on, or history rewritten",
         false: "a mistake here would be undone by reverting the code",
       },
     },
     security: {
-      instructions: `Does this work change who can do or see what? Inspect \`work\`, \`facts\` and \`riskSignals\`. ${RISK_LIMITS}`,
+      instructions: `Does this work change who can do or see what? ${RISK_LIMITS}`,
       criteria: {
         true: "the work changes who can do or see what: authentication, authorization, secrets, input handling at a trust boundary, or the isolation of what an agent may run",
         false: "the work does not change who can do or see what",

@@ -306,7 +306,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   reviewsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
-  /** Stuck requests; absent → the requests service's Stuck requests. */
+  /** Stuck requests and the transaction of every changes command; absent → the adapter over the app store. */
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → the reviews service's review findings. */
   reviewFindings?: ReviewFindings;

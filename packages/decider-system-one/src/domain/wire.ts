@@ -17,6 +17,7 @@ import {
   type ModelScoring,
   type ModelScoringRequest,
   type Result,
+  type RiskProbabilities,
   type SessionDecision,
   type SessionDecisionRequest,
   type TimelineEvents,
@@ -206,7 +207,7 @@ function effortWire(r: EffortDecisionRequest): WireRequest {
       timeline: timelineState(r.timeline),
       triggers: context.triggers,
     },
-    questions: effortQuestion(r),
+    questions: { ...effortQuestion(r), ...riskQuestions() },
   };
 }
 
@@ -294,8 +295,6 @@ function readNoul(answers: Answers, key: string): Result<number, Invalid> {
   return { ok: true, value: v };
 }
 
-type RiskProbabilities = NonNullable<SessionDecision["riskProbabilities"]>;
-
 /** Absent risk answers are accepted; a present one must be a noul in [0,1]. */
 function readRisks(answers: Answers): Result<RiskProbabilities, Invalid> {
   const out: { irreversible?: number; security?: number } = {};
@@ -306,6 +305,11 @@ function readRisks(answers: Answers): Result<RiskProbabilities, Invalid> {
     out[key] = v.value;
   }
   return { ok: true, value: out };
+}
+
+/** The decision field for the answered risks; absent when none was answered. */
+function answeredRisks(risks: RiskProbabilities): { riskProbabilities?: RiskProbabilities } {
+  return Object.keys(risks).length === 0 ? {} : { riskProbabilities: risks };
 }
 
 function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
@@ -335,17 +339,20 @@ function sessionFrom(r: SessionDecisionRequest, answers: Answers) {
       ? {}
       : { modelProbabilities: ids.map((id) => modelProbabilities[id]) }),
     effortProbabilities: effort.value.probabilities,
-    ...(Object.keys(risks.value).length === 0 ? {} : { riskProbabilities: risks.value }),
+    ...answeredRisks(risks.value),
   });
 }
 
 function effortFrom(r: EffortDecisionRequest, answers: Answers) {
   const effort = readLevels(answers, "effort", effortLevels(r));
   if (!effort.ok) return effort;
+  const risks = readRisks(answers);
+  if (!risks.ok) return risks;
   return validateEffortDecision(r, {
     effort: effort.value.choice,
     reason: REASON,
     probabilities: effort.value.probabilities,
+    ...answeredRisks(risks.value),
   });
 }
 

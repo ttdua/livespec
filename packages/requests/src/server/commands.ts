@@ -1,70 +1,24 @@
-import {
-  domainError,
-  err,
-  ok,
-  type ChangeId,
-  type RequestId,
-  type SessionId,
-  type Span,
-} from "@livespec/contracts";
+import { ok, type ChangeId, type RequestId, type SessionId, type Span } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import { requireOpen } from "../domain/decision.ts";
-import { decideOpen } from "../domain/open.ts";
 import { decideRevise, decideWithdraw, type Reviser } from "../domain/rounds.ts";
-import { gateOrigin } from "../domain/findings.ts";
 import type { Request, ThreadMessage } from "../domain/request.ts";
 import { decideReply } from "../domain/thread.ts";
 import type { NewRequestValid } from "../domain/validate-request.ts";
 import { validateNewRequest } from "../validate/validate-request.ts";
 import { admit } from "./admission.ts";
-import { factsOf, readRepo, unitRepo, type RequestUnit, type RequestsServiceDeps } from "./deps.ts";
-import type { RequestRepository } from "./ports.ts";
+import { factsOf, readRepo, type RequestUnit, type RequestsServiceDeps } from "./deps.ts";
+import { existingOrBlocked, insertInUnit } from "./insert.ts";
 import { noFacts, runCommand, type RequestResult } from "./run-command.ts";
-
-/** The open gate of the same kind and origin, if `valid` is a gate of a change. */
-function openGateOf(
-  repo: RequestRepository,
-  valid: NewRequestValid,
-): Promise<Request | undefined> | undefined {
-  const origin = gateOrigin(valid);
-  if (origin === undefined) return undefined;
-  return repo.openGate(valid.kind, origin.changeId, origin.phaseId, origin.iteration);
-}
-
-/** Idempotency key first, then one open gate per kind and origin. */
-async function existingOrBlocked(
-  repo: RequestRepository,
-  valid: NewRequestValid,
-): Promise<RequestResult<Request> | undefined> {
-  if (valid.key !== undefined) {
-    const existing = await repo.byKey(valid.projectId, valid.key);
-    if (existing !== undefined) return ok(existing);
-  }
-  const blocking = await openGateOf(repo, valid);
-  if (blocking === undefined) return undefined;
-  return err(
-    domainError("gate-already-open", "a gate with that origin is open", {
-      requestId: blocking.id,
-    }),
-  );
-}
 
 async function insertNew(
   deps: RequestsServiceDeps,
   valid: NewRequestValid,
 ): Promise<RequestResult<Request>> {
-  const { value, events } = await transact(deps.db, deps.clock, async (uow: RequestUnit) => {
-    const repo = unitRepo(deps, uow);
-    const settled = await existingOrBlocked(repo, valid);
-    if (settled !== undefined) return settled;
-    const outcome = decideOpen(valid, deps.ids.next("request"), factsOf(deps));
-    const [first] = outcome.rounds;
-    if (first === undefined) throw new Error("an opened request has its first round");
-    await repo.insert(outcome.request, first, valid.key);
-    for (const event of outcome.events) uow.recordEvent(event);
-    return ok(outcome.request);
-  });
+  const { value, events } = await transact(deps.db, deps.clock, (uow: RequestUnit) =>
+    insertInUnit(deps, uow, valid),
+  );
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
 }

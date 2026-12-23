@@ -97,8 +97,8 @@ fn main() -> std::io::Result<()> {
 /// Telemetry from `PI_ACP_SENTRY_*`; an invalid value turns it off with
 /// one stderr line and the adapter keeps serving.
 fn start_telemetry() -> Option<telemetry::Guard> {
-    match telemetry::parse(|k| std::env::var(k).ok()) {
-        Ok(settings) => settings.map(telemetry::init),
+    match telemetry::prepare(|k| std::env::var(k).ok(), scrub::Scrubber::new) {
+        Ok(started) => started.map(|(settings, scrubber)| telemetry::init(settings, scrubber)),
         Err(e) => {
             eprintln!("pi-acp: telemetry disabled: {e}");
             None

@@ -252,7 +252,7 @@ A `nextPhase` whose target phase is of kind `build`, or comes after the flow's f
 - **THEN** both results are `invalid-return-target` and the change is still in `plan`
 
 ### Requirement: Change iterations cap
-A return to a phase of kind `specify` after a phase of kind `plan` was left in the change SHALL count as one change iteration. The cap SHALL be the pinned flow's `loops.change_iterations`, or 3 when the pack does not set it. A return that would exceed the cap SHALL NOT be refused and SHALL NOT move the change: it SHALL succeed with outcome `stuck-raised` and the request id, after raising one Stuck request through the `StuckRequests` port (idempotent per change and iteration count) and recording a `stuck-raised` row; a repeated over-cap return while that request is pending SHALL return the same request id and record no row. `returnToPhase` SHALL accept an optional `stuckRequestId`: when the port reports that request answered with an option that allows the return, the change SHALL move and its change-iteration count SHALL restart at 1 (choosing an option restarts the budget); when the request is unanswered, dismissed or answered otherwise, the result SHALL be `stuck-not-allowing` and nothing changes. A `stuckRequestId` given while the return is within the cap SHALL be ignored.
+A return to a phase of kind `specify` after a phase of kind `plan` was left in the change SHALL count as one change iteration. The cap SHALL be the pinned flow's `loops.change_iterations`, or 3 when the pack does not set it. A return that would exceed the cap SHALL NOT be refused and SHALL NOT move the change: it SHALL succeed with outcome `stuck-raised` and the request id, after raising one Stuck request through the `StuckRequests` port (idempotent per change and iteration count) and recording a `stuck-raised` row in the same transaction, so that either both are stored or neither is; a repeated over-cap return while that request is pending SHALL return the same request id and record no row. When the `stuck-raised` row exists without a request, the over-cap return SHALL open the request and record no second row. `returnToPhase` SHALL accept an optional `stuckRequestId`: when the port reports that request answered with an option that allows the return, the change SHALL move and its change-iteration count SHALL restart at 1 (choosing an option restarts the budget); when the request is unanswered, dismissed or answered otherwise, the result SHALL be `stuck-not-allowing` and nothing changes. A `stuckRequestId` given while the return is within the cap SHALL be ignored.
 
 #### Scenario: The cap raises Stuck
 - **WHEN** a change of a pack without `change_iterations` has returned from `build` to `define` three times and returns a fourth time
@@ -265,6 +265,18 @@ A return to a phase of kind `specify` after a phase of kind `plan` was left in t
 #### Scenario: An unanswered Stuck request does not move
 - **WHEN** the same return is called with the Stuck request id and the fake reports it unanswered
 - **THEN** the result is `stuck-not-allowing` and the change does not move
+
+#### Scenario: Failed row leaves no Stuck request
+- **WHEN** a return exceeds the cap and storing its `stuck-raised` row fails
+- **THEN** the command fails, no Stuck request is stored and no event is published
+
+#### Scenario: Failed Stuck request leaves no row
+- **WHEN** a return exceeds the cap and opening the Stuck request fails
+- **THEN** the command fails, the timeline has no `stuck-raised` row and no event is published
+
+#### Scenario: Row without a request gets its request
+- **WHEN** a change has a `stuck-raised` row but no Stuck request, and the over-cap return is repeated
+- **THEN** the result is `stuck-raised` with the id of a stored request, and no second row is recorded
 
 ### Requirement: Priority and slot order
 A change SHALL have a priority `urgent`, `high`, `normal` or `low`. Changing the priority of an open change SHALL store it, record a `priority-changed` row and publish `change.priority-changed`; an equal priority changes nothing; a closed change MUST be refused with `change-closed`. The package SHALL provide a slot order over a project's changes: started, open, not paused changes only, by priority (`urgent` first), then by start time (earlier first), then by id. Changing a priority MUST NOT interrupt or pause any session.

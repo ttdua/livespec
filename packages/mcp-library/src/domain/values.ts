@@ -76,11 +76,7 @@ export type SessionPlan = {
 };
 
 export type McpLibraryErrorCode =
-  | "invalid-server"
-  | "name-taken"
-  | "server-not-found"
-  | "project-not-found"
-  | "invalid-setting";
+  "invalid-server" | "name-taken" | "server-not-found" | "project-not-found" | "invalid-setting";
 
 export type PlanRequest = {
   projectId: ProjectId;

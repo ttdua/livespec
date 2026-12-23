@@ -23,7 +23,12 @@
 <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
   <span title={line.tooltip.join("\n")}>{line.text}</span>
   {#if line.changeId !== undefined}
-    <ReferenceChip {projectId} {label} reference={{ kind: "change", id: line.changeId, version: 1 }} trackVersion={false} />
+    <ReferenceChip
+      {projectId}
+      {label}
+      reference={{ kind: "change", id: line.changeId, version: 1 }}
+      trackVersion={false}
+    />
   {/if}
   {#if line.redirected}
     <span title={line.tooltip.join("\n")}>redirected</span>

@@ -13,8 +13,7 @@ import type { HistoryEntry, Versioned } from "./values.ts";
 export type DecideContext = Readonly<{ now: Date; eventId: EventId }>;
 
 export type SettingsChange<T> =
-  | { kind: "unchanged" }
-  | { kind: "changed"; next: Versioned<T>; history: HistoryEntry<T> };
+  { kind: "unchanged" } | { kind: "changed"; next: Versioned<T>; history: HistoryEntry<T> };
 
 /** Optimistic-concurrency check first, then diff `merged` against the current value. */
 export function decideChange<T extends object>(

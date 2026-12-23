@@ -45,10 +45,7 @@ import type { SessionScratch } from "../scratch/session-scratch.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 
 export type SessionPoolErrorCode =
-  | "invalid-role"
-  | "session-not-found"
-  | "unavailable"
-  | "store-failed";
+  "invalid-role" | "session-not-found" | "unavailable" | "store-failed";
 
 /** Holder of the daemon's MCP origin; `set` takes effect once, later calls are ignored. */
 export type McpOrigin = {

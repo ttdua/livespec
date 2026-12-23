@@ -1,5 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { ManualClock } from "@livespec/contracts/fakes";
+import { createTestStore } from "@livespec/store/testing";
+import type { UnitsDb } from "../../src/server/deps.ts";
+import { unitsMigrations } from "../../src/store/index.ts";
 import { CHANGE, PROJECT, changeInfo, unitId, verifyRun } from "../testing/builders.ts";
 import {
   FakeChangeFacts,
@@ -31,41 +35,67 @@ describe("FakeChangeFacts and FakePlanLimits", () => {
 });
 
 describe("FakeUnitRequests", () => {
+  let store: Awaited<ReturnType<typeof createTestStore<UnitsDb>>>;
+  beforeEach(async () => {
+    store = await createTestStore<UnitsDb>({ modules: [unitsMigrations] });
+  });
+  afterEach(async () => {
+    await store.dispose();
+  });
+  const requests = () => new FakeUnitRequests(store.db, new ManualClock(new Date(0)));
+  const drop = {
+    projectId: PROJECT,
+    changeId: CHANGE,
+    unitName: "a",
+    op: "drop" as const,
+    reason: "r",
+    key: "ak",
+    planVersion: 2,
+  };
+
+  test("a rolled back transaction drops the opened requests", async () => {
+    const r = requests();
+    await r.openAmendment(drop);
+    const failed = r.transact(async (_unit, open) => {
+      await open.openAmendment({ ...drop, key: "other" });
+      await open.raiseStuck({
+        projectId: PROJECT,
+        changeId: CHANGE,
+        unitId: unitId("a"),
+        unitName: "a",
+        rounds: 5,
+        key: "k",
+        planVersion: 2,
+      });
+      throw new Error("down");
+    });
+    await expect(failed).rejects.toThrow("down");
+    expect(r.amendments.map((a) => a.key)).toEqual(["ak"]);
+    expect(r.stuck).toEqual([]);
+  });
+
   test("a Stuck key and an amendment key are idempotent", async () => {
-    const r = new FakeUnitRequests();
+    const r = requests();
     const stuck = {
       projectId: PROJECT,
       changeId: CHANGE,
       unitId: unitId("a"),
+      unitName: "a",
       rounds: 5,
       key: "k",
+      planVersion: 2,
     };
     expect(await r.raiseStuck(stuck)).toBe(await r.raiseStuck(stuck));
     expect(r.stuck).toHaveLength(1);
-    const amend = {
-      projectId: PROJECT,
-      changeId: CHANGE,
-      unitName: "a",
-      op: "drop" as const,
-      reason: "r",
-      key: "ak",
-    };
-    const first = await r.openAmendment(amend);
-    const second = await r.openAmendment(amend);
+    const first = await r.openAmendment(drop);
+    const second = await r.openAmendment(drop);
     expect(first).toEqual(second);
     expect(r.amendments).toHaveLength(1);
   });
   test("refusing amendments returns invalid-request", async () => {
-    const r = new FakeUnitRequests();
+    const r = requests();
     r.refuseAmendments("no");
-    const res = await r.openAmendment({
-      projectId: PROJECT,
-      changeId: CHANGE,
-      unitName: "a",
-      op: "drop",
-      reason: "r",
-      key: "k",
-    });
+    const res = await r.openAmendment(drop);
     expect(res.ok).toBe(false);
   });
 });

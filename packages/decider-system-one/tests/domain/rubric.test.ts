@@ -162,6 +162,25 @@ const RUBRIC_V3 = {
   risks: RUBRIC_V2.risks,
 };
 
+/** Rubric version 4, copied verbatim so its fingerprint stays pinned. */
+const RUBRIC_V4 = {
+  version: 4,
+  tierInstruction: RUBRIC_V1.tierInstruction,
+  effortInstruction: {
+    question: "How much effort does this work need?",
+    inspect: [...V2_INSPECT, "`riskSignals`", "`timeline`", "`triggers`"],
+    focus:
+      "Judge the care each step needs, in absolute terms, not against any distribution of past work. Judge the care the remaining work needs: let failures and findings in the timeline raise it, and lower it only when the timeline shows the work is simpler than judged.",
+  },
+  modelInstruction: RUBRIC_V3.modelInstruction,
+  modePolicies: RUBRIC_V3.modePolicies,
+  tags: RUBRIC_V3.tags,
+  tiers: RUBRIC_V3.tiers,
+  efforts: RUBRIC_V3.efforts,
+  riskThreshold: RUBRIC_V3.riskThreshold,
+  risks: RUBRIC_V3.risks,
+};
+
 const sha = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -171,6 +190,7 @@ const FINGERPRINTS: Record<number, string> = {
   2: "9667061376d63bd19edfe73b6468441f1198c1e0d153ab4138fc2ca161f678a2",
   3: "d6d4bd7fbe5508cf542e54868be84dd9ef495e0aafb33da64e4e1ab49180600c",
   4: "ecd40a2517e8748a4b7fc7a6fc41280dee025913e29acc5ebf97f4269ab80397",
+  5: "d1e6f04c965c771417a99ca1163fadf108d3b22b712231a8d19786181cd073fd",
 };
 
 const ANCHORS = {
@@ -185,9 +205,9 @@ const ANCHORS = {
 } as const;
 
 describe("session rubric", () => {
-  test("version is 4", () => {
-    expect(RUBRIC_VERSION).toBe(4);
-    expect(SESSION_RUBRIC.version).toBe(4);
+  test("version is 5", () => {
+    expect(RUBRIC_VERSION).toBe(5);
+    expect(SESSION_RUBRIC.version).toBe(5);
   });
 
   test("version 1 fingerprint stays pinned", () => {
@@ -209,14 +229,23 @@ describe("session rubric", () => {
     expect(RUBRIC_V3.efforts).toEqual(RUBRIC_V1.efforts);
   });
 
-  test("version 4 keeps the version 3 levels, tier and model instructions, policies and tags", () => {
-    expect(SESSION_RUBRIC.modelInstruction).toEqual(RUBRIC_V3.modelInstruction);
-    expect(SESSION_RUBRIC.modePolicies).toEqual(RUBRIC_V3.modePolicies);
-    expect(SESSION_RUBRIC.tags).toEqual(RUBRIC_V3.tags);
-    expect(SESSION_RUBRIC.risks).toEqual(RUBRIC_V3.risks);
-    expect(SESSION_RUBRIC.tiers).toEqual(RUBRIC_V1.tiers);
-    expect(SESSION_RUBRIC.efforts).toEqual(RUBRIC_V1.efforts);
-    expect(SESSION_RUBRIC.tierInstruction).toEqual(RUBRIC_V1.tierInstruction);
+  test("version 4 fingerprint stays pinned", () => {
+    expect(sha(RUBRIC_V4)).toBe(FINGERPRINTS[4] ?? "");
+  });
+
+  test("version 5 changes only the risk instructions", () => {
+    const { version: _v, risks, ...rest } = SESSION_RUBRIC;
+    const { version: _v4, risks: risksV4, ...restV4 } = RUBRIC_V4;
+    expect(rest).toEqual(restV4);
+    expect(risks.irreversible.criteria).toEqual(risksV4.irreversible.criteria);
+    expect(risks.security.criteria).toEqual(risksV4.security.criteria);
+  });
+
+  test("risk instructions cover the whole work", () => {
+    for (const { instructions } of Object.values(SESSION_RUBRIC.risks)) {
+      expect(instructions).toContain("Judge the whole work, done or remaining");
+      expect(instructions).toContain("was dropped and will not ship");
+    }
   });
 
   test("risk threshold is 0.7", () => {
@@ -225,7 +254,15 @@ describe("session rubric", () => {
 
   test("risk instructions name their inputs and limits", () => {
     for (const risk of Object.values(SESSION_RUBRIC.risks)) {
-      for (const word of ["`work`", "`facts`", "`riskSignals`", "never", "low"]) {
+      for (const word of [
+        "`work`",
+        "`facts`",
+        "`riskSignals`",
+        "`timeline`",
+        "`triggers`",
+        "never",
+        "low",
+      ]) {
         expect(risk.instructions).toContain(word);
       }
     }

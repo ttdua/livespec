@@ -6,21 +6,6 @@ Defines the vendored thin fork of `@sveltejs/adapter-bun` 1.0.4 that serves the 
 
 ## Requirements
 
-### Requirement: Vendored adapter package
-The repository SHALL contain the workspace package `packages/adapter-bun`, named `@livespec/adapter-bun`, holding the source of `@sveltejs/adapter-bun` 1.0.4 together with the upstream MIT license file. Its `package.json` MUST declare `"license": "SEE LICENSE IN LICENSE.md"` and exact versions for its dependencies and peer dependencies, and the package files MUST pass the repository lint and format checks.
-
-#### Scenario: Package is a workspace
-- **WHEN** `bun install` completes
-- **THEN** `@livespec/adapter-bun` is linked as a workspace and `apps/web` resolves it through a `workspace:` dependency
-
-#### Scenario: Upstream license is kept
-- **WHEN** `packages/adapter-bun` is listed
-- **THEN** it contains the upstream MIT `LICENSE` file, and its README names that file as the license of the vendored code
-
-#### Scenario: Vendored files pass the gate
-- **WHEN** `task lint:ts` and `task lint:format` run
-- **THEN** neither reports a file under `packages/adapter-bun`
-
 ### Requirement: Application-owned entry
 The adapter SHALL accept an `entry` option naming a module resolved against the Vite root and bundled with the server code. The generated server module SHALL call its default export once with the adapter's `handler`, static `routes` and a `setOrigin` function, and MUST NOT call `Bun.serve`; the entry owns port, host and shutdown. `setOrigin` SHALL set the public origin the handler rewrites requests onto, taking precedence over the `ORIGIN` environment variable and over the origin derived from request headers; it MUST accept only an `http://` or `https://` URL, reduced to its origin, and MUST throw for any other value, leaving the public origin unchanged. A later valid call MUST replace the origin set by an earlier one. When the SvelteKit `paths.origin` setting is set, that setting MUST stay in effect: `setOrigin` still validates its argument but MUST NOT change the public origin. Without `entry`, the server MUST start as upstream 1.0.4 does, apart from env tolerance. A missing entry file MUST fail the build.
 
@@ -103,7 +88,7 @@ The package README SHALL list every change from upstream `@sveltejs/adapter-bun`
 
 #### Scenario: Upstream diff is reproducible
 - **WHEN** a contributor follows the README to diff `packages/adapter-bun` against the upstream 1.0.4 tarball identified by its integrity hash
-- **THEN** the diff touches only the files the README lists, excluding the fork's tests, README and lint and format configuration
+- **THEN** the diff touches only the files the README lists, excluding the fork's tests, README and the type declaration of the virtual entry module
 
 ### Requirement: Web application served through the fork
 `task build:web` SHALL build the web application through the fork, with `envPrefix` `LIVESPEC_`, `buildOptions.compile` and `entry` set to the application's entry module, into one executable compiled ahead of time. The executable MUST NOT load `.env` or `bunfig.toml` files from the directory it is started in, and the errors it reports MUST name the server module each stack frame comes from. The entry's detailed behaviour (arguments, single instance, request checks, browser launch, shutdown hooks) is specified by the `app-daemon` capability; the scenarios below only show that the built executable runs that entry. The placeholder's `LIVESPEC_PORT` variable is replaced by the `--port` argument.
@@ -139,3 +124,22 @@ The package README SHALL list every change from upstream `@sveltejs/adapter-bun`
 #### Scenario: Reported error names its source
 - **WHEN** a remote function fails in the built executable with telemetry on
 - **THEN** the stack of the reported error names the server module built from that function's file, not only the compiled bundle
+
+### Requirement: Vendored adapter package exempt from lint and format
+The repository SHALL contain the workspace package `packages/adapter-bun`, named `@livespec/adapter-bun`, holding the source of `@sveltejs/adapter-bun` 1.0.4 together with the upstream MIT license file. Its `package.json` MUST declare `"license": "SEE LICENSE IN LICENSE.md"` and exact versions for its dependencies and peer dependencies. By owner decision the whole package is exempt from the repository lint and format checks, because it is a fork of an outside project; the exemption MUST be declared in the root `.oxlintrc.json` and `bunfig.toml`, and the package MUST NOT contain a lint or format configuration file of its own.
+
+#### Scenario: Package is a workspace
+- **WHEN** `bun install` completes
+- **THEN** `@livespec/adapter-bun` is linked as a workspace and `apps/web` resolves it through a `workspace:` dependency
+
+#### Scenario: Upstream license is kept
+- **WHEN** `packages/adapter-bun` is listed
+- **THEN** it contains the upstream MIT `LICENSE` file, and its README names that file as the license of the vendored code
+
+#### Scenario: Vendored files are exempt
+- **WHEN** a file under `packages/adapter-bun` contains a lint error and is not formatted, and `task lint:ts` and `task lint:format` run
+- **THEN** neither reports that file
+
+#### Scenario: Exemption is declared in the root configuration
+- **WHEN** `task test:unit` runs
+- **THEN** a repository test fails if `packages/adapter-bun` contains a lint or format configuration file, or if `.oxlintrc.json` or the `[fmt]` section of `bunfig.toml` does not list the package as ignored

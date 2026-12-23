@@ -27,7 +27,13 @@
       <legend class="sr-only">Workflow pack</legend>
       {#each view.packs.packs as entry (entry.pack.id)}
         <label class="flex items-center gap-2 text-sm">
-          <input {...form.fields.packId.as("radio", entry.pack.id, entry.pack.id === view.project.workflowPack)} />
+          <input
+            {...form.fields.packId.as(
+              "radio",
+              entry.pack.id,
+              entry.pack.id === view.project.workflowPack,
+            )}
+          />
           {entry.pack.name}
           <span class="text-muted-foreground">version {currentVersionNumber(entry) ?? "?"}</span>
           {#if entry.pack.id === view.project.workflowPack}<strong>(current)</strong>{/if}
@@ -42,6 +48,8 @@
         {/each}
       </ul>
     {/if}
-    <div><Button type="submit" size="sm" disabled={locked || form.pending > 0}>Switch pack</Button></div>
+    <div>
+      <Button type="submit" size="sm" disabled={locked || form.pending > 0}>Switch pack</Button>
+    </div>
   </form>
 </section>

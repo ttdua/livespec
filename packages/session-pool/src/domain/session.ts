@@ -1,13 +1,7 @@
 import type { PoolSessionState } from "./values.ts";
 
 export type SessionEvent =
-  | "launch"
-  | "created"
-  | "launch-failed"
-  | "turn-start"
-  | "turn-end"
-  | "stop"
-  | "agent-exited";
+  "launch" | "created" | "launch-failed" | "turn-start" | "turn-end" | "stop" | "agent-exited";
 
 const LIVE: readonly PoolSessionState[] = ["starting", "idle", "running"];
 

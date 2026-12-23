@@ -13,8 +13,7 @@ export const NAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const LINK_DIRS = [".agents/skills", ".claude/skills"] as const;
 
 export type SourceSpec =
-  | { kind: "git"; url: string; ref: string }
-  | { kind: "folder"; path: string };
+  { kind: "git"; url: string; ref: string } | { kind: "folder"; path: string };
 
 export type SnapshotFile = Readonly<{ path: string; bytes: Uint8Array }>;
 export type Snapshot = Readonly<{ revision: string | null; files: readonly SnapshotFile[] }>;

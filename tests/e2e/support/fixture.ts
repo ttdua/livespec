@@ -10,10 +10,7 @@ const HOOK = "/src/lib/features/dialogs/hooks/use-stack-versions.svelte.ts";
 const USAGE = "/src/lib/features/usage/remote/usage.remote.ts";
 
 export type SettingsVariant =
-  | "skills-imported"
-  | "skill-changed"
-  | "spec-init-available"
-  | "dsn-stored";
+  "skills-imported" | "skill-changed" | "spec-init-available" | "dsn-stored";
 
 /** The argument shapes the remote functions take; all survive Playwright's evaluate serialisation. */
 type DraftValue = Record<string, string | number>;

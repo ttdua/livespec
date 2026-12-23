@@ -120,8 +120,7 @@ async function commit<DB extends ShapingsDb>(
 }
 
 type Attempt<V> =
-  | Readonly<{ kind: "stale" }>
-  | Readonly<{ kind: "done"; result: ShapingResult<V> }>;
+  Readonly<{ kind: "stale" }> | Readonly<{ kind: "done"; result: ShapingResult<V> }>;
 
 /** Runs `work` in one unit, publishes its events after commit, answers a `Rollback` as a refusal. */
 export async function runUnit<DB extends ShapingsDb, V>(

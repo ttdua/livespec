@@ -25,7 +25,8 @@ export {
   type RequestsTables,
 } from "./store/index.ts";
 export type * from "./server/ports.ts";
-export type { RequestsServiceDeps } from "./server/deps.ts";
+export type { InUnitDeps, RequestsServiceDeps, RequestUnit } from "./server/deps.ts";
+export { openInUnit, raiseIterationStuckInUnit } from "./server/in-unit.ts";
 export {
   createRequestsService,
   type IterationStuck,

@@ -1,0 +1,299 @@
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import * as v from "valibot";
+import { lintAttributes, testModules } from "../../scripts/lint/rust-attributes";
+import { ROOT } from "./helpers";
+
+const temporaries: string[] = [];
+
+afterAll(async () => {
+  await Promise.all(temporaries.map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+async function temporary(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "rust-rules-"));
+  temporaries.push(dir);
+  return dir;
+}
+
+async function writeFiles(root: string, files: Readonly<Record<string, string>>): Promise<void> {
+  for (const [path, text] of Object.entries(files)) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await Bun.write(join(root, path), text);
+  }
+}
+
+async function run(command: string[], cwd: string, env: Record<string, string> = {}) {
+  const proc = Bun.spawn(command, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return { stdout, stderr, code };
+}
+
+describe("lintAttributes", () => {
+  const found = (line: number, text: string) => [{ line, text }];
+  const DEAD = "#[allow(dead_code)]";
+  const cases: readonly (readonly [string, string, ReturnType<typeof found>])[] = [
+    ["an outer allow", `#[allow(dead_code)]\nfn a() {}`, found(1, DEAD)],
+    ["an inner allow", `#![allow(dead_code)]`, found(1, "#![allow(dead_code)]")],
+    ["an expect", `#[expect(dead_code)]\nfn a() {}`, found(1, "#[expect(dead_code)]")],
+    [
+      "an allow through cfg_attr",
+      `#[cfg_attr(unix, allow(dead_code))]\nfn a() {}`,
+      found(1, "#[cfg_attr(unix, allow(dead_code))]"),
+    ],
+    [
+      "an allow through cfg_attr(test)",
+      `#[cfg_attr(test, allow(dead_code))]\nfn a() {}`,
+      found(1, "#[cfg_attr(test, allow(dead_code))]"),
+    ],
+    [
+      "an attribute over several lines",
+      `fn a() {}\n#[allow(\n    dead_code,\n    reason = "x"\n)]\nfn b() {}`,
+      found(2, `#[allow( dead_code, reason = "x" )]`),
+    ],
+    [
+      "an attribute after a lifetime and a char literal",
+      `fn a<'a>(x: &'a str) -> char { '"' }\n#[allow(dead_code)]\nfn b() { let _ = "x"; }`,
+      found(2, DEAD),
+    ],
+    [
+      "an attribute after a raw string",
+      `const A: &str = r"\\";\n#[allow(dead_code)]\nfn b() { let _ = "x"; }`,
+      found(2, DEAD),
+    ],
+    ["text in a raw string", `const A: &str = r#"" #[allow(dead_code)]"#;`, []],
+    ["text in a line comment", `// #[allow(dead_code)]`, []],
+    ["text in a nested block comment", `/* /* */ #[allow(dead_code)] */`, []],
+    ["text in a string", `const A: &str = "\\" #[allow(dead_code)]";`, []],
+    [
+      "an attribute after a test module",
+      `#[cfg(test)]\nmod tests {\n    #[allow(dead_code)]\n    fn a() {}\n}\n#[allow(dead_code)]\nfn b() {}`,
+      found(6, DEAD),
+    ],
+    [
+      "further attributes on a test item",
+      `#[cfg(test)]\n#[allow(dead_code)]\nfn a() { let _ = "}"; }\n#[allow(dead_code)]\nfn b() {}`,
+      found(4, DEAD),
+    ],
+    [
+      "a cfg that only includes test",
+      `#[cfg(all(test, unix))]\nmod a { #[allow(dead_code)] fn b() {} }`,
+      found(2, DEAD),
+    ],
+    ["an attribute before cfg(test)", `#[allow(dead_code)]\n#[cfg(test)]\nfn a() {}`, []],
+    [
+      "a field after a test field",
+      `struct A {\n    #[cfg(test)]\n    a: u8,\n    #[allow(dead_code)]\n    b: u8,\n}`,
+      found(4, DEAD),
+    ],
+    [
+      "a field after a test field named like a keyword",
+      `struct A {\n    #[cfg(test)]\n    union: u8,\n    #[allow(dead_code)]\n    b: u8,\n}`,
+      found(4, DEAD),
+    ],
+    [
+      "an arm after a test arm named union",
+      `fn f(v: u8) {\n    match v {\n        #[cfg(test)]\n        union => 1,\n        #[allow(dead_code)]\n        _ => 2,\n    };\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "a guarded test arm named union",
+      `fn f(v: u8) {\n    match v {\n        #[cfg(test)]\n        union if true => 1,\n        #[allow(dead_code)]\n        _ => 2,\n    };\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "a shorthand after a test shorthand named union",
+      `fn f() -> A {\n    A {\n        #[cfg(test)]\n        union,\n        #[allow(dead_code)]\n        b,\n    }\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "a shorthand after a test shorthand named macro_rules",
+      `fn f() -> A {\n    A {\n        #[cfg(test)]\n        macro_rules,\n        #[allow(dead_code)]\n        b,\n    }\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "an attribute in a test union and a test macro",
+      `#[cfg(test)]\nunion U<T> { #[allow(dead_code)] a: T, b: u8 }\n#[cfg(test)]\nmacro_rules! m { () => { #[allow(dead_code)] fn a() {} }; }`,
+      [],
+    ],
+    [
+      "commas and semicolons in a test function",
+      `#[cfg(test)]\nfn a<A, B>(x: [u8; 4]) { #[allow(dead_code)] fn b() {} }`,
+      [],
+    ],
+    [
+      "a raw identifier",
+      `fn a() { let r#type = 1; }\n#[allow(dead_code)]\nfn b() {}`,
+      found(2, DEAD),
+    ],
+    ["other attributes", `#[derive(Debug)]\n#[doc = "allow(x)"]\nstruct A;`, []],
+  ];
+
+  test.each(cases)("reads %s", (_name, source, expected) => {
+    expect(lintAttributes(source)).toEqual(expected);
+  });
+});
+
+test("testModules names the out-of-line test modules", () => {
+  const source = `#[cfg(test)]\nmod a;\nmod b;\n#[cfg(test)]\nmod c { }\n#[cfg(test)]\n#[rustfmt::skip]\npub(crate) mod d;`;
+  expect(testModules(source)).toEqual(["a", "d"]);
+});
+
+describe("testModules leaves in production", () => {
+  const cases: readonly (readonly [string, string])[] = [
+    [
+      "a test module with a path after cfg(test)",
+      `#[cfg(not(test))]\nmod x;\n#[cfg(test)]\n#[path = "x_fake.rs"]\nmod x;`,
+    ],
+    ["a test module with a path before cfg(test)", `#[path = "x_fake.rs"]\n#[cfg(test)]\nmod x;`],
+    [
+      "a test module with a path through cfg_attr",
+      `#[cfg(test)]\n#[cfg_attr(unix, path = "x_unix.rs")]\nmod x;`,
+    ],
+    ["a test module nested in a block", `mod a {\n    #[cfg(test)]\n    mod x;\n}`],
+  ];
+
+  test.each(cases)("%s", (_name, source) => {
+    expect(testModules(source)).toEqual([]);
+  });
+});
+
+describe("check-rust-attributes", () => {
+  const SCRIPT = resolve(ROOT, "scripts/lint/check-rust-attributes.ts");
+  const ALLOWED = "#![allow(dead_code)]";
+
+  test("skips test code and reports binaries and build scripts", async () => {
+    const root = await temporary();
+    await writeFiles(root, {
+      "crates/a/src/main.rs": "#[cfg(test)]\nmod helpers;",
+      "crates/a/src/helpers.rs": ALLOWED,
+      "crates/a/src/helpers/deep.rs": ALLOWED,
+      "crates/a/tests/t.rs": ALLOWED,
+      "crates/a/tests/common/mod.rs": ALLOWED,
+    });
+    expect(await run(["bun", SCRIPT, root], ROOT)).toMatchObject({ code: 0, stderr: "" });
+
+    await writeFiles(root, {
+      "crates/a/src/bin/tool.rs": ALLOWED,
+      "crates/a/build.rs": "#[allow(dead_code)]\nfn main() {}",
+    });
+    expect(await run(["bun", SCRIPT, root], ROOT)).toMatchObject({
+      code: 1,
+      stderr:
+        "crates/a/build.rs:1: lint attribute in production code: #[allow(dead_code)]\n" +
+        "crates/a/src/bin/tool.rs:1: lint attribute in production code: #![allow(dead_code)]\n",
+    });
+  });
+
+  test("finds the test module of a file beside its folder, from the working directory", async () => {
+    const root = await temporary();
+    await writeFiles(root, {
+      "crates/a/src/foo.rs": "#[cfg(test)]\nmod x;",
+      "crates/a/src/foo/x.rs": ALLOWED,
+      "crates/a/src/foo/y.rs": ALLOWED,
+    });
+    expect(await run(["bun", SCRIPT], root)).toMatchObject({
+      code: 1,
+      stderr: "crates/a/src/foo/y.rs:1: lint attribute in production code: #![allow(dead_code)]\n",
+    });
+  });
+});
+
+const taskfile = v.object({
+  tasks: v.object({ "lint:rust": v.object({ cmds: v.array(v.string()) }) }),
+});
+
+const yaml: unknown = Bun.YAML.parse(await Bun.file(resolve(ROOT, "Taskfile.yml")).text());
+const commands = v
+  .parse(taskfile, yaml)
+  .tasks["lint:rust"].cmds.filter((command) => command.startsWith("cargo clippy"));
+const target = await temporary();
+
+describe("lint:rust Clippy runs", () => {
+  let crates = 0;
+
+  /** Runs the Clippy commands on a crate of `files` until one fails. */
+  async function clippy(files: (crate: string) => Readonly<Record<string, string>>) {
+    const root = await temporary();
+    // A name of its own, so crates that share the target folder never share artifacts.
+    const crate = `probe_${++crates}`;
+    await writeFiles(root, {
+      "Cargo.toml": `[package]\nname = "${crate}"\nedition = "2024"\n\n[workspace]\n`,
+      ...files(crate),
+    });
+    expect(commands).not.toEqual([]);
+    for (const command of commands) {
+      const result = await run(command.split(" "), root, {
+        CARGO_TARGET_DIR: target,
+        CLIPPY_CONF_DIR: ROOT,
+      });
+      if (result.code !== 0) return result;
+    }
+    return { code: 0, stdout: "", stderr: "" };
+  }
+
+  const lib = (body: string) => ({ "src/lib.rs": body });
+  const onOption = (call: string) => `pub fn f(v: Option<u8>) -> u8 { ${call} }\n`;
+  const onResult = (call: string) => `pub fn f(v: Result<u8, u8>) -> u8 { ${call} }\n`;
+  const HELPER = "fn one() -> Option<u8> { Some(1) }\n";
+  const UNWRAPPING_MAIN = `${HELPER}fn main() { one().unwrap(); }\n`;
+  const CLEAN = "pub fn f() {}\n";
+  const onConstant = (item: string) => `const V: Option<u8> = Some(1);\n${item}\n`;
+
+  const refused: readonly (readonly [string, Record<string, string>, string])[] = [
+    ["unwrap", lib(onOption("v.unwrap()")), "src/lib.rs"],
+    ["expect", lib(onOption('v.expect("x")')), "src/lib.rs"],
+    ["unwrap_err", lib(onResult("v.unwrap_err()")), "src/lib.rs"],
+    ["expect_err", lib(onResult('v.expect_err("x")')), "src/lib.rs"],
+    ["unwrap in a constant", lib(onConstant("pub const X: u8 = V.unwrap();")), "src/lib.rs"],
+    ["expect in a constant", lib(onConstant('pub const X: u8 = V.expect("x");')), "src/lib.rs"],
+    ["unwrap in a static", lib(onConstant("pub static X: u8 = V.unwrap();")), "src/lib.rs"],
+    [
+      "unwrap in an inline const block",
+      lib(onConstant("pub fn f() -> u8 { const { V.unwrap() } }")),
+      "src/lib.rs",
+    ],
+    [
+      "unwrap in a binary",
+      { ...lib(CLEAN), "src/bin/tool.rs": UNWRAPPING_MAIN },
+      "src/bin/tool.rs",
+    ],
+    ["unwrap in a build script", { ...lib(CLEAN), "build.rs": UNWRAPPING_MAIN }, "build.rs"],
+    [
+      "unwrap under allow",
+      lib(`#[allow(clippy::unwrap_used)]\n${onOption("v.unwrap()")}`),
+      "src/lib.rs",
+    ],
+    [
+      "unwrap under expect",
+      lib(`#[expect(clippy::unwrap_used)]\n${onOption("v.unwrap()")}`),
+      "src/lib.rs",
+    ],
+  ];
+
+  test.each(refused)("refuses %s", async (_name, files, named) => {
+    const { code, stderr } = await clippy(() => files);
+    expect(code).not.toBe(0);
+    expect(stderr).toContain(named);
+  });
+
+  test("passes unwrap in test code", async () => {
+    const unwraps = "#[test]\nfn t() { one().unwrap(); }\n";
+    const result = await clippy((crate) => ({
+      "src/lib.rs": `pub ${HELPER}#[cfg(test)]\nmod tests {\n    use super::one;\n${unwraps}}\n`,
+      "tests/t.rs": `use ${crate}::one;\n${unwraps}`,
+    }));
+    expect(result).toMatchObject({ code: 0 });
+  });
+});

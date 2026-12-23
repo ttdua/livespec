@@ -65,6 +65,7 @@ async function setup() {
   const store = await createTestStore<CallerDb>({ modules: [changesMigrations, callerMigrations] });
   disposers.push(() => store.dispose());
   const bus = new InMemoryEventBus();
+  const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const deps: ChangesServiceDeps = {
     db: store.db,
     repos: sqliteChangeRepositories,
@@ -78,8 +79,8 @@ async function setup() {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    stuck: new FakeStuckRequests(),
-    clock: new ManualClock(new Date("2026-12-20T10:00:00Z")),
+    stuck: new FakeStuckRequests(store.db, clock),
+    clock,
     ids: new SequentialIdGenerator(),
     bus,
     logger: noopLogger,

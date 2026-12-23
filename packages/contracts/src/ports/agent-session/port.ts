@@ -22,10 +22,7 @@ export type McpServerSpec =
 
 /** Why a permission request was allowed or denied. */
 export type PermissionReason =
-  | "inside-worktree"
-  | "no-location"
-  | "outside-worktree"
-  | "role-read-only";
+  "inside-worktree" | "no-location" | "outside-worktree" | "role-read-only";
 
 /**
  * What a sandboxed agent process may not change. Every path must be absolute and real

@@ -21,7 +21,7 @@ export {
   type ReturnRequest,
 } from "./server/changes-service.ts";
 export { changeItemSource } from "./server/item-source.ts";
-export type { ChangeUnit, ChangesServiceDeps } from "./server/deps.ts";
+export type { ChangesServiceDeps } from "./server/deps.ts";
 export {
   createChangeHolderSource,
   type ChangeHolder,

@@ -18,6 +18,7 @@ import type {
   EffortDecisionRequest,
   ModelScoring,
   ModelScoringRequest,
+  RiskProbabilities,
   SessionDecision,
   SessionDecisionRequest,
 } from "./port.ts";
@@ -110,9 +111,7 @@ function validateSessionExtras(
   return ok(extras);
 }
 
-function validateRiskProbabilities(
-  input: unknown,
-): Result<NonNullable<SessionDecision["riskProbabilities"]>, Invalid> {
+function validateRiskProbabilities(input: unknown): Result<RiskProbabilities, Invalid> {
   const raw = asRecord(input);
   if (raw === null) return invalid("riskProbabilities must be an object");
   const copy: { irreversible?: number; security?: number } = {};
@@ -138,11 +137,29 @@ export function validateEffortDecision(
   const effort = a["effort"];
   if (!isOneOf(req.offeredEfforts, effort)) return invalid("effort was not offered");
   if (typeof a["reason"] !== "string") return invalid("reason must be a string");
-  const probabilities = a["probabilities"];
-  if (probabilities === undefined) return ok({ effort, reason: a["reason"] });
-  const p = validateProbabilities(req.offeredEfforts, probabilities, "efforts");
-  if (!p.ok) return p;
-  return ok({ effort, reason: a["reason"], probabilities: p.value });
+  const extras = validateEffortExtras(req, a);
+  if (!extras.ok) return extras;
+  return ok({ effort, reason: a["reason"], ...extras.value });
+}
+
+type EffortExtras = Pick<EffortDecision, "probabilities" | "riskProbabilities">;
+
+function validateEffortExtras(
+  req: EffortDecisionRequest,
+  a: Readonly<Record<string, unknown>>,
+): Result<EffortExtras, Invalid> {
+  const extras: { -readonly [K in keyof EffortExtras]: EffortExtras[K] } = {};
+  if (a["probabilities"] !== undefined) {
+    const p = validateProbabilities(req.offeredEfforts, a["probabilities"], "efforts");
+    if (!p.ok) return p;
+    extras.probabilities = p.value;
+  }
+  if (a["riskProbabilities"] !== undefined) {
+    const p = validateRiskProbabilities(a["riskProbabilities"]);
+    if (!p.ok) return p;
+    extras.riskProbabilities = p.value;
+  }
+  return ok(extras);
 }
 
 function validateProbabilities<K extends string>(

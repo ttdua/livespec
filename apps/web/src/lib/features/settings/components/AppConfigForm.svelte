@@ -19,7 +19,8 @@
   const dsnNote = $derived(
     [dsnStatus(view._dsn), sourceNote(view._dsn)].filter((part) => part !== undefined).join(". "),
   );
-  const inputClass = "border-input bg-background h-8 rounded-lg border px-2 text-sm disabled:opacity-60";
+  const inputClass =
+    "border-input bg-background h-8 rounded-lg border px-2 text-sm disabled:opacity-60";
 </script>
 
 <form {...form} class="flex max-w-md flex-col gap-3">
@@ -41,7 +42,11 @@
       {CLEAR_DSN}
     </label>
   {/if}
-  <SettingsField label="Environment" note={sourceNote(view.environment)} issues={issuesFor(all, "environment")}>
+  <SettingsField
+    label="Environment"
+    note={sourceNote(view.environment)}
+    issues={issuesFor(all, "environment")}
+  >
     {#snippet control(aria)}
       <input
         {...fields.environment.as("text", textOf(view.environment))}
@@ -68,7 +73,12 @@
   </SettingsField>
   <SettingsField label="Send logs" note={sourceNote(view.logs)} issues={issuesFor(all, "logs")}>
     {#snippet control(aria)}
-      <select {...fields.logs.as("select", boolText(view.logs))} {...aria} disabled={!view.logs.editable} class={inputClass}>
+      <select
+        {...fields.logs.as("select", boolText(view.logs))}
+        {...aria}
+        disabled={!view.logs.editable}
+        class={inputClass}
+      >
         <option value="true">true</option>
         <option value="false">false</option>
       </select>
@@ -76,7 +86,12 @@
   </SettingsField>
   <SettingsField label="Log level" note={sourceNote(view.level)} issues={issuesFor(all, "level")}>
     {#snippet control(aria)}
-      <select {...fields.level.as("select", textOf(view.level))} {...aria} disabled={!view.level.editable} class={inputClass}>
+      <select
+        {...fields.level.as("select", textOf(view.level))}
+        {...aria}
+        disabled={!view.level.editable}
+        class={inputClass}
+      >
         {#each ["debug", "info", "warn", "error"] as level (level)}
           <option value={level}>{level}</option>
         {/each}

@@ -40,9 +40,7 @@ export type ReplyTarget = { readonly messageId: string; readonly thread: Thread 
 
 /** The dialog below the chat: its ref and title once loaded, `"loading"` before, `undefined` when none. */
 export type BelowDialog =
-  | { readonly ref: DialogRef; readonly title: string }
-  | "loading"
-  | undefined;
+  { readonly ref: DialogRef; readonly title: string } | "loading" | undefined;
 
 export type PickerView = {
   readonly trigger: Trigger;

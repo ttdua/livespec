@@ -22,11 +22,7 @@ import { traced } from "./traced.ts";
 import { updateSource } from "./update-source.ts";
 
 export type ImportErrorCode =
-  | FetchErrorCode
-  | "no-skills"
-  | "invalid-skill"
-  | "name-taken"
-  | "source-exists";
+  FetchErrorCode | "no-skills" | "invalid-skill" | "name-taken" | "source-exists";
 
 export type SkillLibraryErrorCode =
   | ImportErrorCode

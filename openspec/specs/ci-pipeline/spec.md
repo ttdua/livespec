@@ -26,7 +26,7 @@ Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint
 
 #### Scenario: Leaves are callable on their own
 - **WHEN** a contributor runs `task lint:rust`
-- **THEN** only the Rust format check and clippy run
+- **THEN** only the Rust format check, Clippy and the check for lint attributes in Rust production code run
 
 ### Requirement: Parallel unit tests
 `task test:unit` SHALL build the web app once before the tests and then run `bun test --parallel`, so test files run in parallel worker processes. Tests that need the compiled server SHALL use that build. Independent long-waiting cases in one file MAY run with `test.concurrent`; no test is skipped, moved out of `task test` or shortened to gain speed.

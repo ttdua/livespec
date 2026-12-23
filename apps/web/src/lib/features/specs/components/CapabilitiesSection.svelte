@@ -2,10 +2,7 @@
   import type { CapabilityRow } from "../domain.ts";
   import SectionRow from "./SectionRow.svelte";
 
-  let {
-    rows,
-    onOpen,
-  }: { rows: readonly CapabilityRow[]; onOpen: (id: string) => void } = $props();
+  let { rows, onOpen }: { rows: readonly CapabilityRow[]; onOpen: (id: string) => void } = $props();
 </script>
 
 <section class="flex flex-col gap-1">

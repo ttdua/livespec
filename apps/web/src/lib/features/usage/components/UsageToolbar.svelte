@@ -39,8 +39,11 @@
 
     <svelte:boundary>
       <UsageFilters {page} />
-      {#snippet pending()}<span class="text-muted-foreground text-sm">Loading filters…</span>{/snippet}
-      {#snippet failed()}<span role="alert" class="text-destructive text-sm">Filters unavailable</span>{/snippet}
+      {#snippet pending()}<span class="text-muted-foreground text-sm">Loading filters…</span
+        >{/snippet}
+      {#snippet failed()}<span role="alert" class="text-destructive text-sm"
+          >Filters unavailable</span
+        >{/snippet}
     </svelte:boundary>
   </div>
 

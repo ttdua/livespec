@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { isRecord, type EffortDecisionRequest, type TimelineEvent } from "@livespec/contracts";
 import { RUBRIC_VERSION } from "../../src/domain/rubric.ts";
 import { milestoneRecord, sessionRecord } from "../testing/tuning-records.ts";
+import { defined } from "../testing/defined.ts";
 import type { DeciderStore } from "../../src/server/ports.ts";
 import { memoryDeciderStore } from "../fakes/memory-store.ts";
 import type { DecisionContext } from "../../src/server/types.ts";
@@ -413,6 +414,18 @@ describe("effort decision", () => {
     const signal = { riskSignals: ["migration"] };
     const answerWith = (k: Kit, probabilities: typeof MEDP) =>
       k.decider("A").answerNext("effort", { effort: "low", reason: "r", probabilities });
+    const LOW_RISK = { irreversible: 0.05, security: 0.05 };
+    const riskAnswer = (k: Kit, riskProbabilities: Record<string, number>, entry = "A") =>
+      k.decider(entry).answerNext("effort", {
+        effort: "medium",
+        reason: "r",
+        probabilities: MEDP,
+        riskProbabilities,
+      });
+    const chat = (id: string, text: string) => ({
+      triggers: [{ kind: "chat" as const, id, text }],
+    });
+    const AUTH = "this turned out to touch authentication";
 
     test("Floor on an effort re-decision", async () => {
       const k = await buildKit({ entryIds: ["A"] });
@@ -448,9 +461,124 @@ describe("effort decision", () => {
 
     test("Answer floor is not carried to re-decisions", async () => {
       const k = await buildKit({ entryIds: ["A"] });
-      answerWith(k, MEDP);
+      const record = sessionRecord({ sessionId: "session-1", effortScore: 0.85 });
+      const risk = {
+        signals: [],
+        probabilities: { irreversible: 0.85 },
+        threshold: 0.7,
+        floor: { from: "medium" as const, cause: "answer" as const },
+      };
+      const stored = await k.store.insertDecision({
+        ...record,
+        effort: { ...defined(record.effort), level: "high", risk },
+      });
+      expect(stored.ok).toBe(true);
+      riskAnswer(k, LOW_RISK);
       const r = await k.list.decideEffort(req, context({ current: "high" }));
       expect(r.ok && r.value.value.level).toBe("medium");
+    });
+
+    test("Risk answer floors an effort re-decision", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      riskAnswer(k, { irreversible: 0.2, security: 0.9 });
+      const r = await k.list.decideEffort(req, context(chat("c-1", AUTH)));
+      expect(r.ok && [r.value.value.level, r.value.value.noop]).toEqual(["high", false]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.score).toBe(0.85);
+      expect(rec?.effort?.risk).toEqual({
+        signals: [],
+        probabilities: { irreversible: 0.2, security: 0.9 },
+        threshold: 0.7,
+        floor: { from: "medium", cause: "answer" },
+      });
+    });
+
+    test("Low risk answers let a re-decision lower the effort", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      riskAnswer(k, LOW_RISK);
+      const r = await k.list.decideEffort(req, context({ current: "high" }));
+      expect(r.ok && r.value.value.level).toBe("medium");
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.risk?.probabilities).toEqual(LOW_RISK);
+      expect(rec?.effort?.risk?.floor).toBeUndefined();
+    });
+
+    test("Threshold holds on an effort re-decision", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      riskAnswer(k, { security: 0.7 });
+      const r = await k.list.decideEffort(req, context({ current: "medium" }));
+      expect(r.ok && r.value.value.level).toBe("medium");
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.risk?.probabilities).toEqual({ security: 0.7 });
+      expect(rec?.effort?.risk?.floor).toBeUndefined();
+    });
+
+    test("Floor of an earlier re-decision is not carried", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      riskAnswer(k, { security: 0.9 });
+      const first = await k.list.decideEffort(req, context(chat("c-1", AUTH)));
+      riskAnswer(k, LOW_RISK);
+      const second = await k.list.decideEffort(
+        req,
+        context({ ...chat("c-2", "that part was dropped"), current: "high" }),
+      );
+      expect(first.ok && first.value.value.level).toBe("high");
+      expect(second.ok && second.value.value.level).toBe("medium");
+      const records = await k.store.listDecisions(CHANGE);
+      expect(records.map((r) => r.effort?.level)).toEqual(["high", "medium"]);
+    });
+
+    test("Effort answer without risk answers is accepted", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      k.decider("A").answerNext("effort", { effort: "medium", reason: "r", probabilities: MEDP });
+      const r = await k.list.decideEffort(req, context({ current: "medium" }));
+      expect(r.ok && [r.value.entry, r.value.value.level]).toEqual(["A", "medium"]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.risk).toEqual({ signals: [], threshold: 0.7 });
+    });
+
+    test("Invalid risk answer of an effort decision asks the next entry", async () => {
+      const k = await buildKit({ entryIds: ["A", "B"] });
+      riskAnswer(k, { security: 1.4 });
+      riskAnswer(k, LOW_RISK, "B");
+      const r = await k.list.decideEffort(req, context());
+      expect(r.ok && [r.value.entry, r.value.failedEntries]).toEqual(["B", ["A"]]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec).toMatchObject({ entry: "B", failedEntries: ["A"] });
+    });
+
+    test("an answer floor back to the current level is a no-op", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      riskAnswer(k, { security: 0.9 });
+      const r = await k.list.decideEffort(req, context({ current: "high" }));
+      expect(r.ok && [r.value.value.level, r.value.value.noop]).toEqual(["high", true]);
+      const [rec] = await k.store.listDecisions(CHANGE);
+      expect(rec?.effort?.risk?.floor).toEqual({ from: "medium", cause: "answer" });
+    });
+
+    test("a replayed answer floor keeps its probabilities", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      riskAnswer(k, { security: 0.9 });
+      await k.list.decideEffort(req, context(chat("c-1", AUTH)));
+      const replay = await k.list.decideEffort(req, context(chat("c-1", AUTH)));
+      expect(replay.ok && replay.value.replayed).toBe(true);
+      expect(replay.ok && replay.value.value.risk?.probabilities).toEqual({ security: 0.9 });
+      expect(replay.ok && replay.value.value.risk?.floor).toEqual({
+        from: "medium",
+        cause: "answer",
+      });
+      expect(k.decider("A").requests).toHaveLength(1);
+      expect(await k.store.listDecisions(CHANGE)).toHaveLength(1);
+    });
+
+    test("Effort request carries signals and no risk question", async () => {
+      const k = await buildKit({ entryIds: ["A"] });
+      const r = await k.list.decideEffort(
+        req,
+        context({ ...signal, ...chat("c-1", "x"), supportedEfforts: ["high"] }),
+      );
+      expect(r.ok && r.value.value.level).toBe("high");
+      expect(k.decider("A").requests).toHaveLength(0);
     });
 
     test("lowering check keeps high with a signal: noop, no floor", async () => {
@@ -578,13 +706,30 @@ describe("effort decision timeline and record", () => {
 
   test("effort record keeps the rubric version", async () => {
     const k = await buildKit({ entryIds: ["A"] });
+    const asked: EffortDecisionRequest = {
+      ...req,
+      brief: { kind: "change-main", name: "brief-marker" },
+      events: {
+        events: [{ at: at(20), type: "input", inputClass: "instruction", text: "event-marker" }],
+        truncated: false,
+      },
+    };
+    const chat = (id: string) => context({ triggers: [{ kind: "chat", id, text: "x" }] });
     answer(k);
-    await k.list.decideEffort(req, context());
-    await k.list.decideEffort(req, context({ triggers: [{ kind: "chat", id: "m-2", text: "x" }] }));
+    const answered = await k.list.decideEffort(asked, chat("m-1"));
+    k.decider("A").stallNext("effort");
+    const kept = await k.list.decideEffort(asked, chat("m-2"));
+    expect(answered.ok && answered.value.source).toBe("decider");
+    expect(kept.ok && kept.value.source).toBe("kept");
+    const sent = JSON.stringify(k.decider("A").requests);
+    expect(sent).toContain("brief-marker");
+    expect(sent).toContain("event-marker");
     const records = await k.store.listDecisions(CHANGE);
-    expect(records).toHaveLength(2);
     expect(records.map((r) => r.rubricVersion)).toEqual([RUBRIC_VERSION, RUBRIC_VERSION]);
-    expect(JSON.stringify(records)).not.toContain("timeline");
+    const stored = JSON.stringify(records);
+    for (const text of ["brief-marker", "event-marker", "timeline"]) {
+      expect(stored).not.toContain(text);
+    }
   });
 
   test("risk floor still applies after the Score answer", async () => {
