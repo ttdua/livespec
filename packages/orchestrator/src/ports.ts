@@ -1,6 +1,6 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
-import type { ChatMessage, NewChatMessage } from "./domain/message.ts";
+import type { ChatMessage, ChatThread, NewChatMessage } from "./domain/message.ts";
 
 export type ChatEntry = Readonly<{ message: ChatMessage; routing?: RoutingRecord }>;
 export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }>;
@@ -22,8 +22,14 @@ export interface ChatStore {
   /** `added` is `false` when the project already holds a message with `m.key`. */
   insert(m: NewChatMessage): Promise<{ message: ChatMessage; added: boolean }>;
   get(p: ProjectId, id: string): Promise<ChatMessage | undefined>;
-  /** Newest first, messages older than `beforeSeq` when given; references and widgets included. */
-  page(p: ProjectId, opts: { beforeSeq?: number; limit: number }): Promise<readonly ChatMessage[]>;
+  /**
+   * Newest first, messages older than `beforeSeq` when given, only those of `thread` when given;
+   * references and widgets included.
+   */
+  page(
+    p: ProjectId,
+    opts: { beforeSeq?: number; limit: number; thread?: ChatThread },
+  ): Promise<readonly ChatMessage[]>;
   /** Raises the submitted attempt of a message; never lowers it. */
   markSubmitted(p: ProjectId, id: string, attempt: number): Promise<void>;
   /**

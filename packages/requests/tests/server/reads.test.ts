@@ -101,6 +101,7 @@ describe("lists", () => {
       id: present(ids[0], "first id"),
       kind: "question",
       subject: { kind: "change", changeId: C1 },
+      origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
       ask: "first",
       whyNow: "Blocks the build",
       blocking: true,
@@ -136,5 +137,36 @@ describe("lists", () => {
     const byUnit = await h.service.listByItem(P1, { kind: "unit", changeId: C1, unitId: U3 });
     expect(counting.requestReads() - reads).toBe(1);
     expect(byUnit.map((r) => r.id)).toEqual([u.id]);
+  });
+
+  test("Rows carry origin and answer", async () => {
+    h = await setupRequests();
+    const g = must(await h.service.open(gate("define-gate")));
+    h.clock.advance(1000);
+    await answerStored(h, g.id, "approve", { notes: "good" });
+    h.clock.advance(1000);
+    must(await h.service.open(question()));
+    const [answered, open] = await h.service.listByItem(P1, { kind: "change", changeId: C1 });
+    expect(answered?.origin).toEqual({ phaseId: "define", phaseKind: "specify", iteration: 1 });
+    expect(answered?.answer).toEqual({
+      optionId: "approve",
+      label: present(g.content.options.find((o) => o.id === "approve")?.label, "label"),
+      notes: "good",
+      at: new Date("2026-12-21T10:00:01Z"),
+    });
+    expect(open).not.toHaveProperty("answer");
+  });
+
+  test("Own answer in a row", async () => {
+    h = await setupRequests();
+    const q = must(await h.service.open(question({}, { allowOwnAnswer: true })));
+    await answerStored(h, q.id, "own", { ownAnswer: "use the socket address" });
+    const [row] = await h.service.listByItem(P1, { kind: "change", changeId: C1 });
+    expect(row?.answer).toEqual({
+      optionId: "own",
+      ownAnswer: "use the socket address",
+      notes: "",
+      at: new Date("2026-12-21T10:00:00Z"),
+    });
   });
 });

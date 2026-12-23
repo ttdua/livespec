@@ -19,7 +19,11 @@ import type { DeliveryError, DeliveryReport, InputDeliveryDeps } from "./input-d
 import type { SessionChains } from "./session-chain.ts";
 import { inputStateChanged } from "./input-events.ts";
 
-type DeliverOptions = { wake: boolean; holdAt?: InputId };
+type DeliverOptions = {
+  wake: boolean;
+  holdAt?: InputId;
+  proceed?: (input: Input) => Promise<boolean>;
+};
 type Delivered = DeliveryReport["delivered"][number];
 
 /** Delivers the session's queued Inputs in order, serialized on the session chain (design D4). */
@@ -59,6 +63,11 @@ async function deliverBatch(
   const delivered: Delivered[] = [];
   try {
     for (const input of batch) {
+      const go = await failureFor(deps, s, input).store(async () =>
+        ok((await opts.proceed?.(input)) ?? true),
+      );
+      if (!go.ok) return go;
+      if (!go.value) break;
       const sent = await fail.port(() =>
         deps.port.deliver(s, { inputId: input.id, text: input.text }),
       );
