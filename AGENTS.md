@@ -50,6 +50,7 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - Pin exact versions; no ranges.
 - `bun lint` and `bun fmt` read `.oxlintrc.json` and `.oxfmtrc.json`; always pass `--no-script`. Editors show no inline lint findings yet, so run `task lint:ts`.
 - Lint is strict for production code and relaxed for test code; test code is selected by folder (`testFiles` in `.oxlintrc.json`), never by file name. In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
+- Rust: `task lint:rust` refuses `unwrap`, `expect` and lint attributes (`#[allow]`, `#[expect]`, also through `cfg_attr`) in production code: `crates/*/src/` and `build.rs`. Items under `#[cfg(test)]` and `crates/*/tests/` are free.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
 

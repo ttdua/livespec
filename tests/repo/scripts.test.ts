@@ -185,6 +185,15 @@ test("lint and format run on Bun's own tools", () => {
   expect(cmdText(taskOf("fmt:ts"))).toBe("bun fmt --no-script");
 });
 
+test("lint:rust runs the production rules", () => {
+  expect(cmdText(taskOf("lint:rust")).split("\n")).toEqual([
+    "cargo fmt --all -- --check",
+    "cargo clippy --workspace --all-targets -- -D warnings",
+    "cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes",
+    "bun scripts/lint/check-rust-attributes.ts",
+  ]);
+});
+
 test("lint:types fans out to four project leaves and stops at the first failure", () => {
   const types = taskOf("lint:types");
   expect(types.failfast).toBe(true);
