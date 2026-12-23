@@ -36,10 +36,10 @@ Blocked by: 3
 
 Blocked by: 1, 2
 
-- [ ] 5.1 Scaffold `packages/shipping` with its three entries, and the entries and guard tests in `tests/repo`
-- [ ] 5.2 Shipment type and stage transitions
-- [ ] 5.3 Merge decision over the checks, and the text written to the forge
-- [ ] 5.4 `shipping` migration, SQLite repository and repository contract suite
+- [x] 5.1 Scaffold `packages/shipping` with its three entries, and the entries and guard tests in `tests/repo`
+- [x] 5.2 Shipment type and stage transitions
+- [x] 5.3 Merge decision over the checks, and the text written to the forge
+- [x] 5.4 `shipping` migration, SQLite repository and repository contract suite
 
 ## 6. Shipping service: publish, watch, merge, land
 
