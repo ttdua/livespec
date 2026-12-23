@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   bareWaits,
+  droppedPollEffects,
   freedPortCalls,
   injectedDeadlines,
   lateRequestListeners,
@@ -334,6 +335,24 @@ describe("lateRequestListeners", () => {
   });
 });
 
+describe("droppedPollEffects", () => {
+  test("flags a poll that drops a control line when nothing is in flight", () => {
+    const source = `setInterval(() => {\n  for (const line of read()) {\n    state.inflight?.finish(line);\n  }\n}, 5);`;
+    expect(droppedPollEffects("fake.ts", source)).toEqual([3]);
+  });
+  test("flags an optional call of a callback", () => {
+    expect(droppedPollEffects("fake.ts", `setInterval(() => release?.(), 5);`)).toEqual([1]);
+  });
+  test("accepts a poll that hands the line to a method that keeps it", () => {
+    const source = `setInterval(() => state.finishHeld(read()?.usage ?? {}), 5);`;
+    expect(droppedPollEffects("fake.ts", source)).toEqual([]);
+  });
+  test("ignores optional calls outside a poll, comments and strings", () => {
+    const source = `state.inflight?.finish({});\nsetInterval(() => {\n  // a?.b()\n  log("a?.b()");\n}, 5);`;
+    expect(droppedPollEffects("fake.ts", source)).toEqual([]);
+  });
+});
+
 describe("reconcile", () => {
   const found: Keyed[] = [
     { file: "a.ts", line: "x" },
@@ -448,6 +467,16 @@ describe("repository rules", () => {
   test("R9: requests are counted from a loaded page", async () => {
     const sources = await load(["tests/e2e/**/*.e2e.ts"]);
     expect(offences(sources, lateRequestListeners)).toEqual([]);
+  });
+
+  test("R10: a polled control line is never dropped for want of a receiver", async () => {
+    const sources = await load([
+      "packages/*/tests/**/*.ts",
+      "packages/adapter-bun/test/**/*.ts",
+      "tests/**/support/**/*.ts",
+      "e2e/**/*.ts",
+    ]);
+    expect(offences(sources, droppedPollEffects)).toEqual([]);
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {
