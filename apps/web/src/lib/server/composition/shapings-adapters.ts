@@ -72,4 +72,5 @@ export function shapingForgeOf(projectForge: ProjectForge): ShapingForge {
 /** Answers a deterministic request id per key and stores nothing: idempotent, nothing to roll back. */
 export const statelessShapingReviews: ShapingReviews<AppUnit> = {
   open: async (_unit, req) => ok(idOf("request", req.key)),
+  withdraw: async () => {},
 };

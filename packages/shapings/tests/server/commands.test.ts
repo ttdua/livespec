@@ -21,6 +21,7 @@ import {
   present,
   proposed,
   setupShapings,
+  stateOf,
   type Harness,
 } from "./test-support.ts";
 import { createShapingsService } from "../../src/server/shapings-service.ts";
@@ -340,9 +341,47 @@ describe("review", () => {
     const hh = await setup();
     const s = await inReview(hh);
     expect(await hh.reviews.opened(hh.store.db)).toMatchObject([
-      { idempotency_key: `shaping:${s.id}:review:1` },
+      {
+        idempotency_key: `shaping:${s.id}:review:1`,
+        state: "open",
+        version: 1,
+        content: { ask: expect.stringContaining("Rate limits") },
+      },
     ]);
     expect(must(await hh.service.get(s.id)).status).toBe("waiting-for-you");
+  });
+
+  test("the review carries the reference version and the findings of the Shaping", async () => {
+    const hh = await setup();
+    const s = await open(hh);
+    must(await hh.service.recordFindings(s.id, [finding("the cap is missing")], "agent"));
+    must(await hh.service.submitBrief(s.id, brief(), "agent"));
+    const [review] = await hh.reviews.opened(hh.store.db);
+    expect(review?.version).toBe(2);
+    expect(review?.content.briefing).toContain("Finding (confirmed): the cap is missing");
+  });
+
+  test("the review names existing changes, or shows the id of an unknown one", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: idOf("change", "c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    await inReview(
+      hh,
+      brief({
+        changes: [proposed("rate-limit", { dependsOn: [{ change: "c-1" }, { change: "ghost" }] })],
+        amendments: [{ changeId: "c-1", note: "also cover #10", covers: [] }],
+      }),
+    );
+    const [review] = await hh.reviews.opened(hh.store.db);
+    expect(review?.content.briefing).toEqual([
+      "Decision: keep the default at 100",
+      expect.stringContaining("Depends on: add-login, ghost"),
+      "Amend add-login: also cover #10",
+    ]);
   });
 
   test("unavailable review stores nothing", async () => {
@@ -438,6 +477,36 @@ describe("decline", () => {
     must(await hh.service.decline(s.id, "not needed", "user"));
     expect(must(await hh.service.get(s.id)).status).toBe("declined");
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
+    expect(await hh.reviews.opened(hh.store.db)).toMatchObject([
+      { state: "withdrawn", reason: "not needed" },
+    ]);
+  });
+
+  test("Failed withdrawal keeps the Shaping in review", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    const before = await stateOf(hh);
+    hh.reviews.throwOnWithdraw("down");
+    await expect(hh.service.decline(s.id, "not needed", "user")).rejects.toThrow("down");
+    expect(await stateOf(hh)).toEqual(before);
+    expect(before.reviews).toMatchObject([{ state: "open" }]);
+    expect(must(await hh.service.get(s.id)).state).toMatchObject({ review: expect.anything() });
+  });
+
+  test("a refused decline leaves the review request open", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    expect(codeOf(await hh.service.decline(s.id, "not needed", "agent"))).toBe("actor-not-allowed");
+    expect(codeOf(await hh.service.decline(s.id, " ", "user"))).toBe("invalid-shaping");
+    expect(await hh.reviews.opened(hh.store.db)).toMatchObject([{ state: "open", reason: null }]);
+  });
+
+  test("declining a Shaping that is not in review withdraws nothing", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    must(await hh.service.requestChanges(s.id, "split", "user"));
+    must(await hh.service.decline(s.id, "not needed", "user"));
+    expect(hh.reviews.withdrawCalls).toBe(0);
   });
 
   test("late review answer after decline", async () => {
@@ -662,22 +731,6 @@ describe("version, rows and rollback", () => {
 
 const setupFailing = async (hh: Harness) =>
   createShapingsService({ ...hh.deps, db: hh.store.db.withPlugin(failOn("shaping_board")) });
-
-const stateOf = async (hh: Harness) => ({
-  shapings: await hh.repo().byProject(P1),
-  other: await hh.repo().byProject(P2),
-  version: [await hh.repo().version(P1), await hh.repo().version(P2)],
-  steps: await hh.store.db.selectFrom("shaping_step").selectAll().execute(),
-  findings: await hh.store.db.selectFrom("shaping_finding").selectAll().execute(),
-  related: await hh.store.db.selectFrom("shaping_related_issue").selectAll().execute(),
-  sources: await hh.store.db.selectFrom("shaping_source").selectAll().execute(),
-  changeIssues: await hh.store.db.selectFrom("shaping_change_issue").selectAll().execute(),
-  effects: await hh.effects(),
-  changes: await hh.changes.changes(hh.store.db),
-  notes: await hh.changes.notes(hh.store.db),
-  reviews: await hh.reviews.opened(hh.store.db),
-  events: hh.bus.published.length,
-});
 
 type Sid = ReturnType<typeof idOf<"shaping">>;
 
