@@ -307,6 +307,15 @@ describe("requests composition", () => {
       contentVersion: view.value.contentVersion,
     });
     expect(answered.ok).toBe(true);
+    const requestEffects = (scope: Scope) =>
+      scope
+        .resolve(StoreToken)
+        .selectFrom("store_effects")
+        .select(["state", "last_error"])
+        .where("kind", "=", "requests.input")
+        .execute();
+    expect(await app.resolve(InputQueueToken).list({ sessionId: S1 })).toEqual([]);
+    expect(await requestEffects(app)).toEqual([{ state: "pending", last_error: null }]);
     await app.dispose();
     const second = wire(openStore<AppDatabase>(ts.path), ids);
     await startEffects(second);
@@ -315,13 +324,7 @@ describe("requests composition", () => {
     await startEffects(third);
     const inputs = await third.resolve(InputQueueToken).list({ sessionId: S1 });
     expect(inputs.map((i) => i.class)).toEqual(["answer"]);
-    const effects = await third
-      .resolve(StoreToken)
-      .selectFrom("store_effects")
-      .select(["state", "last_error"])
-      .where("kind", "=", "requests.input")
-      .execute();
-    expect(effects).toEqual([{ state: "done", last_error: null }]);
+    expect(await requestEffects(third)).toEqual([{ state: "done", last_error: null }]);
     await third.dispose();
   }, 5000);
 

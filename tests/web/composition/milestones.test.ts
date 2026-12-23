@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type DomainEvent, type ProjectId, type SessionId } from "@livespec/contracts";
+import {
+  idOf,
+  type ChangeId,
+  type DomainEvent,
+  type ProjectId,
+  type SessionId,
+} from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { fakeItemSource } from "@livespec/references/testing";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -55,7 +61,10 @@ const ORIGIN = "http://127.0.0.1:4321";
 
 let world: SessionWorld | undefined;
 const apps: Scope[] = [];
+let releaseAgent: (() => void) | undefined;
 afterEach(async () => {
+  releaseAgent?.();
+  releaseAgent = undefined;
   for (const app of apps.splice(0)) await app.dispose().catch(() => undefined);
   await world?.dispose();
   world = undefined;
@@ -86,7 +95,11 @@ limits: {}
 
 /** Wired app with a counting decider whose transport always fails; one idle main session. */
 async function setup(
-  o: { loop?: boolean; fetch?: (url: string, init: RequestInit) => Promise<Response> } = {},
+  o: {
+    loop?: boolean;
+    breaksCache?: boolean;
+    fetch?: (url: string, init: RequestInit) => Promise<Response>;
+  } = {},
 ) {
   world = await createWorld();
   const port = new ScriptedAcpSessions();
@@ -107,7 +120,10 @@ async function setup(
     },
   });
   apps.push(app);
-  const { projectId } = await seedProject(world, app);
+  const { projectId } = await seedProject(world, app, {
+    command: "agent-a",
+    ...(o.breaksCache === undefined ? {} : { breaksCache: o.breaksCache }),
+  });
   app.resolve(McpOriginToken).set(ORIGIN);
   if (o.loop === true) await useLoopPack(app, projectId);
   const changeId = await startChange(app, projectId);
@@ -275,37 +291,38 @@ describe("milestones through the session pool", () => {
 
   test("Gate answer reaches the pool as a milestone", async () => {
     const { app, changeId, session, projectId } = await setup();
-    const changes = app.resolve(ChangesToken);
-    const change = await changes.get(changeId);
-    if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
-    const { phaseId, kind, iteration } = change.value.state.phase;
-    const requests = app.resolve(RequestsToken);
-    const gate = await requests.open({
-      projectId,
-      kind: "define-gate",
-      subject: { kind: "change", changeId },
-      origin: { phaseId, phaseKind: kind, iteration },
-      asker: session,
-      content: {
-        ask: "Approve the spec?",
-        whyNow: "Define is done",
-        evidence: [
-          { kind: "change", id: changeId, version: change.value.version },
-          { kind: "requirement", id: changeId, version: 1 },
-        ],
-        ifNotAnswered: { blocking: true, onLater: "the change waits" },
-      },
-    });
-    if (!gate.ok) throw new Error(gate.error.code);
-    const view = await requests.get(gate.value.id);
-    if (!view.ok) throw new Error(view.error.code);
-    const answered = await app.resolve(UserAnswersToken).answer(gate.value.id, {
-      optionId: "approve",
-      contentVersion: view.value.contentVersion,
-    });
-    expect(answered.ok).toBe(true);
+    await approveDefineGate({ app, projectId, changeId, session });
     await app.resolve(EffectDispatcherToken).runDue();
     expect((await triggersOf(app, session)).map((t) => t.kind)).toEqual(["gate"]);
+  }, 20_000);
+
+  test("an answer effect finishes while the agent never takes the delivery", async () => {
+    const { app, port, projectId, changeId, session } = await setup({ breaksCache: true });
+    const turn = await app
+      .resolve(SessionPoolToken)
+      .enqueue(session, { projectId, class: "instruction", text: "go", idempotencyKey: "go" });
+    if (!turn.ok) throw new Error(turn.error.code);
+    await until(() => port.delivered(session).some((d) => d.text === "go"), "running turn", 2000);
+    const agent = Promise.withResolvers<void>();
+    releaseAgent = () => agent.resolve();
+    let held = 0;
+    const deliver = port.deliver.bind(port);
+    port.deliver = async (s, input) => {
+      held += 1;
+      await agent.promise;
+      return deliver(s, input);
+    };
+    await approveDefineGate({ app, projectId, changeId, session });
+    await app.resolve(EffectDispatcherToken).runDue();
+    const effects = await app
+      .resolve(StoreToken)
+      .selectFrom("store_effects")
+      .select("state")
+      .where("kind", "=", "requests.input")
+      .execute();
+    expect(effects).toEqual([{ state: "done" }]);
+    await until(() => held > 0, "delivery held by the agent", 2000);
+    // timeout: same composed setup as the neighbouring milestone tests
   }, 20_000);
 
   test("Stuck answer reaches the pool as a milestone", async () => {
@@ -371,7 +388,8 @@ describe("milestones through the session pool", () => {
     expect(inputs.filter((i) => i.idempotencyKey === key)).toHaveLength(1);
     const rows = await triggersOf(app, session);
     expect(rows.filter((t) => t.trigger_id === key)).toEqual([{ kind: "answer", trigger_id: key }]);
-  });
+    // timeout: same composed setup as the neighbouring milestone tests
+  }, 30_000);
 
   test("Pool refusal is the port's failure", async () => {
     const { app, projectId } = await setup();
@@ -427,6 +445,43 @@ describe("milestones through the session pool", () => {
     expect(bodies.every((b) => hasQuestion(b, "risk:security"))).toBe(true);
   });
 });
+
+/** Opens the Define gate of the change, asked by `session`, and approves it as the user. */
+async function approveDefineGate(o: {
+  app: Scope;
+  projectId: ProjectId;
+  changeId: ChangeId;
+  session: SessionId;
+}): Promise<void> {
+  const change = await o.app.resolve(ChangesToken).get(o.changeId);
+  if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
+  const { phaseId, kind, iteration } = change.value.state.phase;
+  const requests = o.app.resolve(RequestsToken);
+  const gate = await requests.open({
+    projectId: o.projectId,
+    kind: "define-gate",
+    subject: { kind: "change", changeId: o.changeId },
+    origin: { phaseId, phaseKind: kind, iteration },
+    asker: o.session,
+    content: {
+      ask: "Approve the spec?",
+      whyNow: "Define is done",
+      evidence: [
+        { kind: "change", id: o.changeId, version: change.value.version },
+        { kind: "requirement", id: o.changeId, version: 1 },
+      ],
+      ifNotAnswered: { blocking: true, onLater: "the change waits" },
+    },
+  });
+  if (!gate.ok) throw new Error(gate.error.code);
+  const view = await requests.get(gate.value.id);
+  if (!view.ok) throw new Error(view.error.code);
+  const answered = await o.app.resolve(UserAnswersToken).answer(gate.value.id, {
+    optionId: "approve",
+    contentVersion: view.value.contentVersion,
+  });
+  expect(answered.ok).toBe(true);
+}
 
 async function useLoopPack(app: Scope, projectId: ProjectId): Promise<void> {
   const installed = await app.resolve(PacksToken).install({
