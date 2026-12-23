@@ -62,12 +62,12 @@ Blocked by: 1
 
 Blocked by: 7
 
-- [ ] 8.1 Driver: one step at a time per key, retries, gate at start
-- [ ] 8.2 Starting a round and choosing its session
-- [ ] 8.3 Reports, questions, notes and reminders
-- [ ] 8.4 Finishing a round and continuing
-- [ ] 8.5 Stops, halts and messages to the main agent
-- [ ] 8.6 Continuing builds after a restart; attempts read; tracing
+- [x] 8.1 Driver: one step at a time per key, retries, gate at start
+- [x] 8.2 Starting a round and choosing its session
+- [x] 8.3 Reports, questions, notes and reminders
+- [x] 8.4 Finishing a round and continuing
+- [x] 8.5 Stops, halts and messages to the main agent
+- [x] 8.6 Continuing builds after a restart; attempts read; tracing
 
 ## 9. Dispatching reviews
 
