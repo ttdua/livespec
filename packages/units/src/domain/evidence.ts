@@ -15,7 +15,7 @@ import {
   type UnitsRefusal,
 } from "./decision.ts";
 import type { ChangeInfo } from "./facts.ts";
-import { deriveStatus, lastSeq, nextRound, type ReviewFacts } from "./status.ts";
+import { deriveStatus, lastSeq, latestFinish, nextRound, type ReviewFacts } from "./status.ts";
 import type { Receipt, Unit, UnitPlan, UnitStatusView, VerifyResult } from "./unit.ts";
 
 export const TRAILER_KEY = "Livespec-Unit";
@@ -148,6 +148,18 @@ export function finishStateRefusal(s: UnitState): UnitsRefusal | undefined {
   return undefined;
 }
 
+/** The latest finish merged `head` for this contract, and its change run could not run. */
+function onlyChangeRunMissing(unit: Unit, receipts: readonly Receipt[], head: string): boolean {
+  const last = latestFinish(receipts);
+  return (
+    last?.sha === head &&
+    last.digest === unit.digest &&
+    last.merge !== undefined &&
+    "sha" in last.merge &&
+    last.changeRun?.outcome === "cannot-run"
+  );
+}
+
 /** Refusals of a finish before any Verify run, in spec order; ok with the unit's own commits. */
 export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[] }, UnitsRefusal> {
   const refused = finishStateRefusal(f);
@@ -157,7 +169,9 @@ export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[]
   if (!f.unitClean || !f.changeClean) {
     return refuse("dirty-worktree", "a worktree has uncommitted changes");
   }
-  if (f.head === startShaOf(f.receipts)) return refuse("no-commits", "the unit has no new commit");
+  if (f.head === startShaOf(f.receipts) && !onlyChangeRunMissing(unit, f.receipts, f.head)) {
+    return refuse("no-commits", "the unit has no new commit");
+  }
   const expected = expectedTrailer(plan.changeName, unit.name);
   const missing = trailerIssues(f, expected);
   if (missing.length > 0) {

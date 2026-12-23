@@ -1,5 +1,5 @@
 import { domainError, ok, type Async, type Result, type UnitId } from "@livespec/contracts";
-import type { Decided, UnitsRefusal } from "../domain/decision.ts";
+import { cancelled, type Decided, type UnitsRefusal } from "../domain/decision.ts";
 import {
   decideFinish,
   decideStart,
@@ -45,6 +45,9 @@ const receiptOf = (d: Decided): Decision<Receipt> =>
 const dirty = (): UnitsRefusal =>
   domainError("dirty-worktree", "the unit worktree has uncommitted changes");
 
+const changed = (): UnitsRefusal =>
+  domainError("unit-changed", "the unit's contract changed while Verify ran");
+
 const refused = (error: UnitsRefusal): Result<never, UnitsRefusal> => ({ ok: false, error });
 
 /** An unknown unit id names no change, so it is refused before the change refusals. */
@@ -82,6 +85,7 @@ function startCommand(
       return ok({ head: status.value.head, run });
     },
     record: (state, p, e) => {
+      if (ctx.signal?.aborted === true) return refused(cancelled());
       if (!e.ok) return e;
       const facts = { ...unitStateOf(state, p.facts), clean: true, ...e.value };
       return receiptOf(decideStart(facts, ctxOf(deps, ctx)));
@@ -106,9 +110,10 @@ function finishCommand(
     },
     effects: (p, signal) => finishEffects(deps, p, signal),
     record: (state, p, e) => {
+      if (ctx.signal?.aborted === true) return refused(cancelled());
       if (!e.ok) return e;
       const unitState = unitStateOf(state, p.facts);
-      // The unit cannot move under its mutex; this guards a change of the plan around it.
+      if (unitState.unit?.digest !== p.unit.digest) return refused(changed());
       const moved = finishStateRefusal(unitState);
       if (moved) return refused(moved);
       const review = p.facts.reviews.get(p.unit.id);

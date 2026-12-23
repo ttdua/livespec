@@ -128,7 +128,9 @@ export type UnitsErrorCode =
   | "missing-trailer"
   | "green-at-start"
   | "verify-cannot-run"
-  | "workspace-failed";
+  | "workspace-failed"
+  | "unit-changed"
+  | "cancelled";
 
 export type PlanIssue = {
   readonly source: "units";

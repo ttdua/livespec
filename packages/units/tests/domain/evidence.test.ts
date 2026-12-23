@@ -209,6 +209,48 @@ describe("checkFinish refusals", () => {
   });
 });
 
+describe("checkFinish without a new commit", () => {
+  const envFailure = (patch: Partial<Receipt> = {}) =>
+    receiptOf(form, {
+      seq: 2,
+      kind: "finish",
+      round: 1,
+      sha: "h1",
+      run: verifyRun("green"),
+      merge: { sha: "mrg" },
+      changeRun: verifyRun("cannot-run"),
+      ...patch,
+    });
+  const repeated = (last: Receipt) =>
+    checkFinish(
+      finishFacts({
+        receipts: [
+          receiptOf(form, { seq: 1, sha: "s0" }),
+          last,
+          receiptOf(form, { seq: 3, sha: "h1" }),
+        ],
+        head: "h1",
+        commits: [],
+      }),
+    );
+
+  test("Evidence repeated after an environment failure", () => {
+    expect(repeated(envFailure())).toEqual({ ok: true, value: { commits: [] } });
+  });
+  const rows: [string, Partial<Receipt>][] = [
+    ["red unit run", { run: verifyRun("red") }],
+    ["merge conflict", { merge: { conflict: ["x.ts"] } }],
+    ["red change run", { changeRun: verifyRun("red") }],
+    ["another digest", { digest: "old" }],
+    ["another head", { sha: "h0" }],
+  ];
+  test.each(rows)("%s is no-commits", (_name, patch) => {
+    const { changeRun: _changeRun, merge: _merge, ...base } = envFailure();
+    const unmerged = "run" in patch ? base : envFailure();
+    expect(code(repeated({ ...unmerged, ...patch }))).toBe("no-commits");
+  });
+});
+
 describe("finishOutcome", () => {
   const g = verifyRun("green");
   const r = verifyRun("red");
