@@ -53,6 +53,8 @@
 | `ReviewedShapings` | new | `{ transact<T>(work: (unit: RequestUnit, shaping: ReviewedShaping) => Promise<T>): Promise<TransactResult<T, DomainEvent>> }` | yes (`@livespec/requests`) |
 | `MainSessionOf` | modified | `+ ofShaping(shapingId: ShapingId): Promise<SessionId \| undefined>` | yes (`@livespec/requests`) |
 | `UserAnswersDeps` | new | `RequestsServiceDeps & { readonly reviewedShapings: ReviewedShapings }`; the parameter of `createUserAnswers` | yes (`@livespec/requests/user`) |
+| `RequestUnit` | modified (moved) | declared in `server/ports.ts`, re-exported from `server/deps.ts`; same shape. Changed during apply: `ReviewedShapings` in `ports.ts` names it, and `deps.ts` imports `ports.ts` | yes, shape unchanged |
+| `ShapingsDepsToken` | new | `Token<ShapingsServiceDeps<AppDatabase>>`, exported from `wire-shapings.ts` | no |
 | `answerReview`, `requestReviewChanges` | new | `(deps: UserAnswersDeps, span: Span, id: RequestId, input: AnswerInput \| ChangesInput) => Promise<RequestResult<Request>>`, one input type each | no |
 | `reviewedShapingsOf` | new | `(deps: { store: Store; clock: Clock; shapings: ShapingsServiceDeps<AppDatabase> }) => ReviewedShapings` | no |
 | `shapingSessionOf` | new | `(sessions: Pick<SessionRepository, "listBySubject">) => Pick<MainSessionOf, "ofShaping">` | no |

@@ -29,9 +29,9 @@ Blocked by: 1
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Port `ReviewedShapings` and `FakeReviewedShapings`; `UserAnswersDeps`, the deps of the user answers with that port; `MainSessionOf.ofShaping` and its use by the Input effect
-- [ ] 4.2 `answerReview` in `packages/requests/src/server/review-answers.ts`, called by the user answers for a Shaping review; tests for "Shaping review decides its Shaping" and "Shaping review notes reach the current session"
-- [ ] 4.3 `reviewedShapingsOf` and `shapingSessionOf` in the composition root, the port bound to the user answers only; a test for "Any resolution order"
+- [x] 4.1 Port `ReviewedShapings` and `FakeReviewedShapings`; `UserAnswersDeps`, the deps of the user answers with that port; `MainSessionOf.ofShaping` and its use by the Input effect
+- [x] 4.2 `answerReview` in `packages/requests/src/server/review-answers.ts`, called by the user answers for a Shaping review; tests for "Shaping review decides its Shaping" and "Shaping review notes reach the current session"
+- [x] 4.3 `reviewedShapingsOf` and `shapingSessionOf` in the composition root, the port bound to the user answers only; a test for "Any resolution order"
 
 ## 5. Real review requests, end to end
 
