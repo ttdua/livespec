@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import type { EffortDecisionRequest } from "@livespec/contracts";
 import { decodeDeciderContext } from "@livespec/decider-system-one";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
@@ -247,5 +248,27 @@ describe("milestones work context", () => {
     expect(sent["brief"]).toEqual(brief);
     expect(sent["role"]).toBe("main");
     expect(sent["phaseKind"]).toBe("review");
+  });
+
+  test("Failed turn read keeps the milestone decision", async () => {
+    const id = await mainOn({});
+    await enqueueOk(bed, id, "instruction", "work");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    bed.port.finishTurn(id, USAGE);
+    await until(async () => (await stateOf(bed, id)) === "idle");
+    bed.repo.latestTurns = async () => {
+      throw new Error("db down");
+    };
+    answer("high");
+    await enqueueOk(bed, id, "instruction", "phase two", { kind: "phase", id: "m-1" });
+    await until(() => bed.port.delivered(id).length === 2);
+    expect(effortRequests()).toBe(1);
+    const sent = bed.decider.requests[1] as EffortDecisionRequest;
+    expect(sent.timeline?.events.map((e) => e.type)).toEqual(["decided", "input"]);
+    expect(bed.logger.logs.some((l) => l.level === "warn" && l.fields?.["part"] === "turns")).toBe(
+      true,
+    );
+    expect((await bed.repo.find(id))?.effort).toBe("high");
+    expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["work", "phase two"]);
   });
 });

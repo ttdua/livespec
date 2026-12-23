@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, type ProjectId } from "@livespec/contracts";
+import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import type { ActivityRow, SessionSubject } from "../../src/domain/values.ts";
 import type { NewSession, SessionRepository } from "../../src/store/records.ts";
 
@@ -34,6 +35,15 @@ const row = (seq: number, text = `row ${seq}`): ActivityRow => ({
   kind: "message",
   text,
   at: at(seq),
+});
+
+const turnOf = (seq: number, over: Partial<TurnRecord> = {}): TurnRecord => ({
+  seq,
+  state: "completed",
+  toolCalls: 1,
+  failedToolCalls: 0,
+  at: at(seq),
+  ...over,
 });
 
 /** Behaviour every `SessionRepository` must satisfy; run against SQLite and the in-memory fake. */
@@ -356,6 +366,89 @@ export function describeSessionRepositoryContract(
           trigger: { kind: "phase", id: "p" },
         });
         expect((await repo.pendingMilestone(session.id))?.inputId).toBe(idOf("input", "p2"));
+      }));
+
+    test("a saved turn reads back", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const failed = turnOf(1, { state: "failed", toolCalls: 3, failedToolCalls: 2 });
+        const completed = turnOf(2);
+        await repo.saveTurn(session.id, failed);
+        await repo.saveTurn(session.id, completed);
+        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([failed, completed]);
+      }));
+
+    test("saving a turn again replaces it", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.saveTurn(session.id, turnOf(1));
+        const second = turnOf(1, {
+          state: "interrupted",
+          toolCalls: 4,
+          failedToolCalls: 1,
+          at: at(9),
+        });
+        await repo.saveTurn(session.id, second);
+        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([second]);
+      }));
+
+    test("latest turns leave out turns without a finished tool call", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        expect(await repo.lastTurn(session.id)).toBeUndefined();
+        for (let n = 1; n <= 7; n++) await repo.saveTurn(session.id, turnOf(n));
+        await repo.saveTurn(session.id, turnOf(8, { toolCalls: 0 }));
+        const latest = await repo.latestTurns(session.id, 5);
+        expect(latest.map((t) => t.seq)).toEqual([3, 4, 5, 6, 7]);
+        expect((await repo.lastTurn(session.id))?.seq).toBe(8);
+      }));
+
+    test("one running turn", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const other = await repo.insert(newSession({ generation: 2 }));
+        const elsewhere = turnOf(1, { state: "running" });
+        await repo.saveTurn(other.session.id, elsewhere);
+        await repo.saveTurn(session.id, turnOf(1, { state: "running" }));
+        await repo.saveTurn(session.id, turnOf(2, { state: "running" }));
+        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([
+          turnOf(1, { state: "interrupted" }),
+          turnOf(2, { state: "running" }),
+        ]);
+        expect(await repo.lastTurn(other.session.id)).toStrictEqual(elsewhere);
+      }));
+
+    test("saving an ended turn interrupts nothing", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.saveTurn(session.id, turnOf(1, { state: "running" }));
+        await repo.saveTurn(session.id, turnOf(2));
+        const states = (await repo.latestTurns(session.id, 5)).map((t) => t.state);
+        expect(states).toEqual(["running", "completed"]);
+      }));
+
+    test("interrupting running turns", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const other = await repo.insert(newSession({ generation: 2 }));
+        const running = turnOf(2, { state: "running", toolCalls: 6, failedToolCalls: 4 });
+        await repo.saveTurn(session.id, turnOf(1));
+        await repo.saveTurn(session.id, running);
+        await repo.saveTurn(other.session.id, running);
+        await repo.interruptRunningTurns(session.id);
+        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([
+          turnOf(1),
+          { ...running, state: "interrupted" },
+        ]);
+        expect(await repo.lastTurn(other.session.id)).toStrictEqual(running);
+      }));
+
+    test("turns leave the activity alone", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.saveTurn(session.id, turnOf(1));
+        expect((await repo.find(session.id))?.activityVersion).toBe(0);
+        expect(await repo.activity(session.id, 0, 10)).toEqual([]);
       }));
   });
 }

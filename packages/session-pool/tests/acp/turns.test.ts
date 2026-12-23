@@ -347,6 +347,17 @@ describe("ACP adapter: turns over the fake agent", () => {
     ]);
   });
 
+  test("Tool arguments and output leave no trace in updates", async () => {
+    const r = await open({
+      turns: [{ tools: [{ id: "t1", title: "Run", status: "failed" }] }],
+    });
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "a" });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    expect(updates).toContainEqual({ kind: "tool-call", name: "Run", status: "failed" });
+    expect(JSON.stringify(updates)).not.toContain("tool-data-marker");
+  });
+
   test("pi usage is read from its metadata", async () => {
     const piUsage = {
       inputTokens: 150,

@@ -1,4 +1,5 @@
 import type { SessionId } from "@livespec/contracts";
+import type { TurnRecord } from "../domain/turn-record.ts";
 import type { StoredTrigger } from "../store/index.ts";
 import type { Asked } from "./effort-ask.ts";
 
@@ -16,6 +17,8 @@ export type EffortBatch = {
 export type LiveSession = {
   /** Ends the port subscription and the read watch. */
   readonly unsubscribe: () => void;
+  /** The latest turn started since the session was watched. */
+  openTurn: TurnRecord | undefined;
   /** Set before the pool closes the agent session itself, so its exit is not a failure. */
   closing: boolean;
   /** Number of turns started since the session was watched. */
@@ -46,6 +49,7 @@ export function createLiveSessions(): LiveSessions {
       sessions.get(s)?.unsubscribe();
       const live: LiveSession = {
         unsubscribe,
+        openTurn: undefined,
         closing: false,
         turn: 0,
         turnStartedAt: undefined,

@@ -15,6 +15,7 @@ import {
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
 import { tracedCommand } from "./traced.ts";
+import { interruptLeftTurns } from "./turn-log.ts";
 import { watchSession } from "./watch.ts";
 
 /** Where the session resumes; a read-only one that cannot be locked in there gets a warning row. */
@@ -69,6 +70,7 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
     return;
   }
   await deps.repo.setState(rec.id, "idle");
+  await interruptLeftTurns(core, rec.id);
   watchSession(core, rec.id);
   await deps.delivery.requeue(rec.id);
   void scheduleDelivery(core, rec.id);

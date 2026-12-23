@@ -14,7 +14,8 @@ test("Migrations create the tables", async () => {
       select name from sqlite_master where type = 'table'
     `.execute(store.db);
     const names = rows.rows.map((r) => r.name);
-    for (const table of ["sessions", "session_effort_triggers", "session_activity"]) {
+    const tables = ["sessions", "session_effort_triggers", "session_activity", "session_turns"];
+    for (const table of tables) {
       expect(names).toContain(table);
     }
   } finally {
@@ -28,6 +29,7 @@ test("The migration is named for the sessions module", () => {
     "202612200000_sessions_create_tables",
     "202612240000_sessions_brief",
     "202612250000_sessions_effort_triggers",
+    "202701030000_sessions_turns",
   ]);
 });
 

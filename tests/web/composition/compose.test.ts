@@ -943,6 +943,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The turns migration (202701030000) is newer than the units and reviews tables, so older directories lack it.
+  const sessionsBeforeTurns = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701030000"),
+    ),
+  };
+
   // The source content migration (202612280000) is newer than the units tables, so older directories lack it.
   const shapingsBeforeSourceContent = {
     ...shapingsMigrations,
@@ -1066,7 +1074,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeTurns,
       shapingsBeforeSourceContent,
       requestsMigrations,
     ]);
@@ -1095,7 +1103,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeTurns,
       shapingsBeforeChangeIssues,
       requestsMigrations,
       unitsMigrations,
