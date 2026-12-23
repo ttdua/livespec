@@ -20,7 +20,7 @@ export const shapingContextKey = (
   covers: number,
 ): string => `${contextKeyPrefix(shapingId)}${sessionId}:${covers}`;
 
-/** The key of the Input of one later source; without a session id, so a moved Input keeps it. */
+/** The key of the Input of one later source; it names no session. */
 export const shapingSourceKey = (shapingId: ShapingId, seq: number): string =>
   `shaping:${shapingId}:source:${seq}`;
 

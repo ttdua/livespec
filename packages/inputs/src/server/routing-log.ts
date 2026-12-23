@@ -63,12 +63,14 @@ const notFound = (p: ProjectId, m: string) =>
 type LinkUpdate = {
   readonly projectId: ProjectId;
   readonly messageId: string;
-  /** Number of the routing entry being stored; it makes the effect keys unique. */
+  /** Number of the routing entry being stored. */
   readonly entry: number;
   readonly before: Routing | undefined;
   readonly after: Routing;
   readonly keepLinks: boolean;
 };
+
+const RECORD_ENTRY = 1;
 
 /** Writes the link changes of one routing entry and one effect for each, in the caller's unit. */
 async function updateIssueLinks(
@@ -118,7 +120,7 @@ export async function recordInUnit(
   await updateIssueLinks(deps, unit, {
     projectId,
     messageId,
-    entry: 1,
+    entry: RECORD_ENTRY,
     before: undefined,
     after: valid.value.routing,
     keepLinks: false,
@@ -148,8 +150,7 @@ export async function redirectInUnit(
   await updateIssueLinks(deps, unit, {
     projectId,
     messageId,
-    // The record is entry 1.
-    entry: before.redirects.length + 2,
+    entry: RECORD_ENTRY + before.redirects.length + 1,
     before: before.current,
     after: valid.value,
     keepLinks: opts.keepLinks ?? false,

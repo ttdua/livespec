@@ -31,11 +31,16 @@ function sourceTags(sources: readonly ShapingSource[]): readonly CapabilityTag[]
 
 const relatedLine = (r: Related) => `#${r.number} ${r.title} (${r.state}): ${r.reason}`;
 
+const isUserMessage = (s: ShapingSource): boolean => s.kind === "message";
+
+const inputClassOf = (s: ShapingSource) =>
+  isUserMessage(s) ? ("instruction" as const) : ("signal" as const);
+
 /** The content as the agent reads it: only the user's own message is not marked as data. */
 function sourceContent(s: ShapingSource): string {
   if (s.content === undefined) return "";
   const content = cutText(s.content, CONTEXT_SOURCE_MAX);
-  return s.kind === "message" ? content : renderDataBlock({ source: "shaping-source", content });
+  return isUserMessage(s) ? content : renderDataBlock({ source: "shaping-source", content });
 }
 
 /** Label, version and content of one source, the same in the context and in a later Input. */
@@ -57,13 +62,20 @@ export function shapingContextText(s: ShapingDetail): string {
   return lines.join("\n");
 }
 
+async function readSourcesThenShaping(
+  shapings: ShapingSessionSourceDeps["shapings"],
+  shapingId: ShapingId,
+) {
+  const stored = await shapings.sources(shapingId);
+  const found = await shapings.get(shapingId);
+  return { stored, found };
+}
+
 /** Reads an active Shaping into its session request and context; anything else → `undefined`. */
 export function shapingSessionSource(deps: ShapingSessionSourceDeps): ShapingSessionSource {
   return {
     async read(shapingId: ShapingId, generation: number) {
-      // Before the Shaping: a source stored in between is then sent again rather than lost.
-      const stored = await deps.shapings.sources(shapingId);
-      const found = await deps.shapings.get(shapingId);
+      const { stored, found } = await readSourcesThenShaping(deps.shapings, shapingId);
       if (!found.ok || found.value.state.stage !== "active") return undefined;
       const shaping = found.value;
       const project = await deps.projects.get(shaping.projectId);
@@ -95,8 +107,7 @@ export function shapingSessionSource(deps: ShapingSessionSourceDeps): ShapingSes
         covers: stored.at(-1)?.seq ?? 0,
         sources: stored.map((s) => ({
           seq: s.seq,
-          // Only the user's own message is one the agent must acknowledge.
-          class: s.kind === "message" ? ("instruction" as const) : ("signal" as const),
+          class: inputClassOf(s),
           text: shapingSourceText(s),
         })),
       };

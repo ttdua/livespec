@@ -33,7 +33,9 @@ describe("forgeItemsOf", () => {
   });
 
   test("ignores ids that are not a positive integer", () => {
-    expect(forgeItemsOf(["0", "x", "012", "-1", "1.5"].map((id) => ref("issue", id)))).toEqual([]);
+    expect(
+      forgeItemsOf(["0", "x", "012", "-1", "1.5", "1234567890"].map((id) => ref("issue", id))),
+    ).toEqual([]);
   });
 
   test("ignores other kinds", () => {

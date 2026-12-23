@@ -63,7 +63,10 @@ export async function clearChatData(db: Pick<Store, "deleteFrom">): Promise<void
   ] as const) {
     await db.deleteFrom(table).execute();
   }
-  // Their handler would fail on the removed project's missing connection.
+  await deleteEffectsOfRemovedLinks(db);
+}
+
+async function deleteEffectsOfRemovedLinks(db: Pick<Store, "deleteFrom">): Promise<void> {
   await db.deleteFrom("store_effects").where("kind", "=", ISSUE_LINK_EFFECT).execute();
 }
 

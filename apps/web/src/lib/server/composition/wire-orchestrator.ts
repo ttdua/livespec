@@ -84,10 +84,7 @@ function orchestratorDeps(
   };
 }
 
-/**
- * The issue link effect handler; the orchestrator deps are resolved when an effect runs, so the
- * dispatcher (bound before the services) forms no resolution cycle.
- */
+/** The issue link effect handler; it resolves the orchestrator deps when an effect runs. */
 export const orchestratorEffectContribution: EffectHandlerContribution = {
   module: "orchestrator",
   handlers: (r) => ({

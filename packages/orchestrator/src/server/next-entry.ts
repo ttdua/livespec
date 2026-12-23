@@ -10,8 +10,7 @@ export const withIssues = <T extends object>(routing: T, issues: readonly number
   issues === undefined ? routing : { ...routing, issues };
 
 /**
- * A `given` list, also an empty one, replaces the current one. A closed change keeps its links:
- * the routing log does not know change states.
+ * A `given` list, also an empty one, replaces the current one. A closed change keeps its links.
  */
 export async function nextEntry(
   deps: Pick<OrchestratorDeps, "changes">,

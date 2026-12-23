@@ -20,9 +20,8 @@ import type { ServiceErrorCode } from "./ports.ts";
 
 const ITEMS_MAX = 20;
 const VERSION_LENGTH = 16;
-/** One limit for all reads of a message: a thread reply is routed inside the request that posts it. */
-// shortcut: stops waiting but does not abort the forge calls; pass a signal once ForgePort takes one (issue: pending)
-const FORGE_READ_TIMEOUT_MS = 10_000;
+/** The longest wait for all forge reads of one message together. */
+const FORGE_READ_WAIT_MS = 10_000;
 
 const FORGE_CODES: Readonly<Record<ForgeErrorCode, true>> = {
   "not-found": true,
@@ -42,7 +41,7 @@ type Options = Readonly<{
 }>;
 type Forge = Readonly<{ forge: ForgePort; repo: RepoRef }>;
 
-/** Only the code leaves: a forge error text may quote the item. */
+/** A failure with the forge's code and `what`; the forge's own message is dropped. */
 const forgeFailure = (code: string, what: string) => {
   const known: ForgeErrorCode = isForgeCode(code) ? code : "unavailable";
   return err(domainError(known, `forge read of ${what} failed`));
@@ -83,7 +82,7 @@ async function issueSource(
   });
 }
 
-/** A pull request is a `reference`: approval treats every `issue` source as an issue. */
+/** The pull request as a `reference` source, never an `issue` one. */
 async function pullRequestSource(
   { forge, repo }: Forge,
   number: number,
@@ -117,7 +116,7 @@ async function readItems(
   return ok(sources);
 }
 
-/** `reads`, or `unavailable` once they take longer than the limit. */
+/** `reads`, or `unavailable` once they take longer than the limit; the reads are not aborted. */
 async function withinLimit<T>(
   timers: Timers,
   reads: Async<T, ForgeErrorCode>,
@@ -125,7 +124,7 @@ async function withinLimit<T>(
   const expired = Promise.withResolvers<Awaited<Async<T, ForgeErrorCode>>>();
   const timer = timers.setTimeout(
     () => expired.resolve(forgeFailure("unavailable", "the message's items")),
-    FORGE_READ_TIMEOUT_MS,
+    FORGE_READ_WAIT_MS,
   );
   try {
     return await Promise.race([reads, expired.promise]);

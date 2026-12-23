@@ -9,22 +9,22 @@ type IssueLabelDeps = Pick<OrchestratorDeps, "changes" | "forge" | "changeIssues
 
 const failed = (operation: string, code: string) => new Error(`${operation} failed: ${code}`);
 
-/** Throws with the forge's code only, so no issue text reaches the effect's error or a log. */
+/** The value of `result`, or throws an error that carries the operation and the code only. */
 function must<T>(result: Result<T, DomainError<string>>, operation: string): T {
   if (!result.ok) throw failed(operation, result.error.code);
   return result.value;
 }
 
 /**
- * Adds our label. The row is stored before the label is written, so a stop between the two leaves a
- * row the retry repairs, and never a label of ours that looks like the user's.
+ * Adds our label, leaving one that someone else set. A failure can leave it recorded as ours but
+ * not yet on the issue; running again adds it.
  */
 async function addLabel(deps: IssueLabelDeps, key: IssueLabel, ours: boolean): Promise<void> {
   const { forge, repo } = must(await deps.forge.forProject(key.projectId), "forProject");
   if (!ours) {
     const issue = must(await forge.getIssue(repo, key.issue), "getIssue");
-    // Set by someone else: it is not ours to remove later.
-    if (issue.labels.includes(key.label)) return;
+    const setBySomeoneElse = issue.labels.includes(key.label);
+    if (setBySomeoneElse) return;
     await deps.labels.add(key);
   }
   must(

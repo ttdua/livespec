@@ -130,6 +130,18 @@ async function store(
   return stored;
 }
 
+async function forwardRequest(
+  deps: OrchestratorDeps,
+  handedBackRecord: RoutingRecord | undefined,
+  { reason, evidence, issues }: RouteArgs,
+): Promise<ForwardRouting> {
+  if (handedBackRecord === undefined) {
+    return withIssues({ reason, evidence, mode: "record" as const }, issues);
+  }
+  const next = await nextEntry(deps, handedBackRecord.current, issues);
+  return { reason, evidence, mode: "redirect", ...next };
+}
+
 /**
  * Routes a user message once. A message marked handed back gets a redirect (even to the same
  * decision); any other routed message answers `ok` with its record for the same decision,
@@ -162,17 +174,7 @@ export async function routeMessage(
       ? ok(record)
       : fail("already-routed", `message ${message.id} is already routed`);
   }
-  const { reason, evidence } = args;
-  // Only a handed-back message still has a record here.
-  const request: ForwardRouting =
-    record === undefined
-      ? withIssues({ reason, evidence, mode: "record" as const }, args.issues)
-      : {
-          reason,
-          evidence,
-          mode: "redirect",
-          ...(await nextEntry(deps, record.current, args.issues)),
-        };
+  const request = await forwardRequest(deps, record, args);
   const routed = await dispatch(deps, message, args, request);
   if (!routed.ok) return routed;
   if ("record" in routed.value) return ok(routed.value.record);

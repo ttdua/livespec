@@ -118,6 +118,18 @@ describe("route_message shape", () => {
     expect(s.shapings.sourcesOf(s.shapings.all()[0]?.id ?? idOf("shaping", "x"))).toHaveLength(1);
   });
 
+  test("a Shaping opened under the key without the message gets its sources", async () => {
+    const s = await setup();
+    await s.user("we need rate limits", "k1");
+    const id = await openShaping(s, `route:${P1}:msg-1`);
+    const r = await s.call("route_message", shape("msg-1", { title: "T" }));
+    expect(r.outcome).toBe("ok");
+    expect(s.shapings.sourcesOf(id)).toMatchObject([
+      { messageId: "msg-0" },
+      { messageId: "msg-1" },
+    ]);
+  });
+
   test("Unknown, closed or non-Shaping target is refused", async () => {
     const s = await setup();
     const opened = await s.shapings.open({

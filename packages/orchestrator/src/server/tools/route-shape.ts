@@ -33,8 +33,8 @@ export type ShapeRoute = Readonly<{
 }>;
 
 /**
- * Adds the message's sources to a Shaping. A message without a routing that the Shaping already
- * holds is a replay after a crash: its sources were stored together, so the forge is not read.
+ * Adds the message's sources to a Shaping. In `record` mode a Shaping that already holds the
+ * message is left as it is (`undefined`) and the forge is not read.
  */
 export async function addMessageSources(
   deps: OrchestratorDeps,
@@ -69,6 +69,15 @@ async function addToOpenShaping(
   return added.ok ? ok({ routing: { decision: "shape" } }) : added;
 }
 
+/** Opens the Shaping of `key`, or reuses it, and makes it hold `sources`. */
+async function openWithSources(
+  deps: OrchestratorDeps,
+  opening: Parameters<OrchestratorDeps["shapings"]["open"]>[0],
+) {
+  const opened = await deps.shapings.open(opening);
+  return opened.ok ? deps.shapings.addSources(opened.value.id, opening.sources) : opened;
+}
+
 /** A replay finds the same Shaping and adds no second source. */
 export async function shapeRouting(
   deps: OrchestratorDeps,
@@ -88,14 +97,11 @@ export async function shapeRouting(
   }
   const sources = await shapeSources(deps, message, route);
   if (!sources.ok) return sources;
-  const opened = await deps.shapings.open({
+  const added = await openWithSources(deps, {
     projectId: message.projectId,
     title,
     sources: sources.value,
     key,
   });
-  if (!opened.ok) return opened;
-  // A replay reuses the Shaping; its sources may be missing only when the first open crashed mid-way.
-  const added = await deps.shapings.addSources(opened.value.id, sources.value);
   return added.ok ? ok({ routing: { decision: "shape" } }) : added;
 }

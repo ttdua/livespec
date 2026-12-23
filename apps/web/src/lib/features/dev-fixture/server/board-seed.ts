@@ -167,8 +167,8 @@ async function linkedIssue(ctx: SeedContext): Promise<Ids> {
     reason: "attached by the fixture",
     evidence: ["#12"],
   });
-  // Seeding again keeps the record of the first run.
-  if (!routed.ok && routed.error.code !== "already-routed") throw new Error(routed.error.message);
+  const keptFromFirstSeed = !routed.ok && routed.error.code === "already-routed";
+  if (!routed.ok && !keptFromFirstSeed) throw new Error(routed.error.message);
   return { "per-ip-cap": cap };
 }
 

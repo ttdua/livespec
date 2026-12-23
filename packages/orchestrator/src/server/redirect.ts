@@ -71,6 +71,9 @@ async function answer(
   return ok(latest);
 }
 
+const allChipsWhenNoneNamed = (named: readonly number[] | undefined) =>
+  named?.length === 0 ? undefined : named;
+
 function outcomeOf(
   deps: OrchestratorDeps,
   message: ChatMessage,
@@ -91,8 +94,7 @@ function outcomeOf(
     "shapingId" in target
       ? { target: `ref:shaping/${target.shapingId}@1` }
       : { title: target.title };
-  // The user asks to shape also what was set aside: an empty list counts as none here.
-  const issues = next.issues?.length === 0 ? undefined : next.issues;
+  const issues = allChipsWhenNoneNamed(next.issues);
   return shapeRouting(deps, message, { mode: "redirect", key, issues, ...destination });
 }
 
