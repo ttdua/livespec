@@ -374,7 +374,7 @@ spec diff. On merge the delta becomes the new version. Project setting
 |---|---|
 | Shaping approved | label `livespec:<change>` on related issues, one comment each; a new issue for every change without one |
 | attached from the chat | label `livespec:<change>` on the named issues, no comment |
-| attached message routed elsewhere | the label the application added is removed when nothing else links the issue, no comment |
+| attached message routed elsewhere | the label the application added is removed when nothing else links the issue to that change, no comment |
 | ship gate approved | push, open the PR |
 | merged (in app) | squash merge; issues whose changes are all merged closed with one comment |
 | abandoned | PR closed if any; labels removed from issues with a one-line comment |

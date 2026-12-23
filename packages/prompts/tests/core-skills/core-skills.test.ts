@@ -111,7 +111,7 @@ describe("core skills", () => {
       "`issues`: only the issues the request asks to handle",
       "`issues: []`",
       "Give `issues` with `attach` and `shape`",
-      "on `attach` an omitted list links nothing",
+      "so on a first `attach` an omitted list links nothing",
       "already-routed",
       "`tags`",
       "The forge fails",
