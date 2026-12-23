@@ -40,7 +40,7 @@
 
 - **Baseline status at finish**: `passing`
 - `task check` in the worktree before the gate, and again on the feature branch after the merge: exit 0 both times; 8078 pass, 0 fail, 4 skip.
-- The first push was refused by the pre-push hook: 1 of 8082 tests failed, `held batch failure ends the turn once` in `packages/session-pool/tests/acp/turns.test.ts`, with a load average around 50 on the machine. Cause: the fake agent drops a `finish` that arrives before it has taken the prompt (readiness class). It is older than this change: on a clean clone of `main`, a fake agent that takes the prompt 100 ms late fails the same test. Not fixed here, because this change alters no test logic; an issue is proposed to the owner.
+- The first push was refused by the pre-push hook: 1 of 8082 tests failed, `held batch failure ends the turn once` in `packages/session-pool/tests/acp/turns.test.ts`, with a load average around 50 on the machine. Cause: the fake agent drops a `finish` that arrives before it has taken the prompt (readiness class). It is older than this change: on a clean clone of `main`, a fake agent that takes the prompt 100 ms late fails the same test. Not fixed here, because this change alters no test logic; tracked in #288.
 - E2E was not run here. It runs on `main` after the merge.
 
 ---
