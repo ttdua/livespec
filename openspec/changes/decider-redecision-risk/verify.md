@@ -144,7 +144,7 @@ All 114 scenarios of the deltas are listed in `plan.md` "Scenario → test", and
 
 **WARNING**
 
-- **W1. "Retired signal name is dropped on read" has no real test.** Nothing reads a stored row with a retired name, so removing the transform at `src/store/parse-stored.ts:53` would go unnoticed. The gap predates this change, and this change does not touch the store. Recommendation: add a test in `tests/store/sqlite-store.test.ts` that writes a risk block with signals `["retired-signal","migration"]` and expects `["migration"]` back. When: a test-only follow-up with S1 to S4 (issue: pending). The rule and its scenario came with #183.
+- **W1. "Retired signal name is dropped on read" has no real test.** Nothing reads a stored row with a retired name, so removing the transform at `src/store/parse-stored.ts:53` would go unnoticed. The gap predates this change, and this change does not touch the store. Recommendation: add a test in `tests/store/sqlite-store.test.ts` that writes a risk block with signals `["retired-signal","migration"]` and expects `["migration"]` back. When: a test-only follow-up with S1 to S4 (#300). The rule and its scenario came with #183.
 - **W2. The judgement of a real decider is not verified.** Every test scripts the answers, so nothing proves that a message about authentication scores above 0.7. Recommendation: after release, compare the recorded risk blocks with the triggers that caused them before changing the threshold or the wording.
 
 **SUGGESTION** (tests of #160 and #184 that assert less than their scenario; this change edits neither the scenarios nor the code they cover; no wrong behaviour found)
