@@ -70,6 +70,32 @@ test("Test location rule", () => {
   }
 });
 
+test("Comment policy", () => {
+  const rules = agents.split("\n").filter((line) => line.startsWith("- Comments:"));
+  expect(rules).toHaveLength(1);
+  const [rule = ""] = rules;
+  for (const text of [
+    "production code holds none",
+    "JSDoc on a declaration or member",
+    "Rust and Go",
+    "for its caller",
+    "units and preconditions",
+    "visible side effects",
+    "never says why the code is written this way",
+    "Rename or split",
+    "a type or a test",
+    "debt goes to an issue",
+    "owner-approved entry in `lint/exceptions.json`",
+    "approves nothing",
+    "never approves its own",
+    "tool directives included",
+    "Test code is free",
+    "configuration files are not covered",
+  ]) {
+    expect(rule).toContain(text);
+  }
+});
+
 test("documents the test server ports", () => {
   expect(agents).toContain("LIVESPEC_E2E_PORT");
   expect(agents).toContain("free port");
