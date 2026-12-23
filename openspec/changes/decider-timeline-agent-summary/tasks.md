@@ -53,8 +53,8 @@ Blocked by: 3, 4, 6
 
 Blocked by: 1, 7
 
-- [ ] 8.1 `packages/session-pool/src/server/effort-context.ts`: send at most the latest 5 turns; a failed read leaves them out
-- [ ] 8.2 Pool tests for privacy, restart and the boundary that asks
+- [x] 8.1 `packages/session-pool/src/server/effort-context.ts`: send at most the latest 5 turns; a failed read leaves them out
+- [x] 8.2 Pool tests for privacy, restart and the boundary that asks
 
 ## 9. End-to-end check through the wired app
 
