@@ -706,13 +706,30 @@ describe("effort decision timeline and record", () => {
 
   test("effort record keeps the rubric version", async () => {
     const k = await buildKit({ entryIds: ["A"] });
+    const asked: EffortDecisionRequest = {
+      ...req,
+      brief: { kind: "change-main", name: "brief-marker" },
+      events: {
+        events: [{ at: at(20), type: "input", inputClass: "instruction", text: "event-marker" }],
+        truncated: false,
+      },
+    };
+    const chat = (id: string) => context({ triggers: [{ kind: "chat", id, text: "x" }] });
     answer(k);
-    await k.list.decideEffort(req, context());
-    await k.list.decideEffort(req, context({ triggers: [{ kind: "chat", id: "m-2", text: "x" }] }));
+    const answered = await k.list.decideEffort(asked, chat("m-1"));
+    k.decider("A").stallNext("effort");
+    const kept = await k.list.decideEffort(asked, chat("m-2"));
+    expect(answered.ok && answered.value.source).toBe("decider");
+    expect(kept.ok && kept.value.source).toBe("kept");
+    const sent = JSON.stringify(k.decider("A").requests);
+    expect(sent).toContain("brief-marker");
+    expect(sent).toContain("event-marker");
     const records = await k.store.listDecisions(CHANGE);
-    expect(records).toHaveLength(2);
     expect(records.map((r) => r.rubricVersion)).toEqual([RUBRIC_VERSION, RUBRIC_VERSION]);
-    expect(JSON.stringify(records)).not.toContain("timeline");
+    const stored = JSON.stringify(records);
+    for (const text of ["brief-marker", "event-marker", "timeline"]) {
+      expect(stored).not.toContain(text);
+    }
   });
 
   test("risk floor still applies after the Score answer", async () => {
