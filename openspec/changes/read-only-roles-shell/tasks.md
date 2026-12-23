@@ -33,11 +33,11 @@ Blocked by: 1
 
 Blocked by: 1, 2, 4
 
-- [ ] 5.1 Leave read-only roles without candidates while the sandbox check fails, with one warning
-- [ ] 5.2 Launch read-only sessions with their scratch folder, and reviewers and verifiers in their working copy
-- [ ] 5.3 Resume with the same folder, and fail with a warning when it cannot be used
-- [ ] 5.4 Remove the folder when a session ends and sweep during recovery
-- [ ] 5.5 Wire the sandbox, the scratch folders and the checkout copy in the composition root
+- [x] 5.1 Leave read-only roles without candidates while the sandbox check fails, with one warning
+- [x] 5.2 Launch read-only sessions with their scratch folder, and reviewers and verifiers in their working copy
+- [x] 5.3 Resume with the same folder, and fail with a warning when it cannot be used
+- [x] 5.4 Remove the folder when a session ends and sweep during recovery
+- [x] 5.5 Wire the sandbox, the scratch folders and the checkout copy in the composition root
 
 ## 6. Real sandbox tests and CI
 
