@@ -285,6 +285,7 @@ Each result must not contain `ERROR 42`. The list, quoted, longer, tilde and CRL
 |---|---|---|
 | "Fenced code is removed" | `` `It fails:\n${F}sh\nERROR 42\n${F}\nTrying again.\n${T}\nERROR 43` `` | `{ text: "It fails: Trying again.", cut: false }` |
 | "Token word before a fence" | `` `Invalid token\n${F}\nERROR 42\n${F}\nTrying again.` `` | text ends with "again.", has no `ERROR 42` |
+| "Short secret does not hide a token" | `Push used ghp_abcdefghij1klmnopqrstuvwxyz234567`, secret `1` | no `abcdefghij`, no `klmnop` |
 | "Known secrets are masked" | message with `s3cret` and `h3ader`, both secrets | neither in the text |
 | "Token formats are masked" | the two tokens above, no known secret | neither in the text |
 | "Part of a secret at the end" | `The key is s3cret-`, secret `s3cret-value` | `The key is` |
@@ -307,7 +308,8 @@ Expected: FAIL, the modules do not exist.
 - `scrub.ts`: rename `scrubString` to `scrubText`, export it from the file and the package root. The patterns stay.
 - `fences.ts` works line by line (`/\r\n|\r|\n/`). A run is `` /`{3,}|~{3,}/ ``. Keep the text before the first run of a line. The fence is `{ prefix, run }` when only whitespace and `>` stand before the run and no second run follows on the line; otherwise `"unclosable"`; this state stays inside `withoutFences`. While a block is open, a line without `run` in it changes nothing. A line with it closes the block when the line matches `` /^([\s>]*)(`{3,}|~{3,})\s*$/ `` with the same prefix and character; any other such line makes the fence `"unclosable"`.
 - `agent-report.ts`, in this order: `withoutSecrets`; `withoutFences`; `filter.scrub`; collapse `/\s+/g` and trim; cut to `TIMELINE_REPORT_MAX_CHARS` (declare `REPORT_MAX_CHARS = 300` here if Task 1 is not merged yet, and replace it in Task 8), dropping a trailing high surrogate.
-- `known-secrets.ts` finds every range on the unchanged message before it replaces any: all occurrences of each secret, overlapping ones too, and for each secret its longest part, from `SECRET_PART_MIN_CHARS = 4` characters up and shorter than the secret, at the end (a beginning of it) and at the start (an end of it). Touching or overlapping ranges merge. A merged range that holds a whole secret becomes `***`; one that holds only parts is removed. Line endings of the message and the secrets are read as `\n`.
+- `agent-report.ts` adds to the secrets every word of the message (split at whitespace, backticks and tildes) that `filter.scrub` changes on its own.
+- `known-secrets.ts` trims each secret and finds every range on the unchanged message before it replaces any: all occurrences of each secret, overlapping ones too, and for each secret its longest part, from `SECRET_PART_MIN_CHARS = 4` characters up and shorter than the secret, at the end (a beginning of it) and at the start (an end of it). Touching or overlapping ranges merge. A merged range that holds a whole secret becomes `***`; one that holds only parts is removed. Line endings of the message and the secrets are read as `\n`.
 - `session-secrets.ts`: a header value also without its first word when it has more than one.
 
 - [ ] **Step 4: Run to see them pass**
@@ -573,7 +575,7 @@ Expected: exit 0.
 - Turn counts its tool calls; Last complete message is the report; Finished call does not split a message; Unfinished message is not used; Message with nothing left keeps the earlier report; Fence in an unused message still counts; Forgotten closing fence hides the next messages; Block split by a tool call stays removed; Part of a secret at the edge of a message is removed → Task 7, `turn.test.ts`
 - Message cut by a reported token limit is not used → Task 7, `turn.test.ts` (warning, then a completed end); that the adapter sends this order → existing `turns.test.ts`
 - Turn end reason is kept; Update outside a turn is not recorded; Turns survive a restart; A turn that cannot be stored; Known secrets are masked → Task 7, `turn-log.test.ts`
-- Token formats are masked; Filtering comes before the cut; Fenced code is removed; A token word before a fence does not open the block → Task 4, `agent-report.test.ts`
+- Token formats are masked; Short secret does not hide a token; Filtering comes before the cut; Fenced code is removed; A token word before a fence does not open the block → Task 4, `agent-report.test.ts`
 - Unusual fences are removed; Fence-like line inside a block does not close it; Inline run does not turn a fence around → Task 4, `fences.test.ts`
 - Report is not logged or recorded; Secret of an earlier run stays masked → Task 8, `turn-log.test.ts`
 - Repeated tool failures reach the next re-decision → Task 8, `effort-batch.test.ts`; Task 9, `milestones.test.ts`

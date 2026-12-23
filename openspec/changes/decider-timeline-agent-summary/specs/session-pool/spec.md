@@ -54,7 +54,7 @@ A turn's report SHALL be an excerpt of the last complete message the agent wrote
 
 ### Requirement: Agent report filter
 Before a message is stored as a report it SHALL be filtered in this order:
-1. known secrets, which are the environment and header values of the session's MCP servers (a header value also without its scheme), the session token, the forge tokens the application has read and the telemetry DSN, are replaced; a beginning of one at the end of the message, or an end of one at its start, of at least 4 characters, is removed;
+1. known secrets, which are the environment and header values of the session's MCP servers (a header value also without its scheme), the session token, the forge tokens the application has read and the telemetry DSN, are replaced, together with every word that holds a token format on its own; a beginning of one at the end of the message, or an end of one at its start, of at least 4 characters, is removed;
 2. fenced code blocks are removed, as "Fenced blocks in a report" defines;
 3. every text in a token format the telemetry scrubbing knows is replaced;
 4. whitespace is collapsed;
@@ -71,6 +71,10 @@ Before a message is stored as a report it SHALL be filtered in this order:
 #### Scenario: Token formats are masked
 - **WHEN** the agent writes a complete message holding a `ghp_` token of 36 characters and `Bearer abc.def`, neither known to the application
 - **THEN** the turn's report holds neither value
+
+#### Scenario: Short secret does not hide a token
+- **WHEN** a session has an MCP variable with value `1`, and the agent writes a complete message holding a `ghp_` token whose tenth character after the prefix is `1`
+- **THEN** the turn's report holds no part of the token
 
 #### Scenario: Filtering comes before the cut
 - **WHEN** a known secret of 20 characters starts at character 290 of a complete message
