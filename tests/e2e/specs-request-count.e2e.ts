@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { addCapabilities, getSpecsFailure, seedSpecs, whenHydrated } from "./support/fixture.ts";
+import { openLoaded } from "./support/loaded-page.ts";
 import { quietFor } from "./support/quiet.ts";
 
 const QUIET_MS = 1000;
@@ -110,7 +111,7 @@ async function capabilityDocId(page: Page, projectId: string): Promise<string> {
 
 test("typing in the glossary search makes no request", async ({ page }) => {
   const id = await seedSpecs(page, "search-quiet");
-  await page.goto(`/projects/${id}/specs`);
+  await openLoaded(page, `/projects/${id}/specs`, ["waitingForYou", "watchSpecs"]);
   const search = page.getByLabel("Search glossary");
   await expect(search).toBeVisible();
   const urls: string[] = [];

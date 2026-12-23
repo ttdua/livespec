@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page, type Response } from "@playwright/test";
 import { untilQuiet } from "./support/request-count.ts";
 import { resetFixture, seedSettings, whenHydrated } from "./support/fixture.ts";
+import { openLoaded } from "./support/loaded-page.ts";
 
 const CONFLICT = "Settings changed since they were loaded. Reload and try again.";
 const FIXTURE_DSN_KEY = "fixture-key";
@@ -201,8 +202,7 @@ test("Server refuses a held project", async ({ page }) => {
 test("Already deleted project", async ({ page, context }) => {
   const seeded = await seedSettings(page);
   const path = `/projects/${seeded.projectId}/settings`;
-  await page.goto(path);
-  await whenHydrated(page);
+  await openLoaded(page, path, ["waitingForYou"]);
   const other = await context.newPage();
   await other.goto(path);
   await whenHydrated(other);

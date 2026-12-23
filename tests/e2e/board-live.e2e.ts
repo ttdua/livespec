@@ -7,6 +7,7 @@ import {
   setBoardSignal,
   whenHydrated,
 } from "./support/fixture.ts";
+import { openLoaded } from "./support/loaded-page.ts";
 import { quietFor } from "./support/quiet.ts";
 import { untilQuiet } from "./support/request-count.ts";
 
@@ -92,7 +93,7 @@ test("Board actions / Single-flight refresh", async ({ page }) => {
   await page.goto("/");
   await resetFixture(page);
   const { projectId } = await seedBoard(page, "phases-only");
-  await page.goto(`/projects/${projectId}`);
+  await openLoaded(page, `/projects/${projectId}`, ["waitingForYou", "watchBoard"]);
   const row = page.getByRole("listitem").filter({ hasText: "search-index" });
   await expect(row).toBeVisible();
   const urls: string[] = [];
@@ -100,7 +101,6 @@ test("Board actions / Single-flight refresh", async ({ page }) => {
   page.on("request", (r) => {
     if (r.url().includes("/_app/remote/")) urls.push(r.url());
   });
-  await whenHydrated(page);
   await row.getByRole("button", { name: "Pause search-index" }).click();
   await expect(row.getByText(/paused/)).toBeVisible();
   await expect(row.getByRole("button", { name: "Pause search-index" })).toHaveCount(0);
