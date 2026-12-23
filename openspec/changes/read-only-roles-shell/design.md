@@ -77,7 +77,7 @@ The sweep reads the session's state when it reaches each folder, not from a list
 
 - [A process outside the sandbox does the write, for example through Docker, `launchctl` or an already running server] → documented limit; #297 covers judging such commands.
 - [A session writes configuration outside the locks that something unlocked reads later: `~/.gitconfig` (filters, signing program), shell or agent settings in the home folder, a program early on `PATH` before a daemon restart] → every git command of the daemon ignores `core.fsmonitor`, hooks and templates from there (not the git that a project's verify command calls); the rest is a documented limit, for the owner to decide.
-- [On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed] → the exclude file is opened without following a link; the rest has to be closed before the app opens reviewers (issue to be opened with the owner's approval).
+- [On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed] → the exclude file is opened without following a link; the rest has to be closed before the app opens reviewers (#311).
 - [Apple removes `sandbox-exec`] → the probe fails, read-only roles stop with a warning, and only the macOS command builder has to change.
 - [Default Ubuntu 24.04+ blocks `bwrap`] → the warning gives the reason; the README names the setting.
 - [A projects root that contains the agents' own state folders, such as the home directory, would lock those too] → agents fail to start; the README says to use a dedicated folder, as the default does.
@@ -85,7 +85,7 @@ The sweep reads the session's state when it reaches each folder, not from a list
 - [Socket paths under a long temporary folder can pass the OS limit of about 104 bytes] → folder names are kept short.
 - [An agent that starts its own macOS sandbox fails] → none of the tested agents did in the spike.
 - [Temporary files of macOS `mktemp` without a template land in the user's own temporary folder and are not cleaned] → documented; it is not a locked path.
-- [Stopping a session or the daemon waits for a running copy, and the scheduler starts nothing else meanwhile] → accepted while nothing opens reviewers. Before the app opens them, the copy needs a cancel signal and has to run outside the scheduler's pass (issue to be opened with the owner's approval).
+- [Stopping a session or the daemon waits for a running copy, and the scheduler starts nothing else meanwhile] → accepted while nothing opens reviewers. Before the app opens them, the copy needs a cancel signal and has to run outside the scheduler's pass (#310).
 - [Scratch folders under a root that no setting and no project names any more are not swept] → delete by hand; documented.
 - [Stdio MCP servers run inside the sandbox and cannot write to locked paths] → intended.
 

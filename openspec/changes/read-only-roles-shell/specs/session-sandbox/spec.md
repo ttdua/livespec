@@ -57,6 +57,21 @@ The locked paths SHALL be the configured projects root, the projects root of eve
 - **WHEN** a scout session is launched whose checkout is under no projects root
 - **THEN** the launch fails and no process is started
 
+### Requirement: Moved roots
+The real location of each projects root and of the data directory SHALL be remembered from the first time it is found until the daemon stops. When one later leads elsewhere or is gone, launching or resuming a read-only session SHALL fail with a message that asks for a restart, and MUST NOT start a process. Scratch folders under a moved root SHALL be left in place and logged. A root found for the first time later SHALL be added.
+
+#### Scenario: Root link redirected
+- **WHEN** the projects root is a symbolic link, a scout session was launched, the link is then pointed at another folder, and a second scout session is launched
+- **THEN** the second launch fails with a message that asks for a restart, and no process is started
+
+#### Scenario: Root that is gone
+- **WHEN** a projects root was found once and its folder is then removed
+- **THEN** read-only sessions fail to launch until the daemon is restarted
+
+#### Scenario: Root added later
+- **WHEN** a project under a new root is added after a scout session was launched, and another scout session is launched
+- **THEN** the launch succeeds and its locked paths hold the new root too
+
 ### Requirement: Sandbox check
 Before a read-only session is launched or resumed, the pool SHALL know that the sandbox works on this host: a check SHALL run a command in the sandbox and pass only when its write to a locked folder failed and its write to a scratch folder succeeded. A passed check SHALL be kept until the daemon stops, and a failed one SHALL be repeated at the next attempt. A failure SHALL carry a reason that names what is missing. A resume that meets a failed check SHALL make the session `failed` with one `warning` activity row holding the reason, and SHALL keep its unread Inputs.
 
@@ -96,7 +111,7 @@ Each read-only session SHALL have its own scratch folder at `<projects root of i
 - **THEN** the write fails
 
 ### Requirement: Scratch removal
-The scratch folder SHALL be removed after its session ends for any reason, read-only files included, without delaying the end of the session. Removal MUST NOT follow symbolic links: nothing outside the scratch folder may be deleted or have its mode changed. A removal that fails SHALL be logged and MUST NOT change the session's outcome. Disposing the pool SHALL wait for removals in progress.
+The scratch folder SHALL be removed after its session ends for any reason, read-only files included, unless its root has moved, without delaying the end of the session. Removal MUST NOT follow symbolic links: nothing outside the scratch folder may be deleted or have its mode changed. A removal that fails SHALL be logged and MUST NOT change the session's outcome. Disposing the pool SHALL wait for removals in progress.
 
 #### Scenario: Removed at the end
 - **WHEN** a scout session is stopped, or its agent exits, or its launch fails after the folder was made

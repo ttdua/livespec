@@ -286,8 +286,9 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 - Resumed session is sandboxed; Writing roles are not sandboxed; Missing confinement is refused → `session-pool/tests/acp/adapter.test.ts`
 - Every checkout is locked; Data directory is locked; Renaming a parent does not open the lock → `tests/os/sandbox.os.ts`
 - Root given through a symbolic link → `scratch/paths.test.ts`, `tests/os/sandbox.os.ts`
-- Project under an earlier root → `scratch/paths.test.ts`
+- Project under an earlier root → `tests/web/composition/sessions.test.ts`
 - Checkout outside the roots → `scratch/session-scratch.test.ts`; the failed launch is "Copy error" in `server/launch.test.ts`
+- Root link redirected; Root that is gone; Root added later → `scratch/session-scratch.test.ts`
 - Linux without bwrap; Sandbox that does not lock; Fixed host is noticed; Unsupported platform → `sandbox/check.test.ts`
 - Resume without a working sandbox → `server/recovery.test.ts`
 - Temporary files go to the scratch folder → `acp/adapter.test.ts`, `tests/os/sandbox.os.ts`
@@ -309,6 +310,7 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 - Host without a sandbox keeps a reviewer pending; Host without a sandbox still runs writing roles → `server/launch.test.ts`
 - Stop while the agent is starting; Dispose while the agent is starting → `server/silent-start.test.ts`, `acp/adapter.test.ts`
 - Interrupt stops subagents; Token is refused after close; Held Input survives an interrupt; Stopping a pending session; Stopped session refuses Inputs → existing, `session-pool/tests`
+- Pending session keeps its pack after a restart; Restart delivers unread Inputs once; Failed resume keeps Inputs; Successor stored before the starting session fails; Starting session fails without a successor → existing, `server/recovery.test.ts`
 - Reviewer works in its copy → `server/assemble.test.ts`
 - Reviewer writes through the shell → `tests/os/sandbox.os.ts`
 - Smoke reviewer cannot write through the shell → `acp/smoke/agents.smoke.test.ts` (opt-in)

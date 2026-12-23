@@ -37,7 +37,7 @@ Read-only roles (`shaping`, `scout`, `reviewer`, `verifier`) lose the edit and w
 - `session-sandbox`: the OS sandbox of read-only sessions, the paths it locks, the scratch folder and its cleanup, and the working copy of reviewers and verifiers.
 
 ### Modified Capabilities
-- `session-pool`: *ACP client initialization*, *Session decision*, *Session assembly*, *Interrupt and stop*, *Read-only enforcement per agent* and *Agent smoke tests*.
+- `session-pool`: *ACP client initialization*, *Session decision*, *Session assembly*, *Interrupt and stop*, *Resume after restart*, *Read-only enforcement per agent* and *Agent smoke tests*.
 - `role-prompts`: *Prompt set version* (version 2) and *Role prompt* (what the four roles are told).
 - `domain-contracts`: *Agent session lifecycle* (optional confinement on a session).
 - `repo-workspace`: *Git CLI adapter* (no file system monitor from the user's configuration), and new: *Hooks of the project only*.
