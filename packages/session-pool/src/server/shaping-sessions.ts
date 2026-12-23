@@ -40,8 +40,15 @@ export type ShapingSessionSource = {
   read(shapingId: ShapingId, generation: number): Promise<ShapingSessionAnswer | undefined>;
 };
 
+type EnsureOutcome = "opened" | "live" | "none";
+
 export type ShapingSessions = {
-  ensure(shapingId: ShapingId, opts?: { retry?: boolean }): Promise<void>;
+  /**
+   * Gives the Shaping its session. `opened`: a session was opened or replaced. `live`: one was
+   * already pending, starting, idle or running. `none`: no session was opened and none is live.
+   * `retry` opens one even after the failure cap was reached.
+   */
+  ensure(shapingId: ShapingId, opts?: { retry?: boolean }): Promise<EnsureOutcome>;
   close(shapingId: ShapingId): Promise<void>;
   /** Cancels every waiting replacement; nothing is scheduled afterwards. */
   dispose(): void;
@@ -73,7 +80,7 @@ function failureRun(rows: readonly SessionRecord[]): number {
   return run;
 }
 
-async function settle(p: Promise<void>): Promise<void> {
+async function settle(p: Promise<unknown>): Promise<void> {
   try {
     await p;
   } catch {
@@ -170,7 +177,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
   const chains = new Map<ShapingId, Promise<void>>();
   const delayed = createDelayedRuns<ShapingId>(deps.timers);
 
-  function serial(id: ShapingId, work: () => Promise<void>): Promise<void> {
+  function serial<T>(id: ShapingId, work: () => Promise<T>): Promise<T> {
     const run = (chains.get(id) ?? Promise.resolve()).then(work);
     const tail = settle(run);
     chains.set(id, tail);
@@ -193,29 +200,30 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     id: ShapingId,
     rows: readonly SessionRecord[],
     retry: boolean,
-  ): Promise<void> {
+  ): Promise<EnsureOutcome> {
     const run = failureRun(rows);
     if (run >= SHAPING_FAILURE_CAP && !retry) {
       logger.error("shaping session failure cap reached", { shapingId: id, count: run });
-      return;
+      return "none";
     }
     if (!retry && !admitReplacement(deps, delayed, id, rows, () => ensureLater(id))) return;
     const latest = rows.at(-1);
     const generation = Math.max(0, ...rows.map((r) => r.generation ?? 0)) + 1;
     const answer = await source.read(id, generation);
-    if (answer === undefined) return;
+    if (answer === undefined) return "none";
     const opened =
       latest === undefined
         ? await pool.open(answer.request)
         : await pool.replace(latest.id, generation);
     if (!opened.ok) {
       logger.warn("shaping session not opened", { shapingId: id, error: opened.error.code });
-      return;
+      return "none";
     }
-    await deliverSources(deps, id, opened.value, answer);
+    await enqueueContext(id, opened.value, answer);
+    return "opened";
   }
 
-  async function doEnsure(id: ShapingId, retry: boolean): Promise<void> {
+  async function doEnsure(id: ShapingId, retry: boolean): Promise<EnsureOutcome> {
     const rows = (await repo.listBySubject({ kind: "shaping", id })).filter(
       (r) => r.role === "shaping",
     );
@@ -223,7 +231,8 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     const live = rows.findLast(isLive);
     if (live === undefined) return openNext(id, rows, retry);
     const answer = await source.read(id, live.generation ?? 1);
-    if (answer !== undefined) await deliverSources(deps, id, live.id, answer);
+    if (answer !== undefined) await enqueueContext(id, live.id, answer);
+    return "live";
   }
 
   async function stop(id: ShapingId, session: SessionId): Promise<void> {

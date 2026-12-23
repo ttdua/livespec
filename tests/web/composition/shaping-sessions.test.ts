@@ -400,6 +400,21 @@ describe("Shaping sessions composition", () => {
       );
   });
 
+  test("ensure tells an opened session, a live one and none for a declined Shaping", async () => {
+    const { app, projectId } = await seeded();
+    const sessions = app.resolve(ShapingSessionsToken);
+    const id = await openShaping(app, projectId, { title: "A", number: 1 });
+    // The activation handler may have opened it first; this call finds it either way.
+    await sessions.ensure(id);
+    expect(await sessions.ensure(id)).toBe("live");
+    await decliner(app, id);
+    await until(
+      async () => (await shapingSessionsOf(app, id)).every((s) => s.state === "closed"),
+      "closed",
+    );
+    expect(await sessions.ensure(id)).toBe("none");
+  });
+
   test("a failed Shaping session is replaced", async () => {
     const s = await waitingShaping();
     expect(await shapingRolesOf(s.app, s.id)).toHaveLength(1);

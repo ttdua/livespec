@@ -1,7 +1,7 @@
 import type { ChangeId, SessionId, ShapingId } from "@livespec/contracts";
 import type { ActivityRow } from "../domain/values.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
-import type { SessionRepository } from "../store/index.ts";
+import type { SessionRecord, SessionRepository } from "../store/index.ts";
 import type { SessionView } from "./deps.ts";
 
 export async function listSessions(
@@ -11,16 +11,35 @@ export async function listSessions(
   const rows = await repo.listBySubject(
     "changeId" in q ? { kind: "change", id: q.changeId } : { kind: "shaping", id: q.shapingId },
   );
-  return rows.map((r) => ({
+  return rows.map(viewOf);
+}
+
+export async function readSession(
+  repo: SessionRepository,
+  s: SessionId,
+): Promise<SessionView | undefined> {
+  const record = await repo.find(s);
+  return record === undefined ? undefined : viewOf(record);
+}
+
+function viewOf(r: SessionRecord): SessionView {
+  return {
     id: r.id,
+    projectId: r.projectId,
+    subject: r.subject,
     role: r.role,
+    generation: r.generation,
+    taskId: r.taskId,
+    phaseKind: r.phaseKind,
     state: r.state,
     model: r.model,
     effort: r.effort,
     createdAt: r.createdAt,
     endedAt: r.endedAt,
+    endReason: r.endReason,
     activityVersion: r.activityVersion,
-  }));
+    held: r.holdAfter !== null,
+  };
 }
 
 export function readActivity(

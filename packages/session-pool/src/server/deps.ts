@@ -93,13 +93,22 @@ export type OpenSessionRequest = {
 
 export type SessionView = {
   readonly id: SessionId;
+  readonly projectId: ProjectId;
+  readonly subject: SessionSubject;
   readonly role: SessionRole;
+  /** Set for main and Shaping sessions only. */
+  readonly generation: number | null;
+  readonly taskId: string;
+  readonly phaseKind: PhaseKind | null;
   readonly state: PoolSessionState;
   readonly model: ModelRef | null;
   readonly effort: Effort | null;
   readonly createdAt: Date;
   readonly endedAt: Date | null;
+  readonly endReason: string | null;
   readonly activityVersion: number;
+  /** Whether the session waits after an interrupt. */
+  readonly held: boolean;
 };
 
 export type { ActivityRow, TriggerRef };
@@ -127,6 +136,8 @@ export type SessionPool = {
   listSessions(
     q: { changeId: ChangeId } | { shapingId: ShapingId },
   ): Promise<readonly SessionView[]>;
+  /** One pool session, read from the store only; `undefined` for an unknown id. */
+  session(s: SessionId): Promise<SessionView | undefined>;
   activity(s: SessionId, q: { after: number; limit: number }): Promise<readonly ActivityRow[]>;
   /** The newest rows, those before `before` when given, ascending. */
   latestActivity(

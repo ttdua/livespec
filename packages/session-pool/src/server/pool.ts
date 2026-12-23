@@ -11,7 +11,13 @@ import { stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
 import { subscribeQueuedInputs } from "./queued-events.ts";
-import { listSessions, readActivity, readActivityDetail, readLatestActivity } from "./reads.ts";
+import {
+  listSessions,
+  readActivity,
+  readActivityDetail,
+  readLatestActivity,
+  readSession,
+} from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
 import { createRemovals } from "./removals.ts";
 import { replaceSession } from "./replace.ts";
@@ -89,6 +95,7 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
         replaceSession(core, s, generation),
       ),
     listSessions: (q) => listSessions(deps.repo, q),
+    session: (s) => readSession(deps.repo, s),
     activity: (s, q) => readActivity(deps.repo, s, q),
     latestActivity: (s, q) => readLatestActivity(deps.repo, s, q),
     activityDetail: (s, seq) => readActivityDetail(deps.repo, s, seq),

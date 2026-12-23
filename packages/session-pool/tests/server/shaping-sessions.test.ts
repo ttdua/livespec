@@ -40,6 +40,39 @@ afterEach(async () => {
 });
 
 describe("createShapingSessions", () => {
+  test("Ensure reports what it did", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    expect(await sessions.ensure(SHAPING)).toBe("opened");
+    expect(await sessions.ensure(SHAPING)).toBe("live");
+    // A declined Shaping has no session and the source answers nothing for it.
+    await sessions.close(SHAPING);
+    answers.none = true;
+    expect(await sessions.ensure(SHAPING)).toBe("none");
+  });
+
+  test("ensure reports a replacement as opened", async () => {
+    bed = await createBed(BED);
+    const { sessions } = setup();
+    await sessions.ensure(SHAPING);
+    await sessions.close(SHAPING);
+    expect(await sessions.ensure(SHAPING)).toBe("opened");
+    expect(await rows()).toHaveLength(2);
+  });
+
+  test("ensure reports none when the pool refuses to open", async () => {
+    bed = await createBed(BED);
+    const { sessions } = setup({
+      pool: {
+        open: async () => err(domainError("store-failed", "scripted")),
+        replace: bed.pool.replace,
+        enqueue: bed.pool.enqueue,
+        close: bed.pool.close,
+      },
+    });
+    expect(await sessions.ensure(SHAPING)).toBe("none");
+  });
+
   test("ensuring twice opens one session", async () => {
     bed = await createBed(BED);
     const { sessions } = setup(bed);
@@ -110,16 +143,16 @@ describe("createShapingSessions", () => {
 
   test("three failures in a row stop the replacements, a retry passes once", async () => {
     bed = await createBed(BED);
-    failLaunch(bed);
-    const { sessions } = setup(bed);
-    for (let i = 0; i < SHAPING_FAILURE_CAP; i++) await failOne(bed, sessions);
-    await sessions.ensure(SHAPING);
-    expect(await rows(bed)).toHaveLength(3);
+    failLaunch();
+    const { sessions } = setup();
+    for (let i = 0; i < SHAPING_FAILURE_CAP; i++) await failOne(sessions);
+    expect(await sessions.ensure(SHAPING)).toBe("none");
+    expect(await rows()).toHaveLength(3);
     const errors = bed.logger.logs.filter((l) => l.level === "error");
     expect(errors).toHaveLength(1);
     expect(errors[0]?.fields).toMatchObject({ shapingId: SHAPING, count: 3 });
-    await sessions.ensure(SHAPING, { retry: true });
-    const all = await rows(bed);
+    expect(await sessions.ensure(SHAPING, { retry: true })).toBe("opened");
+    const all = await rows();
     expect(all).toHaveLength(4);
     expect(all[3]?.generation).toBe(4);
   });
