@@ -1,5 +1,5 @@
 import type { WebContext, WebScreen } from "@e2e-dev/web";
-import { whenHydrated } from "./app-fixture.ts";
+import { whenHydrated } from "./remote-bridge.ts";
 import { quietFor } from "./quiet-window.ts";
 import { remoteName, remoteNames, trackRemote } from "./tracking.ts";
 

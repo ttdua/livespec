@@ -1,0 +1,109 @@
+import type { WebScreen } from "@e2e-dev/web";
+import * as v from "valibot";
+import { seed } from "./remote-bridge.ts";
+
+/** What `seedChat` stores; mirrors the journeys' `ChatSeed`. */
+export type ChatSeedArg = {
+  repo?: string;
+  forge?: "unavailable" | "read-fails";
+  changes?: {
+    name: string;
+    start?: boolean;
+    phase?: string;
+    abandon?: boolean;
+    merge?: boolean;
+  }[];
+  requests?: { change: string; ask: string; whyNow: string }[];
+  shapings?: { title: string }[];
+  forgeItems?: {
+    number: number;
+    kind: "issue" | "pull-request";
+    title: string;
+    state: "open" | "closed" | "merged";
+  }[];
+  messages: {
+    author: "user" | "orchestrator";
+    text: string;
+    widgets?: string[];
+    thread?: string;
+    routing?: { decision: "reply" | "command" | "attach" | "shape"; change?: string };
+    redirects?: { decision: "reply" | "command" | "attach" | "shape"; change?: string }[];
+  }[];
+};
+
+const seededChatSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededChat = v.InferOutput<typeof seededChatSchema>;
+
+export async function seedChat(screen: WebScreen, chat: ChatSeedArg): Promise<SeededChat> {
+  return v.parse(seededChatSchema, await seed(screen, "seedChat", chat));
+}
+
+/** Posts one more message; returns its id. */
+export async function chatPost(
+  screen: WebScreen,
+  input: { projectId: string; author: "user" | "orchestrator"; text: string },
+): Promise<string> {
+  return v.parse(v.string(), await seed(screen, "chatPost", input));
+}
+
+export async function chatRoute(
+  screen: WebScreen,
+  input: { projectId: string; messageId: string; decision: "reply" | "command" | "shape" },
+): Promise<void> {
+  await seed(screen, "chatRoute", input);
+}
+
+export async function chatAnswerRequest(
+  screen: WebScreen,
+  input: { projectId: string; requestId: string },
+): Promise<void> {
+  await seed(screen, "chatAnswerRequest", input);
+}
+
+/** Opens a question about the named change; returns the request id. */
+export async function chatOpenRequest(
+  screen: WebScreen,
+  input: { projectId: string; change: string },
+): Promise<string> {
+  return v.parse(v.string(), await seed(screen, "chatOpenRequest", input));
+}
+
+export async function chatRemoveProject(
+  screen: WebScreen,
+  input: { projectId: string },
+): Promise<void> {
+  await seed(screen, "chatRemoveProject", input);
+}
+
+export async function chatMergeChange(
+  screen: WebScreen,
+  input: { projectId: string; changeId: string },
+): Promise<void> {
+  await seed(screen, "chatMergeChange", input);
+}
+
+export type ChatCalls = {
+  listMessages: number;
+  resolveMany: number;
+  forgeLists: number;
+  related: number;
+  versions: number;
+};
+
+/** Chat reads since the last reset; a delta of two reads proves how many a render made. */
+export async function chatCalls(screen: WebScreen): Promise<ChatCalls> {
+  return v.parse(
+    v.object({
+      listMessages: v.number(),
+      resolveMany: v.number(),
+      forgeLists: v.number(),
+      related: v.number(),
+      versions: v.number(),
+    }),
+    await seed(screen, "chatCalls"),
+  );
+}
