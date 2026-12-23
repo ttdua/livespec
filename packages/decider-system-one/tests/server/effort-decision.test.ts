@@ -468,10 +468,11 @@ describe("effort decision", () => {
         threshold: 0.7,
         floor: { from: "medium" as const, cause: "answer" as const },
       };
-      await k.store.insertDecision({
+      const stored = await k.store.insertDecision({
         ...record,
         effort: { ...defined(record.effort), level: "high", risk },
       });
+      expect(stored.ok).toBe(true);
       riskAnswer(k, LOW_RISK);
       const r = await k.list.decideEffort(req, context({ current: "high" }));
       expect(r.ok && r.value.value.level).toBe("medium");
