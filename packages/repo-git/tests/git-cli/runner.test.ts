@@ -15,7 +15,7 @@ const run: CommandRunner = (args, opts) =>
 
 describe("bunCommandRunner", () => {
   test("runs git and captures output", async () => {
-    const result = await run(["--version"], { env: {}, timeoutMs: 5000 });
+    const result = await bunCommandRunner(["--version"], { env: {}, timeoutMs: 5000 });
     expect(result.code).toBe(0);
     expect(result.stdout.startsWith("git version")).toBe(true);
     expect(result.timedOut).toBe(false);
