@@ -58,6 +58,7 @@ export type ToolStatus = "pending" | "in_progress" | "completed" | "failed";
 
 export type AgentUpdate =
   | { readonly kind: "message"; readonly text: string }
+  | { readonly kind: "warning"; readonly message: string }
   | {
       readonly kind: "tool-call";
       readonly id: string;

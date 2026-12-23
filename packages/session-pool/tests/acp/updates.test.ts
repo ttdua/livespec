@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { SessionUpdate } from "@livespec/contracts";
-import { UpdateHub } from "../../src/acp/updates.ts";
+import { ToolTitles, UpdateHub } from "../../src/acp/updates.ts";
 
 const warning = (i: number): SessionUpdate => ({ kind: "warning", message: String(i) });
 
@@ -33,5 +33,14 @@ describe("UpdateHub", () => {
     hub.mute();
     hub.emit(warning(1));
     expect(got).toEqual([]);
+  });
+});
+
+describe("ToolTitles", () => {
+  test("a warning passes through", () => {
+    expect(new ToolTitles().map({ kind: "warning", message: "m" })).toEqual({
+      kind: "warning",
+      message: "m",
+    });
   });
 });
