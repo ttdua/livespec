@@ -53,6 +53,8 @@
 | Task `ci:macos-paths` and `scripts/macos-paths.sh` | new | `scripts/macos-paths.sh <base sha> <head sha>` prints `macos=true` or `macos=false` | no |
 | Scratch layout on disk | new | `<root>/.livespec/<first 8 hex of sha256(real data dir)>/<session id>/{tmp,work}` | no |
 | `PROMPT_SET_VERSION` | modified | `2` | no |
+| `RunOptions` (`repo-git/src/git-cli/runner.ts`) | modified | adds `readonly hooksPath?: string`; absent means no hooks | no |
+| `PI_ACP_TEST_START_TIMEOUT_MS` | new | test-only variable of `pi-acp`, milliseconds | no |
 | `.github/workflows/ci.yml` | new | jobs `changes`, `test-macos`, `ci-ok` on `pull_request` | no |
 
 ---
@@ -239,6 +241,41 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 
 ---
 
+## Task 8: Hooks of the project only — implements 8
+
+**Covers:** 8.1, 8.2
+**Difficulty:** Normal
+**Blocked by:** Task 2, Task 5
+
+**Files:**
+- Modify: `packages/repo-git/src/git-cli/{runner,exec,git-cli,credentials}.ts`, `packages/repo-git/src/checkout-copy/copier.ts`, `packages/session-pool/README.md`
+- Create: `packages/repo-git/src/git-cli/project-hooks.ts`
+- Test: `packages/repo-git/tests/project-hooks.test.ts`, `packages/repo-git/tests/git-cli/*.test.ts`, `packages/skills/tests/adapters/fetch/` (planted configuration)
+
+- [ ] **Step 1:** Write `project-hooks.test.ts` on real git with a temporary `HOME` and the spec's four scenarios. For "Lefthook hooks run", use a real `lefthook` when it is on `PATH` (skip with the reason otherwise) and, always, the same assertions with plain scripts in `.git/hooks`. Go through `GitCli.addWorktree`, `commitAll`, `merge` and `fastForward` (`post-merge`). Add: a clone with a relative local `core.hooksPath` runs the hooks of that folder. Fail.
+- [ ] **Step 2:** Runner: after the caller's `GIT_CONFIG_*` entries, add `core.fsmonitor` (empty), `init.templateDir` (empty) and, unless the caller names a hooks folder, `core.hooksPath` `/dev/null`. The caller names one through a typed option, never through a raw environment entry. `credentialEnv` no longer needs its own `core.hooksPath`; a command with credentials never gets a hooks folder.
+- [ ] **Step 3:** `project-hooks.ts` finds the folder: the clone's local `core.hooksPath`, else `<common git dir>/hooks`, absolute. `commitAll`, `merge`, `fastForward` and `addWorktree` pass it.
+- [ ] **Step 4:** Without a template, git makes no `info` folder. The copier always makes `.git/info` in the copy, because a resume requires it; test it with a source that has no `info/exclude`.
+- [ ] **Step 5:** README limits: hooks and templates of `~/.gitconfig` do not run; filters and the signing program do. Run `bun test packages/repo-git packages/skills packages/session-pool tests/web tests/repo` and `task lint`. Commit `fix(repo-workspace): run only the hooks of the project`.
+
+---
+
+## Task 9: Start time limit of pi-acp — implements 9
+
+**Covers:** 9.1
+**Difficulty:** Normal
+**Blocked by:** none
+
+**Files:**
+- Modify: `crates/pi-acp/src/{runtime,config_options}.rs`, `crates/pi-acp/README.md` if it names the limit
+- Test: `crates/pi-acp/src/runtime.rs` (unit), an integration test in `crates/pi-acp/tests/`
+
+- [ ] **Step 1:** Write the spec's three scenarios as tests with `fake_pi` and short test-only limits: `PI_ACP_TEST_RPC_TIMEOUT_MS` for later commands and a new test-only `PI_ACP_TEST_START_TIMEOUT_MS` for the first. Fail.
+- [ ] **Step 2:** `START_TIMEOUT` is 60 s. The runtime itself knows whether it has answered yet, so callers do not choose the limit; the limit applies until the first response arrives. Existing tests that set only the RPC override keep their meaning.
+- [ ] **Step 3:** Run `cargo test -p pi-acp` and `task lint:rust`. Commit `fix(pi-acp): give a starting runtime 60 seconds`.
+
+---
+
 ## Scenario → test
 
 "existing" means the test is in the repository today and only has to keep passing.
@@ -288,6 +325,14 @@ Give the smoke test's reviewer request a confinement so that it still opens; Tas
 - Confinement is recorded → `contracts/tests/ports/agent-session/fake.test.ts`
 - Session with stdio and HTTP MCP servers; Excluded tools and preamble are recorded → existing, same file
 - Interrupt ends the turn; Resume keeps the agent session; Unknown session is not found; Close ends the session; Effort can be set on an open session → existing, `contracts/tests/testing/agent-session.ts`
+
+**repo-workspace**
+- Lefthook hooks run; Failing project hook stops the commit; Hook of the user configuration does not run; Template hooks do not reach a clone → `repo-git/tests/project-hooks.test.ts`
+- Fsmonitor of the user configuration does not run → existing, `repo-git/tests`
+- Adapter passes the contract suite; Token is not in the process arguments; Planted hook does not see the token; No prompt without credentials → existing, `repo-git/tests`
+
+**pi-acp**
+- Slow start; Slow later command; Start that never answers → `crates/pi-acp/tests`
 
 **ci-pipeline**
 - Workflow shape; Unrelated change skips the macOS job; Sandbox change runs the macOS job → `tests/repo/ci.test.ts`

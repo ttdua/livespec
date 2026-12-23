@@ -69,10 +69,14 @@ The sweep reads the session's state when it reaches each folder, not from a list
 
 **D11. Pull request workflow.** `ci-pipeline` already requires one once an OS-specific test exists. `ci.yml` has a `changes` job that compares paths with `git diff` through a task, `test-macos`, and `ci-ok`. No third-party action is added.
 
+**D12. Only the project's hooks.** The runner turns hooks and templates off for every git command (`core.hooksPath=/dev/null`, empty `init.templateDir`), so a new command is safe by default. Commit, merge, fast-forward and adding a worktree name the clone's own hooks folder instead: `core.hooksPath` of the clone's local configuration, else `<common git dir>/hooks` as an absolute path, because a worktree's `.git` is a file. A read-only session cannot write either place. Turning all hooks off was rejected: lefthook would then not run for the commits and merges the application makes. `push` keeps `--no-verify`, because the hook would see the token. Installing hooks after a clone, running `pre-push` commands in Verify and the 60 s limit for a commit with slow hooks are a separate change.
+
+**D13. Start limit in `pi-acp`.** The first command after a start gets 60 s; the others keep 10 s. Sharing pi's cache folder with the scratch folder would be faster (1 s instead of 5 s), but it depends on where pi's loader keeps its cache.
+
 ## Risks / Trade-offs
 
 - [A process outside the sandbox does the write, for example through Docker, `launchctl` or an already running server] → documented limit; #297 covers judging such commands.
-- [A session writes configuration outside the locks that something unlocked reads later: `~/.gitconfig` (hooks, filters), shell or agent settings in the home folder, a program early on `PATH` before a daemon restart] → every git command of the daemon ignores `core.fsmonitor` (not the git that a project's verify command calls); the rest is a documented limit, for the owner to decide.
+- [A session writes configuration outside the locks that something unlocked reads later: `~/.gitconfig` (filters, signing program), shell or agent settings in the home folder, a program early on `PATH` before a daemon restart] → every git command of the daemon ignores `core.fsmonitor`, hooks and templates from there (not the git that a project's verify command calls); the rest is a documented limit, for the owner to decide.
 - [On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed] → the exclude file is opened without following a link; the rest has to be closed before the app opens reviewers (issue to be opened with the owner's approval).
 - [Apple removes `sandbox-exec`] → the probe fails, read-only roles stop with a warning, and only the macOS command builder has to change.
 - [Default Ubuntu 24.04+ blocks `bwrap`] → the warning gives the reason; the README names the setting.

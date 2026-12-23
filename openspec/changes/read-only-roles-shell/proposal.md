@@ -26,6 +26,11 @@ Read-only roles (`shaping`, `scout`, `reviewer`, `verifier`) lose the edit and w
 - The smoke test asks the reviewer to write through the shell.
 - `task test:macos` runs the first macOS-specific tests.
 
+**Git hooks and start time** (added during apply, owner decision 2026-12-23)
+- From: the application's git also runs hooks and templates named in `~/.gitconfig`, which a read-only session can write; a sandboxed `pi` can miss the 10 s start limit, because its extension cache is empty.
+- To: only the project's own hooks run, with lefthook as the supported tool; the first answer of a runtime may take 60 s.
+- Impact: hooks a user shares through `~/.gitconfig` no longer run for the application's commits and merges.
+
 ## Capabilities
 
 ### New Capabilities
@@ -35,6 +40,8 @@ Read-only roles (`shaping`, `scout`, `reviewer`, `verifier`) lose the edit and w
 - `session-pool`: *ACP client initialization*, *Session decision*, *Session assembly*, *Read-only enforcement per agent* and *Agent smoke tests*.
 - `role-prompts`: *Prompt set version* (version 2) and *Role prompt* (what the four roles are told).
 - `domain-contracts`: *Agent session lifecycle* (optional confinement on a session).
+- `repo-workspace`: *Git CLI adapter* (no file system monitor from the user's configuration), and new: *Hooks of the project only*.
+- `pi-acp`: new: *Start time limit*.
 - `ci-pipeline`: *OS-specific tests* is replaced by *OS-specific test tasks*, and *Pull request workflow* by *Pull request OS tests*, because macOS-specific tests now exist and the current spec asks for the workflow from then on.
 
 ## Impact
@@ -47,4 +54,5 @@ Read-only roles (`shaping`, `scout`, `reviewer`, `verifier`) lose the edit and w
 - `Taskfile.yml`: `test:macos`. `.github/workflows/ci.yml`: new, runs only the macOS tests on pull requests that touch them.
 - No new package dependency and no database migration. New system requirement on Linux: `bwrap`.
 - The app opens only `shaping` and `scout` sessions of the read-only roles today; reviewers and verifiers get their working copy as soon as something opens them through the pool.
+- `crates/pi-acp`: start time limit; takes effect with the next `pi-acp` release or a local build.
 - Follow-ups: #296 (`reference-repos`), #297 (`command-approval`).
