@@ -457,3 +457,22 @@ describe("waiting and blocked launches", () => {
     await h.dispose();
   });
 });
+
+describe("a stop that arrives during a dispatch", () => {
+  test("an interrupt while the dispatch reads its facts halts the new build", async () => {
+    const h = await setupLoop();
+    const ofChange = h.units.ofChange.bind(h.units);
+    h.units.ofChange = async (id) => {
+      h.units.ofChange = ofChange;
+      h.clock.advance(1000);
+      h.setChange({ lastInterruptAt: h.clock.now() });
+      h.clock.advance(1000);
+      await h.emit("change.interrupted", { changeId: CHANGE });
+      return ofChange(id);
+    };
+    must(await h.dispatch());
+    expect(await h.stateOf()).toBe("halted:interrupted@1");
+    expect(implementers(h)).toEqual([]);
+    await h.dispose();
+  });
+});

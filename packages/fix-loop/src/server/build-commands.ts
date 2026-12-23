@@ -53,10 +53,15 @@ async function owedRelease(
   return last && { taskId: last.taskId, how: "close" };
 }
 
+type Dispatch = {
+  /** Taken before the change was read, so that a later interrupt is newer. */
+  readonly at: Date;
+  readonly change: LoopChange;
+  readonly unit: LoopUnit;
+};
+
 function dispatched(
-  rt: LoopRuntime,
-  change: LoopChange,
-  unit: LoopUnit,
+  { at, change, unit }: Dispatch,
   current: Build | undefined,
   release: Build["release"],
 ): Build {
@@ -67,7 +72,7 @@ function dispatched(
     run: (current?.run ?? 0) + 1,
     budgetFrom: unit.budgetFrom,
     digest: unit.digest,
-    dispatchedAt: rt.clock.now(),
+    dispatchedAt: at,
     state: { kind: "starting", round: unit.roundsUsed + 1, counters: NEW_COUNTERS },
     ...(release ? { release } : {}),
     settled: false,
@@ -79,6 +84,7 @@ async function dispatch(
   changeId: ChangeId,
   unitId: UnitId,
 ): Async<Dispatched, DispatchUnitCode> {
+  const at = rt.clock.now();
   const change = await rt.changes.get(changeId);
   const refused = changeRefusal(change);
   if (change === undefined || refused !== undefined) return refuse(refused ?? "change-not-active");
@@ -91,7 +97,7 @@ async function dispatch(
     const current = await repo.build(unitId);
     if (current !== undefined && activeState(current) !== undefined) return refuse("build-active");
     const release = await owedRelease(repo, unit, current);
-    const build = dispatched(rt, change, unit, current, release);
+    const build = dispatched({ at, change, unit }, current, release);
     await repo.putBuild(build);
     return ok({ unitId, round: build.state.round });
   });
