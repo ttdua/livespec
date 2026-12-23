@@ -26,6 +26,7 @@ import {
   OrchestratorToken,
   ProjectsToken,
   SessionPoolToken,
+  ShapingSessionsToken,
   ShapingsToken,
   StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -193,7 +194,8 @@ async function waitingShaping(logs?: Line[]) {
 async function expectCancelled(s: Awaited<ReturnType<typeof waitingShaping>>, logs: Line[]) {
   await until(() => s.timers.pending() === 0, "cancelled");
   s.pass(10_000);
-  await Bun.sleep(50);
+  // Runs after the handler's close in the Shaping's serial chain, so that one has logged by now.
+  await s.app.resolve(ShapingSessionsToken).close(s.id);
   expect(await shapingRolesOf(s.app, s.id)).toHaveLength(1);
   expect(logs).toEqual([]);
 }
@@ -433,7 +435,6 @@ describe("Shaping sessions composition", () => {
     await s.app.dispose();
     expect(s.timers.pending()).toBe(0);
     s.pass(10_000);
-    await Bun.sleep(50);
     expect(creates).not.toHaveBeenCalled();
   });
 
