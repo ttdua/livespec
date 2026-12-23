@@ -16,8 +16,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 `packages/session-pool/src/domain/turn-record.ts` and the `session_turns` migration (design D2)
-- [ ] 3.2 Turn methods of `SessionRepository`, SQLite and in-memory, under the shared contract suite
+- [x] 3.1 `packages/session-pool/src/domain/turn-record.ts` and the `session_turns` migration (design D2)
+- [x] 3.2 Turn methods of `SessionRepository`, SQLite and in-memory, under the shared contract suite
 
 ## 4. Agent report filter
 
