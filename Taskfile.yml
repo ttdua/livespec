@@ -245,6 +245,8 @@ tasks:
   e2e:data:
     internal: true
     cmds:
+      # Materialised skills are read-only on purpose, so a previous run leaves dirs rm cannot empty.
+      - if [ -d .e2e/data ]; then chmod -R u+w .e2e/data; fi
       - rm -rf .e2e/data && mkdir -p .e2e/data
 
   e2e:playwright:
