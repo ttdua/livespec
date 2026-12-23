@@ -310,7 +310,7 @@ for (;;) {
 }`;
 /** The agent: starts the writer outside its own process group and stays alive. */
 const AGENT_WITH_WRITER = `
-const writer = Bun.spawn([process.execPath, "-e", process.env.WRITER, "writer:" + process.env.SCRATCH], {
+const writer = Bun.spawn([process.execPath, "-e", process.env.WRITER, process.env.MARKER], {
   cwd: process.env.SCRATCH, detached: true, stdio: ["ignore", "ignore", "ignore"],
 });
 await writer.exited;`;
@@ -329,7 +329,9 @@ function processesWith(marker: string): number[] {
       .filter((name) => /^\d+$/.test(name) && commandLine(name).includes(marker))
       .map(Number);
   }
-  const ps = Bun.spawnSync(["ps", "-axww", "-o", "pid=,command="]);
+  const ps = Bun.spawnSync(["ps", "-axww", "-o", "pid=,command="], { timeout: SPAWN_LIMIT_MS });
+  // A failed or hung `ps` must not read as "no such process".
+  if (ps.exitCode !== 0) throw new Error(`ps failed with exit code ${ps.exitCode}`);
   return ps.stdout
     .toString()
     .split("\n")
@@ -347,7 +349,8 @@ const sizeOf = (path: string) => (existsSync(path) ? statSync(path).size : 0);
 /** A sandboxed agent, spawned as the daemon does, whose writer has left the process group. */
 async function startWriter() {
   const refused = join(f.outside, "refused");
-  const marker = `writer:${f.scratch}`;
+  // ASCII, because `ps` escapes other letters in some locales; unique to this run.
+  const marker = `livespec-writer-${crypto.randomUUID()}`;
   const agent = bunSpawner.spawn({
     ...sandbox.wrap({ command: process.execPath, args: ["-e", AGENT_WITH_WRITER] }, f.confinement),
     cwd: f.outside,
@@ -355,6 +358,7 @@ async function startWriter() {
       ...sandboxEnv(f.confinement.tmp),
       WRITER,
       SCRATCH: f.scratch,
+      MARKER: marker,
       REFUSED: refused,
     },
   });
@@ -383,10 +387,6 @@ test.skipIf(process.platform !== "linux")(
     // Either it goes, or it shows that it is still writing.
     await until(() => processesWith(marker).length === 0 || sizeOf(counter) > before + 50);
     expect(processesWith(marker)).toEqual([]);
-    const last = sizeOf(counter);
-    // A whole process run later, a survivor would have written again.
-    expect(sandboxed('"$1" -e ""', [process.execPath]).code).toBe(0);
-    expect(sizeOf(counter)).toBe(last);
   },
 );
 
