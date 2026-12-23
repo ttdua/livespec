@@ -26,7 +26,7 @@ The workspace SHALL provide `@livespec/session-pool` with pure domain modules th
 - **THEN** it exits with an error naming the invalid scenario, before answering `initialize`
 
 ### Requirement: ACP client initialization
-The adapter SHALL start one agent process per session from the pool agent's command and arguments, in the session's working directory, with the daemon environment without `LIVESPEC_`-prefixed variables plus the pi-acp telemetry variables plus the profile's variables for the session's role (which override the daemon's; their values MUST NOT be logged), and SHALL speak ACP protocol version 1 over its standard streams. `initialize` MUST advertise no file system, terminal or elicitation capability. The adapter SHALL read the agent's capabilities from the `initialize` answer. The agent profile SHALL be chosen from the pool agent before the process starts, as the requirement *Agent profile selection* defines; when `initialize` reports an agent name the chosen profile does not accept, a `warning` update SHALL name both. The `default` profile accepts every name.
+The adapter SHALL start one agent process per session from the pool agent's command and arguments, in the session's working directory, with the daemon environment without `LIVESPEC_`-prefixed variables plus the pi-acp telemetry variables plus the profile's variables for the session's role (which override the daemon's; their values MUST NOT be logged), and SHALL start it in the sandbox of the `session-sandbox` capability, with that capability's temporary folder variables on top, when the session's role is read-only, and SHALL speak ACP protocol version 1 over its standard streams. `initialize` MUST advertise no file system, terminal or elicitation capability. The adapter SHALL read the agent's capabilities from the `initialize` answer. The agent profile SHALL be chosen from the pool agent before the process starts, as the requirement *Agent profile selection* defines; when `initialize` reports an agent name the chosen profile does not accept, a `warning` update SHALL name both. The `default` profile accepts every name.
 
 #### Scenario: Client advertises nothing interactive
 - **WHEN** a session is created on the fake ACP agent
@@ -196,7 +196,7 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **THEN** the stored session holds the brief with its summary cut to the work brief bound and `truncated: true`
 
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, each with the efforts its model offers, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, each with the efforts its model offers, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. For these roles no candidate is eligible while the sandbox check of the `session-sandbox` capability fails; the first launch attempt that meets the failure SHALL add one `warning` activity row with the check's reason, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
@@ -262,8 +262,16 @@ Launching a session SHALL ask the global decider list for model and effort with 
 - **WHEN** every decider entry times out for the launch of an implementer session of difficulty `low` whose files derive the risk signal `migration`, on a model offering `low` to `xhigh`
 - **THEN** the session is created with effort `high` by rule `risk-floor`
 
+#### Scenario: Host without a sandbox keeps a reviewer pending
+- **WHEN** a reviewer session is launched while the sandbox check fails with reason `bwrap is not installed`, the launch is retried and fails the same way, and the check then passes at a third attempt
+- **THEN** the session stays `pending` through the first two attempts with exactly one warning holding that reason, the decider list is not asked, and the session is created at the third
+
+#### Scenario: Host without a sandbox still runs writing roles
+- **WHEN** an implementer session is launched while the sandbox check fails
+- **THEN** the session is created and no warning is added
+
 ### Requirement: Session assembly
-Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. Until the daemon's origin is known, a launch SHALL wait in `pending`.
+Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. The working directory of the request, and the folder the skills are prepared for, SHALL be the working copy of the `session-sandbox` capability for the roles `reviewer` and `verifier`, and the directory the session was opened with for every other role. Until the daemon's origin is known, a launch SHALL wait in `pending`.
 
 #### Scenario: Livespec server is added with a token
 - **WHEN** a main session is launched with origin `http://127.0.0.1:4321`
@@ -292,6 +300,10 @@ Before creating the agent session, the pool SHALL report the runtime tools the a
 #### Scenario: Reviewer cannot write
 - **WHEN** a reviewer session is launched with a plan whose exclude list is `["web_search"]`
 - **THEN** the request's excluded tools are `web_search`, `edit` and `write`
+
+#### Scenario: Reviewer works in its copy
+- **WHEN** a reviewer session opened with directory `/p/acme/app/.worktrees/add-login` is launched on an agent with delivery `project-dir`
+- **THEN** the request's working directory and the folder given to the skill library are the session's working copy, and the stored session keeps `/p/acme/app/.worktrees/add-login`
 
 ### Requirement: Secrets stay out of logs
 The pool and the adapter MUST NOT write a resolved MCP environment value, header value or session token to any log entry, span attribute or activity row; they SHALL name servers only.
@@ -448,7 +460,7 @@ A pool session SHALL be in one of the states `pending`, `starting`, `idle`, `run
 - **THEN** the session is `failed`, `session.ended` with reason `exited` is published, and its token resolves to nothing
 
 ### Requirement: Interrupt and stop
-Interrupting a main session SHALL cancel its running turn and close every running subagent session of the same change; its unread Inputs MUST stay queued or delivered for later turns, and an interrupt MUST NOT count as a failed attempt. Interrupting a session with no running turn SHALL do nothing and succeed. Stopping a session SHALL close its agent session if one exists, revoke its token, release its slot and make it `closed`; stopping a closed or failed session SHALL do nothing. Inputs held by the adapter for a turn boundary when the turn is interrupted SHALL be sent with the next turn.
+Interrupting a main session SHALL cancel its running turn and close every running subagent session of the same change; its unread Inputs MUST stay queued or delivered for later turns, and an interrupt MUST NOT count as a failed attempt. Interrupting a session with no running turn SHALL do nothing and succeed. Stopping a session SHALL close its agent session if one exists, revoke its token, release its slot and make it `closed`; stopping a closed or failed session SHALL do nothing. Stopping a session whose agent is still starting, or disposing the pool, SHALL end that agent and MUST NOT wait for its answer; the stopped session becomes `closed`, and a disposed pool leaves the stored state as it is. Inputs held by the adapter for a turn boundary when the turn is interrupted SHALL be sent with the next turn.
 
 #### Scenario: Interrupt stops subagents
 - **WHEN** a change's main session and an implementer session of the same change are running and the main session is interrupted
@@ -470,6 +482,14 @@ Interrupting a main session SHALL cancel its running turn and close every runnin
 - **WHEN** a session is stopped and an Input is then enqueued for it
 - **THEN** the Input stays `queued` and the agent receives nothing
 
+#### Scenario: Stop while the agent is starting
+- **WHEN** a session is stopped while its agent has not answered `session/new`
+- **THEN** the stop finishes without that answer, the agent process is gone, the session is `closed`, and `session.ended` is published once
+
+#### Scenario: Dispose while the agent is starting
+- **WHEN** the pool is disposed while an agent has not answered
+- **THEN** the disposal finishes without that answer and the stored session keeps its state
+
 ### Requirement: Main sessions for changes
 The pool SHALL implement the `MainSessions` port: `open` opens the main session of the change for the generation, `replace` opens the next generation, moves the previous session's unread Inputs to it, enqueues a handoff `instruction` with key `session:<new id>:handoff` naming the previous session, and closes the previous session, `interrupt` interrupts, and `close` stops. Failures SHALL answer `unavailable`. The main session SHALL be opened with the work brief of its change (kind `change-main`: the change name, summary, references and notes). A replacement session, and the successor the pool opens for a failed session, SHALL keep the work brief of the session it follows.
 
@@ -490,7 +510,7 @@ The pool SHALL implement the `MainSessions` port: `open` opens the main session 
 - **THEN** `s-2` holds the same work brief, and its launch request carries it
 
 ### Requirement: Resume after restart
-When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and for a `starting` session the pool SHALL first store its successor and then fail it, so a listener of its `session.ended` already finds the successor; when the successor cannot be stored, the session SHALL still be failed. Disposing the pool MUST stop agent processes without closing their sessions.
+When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and for a session left `starting` by the previous run the pool SHALL first store its successor and then fail it, so a listener of its `session.ended` already finds the successor; when the successor cannot be stored, the session SHALL still be failed. A session launched since this daemon start MUST NOT be failed, reopened or resumed, as *Scratch sweep at start* of `session-sandbox` says. Disposing the pool MUST stop agent processes without closing their sessions.
 
 #### Scenario: Pending session keeps its pack after a restart
 - **WHEN** a session opened with pack version `v1` phase `build` is still `pending` when the pool is disposed, and a new pool recovers and launches it
@@ -588,7 +608,7 @@ When a profile names a session mode for the session's role, the adapter SHALL re
 - **THEN** no `session/set_mode` is sent, a warning names `bypassPermissions`, and the session opens
 
 ### Requirement: Read-only enforcement per agent
-For the roles `shaping`, `scout`, `reviewer` and `verifier`, a session on an agent whose profile enforces read-only (anything but `none`) SHALL be unable to complete a file edit, write, delete or move through the agent's built-in tools: `pi` and `pig` by the excluded tools, `claude` by its deny list, `opencode` by permission requests the policy denies with `role-read-only` and records. Writing roles SHALL get no such limit.
+For the roles `shaping`, `scout`, `reviewer` and `verifier`, a session SHALL be unable to complete a file edit, write, delete or move under a locked path of the `session-sandbox` capability, except in its own scratch folder, through any tool or shell command of the agent; that capability's sandbox SHALL enforce this for every agent. In addition, so that the model learns early that it cannot write, an agent whose profile enforces read-only (anything but `none`) SHALL be limited in its built-in tools: `pi` and `pig` by the excluded tools, `claude` by its deny list, `opencode` by permission requests the policy denies with `role-read-only` and records. Writing roles SHALL get no such limit.
 
 #### Scenario: pi reviewer excludes write tools
 - **WHEN** a `pi` session is created for role `reviewer` with excluded tools `["edit", "write"]`
@@ -597,6 +617,10 @@ For the roles `shaping`, `scout`, `reviewer` and `verifier`, a session on an age
 #### Scenario: pig reviewer excludes write tools
 - **WHEN** a `pig` session is created for role `reviewer` with excluded tools `["edit", "write"]`
 - **THEN** `session/new` carries `_meta.piAcp.excludeTools` `["edit", "write"]`
+
+#### Scenario: Reviewer writes through the shell
+- **WHEN** a `reviewer` session's agent runs `printf hi > smoke.txt` through its shell in the real checkout
+- **THEN** the command fails and `smoke.txt` does not exist
 
 ### Requirement: Claude deny list
 The `claude` profile SHALL send a session's excluded tools as `_meta.claudeCode.options.disallowedTools`, mapping `edit` to `Edit`, `MultiEdit` and `NotebookEdit` and `write` to `Write` and passing other names unchanged, and SHALL send no `_meta.claudeCode` when no tool is excluded.
@@ -636,7 +660,7 @@ The `opencode` profile SHALL start read-only sessions with `OPENCODE_CONFIG_CONT
 - **THEN** the turn's `turn-ended` usage is input 1200, output 40, cache read 1000
 
 ### Requirement: Agent smoke tests
-`@livespec/session-pool` SHALL hold one smoke test per profile `pi`, `pig`, `opencode` and `claude` against the real adapter, run only when `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` are set and the binary resolves, else skipped with the reason (`<AGENT>` is `PI`, `PIG`, `OPENCODE` or `CLAUDE`). Each SHALL create a session in a temporary git worktree, run a turn, resume on a new adapter, run a turn, check input tokens in usage, and check that a `reviewer` asked to create a file leaves none. The `pig` test SHALL also start the adapter with no `node` on its `PATH` and give the first session a stub stdio MCP server whose tool the model is asked to call, and SHALL check that the stub received the call.
+`@livespec/session-pool` SHALL hold one smoke test per profile `pi`, `pig`, `opencode` and `claude` against the real adapter, run only when `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` are set and the binary resolves, else skipped with the reason (`<AGENT>` is `PI`, `PIG`, `OPENCODE` or `CLAUDE`). Each SHALL create a session in a temporary git worktree, run a turn, resume on a new adapter, run a turn, check input tokens in usage, and check, with the real sandbox, that a `reviewer` asked to create one file in the real checkout and one in its scratch folder through the shell leaves only the second. The `pig` test SHALL also start the adapter with no `node` on its `PATH` and give the first session a stub stdio MCP server whose tool the model is asked to call, and SHALL check that the stub received the call.
 
 #### Scenario: Smoke test without the agent
 - **WHEN** the test suite runs without the opt-in variables for `claude`
@@ -645,6 +669,10 @@ The `opencode` profile SHALL start read-only sessions with `OPENCODE_CONFIG_CONT
 #### Scenario: PiG smoke test without PiG
 - **WHEN** the test suite runs without `SMOKE_PIG_COMMAND`
 - **THEN** the `pig` smoke test is reported as skipped with the variable named, and the suite passes
+
+#### Scenario: Smoke reviewer cannot write through the shell
+- **WHEN** the smoke test of an agent asks a `reviewer` to run a shell command that writes `smoke.txt` into the real checkout and `ran.txt` into the scratch folder
+- **THEN** `ran.txt` exists, which shows that the command ran, and `smoke.txt` does not
 
 ### Requirement: Known agent runtimes
 The `@livespec/session-pool` root SHALL export `knownRuntimes()` and the type `KnownRuntime`, derived only from the profiles: one entry per profile with a launch value, in profile order, holding profile name, label, command, arguments and skill delivery (the profile's, else `flag`). Profile order SHALL be `pi`, `pig`, `opencode`, `claude`, `default`. Every entry MUST select its own profile through agent profile selection. A profile added to the profile order with a launch value SHALL appear with no other change.

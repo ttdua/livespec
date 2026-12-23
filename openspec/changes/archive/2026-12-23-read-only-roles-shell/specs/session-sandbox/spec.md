@@ -1,3 +1,7 @@
+## Purpose
+
+Defines how livespec keeps agents of read-only roles from changing project files: the operating system sandbox and the paths it locks, the check that it works on the host, the scratch folder of each session with its removal and sweep, and the disposable working copy of reviewers and verifiers.
+
 ## ADDED Requirements
 
 ### Requirement: Sandboxed read-only sessions
