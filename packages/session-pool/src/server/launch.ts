@@ -103,7 +103,7 @@ async function startAgent(
     decisionId: decided.decisionId,
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
-  watchSession(core, starting.id);
+  watchSession(core, starting.id, assembled.value.secrets);
   for (const message of assembled.value.warnings) {
     await appendUpdate(core, launched, { kind: "warning", message });
   }

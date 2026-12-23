@@ -1,4 +1,5 @@
 import type { SessionId } from "@livespec/contracts";
+import type { OpenTurn } from "../domain/turn.ts";
 import type { StoredTrigger } from "../store/index.ts";
 import type { Asked } from "./effort-ask.ts";
 
@@ -16,6 +17,10 @@ export type EffortBatch = {
 export type LiveSession = {
   /** Ends the port subscription and the read watch. */
   readonly unsubscribe: () => void;
+  /** Values the session's servers were given; held in memory only. */
+  readonly secrets: readonly string[];
+  /** The latest turn started since the session was watched. */
+  openTurn: OpenTurn | undefined;
   /** Set before the pool closes the agent session itself, so its exit is not a failure. */
   closing: boolean;
   /** Number of turns started since the session was watched. */
@@ -32,7 +37,7 @@ export type LiveSession = {
 
 /** The only owner of the in-memory map of watched sessions. */
 export type LiveSessions = {
-  track(s: SessionId, unsubscribe: () => void): LiveSession;
+  track(s: SessionId, unsubscribe: () => void, secrets: readonly string[]): LiveSession;
   get(s: SessionId): LiveSession | undefined;
   /** Ends the subscriptions and forgets the session. */
   untrack(s: SessionId): void;
@@ -42,10 +47,12 @@ export type LiveSessions = {
 export function createLiveSessions(): LiveSessions {
   const sessions = new Map<SessionId, LiveSession>();
   return {
-    track(s, unsubscribe) {
+    track(s, unsubscribe, secrets) {
       sessions.get(s)?.unsubscribe();
       const live: LiveSession = {
         unsubscribe,
+        secrets,
+        openTurn: undefined,
         closing: false,
         turn: 0,
         turnStartedAt: undefined,

@@ -9,6 +9,7 @@ import { scheduleDelivery } from "./delivery.ts";
 import { onStepBoundary } from "./effort-batch.ts";
 import { endSession } from "./ending.ts";
 import { moveTo } from "./state.ts";
+import { recordTurn } from "./turn-log.ts";
 
 async function tierOf(core: PoolCore, rec: SessionRecord) {
   if (rec.agentId === null) return undefined;
@@ -81,6 +82,7 @@ async function onTurnEnded(
 }
 
 async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Promise<void> {
+  await recordTurn(core, rec.id, u);
   const live = core.live.get(rec.id);
   switch (u.kind) {
     case "turn-started":
