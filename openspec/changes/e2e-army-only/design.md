@@ -18,7 +18,7 @@ The spike did not run livespec itself. That is the first task.
 
 **Goals:** the structure that lets both groups run side by side, move file by file, and leave nothing in the temp folder.
 
-**Non-Goals:** sharing helpers between journeys and technical checks; raising the worker count (both groups share one server's fixture state); speeding up CI.
+**Non-Goals:** sharing helpers between journeys and technical checks (one exception: `e2e/pending.ts` holds `PENDING` and the wait for a loaded page for both groups, so that the single repository test which keeps `PENDING` in step with the app covers both); raising the worker count (both groups share one server's fixture state); speeding up CI.
 
 ## Decisions
 
@@ -79,7 +79,7 @@ New helpers get new file names in `tests/e2e/support/` for the same reason. The 
 | `locator.evaluate` | `screen.evaluate(fn, selector)` |
 | `isNavigationRequest()` | `resourceType === "document"` |
 
-**Opening a page in a journey.** `screen.navigate` resolves at `DOMContentLoaded`, earlier than `app.open` did. A step could then start before hydration: a click was lost, or text that appears on hydration was recorded as its effect and strict replay ended in `end-mismatch`. `openPage` (`tests/journeys/support/open-page.ts`) navigates, waits for `<html data-hydrated>` and then for every pending placeholder (`Loading…` and the like) to be gone, so a page load is not recorded as an effect of the step. `Loading older messages…` is excepted: the chat shows it while older pages exist. `test-determinism` refuses `navigate` elsewhere under `tests/journeys/`.
+**Opening a page in a journey.** `screen.navigate` resolves at `DOMContentLoaded`, earlier than `app.open` did. A step could then start before hydration: a click was lost, or text that appears on hydration was recorded as its effect and strict replay ended in `end-mismatch`. `openPage` (`tests/journeys/support/open-page.ts`) navigates, then `whenLoaded` (`e2e/pending.ts`) waits for `<html data-hydrated>` and for every pending placeholder (`Loading…` and the like) to be gone, so a page load is not recorded as an effect of the step. `Loading older messages…` is excepted: the chat shows it while older pages exist. `test-determinism` refuses `navigate` elsewhere under `tests/journeys/`.
 
 **String matching differs.** A beta string query matches the whole text and its case; Playwright matched a case-insensitive part. A moved positive assertion then fails loudly, but a negative one can pass without testing anything. So every moved negative assertion needs a positive control.
 

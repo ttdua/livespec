@@ -3,7 +3,8 @@ import { expect, type Agent } from "e2e";
 import { isRecord } from "@livespec/contracts";
 import { getDraft, saveDraft } from "./support/dialogs-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled, whenSettled } from "./support/settled-page.ts";
+import { whenLoaded } from "../../e2e/pending.ts";
+import { openSettled } from "./support/settled-page.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -58,7 +59,7 @@ test("submit clears the draft", async ({ agent, screen }) => {
   await expect(top(screen).getByLabel("Notes")).toHaveValue("");
   await expect.poll(() => getDraft(screen, "fixture:dr4")).toBeNull();
   await screen.reload();
-  await whenSettled(screen);
+  await whenLoaded(screen);
   await expect(top(screen).getByLabel("Notes")).toHaveValue("");
   await expect(top(screen).getByRole("radio", { checked: true })).toHaveCount(0);
 });

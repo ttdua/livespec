@@ -3,7 +3,8 @@ import { expect } from "e2e";
 import { navigateInApp } from "./support/navigate-in-app.ts";
 import { seedProject } from "./support/projects-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled, whenSettled } from "./support/settled-page.ts";
+import { whenLoaded } from "../../e2e/pending.ts";
+import { openSettled } from "./support/settled-page.ts";
 
 /** Waits for the URL's `d` entries; the dialog count changes before kit commits the new URL. */
 async function expectStack(
@@ -59,7 +60,7 @@ test("opening adds a history entry", async ({ agent, screen }) => {
   const before = await screen.evaluate(() => history.length);
   await navigateInApp(screen, "/?d=fixture:l6");
   await expect(dialogs(screen)).toHaveCount(1);
-  await whenSettled(screen);
+  await whenLoaded(screen);
   await expect(relatedRow(screen, "Spec l6")).toBeVisible();
   await agent.act("Click the related item Spec l6 in the open dialog");
   await expect(dialogs(screen)).toHaveCount(2);
@@ -92,11 +93,11 @@ test("back after leaving the page keeps closing in the app", async ({ agent, scr
   await expect(dialogs(screen)).toHaveCount(2);
   await navigateInApp(screen, `${path}/specs`);
   await expect(dialogs(screen)).toHaveCount(0);
-  await whenSettled(screen);
+  await whenLoaded(screen);
   await expect(screen.getByRole("link", "Specs")).toHaveAttribute("aria-current", "page");
   await agent.act("Go back in the browser history");
   await expect(dialogs(screen)).toHaveCount(2);
-  await whenSettled(screen);
+  await whenLoaded(screen);
   await agent.act("Press the Escape key");
   await expect(dialogs(screen)).toHaveCount(1);
   await expectStack(screen, path, ["fixture:l9"]);

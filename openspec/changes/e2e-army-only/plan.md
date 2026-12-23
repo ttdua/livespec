@@ -47,7 +47,7 @@
 | `e2e:playwright`, `e2e:data`, `LIVESPEC_E2E_PORT` | removed | — | yes (contributors) |
 | `nativeCalls` (`tests/repo/native-actions.ts`) | new | `(file: string, source: string) => number[]` (1-based lines) | no |
 | `parseNativeActions`, `judgedAgentCalls` (`tests/repo/native-actions.ts`) | new | `(raw: unknown) => NativeAction[]`, throws naming each bad entry; `(file, source) => number[]`. Added so the schema and the model-judged calls are testable scans | no |
-| `hardcodedOrigins` (`tests/repo/determinism-scan.ts`), `placeholderTexts` (`tests/repo/journeys-check.ts`) | new | `(file, source) => number[]`; `(component: string) => string[]`, which keeps `PENDING` (now exported by `open-page.ts`) in step with the app's placeholders | no |
+| `hardcodedOrigins` (`tests/repo/determinism-scan.ts`), `placeholderTexts` (`tests/repo/journeys-check.ts`) | new | `(file, source) => number[]`; `(component: string) => string[]`, which keeps `PENDING` (exported by `e2e/pending.ts`) in step with the app's placeholders | no |
 | `tests/repo/native-actions.json` | new | `{ file: string; line: string; count: number; test: string; kind: "not-replayable" \| "not-expressible" \| "not-an-action"; reason: string }[]` | no |
 | `migration.md` (this change's folder) | new | Table: old file, old title, new file and title or covering journey, assertions compared | no |
 

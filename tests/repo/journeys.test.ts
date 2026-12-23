@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 import { appIdentity, appOptions } from "../../e2e/app.ts";
-import { PENDING } from "../journeys/support/open-page";
+import { PENDING } from "../../e2e/pending";
 import {
   checkJourneys,
   collectScenarios,
