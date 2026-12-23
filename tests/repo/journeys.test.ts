@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 import { journeyApp } from "../../e2e/app.ts";
@@ -26,20 +28,57 @@ test("playwright is not added as a dependency", async () => {
   expect(deps.playwright).toBeUndefined();
 });
 
-test("journey tasks create the data dir before running e2e", async () => {
+async function loadTask(name: string): Promise<Record<string, unknown>> {
   const taskfile: unknown = Bun.YAML.parse(await Bun.file(resolve(ROOT, "Taskfile.yml")).text());
   const tasks = isRecord(taskfile) && isRecord(taskfile.tasks) ? taskfile.tasks : {};
-  const task = (name: string): Record<string, unknown> => {
-    const found = tasks[name];
-    if (!isRecord(found)) {
-      throw new Error(`Taskfile.yml: missing task ${name}`);
-    }
-    return found;
-  };
-  expect(task("e2e:data").cmds).toEqual(["rm -rf .e2e/data && mkdir -p .e2e/data"]);
+  const found = tasks[name];
+  if (!isRecord(found)) {
+    throw new Error(`Taskfile.yml: missing task ${name}`);
+  }
+  return found;
+}
+
+/** Runs the commands of the internal task `e2e:data` in `cwd`, stopping at the first failure. */
+async function runDataTask(cwd: string): Promise<{ exitCode: number; stderr: string }> {
+  const { cmds } = await loadTask("e2e:data");
+  if (!Array.isArray(cmds) || cmds.length === 0) {
+    throw new Error("Taskfile.yml: e2e:data has no commands");
+  }
+  const { exitCode, stderr } = await Bun.$`sh -ec ${cmds.join("\n")}`.cwd(cwd).quiet().nothrow();
+  return { exitCode, stderr: stderr.toString() };
+}
+
+test("the journey data dir is created when missing", async () => {
+  const root = await mkdtemp(join(tmpdir(), "journeys-data-"));
+  try {
+    expect(await runDataTask(root)).toEqual({ exitCode: 0, stderr: "" });
+    expect(await readdir(join(root, ".e2e/data"))).toEqual([]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the journey data dir is emptied of read-only materialised skills", async () => {
+  const root = await mkdtemp(join(tmpdir(), "journeys-data-"));
+  const version = join(root, ".e2e/data/skills/v/h1");
+  try {
+    await mkdir(version, { recursive: true });
+    await writeFile(join(version, "SKILL.md"), "skill");
+    await chmod(join(version, "SKILL.md"), 0o444);
+    await chmod(version, 0o555);
+
+    expect(await runDataTask(root)).toEqual({ exitCode: 0, stderr: "" });
+    expect(await readdir(join(root, ".e2e/data"))).toEqual([]);
+  } finally {
+    await Bun.$`chmod -R u+w ${root}`.quiet().nothrow();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("journey tasks create the data dir before running e2e", async () => {
   const dataDir = "{{.ROOT_DIR}}/.e2e/data";
   for (const name of ["e2e:journeys:replay", "e2e:journeys:record"]) {
-    const { cmds, env } = task(name);
+    const { cmds, env } = await loadTask(name);
     expect({ name, first: Array.isArray(cmds) ? cmds[0] : undefined }).toEqual({
       name,
       first: { task: "e2e:data" },
@@ -49,8 +88,11 @@ test("journey tasks create the data dir before running e2e", async () => {
       dir: dataDir,
     });
   }
-  expect(task("e2e:journeys:replay").env).toEqual({ CI: "1", LIVESPEC_DATA_DIR: dataDir });
-  expect(task("e2e:journeys:record").env).toEqual({ LIVESPEC_DATA_DIR: dataDir });
+  expect((await loadTask("e2e:journeys:replay")).env).toEqual({
+    CI: "1",
+    LIVESPEC_DATA_DIR: dataDir,
+  });
+  expect((await loadTask("e2e:journeys:record")).env).toEqual({ LIVESPEC_DATA_DIR: dataDir });
 });
 
 const JOURNEYS = resolve(ROOT, "tests/journeys");
