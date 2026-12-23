@@ -86,6 +86,31 @@ async function finishedStreams(
   return ended;
 }
 
+/** All recorded requests; throws when the tracker has seen more than it keeps. */
+function keptRequests(tracker: RequestTracker): TrackedRequest[] {
+  const requests = tracker.requests();
+  if (tracker.count > requests.length) {
+    throw new Error(`the tracker keeps only ${requests.length} of ${tracker.count} requests`);
+  }
+  return [...requests];
+}
+
+/**
+ * URLs of the recorded requests whose response has not finished, one item per request, such as the
+ * open event streams. A request that failed is not open. The context needs `keepResourceTimings`.
+ * A request of an earlier document or of another screen has no timing entry and so looks open.
+ */
+export async function openRequests(screen: WebScreen, tracker: RequestTracker): Promise<string[]> {
+  const sent = keptRequests(tracker).filter((r) => r.state !== "failed");
+  const finished = await finishedUrls(screen);
+  const open: string[] = [];
+  for (const [url, sameUrl] of Map.groupBy(sent, (r) => r.url)) {
+    const done = finished.filter((name) => name === url).length;
+    open.push(...sameUrl.slice(done).map(() => url));
+  }
+  return open;
+}
+
 export interface FinishedBodies {
   /** The bodies of the recorded responses, in request order. */
   bodies: string[];
@@ -109,10 +134,7 @@ export async function finishedBodies(
   screen: WebScreen,
   tracker: RequestTracker,
 ): Promise<FinishedBodies> {
-  const requests = tracker.requests();
-  if (tracker.count > requests.length) {
-    throw new Error(`the tracker keeps only ${requests.length} of ${tracker.count} requests`);
-  }
+  const requests = keptRequests(tracker);
   const urlsIn = (state: TrackedRequest["state"]) =>
     requests.filter((r) => r.state === state).map((r) => r.url);
   const answered = requests.filter((r) => r.response !== undefined);
