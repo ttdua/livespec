@@ -61,7 +61,7 @@ none
 ## Open points for verify
 
 - Every test scripts the decider's answers: whether a real decider scores an authentication message above 0.7 is not proven.
-- Follow-up without an issue yet: the flip-flop share counts levels moved by the risk floor (`design.md`, Risks). Trigger: recorded risk blocks show floors switching on and off within a session.
+- Follow-up tracked in #299: the flip-flop share counts levels moved by the risk floor (`design.md`, Risks). Trigger: recorded risk blocks show floors switching on and off within a session.
 - Not doing: the risk check repeated in `validateSessionExtras` and `validateEffortExtras` (five lines; revisit if a third decision carries risk answers), and inlining `validateEffortExtras` (it mirrors `validateSessionExtras`).
 
 ---
