@@ -16,12 +16,18 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
+import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import type { Closed } from "../../src/domain/effects.ts";
 import type { ShippedPull, Shipment } from "../../src/domain/shipment.ts";
-import { abandoned, merged } from "../../src/domain/transitions.ts";
 import { createChangeQueue } from "../../src/server/change-queue.ts";
-import { unitRepo, type ShipmentUnit, type ShippingDeps } from "../../src/server/deps.ts";
+import type { ShipInUnitDeps, ShipmentUnit, ShippingDeps } from "../../src/server/deps.ts";
+import {
+  shipmentAbandonedInUnit,
+  shipmentMergedInUnit,
+  shipmentReturnedInUnit,
+} from "../../src/server/in-unit.ts";
 import type { ShipChange, ShipmentRepositoryFactory } from "../../src/server/ports.ts";
 import { createShippingService, type MergeRequest } from "../../src/server/shipping-service.ts";
 import {
@@ -140,15 +146,18 @@ export async function setupShipping(options: { repos?: ShipmentRepositoryFactory
   git.onPush = (id, head) => forge.setBranchHead(REPO, `livespec/${names.get(id)}`, head);
 
   const repo = () => sqliteShipmentRepositories(store.db);
-  /** What closing or returning a change does to its shipment, in one unit. */
-  const moveShipment = async (id: ChangeId, move: (s: Shipment) => Shipment): Promise<void> => {
-    await transact(store.db, clock, async (unit: ShipmentUnit) => {
-      const shipments = unitRepo(deps, unit);
-      const s = await shipments.get(id);
-      if (s !== undefined) await shipments.save(move(s), s.version);
-    });
+  /** Runs what closing or returning a change does to its shipment, in one unit. */
+  const closeInUnit = async <T>(
+    id: ChangeId,
+    close: (deps: ShipInUnitDeps, unit: ShipmentUnit, r: Closed) => Promise<T>,
+  ): Promise<T> => {
+    const { value, events } = await transact(store.db, clock, (unit: ShipmentUnit) =>
+      close(deps, unit, { projectId: P1, changeId: id }),
+    );
+    await publishAfterCommit(bus, events, logger);
+    return value;
   };
-  changes.onMerged = (id) => moveShipment(id, merged);
+  changes.onMerged = (id) => closeInUnit(id, shipmentMergedInUnit);
 
   const service = createShippingService(deps);
   const harness = {
@@ -178,14 +187,16 @@ export async function setupShipping(options: { repos?: ShipmentRepositoryFactory
     },
     returnTo: async (phaseId: "define" | "build", id: ChangeId = CAP) => {
       const kind = phaseId === "define" ? "specify" : "build";
-      changes.update(id, { phase: { id: phaseId, kind, iteration: 2 } });
-      await moveShipment(id, (s) => ({ ...s, version: s.version + 1 }));
+      const answer = await closeInUnit(id, shipmentReturnedInUnit);
+      if (answer === "done") changes.update(id, { phase: { id: phaseId, kind, iteration: 2 } });
+      return answer;
     },
     backToShip: (iteration = 2, id: ChangeId = CAP) =>
       changes.update(id, { phase: { id: "ship", kind: "ship", iteration } }),
     abandon: async (id: ChangeId = CAP) => {
-      await moveShipment(id, abandoned);
-      changes.update(id, { stage: "abandoned" });
+      const answer = await closeInUnit(id, shipmentAbandonedInUnit);
+      if (answer === "done") changes.update(id, { stage: "abandoned" });
+      return answer;
     },
     setChecks: (checks: CheckRun[], n = 1) => forge.setChecks(REPO, n, checks),
     pullRequest: async (n = 1) => must(await forge.getPullRequest(REPO, n)),
