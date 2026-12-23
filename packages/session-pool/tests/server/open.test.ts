@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
 import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
@@ -38,6 +39,17 @@ describe("open", () => {
     const r = await bed.pool.open({ ...scoutRequest(), role: "orchestrator" as never });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe("invalid-role");
+  });
+
+  test("Caller chooses the id", async () => {
+    const request = scoutRequest({
+      role: "reviewer",
+      work: { kind: "reviewer" },
+      id: idOf("session", "s-77"),
+    });
+    expect(await openOk(bed, request)).toBe(idOf("session", "s-77"));
+    expect(await openOk(bed, request)).toBe(idOf("session", "s-77"));
+    expect(await bed.pool.listSessions({ changeId: CHANGE })).toHaveLength(1);
   });
 
   test("A new session is pending until it launches", async () => {

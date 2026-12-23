@@ -39,6 +39,10 @@ export function inMemorySessionRepository(): SessionRepository {
     s.subject.kind === subject.kind && s.subject.id === subject.id;
 
   const fresh = (s: NewSession): SessionRecord => ({
+    unitId: null,
+    attempt: 1,
+    triedModels: [],
+    pin: null,
     ...s,
     decisionId: null,
     agentId: null,
@@ -63,11 +67,10 @@ export function inMemorySessionRepository(): SessionRepository {
 
   return {
     async insert(s) {
-      if (s.generation !== null) {
-        const existing = await findByKey(s.subject, s.role, s.generation);
-        if (existing !== undefined) return { session: existing, added: false };
-      }
-      if (sessions.has(s.id)) throw new Error(`session ${s.id} is already stored`);
+      const existing =
+        sessions.get(s.id) ??
+        (s.generation === null ? undefined : await findByKey(s.subject, s.role, s.generation));
+      if (existing !== undefined) return { session: existing, added: false };
       const session = fresh(s);
       sessions.set(s.id, session);
       return { session, added: true };

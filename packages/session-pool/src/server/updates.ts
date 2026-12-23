@@ -32,6 +32,7 @@ async function recordUsage(
     ...(rec.subject.kind === "change"
       ? { changeId: rec.subject.id }
       : { shapingId: rec.subject.id }),
+    ...(rec.unitId === null ? {} : { unitId: rec.unitId }),
     sessionId: rec.id,
     role: rec.role,
     ...(rec.phaseKind === null ? {} : { phaseKind: rec.phaseKind }),

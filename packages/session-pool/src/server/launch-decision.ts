@@ -2,6 +2,7 @@ import {
   EFFORTS,
   type AgentId,
   offeredTiersFor,
+  sameModel,
   type Effort,
   type ModelCandidate,
   type ModelRef,
@@ -21,8 +22,10 @@ import { errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { pinnedDecision } from "./pinned-launch.ts";
 import { isReadOnly } from "./read-only.ts";
 import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
+import { roundFourCandidates } from "./round-four.ts";
 import type { Decided } from "./launch-decisions.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
@@ -67,8 +70,8 @@ function request(
     needs: workProfile(work),
     mode: settings.mode,
     frontierAllowed: settings.frontier,
-    attempt: 1,
-    triedModels: [],
+    attempt: r.attempt,
+    triedModels: r.triedModels,
     ...(implementerModel === undefined ? {} : { implementerModel }),
     candidates,
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
@@ -154,7 +157,9 @@ async function decideAmong(
 ): Promise<Decided | undefined> {
   const { deps } = core;
   if (raw.length === 0) return undefined;
-  const candidates = await withEfforts(core, raw);
+  const candidates = roundFourCandidates(work, await withEfforts(core, raw), settings.frontier);
+  const pinned = pinnedDecision(r, candidates);
+  if (pinned !== undefined) return clamped(core, r, candidates, pinned, pinned.decisionId);
   const { allowTierDown, reviewerIndependence } = settings;
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
@@ -183,17 +188,30 @@ async function decideAmong(
     reviewerIndependence,
   };
   const decided = await deps.deciders.decideSession(req, ctx, rules);
-  if (decided.ok) return clamped(core, decided.value.value, decisionIdOf(decided.value.recordId));
+  if (decided.ok) {
+    return clamped(core, r, candidates, decided.value.value, decisionIdOf(decided.value.recordId));
+  }
   if (decided.error.code === "no-candidate") return undefined;
   const fallback = rules();
-  return fallback.ok ? clamped(core, fallback.value, null) : undefined;
+  return fallback.ok ? clamped(core, r, candidates, fallback.value, null) : undefined;
 }
 
+/**
+ * A pinned effort replaces the chosen one and is clamped to what the model offers; a chosen one is
+ * clamped to the efforts its candidate was offered with.
+ */
 async function clamped(
   core: PoolCore,
+  r: SessionRecord,
+  candidates: readonly RuleCandidate[],
   chosen: { model: ModelRef; effort: Effort },
   decisionId: Decided["decisionId"],
 ): Promise<Decided> {
-  const offered = await core.deps.pools.offeredEfforts(chosen.model);
-  return { model: chosen.model, effort: clampEffort(chosen.effort, offered), decisionId };
+  const listed = candidates.find((c) => sameModel(c.model, chosen.model))?.efforts;
+  const offered =
+    r.pin === null && listed !== undefined
+      ? listed
+      : await core.deps.pools.offeredEfforts(chosen.model);
+  const effort = clampEffort(r.pin?.effort ?? chosen.effort, offered);
+  return { model: chosen.model, effort, decisionId };
 }

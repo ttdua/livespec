@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { migrateToLatest, storeMigrations, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { sql } from "kysely";
 import { sessionsMigrations } from "../../src/store/migrations.ts";
 import type { SessionsTables } from "../../src/store/schema.ts";
+import { sqliteSessionRepository } from "../../src/store/session-repository.ts";
 
 test("Migrations create the tables", async () => {
   const store = await createTestStore<OutboxTables & SessionsTables>({
@@ -30,6 +32,7 @@ test("The migration is named for the sessions module", () => {
     "202612240000_sessions_brief",
     "202612250000_sessions_effort_triggers",
     "202701030000_sessions_turns",
+    "202701040000_sessions_dispatch_facts",
   ]);
 });
 
@@ -63,6 +66,31 @@ test("A milestone row becomes an effort trigger row", async () => {
         decided_at: null,
       },
     ]);
+  } finally {
+    await store.dispose();
+  }
+});
+
+test("A session stored before the dispatch facts reads with their defaults", async () => {
+  const previous = {
+    module: sessionsMigrations.module,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(
+        ([name]) => name < "202701040000_sessions_dispatch_facts",
+      ),
+    ),
+  };
+  const store = await createTestStore<OutboxTables & SessionsTables>({ modules: [previous] });
+  try {
+    await sql`
+      insert into sessions
+        (id, project_id, subject_kind, subject_id, role, task_id, cwd, work, state, created_at)
+      values ('s-1', 'p-1', 'change', 'c-1', 'scout', 't-1', '/w', '{"kind":"scout"}', 'idle',
+        '2026-12-15T10:00:00.000Z')
+    `.execute(store.db);
+    await migrateToLatest(store.db, [storeMigrations, sessionsMigrations]);
+    const found = await sqliteSessionRepository(store.db).find(idOf("session", "s-1"));
+    expect(found).toMatchObject({ unitId: null, attempt: 1, triedModels: [], pin: null });
   } finally {
     await store.dispose();
   }
