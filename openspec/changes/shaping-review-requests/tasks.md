@@ -46,5 +46,5 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 `docs/design/workbench/30-platform.md` §7: the R3 text and the table rows for the review request, its answer and its withdrawal
-- [ ] 6.2 `task check`, `task e2e:playwright` and `task e2e:journeys:replay` pass; journeys made stale by the stored review request are recorded again
+- [x] 6.1 `docs/design/workbench/30-platform.md` §7: the R3 text and the table rows for the review request, its answer and its withdrawal
+- [x] 6.2 `task check`, `task e2e:playwright` and `task e2e:journeys:replay` pass; journeys made stale by the stored review request are recorded again
