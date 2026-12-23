@@ -60,6 +60,7 @@ const StateSchema = v.variant("stage", [
     }),
   }),
   v.object({ stage: v.literal("withdrawn"), reason: v.string(), at: Int }),
+  v.object({ stage: v.literal("changes-requested"), at: Int }),
 ]);
 
 const corrupt = (id: string, what: string): never => {
@@ -88,7 +89,10 @@ function parseState(id: string, text: string): RequestState {
       },
     };
   }
-  return { stage: "withdrawn", reason: o.reason, at: new Date(o.at) };
+  if (o.stage === "withdrawn") {
+    return { stage: "withdrawn", reason: o.reason, at: new Date(o.at) };
+  }
+  return { stage: "changes-requested", at: new Date(o.at) };
 }
 
 const parseContent = (id: string, text: string): RequestContent =>

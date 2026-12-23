@@ -12,6 +12,7 @@ import {
   question,
   raiseStuckStored,
   setupRequests,
+  shapingReview,
   type Harness,
 } from "../server/test-support.ts";
 import { createUserAnswers, type UserAnswers } from "../../src/user/answers.ts";
@@ -218,26 +219,37 @@ describe("answer", () => {
 
   test("Shaping review answer carries gate", async () => {
     const shaper = idOf("session", "sh-1");
-    const g = must(
+    const changed = must(await h.service.open(shapingReview({ asker: shaper })));
+    const approved = must(
       await h.service.open(
-        question(
+        shapingReview(
           {
-            kind: "shaping-review",
-            subject: { kind: "shaping", shapingId: idOf("shaping", "shp1") },
-            origin: undefined,
-            asker: shaper,
+            asker: idOf("session", "sh-2"),
+            subject: { kind: "shaping", shapingId: "s-2" },
+            key: "shaping:s-2:review:1",
           },
-          { options: [], ask: "review the shaping" },
+          { evidence: [{ kind: "shaping", id: "s-2", version: 1 }] },
         ),
       ),
     );
-    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    must(
+      await user.requestChanges(changed.id, {
+        notes: "Split the cap",
+        contentVersion: await versionOf(changed.id),
+      }),
+    );
+    must(
+      await user.answer(approved.id, {
+        optionId: "approve",
+        contentVersion: await versionOf(approved.id),
+      }),
+    );
     await h.runInputs();
     expect(h.inputs.inputs).toEqual([
       expect.objectContaining({
         sessionId: shaper,
         class: "answer",
-        trigger: { kind: "gate", id: `request:${g.id}:round:1` },
+        trigger: { kind: "gate", id: `request:${changed.id}:round:1` },
       }),
     ]);
   });
