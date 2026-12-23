@@ -195,6 +195,43 @@ describe("ACP v1 connection", () => {
     ]);
   });
 
+  test("Marked pi-acp chunk is a warning", async () => {
+    const chunks = [
+      {
+        text: "dialog cancelled",
+        _meta: { piAcp: { warning: "extension_ui_cancelled", method: "select" } },
+      },
+      { text: "hi" },
+      { text: "odd marker", _meta: { piAcp: { warning: 1 } } },
+    ];
+    const app = base()
+      .onRequest("session/new", () => ({ sessionId: "s1" }))
+      .onRequest("session/prompt", async ({ client: c, params }) => {
+        for (const { text, _meta } of chunks) {
+          await c.notify("session/update", {
+            sessionId: params.sessionId,
+            update: {
+              sessionUpdate: "agent_message_chunk",
+              content: { type: "text", text },
+              _meta,
+            },
+          });
+        }
+        return { stopReason: "end_turn" };
+      });
+    const c = connect(app);
+    const updates: AgentUpdate[] = [];
+    c.onUpdate((_, u) => updates.push(u));
+    await c.initialize();
+    await c.newSession({ cwd: "/w", mcpServers: [], meta: undefined });
+    await c.prompt("s1", ["go"], {});
+    expect(updates).toEqual([
+      { kind: "warning", message: "dialog cancelled" },
+      { kind: "message", text: "hi" },
+      { kind: "message", text: "odd marker" },
+    ]);
+  });
+
   test("modes are decoded from session/new and set_mode is sent", async () => {
     const sent: unknown[] = [];
     const app = base()
