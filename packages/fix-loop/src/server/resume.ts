@@ -2,9 +2,11 @@ import { recordStops, readRepo } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
 import type { Driver } from "./driver.ts";
 import { errorName } from "./error-name.ts";
+import { cancelDispatch } from "./review-end.ts";
 
 export type Resume = {
   readonly driver: Driver;
+  readonly reviews: Driver;
   /** Lets the commands through. */
   open(): void;
   /** Resolves when the service is disposed. */
@@ -27,19 +29,33 @@ async function recordMissed(rt: LoopRuntime): Promise<void> {
   }
 }
 
-async function requestUnsettled(rt: LoopRuntime, driver: Driver): Promise<void> {
-  for (const build of await readRepo(rt).unsettledBuilds()) driver.request(build.unitId);
+/** Cancels the dispatches the previous run was still opening: their callers got no answer. */
+async function cancelHalfOpened(rt: LoopRuntime): Promise<void> {
+  for (const d of await readRepo(rt).activeReviews()) {
+    if (d.state.kind !== "opening") continue;
+    await attempt(rt, "review-cancel-failed", async () => {
+      await cancelDispatch(rt, d, "app-restarted", "nothing");
+    });
+  }
+}
+
+async function requestActive(rt: LoopRuntime, r: Resume): Promise<void> {
+  for (const build of await readRepo(rt).unsettledBuilds()) r.driver.request(build.unitId);
+  for (const d of await readRepo(rt).activeReviews()) r.reviews.request(d.sessionId);
 }
 
 /**
- * Continues after a start: the missed stops first, then the commands pass; the steps run once
+ * Continues after a start: the missed stops and half-opened reviews first, then the commands
+ * pass; the steps run once
  * the session pool has recovered. Never rejects.
  */
 export async function resume(rt: LoopRuntime, r: Resume): Promise<void> {
   await attempt(rt, "stops-failed", () => recordMissed(rt));
+  await attempt(rt, "reviews-failed", () => cancelHalfOpened(rt));
   r.open();
   await attempt(rt, "recovery-failed", () => Promise.race([rt.sessions.recovered(), r.disposed]));
   if (rt.signal.aborted) return;
   r.driver.open();
-  await attempt(rt, "requests-failed", () => requestUnsettled(rt, r.driver));
+  r.reviews.open();
+  await attempt(rt, "requests-failed", () => requestActive(rt, r));
 }

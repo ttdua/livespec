@@ -38,3 +38,5 @@ export { fixLoopMigrations, sqliteFixLoopRepository, type FixLoopTables } from "
 export type { Dispatched } from "./server/build-commands.ts";
 export { CLOSE_REVIEW_EFFECT, fixLoopEffectHandlers, MESSAGE_EFFECT } from "./server/effects.ts";
 export { createFixLoopService, type FixLoopService } from "./server/fix-loop-service.ts";
+export type { DispatchedReviewer, ReviewerAsked } from "./server/dispatch-reviewer.ts";
+export type { DispatchedVerifier, VerifierAsked } from "./server/dispatch-verifier.ts";

@@ -1,6 +1,13 @@
-import { idOf, ok, type Async, type ChangeId, type ReviewId } from "@livespec/contracts";
+import {
+  idOf,
+  ok,
+  type Async,
+  type ChangeId,
+  type FindingId,
+  type ReviewId,
+} from "@livespec/contracts";
 import type { PhaseContext } from "@livespec/prompts";
-import type { LoopChange, LoopRound } from "../../src/domain/facts.ts";
+import type { LoopChange, LoopFinding, LoopRound } from "../../src/domain/facts.ts";
 import type { LoopChanges, LoopGit, LoopPack, LoopReviews } from "../../src/server/ports.ts";
 import { Faults } from "./faults.ts";
 
@@ -32,6 +39,13 @@ export class FakeLoopReviews implements LoopReviews {
   update(id: ReviewId, patch: Partial<LoopRound>): void {
     for (const entry of this.#rounds) {
       if (entry.round.id === id) entry.round = { ...entry.round, ...patch };
+    }
+  }
+
+  patchFinding(id: FindingId, patch: Partial<LoopFinding>): void {
+    for (const entry of this.#rounds) {
+      const findings = entry.round.findings.map((f) => (f.id === id ? { ...f, ...patch } : f));
+      entry.round = { ...entry.round, findings };
     }
   }
 
