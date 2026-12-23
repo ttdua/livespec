@@ -17,6 +17,13 @@ export const TIMER_ALLOWED: readonly Reasoned[] = [
     reason: "stop grace timer; escalates to SIGKILL, cleared when the child exits",
   },
   {
+    file: "tests/e2e/support/quiet-window.ts",
+    line: "await test.step(`quiet ${ms} ms: ${reason}`, () => new Promise((done) => setTimeout(done, ms)));",
+    count: 1,
+    reason:
+      "`quietFor`: the named window of a negative check; its length is the caller's, in the step name",
+  },
+  {
     file: "packages/contracts/tests/testing/agent-session.ts",
     line: "for (let i = 0; i < n; i++) await new Promise((resolve) => setTimeout(resolve, 0));",
     count: 1,

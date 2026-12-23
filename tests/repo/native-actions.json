@@ -1,0 +1,58 @@
+[
+  {
+    "file": "tests/journeys/chat-compose.journey.ts",
+    "line": "await screen.evaluate(() => {",
+    "count": 1,
+    "test": "Sending a message / Too long message is refused",
+    "kind": "not-expressible",
+    "reason": "Inserts 20001 characters; a recording holds at most 4096 typed characters, so no agent step can enter them."
+  },
+  {
+    "file": "tests/journeys/support/seed.ts",
+    "line": "return screen.evaluate(",
+    "count": 1,
+    "test": "callFixture",
+    "kind": "not-an-action",
+    "reason": "Calls the dev fixture from the page to seed and reset data; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/support/app-fixture.ts",
+    "line": "return screen.evaluate(async (request: RemoteCall): Promise<RemoteOutcome> => {",
+    "count": 1,
+    "test": "invokeRemote",
+    "kind": "not-an-action",
+    "reason": "Calls a remote function from the page to seed, read or probe the fixture; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/support/app-fixture.ts",
+    "line": "await screen.evaluate(",
+    "count": 1,
+    "test": "editFixture",
+    "kind": "not-an-action",
+    "reason": "Calls the dev fixture from the page to bump an item and reconnect its streams; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/support/app-fixture.ts",
+    "line": "await screen.evaluate((target: string) => {",
+    "count": 1,
+    "test": "navigateInApp",
+    "kind": "not-expressible",
+    "reason": "Follows a link the app does not render, so that kit grows the history as for an in-app link; no user goal names that link."
+  },
+  {
+    "file": "tests/e2e/support/tracking.ts",
+    "line": "const finished = await screen.evaluate(",
+    "count": 1,
+    "test": "finishedUrls",
+    "kind": "not-an-action",
+    "reason": "Reads the resource timing entries of the page."
+  },
+  {
+    "file": "tests/e2e/theme.check.ts",
+    "line": "return session.screen.evaluate(() => {",
+    "count": 1,
+    "test": "tokenColors",
+    "kind": "not-an-action",
+    "reason": "Reads computed colours through a probe element that it removes again."
+  }
+]

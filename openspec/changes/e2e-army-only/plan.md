@@ -45,6 +45,8 @@
 | `e2e:technical:replay`, `e2e:technical:record` | new | Same behaviour as the journey tasks, after `build:web` | yes (contributors) |
 | `e2e:playwright`, `e2e:data`, `LIVESPEC_E2E_PORT` | removed | — | yes (contributors) |
 | `nativeCalls` (`tests/repo/native-actions.ts`) | new | `(file: string, source: string) => number[]` (1-based lines) | no |
+| `parseNativeActions`, `judgedAgentCalls` (`tests/repo/native-actions.ts`) | new | `(raw: unknown) => NativeAction[]`, throws naming each bad entry; `(file, source) => number[]`. Added so the schema and the model-judged calls are testable scans | no |
+| `hardcodedOrigins` (`tests/repo/determinism-scan.ts`), `placeholderTexts` (`tests/repo/journeys-check.ts`) | new | `(file, source) => number[]`; `(component: string) => string[]`, which keeps `PENDING` (now exported by `open-page.ts`) in step with the app's placeholders | no |
 | `tests/repo/native-actions.json` | new | `{ file: string; line: string; count: number; test: string; kind: "not-replayable" \| "not-expressible" \| "not-an-action"; reason: string }[]` | no |
 | `migration.md` (this change's folder) | new | Table: old file, old title, new file and title or covering journey, assertions compared | no |
 
@@ -114,7 +116,7 @@
 
 **Interfaces** (produces, all in `tests/e2e/support/`; types from `@e2e-dev/web`):
 - `app-fixture.ts`: the exported functions of the old `fixture.ts` with the same names, arguments and results, taking `WebScreen` instead of `Page`.
-- `tracking.ts`: `trackRemote(context: WebContext): Promise<RequestTracker>` (requests to `/_app/remote/`, no bodies), `finishedBodies(screen, tracker): Promise<string[]>` (see design D6), `remoteNames(t: RequestTracker): string[]`, `remoteName(url: string): string | undefined`, `untilQuiet(count: () => number): Promise<void>`, and `measureRequests(launch, setup: WebScreen, opts): Promise<{ requests: number; serviceCalls: number }>`, which opens and disposes its own session under a new name on every call, since the runner refuses a used name even after `dispose()`.
+- `tracking.ts`: `trackRemote(context: WebContext): Promise<RequestTracker>` (requests to `/_app/remote/`, no bodies), `finishedBodies(screen, tracker): Promise<string[]>` (see design D6), `remoteNames(t: RequestTracker): string[]`, `remoteName(url: string): string | undefined`, `untilQuiet(count: () => number): Promise<void>`, and `measureRequests(launch, setup: WebScreen, opts): Promise<{ requests: number; serviceCalls: number }>`, which opens and disposes its own session under a new name on every call, since the runner refuses a used name even after `dispose()`. It also exports `keepResourceTimings(context): Promise<void>`, the init script of design D6: `finishedBodies` needs it before the page opens, which it cannot do itself, and throws without it when the tracker holds event streams.
 - `loaded-screen.ts`: `openLoaded(context, screen, path, due: readonly string[]): Promise<{ remoteRequestsOf(act, shown): Promise<string[]> }>`.
 - `chat-dialog.ts`: `chatDialog`, `chatMessages`, `openChat`, `chipMarkup`, `settled`, and `holdRoute(context, name): Promise<{ reached: Promise<void>; release(): void }>`. `sendText` is not ported; sending is an `agent.act`.
 - `notification-recorder.ts`: `stubNotification(context, permission)`.

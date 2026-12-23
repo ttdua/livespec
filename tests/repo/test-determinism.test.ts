@@ -4,6 +4,7 @@ import {
   bareWaits,
   droppedPollEffects,
   freedPortCalls,
+  hardcodedOrigins,
   injectedDeadlines,
   lateRequestListeners,
   meaningTimers,
@@ -193,6 +194,7 @@ describe("bareWaits", () => {
   test("accepts the quietFor helper itself", () => {
     const source = `page.waitForTimeout(ms)`;
     expect(bareWaits("tests/e2e/support/quiet.ts", source)).toEqual([]);
+    expect(bareWaits("tests/e2e/support/quiet-window.ts", source)).toEqual([]);
   });
   test("ignores a mention in a comment", () => {
     expect(bareWaits("tests/e2e/a.e2e.ts", `// no waitForTimeout(1) here`)).toEqual([]);
@@ -210,6 +212,10 @@ describe("bareNavigations", () => {
   test("flags a journey that navigates without waiting for hydration", () => {
     const source = `await screen.navigate("/");\nawait other.navigate("/x");`;
     expect(bareNavigations("tests/journeys/a.journey.ts", source)).toEqual([1, 2]);
+  });
+  test("flags a journey that reloads, which waits for load and not for hydration", () => {
+    const source = `await screen.reload();`;
+    expect(bareNavigations("tests/journeys/a.journey.ts", source)).toEqual([1]);
   });
   test("accepts the openPage helper itself and ignores a comment", () => {
     const source = `await screen.navigate(path);`;
@@ -379,6 +385,58 @@ describe("lateRequestListeners", () => {
   });
 });
 
+describe("lateRequestListeners on trackers", () => {
+  const scan = (...body: string[]) =>
+    lateRequestListeners("a.check.ts", [`test("a", async () => {`, ...body, `});`].join("\n"));
+
+  test.each(["context.trackRequests(x)", "trackRemote(context)"])(
+    "flags %s started after a plain navigate",
+    (start) => {
+      expect(scan(`  await screen.navigate("/");`, `  const t = await ${start};`)).toEqual([3]);
+    },
+  );
+  test("accepts a tracker started before the navigate", () => {
+    expect(
+      scan(`  const t = await trackRemote(context);`, `  await screen.navigate("/");`),
+    ).toEqual([]);
+  });
+  test("accepts a tracker after openLoaded, also when a navigate came before it", () => {
+    expect(
+      scan(
+        `  await screen.navigate("/");`,
+        `  await openLoaded(context, screen, "/x", ["watchX"]);`,
+        `  const t = await trackRemote(context);`,
+      ),
+    ).toEqual([]);
+  });
+  test("does not carry a navigate into the next test", () => {
+    const source = [
+      `test("a", async () => {`,
+      `  await screen.navigate("/");`,
+      `});`,
+      `test("b", async () => {`,
+      `  const t = await trackRemote(context);`,
+      `});`,
+    ].join("\n");
+    expect(lateRequestListeners("a.check.ts", source)).toEqual([]);
+  });
+});
+
+describe("hardcodedOrigins", () => {
+  test("flags a fixed port, also inside a string", () => {
+    const source = `const a = 1;\nawait request.get("http://127.0.0.1:4399/x");`;
+    expect(hardcodedOrigins("tests/e2e/a.check.ts", source)).toEqual([2]);
+    expect(hardcodedOrigins("tests/journeys/a.journey.ts", source)).toEqual([2]);
+  });
+  test("accepts a port the run picks", () => {
+    const source = "const url = `http://127.0.0.1:${port}/`;";
+    expect(hardcodedOrigins("tests/e2e/a.check.ts", source)).toEqual([]);
+  });
+  test("skips the Playwright port helper", () => {
+    expect(hardcodedOrigins("tests/e2e/support/port.ts", `"127.0.0.1:4399"`)).toEqual([]);
+  });
+});
+
 describe("droppedPollEffects", () => {
   test("flags a poll that drops a control line when nothing is in flight", () => {
     const source = `setInterval(() => {\n  for (const line of read()) {\n    state.inflight?.finish(line);\n  }\n}, 5);`;
@@ -509,7 +567,7 @@ describe("repository rules", () => {
   });
 
   test("R9: requests are counted from a loaded page", async () => {
-    const sources = await load(["tests/e2e/**/*.e2e.ts"]);
+    const sources = await load(["tests/e2e/**/*.e2e.ts", "tests/e2e/**/*.check.ts"]);
     expect(offences(sources, lateRequestListeners)).toEqual([]);
   });
 
@@ -526,6 +584,11 @@ describe("repository rules", () => {
   test("R5: no bare wait or timer in e2e and journey specs", async () => {
     const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
     expect(offences(sources, bareWaits)).toEqual([]);
+  });
+
+  test("R12: browser tests take the app origin from the runner", async () => {
+    const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
+    expect(offences(sources, hardcodedOrigins)).toEqual([]);
   });
 
   test("R11: journeys open a page through openPage", async () => {
