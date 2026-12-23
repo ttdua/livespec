@@ -49,6 +49,34 @@ describe("bunCommandRunner", () => {
     expect(await get("core.hooksPath", "/project/hooks")).toBe("/project/hooks\n");
   });
 
+  test("switches the configured hooks of every event off after the caller's entries", async () => {
+    const events = (
+      "applypatch-msg pre-applypatch post-applypatch pre-commit pre-merge-commit " +
+      "prepare-commit-msg commit-msg post-commit pre-rebase post-checkout post-merge pre-push " +
+      "pre-receive update proc-receive post-receive post-update reference-transaction " +
+      "push-to-checkout pre-auto-gc post-rewrite sendemail-validate fsmonitor-watchman " +
+      "p4-changelist p4-prepare-changelist p4-post-changelist p4-pre-submit post-index-change"
+    ).split(" ");
+    const env = {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: "hook.pre-commit.enabled",
+      GIT_CONFIG_VALUE_0: "true",
+    };
+    const result = await bunCommandRunner(["config", "--get-regexp", "^hook\\."], {
+      env,
+      timeoutMs: 5000,
+      hooksPath: "/project/hooks",
+    });
+    const effective = new Map<string, string>();
+    for (const line of result.stdout.trim().split("\n")) {
+      const [key = "", value = ""] = line.split(" ");
+      effective.set(key, value);
+    }
+    expect(Object.fromEntries(effective)).toEqual(
+      Object.fromEntries(events.map((event) => [`hook.${event}.enabled`, "false"])),
+    );
+  });
+
   test("children see an allow-listed environment only", async () => {
     process.env.LIVESPEC_SENTINEL = "leak";
     try {

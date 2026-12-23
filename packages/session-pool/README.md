@@ -52,6 +52,9 @@ docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconf
 
 - A process outside the sandbox can do the write, for example through the Docker daemon, `launchctl` or a server that is already running.
 - A read-only session can write configuration outside the locked paths that something unlocked reads later: `~/.gitconfig` (filters, signing program), shell or agent settings in the home folder, or a program early on `PATH` before a daemon restart. The git commands of the daemon run no `core.fsmonitor` program, hooks or templates named there, only the hooks installed in the clone itself; filters and the signing program named there do run. The git that a project's own commands call reads all of it.
+- Git 2.54.0 still runs hooks that `~/.gitconfig` defines in `[hook]` sections, also with the token in their environment; use a version that can switch them off (tested: 2.56.1).
+- A project whose own `core.hooksPath` points outside the locked paths uses hooks that a read-only session can change. A `core.hooksPath` set through an include or in `config.worktree` is not read; the `hooks` folder of the git data is used then.
+- The hooks of a project pass the daemon's git settings (hooks, templates and `core.fsmonitor` off, its own hooks folder) on to the git commands they start.
 - On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed.
 - Absolute links or paths in a checkout (a Python virtual environment, for example) still lead from a working copy to the locked original.
 - A projects root or the data directory that starts to lead elsewhere (a redirected link, a removed folder) stops read-only sessions until the daemon is restarted.

@@ -1,7 +1,19 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import {
+  appendFileSync,
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GitCli } from "../src/index.ts";
+import { configHooksSkipReason } from "./support/config-hooks.ts";
+import { type GitServer, startGitServer } from "./support/http-git-server.ts";
 import {
   cleanupTemp,
   gitSync,
@@ -220,6 +232,72 @@ describe("core.hooksPath of the clone", () => {
     must(await s.git.setConfig(s.clone, "core.hooksPath", ""));
     must(await s.git.commitAll(s.clone, { message: "a" }));
     expect(takeRan(s.mark)).toEqual([]);
+    expect(takeRan(s.plantedMark)).toEqual([]);
+  });
+});
+
+const configSkip = configHooksSkipReason();
+const configTitle = configSkip === null ? "" : ` (skipped: ${configSkip})`;
+
+const CONFIG_EVENTS = [...HOOKS, "reference-transaction", "post-index-change"];
+
+/** A `[hook]` section for every event of `CONFIG_EVENTS` whose program adds a line to `mark`. */
+function hookSection(mark: string): string {
+  const events = CONFIG_EVENTS.map((event) => `\tevent = ${event}\n`).join("");
+  return `[hook "planted"]\n${events}\tcommand = "echo planted >> '${mark}'; :"\n`;
+}
+
+const defineInHome = (s: Setup) =>
+  writeFileSync(join(s.home, ".gitconfig"), hookSection(s.plantedMark));
+
+function includeFromHome(s: Setup): void {
+  const included = join(s.home, "included");
+  writeFileSync(included, hookSection(s.plantedMark));
+  writeFileSync(join(s.home, ".gitconfig"), `[includeIf "gitdir:/**"]\n\tpath = ${included}\n`);
+}
+
+describe.skipIf(configSkip !== null)(`hooks defined in configuration files${configTitle}`, () => {
+  const auth = { username: "alice", token: "s3cret-token-value" };
+  let serverRoot: string;
+  let server: GitServer;
+
+  beforeAll(async () => {
+    serverRoot = mkdtempSync(join(tmpdir(), "repo-git-srv-"));
+    server = await startGitServer({ root: serverRoot, ...auth });
+    await server.seed("acme/app", { "README.md": "# app\n" });
+  });
+
+  afterAll(async () => {
+    await server.stop();
+    rmSync(serverRoot, { recursive: true, force: true });
+  });
+
+  test.each([
+    ["~/.gitconfig", defineInHome],
+    ["a file ~/.gitconfig includes conditionally", includeFromHome],
+  ])("Hook defined in a configuration file does not run: %s", async (_where, define) => {
+    const s = setUp();
+    installPlainHooks(s);
+    define(s);
+    await expectProjectHooks(s);
+    must(await s.git.fetch(s.clone));
+    const fresh = join(s.root, "fresh");
+    must(await s.git.clone(server.url("acme/app"), fresh, auth));
+    await server.addCommit("acme/app", "main", { "new.txt": s.root });
+    must(await s.git.fetch(fresh, auth));
+    expect(takeRan(s.plantedMark)).toEqual([]);
+  });
+
+  test("a definition in the clone's own configuration does not run", async () => {
+    const s = setUp();
+    const fresh = join(s.root, "fresh");
+    must(await s.git.clone(server.url("acme/app"), fresh, auth));
+    appendFileSync(join(fresh, ".git/config"), hookSection(s.plantedMark));
+    await server.addCommit("acme/app", "main", { "new.txt": s.root });
+    must(await s.git.fetch(fresh, auth));
+    writeFileSync(join(fresh, "a.txt"), "a\n");
+    must(await s.git.commitAll(fresh, { message: "a" }));
+    must(await s.git.addWorktree(fresh, { path: join(s.root, "w"), branch: "w", from: "main" }));
     expect(takeRan(s.plantedMark)).toEqual([]);
   });
 });

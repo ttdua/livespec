@@ -28,6 +28,41 @@ export const NO_HOOKS = "/dev/null";
 const KILL_GRACE_MS = 500;
 const INHERITED_ENV = ["PATH", "HOME", "TMPDIR", "LANG"] as const;
 const OWN_PROCESS_GROUP = true;
+/** Every hook event git knows. */
+const HOOK_EVENTS = [
+  "applypatch-msg",
+  "pre-applypatch",
+  "post-applypatch",
+  "pre-commit",
+  "pre-merge-commit",
+  "prepare-commit-msg",
+  "commit-msg",
+  "post-commit",
+  "pre-rebase",
+  "post-checkout",
+  "post-merge",
+  "pre-push",
+  "pre-receive",
+  "update",
+  "proc-receive",
+  "post-receive",
+  "post-update",
+  "reference-transaction",
+  "push-to-checkout",
+  "pre-auto-gc",
+  "post-rewrite",
+  "sendemail-validate",
+  "fsmonitor-watchman",
+  "p4-changelist",
+  "p4-prepare-changelist",
+  "p4-post-changelist",
+  "p4-pre-submit",
+  "post-index-change",
+] as const;
+/** Switches off, for every event, the hooks that git config files define. */
+const NO_CONFIGURED_HOOKS = Object.fromEntries(
+  HOOK_EVENTS.map((event) => [`hook.${event}.enabled`, "false"]),
+);
 
 /** Only the variables a child process needs; everything else in the parent stays out. */
 export function inheritedEnv(): Record<string, string> {
@@ -61,6 +96,7 @@ function childEnv(opts: RunOptions): Record<string, string> {
     "core.fsmonitor": "",
     "init.templateDir": "",
     "core.hooksPath": opts.hooksPath ?? NO_HOOKS,
+    ...NO_CONFIGURED_HOOKS,
   });
 }
 
@@ -95,7 +131,8 @@ function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
 /**
  * Spawns the system `git` with an allow-listed environment plus `opts.env`. The command runs
  * only the hooks in `opts.hooksPath`. Git config files and the `GIT_CONFIG_*` entries of `opts.env`
- * cannot name other hooks, a `core.fsmonitor` program or a template folder.
+ * cannot name other hooks, a `core.fsmonitor` program or a template folder. Git 2.54 and later also
+ * define hooks in config files; those do not run either, except on git 2.54.0.
  */
 export const bunCommandRunner: CommandRunner = (args, opts) =>
   runProcess(["git", ...args], { ...opts, env: childEnv(opts) });

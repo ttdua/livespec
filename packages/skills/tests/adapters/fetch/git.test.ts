@@ -4,7 +4,7 @@ import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { bunCommandRunner } from "@livespec/repo-git";
-import { recordingCommandRunner } from "@livespec/repo-git/testing";
+import { configHooksSkipReason, recordingCommandRunner } from "@livespec/repo-git/testing";
 import { discoverSkills } from "../../../src/domain/discover.ts";
 import { testCodec } from "../../testing/test-codec.ts";
 import { folderFetcher } from "../../../src/adapters/fetch/folder.ts";
@@ -43,6 +43,8 @@ beforeAll(async () => {
 afterAll(() => rm(root, { recursive: true, force: true }));
 
 const url = () => `file://${repo}`;
+const configSkip = configHooksSkipReason();
+const configTitle = configSkip === null ? "" : ` (skipped: ${configSkip})`;
 const code = (r: { ok: boolean; error?: { code: string } }) => (r.ok ? "ok" : r.error?.code);
 
 describe("git fetcher", () => {
@@ -62,13 +64,39 @@ describe("git fetcher", () => {
     ["hooks", "hooks/post-checkout", "[core]\n\thooksPath = HOME/hooks\n"],
     ["template hooks", "tpl/hooks/post-checkout", "[init]\n\ttemplateDir = HOME/tpl\n"],
   ])("does not run the %s of the home git config", async (_name, file, config) => {
+    await expectNotRun(file, (home) => ({ ".gitconfig": config.replace("HOME", home) }));
+  });
+
+  const hooks = (home: string) =>
+    `[hook "planted"]\n\tevent = post-checkout\n\tevent = reference-transaction\n\tcommand = ${home}/program.sh\n`;
+
+  test.skipIf(configSkip !== null).each([
+    ["~/.gitconfig", (home: string) => ({ ".gitconfig": hooks(home) })],
+    [
+      "a file ~/.gitconfig includes conditionally",
+      (home: string) => ({
+        ".gitconfig": `[includeIf "gitdir:/**"]\n\tpath = ${home}/included\n`,
+        included: hooks(home),
+      }),
+    ],
+  ])(`does not run a hook defined in %s${configTitle}`, async (_where, configs) => {
+    await expectNotRun("program.sh", configs);
+  });
+
+  /** Fetches with a `HOME` that holds `configs` and the program `file`, which must not run. */
+  async function expectNotRun(
+    file: string,
+    configs: (home: string) => Record<string, string>,
+  ): Promise<void> {
     const home = await mkdtemp(join(root, "home-"));
     const mark = join(home, "ran");
     const program = join(home, file);
     await mkdir(dirname(program), { recursive: true });
     await writeFile(program, `#!/bin/sh\necho ran > '${mark}'\n`);
     await chmod(program, 0o755);
-    await writeFile(join(home, ".gitconfig"), config.replace("HOME", home));
+    for (const [name, content] of Object.entries(configs(home))) {
+      await writeFile(join(home, name), content);
+    }
     const before = process.env.HOME;
     process.env.HOME = home;
     try {
@@ -79,7 +107,7 @@ describe("git fetcher", () => {
       else process.env.HOME = before;
     }
     expect(existsSync(mark)).toBe(false);
-  });
+  }
 
   test("unknown ref is not-found", async () => {
     const f = gitFetcher({ allowedSchemes: ["file:"] });
