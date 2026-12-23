@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { RequestTracker, TrackedRequest, WebScreen } from "@e2e-dev/web";
-import { finishedBodies } from "../e2e/support/tracking.ts";
+import {
+  finishedBodies,
+  keptRequests,
+  openRequests,
+  remoteNames,
+} from "../e2e/support/tracking.ts";
 
 const request = (url: string, type: string, body: string): TrackedRequest =>
   ({
@@ -59,6 +64,44 @@ describe("finishedBodies", () => {
   });
   test("throws when the tracker has dropped requests", async () => {
     await expect(finishedBodies(screen([]), tracker([json], 2001))).rejects.toThrow(
+      "keeps only 1 of 2001 requests",
+    );
+  });
+});
+
+describe("keptRequests", () => {
+  test("returns every recorded request", () => {
+    expect(keptRequests(tracker([json, ended]))).toEqual([json, ended]);
+  });
+  test("throws when the tracker has dropped requests, so a count cannot stop growing", () => {
+    expect(() => keptRequests(tracker([json], 2001))).toThrow("keeps only 1 of 2001 requests");
+  });
+});
+
+describe("remoteNames", () => {
+  const remote = request("http://app/_app/remote/h/watchItems", "application/json", "");
+  test("names the remote functions in request order", () => {
+    expect(remoteNames(tracker([remote, json, remote]))).toEqual(["watchItems", "watchItems"]);
+  });
+  test("throws when the tracker has dropped requests", () => {
+    expect(() => remoteNames(tracker([remote], 2001))).toThrow("keeps only 1 of 2001 requests");
+  });
+});
+
+describe("openRequests", () => {
+  test("names one of two requests to a URL when only one has finished", async () => {
+    const requests = [open, open];
+    expect(await openRequests(screen(["http://app/open"]), tracker(requests))).toEqual([
+      "http://app/open",
+    ]);
+  });
+  test("does not treat a failed request as open", async () => {
+    const lost = unanswered("http://app/lost", "failed");
+    const slow = unanswered("http://app/slow", "pending");
+    expect(await openRequests(screen([]), tracker([lost, slow]))).toEqual(["http://app/slow"]);
+  });
+  test("throws when the tracker has dropped requests", async () => {
+    await expect(openRequests(screen([]), tracker([json], 2001))).rejects.toThrow(
       "keeps only 1 of 2001 requests",
     );
   });

@@ -43,7 +43,7 @@ export const remoteName = (url: string): string | undefined =>
 
 /** The remote functions of the recorded requests, in the order they were sent. */
 export const remoteNames = (tracker: RequestTracker): string[] =>
-  tracker.requests().flatMap((r) => remoteName(r.url) ?? []);
+  keptRequests(tracker).flatMap((r) => remoteName(r.url) ?? []);
 
 const isStream = (request: TrackedRequest): boolean =>
   request.response?.headers["content-type"]?.includes("event-stream") === true;
@@ -87,7 +87,7 @@ async function finishedStreams(
 }
 
 /** All recorded requests; throws when the tracker has seen more than it keeps. */
-function keptRequests(tracker: RequestTracker): TrackedRequest[] {
+export function keptRequests(tracker: RequestTracker): TrackedRequest[] {
   const requests = tracker.requests();
   if (tracker.count > requests.length) {
     throw new Error(`the tracker keeps only ${requests.length} of ${tracker.count} requests`);
