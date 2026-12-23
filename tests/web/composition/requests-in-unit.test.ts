@@ -157,4 +157,27 @@ describe("requests in the command's transaction", () => {
     },
     10_000, // timeout: wires the whole app and drives a change to build
   );
+
+  test("a change abandoned during the last round's Verify leaves no receipt and no request", async () => {
+    const p = await buildWorld();
+    try {
+      await startAndCommit(p);
+      const units = p.w.app.resolve(UnitsToken);
+      p.w.verify.duringNextRun = async () => {
+        const abandoned = await p.w.app.resolve(ChangesToken).abandon(p.changeId, "user");
+        if (!abandoned.ok) throw new Error(abandoned.error.code);
+      };
+
+      await expect(units.finish(p.unitId, {})).rejects.toThrow("not started");
+
+      const after = await stored(p);
+      expect(after.waiting).toEqual([]);
+      expect(after.units.units[0]?.receipts.map((r) => r.kind)).toEqual(["start"]);
+      const repeated = await units.finish(p.unitId, {});
+      expect(!repeated.ok && repeated.error.code).toBe("change-closed");
+      expect(await stored(p)).toEqual(after);
+    } finally {
+      await p.w.dispose();
+    }
+  }, 10_000); // timeout: wires the whole app and drives a change to build
 });

@@ -72,7 +72,12 @@ limits: {}
 /** A Verify port that answers every command with the current outcome, wherever it runs. */
 export class SwitchableVerify implements VerifyPort {
   outcome: "red" | "green" = "red";
+  /** Runs while the next command is still running, then is dropped. */
+  duringNextRun: (() => Promise<void>) | undefined;
   async run(): Promise<VerifyOutcome> {
+    const during = this.duringNextRun;
+    this.duringNextRun = undefined;
+    await during?.();
     return this.outcome === "green"
       ? { kind: "green", exitCode: 0, durationMs: 1, outputTail: "" }
       : { kind: "red", exitCode: 1, signal: null, durationMs: 1, outputTail: "1 failing" };
