@@ -10,11 +10,11 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Extend `ForgePort`, `CheckRun` and `PullRequest`, the in-memory forge and the shared contract suite in `packages/contracts`
-- [ ] 2.2 Shared required-check marking in `packages/forge/src/rest/`
-- [ ] 2.3 GitHub adapter: required checks from protection and rulesets, merge commit, branch deletion
-- [ ] 2.4 Gitea adapter: required checks with Gitea's glob, merge commit, branch deletion
-- [ ] 2.5 Record the Gitea contract exchanges again with `packages/forge/scripts/record-gitea.ts`
+- [x] 2.1 Extend `ForgePort`, `CheckRun` and `PullRequest`, the in-memory forge and the shared contract suite in `packages/contracts`
+- [x] 2.2 Shared required-check marking in `packages/forge/src/rest/`
+- [x] 2.3 GitHub adapter: required checks from protection and rulesets, merge commit, branch deletion
+- [x] 2.4 Gitea adapter: required checks with Gitea's glob, merge commit, branch deletion
+- [x] 2.5 Record the Gitea contract exchanges again with `packages/forge/scripts/record-gitea.ts`
 - [ ] 2.6 Record the GitHub contract exchanges again on the owner's sandbox repository
 
 ## 3. Close a delta inside a caller's transaction
