@@ -132,6 +132,39 @@ describe("assembly", () => {
     expect(bed.port.requestOf(id)?.tools).toEqual([]);
   });
 
+  test("Reviewer works in its copy", async () => {
+    bed = await createBed({ agent: { command: "opencode" }, tier: "broad" });
+    const cwd = "/p/acme/app/.worktrees/add-login";
+    const id = await openOk(
+      bed,
+      scoutRequest({ role: "reviewer", cwd, work: { kind: "reviewer", persona: "security" } }),
+    );
+    await launched(id);
+    const copy = `${cwd}/.copy`;
+    expect(bed.port.requestOf(id)?.cwd).toBe(copy);
+    expect(bed.port.requestOf(id)?.confinement?.lockedPaths).toEqual(["/projects", "/data"]);
+    expect(bed.skills.requests).toEqual([
+      expect.objectContaining({ delivery: "project-dir", worktreeDir: copy }),
+    ]);
+    expect((await bed.repo.find(id))?.cwd).toBe(cwd);
+  });
+
+  test("Scout reads the real checkout", async () => {
+    bed = await createBed();
+    const id = await openOk(bed, scoutRequest());
+    await launched(id);
+    expect(bed.port.requestOf(id)?.cwd).toBe("/work");
+    expect(bed.port.requestOf(id)?.confinement).toBeDefined();
+  });
+
+  test("A writing role gets no confinement and no scratch folder", async () => {
+    bed = await createBed({ tier: "deep" });
+    const id = await openOk(bed, mainRequest());
+    await launched(id);
+    expect(bed.port.requestOf(id)).not.toHaveProperty("confinement");
+    expect(bed.scratch.calls).toEqual([]);
+  });
+
   test("Secret variable is not logged", async () => {
     bed = await createBed({ tier: "deep" });
     bed.mcp.plan = {

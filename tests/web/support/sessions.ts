@@ -41,6 +41,7 @@ import { scoutsMigrations } from "@livespec/scouts";
 import { sqliteUnitRepositories, unitsMigrations } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
+import { passThroughSandbox, recordingScratch } from "@livespec/session-pool/fakes";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { shapingsMigrations } from "@livespec/shapings";
@@ -146,7 +147,8 @@ export type WireOptions = {
 /**
  * Wires the app on a new connection to the world's database and starts the session pool and the
  * request lifecycle, as
- * `composeApp` does; disposing the app closes that connection.
+ * `composeApp` does; disposing the app closes that connection. Read-only sessions get a sandbox
+ * that locks nothing, and scratch folders on disk only when `extra.dataDir` is set.
  */
 export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
   const app = wireApp({
@@ -167,6 +169,8 @@ export function wireSessions(world: SessionWorld, o: WireOptions = {}): Scope {
       }),
     modelRegistry: new StaticModelRegistry([]),
     ...(o.agentSessions === undefined ? {} : { agentSessions: o.agentSessions }),
+    agentSandbox: passThroughSandbox(),
+    ...(o.extra?.dataDir === undefined ? { sessionScratch: recordingScratch() } : {}),
     ...o.extra,
   });
   bindScoutEvents(app);

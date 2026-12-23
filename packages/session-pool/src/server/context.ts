@@ -1,7 +1,9 @@
+import type { SessionId } from "@livespec/contracts";
 import type { SessionPoolDeps } from "./deps.ts";
 import type { ActivityPublisher, SessionEvents } from "./events.ts";
 import type { LaunchDecisions } from "./launch-decisions.ts";
 import type { LiveSessions } from "./live-sessions.ts";
+import type { Removals } from "./removals.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { SessionSerial } from "./serial.ts";
 
@@ -15,6 +17,12 @@ export type PoolCore = {
   readonly activity: ActivityPublisher;
   readonly events: SessionEvents;
   readonly flags: { disposed: boolean };
+  /** Sessions with a requested stop that is not done yet. */
+  readonly stopping: Set<SessionId>;
+  /** Sessions this pool has moved to `starting`. */
+  readonly launched: Set<SessionId>;
+  /** Scratch folders being removed. */
+  readonly removals: Removals;
   /** Runs the scheduler without waiting; a failure is logged. */
   kick(): void;
 };

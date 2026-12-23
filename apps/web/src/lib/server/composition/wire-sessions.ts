@@ -11,6 +11,7 @@ import {
   createAgentSandbox,
   nodePathResolver,
   type AcpAgentSessions,
+  type AgentSandbox,
 } from "@livespec/session-pool/acp";
 import {
   createMcpOrigin,
@@ -28,6 +29,7 @@ import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
 import { createFactRepository } from "@livespec/usage";
 import { changeProgressOf } from "./change-progress.ts";
 import { mainSessionRequest } from "./main-session-request.ts";
+import { sessionScratchOf } from "./session-scratch-adapters.ts";
 import {
   AgentSessionsToken,
   AppSettingsToken,
@@ -102,17 +104,24 @@ export function riskFilesOf(units: Pick<UnitRepository, "units">): SessionPoolDe
   };
 }
 
-function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
+function poolOf(
+  r: Resolver,
+  a: Pick<AppAdapters, "skills" | "dataDir" | "sessionScratch">,
+  sandbox: AgentSandbox,
+): SessionPool {
+  const settings = r.resolve(AppSettingsToken);
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
   return createSessionPool({
     db: r.resolve(StoreToken),
     repo: sqliteSessionRepository(r.resolve(StoreToken)),
     port: r.resolve(AgentSessionsToken),
+    sandbox,
+    scratch: a.sessionScratch ?? sessionScratchOf(a.dataDir, { settings, projects, logger }),
     pools: r.resolve(ModelPoolsToken),
     deciders: r.resolve(DeciderListToken),
     projects: { settings: projectSettingsOf(projects, logger) },
-    appSettings: appIndependenceOf(r.resolve(AppSettingsToken)),
+    appSettings: appIndependenceOf(settings),
     riskFiles: riskFilesOf(sqliteUnitRepositories(r.resolve(StoreToken))),
     progress: changeProgressOf({
       changes: sqliteChangeRepositories(r.resolve(StoreToken)),
@@ -156,9 +165,19 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
  */
 export function bindSessions(
   registry: Registry,
-  a: Pick<AppAdapters, "agentSessions" | "agentTelemetryEnv" | "env" | "skills">,
+  a: Pick<
+    AppAdapters,
+    | "agentSessions"
+    | "agentTelemetryEnv"
+    | "env"
+    | "skills"
+    | "dataDir"
+    | "agentSandbox"
+    | "sessionScratch"
+  >,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
+  const sandbox = a.agentSandbox ?? createAgentSandbox();
   return registry
     .bind(
       AgentSessionsToken,
@@ -175,7 +194,7 @@ export function bindSessions(
             paths: nodePathResolver,
             logger: r.resolve(LoggerToken),
             profiles: { forAgent: (agent) => profileFor(agent) },
-            sandbox: createAgentSandbox(),
+            sandbox,
           }),
         { dispose: (sessions) => sessions.disposeAll() },
       ),
@@ -194,7 +213,7 @@ export function bindSessions(
       SessionPoolToken,
       singleton(
         (r) => {
-          const pool = poolOf(r, a);
+          const pool = poolOf(r, a, sandbox);
           recoverOnOrigin(pool, r);
           return pool;
         },

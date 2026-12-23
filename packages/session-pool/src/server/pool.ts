@@ -11,6 +11,7 @@ import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
 import { listSessions, readActivity } from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
+import { createRemovals } from "./removals.ts";
 import { replaceSession } from "./replace.ts";
 import { createScheduler } from "./scheduler.ts";
 import { createSessionSerial } from "./serial.ts";
@@ -36,6 +37,9 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     activity: createActivityPublisher(deps),
     events: createSessionEvents(deps),
     flags: { disposed: false },
+    stopping: new Set(),
+    launched: new Set(),
+    removals: createRemovals(),
     kick() {
       if (core.flags.disposed) return;
       core.scheduler.run().catch((error: unknown) => {
@@ -89,6 +93,7 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       core.scheduler.clear();
       await core.serial.idle();
       await core.scheduler.idle();
+      await core.removals.idle();
     },
   };
 }
