@@ -53,4 +53,30 @@ describe("a step that keeps failing", () => {
     expect(h.logger.logs.map((l) => l.fields?.["code"])).toContain("findings-unread");
     await h.dispose();
   });
+
+  test("a finish whose receipts cannot be read is retried, not halted", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    h.units.afterFinish = () => h.units.faults.fail("ofChange", 5);
+    await h.finishRound();
+    await exhaustRetries(h);
+    expect(await h.stateOf()).toBe("finishing@1");
+    expect(h.timers.delays.at(-1)).toBe(30_000);
+    h.timers.runPending();
+    await h.idle();
+    expect(await h.stateOf()).toBe("green@1");
+    expect(h.units.finished).toHaveLength(1);
+    await h.dispose();
+  });
+
+  test("a change that cannot be read does not hide a stored green receipt", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    h.units.afterFinish = () => h.changes.faults.fail("get", 100);
+    await h.finishRound();
+    await exhaustRetries(h);
+    expect(await h.stateOf()).toBe("green@1");
+    expect(h.units.finished).toHaveLength(1);
+    await h.dispose();
+  });
 });

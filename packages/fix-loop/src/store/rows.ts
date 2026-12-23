@@ -19,6 +19,7 @@ const Counters = v.object({
   replaced: Int,
   sentBack: Int,
   reminded: v.boolean(),
+  reminders: Int,
   asked: v.boolean(),
 });
 const Stop = v.picklist(STOP_REQUESTS);

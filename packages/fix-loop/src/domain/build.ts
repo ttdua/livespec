@@ -47,6 +47,8 @@ export type RoundCounters = {
   readonly replaced: number;
   readonly sentBack: number;
   readonly reminded: boolean;
+  /** Reminders sent in the round; unlike `reminded`, a note does not reset it. */
+  readonly reminders: number;
   readonly asked: boolean;
 };
 
@@ -54,6 +56,7 @@ export const NEW_COUNTERS: RoundCounters = {
   replaced: 0,
   sentBack: 0,
   reminded: false,
+  reminders: 0,
   asked: false,
 };
 

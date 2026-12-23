@@ -9,7 +9,8 @@ const round = { taskId: "unit:u-1:s-1", run: 2, round: 3 };
 describe("input keys", () => {
   test.each([
     [inputKeys.unitTask(round), "fix-loop:task:unit:u-1:s-1:2:3"],
-    [inputKeys.unitReminder(round), "fix-loop:remind:unit:u-1:s-1:2:3"],
+    [inputKeys.unitReminder(round, 0), "fix-loop:remind:unit:u-1:s-1:2:3"],
+    [inputKeys.unitReminder(round, 1), "fix-loop:remind:unit:u-1:s-1:2:3:1"],
     [inputKeys.sentBack(round, 1), "fix-loop:sent-back:unit:u-1:s-1:2:3:1"],
     [inputKeys.reviewTask("review:s-1"), "fix-loop:task:review:s-1"],
     [inputKeys.reviewReminder("review:s-1"), "fix-loop:remind:review:s-1"],

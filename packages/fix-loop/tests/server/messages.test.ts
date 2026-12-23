@@ -171,6 +171,27 @@ describe("a note that does not arrive", () => {
     await h.dispose();
   });
 
+  test("a note that fails after a reminder gives one more reminder, then the halt", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    await h.endTurn();
+    const session = await h.sessionOf();
+    must(await h.service.askParent(await h.taskOf(), "which field?"));
+    await h.endTurn();
+    h.sessions.faults.fail("enqueue");
+    await expect(h.service.sendNote(UNIT, "the email field")).rejects.toThrow("enqueue");
+    await h.idle();
+    expect(await h.stateOf()).toBe("building@1");
+    expect(h.sessions.inputsOf(session).map((i) => i.key.split(":")[1])).toEqual([
+      "task",
+      "remind",
+      "remind",
+    ]);
+    await h.endTurn();
+    expect(await h.stateOf()).toBe("halted:no-report@1");
+    await h.dispose();
+  });
+
   test("a refused enqueue is returned and the implementer is reminded", async () => {
     const { h, session } = await asked();
     h.sessions.faults.refuse("enqueue", "session-not-found");
