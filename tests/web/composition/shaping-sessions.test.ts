@@ -281,7 +281,7 @@ describe("Shaping sessions composition", () => {
     const queue = s.app.resolve(InputQueueToken);
     const context = await queue.acknowledgeNext(session, "on it");
     if (!context.ok) throw new Error(context.error.code);
-    const chip = formatChip("#12", { kind: "issue", id: "12", version: 1 });
+    const chip = formatChip("#12 Per-IP cap", { kind: "issue", id: "12", version: 1 });
     const posted = await s.app.resolve(OrchestratorToken).postUserMessage({
       projectId: s.projectId,
       text: `drop the CLI part ${chip}`,
@@ -298,6 +298,7 @@ describe("Shaping sessions composition", () => {
     const [reply, issue] = added;
     expect(reply?.text).toContain("drop the CLI part");
     expect(reply?.text).not.toContain("<data");
+    expect(reply?.text).not.toContain("Per-IP cap");
     expect(issue?.text).toMatch(
       /### Issue #12 [\s\S]*<data[\s\S]*Per-IP cap[\s\S]*Limit requests per IP[\s\S]*<\/data/,
     );

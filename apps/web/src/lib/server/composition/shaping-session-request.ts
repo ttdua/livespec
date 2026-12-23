@@ -2,6 +2,7 @@ import type { CapabilityTag, Logger, ShapingId } from "@livespec/contracts";
 import { cutText, workBrief } from "@livespec/decider";
 import type { ProjectService } from "@livespec/projects";
 import { renderDataBlock } from "@livespec/prompts";
+import { extractChips, formatChip } from "@livespec/references";
 import type { ShapingDetail, ShapingsService, ShapingSource } from "@livespec/shapings";
 import type { ShapingSessionSource } from "@livespec/session-pool/server";
 
@@ -39,9 +40,26 @@ const inputClassOf = (s: ShapingSource) =>
 const briefTitle = (s: ShapingSource): string =>
   s.kind === "issue" ? `#${s.number} ${s.title}` : sourceLabel(s);
 
-/** An issue's title and the source's content; anything but a user message is in a data block. */
+/** `text` with the label of every issue and pull request chip, the forge's title, replaced by `#<id>`. */
+function withoutForgeTitles(text: string): string {
+  let out = "";
+  let copied = 0;
+  for (const { reference, start, end } of extractChips(text)) {
+    if (reference.kind !== "issue" && reference.kind !== "pull-request") continue;
+    out += text.slice(copied, start) + formatChip(`#${reference.id}`, reference);
+    copied = end;
+  }
+  return out + text.slice(copied);
+}
+
+/**
+ * An issue's title and the source's content. Anything but a user message is in a data block; a
+ * message is plain text without the titles of its issue and pull request chips.
+ */
 function sourceContent(s: ShapingSource): string {
-  const content = s.content === undefined ? "" : cutText(s.content, CONTEXT_SOURCE_MAX);
+  const raw = s.content ?? "";
+  const shown = isUserMessage(s) ? withoutForgeTitles(raw) : raw;
+  const content = cutText(shown, CONTEXT_SOURCE_MAX);
   if (isUserMessage(s)) return content;
   const parts = s.kind === "issue" ? [s.title, content] : [content];
   const text = parts.filter((part) => part !== "").join("\n\n");
