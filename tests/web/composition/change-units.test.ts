@@ -1,0 +1,294 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  createChangesService,
+  sqliteChangeRepositories,
+  type Change,
+  type ChangesServiceDeps,
+} from "@livespec/changes";
+import {
+  FakeGateStatus,
+  FakeIncomingFindings,
+  FakeInputSink,
+  FakeMainSessions,
+  FakePackFlows,
+  FakePhaseEntries,
+  FakeProjectRules,
+  FakeSpecDeltas,
+  FakeStuckRequests,
+} from "@livespec/changes/fakes";
+import { idOf, type ChangeId, type DocId, type DomainEvent } from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopLogger,
+  noopTracer,
+} from "@livespec/contracts/fakes";
+import {
+  createDocsRepository,
+  createDurableDocs,
+  type SpecConcurrency,
+} from "@livespec/durable-docs";
+import { sqliteRequestRepositories } from "@livespec/requests";
+import { attachProjectors } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import { changeUnitsOf } from "../../../apps/web/src/lib/server/composition/change-units.ts";
+import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { MODULES } from "../support/app-modules.ts";
+
+const P = idOf("project", "p-1");
+const A = idOf("change", "a");
+const B = idOf("change", "b");
+const SEED = idOf("change", "seed");
+
+const inShip = (id: ChangeId): Change => ({
+  id,
+  projectId: P,
+  name: id,
+  createdAt: new Date(0),
+  priority: "normal",
+  dependsOn: [],
+  context: { summary: "s", references: [], notes: [] },
+  state: {
+    stage: "started",
+    pin: { packId: "pk", versionId: "v-1", number: 1 },
+    phase: { phaseId: "ship", kind: "ship", iteration: 1 },
+    paused: false,
+    sessionGeneration: 1,
+    startedAt: new Date(0),
+    changeIterations: 0,
+    leftPlan: true,
+    phaseIterations: { ship: 1 },
+  },
+  version: 1,
+});
+
+type Res<T> = { ok: true; value: T } | { ok: false; error: { code: string } };
+const must = <T>(r: Res<T>): T => {
+  if (!r.ok) throw new Error(`unexpected ${r.error.code}`);
+  return r.value;
+};
+
+const disposers: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  await Promise.all(disposers.splice(0).map((dispose) => dispose()));
+});
+
+/** Real changes and docs over one app store; changes `a` and `b` are in an approved `ship`. */
+async function setup() {
+  const store = await createTestStore<AppDatabase>({ modules: MODULES });
+  disposers.push(() => store.dispose());
+  const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
+  const ids = new SequentialIdGenerator();
+  const bus = new InMemoryEventBus();
+  let mode: SpecConcurrency = "lock";
+  const docs = createDurableDocs({
+    repo: createDocsRepository(store.db, clock),
+    concurrency: { mode: async () => mode },
+    clock,
+    ids,
+    logger: noopLogger,
+    tracer: noopTracer,
+    bus,
+  });
+  const flows = new FakePackFlows();
+  flows.setFlow("v-1", {
+    changeIterations: 3,
+    phases: [{ id: "ship", kind: "ship", gate: "human", checks: [] }],
+  });
+  const projects = new FakeProjectRules();
+  projects.set(P, { dependencyBlock: "build", planGate: "on-escalation" });
+  const gates = new FakeGateStatus();
+  const units = changeUnitsOf({
+    store: store.db,
+    clock,
+    ids,
+    requests: { repos: sqliteRequestRepositories, clock, ids, tracer: noopTracer },
+  });
+  const deps: ChangesServiceDeps = {
+    db: store.db,
+    repos: sqliteChangeRepositories,
+    flows,
+    projects,
+    deltas: new FakeSpecDeltas(),
+    gates,
+    exitChecks: [],
+    signals: [],
+    sessions: new FakeMainSessions(),
+    inputs: new FakeInputSink(),
+    incoming: new FakeIncomingFindings(),
+    phaseEntries: new FakePhaseEntries(),
+    units,
+    stuck: new FakeStuckRequests(),
+    clock,
+    ids,
+    bus,
+    logger: noopLogger,
+    tracer: noopTracer,
+  };
+  for (const id of [A, B]) {
+    await sqliteChangeRepositories(store.db).insert(inShip(id));
+    gates.approve(id, "ship", 1);
+  }
+  const addTerm = async (term: string, changeId: ChangeId) =>
+    must(
+      await docs.writeDelta({
+        projectId: P,
+        changeId,
+        op: "add",
+        kind: "glossary-term",
+        content: { term, definition: "A piece of work." },
+      }),
+    ).itemId;
+  return {
+    db: store.db,
+    docs,
+    bus,
+    units,
+    addTerm,
+    changes: createChangesService(deps),
+    /** A living glossary term at version 1. */
+    livingTerm: async (term: string) => {
+      const itemId = await addTerm(term, SEED);
+      must(await docs.applyOnMerge(P, SEED));
+      return itemId;
+    },
+    changeTerm: (itemId: DocId, changeId: ChangeId, term: string) =>
+      docs.writeDelta({
+        projectId: P,
+        changeId,
+        op: "change",
+        itemId,
+        content: { term, definition: `Defined by ${changeId}.` },
+      }),
+    detectConflicts: () => {
+      mode = "detect";
+    },
+    typesSince: (count: number) => bus.published.slice(count).map((e) => e.type),
+  };
+}
+
+describe("changeUnitsOf", () => {
+  test("Abandon releases spec locks", async () => {
+    const h = await setup();
+    const term = await h.livingTerm("Unit");
+    must(await h.changeTerm(term, A, "Unit"));
+    const blocked = await h.changeTerm(term, B, "Unit");
+    expect(blocked.ok ? "written" : blocked.error.code).toBe("spec-locked");
+    const before = h.bus.published.length;
+
+    must(await h.changes.abandon(A, "user"));
+
+    expect(await h.docs.delta(A)).toEqual([]);
+    expect(h.typesSince(before).toSorted()).toEqual([
+      "change.abandoned",
+      "doc.delta-changed",
+      "doc.locks-changed",
+    ]);
+    expect((await h.changeTerm(term, B, "Unit")).ok).toBe(true);
+  });
+
+  test("a recorded merge creates the doc versions and publishes them with the merge", async () => {
+    const h = await setup();
+    const term = await h.addTerm("Unit", A);
+    const before = h.bus.published.length;
+
+    must(await h.changes.recordMerge(A, "abc"));
+
+    expect((await h.docs.living(P)).map((i) => [i.id, i.version])).toEqual([[term, 1]]);
+    expect(await h.docs.delta(A)).toEqual([]);
+    expect(await h.docs.locks(P)).toEqual([]);
+    expect(h.typesSince(before).toSorted()).toEqual([
+      "change.merged",
+      "doc.locks-changed",
+      "doc.version-created",
+    ]);
+    expect(h.bus.published.find((e) => e.type === "doc.version-created")).toMatchObject({
+      projectId: P,
+      payload: { docId: term, version: 1 },
+    });
+  });
+
+  test("a throw after the apply leaves the delta, the locks and the change", async () => {
+    const h = await setup();
+    await h.addTerm("Unit", A);
+    const [delta, locks] = [await h.docs.delta(A), await h.docs.locks(P)];
+    expect(locks).toHaveLength(1);
+    const before = h.bus.published.length;
+    const recorded: string[] = [];
+    attachProjectors(h.db, [
+      {
+        name: "failing",
+        project: async (_trx, events: readonly DomainEvent[]) => {
+          recorded.push(...events.map((e) => e.type));
+          throw new Error("disk full");
+        },
+      },
+    ]);
+
+    await expect(h.changes.recordMerge(A, "abc")).rejects.toThrow("disk full");
+
+    expect(recorded).toEqual(["doc.version-created", "doc.locks-changed", "change.merged"]);
+    expect(await h.docs.living(P)).toEqual([]);
+    expect(await h.docs.delta(A)).toEqual(delta);
+    expect(await h.docs.locks(P)).toEqual(locks);
+    expect(must(await h.changes.get(A))).toEqual(inShip(A));
+    expect(h.typesSince(before)).toEqual([]);
+  });
+
+  test("a delta that conflicts gives one issue per conflict and keeps the change open", async () => {
+    const h = await setup();
+    const terms = [await h.livingTerm("Unit"), await h.livingTerm("Gate")];
+    h.detectConflicts();
+    for (const [i, term] of terms.entries()) {
+      must(await h.changeTerm(term, A, `Term ${i}`));
+      must(await h.changeTerm(term, B, `Term ${i}`));
+    }
+    must(await h.changes.recordMerge(B, "b-sha"));
+    const delta = await h.docs.delta(A);
+    const before = h.bus.published.length;
+
+    const result = await h.changes.recordMerge(A, "a-sha");
+
+    if (result.ok) throw new Error("expected a refusal");
+    expect(result.error.code).toBe("phase-incomplete");
+    const conflict = { source: "durable-docs", code: "spec-conflict", message: expect.any(String) };
+    expect(result.error.details?.issues).toEqual(
+      terms.toSorted().map((subject) => ({ ...conflict, subject })),
+    );
+    expect(must(await h.changes.get(A))).toEqual(inShip(A));
+    expect(await h.docs.delta(A)).toEqual(delta);
+    expect(h.typesSince(before)).toEqual([]);
+  });
+
+  test("a delta that makes the docs invalid gives one issue per error naming the item", async () => {
+    const h = await setup();
+    await h.livingTerm("Unit");
+    const duplicate = await h.addTerm("unit", A);
+
+    const { value: issues, events } = await h.units.transact((_unit, { closing }) =>
+      closing.merged({ projectId: P, changeId: A, sha: "abc" }),
+    );
+
+    expect(issues).toEqual([
+      {
+        source: "durable-docs",
+        code: "invalid-docs",
+        message: 'glossary term "unit" is already defined',
+        subject: duplicate,
+      },
+    ]);
+    expect(events).toEqual([]);
+  });
+
+  test("a return is accepted and leaves the delta", async () => {
+    const h = await setup();
+    await h.addTerm("Unit", A);
+    const { value, events } = await h.units.transact((_unit, { closing }) =>
+      closing.returned({ projectId: P, changeId: A }),
+    );
+    expect(value).toBe("done");
+    expect(events).toEqual([]);
+    expect(await h.docs.delta(A)).toHaveLength(1);
+  });
+});

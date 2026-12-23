@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { isRecord, type ChangeId } from "@livespec/contracts";
+import { idOf, isRecord, type ChangeId } from "@livespec/contracts";
 import type { ExitIssue, Flow } from "../../src/domain/change.ts";
 import type { ReturnOutcome } from "../../src/server/changes-service.ts";
+import { sqliteChangeRepositories } from "../../src/store/index.ts";
 import {
   P1,
   PIN_V2,
@@ -281,6 +282,31 @@ describe("Return to an earlier phase", () => {
   });
 });
 
+describe("Return during the closing of a change", () => {
+  test("Return during a merge", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const atShip = await moveTo(h, change.id, "ship");
+    const rows = (await h.service.timeline(change.id)).length;
+    const published = h.bus.published.length;
+    h.closing.setAnswer("merge-in-progress");
+    expect(codeOf(await returnTo(h, change.id, "build"))).toBe("merge-in-progress");
+    expect(must(await h.service.get(change.id))).toEqual(atShip);
+    expect(await h.service.timeline(change.id)).toHaveLength(rows);
+    expect(h.bus.published).toHaveLength(published);
+  });
+
+  test("a return tells the closing port once, a refused one never", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "review");
+    expect(codeOf(await returnTo(h, change.id, "ship"))).toBe("invalid-return-target");
+    expect(h.closing.calls).toEqual([]);
+    must(await returnTo(h, change.id, "build"));
+    expect(h.closing.calls).toEqual([{ kind: "returned", projectId: P1, changeId: change.id }]);
+  });
+});
+
 describe("Change iterations cap", () => {
   async function capped(h: Harness) {
     const change = await started(h, "x");
@@ -334,6 +360,16 @@ describe("Change iterations cap", () => {
     expect(h.bus.published).toHaveLength(published);
     h.stuck.raise = raise;
     expect(must(await returnTo(h, change.id, "define")).kind).toBe("stuck-raised");
+  });
+
+  test("an over-cap return during a merge raises no Stuck request", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const rows = (await h.service.timeline(change.id)).length;
+    h.closing.setAnswer("merge-in-progress");
+    expect(codeOf(await returnTo(h, change.id, "define"))).toBe("merge-in-progress");
+    expect(h.stuck.raised).toEqual([]);
+    expect(await h.service.timeline(change.id)).toHaveLength(rows);
   });
 
   test("Row without a request gets its request", async () => {
@@ -443,6 +479,72 @@ describe("Merge recorded", () => {
     const result = await h.service.recordMerge(change.id, "abc");
     expect(issuesOf(result)).toMatchObject([{ source: "gate", subject: "ship" }]);
     expect(must(await h.service.get(change.id)).state.stage).toBe("started");
+    expect(h.closing.calls).toEqual([]);
+  });
+
+  test("a merge tells the closing port once with the sha", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await merge(h, change.id, "abc");
+    expect(h.closing.calls).toEqual([
+      { kind: "merged", projectId: P1, changeId: change.id, sha: "abc" },
+    ]);
+  });
+
+  test("Refused delta keeps the change open", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const atShip = await moveTo(h, change.id, "ship");
+    h.gates.approve(change.id, "ship", 1);
+    const conflict: ExitIssue = {
+      source: "durable-docs",
+      code: "spec-conflict",
+      message: "the item moved on",
+      subject: "req-1",
+    };
+    h.closing.refuseMerge([conflict]);
+    const rows = (await h.service.timeline(change.id)).length;
+    const board = await h.service.boardVersion(P1);
+    const published = h.bus.published.length;
+    const result = await h.service.recordMerge(change.id, "abc");
+    expect(codeOf(result)).toBe("phase-incomplete");
+    expect(issuesOf(result)).toEqual([conflict]);
+    expect(must(await h.service.get(change.id))).toEqual(atShip);
+    expect(await h.service.timeline(change.id)).toHaveLength(rows);
+    expect(await h.service.boardVersion(P1)).toBe(board);
+    expect(h.bus.published).toHaveLength(published);
+    expect(h.sessions.closed).toEqual([]);
+  });
+
+  test("Merge and doc versions commit together", async () => {
+    const h = await setup({
+      repos: (db) => {
+        const repo = sqliteChangeRepositories(db);
+        return {
+          ...repo,
+          save: async (change, expected) => {
+            if (change.state.stage === "closed") throw new Error("disk full");
+            return repo.save(change, expected);
+          },
+        };
+      },
+    });
+    const change = await started(h, "x");
+    const atShip = await moveTo(h, change.id, "ship");
+    h.gates.approve(change.id, "ship", 1);
+    const asked: string[] = [];
+    const apply = h.closing.merged.bind(h.closing);
+    h.closing.merged = (req) => {
+      asked.push(req.sha);
+      return apply(req);
+    };
+    const published = h.bus.published.length;
+    await expect(h.service.recordMerge(change.id, "abc")).rejects.toThrow("disk full");
+    expect(asked).toEqual(["abc"]);
+    expect(h.closing.calls).toEqual([]);
+    expect(must(await h.service.get(change.id))).toEqual(atShip);
+    expect(h.bus.published).toHaveLength(published);
+    expect(h.sessions.closed).toEqual([]);
   });
 
   test("Merge satisfies dependents", async () => {
@@ -473,6 +575,59 @@ describe("Merge recorded", () => {
     h.gates.approve(change.id, "ship", 1);
     const result = await h.service.recordMerge(change.id, "abc");
     expect(issuesOf(result)).toMatchObject([{ source: "dependency", subject: dep.id }]);
+  });
+});
+
+describe("Merge issues read", () => {
+  test("Issues without a write", async () => {
+    const h = await setup();
+    const dep = await create(h, "dep");
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "ship");
+    must(await h.service.setDependencies(change.id, [dep.id], "user"));
+    const rows = (await h.service.timeline(change.id)).length;
+    const board = await h.service.boardVersion(P1);
+    const published = h.bus.published.length;
+    const issues = must(await h.service.mergeIssues(change.id));
+    expect(issues.map((i) => [i.source, i.subject])).toEqual([
+      ["gate", "ship"],
+      ["dependency", dep.id],
+    ]);
+    expect(await h.service.timeline(change.id)).toHaveLength(rows);
+    expect(await h.service.boardVersion(P1)).toBe(board);
+    expect(h.bus.published).toHaveLength(published);
+    expect(h.closing.calls).toEqual([]);
+    expect(issuesOf(await h.service.recordMerge(change.id, "abc"))).toEqual([...issues]);
+  });
+
+  test("Nothing blocks", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "ship");
+    h.gates.approve(change.id, "ship", 1);
+    expect(must(await h.service.mergeIssues(change.id))).toEqual([]);
+  });
+
+  test("Change outside ship", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "build");
+    expect(codeOf(await h.service.mergeIssues(change.id))).toBe("not-in-ship-phase");
+    const span = h.tracer.spans.findLast((s) => s.name === "changes.mergeIssues");
+    expect(span?.attributes).toEqual({
+      "change.id": change.id,
+      "project.id": P1,
+      "error.code": "not-in-ship-phase",
+    });
+  });
+
+  test("not-started, closed and unknown changes are refused", async () => {
+    const h = await setup();
+    const draft = await create(h, "draft");
+    expect(codeOf(await h.service.mergeIssues(draft.id))).toBe("not-in-ship-phase");
+    must(await h.service.abandon(draft.id, "user"));
+    expect(codeOf(await h.service.mergeIssues(draft.id))).toBe("not-in-ship-phase");
+    expect(codeOf(await h.service.mergeIssues(idOf("change", "nope")))).toBe("change-not-found");
   });
 });
 

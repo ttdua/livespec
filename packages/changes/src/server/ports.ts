@@ -130,17 +130,52 @@ export type StuckRaiser = {
   raise(req: { changeId: ChangeId; iterations: number; reason: string }): Promise<RequestId>;
 };
 
-export type StuckRequests = {
+/**
+ * The writes outside the changes tables that belong to closing or returning a change, made in
+ * the running unit. A refusal has written nothing.
+ */
+export type ChangeClosing = {
   /**
-   * Runs `work` in one transaction that commits its writes and the raised request together; a
-   * throw rolls both back.
+   * Turns the change's spec delta into doc versions and stores the work that follows a merge;
+   * the issues that refuse the merge, or none when it was recorded.
+   */
+  merged(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+    sha: string;
+  }): Promise<readonly ExitIssue[]>;
+  /**
+   * Discards the change's spec delta, releasing its locks, and stores the work that follows an
+   * abandon; refused while the merge of the change is being completed.
+   */
+  abandoned(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+  }): Promise<"done" | "merge-in-progress">;
+  /** Hears that the change returns; refused while the merge of the change is being completed. */
+  returned(req: {
+    projectId: ProjectId;
+    changeId: ChangeId;
+  }): Promise<"done" | "merge-in-progress">;
+};
+
+/** The ports that write in the unit they were handed out with. */
+export type BoundPorts = Readonly<{ stuck: StuckRaiser; closing: ChangeClosing }>;
+
+export type ChangeUnits = {
+  /**
+   * Runs `work` in one transaction that commits its writes and those of the bound ports
+   * together; a throw rolls all of them back.
    *
-   * A refusal returned by `work` still commits, so raise only after every check has passed.
-   * Inside `work`, read and write only through `unit`.
+   * A refusal returned by `work` still commits, so write only after every check has passed.
+   * Inside `work`, read and write only through `unit` and `bound`.
    */
   transact<T>(
-    work: (unit: ChangeUnit, stuck: StuckRaiser) => Promise<T>,
+    work: (unit: ChangeUnit, bound: BoundPorts) => Promise<T>,
   ): Promise<TransactResult<T, DomainEvent>>;
+};
+
+export type StuckRequests = {
   answer(req: {
     changeId: ChangeId;
     id: RequestId;

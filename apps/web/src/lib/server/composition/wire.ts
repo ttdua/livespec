@@ -3,6 +3,7 @@ import {
   sqliteChangeRepositories,
   changeItemSource,
   type ChangesServiceDeps,
+  type ChangeUnits,
   type GateStatus,
   type MainSessions,
   type PhaseEntries,
@@ -313,7 +314,9 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   reviewsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
-  /** Stuck requests and the transaction of every changes command; absent → the adapter over the app store. */
+  /** The transaction of every changes command; absent → the adapter over the app store. */
+  changeUnits?: ChangeUnits;
+  /** Answers of the Stuck requests; absent → the requests service's answers. */
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → the reviews service's review findings. */
   reviewFindings?: ReviewFindings;

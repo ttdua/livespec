@@ -10,6 +10,7 @@ import {
 } from "@livespec/requests";
 import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { changeUnitsOf } from "./change-units.ts";
 import {
   answerDraftsOf,
   evidenceResolverOf,
@@ -26,6 +27,7 @@ import {
   DialogDraftsToken,
   EventBusToken,
   ForgeItemsToken,
+  IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
   ReferenceSearchToken,
@@ -129,20 +131,21 @@ export function startRequests(r: Resolver): void {
 /** The changes service's adapters over the requests queries. */
 export function requestAdaptersOf(
   r: Resolver,
-  a: Pick<AppAdapters, "gateStatus" | "stuckRequests" | "statusSignals">,
+  a: Pick<AppAdapters, "gateStatus" | "changeUnits" | "stuckRequests" | "statusSignals">,
 ) {
   const queries: RequestQueries = r.resolve(RequestsToken);
   const signals: StatusSignalSource[] = [openRequestSignalsOf(queries), ...(a.statusSignals ?? [])];
   return {
     gates: a.gateStatus ?? gateStatusOf(queries),
-    stuck:
-      a.stuckRequests ??
-      stuckRequestsOf({
+    units:
+      a.changeUnits ??
+      changeUnitsOf({
         store: r.resolve(StoreToken),
         clock: r.resolve(ClockToken),
+        ids: r.resolve(IdGeneratorToken),
         requests: requestUnitDepsOf(r),
-        queries,
       }),
+    stuck: a.stuckRequests ?? stuckRequestsOf(queries),
     signals,
   };
 }
