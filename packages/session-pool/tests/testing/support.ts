@@ -54,6 +54,9 @@ export async function until(predicate: () => boolean | Promise<boolean>): Promis
   throw new Error("condition not reached");
 }
 
+/** Lets every promise that can settle without outside work settle. */
+export const settled = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
 export async function stateOf(bed: Bed, id: SessionId): Promise<string | undefined> {
   return (await bed.repo.find(id))?.state;
 }

@@ -7,6 +7,7 @@ import {
   type DomainError,
   type SessionId,
 } from "@livespec/contracts";
+import type { WorkerAgent } from "@livespec/model-pools";
 import { isLive } from "../domain/session.ts";
 import type { SessionRecord } from "../store/index.ts";
 import { appendUpdate } from "./activity-log.ts";
@@ -16,6 +17,14 @@ import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import type { Decided } from "./launch-decisions.ts";
 import { decideLaunch } from "./launch-decision.ts";
+import { isCalledOff, openAgent } from "./opening.ts";
+import {
+  discardPlace,
+  preparePlace,
+  warnFolderNotReady,
+  warnNoSandbox,
+  type SessionPlace,
+} from "./read-only.ts";
 import type { ServeOutcome } from "./scheduler.ts";
 import { moveTo } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
@@ -53,17 +62,28 @@ async function warnLeftOut(
   });
 }
 
+/** One warning per session, however often the launch is retried. */
+async function warnBlocked(core: PoolCore, rec: SessionRecord, reason: string): Promise<void> {
+  if (core.decisions.warnedSandbox(rec.id)) return;
+  core.decisions.markWarnedSandbox(rec.id);
+  await warnNoSandbox(core, rec, reason);
+}
+
 /** The decision of this launch: kept from an earlier wait, or asked once and kept. */
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
   const kept = core.decisions.decision(rec.id);
   if (kept !== undefined) return kept;
-  const { decided, leftOut } = await decideLaunch(core, rec);
+  const { decided, leftOut, blocked } = await decideLaunch(core, rec);
+  if (blocked !== undefined) await warnBlocked(core, rec, blocked);
   await warnLeftOut(core, rec, leftOut);
   if (decided !== undefined) core.decisions.keepDecision(rec.id, decided);
   return decided;
 }
 
-/** Everything after the slot is held and the session is `starting`; a failure result ends it as failed. */
+/**
+ * Everything after the slot is held and the session is `starting`; a failure result ends it as
+ * failed. Starts no agent when a stop was requested or the pool was disposed meanwhile.
+ */
 async function startAgent(
   core: PoolCore,
   starting: SessionRecord,
@@ -74,25 +94,47 @@ async function startAgent(
   const { deps } = core;
   const agent = (await deps.pools.listAgents()).find((a) => a.id === decided.model.agentId);
   if (agent === undefined) return { failed: "unavailable" };
+  const place = await preparePlace(core, starting);
+  if (isCalledOff(core, starting.id)) return "served";
+  if (!place.ok) {
+    await warnFolderNotReady(core, starting, place.error.message);
+    return { failed: place.error.code };
+  }
+  return createAgent(core, { starting, decided, agent, place: place.value }, origin, progress);
+}
+
+type Start = {
+  readonly starting: SessionRecord;
+  readonly decided: Decided;
+  readonly agent: WorkerAgent;
+  readonly place: SessionPlace;
+};
+
+/** Creates the agent session in its place and brings the stored session to `idle`. */
+async function createAgent(
+  core: PoolCore,
+  { starting, decided, agent, place }: Start,
+  origin: string,
+  progress: Progress,
+): Promise<Outcome> {
+  const { deps } = core;
   const assembled = await assemble(
     core,
-    { rec: starting, agent, model: decided.model, effort: decided.effort },
+    { rec: starting, agent, model: decided.model, effort: decided.effort, place },
     origin,
   );
   if (!assembled.ok) return { failed: assembled.error.code };
-  const handle = await deps.port.create(assembled.value.request);
-  if (handle.ok) progress.agentCreated = true;
-  if (core.flags.disposed) {
-    // The pool is going away: the agent session just created must not outlive it.
-    if (handle.ok) await deps.port.close(starting.id);
-    return "served";
-  }
+  const { request, warnings } = assembled.value;
+  const handle = await openAgent(core, starting.id, () => deps.port.create(request));
+  if (handle === "called-off") return "served";
   if (!handle.ok) return { failed: "unavailable" };
+  progress.agentCreated = true;
   const now = await deps.repo.find(starting.id);
   if (now?.state !== "starting") {
     await deps.port.close(starting.id);
     deps.tokens.revoke(starting.id);
     deps.pools.slots.release(starting.id);
+    discardPlace(core, starting);
     return "dropped";
   }
   await deps.repo.setLaunch(starting.id, {
@@ -104,7 +146,7 @@ async function startAgent(
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
   watchSession(core, starting.id);
-  for (const message of assembled.value.warnings) {
+  for (const message of warnings) {
     await appendUpdate(core, launched, { kind: "warning", message });
   }
   await created(core, launched);
@@ -130,6 +172,7 @@ async function launchSession(
   if (!slot.ok) return "waiting";
   let starting: SessionRecord | undefined;
   try {
+    core.launched.add(rec.id);
     starting = await moveTo(core, rec, "launch");
     if (starting === undefined) {
       deps.pools.slots.release(rec.id);

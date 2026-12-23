@@ -10,6 +10,7 @@
 //! - `FAKE_PI_FIXTURE`: JSONL fixture, line forms:
 //!   - `{"on": cmd, "data": {...}}` / `{"on": cmd, "error": "..."}`: scripted
 //!     response queue per command; Nth call gets Nth entry, the last repeats.
+//!     `"delay_ms": N` holds that response back for N milliseconds.
 //!   - `{"__on_start__": [event...]}`: written after the first command is
 //!     answered.
 //!   - `{"__turn__": [event|marker...]}`: one turn block, replayed in order
@@ -32,6 +33,7 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -39,6 +41,7 @@ use serde_json::{Value, json};
 struct Scripted {
     data: Option<Value>,
     error: Option<String>,
+    delay: Duration,
 }
 
 /// Parsed fixture.
@@ -69,6 +72,9 @@ impl Fixture {
                             .get("error")
                             .and_then(Value::as_str)
                             .map(str::to_owned),
+                        delay: Duration::from_millis(
+                            value.get("delay_ms").and_then(Value::as_u64).unwrap_or(0),
+                        ),
                     });
             } else if let Some(events) = value.get("__on_start__").and_then(Value::as_array) {
                 fixture.on_start.push(events.clone());
@@ -81,7 +87,7 @@ impl Fixture {
 
     /// Scripted response for `command`: the Nth call gets the Nth entry,
     /// the last entry repeats. `None` when the command is not scripted.
-    fn respond(&mut self, command: &str, id: Option<&Value>) -> Option<Value> {
+    fn respond(&mut self, command: &str, id: Option<&Value>) -> Option<(Value, Duration)> {
         let queue = self.responses.get(command)?;
         let calls = self.calls.entry(command.to_owned()).or_default();
         let entry = &queue[(*calls).min(queue.len() - 1)];
@@ -100,7 +106,7 @@ impl Fixture {
         if let Some(error) = &entry.error {
             response["error"] = json!(error);
         }
-        Some(response)
+        Some((response, entry.delay))
     }
 
     fn take_turn(&mut self) -> Vec<Value> {
@@ -151,7 +157,8 @@ impl<R: BufRead, W: Write> Stub<R, W> {
             .unwrap_or_default()
             .to_owned();
         let id = parsed.get("id").filter(|v| !v.is_null());
-        if let Some(response) = self.fixture.respond(&command, id) {
+        if let Some((response, delay)) = self.fixture.respond(&command, id) {
+            std::thread::sleep(delay);
             self.emit(&response);
         }
         Some((command, line))

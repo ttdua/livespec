@@ -18,10 +18,10 @@ import {
 } from "@livespec/decider";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import { errorName } from "../error-name.ts";
-import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { isReadOnly } from "./read-only.ts";
 import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
 import type { Decided } from "./launch-decisions.ts";
 
@@ -79,19 +79,21 @@ function request(
 }
 
 export type Launch = {
-  /** `undefined`: no eligible candidate, the session stays pending. */
+  /** `undefined`: no eligible candidate or no sandbox, the session stays pending. */
   readonly decided: Decided | undefined;
   /** Agents dropped because their profile cannot enforce read-only roles. */
   readonly leftOut: readonly AgentId[];
+  /** Why no read-only session can run on this host. */
+  readonly blocked?: string;
 };
 
 /** Read-only roles only run on agents whose profile enforces it. */
 async function eligible(
   core: PoolCore,
-  role: SessionRecord["role"],
+  r: SessionRecord,
   raw: readonly ModelCandidate[],
 ): Promise<{ kept: readonly ModelCandidate[]; leftOut: readonly AgentId[] }> {
-  if (!READ_ONLY_ROLES.includes(role)) return { kept: raw, leftOut: [] };
+  if (!isReadOnly(r)) return { kept: raw, leftOut: [] };
   const agents = new Map((await core.deps.pools.listAgents()).map((a) => [a.id, a]));
   const unfit = (c: ModelCandidate): boolean => {
     const agent = agents.get(c.model.agentId);
@@ -116,9 +118,13 @@ async function independenceOf(core: PoolCore): Promise<boolean> {
 
 export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
   const { deps } = core;
+  if (isReadOnly(r)) {
+    const sandbox = await deps.sandbox.check();
+    if (!sandbox.ok) return { decided: undefined, leftOut: [], blocked: sandbox.reason };
+  }
   const settings = await deps.projects.settings(r.projectId);
   const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
-  const { kept: raw, leftOut } = await eligible(core, r.role, all);
+  const { kept: raw, leftOut } = await eligible(core, r, all);
   const reviewerIndependence = await independenceOf(core);
   const signals = raw.length === 0 ? [] : await sessionRiskSignals(core, r);
   const work = withRisk(r.work, signals);
