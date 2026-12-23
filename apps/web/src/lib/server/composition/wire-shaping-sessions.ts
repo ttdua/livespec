@@ -1,9 +1,14 @@
 import type { ShapingId } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
 import { errorName } from "@livespec/session-pool";
-import { createShapingSessions, sqliteSessionRepository } from "@livespec/session-pool/server";
+import {
+  createShapingSessions,
+  sqliteSessionRepository,
+  systemTimers,
+} from "@livespec/session-pool/server";
 import { shapingSessionSource } from "./shaping-session-request.ts";
 import {
+  ClockToken,
   EventBusToken,
   InputQueueToken,
   LoggerToken,
@@ -39,6 +44,8 @@ export function bindShapingSessions(registry: Registry): Registry {
             logger,
           }),
           logger,
+          clock: r.resolve(ClockToken),
+          timers: systemTimers,
         });
         const start = (shapingId: ShapingId, run: () => Promise<void>): void => {
           run().catch((error: unknown) => {
