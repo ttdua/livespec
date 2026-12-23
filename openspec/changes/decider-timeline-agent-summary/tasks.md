@@ -9,8 +9,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `packages/decider-system-one/src/domain/rubric.ts`: the effort focus and the risk limits explain `turn` events; `RUBRIC_VERSION = 6` (design D10)
-- [ ] 2.2 `packages/decider-system-one/tests/domain/rubric.test.ts`: verbatim copy of version 5, fingerprints 1 to 5 unchanged, version 6 pinned
+- [x] 2.1 `packages/decider-system-one/src/domain/rubric.ts`: the effort focus and the risk limits explain `turn` events; `RUBRIC_VERSION = 6` (design D10)
+- [x] 2.2 `packages/decider-system-one/tests/domain/rubric.test.ts`: verbatim copy of version 5, fingerprints 1 to 5 unchanged, version 6 pinned
 
 ## 3. Turn records in the session store
 
