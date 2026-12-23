@@ -254,7 +254,7 @@ A repository test run by `task check` SHALL list every `*.remote.ts` under `apps
 - **THEN** the command does not report it
 
 ### Requirement: Lint and format checks
-The repository SHALL lint JavaScript and TypeScript files with `bun lint` and check formatting with `bun fmt`, and a lint error or an unformatted file outside the exclusions below MUST fail the respective command. `.svelte` files are format-checked as a whole, and their script blocks are linted. Rules that need type information do not run in those script blocks, a limit of `bun lint`; a repository test SHALL pin the limit so that its end is noticed.
+The repository SHALL lint JavaScript and TypeScript files with `bun lint` and check formatting with `bun fmt`, and a lint error or an unformatted file outside the exclusions below MUST fail the respective command. `.svelte` files are format-checked as a whole, and their script blocks are linted. The repository's own lint plugin SHALL refuse, with the rule `livespec/no-dropped-call-in-component`, a statement in a component script that drops the result of a call, whether or not that call returns a promise. Accepted are an awaited call, a call marked with `void`, a promise chain that handles its rejection, a rune call, and at the top level of the script a hook call `use…()` or a context setter that takes one, `set…(use…())`. Code that needs other call statements belongs in a `.svelte.ts` hook.
 
 The exclusions are exactly these, and a repository test SHALL compare both lists with the configuration:
 
@@ -284,9 +284,13 @@ The relaxed lint rules for test code SHALL be selected by folder, never by a fil
 - **WHEN** the `<script lang="ts">` block of a `.svelte` file contains a lint error and `task lint:ts` runs
 - **THEN** the command exits with a non-zero status and names the file
 
-#### Scenario: Type-aware rules do not run in a component script
-- **WHEN** the same script, holding a promise nobody awaits and a non-null assertion, is linted as a `.ts` file and as the script of a `.svelte` file
-- **THEN** both files are reported for the assertion and only the `.ts` file for the promise
+#### Scenario: Promise nobody awaits in a component script fails lint
+- **WHEN** the script of a `.svelte` file calls a function that returns a promise without awaiting it, at the top level, in a function or in an effect, and `task lint:ts` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Handled calls in a component script pass lint
+- **WHEN** a component script awaits a call, marks it with `void`, handles its rejection with `.catch(handler)`, or calls a hook at its top level
+- **THEN** `livespec/no-dropped-call-in-component` does not report it
 
 #### Scenario: Unformatted component fails format check
 - **WHEN** a `.svelte` file is not formatted per `bun fmt` and `task lint:format` runs
