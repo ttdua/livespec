@@ -54,12 +54,13 @@ function merged(ranges: readonly Range[]): Range[] {
  * either edge a beginning or end of one of at least 4 characters. Touching or overlapping finds
  * become one, replaced by `***` when it holds a whole secret and removed otherwise. Line endings of
  * the message and the secrets are read, and returned, as `\n`.
+ * Secrets are searched without their surrounding whitespace; one of only whitespace is ignored.
  */
 export function withoutSecrets(message: string, secrets: readonly string[]): string {
   const text = readLineEndings(message);
   const ranges = secrets
+    .map((secret) => readLineEndings(secret).trim())
     .filter((secret) => secret !== "")
-    .map(readLineEndings)
     .flatMap((secret) => [
       ...occurrences(text, secret),
       ...partsAtEnd(text, secret),

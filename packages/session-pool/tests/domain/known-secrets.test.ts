@@ -35,4 +35,12 @@ describe("withoutSecrets", () => {
   test.each([[[]], [[""]]])("text without secrets is unchanged: %j", (secrets: string[]) => {
     expect(withoutSecrets("nothing to hide", secrets)).toBe("nothing to hide");
   });
+
+  test("a secret stored with surrounding whitespace is found inside a message", () => {
+    expect(withoutSecrets("key sk-abcdef here", ["sk-abcdef\n"])).toBe("key *** here");
+  });
+
+  test("a secret of only whitespace is ignored", () => {
+    expect(withoutSecrets("nothing  to\nhide", ["  ", "\n"])).toBe("nothing  to\nhide");
+  });
 });
