@@ -1,0 +1,135 @@
+import type { RequestId } from "@livespec/contracts";
+import type { ShipProblem, ShippedPull, Shipment } from "./shipment.ts";
+
+function refuse(transition: string, s: Shipment): never {
+  throw new Error(`${transition} from ${s.stage} is not allowed`);
+}
+
+/** What every stage carries, one version on; the problem is left behind. */
+function next(s: Shipment) {
+  return {
+    changeId: s.changeId,
+    projectId: s.projectId,
+    requestId: s.requestId,
+    ...(s.approvedHead === undefined ? {} : { approvedHead: s.approvedHead }),
+    version: s.version + 1,
+  };
+}
+
+function landing(s: Shipment, pull: ShippedPull, mergeSha: string | undefined): Shipment {
+  if (mergeSha === undefined) {
+    throw new Error(`pull request ${pull.number} is merged without a merge commit`);
+  }
+  return { ...next(s), stage: "landing", pull, mergeSha };
+}
+
+/**
+ * Starts publishing the approval `requestId`, with the branch head when it could be read.
+ * A pull request is kept, except that of an `unrecorded` shipment, which is merged.
+ *
+ * @throws for the stored request, and from `unrecorded` unless `head` differs from the merged head.
+ */
+export function beginPublish(
+  s: Shipment,
+  approval: Readonly<{ requestId: RequestId; head?: string }>,
+): Shipment {
+  if (s.stage !== "publishing" && s.stage !== "open" && s.stage !== "unrecorded") {
+    return refuse("beginPublish", s);
+  }
+  const { requestId, head } = approval;
+  if (requestId === s.requestId) {
+    throw new Error(`beginPublish from ${s.stage}: request ${requestId} is already stored`);
+  }
+  if (s.stage === "unrecorded" && (head === undefined || head === s.pull.headSha)) {
+    throw new Error("beginPublish from unrecorded needs a head other than the merged one");
+  }
+  const { approvedHead: _previous, ...base } = next(s);
+  const pull = s.stage === "unrecorded" ? undefined : s.pull;
+  return {
+    ...base,
+    requestId,
+    ...(head === undefined ? {} : { approvedHead: head }),
+    stage: "publishing",
+    ...(pull === undefined ? {} : { pull }),
+  };
+}
+
+/** Stores the branch head of a `publishing` shipment that has none. */
+export function recordHead(s: Shipment, head: string): Shipment {
+  if (s.stage !== "publishing" || s.approvedHead !== undefined) return refuse("recordHead", s);
+  return { ...s, approvedHead: head, version: s.version + 1 };
+}
+
+/** Drops the merged pull request of a `publishing` shipment, and its problem. */
+export function forgetMerged(s: Shipment): Shipment {
+  if (s.stage !== "publishing") return refuse("forgetMerged", s);
+  return { ...next(s), stage: "publishing" };
+}
+
+/** Opens a `publishing` shipment with the pull request the forge returned. */
+export function published(s: Shipment, pull: ShippedPull): Shipment {
+  if (s.stage !== "publishing") return refuse("published", s);
+  return { ...next(s), stage: "open", pull };
+}
+
+/**
+ * Stores a pull request read from the forge. A merged one moves the shipment to `landing`.
+ *
+ * @throws when `pull` is merged and `mergeSha` is absent.
+ */
+export function readPull(s: Shipment, pull: ShippedPull, mergeSha?: string): Shipment {
+  if (s.stage !== "publishing" && s.stage !== "open") return refuse("readPull", s);
+  if (pull.state === "merged") return landing(s, pull, mergeSha);
+  return { ...s, pull, version: s.version + 1 };
+}
+
+/** Starts the merge of an `open` shipment with the pull request the decision was made on. */
+export function beginMerge(s: Shipment, pull: ShippedPull): Shipment {
+  if (s.stage !== "open") return refuse("beginMerge", s);
+  return { ...next(s), stage: "merging", pull };
+}
+
+/**
+ * Ends a merge with the pull request as the forge has it: `landing` when merged, else `open`.
+ *
+ * @throws when `pull` is merged and `mergeSha` is absent.
+ */
+export function mergeEnded(s: Shipment, pull: ShippedPull, mergeSha?: string): Shipment {
+  if (s.stage !== "merging") return refuse("mergeEnded", s);
+  if (pull.state === "merged") return landing(s, pull, mergeSha);
+  return { ...next(s), stage: "open", pull };
+}
+
+/** The change is recorded merged. */
+export function merged(s: Shipment): Shipment {
+  if (s.stage !== "landing" && s.stage !== "unrecorded") return refuse("merged", s);
+  return { ...next(s), stage: "merged", pull: s.pull, mergeSha: s.mergeSha };
+}
+
+/** The merge cannot be recorded, for the reason `problem`. */
+export function unrecorded(s: Shipment, problem: ShipProblem): Shipment {
+  if (s.stage !== "landing" && s.stage !== "unrecorded") return refuse("unrecorded", s);
+  return { ...next(s), stage: "unrecorded", pull: s.pull, mergeSha: s.mergeSha, problem };
+}
+
+/**
+ * Stores why a step of a `publishing` or `landing` shipment failed. Returns `s` itself when that
+ * problem is already stored, so that nothing is written.
+ */
+export function failed(s: Shipment, problem: ShipProblem): Shipment {
+  if (s.stage !== "publishing" && s.stage !== "landing") return refuse("failed", s);
+  const stored = s.problem;
+  const same =
+    stored?.step === problem.step &&
+    stored.code === problem.code &&
+    stored.message === problem.message;
+  return same ? s : { ...s, problem, version: s.version + 1 };
+}
+
+/** The change was abandoned; the pull request is kept for the clean-up. */
+export function abandoned(s: Shipment): Shipment {
+  if (s.stage !== "publishing" && s.stage !== "open" && s.stage !== "unrecorded") {
+    return refuse("abandoned", s);
+  }
+  return { ...next(s), stage: "abandoned", ...(s.pull === undefined ? {} : { pull: s.pull }) };
+}

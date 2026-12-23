@@ -33,6 +33,7 @@
         "@livespec/scouts": "workspace:*",
         "@livespec/session-pool": "workspace:*",
         "@livespec/shapings": "workspace:*",
+        "@livespec/shipping": "workspace:*",
         "@livespec/skills": "workspace:*",
         "@livespec/store": "workspace:*",
         "@livespec/telemetry": "workspace:*",
@@ -378,6 +379,15 @@
         "@livespec/packs": "workspace:*",
       },
     },
+    "packages/shipping": {
+      "name": "@livespec/shipping",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
+        "valibot": "1.6.0",
+      },
+    },
     "packages/skills": {
       "name": "@livespec/skills",
       "dependencies": {
@@ -599,6 +609,8 @@
     "@livespec/session-pool": ["@livespec/session-pool@workspace:packages/session-pool"],
 
     "@livespec/shapings": ["@livespec/shapings@workspace:packages/shapings"],
+
+    "@livespec/shipping": ["@livespec/shipping@workspace:packages/shipping"],
 
     "@livespec/skills": ["@livespec/skills@workspace:packages/skills"],
 

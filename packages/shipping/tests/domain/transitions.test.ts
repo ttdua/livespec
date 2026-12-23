@@ -1,0 +1,233 @@
+import { describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { Shipment } from "../../src/domain/shipment.ts";
+import {
+  abandoned,
+  beginMerge,
+  beginPublish,
+  failed,
+  forgetMerged,
+  mergeEnded,
+  merged,
+  published,
+  readPull,
+  recordHead,
+  unrecorded,
+} from "../../src/domain/transitions.ts";
+import { problemOf, pullOf, shipmentIn } from "../testing/builders.ts";
+
+const NEXT = idOf("request", "req-2");
+const approval = { requestId: NEXT, head: "head-2" };
+const mergedPull = pullOf({ state: "merged" });
+
+describe("stage table", () => {
+  test("publishing becomes open when the pull request is stored", () => {
+    const s = failed(shipmentIn.publishing(), problemOf());
+    const next = published(s, pullOf());
+    expect(next).toEqual({ ...shipmentIn.open(), version: 3 });
+  });
+
+  test("publishing lands when its older pull request was merged on the forge", () => {
+    const s = failed({ ...shipmentIn.publishing(), pull: pullOf() }, problemOf());
+    expect(readPull(s, mergedPull, "merge-1")).toEqual({ ...shipmentIn.landing(), version: 3 });
+  });
+
+  test("open becomes publishing on a new approval and keeps the pull request", () => {
+    expect(beginPublish(shipmentIn.open(), approval)).toEqual({
+      ...shipmentIn.publishing(),
+      requestId: NEXT,
+      approvedHead: "head-2",
+      pull: pullOf(),
+      version: 2,
+    });
+  });
+
+  test("open becomes merging with the pull request read for the decision", () => {
+    const read = pullOf({ headSha: "head-2" });
+    expect(beginMerge(shipmentIn.open(), read)).toEqual({
+      ...shipmentIn.merging(),
+      pull: read,
+      version: 2,
+    });
+  });
+
+  test("open lands when the pull request was merged on the forge", () => {
+    expect(readPull(shipmentIn.open(), mergedPull, "merge-1")).toEqual({
+      ...shipmentIn.landing(),
+      version: 2,
+    });
+  });
+
+  test("merging lands when the pull request was merged", () => {
+    expect(mergeEnded(shipmentIn.merging(), mergedPull, "merge-1")).toEqual({
+      ...shipmentIn.landing(),
+      version: 2,
+    });
+  });
+
+  test.each(["open", "closed"] as const)(
+    "merging returns to open when the pull request is still %s",
+    (state) => {
+      expect(mergeEnded(shipmentIn.merging(), pullOf({ state }))).toEqual({
+        ...shipmentIn.open(),
+        pull: pullOf({ state }),
+        version: 2,
+      });
+    },
+  );
+
+  test("landing becomes merged and drops the problem", () => {
+    const s = failed(shipmentIn.landing(), problemOf({ step: "main-clone" }));
+    expect(merged(s)).toEqual({ ...shipmentIn.merged(), version: 3 });
+  });
+
+  test("landing becomes unrecorded with the problem", () => {
+    const problem = problemOf({ step: "record", code: "head-moved" });
+    expect(unrecorded(shipmentIn.landing(), problem)).toEqual({
+      ...shipmentIn.unrecorded(),
+      version: 2,
+    });
+  });
+
+  test("unrecorded becomes merged when the landing is repeated", () => {
+    expect(merged(shipmentIn.unrecorded())).toEqual({ ...shipmentIn.merged(), version: 2 });
+  });
+
+  test("unrecorded stays unrecorded when the repeat is refused", () => {
+    const problem = problemOf({ step: "record", code: "phase-incomplete" });
+    expect(unrecorded(shipmentIn.unrecorded(), problem)).toEqual({
+      ...shipmentIn.unrecorded(),
+      problem,
+      version: 2,
+    } as Shipment);
+  });
+
+  test.each(["publishing", "open", "unrecorded"] as const)("%s can be abandoned", (stage) => {
+    const s = shipmentIn[stage]();
+    const next = abandoned(s);
+    expect(next).toEqual({
+      ...shipmentIn.abandoned(),
+      ...("pull" in s ? { pull: s.pull } : {}),
+      version: 2,
+    } as Shipment);
+  });
+});
+
+describe("publishing", () => {
+  test("beginPublish from unrecorded with another head has no pull, merge commit or problem", () => {
+    expect(beginPublish(shipmentIn.unrecorded(), approval)).toEqual({
+      ...shipmentIn.publishing(),
+      requestId: NEXT,
+      approvedHead: "head-2",
+      version: 2,
+    });
+  });
+
+  test.each([{ requestId: NEXT }, { requestId: NEXT, head: "head-1" }])(
+    "beginPublish never forgets a merged pull request without another head",
+    (again) => {
+      expect(() => beginPublish(shipmentIn.unrecorded(), again)).toThrow(
+        "beginPublish from unrecorded",
+      );
+    },
+  );
+
+  test("beginPublish of a publishing shipment takes the new approval and drops the problem", () => {
+    const s = failed({ ...shipmentIn.publishing(), pull: pullOf() }, problemOf());
+    expect(beginPublish(s, approval)).toEqual({
+      ...shipmentIn.publishing(),
+      requestId: NEXT,
+      approvedHead: "head-2",
+      pull: pullOf(),
+      version: 3,
+    });
+  });
+
+  test("beginPublish without a head leaves the approved head absent", () => {
+    expect(beginPublish(shipmentIn.open(), { requestId: NEXT })).not.toHaveProperty("approvedHead");
+  });
+
+  test("recordHead sets the head of a publishing shipment that has none", () => {
+    const s = beginPublish(shipmentIn.open(), { requestId: NEXT });
+    expect(recordHead(s, "head-3")).toEqual({ ...s, approvedHead: "head-3", version: 3 });
+  });
+
+  test("recordHead throws when the head is already stored", () => {
+    expect(() => recordHead(shipmentIn.publishing(), "head-3")).toThrow("recordHead");
+  });
+
+  test("forgetMerged drops the pull request and the problem only", () => {
+    const s = failed({ ...shipmentIn.publishing(), pull: mergedPull }, problemOf());
+    expect(forgetMerged(s)).toEqual({ ...shipmentIn.publishing(), version: 3 });
+  });
+
+  test.each(Object.values(shipmentIn))("beginPublish with the stored request id throws", (make) => {
+    const s = make();
+    expect(() => beginPublish(s, { requestId: s.requestId, head: "head-2" })).toThrow();
+  });
+});
+
+describe("merge outcome", () => {
+  test("a merged pull request without its merge commit throws", () => {
+    expect(() => readPull(shipmentIn.open(), mergedPull)).toThrow("merge commit");
+    expect(() => mergeEnded(shipmentIn.merging(), mergedPull)).toThrow("merge commit");
+  });
+
+  test.each(["publishing", "open"] as const)("a read keeps the stage %s", (stage) => {
+    const s: Shipment = { ...shipmentIn.open(), stage, pull: pullOf() };
+    const read = pullOf({ checks: [{ name: "ci", state: "success" }] });
+    expect(readPull(s, read)).toEqual({ ...s, pull: read, version: 2 } as Shipment);
+  });
+});
+
+describe("failed", () => {
+  test.each(["publishing", "landing"] as const)("stores the problem of a %s shipment", (stage) => {
+    expect(failed(shipmentIn[stage](), problemOf())).toEqual({
+      ...shipmentIn[stage](),
+      problem: problemOf(),
+      version: 2,
+    } as Shipment);
+  });
+
+  test("the same step, code and message returns the same object", () => {
+    const s = failed(shipmentIn.publishing(), problemOf());
+    expect(failed(s, problemOf())).toBe(s);
+  });
+
+  test.each([{ step: "main-clone" as const }, { code: "other" }, { message: "other" }])(
+    "another %o is stored",
+    (patch) => {
+      const s = failed(shipmentIn.publishing(), problemOf());
+      expect(failed(s, problemOf(patch)).version).toBe(3);
+    },
+  );
+});
+
+const ALL = Object.keys(shipmentIn) as Shipment["stage"][];
+const TRANSITIONS: [string, Shipment["stage"][], (s: Shipment) => Shipment][] = [
+  ["beginPublish", ["publishing", "open", "unrecorded"], (s) => beginPublish(s, approval)],
+  [
+    "recordHead",
+    ["publishing"],
+    (s) => recordHead({ ...s, approvedHead: undefined } as never, "h"),
+  ],
+  ["forgetMerged", ["publishing"], forgetMerged],
+  ["published", ["publishing"], (s) => published(s, pullOf())],
+  ["readPull", ["publishing", "open"], (s) => readPull(s, pullOf())],
+  ["beginMerge", ["open"], (s) => beginMerge(s, pullOf())],
+  ["mergeEnded", ["merging"], (s) => mergeEnded(s, pullOf())],
+  ["merged", ["landing", "unrecorded"], merged],
+  ["unrecorded", ["landing", "unrecorded"], (s) => unrecorded(s, problemOf())],
+  ["failed", ["publishing", "landing"], (s) => failed(s, problemOf())],
+  ["abandoned", ["publishing", "open", "unrecorded"], abandoned],
+];
+
+describe("forbidden stages", () => {
+  const refused = TRANSITIONS.flatMap(([name, allowed, run]) =>
+    ALL.filter((stage) => !allowed.includes(stage)).map((stage) => ({ name, stage, run })),
+  );
+
+  test.each(refused)("$name from $stage throws with both names", ({ name, stage, run }) => {
+    expect(() => run(shipmentIn[stage]())).toThrow(`${name} from ${stage}`);
+  });
+});
