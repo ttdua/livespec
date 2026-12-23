@@ -40,7 +40,7 @@ Refuse a numeric deadline passed through a same-file helper, at any length and f
 - The code was written and tested before this change was opened. The remaining artifacts describe it as it is; apply checks it against the spec instead of writing it again.
 - All five callers of `failure()` lose their real deadline, not only the garbage test.
 - "Agent that exits after initialize" loses its check that the probe returned within 2 s of wall-clock time: it was the same flaky class. It still checks `protocol-error` and that the process is gone.
-- Four lines of the System One client tests are allowed with a reason, since they start no process.
+- Five lines of the System One client tests (four entries) are allowed with a reason, since they start no process.
 - No timeout is raised, no retry is added, and production code does not change.
 
 ## Open Questions
