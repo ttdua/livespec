@@ -9,7 +9,7 @@ import {
 } from "@livespec/contracts";
 import { decideSessionByRules, type SessionRulesInput } from "@livespec/decider";
 import { decodeDeciderContext } from "@livespec/decider-system-one";
-import { createBed, modelRef, type Bed } from "../testing/index.ts";
+import { createBed, modelRef, ORIGIN, type Bed } from "../testing/index.ts";
 import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
 
 let bed: Bed;
@@ -331,6 +331,165 @@ describe("launch eligibility", () => {
     );
     await until(idle(id));
     expect(bed.port.requestOf(id)?.model.agentId).toBe(idOf("agent", "goose"));
+  });
+});
+
+describe("read-only sessions", () => {
+  const NO_BWRAP = { ok: false, reason: "bwrap is not installed" } as const;
+  const reviewer = () =>
+    scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } });
+  const warnings = async (id: Parameters<typeof stateOf>[1]) =>
+    (await bed.pool.activity(id, { after: 0, limit: 50 }))
+      .filter((r) => r.kind === "warning")
+      .map((r) => r.text);
+  const removed = (id: Parameters<typeof stateOf>[1]) =>
+    bed.scratch.calls.filter((c) => c.method === "remove" && c.id === id).length;
+  const preparing = () => bed.scratch.calls.some((c) => c.method === "prepare");
+
+  test("Host without a sandbox keeps a reviewer pending", async () => {
+    bed = await createBed({ tier: "broad" });
+    bed.sandbox.result = NO_BWRAP;
+    const id = await openOk(bed, reviewer());
+    await until(async () => (await warnings(id)).length === 1);
+    await bed.pool.recover(ORIGIN);
+    await until(() => bed.sandbox.checks === 2);
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(bed.decider.requests).toHaveLength(0);
+    bed.sandbox.result = { ok: true };
+    await bed.pool.recover(ORIGIN);
+    await until(idle(id));
+    expect(await warnings(id)).toEqual(["read-only roles cannot run here: bwrap is not installed"]);
+  });
+
+  test("Host without a sandbox still runs writing roles", async () => {
+    bed = await createBed({ tier: "broad" });
+    bed.sandbox.result = NO_BWRAP;
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 0 },
+      }),
+    );
+    await until(idle(id));
+    expect(await warnings(id)).toEqual([]);
+  });
+
+  test("Copy error", async () => {
+    bed = await createBed({ tier: "broad" });
+    bed.scratch.failure = domainError("scratch-failed", "copy files: the copy command failed");
+    const id = await openOk(bed, reviewer());
+    await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
+    expect(await stateOf(bed, id)).toBe("failed");
+    const ended = bed.bus.published.filter((e) => e.type === "session.ended");
+    expect(ended.map((e) => e.payload)).toEqual([{ sessionId: id, reason: "failed" }]);
+    expect(await warnings(id)).toEqual([
+      "session folder not ready: copy files: the copy command failed",
+    ]);
+    expect(bed.port.requestOf(id)).toBeUndefined();
+    expect(bed.deps.pools.slots.held()).toHaveLength(0);
+  });
+
+  test("Stopped during the copy", async () => {
+    bed = await createBed({ tier: "broad" });
+    const release = bed.scratch.hold("prepare");
+    const id = await openOk(bed, reviewer());
+    await until(preparing);
+    const stopped = bed.pool.close(id);
+    release();
+    expect((await stopped).ok).toBe(true);
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(bed.port.requestOf(id)).toBeUndefined();
+    expect(removed(id)).toBe(1);
+    expect(bed.deps.pools.slots.held()).toHaveLength(0);
+  });
+
+  test("Replaced during the copy", async () => {
+    bed = await createBed({ tier: "broad" });
+    const release = bed.scratch.hold("prepare");
+    const id = await openOk(bed, reviewer());
+    await until(preparing);
+    const enqueue = bed.queue.enqueue.bind(bed.queue);
+    const handedOff = Promise.withResolvers<void>();
+    bed.queue.enqueue = async (input) => {
+      const queued = await enqueue(input);
+      handedOff.resolve();
+      return queued;
+    };
+    const replacing = bed.pool.replace(id, 2);
+    await handedOff.promise;
+    release();
+    const next = await replacing;
+    if (!next.ok) throw new Error(next.error.code);
+    await until(() => bed.port.requestOf(next.value) !== undefined);
+    expect(bed.port.requestOf(id)).toBeUndefined();
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(removed(id)).toBe(1);
+    expect(removed(next.value)).toBe(0);
+  });
+
+  test("Disposed during the copy", async () => {
+    bed = await createBed({ tier: "broad" });
+    const release = bed.scratch.hold("prepare");
+    const id = await openOk(bed, reviewer());
+    await until(preparing);
+    const disposing = bed.pool.dispose();
+    release();
+    await disposing;
+    expect(await stateOf(bed, id)).toBe("starting");
+    expect(bed.port.requestOf(id)).toBeUndefined();
+    expect(removed(id)).toBe(0);
+  });
+
+  test("Removed when the launch fails after the folder was made", async () => {
+    bed = await createBed();
+    bed.port.create = async () => err(domainError("unavailable", "cannot start"));
+    const states: (string | undefined)[] = [];
+    const remove = bed.scratch.remove.bind(bed.scratch);
+    bed.scratch.remove = async (id) => {
+      states.push(await stateOf(bed, id));
+      await remove(id);
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(() => removed(id) === 1);
+    expect(states).toEqual(["failed"]);
+  });
+
+  test("Removed when the session ended while its agent was created", async () => {
+    bed = await createBed();
+    const create = bed.port.create.bind(bed.port);
+    bed.port.create = async (r) => {
+      await bed.repo.setState(r.sessionId, "closed");
+      return create(r);
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(() => removed(id) === 1);
+    const agent = await bed.port.state(id);
+    expect(agent.ok && agent.value).toBe("closed");
+  });
+
+  test("Removed when a throwing launch finds its session already ended", async () => {
+    bed = await createBed();
+    bed.port.create = async (r) => {
+      await bed.repo.setState(r.sessionId, "closed");
+      throw new Error("scripted failure");
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(() => removed(id) === 1);
+    expect(await stateOf(bed, id)).toBe("closed");
+  });
+
+  test("Kept while the failure of a launch is not stored", async () => {
+    bed = await createBed();
+    bed.port.create = async () => err(domainError("unavailable", "cannot start"));
+    const setState = bed.repo.setState.bind(bed.repo);
+    bed.repo.setState = async (id, state, patch) => {
+      if (state === "failed") throw new Error("store down");
+      await setState(id, state, patch);
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.logger.logs.some((l) => l.msg === "session launch failure not stored"));
+    expect(removed(id)).toBe(0);
   });
 });
 

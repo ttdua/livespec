@@ -30,18 +30,52 @@ const notFound = (id: SessionId) =>
   err(domainError<AgentSessionErrorCode>("not-found", `Unknown session ${id}`));
 const closedError = (id: SessionId) =>
   err(domainError<AgentSessionErrorCode>("closed", `Session ${id} is closed`));
+const alreadyExists = (id: SessionId) =>
+  err(domainError<AgentSessionErrorCode>("failed", `Session ${id} already exists`));
 
-/** Deterministic `AgentSessionPort`: turns end only through `finishTurn`; updates are synchronous. */
+/**
+ * Deterministic `AgentSessionPort`: starts complete at once unless held, turns end only through
+ * `finishTurn`; updates are synchronous.
+ */
 export class ScriptedAgentSession implements AgentSessionPort {
   readonly #sessions = new Map<SessionId, Entry>();
+  /** The held starts, each with the call that ends it. */
+  readonly #starting = new Map<SessionId, () => void>();
+  #hold: Promise<void> | undefined;
+
+  /**
+   * Later `create` and `resume` calls stay pending until their session is closed (they fail with
+   * `closed`) or the returned function lets them go.
+   */
+  holdStarts(): () => void {
+    const gate = Promise.withResolvers<void>();
+    this.#hold = gate.promise;
+    return () => {
+      this.#hold = undefined;
+      gate.resolve();
+    };
+  }
+
+  /** Whether a held `create` or `resume` of the session is pending. */
+  isStarting(id: SessionId): boolean {
+    return this.#starting.has(id);
+  }
 
   async create(req: CreateSessionRequest): Async<SessionHandle, AgentSessionErrorCode> {
+    if (this.#starting.has(req.sessionId)) return alreadyExists(req.sessionId);
+    if (this.#hold !== undefined && !(await this.#released(req.sessionId, this.#hold))) {
+      return closedError(req.sessionId);
+    }
     return this.#open(req, `agent-${req.sessionId}`);
   }
 
   async resume(
     req: CreateSessionRequest & { readonly agentSessionId: string },
   ): Async<SessionHandle, AgentSessionErrorCode> {
+    if (this.#starting.has(req.sessionId)) return alreadyExists(req.sessionId);
+    if (this.#hold !== undefined && !(await this.#released(req.sessionId, this.#hold))) {
+      return closedError(req.sessionId);
+    }
     const existing = this.#sessions.get(req.sessionId);
     if (existing?.state === "closed") {
       existing.state = "idle";
@@ -91,6 +125,11 @@ export class ScriptedAgentSession implements AgentSessionPort {
   }
 
   async close(id: SessionId): Async<void, AgentSessionErrorCode> {
+    const endStart = this.#starting.get(id);
+    if (endStart !== undefined) {
+      endStart();
+      return ok(undefined);
+    }
     const entry = this.#sessions.get(id);
     if (!entry) return notFound(id);
     if (entry.state === "closed") return ok(undefined);
@@ -138,16 +177,24 @@ export class ScriptedAgentSession implements AgentSessionPort {
     return [...(this.#sessions.get(id)?.preambles ?? [])];
   }
 
+  /** Waits for the hold; `false` when the session was closed first. */
+  async #released(id: SessionId, hold: Promise<void>): Promise<boolean> {
+    const closed = Promise.withResolvers<boolean>();
+    this.#starting.set(id, () => {
+      this.#starting.delete(id);
+      closed.resolve(false);
+    });
+    const released = await Promise.race([hold.then(() => true), closed.promise]);
+    if (released) this.#starting.delete(id);
+    return released;
+  }
+
   #open(
     req: CreateSessionRequest,
     agentSessionId: string,
   ): Async<SessionHandle, AgentSessionErrorCode> {
     if (this.#sessions.has(req.sessionId)) {
-      return Promise.resolve(
-        err(
-          domainError<AgentSessionErrorCode>("failed", `Session ${req.sessionId} already exists`),
-        ),
-      );
+      return Promise.resolve(alreadyExists(req.sessionId));
     }
     this.#sessions.set(req.sessionId, {
       state: "idle",

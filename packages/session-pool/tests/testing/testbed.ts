@@ -49,7 +49,13 @@ import type { DeciderStore } from "@livespec/decider-system-one/server";
 import type { SessionTokens } from "@livespec/mcp";
 import { ok, type ModelTier, type ProjectMode } from "@livespec/contracts";
 import { profileFor } from "../../src/domain/profiles.ts";
-import { inMemorySessionRepository } from "../fakes/index.ts";
+import {
+  inMemorySessionRepository,
+  passThroughSandbox,
+  recordingScratch,
+  type PassThroughSandbox,
+  type RecordingScratch,
+} from "../fakes/index.ts";
 import type { PoolTimers, SessionPoolDeps } from "../../src/server/deps.ts";
 import { createMcpOrigin } from "../../src/server/origin.ts";
 import { createSessionPool } from "../../src/server/pool.ts";
@@ -148,6 +154,8 @@ export type Shared = {
   readonly ids: SequentialIdGenerator;
   readonly bus: InMemoryEventBus;
   readonly port: ScriptedAgentSession;
+  readonly sandbox: PassThroughSandbox;
+  readonly scratch: RecordingScratch;
   readonly repo: SessionRepository;
   readonly usage: InMemoryUsage;
   readonly poolsRepo: InMemoryPoolsRepository;
@@ -221,6 +229,8 @@ export async function createBed(options: BedOptions = {}) {
   const logger = recordingLogger();
   const tracer = recordingTracer();
   const port = prior?.port ?? new ScriptedAgentSession();
+  const sandbox = prior?.sandbox ?? passThroughSandbox();
+  const scratch = prior?.scratch ?? recordingScratch();
   const repo =
     prior?.repo ??
     (options.sqlite === true ? sqliteSessionRepository(store.db) : inMemorySessionRepository());
@@ -364,6 +374,8 @@ export async function createBed(options: BedOptions = {}) {
     db: store.db,
     repo,
     port,
+    sandbox,
+    scratch,
     pools,
     deciders,
     projects: { settings: async () => settings },
@@ -402,6 +414,8 @@ export async function createBed(options: BedOptions = {}) {
     ids,
     bus,
     port,
+    sandbox,
+    scratch,
     repo,
     usage,
     poolsRepo,

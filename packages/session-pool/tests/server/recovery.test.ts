@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err, type SessionId } from "@livespec/contracts";
+import { domainError, err, idOf, type SessionId } from "@livespec/contracts";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import { createBed, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
 import {
@@ -9,6 +9,7 @@ import {
   openIdle,
   openOk,
   scoutRequest,
+  settled,
   stateOf,
   tokenOf,
   until,
@@ -39,6 +40,210 @@ async function started(): Promise<{ bed: Bed; id: SessionId }> {
   const id = await openIdle(bed, mainRequest());
   return { bed, id };
 }
+
+const reviewerRequest = () =>
+  scoutRequest({
+    role: "reviewer",
+    cwd: "/p/acme/app/.worktrees/add-login",
+    work: { kind: "reviewer", persona: "security" },
+  });
+
+const textsOf = async (bed: Bed, id: SessionId) =>
+  (await bed.pool.activity(id, { after: 0, limit: 50 }))
+    .filter((r) => r.kind === "warning")
+    .map((r) => r.text);
+const removedIds = (bed: Bed) =>
+  bed.scratch.calls.flatMap((c) => (c.method === "remove" ? [c.id] : []));
+const unreadOf = (bed: Bed, id: SessionId) =>
+  bed.queue.list({ sessionId: id }, { states: ["queued", "delivered"] });
+const queueUnread = (bed: Bed, id: SessionId) =>
+  bed.queue.enqueue({
+    projectId: PROJECT,
+    sessionId: id,
+    class: "instruction",
+    text: "unread",
+    idempotencyKey: "unread-1",
+  });
+
+describe("recovery of read-only sessions", () => {
+  test("Resume without a working sandbox", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    next.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(next.port.requestOf(id)).toBeUndefined();
+    expect(await textsOf(next, id)).toEqual([
+      "read-only roles cannot run here: bwrap is not installed",
+    ]);
+    expect(next.scratch.calls.some((c) => c.method === "reopen")).toBe(false);
+    expect(await unreadOf(next, id)).toHaveLength(1);
+    expect(removedIds(next)).toEqual([id]);
+  });
+
+  test("A writing session resumes without a working sandbox", async () => {
+    const { bed, id } = await started();
+    const next = await restart(bed, true);
+    next.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("idle");
+    expect(next.port.requestOf(id)).not.toHaveProperty("confinement");
+  });
+
+  test("Missing copy", async () => {
+    const bed = await createBed({ tier: "broad" });
+    beds.push(bed);
+    const id = await openIdle(bed, reviewerRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    next.scratch.failure = domainError("scratch-failed", "the working copy is missing");
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(await textsOf(next, id)).toEqual([
+      "session folder not ready: the working copy is missing",
+    ]);
+    expect(next.port.requestOf(id)).toBeUndefined();
+    expect(await unreadOf(next, id)).toHaveLength(1);
+  });
+
+  test("Same copy after a restart", async () => {
+    const bed = await createBed({ tier: "broad" });
+    beds.push(bed);
+    const id = await openIdle(bed, reviewerRequest());
+    const before = bed.port.requestOf(id);
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("idle");
+    const resumed = next.port.requestOf(id);
+    expect(resumed?.cwd).toBe("/p/acme/app/.worktrees/add-login/.copy");
+    expect(resumed?.cwd).toBe(before?.cwd ?? "missing");
+    expect(resumed?.confinement).toBeDefined();
+    expect(resumed?.confinement).toEqual(before?.confinement);
+    expect(next.scratch.calls.filter((c) => c.method === "prepare")).toHaveLength(1);
+    expect(removedIds(next)).toEqual([]);
+  });
+
+  test("The folder of a session left starting is removed, not its successor's", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await bed.repo.setState(id, "starting");
+    const next = await restart(bed, true);
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(removedIds(next)).toEqual([id]);
+  });
+
+  /** A bed whose launch waits in `prepare` while a recovery has listed it as `starting`. */
+  async function launchDuringRecovery() {
+    const bed = await createBed({ originSet: false });
+    beds.push(bed);
+    const calls = { create: 0, resume: 0 };
+    const { port, repo } = bed;
+    const create = port.create.bind(port);
+    port.create = async (r) => {
+      calls.create += 1;
+      return create(r);
+    };
+    const resume = port.resume.bind(port);
+    port.resume = async (r) => {
+      calls.resume += 1;
+      return resume(r);
+    };
+    let listed: readonly string[] = [];
+    const listByStates = repo.listByStates.bind(repo);
+    repo.listByStates = async (states) => {
+      const rows = await listByStates(states);
+      listed = rows.map((r) => r.state);
+      return rows;
+    };
+    const release = bed.scratch.hold("prepare");
+    const id = await openOk(bed, scoutRequest());
+    bed.origin.set(ORIGIN);
+    await until(() => bed.scratch.calls.some((c) => c.method === "prepare"));
+    const recovering = bed.pool.recover(ORIGIN);
+    await until(() => listed.length > 0);
+    expect(listed).toEqual(["starting"]);
+    return { bed, id, calls, release, recovering };
+  }
+
+  test("Launch during the start", async () => {
+    const { bed, id, calls, release, recovering } = await launchDuringRecovery();
+    release();
+    await recovering;
+    await until(async () => (await stateOf(bed, id)) === "idle");
+    expect(await bed.repo.listBySubject({ kind: "change", id: CHANGE })).toHaveLength(1);
+    expect(calls).toEqual({ create: 1, resume: 0 });
+    expect(removedIds(bed)).toEqual([]);
+  });
+
+  test("Launch stopped during the start", async () => {
+    const { bed, id, calls, release, recovering } = await launchDuringRecovery();
+    const stopped = bed.pool.close(id);
+    release();
+    await Promise.all([recovering, stopped]);
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(await bed.repo.listBySubject({ kind: "change", id: CHANGE })).toHaveLength(1);
+    expect(calls).toEqual({ create: 0, resume: 0 });
+    expect(removedIds(bed)).toEqual([id]);
+  });
+
+  test("A session stopped before its recovery is not resumed", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    const next = await restart(bed, true);
+    const listByStates = next.repo.listByStates.bind(next.repo);
+    next.repo.listByStates = async (states) => {
+      const rows = await listByStates(states);
+      await next.pool.close(id);
+      return rows;
+    };
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("closed");
+    expect(next.port.requestOf(id)).toBeUndefined();
+  });
+
+  test("The sweep keeps the folders of sessions that are not over", async () => {
+    const bed = await createBed({ originSet: false });
+    beds.push(bed);
+    await bed.pool.recover(ORIGIN);
+    const sweeps = bed.scratch.calls.flatMap((c) => (c.method === "sweep" ? [c.keep] : []));
+    expect(sweeps).toHaveLength(1);
+    const keep = sweeps[0]!;
+    const id = await openIdle(bed, scoutRequest());
+    expect(await keep(id)).toBe(true);
+    for (const state of ["pending", "starting", "idle", "running"] as const) {
+      await bed.repo.setState(id, state);
+      expect(await keep(id)).toBe(true);
+    }
+    for (const state of ["closed", "failed"] as const) {
+      await bed.repo.setState(id, state);
+      expect(await keep(id)).toBe(false);
+    }
+    expect(await keep(idOf("session", "unknown"))).toBe(false);
+  });
+
+  test("Recovery does not wait for the sweep, disposing does", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    const next = await restart(bed, true);
+    const swept = Promise.withResolvers<void>();
+    next.scratch.sweep = () => swept.promise;
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("idle");
+    let disposed = false;
+    const disposing = next.pool.dispose().then(() => (disposed = true));
+    await settled();
+    expect(disposed).toBe(false);
+    swept.resolve();
+    await disposing;
+  });
+});
 
 describe("recovery", () => {
   test("Restart delivers unread Inputs once", async () => {

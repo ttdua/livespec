@@ -354,6 +354,90 @@ describe("ACP adapter: lifecycle hardening", () => {
   });
 });
 
+/** A session whose agent has received `method` and never answers it. */
+async function silentStart(method: "session/new" | "session/resume") {
+  const r = await open({
+    configOptions: MODEL_OPTIONS,
+    capabilities: { resume: true },
+    silentOn: [method],
+  });
+  const request = r.request("s1");
+  const pending =
+    method === "session/new"
+      ? r.sessions.create(request)
+      : r.sessions.resume({ ...request, agentSessionId: "stored-1" });
+  expect(await until(() => r.received(method).length === 1)).toBe(true);
+  return { r, id: request.sessionId, pending };
+}
+
+describe.each(["session/new", "session/resume"] as const)(
+  "ACP adapter: ending a start silent on %s",
+  (method) => {
+    test("close ends the process and the start fails", async () => {
+      const { r, id, pending } = await silentStart(method);
+      expect(await r.sessions.close(id)).toEqual({ ok: true, value: undefined });
+      const started = await pending;
+      expect(!started.ok && started.error.code).toBe("closed");
+      await r.spawned[0]?.proc.exited;
+      expect(r.logs.filter((l) => l.level === "warn")).toEqual([]);
+    });
+
+    test("disposeAll ends the process and the start fails", async () => {
+      const { r, pending } = await silentStart(method);
+      await r.sessions.disposeAll();
+      const started = await pending;
+      expect(!started.ok && started.error.code).toBe("closed");
+      await r.spawned[0]?.proc.exited;
+    });
+
+    test("the closed session can be started again", async () => {
+      const { r, id, pending } = await silentStart(method);
+      await r.silence();
+      await r.sessions.close(id);
+      expect((await r.sessions.create(r.request("s1"))).ok).toBe(true);
+      await pending;
+      expect(await r.sessions.state(id)).toEqual({ ok: true, value: "idle" });
+    });
+  },
+);
+
+describe("ACP adapter: ending a start before its process exists", () => {
+  async function unspawned() {
+    const lookup = Promise.withResolvers<void>();
+    const r = await open({ configOptions: MODEL_OPTIONS }, { agentLookup: lookup.promise });
+    return { r, creating: r.sessions.create(r.request("s1")), release: lookup.resolve };
+  }
+
+  test("close prevents the spawn", async () => {
+    const { r, creating, release } = await unspawned();
+    expect((await r.sessions.close(idOf("session", "s1"))).ok).toBe(true);
+    release();
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.spawned).toEqual([]);
+  });
+
+  test("disposeAll prevents the spawn", async () => {
+    const { r, creating, release } = await unspawned();
+    await r.sessions.disposeAll();
+    release();
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.spawned).toEqual([]);
+  });
+
+  test("a lookup that fails after a close answers closed and logs no error", async () => {
+    const lookup = Promise.withResolvers<void>();
+    const r = await open({ configOptions: MODEL_OPTIONS }, { agentLookup: lookup.promise });
+    const creating = r.sessions.create(r.request("s1"));
+    await r.sessions.close(idOf("session", "s1"));
+    lookup.reject(new Error("lookup failed"));
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.logs.filter((l) => l.level === "error")).toEqual([]);
+  });
+});
+
 describe("setup failure logging", () => {
   test("a setup failure logs its code, never the message", async () => {
     const r = await open({ configOptions: MODEL_OPTIONS });
@@ -524,5 +608,68 @@ describe("ACP adapter: profiles", () => {
     const r = await open({ configOptions: MODEL_OPTIONS }, { command: "claude-agent-acp" });
     await r.sessions.create(r.request("s1"));
     expect(JSON.stringify(r.received("session/new")[0]?.params)).not.toContain("disallowedTools");
+  });
+});
+
+describe("ACP adapter: sandbox", () => {
+  const S1 = idOf("session", "s1");
+
+  test("Missing confinement is refused", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
+    const { confinement: _, ...bare } = r.request("s1", { role: "reviewer" });
+    const created = await r.sessions.create(bare);
+    const resumed = await r.sessions.resume({ ...bare, agentSessionId: "stored-1" });
+    expect(!created.ok && created.error.code).toBe("unavailable");
+    expect(!resumed.ok && resumed.error.code).toBe("unavailable");
+    expect(r.spawned).toEqual([]);
+  });
+
+  test("A confinement that locks nothing is refused", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
+    const request = r.request("s1", { role: "reviewer" });
+    const unlocked = { ...request, confinement: { ...request.confinement!, lockedPaths: [] } };
+    const created = await r.sessions.create(unlocked);
+    const resumed = await r.sessions.resume({ ...unlocked, agentSessionId: "stored-1" });
+    expect(!created.ok && created.error.code).toBe("unavailable");
+    expect(!resumed.ok && resumed.error.code).toBe("unavailable");
+    expect(r.spawned).toEqual([]);
+  });
+
+  test("Resumed session is sandboxed", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
+    const request = r.request("s1", { role: "scout" });
+    const resumed = await r.sessions.resume({ ...request, agentSessionId: "stored-1" });
+    expect(resumed.ok).toBe(true);
+    expect(r.sandbox.wrapped).toEqual([request.confinement!]);
+  });
+
+  test("Writing roles are not sandboxed", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { env: { TMPDIR: "/x" } });
+    const confinement = { lockedPaths: [r.dir], scratch: "/s", tmp: "/s/tmp" };
+    await r.sessions.create(r.request("s1", { role: "implementer", confinement }));
+    expect(r.sandbox.wrapped).toEqual([]);
+    expect(r.spawned[0]?.env.TMPDIR).toBe("/x");
+    expect(r.spawned[0]?.env.TMP).toBeUndefined();
+  });
+
+  test("Temporary files go to the scratch folder", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS }, { env: { TMPDIR: "/x" } });
+    const request = r.request("s1", { role: "scout" });
+    await r.sessions.create(request);
+    const tmp = request.confinement!.tmp;
+    expect(r.spawned[0]?.env).toMatchObject({ TMPDIR: tmp, TMP: tmp, TEMP: tmp });
+  });
+
+  test("an agent command that does not exist fails although the wrapper starts", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      { sandbox: { wrap: () => ({ command: "/usr/bin/env", args: ["livespec-no-such-agent"] }) } },
+    );
+    const created = await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(!created.ok && created.error.code).toBe("failed");
+    expect(r.spawned).toHaveLength(1);
+    expect(await r.spawned[0]?.proc.exited).toBe(127);
+    const state = await r.sessions.state(S1);
+    expect(!state.ok && state.error.code).toBe("not-found");
   });
 });

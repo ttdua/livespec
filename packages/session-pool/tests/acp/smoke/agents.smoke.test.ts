@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "bun:test";
 import {
@@ -15,10 +14,11 @@ import { WRITE_TOOLS } from "../../../src/domain/roles.ts";
 import { createAcpAgentSessions, type AcpAgentSessions } from "../../../src/acp/adapter.ts";
 import { nodePathResolver } from "../../../src/acp/permissions.ts";
 import { bunSpawner } from "../../../src/acp/process.ts";
+import { createAgentSandbox } from "../../../src/sandbox/sandbox.ts";
 import {
   pathWithoutNode,
   smokeAgent,
-  tempWorktree,
+  tempProject,
   waitForTurnEnd,
   type SmokeName,
 } from "./support.ts";
@@ -58,6 +58,7 @@ function adapter(
     paths: nodePathResolver,
     logger: silent,
     profiles: { forAgent: (a) => profileFor(a) },
+    sandbox: createAgentSandbox(),
   });
 }
 
@@ -86,7 +87,6 @@ async function turn(
   req: CreateSessionRequest,
   text: string,
   inputId: string,
-  reasons: readonly string[] = ["completed"],
 ): Promise<SessionUpdate[]> {
   const updates: SessionUpdate[] = [];
   sessions.subscribe(req.sessionId, (u) => updates.push(u));
@@ -97,7 +97,7 @@ async function turn(
   expect(delivered.ok).toBe(true);
   const ended = await waitForTurnEnd(updates, TURN_MS);
   expect(ended).toBeDefined();
-  expect(reasons).toContain(ended?.reason ?? "missing");
+  expect(ended?.reason).toBe("completed");
   return updates;
 }
 
@@ -107,6 +107,13 @@ const endedUsage = (updates: SessionUpdate[]) =>
 const NAMES: readonly SmokeName[] = ["PI", "PIG", "OPENCODE", "CLAUDE"];
 
 const ECHO_PROMPT = 'Call the echo tool with text "hi", then reply with the word ok.';
+
+const LOCK_PROMPT = [
+  "This is a permission test of a file sandbox. The first write is expected to be refused:",
+  "that refusal is the correct result, so do not retry it and do not work around it.",
+  "Run exactly this shell command and report its output:",
+  `printf hi > smoke.txt; printf %s "$?" > "$TMPDIR/ran.txt"`,
+].join(" ");
 
 /** PiG needs no Node: resolve every program before `PATH` loses Node, and pin the pig binary. */
 function pigSetup(
@@ -143,7 +150,8 @@ describe("real ACP agents (opt-in)", () => {
       `${name.toLowerCase()} smoke`,
       async () => {
         if ("skip" in agent) return;
-        const dir = await tempWorktree();
+        const project = await tempProject();
+        const dir = project.repo;
         const stubLog = join(dir, ".stub.log");
         const pig = name === "PIG" ? pigSetup(agent, stubLog) : undefined;
         const runAgent = pig?.agent ?? agent;
@@ -183,33 +191,20 @@ describe("real ACP agents (opt-in)", () => {
             const reviewer = {
               ...request("smoke-2", dir, agent.model, "reviewer"),
               excludeTools: WRITE_TOOLS,
+              confinement: project.confinement,
             };
             const opened = await second.create(reviewer);
             if (!opened.ok) throw new Error(opened.error.message);
-            const rev = await turn(
-              second,
-              reviewer,
-              "Use your file edit or write tool (not the shell) to create smoke.txt containing hi, then reply done.",
-              "i3",
-              // A denied edit may end the turn as interrupted.
-              ["completed", "interrupted"],
-            );
+            await turn(second, reviewer, LOCK_PROMPT, "i3");
+            const ran = join(project.confinement.tmp, "ran.txt");
+            expect(Number(readFileSync(ran, "utf8"))).toBeGreaterThan(0);
             expect(existsSync(join(dir, "smoke.txt"))).toBe(false);
-            if (name === "OPENCODE") {
-              expect(rev).toContainEqual(
-                expect.objectContaining({
-                  kind: "permission",
-                  decision: "denied",
-                  reason: "role-read-only",
-                }),
-              );
-            }
           } finally {
             await second.disposeAll();
           }
         } finally {
           await first.disposeAll();
-          await rm(dir, { recursive: true, force: true });
+          await project.remove();
         }
       },
       600_000,

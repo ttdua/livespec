@@ -282,6 +282,7 @@ export async function composeApp(
       },
       env: deps.env,
       configSettings: lazyConfigSettings(deps.input, config.dataDir),
+      dataDir: config.dataDir,
       orchestratorDbPath: join(config.dataDir, "orchestrator.db"),
       orchestratorCredentialsPath: join(config.dataDir, "orchestrator-credentials.json"),
       agentTelemetryEnv: piAcpEnv(settings),

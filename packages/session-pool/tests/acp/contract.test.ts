@@ -57,6 +57,7 @@ describeAgentSessionContract("acp adapter", async () => {
   return {
     sessions,
     request: (id) => r.request(id),
+    holdStarts: () => r.silence("session/new", "session/resume"),
     finishTurn: async (_id, usage) => {
       r.finish(
         usage === undefined

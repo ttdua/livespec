@@ -27,3 +27,10 @@ export {
   type SpecsSource,
   type SpecsWorkspace,
 } from "./specs-export/specs-export.ts";
+export {
+  createCheckoutCopier,
+  type CheckoutCopier,
+  type CheckoutCopierOptions,
+  type CheckoutCopyErrorCode,
+} from "./checkout-copy/copier.ts";
+export type { CopyFiles, CopyOutcome } from "./checkout-copy/copy-files.ts";
