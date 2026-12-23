@@ -51,6 +51,9 @@ export const decision = (patch: Partial<UnitsDecision> = {}): UnitsDecision => (
   ...patch,
 });
 
+/** The refusal of a start or finish its caller cancelled: nothing is recorded. */
+export const cancelled = (): UnitsRefusal => domainError("cancelled", "the command was cancelled");
+
 /** Nothing changed: no plan to save. */
 export const noChange = (): Decided => ok(decision());
 

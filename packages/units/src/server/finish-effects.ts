@@ -1,5 +1,5 @@
 import { ok, type Result } from "@livespec/contracts";
-import type { UnitsRefusal } from "../domain/decision.ts";
+import { cancelled, type UnitsRefusal } from "../domain/decision.ts";
 import { checkFinish, type FinishResults, type UnitState } from "../domain/evidence.ts";
 import type { Receipt, Unit, UnitPlan, VerifyResult } from "../domain/unit.ts";
 import type { UnitsServiceDeps } from "./deps.ts";
@@ -62,7 +62,8 @@ const runVerify = (
 
 /**
  * The finish effects, run once outside any unit: worktree checks, the unit run and, when green,
- * the merge and the change run. A refusal here records nothing and counts no round.
+ * the merge and the change run. A refusal here records nothing and counts no round; an abort seen
+ * before the merge is refused with `cancelled`.
  */
 export async function finishEffects(
   deps: UnitsServiceDeps,
@@ -74,6 +75,7 @@ export async function finishEffects(
   const { head, commits } = checked.value;
   const unitRun = await runVerify(deps, p, { kind: "unit", unit: p.unit.name }, signal);
   if (unitRun.outcome !== "green") return ok({ head, commits, unitRun });
+  if (signal?.aborted === true) return { ok: false, error: cancelled() };
   const merge = await mergeUnit(deps, p.unit, head);
   if (!merge.ok) return merge;
   if (!("sha" in merge.value)) return ok({ head, commits, unitRun, merge: merge.value });
