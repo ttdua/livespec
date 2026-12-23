@@ -21,10 +21,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Write failing tests: files under `packages/adapter-bun` are not reported by lint or format, files under `packages/packs/bundled` are not reported by format, a `.svelte` file is, `bun fmt` leaves excluded files alone, both ignore lists equal the spec, and stray configuration files and a `[lint]` section are refused
-- [ ] 3.2 Exempt `packages/adapter-bun` in `.oxlintrc.json`, delete its two configuration files, and remove its entry from the plugin's test folder overrides
-- [ ] 3.3 Move the format settings to `[fmt]` in `bunfig.toml` with both exemptions, delete `.oxfmtrc.json`, and add `bunfig.toml` to what the tests read
-- [ ] 3.4 Update `packages/adapter-bun/README.md` and `AGENTS.md`
-- [ ] 3.5 Add the test that pins the type-aware limit in component scripts
-- [ ] 3.6 Commit the one-time formatting alone; check that only formatting changed and that `packages/adapter-bun` and `packages/packs/bundled` did not
-- [ ] 3.7 Run `task check` and show each acceptance criterion on a deliberate violation
+- [x] 3.1 Write failing tests: files under `packages/adapter-bun` are not reported by lint or format, files under `packages/packs/bundled` are not reported by format, a `.svelte` file is, `bun fmt` leaves excluded files alone, both ignore lists equal the spec, and stray configuration files and a `[lint]` section are refused
+- [x] 3.2 Exempt `packages/adapter-bun` in `.oxlintrc.json`, delete its two configuration files, and remove its entry from the plugin's test folder overrides
+- [x] 3.3 Move the format settings to `[fmt]` in `bunfig.toml` with both exemptions, delete `.oxfmtrc.json`, and add `bunfig.toml` to what the tests read
+- [x] 3.4 Update `packages/adapter-bun/README.md` and `AGENTS.md`
+- [x] 3.5 Add the test that pins the type-aware limit in component scripts
+- [x] 3.6 Commit the one-time formatting alone; check that only formatting changed and that `packages/adapter-bun` and `packages/packs/bundled` did not
+- [x] 3.7 Run `task check` and show each acceptance criterion on a deliberate violation
