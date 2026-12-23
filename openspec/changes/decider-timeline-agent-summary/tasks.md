@@ -38,7 +38,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 6.1 `packages/session-pool/src/acp`: decode a chunk with a text `_meta.piAcp.warning` as a warning update (design D7)
+- [x] 6.1 `packages/session-pool/src/acp`: decode a chunk with a text `_meta.piAcp.warning` as a warning update (design D7)
 
 ## 7. Turns are recorded
 
