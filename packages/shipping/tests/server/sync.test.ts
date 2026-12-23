@@ -1,0 +1,125 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { CAP, GREEN, OTHER, gateId, must, setupShipping, type Harness } from "./test-support.ts";
+
+let h: Harness;
+beforeEach(async () => {
+  h = await setupShipping();
+});
+afterEach(() => h.dispose());
+
+const reads = () => h.shipForge.count("getPullRequest");
+const readsAfter = async (ms: number) => {
+  const before = reads();
+  h.clock.advance(ms);
+  await h.service.sync();
+  return reads() - before;
+};
+
+test("Approval missed before a stop", async () => {
+  h.gates.approve(CAP, gateId(1));
+  await h.restart().sync();
+  expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 1 } });
+});
+
+test("Polling slows down when checks are settled", async () => {
+  await h.approve(1);
+  h.setChecks([{ name: "ci-ok", state: "pending" }]);
+  expect(await readsAfter(0)).toBe(1);
+  expect(await readsAfter(29_999)).toBe(0);
+  h.setChecks(GREEN);
+  expect(await readsAfter(1)).toBe(1);
+  expect(await readsAfter(299_999)).toBe(0);
+  expect(await readsAfter(1)).toBe(1);
+});
+
+test("a failed read waits for the slow turn", async () => {
+  await h.approve(1);
+  h.forge.failNext("getPullRequest", "rate-limited");
+  expect(await readsAfter(0)).toBe(1);
+  expect(await readsAfter(299_999)).toBe(0);
+  expect(await readsAfter(1)).toBe(1);
+});
+
+test("a new publish is read at once, whatever the last turn said", async () => {
+  await h.approve(1);
+  h.setChecks(GREEN);
+  await h.service.sync();
+  h.git.commit(CAP, "c2");
+  await h.approve(2);
+  expect(await readsAfter(0)).toBe(1);
+});
+
+test("a retried publish that pushes a new head is read at once, not at the old turn", async () => {
+  await h.approve(1);
+  h.setChecks(GREEN);
+  h.git.commit(CAP, "c2");
+  h.git.failNext("exportAndPush", "push-rejected");
+  await h.approve(2);
+  h.git.failNext("exportAndPush", "push-rejected");
+  await h.service.sync();
+  expect((await h.shipment())?.stage).toBe("publishing");
+  h.setChecks([{ name: "ci-ok", state: "pending" }]);
+  h.clock.advance(30_000);
+  await h.service.sync();
+  expect(await h.shipment()).toMatchObject({
+    stage: "open",
+    pull: { headSha: "c2", checks: [{ name: "ci-ok", state: "pending" }] },
+  });
+});
+
+test("Stop during the merge", async () => {
+  await h.approve(1);
+  h.setChecks(GREEN);
+  h.shipForge.intercept("squashMerge", async () => {
+    throw new Error("stopped");
+  });
+  await expect(h.merge()).rejects.toThrow("stopped");
+  expect((await h.shipment())?.stage).toBe("merging");
+  await h.restart().sync();
+  expect((await h.shipment())?.stage).toBe("open");
+  expect(h.shipForge.count("squashMerge")).toBe(1);
+});
+
+test("Synchronisation during a slow merge", async () => {
+  await h.approve(1);
+  h.setChecks(GREEN);
+  const asked = Promise.withResolvers<void>();
+  const answer = Promise.withResolvers<void>();
+  h.shipForge.intercept("squashMerge", async (run) => {
+    asked.resolve();
+    await answer.promise;
+    return run();
+  });
+  const merging = h.merge();
+  await asked.promise;
+  const readsBefore = reads();
+  const syncing = h.service.sync();
+  expect((await h.shipment())?.stage).toBe("merging");
+  expect(reads()).toBe(readsBefore);
+  answer.resolve();
+  expect(must(await merging).stage).toBe("merged");
+  await syncing;
+  expect((await h.shipment())?.stage).toBe("merged");
+  expect(h.changes.recorded).toHaveLength(1);
+});
+
+test("a failing change does not stop the others, in any stage of the run", async () => {
+  h.addChange(OTHER, "other", "Other", "o1");
+  h.gates.approve(CAP, gateId(1));
+  h.gates.approve(OTHER, gateId(2));
+  const head = h.git.head.bind(h.git);
+  h.git.head = async (id) => {
+    if (id === CAP) throw new Error("token secret-token");
+    return head(id);
+  };
+  await h.service.sync();
+  expect((await h.shipment(OTHER))?.stage).toBe("open");
+  expect(await h.shipment()).toBeUndefined();
+  expect(h.logger.logs.filter((l) => l.level === "error")).toEqual([
+    {
+      level: "error",
+      msg: "shipping synchronisation of a change failed",
+      fields: { changeId: CAP, error: "Error" },
+    },
+  ]);
+});

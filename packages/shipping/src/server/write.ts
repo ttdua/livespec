@@ -1,13 +1,17 @@
-import type { DomainEvent } from "@livespec/contracts";
+import type { ChangeId, DomainEvent } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
+import { sameProblem } from "../domain/problems.ts";
 import { checkState, samePull } from "../domain/pull-state.ts";
 import type { ShipProblem, Shipment } from "../domain/shipment.ts";
-import { unitRepo, type ShipInUnitDeps, type ShipmentUnit, type ShippingDeps } from "./deps.ts";
-
-/** Whether two problems have the same step, code and message. */
-export const sameProblem = (a: ShipProblem | undefined, b: ShipProblem | undefined): boolean =>
-  a?.step === b?.step && a?.code === b?.code && a?.message === b?.message;
+import { failed } from "../domain/transitions.ts";
+import {
+  readRepo,
+  unitRepo,
+  type ShipInUnitDeps,
+  type ShipmentUnit,
+  type ShippingDeps,
+} from "./deps.ts";
 
 function eventsOf(
   deps: Pick<ShippingDeps, "clock" | "ids">,
@@ -66,4 +70,39 @@ export async function saveShipment(
   );
   await publishAfterCommit(deps.bus, events, deps.logger);
   return saved ? next : "stale";
+}
+
+/** The shipment of a change that has one. */
+export async function reload(deps: ShippingDeps, changeId: ChangeId): Promise<Shipment> {
+  const s = await readRepo(deps).get(changeId);
+  if (s === undefined) throw new Error(`change ${changeId} has no shipment`);
+  return s;
+}
+
+/** The stored shipment after a write; `saved` is false when a lost race kept the write out. */
+export type Written = Readonly<{ saved: boolean; shipment: Shipment }>;
+
+/** `saveShipment` that answers the winner's shipment on a lost race. */
+export async function saveOrReload(
+  deps: ShippingDeps,
+  before: Shipment,
+  next: Shipment,
+): Promise<Written> {
+  const saved = await saveShipment(deps, before, next);
+  return saved === "stale"
+    ? { saved: false, shipment: await reload(deps, before.changeId) }
+    : { saved: true, shipment: saved };
+}
+
+/** Stores and logs why a step of a `publishing` or `landing` shipment failed; a repeat does neither. */
+export async function saveProblem(
+  deps: ShippingDeps,
+  s: Shipment,
+  problem: ShipProblem,
+): Promise<Shipment> {
+  const next = failed(s, problem);
+  if (next === s) return s;
+  const { step, code } = problem;
+  deps.logger.warn("shipping step failed", { changeId: s.changeId, step, code });
+  return (await saveOrReload(deps, s, next)).shipment;
 }

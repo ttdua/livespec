@@ -133,3 +133,9 @@ export function abandoned(s: Shipment): Shipment {
   }
   return { ...next(s), stage: "abandoned", ...(s.pull === undefined ? {} : { pull: s.pull }) };
 }
+
+/** Stores a new approval of the merged head of an `unrecorded` shipment; everything else is kept. */
+export function approvedAgain(s: Shipment, requestId: RequestId): Shipment {
+  if (s.stage !== "unrecorded") return refuse("approvedAgain", s);
+  return { ...s, requestId, approvedHead: s.pull.headSha, version: s.version + 1 };
+}

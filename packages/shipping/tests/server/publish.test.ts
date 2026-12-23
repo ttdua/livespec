@@ -1,0 +1,402 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { domainError, err } from "@livespec/contracts";
+import { CAP, REPO, gateId, pullIn, setupShipping, type Harness } from "./test-support.ts";
+
+let h: Harness;
+beforeEach(async () => {
+  h = await setupShipping();
+});
+afterEach(() => h.dispose());
+
+const openPulls = async () => {
+  const items = await h.forge.listOpenItems(REPO);
+  return items.ok ? items.value.map((i) => i.number) : [];
+};
+const pushedHeads = () => h.git.pushes.map((p) => p.head);
+
+/** Change `per-ip-cap` published as pull request 1, then back in `ship` for a second gate. */
+async function publishedOnce() {
+  await h.approve(1);
+  expect((await h.shipment())?.stage).toBe("open");
+}
+
+/** Pull request 1 merged on the forge at head `c1`, unrecorded for `code`. */
+async function unrecordedOnce() {
+  await publishedOnce();
+  h.changes.issues.set(CAP, [{ code: "invalid-docs", message: "text", subject: "Per-IP cap" }]);
+  h.forge.mergeOnForge(REPO, 1);
+  await h.service.sync();
+  expect(await h.shipment()).toMatchObject({ stage: "unrecorded" });
+}
+
+describe("publishing on Ship gate approval", () => {
+  test("Approval opens the pull request", async () => {
+    h.docs.lines = ["- Added requirement: Per-IP cap"];
+    h.issueLinks.links.set(CAP, [20, 12]);
+    await h.approve(1);
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect(await openPulls()).toEqual([1]);
+    const pr = await h.pullRequest();
+    expect(pr).toMatchObject({
+      head: "livespec/per-ip-cap",
+      base: "main",
+      title: "per-ip-cap: Cap requests per IP",
+    });
+    expect(pr.body).toContain("- Added requirement: Per-IP cap\n\nRefs #12\nRefs #20");
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      requestId: gateId(1),
+      approvedHead: "c1",
+      pull: { number: 1, headSha: "c1", base: "main", state: "open", pushedAt: h.clock.now() },
+    });
+  });
+
+  test("Second approval updates the same pull request", async () => {
+    await publishedOnce();
+    await h.returnTo("build");
+    h.git.commit(CAP, "c2");
+    h.changes.update(CAP, { summary: "Cap per IP and user" });
+    h.backToShip();
+    h.clock.advance(60_000);
+    await h.approve(2);
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+    expect(await openPulls()).toEqual([1]);
+    const pr = await h.pullRequest();
+    expect(pr.title).toBe("per-ip-cap: Cap per IP and user");
+    expect(pr.body).toContain("Cap per IP and user");
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      requestId: gateId(2),
+      pull: { number: 1, headSha: "c2", pushedAt: h.clock.now() },
+    });
+  });
+
+  test("New gate in the same iteration publishes again", async () => {
+    await publishedOnce();
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+  });
+
+  test("an approval that was published is not published again", async () => {
+    await publishedOnce();
+    await h.service.publishApproved(CAP);
+    await h.service.sync();
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("Unapproved gate publishes nothing", async () => {
+    await h.service.sync();
+    expect(h.git.pushes).toEqual([]);
+    expect(await h.shipment()).toBeUndefined();
+  });
+
+  test("Pull request closed on the forge is replaced", async () => {
+    await publishedOnce();
+    await h.forge.closePullRequest(REPO, 1);
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    expect(await openPulls()).toEqual([2]);
+    expect(pullIn(await h.shipment())).toMatchObject({ number: 2, state: "open" });
+  });
+});
+
+describe("approval after the pull request was merged", () => {
+  test.each(["the watcher", "the approval"])(
+    "Remaining commits get their own pull request (%s sees the merge first)",
+    async (first) => {
+      await publishedOnce();
+      h.git.commit(CAP, "c2");
+      h.forge.mergeOnForge(REPO, 1);
+      if (first === "the watcher") {
+        await h.service.sync();
+        expect(await h.shipment()).toMatchObject({
+          stage: "unrecorded",
+          problem: { code: "head-moved" },
+        });
+      }
+      await h.approve(2);
+      const s = await h.shipment();
+      expect(s).toMatchObject({ stage: "open", pull: { number: 2, headSha: "c2" } });
+      expect(s?.problem).toBeUndefined();
+      expect(h.changes.recorded).toEqual([]);
+    },
+  );
+
+  test.each(["the watcher", "the approval"])(
+    "Second pull request fails once (%s sees the merge first)",
+    async (first) => {
+      await publishedOnce();
+      h.git.commit(CAP, "c2");
+      h.forge.mergeOnForge(REPO, 1);
+      if (first === "the watcher") await h.service.sync();
+      h.forge.failNext("createPullRequest", "unavailable");
+      await h.approve(2);
+      expect(await h.shipment()).toMatchObject({
+        stage: "publishing",
+        problem: { step: "publish", code: "unavailable" },
+      });
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+      expect(h.changes.recorded).toEqual([]);
+    },
+  );
+
+  test("Approval after the docs were repaired", async () => {
+    await unrecordedOnce();
+    await h.returnTo("define");
+    h.changes.issues.clear();
+    h.backToShip();
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+    expect(h.changes.recorded).toEqual([{ id: CAP, sha: "squash-1" }]);
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+  });
+
+  test("an unreadable branch head after a new approval keeps the merged pull request", async () => {
+    await unrecordedOnce();
+    const before = await h.shipment();
+    h.changes.issues.clear();
+    h.git.failNext("head", "git-failed");
+    await h.approve(2);
+    expect(await h.shipment()).toEqual(before);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+  });
+
+  test("an approval that met the merged head does not cover a later commit", async () => {
+    await unrecordedOnce();
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({
+      stage: "unrecorded",
+      requestId: gateId(2),
+      approvedHead: "c1",
+      problem: { code: "phase-incomplete" },
+    });
+    h.git.commit(CAP, "c2");
+    await h.service.sync();
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect((await h.shipment())?.stage).toBe("unrecorded");
+    await h.approve(3);
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+  });
+
+  test("a merge at the head of our own export lands instead of being forgotten", async () => {
+    await publishedOnce();
+    h.git.commit(CAP, "c2");
+    h.git.exports = true;
+    h.forge.failNext("updatePullRequest", "unavailable");
+    await h.approve(2);
+    expect((await h.pullRequest()).headSha).toBe("export-2");
+    h.forge.mergeOnForge(REPO, 1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", pull: { number: 1 } });
+  });
+
+  test.each(["merging", "landing"] as const)("a %s shipment is not published", async (stage) => {
+    await publishedOnce();
+    const s = (await h.shipment())!;
+    const pull = pullIn(s);
+    const next =
+      stage === "merging"
+        ? { ...s, stage, pull, version: s.version + 1 }
+        : { ...s, stage, pull, mergeSha: "m", version: s.version + 1 };
+    await h.repo().save(next, s.version);
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    expect(await h.shipment()).toEqual(next);
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+});
+
+describe("only approved work is published", () => {
+  test("Commit after a failed publish", async () => {
+    h.forge.failNext("createPullRequest", "unavailable");
+    await h.approve(1);
+    h.git.commit(CAP, "c2");
+    await h.service.sync();
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+    await h.approve(2);
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c2" });
+  });
+
+  test("Forge down at the second approval", async () => {
+    await publishedOnce();
+    h.git.commit(CAP, "c2");
+    h.forge.failNext("getPullRequest", "unavailable");
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      approvedHead: "c2",
+      problem: { code: "unavailable" },
+    });
+    h.git.commit(CAP, "c3");
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ problem: { code: "approval-outdated" } });
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("Export commit does not outdate the approval", async () => {
+    h.git.exports = true;
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    expect(await h.shipment()).toMatchObject({ problem: { code: "push-rejected" } });
+    await h.service.sync();
+    expect(pushedHeads()).toEqual(["export-1"]);
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c1" });
+  });
+
+  test("Return during a failing publish", async () => {
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    await h.returnTo("build");
+    await h.service.sync();
+    await h.service.publishApproved(CAP);
+    expect(h.git.pushes).toEqual([]);
+  });
+
+  test("a head that cannot be read is stored by the next attempt", async () => {
+    h.git.failNext("head", "git-failed");
+    await h.approve(1);
+    const s = await h.shipment();
+    expect(s).toMatchObject({ stage: "publishing", problem: { code: "git-failed" } });
+    expect(s?.approvedHead).toBeUndefined();
+    expect(h.shipForge.calls).toEqual([]);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c1" });
+  });
+
+  test("the approved head is stored before the forge is called", async () => {
+    let seen: unknown;
+    h.shipForge.intercept("createPullRequest", async (run) => {
+      seen = await h.shipment();
+      return run();
+    });
+    await h.approve(1);
+    expect(seen).toMatchObject({ stage: "publishing", approvedHead: "c1" });
+  });
+});
+
+describe("publishing survives failures and stops", () => {
+  test("Dirty worktree blocks the publish", async () => {
+    h.git.setClean(CAP, false);
+    await h.approve(1);
+    expect(await openPulls()).toEqual([]);
+    expect(await h.shipment()).toMatchObject({ stage: "publishing", problem: { code: "dirty" } });
+    h.git.setClean(CAP, true);
+    await h.service.sync();
+    const s = await h.shipment();
+    expect(s).toMatchObject({ stage: "open", pull: { number: 1 } });
+    expect(s?.problem).toBeUndefined();
+  });
+
+  test("Pull request created before a stop is found again", async () => {
+    h.shipForge.intercept("createPullRequest", async (run) => {
+      await run();
+      throw new Error("stopped");
+    });
+    await expect(h.approve(1)).rejects.toThrow("stopped");
+    expect((await h.shipment())?.pull).toBeUndefined();
+    h.forge.failNext("createPullRequest", "conflict");
+    await h.restart().sync();
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 1 } });
+    expect(await openPulls()).toEqual([1]);
+  });
+
+  test("a conflict without a pull request of the branch is a problem", async () => {
+    h.forge.failNext("createPullRequest", "conflict");
+    await h.approve(1);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "conflict" },
+    });
+  });
+
+  test("a project without a connected forge is a problem until it is connected", async () => {
+    h.shipForge.failure = "not-connected";
+    await h.approve(1);
+    expect(await h.shipment()).toMatchObject({ problem: { code: "not-connected" } });
+    expect(h.git.pushes).toEqual([]);
+    h.shipForge.failure = undefined;
+    await h.service.sync();
+    expect((await h.shipment())?.stage).toBe("open");
+  });
+
+  test("Abandoned during the publish", async () => {
+    h.shipForge.intercept("createPullRequest", async (run) => {
+      await h.abandon();
+      return run();
+    });
+    await h.approve(1);
+    expect((await h.pullRequest()).state).toBe("closed");
+    expect((await h.shipment())?.stage).toBe("abandoned");
+  });
+
+  test("a pull request found closed by an attempt that fails is stored and published once", async () => {
+    await publishedOnce();
+    await h.forge.closePullRequest(REPO, 1);
+    h.git.commit(CAP, "c2");
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(2);
+    await h.service.sync();
+    expect(await openPulls()).toEqual([2]);
+    const events = h.bus.published.filter((e) => e.type === "pull-request.checks-changed");
+    expect(events.map((e) => e.payload)).toEqual([
+      { changeId: CAP, number: 1, state: "none" },
+      { changeId: CAP, number: 2, state: "none" },
+    ] as never);
+  });
+
+  test("a close that fails after an abandon is logged with its code", async () => {
+    h.shipForge.intercept("createPullRequest", async (run) => {
+      await h.abandon();
+      return run();
+    });
+    h.forge.failNext("closePullRequest", "unavailable");
+    await h.approve(1);
+    expect(h.logger.logs.filter((l) => l.level === "warn").map((l) => l.fields)).toContainEqual({
+      changeId: CAP,
+      number: 1,
+      code: "unavailable",
+    });
+  });
+
+  test("Return while the pull request is created", async () => {
+    h.shipForge.intercept("createPullRequest", async (run) => {
+      await h.returnTo("build");
+      return run();
+    });
+    await h.approve(1);
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 1 } });
+  });
+
+  test("an abandon before the push of a new approval stops the attempt", async () => {
+    await publishedOnce();
+    h.git.commit(CAP, "c2");
+    h.forge.mergeOnForge(REPO, 1);
+    h.shipForge.intercept("getPullRequest", async (run) => {
+      await h.abandon();
+      return run();
+    });
+    await h.approve(2);
+    expect((await h.shipment())?.stage).toBe("abandoned");
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("a refused forge answer leaves only its code in the problem", async () => {
+    h.shipForge.intercept("createPullRequest", async () =>
+      err(domainError("invalid", "body text of the forge")),
+    );
+    await h.approve(1);
+    expect((await h.shipment())?.problem).toEqual({
+      step: "publish",
+      code: "invalid",
+      message: "the change could not be published (invalid)",
+    });
+  });
+});

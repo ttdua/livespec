@@ -68,10 +68,11 @@ export type ShipRepo = {
   removeLocal(id: ChangeId, mergedHead: string): Async<"removed" | "kept", string>;
 };
 
+/** The forge repository of a project and its integration branch. */
+export type ForgeTarget = { forge: ForgePort; repo: RepoRef; base: string };
+
 /** `not-found` means that the project was removed. */
-export type ShipForge = {
-  forProject(p: ProjectId): Async<{ forge: ForgePort; repo: RepoRef; base: string }, string>;
-};
+export type ShipForge = { forProject(p: ProjectId): Async<ForgeTarget, string> };
 
 export type ShipIssueLinks = {
   linked(p: ProjectId): Promise<ReadonlyMap<ChangeId, readonly number[]>>;

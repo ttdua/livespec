@@ -1,3 +1,4 @@
+import { approvedAgain } from "../../src/domain/transitions.ts";
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { Shipment } from "../../src/domain/shipment.ts";
@@ -236,3 +237,23 @@ describe("forbidden stages", () => {
     expect(() => run(shipmentIn[stage]())).toThrow(`${name} from ${stage}`);
   });
 });
+
+test("approvedAgain stores the approval of an unrecorded shipment and keeps the rest", () => {
+  const s = shipmentIn.unrecorded();
+  const requestId = idOf("request", "req-2");
+  expect(approvedAgain(s, requestId)).toEqual({
+    ...s,
+    requestId,
+    approvedHead: "head-1",
+    version: 2,
+  });
+});
+
+test.each(["publishing", "open", "merging", "landing", "merged", "abandoned"] as const)(
+  "approvedAgain from %s throws",
+  (stage) => {
+    expect(() => approvedAgain(shipmentIn[stage](), idOf("request", "req-2"))).toThrow(
+      `approvedAgain from ${stage} is not allowed`,
+    );
+  },
+);

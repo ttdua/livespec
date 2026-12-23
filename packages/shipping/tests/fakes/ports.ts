@@ -226,6 +226,10 @@ export class FakeShipForge implements ShipForge {
     this.#intercepts.set(op, [...(this.#intercepts.get(op) ?? []), work]);
   }
 
+  clearIntercepts(): void {
+    this.#intercepts.clear();
+  }
+
   count(op: keyof ForgePort): number {
     return this.calls.filter((c) => c.op === op).length;
   }
