@@ -23,6 +23,9 @@
  * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
  *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
  *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
+ * - R9 (`lateRequestListeners`) sees only a literal `.goto(` then `.on("request"` in one test case;
+ *   a navigation or a listener inside a helper is not seen, nor is a request missing from the names
+ *   given to `openLoaded`.
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -375,6 +378,30 @@ export function gitEnvLeaks(_file: string, source: string): number[] {
     if (/\.\.\.\s*process\.env\b/.test(text) && !text.includes("withoutGitEnv(")) {
       lines.push(lineAt(source, call.index));
     }
+  }
+  return lines;
+}
+
+/**
+ * R9: a test case attaches a `request` listener after a plain `.goto(`. A live query opened in an
+ * effect can send its request after `data-hydrated`, so the listener may count a page load request
+ * as caused by the action; `openLoaded` waits for those requests by name.
+ */
+export function lateRequestListeners(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const starts = [...code.matchAll(TEST_CASE_START)].map((m) => m.index);
+  const lines: number[] = [];
+  for (const m of code.matchAll(/(?<![\w$.])([\w$]+)\.on\s*\(/g)) {
+    if (!/^[\w$]+\.on\s*\(\s*["']request["']/.test(source.slice(m.index))) continue;
+    const page = escapeRegExp(m[1] ?? "");
+    const start = starts.findLast((at) => at < m.index) ?? 0;
+    // What last happened to this page variable: declared, opened through the helper, or a plain goto.
+    const events = new RegExp(
+      `\\bconst\\s+${page}\\s*=|\\bopenLoaded\\s*\\(\\s*${page}\\b|(?<![\\w$.])${page}\\.goto\\s*\\(`,
+      "g",
+    );
+    const last = [...code.slice(start, m.index).matchAll(events)].at(-1)?.[0];
+    if (last?.startsWith(`${m[1]}.goto`) === true) lines.push(lineAt(source, m.index));
   }
   return lines;
 }

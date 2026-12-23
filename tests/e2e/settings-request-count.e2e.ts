@@ -6,10 +6,8 @@ import {
   settingsCalls,
   whenHydrated,
 } from "./support/fixture.ts";
+import { openLoaded } from "./support/loaded-page.ts";
 import { measureRequests } from "./support/request-count.ts";
-import { quietFor } from "./support/quiet.ts";
-
-const QUIET_MS = 1500;
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -86,36 +84,15 @@ test("Project settings requests do not grow with rows", async ({ browser, page }
   expect(twenty).toEqual(one);
 });
 
-/** Remote requests `act` causes, once `shown` holds and no further request has come for a while. */
-async function remoteRequestsOf(
-  page: Page,
-  act: () => Promise<void>,
-  shown: () => Promise<void>,
-): Promise<number> {
-  const urls: string[] = [];
-  const onRequest = (r: { url(): string }) => {
-    if (r.url().includes("/_app/remote/")) urls.push(r.url());
-  };
-  page.on("request", onRequest);
-  try {
-    await act();
-    await shown();
-    await quietFor(page, QUIET_MS, "no remote request after the action shows its result");
-    return urls.length;
-  } finally {
-    page.off("request", onRequest);
-  }
-}
-
 test("An edit refreshes in the same request", async ({ page }) => {
   const seeded = await seedSettings(page, { variant: "skill-changed" });
 
-  await page.goto(`/projects/${seeded.projectId}/settings`);
-  await whenHydrated(page);
+  const project = await openLoaded(page, `/projects/${seeded.projectId}/settings`, [
+    "waitingForYou",
+  ]);
   const row = page.locator('li[aria-label="fixture-a"]');
   await expect(row.getByText("Enabled", { exact: true }).first()).toBeVisible();
-  const disable = await remoteRequestsOf(
-    page,
+  const disable = await project.remoteRequestsOf(
     async () => {
       await row.getByRole("checkbox", { name: "Enabled" }).uncheck();
       await row.getByRole("button", { name: /^Save/ }).click();
@@ -124,36 +101,30 @@ test("An edit refreshes in the same request", async ({ page }) => {
       await expect(row.getByText("Disabled", { exact: true })).toBeVisible();
     },
   );
-  expect(disable, "disable a skill").toBe(1);
+  expect(disable, "disable a skill").toEqual(["setProjectSkill"]);
 
-  await page.goto("/settings?tab=skills");
-  await whenHydrated(page);
-  const update = await remoteRequestsOf(
-    page,
+  const skills = await openLoaded(page, "/settings?tab=skills", ["getSkillLibrary"]);
+  const update = await skills.remoteRequestsOf(
     () => page.getByRole("button", { name: "Update" }).click(),
     async () => {
       await expect(page.getByText("Updated: fixture-a")).toBeVisible();
     },
   );
-  expect(update, "update a source").toBe(1);
+  expect(update, "update a source").toEqual(["updateSkillSource"]);
 
-  await page.goto("/settings?tab=mcp");
-  await whenHydrated(page);
+  const mcp = await openLoaded(page, "/settings?tab=mcp", ["getMcpLibrary"]);
   const server = page.locator('li[aria-label="docs"]');
-  const check = await remoteRequestsOf(
-    page,
+  const check = await mcp.remoteRequestsOf(
     () => server.getByRole("button", { name: /^Check/ }).click(),
     async () => {
       await expect(server.getByLabel("Last check").getByText("ok", { exact: true })).toBeVisible();
     },
   );
-  expect(check, "check a server").toBe(1);
+  expect(check, "check a server").toEqual(["checkMcpServer"]);
 
-  await page.goto("/settings?tab=app");
-  await whenHydrated(page);
+  const app = await openLoaded(page, "/settings?tab=app", ["getAppSettingsVersion"]);
   const config = page.locator("form", { has: page.getByLabel("Telemetry DSN") });
-  const save = await remoteRequestsOf(
-    page,
+  const save = await app.remoteRequestsOf(
     async () => {
       await config.getByLabel("Environment").fill("e2e-edit");
       await config.getByRole("button", { name: "Save" }).click();
@@ -163,5 +134,5 @@ test("An edit refreshes in the same request", async ({ page }) => {
       await expect(config.getByLabel("Environment")).toHaveValue("e2e-edit");
     },
   );
-  expect(save, "save the config form").toBe(1);
+  expect(save, "save the config form").toEqual(["saveAppConfig"]);
 });

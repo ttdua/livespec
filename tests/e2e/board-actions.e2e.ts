@@ -8,6 +8,7 @@ import {
   setBoardSignal,
   whenHydrated,
 } from "./support/fixture.ts";
+import { openLoaded } from "./support/loaded-page.ts";
 
 test("Start from the board / Refused start keeps the row", async ({ page }) => {
   await page.goto("/");
@@ -54,8 +55,7 @@ test("Time since the last update / Time advances without a request", async ({ br
   try {
     const clocked = await context.newPage();
     await clocked.clock.install({ time: updatedAt + 59 * 60_000 });
-    await clocked.goto(`/projects/${projectId}`);
-    await whenHydrated(clocked);
+    await openLoaded(clocked, `/projects/${projectId}`, ["waitingForYou", "watchBoard"]);
     const row = clocked.getByRole("listitem").filter({ hasText: "search-index" });
     await expect(row.getByText("59m")).toBeVisible();
     const urls: string[] = [];

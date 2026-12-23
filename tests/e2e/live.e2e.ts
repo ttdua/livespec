@@ -10,6 +10,7 @@ import {
   setAttention,
   whenShortcutScope,
 } from "./support/fixture.ts";
+import { openLoaded } from "./support/loaded-page.ts";
 import { quietFor } from "./support/quiet.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -30,7 +31,7 @@ test("badge updates live", async ({ page }) => {
 });
 
 test("update arrives without polling", async ({ page }) => {
-  await page.goto("/?d=fixture:lv1");
+  await openLoaded(page, "/?d=fixture:lv1", ["connectionsVersion", "watchItems"]);
   await expect(top(page).locator("h2", { hasText: "Fixture lv1" })).toBeVisible();
   await expect.poll(() => liveSubscribers(page)).toBeGreaterThanOrEqual(1);
   await bumpFixture(page, "lv1");

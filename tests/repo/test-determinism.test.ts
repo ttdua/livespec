@@ -3,6 +3,7 @@ import {
   bareWaits,
   freedPortCalls,
   injectedDeadlines,
+  lateRequestListeners,
   meaningTimers,
   gitEnvLeaks,
   nestedWebBuilds,
@@ -296,6 +297,43 @@ describe("gitEnvLeaks", () => {
   });
 });
 
+describe("lateRequestListeners", () => {
+  test("flags a request listener attached after a plain goto", () => {
+    const source = `test("a", async () => {\n  await page.goto("/");\n  await whenHydrated(page);\n  page.on("request", add);\n});`;
+    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([4]);
+  });
+  test("accepts a listener attached before the goto", () => {
+    const source = `test("a", async () => {\n  page.on("request", add);\n  await page.goto("/");\n});`;
+    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
+  });
+  test("accepts a listener after openLoaded, also when a goto came before it", () => {
+    const source = `test("a", async () => {\n  await page.goto("/");\n  await openLoaded(page, "/x", ["watchX"]);\n  page.on("request", add);\n});`;
+    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
+  });
+  test("follows the page variable the listener is attached to", () => {
+    const source = [
+      `test("a", async () => {`,
+      `  await page.goto("/");`,
+      `  const probe = await context.newPage();`,
+      `  probe.on("request", add);`,
+      `});`,
+    ].join("\n");
+    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
+  });
+  test("does not carry a goto into the next test, and ignores other events", () => {
+    const source = [
+      `test("a", async () => {`,
+      `  await page.goto("/");`,
+      `  page.on("response", add);`,
+      `});`,
+      `test("b", async () => {`,
+      `  page.on("request", add);`,
+      `});`,
+    ].join("\n");
+    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
+  });
+});
+
 describe("reconcile", () => {
   const found: Keyed[] = [
     { file: "a.ts", line: "x" },
@@ -405,6 +443,11 @@ describe("repository rules", () => {
       "tests/**/*.ts",
     ]);
     expect(offences(sources, gitEnvLeaks)).toEqual([]);
+  });
+
+  test("R9: requests are counted from a loaded page", async () => {
+    const sources = await load(["tests/e2e/**/*.e2e.ts"]);
+    expect(offences(sources, lateRequestListeners)).toEqual([]);
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {
