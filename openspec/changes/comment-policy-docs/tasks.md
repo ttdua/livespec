@@ -13,5 +13,5 @@ Blocked by: none
 - [x] 2.1 Back up the affected files and make a staged copy
 - [x] 2.2 Edit the staged copy: global agent rules, `coding-standards`, `svelte-coding-standards`, `tauri-rust-standards`, `ddd-standards`, `codebase-audit`, `code-reviewer`
 - [x] 2.3 Check that the two gate scripts still give the same result and that no rule still asks for an explanatory comment
-- [ ] 2.4 Show the owner the full diff and wait for approval
-- [ ] 2.5 Save the approved files, verify them (restore all of them if a copy fails), and commit the summary `owner-rules.md` in this change
+- [x] 2.4 Show the owner the full diff and wait for approval
+- [x] 2.5 Save the approved files, verify them (restore all of them if a copy fails), and commit the summary `owner-rules.md` in this change
