@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `598de6fc..HEAD` (HEAD = the commit that adds this receipt; code ends at `42034654`)
-- **Count**: `11` (6 code and test commits, 4 change-directory commits, this receipt)
+- **Range**: `598de6fc..30e5f105` (code ends at `42034654`; the receipt was added in `93c718e8`)
+- **Count**: `12` (6 code and test commits, 6 change-directory commits, the receipt included)
 
 ---
 
