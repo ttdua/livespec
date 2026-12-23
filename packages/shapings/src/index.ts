@@ -35,6 +35,7 @@ export {
 } from "./store/index.ts";
 export { deriveShapingStatus, type StatusFacts } from "./domain/status.ts";
 export { validateRelated } from "./domain/validate-related.ts";
+export { shapingItemSource } from "./server/item-source.ts";
 export type {
   ChangeCreator,
   ChangeStageOf,

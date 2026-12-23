@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@livespec/contracts": "workspace:*",
+    "@livespec/references": "workspace:*",
     "@livespec/store": "workspace:*",
     "kysely": "0.29.9"
   },

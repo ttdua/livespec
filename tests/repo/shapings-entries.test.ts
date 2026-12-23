@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { ROOT, packageJson, readJson, repoFiles } from "./helpers.ts";
 
 const SRC = "packages/shapings/src/";
-const FORBIDDEN = ["packs", "changes", "projects", "mcp", "di"];
+const FORBIDDEN = ["packs", "changes", "projects", "requests", "mcp", "di"];
 
 describe("@livespec/shapings entries", () => {
   test("root entry is importable", async () => {
@@ -15,10 +15,11 @@ describe("@livespec/shapings entries", () => {
   test("testing entry is importable", async () => {
     expect(await import("@livespec/shapings/testing")).toBeDefined();
   });
-  test("runtime dependencies are the three allowed", async () => {
+  test("runtime dependencies are the four allowed", async () => {
     const pkg = await readJson("packages/shapings/package.json", packageJson);
     expect(Object.keys(pkg.dependencies ?? {}).toSorted()).toEqual([
       "@livespec/contracts",
+      "@livespec/references",
       "@livespec/store",
       "kysely",
     ]);

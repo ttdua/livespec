@@ -14,6 +14,7 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
+import type { ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { Kysely, KyselyPlugin } from "kysely";
 import {
@@ -95,6 +96,8 @@ export type SetupOptions = {
   limit?: number;
   ids?: IdGenerator;
   repos?: ShapingRepositoryFactory;
+  /** Migrations of other modules, run on the same store. */
+  modules?: readonly ModuleMigrations[];
   /** Wraps the service's database (e.g. `failOn`); the store stays plain. */
   wrap?: (db: Kysely<FakeDb>) => Kysely<FakeDb>;
 };
@@ -102,7 +105,7 @@ export type SetupOptions = {
 /** A migrated store with the fake tables, every port fake and the service over them. */
 export async function setupShapings(options: SetupOptions = {}) {
   const store = await createTestStore<FakeDb>({
-    modules: [shapingsMigrations, shapingFakesMigrations],
+    modules: [shapingsMigrations, shapingFakesMigrations, ...(options.modules ?? [])],
   });
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const ids = options.ids ?? new SequentialIdGenerator();

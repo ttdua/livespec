@@ -1,5 +1,6 @@
 export const REFERENCE_KINDS = [
   "change",
+  "shaping",
   "capability",
   "requirement",
   "scenario",
@@ -16,6 +17,7 @@ export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
 
 export const KIND_PREFIXES: Readonly<Record<ReferenceKind, string>> = {
   change: "chg",
+  shaping: "sh",
   capability: "cap",
   requirement: "req",
   scenario: "sc",
