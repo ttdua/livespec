@@ -49,8 +49,10 @@ async function afterTurn(
   unit: LoopUnit,
 ): Promise<"again" | "wait"> {
   const { build, state } = s;
+  const noNote = rt.notes.watch(build.unitId);
   if (!(await rt.sessions.isQuiet(session.id))) return "wait";
   if (!isDeepStrictEqual(await readRepo(rt).build(build.unitId), build)) return "again";
+  if (!noNote()) return "wait";
   const { round, counters, taskId } = state;
   if (state.reported) {
     const finishing = { kind: "finishing", round, counters, startSeq: startSeqOf(unit) } as const;

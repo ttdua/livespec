@@ -13,6 +13,7 @@ import { attachBuildEvents } from "./build-events.ts";
 import { buildStep, haltFailed } from "./build-steps.ts";
 import type { FixLoopServiceDeps, LoopRuntime } from "./deps.ts";
 import { createDriver, type Driver } from "./driver.ts";
+import { createInFlight } from "./in-flight.ts";
 import { createKeyedSerial } from "./keyed-serial.ts";
 import { createListenerWork, type ListenerWork } from "./listener-work.ts";
 import { resume } from "./resume.ts";
@@ -60,6 +61,7 @@ function createParts(deps: FixLoopServiceDeps, signal: AbortSignal): Parts {
     signal,
     delivered: new Set(),
     finishes: createKeyedSerial(),
+    notes: createInFlight(),
   };
   const driver = createDriver({
     step: (key) => buildStep(rt, key),
@@ -110,7 +112,11 @@ export function createFixLoopService(deps: FixLoopServiceDeps): FixLoopService {
     },
     async sendNote(unitId, text) {
       await commands.promise;
-      return requested(sendNote(rt, unitId, text), (r) => (r.ok ? unitId : undefined));
+      try {
+        return await sendNote(rt, unitId, text);
+      } finally {
+        driver.request(unitId);
+      }
     },
     attempts: (changeId) => attempts(rt, changeId),
     attach: () =>

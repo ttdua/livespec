@@ -200,7 +200,24 @@ export async function askParent(
   );
 }
 
-/** Enqueues the note before clearing the wait, so no step finds the implementer quiet between. */
+/** Ends the wait for an answer; false when the build is no longer building in `taskId`. */
+function clearAsked(rt: LoopRuntime, unitId: UnitId, taskId: string): Promise<boolean> {
+  return inUnit(rt, async (repo) => {
+    const current = building(await repo.build(unitId), taskId);
+    if (current === undefined) return false;
+    const { build, state } = current;
+    if (state.counters.asked) {
+      const counters = { ...state.counters, asked: false };
+      await repo.putBuild({ ...build, state: { ...state, counters } });
+    }
+    return true;
+  });
+}
+
+/**
+ * Clears the wait before enqueuing the note, so that a note which never arrives leaves the build
+ * to the reminder. No turn end is answered while the note is on its way.
+ */
 async function deliverNote(
   rt: LoopRuntime,
   unitId: UnitId,
@@ -212,20 +229,19 @@ async function deliverNote(
   const { build, state } = current;
   const session = await latestSession(rt, build, state.taskId);
   if (session === undefined) return refuse("round-not-open");
-  const sent = await rt.sessions.enqueue(session.id, {
-    projectId: build.projectId,
-    class: "instruction",
-    text: withData("A note from the main agent about your unit.", "note", text),
-    key: inputKeys.note(rt.ids.next("event")),
-  });
-  if (!sent.ok) return refuse("round-not-open");
-  return inUnit(rt, async (repo) => {
-    const after = building(await repo.build(unitId), state.taskId);
-    if (after === undefined) return ok(undefined);
-    const counters = { ...after.state.counters, asked: false };
-    await repo.putBuild({ ...after.build, state: { ...after.state, counters } });
-    return ok(undefined);
-  });
+  const arrived = rt.notes.enter(unitId);
+  try {
+    if (!(await clearAsked(rt, unitId, state.taskId))) return refuse("round-not-open");
+    const sent = await rt.sessions.enqueue(session.id, {
+      projectId: build.projectId,
+      class: "instruction",
+      text: withData("A note from the main agent about your unit.", "note", text),
+      key: inputKeys.note(rt.ids.next("event")),
+    });
+    return sent.ok ? ok(undefined) : refuse("round-not-open");
+  } finally {
+    arrived();
+  }
 }
 
 export async function sendNote(

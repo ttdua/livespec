@@ -1,4 +1,5 @@
 import type {
+  ChangeId,
   Clock,
   DomainEvent,
   EventBus,
@@ -7,10 +8,11 @@ import type {
   SessionId,
   Timers,
   Tracer,
+  UnitId,
 } from "@livespec/contracts";
 import type { OutboxTables, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
-import type { ChangeId } from "@livespec/contracts";
+import type { InFlight } from "./in-flight.ts";
 import type { KeyedSerial } from "./keyed-serial.ts";
 import type { FixLoopTables } from "../store/schema.ts";
 import type {
@@ -54,4 +56,6 @@ export type LoopRuntime = FixLoopServiceDeps & {
   readonly delivered: Set<string>;
   /** Finishes of one change run one at a time. */
   readonly finishes: KeyedSerial<ChangeId>;
+  /** Units a note is on its way to. */
+  readonly notes: InFlight<UnitId>;
 };

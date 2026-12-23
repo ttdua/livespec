@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type SessionId } from "@livespec/contracts";
 import { CHANGE, MAIN, UNIT } from "../testing/builders.ts";
-import { codeOf, must, setupLoop } from "./test-support.ts";
+import { codeOf, must, setupLoop, type Loop } from "./test-support.ts";
 
 describe("Questions and notes", () => {
   test("Waiting for an answer is not silence", async () => {
@@ -110,6 +110,109 @@ describe("Messages to the main agent", () => {
       payload: { changeId: CHANGE, taskId: await h.taskOf() },
     });
     expect(h.sessions.stateOf(session)).toBe("closed");
+    await h.dispose();
+  });
+});
+
+const askedOf = async (h: Loop) => {
+  const state = (await h.build())?.state;
+  return state && "counters" in state ? state.counters.asked : undefined;
+};
+
+/** A loop whose implementer asked a question and ended its turn. */
+async function asked() {
+  const h = await setupLoop();
+  must(await h.dispatch());
+  must(await h.service.askParent(await h.taskOf(), "which field?"));
+  await h.endTurn();
+  return { h, session: await h.sessionOf() };
+}
+
+const keyKinds = (h: Loop, session: SessionId) =>
+  h.sessions.inputsOf(session).map((i) => i.key.split(":")[1]);
+
+describe("a note that does not arrive", () => {
+  test("a stop of the app before the enqueue leaves no wait behind", async () => {
+    const { h, session } = await asked();
+    const release = h.sessions.holdChain("enqueue");
+    const note = h.service.sendNote(UNIT, "the email field").catch(() => "lost");
+    await h.turns();
+    await h.stop();
+    h.sessions.faults.fail("enqueue");
+    release();
+    expect(await note).toBe("lost");
+    await h.boot();
+    expect(keyKinds(h, session)).toEqual(["task", "remind"]);
+    await h.endTurn();
+    expect(await h.stateOf()).toBe("halted:no-report@1");
+    await h.dispose();
+  });
+
+  test("a refused enqueue is returned and the implementer is reminded", async () => {
+    const { h, session } = await asked();
+    h.sessions.faults.refuse("enqueue", "session-not-found");
+    expect(codeOf(await h.service.sendNote(UNIT, "the email field"))).toBe("round-not-open");
+    await h.idle();
+    expect(await askedOf(h)).toBe(false);
+    expect(keyKinds(h, session)).toEqual(["task", "remind"]);
+    await h.dispose();
+  });
+
+  test("a thrown enqueue rejects and the implementer is reminded", async () => {
+    const { h, session } = await asked();
+    h.sessions.faults.fail("enqueue");
+    await expect(h.service.sendNote(UNIT, "the email field")).rejects.toThrow("enqueue");
+    await h.idle();
+    expect(keyKinds(h, session)).toEqual(["task", "remind"]);
+    await h.dispose();
+  });
+
+  test("a question asked after the wait was cleared stays set", async () => {
+    const { h } = await asked();
+    const release = h.sessions.holdChain("enqueue");
+    const note = h.service.sendNote(UNIT, "the email field");
+    await h.turns();
+    must(await h.service.askParent(await h.taskOf(), "and the label?"));
+    release();
+    must(await note);
+    await h.idle();
+    expect(await askedOf(h)).toBe(true);
+    await h.dispose();
+  });
+
+  test("a step that runs while the note is on its way neither reminds nor halts", async () => {
+    const { h, session } = await asked();
+    const release = h.sessions.holdChain("enqueue");
+    const note = h.service.sendNote(UNIT, "the email field");
+    await h.turns();
+    h.sessions.endTurnSignal(session);
+    await h.turns();
+    release();
+    must(await note);
+    await h.idle();
+    expect(keyKinds(h, session)).toEqual(["task", "note"]);
+    expect(await h.stateOf()).toBe("building@1");
+    await h.dispose();
+  });
+
+  test("a note that arrives while a step is asking for quiet does not halt the build", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    await h.endTurn();
+    const session = await h.sessionOf();
+    const answer = Promise.withResolvers<void>();
+    const isQuiet = h.sessions.isQuiet.bind(h.sessions);
+    h.sessions.isQuiet = async (s) => {
+      const quiet = await isQuiet(s);
+      await answer.promise;
+      return quiet;
+    };
+    h.sessions.endTurn(session);
+    await h.turns();
+    must(await h.service.sendNote(UNIT, "the email field"));
+    answer.resolve();
+    await h.idle();
+    expect(await h.stateOf()).toBe("building@1");
     await h.dispose();
   });
 });
