@@ -1,0 +1,54 @@
+import { expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import type { Survey } from "@livespec/scouts";
+import type { SessionView } from "@livespec/session-pool/server";
+import {
+  sessionLabel,
+  type SessionFacts,
+} from "../../../apps/web/src/lib/features/timelines/domain.ts";
+import { at, receipt, roundOf, sessionOf, unitOf, unitSubject } from "./support.ts";
+
+/** Compile-time guard: what the pool lists is what the domain reads. */
+export const fromPool = (view: SessionView): SessionFacts => view;
+
+export const surveyOf = (id: string, task: string): Survey => ({
+  id: idOf("session", id),
+  taskId: "scout-internal",
+  projectId: idOf("project", "p1"),
+  subject: { kind: "change", changeId: idOf("change", "per-ip-cap") },
+  dispatcher: idOf("session", "m"),
+  task,
+  findings: [],
+  state: { kind: "open" },
+  version: 1,
+  openedAt: at(1),
+});
+
+const receipts = [
+  receipt("start", 1, 1, { sessionId: idOf("session", "impl") }),
+  receipt("start", 2, 2, { sessionId: idOf("session", "m") }),
+];
+const units = [unitOf("u1", "client-ip", { receipts })];
+const rounds = [
+  roundOf("r1", 3, { subject: unitSubject("u1"), reviewerSession: idOf("session", "rev") }),
+  roundOf("r2", 4, { reviewerSession: idOf("session", "whole") }),
+];
+const surveys = [surveyOf("sc", "\nSurvey the rate limiter\nand its callers")];
+const label = (id: string, role: SessionFacts["role"]) =>
+  sessionLabel(sessionOf(id, { role }), units, rounds, surveys);
+
+test("Labels of sessions", () => {
+  expect(label("m", "main")).toBe("main");
+  expect(label("impl", "implementer")).toBe("implementer · client-ip");
+  expect(label("sc", "scout")).toBe("scout · Survey the rate limiter");
+});
+
+test("a reviewer is labelled with the unit it reviewed, if any", () => {
+  expect(label("rev", "reviewer")).toBe("reviewer · client-ip");
+  expect(label("whole", "reviewer")).toBe("reviewer");
+});
+
+test("a session that nothing names is its role", () => {
+  expect(label("x", "scout")).toBe("scout");
+  expect(label("x", "verifier")).toBe("verifier");
+});

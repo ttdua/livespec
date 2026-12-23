@@ -1,0 +1,53 @@
+import type { RequestKind } from "@livespec/contracts";
+import { formatReference } from "@livespec/references";
+import type { RequestRow } from "@livespec/requests";
+import { requestKey } from "./row-keys.ts";
+import type { TimelineRow } from "./types.ts";
+
+const TITLES: Readonly<Record<RequestKind, string>> = {
+  "shaping-review": "Shaping review",
+  "define-gate": "Define gate",
+  "plan-gate": "Plan gate",
+  "ship-gate": "Ship gate",
+  question: "Question",
+  stuck: "Stuck",
+  amendment: "Amendment",
+  "new-dependency": "New dependency",
+  "scope-decision": "Scope decision",
+};
+
+const OUTCOMES = { open: "current", answered: "done", withdrawn: "stopped" } as const;
+
+/** The user's own text, else the label of the option they picked. */
+export const answerText = (answer: NonNullable<RequestRow["answer"]>): string =>
+  answer.ownAnswer ?? answer.label ?? answer.optionId;
+
+function noteOf(request: RequestRow): string {
+  if (request.answer !== undefined) return answerText(request.answer);
+  if (request.state === "withdrawn") return "Withdrawn";
+  return request.awaitingRevision ? "Changes requested" : request.ask;
+}
+
+export function requestRow(request: RequestRow): TimelineRow {
+  return {
+    key: requestKey(request.id),
+    kind: "request",
+    title: TITLES[request.kind],
+    outcome: OUTCOMES[request.state],
+    note: noteOf(request),
+    actor: request.answer === undefined ? "agent" : "you",
+    at: (request.answer?.at ?? request.openedAt).toISOString(),
+    waiting: request.state === "open" && !request.awaitingRevision,
+    reference: formatReference({ kind: "request", id: request.id, version: 1 }),
+    final: request.state !== "open",
+    children: [],
+    units: [],
+  };
+}
+
+/** `row` with requests nested under it; it waits for the user when one of them does. */
+export const withChildren = (row: TimelineRow, children: readonly TimelineRow[]): TimelineRow => ({
+  ...row,
+  children,
+  waiting: row.waiting || children.some((c) => c.waiting),
+});

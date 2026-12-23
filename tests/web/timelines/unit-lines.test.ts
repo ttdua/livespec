@@ -1,0 +1,156 @@
+import { expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
+import {
+  changeRows,
+  type TimelineRow,
+} from "../../../apps/web/src/lib/features/timelines/domain.ts";
+import {
+  abandoned,
+  at,
+  back,
+  enter,
+  factsOf,
+  findingOf,
+  fixed,
+  receipt,
+  roundOf,
+  started,
+  stepsOf,
+  unitOf,
+  unitSubject,
+} from "./support.ts";
+
+const build = stepsOf(["created"], enter("build"));
+const row = (rows: readonly TimelineRow[], title: string) => rows.find((r) => r.title === title);
+const green = { outcome: "green" } as const;
+
+test("Unit line expands to its steps", () => {
+  const session = idOf("session", "impl");
+  const unit = unitOf("u1", "client-ip", {
+    status: "done",
+    receipts: [
+      receipt("start", 1, 3, { sessionId: session }),
+      receipt("finish", 2, 4),
+      receipt("start", 3, 5),
+      receipt("finish", 4, 6, green),
+      receipt("start", 5, 8),
+      receipt("finish", 6, 9, green),
+    ],
+  });
+  const subject = unitSubject("u1");
+  const rounds = [
+    roundOf("r1", 7, { subject, findings: [findingOf("f1", { disposition: fixed })] }),
+    roundOf("r2", 10, { subject, number: 2 }),
+  ];
+  const line = row(changeRows(factsOf(started("build"), build, { units: [unit], rounds })), "Build")
+    ?.units[0];
+  expect(line?.steps.map((s) => [s.key, s.name, s.outcome])).toEqual([
+    ["u~u1~1", "implement", "red"],
+    ["u~u1~3", "retry", "green"],
+    ["v~r1", "review", "findings"],
+    ["u~u1~5", "fix", "green"],
+    ["v~r2", "re-review", "clean"],
+  ]);
+  expect(line?.steps[0]).toMatchObject({
+    sessionId: "impl",
+    at: at(3).toISOString(),
+    final: true,
+  });
+  expect(line?.steps[2]?.sessionId).toBe("s-r1");
+});
+
+test("Two personas review a unit", () => {
+  const subject = unitSubject("u1");
+  const rounds = [
+    roundOf("r1", 3, { subject, persona: "security" }),
+    roundOf("r2", 4, { subject, persona: "ui" }),
+    roundOf("r3", 5, { subject, persona: "ui", state: "open" }),
+  ];
+  const units = [unitOf("u1", "client-ip")];
+  const line = row(changeRows(factsOf(started("build"), build, { units, rounds })), "Build")
+    ?.units[0];
+  expect(line?.steps.map((s) => [s.name, s.persona, s.outcome, s.final])).toEqual([
+    ["review", "security", "clean", true],
+    ["review", "ui", "clean", true],
+    ["re-review", "ui", "running", false],
+  ]);
+});
+
+test("Steps stay with their build iteration", () => {
+  const steps = stepsOf(enter("build"), back("plan", 2, "split"), enter("build", 2));
+  const unit = unitOf("u1", "client-ip", {
+    status: "running",
+    receipts: [
+      receipt("start", 1, 1.2),
+      receipt("finish", 2, 1.4, green),
+      receipt("start", 3, 3.5),
+    ],
+  });
+  const rows = changeRows(factsOf(started("build", 2), steps, { units: [unit] }));
+  const keys = (title: string) =>
+    row(rows, title)?.units.flatMap((u) => u.steps.map((s) => [s.key, s.name, s.outcome]));
+  expect(keys("Build")).toEqual([["u~u1~1", "implement", "green"]]);
+  expect(keys("Plan (2)")).toEqual([]);
+  expect(keys("Build (2)")).toEqual([["u~u1~3", "fix", "running"]]);
+});
+
+test("Blocked unit is listed", () => {
+  const units = [
+    unitOf("u2", "form", {
+      position: 2,
+      status: "blocked",
+      reasons: ["dependency-not-done"],
+      contract: { depends: ["api", "schema"] },
+    }),
+    unitOf("u1", "api", { status: "running", receipts: [receipt("start", 1, 3)] }),
+    unitOf("u3", "schema", { position: 3, status: "done", receipts: [receipt("start", 1, 3)] }),
+  ];
+  const lines = row(changeRows(factsOf(started("build"), build, { units })), "Build")?.units;
+  expect(lines?.map((u) => [u.name, u.status, u.waitsFor])).toEqual([
+    ["api", "running", []],
+    ["form", "blocked", ["api"]],
+    ["schema", "done", []],
+  ]);
+});
+
+test("only the current build row lists units without steps", () => {
+  const steps = stepsOf(enter("build"), enter("review"));
+  const facts = factsOf(started("review"), steps, { units: [unitOf("u1", "api")] });
+  expect(changeRows(facts).map((r) => r.units)).toEqual([[], []]);
+});
+
+test("dropped unit is marked", () => {
+  const unit = unitOf("u1", "api", { dropped: true, receipts: [receipt("start", 1, 3)] });
+  const line = row(changeRows(factsOf(started("build"), build, { units: [unit] })), "Build")
+    ?.units[0];
+  expect(line?.status).toBe("dropped");
+  expect(line?.steps[0]?.outcome).toBe("stopped");
+});
+
+test("a unit review opened in a review phase nests under that phase", () => {
+  const steps = stepsOf(enter("build"), enter("review"));
+  const rounds = [roundOf("r1", 3, { subject: unitSubject("u1"), phaseId: "review" })];
+  const rows = changeRows(
+    factsOf(started("review"), steps, { units: [unitOf("u1", "api")], rounds }),
+  );
+  expect(rows.map((r) => r.units.map((u) => u.steps.map((s) => s.key)))).toEqual([[], [["v~r1"]]]);
+  expect(rows[1]?.children).toEqual([]);
+});
+
+test("a start that never finished is running only while it is the unit's work", () => {
+  const receipts = [receipt("start", 1, 3), receipt("start", 2, 4, { digest: "d2" })];
+  const unit = unitOf("u1", "api", { digest: "d2", receipts });
+  const outcomes = (state: Parameters<typeof factsOf>[0], u = unit) =>
+    changeRows(factsOf(state, build, { units: [u] })).flatMap((r) =>
+      r.units.flatMap((l) => l.steps.map((s) => [s.name, s.outcome])),
+    );
+  expect(outcomes(started("build"))).toEqual([
+    ["implement", "stopped"],
+    ["implement", "running"],
+  ]);
+  expect(outcomes(abandoned)[1]).toEqual(["implement", "stopped"]);
+  expect(outcomes(started("build"), { ...unit, digest: "d3" })[1]).toEqual([
+    "implement",
+    "stopped",
+  ]);
+});
