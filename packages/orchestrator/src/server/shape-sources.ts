@@ -12,16 +12,16 @@ import {
   type RepoRef,
   type Timers,
 } from "@livespec/contracts";
-import type { ShapingSource } from "@livespec/shapings";
+import { SOURCE_CONTENT_MAX, type ShapingSource } from "@livespec/shapings";
 import { forgeItemsOf, type ForgeItem } from "../domain/forge-items.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 
 const ITEMS_MAX = 20;
-const CONTENT_MAX = 20_000;
 const VERSION_LENGTH = 16;
 /** One limit for all reads of a message: a thread reply is routed inside the request that posts it. */
+// shortcut: stops waiting but does not abort the forge calls; pass a signal once ForgePort takes one (issue: pending)
 const FORGE_READ_TIMEOUT_MS = 10_000;
 
 const FORGE_CODES: Readonly<Record<ForgeErrorCode, true>> = {
@@ -60,7 +60,7 @@ const referenceSource = (ref: string, title: string, body: string): ShapingSourc
   kind: "reference",
   ref,
   version: versionOf(title, body),
-  content: cutText(body === "" ? title : `${title}\n\n${body}`, CONTENT_MAX),
+  content: cutText(body === "" ? title : `${title}\n\n${body}`, SOURCE_CONTENT_MAX),
 });
 
 async function issueSource(
@@ -79,7 +79,7 @@ async function issueSource(
     number,
     version: versionOf(title, body),
     title,
-    ...(body === "" ? {} : { content: cutText(body, CONTENT_MAX) }),
+    ...(body === "" ? {} : { content: cutText(body, SOURCE_CONTENT_MAX) }),
   });
 }
 
@@ -147,7 +147,7 @@ export async function shapeSources(
     kind: "message",
     messageId: message.id,
     version: "1",
-    content: cutText(message.text, CONTENT_MAX),
+    content: cutText(message.text, SOURCE_CONTENT_MAX),
   };
   const items = forgeItemsOf(message.references);
   if (items.length > ITEMS_MAX) {

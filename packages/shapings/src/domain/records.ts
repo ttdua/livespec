@@ -1,4 +1,5 @@
 import { err, ok } from "@livespec/contracts";
+import { sourceIdentity } from "./context.ts";
 import {
   advance,
   makeEvent,
@@ -12,14 +13,6 @@ import { invalidShaping } from "./issues.ts";
 import { checkRecording } from "./review-guard.ts";
 import type { Finding, RelatedIssue, Shaping, ShapingSource } from "./shaping.ts";
 import type { NewFinding } from "./validate-findings.ts";
-
-/** What a source is, whatever its version. */
-const sourceIdentity = (s: ShapingSource): string =>
-  s.kind === "issue"
-    ? `issue:${s.number}`
-    : s.kind === "message"
-      ? `message:${s.messageId}`
-      : `reference:${s.ref}`;
 
 /**
  * The sources to store, in order: those whose version is not the latest one of the same source,
