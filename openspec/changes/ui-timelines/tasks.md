@@ -112,9 +112,9 @@ Blocked by: 11, 12
 
 Blocked by: 11, 12
 
-- [ ] 14.1 Change dialog journeys
-- [ ] 14.2 Shaping and session journeys
-- [ ] 14.3 Action and link journeys; replace `Row opens the change page` in `board-changes.journey.ts`
-- [ ] 14.4 Record with `--workers 1`, commit `.e2e/cache/`, replay strictly
-- [ ] 14.5 Update the design docs where this change settled something else
-- [ ] 14.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:playwright`, `task e2e:journeys:replay`
+- [x] 14.1 Change dialog journeys
+- [x] 14.2 Shaping and session journeys
+- [x] 14.3 Action and link journeys; replace `Row opens the change page` in `board-changes.journey.ts`
+- [x] 14.4 Record with `--workers 1`, commit `.e2e/cache/`, replay strictly
+- [x] 14.5 Update the design docs where this change settled something else
+- [x] 14.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:playwright`, `task e2e:journeys:replay`
