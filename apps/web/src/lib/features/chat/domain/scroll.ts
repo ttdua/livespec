@@ -1,14 +1,6 @@
-export type ScrollMetrics = {
-  readonly scrollTop: number;
-  readonly clientHeight: number;
-  readonly scrollHeight: number;
-};
+import { BOTTOM_SLACK } from "#lib/shared/domain/scroll-end.ts";
 
-/** Pixels from the bottom that still count as "at the bottom". */
-export const BOTTOM_SLACK = 24;
-
-export const atBottom = (m: ScrollMetrics): boolean =>
-  m.scrollHeight - m.scrollTop - m.clientHeight <= BOTTOM_SLACK;
+export { atBottom, BOTTOM_SLACK, type ScrollMetrics } from "#lib/shared/domain/scroll-end.ts";
 
 /**
  * Whether the `New messages` control shows: a message newer than the one last seen arrived while

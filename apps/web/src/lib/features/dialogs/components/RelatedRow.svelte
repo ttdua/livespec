@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { plainText } from "#lib/features/references/domain.ts";
   import { Badge } from "#lib/shared/components/ui/badge/index.ts";
   import type { DialogRef, RelatedRow } from "../domain.ts";
   import { dialogKind } from "../kinds.ts";
@@ -8,7 +9,7 @@
 
 {#snippet content()}
   <span class="text-xs text-muted-foreground">{row.kind}</span>
-  <span class="min-w-0 flex-1 truncate">{row.title}</span>
+  <span class="min-w-0 flex-1 truncate">{plainText(row.title)}</span>
   <Badge variant="secondary">{row.state}</Badge>
 {/snippet}
 

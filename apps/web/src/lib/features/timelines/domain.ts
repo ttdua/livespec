@@ -50,3 +50,10 @@ export { focusAfterUpdate, type ActionFocus } from "./domain/action-focus.ts";
 export { keyed, keyedItems, keyedReferences, type Keyed } from "./domain/keyed-items.ts";
 export { actionButtons, type ActionButton } from "./domain/action-view.ts";
 export { referenceView, relatedKindLabel, type ReferenceView } from "./domain/reference-view.ts";
+export {
+  activityLabel,
+  lineCounts,
+  sessionFields,
+  type SessionField,
+} from "./domain/session-view.ts";
+export { activityScroll } from "./domain/activity-scroll.ts";
