@@ -55,7 +55,28 @@ describe("renderRolePrompt", () => {
   });
 
   test("main starts with the version marker", () => {
-    expect(render("main").startsWith("<!-- livespec prompts v1 · role: main -->")).toBe(true);
+    expect(render("main").startsWith("<!-- livespec prompts v2 · role: main -->")).toBe(true);
+  });
+
+  test("read-only roles know what is locked", () => {
+    const surveying = ["Project files are locked", "$TMPDIR"];
+    const checking = ["disposable copy", "sandbox"];
+    const expected: Readonly<Record<SessionRole, readonly string[]>> = {
+      orchestrator: [],
+      shaping: surveying,
+      main: [],
+      scout: surveying,
+      implementer: [],
+      reviewer: checking,
+      verifier: checking,
+    };
+    for (const role of SESSION_ROLES) {
+      const text = render(role, personaFor(role));
+      for (const phrase of expected[role]) expect(text).toContain(phrase);
+      if (expected[role].length === 0) {
+        for (const phrase of [...surveying, ...checking]) expect(text).not.toContain(phrase);
+      }
+    }
   });
 
   test("two main renders with the same path are byte-identical", () => {
