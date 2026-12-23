@@ -62,6 +62,22 @@ describe("agentReport", () => {
     expect(report("ends with s3c", ["s3cret-value"])?.text).toBe("ends with s3c");
   });
 
+  test.each([["ghp_abcdefghij1klmnopqrstuvwxyz234567"], ["ghp_abcdefghijklmnopqrst1uvwxyz234567"]])(
+    "Short secret does not hide a token: %s",
+    (token) => {
+      expect(report(`Push used ${token}`, ["1"])?.text).toBe("Push used ***");
+    },
+  );
+
+  test("a token beside fence marks is found without them", () => {
+    const token = "ghp_abcdefghij1klmnopqrstuvwxyz234567";
+    expect(report(`Use \`${token}\` now`, ["1"])?.text).toBe("Use `***` now");
+  });
+
+  test("Four characters are a part", () => {
+    expect(report("ends with s3cr", ["s3cret-value"])?.text).toBe("ends with");
+  });
+
   test("Filtering comes before the cut", () => {
     const secret = "k".repeat(20);
     expect(report(`${"x".repeat(289)} ${secret} tail`, [secret])).toEqual({
