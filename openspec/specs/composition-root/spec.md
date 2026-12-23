@@ -294,7 +294,7 @@ The web application SHALL build its app container from an `AppConfig`, the user'
 - **THEN** the change's status is `waiting-for-you` with reason `open-request`
 
 #### Scenario: Answer reaches the asker and clears the draft
-- **WHEN** a test wires the container with fakes, opens a question asked by session `s-1`, saves a draft for it and the user answers it
+- **WHEN** a test wires the container with fakes, opens a question asked by session `s-1`, saves a draft for it, the user answers it and the effects dispatcher runs
 - **THEN** the Input queue holds one `answer` Input for `s-1` and the draft of `request:<id>` is gone
 
 #### Scenario: Abandoning a change withdraws its requests
@@ -615,3 +615,21 @@ The composition root SHALL give the orchestrator the bound project forge, regist
 #### Scenario: Duplicate issue joins the open Shaping in the wired app
 - **WHEN** an open Shaping has issue source #12, `get_status` names it, and `route_message` routes a second message with a chip of issue 12 `shape` to that Shaping
 - **THEN** the project has one Shaping, holding both messages
+
+### Requirement: Request Input effect wiring
+Besides the contributions named in "Composition root", the effects dispatcher SHALL have a contribution of the requests module for the kind `requests.input`, which resolves its dependencies when an effect runs. The `RequestInputs` adapter SHALL enqueue an Input with a trigger through the session pool with `background` delivery.
+
+#### Scenario: Answer survives a stop right after its commit
+- **WHEN** a question is answered and the app stops before any effect runs; a new container on the same database starts its effects and is disposed, and then a third one does the same
+- **THEN** the Input queue holds exactly one `answer` Input for the asker
+
+### Requirement: Units answer recovery wiring
+The effects dispatcher SHALL have a contribution of the units module for the kind `units.resume`. The `RequestAnswers` port of the units service SHALL read the requests repository on the store. At app start the composition root SHALL subscribe the units service to its events and run its `resumeAnswers` before it starts the effects dispatcher.
+
+#### Scenario: Stuck answer missed before a stop is applied at start
+- **WHEN** a unit's Stuck request is answered `continue` in a container without the units subscriptions, that container stops, and a new one runs the units start step
+- **THEN** the unit is not stuck
+
+#### Scenario: Budget restarts before the answer is replayed
+- **WHEN** `composeApp` starts on a database with a missed `continue` answer and its pending `requests.input` effect
+- **THEN** the budget restart is stored before the `answer` Input
