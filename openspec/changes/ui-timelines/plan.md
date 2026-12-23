@@ -374,9 +374,9 @@
 - Modify: `tests/e2e/{dialogs,reference-chips}.e2e.ts`, `tests/e2e/support/fixture.ts`
 
 - [ ] **Step 1:** `timelines-live`: "New step appears live", "Session state follows live", "Dependency merged while the dialog is open", "Shaping progress appears live", "Activity arrives live", "No stream per dialog" (count open `watchItems` requests with one and with three dialogs).
-- [ ] **Step 2:** `timelines-request-count`: "Small and large timeline" with `measureRequests` and `timelineCalls` for `running`, then `resetFixture`, then `large`; expanding a row makes one more request plus at most two batches.
+- [ ] **Step 2:** `timelines-request-count` (also a Shaping with an outcome, a waiting request and thread chips: at most one reference batch): "Small and large timeline" with `measureRequests` and `timelineCalls` for `running`, then `resetFixture`, then `large`; expanding a row makes one more request plus at most two batches.
 - [ ] **Step 3:** `timelines-remote`: "Action updates in the same request" (leave out `getItem` of `timeline-step`: an expanded, unfinished row reads its own detail again), the 307 of a known page link, a failed older page and its retry, "Malformed argument", "Unknown item", "Change closed meanwhile" (merge through the fixture, then click), a double click on `Pause` sends one command, "Item of another project" (status 404).
-- [ ] **Step 4:** `timelines-render`: "Markup in agent output"; in `dialogs.e2e.ts` "Live kind reloads by itself" and "Row of a kind without a dialog"; "Disclosure of an unclickable chip" uses a `scenario` chip, because change chips open a dialog now.
+- [ ] **Step 4:** `timelines-render`: "Markup in agent output"; the activity list keeps the reader's place on `Load older`, follows at the end, and does not follow when scrolled up; keyboard focus stays in the dialog when `Load older`, `Interrupt` and `Stop` disappear; a failed live reload is retried; in `dialogs.e2e.ts` "Live kind reloads by itself" and "Row of a kind without a dialog"; "Disclosure of an unclickable chip" uses a `scenario` chip, because change chips open a dialog now.
 - [ ] **Step 5:** Run `task e2e:playwright`. Expect PASS. Commit `test(e2e): timelines technical checks`.
 
 ---
