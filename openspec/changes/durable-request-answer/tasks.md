@@ -9,12 +9,12 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `writeOutcome` stores one `requests.input` effect per planned Input
-- [ ] 2.2 The effect handler enqueues the Input, treats a missing target as done and throws code-only errors
-- [ ] 2.3 After commit only the draft is cleared
-- [ ] 2.4 Wire the handler; the `RequestInputs` adapter enqueues with `background` delivery
-- [ ] 2.5 Composition test: an answer survives a stop right after its commit
-- [ ] 2.6 Update the answer Input row of `docs/design/workbench/30-platform.md` §7
+- [x] 2.1 `writeOutcome` stores one `requests.input` effect per planned Input
+- [x] 2.2 The effect handler enqueues the Input, treats a missing target as done and throws code-only errors
+- [x] 2.3 After commit only the draft is cleared
+- [x] 2.4 Wire the handler; the `RequestInputs` adapter enqueues with `background` delivery
+- [x] 2.5 Composition test: an answer survives a stop right after its commit
+- [x] 2.6 Update the answer Input row of `docs/design/workbench/30-platform.md` §7
 
 ## 3. Units: recovery of missed answers
 
