@@ -138,7 +138,7 @@
   - Replace "storing the Stuck request id is its own write" with "Last round is stored with its Stuck request": `h.unitsChanged()` has length `2 + 10`, the last version equals the stored plan's, and the raised request has `planVersion` equal to it and `unitName` `form`.
   - "Failed Stuck request records no round": four red rounds, then a red fifth finish with `h.requests.raiseStuck` throwing `down` → `finish` rejects with `down`; four finish receipts; status `running`; `attempts()` has length 4. With it restored, the repeated finish records round 5 and `h.requests.stuck` has length 1.
 
-  Run → FAIL. Then implement `withStuckRequest(open: UnitRequestOpener, units: readonly Unit[], d: UnitsDecision): Promise<UnitsDecision>` in `stuck-requests.ts`: when `d.stuck` is set, call `raiseStuck` with `planVersion: d.plan.version` and `key: stuckKey(unit)`, and return the decision with the unit carrying the id. `commit` runs through `deps.requests.transact`, awaits `decide(state, open)`, applies `withStuckRequest`, then writes. Remove the follow-up handling from `afterCommit`.
+  Run → FAIL. Then implement `withStuckRequest(open: UnitRequestOpener, units: readonly Unit[], d: UnitsDecision): Promise<UnitsDecision>` in `with-stuck-request.ts` (changed during apply: in `stuck-requests.ts` it formed an import cycle with `run-command.ts`): when `d.stuck` is set, call `raiseStuck` with `planVersion: d.plan.version` and `key: stuckKey(unit)`, and return the decision with the unit carrying the id. `commit` runs through `deps.requests.transact`, awaits `decide(state, open)`, applies `withStuckRequest`, then writes. Remove the follow-up handling from `afterCommit`.
 - [ ] **Step 4 (missing request):** Add a helper `lateFinding(form)`: four red rounds, a green fifth, then `h.reviews.set(CHANGE, new Map([[form, { latestClean: false, openFindings: 1 }]]))`. It replaces the two re-raise tests ("a throwing PlanLimits on re-raise…" and "a stuck unit without a stored Stuck id…"):
   - "Finding after a green last round raises Stuck on the next start": no request before; two starts both give `unit-stuck`; one request, its id stored on the unit.
   - "Missing Stuck request publishes once": `h.unitsChanged()` grows by 1 on the first start and by 0 on the second.
@@ -173,7 +173,7 @@
 - Create: `tests/web/composition/support/units-world.ts`, `tests/web/composition/requests-in-unit.test.ts`
 - Modify: `tests/web/composition/units.test.ts`, `docs/design/workbench/30-platform.md`
 
-- [ ] **Step 1:** Move `setup`, `SwitchableVerify`, `changeInPlan`, `writeRequirement`, `openChangeWorktree` and `writeForm` from `units.test.ts` to `units-world.ts`. `setup` takes `loops?: Readonly<Record<string, number>>` for the manifest and also returns `db`, `bus` and `git`. Run `bun test tests/web/composition/units.test.ts` → PASS, unchanged.
+- [ ] **Step 1:** Move `setup`, `SwitchableVerify`, `changeInPlan`, `writeRequirement`, `openChangeWorktree` and `writeForm` from `units.test.ts` to `units-world.ts`. `setup` takes `loops?: Readonly<Record<string, number>>` for the manifest and also returns `storePath`, `bus` and `git` (changed during apply: root tests cannot import `kysely`, so the trigger goes through a second `bun:sqlite` connection). Run `bun test tests/web/composition/units.test.ts` → PASS, unchanged.
 - [ ] **Step 2:** Write `requests-in-unit.test.ts` with `loops: { change_iterations: 0, fix_rounds: 1 }`. A helper installs `create trigger fail_write before insert on <table> begin select raise(abort, 'boom'); end` just before the command and drops it after. One table-driven test per row:
 
   | Command | Trigger on | Nothing left behind |
@@ -186,7 +186,7 @@
   | same | `request` | no pending amendment, same plan version |
 
   Each row asserts that the command rejects, that no `request.opened`, `change.*`, `units.changed` or `unit.attempt-finished` event was published by it (`finish` does publish `verify.*` before its transaction), and that after the trigger is dropped the repeated command succeeds with exactly one waiting request of the expected kind. Wait for the plan lock before the `finish` and `requestAmendment` rows, because a late lock publishes `units.changed` and moves the version. For `finish`, start the unit red, then commit in `unitPath(…)` with `git.writeFile` and `git.commitAll`, trailer `Livespec-Unit: per-ip-cap/form`.
-- [ ] **Step 3:** Run `bun test tests/web/composition/requests-in-unit.test.ts` → PASS. To prove the test can fail, move the raise in `returnToPhase` after the transaction locally, see the first row fail, and revert.
+- [ ] **Step 3:** Run `bun test tests/web/composition/requests-in-unit.test.ts` → PASS. To prove the test can fail, move the raise in `returnToPhase` after the transaction locally and see the `request` row fail, then before it and see the `change_step` row fail, and revert (corrected during apply).
 - [ ] **Step 4:** Edit §7 of `30-platform.md`:
   - R3: add that when the caller's package cannot name the other tables, its port opens the transaction and hands the command an opener bound to it (`StuckRequests`, `UnitRequests`).
   - R5: drop `reraiseStuck` from the examples.

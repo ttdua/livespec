@@ -31,7 +31,7 @@ Blocked by: 1
 
 Blocked by: 2, 3
 
-- [ ] 4.1 Extract the world of `tests/web/composition/units.test.ts` into `tests/web/composition/support/units-world.ts` with the pack's `loops` as an option
-- [ ] 4.2 `tests/web/composition/requests-in-unit.test.ts`: for each of the three commands, a trigger that fails the write of either side leaves nothing behind, and the repeated command succeeds
-- [ ] 4.3 `docs/design/workbench/30-platform.md` §7: the R3 row, the R5 examples, the #246 row and the two `reviews` rows (#303)
-- [ ] 4.4 `task check` passes
+- [x] 4.1 Extract the world of `tests/web/composition/units.test.ts` into `tests/web/composition/support/units-world.ts` with the pack's `loops` as an option
+- [x] 4.2 `tests/web/composition/requests-in-unit.test.ts`: for each of the three commands, a trigger that fails the write of either side leaves nothing behind, and the repeated command succeeds
+- [x] 4.3 `docs/design/workbench/30-platform.md` §7: the R3 row, the R5 examples, the #246 row and the two `reviews` rows (#303)
+- [x] 4.4 `task check` passes
