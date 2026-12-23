@@ -1,4 +1,5 @@
 import type { WebScreen } from "@e2e-dev/web";
+import { whenHydrated } from "../../../e2e/pending.ts";
 
 export const REMOTE = "/src/lib/features/dev-fixture/remote/fixture.remote.ts";
 
@@ -18,11 +19,6 @@ type RemoteCall = {
   args: string;
   catching: boolean;
 };
-
-/** Waits until the root layout has hydrated: a navigation resolves before that. */
-export async function whenHydrated(screen: WebScreen): Promise<void> {
-  await screen.locator("html[data-hydrated]").waitFor({ state: "attached" });
-}
 
 /** Waits until the top dialog scope is active and has a binding, so a shortcut press lands once. */
 export async function whenShortcutScope(screen: WebScreen, scope: string): Promise<void> {

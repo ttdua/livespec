@@ -1,6 +1,6 @@
 import type { WebContext, WebScreen } from "@e2e-dev/web";
 import { expect, type Locator } from "e2e";
-import { whenHydrated } from "./remote-bridge.ts";
+import { whenHydrated } from "../../../e2e/pending.ts";
 
 /** The topmost dialog, which is the chat once `openChat` returned. */
 export const chatDialog = (screen: WebScreen): Locator => screen.getByRole("dialog").last();

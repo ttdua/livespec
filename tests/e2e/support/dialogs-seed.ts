@@ -1,6 +1,7 @@
 import type { WebScreen } from "@e2e-dev/web";
 import * as v from "valibot";
-import { REMOTE, whenHydrated, callRemote } from "./remote-bridge.ts";
+import { whenHydrated } from "../../../e2e/pending.ts";
+import { REMOTE, callRemote } from "./remote-bridge.ts";
 
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 

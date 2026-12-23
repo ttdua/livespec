@@ -2,7 +2,7 @@ import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { removeFixture } from "./support/dialogs-seed.ts";
 import { navigateInApp } from "./support/navigate-in-app.ts";
-import { whenHydrated } from "./support/remote-bridge.ts";
+import { whenHydrated } from "../../e2e/pending.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { openSettled } from "./support/settled-page.ts";
 

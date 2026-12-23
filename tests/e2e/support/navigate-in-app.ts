@@ -1,5 +1,5 @@
 import type { WebScreen } from "@e2e-dev/web";
-import { whenHydrated } from "./remote-bridge.ts";
+import { whenHydrated } from "../../../e2e/pending.ts";
 
 /** Client-side navigation through kit's own anchor handling, so history grows like a user click. */
 export async function navigateInApp(screen: WebScreen, href: string): Promise<void> {
