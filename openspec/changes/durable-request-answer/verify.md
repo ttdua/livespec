@@ -156,7 +156,7 @@ Scan of the production code in the range: no new comment besides JSDoc, no type 
 
 **WARNING**
 
-1. Six scenarios that this change did not alter, copied inside MODIFIED blocks, are asserted only in part by their existing tests. The code was not found to be wrong. Recommendation: complete them in one follow-up change to tests only; it has no issue yet.
+1. Six scenarios that this change did not alter, copied inside MODIFIED blocks, are asserted only in part by their existing tests. The code was not found to be wrong. Recommendation: complete them in one follow-up change to tests only, tracked in #322 (`complete-scenario-assertions`).
    - Answer moves the request: the option id in `request.answered`.
    - Revision opens the next round: round 1 still lists its notes after the revision.
    - Discuss keeps the request open: the asker's reply and the order of both messages.
