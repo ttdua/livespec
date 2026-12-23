@@ -21,6 +21,10 @@ describe("tokenWords", () => {
     expect(words(text)).toEqual(["abc.def"]);
   });
 
+  test("quote marks are no words", () => {
+    expect(words("sent Bearer\n> >> abc.def ok")).toEqual(["abc.def"]);
+  });
+
   test("each value after a keyword is found", () => {
     expect(words("Bearer token abc.def")).toEqual(["token", "abc.def"]);
   });

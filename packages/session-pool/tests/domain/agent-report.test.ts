@@ -101,6 +101,20 @@ describe("agentReport", () => {
     expect(report("key:\r\nline-one\r\nline-two", ["line-one\nline-two"])?.text).toBe("key: ***");
   });
 
+  test("a value after a quoted line break is hidden", () => {
+    const text = report("sent Bearer\n> abc.def ok")?.text;
+    expect(text?.endsWith("ok")).toBe(true);
+    expect(text).not.toContain("abc.def");
+  });
+
+  test("a quoted block after a token word still closes", () => {
+    const message = `Invalid token\n> ${F}\n> ERROR 42\n> ${F}\nTrying again.`;
+    const result = filtered(message, ["en"]);
+    expect(result.fenceOpen).toBe(false);
+    expect(result.report?.text.endsWith("again.")).toBe(true);
+    expect(result.report?.text).not.toContain("ERROR 42");
+  });
+
   test("Four characters are a part", () => {
     expect(report("ends with s3cr", ["s3cret-value"])?.text).toBe("ends with");
   });
