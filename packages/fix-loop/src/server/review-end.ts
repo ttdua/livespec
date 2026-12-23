@@ -51,24 +51,27 @@ export function endCompleted(
 
 /**
  * Cancels the open round of the dispatch, then the dispatch; a dispatch whose round is completed
- * ends instead. `tell` names the message of a cancel. `moved` when the record changed meanwhile.
+ * ends instead, answered `ended`. `tell` names the message of a cancel. `moved` when the record
+ * changed meanwhile.
  */
 export async function cancelDispatch(
   deps: FixLoopServiceDeps,
   d: ReviewDispatch,
   reason: string,
   tell: "cancelled" | "stopped" | "nothing",
-): Promise<"written" | "moved"> {
+): Promise<"cancelled" | "ended" | "moved"> {
   let round = await roundOf(deps, d);
   if (round?.state === "open") {
     await deps.reviews.cancelRound(round.id, `the fix loop cancelled the round: ${reason}`);
     round = await roundOf(deps, d);
   }
-  if (round?.state === "completed") return endCompleted(deps, d, round);
+  if (round?.state === "completed") {
+    return (await endCompleted(deps, d, round)) === "written" ? "ended" : "moved";
+  }
   const message: ReviewEnd | undefined =
     tell === "nothing"
       ? undefined
       : { kind: tell, work: d.work.kind, ...(round ? { round: round.number } : {}), reason };
   const state = { kind: "cancelled", reason, at: deps.clock.now() } as const;
-  return closeDispatch(deps, d, state, message);
+  return (await closeDispatch(deps, d, state, message)) === "written" ? "cancelled" : "moved";
 }

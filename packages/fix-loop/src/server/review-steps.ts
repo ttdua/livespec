@@ -63,7 +63,7 @@ async function cancel(
   reason: string,
   tell: "cancelled" | "stopped",
 ): Promise<"again"> {
-  if ((await cancelDispatch(rt, s.dispatch, reason, tell)) === "moved") return "again";
+  if ((await cancelDispatch(rt, s.dispatch, reason, tell)) !== "cancelled") return "again";
   s.span.setAttribute("error.code", reason);
   rt.logger.info("fix loop review cancelled", {
     changeId: s.dispatch.changeId,
@@ -88,9 +88,20 @@ async function afterTurn(rt: LoopRuntime, s: Step, session: LoopSession): Promis
   return "again";
 }
 
+/** Whether a result or a stop or pause of the change has arrived since the step read them. */
+async function overtaken(
+  rt: LoopRuntime,
+  d: ReviewDispatch,
+  sessions: readonly LoopSession[],
+): Promise<boolean> {
+  const change = await rt.changes.get(d.changeId);
+  if (reviewStopFor(d, change) !== undefined || change?.paused !== false) return true;
+  return (await resultOf(rt, d, sessions)).end !== undefined;
+}
+
 /**
- * One reminder once the subagent is quiet, then the cancel. The work is read again after the
- * pool answered, so that a result given during the turn is not missed.
+ * One reminder once the subagent is quiet, then the cancel. The facts are read again after the
+ * pool answered, so that what arrived meanwhile is not missed.
  */
 async function idleSubagent(
   rt: LoopRuntime,
@@ -99,7 +110,7 @@ async function idleSubagent(
   sessions: readonly LoopSession[],
 ): Promise<"again" | "wait"> {
   if (!(await rt.sessions.isQuiet(session.id))) return "wait";
-  if ((await resultOf(rt, s.dispatch, sessions)).end !== undefined) return "again";
+  if (await overtaken(rt, s.dispatch, sessions)) return "again";
   return afterTurn(rt, s, session);
 }
 
@@ -160,8 +171,8 @@ export async function cancelFailedReview(rt: LoopRuntime, key: string): Promise<
     "fix_loop.cancel_review",
     async (span) => {
       const written = await cancelDispatch(rt, dispatch, "internal-error", "cancelled");
-      if (written === "written") span.setAttribute("error.code", "internal-error");
-      return written === "written";
+      if (written === "cancelled") span.setAttribute("error.code", "internal-error");
+      return written !== "moved";
     },
     attributesOf(dispatch),
   );

@@ -190,6 +190,17 @@ describe("End of a review dispatch", () => {
     await h.dispose();
   });
 
+  test("a round completed while it is being cancelled ends and is not traced as cancelled", async () => {
+    const { h, sessionId, roundId } = await reviewer();
+    h.reviews.cancelRound = async () => h.reviews.update(roundId, { state: "completed" });
+    h.sessions.die(sessionId);
+    await h.idle();
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "ended" });
+    expect(h.tracer.spans.map((s) => s.attributes["error.code"])).not.toContain("session-lost");
+    expect(h.logger.logs.map((l) => l.msg)).not.toContain("fix loop review cancelled");
+    await h.dispose();
+  });
+
   test("the step of a unit review is traced with its unit", async () => {
     const h = await inReview();
     const subject = { kind: "unit", unitId: UNIT } as const;
@@ -290,7 +301,7 @@ describe("Stopping reviews", () => {
     await h.dispose();
   });
 
-  test("an interrupt stops a reviewer whose session chain is held", async () => {
+  test("a stop does not ask the session pool for quiet", async () => {
     const { h, sessionId } = await reviewer();
     const release = h.sessions.holdChain("isQuiet");
     h.clock.advance(1000);
@@ -315,12 +326,33 @@ describe("Stopping reviews", () => {
     await h.dispose();
   });
 
+  test.each([1, 2])(
+    "an interrupt while turn %d is checked for quiet stops with a notice only",
+    async (turns) => {
+      const { h, sessionId } = await reviewer();
+      for (let turn = 1; turn < turns; turn++) await endTurnOf(h, sessionId);
+      const isQuiet = h.sessions.isQuiet.bind(h.sessions);
+      h.sessions.isQuiet = async (s) => {
+        h.clock.advance(1000);
+        h.setChange({ ...IN_REVIEW, lastInterruptAt: h.clock.now() });
+        return isQuiet(s);
+      };
+      await endTurnOf(h, sessionId);
+      expect(remindersOf(h, sessionId)).toHaveLength(turns - 1);
+      expect((await delivered(h, sessionId)).main).toEqual([
+        ["notice", "Review round 1 was stopped: interrupted."],
+      ]);
+      await h.dispose();
+    },
+  );
+
   test("the reviewer's turn end in a held chain is not waited for by the publisher", async () => {
     const { h, sessionId } = await reviewer();
     const release = h.sessions.holdChain();
     await h.emit("session.ended", { sessionId, reason: "exited" });
     release();
     await h.idle();
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "running" });
     await h.dispose();
   });
 });
