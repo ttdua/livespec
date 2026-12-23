@@ -8,3 +8,4 @@ Blocked by: none
 - [x] 1.4 The allow-list names the four System One client lines with a reason each, and the stale entry leaves `timeout-baseline.json`
 - [x] 1.5 R6 fails on the `acp-probe.test.ts` from the base commit and passes on the new one; the garbage test passes when the fake agent writes its line 1 s late
 - [x] 1.6 `task lint` and `task test` pass
+- [ ] 1.7 The late response of "body arriving after the timeout is cancelled by a transport that ignores the signal" is armed after the client's deadline, and its allow-list entry says so

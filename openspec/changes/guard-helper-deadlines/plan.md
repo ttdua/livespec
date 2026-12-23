@@ -44,12 +44,12 @@
 
 ## Task 1: Guard deadlines passed through a helper — implements 1
 
-**Covers:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6
+**Covers:** 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7
 **Difficulty:** Normal
 **Blocked by:** none
 
 **Files:**
-- Modify: `tests/repo/determinism-scan.ts`, `tests/repo/test-determinism.test.ts`, `tests/repo/deadline-allow-list.ts`, `tests/repo/timeout-baseline.json`, `packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts`
+- Modify: `tests/repo/determinism-scan.ts`, `tests/repo/test-determinism.test.ts`, `tests/repo/deadline-allow-list.ts`, `tests/repo/timeout-baseline.json`, `packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts`, `packages/decider-system-one/tests/server/system-one-client.test.ts` (Step 9)
 
 - [ ] **Step 1: Commit the existing code**, only the five files above, as `fix(model-pools): probe failure tests never race a real deadline (#292)`. The later steps swap files, and a commit keeps the new versions safe.
 - [ ] **Step 2: Extend the arrow helper test.** In "flags an arrow helper with a default deadline", the call becomes `failure(() => reply(a, b), 30)`; expected finding stays `[3]`.
@@ -59,6 +59,12 @@
 - [ ] **Step 6: Check the lists.** `bun test tests/repo/test-determinism.test.ts`. Expected: all pass, so no entry is missing or stale.
 - [ ] **Step 7: Late garbage.** Add `await Bun.sleep(1000);` before the garbage write in `packages/model-pools/tests/fixtures/fake-acp-agent.ts` (temporary), run `bun test packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts -t garbage`. Expected: 1 pass. Restore with `git checkout HEAD -- packages/model-pools/tests/fixtures/fake-acp-agent.ts`.
 - [ ] **Step 8: Full check.** `task lint`, then `task test`. Expected: both exit 0 and `git status` shows no leftover change. `tests/repo/hook-env.test.ts` has failed once with "the web build … is not current", cause unknown: if it does again, record it in `apply.md`, run `task build:web` and repeat; do not change that test here.
+- [ ] **Step 9: Late response armed after the deadline** (added after the final review, approved by the user). In `system-one-client.test.ts`, test "body arriving after the timeout is cancelled by a transport that ignores the signal":
+  - RED: add a temporary `Bun.sleepSync(80);` right after the `setup(() => late, 20)` line and run `bun test packages/decider-system-one/tests/server/system-one-client.test.ts -t "arriving after the timeout"`. Expected: FAIL, `timeout` expected, `unavailable` received.
+  - Fix: `late` becomes a function, `const late = () => new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(lateBody)), 60));`, passed as `setup(late, 20)`. The values 60 and 20 stay.
+  - GREEN with the temporary sleep still there: 1 pass. Remove the sleep.
+  - In `deadline-allow-list.ts`, the entry's `line` becomes `const { decider } = setup(late, 20);` and its reason says that the response timer is armed after the deadline and is longer, so the deadline always fires first, and that no process is started.
+  - Run both test files, then `task lint` and `task test`. Expected: all exit 0. Commit as `fix(decider): arm the late response after the deadline in its timeout test`.
 
 ---
 

@@ -16,6 +16,12 @@ The test "garbage on stdout is a protocol error" failed under load because it ga
 - Reason: these agents fail by themselves, so no deadline is needed.
 - Impact: "agent that exits after initialize" no longer checks that the probe returned within 2 s of wall-clock time.
 
+**Late response test of the System One client**
+- From: "body arriving after the timeout is cancelled by a transport that ignores the signal" arms its 60 ms response timer before the client arms its 20 ms deadline.
+- To: the response timer is armed when the client sends the request, after the deadline is armed.
+- Reason: a host that stalls for more than 40 ms between the two let the response arrive first, and the test got `unavailable`. The final review of this change found it, and the user added it to the scope.
+- Impact: test code only.
+
 ## Capabilities
 
 ### New Capabilities
@@ -28,6 +34,6 @@ The test "garbage on stdout is a protocol error" failed under load because it ga
 
 ## Impact
 
-- Tests: `packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts`.
+- Tests: `packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts`, `packages/decider-system-one/tests/server/system-one-client.test.ts` (one test).
 - Guard: `tests/repo/determinism-scan.ts`, `tests/repo/test-determinism.test.ts`, `tests/repo/deadline-allow-list.ts` (four entries for the System One client tests), `tests/repo/timeout-baseline.json` (one entry that became stale).
 - Production code, public API, dependencies and schema: none.
