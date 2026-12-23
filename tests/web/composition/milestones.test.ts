@@ -24,6 +24,7 @@ import {
   ScriptedAcpSessions,
   seedProject,
   startChange,
+  systemOneAnswer,
   until,
   wireSessions,
   type SessionWorld,
@@ -346,6 +347,44 @@ describe("milestones through the session pool", () => {
     });
     expect(!refused.ok && refused.error.code).toBe("session-not-found");
   }, 20_000);
+
+  test("Risk found in a chat raises the effort and its removal lowers it", async () => {
+    const bodies: unknown[] = [];
+    let risk = 0.05;
+    const { app, port, projectId, session } = await setup({
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+        return systemOneAnswer({ model: "unused", effortProbabilities: [0.15, 0.85, 0], risk });
+      },
+    });
+    const effortAfterChat = async (id: string, text: string) => {
+      const before = port.delivered(session).length;
+      const input = { projectId, class: "instruction", text, idempotencyKey: id } as const;
+      const sent = await app
+        .resolve(SessionPoolToken)
+        .enqueue(session, input, { kind: "chat", id });
+      if (!sent.ok) throw new Error(sent.error.code);
+      await until(() => port.delivered(session).length > before, `${id} delivered`);
+      // A chat batch is decided at the step boundary, so the turn has to end first.
+      port.finishTurn(session);
+      await until(() => settled(app, id), `${id} settled`);
+      const row = await app
+        .resolve(StoreToken)
+        .selectFrom("sessions")
+        .select("effort")
+        .where("id", "=", session)
+        .executeTakeFirstOrThrow();
+      return row.effort;
+    };
+
+    expect(await effortAfterChat("chat:1", "keep going")).toBe("medium");
+    risk = 0.9;
+    expect(await effortAfterChat("chat:2", "this turned out to touch authentication")).toBe("high");
+    risk = 0.05;
+    expect(await effortAfterChat("chat:3", "leave authentication out")).toBe("medium");
+    expect(bodies).toHaveLength(3);
+    expect(bodies.every((b) => hasQuestion(b, "risk:security"))).toBe(true);
+  });
 });
 
 async function useLoopPack(app: Scope, projectId: ProjectId): Promise<void> {
