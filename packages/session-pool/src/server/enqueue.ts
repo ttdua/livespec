@@ -22,7 +22,6 @@ export async function enqueueInput(
     await deps.repo.saveTrigger({ inputId: queued.value.input.id, sessionId: s, trigger });
   }
   const delivering = scheduleDelivery(core, s);
-  if (options?.delivery === "background") void delivering;
-  else await delivering;
+  if (options?.delivery !== "background") await delivering;
   return ok(queued.value.input);
 }

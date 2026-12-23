@@ -160,10 +160,10 @@ function staleAtApply(f: ApplyFacts, a: Amendment): boolean {
   return checkContracts(resulting(now, asked), { known: f.known }).length > 0;
 }
 
-/** Apply on `approve`; any other answer or a withdrawal records `rejected`. */
+/** Apply on `approve`; any other answer records `rejected`. */
 export function decideApplyAmendment(
   amendment: Amendment,
-  answer: "approve" | "reject" | "withdrawn",
+  answer: "approve" | "reject",
   f: ApplyFacts,
 ): Decided {
   if (amendment.state !== "pending" || !f.plan) return noChange();
