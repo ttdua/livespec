@@ -51,6 +51,15 @@ describe("createShapingSessions", () => {
     expect(await sessions.ensure(SHAPING)).toBe("none");
   });
 
+  test("ensure reports a live session although the source answers nothing", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    await sessions.ensure(SHAPING);
+    answers.none = true;
+    expect(await sessions.ensure(SHAPING)).toBe("live");
+    expect(await rows()).toHaveLength(1);
+  });
+
   test("ensure reports a replacement as opened", async () => {
     bed = await createBed(BED);
     const { sessions } = setup();

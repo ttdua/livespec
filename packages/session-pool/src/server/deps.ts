@@ -107,7 +107,7 @@ export type SessionView = {
   readonly endedAt: Date | null;
   readonly endReason: string | null;
   readonly activityVersion: number;
-  /** Whether the session waits after an interrupt. */
+  /** Whether the session waits after an interrupt; `false` unless it is starting, idle or running. */
   readonly held: boolean;
 };
 

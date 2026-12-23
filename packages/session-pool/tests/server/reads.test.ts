@@ -87,6 +87,7 @@ describe("reads", () => {
     expect(closed?.state).toBe("closed");
     expect(closed?.endReason).toBe("closed");
     expect(closed?.endedAt).toBeInstanceOf(Date);
+    expect(closed?.held).toBe(false);
   });
 
   test("Detail is read by row", async () => {

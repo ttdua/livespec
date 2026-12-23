@@ -1,4 +1,5 @@
 import type { ChangeId, SessionId, ShapingId } from "@livespec/contracts";
+import { isLive } from "../domain/session.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
@@ -38,7 +39,7 @@ function viewOf(r: SessionRecord): SessionView {
     endedAt: r.endedAt,
     endReason: r.endReason,
     activityVersion: r.activityVersion,
-    held: r.holdAfter !== null,
+    held: isLive(r.state) && r.holdAfter !== null,
   };
 }
 

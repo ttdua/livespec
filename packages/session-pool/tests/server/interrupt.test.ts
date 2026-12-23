@@ -562,6 +562,27 @@ describe("stopping the running subagents", () => {
     expect(await holdOf(bed, id)).toBeNull();
   });
 
+  test("an interrupt queued before dispose still cancels, and its stops are awaited", async () => {
+    const { bed, main, first, second } = await withSubagents();
+    const agent = cancels(bed);
+    const list = bed.repo.listBySubject.bind(bed.repo);
+    const listing = heldGate();
+    bed.repo.listBySubject = async (subject) => {
+      await listing.opened;
+      return list(subject);
+    };
+    const interrupted = interruptOk(bed, main);
+    let disposed = false;
+    const disposing = bed.pool.dispose().then(() => (disposed = true));
+    await interrupted;
+    expect(agent.sent).toEqual([main]);
+    for (let i = 0; i < 20; i++) await Bun.sleep(0);
+    expect(disposed).toBe(false);
+    listing.open();
+    await disposing;
+    expect([await stateOf(bed, first), await stateOf(bed, second)]).toEqual(["closed", "closed"]);
+  });
+
   test("dispose waits for the stops an interrupt left running", async () => {
     const { bed, main, first, second } = await withSubagents();
     const list = bed.repo.listBySubject.bind(bed.repo);

@@ -136,8 +136,8 @@ function stopInBackground(core: PoolCore, main: SessionRecord): void {
  * Cancels the running turn; a main session then waits for a new instruction or answer, and the
  * running subagents of its change are stopped. Answers once the cancel is sent: those stops go on
  * in the background. Runs off the session's chain, which a delivery holds while the agent has not
- * answered; the stored state is not asked, it lags behind the agent. Does nothing once the pool is
- * being disposed: `dispose` would not wait for the stops it started.
+ * answered; the stored state is not asked, it lags behind the agent. A call made after `dispose` was
+ * called does nothing and answers ok.
  */
 export async function interruptSession(
   core: PoolCore,
