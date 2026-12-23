@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { maskSecrets } from "@livespec/mcp-library";
 import { scrubText } from "@livespec/telemetry";
 import { agentReport } from "../../src/domain/agent-report.ts";
 
@@ -8,7 +7,7 @@ const T = "~~~";
 const GHP = `ghp_${"a".repeat(36)}`;
 
 const filtered = (message: string, secrets: readonly string[] = []) =>
-  agentReport(message, { secrets, mask: maskSecrets, scrub: scrubText });
+  agentReport(message, { secrets, scrub: scrubText });
 const report = (message: string, secrets: readonly string[] = []) =>
   filtered(message, secrets).report;
 
