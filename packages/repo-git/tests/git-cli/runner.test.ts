@@ -1,17 +1,28 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { tmpdir } from "node:os";
-import { bunCommandRunner } from "../../src/git-cli/runner.ts";
+import { bunCommandRunner, type CommandRunner } from "../../src/git-cli/runner.ts";
+import { cleanupTemp, isolatedGitEnv, makeTemp } from "../support/temp.ts";
+
+let home = "";
+beforeAll(() => {
+  home = makeTemp();
+});
+afterAll(cleanupTemp);
+
+/** `bunCommandRunner` in an empty home, apart from the git configuration of the machine. */
+const run: CommandRunner = (args, opts) =>
+  bunCommandRunner(args, { cwd: home, ...opts, env: { ...isolatedGitEnv(home), ...opts.env } });
 
 describe("bunCommandRunner", () => {
   test("runs git and captures output", async () => {
-    const result = await bunCommandRunner(["--version"], { env: {}, timeoutMs: 5000 });
+    const result = await run(["--version"], { env: {}, timeoutMs: 5000 });
     expect(result.code).toBe(0);
     expect(result.stdout.startsWith("git version")).toBe(true);
     expect(result.timedOut).toBe(false);
   });
 
   test("passes the given environment to git", async () => {
-    const result = await bunCommandRunner(["var", "GIT_AUTHOR_IDENT"], {
+    const result = await run(["var", "GIT_AUTHOR_IDENT"], {
       env: { GIT_AUTHOR_NAME: "Zed", GIT_AUTHOR_EMAIL: "z@example.com" },
       timeoutMs: 5000,
     });
@@ -26,8 +37,7 @@ describe("bunCommandRunner", () => {
       GIT_CONFIG_KEY_1: "livespec.kept",
       GIT_CONFIG_VALUE_1: "yes",
     };
-    const get = (key: string) =>
-      bunCommandRunner(["config", "--get", key], { env, timeoutMs: 5000 });
+    const get = (key: string) => run(["config", "--get", key], { env, timeoutMs: 5000 });
     expect((await get("livespec.kept")).stdout).toBe("yes\n");
     expect((await get("core.fsmonitor")).stdout).toBe("\n");
   });
@@ -42,7 +52,7 @@ describe("bunCommandRunner", () => {
     };
     const get = async (key: string, hooksPath?: string) => {
       const opts = { env, timeoutMs: 5000, ...(hooksPath === undefined ? {} : { hooksPath }) };
-      return (await bunCommandRunner(["config", "--get", key], opts)).stdout;
+      return (await run(["config", "--get", key], opts)).stdout;
     };
     expect(await get("core.hooksPath")).toBe("/dev/null\n");
     expect(await get("init.templateDir")).toBe("\n");
@@ -62,7 +72,7 @@ describe("bunCommandRunner", () => {
       GIT_CONFIG_KEY_0: "hook.pre-commit.enabled",
       GIT_CONFIG_VALUE_0: "true",
     };
-    const result = await bunCommandRunner(["config", "--get-regexp", "^hook\\."], {
+    const result = await run(["config", "--get-regexp", "^hook\\."], {
       env,
       timeoutMs: 5000,
       hooksPath: "/project/hooks",
@@ -80,7 +90,7 @@ describe("bunCommandRunner", () => {
   test("children see an allow-listed environment only", async () => {
     process.env.LIVESPEC_SENTINEL = "leak";
     try {
-      const result = await bunCommandRunner(["-c", "alias.e=!env", "e"], {
+      const result = await run(["-c", "alias.e=!env", "e"], {
         env: { EXTRA: "1" },
         timeoutMs: 5000,
       });
@@ -93,7 +103,7 @@ describe("bunCommandRunner", () => {
   });
 
   test("kills a command that exceeds the timeout", async () => {
-    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+    const result = await run(["-c", "alias.slow=!sleep 5", "slow"], {
       env: {},
       timeoutMs: 100,
     });
@@ -102,7 +112,7 @@ describe("bunCommandRunner", () => {
 
   test("returns promptly although a child keeps the pipes open", async () => {
     const started = performance.now();
-    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+    const result = await run(["-c", "alias.slow=!sleep 5", "slow"], {
       env: {},
       timeoutMs: 100,
     });
@@ -116,7 +126,7 @@ describe("bunCommandRunner abort and stderr", () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 100);
     const started = performance.now();
-    const result = await bunCommandRunner(["-c", "alias.slow=!sleep 5", "slow"], {
+    const result = await run(["-c", "alias.slow=!sleep 5", "slow"], {
       env: {},
       timeoutMs: 30_000,
       signal: controller.signal,
@@ -132,7 +142,7 @@ describe("bunCommandRunner abort and stderr", () => {
     setTimeout(() => controller.abort(), 250);
     // `git clone --upload-pack` runs the helper as a plain child of git, which git does not reap
     // when it is killed; `exec` drops the shell and the trailing `#` swallows the appended path.
-    const result = await bunCommandRunner(
+    const result = await run(
       ["clone", "--upload-pack", `exec sleep ${marker} #`, "file:///nonexistent/x.git", "x"],
       { env: {}, timeoutMs: 30_000, signal: controller.signal, cwd: tmpdir() },
     );
@@ -149,10 +159,11 @@ describe("bunCommandRunner abort and stderr", () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 250);
     const started = performance.now();
-    const result = await bunCommandRunner(
-      ["-c", `alias.slow=!trap '' TERM; exec sleep ${marker}`, "slow"],
-      { env: {}, timeoutMs: 30_000, signal: controller.signal },
-    );
+    const result = await run(["-c", `alias.slow=!trap '' TERM; exec sleep ${marker}`, "slow"], {
+      env: {},
+      timeoutMs: 30_000,
+      signal: controller.signal,
+    });
     expect(result.aborted).toBe(true);
     expect(performance.now() - started).toBeLessThan(4000);
     await Bun.sleep(150);
@@ -161,7 +172,7 @@ describe("bunCommandRunner abort and stderr", () => {
   });
 
   test("an already aborted signal does not spawn", async () => {
-    const result = await bunCommandRunner(["--version"], {
+    const result = await run(["--version"], {
       env: {},
       timeoutMs: 5000,
       signal: AbortSignal.abort(),
@@ -172,7 +183,7 @@ describe("bunCommandRunner abort and stderr", () => {
 
   test("onStderr receives chunks while stderr is still returned", async () => {
     const chunks: string[] = [];
-    const result = await bunCommandRunner(["-c", "alias.say=!echo hello >&2", "say"], {
+    const result = await run(["-c", "alias.say=!echo hello >&2", "say"], {
       env: {},
       timeoutMs: 5000,
       onStderr: (c) => chunks.push(c),
@@ -186,7 +197,7 @@ describe("bunCommandRunner timeout versus abort", () => {
   test("an abort during the timeout kill grace is still a timeout", async () => {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 250);
-    const result = await bunCommandRunner(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
+    const result = await run(["-c", "alias.slow=!trap '' TERM; sleep 5", "slow"], {
       env: {},
       timeoutMs: 100,
       signal: controller.signal,
@@ -197,9 +208,9 @@ describe("bunCommandRunner timeout versus abort", () => {
 
   test("onSpawn fires once the process exists, not for a pre-aborted signal", async () => {
     let spawned = 0;
-    await bunCommandRunner(["--version"], { env: {}, timeoutMs: 5000, onSpawn: () => spawned++ });
+    await run(["--version"], { env: {}, timeoutMs: 5000, onSpawn: () => spawned++ });
     expect(spawned).toBe(1);
-    await bunCommandRunner(["--version"], {
+    await run(["--version"], {
       env: {},
       timeoutMs: 5000,
       signal: AbortSignal.abort(),
