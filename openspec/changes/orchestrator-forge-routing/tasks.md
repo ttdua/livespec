@@ -19,10 +19,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Move `cutText` to `@livespec/contracts`
-- [ ] 3.2 Build the message, issue and pull request sources from the project forge (`orchestrator` › Sources of a shaped message, Source of a forge item, Reference source of a forge item, Version of a forge source, Forge failures while shaping, Limits of the forge read, Forge read of a repeated routing)
-- [ ] 3.3 Use them in the routing tool with `tags`, in the user redirect and in thread replies (`orchestrator` › Shape routing, Routing tool, Thread replies, User redirect effects)
-- [ ] 3.4 Give the orchestrator the project forge in the composition root (`composition-root` › Issue link wiring)
+- [x] 3.1 Move `cutText` to `@livespec/contracts`
+- [x] 3.2 Build the message, issue and pull request sources from the project forge (`orchestrator` › Sources of a shaped message, Source of a forge item, Reference source of a forge item, Version of a forge source, Forge failures while shaping, Limits of the forge read, Forge read of a repeated routing)
+- [x] 3.3 Use them in the routing tool with `tags`, in the user redirect and in thread replies (`orchestrator` › Shape routing, Routing tool, Thread replies, User redirect effects)
+- [x] 3.4 Give the orchestrator the project forge in the composition root (`composition-root` › Issue link wiring)
 
 ## 4. Named issues on every routing path
 
