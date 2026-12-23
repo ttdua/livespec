@@ -6,7 +6,7 @@ import { errnoCode } from "../git-cli/fs-errors.ts";
 type Git = { run(cwd: string, ...args: string[]): Promise<string> };
 
 const SUBMODULE_ENTRY = /^160000 [^\t]*\t(?<path>.+)$/s;
-/** Git lists such a path from a damaged index; it leads out of the copy or to its own `.git`. */
+/** Path segments that do not name an entry below the folder that holds them. */
 const UNSAFE_NAMES: ReadonlySet<string> = new Set(["", ".", ".."]);
 
 /** Paths of the submodules in the index of `repo`, relative to it. */
@@ -31,16 +31,14 @@ async function folderWithin(root: string, path: string): Promise<string | null> 
   for (const name of path.split("/")) {
     if (UNSAFE_NAMES.has(name)) return null;
     folder = join(folder, name);
-    // One after the other: a check below a link would already follow it.
     if (!(await isRealFolder(folder))) return null;
   }
   return folder;
 }
 
 /**
- * Removes the `.git` entry of every submodule in `copy` and keeps the submodule's files. The entry
- * points to git data that is not copied, and git commands fail on it; without it git treats the
- * submodule as not initialised.
+ * Removes the `.git` entry of every submodule in `copy` and keeps the submodule's files, so git
+ * treats the submodule as not initialised. Removes nothing outside `copy` or behind a link.
  */
 export async function dropSubmoduleGit(git: Git, copy: string): Promise<void> {
   for (const path of await submodulePaths(git, copy)) {

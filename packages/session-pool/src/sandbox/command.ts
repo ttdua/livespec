@@ -5,10 +5,13 @@ import { isWithin } from "./confinement.ts";
 export type AgentCommand = { readonly command: string; readonly args: readonly string[] };
 
 const SANDBOX_EXEC = "/usr/bin/sandbox-exec";
+const RUN_PS_UNSANDBOXED = '(allow process-exec (with no-sandbox) (literal "/bin/ps"))';
+const OWN_USER_NAMESPACE = "--unshare-user";
+const OWN_PROCESS_NAMESPACE = "--unshare-pid";
 
 /**
- * The agent's command inside the platform's sandbox. Pure. Every path is a separate argument, so
- * no path is ever read as profile text.
+ * The agent's command inside the platform's sandbox. Pure. Every path is passed as a separate
+ * argument, never as profile text.
  */
 export function sandboxCommand(
   platform: "darwin" | "linux",
@@ -26,10 +29,7 @@ export function sandboxCommand(
 const depth = (path: string) => path.split(sep).length;
 const shallowFirst = (paths: readonly string[]) => paths.toSorted((x, y) => depth(x) - depth(y));
 
-/**
- * The folders above the locked paths, without `/` and without those a lock already covers. They
- * stay writable but must not be renamed, or the locked path would move away from its lock.
- */
+/** The folders above the locked paths, without `/` and those a lock covers, shallow first. */
 function unlockedAncestors(locked: readonly string[]): string[] {
   const found = new Set<string>();
   for (const path of locked) {
@@ -40,7 +40,7 @@ function unlockedAncestors(locked: readonly string[]): string[] {
   return shallowFirst([...found]);
 }
 
-/** macOS Seatbelt: the last matching rule wins, so the order of the rules is the lock. */
+/** The macOS Seatbelt command: `locked` is read-only, `scratch` writable, neither can be renamed. */
 function seatbeltCommand(
   a: AgentCommand,
   locked: readonly string[],
@@ -64,13 +64,12 @@ function seatbeltCommand(
     `(deny file-write* ${locks.join(" ")})`,
     `(allow file-write* ${scratchTree})`,
     `(deny file-write-unlink ${pinned.join(" ")})`,
-    // `ps` is set-uid and cannot write files; build tools call it.
-    '(allow process-exec (with no-sandbox) (literal "/bin/ps"))',
+    RUN_PS_UNSANDBOXED,
   ].join("\n");
   return { command: SANDBOX_EXEC, args: [...defines, "-p", profile, a.command, ...a.args] };
 }
 
-/** Linux `bwrap`: later mounts cover earlier ones. A mount point cannot be renamed. */
+/** The Linux `bwrap` command: `locked` is read-only, `scratch` writable, neither can be renamed. */
 function bwrapCommand(
   a: AgentCommand,
   locked: readonly string[],
@@ -80,10 +79,8 @@ function bwrapCommand(
 ): AgentCommand {
   const bind = (flag: "--bind" | "--ro-bind") => (path: string) => [flag, path, path];
   const args = [
-    // A set-uid `bwrap` would otherwise share the user namespace and leave `/proc/<pid>/root` writable.
-    "--unshare-user",
-    // A child that leaves the process group outlives the group kill, but not its process namespace.
-    "--unshare-pid",
+    OWN_USER_NAMESPACE,
+    OWN_PROCESS_NAMESPACE,
     "--dev-bind",
     "/",
     "/",

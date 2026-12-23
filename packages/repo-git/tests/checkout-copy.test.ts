@@ -8,11 +8,13 @@ import {
   readFileSync,
   readlinkSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { systemCopyFiles } from "../src/checkout-copy/copy-files.ts";
+import { discardPartial } from "../src/checkout-copy/discard-partial.ts";
 import { dropSubmoduleGit } from "../src/checkout-copy/submodules.ts";
 import {
   bunCommandRunner,
@@ -108,6 +110,24 @@ describe("Working copy", () => {
 
     expect(status(s, s.to)).toBe(status(s, s.clone));
     expect(status(s, s.to)).toContain("## main...origin/main [ahead 1]");
+    expect(s.git(s.to, "config", "remote.origin.url").trim()).toBe(s.remote);
+  });
+
+  test("the default branch of the origin stays a symbolic ref", async () => {
+    const s = setUp();
+    await copy(s, s.worktree);
+    const originHead = ["symbolic-ref", "refs/remotes/origin/HEAD"] as const;
+    expect(s.git(s.to, ...originHead)).toBe(s.git(s.clone, ...originHead));
+  });
+
+  test("a user config that renames the clone's remote does not change the copy", async () => {
+    const s = setUp();
+    const config = join(s.root, "gitconfig");
+    writeFileSync(config, "[clone]\n\tdefaultRemoteName = upstream\n");
+    const env = { ...s.env, GIT_CONFIG_GLOBAL: config };
+    const result = await createCheckoutCopier({ exec: { env } }).copy(s.worktree, s.to);
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(s.git(s.to, "remote")).toBe("origin\n");
     expect(s.git(s.to, "config", "remote.origin.url").trim()).toBe(s.remote);
   });
 
@@ -431,6 +451,22 @@ describe("Failed working copy", () => {
     } finally {
       chmodSync(locked, 0o755);
     }
+  });
+
+  test("removing a partial copy leaves the targets of its links as they were", async () => {
+    const root = makeTemp();
+    const outside = join(root, "outside");
+    await Bun.write(outside, "outside\n");
+    chmodSync(outside, 0o444);
+    const locked = join(root, "partial/locked");
+    mkdirSync(locked, { recursive: true });
+    symlinkSync(outside, join(locked, "link"));
+    chmodSync(locked, 0o555);
+
+    await discardPartial(join(root, "partial"));
+
+    expect(existsSync(join(root, "partial"))).toBe(false);
+    expect(statSync(outside).mode & 0o777).toBe(0o444);
   });
 
   test("an error of the git copy names its step", async () => {

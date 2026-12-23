@@ -33,7 +33,7 @@ export function createAgentSandbox(
   const run = o.run ?? bunSandboxRunner;
   let verdict: Promise<SandboxCheck> | undefined;
 
-  /** Looked up on each use, so a `bwrap` installed later is found. */
+  /** The sandbox program of this host, looked up anew on each call. */
   function program(): Program {
     if (platform === "darwin") return { platform, bwrap: "" };
     if (platform !== "linux") return { missing: `sandboxes are not supported on ${platform}` };
@@ -52,15 +52,15 @@ export function createAgentSandbox(
     return "missing" in found ? { ok: false, reason: found.missing } : checkSandbox(wrap, run);
   }
 
+  function keepOnlyPass(result: SandboxCheck): SandboxCheck {
+    if (!result.ok) verdict = undefined;
+    return result;
+  }
+
   function check(): Promise<SandboxCheck> {
     verdict ??= checkOnce()
-      // A throwing lookup is a failed check too; the reason stays fixed.
       .catch((): SandboxCheck => ({ ok: false, reason: NOT_STARTED }))
-      .then((result) => {
-        // Only a pass is kept, so a repaired host is noticed without a restart.
-        if (!result.ok) verdict = undefined;
-        return result;
-      });
+      .then(keepOnlyPass);
     return verdict;
   }
 
