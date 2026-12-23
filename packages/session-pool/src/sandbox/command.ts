@@ -82,9 +82,13 @@ function bwrapCommand(
   const args = [
     // A set-uid `bwrap` would otherwise share the user namespace and leave `/proc/<pid>/root` writable.
     "--unshare-user",
+    // A child that leaves the process group outlives the group kill, but not its process namespace.
+    "--unshare-pid",
     "--dev-bind",
     "/",
     "/",
+    "--proc",
+    "/proc",
     ...ancestors.flatMap(bind("--bind")),
     ...locked.flatMap(bind("--ro-bind")),
     ...bind("--bind")(scratch),

@@ -73,7 +73,9 @@ describe("sandboxCommand on Linux", () => {
     expect(flags).toBe(
       [
         "--unshare-user",
+        "--unshare-pid",
         "--dev-bind / /",
+        "--proc /proc",
         "--bind /u /u",
         "--bind /u/x /u/x",
         "--ro-bind /u/x/projects /u/x/projects",
@@ -94,7 +96,9 @@ describe("sandboxCommand on Linux", () => {
     expect(flags).toBe(
       [
         "--unshare-user",
+        "--unshare-pid",
         "--dev-bind / /",
+        "--proc /proc",
         "--bind /a /a",
         "--ro-bind /top /top",
         "--ro-bind /a/b /a/b",
