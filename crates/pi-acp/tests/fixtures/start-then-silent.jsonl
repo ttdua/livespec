@@ -1,0 +1,2 @@
+{"on":"get_available_models","data":{"models":[{"id":"claude-x","name":"Claude X","provider":"anthropic"}]}}
+{"on":"get_available_thinking_levels","data":{"levels":["off"]}}
