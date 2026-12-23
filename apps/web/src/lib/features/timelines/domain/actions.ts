@@ -21,17 +21,24 @@ export function changeActions(
   ];
 }
 
+/** A Shaping session is pending or live. */
+export const hasOpenShapingSession = (sessions: readonly SessionState[]): boolean =>
+  sessions.some((s) => s.role === "shaping" && isOpen(s));
+
 /** A new session is offered for an active Shaping without a pending or live Shaping session. */
 export function shapingActions(
   shaping: Pick<Shaping, "state">,
   sessions: readonly SessionState[],
 ): readonly ActionId[] {
   if (shaping.state.stage !== "active") return [];
-  return sessions.some((s) => s.role === "shaping" && isOpen(s)) ? [] : ["new-session"];
+  return hasOpenShapingSession(sessions) ? [] : ["new-session"];
 }
 
 const SUBAGENTS: readonly SessionFacts["role"][] = ["scout", "implementer", "reviewer", "verifier"];
 
+/** The user may stop a session of this role; never a main or Shaping session. */
+export const isSubagent = ({ role }: Pick<SessionFacts, "role">): boolean =>
+  SUBAGENTS.includes(role);
+
 /** Only a subagent that has not ended can be stopped by the user. */
-export const canStop = (session: SessionState): boolean =>
-  SUBAGENTS.includes(session.role) && isOpen(session);
+export const canStop = (session: SessionState): boolean => isSubagent(session) && isOpen(session);

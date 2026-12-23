@@ -1,11 +1,11 @@
 import type { Change, TimelineStep } from "@livespec/changes";
-import type { ChangeId, SessionId, SessionRole, UnitStatus } from "@livespec/contracts";
+import type { ChangeId, Effort, SessionId, SessionRole, UnitStatus } from "@livespec/contracts";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import type { Input, InputClass, InputState } from "@livespec/inputs";
 import type { RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
 import type { ActivityKind, DiffLine, PoolSessionState, ToolSummary } from "@livespec/session-pool";
-import type { ShapingDetail, ShapingStep } from "@livespec/shapings";
+import type { FindingStatus, ShapingDetail, ShapingStep } from "@livespec/shapings";
 import type { UnitsView } from "@livespec/units";
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 
@@ -94,6 +94,50 @@ export type RelatedGroup = Readonly<{
 }>;
 
 export type ActionId = "pause" | "resume" | "interrupt" | "new-session";
+
+export type ChangeBody = Readonly<{
+  projectId: string;
+  status: string;
+  /** One line per status reason. */
+  reasons: readonly string[];
+  actions: readonly ActionId[];
+  groups: readonly RelatedGroup[];
+}>;
+
+export type ShapingFindingView = Readonly<{
+  claim: string;
+  status: FindingStatus;
+  evidence: readonly string[];
+}>;
+
+export type ShapingOutcomeView = Readonly<
+  | { kind: "approved"; changes: readonly LabelledReference[]; noChangeReason?: string }
+  | { kind: "declined"; reason: string }
+>;
+
+export type ShapingBody = ChangeBody &
+  Readonly<{
+    findings: readonly ShapingFindingView[];
+    /** Set once the Shaping is closed. */
+    outcome?: ShapingOutcomeView;
+  }>;
+
+export type SessionBody = Readonly<{
+  projectId: string;
+  label: string;
+  role: SessionRole;
+  state: PoolSessionState;
+  agent?: string;
+  model?: string;
+  effort?: Effort;
+  /** ISO time. */
+  startedAt: string;
+  endedAt?: string;
+  /** The session waits for the user's message after an interrupt. */
+  held: boolean;
+  canStop: boolean;
+  groups: readonly RelatedGroup[];
+}>;
 
 export type ActivityPage = Readonly<{
   version: number;

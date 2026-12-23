@@ -10,6 +10,15 @@ export { sessionLabel } from "./domain/session-label.ts";
 export type { ListedChange } from "./domain/related-items.ts";
 export { changeRelated, sessionRelated, type ChangeRelatedInput } from "./domain/related.ts";
 export { shapingRelated, type ShapingRelatedInput } from "./domain/shaping-related.ts";
-export { canStop, changeActions, shapingActions } from "./domain/actions.ts";
+export { timelineStepId, parseTimelineStepId, type TimelineStepRef } from "./domain/step-id.ts";
+export { changeBody, sessionBody, shapingBody } from "./domain/bodies.ts";
+export { inputView } from "./domain/input-view.ts";
+export {
+  canStop,
+  changeActions,
+  hasOpenShapingSession,
+  isSubagent,
+  shapingActions,
+} from "./domain/actions.ts";
 export { mergeActivity, prependActivity } from "./domain/activity-pages.ts";
 export { createRefreshGate, type RefreshGate } from "./domain/refresh-gate.ts";

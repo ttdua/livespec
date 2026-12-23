@@ -1,6 +1,7 @@
 import type { RoundView } from "@livespec/reviews";
 import type { Survey } from "@livespec/scouts";
 import type { UnitView } from "@livespec/units";
+import { firstLine } from "./row-parts.ts";
 import type { SessionFacts } from "./types.ts";
 
 type LabelUnit = Pick<UnitView, "id" | "name" | "receipts">;
@@ -20,12 +21,6 @@ function unitNames(
     .map((u) => u.name);
   return names.length === 0 ? undefined : names.join(", ");
 }
-
-const firstLine = (text: string): string | undefined =>
-  text
-    .split("\n")
-    .map((line) => line.trim())
-    .find((line) => line !== "");
 
 /** The session's role with the unit it worked on or the task of a scout: `implementer · api`. */
 export function sessionLabel(
