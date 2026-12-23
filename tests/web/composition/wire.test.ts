@@ -2347,7 +2347,10 @@ describe("Scout results in the app", () => {
   test("Failed parent keeps the result for its replacement", async () => {
     const t = await setup();
     const { binding } = await dispatch(t);
-    await sqliteSessionRepository(t.app.resolve(StoreToken)).setState(t.parent, "failed");
+    // Ended 10 seconds before the fixed clock: its replacement delay has passed.
+    await sqliteSessionRepository(t.app.resolve(StoreToken)).setState(t.parent, "failed", {
+      endedAt: new Date("2026-12-20T09:59:50Z"),
+    });
     expect(await submit(t, binding)).toMatchObject({ outcome: "ok" });
     await t.app.resolve(EffectDispatcherToken).runDue();
     // The failed parent is the latest of its role: the Input waits on it.

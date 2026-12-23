@@ -1,9 +1,14 @@
 import type { ShapingId } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
 import { errorName } from "@livespec/session-pool";
-import { createShapingSessions, sqliteSessionRepository } from "@livespec/session-pool/server";
+import {
+  createShapingSessions,
+  sqliteSessionRepository,
+  systemTimers,
+} from "@livespec/session-pool/server";
 import { shapingSessionSource } from "./shaping-session-request.ts";
 import {
+  ClockToken,
   EventBusToken,
   InputQueueToken,
   LoggerToken,
@@ -13,15 +18,20 @@ import {
   ShapingsToken,
   StoreToken,
 } from "./tokens.ts";
+import type { AppAdapters } from "./wire.ts";
 
 /**
  * Binds the Shaping sessions and the event subscriptions that keep them in step: activation
  * and added sources ensure a session, approval and decline close it, and a failed or exited
- * session is ensured again (replaced). Handlers start their work without awaiting it:
- * `session.ended` is published inside the ended session's serial chain, which `ensure` (replacing
- * that session) also waits on.
+ * session is ensured again, which replaces it after a delay and within a budget; disposal
+ * releases the subscriptions and cancels the waiting replacements. Handlers start their work
+ * without awaiting it: `session.ended` is published inside the ended session's serial chain,
+ * which `ensure` (replacing that session) also waits on.
  */
-export function bindShapingSessions(registry: Registry): Registry {
+export function bindShapingSessions(
+  registry: Registry,
+  a: Pick<AppAdapters, "shapingSessionTimers">,
+): Registry {
   const unsubscribers = new WeakMap<object, () => void>();
   return registry.bind(
     ShapingSessionsToken,
@@ -39,6 +49,8 @@ export function bindShapingSessions(registry: Registry): Registry {
             logger,
           }),
           logger,
+          clock: r.resolve(ClockToken),
+          timers: a.shapingSessionTimers ?? systemTimers,
         });
         const start = (shapingId: ShapingId, run: () => Promise<void>): void => {
           run().catch((error: unknown) => {
@@ -74,6 +86,7 @@ export function bindShapingSessions(registry: Registry): Registry {
         ];
         unsubscribers.set(sessions, () => {
           for (const off of unsubscribe) off();
+          sessions.dispose();
         });
         return sessions;
       },

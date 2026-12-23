@@ -121,7 +121,7 @@ import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
 import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
-import type { SessionScratch } from "@livespec/session-pool/server";
+import type { PoolTimers, SessionScratch } from "@livespec/session-pool/server";
 import { attachProjectors, listFailedEffects, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
@@ -287,6 +287,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   mainSessions?: MainSessions;
   /** Agent sessions of the pool; absent → the ACP adapter spawning the pool's agent commands. */
   agentSessions?: AcpAgentSessions;
+  /** Waits out the delay of a Shaping session replacement; absent → `systemTimers`. */
+  shapingSessionTimers?: PoolTimers;
   /** The app's data directory, locked for read-only sessions; absent (and no `sessionScratch`) → they fail to start. */
   dataDir?: string;
   /** Locks read-only sessions in; absent → the sandbox of the operating system. */
@@ -866,7 +868,7 @@ export function wireApp(a: AppAdapters): Scope {
               bindShapings(
                 bindRequests(
                   bindScouts(
-                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
                   ),
                   a,
                 ),
