@@ -34,7 +34,8 @@ function warnNotRecorded(core: PoolCore, id: SessionId, error: unknown): void {
 
 /**
  * Stores what an update changes of the session's turn. Never rejects: a failure is logged and the
- * next change stores the whole turn again. Call only under the session's serial chain.
+ * next change stores the whole turn again, except that a turn whose number could not be read is
+ * not recorded at all. Call only under the session's serial chain.
  */
 export async function recordTurn(core: PoolCore, id: SessionId, u: SessionUpdate): Promise<void> {
   const live = core.live.get(id);

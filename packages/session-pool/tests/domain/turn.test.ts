@@ -61,6 +61,12 @@ describe("turn record", () => {
     expect(at(writing, end(), 3).record.at).toEqual(later(3));
   });
 
+  test("A tool call start that completes a message moves the instant", () => {
+    const writing = fold(startTurn(1, at0), message("Done."));
+    const after = advanceTurn(writing, call("started"), { ...ctx, at: later(1) });
+    expect(after.record.at).toEqual(later(1));
+  });
+
   test("Secret split between chunks is masked", () => {
     expect(reportOf(message("The key is s3c"), message("ret, use it."), end())).toBe(
       "The key is ***, use it.",
@@ -122,6 +128,38 @@ describe("agent report of a turn", () => {
     ).toBe("First try failed.");
   });
 
+  test("Open message of a failed turn is not used", () => {
+    expect(
+      reportOf(
+        message("First try failed."),
+        call("started"),
+        message("The next step is"),
+        end("failed"),
+      ),
+    ).toBe("First try failed.");
+  });
+
+  test("Message after a broken one is used", () => {
+    expect(
+      reportOf(
+        message("The next step is"),
+        warning("stopped: token limit"),
+        call("started"),
+        message("Trying again."),
+        end(),
+      ),
+    ).toBe("Trying again.");
+  });
+
+  test("Part of a secret at the edge of a message is removed", () => {
+    const filter = { ...ctx.filter, secrets: ["s3cret-value"] };
+    const turn = [message("The key is s3cret-"), call("started"), end("interrupted")].reduce(
+      (t, u) => advanceTurn(t, u, { ...ctx, filter }),
+      startTurn(1, at0),
+    );
+    expect(turn.record.report?.text).toBe("The key is");
+  });
+
   test("Message cut by a reported token limit is not used", () => {
     expect(
       reportOf(
@@ -155,6 +193,19 @@ describe("agent report of a turn", () => {
         warning("notice"),
         call("started"),
         message("ERROR 42\n```\nTrying again."),
+        end(),
+      ),
+    ).toBeUndefined();
+  });
+
+  test("A balanced message does not reopen reporting after an open fence", () => {
+    expect(
+      reportOf(
+        message("```"),
+        call("started"),
+        message("Log:\n```\nERROR 42\n```"),
+        call("started"),
+        message("All fixed."),
         end(),
       ),
     ).toBeUndefined();

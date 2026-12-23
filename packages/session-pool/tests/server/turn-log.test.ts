@@ -211,6 +211,18 @@ describe("turn log", () => {
     expect(sent).not.toContain("new-value");
   });
 
+  test("A token format unknown to the application is not stored", async () => {
+    const bed = await makeBed();
+    const id = await running(bed);
+    const token = `ghp_${"a".repeat(36)}`;
+    bed.port.emit(id, { kind: "message", text: `Pushed with ${token} today.` });
+    bed.port.finishTurn(id);
+    await turnIs(bed, id, 1, "completed");
+    const report = (await turnsOf(bed, id))[0]?.report;
+    expect(report).toContain("Pushed with");
+    expect(report).not.toContain(token);
+  });
+
   test("Turns survive a restart", async () => {
     const bed = await makeBed();
     const id = await running(bed);
