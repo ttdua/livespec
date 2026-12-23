@@ -103,6 +103,13 @@ describe("Working copy", () => {
     );
   });
 
+  test("a source without an exclude file gives a copy with an info folder", async () => {
+    const s = setUp();
+    rmSync(join(s.clone, ".git/info"), { recursive: true });
+    await copy(s, s.worktree);
+    expect(readdirSync(join(s.to, ".git/info"))).not.toContain("exclude");
+  });
+
   test("Copy shows the same state on a main clone that tracks its upstream", async () => {
     const s = setUp();
     makeChanges(s, s.clone);

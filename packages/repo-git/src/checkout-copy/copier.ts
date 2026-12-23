@@ -153,10 +153,9 @@ async function copyGitData(git: StepGit, source: Source, to: string): Promise<vo
   await configure(git, source, to);
   await pointHeads(git, source, to);
   if (indexBeforeClone !== null) await writeFile(join(gitDir, "index"), indexBeforeClone);
-  const excludes = await readIfPresent(join(source.commonDir, "info/exclude"));
-  if (excludes === null) return;
   await mkdir(join(gitDir, "info"), { recursive: true });
-  await writeFile(join(gitDir, "info/exclude"), excludes);
+  const excludes = await readIfPresent(join(source.commonDir, "info/exclude"));
+  if (excludes !== null) await writeFile(join(gitDir, "info/exclude"), excludes);
 }
 
 async function copyCheckoutFiles(copyFiles: CopyFiles, from: string, to: string): Promise<void> {
