@@ -149,7 +149,10 @@ async function setup() {
     pins,
     limit,
     unitOf: (x) => x,
-    reviews: { open: async (_u, req) => ({ ok: true, value: idOf("request", req.key) }) },
+    reviews: {
+      open: async (_u, req) => ({ ok: true, value: idOf("request", req.key) }),
+      withdraw: async () => {},
+    },
     signals: signals.shapings,
     changes: changeCreatorOf(changeDeps),
     clock,

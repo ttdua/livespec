@@ -9,6 +9,13 @@ describe("@livespec/shapings entries", () => {
   test("root entry is importable", async () => {
     expect(await import("@livespec/shapings")).toBeDefined();
   });
+  test("review entry is importable", async () => {
+    expect(Object.keys(await import("@livespec/shapings/review")).toSorted()).toEqual([
+      "approveInUnit",
+      "requestChangesInUnit",
+      "shapingVersionInUnit",
+    ]);
+  });
   test("fakes entry is importable", async () => {
     expect(await import("@livespec/shapings/fakes")).toBeDefined();
   });

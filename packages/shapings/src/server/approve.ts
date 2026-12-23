@@ -28,7 +28,7 @@ const refusedBy = (step: string, code: string) =>
   });
 
 /** Existing changes named by the brief: the amended ones and the `dependsOn` ids. */
-function namedChanges(brief: Brief): readonly ChangeId[] {
+export function namedChanges(brief: Brief): readonly ChangeId[] {
   const deps = brief.changes.flatMap((c) =>
     c.dependsOn.flatMap((d) => ("change" in d ? [d.change] : [])),
   );
@@ -122,7 +122,8 @@ async function amendAll<DB extends ShapingsDb>(
   return amended;
 }
 
-async function prepareApproval<DB extends ShapingsDb>(
+/** Creates and amends the changes of the brief in review; throws `Rollback` when one is refused. */
+export async function prepareApproval<DB extends ShapingsDb>(
   ctx: UnitCtx<DB>,
   before: Shaping,
 ): Promise<ShapingResult<Prepared>> {

@@ -16,6 +16,7 @@ export {
 } from "./domain/records.ts";
 export { decideDecline, decideRequestChanges, decideSubmitBrief } from "./domain/review.ts";
 export { checkRecording, checkReviewDecision, type ReviewOp } from "./domain/review-guard.ts";
+export type { ReviewContent } from "./domain/review-content.ts";
 export { approvalOrder, decideApproved } from "./domain/approval.ts";
 export * from "./domain/effects.ts";
 export { contextOf, latestSources, sourceRef } from "./domain/context.ts";

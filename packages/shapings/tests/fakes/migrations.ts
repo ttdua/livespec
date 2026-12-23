@@ -22,6 +22,10 @@ export interface ShapingFakeTables {
     project_id: string;
     shaping_id: string;
     round: number;
+    version: number;
+    content: string;
+    state: string;
+    reason: string | null;
   };
 }
 
@@ -58,7 +62,11 @@ export const shapingFakesMigrations: ModuleMigrations = {
             request_id text not null,
             project_id text not null,
             shaping_id text not null,
-            round integer not null
+            round integer not null,
+            version integer not null,
+            content text not null,
+            state text not null,
+            reason text
           )
         `.execute(trx);
       },
