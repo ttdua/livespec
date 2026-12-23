@@ -82,6 +82,10 @@ export type LoopInput = {
   readonly key: string;
 };
 
+/**
+ * The agent sessions of the pool. `taskOf` and `ofTask` read stored facts and must not wait for
+ * the session's serial chain: the handler of `session.ended` awaits them from inside it.
+ */
 export type LoopSessions = {
   /** Oldest first. */
   ofTask(changeId: ChangeId, taskId: string): Promise<readonly LoopSession[]>;
@@ -89,7 +93,10 @@ export type LoopSessions = {
   mainModel(changeId: ChangeId): Promise<ModelRef | undefined>;
   /** Idempotent by `r.id`. */
   open(r: LoopOpenRequest): Async<SessionId, string>;
-  /** Idempotent by `i.key`; `signal` and `instruction` wake an idle session. */
+  /**
+   * Idempotent by `i.key`; `signal` and `instruction` wake an idle session. Returns once the
+   * Input is stored, without waiting for the agent.
+   */
   enqueue(s: SessionId, i: LoopInput): Async<void, string>;
   close(s: SessionId): Promise<void>;
   rest(s: SessionId): Promise<"done" | "busy">;
