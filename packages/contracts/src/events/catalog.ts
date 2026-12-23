@@ -120,7 +120,7 @@ export type EventPayloads = {
   "pull-request.checks-changed": {
     readonly changeId: ChangeId;
     readonly number: number;
-    readonly state: "pending" | "success" | "failure";
+    readonly state: "none" | "pending" | "success" | "failure";
   };
   "doc.version-created": { readonly docId: DocId; readonly version: number };
   "project.settings-changed": { readonly version: number; readonly changed: readonly string[] };
@@ -180,6 +180,7 @@ export type EventPayloads = {
     readonly number: number;
     readonly version: number;
   };
+  "shipment.changed": { readonly changeId: ChangeId; readonly version: number };
 };
 
 export type EventType = keyof EventPayloads;
@@ -246,6 +247,7 @@ const EVENT_TYPE_KEYS = {
   "scouts.changed": true,
   "session.state-changed": true,
   "forge-item.changed": true,
+  "shipment.changed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */
