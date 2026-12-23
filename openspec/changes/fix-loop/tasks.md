@@ -2,17 +2,17 @@
 
 Blocked by: none
 
-- [ ] 1.1 `fixLoopStep`: round 1 new, 2–3 resume, 4 fresh, 5 and above resume the round-4 session; no `stuck` step
-- [ ] 1.2 Retry threshold at fix round 2 in work profile, effort, build mode and work brief; the build mode advisor passes 1
-- [ ] 1.3 Persona `performance` in the decider types, the contracts port and the stored session brief
-- [ ] 1.4 Fix round words of the System One wire
+- [x] 1.1 `fixLoopStep`: round 1 new, 2–3 resume, 4 fresh, 5 and above resume the round-4 session; no `stuck` step
+- [x] 1.2 Retry threshold at fix round 2 in work profile, effort, build mode and work brief; the build mode advisor passes 1
+- [x] 1.3 Persona `performance` in the decider types, the contracts port and the stored session brief
+- [x] 1.4 Fix round words of the System One wire
 
 ## 2. Merge base and diff size in git
 
 Blocked by: none
 
-- [ ] 2.1 `GitPort.mergeBase` and `GitPort.diffStat` with contract tests and the in-memory fake
-- [ ] 2.2 The git CLI adapter passes them
+- [x] 2.1 `GitPort.mergeBase` and `GitPort.diffStat` with contract tests and the in-memory fake
+- [x] 2.2 The git CLI adapter passes them
 
 ## 3. Cancelled review rounds
 
