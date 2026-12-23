@@ -1,12 +1,13 @@
 import type { CapabilityTag, Scored, TagNeed } from "@livespec/contracts";
 import { assertNever } from "./exhaustive.ts";
-import type {
-  ImplementerWork,
-  MainWork,
-  ReviewerPersona,
-  ReviewerWork,
-  ShapingWork,
-  Work,
+import {
+  type ImplementerWork,
+  type MainWork,
+  RETRY_FROM_ROUND,
+  type ReviewerPersona,
+  type ReviewerWork,
+  type ShapingWork,
+  type Work,
 } from "./work.ts";
 
 type InferenceRule = { readonly tag: CapabilityTag; readonly matches: (file: string) => boolean };
@@ -82,17 +83,18 @@ function implementerNeeds(work: ImplementerWork): TagNeed[] {
     ...work.tags,
     ...inferUnitTags(work.files),
     "testing",
-    ...(work.fixRound >= 1 ? (["debugging"] as const) : []),
+    ...(work.fixRound >= RETRY_FROM_ROUND ? (["debugging"] as const) : []),
   ]);
 }
 
-const PERSONA_TAGS: Record<ReviewerPersona, Scored> = {
-  security: "security-review",
-  ui: "ui-design",
+const PERSONA_TAGS: Record<ReviewerPersona, readonly Scored[]> = {
+  security: ["security-review"],
+  performance: [],
+  ui: ["ui-design"],
 };
 
 function reviewerNeeds(work: ReviewerWork): TagNeed[] {
-  const persona = work.persona === undefined ? [] : [PERSONA_TAGS[work.persona]];
+  const persona = work.persona === undefined ? [] : PERSONA_TAGS[work.persona];
   return core(["code-review", ...persona]);
 }
 

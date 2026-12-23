@@ -40,7 +40,7 @@ const textList = v.array(v.string());
 const optionalText = v.exactOptional(v.string());
 const optionalList = v.exactOptional(textList);
 const size = v.picklist(["small", "medium", "large"]);
-const persona = v.picklist(["security", "ui"]);
+const persona = v.picklist(["security", "performance", "ui"]);
 
 /** Unknown keys are dropped: a brief written by a newer version must still read after a rollback. */
 const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [

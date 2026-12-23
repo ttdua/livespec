@@ -47,7 +47,7 @@ export type WorkFacts = {
   readonly difficulty?: Difficulty;
   readonly files?: readonly string[];
   readonly fixRound?: number;
-  readonly persona?: "security" | "ui";
+  readonly persona?: "security" | "performance" | "ui";
   readonly risky?: boolean;
   readonly priority?: Priority;
 };
@@ -76,7 +76,7 @@ export type WorkBrief = (
     }
   | {
       kind: "reviewer";
-      persona?: "security" | "ui";
+      persona?: "security" | "performance" | "ui";
       diff?: { files: Size; lines: Size };
       summary?: string;
     }

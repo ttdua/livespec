@@ -2,25 +2,25 @@ import { type Effort, MODEL_TIERS, type ModelTier } from "@livespec/contracts";
 import type { RuleCandidate } from "./candidate.ts";
 
 export type FixLoopStep =
+  | { readonly kind: "new-implementer" }
   | { readonly kind: "resume-implementer" }
   | { readonly kind: "fresh-implementer" }
-  | { readonly kind: "resume-round-four"; readonly effort: "max" }
-  | { readonly kind: "stuck" };
+  | { readonly kind: "resume-round-four"; readonly effort: "max" };
 
 export type RoundFourOffer = {
   readonly candidates: readonly RuleCandidate[];
   readonly efforts: readonly Effort[];
 };
 
-/** Step of a fix round; round 1 is the first fix after the first failed attempt. Throws RangeError below 1 or non-integer. */
+/** Step of a unit's fix round, where round 1 is the first build. Throws RangeError below 1 or non-integer. */
 export function fixLoopStep(fixRound: number): FixLoopStep {
   if (!Number.isInteger(fixRound) || fixRound < 1) {
     throw new RangeError(`fix round must be an integer >= 1, got ${fixRound}`);
   }
+  if (fixRound === 1) return { kind: "new-implementer" };
   if (fixRound <= 3) return { kind: "resume-implementer" };
   if (fixRound === 4) return { kind: "fresh-implementer" };
-  if (fixRound === 5) return { kind: "resume-round-four", effort: "max" };
-  return { kind: "stuck" };
+  return { kind: "resume-round-four", effort: "max" };
 }
 
 /** Offer for round four; the candidates are filtered by tier rank and the frontier switch. */

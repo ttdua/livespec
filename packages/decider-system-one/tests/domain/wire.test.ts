@@ -258,10 +258,11 @@ describe("toQuestions", () => {
   });
 
   test.each([
-    [0, "first attempt"],
-    [1, "retry after one failure"],
-    [2, "retry after several failures"],
-  ])("fix round %p is sent as %p", (fixRound, words) => {
+    [1, "first attempt"],
+    [2, "retry after one failure"],
+    [3, "retry after several failures"],
+    [4, "retry after several failures"],
+  ])("Words by round: %p is sent as %p", (fixRound, words) => {
     const { state } = toQuestions("session", { ...session, facts: { fixRound } });
     expect(recordOf(state["facts"])["fixRound"]).toBe(words);
   });

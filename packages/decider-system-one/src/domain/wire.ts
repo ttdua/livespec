@@ -116,8 +116,8 @@ function effortLevels(r: {
 }
 
 function fixRoundWords(round: number): string {
-  if (round <= 0) return "first attempt";
-  return round === 1 ? "retry after one failure" : "retry after several failures";
+  if (round <= 1) return "first attempt";
+  return round === 2 ? "retry after one failure" : "retry after several failures";
 }
 
 function factsState(facts: WorkFacts | undefined) {

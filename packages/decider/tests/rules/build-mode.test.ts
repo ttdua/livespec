@@ -12,12 +12,12 @@ const base: BuildModeInput = {
   difficulty: "low",
   mainContextUsage: 0.3,
   mainFit: 0.8,
-  fixRound: 0,
+  fixRound: 1,
 };
 
 type Case = [string, Partial<BuildModeInput>, { buildMode: BuildMode; rule: BuildModeRule }];
 
-describe("build mode table", () => {
+describe("Build mode table", () => {
   test.each<Case>([
     ["auto, all clear", {}, { buildMode: "inline", rule: "inline" }],
     ["auto, 3 units", { unitCount: 3 }, { buildMode: "subagent", rule: "unit-count" }],
@@ -28,7 +28,7 @@ describe("build mode table", () => {
     ],
     ["auto, context at 0.6", { mainContextUsage: 0.6 }, { buildMode: "subagent", rule: "context" }],
     ["auto, main fit 0.5", { mainFit: 0.5 }, { buildMode: "subagent", rule: "main-fit" }],
-    ["auto, fix round 1", { fixRound: 1 }, { buildMode: "subagent", rule: "retry" }],
+    ["auto, fix round 2", { fixRound: 2 }, { buildMode: "subagent", rule: "retry" }],
     [
       "inline setting",
       { setting: "inline", unitCount: 5, difficulty: "high", mainContextUsage: 0.9, mainFit: 0.2 },
