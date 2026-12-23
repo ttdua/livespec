@@ -540,6 +540,17 @@ describe("ACP adapter: sandbox", () => {
     expect(r.spawned).toEqual([]);
   });
 
+  test("A confinement that locks nothing is refused", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
+    const request = r.request("s1", { role: "reviewer" });
+    const unlocked = { ...request, confinement: { ...request.confinement!, lockedPaths: [] } };
+    const created = await r.sessions.create(unlocked);
+    const resumed = await r.sessions.resume({ ...unlocked, agentSessionId: "stored-1" });
+    expect(!created.ok && created.error.code).toBe("unavailable");
+    expect(!resumed.ok && resumed.error.code).toBe("unavailable");
+    expect(r.spawned).toEqual([]);
+  });
+
   test("Resumed session is sandboxed", async () => {
     const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
     const request = r.request("s1", { role: "scout" });
@@ -571,9 +582,9 @@ describe("ACP adapter: sandbox", () => {
       { sandbox: { wrap: () => ({ command: "/usr/bin/env", args: ["livespec-no-such-agent"] }) } },
     );
     const created = await r.sessions.create(r.request("s1", { role: "scout" }));
-    expect(created.ok).toBe(false);
+    expect(!created.ok && created.error.code).toBe("failed");
     expect(r.spawned).toHaveLength(1);
-    expect(await r.spawned[0]?.proc.exited).not.toBeUndefined();
+    expect(await r.spawned[0]?.proc.exited).toBe(127);
     const state = await r.sessions.state(S1);
     expect(!state.ok && state.error.code).toBe("not-found");
   });

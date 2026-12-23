@@ -1,5 +1,6 @@
 import { dirname, sep } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
+import { isWithin } from "./confinement.ts";
 
 export type AgentCommand = { readonly command: string; readonly args: readonly string[] };
 
@@ -24,8 +25,6 @@ export function sandboxCommand(
 
 const depth = (path: string) => path.split(sep).length;
 const shallowFirst = (paths: readonly string[]) => paths.toSorted((x, y) => depth(x) - depth(y));
-const isWithin = (path: string, folder: string) =>
-  path === folder || path.startsWith(`${folder}${sep}`);
 
 /**
  * The folders above the locked paths, without `/` and without those a lock already covers. They
@@ -81,6 +80,8 @@ function bwrapCommand(
 ): AgentCommand {
   const bind = (flag: "--bind" | "--ro-bind") => (path: string) => [flag, path, path];
   const args = [
+    // A set-uid `bwrap` would otherwise share the user namespace and leave `/proc/<pid>/root` writable.
+    "--unshare-user",
     "--dev-bind",
     "/",
     "/",

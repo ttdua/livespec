@@ -17,6 +17,7 @@ import type { WorkerAgent } from "@livespec/model-pools";
 import type { TracePropagator } from "@livespec/telemetry";
 import type { AgentProfile } from "../domain/profiles.ts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
+import { isLockingConfinement } from "../sandbox/confinement.ts";
 import type { AgentCommand, AgentSandbox } from "../sandbox/sandbox.ts";
 import { agentEnv } from "./env.ts";
 import type { AgentProcess, AgentSpawner, PathResolver } from "./protocol.ts";
@@ -84,15 +85,16 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
     const log = logger.child({ sessionId: req.sessionId, agentId: agent.id });
     const profile = deps.profiles.forAgent(agent);
     const readOnly = READ_ONLY_ROLES.includes(req.role);
-    if (readOnly && req.confinement === undefined) {
-      log.warn("read-only session refused without a confinement");
-      return fail("unavailable", `Session ${req.sessionId} has no sandbox confinement`);
+    const confinement = readOnly ? req.confinement : undefined;
+    if (readOnly && (confinement === undefined || !isLockingConfinement(confinement))) {
+      log.warn("read-only session refused without a locking confinement");
+      return fail("unavailable", `Session ${req.sessionId} has no locking sandbox confinement`);
     }
     let proc: AgentProcess;
     try {
       const own = { command: agent.command, args: agent.args };
       const env = spawnEnv(profile, req, log);
-      proc = spawn(own, req.cwd, env, readOnly ? req.confinement : undefined);
+      proc = spawn(own, req.cwd, env, confinement);
     } catch (error) {
       log.warn("agent process did not start", { error: errorName(error) });
       return fail("unavailable", `cannot start agent ${agent.id}`);

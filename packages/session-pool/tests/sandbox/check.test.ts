@@ -77,6 +77,19 @@ describe("sandbox check", () => {
     expect(p.calls).toEqual([]);
   });
 
+  test("a lookup that throws is a failed check, and is tried again", async () => {
+    let broken = true;
+    const p = prober(() => ["scratch"]);
+    const which = () => {
+      if (broken) throw new Error("secret");
+      return found();
+    };
+    const sandbox = createAgentSandbox({ platform: "linux", which, run: p.run });
+    expect(await sandbox.check()).toEqual({ ok: false, reason: "the sandbox did not start" });
+    broken = false;
+    expect(await sandbox.check()).toEqual({ ok: true });
+  });
+
   test("Fixed host is noticed", async () => {
     let fixed = false;
     const p = prober(() => (fixed ? ["scratch"] : []));

@@ -1,5 +1,11 @@
 import type { SessionConfinement } from "@livespec/contracts";
-import { bunSandboxRunner, checkSandbox, type SandboxCheck, type SandboxRunner } from "./check.ts";
+import {
+  bunSandboxRunner,
+  checkSandbox,
+  NOT_STARTED,
+  type SandboxCheck,
+  type SandboxRunner,
+} from "./check.ts";
 import { sandboxCommand, type AgentCommand } from "./command.ts";
 
 export type { SandboxCheck, SandboxRunner } from "./check.ts";
@@ -47,11 +53,14 @@ export function createAgentSandbox(
   }
 
   function check(): Promise<SandboxCheck> {
-    verdict ??= checkOnce().then((result) => {
-      // Only a pass is kept, so a repaired host is noticed without a restart.
-      if (!result.ok) verdict = undefined;
-      return result;
-    });
+    verdict ??= checkOnce()
+      // A throwing lookup is a failed check too; the reason stays fixed.
+      .catch((): SandboxCheck => ({ ok: false, reason: NOT_STARTED }))
+      .then((result) => {
+        // Only a pass is kept, so a repaired host is noticed without a restart.
+        if (!result.ok) verdict = undefined;
+        return result;
+      });
     return verdict;
   }
 

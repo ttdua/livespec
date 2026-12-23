@@ -63,10 +63,16 @@ describe("sandboxCommand on macOS", () => {
 });
 
 describe("sandboxCommand on Linux", () => {
+  test("binds nothing writable again under a locked root", () => {
+    const { flags } = bwrapArgs({ ...CONFINEMENT, lockedPaths: ["/", "/a/b"] });
+    expect(flags).not.toContain("--bind /a /a");
+  });
+
   test("binds ancestors, locks the paths and frees the scratch folder", () => {
     const { flags, rest } = bwrapArgs(CONFINEMENT);
     expect(flags).toBe(
       [
+        "--unshare-user",
         "--dev-bind / /",
         "--bind /u /u",
         "--bind /u/x /u/x",
@@ -87,6 +93,7 @@ describe("sandboxCommand on Linux", () => {
     });
     expect(flags).toBe(
       [
+        "--unshare-user",
         "--dev-bind / /",
         "--bind /a /a",
         "--ro-bind /top /top",

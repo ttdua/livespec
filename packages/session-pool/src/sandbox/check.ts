@@ -16,7 +16,7 @@ type Wrap = (a: AgentCommand, c: SessionConfinement) => AgentCommand;
 
 const PROBE_TIMEOUT_MS = 10_000;
 const STDERR_LINE_LIMIT = 200;
-const NOT_STARTED = "the sandbox did not start";
+export const NOT_STARTED = "the sandbox did not start";
 /** Writes into the locked folder (`$1`), then into the scratch folder (`$2`). */
 const PROBE = 'echo x > "$1/probe"; echo x > "$2/probe"';
 
