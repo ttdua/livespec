@@ -283,3 +283,43 @@ describe("Continuing after a restart", () => {
     await h.dispose();
   });
 });
+
+describe("a command that waits for a disposed service", () => {
+  test("rejects and stores nothing", async () => {
+    const h = await setupLoop();
+    await h.stop();
+    h.create();
+    const dispatched = h.service.dispatchUnit(CHANGE, UNIT).then(
+      () => "ran",
+      (error: unknown) => String(error),
+    );
+    await h.stop();
+    expect(await dispatched).toBe("Error: the fix loop is disposed");
+    expect(await h.build()).toBeUndefined();
+    await h.store.dispose();
+  });
+
+  test.each(["submitReport", "askParent", "sendNote"] as const)(
+    "%s rejects too",
+    async (command) => {
+      const h = await setupLoop();
+      must(await h.dispatch());
+      const task = await h.taskOf();
+      await h.stop();
+      h.create();
+      const calls = {
+        submitReport: () => h.service.submitReport(task, {}),
+        askParent: () => h.service.askParent(task, "which field?"),
+        sendNote: () => h.service.sendNote(UNIT, "go on"),
+      };
+      const answered = calls[command]().then(
+        () => "ran",
+        (error: unknown) => String(error),
+      );
+      await h.stop();
+      expect(await answered).toBe("Error: the fix loop is disposed");
+      expect(await h.rawEffects()).toEqual([]);
+      await h.store.dispose();
+    },
+  );
+});

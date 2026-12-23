@@ -11,6 +11,7 @@ import {
 } from "./build-commands.ts";
 import { attachBuildEvents } from "./build-events.ts";
 import { buildStep, haltFailed } from "./build-steps.ts";
+import { createCommandGate } from "./command-gate.ts";
 import type { FixLoopServiceDeps, LoopRuntime } from "./deps.ts";
 import { createDriver, type Driver } from "./driver.ts";
 import { createInFlight } from "./in-flight.ts";
@@ -82,33 +83,36 @@ async function idle(listeners: ListenerWork, driver: Driver): Promise<void> {
   } while (listeners.busy());
 }
 
-/** Commands wait until `resume` has recorded the missed stops. */
+/**
+ * Commands wait until `resume` has recorded the missed stops; after `dispose` they reject without
+ * touching the store.
+ */
 export function createFixLoopService(deps: FixLoopServiceDeps): FixLoopService {
   const abort = new AbortController();
-  const commands = Promise.withResolvers<void>();
+  const commands = createCommandGate(abort.signal);
   const disposed = Promise.withResolvers<void>();
   const { rt, driver, listeners } = createParts(deps, abort.signal);
   let resuming = Promise.resolve();
   return {
     async dispatchUnit(changeId, unitId) {
-      await commands.promise;
+      await commands.pass();
       const dispatched = await dispatchUnit(rt, changeId, unitId);
       if (dispatched.ok) driver.runNow(unitId);
       return dispatched;
     },
     async submitReport(taskId, raw) {
-      await commands.promise;
+      await commands.pass();
       const reported = await submitReport(rt, taskId, raw);
       if (!reported.ok) return reported;
       driver.request(reported.value.unitId);
       return ok({ round: reported.value.round });
     },
     async askParent(taskId, question) {
-      await commands.promise;
+      await commands.pass();
       return askParent(rt, taskId, question);
     },
     async sendNote(unitId, text) {
-      await commands.promise;
+      await commands.pass();
       try {
         return await sendNote(rt, unitId, text);
       } finally {
@@ -123,14 +127,13 @@ export function createFixLoopService(deps: FixLoopServiceDeps): FixLoopService {
         follow: (work) => listeners.follow(work),
       }),
     resume() {
-      resuming = resume(rt, { driver, open: commands.resolve, disposed: disposed.promise });
+      resuming = resume(rt, { driver, open: () => commands.open(), disposed: disposed.promise });
       return resuming;
     },
     idle: () => idle(listeners, driver),
     async dispose() {
       abort.abort();
       disposed.resolve();
-      commands.resolve();
       const stopping = driver.dispose();
       await resuming;
       await listeners.dispose();
