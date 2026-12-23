@@ -7,20 +7,19 @@ export type CommandResult = {
   readonly aborted?: boolean;
 };
 
+export type RunOptions = {
+  readonly cwd?: string;
+  readonly env: Readonly<Record<string, string>>;
+  readonly timeoutMs: number;
+  readonly signal?: AbortSignal;
+  /** Receives stderr text as it arrives; the full stderr is still returned. */
+  readonly onStderr?: (chunk: string) => void;
+  /** Called right after the process was spawned. */
+  readonly onSpawn?: () => void;
+};
+
 /** Runs `git <args>`; `args` excludes the leading `git`. */
-export type CommandRunner = (
-  args: readonly string[],
-  opts: {
-    readonly cwd?: string;
-    readonly env: Readonly<Record<string, string>>;
-    readonly timeoutMs: number;
-    readonly signal?: AbortSignal;
-    /** Receives stderr text as it arrives; the full stderr is still returned. */
-    readonly onStderr?: (chunk: string) => void;
-    /** Called right after the process was spawned. */
-    readonly onSpawn?: () => void;
-  },
-) => Promise<CommandResult>;
+export type CommandRunner = (args: readonly string[], opts: RunOptions) => Promise<CommandResult>;
 
 const KILL_GRACE_MS = 500;
 const INHERITED_ENV = ["PATH", "HOME", "TMPDIR", "LANG"] as const;
@@ -68,17 +67,24 @@ function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
 }
 
 /** Spawns the system `git` with an allow-listed environment plus `opts.env`. */
-export const bunCommandRunner: CommandRunner = async (args, opts) => {
+export const bunCommandRunner: CommandRunner = (args, opts) =>
+  runProcess(["git", ...args], { ...opts, env: childEnv(opts.env) });
+
+/** Runs `command` in its own process group with exactly `opts.env`; kills the group on timeout or abort. */
+export async function runProcess(
+  command: readonly string[],
+  opts: RunOptions,
+): Promise<CommandResult> {
   if (opts.signal?.aborted === true) {
     return { code: null, stdout: "", stderr: "", timedOut: false, aborted: true };
   }
-  const proc = Bun.spawn(["git", ...args], {
+  const proc = Bun.spawn([...command], {
     ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
-    env: childEnv(opts.env),
+    env: opts.env,
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
-    // Own process group, so a kill reaches helpers git starts (upload-pack, remote helpers, ssh).
+    // Own process group, so a kill reaches helpers the command starts (git: upload-pack, remote helpers, ssh).
     detached: true,
   });
   opts.onSpawn?.();
@@ -126,4 +132,4 @@ export const bunCommandRunner: CommandRunner = async (args, opts) => {
     clearTimeout(killTimer);
     opts.signal?.removeEventListener("abort", onAbort);
   }
-};
+}
