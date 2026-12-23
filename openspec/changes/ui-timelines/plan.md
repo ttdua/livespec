@@ -86,6 +86,7 @@
 | `InputView` | new | `{ id: string; class: InputClass; firstLine: string; text: string; state: InputState; ackLine?: string; at: string }` | no |
 | `ThreadPage` | new | `{ messages: readonly { id: string; author: "you" \| "orchestrator"; text: string; at: string }[]; next?: string }`, oldest first | no |
 | `createMutationCover` | moved | from `features/chat/domain/mutation-cover.ts` to `lib/shared/domain/mutation-cover.ts`, unchanged; `features/dialogs` exports `dialogMutations = createMutationCover<void>(...)`, keyed `"stack"` | no |
+| `useActivity`, `useThread`, `useSessionInputs` | new (deviation, internal) | take `{ version, latest }`: their data carries no live version of its own; `getThread` answers 400 for an invalid cursor; `itemPage` takes any string as id, so a malformed one answers 404 | no |
 | `TimelineService` | new | `item(ref: DialogRef): Promise<ItemView \| null>; version(ref): Promise<string \| null>; timeline(ref: TimelineRef): Async<TimelineView, "not-found">; detail(id: string): Promise<ItemView \| null>; activity(id, before?): Async<ActivityPage, "not-found">; activityDetail(id, seq): Async<ActivityDetailView, "not-found">; inputs(id): Async<readonly InputView[], "not-found">; thread(shapingId, cursor?): Async<ThreadPage, "not-found" \| "invalid-cursor">` | no |
 | `TimelineActions` | new | `run(ref: TimelineRef, action: ActionId): Async<void, "not-found" \| "refused">; stop(sessionId): Async<TimelineRef, "not-found" \| "refused">` | no |
 | Remote functions | new | `getTimeline(ref)`, `getActivity({ sessionId, before? })`, `getActivityDetail({ sessionId, seq })`, `getSessionInputs(sessionId)`, `getThread({ shapingId, cursor? })`, `itemPage({ projectId, kind, id })` as `query`; `runTimelineAction({ kind, id, action })`, `stopSession({ sessionId })` as `command` | no |
@@ -300,12 +301,12 @@
 
 **Files (under `apps/web/src/lib/features/timelines/`):**
 - Create: `index.ts`, `kinds.ts`, `components/{Timeline,TimelineRow,UnitLine,RowDetail,DetailBlocks,ActionBar,ConfirmButton,TimelineRelated,ChangeMain,ShapingMain,ShapingFindings,ShapingThread}.svelte`
-- Modify: `apps/web/src/routes/dialog-kinds.ts`
+- Modify: `apps/web/src/routes/dialog-kinds.ts`, `apps/web/src/hooks.server.ts`
 
 - [ ] **Step 1:** Shared parts, as in the brainstorm sketch. Rows are `button[aria-expanded]`; expanded keys live in a `SvelteSet` of the main panel; expected rows are a muted list item with the text `expected`; `ConfirmButton` asks inline, without a new dialog, and for a paused change says the session starts after `Resume`.
 - [ ] **Step 2:** `ChangeMain` and `TimelineRelated`, which ends with `CostGroup` for a change. Kind `change`: `live: true`, `groups: []`, own `Related`.
 - [ ] **Step 3:** `ShapingMain` with findings, outcome and `ShapingThread` (`Open chat` through `openOrReturn`, no message box). Kind `shaping`, same options.
-- [ ] **Step 4:** Run the Svelte autofixer on every component, `bun ~/.agents/skills/svelte-coding-standards/scripts/check-structure.ts .`, `task lint`, `task build:web`. Expect PASS. Commit `feat(web): change and shaping dialogs`.
+- [ ] **Step 4:** Remove the temporary import of `timelines.remote.ts` from `hooks.server.ts` (added in Task 9): the registered kinds reach the remote file now. Run the Svelte autofixer on every component, `bun ~/.agents/skills/svelte-coding-standards/scripts/check-structure.ts .`, `task lint`, `task build:web`. Expect PASS. Commit `feat(web): change and shaping dialogs`.
 
 ---
 
@@ -374,7 +375,7 @@
 
 - [ ] **Step 1:** `timelines-live`: "New step appears live", "Session state follows live", "Dependency merged while the dialog is open", "Shaping progress appears live", "Activity arrives live", "No stream per dialog" (count open `watchItems` requests with one and with three dialogs).
 - [ ] **Step 2:** `timelines-request-count`: "Small and large timeline" with `measureRequests` and `timelineCalls` for `running`, then `resetFixture`, then `large`; expanding a row makes one more request plus at most two batches.
-- [ ] **Step 3:** `timelines-remote`: "Action updates in the same request", "Malformed argument", "Unknown item", "Change closed meanwhile" (merge through the fixture, then click), a double click on `Pause` sends one command, "Item of another project" (status 404).
+- [ ] **Step 3:** `timelines-remote`: "Action updates in the same request" (leave out `getItem` of `timeline-step`: an expanded, unfinished row reads its own detail again), the 307 of a known page link, a failed older page and its retry, "Malformed argument", "Unknown item", "Change closed meanwhile" (merge through the fixture, then click), a double click on `Pause` sends one command, "Item of another project" (status 404).
 - [ ] **Step 4:** `timelines-render`: "Markup in agent output"; in `dialogs.e2e.ts` "Live kind reloads by itself" and "Row of a kind without a dialog"; "Disclosure of an unclickable chip" uses a `scenario` chip, because change chips open a dialog now.
 - [ ] **Step 5:** Run `task e2e:playwright`. Expect PASS. Commit `test(e2e): timelines technical checks`.
 
