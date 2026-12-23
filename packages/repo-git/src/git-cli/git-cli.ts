@@ -24,7 +24,7 @@ import { CloneReporter } from "./clone-reporter.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
 import { canonicalPath } from "./paths.ts";
-import { parseCommit, parseStatus, parseWorktrees } from "./parse.ts";
+import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
 import { commonGitDir, repositoryRoot } from "./repo.ts";
 import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseLsFiles } from "./working-files.ts";
@@ -276,6 +276,34 @@ export class GitCli implements GitPort {
     if (result.value.code === 0) return ok(true);
     if (result.value.code === 1) return ok(false);
     return err(this.#exec.failure(["merge-base"], result.value, { fallback: "not-found" }));
+  }
+
+  async mergeBase(dir: string, a: string, b: string): G<string> {
+    const plain = plainArgs(a, b);
+    if (!plain.ok) return plain;
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const result = await this.#exec.raw(["merge-base", a, b], { cwd: cwd.value });
+    if (!result.ok) return result;
+    if (result.value.code === 0) return ok(result.value.stdout.trim());
+    if (result.value.code === 1) {
+      return err(domainError("not-found", `no common ancestor of ${a} and ${b}`));
+    }
+    return err(this.#exec.failure(["merge-base"], result.value, { fallback: "not-found" }));
+  }
+
+  async diffStat(
+    dir: string,
+    from: string,
+    to: string,
+  ): G<{ readonly files: number; readonly lines: number }> {
+    const plain = plainArgs(from, to);
+    if (!plain.ok) return plain;
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const args = ["diff", "--numstat", "--no-renames", "-z", from, to, "--"];
+    const diff = await this.#exec.run(args, { cwd: cwd.value, fallback: "not-found" });
+    return diff.ok ? ok(parseNumstat(diff.value.stdout)) : diff;
   }
 
   async merge(dir: string, ref: string, opts: { readonly message: string }): G<MergeOutcome> {

@@ -39,6 +39,20 @@ export function parseStatus(text: string): Pick<GitStatus, "branch" | "changed">
   return { branch: branchOfHeader(header), changed };
 }
 
+/**
+ * Changed files and added plus deleted lines from `git diff --numstat --no-renames -z`;
+ * a binary file, printed with `-` counts, adds no line.
+ */
+export function parseNumstat(text: string): { files: number; lines: number } {
+  const entries = text.split("\0").filter((entry) => entry !== "");
+  const count = (field: string | undefined) => (field === "-" ? 0 : Number(field));
+  const lines = entries.reduce((sum, entry) => {
+    const [added, deleted] = entry.split("\t");
+    return sum + count(added) + count(deleted);
+  }, 0);
+  return { files: entries.length, lines };
+}
+
 function parseTrailers(text: string): Trailer[] {
   return text
     .split("\n")

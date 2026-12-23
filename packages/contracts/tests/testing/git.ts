@@ -259,6 +259,67 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(must(await s.git.isAncestor(wt, next, previous))).toBe(false);
     });
 
+    test("merge base after a merge", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const x = await branchOff(s, clone, "x", "x");
+      await commitFile(s, x, "x.txt", "x");
+      const ahead = await branchOff(s, clone, "ahead", "ahead");
+      const m2 = (await commitFile(s, ahead, "m.txt", "m")).sha;
+      must(await s.git.fastForward(clone, "ahead"));
+      must(await s.git.merge(x, "main", { message: "merge main" }));
+      expect(must(await s.git.mergeBase(x, "main", "x"))).toBe(m2);
+    });
+
+    test("merge base of unknown commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.mergeBase(clone, "main", "nope"))).toBe("not-found");
+      expect(codeOf(await s.git.mergeBase(clone, "nope", "main"))).toBe("not-found");
+    });
+
+    test("diff size", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const from = (await commitFile(s, wt, "a.txt", "1\n2\n3\n")).sha;
+      await s.writeFile(wt, "a.txt", "1\nchanged\n3\n");
+      const to = (await commitFile(s, wt, "b.txt", "1\n2\n3\n")).sha;
+      expect(must(await s.git.diffStat(wt, from, to))).toEqual({ files: 2, lines: 5 });
+    });
+
+    test("a rename counts as two files", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const from = (await commitFile(s, wt, "a.txt", "1\n2\n3\n")).sha;
+      must(await s.git.removeFiles(wt, ["a.txt"]));
+      const to = (await commitFile(s, wt, "b.txt", "1\n2\n3\n")).sha;
+      expect(must(await s.git.diffStat(wt, from, to))).toEqual({ files: 2, lines: 6 });
+    });
+
+    test("a binary file counts no line", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const from = must(await s.git.status(wt)).head;
+      const to = (await commitFile(s, wt, "a.bin", "\0\n1\n")).sha;
+      expect(must(await s.git.diffStat(wt, from, to))).toEqual({ files: 1, lines: 0 });
+    });
+
+    test("diff of a commit with itself", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const head = must(await s.git.resolveRef(clone, "HEAD"));
+      expect(must(await s.git.diffStat(clone, head, head))).toEqual({ files: 0, lines: 0 });
+    });
+
+    test("diff of unknown commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.diffStat(clone, "HEAD", "nope"))).toBe("not-found");
+    });
+
     test("clean merge creates a merge commit", async () => {
       const s = await setup();
       const clone = await cloneFresh(s, "clone");
