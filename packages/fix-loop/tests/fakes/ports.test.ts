@@ -55,6 +55,36 @@ describe("FakeLoopSessions", () => {
     expect(ended).toEqual([SESSION, SESSION]);
   });
 
+  test("an input key is taken once across all sessions", async () => {
+    const sessions = new FakeLoopSessions();
+    const other = idOf("session", "s-2");
+    await sessions.open(openRequest);
+    await sessions.open({ ...openRequest, id: other });
+    await sessions.enqueue(SESSION, input("a"));
+    expect((await sessions.enqueue(other, input("a"))).ok).toBe(true);
+    expect(sessions.inputsOf(other)).toEqual([]);
+    expect(await sessions.isQuiet(other)).toBe(true);
+  });
+
+  test("a transfer moves the Inputs no ended turn has read and wakes the successor", async () => {
+    const sessions = new FakeLoopSessions();
+    const next = idOf("session", "s-2");
+    await sessions.open(openRequest);
+    await sessions.enqueue(SESSION, input("read"));
+    await sessions.enqueue(SESSION, input("waiting"));
+    sessions.endTurn(SESSION);
+    await sessions.enqueue(SESSION, input("queued"));
+    await sessions.open({ ...openRequest, id: next });
+    sessions.transfer(SESSION, next);
+    expect(sessions.inputsOf(SESSION).map((i) => i.key)).toEqual(["read"]);
+    expect(sessions.inputsOf(next).map((i) => i.key)).toEqual(["waiting", "queued"]);
+    expect(sessions.stateOf(next)).toBe("running");
+    sessions.endTurn(next);
+    expect(await sessions.isQuiet(next)).toBe(false);
+    sessions.endTurn(next);
+    expect(await sessions.isQuiet(next)).toBe(true);
+  });
+
   test("rest refuses a running session; die and block notify", async () => {
     const sessions = new FakeLoopSessions();
     const seen: string[] = [];

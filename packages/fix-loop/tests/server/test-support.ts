@@ -178,7 +178,9 @@ export async function setupLoop(units: readonly LoopUnit[] = [loopUnit()]) {
       if (request === undefined) throw new Error(`unknown session ${id}`);
       const next = idOf("session", `${id}-successor`);
       sessions.set(id, { state: "failed", endReason: "failed" });
-      return must(await sessions.open({ ...request, id: next }));
+      must(await sessions.open({ ...request, id: next }));
+      sessions.transfer(id, next);
+      return next;
     },
     async modelsOf(taskIds: readonly string[]) {
       const found = await Promise.all(taskIds.map((t) => sessions.ofTask(CHANGE, t)));

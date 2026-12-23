@@ -17,9 +17,11 @@ type Entry = {
   session: LoopSession;
   readonly taskId: string;
   readonly changeId: ChangeId;
-  readonly inputs: LoopInput[];
-  /** Waking Inputs no turn has read yet. */
-  unread: number;
+  inputs: LoopInput[];
+  /** Inputs of the running turn. */
+  taken: LoopInput[];
+  /** Inputs that wait for the next turn. */
+  waiting: LoopInput[];
 };
 type Blocked = "no-model" | "no-sandbox";
 type Ended = "closed" | "exited";
@@ -27,6 +29,7 @@ type Ended = "closed" | "exited";
 const isOver = (s: LoopSession) => s.state === "closed" || s.state === "failed";
 const isBusy = (s: LoopSession) =>
   s.state === "pending" || s.state === "starting" || s.state === "running";
+const wakes = (i: LoopInput) => i.class !== "notice";
 
 function listeners<A extends unknown[]>() {
   const all = new Set<(...args: A) => void>();
@@ -103,12 +106,13 @@ export class FakeLoopSessions implements LoopSessions {
     return this.#of(id).inputs;
   }
 
-  /** Ends a turn; unread waking Inputs start the next one at once. */
+  /** Ends a turn; waiting Inputs that wake start the next one at once. */
   endTurn(id: SessionId): void {
     const entry = this.#of(id);
     if (isOver(entry.session)) throw new Error(`session ${id} is over and has no turn`);
-    const next = entry.unread > 0 ? "running" : "idle";
-    entry.unread = 0;
+    const next = entry.waiting.some(wakes) ? "running" : "idle";
+    entry.taken = next === "running" ? entry.waiting : [];
+    entry.waiting = next === "running" ? [] : entry.waiting;
     this.set(id, { state: next });
     this.#turnEnds.emit(id);
   }
@@ -116,6 +120,16 @@ export class FakeLoopSessions implements LoopSessions {
   /** Tells the turn listeners without a turn, as a late signal does. */
   endTurnSignal(id: SessionId): void {
     this.#turnEnds.emit(id);
+  }
+
+  /** Moves the Inputs no ended turn has read to a successor, as the pool's recovery does. */
+  transfer(from: SessionId, to: SessionId): void {
+    const source = this.#of(from);
+    const moved = [...source.taken, ...source.waiting];
+    source.inputs = source.inputs.filter((i) => !moved.includes(i));
+    source.taken = [];
+    source.waiting = [];
+    for (const input of moved) this.#queue(to, input);
   }
 
   die(id: SessionId): void {
@@ -159,12 +173,9 @@ export class FakeLoopSessions implements LoopSessions {
       if (refused) return refused;
       const entry = this.#entries.get(s);
       if (entry === undefined || isOver(entry.session)) return this.#missing();
-      if (entry.inputs.some((q) => q.key === i.key)) return ok(undefined);
+      if (this.#keys().has(i.key)) return ok(undefined);
       this.onInput?.(s, i);
-      entry.inputs.push({ ...i });
-      if (i.class === "notice") return ok(undefined);
-      if (entry.session.state === "idle") this.set(s, { state: "running" });
-      else entry.unread += 1;
+      this.#queue(s, { ...i });
       return ok(undefined);
     });
   }
@@ -215,12 +226,29 @@ export class FakeLoopSessions implements LoopSessions {
   isQuiet(s: SessionId): Promise<boolean> {
     return this.#chained("isQuiet", () => {
       const entry = this.#of(s);
-      return !isBusy(entry.session) && entry.unread === 0;
+      return !isBusy(entry.session) && !entry.waiting.some(wakes);
     });
   }
 
   recovered(): Promise<void> {
     return this.recovery;
+  }
+
+  #keys(): ReadonlySet<string> {
+    return new Set([...this.#entries.values()].flatMap((e) => e.inputs.map((i) => i.key)));
+  }
+
+  /** A waking Input starts the turn of an idle session; any other waits. */
+  #queue(id: SessionId, input: LoopInput): void {
+    const entry = this.#of(id);
+    entry.inputs.push(input);
+    if (entry.session.state !== "idle" || !wakes(input)) {
+      entry.waiting.push(input);
+      return;
+    }
+    this.set(id, { state: "running" });
+    entry.taken = [...entry.waiting, input];
+    entry.waiting = [];
   }
 
   async #chained<T>(method: string, work: () => T): Promise<T> {
@@ -238,7 +266,8 @@ export class FakeLoopSessions implements LoopSessions {
       taskId: r.taskId,
       changeId: r.changeId,
       inputs: [],
-      unread: 0,
+      taken: [],
+      waiting: [],
       session: {
         id: r.id,
         state: "idle",

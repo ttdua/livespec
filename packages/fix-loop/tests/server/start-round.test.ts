@@ -409,6 +409,7 @@ describe("Lost implementer session", () => {
     const first = await h.sessionOf();
     await h.stop();
     const successor = await h.succeed(first);
+    expect(await h.taskInputs(successor)).toHaveLength(1);
     await h.boot();
     expect(implementers(h)).toHaveLength(2);
     expect(await h.sessionOf()).toBe(successor);
