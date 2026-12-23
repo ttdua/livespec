@@ -5,7 +5,7 @@ import { expect } from "e2e";
  * Pending placeholders of the app: `Loading…` and its variants, `Searching…`,
  * `Looking for accounts…` and a bare `…`.
  */
-const PENDING = /^(Loading(?! older messages)\b.*|Searching|Looking for accounts)?…$/;
+export const PENDING = /^(Loading(?! older messages)\b.*|Searching|Looking for accounts)?…$/;
 
 /**
  * Opens `path` and resolves once the app has hydrated and shows no pending placeholder, so the next

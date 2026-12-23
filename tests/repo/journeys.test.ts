@@ -15,7 +15,14 @@ import { join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 import { appIdentity, appOptions } from "../../e2e/app.ts";
-import { checkJourneys, collectScenarios, loadScenarios, parseScenarios } from "./journeys-check";
+import { PENDING } from "../journeys/support/open-page";
+import {
+  checkJourneys,
+  collectScenarios,
+  loadScenarios,
+  parseScenarios,
+  placeholderTexts,
+} from "./journeys-check";
 
 const PINNED = {
   e2e: "0.27.0-beta.0",
@@ -279,6 +286,38 @@ test("the journey app service takes the picked port and keeps its data in the ru
   expect(options.log).toBe(".e2e/run/journeys/app.log");
 });
 
+test("each target runs its own files against its own app service, started only for it", async () => {
+  // In a child: outside CI the config reads the model from the shell, which this test must not need.
+  const print = `
+    const { default: config } = await import("./e2e.config.ts");
+    console.log(JSON.stringify({
+      targets: config.targets.map((t) => ({ name: t.name, tests: t.tests, identity: t.identity, environment: t.environment, service: t.engine.service })),
+      services: Object.fromEntries(Object.entries(config.services).map(([name, s]) => [name, s.autoStart])),
+    }));
+  `;
+  const child = await Bun.$`${process.execPath} -e ${print}`
+    .cwd(ROOT)
+    .env({ ...process.env, CI: "1" })
+    .quiet();
+  expect(JSON.parse(child.stdout.toString())).toEqual({
+    targets: [
+      {
+        name: "journeys",
+        tests: "tests/journeys/**/*.journey.ts",
+        ...appIdentity,
+        service: "journeysApp",
+      },
+      {
+        name: "technical",
+        tests: "tests/e2e/**/*.check.ts",
+        ...appIdentity,
+        service: "technicalApp",
+      },
+    ],
+    services: { journeysApp: false, technicalApp: false },
+  });
+});
+
 // Mirrors e2e Army's `appIdentity` (JCS digest of identity and environment); a pinned e2e bump
 // that changes the recipe fails here, before CI replays go stale.
 test("the pinned identity keys every committed cache entry", async () => {
@@ -297,4 +336,31 @@ test("the pinned identity keys every committed cache entry", async () => {
       appIdentity: digest,
     });
   }
+});
+
+test("placeholderTexts reads whole markup texts that end in an ellipsis", () => {
+  const source = [
+    `<script lang="ts">const label = "Saving…";</script>`,
+    `<p class="a">Loading usage…</p>`,
+    `<span>Loading filters…</span`,
+    `>`,
+    `<span>…</span><p>Done</p><button>{busy ? "Checking…" : "Check"}</button>`,
+  ].join("\n");
+  expect(placeholderTexts(source)).toEqual(["Loading usage…", "Loading filters…", "…"]);
+});
+
+// The chat shows this one for as long as older pages exist, so openPage cannot wait for it to go.
+const LASTING_PLACEHOLDER = "Loading older messages…";
+
+test("openPage waits for every page load placeholder of the app", async () => {
+  const files = await repoFiles(["apps/web/src/**/*.svelte"]);
+  const texts = (
+    await Promise.all(
+      files.map(async (f) => placeholderTexts(await Bun.file(resolve(ROOT, f)).text())),
+    )
+  ).flat();
+  expect(texts).toContain(LASTING_PLACEHOLDER);
+  expect(texts).toContain("Loading…");
+  const unmatched = [...new Set(texts)].filter((text) => !PENDING.test(text));
+  expect(unmatched).toEqual([LASTING_PLACEHOLDER]);
 });

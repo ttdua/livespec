@@ -23,6 +23,16 @@ const SEED_ALLOWED = new Set([
 ]);
 const TITLE = /\btest\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g;
 
+/**
+ * The texts a Svelte component shows as a whole element content and that end in `…`, which is how
+ * the app writes a pending placeholder. A text built by an expression, such as a button label while
+ * its form is pending, is not one.
+ */
+export function placeholderTexts(component: string): string[] {
+  const markup = component.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/g, "");
+  return [...markup.matchAll(/>\s*([^<>{}]*…)\s*(?=<)/g)].flatMap((m) => m[1]?.trim() ?? []);
+}
+
 /** `Requirement / Scenario` pairs of a living spec. */
 export function parseScenarios(specText: string): Set<string> {
   const pairs = new Set<string>();

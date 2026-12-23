@@ -281,6 +281,20 @@ tasks:
       - task: e2e:run
         vars: { GROUP: journeys, STRICT: "", ARGS: "{{.CLI_ARGS}}" }
 
+  e2e:technical:replay:
+    desc: Build the web app and replay the technical checks strictly (no model)
+    deps: [deps:node, build:web]
+    cmds:
+      - task: e2e:run
+        vars: { GROUP: technical, STRICT: "1", ARGS: "{{.CLI_ARGS}}" }
+
+  e2e:technical:record:
+    desc: Build the web app, run the technical checks and record missing cache entries (extra args are forwarded)
+    deps: [deps:node, build:web]
+    cmds:
+      - task: e2e:run
+        vars: { GROUP: technical, STRICT: "", ARGS: "{{.CLI_ARGS}}" }
+
   # --- build / dev ---
   build:
     desc: Build the web app and pi-acp
