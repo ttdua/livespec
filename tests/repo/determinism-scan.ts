@@ -33,12 +33,8 @@
  *   to see every screen, so a navigation of another client before it is reported too.
  * - R10 (`droppedPollEffects`) sees only an optional call written inside the `setInterval(...)` call;
  *   a drop behind an `if`, in a named callback or in a method the poll calls is not seen.
- * - R11 (`bareNavigations`) sees only a member call written as `.navigate(` or `.reload(`;
- *   `screen["navigate"](...)`, a method taken as a value and a navigation inside a helper outside
- *   `tests/journeys/` are not seen. Other ways to load a document (`back`, `forward`, a link or a
- *   form the step submits, `evaluate`) are not reported.
- * - R12 (`hardcodedOrigins`) sees only the text `127.0.0.1:` followed by digits; `localhost`, `[::1]`
- *   and a port joined from parts are not seen.
+ * - R11 (`earlyReadyChecks`) sees only a check named `ready` after a literal `.goto(` of the same
+ *   function; it proves that the helper waits for the hydration, not for the first reads.
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -492,4 +488,26 @@ export function droppedPollEffects(_file: string, source: string): number[] {
     }
   }
   return [...lines];
+}
+
+/** `code` without the blocks closed in it: what is left ran, or encloses, the end of `code`. */
+function withoutClosedBlocks(code: string): string {
+  const rest = code.replace(/\{[^{}]*\}/g, "");
+  return rest === code ? code : withoutClosedBlocks(rest);
+}
+
+/**
+ * R11: a helper runs its caller's `ready` check right after a plain `.goto(`. The check's own
+ * timeout then also covers the hydration and the first reads, and runs out on a loaded machine;
+ * `whenHydrated`, `openLoaded` or `openAnswered` has to come between.
+ */
+export function earlyReadyChecks(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const lines: number[] = [];
+  for (const check of code.matchAll(/\bawait\s+(?:[\w$]+\.)?ready\s*\(/g)) {
+    const steps = /\.goto\s*\(|\b(?:whenHydrated|openLoaded|openAnswered)\s*\(/g;
+    const last = [...withoutClosedBlocks(code.slice(0, check.index)).matchAll(steps)].at(-1)?.[0];
+    if (last?.startsWith(".goto") === true) lines.push(lineAt(source, check.index));
+  }
+  return lines;
 }

@@ -6,6 +6,7 @@ import {
   actionButton,
   dialogGroup,
   failNext,
+  gateRequests,
   openDialog,
   timelineList,
   topDialog,
@@ -58,6 +59,15 @@ const scrollTo = (list: Locator, top: number) =>
     top,
   );
 
+/** Resolves after a whole frame: the resize observers of what is shown now have run. */
+const frameDone = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }),
+  );
+
 const topOf = (row: Locator) => row.evaluate((el) => Math.round(el.getBoundingClientRect().top));
 
 test("Older activity loads on request: the reader keeps their place", async ({ page }) => {
@@ -98,6 +108,7 @@ test("Activity arrives live: a reader who scrolled up stays", async ({ page }) =
   const before = await topOf(seen);
   await driveSession(page, ids["main"] ?? "", [{ kind: "start-turn" }, arrival("unseen")]);
   await expect(activity(page)).toContainText("unseen");
+  await frameDone(page);
   expect(await topOf(seen)).toBe(before);
   expect(await fromEnd(scroller(page))).toBeGreaterThan(1);
 });
@@ -172,6 +183,66 @@ test("Timelines update live: a failed first read does not hold the dialog back",
     "The survey covers it",
   );
   await expect(dialogGroup(page, "Sources")).toContainText("#12");
+});
+
+test("Interrupt stops the turn: it works while the timeline is still being read", async ({
+  page,
+}) => {
+  const { ids } = await seedTimeline(page, "running");
+  const gate = await gateRequests(page, "getTimeline");
+  await openDialog(page, "change", ids["per-ip-cap"]);
+  await gate.reached;
+  await expect(actionButton(page, "Interrupt")).toBeVisible();
+  await expect(timelineList(page)).toHaveCount(0);
+  await actionButton(page, "Interrupt").click();
+  await expect(actionButton(page, "Interrupt")).toHaveCount(0);
+  await expect(actionButton(page, "Pause")).toBeVisible();
+  gate.release();
+  await expect(timelineList(page).getByRole("listitem").first()).toBeVisible();
+});
+
+test("New session for a Shaping: it works while the thread is still being read", async ({
+  page,
+}) => {
+  const { ids } = await seedTimeline(page, "shaping-failed");
+  const gate = await gateRequests(page, "getThread");
+  await openDialog(page, "shaping", ids["Rate limits"]);
+  await gate.reached;
+  await expect(actionButton(page, "New session")).toBeVisible();
+  await actionButton(page, "New session").click();
+  await expect(actionButton(page, "New session")).toHaveCount(0);
+  await expect(topDialog(page).getByRole("alert")).toHaveCount(0);
+  await expect(topDialog(page).getByRole("heading", { name: "Thread" })).toHaveCount(0);
+  gate.release();
+  await expect(topDialog(page).getByRole("heading", { name: "Thread" })).toBeVisible();
+});
+
+test("Timelines update live: a slow reload hides nothing", async ({ page }) => {
+  const { ids } = await seedTimeline(page, "shaping");
+  await openDialog(page, "shaping", ids["Rate limits"]);
+  await expect(timelineList(page).getByRole("listitem").first()).toBeVisible();
+  const gate = await gateRequests(page, "getTimeline");
+  await driveShaping(page, ids["Rate limits"] ?? "", "surveyed the rate limiter");
+  await gate.reached;
+  await frameDone(page);
+  await expect(timelineList(page)).toBeVisible();
+  await expect(dialogGroup(page, "Sources")).toBeVisible();
+  gate.release();
+  await expect(timelineList(page)).toContainText("surveyed the rate limiter");
+});
+
+test("Timelines update live: reading a failed first read again hides nothing", async ({ page }) => {
+  const { ids } = await seedTimeline(page, "shaping");
+  const gate = await gateRequests(page, "getTimeline");
+  // Runs before the gate, so only the first read fails and the next one is held.
+  await failNext(page, "getTimeline");
+  await openDialog(page, "shaping", ids["Rate limits"]);
+  await gate.reached;
+  await frameDone(page);
+  await expect(topDialog(page).getByText("Timeline unavailable")).toBeVisible();
+  await expect(dialogGroup(page, "Sources")).toBeVisible();
+  gate.release();
+  await expect(timelineList(page).getByRole("listitem").first()).toBeVisible();
 });
 
 test("Session dialog: a failed first read of the Inputs does not hold the activity back", async ({
