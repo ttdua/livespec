@@ -58,8 +58,8 @@ Blocked by: 3, 5, 6
 
 Blocked by: 2, 5
 
-- [ ] 8.1 Turn hooks and templates of the user configuration off for every git command of the application
-- [ ] 8.2 Run the clone's own hooks for commits, merges and new worktrees, tested with lefthook
+- [x] 8.1 Turn hooks and templates of the user configuration off for every git command of the application
+- [x] 8.2 Run the clone's own hooks for commits, merges and new worktrees, tested with lefthook
 
 ## 9. Start time limit of pi-acp
 

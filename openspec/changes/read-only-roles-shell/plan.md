@@ -53,7 +53,7 @@
 | Task `ci:macos-paths` and `scripts/macos-paths.sh` | new | `scripts/macos-paths.sh <base sha> <head sha>` prints `macos=true` or `macos=false` | no |
 | Scratch layout on disk | new | `<root>/.livespec/<first 8 hex of sha256(real data dir)>/<session id>/{tmp,work}` | no |
 | `PROMPT_SET_VERSION` | modified | `2` | no |
-| `SessionStarts` (`session-pool/src/acp/session-starts.ts`), `Openings` (`session-pool/src/server/opening.ts`) | new (Task 9 review) | keep the agents that are still starting, so that a close can end them | no |
+| `SessionStarts` (`session-pool/src/acp/session-starts.ts`), `openAgent` (`session-pool/src/server/opening.ts`), `PoolCore.opening: Set<SessionId>` | new (Task 9 review) | keep the agents that are still starting, so that a close can end them | no |
 | `RunOptions` (`repo-git/src/git-cli/runner.ts`) | modified | adds `readonly hooksPath?: string`; absent means no hooks | no |
 | `PI_ACP_TEST_START_TIMEOUT_MS` | new | test-only variable of `pi-acp`, milliseconds | no |
 | `.github/workflows/ci.yml` | new | jobs `changes`, `test-macos`, `ci-ok` on `pull_request` | no |
