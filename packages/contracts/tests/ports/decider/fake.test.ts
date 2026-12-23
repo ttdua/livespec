@@ -169,6 +169,20 @@ describe("ScriptedDecider", () => {
     expect(result.ok && result.value.probabilities).toEqual({ low: 0.2, high: 0.8 });
   });
 
+  test("fake returns the risk probabilities of an effort answer", async () => {
+    const decider = new ScriptedDecider();
+    const arranged = {
+      effort: "high",
+      reason: "x",
+      riskProbabilities: { irreversible: 0.2, security: 0.9 },
+    };
+    decider.answerNext("effort", arranged);
+    const result = await decider.decideEffort(effortReq);
+    if (!result.ok) throw new Error("expected ok");
+    expect(result.value.riskProbabilities).toEqual(arranged.riskProbabilities);
+    expect(result.value.riskProbabilities).not.toBe(arranged.riskProbabilities);
+  });
+
   test("Fake keeps the brief of a session request", async () => {
     const decider = new ScriptedDecider();
     const req: SessionDecisionRequest = {
