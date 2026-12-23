@@ -105,9 +105,9 @@ export const DEADLINE_ALLOWED: readonly Reasoned[] = [
   },
   {
     file: "packages/decider-system-one/tests/server/system-one-client.test.ts",
-    line: "const { decider } = setup(() => late, 20);",
+    line: "const { decider } = setup(late, 20);",
     count: 1,
     reason:
-      "the scripted response is due 40 ms after the deadline on the same event loop; no process is started",
+      "the response timer is armed after the deadline and is longer (60 ms against 20 ms), so the deadline always fires first; no process is started",
   },
 ];
