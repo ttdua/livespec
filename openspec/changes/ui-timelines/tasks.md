@@ -71,8 +71,8 @@ Blocked by: 6, 7
 
 Blocked by: 8
 
-- [ ] 9.1 Schemas and `timelines.remote.ts` (queries and commands with their refreshes)
-- [ ] 9.2 Hooks: timeline, row detail, activity, activity detail, Inputs, thread, actions, item page
+- [x] 9.1 Schemas and `timelines.remote.ts` (queries and commands with their refreshes)
+- [x] 9.2 Hooks: timeline, row detail, activity, activity detail, Inputs, thread, actions, item page
 
 ## 10. Change and Shaping dialogs (`ui-timelines`)
 
