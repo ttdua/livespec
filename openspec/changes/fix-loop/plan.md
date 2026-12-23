@@ -187,7 +187,7 @@
 - `refusedFinish(i: { code: string; unitClean: boolean; sentBack: number }): "send-back" | "wait" | "keep" | { stop: "unit-changed" } | { halt: HaltReason }`
 - `stopFor(i: { build: Build; change: LoopChange | undefined; unit: LoopUnit | undefined }): StopReason | undefined`
 - `evidenceOnly(unit: LoopUnit): boolean`
-- `reviewRange(i: { subject; rounds: readonly LoopRound[]; head: string; base: string; unit?: LoopUnit }): { from: string; to: string; previous?: LoopRound }`
+- (changed during apply, internal: `persona?` added, because a review subject includes its persona) `reviewRange(i: { subject; persona?: string; rounds: readonly LoopRound[]; head: string; base: string; unit?: LoopUnit }): { from: string; to: string; previous?: LoopRound }`
 - `builderModel(...)`: the model with most built units, the first in plan order on a tie.
 
 - [ ] **Step 1:** Package skeleton with runtime dependencies `@livespec/contracts`, `@livespec/decider`, `@livespec/prompts`, `@livespec/store`, `kysely` `0.29.9`, `valibot` `1.6.0`; the entry and guard tests fail, then pass.

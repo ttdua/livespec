@@ -52,11 +52,11 @@ Blocked by: 5
 
 Blocked by: 1
 
-- [ ] 7.1 Package `@livespec/fix-loop` with entries, guard and entry tests
-- [ ] 7.2 Domain: build states, session choice, finish decision, stops, report validation, review range
-- [ ] 7.3 Store: migration, rows, repository
-- [ ] 7.4 Ports and their fakes
-- [ ] 7.5 Task and message texts
+- [x] 7.1 Package `@livespec/fix-loop` with entries, guard and entry tests
+- [x] 7.2 Domain: build states, session choice, finish decision, stops, report validation, review range
+- [x] 7.3 Store: migration, rows, repository
+- [x] 7.4 Ports and their fakes
+- [x] 7.5 Task and message texts
 
 ## 8. Building units
 
