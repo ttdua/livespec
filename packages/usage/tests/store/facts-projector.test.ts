@@ -188,3 +188,35 @@ test("answer for an unknown request is ignored", async () => {
   await record(db, answered("a1", "10:20"));
   expect(await requestsOf(db)).toEqual([]);
 });
+
+test("Closed review and withdrawal end the waiting", async () => {
+  const db = await setup();
+  const [review, gate, asked] = [
+    idOf("request", "review"),
+    idOf("request", "gate"),
+    idOf("request", "asked"),
+  ];
+  const open = (requestId: typeof review, kind: "shaping-review" | "define-gate" | "question") =>
+    ev("request.opened", `open-${requestId}`, { requestId, kind }, "10:00");
+  await record(
+    db,
+    open(review, "shaping-review"),
+    open(gate, "define-gate"),
+    open(asked, "question"),
+  );
+  await record(
+    db,
+    ev("request.changes-requested", "c1", { requestId: review, round: 1 }, "10:20"),
+    ev("request.changes-requested", "c2", { requestId: gate, round: 1 }, "10:20"),
+    ev("request.withdrawn", "w1", { requestId: asked }, "10:30"),
+  );
+  await record(db, ev("request.withdrawn", "w2", { requestId: review }, "10:40"));
+  const ends = new Map((await requestsOf(db)).map((r) => [r.kind, r.answeredAt]));
+  expect(ends).toEqual(
+    new Map([
+      ["shaping-review", T("10:20")],
+      ["define-gate", undefined],
+      ["question", T("10:30")],
+    ]),
+  );
+});

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { decideOpen } from "../../src/domain/open.ts";
+import { validateNewRequest } from "../../src/validate/validate-request.ts";
+import { must, shapingReview } from "../server/test-support.ts";
 import { facts, rid, valid } from "./testkit.ts";
 
 describe("decideOpen", () => {
@@ -16,12 +18,8 @@ describe("decideOpen", () => {
     });
   });
   test("a shaping subject publishes the shaping id", () => {
-    const shapingId = idOf("shaping", "sh1");
-    const o = decideOpen(
-      valid({ kind: "shaping-review", subject: { kind: "shaping", shapingId } }),
-      rid,
-      facts(),
-    );
+    const shapingId = idOf("shaping", "s-1");
+    const o = decideOpen(must(validateNewRequest(shapingReview())), rid, facts());
     expect(o.events[0]?.payload).toMatchObject({ shapingId });
     expect(o.events[0]?.payload).not.toHaveProperty("changeId");
   });

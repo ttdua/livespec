@@ -7,6 +7,7 @@ import {
   triggerOf,
   type Decision,
   type Facts,
+  type PlannedInput,
 } from "./decision.ts";
 import { requestTrigger } from "./milestone.ts";
 import { gateFindingsRefusal, gateReview } from "./findings.ts";
@@ -55,6 +56,20 @@ function choiceText(r: Request, optionId: string, own: string | undefined): stri
   return label === undefined ? `Own answer: ${own ?? ""}` : `Chose: ${label}`;
 }
 
+/** The `answer` Input of an answer; a Shaping review has none, its approval ends the session. */
+function answerInputs(r: Request, answer: AnswerRecord): readonly PlannedInput[] {
+  if (r.kind === "shaping-review") return [];
+  const notes = answer.notes === "" ? "" : `\nNotes: ${answer.notes}`;
+  return [
+    {
+      class: "answer",
+      key: `request:${r.id}:answer`,
+      text: `${choiceText(r, answer.optionId, answer.ownAnswer)}${notes}`,
+      ...triggerOf(requestTrigger(r, r.round, "answered")),
+    },
+  ];
+}
+
 /** Refusal order: invalid-answer (incl. missing notes), request-closed, awaiting-revision, unknown-option, stale, open-findings. */
 export function decideAnswer(
   r: Request,
@@ -90,19 +105,11 @@ export function decideAnswer(
     actor: "user",
   };
   const request = advance(r, { state: { stage: "answered", answer } });
-  const notes = answer.notes === "" ? "" : `\nNotes: ${answer.notes}`;
   return ok({
     request,
     rounds: [{ round: r.round, content: r.content, outcome: "answered", at: f.now }],
     events: [makeEvent(f, request, "request.answered", { requestId: r.id, optionId })],
-    inputs: [
-      {
-        class: "answer",
-        key: `request:${r.id}:answer`,
-        text: `${choiceText(r, optionId, answer.ownAnswer)}${notes}`,
-        ...triggerOf(requestTrigger(r, r.round, "answered")),
-      },
-    ],
+    inputs: answerInputs(r, answer),
     clearDraft: true,
   });
 }

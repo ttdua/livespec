@@ -136,7 +136,7 @@ const timeGroup = (m: WorkflowMetrics): MetricGroup => ({
       value:
         m.waiting.answered === 0 && m.waiting.open.length === 0
           ? NO_DATA
-          : `${m.waiting.answered} answered in ${minutes(m.waiting.answeredMs)}, ${m.waiting.open.length} open`,
+          : `${m.waiting.answered} closed in ${minutes(m.waiting.answeredMs)}, ${m.waiting.open.length} open`,
     },
   ],
 });

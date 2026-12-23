@@ -240,3 +240,25 @@ describe("option requiring notes", () => {
     expect(run({ optionId: "a", contentVersion: CV }).ok).toBe(true);
   });
 });
+
+describe("decideAnswer on a Shaping review", () => {
+  const review = openRequest({ kind: "shaping-review" });
+  const approve = (r: Request) =>
+    decideAnswer(
+      r,
+      { optionId: "a", contentVersion: CV },
+      { contentVersion: CV, findings: undefined },
+      facts(),
+    );
+
+  test("approval plans no Input", () => {
+    const d = approve(review);
+    expect(d.ok && d.value.inputs).toEqual([]);
+    expect(d.ok && d.value.request.state.stage).toBe("answered");
+  });
+
+  test("a review closed by Request changes is request-closed", () => {
+    const d = approve({ ...review, state: { stage: "changes-requested", at: new Date(0) } });
+    expect(d.ok ? "ok" : d.error.code).toBe("request-closed");
+  });
+});

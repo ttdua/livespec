@@ -92,7 +92,14 @@ export function describeRequestRepositoryContract(label: string, setup: Setup): 
         origin: {},
         state: { stage: "withdrawn", reason: "gone", at: new Date(6000) },
       });
-      for (const r of [full, answered, withdrawn]) await repo.insert(r, roundOf());
+      const sentBack = requestOf("d", {
+        kind: "shaping-review",
+        subject: { kind: "shaping", shapingId: idOf("shaping", "sh1") },
+        origin: {},
+        state: { stage: "changes-requested", at: new Date(7000) },
+      });
+      for (const r of [full, answered, withdrawn, sentBack]) await repo.insert(r, roundOf());
+      expect(await repo.get(sentBack.id)).toEqual(sentBack);
       expect(await repo.get(full.id)).toEqual(full);
       expect(await repo.get(answered.id)).toEqual(answered);
       expect(await repo.get(withdrawn.id)).toEqual(withdrawn);
@@ -173,6 +180,10 @@ export function describeRequestRepositoryContract(label: string, setup: Setup): 
         roundOf(),
       );
       await repo.insert(requestOf("other", { projectId: idOf("project", "p2") }), roundOf());
+      await repo.insert(
+        requestOf("sent-back", { state: { stage: "changes-requested", at: new Date(1) } }),
+        roundOf(),
+      );
       expect(ids(await repo.listWaiting(P1))).toEqual(["a", "b", "late"]);
     });
 

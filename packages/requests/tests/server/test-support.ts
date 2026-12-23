@@ -229,6 +229,30 @@ export function gate(
   );
 }
 
+/**
+ * Raw input of the review of Shaping `s-1`, with no asker. A second review in one test overrides
+ * the key, the subject and the evidence.
+ */
+export function shapingReview(
+  over: Record<string, unknown> = {},
+  content: Record<string, unknown> = {},
+) {
+  return {
+    projectId: P1,
+    kind: "shaping-review",
+    subject: { kind: "shaping", shapingId: "s-1" },
+    content: {
+      ask: "Review the shaping",
+      whyNow: "The brief is submitted",
+      evidence: [{ kind: "shaping", id: "s-1", version: 1 }],
+      ifNotAnswered: { blocking: true, onLater: "The shaping waits" },
+      ...content,
+    },
+    key: "shaping:s-1:review:1",
+    ...over,
+  };
+}
+
 /** Stores an answer directly; the user entry (Task 6) is not part of the service. */
 export async function answerStored(h: Harness, id: RequestId, optionId: string): Promise<Request> {
   const repo = h.repo();
