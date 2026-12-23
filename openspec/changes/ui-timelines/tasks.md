@@ -27,10 +27,10 @@ Blocked by: 1
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 `session.state-changed` published by every state write
-- [ ] 4.2 `SessionTurns` ends an interrupted turn whatever the stop reason and never restarts from a late steering answer
-- [ ] 4.3 `hold_after`: interrupt outside the chain, by the agent session's own state, `heldInputs`, checks in delivery, wake and recovery
-- [ ] 4.4 The pool subscribes to `input.queued`; `enqueue` stores Input and trigger in one transaction
+- [x] 4.1 `session.state-changed` published by every state write
+- [x] 4.2 `SessionTurns` ends an interrupted turn whatever the stop reason and never restarts from a late steering answer
+- [x] 4.3 `hold_after`: interrupt outside the chain, by the agent session's own state, `heldInputs`, checks in delivery, wake and recovery
+- [x] 4.4 The pool subscribes to `input.queued`; `enqueue` stores Input and trigger in one transaction
 
 ## 5. Session pool: session reads and ensure result (`session-pool`)
 
