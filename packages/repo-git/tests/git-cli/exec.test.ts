@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GitExec, type ExecOptions } from "../../src/git-cli/exec.ts";
 import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "../support/temp.ts";
@@ -59,5 +59,37 @@ describe("GitExec and core.fsmonitor", () => {
     expect(read.ok && read.value.stdout.trim()).toBe("yes");
     await status(s, callerConfig(s.program));
     expect(existsSync(s.mark)).toBe(false);
+  });
+});
+
+describe("GitExec and hooks", () => {
+  /** Commits in a repository whose hooks folder holds a `pre-commit` that leaves a mark. */
+  async function commit(opts: (hooks: string) => ExecOptions) {
+    const root = makeTemp();
+    const repo = join(root, "repo");
+    const hooks = join(repo, ".git/hooks");
+    const mark = join(root, "ran");
+    const env = isolatedGitEnv(root);
+    gitSync(root, env, "init", "-q", "--template=", repo);
+    mkdirSync(hooks);
+    writeFileSync(join(hooks, "pre-commit"), `#!/bin/sh\necho ran > '${mark}'\n`);
+    chmodSync(join(hooks, "pre-commit"), 0o755);
+    const args = ["commit", "--allow-empty", "-m", "x"];
+    const result = await new GitExec({ env }).run(args, { ...opts(hooks), cwd: repo });
+    expect(result.ok).toBe(true);
+    return existsSync(mark);
+  }
+
+  test("a command runs the hooks of the folder it names", async () => {
+    expect(await commit((hooksPath) => ({ hooksPath }))).toBe(true);
+  });
+
+  test("a command that names no folder runs no hooks", async () => {
+    expect(await commit(() => ({}))).toBe(false);
+  });
+
+  test("a command with credentials runs no hooks although it names a folder", async () => {
+    const auth = { username: "u", token: "t" };
+    expect(await commit((hooksPath) => ({ hooksPath, auth }))).toBe(false);
   });
 });

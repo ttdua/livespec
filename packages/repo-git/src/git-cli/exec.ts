@@ -26,6 +26,8 @@ export type ExecOptions = {
   readonly onStderr?: (chunk: string) => void;
   /** Called when the process was actually spawned (not for the version probe). */
   readonly onSpawn?: () => void;
+  /** Absolute folder whose hooks the command runs; none run without it or together with `auth`. */
+  readonly hooksPath?: string;
 };
 
 export type ExecConfig = {
@@ -70,6 +72,7 @@ export class GitExec {
     if (tooOld !== null) return err(tooOld);
     if (opts.signal?.aborted === true) return err(cancelled());
     const env = opts.auth === undefined ? this.#env : { ...this.#env, ...credentialEnv(opts.auth) };
+    const hooksPath = opts.auth === undefined ? opts.hooksPath : undefined;
     const timeoutMs = opts.network === true ? this.#networkTimeoutMs : this.#localTimeoutMs;
     try {
       const result = await this.#runner(args, {
@@ -79,6 +82,7 @@ export class GitExec {
         ...(opts.signal === undefined ? {} : { signal: opts.signal }),
         ...(opts.onStderr === undefined ? {} : { onStderr: opts.onStderr }),
         ...(opts.onSpawn === undefined ? {} : { onSpawn: opts.onSpawn }),
+        ...(hooksPath === undefined ? {} : { hooksPath }),
       });
       if (result.aborted === true) return err(cancelled());
       if (result.timedOut) {

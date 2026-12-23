@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { bunCommandRunner } from "@livespec/repo-git";
 import { recordingCommandRunner } from "@livespec/repo-git/testing";
 import { discoverSkills } from "../../../src/domain/discover.ts";
@@ -57,13 +57,18 @@ describe("git fetcher", () => {
     ]);
   });
 
-  test("does not run the fsmonitor program of the home git config", async () => {
+  test.each([
+    ["fsmonitor program", "fsmonitor.sh", "[core]\n\tfsmonitor = HOME/fsmonitor.sh\n"],
+    ["hooks", "hooks/post-checkout", "[core]\n\thooksPath = HOME/hooks\n"],
+    ["template hooks", "tpl/hooks/post-checkout", "[init]\n\ttemplateDir = HOME/tpl\n"],
+  ])("does not run the %s of the home git config", async (_name, file, config) => {
     const home = await mkdtemp(join(root, "home-"));
     const mark = join(home, "ran");
-    const program = join(home, "fsmonitor.sh");
+    const program = join(home, file);
+    await mkdir(dirname(program), { recursive: true });
     await writeFile(program, `#!/bin/sh\necho ran > '${mark}'\n`);
     await chmod(program, 0o755);
-    await writeFile(join(home, ".gitconfig"), `[core]\n\tfsmonitor = ${program}\n`);
+    await writeFile(join(home, ".gitconfig"), config.replace("HOME", home));
     const before = process.env.HOME;
     process.env.HOME = home;
     try {

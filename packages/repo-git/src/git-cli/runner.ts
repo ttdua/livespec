@@ -16,11 +16,15 @@ export type RunOptions = {
   readonly onStderr?: (chunk: string) => void;
   /** Called right after the process was spawned. */
   readonly onSpawn?: () => void;
+  /** Absolute folder whose hooks a git command runs; without it the command runs no hooks. */
+  readonly hooksPath?: string;
 };
 
 /** Runs `git <args>`; `args` excludes the leading `git`. */
 export type CommandRunner = (args: readonly string[], opts: RunOptions) => Promise<CommandResult>;
 
+/** A `hooksPath` that holds no hooks. */
+export const NO_HOOKS = "/dev/null";
 const KILL_GRACE_MS = 500;
 const INHERITED_ENV = ["PATH", "HOME", "TMPDIR", "LANG"] as const;
 const OWN_PROCESS_GROUP = true;
@@ -35,20 +39,29 @@ export function inheritedEnv(): Record<string, string> {
   return base;
 }
 
-/** `env` with `core.fsmonitor` turned off after the git config that `env` already passes. */
-function withFsmonitorOff(env: Readonly<Record<string, string>>): Record<string, string> {
-  const index = Number(env["GIT_CONFIG_COUNT"] ?? 0);
-  return {
-    ...env,
-    GIT_CONFIG_COUNT: String(index + 1),
-    [`GIT_CONFIG_KEY_${index}`]: "core.fsmonitor",
-    [`GIT_CONFIG_VALUE_${index}`]: "",
-  };
+/** `env` with `config` added after the git config that `env` already passes, so `config` wins. */
+function withGitConfig(
+  env: Readonly<Record<string, string>>,
+  config: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const first = Number(env["GIT_CONFIG_COUNT"] ?? 0);
+  const merged: Record<string, string> = { ...env };
+  const entries = Object.entries(config);
+  for (const [offset, [key, value]] of entries.entries()) {
+    merged[`GIT_CONFIG_KEY_${first + offset}`] = key;
+    merged[`GIT_CONFIG_VALUE_${first + offset}`] = value;
+  }
+  merged["GIT_CONFIG_COUNT"] = String(first + entries.length);
+  return merged;
 }
 
-function childEnv(extra: Readonly<Record<string, string>>): Record<string, string> {
-  const env = { ...inheritedEnv(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...extra };
-  return withFsmonitorOff(env);
+function childEnv(opts: RunOptions): Record<string, string> {
+  const env = { ...inheritedEnv(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...opts.env };
+  return withGitConfig(env, {
+    "core.fsmonitor": "",
+    "init.templateDir": "",
+    "core.hooksPath": opts.hooksPath ?? NO_HOOKS,
+  });
 }
 
 async function readStream(
@@ -80,11 +93,12 @@ function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
 }
 
 /**
- * Spawns the system `git` with an allow-listed environment plus `opts.env`. The command runs no
- * `core.fsmonitor` program named in a git config file or in the `GIT_CONFIG_*` entries of `opts.env`.
+ * Spawns the system `git` with an allow-listed environment plus `opts.env`. The command runs
+ * only the hooks in `opts.hooksPath`. Git config files and the `GIT_CONFIG_*` entries of `opts.env`
+ * cannot name other hooks, a `core.fsmonitor` program or a template folder.
  */
 export const bunCommandRunner: CommandRunner = (args, opts) =>
-  runProcess(["git", ...args], { ...opts, env: childEnv(opts.env) });
+  runProcess(["git", ...args], { ...opts, env: childEnv(opts) });
 
 /** Runs `command` in its own process group with exactly `opts.env`; kills the group on timeout or abort. */
 export async function runProcess(

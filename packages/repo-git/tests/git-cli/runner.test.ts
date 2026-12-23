@@ -32,6 +32,23 @@ describe("bunCommandRunner", () => {
     expect((await get("core.fsmonitor")).stdout).toBe("\n");
   });
 
+  test("turns hooks and templates off after the caller's own config entries", async () => {
+    const env = {
+      GIT_CONFIG_COUNT: "2",
+      GIT_CONFIG_KEY_0: "core.hooksPath",
+      GIT_CONFIG_VALUE_0: "/planted",
+      GIT_CONFIG_KEY_1: "init.templateDir",
+      GIT_CONFIG_VALUE_1: "/planted",
+    };
+    const get = async (key: string, hooksPath?: string) => {
+      const opts = { env, timeoutMs: 5000, ...(hooksPath === undefined ? {} : { hooksPath }) };
+      return (await bunCommandRunner(["config", "--get", key], opts)).stdout;
+    };
+    expect(await get("core.hooksPath")).toBe("/dev/null\n");
+    expect(await get("init.templateDir")).toBe("\n");
+    expect(await get("core.hooksPath", "/project/hooks")).toBe("/project/hooks\n");
+  });
+
   test("children see an allow-listed environment only", async () => {
     process.env.LIVESPEC_SENTINEL = "leak";
     try {
