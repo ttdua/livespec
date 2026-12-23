@@ -249,6 +249,37 @@ describe("injectedDeadlines", () => {
   });
 });
 
+describe("injectedDeadlines through a helper", () => {
+  const FUNCTION_HELPER = `async function failure(scenario: Record<string, unknown>, timeoutMs: number) {}`;
+  const scan = (helper: string, call: string, assertion: string) =>
+    injectedDeadlines(
+      "a.test.ts",
+      `${helper}\ntest("a", async () => {\n  ${call}\n  ${assertion}\n});`,
+    );
+  const PROTOCOL_ERROR = `expect(e.code).toBe("protocol-error");`;
+  const TIMEOUT = `expect(e.code).toBe("timeout");`;
+
+  test("flags the deadline whatever outcome the test asserts", () => {
+    const call = `const e = await failure({ mode: "garbage", close: true }, 500);`;
+    expect(scan(FUNCTION_HELPER, call, PROTOCOL_ERROR)).toEqual([3]);
+    expect(scan(FUNCTION_HELPER, call, TIMEOUT)).toEqual([3]);
+  });
+  test("flags an arrow helper with a default deadline", () => {
+    const helper = `const failure = async (respond: () => void, timeoutMs = 1000) => {};`;
+    const call = `const e = await failure(() => reply(a, b), 30);`;
+    expect(scan(helper, call, PROTOCOL_ERROR)).toEqual([3]);
+  });
+  test("accepts a test case that injects ManualTimers", () => {
+    const call = `const e = await failure({ timers: new ManualTimers() }, 500);`;
+    expect(scan(FUNCTION_HELPER, call, PROTOCOL_ERROR)).toEqual([]);
+  });
+  test("ignores numbers in other positions, other functions and methods", () => {
+    const helper = `${FUNCTION_HELPER} function rows(count: number) {}`;
+    const call = `failure(500, LIMIT_MS); rows(500); api.failure({}, 500);`;
+    expect(scan(helper, call, PROTOCOL_ERROR)).toEqual([]);
+  });
+});
+
 describe("ownWebBuilds", () => {
   test("flags a spawn of the filtered web build", () => {
     const source = `const b = Bun.spawn(["bun", "run", "--filter", "@livespec/web", "build"], {});`;

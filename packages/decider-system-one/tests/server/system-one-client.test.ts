@@ -241,10 +241,9 @@ describe("System One client", () => {
         watch.resolve();
       },
     });
-    const late = new Promise<Response>((resolve) =>
-      setTimeout(() => resolve(new Response(lateBody)), 60),
-    );
-    const { decider } = setup(() => late, 20);
+    const late = () =>
+      new Promise<Response>((resolve) => setTimeout(() => resolve(new Response(lateBody)), 60));
+    const { decider } = setup(late, 20);
     const r = await decider.decideEffort(req);
     expect(!r.ok && r.error.code).toBe("timeout");
     await watch.whenCancelled;

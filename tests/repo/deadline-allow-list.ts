@@ -1,6 +1,6 @@
 import type { Reasoned } from "./timer-allow-list";
 
-/** R6 allow-list: timeout tests over a literal deadline that observe no start-up side effect. */
+/** R6 allow-list: tests over a literal deadline whose outcome does not depend on how fast something starts. */
 export const DEADLINE_ALLOWED: readonly Reasoned[] = [
   {
     file: "packages/repo-git/tests/git-cli/runner.test.ts",
@@ -81,5 +81,33 @@ export const DEADLINE_ALLOWED: readonly Reasoned[] = [
     count: 1,
     reason:
       'asserts the deadline forwarded to a fake runner while a "timeout" reason passes through; observes no process start-up side effect',
+  },
+  {
+    file: "packages/decider-system-one/tests/server/system-one-client.test.ts",
+    line: "const { decider, calls } = setup(() => json(good), 1000, { value: key });",
+    count: 1,
+    reason:
+      "the key is refused before any request, so no deadline is armed; the test asserts zero calls",
+  },
+  {
+    file: "packages/decider-system-one/tests/server/system-one-client.test.ts",
+    line: "const { decider } = setup(() => new Response(stalled), 30);",
+    count: 2,
+    reason:
+      "the scripted body never ends, so only the deadline can settle the request; no process is started",
+  },
+  {
+    file: "packages/decider-system-one/tests/server/system-one-client.test.ts",
+    line: "const { decider } = setup(() => new Promise<Response>(() => {}), 30);",
+    count: 1,
+    reason:
+      "the scripted transport never answers, so only the deadline can settle the request; no process is started",
+  },
+  {
+    file: "packages/decider-system-one/tests/server/system-one-client.test.ts",
+    line: "const { decider } = setup(late, 20);",
+    count: 1,
+    reason:
+      "the response timer is armed after the deadline and is longer (60 ms against 20 ms), so the deadline always fires first; no process is started",
   },
 ];

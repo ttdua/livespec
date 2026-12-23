@@ -7,12 +7,6 @@
       "count": 2
     },
     {
-      "file": "packages/model-pools/tests/adapters/acp-probe/acp-probe.test.ts",
-      "line": "const error = await failure({ mode: \"exit-after-initialize\" }, 10_000);",
-      "ms": 10000,
-      "count": 1
-    },
-    {
       "file": "packages/repo-git/tests/acceptance.e2e.test.ts",
       "line": "}, 30_000);",
       "ms": 30000,

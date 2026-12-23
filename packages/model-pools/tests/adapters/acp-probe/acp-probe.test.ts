@@ -68,8 +68,10 @@ async function recordedPid(): Promise<number> {
   return pid;
 }
 
-async function failure(scenario: Record<string, unknown>, timeoutMs: number) {
-  const result = await createAcpProbe().check(await agentFor(scenario), { timeoutMs });
+/** Checks an agent that fails by itself; the manual deadline never fires, however slow its start is. */
+async function failure(scenario: Record<string, unknown>) {
+  const probe = createAcpProbe({ timers: new ManualTimers() });
+  const result = await probe.check(await agentFor(scenario));
   if (result.ok) throw new Error("expected failure");
   return result.error;
 }
@@ -173,13 +175,13 @@ describe("createAcpProbe", () => {
   });
 
   test("agent without a model option", async () => {
-    const error = await failure({ mode: "no-model-option" }, 5_000);
+    const error = await failure({ mode: "no-model-option" });
     expect(error.code).toBe("protocol-error");
     expect(error.message).toContain("no model option");
   });
 
   test("garbage on stdout is a protocol error", async () => {
-    const error = await failure({ mode: "garbage-stdout" }, 500);
+    const error = await failure({ mode: "garbage-stdout" });
     expect(error.code).toBe("protocol-error");
     expect(alive(await recordedPid())).toBe(false);
   });
@@ -207,12 +209,12 @@ describe("createAcpProbe", () => {
   });
 
   test("partial non-JSON line at stdout end is a protocol error", async () => {
-    const error = await failure({ mode: "partial-garbage" }, 5_000);
+    const error = await failure({ mode: "partial-garbage" });
     expect(error.code).toBe("protocol-error");
   });
 
   test("stderr in messages is capped and stripped of control characters", async () => {
-    const error = await failure({ mode: "noisy-exit" }, 5_000);
+    const error = await failure({ mode: "noisy-exit" });
     expect(error.code).toBe("protocol-error");
     const codes = Array.from(error.message).map((c) => c.charCodeAt(0));
     expect(codes.every((c) => c === 9 || c === 10 || (c >= 32 && c !== 127))).toBe(true);
@@ -221,10 +223,8 @@ describe("createAcpProbe", () => {
   });
 
   test("agent that exits after initialize", async () => {
-    const started = Date.now();
-    const error = await failure({ mode: "exit-after-initialize" }, 10_000);
+    const error = await failure({ mode: "exit-after-initialize" });
     expect(error.code).toBe("protocol-error");
-    expect(Date.now() - started).toBeLessThan(2_000);
     expect(alive(await recordedPid())).toBe(false);
   });
 });

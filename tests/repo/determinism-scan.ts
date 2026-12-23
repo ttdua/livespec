@@ -15,11 +15,15 @@
  *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
  *   only inside an object that is an argument of `test`, `it`, `describe` or a hook; a trailing
  *   number counts only for those calls.
- * - R6 (`injectedDeadlines`) sees only a `timeoutMs: <numeric literal>` written inside the test
- *   case itself; a deadline passed through a helper parameter (for example `failure(scenario, 200)`),
- *   a const or a spread is not seen. A test case is the text from one `test(`/`it(` call to the
- *   next, so a helper defined between tests belongs to the test before it, and a `ManualTimers`
- *   created in a hook or at describe level is not seen (a false positive: inline it or list it).
+ * - R6 (`injectedDeadlines`) sees a `timeoutMs: <numeric literal>` written inside the test case, only
+ *   when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter of a
+ *   helper declared in the same file (`function name(` or `const name = (`), whatever the case
+ *   asserts. A deadline from a const, a spread, a parameter default, an options object of a helper or
+ *   a helper in another file is not seen. A parameter not named exactly `timeoutMs` is not seen, a
+ *   comparison (`<`, `>`) inside an argument shifts the position, and `ManualTimers` is matched by
+ *   its text only. A test case is the text from one `test(`/`it(` call to the next, so a helper
+ *   defined between tests belongs to the test before it, and a `ManualTimers` created in a hook or
+ *   at describe level is not seen (a false positive: inline it or list it).
  * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
  *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
  *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
@@ -262,22 +266,70 @@ export function bareWaits(file: string, source: string): number[] {
 
 const TEST_CASE_START = /(?<![\w$.])(?:test|it)(?:\.\w+)*\s*\(/g;
 
+/** First token of each comma-separated item of the list whose `(` is `tokens[open]`. */
+function listItems(tokens: readonly Token[], open: number): (Token | undefined)[] {
+  const items = [tokens[open + 1]];
+  let depth = 0;
+  for (let k = open; k < tokens.length; k++) {
+    const text = tokens[k]?.text ?? "";
+    const isArrow = text === ">" && tokens[k - 1]?.text === "=";
+    if (["(", "[", "{", "<"].includes(text)) depth++;
+    else if ([")", "]", "}", ">"].includes(text) && !isArrow && --depth === 0) break;
+    else if (text === "," && depth === 1) items.push(tokens[k + 1]);
+  }
+  return items;
+}
+
+/** Functions declared in the file that take a `timeoutMs` parameter, with its position. */
+function deadlineHelpers(tokens: readonly Token[]): Map<string, number> {
+  const helpers = new Map<string, number>();
+  tokens.forEach((t, k) => {
+    const name = tokens[k + 1];
+    if (name?.kind !== "ident") return;
+    let open = k + 2;
+    if (t.text === "const" && tokens[open]?.text === "=") {
+      open += tokens[open + 1]?.text === "async" ? 2 : 1;
+    } else if (t.text !== "function") return;
+    if (tokens[open]?.text !== "(") return;
+    const position = listItems(tokens, open).findIndex((p) => p?.text === "timeoutMs");
+    if (position >= 0) helpers.set(name.text, position);
+  });
+  return helpers;
+}
+
+/** Offsets of numeric literals passed as the deadline of a helper declared in the same file. */
+function helperDeadlines(source: string): number[] {
+  const { tokens } = scanSource(source);
+  const helpers = deadlineHelpers(tokens);
+  return tokens.flatMap((t, k) => {
+    const position = helpers.get(t.text);
+    if (position === undefined || tokens[k + 1]?.text !== "(") return [];
+    if ([".", "function"].includes(tokens[k - 1]?.text ?? "")) return [];
+    const deadline = listItems(tokens, k + 1)[position];
+    return deadline?.kind === "num" ? [deadline.start] : [];
+  });
+}
+
 /**
- * R6: a test case that passes a numeric `timeoutMs` literal and asserts a timeout outcome
- * (`"timeout"` or `timedOut`) without a `ManualTimers`, so a loaded host can expire the deadline
- * before the start-up side effect the test reads.
+ * R6: a test case without a `ManualTimers` that passes a numeric `timeoutMs` literal and asserts a
+ * timeout outcome (`"timeout"` or `timedOut`), or passes a numeric deadline through a helper
+ * parameter whatever it asserts. A loaded host can expire such a deadline before the agent, server
+ * or side effect the test reads has started.
  */
 export function injectedDeadlines(_file: string, source: string): number[] {
   const code = codeOnly(source);
+  const throughHelper = helperDeadlines(source);
   const starts = [0, ...[...code.matchAll(TEST_CASE_START)].map((m) => m.index)];
   const lines: number[] = [];
   starts.forEach((start, k) => {
     const end = starts[k + 1] ?? code.length;
-    if (code.slice(start, end).includes("ManualTimers")) return;
-    if (!/["']timeout["']|\btimedOut\b/.test(source.slice(start, end))) return;
-    for (const m of code.slice(start, end).matchAll(/\btimeoutMs:\s*\d/g)) {
-      lines.push(lineAt(source, start + m.index));
+    const testCase = code.slice(start, end);
+    if (testCase.includes("ManualTimers")) return;
+    const offsets = throughHelper.filter((at) => at >= start && at < end);
+    if (/["']timeout["']|\btimedOut\b/.test(source.slice(start, end))) {
+      for (const m of testCase.matchAll(/\btimeoutMs:\s*\d/g)) offsets.push(start + m.index);
     }
+    lines.push(...offsets.map((at) => lineAt(source, at)));
   });
   return lines;
 }
