@@ -109,9 +109,13 @@ test("Workflow shape", () => {
 
   const macos = jobOf(ciDoc, "test-macos");
   expect(macos["runs-on"]).toBe("macos-latest");
-  expect(runs(macos)).toContain("task test:macos");
-  const order = [SETUP, TASK].map((action) => uses(macos).indexOf(action));
-  expect(order.every((index) => index >= 0)).toBe(true);
+  const order = [
+    uses(macos).findIndex((u) => u.startsWith("actions/checkout@")),
+    uses(macos).indexOf(SETUP),
+    uses(macos).indexOf(TASK),
+    runs(macos).indexOf("task test:macos"),
+  ];
+  expect(order).toEqual([0, 1, 2, 3]);
 
   const ok = jobOf(ciDoc, "ci-ok");
   const others = Object.keys(ciDoc.jobs).filter((name) => name !== "ci-ok");
@@ -209,6 +213,9 @@ test("Sandbox change runs the macOS job", () => {
     ".github/x",
     "Taskfile.yml",
     "bun.lock",
+    "package.json",
+    "scripts/macos-paths.sh",
+    "scripts/without-git-env.sh",
   ]) {
     expect({ path, ...repo.change(path) }).toEqual({ path, code: 0, out: "macos=true\n" });
   }
@@ -218,6 +225,8 @@ test("Sandbox change runs the macOS job", () => {
     "docs/packages/session-pool/x",
     "apps/web/Taskfile.yml",
     "Taskfile.yml.md",
+    "apps/web/package.json",
+    "scripts/design/x",
   ]) {
     expect({ path, ...repo.change(path) }).toEqual({ path, code: 0, out: "macos=false\n" });
   }

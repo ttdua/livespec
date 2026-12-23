@@ -13,7 +13,10 @@ changed="$(git diff --name-only --no-renames "$base...$head" -- \
   packages/contracts/src/ports/agent-session/ \
   tests/os/ \
   .github/ \
+  scripts/without-git-env.sh \
+  scripts/macos-paths.sh \
   Taskfile.yml \
+  package.json \
   bun.lock)"
 
 if [ -n "$changed" ]; then echo "macos=true"; else echo "macos=false"; fi

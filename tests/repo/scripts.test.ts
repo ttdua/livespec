@@ -343,9 +343,10 @@ test("macOS tests run the real sandbox", () => {
 });
 
 test("Unit tests leave macOS tests out", async () => {
-  const files = await repoFiles(["tests/os/**/*.os.ts"]);
+  const files = await repoFiles(["tests/os/**/*"]);
+  expect(files).not.toEqual([]);
   // The names `bun test` discovers on its own.
-  const discovered = /(\.test|_test_|\.spec|_spec_)[^/]*\.[cm]?[jt]sx?$/;
+  const discovered = /[._](test|spec)\.[cm]?[jt]sx?$/;
   expect(files.filter((path) => discovered.test(path))).toEqual([]);
   expect(cmdText(taskOf("test:unit"))).not.toContain("tests/os");
 });
