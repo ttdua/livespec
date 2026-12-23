@@ -40,17 +40,18 @@ type Counter = keyof ReturnType<typeof stampsOf>;
 const CHANGES: readonly Counter[] = ["change", "otherChange"];
 const SHAPINGS: readonly Counter[] = ["shaping", "otherShaping"];
 const SESSIONS: readonly Counter[] = ["session", "otherSession"];
+const EVERY: readonly Counter[] = [...CHANGES, ...SHAPINGS, ...SESSIONS];
 const PAYLOAD = { changeId: C, shapingId: S, sessionId: X };
 
 /** The counters each event bumps (design D2); any other event bumps none. */
 function bumpedBy(type: EventType): readonly Counter[] {
-  if (/^(change|request)\./.test(type)) return [...CHANGES, ...SHAPINGS];
-  if (type.startsWith("shaping.")) return ["shaping"];
-  if (type === "project.settings-changed") return CHANGES;
+  if (/^(change|request)\./.test(type)) return EVERY;
+  if (type.startsWith("shaping.")) return ["shaping", ...SESSIONS];
+  if (type === "project.settings-changed") return [...CHANGES, ...SESSIONS];
   if (type === "chat.message-posted") return SHAPINGS;
   if (type === "units.changed" || type === "reviews.changed") return ["change", ...SESSIONS];
   if (type === "doc.delta-changed") return ["change"];
-  if (type === "scouts.changed") return SESSIONS;
+  if (type === "scouts.changed") return EVERY;
   const ownSession = ["session.activity", "input.queued", "input.state-changed"];
   return ownSession.includes(type) ? ["session"] : [];
 }

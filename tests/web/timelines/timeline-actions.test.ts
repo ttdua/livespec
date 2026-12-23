@@ -50,7 +50,8 @@ async function setup(over: Partial<TimelineActionsDeps> = {}) {
   const world = {
     /** What the pool knows. */
     sessions: [] as SessionView[],
-    ensure: "opened" as EnsureOutcome,
+    /** What `ensure` answers call by call; `opened` once used up. */
+    ensure: [] as EnsureOutcome[],
     ensured: [] as unknown[],
   };
   const actions = createTimelineActions({
@@ -64,7 +65,7 @@ async function setup(over: Partial<TimelineActionsDeps> = {}) {
     shapingSessions: {
       ensure: async (id, opts) => {
         world.ensured.push([id, opts]);
-        return world.ensure;
+        return world.ensure.shift() ?? "opened";
       },
     },
     ...over,
@@ -207,23 +208,31 @@ describe("Shaping", () => {
 
   test("Shaping with a live session", async () => {
     const t = await activeShaping();
-    t.world.ensure = "live";
+    t.world.ensure = ["live"];
     const refused = await t.actions.run(t.ref, "new-session");
     expect(codeOf(refused)).toBe("refused");
     expect(messageOf(refused)).toBe("the Shaping already has a session");
   });
 
-  test("none is a refusal, unless a session is there all the same", async () => {
+  test("a session stored without its context is ensured once more", async () => {
     const t = await activeShaping();
-    t.world.ensure = "none";
+    t.world.ensure = ["none"];
     const subject = { kind: "shaping", id: t.id } as const;
     t.world.sessions = [
       poolSession("old", { role: "shaping", state: "failed", subject }),
       poolSession("scout", { role: "scout", state: "running", subject }),
     ];
     expect(codeOf(await t.actions.run(t.ref, "new-session"))).toBe("refused");
+    const call = [t.id, { retry: true }];
+    expect(t.world.ensured).toEqual([call]);
+
     t.world.sessions.push(poolSession("next", { role: "shaping", state: "pending", subject }));
+    t.world.ensure = ["none", "live"];
     must(await t.actions.run(t.ref, "new-session"));
+    expect(t.world.ensured).toEqual([call, call, call]);
+
+    t.world.ensure = ["none", "none"];
+    expect(codeOf(await t.actions.run(t.ref, "new-session"))).toBe("refused");
   });
 
   test("a closed Shaping and the actions of a change are refused", async () => {

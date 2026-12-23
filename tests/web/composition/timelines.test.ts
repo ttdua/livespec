@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { idOf, type EventType } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
+import { sqliteUnitRepositories } from "@livespec/units";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { testAppConfig } from "@livespec/config/testing";
@@ -14,19 +15,26 @@ import {
   ChangesToken,
   DialogItemSourcesToken,
   EventBusToken,
+  InputQueueToken,
   McpOriginToken,
+  RequestsToken,
+  ScoutsToken,
   SessionPoolToken,
+  StoreToken,
   TimelineActionsToken,
   TimelineStampsToken,
   TimelinesToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startTimelines } from "../../../apps/web/src/lib/server/composition/wire-timelines.ts";
+import { timelineStepId } from "../../../apps/web/src/lib/features/timelines/domain.ts";
 import type { TimelineService } from "../../../apps/web/src/lib/features/timelines/server/timeline.service.ts";
 import { must } from "../../../packages/changes/tests/server/test-support.ts";
 import {
   createWorld,
   mainSessionOf,
+  openShaping,
   ScriptedAcpSessions,
+  seedInlineUnit,
   seedProject,
   startChange,
   until,
@@ -92,6 +100,107 @@ describe("timelines composition", () => {
       },
     ]);
     expect(stamps.change(id, projectId)).toBe(last);
+  });
+
+  test("every dialog kind loads its own item through the real modules", async () => {
+    world = await createWorld();
+    const w = world;
+    const wired = wireSessions(w, { agentSessions: new ScriptedAcpSessions() });
+    app = wired;
+    const { projectId } = await seedProject(w, wired);
+    const pool = wired.resolve(SessionPoolToken);
+    const requests = wired.resolve(RequestsToken);
+
+    /** A change and a Shaping with a unit, requests, a scout and sessions of their own. */
+    async function owner(name: string, number: number) {
+      const changeId = await startChange(wired, projectId);
+      // The units are read only once the change has a plan.
+      const plan = { changeId, projectId, changeName: name, version: 1 };
+      await sqliteUnitRepositories(wired.resolve(StoreToken)).savePlan(plan, 0);
+      await seedInlineUnit(w, changeId, { name: `unit-${name}`, files: [`${name}.ts`] });
+      const main = await mainSessionOf(wired, changeId);
+      if (main === undefined) throw new Error("no main session stored");
+      const asked = await requests.open({
+        projectId,
+        kind: "question",
+        subject: { kind: "change", changeId },
+        origin: { phaseId: "define", phaseKind: "specify", iteration: 1 },
+        asker: main,
+        content: {
+          ask: `ask ${name}`,
+          whyNow: "The limiter needs an address",
+          evidence: [{ kind: "change", id: changeId, version: 1 }],
+          options: [
+            { id: "socket", label: "Socket", consequence: "uses the socket", recommended: true },
+            { id: "port", label: "Port", consequence: "uses the port", recommended: false },
+          ],
+          ifNotAnswered: { blocking: true, onLater: "the change waits" },
+        },
+      });
+      must(asked);
+      const taskId = `task-${name}`;
+      const scout = must(
+        await pool.open({
+          projectId,
+          subject: { kind: "change", id: changeId },
+          role: "scout",
+          cwd: w.dir,
+          work: { kind: "scout" },
+          taskId,
+        }),
+      );
+      must(
+        await wired.resolve(ScoutsToken).open({
+          id: scout,
+          taskId,
+          projectId,
+          subject: { kind: "change", changeId },
+          dispatcher: main,
+          task: `Survey ${name}`,
+        }),
+      );
+      const shapingId = await openShaping(wired, projectId, { title: `Shaping ${name}`, number });
+      await until(async () => (await pool.listSessions({ shapingId })).length === 1, "session");
+      const [shapingSession] = await pool.listSessions({ shapingId });
+      if (shapingSession === undefined) throw new Error("no Shaping session");
+      return { changeId, main, scout, shapingId, shapingSession: shapingSession.id };
+    }
+
+    const mine = await owner("mine", 12);
+    const other = await owner("other", 13);
+    const load = async (kind: string, id: string) => {
+      const item = await wired.resolve(DialogItemSourcesToken).get(kind)?.load(id);
+      if (item === null || item === undefined) throw new Error(`no item ${kind}:${id}`);
+      return { title: item.title, body: item.body, text: JSON.stringify(item) };
+    };
+    const foreign = [...Object.values(other), "unit-other", "ask other", "Survey other"];
+
+    const change = await load("change", mine.changeId);
+    expect(change.title).toBe("per-ip-cap");
+    for (const own of [mine.main, mine.scout, "unit-mine", "ask mine", "scout · Survey mine"]) {
+      expect(change.text).toContain(own);
+    }
+    const shaping = await load("shaping", mine.shapingId);
+    expect(shaping.title).toBe("Shaping mine");
+    expect(shaping.text).toContain(mine.shapingSession);
+    const main = await load("session", mine.main);
+    expect([main.title, main.text.includes(mine.changeId)]).toEqual(["main", true]);
+    const own = await load("session", mine.shapingSession);
+    expect([own.title, own.text.includes("Shaping mine")]).toEqual(["shaping", true]);
+
+    const steps = await wired.resolve(ChangesToken).timeline(mine.changeId);
+    const entered = steps.find((s) => s.kind === "phase-entered");
+    const inputs = await wired.resolve(InputQueueToken).list({ sessionId: mine.main });
+    const key = `change:${mine.changeId}:phase:define:1`;
+    const entry = inputs.find((i) => i.idempotencyKey === key);
+    if (entry === undefined) throw new Error("no phase entry in the queue");
+    const ref = { kind: "change", id: mine.changeId } as const;
+    const step = await load("timeline-step", timelineStepId(ref, `s${entered?.seq}`));
+    expect(step.body).toMatchObject({ brief: [{ kind: "text", text: entry.text }] });
+
+    for (const item of [change, shaping, main, own, step]) {
+      for (const text of foreign) expect(item.text).not.toContain(text);
+    }
   });
 
   test("Interrupt and New session act on the pool's sessions", async () => {

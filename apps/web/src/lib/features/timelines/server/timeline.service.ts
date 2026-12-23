@@ -37,7 +37,12 @@ import {
 
 export const TIMELINE_STEP_KIND = "timeline-step";
 
-/** Reads of the change, Shaping and session dialogs; each makes a fixed number of module reads. */
+/**
+ * Reads of the change, Shaping and session dialogs. Each makes a fixed number of module reads,
+ * whatever the number of rows, units, reviews, requests and sessions, with two exceptions: the
+ * detail of a phase row lists the Inputs once per main session the change had, and the item itself
+ * is read a second time when an event arrives while it is read.
+ */
 export type TimelineService = SessionReads & {
   /** The dialog item of a change, Shaping or session; `null` when unknown or of another kind. */
   item(ref: DialogRef): Promise<ItemView | null>;

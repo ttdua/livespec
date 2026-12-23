@@ -28,7 +28,11 @@ type ShapingEvent = Extract<EventType, `shaping.${string}`>;
 
 const isShapingEvent = (type: EventType): type is ShapingEvent => type.startsWith("shaping.");
 
-const PROJECT_WORK: readonly EventType[] = EVENT_TYPES.filter((t) => /^(change|request)\./.test(t));
+/** Events that can change every timeline dialog of their project. */
+const PROJECT_WORK: readonly EventType[] = [
+  ...EVENT_TYPES.filter((t) => /^(change|request)\./.test(t)),
+  "scouts.changed",
+];
 
 /** Counts per item and per project and kind; an item's stamp is the sum of the two. */
 function createCounters() {
@@ -65,11 +69,14 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
       bus.subscribe(type, ({ projectId }) => {
         bumpProject("change", projectId);
         bumpProject("shaping", projectId);
+        bumpProject("session", projectId);
       }),
     ),
-    bus.subscribe("project.settings-changed", (e) => bumpProject("change", e.projectId)),
+    bus.subscribe("project.settings-changed", ({ projectId }) => {
+      bumpProject("change", projectId);
+      bumpProject("session", projectId);
+    }),
     bus.subscribe("chat.message-posted", (e) => bumpProject("shaping", e.projectId)),
-    bus.subscribe("scouts.changed", (e) => bumpProject("session", e.projectId)),
     bus.subscribe("doc.delta-changed", (e) => bumpItem("change", e.payload.changeId)),
     ...(["units.changed", "reviews.changed"] as const).map((type) =>
       bus.subscribe(type, ({ payload, projectId }) => {
@@ -78,7 +85,10 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
       }),
     ),
     ...EVENT_TYPES.filter(isShapingEvent).map((type) =>
-      bus.subscribe(type, (e) => bumpItem("shaping", e.payload.shapingId)),
+      bus.subscribe(type, ({ payload, projectId }) => {
+        bumpItem("shaping", payload.shapingId);
+        bumpProject("session", projectId);
+      }),
     ),
     ...(["session.activity", "input.queued", "input.state-changed"] as const).map((type) =>
       bus.subscribe(type, (e) => bumpItem("session", e.payload.sessionId)),

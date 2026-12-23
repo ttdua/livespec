@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type ChangeId } from "@livespec/contracts";
+import type { SessionView } from "@livespec/session-pool/server";
 import {
   create,
   moveTo,
@@ -29,6 +30,13 @@ async function setup(...args: Parameters<typeof setupTimelines>): Promise<Timeli
 }
 
 type Bodies = { change: ChangeBody; shaping: ShapingBody; session: SessionBody };
+
+const changeSession = (id: ChangeId, session: string, over: Partial<SessionView> = {}) =>
+  poolSession(session, { subject: { kind: "change", id }, ...over });
+const ownUnit = (id: ChangeId, ...args: Parameters<typeof unitOf>) => ({
+  ...unitOf(...args),
+  changeId: id,
+});
 
 /** The item with its body typed by the kind under test. */
 async function itemOf<K extends keyof Bodies>(
@@ -81,9 +89,15 @@ describe("reads", () => {
         must(await t.ch.service.pause(change.id, "user"));
         must(await t.ch.service.resume(change.id, "user"));
       }
-      t.data.units = Array.from({ length: count.units }, (_, i) => unitOf(`u${i}`, `unit-${i}`));
-      t.data.rounds = Array.from({ length: count.rounds }, (_, i) => roundOf(`r${i}`, i));
-      t.data.sessions = Array.from({ length: count.sessions }, (_, i) => poolSession(`s${i}`));
+      t.data.units = Array.from({ length: count.units }, (_, i) =>
+        ownUnit(change.id, `u${i}`, `unit-${i}`),
+      );
+      t.data.rounds = Array.from({ length: count.rounds }, (_, i) =>
+        roundOf(`r${i}`, i, { changeId: change.id }),
+      );
+      t.data.sessions = Array.from({ length: count.sessions }, (_, i) =>
+        changeSession(change.id, `s${i}`),
+      );
       const ref = { kind: "change", id: change.id } as const;
       expect(await t.callsOf(() => t.service.item(ref))).toEqual(ITEM_READS);
       expect(await t.callsOf(() => t.service.timeline(ref))).toEqual(TIMELINE_READS);
@@ -221,7 +235,7 @@ describe("change", () => {
     const t = await setup();
     const { id, state } = await started(t.ch, "per-ip-cap");
     if (state.stage !== "started" || state.mainSession === undefined) throw new Error("no main");
-    t.data.sessions = [poolSession(state.mainSession, { state: "running" })];
+    t.data.sessions = [changeSession(id, state.mainSession, { state: "running" })];
     expect((await itemOf(t, "change", id)).body.actions).toEqual([
       "pause",
       "interrupt",
@@ -244,12 +258,14 @@ describe("change", () => {
     const change = await started(t.ch, "per-ip-cap");
     const [impl, scout] = [idOf("session", "impl"), idOf("session", "scout")];
     t.data.sessions = [
-      poolSession("scout", { role: "scout", createdAt: at(3) }),
-      poolSession("impl", { role: "implementer", createdAt: at(2) }),
-      poolSession("main", { createdAt: at(1) }),
+      changeSession(change.id, "scout", { role: "scout", createdAt: at(3) }),
+      changeSession(change.id, "impl", { role: "implementer", createdAt: at(2) }),
+      changeSession(change.id, "main", { createdAt: at(1) }),
     ];
     t.data.units = [
-      unitOf("u1", "client-ip", { receipts: [receipt("start", 1, 2, { sessionId: impl })] }),
+      ownUnit(change.id, "u1", "client-ip", {
+        receipts: [receipt("start", 1, 2, { sessionId: impl })],
+      }),
     ];
     t.data.surveys = [
       {
@@ -302,9 +318,9 @@ describe("change", () => {
     const change = await started(t.ch, "per-ip-cap");
     const step = (await t.ch.service.timeline(change.id)).find((s) => s.kind === "phase-entered");
     t.data.sessions = [
-      poolSession("impl", { role: "implementer" }),
-      poolSession("old", { state: "closed" }),
-      poolSession("new", { generation: 2 }),
+      changeSession(change.id, "impl", { role: "implementer" }),
+      changeSession(change.id, "old", { state: "closed" }),
+      changeSession(change.id, "new", { generation: 2 }),
     ];
     const key = `change:${change.id}:phase:define:1`;
     t.data.inputs = [
@@ -321,7 +337,7 @@ describe("change", () => {
   test("a request row's detail reads the timeline's modules only", async () => {
     const t = await setup();
     const change = await started(t.ch, "per-ip-cap");
-    t.data.requests = [requestOf("rq1", 2)];
+    t.data.requests = [requestOf("rq1", 2, { subject: { kind: "change", changeId: change.id } })];
     const id = timelineStepId({ kind: "change", id: change.id }, "q~rq1");
     expect((await t.service.detail(id))?.body).toMatchObject({
       brief: [{ text: "Which address?" }, { text: "The cap needs it" }],
@@ -334,6 +350,72 @@ describe("change", () => {
       "units.listUnits",
     ]);
   });
+});
+
+test("a dialog shows only what belongs to its own item", async () => {
+  const t = await setup();
+  const [mine, other] = [await started(t.ch, "mine"), await started(t.ch, "other")];
+  const [shaping, otherShaping] = [await open(t.sh), await open(t.sh, { title: "Other" })];
+  const owners = [
+    { name: "mine", change: mine, shaping },
+    { name: "other", change: other, shaping: otherShaping },
+  ];
+  t.data.units = owners.map((o) => ownUnit(o.change.id, `u-${o.name}`, `unit-${o.name}`));
+  t.data.rounds = owners.map((o) =>
+    roundOf(`r-${o.name}`, 2, {
+      changeId: o.change.id,
+      subject: { kind: "unit", unitId: idOf("unit", `u-${o.name}`) },
+      reviewerSession: idOf("session", `s-${o.name}`),
+    }),
+  );
+  t.data.requests = owners.flatMap((o) => [
+    requestOf(`rq-${o.name}`, 2, {
+      ask: `ask ${o.name}`,
+      subject: { kind: "change", changeId: o.change.id },
+    }),
+    requestOf(`rs-${o.name}`, 2, {
+      ask: `review ${o.name}`,
+      subject: { kind: "shaping", shapingId: o.shaping.id },
+    }),
+  ]);
+  t.data.sessions = owners.flatMap((o) => [
+    changeSession(o.change.id, `s-${o.name}`, { role: "reviewer" }),
+    poolSession(`x-${o.name}`, { role: "shaping", subject: { kind: "shaping", id: o.shaping.id } }),
+  ]);
+  t.data.delta = owners.map((o, seq) => ({
+    changeId: o.change.id,
+    projectId: o.change.projectId,
+    itemId: idOf("doc", `d-${o.name}`),
+    kind: "product",
+    op: "add",
+    baseVersion: null,
+    content: { text: o.name },
+    requirementBases: null,
+    seq,
+  }));
+  const { body } = await itemOf(t, "change", mine.id);
+  expect(titles(body.groups, "Spec delta")).toEqual(["Product (add)"]);
+  expect(titles(body.groups, "Units")).toEqual(["unit-mine"]);
+  expect(titles(body.groups, "Requests")).toEqual(["ask mine"]);
+  expect(titles(body.groups, "Review")).toHaveLength(1);
+  expect(titles(body.groups, "Sessions")).toEqual(["reviewer · unit-mine"]);
+  const session = await itemOf(t, "session", "s-mine");
+  expect([session.title, titles(session.body.groups, "Change")]).toEqual([
+    "reviewer · unit-mine",
+    ["mine"],
+  ]);
+  const refs = (await itemOf(t, "shaping", shaping.id)).body.groups
+    .find((g) => g.label === "Sessions")
+    ?.items.map((i) => (i.kind === "dialog" ? i.ref.id : i.ref));
+  expect(refs).toEqual(["x-mine"]);
+  for (const [ref, asked] of [
+    [{ kind: "change", id: mine.id }, "ask mine"],
+    [{ kind: "shaping", id: shaping.id }, "review mine"],
+  ] as const) {
+    const { rows } = must(await t.service.timeline(ref));
+    const asks = rows.flatMap((row) => row.children).filter((row) => row.kind === "request");
+    expect(asks.map((row) => row.note)).toEqual([asked]);
+  }
 });
 
 describe("Shaping", () => {

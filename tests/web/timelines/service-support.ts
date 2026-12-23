@@ -1,14 +1,22 @@
-import { domainError, err, idOf, type SessionId } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  idOf,
+  type ChangeId,
+  type ProjectId,
+  type SessionId,
+  type ShapingId,
+} from "@livespec/contracts";
 import { noopLogger } from "@livespec/contracts/fakes";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import type { Input, InputListScope } from "@livespec/inputs";
 import type { PinnedFlow } from "@livespec/packs";
-import type { RequestRow } from "@livespec/requests";
+import type { ItemRef, RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
-import type { Survey } from "@livespec/scouts";
+import type { Survey, SurveySubject } from "@livespec/scouts";
 import type { SessionView } from "@livespec/session-pool/server";
 import type { UnitView } from "@livespec/units";
-import { setupChanges } from "../../../packages/changes/tests/server/test-support.ts";
+import { P1, setupChanges } from "../../../packages/changes/tests/server/test-support.ts";
 import { setupShapings } from "../../../packages/shapings/tests/server/test-support.ts";
 import { createTimelineStamps } from "../../../apps/web/src/lib/features/timelines/server/timeline-stamps.ts";
 import {
@@ -17,7 +25,7 @@ import {
 } from "../../../apps/web/src/lib/features/timelines/server/timeline.service.ts";
 import { at, changeId } from "./support.ts";
 
-/** What the modules without an in-memory service here answer. */
+/** What the modules without an in-memory service here hold; each read filters it by its argument. */
 export type ModuleData = {
   units: readonly UnitView[];
   rounds: readonly RoundView[];
@@ -67,6 +75,16 @@ export const inputOf = (session: SessionId, key: string, text: string): Input =>
   enqueuedAt: at(1),
 });
 
+const isAbout = (
+  subject: RequestRow["subject"] | SurveySubject,
+  ref: ItemRef | SurveySubject,
+): boolean => {
+  if (subject.kind === "shaping") {
+    return ref.kind === "shaping" && ref.shapingId === subject.shapingId;
+  }
+  return ref.kind === "change" && ref.changeId === subject.changeId;
+};
+
 /** Every method of `service` that is called adds one to `calls["<name>.<method>"]`. */
 function counted<T extends object>(name: string, service: T, calls: Record<string, number>): T {
   return new Proxy(service, {
@@ -105,35 +123,70 @@ export async function setupTimelines(over: Partial<TimelineServiceDeps> = {}) {
     units: counted(
       "units",
       {
-        listUnits: async () => ({
+        listUnits: async (id: ChangeId) => ({
           plan: undefined,
           budget: 3,
-          units: data.units,
+          units: data.units.filter((u) => u.changeId === id),
           coverage: [],
           gaps: [],
         }),
       },
       calls,
     ),
-    reviews: counted("reviews", { listFindings: async () => data.rounds }, calls),
-    requests: counted("requests", { listByItem: async () => data.requests }, calls),
-    docs: counted(
-      "docs",
-      { delta: async () => data.delta, living: async () => data.living },
+    reviews: counted(
+      "reviews",
+      {
+        listFindings: async (id: ChangeId) => data.rounds.filter((r) => r.changeId === id),
+      },
       calls,
     ),
-    packs: counted("packs", { flows: () => data.flows() }, calls),
+    requests: counted(
+      "requests",
+      {
+        listByItem: async (projectId: ProjectId, ref: ItemRef) =>
+          projectId === P1 ? data.requests.filter((r) => isAbout(r.subject, ref)) : [],
+      },
+      calls,
+    ),
+    docs: counted(
+      "docs",
+      {
+        delta: async (id: ChangeId) => data.delta.filter((op) => op.changeId === id),
+        living: async (projectId: ProjectId) => (projectId === P1 ? data.living : []),
+      },
+      calls,
+    ),
+    packs: counted(
+      "packs",
+      {
+        flows: async (ids: readonly string[]) =>
+          (await data.flows()).filter((flow) => ids.includes(flow.id)),
+      },
+      calls,
+    ),
     pool: counted(
       "pool",
       {
         session: async (id: SessionId) => data.sessions.find((s) => s.id === id),
-        listSessions: async () => data.sessions,
+        listSessions: async (q: { changeId: ChangeId } | { shapingId: ShapingId }) =>
+          data.sessions.filter((s) =>
+            "changeId" in q
+              ? s.subject.kind === "change" && s.subject.id === q.changeId
+              : s.subject.kind === "shaping" && s.subject.id === q.shapingId,
+          ),
         latestActivity: async () => [],
         activityDetail: async () => undefined,
       },
       calls,
     ),
-    scouts: counted("scouts", { listBySubject: async () => data.surveys }, calls),
+    scouts: counted(
+      "scouts",
+      {
+        listBySubject: async (subject: SurveySubject) =>
+          data.surveys.filter((s) => isAbout(s.subject, subject)),
+      },
+      calls,
+    ),
     inputs: counted(
       "inputs",
       {

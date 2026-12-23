@@ -84,25 +84,33 @@ async function runOnChange(
   );
 }
 
-/** `ensure` also answers `none` for a successor it stored without moving the Inputs. */
-const hasStoredSuccessor = async (
-  pool: Pick<SessionPool, "listSessions">,
+/**
+ * Opens the next session. `ensure` also answers `none` for a session it stored but could not hand
+ * over to; asked again, it finds that session and queues its context.
+ */
+async function openShapingSession(
+  { shapingSessions, pool }: Pick<TimelineActionsDeps, "shapingSessions" | "pool">,
   shapingId: ShapingId,
-): Promise<boolean> => hasOpenShapingSession(await pool.listSessions({ shapingId }));
+): Promise<"opened" | "live" | "none"> {
+  const outcome = await shapingSessions.ensure(shapingId, { retry: true });
+  if (outcome !== "none") return outcome;
+  if (!hasOpenShapingSession(await pool.listSessions({ shapingId }))) return "none";
+  const again = await shapingSessions.ensure(shapingId, { retry: true });
+  return again === "live" ? "opened" : again;
+}
 
 async function runOnShaping(
-  { shapings, shapingSessions, pool }: TimelineActionsDeps,
+  deps: TimelineActionsDeps,
   id: ShapingId,
   action: ActionId,
 ): Async<void, ActionErrorCode> {
-  const found = await shapings.get(id);
+  const found = await deps.shapings.get(id);
   if (!found.ok) return notFound(found.error.message);
   if (action !== "new-session") return refused("a Shaping has no such action");
   if (found.value.state.stage !== "active") return refused("the Shaping is not active");
-  const outcome = await shapingSessions.ensure(id, { retry: true });
+  const outcome = await openShapingSession(deps, id);
   if (outcome === "live") return refused("the Shaping already has a session");
-  if (outcome === "opened" || (await hasStoredSuccessor(pool, id))) return ok(undefined);
-  return refused("no session could be opened");
+  return outcome === "opened" ? ok(undefined) : refused("no session could be opened");
 }
 
 async function runAction(
