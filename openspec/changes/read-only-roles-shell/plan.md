@@ -35,6 +35,7 @@
 | `CreateSessionRequest` (`@livespec/contracts`) | modified | adds `readonly confinement?: SessionConfinement` | yes |
 | `AgentSandbox` (`session-pool/src/sandbox/sandbox.ts`) | new | `{ check(): Promise<SandboxCheck>` (never rejects) `; wrap(a: AgentCommand, c: SessionConfinement): AgentCommand }` with `SandboxCheck = { ok: true } \| { ok: false; reason: string }` and `AgentCommand = { readonly command: string; readonly args: readonly string[] }` | no |
 | `createAgentSandbox` (`@livespec/session-pool/acp`) | new | `(o?: { platform?: NodeJS.Platform; which?(name: string): string \| null; run?: SandboxRunner }) => AgentSandbox`, `SandboxRunner = (a: AgentCommand & { cwd: string }) => Promise<{ code: number \| null; stderr: string }>` | no |
+| `isLockingConfinement` (`session-pool/src/sandbox/confinement.ts`) | new (added in the Task 1 review: a confinement that locks nothing must be refused too) | `(c: SessionConfinement) => boolean`: at least one locked path; every path absolute; the scratch folder neither equals nor contains a locked path; `tmp` inside the scratch folder | no |
 | `AcpAgentSessionsDeps` | modified | adds `readonly sandbox: Pick<AgentSandbox, "wrap">` | no |
 | `CheckoutCopier` (`@livespec/repo-git`) | new | `{ copy(from: string, to: string): Async<void, "failed" \| "moved"> }` | no |
 | `createCheckoutCopier` (`@livespec/repo-git`) | new | `(o?: { exec?: ExecConfig; copyFiles?: CopyFiles }) => CheckoutCopier`, `CopyFiles = (from: string, to: string, names: readonly string[]) => Promise<{ ok: boolean }>` | no |
@@ -74,7 +75,8 @@
 - [ ] **Step 2:** Write `command.test.ts` for `sandboxCommand(platform: "darwin" | "linux", a: AgentCommand, c: SessionConfinement, bwrap: string): AgentCommand`. Use locked `["/u/x/projects", "/u/x/projects/data"]` and scratch `/u/x/projects/.livespec/i/s`.
   - darwin: command is `/usr/bin/sandbox-exec`; the last arguments are the agent's command and arguments unchanged; the profile text contains no path but `/bin/ps`; every path appears only in a `-D` argument.
   - darwin profile order: `(allow default)`, then `deny file-write*` with one `subpath` per locked path, then `allow file-write*` with the scratch `subpath`, then `deny file-write-unlink` with a `literal` for the scratch folder and for `/u/x` and `/u`, then `(allow process-exec (with no-sandbox) (literal "/bin/ps"))`.
-  - linux: exactly `--dev-bind / / --bind /u /u --bind /u/x /u/x --ro-bind /u/x/projects /u/x/projects --ro-bind /u/x/projects/data /u/x/projects/data --bind <scratch> <scratch> --cap-drop ALL --die-with-parent -- <command> <args>`.
+  - linux: exactly `--unshare-user --dev-bind / / --bind /u /u --bind /u/x /u/x --ro-bind /u/x/projects /u/x/projects --ro-bind /u/x/projects/data /u/x/projects/data --bind <scratch> <scratch> --cap-drop ALL --die-with-parent -- <command> <args>`.
+  - `--unshare-user` was added in the Task 1 review: ordinary installs already get their own user namespace, and a set-uid `bwrap` would not, which could leave the daemon's `/proc/<pid>/root` writable. It fails closed where namespaces are forbidden.
   - An ancestor that lies inside another locked path is not bound again, because that would make it writable. `/` is never bound as an ancestor. Locked paths are ordered shallow to deep whatever the input order.
 - [ ] **Step 3:** Run `bun test packages/session-pool/tests/sandbox`; fails. Implement `src/sandbox/command.ts` as a pure function. Pass.
 - [ ] **Step 4:** Write `check.test.ts` against `createAgentSandbox({ platform, which, run })`:

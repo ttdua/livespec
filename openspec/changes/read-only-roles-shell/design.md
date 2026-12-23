@@ -30,7 +30,7 @@ Further measurements for this design (2026-12-23, macOS 15.7.3 unless noted):
 
 ## Decisions
 
-**D1. The request carries the confinement; the adapter applies it.** `CreateSessionRequest` gets an optional `confinement` (locked paths, scratch folder, temporary folder). It is `public`: the port is shared by the adapter, the fakes and the contract suite. The pool decides what is locked, and the adapter only wraps the command. The adapter refuses a read-only role without a confinement, so a caller that forgets it gets an error instead of an open shell. *Alternative*: let the adapter work out the paths itself; rejected because it knows neither projects nor the data directory.
+**D1. The request carries the confinement; the adapter applies it.** `CreateSessionRequest` gets an optional `confinement` (locked paths, scratch folder, temporary folder). It is `public`: the port is shared by the adapter, the fakes and the contract suite. The pool decides what is locked, and the adapter only wraps the command. The adapter refuses a read-only role without a confinement, or with one that would lock nothing, so a caller that forgets it gets an error instead of an open shell. *Alternative*: let the adapter work out the paths itself; rejected because it knows neither projects nor the data directory.
 
 **D2. macOS: `sandbox-exec` with a generated profile.** Order matters, the last matching rule wins:
 1. allow by default;
@@ -41,7 +41,7 @@ Further measurements for this design (2026-12-23, macOS 15.7.3 unless noted):
 
 Paths are passed as `-D` parameters, never put into the profile text.
 
-**D3. Linux: `bwrap`.** Bind `/` with devices, bind each ancestor of a locked path onto itself (a mount point cannot be renamed), bind the locked paths read-only, bind the scratch folder writable, drop all capabilities, and die with the parent. The process group stays the same, so the existing group kill works. *Alternative*: Landlock through a helper binary; rejected in `brainstorm.md` (Alternative C).
+**D3. Linux: `bwrap`.** Always in its own user namespace (`--unshare-user`), so that a set-uid install gives no more than an ordinary one. Bind `/` with devices, bind each ancestor of a locked path onto itself (a mount point cannot be renamed), bind the locked paths read-only, bind the scratch folder writable, drop all capabilities, and die with the parent. The process group stays the same, so the existing group kill works. *Alternative*: Landlock through a helper binary; rejected in `brainstorm.md` (Alternative C).
 
 **D4. The probe proves the lock.** Finding the program is not enough: Ubuntu may forbid user namespaces. The check runs a small command in a temporary folder and passes only if the locked write failed and the scratch write worked. Success is kept for the life of the daemon. Failure is checked again at the next launch, so installing `bwrap` needs no restart.
 
