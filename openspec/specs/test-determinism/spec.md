@@ -40,7 +40,7 @@ An e2e test or journey that checks that nothing more happens SHALL wait through 
 - **THEN** the guard accepts it
 
 ### Requirement: Test determinism guards
-`tests/repo/test-determinism.test.ts` SHALL fail `task test:unit`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code, which for packages is every TypeScript file other than `*.test.ts` under `packages/*/tests/` and `packages/adapter-bun/test/`; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; a bare `waitForTimeout`; a test that spawns its own web app build instead of using the build `task test:unit` prepares (concurrent builds collide on Vite's build lock when test files run in parallel workers); a test that spawns, with a literal argument list, a task which builds the web app without first checking that the prepared build is current; and a test case that passes a numeric `timeoutMs` and asserts a timeout outcome without injecting `ManualTimers`, outside its reasoned allow-list. A stale allow-list or baseline entry MUST also fail it, and so MUST a path pattern of a guard that matches no file.
+`tests/repo/test-determinism.test.ts` SHALL fail `task test:unit`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code, which for packages is every TypeScript file other than `*.test.ts` under `packages/*/tests/` and `packages/adapter-bun/test/`; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; a bare `waitForTimeout`; a test that spawns its own web app build instead of using the build `task test:unit` prepares (concurrent builds collide on Vite's build lock when test files run in parallel workers); a test that spawns, with a literal argument list, a task which builds the web app without first checking that the prepared build is current; and a test case that, without injecting `ManualTimers` and outside its reasoned allow-list, passes a numeric `timeoutMs` and asserts a timeout outcome, or passes a numeric literal for a parameter named `timeoutMs` of a helper declared in the same test file, whatever outcome it asserts. A stale allow-list or baseline entry MUST also fail it, and so MUST a path pattern of a guard that matches no file.
 
 #### Scenario: New meaning-carrying timer is refused
 - **WHEN** a fake under `packages/session-pool/tests/testing/` ends a turn with `setTimeout`
@@ -76,6 +76,14 @@ An e2e test or journey that checks that nothing more happens SHALL wait through 
 
 #### Scenario: Injected deadline is accepted
 - **WHEN** a test passes `timeoutMs: 200`, asserts the code `timeout` and gives the adapter a `ManualTimers` in the same test case
+- **THEN** the guard accepts it
+
+#### Scenario: Deadline through a helper is refused
+- **WHEN** a test file declares `failure(scenario, timeoutMs)`, and a test case in it calls `failure({ mode: "garbage-stdout" }, 500)`, asserts the code `protocol-error` and injects no `ManualTimers`
+- **THEN** `task test:unit` fails and names that test file
+
+#### Scenario: Deadline through a helper is accepted with manual timers
+- **WHEN** a test case passes a numeric deadline to such a helper and injects a `ManualTimers` in the same test case
 - **THEN** the guard accepts it
 
 #### Scenario: Timeout-only test is allowed with a reason
