@@ -2,6 +2,7 @@ import type { Change, ChangeErrorCode } from "@livespec/changes";
 import type {
   Async,
   ChangeId,
+  ForgeErrorCode,
   ModelRef,
   Priority,
   ProjectId,
@@ -10,7 +11,7 @@ import type {
 } from "@livespec/contracts";
 import type { InputErrorCode, RoutingErrorCode, RoutingRecord } from "@livespec/inputs";
 import type { RequestErrorCode } from "@livespec/requests";
-import type { Shaping, ShapingErrorCode } from "@livespec/shapings";
+import type { Shaping, ShapingErrorCode, ShapingSource } from "@livespec/shapings";
 import type { OrchestratorErrorCode } from "../domain/errors.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { NoticeFacts } from "../domain/texts.ts";
@@ -22,7 +23,8 @@ export type ServiceErrorCode =
   | ShapingErrorCode
   | RequestErrorCode
   | InputErrorCode
-  | RoutingErrorCode;
+  | RoutingErrorCode
+  | ForgeErrorCode;
 
 export type RoutingStep =
   | { readonly kind: "record"; readonly raw: unknown }
@@ -56,16 +58,14 @@ export interface ChangesPort {
 
 export type OpenUnit = Readonly<{ id: string; title: string; status: string }>;
 
-export type MessageSource = Readonly<{ kind: "message"; messageId: string; version: "1" }>;
-
 export interface ShapingsPort {
   open(input: {
     readonly projectId: ProjectId;
     readonly title: string;
-    readonly sources: readonly [MessageSource];
+    readonly sources: readonly [ShapingSource, ...ShapingSource[]];
     readonly key: string;
   }): Async<Shaping, ShapingErrorCode>;
-  addSources(id: ShapingId, sources: readonly MessageSource[]): Async<Shaping, ShapingErrorCode>;
+  addSources(id: ShapingId, sources: readonly ShapingSource[]): Async<Shaping, ShapingErrorCode>;
   get(id: ShapingId): Promise<Shaping | undefined>;
   /** True when the Shaping of the project holds the message as a source; false for an unknown or foreign Shaping. */
   holdsMessage(projectId: ProjectId, id: ShapingId, messageId: string): Promise<boolean>;

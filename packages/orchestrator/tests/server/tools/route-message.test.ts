@@ -49,6 +49,17 @@ describe("route_message", () => {
     expect((await s.routing.get(P1, "msg-1")).ok).toBe(false);
   });
 
+  test("Unknown tag is refused", async () => {
+    const s = await setup();
+    await s.user("add rate limits", "k1");
+    for (const tags of [["cooking"], ["backend", "backend"]]) {
+      const r = await s.call("route_message", route("shape", ["rate"], { title: "T", tags }));
+      expect(r.outcome).toBe("invalid");
+    }
+    expect((await s.routing.get(P1, "msg-1")).ok).toBe(false);
+    expect(s.shapings.all()).toEqual([]);
+  });
+
   test("Orchestrator message cannot be routed", async () => {
     const s = await setup();
     await s.service.postOrchestratorMessage({ projectId: P1, text: "hello", key: "o1" });

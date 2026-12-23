@@ -4,6 +4,7 @@ import { forward } from "./forward.ts";
 import { markRecordRouted, markRoutedFromLog } from "./routed-marker.ts";
 import { SWEEP_PAGE, forEachPage } from "./sweep.ts";
 import { submitToConversation } from "./submit.ts";
+import { addMessageSources } from "./tools/route-shape.ts";
 
 const REASON = "reply in thread";
 
@@ -60,9 +61,7 @@ async function routeShapingThread(
   const shaping = await deps.shapings.get(thread.id);
   if (shaping === undefined || shaping.projectId !== message.projectId) return false;
   if (shaping.state.stage === "approved" || shaping.state.stage === "declined") return false;
-  const added = await deps.shapings.addSources(thread.id, [
-    { kind: "message", messageId: message.id, version: "1" },
-  ]);
+  const added = await addMessageSources(deps, message, thread.id, { mode: "record" });
   if (!added.ok) return false;
   return recorded(deps, message, { decision: "shape" });
 }

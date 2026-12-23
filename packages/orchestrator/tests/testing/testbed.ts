@@ -1,4 +1,5 @@
 import { idOf, type ProjectId } from "@livespec/contracts";
+import { ManualTimers } from "@livespec/contracts/fakes";
 import { createRoutingLog } from "@livespec/inputs";
 import { inputsMigrations, type InputsDb } from "@livespec/inputs";
 import { setupInputs } from "@livespec/inputs/testing";
@@ -15,6 +16,7 @@ import {
   fakeShapings,
   recordingConversation,
 } from "./fake-ports.ts";
+import { ScriptedForge } from "./scripted-forge.ts";
 
 export const P1 = idOf("project", "p1");
 export const P2 = idOf("project", "p2");
@@ -40,6 +42,8 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
   const projectsPort = fakeProjects();
   for (const p of projects) projectsPort.add(p);
   const chat = sqliteChatStore(db);
+  const forge = new ScriptedForge(inputs.clock);
+  const timers = new ManualTimers();
   const conversation = recordingConversation(chat);
   const deps: OrchestratorDeps = {
     chat,
@@ -50,6 +54,8 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
     shapings,
     requests,
     projects: projectsPort,
+    forge: forge.project,
+    timers,
     conversation,
     clock: inputs.clock,
     ids: inputs.ids,
@@ -76,6 +82,8 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
     requests,
     projects: projectsPort,
     conversation,
+    forge,
+    timers,
     deps,
     service: createOrchestratorService(deps),
     dispose: () => store.dispose(),

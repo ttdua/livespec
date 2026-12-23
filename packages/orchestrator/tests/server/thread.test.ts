@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { formatChip } from "@livespec/references";
 import type { ChatMessage } from "../../src/domain/message.ts";
 import { seedRouted, storeUser } from "../testing/seed-history.ts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
@@ -110,6 +111,7 @@ describe("thread replies", () => {
       kind: "message",
       messageId: m.id,
       version: "1",
+      content: "also login",
     });
     expect(must(await s.routing.get(P1, m.id))).toMatchObject({
       routing: { decision: "shape" },
@@ -189,6 +191,86 @@ describe("thread replies", () => {
     await s.service.start();
     expect(await s.queue.list({ projectId: P1 })).toHaveLength(1);
     expect((await s.routing.get(P1, stored.message.id)).ok).toBe(true);
+  });
+});
+
+describe("thread replies with an issue", () => {
+  const text = `also ${formatChip("#12", { kind: "issue", id: "12", version: 1 })}`;
+
+  async function shapingThread() {
+    const s = await setup();
+    const sh = must(
+      await s.shapings.open({
+        projectId: P1,
+        title: "Rate limits",
+        sources: [{ kind: "message", messageId: "msg-0", version: "1" }],
+        key: "k",
+      }),
+    );
+    const post = () =>
+      s.service.postUserMessage({
+        projectId: P1,
+        text,
+        thread: { kind: "shaping", id: sh.id },
+        key: "k1",
+      });
+    return { s, sh, post };
+  }
+
+  test("Reply with an issue in a Shaping's thread", async () => {
+    const { s, sh, post } = await shapingThread();
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "Limit requests per IP" });
+    const m = must(await post());
+    const added = s.shapings.sourcesOf(sh.id).slice(1);
+    expect(added).toMatchObject([
+      { kind: "message", messageId: m.id },
+      { kind: "issue", number: 12, content: "Limit requests per IP" },
+    ]);
+    expect(added.map((x) => x.tags)).toEqual([undefined, undefined]);
+    expect(must(await s.routing.get(P1, m.id)).routing).toEqual({ decision: "shape" });
+  });
+
+  test("Reply in a Shaping's thread while the forge fails", async () => {
+    const { s, sh, post } = await shapingThread();
+    s.forge.refuse("unavailable");
+    const m = must(await post());
+    expect(s.shapings.sourcesOf(sh.id)).toHaveLength(1);
+    expect((await s.routing.get(P1, m.id)).ok).toBe(false);
+    expect(s.conversation.submissions).toEqual([{ projectId: P1, messageId: m.id, attempt: 1 }]);
+  });
+
+  test("Forge that does not answer", async () => {
+    const { s, sh, post } = await shapingThread();
+    s.forge.setIssue(12, "never");
+    const armed = spyOn(s.timers, "setTimeout");
+    const posting = post();
+    await s.forge.hung;
+    expect(armed.mock.calls.map(([, ms]) => ms)).toEqual([10_000]);
+    s.timers.runPending();
+    const m = must(await posting);
+    expect(s.shapings.sourcesOf(sh.id)).toHaveLength(1);
+    expect(s.conversation.submissions).toEqual([{ projectId: P1, messageId: m.id, attempt: 1 }]);
+  });
+
+  test("Replay after the sources were stored", async () => {
+    const { s, sh } = await shapingThread();
+    const { message: stored } = await s.chat.insert({
+      projectId: P1,
+      author: "user",
+      text,
+      references: [{ kind: "issue", id: "12", version: 1 }],
+      widgets: [],
+      thread: { kind: "shaping", id: sh.id },
+      key: "k1",
+      at: s.clock.now(),
+    });
+    // The sources were stored, the process stopped before the routing was recorded.
+    await s.shapings.addSources(sh.id, [{ kind: "message", messageId: stored.id, version: "1" }]);
+    s.forge.refuse("unavailable");
+    await s.service.start();
+    expect(must(await s.routing.get(P1, stored.id)).routing).toEqual({ decision: "shape" });
+    expect(s.shapings.sourcesOf(sh.id)).toHaveLength(2);
+    expect(s.forge.resolutions).toBe(0);
   });
 });
 

@@ -81,9 +81,11 @@ function outcomeOf(
     );
   }
   const key = `redirect:${message.projectId}:${message.id}:${attempt}`;
-  return "shapingId" in target
-    ? shapeRouting(deps, message, `ref:shaping/${target.shapingId}@1`, undefined, key)
-    : shapeRouting(deps, message, undefined, target.title, key);
+  const destination =
+    "shapingId" in target
+      ? { target: `ref:shaping/${target.shapingId}@1` }
+      : { title: target.title };
+  return shapeRouting(deps, message, { mode: "redirect", key, ...destination });
 }
 
 /**

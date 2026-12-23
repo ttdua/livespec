@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, idOf } from "@livespec/contracts";
+import { formatChip } from "@livespec/references";
 import { ANSWER_REDIRECT_REASON } from "../../src/domain/texts.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
 import type { RedirectTarget } from "../../src/server/redirect.ts";
@@ -235,7 +236,7 @@ describe("redirectMessage effects", () => {
     const [shaping] = s.shapings.all();
     expect(shaping?.title).toBe("Per-user limits");
     expect(s.shapings.sourcesOf(idOf("shaping", shaping?.id ?? ""))).toEqual([
-      { kind: "message", messageId: "msg-5", version: "1" },
+      { kind: "message", messageId: "msg-5", version: "1", content: "hello" },
     ]);
     expect((await current_(s, id)).decision).toBe("shape");
     expect(await inputsOf(s, "s1")).toHaveLength(0);
@@ -268,8 +269,41 @@ describe("redirectMessage effects", () => {
       }),
     );
     must(await s.service.redirectMessage(P1, id, { decision: "shape", shapingId: sh.id }));
-    expect(s.shapings.sourcesOf(sh.id).map((x) => x.messageId)).toContain("msg-9");
+    expect(s.shapings.sourcesOf(sh.id)).toContainEqual(
+      expect.objectContaining({ kind: "message", messageId: "msg-9" }),
+    );
     expect((await current_(s, id)).decision).toBe("shape");
+  });
+});
+
+describe("redirectMessage to a Shaping with an issue", () => {
+  const chip = formatChip("#12", { kind: "issue", id: "12", version: 1 });
+
+  test("Redirect to a Shaping carries the issue", async () => {
+    const s = await setup();
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "Limit requests per IP" });
+    const id = await post(s, 1, `hello ${chip}`);
+    await route(s, id, { decision: "reply" });
+    must(await s.service.redirectMessage(P1, id, newShaping("Rate limits")));
+    const [shaping] = s.shapings.all();
+    const sources = s.shapings.sourcesOf(shaping?.id ?? idOf("shaping", "none"));
+    expect(sources).toMatchObject([
+      { kind: "message", messageId: id },
+      { kind: "issue", number: 12, content: "Limit requests per IP" },
+    ]);
+    expect(sources.map((x) => x.tags)).toEqual([undefined, undefined]);
+  });
+
+  test("Redirect to a Shaping while the forge fails", async () => {
+    const s = await setup();
+    s.forge.refuse("unavailable");
+    const id = await post(s, 1, `hello ${chip}`);
+    await route(s, id, { decision: "reply" });
+    expect(code(await s.service.redirectMessage(P1, id, newShaping("Rate limits")))).toBe(
+      "unavailable",
+    );
+    expect(s.shapings.all()).toEqual([]);
+    expect((await current_(s, id)).decision).toBe("reply");
   });
 });
 
