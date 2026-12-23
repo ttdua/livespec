@@ -72,7 +72,7 @@ A context key without a sequence number (written before this change) counts as c
 
 ## Migration Plan
 
-Two additive migrations, named after the newest existing one (`202701010000`): `202701020000_inputs_routing_issues` and `202701020001_orchestrator_issue_labels`. Existing routings have no named issues, so nothing is linked or labelled after the upgrade. Rolling back the code leaves unused columns and tables; pending `routing.issue-link` effects would fail without a handler and can be ignored.
+Two additive migrations, named after the newest existing one (`202701010000`): `202701020000_inputs_routing_issues` and `202701020001_orchestrator_issue_labels`. Existing routings have no named issues, so nothing is linked or labelled after the upgrade. As with every migration of this store, an older binary does not start on a migrated database: the migrator refuses an executed migration it does not know. To go back, restore a copy of the data directory made before the upgrade, or roll forward with a fix.
 
 ## Open Questions
 
