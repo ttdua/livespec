@@ -93,7 +93,7 @@
 
 ## Task 2: Later sources of a Shaping session — implements 2
 
-**Covers:** 2.1, 2.2, 2.3
+**Covers:** 2.1, 2.2, 2.3, 2.4
 **Difficulty:** Hard
 **Blocked by:** none
 
@@ -111,6 +111,7 @@
 - [ ] **Step 5: Failing composition tests** in `shaping-session-request.test.ts`: `covers is read before the Shaping` (a source stored between the two reads gives a `covers` below its number); `text of an added issue` (holds the added line, `#12 Per-IP cap`, version, and the content in a data block; class `signal`); a message source is plain text with class `instruction`; `Issue text cannot leave its data block`; content of 9 000 characters is cut before it is wrapped.
 - [ ] **Step 6: Implement** `shapingSourceText(source: ShapingSource): string`, sharing the source block with `shapingContextText`; the block wraps issue and reference content with `renderDataBlock({ source: "shaping-source", content })`. The first line is `A source was added to this Shaping.` The source reads `shapings.sources(id)` first, then `get`. Run → PASS.
 - [ ] **Step 7: Failing wiring tests** in `shaping-sessions.test.ts` (web): `Added source reaches the running session`, `Source added to a queued Shaping waits`, `Reply of the user is an instruction` (sources added through the Shapings service; acknowledge through the Input queue), and other steps of `shaping.step-recorded` ensure nothing. Subscribe in `bindShapingSessions` and release on dispose → PASS.
+- [ ] **Step 7a (added after the first apply): Failing tests** in `shaping-session-request.test.ts`: `Issue title stays inside a data block`, `Text of an added issue` with the title only inside the block. Implement: an issue is labelled `Issue #<n>`, its block holds title, blank line, cut content; the related lines go in one block with source `related-issues`. The work brief keeps its labels → PASS.
 - [ ] **Step 8: Commit** `feat(session-pool): send sources added later to the live Shaping session`.
 
 ---
@@ -266,7 +267,7 @@ Scenarios copied unchanged into a `MODIFIED` block keep their current tests; Tas
 - Added source reaches the live session once; Sources in the first context are not repeated; Unread source moves with the replacement; Replacement after a read context; Failed context holds the sources back; Context written before sources were numbered; A read context is not sent again → `shaping-sessions.test.ts` (package)
 
 **composition-root**
-- Text of an added issue; Issue text cannot leave its data block → `shaping-session-request.test.ts`
+- Text of an added issue; Issue text cannot leave its data block; Issue title stays inside a data block → `shaping-session-request.test.ts`
 - Added source reaches the running session; Source added to a queued Shaping waits; Reply of the user is an instruction → `shaping-sessions.test.ts` (web)
 - Merged issues of a change; Attach labels the issue in the wired app; Duplicate issue joins the open Shaping in the wired app → `issue-links.test.ts`
 

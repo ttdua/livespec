@@ -14,6 +14,7 @@ Blocked by: none
 - [x] 2.1 Read a Shaping's stored sources with their sequence numbers, and store a source that returns to an earlier version (`shaping` › Stored sources read, Adding sources)
 - [x] 2.2 Number the context key and send later sources once (`session-pool` › Shaping session context, Later sources of a Shaping session, Failed source delivery)
 - [x] 2.3 Give source texts and ensure the session when sources are added (`composition-root` › Shaping source text, Shaping source Input class, Shaping session context text, Shaping sessions wiring)
+- [ ] 2.4 Keep issue titles and related issues inside data blocks (`composition-root` › Shaping session context text)
 
 ## 3. Shape sources read from the forge
 
