@@ -1,6 +1,6 @@
 import type { ChangesServiceDeps } from "@livespec/changes";
 import { singleton, token, type Registry, type Resolver } from "@livespec/di";
-import type { InputsDeps } from "@livespec/inputs";
+import { ISSUE_LINK_EFFECT, type InputsDeps } from "@livespec/inputs";
 import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator";
 import {
   createConversationLink,
@@ -91,8 +91,8 @@ function orchestratorDeps(
 export const orchestratorEffectContribution: EffectHandlerContribution = {
   module: "orchestrator",
   handlers: (r) => ({
-    "routing.issue-link": (effect) =>
-      orchestratorEffectHandlers(r.resolve(OrchestratorDepsToken))["routing.issue-link"](effect),
+    [ISSUE_LINK_EFFECT]: (effect) =>
+      orchestratorEffectHandlers(r.resolve(OrchestratorDepsToken))[ISSUE_LINK_EFFECT](effect),
   }),
 };
 

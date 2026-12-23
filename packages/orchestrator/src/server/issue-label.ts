@@ -1,3 +1,4 @@
+import type { DomainError, Result } from "@livespec/contracts";
 import { ISSUE_LINK_EFFECT, isIssueLinkPayload, type IssueLinkPayload } from "@livespec/inputs";
 import { LIVESPEC_LABEL_COLOR, LIVESPEC_LABEL_PREFIX } from "@livespec/shapings";
 import type { EffectHandler } from "@livespec/store";
@@ -6,14 +7,10 @@ import type { IssueLabel } from "./ports.ts";
 
 type IssueLabelDeps = Pick<OrchestratorDeps, "changes" | "forge" | "changeIssues" | "labels">;
 
-type ForgeResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: { readonly code: string } };
-
 const failed = (operation: string, code: string) => new Error(`${operation} failed: ${code}`);
 
 /** Throws with the forge's code only, so no issue text reaches the effect's error or a log. */
-function must<T>(result: ForgeResult<T>, operation: string): T {
+function must<T>(result: Result<T, DomainError<string>>, operation: string): T {
   if (!result.ok) throw failed(operation, result.error.code);
   return result.value;
 }
