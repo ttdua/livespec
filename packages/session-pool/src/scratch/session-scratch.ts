@@ -1,4 +1,4 @@
-import { chmod, lstat, mkdir, readdir, readFile, realpath, rm } from "node:fs/promises";
+import { chmod, constants, mkdir, open, readdir, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   domainError,
@@ -13,7 +13,18 @@ import {
 } from "@livespec/contracts";
 import { errorCode, errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
-import { installationId, lockedPaths, realPaths, rootOf } from "./paths.ts";
+import {
+  existingHome,
+  findFolder,
+  homeUnder,
+  resolveArea,
+  SCRATCH_DIR,
+  type Area,
+} from "./area.ts";
+import { ensureRealFolder, isRealFolder, OWNER_ONLY, ScratchRefused } from "./folder.ts";
+import { requireOwnCopy } from "./own-copy.ts";
+import { realPaths, rootOf } from "./paths.ts";
+import { REMOVING_PREFIX, removeSessionFolder } from "./removal.ts";
 import { removeTree } from "./remove-tree.ts";
 
 export type ScratchOwner = Pick<SessionRecord, "id" | "role" | "cwd">;
@@ -40,79 +51,19 @@ export type SessionScratchDeps = {
   logger: Logger;
 };
 
-const SCRATCH_DIR = ".livespec";
-const OWNER_ONLY = 0o700;
-const OWNER_SEARCH = 0o100;
-
-/** A branch or a commit id (SHA-1 or SHA-256), the only things `HEAD` holds. */
-const HEAD_CONTENT = /^(ref: refs\/\S+|[0-9a-f]{40}([0-9a-f]{24})?)\n?$/;
-const HEAD_MAX_BYTES = 4096;
-
 /** Roles that build and test, so they work in a copy of the checkout. */
 const COPY_ROLES: readonly SessionRole[] = ["reviewer", "verifier"];
-
-/** A refusal whose message is safe to show: it names a step and never a path. */
-class ScratchRefused extends Error {
-  override readonly name = "ScratchRefused";
-}
-
-/** Where scratch folders may lie, resolved at the time of the call. */
-type Area = {
-  readonly roots: readonly string[];
-  readonly locked: readonly string[];
-  readonly installation: string;
-};
-
-async function resolveArea(d: SessionScratchDeps): Promise<Area> {
-  const configured = await d.roots();
-  return {
-    roots: await realPaths(configured),
-    locked: await lockedPaths(configured, d.dataDir),
-    installation: installationId(await realpath(d.dataDir)),
-  };
-}
-
-const statIfAny = (path: string) =>
-  lstat(path).catch((error: unknown) => {
-    if (errorCode(error) === "ENOENT") return undefined;
-    throw error;
-  });
-
-/** A folder itself, not a link to one. */
-const isRealFolder = async (path: string) => (await statIfAny(path))?.isDirectory() === true;
-
-const homeUnder = (root: string, area: Area) => join(root, SCRATCH_DIR, area.installation);
-
-/** The installation folder under `root`, when it and `.livespec` are real folders. */
-async function existingHome(root: string, area: Area): Promise<string | undefined> {
-  const home = homeUnder(root, area);
-  const real = (await isRealFolder(join(root, SCRATCH_DIR))) && (await isRealFolder(home));
-  return real ? home : undefined;
-}
-
-/** The session's folder, under whichever root it was made. */
-async function findFolder(id: SessionId, area: Area): Promise<string | undefined> {
-  for (const root of area.roots) {
-    const home = await existingHome(root, area);
-    if (home !== undefined && (await isRealFolder(join(home, id)))) return join(home, id);
-  }
-  return undefined;
-}
-
-async function ensureRealFolder(path: string): Promise<void> {
-  await mkdir(path).catch((error: unknown) => {
-    if (errorCode(error) !== "EEXIST") throw error;
-  });
-  if (!(await isRealFolder(path))) throw new ScratchRefused("a scratch folder is not a folder");
-}
 
 /** The real checkout and the empty place for its session's folder. */
 async function placeFor(s: ScratchOwner, area: Area) {
   const checkout = await realpath(s.cwd);
   const root = rootOf(checkout, area.roots);
   if (root === undefined) throw new ScratchRefused("the checkout is outside every projects root");
-  return { checkout, root, folder: join(homeUnder(root, area), s.id) };
+  const home = homeUnder(root, area);
+  return { checkout, root, home, folder: join(home, s.id) };
 }
+
+const OPEN_FOLDER_ITSELF = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_DIRECTORY;
 
 /** Makes `tmp` inside the session's folder; anything else found under that name is unlinked. */
 async function ensureTmp(folder: string): Promise<void> {
@@ -122,54 +73,23 @@ async function ensureTmp(folder: string): Promise<void> {
     await rm(tmp, { force: true });
     await mkdir(tmp);
   }
-  await chmod(tmp, OWNER_ONLY);
+  // A process of the session may still swap `tmp` for a link, so the mode is changed through
+  // a handle on the folder itself.
+  const handle = await open(tmp, OPEN_FOLDER_ITSELF);
+  try {
+    await handle.chmod(OWNER_ONLY);
+  } finally {
+    await handle.close();
+  }
 }
 
 async function makeFolder(s: ScratchOwner, area: Area) {
   const place = await placeFor(s, area);
   await ensureRealFolder(join(place.root, SCRATCH_DIR));
-  await ensureRealFolder(homeUnder(place.root, area));
-  await removeTree(place.folder);
+  await ensureRealFolder(place.home);
+  await removeSessionFolder(place.home, s.id);
   await mkdir(place.folder);
-  await ensureTmp(place.folder);
   return place;
-}
-
-/**
- * Git passes over a git folder without a sound `HEAD`, `objects` and `refs` and takes one
- * further up, which the agent may have made to lead to the clone.
- */
-async function isUsableGitFolder(git: string): Promise<boolean> {
-  for (const name of ["objects", "refs"]) {
-    const stats = await statIfAny(join(git, name));
-    if (stats?.isDirectory() !== true || (stats.mode & OWNER_SEARCH) === 0) return false;
-  }
-  const head = await statIfAny(join(git, "HEAD"));
-  if (head?.isFile() !== true || head.size > HEAD_MAX_BYTES) return false;
-  return HEAD_CONTENT.test(await readFile(join(git, "HEAD"), "utf8"));
-}
-
-/**
- * The daemon runs git and writes excludes in the copy, outside the sandbox, on files the
- * agent controlled: nothing on that way may be a link or lead to another git folder.
- */
-async function requireOwnCopy(work: string): Promise<void> {
-  for (const folder of [work, join(work, ".git"), join(work, ".git/info")]) {
-    if (!(await isRealFolder(folder))) {
-      throw new ScratchRefused("the working copy is missing or was replaced");
-    }
-  }
-  const exclude = await statIfAny(join(work, ".git/info/exclude"));
-  // A hard link is a link too: writing it would change the file it shares.
-  if (exclude !== undefined && (!exclude.isFile() || exclude.nlink > 1)) {
-    throw new ScratchRefused("the exclude file of the working copy was replaced");
-  }
-  if (
-    (await statIfAny(join(work, ".git/commondir"))) !== undefined ||
-    !(await isUsableGitFolder(join(work, ".git")))
-  ) {
-    throw new ScratchRefused("the working copy leads to another git folder");
-  }
 }
 
 const placeOf = (s: ScratchOwner, folder: string, area: Area): ScratchPlace => ({
@@ -188,8 +108,8 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
   const notSwept = (fields: Record<string, unknown>) =>
     d.logger.warn("session scratch not swept", fields);
 
-  async function discard(id: SessionId, folder: string): Promise<void> {
-    await removeTree(folder).catch((error: unknown) =>
+  async function discard(id: SessionId, home: string): Promise<void> {
+    await removeSessionFolder(home, id).catch((error: unknown) =>
       notRemoved({ sessionId: id, ...causeOf(error) }),
     );
   }
@@ -206,13 +126,13 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
   }
 
   async function create(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
-    const { checkout, folder } = await makeFolder(s, area);
+    const { checkout, home, folder } = await makeFolder(s, area);
     const place = placeOf(s, folder, area);
-    if (!COPY_ROLES.includes(s.role)) return place;
     try {
-      await copyInto(s, checkout, place.cwd);
+      await ensureTmp(folder);
+      if (COPY_ROLES.includes(s.role)) await copyInto(s, checkout, place.cwd);
     } catch (error) {
-      await discard(s.id, folder);
+      await discard(s.id, home);
       throw error;
     }
     return place;
@@ -257,10 +177,14 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
   async function removeUnder(root: string, id: SessionId, area: Area): Promise<void> {
     try {
       const home = await existingHome(root, area);
-      if (home !== undefined) await discard(id, join(home, id));
+      if (home !== undefined) await discard(id, home);
     } catch (error) {
       notRemoved({ sessionId: id, ...causeOf(error) });
     }
+  }
+
+  async function finishRemoval(folder: string): Promise<void> {
+    await removeTree(folder).catch((error: unknown) => notSwept(causeOf(error)));
   }
 
   async function sweepUnder(
@@ -272,11 +196,16 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
       const home = await existingHome(root, area);
       if (home === undefined) return;
       for (const entry of await readdir(home, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue;
+        if (entry.name.startsWith(REMOVING_PREFIX)) {
+          await finishRemoval(join(home, entry.name));
+          continue;
+        }
         const parsed = parseId("session", entry.name);
-        if (!entry.isDirectory() || !parsed.ok) continue;
+        if (!parsed.ok) continue;
         const id = parsed.value;
         try {
-          if (!(await keep(id))) await discard(id, join(home, id));
+          if (!(await keep(id))) await discard(id, home);
         } catch (error) {
           notSwept({ sessionId: id, ...causeOf(error) });
         }

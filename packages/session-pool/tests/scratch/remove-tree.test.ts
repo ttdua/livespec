@@ -85,3 +85,15 @@ test("two calls at once on the same tree both resolve", async () => {
   await Promise.all([removeTree(tree), removeTree(tree), removeTree(tree)]);
   expect(await exists(tree)).toBe(false);
 });
+
+// The walk cannot read this folder's attributes, but `rm` can still remove it.
+test.skipIf(process.platform !== "darwin")(
+  "a folder the walk cannot open does not stop the removal",
+  async () => {
+    const shut = join(tree, "shut");
+    await mkdir(shut);
+    expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone deny readattr", shut]).exitCode).toBe(0);
+    await removeTree(tree);
+    expect(await exists(tree)).toBe(false);
+  },
+);

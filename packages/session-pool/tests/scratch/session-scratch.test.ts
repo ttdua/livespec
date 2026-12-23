@@ -262,12 +262,20 @@ test("tmp replaced by a link is unlinked and made again", async () => {
   expect(await exists(checkout)).toBe(true);
 });
 
-test("reopen restores the permissions the agent took away", async () => {
+test("reopen restores the permissions of the scratch folder", async () => {
   const p = await place(scratch().prepare(owner()));
-  await chmod(p.confinement.tmp, 0o000);
   await chmod(p.confinement.scratch, 0o000);
   await place(scratch().reopen(owner()));
-  expect((await lstat(p.confinement.tmp)).mode & 0o777).toBe(0o700);
+  expect((await lstat(p.confinement.scratch)).mode & 0o777).toBe(0o700);
+});
+
+test("reopen fails when tmp cannot be opened without following it", async () => {
+  const p = await place(scratch().prepare(owner()));
+  await chmod(p.confinement.tmp, 0o000);
+  expect(await scratch().reopen(owner())).toMatchObject({
+    ok: false,
+    error: { code: "scratch-failed" },
+  });
 });
 
 test("reopen still finds the folder after a deeper root was added", async () => {
@@ -392,4 +400,82 @@ test("a reviewer whose checkout is now outside the roots is not resumed", async 
   const outside = join(base, "outside");
   await mkdir(outside);
   expect((await scratch().reopen({ id: ID, role: "reviewer", cwd: outside })).ok).toBe(false);
+});
+
+test("a scout whose checkout is gone is not resumed", async () => {
+  await place(scratch().prepare(owner()));
+  await rm(checkout, { recursive: true });
+  expect(await scratch().reopen(owner())).toMatchObject({
+    ok: false,
+    error: { code: "scratch-failed", message: "the checkout is missing" },
+  });
+});
+
+test("a failure after the folder was made leaves no folder", async () => {
+  await place(scratch().prepare(owner("scout", OTHER)));
+  // New folders get no permissions at all, so `tmp` cannot be opened.
+  const umask = process.umask(0o777);
+  const r = await scratch()
+    .prepare(owner())
+    .finally(() => process.umask(umask));
+  expect(r.ok).toBe(false);
+  expect(await readdir(home())).toEqual([OTHER]);
+});
+
+test.each([0o500, 0o000])("remove deletes a folder the agent closed to %d", async (mode) => {
+  const p = await place(scratch().prepare(owner()));
+  await chmod(p.confinement.scratch, mode);
+  await scratch().remove(ID);
+  expect(await readdir(home())).toEqual([]);
+});
+
+test.skipIf(process.platform !== "darwin")(
+  "a removal that stops halfway has left the session's path, and the sweep finishes it",
+  async () => {
+    const p = await place(scratch().prepare(owner()));
+    const shut = join(p.confinement.tmp, "shut");
+    await mkdir(shut);
+    expect(Bun.spawnSync(["/bin/chmod", "+a", "everyone deny list", shut]).exitCode).toBe(0);
+
+    await scratch().remove(ID);
+
+    const left = await readdir(home());
+    expect(left).toEqual([expect.stringMatching(new RegExp(`^\\.removing-${ID}-`))]);
+    expect(logger.logs).toContainEqual(
+      expect.objectContaining({ level: "warn", msg: "session scratch not removed" }),
+    );
+    Bun.spawnSync(["/bin/chmod", "-N", join(home(), left[0] ?? "", "tmp/shut")]);
+    await scratch().sweep(async () => true);
+    expect(await readdir(home())).toEqual([]);
+  },
+);
+
+test("sweep removes a half-removed folder without asking about its session", async () => {
+  await mkdir(join(home(), `.removing-${ID}-0a1b2c3d`, "tmp"), { recursive: true });
+  await symlink(checkout, join(home(), `.removing-${ID}-link`));
+  const asked: SessionId[] = [];
+  await scratch().sweep(async (id) => {
+    asked.push(id);
+    return true;
+  });
+  expect(await readdir(home())).toEqual([`.removing-${ID}-link`]);
+  expect(asked).toEqual([]);
+  expect(await exists(checkout)).toBe(true);
+});
+
+test("removal while files are still being written into the folder resolves", async () => {
+  const p = await place(scratch().prepare(owner()));
+  const started = Promise.withResolvers<void>();
+  // Writes until the folder has left its path.
+  const writing = (async () => {
+    for (let i = 0; ; i += 1) {
+      await writeFile(join(p.confinement.tmp, `f${i}`), "x");
+      if (i === 20) started.resolve();
+    }
+  })().catch(() => started.resolve());
+  await started.promise;
+  await scratch().remove(ID);
+  await writing;
+  await scratch().sweep(async () => true);
+  expect(await readdir(home())).toEqual([]);
 });
