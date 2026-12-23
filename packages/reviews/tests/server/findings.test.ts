@@ -178,6 +178,7 @@ describe("cancelRound", () => {
   test("Round cancelled", async () => {
     const { round, ids } = await roundWith(findingItem());
     h.clock.advance(1_000);
+    const before = h.published("reviews.changed").length;
     const cancelled = must(await h.service.cancelRound(round.id, "the reviewer stopped"));
     expect(cancelled).toMatchObject({
       state: "cancelled",
@@ -188,6 +189,12 @@ describe("cancelRound", () => {
     const finding = await h.repo().getFinding(idOf("finding", String(ids[0])));
     expect(finding?.disposition).toBeUndefined();
     expect(h.versions()).toEqual([1, 2, 3]);
+    expect(
+      h
+        .published("reviews.changed")
+        .slice(before)
+        .map((e) => e.payload),
+    ).toEqual([{ changeId: CHANGE, version: 3 }]);
     expect(h.published("review.finished")).toEqual([]);
     expect(h.tracer.spans.find((s) => s.name === "reviews.cancelRound")?.attributes).toMatchObject({
       "change.id": CHANGE,
