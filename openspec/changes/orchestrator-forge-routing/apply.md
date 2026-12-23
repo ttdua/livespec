@@ -2,7 +2,7 @@
 
 **Change**: `orchestrator-forge-routing`
 **Iteration**: `1`
-**Applied at**: `2026-12-23T15:09:54+0700`
+**Applied at**: `2026-12-23T16:43:02+0700`
 **Executor**: `subagent-driven-development` (`superspec.implementer` per task, `superspec.task-reviewer` per review)
 
 ---
@@ -18,14 +18,14 @@
 
 ## Commits
 
-- **Range**: `5910141f..4bd15f94`, plus the commit of this receipt
-- **Count**: `25`
+- **Range**: `5910141f..e7c009e6`, plus the commit that updates this receipt
+- **Count**: `31`
 
 ---
 
 ## Tasks
 
-- **Completed**: `22 of 22` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `23 of 23` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 ---
@@ -53,13 +53,15 @@ No public contract differs from the plan. Internal ones:
 
 Final whole-branch review over `5910141f..6f871368`: approve with fixes, no blocker. Its one major finding was a wrong rollback note in design.md (corrected in `b43f147a`). One fix wave `b43f147a..1612f9b9` took the minors marked for this change; the scoped re-review found all of them addressed and one new finding, comments in production code, removed in `4bd15f94` (review PASS).
 
+Follow-up approved by the owner after the first receipt, `de4652e3..e7c009e6` (task 2.4 and two tests): issue titles, related issues and the titles in chip labels reach the Shaping agent only inside data blocks. The first review found the chip labels; the fix was re-reviewed and approved.
+
 ---
 
-## Validation at `4bd15f94`
+## Validation at `e7c009e6`
 
-- `task check`: exit 0, 8261 pass, 0 fail.
-- `task e2e:playwright`: 173 of 173.
-- `task e2e:journeys:replay`: 176 of 176 on the second run. The first run had one timeout (`App settings form / Change the outbox retention`) while other worktrees loaded the machine (load average above 110). An earlier full run at `6f871368` had three journey timeouts and one Playwright timeout of the same kind; those files passed when run alone, and both suites passed in full at `1612f9b9`.
+- `task check`: exit 0, 8270 pass, 0 fail.
+- `task e2e:journeys:replay`: 176 of 176. `task e2e:playwright`: 173 of 173.
+- Earlier E2E runs failed while other worktrees loaded the machine: single timeouts at load averages above 110, and at above 230 the dev server did not answer within 60 seconds, so no test ran. The runs above were made once the load had fallen to 80 and less.
 - Not done: a run with a real model and a real forge. The skill texts are checked for wording only.
 
 ---
@@ -69,14 +71,11 @@ Final whole-branch review over `5910141f..6f871368`: approve with fixes, no bloc
 - A refused redirect with a forge code answers HTTP 409, like every refusal except a missing target.
 - Comments this branch added to production code were removed: the owner's global rules changed during the session and now forbid them.
 
-## Deferred, no issue yet
+## Deferred
 
-- The 10 second forge read limit does not abort the calls. Trigger: `ForgePort` takes a signal.
-- A new Shaping whose routing was not stored before a crash needs the forge on replay. Trigger: seen in use, or with #263.
-- `contextOf` can list one issue twice, as a reference and as an issue. Trigger: with #46.
-- Issue titles stay outside the data block, as specified. Trigger: a hardening change.
-- The context text has a bound per source but none in total, and the living spec words it ambiguously.
-- Tests: refused `issues` through `record` and `redirect`; a kept link when the same change gets other issues. Trigger: the next change to `linkDiff` or its validation.
+- A new Shaping whose routing was not stored before a crash needs the forge on replay: #308 (`shape-replay-without-forge`, wave 11).
+- The context text has no total bound, and `contextOf` can list one issue twice: #309 (`shaping-context-bounds`, wave 11).
+- Not planned: aborting forge reads after the 10 second limit. They are reads, and the adapters end each request after 30 seconds. Trigger: logs that show such reads piling up.
 
 ---
 
