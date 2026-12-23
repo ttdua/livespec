@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 `packages/contracts/src/ports/decider/port.ts`: `TurnState`, the `turn` member of `TimelineEvent`, `TIMELINE_MAX_TURNS` and `TIMELINE_REPORT_MAX_CHARS` (design D1)
-- [ ] 1.2 `packages/decider-system-one/src/domain/timeline.ts`: cut a `turn` text and mark the timeline; the entry receives `turn` events
+- [x] 1.1 `packages/contracts/src/ports/decider/port.ts`: `TurnState`, the `turn` member of `TimelineEvent`, `TIMELINE_MAX_TURNS` and `TIMELINE_REPORT_MAX_CHARS` (design D1)
+- [x] 1.2 `packages/decider-system-one/src/domain/timeline.ts`: cut a `turn` text and mark the timeline; the entry receives `turn` events
 
 ## 2. Rubric version 6
 
