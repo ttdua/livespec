@@ -103,10 +103,10 @@ Blocked by: 8
 
 Blocked by: 11, 12
 
-- [ ] 13.1 Live updates and the stream count
-- [ ] 13.2 Request budget
-- [ ] 13.3 Remote behaviour: single-flight actions, refusals, malformed arguments, 404
-- [ ] 13.4 Rendering checks: markup, live kinds, inert related rows, and the unclickable chip test moved to a kind without a dialog
+- [x] 13.1 Live updates and the stream count
+- [x] 13.2 Request budget
+- [x] 13.3 Remote behaviour: single-flight actions, refusals, malformed arguments, 404
+- [x] 13.4 Rendering checks: markup, live kinds, inert related rows, and the unclickable chip test moved to a kind without a dialog
 
 ## 14. User journeys, docs and the full gate
 
