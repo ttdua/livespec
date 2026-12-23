@@ -25,9 +25,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 4.1 Work out the locked paths and the scratch path of a session
-- [ ] 4.2 Prepare a scratch folder for a launch and find it again for a resume
-- [ ] 4.3 Remove scratch folders without following links, and sweep leftovers
+- [x] 4.1 Work out the locked paths and the scratch path of a session
+- [x] 4.2 Prepare a scratch folder for a launch and find it again for a resume
+- [x] 4.3 Remove scratch folders without following links, and sweep leftovers
 
 ## 5. Session pool and wiring
 
@@ -43,8 +43,8 @@ Blocked by: 1, 2, 4
 
 Blocked by: 1, 2
 
-- [ ] 6.1 Add the sandbox behaviour suite and run it from `task test:macos`
-- [ ] 6.2 Add the pull request workflow with `test-macos` and `ci-ok`
+- [x] 6.1 Add the sandbox behaviour suite and run it from `task test:macos`
+- [x] 6.2 Add the pull request workflow with `test-macos` and `ci-ok`
 
 ## 7. Smoke tests and documentation
 
