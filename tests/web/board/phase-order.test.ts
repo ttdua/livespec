@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import {
-  phaseLabel,
   phaseOrder,
   pinnedVersionIds,
   type PinnedFlow,
@@ -15,14 +14,6 @@ const flow = (id: string, number: number, phaseIds: string[]): PinnedFlow => ({
 
 const started = (name: string, phaseId: string, versionId: string) =>
   changeRow(name, { stage: "started", kind: "build", phaseId, versionId }, "running");
-
-test("phaseLabel title-cases the id parts", () => {
-  expect(phaseLabel("define")).toBe("Define");
-  expect(phaseLabel("review-1")).toBe("Review 1");
-  expect(phaseLabel("code_review")).toBe("Code Review");
-  expect(phaseLabel("review--2")).toBe("Review 2");
-  expect(phaseLabel("-")).toBe("-");
-});
 
 test("no started rows give no order", () => {
   expect(phaseOrder([], [flow("v1", 1, ["define", "build"])])).toEqual([]);

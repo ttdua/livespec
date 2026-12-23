@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatSince } from "../../../apps/web/src/lib/features/board/domain/format.ts";
+import { formatSince } from "../../../apps/web/src/lib/shared/domain/since.ts";
 
 const now = Date.UTC(2026, 0, 1, 12);
 const ago = (ms: number) => new Date(now - ms).toISOString();

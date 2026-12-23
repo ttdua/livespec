@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { formatSince } from "../domain/format.ts";
+  import { formatSince } from "#lib/shared/domain/since.ts";
   import type { BoardHook } from "../hooks/use-board.svelte.ts";
   import type { BoardRow } from "../domain/types.ts";
   import StatusLine from "./StatusLine.svelte";
