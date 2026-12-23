@@ -1,0 +1,121 @@
+import type { Logger, TimerHandle, Timers } from "@livespec/contracts";
+import { errorName } from "./error-name.ts";
+
+const RETRY_DELAYS_MS = [1000, 5000, 30_000] as const;
+
+export type DriverDeps = {
+  /** Performs the next step of a key; `again` runs it once more at once. */
+  step(key: string): Promise<"again" | "wait">;
+  /** Runs when a step has thrown once more than there are retries. */
+  failed(key: string): Promise<void>;
+  readonly timers: Timers;
+  readonly logger: Logger;
+};
+
+export type Driver = {
+  /** Lets steps run, starting with the requests made before. */
+  open(): void;
+  /**
+   * Runs a step of `key`, or one more after the running one. While a retry of the key is armed,
+   * the retry answers the request.
+   */
+  request(key: string): void;
+  /** Resolves when no step is running; an armed retry is not waited for. */
+  idle(): Promise<void>;
+  /** Cancels the retries and waits for the running steps; no step starts afterwards. */
+  dispose(): Promise<void>;
+};
+
+type Slot = {
+  wanted: boolean;
+  failures: number;
+  running?: Promise<void> | undefined;
+  retry?: TimerHandle | undefined;
+};
+
+/** One step at a time per key; keys run side by side. */
+export function createDriver(d: DriverDeps): Driver {
+  const slots = new Map<string, Slot>();
+  const kept = new Set<string>();
+  let opened = false;
+  let disposed = false;
+
+  const start = (key: string, slot: Slot): void => {
+    if (disposed || slot.running !== undefined || slot.retry !== undefined) return;
+    slot.running = Promise.resolve().then(() => drain(key, slot));
+  };
+
+  const failedStep = async (key: string, slot: Slot, error: unknown): Promise<void> => {
+    d.logger.warn("fix loop step failed", { key, code: "step-failed", error: errorName(error) });
+    const delay = RETRY_DELAYS_MS[slot.failures];
+    if (delay !== undefined) {
+      slot.failures += 1;
+      if (disposed) return;
+      slot.retry = d.timers.setTimeout(() => {
+        slot.retry = undefined;
+        slot.wanted = true;
+        start(key, slot);
+      }, delay);
+      return;
+    }
+    slot.failures = 0;
+    try {
+      await d.failed(key);
+    } catch (failure) {
+      d.logger.error("fix loop halt failed", {
+        key,
+        code: "halt-failed",
+        error: errorName(failure),
+      });
+    }
+  };
+
+  const runnable = (slot: Slot) => slot.wanted && !disposed && slot.retry === undefined;
+
+  const drain = async (key: string, slot: Slot): Promise<void> => {
+    while (runnable(slot)) {
+      slot.wanted = false;
+      try {
+        const next = await d.step(key);
+        slot.failures = 0;
+        if (next === "again") slot.wanted = true;
+      } catch (error) {
+        await failedStep(key, slot, error);
+      }
+    }
+    slot.running = undefined;
+  };
+
+  const running = () => [...slots.values()].flatMap((s) => (s.running ? [s.running] : []));
+
+  const idle = async (): Promise<void> => {
+    for (let busy = running(); busy.length > 0; busy = running()) await Promise.all(busy);
+  };
+
+  const request = (key: string): void => {
+    if (disposed) return;
+    if (!opened) {
+      kept.add(key);
+      return;
+    }
+    const slot = slots.get(key) ?? { wanted: false, failures: 0 };
+    slots.set(key, slot);
+    slot.wanted = true;
+    start(key, slot);
+  };
+
+  return {
+    open() {
+      opened = true;
+      for (const key of kept) request(key);
+      kept.clear();
+    },
+    request,
+    idle,
+    async dispose() {
+      disposed = true;
+      for (const slot of slots.values()) d.timers.clearTimeout(slot.retry);
+      await idle();
+    },
+  };
+}

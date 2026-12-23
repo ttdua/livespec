@@ -51,9 +51,14 @@ export class FakeLoopSessions implements LoopSessions {
   /** What a session opened without a pin gets. */
   decided: { model: ModelRef; tier: ModelTier; effort: Effort } | undefined;
   main: ModelRef | undefined;
+  /** The highest level a fix round effort reaches. */
+  highest: Effort = "max";
+  /** Sees every new Input before it is queued. */
+  onInput: ((s: SessionId, i: LoopInput) => void) | undefined;
   /** What `recovered` answers. */
   recovery: Promise<void> = Promise.resolve();
   readonly #entries = new Map<SessionId, Entry>();
+  #held: { method: string | undefined; until: Promise<void> } | undefined;
   readonly #turnEnds = listeners<[SessionId]>();
   readonly #blocks = listeners<[SessionId, Blocked]>();
   readonly #ends = listeners<[SessionId, Ended]>();
@@ -66,6 +71,16 @@ export class FakeLoopSessions implements LoopSessions {
     return this.#blocks.add(f);
   }
 
+  /**
+   * Holds the calls that change a session, or only those of `method`, until the returned release
+   * runs.
+   */
+  holdChain(method?: string): () => void {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    this.#held = { method, until: promise };
+    return () => resolve();
+  }
+
   /** Stands for the `session.ended` event. */
   onEnded(f: (s: SessionId, reason: Ended) => void): () => void {
     return this.#ends.add(f);
@@ -74,6 +89,10 @@ export class FakeLoopSessions implements LoopSessions {
   set(id: SessionId, patch: Partial<LoopSession>): void {
     const entry = this.#of(id);
     entry.session = { ...entry.session, ...patch };
+  }
+
+  sessionOf(id: SessionId): LoopSession {
+    return this.#of(id).session;
   }
 
   stateOf(id: SessionId): LoopSession["state"] {
@@ -87,9 +106,15 @@ export class FakeLoopSessions implements LoopSessions {
   /** Ends a turn; unread waking Inputs start the next one at once. */
   endTurn(id: SessionId): void {
     const entry = this.#of(id);
+    if (isOver(entry.session)) throw new Error(`session ${id} is over and has no turn`);
     const next = entry.unread > 0 ? "running" : "idle";
     entry.unread = 0;
     this.set(id, { state: next });
+    this.#turnEnds.emit(id);
+  }
+
+  /** Tells the turn listeners without a turn, as a late signal does. */
+  endTurnSignal(id: SessionId): void {
     this.#turnEnds.emit(id);
   }
 
@@ -120,7 +145,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   open(r: LoopOpenRequest): Async<SessionId, string> {
-    return this.faults.run("open", () => {
+    return this.#chained("open", () => {
       const refused = this.faults.refusal("open");
       if (refused) return refused;
       if (!this.#entries.has(r.id)) this.#add(r);
@@ -129,12 +154,13 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   enqueue(s: SessionId, i: LoopInput): Async<void, string> {
-    return this.faults.run("enqueue", () => {
+    return this.#chained("enqueue", () => {
       const refused = this.faults.refusal("enqueue");
       if (refused) return refused;
       const entry = this.#entries.get(s);
       if (entry === undefined || isOver(entry.session)) return this.#missing();
       if (entry.inputs.some((q) => q.key === i.key)) return ok(undefined);
+      this.onInput?.(s, i);
       entry.inputs.push({ ...i });
       if (i.class === "notice") return ok(undefined);
       if (entry.session.state === "idle") this.set(s, { state: "running" });
@@ -144,7 +170,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   close(s: SessionId): Promise<void> {
-    return this.faults.run("close", () => {
+    return this.#chained("close", () => {
       this.closed.push(s);
       const entry = this.#entries.get(s);
       if (entry === undefined || isOver(entry.session)) return;
@@ -154,7 +180,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   rest(s: SessionId): Promise<"done" | "busy"> {
-    return this.faults.run("rest", () => {
+    return this.#chained("rest", () => {
       const { session } = this.#of(s);
       if (isBusy(session)) return "busy";
       this.rested.push(s);
@@ -164,7 +190,7 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   reattach(s: SessionId): Async<void, string> {
-    return this.faults.run("reattach", () => {
+    return this.#chained("reattach", () => {
       const refused = this.faults.refusal("reattach");
       if (refused) return refused;
       const entry = this.#entries.get(s);
@@ -176,18 +202,18 @@ export class FakeLoopSessions implements LoopSessions {
   }
 
   setFixRoundEffort(s: SessionId, fixRound: number): Async<void, string> {
-    return this.faults.run("setFixRoundEffort", () => {
+    return this.#chained("setFixRoundEffort", () => {
       const refused = this.faults.refusal("setFixRoundEffort");
       if (refused) return refused;
       if (!this.#entries.has(s)) return this.#missing();
       this.efforts.push({ sessionId: s, fixRound });
-      this.set(s, { effort: "max" });
+      this.set(s, { effort: this.highest });
       return ok(undefined);
     });
   }
 
   isQuiet(s: SessionId): Promise<boolean> {
-    return this.faults.run("isQuiet", () => {
+    return this.#chained("isQuiet", () => {
       const entry = this.#of(s);
       return !isBusy(entry.session) && entry.unread === 0;
     });
@@ -195,6 +221,12 @@ export class FakeLoopSessions implements LoopSessions {
 
   recovered(): Promise<void> {
     return this.recovery;
+  }
+
+  async #chained<T>(method: string, work: () => T): Promise<T> {
+    const held = this.#held;
+    if (held !== undefined && (held.method ?? method) === method) await held.until;
+    return this.faults.run(method, work);
   }
 
   #add(r: LoopOpenRequest): void {

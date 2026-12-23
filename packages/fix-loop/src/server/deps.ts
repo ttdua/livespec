@@ -10,6 +10,8 @@ import type {
 } from "@livespec/contracts";
 import type { OutboxTables, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
+import type { ChangeId } from "@livespec/contracts";
+import type { KeyedSerial } from "./keyed-serial.ts";
 import type { FixLoopTables } from "../store/schema.ts";
 import type {
   LoopChanges,
@@ -43,3 +45,13 @@ export type FixLoopServiceDeps = {
 };
 
 export type FixLoopUnit = UnitOfWork<FixLoopDb, DomainEvent>;
+
+/** The deps of one running service and what its steps share. */
+export type LoopRuntime = FixLoopServiceDeps & {
+  /** Aborted when the service is disposed. */
+  readonly signal: AbortSignal;
+  /** Task Inputs this run has enqueued, by key and session. */
+  readonly delivered: Set<string>;
+  /** Finishes of one change run one at a time. */
+  readonly finishes: KeyedSerial<ChangeId>;
+};

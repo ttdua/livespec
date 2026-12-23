@@ -97,6 +97,11 @@ export type BuildState =
       readonly at: Date;
     };
 
+export type ActiveBuildState = Extract<
+  BuildState,
+  { readonly kind: "starting" | "building" | "finishing" }
+>;
+
 /** The one build of a unit. */
 export type Build = {
   readonly unitId: UnitId;
@@ -109,7 +114,10 @@ export type Build = {
   readonly digest: string;
   readonly dispatchedAt: Date;
   readonly state: BuildState;
-  /** What still has to happen to the implementer session of `taskId`. */
+  /**
+   * What still has to happen to the unit's open implementer sessions; `taskId` is the task of
+   * the implementer the build used last.
+   */
   readonly release?: { readonly taskId: string; readonly how: "close" | "rest" };
   /** False from each dispatch until no implementer session of the unit is left open. */
   readonly settled: boolean;

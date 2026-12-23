@@ -77,6 +77,15 @@ describe("FakeLoopSessions", () => {
     expect(sessions.closed).toEqual([next]);
   });
 
+  test("a closed or failed session has no turn to end", async () => {
+    const sessions = new FakeLoopSessions();
+    await sessions.open(openRequest);
+    await sessions.close(SESSION);
+    expect(() => sessions.endTurn(SESSION)).toThrow("over");
+    sessions.set(SESSION, { state: "failed" });
+    expect(() => sessions.endTurn(SESSION)).toThrow("over");
+  });
+
   test("a scripted fault throws once", async () => {
     const sessions = new FakeLoopSessions();
     sessions.faults.fail("open");

@@ -35,3 +35,6 @@ export type {
   LoopUnits,
 } from "./server/ports.ts";
 export { fixLoopMigrations, sqliteFixLoopRepository, type FixLoopTables } from "./store/index.ts";
+export type { Dispatched } from "./server/build-commands.ts";
+export { CLOSE_REVIEW_EFFECT, fixLoopEffectHandlers, MESSAGE_EFFECT } from "./server/effects.ts";
+export { createFixLoopService, type FixLoopService } from "./server/fix-loop-service.ts";
