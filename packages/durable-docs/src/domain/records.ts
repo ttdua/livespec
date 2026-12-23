@@ -18,11 +18,7 @@ export const LOCK_SCOPES = ["item", "capability"] as const;
 export type LockScope = (typeof LOCK_SCOPES)[number];
 
 export type DocsErrorCode =
-  | "invalid-op"
-  | "spec-locked"
-  | "spec-conflict"
-  | "invalid-docs"
-  | "not-found";
+  "invalid-op" | "spec-locked" | "spec-conflict" | "invalid-docs" | "not-found";
 
 export type Scenario = {
   readonly name: string;

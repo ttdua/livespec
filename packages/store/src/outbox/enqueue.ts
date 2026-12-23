@@ -19,8 +19,7 @@ export interface EnqueuedEffect {
 
 /** `added: false` when the idempotency key already exists in any state. */
 export type EnqueueResult =
-  | { readonly added: true; readonly effect: EnqueuedEffect }
-  | { readonly added: false };
+  { readonly added: true; readonly effect: EnqueuedEffect } | { readonly added: false };
 
 /**
  * Stores a pending effect due now inside `trx`. Commit or roll back with the caller's writes.

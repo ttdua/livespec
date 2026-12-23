@@ -5,9 +5,7 @@ export const LIVESPEC_LABEL_PREFIX = "livespec:";
 export const LIVESPEC_LABEL_COLOR = "5319e7";
 
 export type ShapingEffectKind =
-  | "shaping.issue-label"
-  | "shaping.issue-comment"
-  | "shaping.change-issue";
+  "shaping.issue-label" | "shaping.issue-comment" | "shaping.change-issue";
 
 export type IssueLabelPayload = Readonly<{ projectId: ProjectId; issue: number; label: string }>;
 export type IssueCommentPayload = Readonly<{ projectId: ProjectId; issue: number; body: string }>;

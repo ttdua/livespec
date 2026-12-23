@@ -78,8 +78,7 @@ export type Receipt = {
   readonly outcome: "green" | "red";
   readonly commits?: readonly string[];
   readonly merge?:
-    | { readonly sha: string; readonly skipped?: true }
-    | { readonly conflict: readonly string[] };
+    { readonly sha: string; readonly skipped?: true } | { readonly conflict: readonly string[] };
   readonly changeRun?: VerifyResult;
   readonly sessionId?: SessionId;
   readonly actor: "agent" | "application";
@@ -101,11 +100,7 @@ export type Amendment = {
 export type UnitStatusView = {
   readonly status: UnitStatus;
   readonly reasons: readonly (
-    | "plan-not-locked"
-    | "dependency-not-done"
-    | "open-findings"
-    | "review-not-clean"
-    | "budget-used"
+    "plan-not-locked" | "dependency-not-done" | "open-findings" | "review-not-clean" | "budget-used"
   )[];
   readonly round: number;
   readonly budget: number;

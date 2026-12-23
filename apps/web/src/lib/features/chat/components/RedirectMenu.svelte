@@ -65,7 +65,11 @@
       bind:value={text}
     />
     {#each changes as change (change.id)}
-      <Button variant="ghost" size="xs" onclick={() => done({ decision: "attach", changeId: change.id })}>
+      <Button
+        variant="ghost"
+        size="xs"
+        onclick={() => done({ decision: "attach", changeId: change.id })}
+      >
         {change.title}
       </Button>
     {:else}
@@ -75,7 +79,11 @@
 {:else if step === "add-shaping"}
   <div class="flex flex-col gap-1 rounded-md border p-2 text-sm">
     {#each shapings as shaping (shaping.id)}
-      <Button variant="ghost" size="xs" onclick={() => done({ decision: "shape", shapingId: shaping.id })}>
+      <Button
+        variant="ghost"
+        size="xs"
+        onclick={() => done({ decision: "shape", shapingId: shaping.id })}
+      >
         {shaping.title}
       </Button>
     {:else}

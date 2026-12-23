@@ -32,14 +32,18 @@
         role="option"
         tabindex="-1"
         aria-selected={i === picker.index}
-        class={["flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm", i === picker.index && "bg-accent text-accent-foreground"]}
+        class={[
+          "flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-sm",
+          i === picker.index && "bg-accent text-accent-foreground",
+        ]}
         onmousedown={(e) => {
           e.preventDefault();
           onChoose(item);
         }}
       >
         <span class="text-xs text-muted-foreground">{item.kind}</span>
-        {#if item.detail !== ""}<span class="text-xs text-muted-foreground">{item.detail}</span>{/if}
+        {#if item.detail !== ""}<span class="text-xs text-muted-foreground">{item.detail}</span
+          >{/if}
         <span class="min-w-0 flex-1 truncate">{item.title}</span>
         {#if item.state !== ""}<Badge variant="secondary">{item.state}</Badge>{/if}
       </div>

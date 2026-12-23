@@ -25,7 +25,9 @@
   const widgets = $derived(widgetReferences(message.widgets));
   const thread = $derived(message.thread);
   const shaping = $derived(
-    thread?.kind === "shaping" && related !== undefined && Object.hasOwn(related.shapings, thread.id)
+    thread?.kind === "shaping" &&
+      related !== undefined &&
+      Object.hasOwn(related.shapings, thread.id)
       ? related.shapings[thread.id]
       : undefined,
   );

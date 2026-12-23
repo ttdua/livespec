@@ -21,10 +21,16 @@
       <h3 class="text-sm font-medium">{scenario.name}</h3>
       <ul class="text-sm">
         {#each scenario.when as line, n (n)}
-          <li><span class="font-medium">{n === 0 ? "WHEN" : "AND"}</span> <RichText {projectId} text={line} /></li>
+          <li>
+            <span class="font-medium">{n === 0 ? "WHEN" : "AND"}</span>
+            <RichText {projectId} text={line} />
+          </li>
         {/each}
         {#each scenario.then as line, n (n)}
-          <li><span class="font-medium">{n === 0 ? "THEN" : "AND"}</span> <RichText {projectId} text={line} /></li>
+          <li>
+            <span class="font-medium">{n === 0 ? "THEN" : "AND"}</span>
+            <RichText {projectId} text={line} />
+          </li>
         {/each}
       </ul>
     </section>

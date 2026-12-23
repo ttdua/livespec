@@ -35,8 +35,7 @@ export type PriceBook = {
 };
 
 export type ResolvedPrice =
-  | { kind: "priced"; rates: ModelRates; source: "registry" | "override" }
-  | { kind: "unpriced" };
+  { kind: "priced"; rates: ModelRates; source: "registry" | "override" } | { kind: "unpriced" };
 
 const allZero = (r: Omit<ModelRates, "tiers">) =>
   r.input === 0 && r.output === 0 && r.cacheRead === 0 && r.cacheWrite === 0;

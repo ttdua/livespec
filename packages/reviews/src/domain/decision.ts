@@ -148,8 +148,7 @@ export function answerDecision(
 }
 
 export type FollowUpTarget =
-  | { kind: "new-change"; changeId: ChangeId }
-  | { kind: "needs-shaping"; shapingId: ShapingId };
+  { kind: "new-change"; changeId: ChangeId } | { kind: "needs-shaping"; shapingId: ShapingId };
 
 const optionOf = (target: FollowUpTarget): DecisionOption =>
   target.kind === "new-change" ? "new-change" : "shaping";

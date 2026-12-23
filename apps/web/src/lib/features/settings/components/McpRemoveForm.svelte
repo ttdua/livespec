@@ -19,8 +19,12 @@
   {#if confirming}
     <p role="alert" class="text-sm">{removeServerPrompt(name)}</p>
     <div class="flex gap-2">
-      <Button type="submit" size="xs" variant="destructive" disabled={form.pending > 0}>Confirm</Button>
-      <Button type="button" size="xs" variant="outline" onclick={() => (confirming = false)}>Cancel</Button>
+      <Button type="submit" size="xs" variant="destructive" disabled={form.pending > 0}
+        >Confirm</Button
+      >
+      <Button type="button" size="xs" variant="outline" onclick={() => (confirming = false)}
+        >Cancel</Button
+      >
     </div>
   {:else}
     <Button type="button" size="xs" variant="outline" onclick={() => (confirming = true)}>

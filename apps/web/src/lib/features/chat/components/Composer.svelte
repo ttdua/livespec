@@ -64,7 +64,12 @@
   <input {...composer.fields.text.as("hidden", composer.text)} />
   <input {...composer.fields.key.as("hidden", composer.key)} />
   {#if composer.reply !== undefined}
-    <input {...composer.fields.thread.as("hidden", `${composer.reply.thread.kind}:${composer.reply.thread.id}`)} />
+    <input
+      {...composer.fields.thread.as(
+        "hidden",
+        `${composer.reply.thread.kind}:${composer.reply.thread.id}`,
+      )}
+    />
     <input {...composer.fields.replyTo.as("hidden", composer.reply.messageId)} />
   {/if}
   {#if composer.picker !== undefined}

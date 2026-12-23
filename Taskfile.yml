@@ -55,7 +55,7 @@ tasks:
     deps: [fmt:ts, fmt:rust, fmt:go]
 
   fmt:ts:
-    desc: Format TypeScript with bun fmt
+    desc: Format with bun fmt
     deps: [deps:node]
     cmds:
       - bun fmt --no-script
@@ -167,16 +167,19 @@ tasks:
       - bun scripts/lint/check-exceptions.ts
 
   lint:format:
-    desc: Check TypeScript formatting
+    desc: Check formatting with bun fmt
     deps: [deps:node]
     cmds:
       - bun fmt --no-script --check
 
   lint:rust:
-    desc: Check Rust formatting and run clippy
+    desc: Check Rust formatting, run clippy and apply the production rules
+    deps: [deps:node]
     cmds:
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets -- -D warnings
+      - cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes
+      - bun scripts/lint/check-rust-attributes.ts
 
   lint:go:
     desc: Check Go formatting and run go vet

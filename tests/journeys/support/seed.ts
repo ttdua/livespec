@@ -152,10 +152,7 @@ const seededSettingsSchema = v.object({
 
 export type SeededSettings = v.InferOutput<typeof seededSettingsSchema>;
 export type SettingsVariant =
-  | "skills-imported"
-  | "skill-changed"
-  | "spec-init-available"
-  | "dsn-stored";
+  "skills-imported" | "skill-changed" | "spec-init-available" | "dsn-stored";
 
 /** Seeds the settings scenario (design D10) through the dev fixture; `variant` adds one precondition. */
 export async function seedSettings(

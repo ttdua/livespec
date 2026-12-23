@@ -25,7 +25,11 @@
   const areaClass = "border-input bg-background min-h-16 rounded-lg border px-2 py-1 text-sm";
 </script>
 
-<form {...form} class="flex max-w-md flex-col gap-3 pt-2" aria-label={server === undefined ? "Add a server" : `Edit ${server.name}`}>
+<form
+  {...form}
+  class="flex max-w-md flex-col gap-3 pt-2"
+  aria-label={server === undefined ? "Add a server" : `Edit ${server.name}`}
+>
   {#if server !== undefined}<input {...fields.originalName.as("hidden", server.name)} />{/if}
   <FieldIssues issues={rootIssues(all)} />
   <SettingsField label="Name" issues={issuesFor(all, "name")}>
@@ -40,7 +44,11 @@
   </SettingsField>
   <SettingsField label="Transport" issues={issuesFor(all, "transport")}>
     {#snippet control(aria)}
-      <select {...fields.transport.as("select", server?.transport.kind ?? "stdio")} {...aria} class={inputClass}>
+      <select
+        {...fields.transport.as("select", server?.transport.kind ?? "stdio")}
+        {...aria}
+        class={inputClass}
+      >
         <option value="stdio">stdio</option>
         <option value="http">http</option>
       </select>
@@ -57,8 +65,7 @@
         <textarea
           {...fields.headers.as("text", headerLines(http?.headers ?? {}))}
           {...aria}
-          class={areaClass}
-        ></textarea>
+          class={areaClass}></textarea>
       {/snippet}
     </SettingsField>
   {:else}
@@ -69,20 +76,30 @@
     </SettingsField>
     <SettingsField label="Arguments" note={STORED_TEXT_HINT} issues={issuesFor(all, "args")}>
       {#snippet control(aria)}
-        <textarea {...fields.args.as("text", stdio?.args.join("\n") ?? "")} {...aria} class={areaClass}></textarea>
+        <textarea
+          {...fields.args.as("text", stdio?.args.join("\n") ?? "")}
+          {...aria}
+          class={areaClass}></textarea>
       {/snippet}
     </SettingsField>
   {/if}
   <SettingsField label="Variables" issues={issuesFor(all, "variables")}>
     {#snippet control(aria)}
-      <textarea {...fields.variables.as("text", server?.variables.join("\n") ?? "")} {...aria} class={areaClass}></textarea>
+      <textarea
+        {...fields.variables.as("text", server?.variables.join("\n") ?? "")}
+        {...aria}
+        class={areaClass}></textarea>
     {/snippet}
   </SettingsField>
   {#each daemonVariables(variablesText) as variable (variable)}
     <p class="text-xs text-amber-600">{variable}: {DAEMON_VARIABLE_WARNING}</p>
   {/each}
   <div class="flex items-center gap-3">
-    <Button type="submit" size="sm" disabled={form.pending > 0}>{server === undefined ? "Add server" : "Save"}</Button>
-    {#if form.result !== undefined}<p role="status" class="text-sm">Saved {form.result.saved}.</p>{/if}
+    <Button type="submit" size="sm" disabled={form.pending > 0}
+      >{server === undefined ? "Add server" : "Save"}</Button
+    >
+    {#if form.result !== undefined}<p role="status" class="text-sm">
+        Saved {form.result.saved}.
+      </p>{/if}
   </div>
 </form>

@@ -22,10 +22,7 @@ export type McpServerSpec =
 
 /** Why a permission request was allowed or denied. */
 export type PermissionReason =
-  | "inside-worktree"
-  | "no-location"
-  | "outside-worktree"
-  | "role-read-only";
+  "inside-worktree" | "no-location" | "outside-worktree" | "role-read-only";
 
 export type CreateSessionRequest = {
   readonly sessionId: SessionId;
