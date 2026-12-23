@@ -504,6 +504,7 @@ Where the current code stands, by priority:
 | Change Start session (`ensureMainSession`), interrupt | R5 | follows |
 | References index (`attachProjectors`) | R8 | follows |
 | Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
+| Inputs of a request to its asker (`requests`) | R4 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |
 | Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit, no repair: to fix (#238) |
@@ -512,7 +513,6 @@ Where the current code stands, by priority:
 | Review-round Stuck request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | Finding decision request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | **Lost work the user can redo: fix next** | | |
-| The answer Input to the asker (`requests`) | R4 | after commit, can be lost: to fix (#239) |
 | Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix (#240) |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#244) |
 | **Deferred until triggered** | | |

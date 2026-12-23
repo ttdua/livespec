@@ -6,6 +6,7 @@ import { file, skillMd } from "@livespec/skills/testing";
 import {
   ChangesToken,
   DeciderListToken,
+  EffectDispatcherToken,
   InputQueueToken,
   McpOriginToken,
   PacksToken,
@@ -303,6 +304,7 @@ describe("milestones through the session pool", () => {
       contentVersion: view.value.contentVersion,
     });
     expect(answered.ok).toBe(true);
+    await app.resolve(EffectDispatcherToken).runDue();
     expect((await triggersOf(app, session)).map((t) => t.kind)).toEqual(["gate"]);
   }, 20_000);
 
@@ -328,9 +330,48 @@ describe("milestones through the session pool", () => {
       contentVersion: view.value.contentVersion,
     });
     expect(answered.ok).toBe(true);
+    await app.resolve(EffectDispatcherToken).runDue();
     const rows = await triggersOf(app, session);
     expect(rows.filter((t) => t.kind === "answer")).toHaveLength(1);
   }, 30_000);
+
+  test("a replayed effect stores a trigger lost after its Input", async () => {
+    const { app, changeId, session, projectId } = await setup({ loop: true });
+    const changes = app.resolve(ChangesToken);
+    for (const phase of ["plan", "build"]) {
+      const moved = await changes.nextPhase(changeId, "user");
+      if (!moved.ok) throw new Error(`${phase}: ${moved.error.code}`);
+    }
+    const returned = await changes.returnToPhase(
+      changeId,
+      { phaseId: "define", reason: "the spec is wrong" },
+      "user",
+    );
+    if (!returned.ok) throw new Error(returned.error.code);
+    if (returned.value.kind !== "stuck-raised") throw new Error(returned.value.kind);
+    const id = returned.value.requestId;
+    const key = `request:${id}:answer`;
+    const queue = app.resolve(InputQueueToken);
+    const stored = await queue.enqueue({
+      projectId,
+      sessionId: session,
+      class: "answer",
+      text: "Chose: Continue",
+      idempotencyKey: key,
+    });
+    if (!stored.ok) throw new Error(stored.error.code);
+    const view = await app.resolve(RequestsToken).get(id);
+    if (!view.ok) throw new Error(view.error.code);
+    const answered = await app
+      .resolve(UserAnswersToken)
+      .answer(id, { optionId: "continue", contentVersion: view.value.contentVersion });
+    expect(answered.ok).toBe(true);
+    await app.resolve(EffectDispatcherToken).runDue();
+    const inputs = await queue.list({ sessionId: session });
+    expect(inputs.filter((i) => i.idempotencyKey === key)).toHaveLength(1);
+    const rows = await triggersOf(app, session);
+    expect(rows.filter((t) => t.trigger_id === key)).toEqual([{ kind: "answer", trigger_id: key }]);
+  });
 
   test("Pool refusal is the port's failure", async () => {
     const { app, projectId } = await setup();

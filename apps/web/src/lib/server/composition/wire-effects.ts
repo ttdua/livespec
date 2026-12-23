@@ -8,6 +8,7 @@ import {
   type FailedEffectRow,
 } from "@livespec/store";
 import { errorName } from "@livespec/session-pool";
+import { requestsEffectContribution } from "./wire-requests.ts";
 import { reviewsEffectContribution } from "./wire-reviews.ts";
 import { scoutsEffectContribution } from "./wire-scouts.ts";
 import { shapingsEffectContribution } from "./wire-shapings.ts";
@@ -68,7 +69,8 @@ export interface FailedEffects {
  * enqueued effects), the failed effects service and the outbox retention. `@livespec/di` disposes
  * in instantiation order, newest first: the commit listener is detached before the dispatcher
  * stops, and the dispatcher is instantiated by `startEffects`, so services resolved after it are
- * disposed before it (no handler depends on those today).
+ * disposed before it. A `requests.input` effect running at disposal can then fail; it is retried
+ * at the next start.
  */
 export function bindEffects(registry: Registry, a: AppAdapters): Registry {
   const detachers = new WeakMap<object, () => void>();
@@ -85,6 +87,7 @@ export function bindEffects(registry: Registry, a: AppAdapters): Registry {
               shapingsEffectContribution,
               reviewsEffectContribution,
               scoutsEffectContribution,
+              requestsEffectContribution,
               ...(a.effectHandlers ?? []),
             ]),
             clock: r.resolve(ClockToken),

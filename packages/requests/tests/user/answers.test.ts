@@ -37,6 +37,7 @@ describe("answer", () => {
     expect(done.state).toMatchObject({ stage: "answered", answer: { actor: "user" } });
     expect(await stored(r.id)).toEqual(done);
     expect(answered()).toHaveLength(1);
+    await h.runInputs();
     expect(h.inputs.inputs).toEqual([
       {
         projectId: P1,
@@ -70,7 +71,7 @@ describe("answer", () => {
       "stale",
     );
     expect(h.drafts.cleared).toEqual([]);
-    expect(h.inputs.inputs).toEqual([]);
+    expect(await h.inputEffects()).toEqual([]);
     expect((await stored(r.id)).state.stage).toBe("open");
   });
 
@@ -132,8 +133,7 @@ describe("answer", () => {
     expect(h.drafts.cleared).toEqual([]);
   });
 
-  test("an application-raised Stuck answer reaches the main session", async () => {
-    h.mainSessions.set(C1, idOf("session", "main"));
+  test("Application-raised request reaches the main session", async () => {
     const id = await raiseStuckStored(h, {
       projectId: P1,
       changeId: C1,
@@ -143,7 +143,9 @@ describe("answer", () => {
       reason: "cap",
     });
     must(await user.answer(id, { optionId: "stop", contentVersion: await versionOf(id) }));
-    expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([idOf("session", "main")]);
+    h.mainSessions.set(C1, idOf("session", "s-9"));
+    await h.runInputs();
+    expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([idOf("session", "s-9")]);
     expect(h.inputs.inputs[0]?.trigger).toEqual({ kind: "answer", id: `request:${id}:answer` });
   });
 
@@ -152,16 +154,51 @@ describe("answer", () => {
     h.inputs.failNext();
     const res = await user.answer(g.id, {
       optionId: "approve",
+      notes: "private note",
       contentVersion: await versionOf(g.id),
     });
     expect(res.ok).toBe(true);
-    expect(h.logger.logs).toEqual([
-      {
-        level: "warn",
-        msg: "request input not queued",
-        fields: { requestId: g.id, projectId: P1, sessionId: S1, code: "invalid-input" },
-      },
+    await h.runInputs();
+    const [first] = await h.inputEffects();
+    expect(first?.state).toBe("pending");
+    expect(first?.last_error).toContain("invalid-input");
+    expect(first?.last_error).not.toContain("private note");
+    h.clock.advance(1000);
+    await h.runInputs();
+    expect(h.inputs.inputs).toHaveLength(1);
+    expect((await h.inputEffects()).map((e) => e.state)).toEqual(["done"]);
+  });
+
+  test("Input is committed with the command", async () => {
+    const first = must(await h.service.open(question()));
+    const second = must(await h.service.open(question()));
+    const third = must(await h.service.open(question()));
+    must(await user.answer(first.id, { optionId: "a", contentVersion: await versionOf(first.id) }));
+    must(
+      await user.requestChanges(second.id, {
+        notes: "rework",
+        contentVersion: await versionOf(second.id),
+      }),
+    );
+    const message = must(await user.discuss(third.id, "why?"));
+    expect((await h.inputEffects()).map((e) => e.state)).toEqual(["pending", "pending", "pending"]);
+    expect(h.inputs.inputs).toEqual([]);
+    await h.runInputs();
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([
+      `request:${first.id}:answer`,
+      `request:${second.id}:round:1`,
+      `request:${third.id}:msg:${message.seq}`,
     ]);
+  });
+
+  test("Refused command stores no effect", async () => {
+    const r = must(await h.service.open(question()));
+    const version = await versionOf(r.id);
+    h.evidence.set(doc(), "changed", 4);
+    expect(codeOf(await user.answer(r.id, { optionId: "a", contentVersion: version }))).toBe(
+      "stale",
+    );
+    expect(await h.inputEffects()).toEqual([]);
   });
 
   test("Each round of a gate is its own milestone", async () => {
@@ -171,6 +208,7 @@ describe("answer", () => {
     );
     must(await h.service.revise(g.id, { ...g.content, ask: "Ship it now?" }, { sessionId: S1 }));
     must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    await h.runInputs();
     const triggers = h.inputs.inputs.filter((i) => i.class === "answer").map((i) => i.trigger);
     expect(triggers).toEqual([
       { kind: "gate", id: `request:${g.id}:round:1` },
@@ -194,6 +232,7 @@ describe("answer", () => {
       ),
     );
     must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
+    await h.runInputs();
     expect(h.inputs.inputs).toEqual([
       expect.objectContaining({
         sessionId: shaper,
@@ -218,12 +257,13 @@ describe("answer", () => {
       contentVersion: await versionOf(id),
     });
     expect(res.ok).toBe(true);
+    await h.runInputs();
     expect(h.inputs.inputs).toEqual([]);
     expect(h.logger.logs).toEqual([
       {
         level: "warn",
-        msg: "request input skipped: no session",
-        fields: { requestId: id, projectId: P1 },
+        msg: "request input skipped",
+        fields: { requestId: id, projectId: P1, code: "no-session" },
       },
     ]);
   });
@@ -238,6 +278,9 @@ describe("answer", () => {
     const res = await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) });
     expect(res.ok).toBe(true);
     expect(h.drafts.cleared).toEqual([`request:${r.id}`]);
+    await h.runInputs();
+    expect((await h.inputEffects()).map((e) => e.state)).toEqual(["pending"]);
+    expect((await h.inputEffects())[0]?.last_error).not.toContain("secret");
     expect(JSON.stringify(h.logger.logs)).not.toContain("secret");
   });
 
@@ -262,6 +305,7 @@ describe("requestChanges", () => {
     );
     expect(done.state).toEqual({ stage: "open", awaitingRevision: true });
     expect((await h.repo().rounds(r.id)).map((x) => x.outcome)).toEqual(["changes-requested"]);
+    await h.runInputs();
     expect(h.inputs.inputs).toHaveLength(1);
     expect(h.drafts.cleared).toEqual([`request:${r.id}`]);
     expect(h.eventTypes()).toContain("request.changes-requested");
@@ -276,7 +320,7 @@ describe("requestChanges", () => {
     const res = await user.requestChanges(r.id, { notes: "rework", contentVersion: version });
     expect(codeOf(res)).toBe("stale");
     expect(h.drafts.cleared).toEqual([]);
-    expect(h.inputs.inputs).toEqual([]);
+    expect(await h.inputEffects()).toEqual([]);
   });
 
   test("empty notes is invalid-answer and keeps the draft", async () => {
@@ -298,6 +342,7 @@ describe("discuss", () => {
     const r = must(await h.service.open(question()));
     const m = must(await user.discuss(r.id, "why?"));
     expect(m).toMatchObject({ author: "user", text: "why?" });
+    await h.runInputs();
     expect(h.inputs.inputs.map((i) => [i.class, i.key])).toEqual([
       ["instruction", `request:${r.id}:msg:${m.seq}`],
     ]);

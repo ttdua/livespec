@@ -32,6 +32,7 @@ import { reviewsMigrations } from "@livespec/reviews";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { file, skillMd } from "@livespec/skills/testing";
+import { openStore } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { usageMigrations } from "@livespec/usage";
 import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
@@ -40,15 +41,18 @@ import {
   ChangesToken,
   DialogDraftsToken,
   DurableDocsToken,
+  EffectDispatcherToken,
   InputQueueToken,
   PacksToken,
   ProjectsToken,
   RequestsToken,
+  StoreToken,
   UserAnswersToken,
   type AppDatabase,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
-import { wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
+import { startEffects, wireApp } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { verifyFakes } from "./verify-fakes.ts";
 
 const MODULES = [
@@ -123,13 +127,13 @@ limits: {}
 
 type Order = "changes-first" | "requests-first" | "none";
 
-async function setup(order: Order = "none") {
-  const ts = await createTestStore<AppDatabase>({ modules: MODULES });
-  const app = wireApp({
+/** Wires the app over `store`; disposing the app closes that connection. */
+function wire(store: Store, ids: SequentialIdGenerator): Scope {
+  return wireApp({
     bus: new InMemoryEventBus(),
-    store: ts.db,
+    store,
     clock: new ManualClock(new Date(0)),
-    ids: new SequentialIdGenerator(),
+    ids,
     logger: noopLogger,
     tracer: noopTracer,
     forge: fakeForgeAdapters(),
@@ -141,6 +145,12 @@ async function setup(order: Order = "none") {
     mainSessions: new FakeMainSessions(),
     referenceSources: [requirementSource],
   });
+}
+
+async function setup(order: Order = "none") {
+  const ts = await createTestStore<AppDatabase>({ modules: MODULES });
+  const ids = new SequentialIdGenerator();
+  const app = wire(ts.db, ids);
   if (order === "changes-first") app.resolve(ChangesToken);
   if (order === "requests-first") {
     app.resolve(RequestsToken);
@@ -156,7 +166,7 @@ async function setup(order: Order = "none") {
     orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
   });
   if (!added.ok) throw new Error(added.error.code);
-  return { ts, app, projectId: added.value.id };
+  return { ts, app, ids, projectId: added.value.id };
 }
 
 async function startChange(app: Scope, projectId: ProjectId): Promise<Change> {
@@ -278,10 +288,41 @@ describe("requests composition", () => {
       contentVersion: view.value.contentVersion,
     });
     expect(answered.ok).toBe(true);
+    await app.resolve(EffectDispatcherToken).runDue();
     const inputs = await app.resolve(InputQueueToken).list({ sessionId: S1 });
     expect(inputs.map((i) => i.class)).toEqual(["answer"]);
     expect(await drafts.get(key)).toBeUndefined();
     await app.dispose();
+  }, 5000);
+
+  test("Answer survives a stop right after its commit", async () => {
+    const { ts, app, ids, projectId } = await setup();
+    await using _ts = ts;
+    const change = await startChange(app, projectId);
+    const opened = await openQuestion(app, projectId, change.id);
+    const view = await app.resolve(RequestsToken).get(opened.id);
+    if (!view.ok) throw new Error(view.error.code);
+    const answered = await app.resolve(UserAnswersToken).answer(opened.id, {
+      optionId: "socket",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(answered.ok).toBe(true);
+    await app.dispose();
+    const second = wire(openStore<AppDatabase>(ts.path), ids);
+    await startEffects(second);
+    await second.dispose();
+    const third = wire(openStore<AppDatabase>(ts.path), ids);
+    await startEffects(third);
+    const inputs = await third.resolve(InputQueueToken).list({ sessionId: S1 });
+    expect(inputs.map((i) => i.class)).toEqual(["answer"]);
+    const effects = await third
+      .resolve(StoreToken)
+      .selectFrom("store_effects")
+      .select(["state", "last_error"])
+      .where("kind", "=", "requests.input")
+      .execute();
+    expect(effects).toEqual([{ state: "done", last_error: null }]);
+    await third.dispose();
   }, 5000);
 
   test("Abandoning a change withdraws its requests", async () => {
