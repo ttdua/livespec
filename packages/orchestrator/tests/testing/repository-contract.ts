@@ -108,12 +108,14 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
       const reference = { kind: "change", id: "c1", version: 1 } as const;
       await store.insert(newMessage("a", { thread }));
-      await store.insert(newMessage("same-id", { thread: { kind: "change", id: C1 } }));
+      await store.insert(
+        newMessage("other-shaping", { thread: { kind: "shaping", id: idOf("shaping", "sh-2") } }),
+      );
       await store.insert(newMessage("top"));
       await store.insert(newMessage("b", { thread, references: [reference] }));
       await store.insert(newMessage("p2", { projectId: P2, thread }));
       await store.insert(
-        newMessage("other", { thread: { kind: "change", id: idOf("change", "sh-1") } }),
+        newMessage("same-id", { thread: { kind: "change", id: idOf("change", "sh-1") } }),
       );
       await store.insert(newMessage("c", { thread }));
       const first = await store.page(P1, { thread, limit: 2 });

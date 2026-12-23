@@ -69,7 +69,7 @@ describe("chat list", () => {
   test("Messages of one thread", async () => {
     const s = await setup();
     const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
-    const other = { kind: "change", id: idOf("change", "c1") } as const;
+    const other = { kind: "shaping", id: idOf("shaping", "sh-2") } as const;
     const threads = [thread, other, undefined, thread, other, undefined, thread];
     for (const [i, t] of [...threads, undefined, undefined].entries()) {
       await s.chat.insert({
@@ -110,14 +110,31 @@ describe("chat list", () => {
         key: "o1",
       }),
     );
+    const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
+    for (const key of ["t1", "t2"]) {
+      const { message } = await s.chat.insert({
+        projectId: P1,
+        author: "user",
+        text: key,
+        references: [],
+        widgets: [{ kind: "change", id: "c1", version: 1 }],
+        thread,
+        key,
+        at: new Date(1000),
+      });
+      must(await s.service.routeFallback(P1, message.id, "r"));
+    }
     for (const limit of [1, 20]) {
       s.storeQueries.reset();
       must(await s.service.listMessages(P1, { limit }));
       expect(s.storeQueries.count).toBeLessThanOrEqual(4);
       s.storeQueries.reset();
-      const thread = { kind: "change", id: idOf("change", "c1") } as const;
-      must(await s.service.listMessages(P1, { limit, thread }));
+      const { entries } = must(await s.service.listMessages(P1, { limit, thread }));
       expect(s.storeQueries.count).toBeLessThanOrEqual(4);
+      expect(entries).toHaveLength(Math.min(limit, 2));
+      expect(entries.every((e) => e.routing !== undefined && e.message.widgets.length === 1)).toBe(
+        true,
+      );
     }
     expect(s.tracer.spans.some((x) => x.name === "orchestrator.list-messages")).toBe(true);
   });
