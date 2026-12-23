@@ -89,8 +89,9 @@ An idea or an issue never becomes a change directly.
    in sync).
 
 Issues in Shaping: an issue already labelled `livespec:<change>` starts from its
-linked changes; a new issue is first checked against existing changes, and
-attaching it to one needs evidence and the user's approval.
+linked changes; a new issue is first checked against existing changes. The
+orchestrator attaches it to a change whose scope covers it without asking; the
+routing is shown in the chat and can be redirected.
 
 ## 5. The change lifecycle
 
@@ -291,9 +292,10 @@ applies the table.
   the user writes from the change's dialog.
 - The orchestrator decides (routing skill) one of: `reply` (questions, status,
   opinions; nothing created), `command`, `attach` (an explicit reference to one
-  change and the request fits its scope; forwarded verbatim), `shape` (an issue,
-  or a clear intent to change the project that no change covers). Similar topic
-  without an explicit reference never attaches. Every routing shows where the
+  change and the request fits its scope, or an issue or PR its scope covers;
+  forwarded verbatim), `shape` (a clear intent to change the project that no
+  change covers). Similar topic without an explicit reference never attaches,
+  except for such an issue or PR. Every routing shows where the
   message went and can be redirected with one action.
 - **The orchestrator writes every chat message to the user**; a main agent
   writes only a one-line acknowledgement under the user's message. Questions and
@@ -371,11 +373,13 @@ spec diff. On merge the delta becomes the new version. Project setting
 | Event | Forge write |
 |---|---|
 | Shaping approved | label `livespec:<change>` on related issues, one comment each; a new issue for every change without one |
+| attached from the chat | label `livespec:<change>` on the named issues, no comment |
 | ship gate approved | push, open the PR |
 | merged (in app) | squash merge; issues whose changes are all merged closed with one comment |
 | abandoned | PR closed if any; labels removed from issues with a one-line comment |
 
-Writes happen only after the user approved the step that causes them. All
+Writes happen only after the user approved the step that causes them, except
+the label of an attach from the chat. All
 writes use the user's connected account (`gh` / `tea` login), with a fixed
 marker line added by the application. **Not in v1:** PRs whose code comes from
 others, other people's PR reviews.

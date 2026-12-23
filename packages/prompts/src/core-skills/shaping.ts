@@ -28,6 +28,8 @@ export const SKILL_MD = [
   "4. Ask the user about every real fork with `ask_question`. Keep working on the rest; never stop the turn to wait.",
   "5. When the user and you agree on the outcome, call `submit_shaping_brief`.",
   "",
+  "A source added later arrives as an Input; read it and check its claims like the first ones.",
+  "",
   "## The brief",
   "",
   "State the problem, the proposed changes (each with a name, intent and scope), the findings it rests on and the open questions. Adjusting an existing change follows the scope rule: before its Define gate a plain amend; after it, a correction asks the user with its cost and an enhancement becomes a new change that depends on it. An issue whose linked changes are all closed is new work, with those changes as context.",
