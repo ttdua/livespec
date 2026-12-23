@@ -9,6 +9,7 @@ import { serveLaunch } from "./launch.ts";
 import { interruptSession, stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
+import { closeOpening } from "./opening.ts";
 import { listSessions, readActivity } from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
 import { createRemovals } from "./removals.ts";
@@ -38,6 +39,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     events: createSessionEvents(deps),
     flags: { disposed: false },
     stopping: new Set(),
+    opening: new Set(),
     launched: new Set(),
     removals: createRemovals(deps.logger),
     kick() {
@@ -91,6 +93,7 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       for (const id of core.live.ids()) core.live.untrack(id);
       core.activity.dispose();
       core.scheduler.clear();
+      await Promise.all([...core.opening].map((s) => closeOpening(core, s)));
       await core.serial.idle();
       await core.scheduler.idle();
       await core.removals.idle();

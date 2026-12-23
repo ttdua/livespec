@@ -354,6 +354,79 @@ describe("ACP adapter: lifecycle hardening", () => {
   });
 });
 
+/** A session whose agent has received `method` and never answers it. */
+async function silentStart(method: "session/new" | "session/resume") {
+  const r = await open({
+    configOptions: MODEL_OPTIONS,
+    capabilities: { resume: true },
+    silentOn: [method],
+  });
+  const request = r.request("s1");
+  const pending =
+    method === "session/new"
+      ? r.sessions.create(request)
+      : r.sessions.resume({ ...request, agentSessionId: "stored-1" });
+  expect(await until(() => r.received(method).length === 1)).toBe(true);
+  return { r, id: request.sessionId, pending };
+}
+
+describe.each(["session/new", "session/resume"] as const)(
+  "ACP adapter: ending a start silent on %s",
+  (method) => {
+    test("close ends the process and the start fails", async () => {
+      const { r, id, pending } = await silentStart(method);
+      expect(await r.sessions.close(id)).toEqual({ ok: true, value: undefined });
+      const started = await pending;
+      expect(!started.ok && started.error.code).toBe("closed");
+      await r.spawned[0]?.proc.exited;
+      expect(r.logs.filter((l) => l.level === "warn")).toEqual([]);
+    });
+
+    test("disposeAll ends the process and the start fails", async () => {
+      const { r, pending } = await silentStart(method);
+      await r.sessions.disposeAll();
+      const started = await pending;
+      expect(!started.ok && started.error.code).toBe("closed");
+      await r.spawned[0]?.proc.exited;
+    });
+
+    test("the closed session can be started again", async () => {
+      const { r, id, pending } = await silentStart(method);
+      await r.silence();
+      await r.sessions.close(id);
+      expect((await r.sessions.create(r.request("s1"))).ok).toBe(true);
+      await pending;
+      expect(await r.sessions.state(id)).toEqual({ ok: true, value: "idle" });
+    });
+  },
+);
+
+describe("ACP adapter: ending a start before its process exists", () => {
+  async function unspawned() {
+    const lookup = Promise.withResolvers<void>();
+    const r = await open({ configOptions: MODEL_OPTIONS }, { agentLookup: lookup.promise });
+    return { r, creating: r.sessions.create(r.request("s1")), release: lookup.resolve };
+  }
+
+  test("close prevents the spawn", async () => {
+    const { r, creating, release } = await unspawned();
+    expect((await r.sessions.close(idOf("session", "s1"))).ok).toBe(true);
+    release();
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.spawned).toEqual([]);
+  });
+
+  test("disposeAll prevents the spawn", async () => {
+    const { r, creating, release } = await unspawned();
+    await r.sessions.disposeAll();
+    release();
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.spawned).toEqual([]);
+  });
+});
+
 describe("setup failure logging", () => {
   test("a setup failure logs its code, never the message", async () => {
     const r = await open({ configOptions: MODEL_OPTIONS });
