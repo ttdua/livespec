@@ -129,7 +129,7 @@ export type SessionRepository = {
   saveTurn(id: SessionId, turn: TurnRecord): Promise<void>;
   /** The turn with the highest `seq`. */
   lastTurn(id: SessionId): Promise<TurnRecord | undefined>;
-  /** The latest `limit` turns that have a finished tool call or a report, ascending `seq`. */
+  /** The latest `limit` turns that have a finished tool call, ascending `seq`. */
   latestTurns(id: SessionId, limit: number): Promise<readonly TurnRecord[]>;
   /** Makes the running turns of the session `interrupted`; their `at` stays. */
   interruptRunningTurns(id: SessionId): Promise<void>;

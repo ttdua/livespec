@@ -1,14 +1,13 @@
 import type { SessionId, SessionUpdate } from "@livespec/contracts";
-import { scrubText } from "@livespec/telemetry";
 import { advanceTurn, startTurn } from "../domain/turn.ts";
 import { errorName } from "../error-name.ts";
 import type { PoolCore } from "./context.ts";
 import type { LiveSession } from "./live-sessions.ts";
 
 async function openNext(core: PoolCore, id: SessionId, live: LiveSession): Promise<void> {
-  const last = live.openTurn?.record.seq ?? (await core.deps.repo.lastTurn(id))?.seq ?? 0;
+  const last = live.openTurn?.seq ?? (await core.deps.repo.lastTurn(id))?.seq ?? 0;
   live.openTurn = startTurn(last + 1, core.deps.clock.now());
-  await core.deps.repo.saveTurn(id, live.openTurn.record);
+  await core.deps.repo.saveTurn(id, live.openTurn);
 }
 
 async function advanceOpen(
@@ -19,13 +18,9 @@ async function advanceOpen(
 ): Promise<void> {
   const turn = live.openTurn;
   if (turn === undefined) return;
-  const secrets = [...live.secrets, ...core.deps.knownSecrets()];
-  const next = advanceTurn(turn, u, {
-    at: core.deps.clock.now(),
-    filter: { secrets, scrub: scrubText },
-  });
+  const next = advanceTurn(turn, u, core.deps.clock.now());
   live.openTurn = next;
-  if (next.record !== turn.record) await core.deps.repo.saveTurn(id, next.record);
+  if (next !== turn) await core.deps.repo.saveTurn(id, next);
 }
 
 function warnNotRecorded(core: PoolCore, id: SessionId, error: unknown): void {

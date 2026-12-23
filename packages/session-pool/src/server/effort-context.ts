@@ -97,7 +97,7 @@ async function inputEvents(
   return { events, truncated: kept.length > latest.length };
 }
 
-/** The latest `TIMELINE_MAX_TURNS` recorded turns that finished a tool call or have a report. */
+/** The latest `TIMELINE_MAX_TURNS` recorded turns that finished a tool call. */
 async function turnEvents(core: ContextCore, rec: SessionRecord): Promise<TimelineEvents> {
   const read = await core.deps.repo.latestTurns(rec.id, TIMELINE_MAX_TURNS + 1);
   const latest = read.slice(-TIMELINE_MAX_TURNS);
@@ -107,10 +107,8 @@ async function turnEvents(core: ContextCore, rec: SessionRecord): Promise<Timeli
     state: t.state,
     toolCalls: t.toolCalls,
     failedToolCalls: t.failedToolCalls,
-    ...(t.report === undefined ? {} : { text: t.report.text }),
   }));
-  const cut = latest.some((t) => t.report?.cut === true);
-  return { events, truncated: read.length > latest.length || cut };
+  return { events, truncated: read.length > latest.length };
 }
 
 const NONE: TimelineEvents = { events: [], truncated: false };

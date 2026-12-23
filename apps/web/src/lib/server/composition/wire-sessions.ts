@@ -101,7 +101,7 @@ export function riskFilesOf(units: Pick<UnitRepository, "units">): SessionPoolDe
   };
 }
 
-function poolOf(r: Resolver, a: Pick<AppAdapters, "knownSecrets" | "skills">): SessionPool {
+function poolOf(r: Resolver, a: Pick<AppAdapters, "skills">): SessionPool {
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
   return createSessionPool({
@@ -117,7 +117,6 @@ function poolOf(r: Resolver, a: Pick<AppAdapters, "knownSecrets" | "skills">): S
       changes: sqliteChangeRepositories(r.resolve(StoreToken)),
       facts: createFactRepository(r.resolve(StoreToken)),
     }),
-    knownSecrets: a.knownSecrets,
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),
@@ -156,7 +155,7 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
  */
 export function bindSessions(
   registry: Registry,
-  a: Pick<AppAdapters, "agentSessions" | "agentTelemetryEnv" | "env" | "knownSecrets" | "skills">,
+  a: Pick<AppAdapters, "agentSessions" | "agentTelemetryEnv" | "env" | "skills">,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
   return registry

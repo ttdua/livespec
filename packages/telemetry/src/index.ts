@@ -1,4 +1,4 @@
-export { FILTERED, scrub, scrubLog, scrubText } from "./scrub.ts";
+export { FILTERED, scrub, scrubLog } from "./scrub.ts";
 export { piAcpEnv, telemetrySettings } from "./settings.ts";
 export type { TelemetrySettings } from "./settings.ts";
 export { createForwardingLogger } from "./logger.ts";

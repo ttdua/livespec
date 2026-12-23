@@ -8,7 +8,6 @@ mod event_tap;
 mod extension_ui;
 mod launch;
 mod mcp_bridge;
-mod notice;
 mod rpc;
 mod runtime;
 mod runtime_kind;

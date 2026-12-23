@@ -49,15 +49,13 @@ export interface SessionActivityTable {
   at: string;
 }
 
-/** One turn of a session; `report_cut` is 0 or 1. */
+/** One turn of a session. */
 export interface SessionTurnsTable {
   session_id: string;
   seq: number;
   state: string;
   tool_calls: number;
   failed_tool_calls: number;
-  report: string | null;
-  report_cut: number;
   at: string;
 }
 

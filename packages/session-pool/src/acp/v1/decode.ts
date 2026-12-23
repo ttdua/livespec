@@ -18,7 +18,6 @@ import type {
 } from "../protocol.ts";
 
 const steeringMeta = v.object({ steering: v.object({ supported: v.literal(true) }) });
-const noticeMeta = v.object({ piAcp: v.object({ warning: v.string() }) });
 /** `reason` is accepted and not interpreted (design D1): a new reason must not turn steering off. */
 const steeringAnswer = v.variant("outcome", [
   v.object({ outcome: v.literal("injected") }),
@@ -73,11 +72,7 @@ export function modesOf(state: SessionModeState | null | undefined): SessionMode
 /** Maps a `session/update`; updates the adapter does not report are `undefined`. */
 export function agentUpdateOf(u: SessionUpdate): AgentUpdate | undefined {
   if (u.sessionUpdate === "agent_message_chunk") {
-    if (u.content.type !== "text") return undefined;
-    const { text } = u.content;
-    return v.is(noticeMeta, u._meta)
-      ? { kind: "warning", message: text }
-      : { kind: "message", text };
+    return u.content.type === "text" ? { kind: "message", text: u.content.text } : undefined;
   }
   if (u.sessionUpdate === "tool_call") {
     return { kind: "tool-call", id: u.toolCallId, title: u.title, status: u.status };

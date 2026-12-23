@@ -22,4 +22,5 @@ export type {
   SessionView,
 } from "./deps.ts";
 export type { ActivityRow } from "../domain/values.ts";
+export type { TurnRecord } from "../domain/turn-record.ts";
 export type { TriggerRef } from "../domain/trigger-ref.ts";

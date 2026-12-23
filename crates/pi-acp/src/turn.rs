@@ -13,7 +13,6 @@ use serde_json::{Value, json};
 
 use crate::event_tap::TurnLease;
 use crate::extension_ui::{self, UiKind};
-use crate::notice::NoticeKind;
 use crate::rpc;
 use crate::runtime::{PiRuntime, RuntimeError};
 use crate::sink::SessionSink;
@@ -176,8 +175,7 @@ impl Turn {
             return;
         }
         eprintln!("pi-acp: pi exited mid-turn; the next prompt respawns it");
-        self.sink
-            .send_notice(NoticeKind::RuntimeExited, CRASH_NOTICE);
+        self.sink.send_text(CRASH_NOTICE);
     }
 
     async fn send_usage_update(&self) {

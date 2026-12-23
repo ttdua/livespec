@@ -285,14 +285,6 @@ describe("effortContextOf", () => {
     expect(events?.truncated).toBe(false);
   });
 
-  test("A cut report marks the events as cut", async () => {
-    const id = await main();
-    await storeTurns(id, [turnAt(1, { report: { text: "long", cut: true } })]);
-    const { events } = await contextOf(id);
-    expect(turnEventsOf(events)).toEqual([expect.objectContaining({ text: "long" })]);
-    expect(events?.truncated).toBe(true);
-  });
-
   test("Session without recorded turns", async () => {
     const id = await main();
     const { events } = await contextOf(id);

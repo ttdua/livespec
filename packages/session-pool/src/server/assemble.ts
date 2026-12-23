@@ -12,7 +12,6 @@ import {
 import { renderRolePrompt } from "@livespec/prompts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import { READ_ONLY_ROLES, WRITE_TOOLS } from "../domain/roles.ts";
-import { sessionSecrets } from "../domain/session-secrets.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 
@@ -20,8 +19,6 @@ export type Assembled = {
   readonly request: CreateSessionRequest;
   /** Shown in the session's activity; names servers and reasons only. */
   readonly warnings: readonly string[];
-  /** Values the servers were given, to be masked in what the agent reports. */
-  readonly secrets: readonly string[];
 };
 
 type Target = {
@@ -113,5 +110,5 @@ export async function assemble(
     preamble,
   };
   const warnings = plan.value.skipped.map((s) => `server ${s.name} skipped: ${s.reason}`);
-  return ok({ request, warnings, secrets: sessionSecrets(request.mcpServers) });
+  return ok({ request, warnings });
 }

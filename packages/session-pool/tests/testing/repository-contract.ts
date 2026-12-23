@@ -371,22 +371,17 @@ export function describeSessionRepositoryContract(
     test("a saved turn reads back", () =>
       withRepo(async (repo) => {
         const { session } = await repo.insert(newSession());
-        const reported = turnOf(1, {
-          state: "failed",
-          toolCalls: 3,
-          failedToolCalls: 2,
-          report: { text: "The index is missing.", cut: true },
-        });
-        const silent = turnOf(2);
-        await repo.saveTurn(session.id, reported);
-        await repo.saveTurn(session.id, silent);
-        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([reported, silent]);
+        const failed = turnOf(1, { state: "failed", toolCalls: 3, failedToolCalls: 2 });
+        const completed = turnOf(2);
+        await repo.saveTurn(session.id, failed);
+        await repo.saveTurn(session.id, completed);
+        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([failed, completed]);
       }));
 
     test("saving a turn again replaces it", () =>
       withRepo(async (repo) => {
         const { session } = await repo.insert(newSession());
-        await repo.saveTurn(session.id, turnOf(1, { report: { text: "first", cut: false } }));
+        await repo.saveTurn(session.id, turnOf(1));
         const second = turnOf(1, {
           state: "interrupted",
           toolCalls: 4,
@@ -397,7 +392,7 @@ export function describeSessionRepositoryContract(
         expect(await repo.latestTurns(session.id, 5)).toStrictEqual([second]);
       }));
 
-    test("latest turns leave out empty ones", () =>
+    test("latest turns leave out turns without a finished tool call", () =>
       withRepo(async (repo) => {
         const { session } = await repo.insert(newSession());
         expect(await repo.lastTurn(session.id)).toBeUndefined();
@@ -406,14 +401,6 @@ export function describeSessionRepositoryContract(
         const latest = await repo.latestTurns(session.id, 5);
         expect(latest.map((t) => t.seq)).toEqual([3, 4, 5, 6, 7]);
         expect((await repo.lastTurn(session.id))?.seq).toBe(8);
-      }));
-
-    test("a turn with only a report counts", () =>
-      withRepo(async (repo) => {
-        const { session } = await repo.insert(newSession());
-        const turn = turnOf(1, { toolCalls: 0, report: { text: "Done.", cut: false } });
-        await repo.saveTurn(session.id, turn);
-        expect(await repo.latestTurns(session.id, 5)).toStrictEqual([turn]);
       }));
 
     test("one running turn", () =>

@@ -2,13 +2,15 @@
 //! dialogs are cancelled at once and reported as a session warning;
 //! fire-and-forget methods are dropped.
 
-use agent_client_protocol::v1::schema::{Notice, NoticeSeverity, SessionUpdate};
+use agent_client_protocol::v1::schema::{
+    ContentBlock, ContentChunk, Meta, Notice, NoticeSeverity, SessionUpdate, TextContent,
+};
 use serde_json::{Value, json};
-
-use crate::notice::{self, NoticeKind};
 
 /// Methods that block pi until the user answers.
 const DIALOG_METHODS: [&str; 4] = ["select", "confirm", "input", "editor"];
+/// The `_meta.piAcp.warning` marker of a cancelled-dialog chunk.
+const WARNING_MARKER: &str = "extension_ui_cancelled";
 const NOTICE_TITLE: &str = "Extension dialog cancelled";
 const UNTITLED: &str = "(untitled)";
 
@@ -69,10 +71,13 @@ pub fn warning_update(method: &str, title: &str, notices: bool) -> SessionUpdate
     let text = format!(
         "⚠️ pi-acp: extension dialog \"{title}\" ({method}) was cancelled; no interactive user is available."
     );
-    notice::chunk(
-        NoticeKind::ExtensionUiCancelled,
-        &text,
-        &[("method", method)],
+    let mut meta = Meta::new();
+    meta.insert(
+        "piAcp".into(),
+        json!({"warning": WARNING_MARKER, "method": method}),
+    );
+    SessionUpdate::AgentMessageChunk(
+        ContentChunk::new(ContentBlock::Text(TextContent::new(text))).meta(meta),
     )
 }
 

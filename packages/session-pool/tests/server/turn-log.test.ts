@@ -1,16 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { EffortDecisionRequest, SessionId } from "@livespec/contracts";
+import type { SessionId } from "@livespec/contracts";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import { createBed, ORIGIN, type Bed, type BedOptions } from "../testing/index.ts";
-import {
-  CHANGE,
-  enqueueOk,
-  mainRequest,
-  openIdle,
-  stateOf,
-  tokenOf,
-  until,
-} from "../testing/support.ts";
+import { enqueueOk, mainRequest, openIdle, stateOf, until } from "../testing/support.ts";
 
 const beds: Bed[] = [];
 afterEach(async () => {
@@ -21,12 +13,7 @@ afterEach(async () => {
 });
 
 async function makeBed(options: BedOptions = {}): Promise<Bed> {
-  const bed = await createBed({
-    tier: "deep",
-    sqlite: true,
-    knownSecrets: ["forge-1"],
-    ...options,
-  });
+  const bed = await createBed({ tier: "deep", sqlite: true, ...options });
   beds.push(bed);
   return bed;
 }
@@ -51,39 +38,6 @@ async function running(bed: Bed): Promise<SessionId> {
   await start(bed, id, "work");
   return id;
 }
-
-function answerSession(bed: Bed): void {
-  bed.decider.answerNext("session", {
-    model: { agentId: "agent-a", modelId: "model-a" },
-    effort: "medium",
-    reason: "fits",
-  });
-}
-
-/** Sends a `chat` trigger into the running turn and returns the effort request its boundary makes. */
-async function decideEffort(bed: Bed, id: SessionId): Promise<EffortDecisionRequest> {
-  const before = bed.decider.requests.length;
-  bed.decider.answerNext("effort", { effort: "high", reason: "trigger" });
-  await enqueueOk(bed, id, "instruction", "look", { kind: "chat", id: "chat:m-1" });
-  call(bed, id, "completed");
-  await until(async () => (await bed.repo.find(id))?.effort === "high");
-  return bed.decider.requests[before] as EffortDecisionRequest;
-}
-
-const serversWith = (value: string) => ({
-  mcpServers: [
-    {
-      transport: "stdio" as const,
-      name: "docs",
-      command: "docs",
-      args: [],
-      env: { TOKEN: value },
-    },
-  ],
-  tools: [],
-  excludeTools: [],
-  skipped: [],
-});
 
 const call = (bed: Bed, id: SessionId, status: "completed" | "failed" = "failed") =>
   bed.port.emit(id, { kind: "tool-call", name: "t", status });
@@ -144,83 +98,6 @@ describe("turn log", () => {
     call(bed, id);
     await until(async () => (await bed.pool.activity(id, { after: 0, limit: 10 })).length === 2);
     expect(await turnsOf(bed, id)).toEqual([]);
-  });
-
-  test("Known secrets are masked", async () => {
-    const bed = await makeBed();
-    bed.mcp.plan = {
-      mcpServers: [
-        { transport: "stdio", name: "docs", command: "docs", args: [], env: { TOKEN: "s3cret" } },
-        {
-          transport: "http",
-          name: "sentry",
-          url: "https://s.example.com",
-          headers: { Authorization: "Bearer h3ader" },
-        },
-      ],
-      tools: [],
-      excludeTools: [],
-      skipped: [],
-    };
-    const id = await running(bed);
-    const token = tokenOf(bed, id);
-    bed.port.emit(id, { kind: "message", text: `Saw s3cret, h3ader, ${token}, forge-1.` });
-    bed.port.finishTurn(id);
-    await turnIs(bed, id, 1, "completed");
-    expect((await turnsOf(bed, id))[0]?.report).toBe("Saw ***, ***, ***, ***.");
-  });
-
-  test("Report is not logged or recorded", async () => {
-    const bed = await makeBed();
-    answerSession(bed);
-    const id = await running(bed);
-    bed.port.emit(id, { kind: "message", text: "report-marker" });
-    bed.port.finishTurn(id);
-    await turnIs(bed, id, 1, "completed");
-    await until(async () => (await stateOf(bed, id)) === "idle");
-    await start(bed, id, "two");
-    const request = await decideEffort(bed, id);
-    expect(JSON.stringify(request)).toContain("report-marker");
-    const decisions = await bed.deciderStore.listDecisions(CHANGE);
-    expect(decisions.length).toBeGreaterThan(1);
-    expect(JSON.stringify([bed.logger.logs, bed.tracer.spans, decisions])).not.toContain(
-      "report-marker",
-    );
-  });
-
-  test("Secret of an earlier run stays masked", async () => {
-    const first = await makeBed();
-    first.mcp.plan = serversWith("old-value");
-    answerSession(first);
-    const id = await running(first);
-    first.port.emit(id, { kind: "message", text: "Using old-value here." });
-    first.port.finishTurn(id);
-    await turnIs(first, id, 1, "completed");
-    await until(async () => (await stateOf(first, id)) === "idle");
-    const next = await restart(first);
-    next.mcp.plan = serversWith("new-value");
-    await next.pool.recover(ORIGIN);
-    await until(async () => (await stateOf(next, id)) === "idle");
-    await start(next, id, "two");
-    next.port.emit(id, { kind: "message", text: "Using new-value now." });
-    next.port.emit(id, { kind: "tool-call", name: "t", status: "started" });
-    const sent = JSON.stringify(await decideEffort(next, id));
-    expect(sent).toContain("Using *** here.");
-    expect(sent).toContain("Using *** now.");
-    expect(sent).not.toContain("old-value");
-    expect(sent).not.toContain("new-value");
-  });
-
-  test("A token format unknown to the application is not stored", async () => {
-    const bed = await makeBed();
-    const id = await running(bed);
-    const token = `ghp_${"a".repeat(36)}`;
-    bed.port.emit(id, { kind: "message", text: `Pushed with ${token} today.` });
-    bed.port.finishTurn(id);
-    await turnIs(bed, id, 1, "completed");
-    const report = (await turnsOf(bed, id))[0]?.report;
-    expect(report).toContain("Pushed with");
-    expect(report).not.toContain(token);
   });
 
   test("Turns survive a restart", async () => {

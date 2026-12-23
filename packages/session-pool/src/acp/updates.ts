@@ -44,7 +44,7 @@ export class ToolTitles {
   readonly #titles = new Map<string, string>();
 
   map(u: AgentUpdate): SessionUpdate | undefined {
-    if (u.kind !== "tool-call") return u;
+    if (u.kind === "message") return u;
     const known = this.#titles.get(u.id);
     const name = u.title ?? known ?? u.id;
     this.#titles.set(u.id, name);

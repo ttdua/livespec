@@ -90,16 +90,6 @@ fn texts(updates: &[Value]) -> Vec<&str> {
         .collect()
 }
 
-/// The `_meta.piAcp.warning` of every `agent_message_chunk`, `Null` when
-/// the chunk carries none.
-fn markers(updates: &[Value]) -> Vec<&Value> {
-    updates
-        .iter()
-        .filter(|u| u["update"]["sessionUpdate"] == json!("agent_message_chunk"))
-        .map(|u| &u["update"]["_meta"]["piAcp"]["warning"])
-        .collect()
-}
-
 fn stop_reason(response: &Value) -> &Value {
     &response["result"]["stopReason"]
 }
@@ -124,7 +114,6 @@ fn crash_mid_turn_ends_turn_then_respawns_with_same_flags() {
 
     let (updates, response) = t.turn(3, &session);
     assert_eq!(texts(&updates), ["before crash", CRASH_NOTICE]);
-    assert_eq!(markers(&updates), [&Value::Null, &json!("runtime_exited")]);
     assert!(updates.iter().all(|u| u["sessionId"] == json!(session)));
     assert_eq!(stop_reason(&response), &json!("end_turn"), "{response}");
     assert!(!t.gate.exists(), "the gate fired");
@@ -170,10 +159,6 @@ fn respawn_with_empty_conversation_reports_context_loss() {
         [CONTEXT_LOSS_NOTICE, "before crash", "resumed reply"]
     );
     assert!(texts(&updates)[0].contains("context"));
-    assert_eq!(
-        markers(&updates),
-        [&json!("context_lost"), &Value::Null, &Value::Null]
-    );
     assert_eq!(stop_reason(&response), &json!("end_turn"));
 
     let stdin = logs_by_pid(&t.dir, "stdin-", ".log");

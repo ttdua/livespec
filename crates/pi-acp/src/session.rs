@@ -15,7 +15,6 @@ use crate::mcp_bridge::{
     Bridge, BridgeEntry, ServersFile, cache_root, locate_pig_bridge, materialize_extension,
     to_bridge_entries,
 };
-use crate::notice::NoticeKind;
 use crate::rpc::codes;
 use crate::runtime::PiRuntime;
 use crate::runtime_kind::Runtime;
@@ -134,8 +133,7 @@ impl Session {
                 "pi-acp: session {} restarted without its earlier context",
                 self.spec.session_id
             );
-            self.sink
-                .send_notice(NoticeKind::ContextLost, CONTEXT_LOSS_NOTICE);
+            self.sink.send_text(CONTEXT_LOSS_NOTICE);
         }
         self.turn
             .had_messages

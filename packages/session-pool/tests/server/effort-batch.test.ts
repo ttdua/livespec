@@ -48,7 +48,6 @@ describe("effort batch", () => {
     const id = await running();
     for (let i = 0; i < 5; i++) boundary(id, "failed");
     boundary(id);
-    bed.port.emit(id, { kind: "message", text: "Still cannot get the migration test to pass." });
     bed.port.finishTurn(id, USAGE);
     await until(async () => (await stateOf(bed, id)) === "idle");
     answer("high");
@@ -61,7 +60,6 @@ describe("effort batch", () => {
         state: "completed",
         toolCalls: 6,
         failedToolCalls: 5,
-        text: "Still cannot get the migration test to pass.",
       }),
     );
   });
@@ -89,8 +87,9 @@ describe("effort batch", () => {
     ]);
   });
 
-  test("Tool data is not sent", async () => {
+  test("Tool data and agent text are not sent", async () => {
     const id = await running();
+    bed.port.emit(id, { kind: "message", text: "agent-text-marker" });
     bed.port.emit(id, { kind: "warning", message: "disk almost full" });
     bed.port.emit(id, {
       kind: "permission",
@@ -108,7 +107,15 @@ describe("effort batch", () => {
     });
     await until(() => asked() === 1);
     expect(sentTurns()).toEqual([expect.objectContaining({ toolCalls: 1, failedToolCalls: 1 })]);
+    expect(Object.keys(sentTurns()[0]!).toSorted()).toEqual([
+      "at",
+      "failedToolCalls",
+      "state",
+      "toolCalls",
+      "type",
+    ]);
     const sent = JSON.stringify(sentRequest());
+    expect(sent).not.toContain("agent-text-marker");
     expect(sent).not.toContain("curl");
     expect(sent).not.toContain("disk almost full");
     expect(sent).not.toContain("rm -rf build");

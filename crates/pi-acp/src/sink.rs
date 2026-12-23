@@ -4,12 +4,11 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_client_protocol::v1::schema::SessionUpdate;
+use agent_client_protocol::v1::schema::{ContentBlock, ContentChunk, SessionUpdate, TextContent};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
 use crate::extension_ui;
-use crate::notice::{self, NoticeKind};
 use crate::rpc;
 use crate::runtime::PiRuntime;
 
@@ -47,9 +46,11 @@ impl SessionSink {
         self.closed.load(Ordering::SeqCst)
     }
 
-    /// Queue an adapter notice as an `agent_message_chunk` marked with `kind`.
-    pub fn send_notice(&self, kind: NoticeKind, text: &str) {
-        self.send(&notice::chunk(kind, text, &[]));
+    /// Queue a plain-text `agent_message_chunk` (adapter notices).
+    pub fn send_text(&self, text: &str) {
+        self.send(&SessionUpdate::AgentMessageChunk(ContentChunk::new(
+            ContentBlock::Text(TextContent::new(text)),
+        )));
     }
 
     /// Queue one `session/update`; dropped once the session is closed or

@@ -148,8 +148,6 @@ export type SessionPoolDeps = {
   readonly riskFiles: (subject: SessionSubject) => Promise<readonly string[]>;
   /** The change's phase and outcomes for effort requests. */
   readonly progress: ChangeProgress;
-  /** App-wide secrets, read while a turn is recorded and never stored or logged. */
-  readonly knownSecrets: () => readonly string[];
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;
   readonly delivery: Pick<InputDeliveryService, "deliver" | "requeue" | "watch" | "transfer">;
   readonly mcp: Pick<McpLibrary, "reportRuntimeTools" | "planSession">;

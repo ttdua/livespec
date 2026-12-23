@@ -18,8 +18,7 @@ const STRING_PATTERNS: readonly (readonly [RegExp, string])[] = [
 /** Fields removed from any object stored under the key `request`. */
 const REQUEST_REMOVED: readonly string[] = ["cookies", "data", "env", "query_string"];
 
-/** `text` with every known token format replaced by `FILTERED`. */
-export function scrubText(text: string): string {
+function scrubString(text: string): string {
   let out = text;
   for (const [pattern, replacement] of STRING_PATTERNS) out = out.replace(pattern, replacement);
   return out;
@@ -28,7 +27,7 @@ export function scrubText(text: string): string {
 const isFilteredKey = (key: string): boolean => KEY_PATTERNS.some((p) => p.test(key));
 
 function walk(value: unknown, ancestors: Set<object>, filterKeys: boolean, key = ""): unknown {
-  if (typeof value === "string") return scrubText(value);
+  if (typeof value === "string") return scrubString(value);
   if (value === null || typeof value !== "object") return value;
   if (ancestors.has(value)) return CIRCULAR;
   ancestors.add(value);

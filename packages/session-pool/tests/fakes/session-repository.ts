@@ -133,7 +133,7 @@ export function inMemorySessionRepository(): SessionRepository {
     lastTurn: async (id) => turnsOf(id).at(-1),
     async latestTurns(id, limit) {
       return turnsOf(id)
-        .filter((t) => t.toolCalls > 0 || t.report !== undefined)
+        .filter((t) => t.toolCalls > 0)
         .slice(-limit);
     },
     async interruptRunningTurns(id) {

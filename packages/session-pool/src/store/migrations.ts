@@ -91,8 +91,6 @@ export const sessionsMigrations: ModuleMigrations = {
             state text not null,
             tool_calls integer not null,
             failed_tool_calls integer not null,
-            report text,
-            report_cut integer not null,
             at text not null,
             primary key (session_id, seq)
           )

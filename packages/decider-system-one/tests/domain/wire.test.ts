@@ -370,28 +370,25 @@ describe("toQuestions", () => {
       state: "completed" as const,
       toolCalls: 14,
       failedToolCalls: 9,
-      text: "Still cannot get the migration test to pass.",
     };
-    const running = {
-      type: "turn" as const,
-      state: "running" as const,
-      toolCalls: 6,
-      failedToolCalls: 6,
-    };
+    const decided = { type: "decided" as const, creation: true as const, level: "medium" as const };
+    const attempt = { type: "attempt" as const, round: 1, outcome: "red" as const };
     const w = toQuestions("effort", {
       ...effort,
       timeline: {
         events: [
-          { at: new Date("2026-06-01T09:00:00Z"), ...completed },
-          { at: new Date("2026-06-01T09:05:00Z"), ...running },
+          { at: new Date("2026-06-01T09:00:00Z"), ...decided },
+          { at: new Date("2026-06-01T09:05:00Z"), ...attempt },
+          { at: new Date("2026-06-01T09:10:00Z"), ...completed },
         ],
         truncated: false,
       },
     });
     expect(w.state["timeline"]).toStrictEqual({
       events: [
-        { at: "2026-06-01T09:00:00.000Z", ...completed },
-        { at: "2026-06-01T09:05:00.000Z", ...running },
+        { at: "2026-06-01T09:00:00.000Z", ...decided },
+        { at: "2026-06-01T09:05:00.000Z", ...attempt },
+        { at: "2026-06-01T09:10:00.000Z", ...completed },
       ],
       truncated: false,
     });

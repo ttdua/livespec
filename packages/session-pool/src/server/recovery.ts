@@ -37,7 +37,7 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
   }
   await deps.repo.setState(rec.id, "idle");
   await interruptLeftTurns(core, rec.id);
-  watchSession(core, rec.id, assembled.value.secrets);
+  watchSession(core, rec.id);
   await deps.delivery.requeue(rec.id);
   void scheduleDelivery(core, rec.id);
 }

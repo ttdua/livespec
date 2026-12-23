@@ -166,7 +166,6 @@ export function rowToTurn(r: SessionTurnsTable): TurnRecord {
     state: pick(TURN_STATES, owner, "state", r.state),
     toolCalls: r.tool_calls,
     failedToolCalls: r.failed_tool_calls,
-    ...(r.report === null ? {} : { report: { text: r.report, cut: r.report_cut !== 0 } }),
     at: date(owner, r.at),
   };
 }

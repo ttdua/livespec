@@ -34,8 +34,6 @@ async function upsertTurn(db: Kysely<SessionsDb>, id: SessionId, turn: TurnRecor
     state: turn.state,
     tool_calls: turn.toolCalls,
     failed_tool_calls: turn.failedToolCalls,
-    report: turn.report?.text ?? null,
-    report_cut: turn.report?.cut === true ? 1 : 0,
     at: toIso(turn.at),
   };
   await db
@@ -258,7 +256,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         .selectFrom("session_turns")
         .selectAll()
         .where("session_id", "=", id)
-        .where((eb) => eb.or([eb("tool_calls", ">", 0), eb("report", "is not", null)]))
+        .where("tool_calls", ">", 0)
         .orderBy("seq", "desc")
         .limit(limit)
         .execute();

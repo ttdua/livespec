@@ -40,9 +40,6 @@ export const TIMELINE_INPUT_MAX_CHARS = 500;
 /** Most agent turns a re-decision carries; the latest win. */
 export const TIMELINE_MAX_TURNS = 5;
 
-/** Longest report text kept on a turn event; the rest is cut. */
-export const TIMELINE_REPORT_MAX_CHARS = 300;
-
 /** How an agent turn stands: still going, or how it ended. */
 export type TurnState = "running" | "completed" | "interrupted" | "failed";
 
@@ -141,7 +138,6 @@ export type TimelineEvent = { readonly at: Date } & (
       readonly state: TurnState;
       readonly toolCalls: number;
       readonly failedToolCalls: number;
-      readonly text?: string;
     }
 );
 

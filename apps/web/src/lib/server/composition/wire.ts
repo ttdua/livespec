@@ -236,7 +236,7 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   verify: VerifyPort;
   /** Links dependency directories into temporary base worktrees. */
   linker: DependencyLinker;
-  /** Secrets redacted from verify output and from turn reports, read at each use. */
+  /** Secrets redacted from verify output, read on every run. */
   knownSecrets: () => readonly string[];
   /** Sources that feed the reference index; absent → none. */
   referenceSources?: readonly ItemSource<AppDatabase>[];
