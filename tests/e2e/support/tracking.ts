@@ -91,11 +91,16 @@ export interface FinishedBodies {
   bodies: string[];
   /** The URL of each event stream left out as still open, one item per request. */
   skipped: string[];
+  /** The URL of each request still without a response, one item per request. */
+  pending: string[];
+  /** The URL of each request that failed before a response, one item per request. */
+  failed: string[];
 }
 
 /**
  * Reads the recorded responses, except the event streams treated as still open: a finished stream
  * of an earlier document or of another screen looks open too, so assert the exact `skipped` set.
+ * Requests without a response have no body; they are named in `pending` and `failed`.
  * The tracker must capture bodies. A response that cannot be read throws, and so does a tracker
  * that has seen more requests than it keeps. When there are event streams, the context needs
  * `keepResourceTimings`, and one URL with both a finished and an open stream throws.
@@ -104,15 +109,22 @@ export async function finishedBodies(
   screen: WebScreen,
   tracker: RequestTracker,
 ): Promise<FinishedBodies> {
-  const kept = tracker.requests().length;
-  if (tracker.count > kept) {
-    throw new Error(`the tracker keeps only ${kept} of ${tracker.count} requests`);
+  const requests = tracker.requests();
+  if (tracker.count > requests.length) {
+    throw new Error(`the tracker keeps only ${requests.length} of ${tracker.count} requests`);
   }
-  const answered = tracker.requests().filter((r) => r.response !== undefined);
+  const urlsIn = (state: TrackedRequest["state"]) =>
+    requests.filter((r) => r.state === state).map((r) => r.url);
+  const answered = requests.filter((r) => r.response !== undefined);
   const ended = await finishedStreams(screen, answered.filter(isStream));
   const open = (r: TrackedRequest) => isStream(r) && !ended.has(r);
   const bodies = await Promise.all(answered.filter((r) => !open(r)).map(bodyOf));
-  return { bodies, skipped: answered.filter(open).map((r) => r.url) };
+  return {
+    bodies,
+    skipped: answered.filter(open).map((r) => r.url),
+    pending: urlsIn("pending"),
+    failed: urlsIn("failed"),
+  };
 }
 
 /** Resolves once `count()` has not changed over several samples in a row. */
