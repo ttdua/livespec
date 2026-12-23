@@ -9,12 +9,7 @@ import { serveLaunch } from "./launch.ts";
 import { interruptSession, stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
-import { setFixRoundEffort } from "./fix-round-effort.ts";
-import { createPoolListeners } from "./pool-listeners.ts";
-import { isQuiet } from "./quiet.ts";
-import { reattachSession, restSession } from "./resting.ts";
-import { closeOpening } from "./opening.ts";
-import { listSessions, readActivity } from "./reads.ts";
+import { listSessions, readActivity, readActivityDetail, readLatestActivity } from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
 import { createRemovals } from "./removals.ts";
 import { replaceSession } from "./replace.ts";
@@ -92,32 +87,19 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       ),
     listSessions: (q) => listSessions(deps.repo, q),
     activity: (s, q) => readActivity(deps.repo, s, q),
-    recover: (origin) => recoverSessions(core, origin).finally(() => firstRecovery.resolve()),
-    recovered: () => firstRecovery.promise,
-    rest: (s) =>
-      tracedCommand(deps.tracer, "rest", { "session.id": s }, () => restSession(core, s)),
-    reattach: (s) =>
-      tracedCommand(deps.tracer, "reattach", { "session.id": s }, () => reattachSession(core, s)),
-    setFixRoundEffort: (s, fixRound) =>
-      tracedCommand(
-        deps.tracer,
-        "fix-round-effort",
-        { "session.id": s, "fix.round": fixRound },
-        () => setFixRoundEffort(core, s, fixRound),
-      ),
-    onTurnEnded: (f) => core.listeners.onTurnEnded(f),
-    onLaunchBlocked: (f) => core.listeners.onLaunchBlocked(f),
-    isQuiet: (s) => isQuiet(core, s),
+    latestActivity: (s, q) => readLatestActivity(deps.repo, s, q),
+    activityDetail: (s, seq) => readActivityDetail(deps.repo, s, seq),
+    recover: (origin) => recoverSessions(core, origin),
     async dispose() {
       core.flags.disposed = true;
       unsubscribe();
-      for (const id of core.live.ids()) core.live.untrack(id);
       core.activity.dispose();
       core.scheduler.clear();
       await Promise.all([...core.opening].map((s) => closeOpening(core, s)));
       await core.serial.idle();
       await core.scheduler.idle();
-      await core.removals.idle();
+      // Only now: a row still being written needs its session's secrets.
+      for (const id of core.live.ids()) core.live.untrack(id);
     },
   };
 }

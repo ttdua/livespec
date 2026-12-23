@@ -26,6 +26,7 @@ import {
   type SessionPlace,
 } from "./read-only.ts";
 import type { ServeOutcome } from "./scheduler.ts";
+import { sessionSecrets } from "./session-secrets.ts";
 import { moveTo } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { watchSession } from "./watch.ts";
@@ -150,8 +151,8 @@ async function createAgent(
     decisionId: decided.decisionId,
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
-  watchSession(core, starting.id);
-  for (const message of warnings) {
+  watchSession(core, starting.id, sessionSecrets(assembled.value.request));
+  for (const message of assembled.value.warnings) {
     await appendUpdate(core, launched, { kind: "warning", message });
   }
   await created(core, launched);

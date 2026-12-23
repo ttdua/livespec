@@ -43,6 +43,24 @@ describe("reads", () => {
     expect(calls).toEqual([]);
   });
 
+  test("Detail is read by row", async () => {
+    bed = await createBed();
+    const id = await openIdle(bed, scoutRequest({ cwd: "/w" }));
+    const diff = { path: "/w/a.ts", oldText: "a\nb", newText: "a\nc\nd" };
+    for (const name of ["one", "two"]) {
+      bed.port.emit(id, { kind: "tool-call", name, status: "completed" });
+    }
+    bed.port.emit(id, { kind: "tool-call", name: "Edit a.ts", status: "completed", diffs: [diff] });
+    await until(async () => (await bed.repo.find(id))?.activityVersion === 3);
+    const page = await bed.pool.latestActivity(id, { limit: 2 });
+    expect(page.map((r) => r.seq)).toEqual([2, 3]);
+    expect(page[1]?.summary?.files).toEqual([{ path: "a.ts", added: 2, removed: 1 }]);
+    expect(JSON.stringify(page)).not.toContain("a\\nc");
+    expect((await bed.pool.activityDetail(id, 3))?.diffs).toStrictEqual([
+      { ...diff, path: "a.ts", cut: false },
+    ]);
+  });
+
   test("Activity pages by sequence", async () => {
     bed = await createBed();
     const id = await openIdle(bed, scoutRequest());

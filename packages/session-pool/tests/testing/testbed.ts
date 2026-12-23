@@ -191,6 +191,8 @@ export type BedOptions = {
   readonly sessionRules?: SessionPoolDeps["sessionRules"];
   /** Files the main session's risk signals come from; defaults to none. */
   readonly riskFiles?: SessionPoolDeps["riskFiles"];
+  /** The app's known secrets; defaults to none. */
+  readonly knownSecrets?: SessionPoolDeps["knownSecrets"];
   readonly sqlite?: boolean;
   /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
   readonly continueFrom?: Shared;
@@ -388,6 +390,7 @@ export async function createBed(options: BedOptions = {}) {
     riskFiles: options.riskFiles ?? (async () => []),
     ...(options.sessionRules === undefined ? {} : { sessionRules: options.sessionRules }),
     progress,
+    knownSecrets: options.knownSecrets ?? (() => []),
     queue,
     delivery,
     mcp,

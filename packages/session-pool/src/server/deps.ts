@@ -41,8 +41,7 @@ import type { Kysely } from "kysely";
 import type { AgentProfile } from "../domain/profiles.ts";
 import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
 import type { TriggerRef } from "../domain/trigger-ref.ts";
-import type { AgentSandbox } from "../sandbox/sandbox.ts";
-import type { SessionScratch } from "../scratch/session-scratch.ts";
+import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 import type { SessionPin } from "../store/records.ts";
 
@@ -129,48 +128,13 @@ export type SessionPool = {
     q: { changeId: ChangeId } | { shapingId: ShapingId },
   ): Promise<readonly SessionView[]>;
   activity(s: SessionId, q: { after: number; limit: number }): Promise<readonly ActivityRow[]>;
-  /**
-   * Ends the agent process of an idle session, revokes its token and makes it `resting`; no
-   * `session.ended` is published. A resting or ended session is left as it is. A pending, starting
-   * or running one answers `session-busy`.
-   */
-  rest(s: SessionId): Async<void, "session-not-found" | "session-busy">;
-  /**
-   * Resumes the agent session of a resting session with a new token, makes it `idle` and delivers
-   * its queued Inputs; a pending or live one is left as it is. A failed resume makes it `failed`.
-   * Answers `unavailable` then, for an ended session, and while the origin is not set, in which
-   * case the session stays `resting`.
-   */
-  reattach(s: SessionId): Async<void, "session-not-found" | "unavailable">;
-  /**
-   * Sets the effort the decider policy fixes for `fixRound` on an idle session, whatever its role
-   * and model; the highest offered level when the decision cannot be recorded. The policy fixes a
-   * level for round 5 only, so pass 5 for later rounds. A pending, starting
-   * or running session answers `session-busy`; a resting or ended one, or a refusing agent,
-   * `unavailable`, keeping the effort.
-   */
-  setFixRoundEffort(
+  /** The newest rows, those before `before` when given, ascending. */
+  latestActivity(
     s: SessionId,
-    fixRound: number,
-  ): Async<void, "session-not-found" | "session-busy" | "unavailable">;
-  /**
-   * Calls `f` once for each ended turn, after the session is stored `idle`, outside the session's
-   * serial chain. What `f` throws is logged. Returns the unsubscribe function.
-   */
-  onTurnEnded(f: (s: SessionId) => void): () => void;
-  /**
-   * Calls `f` once per session when a launch attempt finds no working sandbox, no eligible model,
-   * or no eligible model busy and none that can be chosen, outside the session's serial chain.
-   * What `f` throws is logged. Returns the unsubscribe function.
-   */
-  onLaunchBlocked(f: (s: SessionId, reason: LaunchBlockReason) => void): () => void;
-  /**
-   * Whether the session is neither pending, starting nor running and has no queued Input that
-   * wakes it; decided on the session's serial chain.
-   */
-  isQuiet(s: SessionId): Promise<boolean>;
-  /** Resolves once the first `recover` has ended, also when parts of it failed. */
-  recovered(): Promise<void>;
+    q: { before?: number; limit: number },
+  ): Promise<readonly ActivityRow[]>;
+  /** The diffs and output of one tool call row; `undefined` when it has none. */
+  activityDetail(s: SessionId, seq: number): Promise<ToolDetail | undefined>;
   /** Resumes the stored sessions after a restart; `origin` is the daemon's MCP origin. */
   recover(origin: string): Promise<void>;
   /**
@@ -221,6 +185,8 @@ export type SessionPoolDeps = {
   ) => Result<RulesSessionDecision, DomainError<"no-candidate">>;
   /** Files of a change's units, read at each decision of its main session; may reject. */
   readonly riskFiles: (subject: SessionSubject) => Promise<readonly string[]>;
+  /** The app's secrets, removed from activity rows; read for each row. */
+  readonly knownSecrets: () => readonly string[];
   /** The change's phase and outcomes for effort requests. */
   readonly progress: ChangeProgress;
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;

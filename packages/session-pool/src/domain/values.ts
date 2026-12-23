@@ -1,4 +1,5 @@
 import type { ChangeId, ShapingId } from "@livespec/contracts";
+import type { ToolSummary } from "./tool-detail.ts";
 
 export const POOL_SESSION_STATES = [
   "pending",
@@ -24,6 +25,8 @@ export type ActivityRow = {
   readonly kind: ActivityKind;
   readonly text: string;
   readonly at: Date;
+  /** Of a tool call that ended with diffs or output; its content is read by `seq`. */
+  readonly summary?: ToolSummary;
 };
 
 /** A session is warm when its last turn ended less than this long ago. */

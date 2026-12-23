@@ -12,6 +12,8 @@ import {
   type AgentContext,
   type RequestPermissionRequest,
   type SessionConfigOption,
+  type SessionUpdate,
+  type ToolCallContent,
 } from "@agentclientprotocol/sdk";
 import * as v from "valibot";
 
@@ -29,7 +31,15 @@ const turnSchema = v.object({
   messages: v.optional(v.array(v.string())),
   tools: v.optional(
     v.array(
-      v.object({ id: v.string(), title: v.string(), status: v.picklist(["completed", "failed"]) }),
+      v.object({
+        id: v.string(),
+        title: v.string(),
+        status: v.picklist(["completed", "failed"]),
+        /** `content` of the `tool_call`, of a following `in_progress` update and of the last one. */
+        content: v.optional(v.array(v.custom<ToolCallContent>(() => true))),
+        progress: v.optional(v.array(v.custom<ToolCallContent>(() => true))),
+        result: v.optional(v.array(v.custom<ToolCallContent>(() => true))),
+      }),
     ),
   ),
   permissions: v.optional(
@@ -242,22 +252,29 @@ const text = (sessionId: string, t: string) => ({
 
 async function playTools(client: AgentContext, sessionId: string, turn: Turn) {
   for (const tool of turn.tools ?? []) {
-    const { id: toolCallId, title, status } = tool;
-    await client.notify("session/update", {
-      sessionId,
-      update: { sessionUpdate: "tool_call", toolCallId, title, status: "pending" },
+    const { id: toolCallId, title, status, content, progress, result } = tool;
+    const notify = (update: SessionUpdate) =>
+      client.notify("session/update", { sessionId, update });
+    await notify({
+      sessionUpdate: "tool_call",
+      toolCallId,
+      title,
+      status: "pending",
+      ...(content === undefined ? {} : { content }),
     });
-    await client.notify("session/update", {
-      sessionId,
-      update: {
+    if (progress !== undefined) {
+      await notify({
         sessionUpdate: "tool_call_update",
         toolCallId,
-        status,
-        rawInput: { argument: "tool-data-marker" },
-        rawOutput: { output: "tool-data-marker" },
-        locations: [{ path: "/tool-data-marker" }],
-        content: [{ type: "content", content: { type: "text", text: "tool-data-marker" } }],
-      },
+        status: "in_progress",
+        content: progress,
+      });
+    }
+    await notify({
+      sessionUpdate: "tool_call_update",
+      toolCallId,
+      status,
+      ...(result === undefined ? {} : { content: result }),
     });
   }
 }

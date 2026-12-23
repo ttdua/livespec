@@ -1,5 +1,6 @@
 import type { ChangeId, SessionId, ShapingId } from "@livespec/contracts";
 import type { ActivityRow } from "../domain/values.ts";
+import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRepository } from "../store/index.ts";
 import type { SessionView } from "./deps.ts";
 
@@ -28,4 +29,20 @@ export function readActivity(
   q: { after: number; limit: number },
 ): Promise<readonly ActivityRow[]> {
   return repo.activity(s, q.after, q.limit);
+}
+
+export function readLatestActivity(
+  repo: SessionRepository,
+  s: SessionId,
+  q: { before?: number; limit: number },
+): Promise<readonly ActivityRow[]> {
+  return repo.latestActivity(s, q);
+}
+
+export function readActivityDetail(
+  repo: SessionRepository,
+  s: SessionId,
+  seq: number,
+): Promise<ToolDetail | undefined> {
+  return repo.activityDetail(s, seq);
 }

@@ -35,6 +35,8 @@ export interface SessionsTable {
   created_at: string;
   ended_at: string | null;
   end_reason: string | null;
+  /** Highest Input position at an interrupt; set while the session waits after one. */
+  hold_after: number | null;
 }
 
 export interface SessionEffortTriggersTable {
@@ -53,6 +55,10 @@ export interface SessionActivityTable {
   kind: string;
   text: string;
   at: string;
+  /** JSON of a `ToolSummary`. */
+  summary: string | null;
+  /** JSON of a `ToolDetail`; never read with a page. */
+  detail: string | null;
 }
 
 /** One turn of a session. */

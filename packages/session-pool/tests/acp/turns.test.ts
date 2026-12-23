@@ -622,3 +622,66 @@ describe("delivery racing a close", () => {
     expect(s.prompts).toEqual([["a"]]);
   });
 });
+
+describe("ACP adapter: tool call detail", () => {
+  const text = (t: string) => ({ type: "content", content: { type: "text", text: t } }) as const;
+  const diff = { type: "diff", path: "/w/a.ts", oldText: "one", newText: "two" } as const;
+
+  const toolUpdates = async (tool: Record<string, unknown>) => {
+    const r = await open({
+      turns: [{ tools: [{ id: "t1", title: "Edit a.ts", status: "completed", ...tool }] }],
+    });
+    const updates = await started(r);
+    await r.sessions.deliver(S1, { inputId: i1, text: "go" });
+    expect(await until(() => ended(updates).length === 1)).toBe(true);
+    return updates.filter((u) => u.kind === "tool-call");
+  };
+
+  test("Diff and output are mapped", async () => {
+    expect(await toolUpdates({ progress: [diff, text("wrote 3 lines")] })).toStrictEqual([
+      { kind: "tool-call", name: "Edit a.ts", status: "started" },
+      {
+        kind: "tool-call",
+        name: "Edit a.ts",
+        status: "completed",
+        diffs: [{ path: "/w/a.ts", oldText: "one", newText: "two" }],
+        output: "wrote 3 lines",
+      },
+    ]);
+  });
+
+  test("Failed call reports no diff", async () => {
+    const got = await toolUpdates({
+      status: "failed",
+      content: [diff],
+      result: [text("no match")],
+    });
+    expect(got.at(-1)).toStrictEqual({
+      kind: "tool-call",
+      name: "Edit a.ts",
+      status: "failed",
+      output: "no match",
+    });
+  });
+
+  test("An empty text does not replace earlier output", async () => {
+    const got = await toolUpdates({ content: [text("kept")], result: [text("")] });
+    expect(got.at(-1)).toMatchObject({ status: "completed", output: "kept" });
+  });
+
+  test("The latest content of each sort wins, a created file has no old text", async () => {
+    const created = { type: "diff", path: "/w/b.ts", oldText: null, newText: "new" } as const;
+    const got = await toolUpdates({
+      content: [diff, text("first")],
+      progress: [created],
+      result: [text("a"), text("b")],
+    });
+    expect(got.at(-1)).toStrictEqual({
+      kind: "tool-call",
+      name: "Edit a.ts",
+      status: "completed",
+      diffs: [{ path: "/w/b.ts", newText: "new" }],
+      output: "a\nb",
+    });
+  });
+});

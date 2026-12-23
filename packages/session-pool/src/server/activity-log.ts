@@ -1,13 +1,49 @@
 import type { SessionId, SessionUpdate } from "@livespec/contracts";
 import { appendActivity } from "../domain/activity.ts";
+import { redactSecrets } from "../domain/redact.ts";
+import { toolDetail, toolSummary, type ToolContent } from "../domain/tool-detail.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 
-type Target = Pick<SessionRecord, "id" | "projectId">;
+type Target = Pick<SessionRecord, "id" | "projectId" | "cwd">;
 
-async function store(core: PoolCore, s: Target, row: ActivityRow): Promise<void> {
-  const version = await core.deps.repo.appendActivity(s.id, row);
+type Redact = (text: string) => string;
+
+function redactContent(c: ToolContent, redact: Redact): ToolContent {
+  return {
+    ...(c.diffs === undefined
+      ? {}
+      : {
+          diffs: c.diffs.map((d) => ({
+            path: redact(d.path),
+            ...(d.oldText === undefined ? {} : { oldText: redact(d.oldText) }),
+            newText: redact(d.newText),
+          })),
+        }),
+    ...(c.output === undefined ? {} : { output: redact(c.output) }),
+  };
+}
+
+/**
+ * The only way a row is stored: secrets are removed from the whole text and content before the
+ * detail cuts anything. The app's secrets are read per row: a forge token is known once used.
+ */
+async function store(
+  core: PoolCore,
+  s: Target,
+  row: ActivityRow,
+  content: ToolContent = {},
+): Promise<void> {
+  const secrets = [...(core.live.get(s.id)?.secrets ?? []), ...core.deps.knownSecrets()];
+  const redact: Redact = (text) => redactSecrets(text, secrets);
+  const clean = redactContent(content, redact);
+  const summary = toolSummary(clean, s.cwd);
+  const version = await core.deps.repo.appendActivity(
+    s.id,
+    { ...row, text: redact(row.text), ...(summary === undefined ? {} : { summary }) },
+    toolDetail(clean, s.cwd),
+  );
   core.activity.notify(s, version);
 }
 
@@ -24,7 +60,7 @@ export async function appendUpdate(core: PoolCore, s: Target, u: SessionUpdate):
   const row = change.replace ?? change.add;
   if (row === undefined) return;
   if (live !== undefined) live.lastRowTurn = turn;
-  await store(core, s, row);
+  await store(core, s, row, u.kind === "tool-call" ? u : {});
 }
 
 /** Appends an `effort` row. Call only under the session's serial chain. */

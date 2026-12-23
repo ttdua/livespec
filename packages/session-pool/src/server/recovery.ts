@@ -17,7 +17,7 @@ import {
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
-import { moveTo } from "./state.ts";
+import { sessionSecrets } from "./session-secrets.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
 import { watchSession } from "./watch.ts";
@@ -85,8 +85,8 @@ export async function resumeOne(
     await failResume(core, rec, resumed.error.code);
     return "failed";
   }
-  await interruptLeftTurns(core, rec.id);
-  watchSession(core, rec.id);
+  await deps.repo.setState(rec.id, "idle");
+  watchSession(core, rec.id, sessionSecrets(assembled.value.request));
   await deps.delivery.requeue(rec.id);
   await continueCutTurn(core, rec);
   if (rec.state === "resting") await moveTo(core, rec, "reattach");

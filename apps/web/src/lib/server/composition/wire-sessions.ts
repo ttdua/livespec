@@ -104,12 +104,7 @@ export function riskFilesOf(units: Pick<UnitRepository, "units">): SessionPoolDe
   };
 }
 
-function poolOf(
-  r: Resolver,
-  a: Pick<AppAdapters, "skills" | "dataDir" | "sessionScratch">,
-  sandbox: AgentSandbox,
-): SessionPool {
-  const settings = r.resolve(AppSettingsToken);
+function poolOf(r: Resolver, a: Pick<AppAdapters, "skills" | "knownSecrets">): SessionPool {
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
   return createSessionPool({
@@ -127,6 +122,7 @@ function poolOf(
       changes: sqliteChangeRepositories(r.resolve(StoreToken)),
       facts: createFactRepository(r.resolve(StoreToken)),
     }),
+    knownSecrets: a.knownSecrets,
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),
@@ -165,16 +161,7 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
  */
 export function bindSessions(
   registry: Registry,
-  a: Pick<
-    AppAdapters,
-    | "agentSessions"
-    | "agentTelemetryEnv"
-    | "env"
-    | "skills"
-    | "dataDir"
-    | "agentSandbox"
-    | "sessionScratch"
-  >,
+  a: Pick<AppAdapters, "agentSessions" | "agentTelemetryEnv" | "env" | "knownSecrets" | "skills">,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
   const sandbox = a.agentSandbox ?? createAgentSandbox();

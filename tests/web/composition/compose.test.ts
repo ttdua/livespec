@@ -987,6 +987,49 @@ describe("composeApp", () => {
     ),
   };
 
+  const sessionsBeforeDetail = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701020000"),
+    ),
+  };
+
+  test("a database with every shipped migration takes the new one", async () => {
+    // Every module `composeApp` uses; a new migration must sort after all of theirs.
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsBeforeDetail,
+      shapingsMigrations,
+      requestsMigrations,
+      unitsMigrations,
+      reviewsMigrations,
+      scoutsMigrations,
+      orchestratorMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const columns = await app
+      .resolve(StoreToken)
+      .executeQuery(rawQuery("pragma table_info(session_activity)"));
+    expect(columns.rows.map((c) => (c as { name: string }).name)).toContain("detail");
+  });
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -1086,7 +1129,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsBeforeTurns,
+      sessionsBeforeDetail,
       shapingsBeforeSourceContent,
       requestsMigrations,
     ]);
@@ -1115,7 +1158,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsBeforeTurns,
+      sessionsBeforeDetail,
       shapingsBeforeChangeIssues,
       requestsMigrations,
       unitsMigrations,
