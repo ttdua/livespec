@@ -16,7 +16,7 @@
 - **THEN** the command exits with a non-zero status
 
 ### Requirement: No lint attributes in Rust production code
-`task lint:rust` SHALL refuse every attribute that switches a lint off in production Rust code: `allow` and `expect`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule.
+`task lint:rust` SHALL refuse every attribute that switches a lint off in production Rust code: `allow` and `expect`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block counts as production code, so that the check can report too much but never skips a production file.
 
 #### Scenario: Lint attribute in production code fails lint
 - **WHEN** a production Rust file holds `#[allow(dead_code)]`, `#![allow(dead_code)]`, `#[expect(dead_code)]` or `#[cfg_attr(unix, allow(dead_code))]` and `task lint:rust` runs

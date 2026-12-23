@@ -33,6 +33,7 @@
 ## Contract deviations
 
 - `clippy.toml`: new and internal, not in the approved plan. By default Clippy allows `unwrap` and `expect` in constant expressions, so both `allow-…-in-consts` keys are set to `false`. Found by the whole-branch review; plan.md, design.md and the spec were updated.
+- `testModules`: leaves out a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block. Taking its name could exempt a production file (Task 2 review). Recorded after verify, warning W1.
 
 ---
 
@@ -54,9 +55,9 @@
 - `task e2e` exit 0 at `3ae5d864`: Playwright, then 175 journeys replayed from the unchanged cache. The fix wave after it touched one Rust file, tests and configuration, no web code.
 - The formatting commit `28468279` was reproduced exactly by running `bun fmt` on its parent commit.
 
-## Rulings to confirm
+## Rulings, confirmed by the owner after verify
 
-- Only files that Bun was shown to read are refused as stray configuration; `.eslintrc*` and `eslint.config.*` are not. The owner was asked and started apply without answering. If wrong: one list and one spec sentence.
+- Only files that Bun was shown to read are refused as stray configuration; `.eslintrc*` and `eslint.config.*` are not. If wrong: one list and one spec sentence.
 - `.editorconfig` stays allowed, because it changes style but skips no file. If wrong: one name in a list and one spec sentence.
 - `Option::unwrap` passed as a value is not refused, since Clippy does not see it; none exists. If wrong: a `disallowed-methods` list in `clippy.toml`.
 

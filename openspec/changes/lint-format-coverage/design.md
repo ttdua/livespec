@@ -58,7 +58,7 @@ Clippy allows `unwrap` and `expect` in constant expressions by default. A root `
 `scripts/lint/check-rust-attributes.ts` reads `crates/*/src/**/*.rs` and `crates/*/build.rs` and refuses every attribute that contains `allow(...)` or `expect(...)`, including through `cfg_attr`. It is split into a pure function over source text and a small command around it, so tests need no files on disk.
 
 - Comments, strings and character literals are blanked first, so text that only mentions an attribute is not reported.
-- An item under `#[cfg(test)]` is skipped, with all of its outer attributes, before and after that one. A field, variant or match arm ends at its comma, so the code after it stays checked. When that item is `mod name;`, the module's file and folder are skipped too.
+- An item under `#[cfg(test)]` is skipped, with all of its outer attributes, before and after that one. A field, variant or match arm ends at its comma, so the code after it stays checked. When that item is `mod name;`, the module's file and folder are skipped too, unless the module has a `path` attribute or is declared inside a block: its file is then not known from its name, and it stays checked.
 - Only the exact form `#[cfg(test)]` counts as test code; anything else is treated as production.
 
 A parser crate would be exact but adds a dependency for a check that #280 replaces.

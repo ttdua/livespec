@@ -147,15 +147,15 @@ None.
 
 ### WARNING
 
-- **W1. Two kinds of test module are treated as production code.** `testModules` leaves out a `#[cfg(test)] mod x;` that has a `path` attribute or is declared inside a block, so a lint attribute in that module's file would be reported. The spec, design decision 4 and the contract say such files are free, and apply.md does not list the difference. It was a deliberate choice in review: it can only report too much, never hide production code. No crate has this layout.
-  **Recommendation**: record the limit in the spec, design.md, plan.md and apply.md before archive, and name it in #280, which replaces the check.
+- **W1 (resolved after this report, documents only). Two kinds of test module are treated as production code.** `testModules` leaves out a `#[cfg(test)] mod x;` that has a `path` attribute or is declared inside a block, so a lint attribute in that module's file would be reported. The spec, design decision 4 and the contract say such files are free, and apply.md does not list the difference. It was a deliberate choice in review: it can only report too much, never hide production code. No crate has this layout.
+  **Recommendation**: record the limit in the spec, design.md, plan.md and apply.md before archive, and name it in #280, which replaces the check. Done: spec, design.md, plan.md and apply.md now state it; no code changed.
 - **W2. `tests/e2e/board-request-count.e2e.ts` can fail on a busy machine.** It failed in one full run and in 1 of 5 repeats while the load was above 100, then passed in the second full run and in 16 of 16 repeats here. The base commit also passed 16 of 16, so it is not shown to predate this change. `untilQuiet` may wait 30 s, which is also the limit of the whole test. This change does not touch the test or the board's requests.
   **Recommendation**: open an issue in the readiness class; #272 covers unit tests only.
 
 ### SUGGESTION
 
 - **S1.** `versions.test.ts` looks for oxc packages only in `dependencies` and `devDependencies`. Add `peerDependencies` and `optionalDependencies` in a follow-up.
-- **S2.** The three rulings in apply.md await the owner's answer: `.eslintrc*` and `eslint.config.*`, `.editorconfig`, and `Option::unwrap` passed as a value. Settle them at the code review gate.
+- **S2 (settled: the owner confirmed all three).** The three rulings in apply.md awaited an answer: `.eslintrc*` and `eslint.config.*`, `.editorconfig`, and `Option::unwrap` passed as a value.
 
 ---
 
