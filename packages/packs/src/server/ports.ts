@@ -24,9 +24,9 @@ export type PackRepository = {
 };
 
 /**
- * Reports work that currently holds a project's pack (changes, shapings). A store-backed source
- * reads through the repository it is given: pass one bound to the unit when the answer guards a
- * write.
+ * Reports work that currently holds a project's pack (changes, shapings); holders block the
+ * project's delete as well as its pack switch. A store-backed source reads through the repository
+ * it is given: pass one bound to the unit when the answer guards a write.
  */
 export type HolderSource = { holders(projectId: ProjectId): Promise<readonly Holder[]> };
 

@@ -106,7 +106,6 @@ describe("a holder committed just before the write", () => {
       expect(types).not.toContain("project.settings-changed");
       await app.dispose();
     },
-    5000,
   );
 });
 
@@ -136,4 +135,4 @@ test("a failed clone removes a held project", async () => {
   expect(await projects.list()).toEqual([]);
   expect(store.state(projectId)?.outcome).toEqual({ failed: "unauthorized" });
   await app.dispose();
-}, 5000);
+});

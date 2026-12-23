@@ -8,8 +8,8 @@ export type ChangeHolderSource = {
 };
 
 /**
- * Started, open changes hold their project's pack. Reads through `repo`: pass one bound to the
- * unit when the answer guards a write.
+ * Started, open changes hold their project's pack and block its delete. Reads through `repo`:
+ * pass one bound to the unit when the answer guards a write.
  */
 export function createChangeHolderSource(repo: ChangeRepository): ChangeHolderSource {
   return {

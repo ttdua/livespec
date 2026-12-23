@@ -476,7 +476,7 @@ their trigger holds.
 | # | Rule |
 |---|---|
 | R1 | A command writes its aggregate state, timeline rows and events in exactly one `transact` unit; events are published after commit. |
-| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command an opener bound to it (`StuckRequests`, `UnitRequests`, `GuardedProjectUnits`). |
+| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command an opener bound to it (`StuckRequests`, `UnitRequests`). |
 | R4 | Work the decision commits to, outside the aggregate (forge writes, follow-up changes or Shapings, closing a session, an Input the workflow waits for), is an outbox effect enqueued in the unit, with an idempotency key; its handler is idempotent and the dispatcher retries it with backoff. |
 | R5 | Only for calls outside the store. When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `resumeDecisions`). |
 | R6 | Best-effort work (clearing a draft, notices, UI refresh) runs after commit; the design states that it can be lost. |
@@ -489,7 +489,7 @@ Conditional rules, with the trigger that makes them required:
 
 | # | Rule | Trigger |
 |---|---|---|
-| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction. | Work that becomes a holder without a user action; met for holders, because the orchestrator opens Shapings when it routes a message. |
+| R2 | A check that guards an invariant (holders, version, stage) runs inside the unit that writes, reading through the unit's transaction. | Work that becomes a holder without a user action; met for holders, because the orchestrator opens Shapings when it routes a message. When the caller's package cannot name the tables the check reads, its port opens the transaction and hands the command guards bound to it (`GuardedProjectUnits`). |
 | R10b | A `failed` effect is shown to the user and can be retried; until then it is logged at `error`. | A failed effect the user must act on, or more than one user. |
 | R11 | Outbox retention: `done` effects older than the retention period lose their payload and last error but keep their row, so the idempotency key still blocks a second run. | `store_effects` size becomes noticeable (measure before acting). |
 

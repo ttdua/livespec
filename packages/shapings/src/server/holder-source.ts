@@ -8,8 +8,8 @@ export type ShapingHolderSource = {
 };
 
 /**
- * Queued and active Shapings hold their project's pack. Reads through `repo`: pass one bound to
- * the unit when the answer guards a write.
+ * Queued and active Shapings hold their project's pack and block its delete. Reads through `repo`:
+ * pass one bound to the unit when the answer guards a write.
  */
 export function createShapingHolderSource(repo: ShapingRepository): ShapingHolderSource {
   return {
