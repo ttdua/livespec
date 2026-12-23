@@ -192,7 +192,7 @@
 - Modify: `packages/session-pool/src/server/{reads.ts,pool.ts,deps.ts,shaping-sessions.ts,index.ts}`, `apps/web/src/lib/server/composition/wire-shaping-sessions.ts`
 - Test: `packages/session-pool/tests/server/{reads,shaping-sessions}.test.ts`, `tests/web/composition/shaping-sessions.test.ts`
 
-- [ ] **Step 1:** Test `"One session is read"`, and that `listSessions` returns the same fields. Implement `session(id)` and one shared `viewOf(record)`; `held` is `holdAfter !== null`.
+- [ ] **Step 1:** Test `"One session is read"`, and that `listSessions` returns the same fields. Implement `session(id)` and one shared `viewOf(record)`; `held` is `holdAfter !== null` on a live session and false on an ended one, whose hold is never cleared.
 - [ ] **Step 2:** Test `"Ensure reports what it did"`: `opened`, `live`, `none` (declined Shaping, failure cap without a retry, refused open). The event handlers in `wire-shaping-sessions.ts` ignore the result.
 - [ ] **Step 3:** Run `bun test packages/session-pool tests/web/composition` and `task lint:types`. Expect PASS. Commit `feat(session-pool): session read and ensure result`.
 
