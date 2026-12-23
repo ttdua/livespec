@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createMutationCover } from "../../../apps/web/src/lib/features/chat/domain/mutation-cover.ts";
+import { createMutationCover } from "../../../apps/web/src/lib/shared/domain/mutation-cover.ts";
 import { createVersionFollower } from "../../../apps/web/src/lib/features/chat/domain/version-follower.ts";
 import type { ChatVersions } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
 

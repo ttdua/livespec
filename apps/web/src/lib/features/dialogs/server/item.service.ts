@@ -27,13 +27,15 @@ export function stackVersions(
   abort: AbortSignal,
 ): AsyncGenerator<StackVersions> {
   const distinct = [...new Map(refs.map((ref) => [formatDialogRef(ref), ref])).entries()];
+  // Every signal re-reads all refs, so a source with `version` spares its item a load.
+  const versionOf = async (ref: DialogRef): Promise<string | null> => {
+    const source = sources.get(ref.kind);
+    if (source?.version !== undefined) return source.version(ref.id);
+    return (await source?.load(ref.id))?.version ?? null;
+  };
   const read = async (): Promise<StackVersions> =>
     Object.fromEntries(
-      await Promise.all(
-        distinct.map(
-          async ([key, ref]) => [key, (await loadItem(sources, ref))?.version ?? null] as const,
-        ),
-      ),
+      await Promise.all(distinct.map(async ([key, ref]) => [key, await versionOf(ref)] as const)),
     );
   const subscribe = (onSignal: () => void): (() => void) => {
     const offs = distinct.map(

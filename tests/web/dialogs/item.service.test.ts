@@ -82,3 +82,35 @@ describe("stackVersions", () => {
     ac.abort();
   });
 });
+
+describe("Version read without loading", () => {
+  test("a source with `version` yields it on each signal and is never loaded", async () => {
+    let version: string | null = "1";
+    let loads = 0;
+    let signal = () => {};
+    const source: DialogItemSource = {
+      kind: "fx",
+      load: async () => {
+        loads++;
+        return null;
+      },
+      version: async () => version,
+      watch: (_id, onChange) => {
+        signal = onChange;
+        return () => {};
+      },
+    };
+    const ac = new AbortController();
+    const it = stackVersions(new Map([["fx", source]]), [{ kind: "fx", id: "a" }], ac.signal);
+    expect((await it.next()).value).toEqual({ "fx:a": "1" });
+    version = "2";
+    signal();
+    expect((await it.next()).value).toEqual({ "fx:a": "2" });
+    // `null` from `version` means gone; it does not fall back to `load`.
+    version = null;
+    signal();
+    expect((await it.next()).value).toEqual({ "fx:a": null });
+    expect(loads).toBe(0);
+    ac.abort();
+  });
+});

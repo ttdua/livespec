@@ -31,6 +31,7 @@ import { createFixtureClock, type FixtureClock } from "./fixture-clock.ts";
 import { createFixtureAttention } from "./fixture-attention.ts";
 import { createFixtureCounters, type FixtureCounters } from "./fixture-counters.ts";
 import { createFixtureWaiting, type FixtureWaiting } from "./fixture-waiting.ts";
+import { createFixtureLiveSource } from "./fixture-live-source.ts";
 import { createFixtureHolders, type FixtureHolders } from "./fixture-holders.ts";
 import { createFixtureMcp, type FixtureMcp } from "./fixture-mcp.ts";
 import { fixturePaths, type FixturePaths } from "./fixture-paths.ts";
@@ -182,6 +183,7 @@ export function devFixtureAdapters(
     dialogItemSources: new Map([
       ["fixture", source],
       ["fixture-related", fixtureRelatedSource],
+      ["fixture-live", createFixtureLiveSource(source)],
     ]),
     decorateUsageReports: (reports: UsageReports) => {
       counter.current = countingReports(reports);

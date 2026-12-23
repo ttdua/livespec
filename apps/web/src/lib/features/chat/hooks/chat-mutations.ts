@@ -1,5 +1,5 @@
 import { tick } from "svelte";
-import { createMutationCover } from "../domain/mutation-cover.ts";
+import { createMutationCover } from "#lib/shared/domain/mutation-cover.ts";
 import type { ChatVersions } from "../domain/views.ts";
 
 /** The mutations of the open chats: their responses refresh the page, so their own versions skip a read. */

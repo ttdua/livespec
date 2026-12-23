@@ -5,6 +5,8 @@ export interface FixtureSource extends DialogItemSource {
   bump(id: string): void;
   remove(id: string): void;
   reset(): void;
+  /** The item's version without a load; `null` once removed. */
+  current(id: string): string | null;
   /** Makes `load` return `count` related work rows for the id. */
   setRelated(id: string, count: number): void;
   /** Makes the item with the id (or the work row with that id) carry a change's cost. */
@@ -39,8 +41,12 @@ export function createFixtureSource(): FixtureSource {
     for (const onChange of watchers.get(id) ?? []) onChange();
   };
 
+  const current = (id: string): string | null =>
+    removed.has(id) ? null : String(versions.get(id) ?? 0);
+
   return {
     kind: "fixture",
+    current,
     async load(id): Promise<ItemView | null> {
       loadCalls++;
       if (removed.has(id)) return null;
