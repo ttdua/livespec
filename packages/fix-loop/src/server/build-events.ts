@@ -10,8 +10,11 @@ export type BuildSignals = {
   request(key: string): void;
   /** Asks for a step that a recorded stop must not wait for. */
   runNow(key: string): void;
-  /** Follows a listener's work to its end, so that it can be awaited and its failure logged. */
-  follow(work: Promise<void>): void;
+  /**
+   * Follows a listener's work to its end, so that it can be awaited, its failure logged and the
+   * work run again.
+   */
+  follow(work: () => Promise<void>): void;
 };
 
 async function stopChange(
@@ -93,8 +96,8 @@ export function attachBuildEvents(rt: LoopRuntime, to: BuildSignals): () => void
     rt.bus.subscribe("session.ended", (e) =>
       sessionEnded(rt, to, e.payload.sessionId, e.payload.reason === "closed"),
     ),
-    rt.turnEnds((s) => to.follow(turnEnded(rt, to, s))),
-    rt.launchBlocks((s, reason) => to.follow(launchBlocked(rt, to, s, reason))),
+    rt.turnEnds((s) => to.follow(() => turnEnded(rt, to, s))),
+    rt.launchBlocks((s, reason) => to.follow(() => launchBlocked(rt, to, s, reason))),
   ];
   return () => {
     for (const stop of stops) stop();

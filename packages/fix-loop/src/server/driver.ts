@@ -1,7 +1,6 @@
 import type { Logger, TimerHandle, Timers } from "@livespec/contracts";
 import { errorName } from "./error-name.ts";
-
-const RETRY_DELAYS_MS = [1000, 5000, 30_000] as const;
+import { RETRY_DELAYS_MS } from "./retry-delays.ts";
 
 export type DriverDeps = {
   /** Performs the next step of a key; `again` runs it once more at once. */

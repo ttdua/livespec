@@ -71,7 +71,7 @@ function createParts(deps: FixLoopServiceDeps, signal: AbortSignal): Parts {
     timers: deps.timers,
     logger: deps.logger,
   });
-  return { rt, driver, listeners: createListenerWork(deps.logger) };
+  return { rt, driver, listeners: createListenerWork(deps) };
 }
 
 async function idle(listeners: ListenerWork, driver: Driver): Promise<void> {
@@ -132,7 +132,7 @@ export function createFixLoopService(deps: FixLoopServiceDeps): FixLoopService {
       commands.resolve();
       const stopping = driver.dispose();
       await resuming;
-      await listeners.idle();
+      await listeners.dispose();
       await stopping;
     },
   };
