@@ -161,7 +161,8 @@ An effort decision request SHALL carry a `timeline`: the events of the session s
 - `decided`: the session's creation decision (marked `creation`, with the tier it used, or the requested tier when it used none, and the effort it chose, from its effort data or else its answer; none when the record holds neither, as when no candidate was usable) and every later effort decision of the session, answered, kept after a failure or made by policy (its resulting level and the kinds of its triggers), all read by the service from its own records, at most the latest 20;
 - `attempt`: a unit attempt of the change, with its round and outcome (`green` or `red`), given by the caller;
 - `review`: a finished review of the change, with its round and number of findings, given by the caller;
-- `input`: an Input the session received, with its class and its text cut to 500 characters, given by the caller.
+- `input`: an Input the session received, with its class and its text cut to 500 characters, given by the caller;
+- `turn`: a turn of the session's agent, with its state (`running`, `completed`, `interrupted` or `failed`), the number of its tool calls that finished and the number of those that failed, given by the caller, which bounds how many turns it gives.
 
 The timeline SHALL hold at most the latest 20 events, and the creation decision SHALL always be kept as its first event when the session has one, with caller events older than it left out; a `truncated` flag SHALL be set when events were left out, including when the caller marked its own events as cut and when the service's read left out older decisions. A failure to read the service's own records SHALL leave out the `decided` events, log a warning naming the part and the error name, and let the decision proceed; the caller's events are still sent. The offered efforts SHALL be the efforts the model supports, restricted to `low`, `medium`, `high` and `xhigh`; `max` is never offered to a decider and is set only by the fix-loop round-5 policy, which uses `max` only when the model supports it and otherwise its highest supported level. The service MUST NOT narrow or reorder the candidates it was given, and the risk signals and `reviewerIndependence` SHALL only be sent as context: a valid answer naming the implementer's model stays final whatever the setting. An effort decision request SHALL also carry the triggers of its batch, each with its kind and its text cut to 2000 characters, at most the latest 20 of the batch in trigger order; a session decision request MUST carry no trigger. Every trigger id of the batch SHALL still be recorded with the decision, including those not sent. A context whose triggers are malformed SHALL be read by the transport as having none; this affects only what is sent, never which trigger ids are recorded.
 
@@ -300,6 +301,14 @@ The timeline SHALL hold at most the latest 20 events, and the creation decision 
 #### Scenario: Trigger text and count are bounded
 - **WHEN** a batch holds 25 triggers and one text has 5000 characters
 - **THEN** the request carries the latest 20 triggers, no text longer than 2000 characters, and the recorded decision holds all 25 trigger ids
+
+#### Scenario: Turn events reach the entry
+- **WHEN** an effort decision is asked for a session created at 09:00 whose caller gives a red attempt at 09:20 and a `turn` at 09:31 with state `completed`, 14 finished tool calls and 9 failed
+- **THEN** the request state's `timeline` holds the creation decision, the attempt and then the `turn` with that state and both counts
+
+#### Scenario: Turns share the bound of the timeline
+- **WHEN** an effort decision is asked for a session with a creation decision, whose caller gives 18 attempts followed by 5 `turn` events
+- **THEN** the timeline holds the creation decision, the latest 14 attempts and the 5 turns, and is marked `truncated`
 
 ### Requirement: Effort score
 The effort score of an answer SHALL be `Σ rank(level) × P̂(level)` rounded to 3 decimals, with ranks `low` 0, `medium` 1, `high` 2 and `xhigh` 3 and `P̂` the answer's probabilities restricted to the offered levels and renormalised to sum 1. An answer with no probabilities, or whose offered probabilities sum to 0, MUST have no score.
