@@ -14,9 +14,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `deleteProjectOutcome` replaces `deleteProject` in the settings feature, with tests for removed, already gone, refused, and gone after a refusal
-- [ ] 2.2 The `deleteProject` form maps the outcome; `ProjectHoldersToken` and `ProjectHolders` go
-- [ ] 2.3 The tests of the old function move to the package or use `ProjectService.remove`
+- [x] 2.1 `deleteProjectOutcome` replaces `deleteProject` in the settings feature, with tests for removed, already gone, refused, and gone after a refusal
+- [x] 2.2 The `deleteProject` form maps the outcome; `ProjectHoldersToken` and `ProjectHolders` go
+- [x] 2.3 The tests of the old function move to the package or use `ProjectService.remove`
 
 ## 3. Docs and full gate
 
