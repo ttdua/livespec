@@ -20,10 +20,10 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 `reviewContent` in `packages/shapings/src/domain/review-content.ts`, with a test per scenario of "Review request content"
-- [ ] 3.2 `ShapingReviews` gets the version, the content and `withdraw`; `submitBrief` passes them and `decline` withdraws; the fake stores and withdraws through the unit
-- [ ] 3.3 The entry `@livespec/shapings/review` with `approveInUnit`, `requestChangesInUnit` and `shapingVersionInUnit`; `runCommand` shares its in-transaction part with them
-- [ ] 3.4 Repository guard on imports of the entry
+- [x] 3.1 `reviewContent` in `packages/shapings/src/domain/review-content.ts`, with a test per scenario of "Review request content"
+- [x] 3.2 `ShapingReviews` gets the version, the content and `withdraw`; `submitBrief` passes them and `decline` withdraws; the fake stores and withdraws through the unit
+- [x] 3.3 The entry `@livespec/shapings/review` with `approveInUnit`, `requestChangesInUnit` and `shapingVersionInUnit`; `runCommand` shares its in-transaction part with them
+- [x] 3.4 Repository guard on imports of the entry
 
 ## 4. The answer decides the Shaping
 
