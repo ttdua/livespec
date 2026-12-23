@@ -18,10 +18,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 3.1 ACP decode and `ToolCalls` keep diffs and output per call; failed calls report no diff; steering and stop reasons unchanged
-- [ ] 3.2 Pure `toolDetail`, `toolSummary`, `lineDiff` and `redactSecrets` with their bounds
-- [ ] 3.3 Session secrets collected at launch and resume; every activity row redacted before it is stored; the app's known secrets wired into the pool
-- [ ] 3.4 Migration `202701020000_sessions_detail_and_hold`; repository stores summary and detail; reads `latestActivity` and `activityDetail`
+- [x] 3.1 ACP decode and `ToolCalls` keep diffs and output per call; failed calls report no diff; steering and stop reasons unchanged
+- [x] 3.2 Pure `toolDetail`, `toolSummary`, `lineDiff` and `redactSecrets` with their bounds
+- [x] 3.3 Session secrets collected at launch and resume; every activity row redacted before it is stored; the app's known secrets wired into the pool
+- [x] 3.4 Migration `202701020000_sessions_detail_and_hold`; repository stores summary and detail; reads `latestActivity` and `activityDetail`
 
 ## 4. Session pool: interrupt and delivery (`session-pool`)
 
