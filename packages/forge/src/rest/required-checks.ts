@@ -1,27 +1,12 @@
-import {
-  ok,
-  type Async,
-  type CheckRun,
-  type DomainError,
-  type ForgeErrorCode,
-  type Result,
-} from "@livespec/contracts";
+import type { CheckRun } from "@livespec/contracts";
+import * as v from "valibot";
+import type { Expected } from "./retry.ts";
 
 /** One check the forge requires: the name it is listed under and the check names that satisfy it. */
 export type RequiredName = Readonly<{ name: string; matches: (check: string) => boolean }>;
 
-/**
- * A read of required checks the connection is not shown (`unauthorized` or `not-found`) answers
- * `hidden`; every other failure stays.
- */
-export function shownOr<T, H>(
-  read: Result<T, DomainError<ForgeErrorCode>>,
-  hidden: H,
-): Awaited<Async<T | H, ForgeErrorCode>> {
-  if (read.ok) return read;
-  const { code } = read.error;
-  return code === "unauthorized" || code === "not-found" ? ok(hidden) : read;
-}
+/** The statuses that say the connection is not shown what a branch requires. */
+export const NOT_SHOWN: Expected<unknown> = { statuses: [403, 404], schema: v.unknown() };
 
 /**
  * Marks every check that satisfies a required name. A required name that no check satisfies is

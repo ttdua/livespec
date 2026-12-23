@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { nth } from "../support/lookup.ts";
-import type { ScriptedAnswer } from "../rest/test-support.ts";
+import { tokenFailingAfter, type ScriptedAnswer } from "../rest/test-support.ts";
 import { next, REPO, setup, urlOf } from "./forge-test-kit.ts";
 
 const pull = (base = "main") => ({
@@ -106,6 +106,62 @@ describe("GitHub required checks", () => {
     }
   });
 
+  const unauthorized = { status: 401, body: { message: "Bad credentials" } };
+
+  test("a repeated 401 on either required-check read fails the call", async () => {
+    for (const reads of [
+      [unauthorized, unauthorized],
+      [unprotected, unauthorized, unauthorized],
+    ]) {
+      const r = await checksOf(["ci"], ...reads).result;
+      expect(!r.ok && r.error.code).toBe("unauthorized");
+    }
+  });
+
+  test("a token read that fails before a required-check read fails the call", async () => {
+    for (const [reads, code] of [
+      [3, "not-found"],
+      [3, "unauthorized"],
+      [4, "not-found"],
+    ] as const) {
+      const t = setup(
+        [pull(), runs("ci"), noStatuses, unprotected],
+        { token: tokenFailingAfter(reads, code) },
+      );
+      const r = await t.forge.getChecks(REPO, 9);
+      expect(!r.ok && r.error.code).toBe(code);
+    }
+  });
+
+  test("a gone branch or rules read and a lost later page fail the call", async () => {
+    const gone = { status: 410, body: { message: "Gone" } };
+    const lost = { status: 404, body: { message: "Not Found" } };
+    for (const reads of [
+      [gone],
+      [unprotected, gone],
+      [unprotected, { ...rules("a"), headers: next(2) }, lost],
+    ]) {
+      const r = await checksOf(["ci"], ...reads).result;
+      expect(!r.ok && r.error.code).toBe("not-found");
+    }
+  });
+
+  test("a failed status outweighs a successful run of the same required name", async () => {
+    const failed = {
+      status: 200,
+      body: { state: "failure", statuses: [{ context: "ci", state: "failure", target_url: null }] },
+    };
+    const t = setup([pull(), runs("ci"), failed, branch("ci"), noRules]);
+    const r = await t.forge.getChecks(REPO, 9);
+    expect(r.ok && r.value).toEqual({
+      state: "failure",
+      checks: [
+        { name: "ci", state: "success", required: true },
+        { name: "ci", state: "failure", required: true },
+      ],
+    });
+  });
+
   test("Rules read fails", async () => {
     const r = await checksOf(["ci"], unprotected, { status: 502, body: { message: "bad" } }).result;
     expect(!r.ok && r.error.code).toBe("unavailable");
@@ -170,8 +226,41 @@ describe("GitHub branch deletion", () => {
     expect(!r.ok && r.error.code).toBe("invalid");
   });
 
+  test("a token read that fails deletes nothing and fails", async () => {
+    for (const code of ["unauthorized", "not-found"] as const) {
+      const t = setup([], { token: tokenFailingAfter(0, code) });
+      const r = await t.forge.deleteBranch(REPO, "livespec/per-ip-cap");
+      expect(!r.ok && r.error.code).toBe(code);
+      expect(t.requests).toHaveLength(0);
+    }
+  });
+
+  test("a repeated 401, a 410 and a rate-limited 403 fail", async () => {
+    const unauthorized = { status: 401, body: { message: "Bad credentials" } };
+    const t = setup([unauthorized, unauthorized]);
+    const denied = await t.forge.deleteBranch(REPO, "x");
+    expect(!denied.ok && denied.error.code).toBe("unauthorized");
+    const gone = await remove({ status: 410, body: { message: "Gone" } }).result;
+    expect(!gone.ok && gone.error.code).toBe("not-found");
+    const limited = await remove({
+      status: 403,
+      headers: { "x-ratelimit-remaining": "0", "retry-after": "900" },
+      body: { message: "API rate limit exceeded" },
+    }).result;
+    expect(!limited.ok && limited.error.code).toBe("rate-limited");
+  });
+
   test("another failure keeps its code", async () => {
     const r = await remove({ status: 403, body: { message: "Forbidden" } }).result;
     expect(!r.ok && r.error.code).toBe("unauthorized");
   });
+});
+
+test("a 403 or 404 without a JSON body still counts by its status", async () => {
+  const text = (status: number) => ({ status, body: "<html>not here</html>" });
+  const reads = setup([pull(), runs("ci"), noStatuses, text(404), text(403)]);
+  const r = await reads.forge.getChecks(REPO, 9);
+  expect(r.ok && r.value.checks).toEqual([{ name: "ci", state: "success" }]);
+  const removal = setup([text(404)]);
+  expect((await removal.forge.deleteBranch(REPO, "x")).ok).toBe(true);
 });

@@ -9,7 +9,7 @@ import {
 } from "@livespec/contracts";
 import type { GithubHttp } from "./http.ts";
 import { repoPath } from "./paths.ts";
-import { shownOr, type RequiredName } from "../rest/required-checks.ts";
+import { NOT_SHOWN, type RequiredName } from "../rest/required-checks.ts";
 
 const BranchSchema = v.object({
   protection: v.nullish(
@@ -50,23 +50,21 @@ export async function readRequiredChecks(
   base: string,
 ): Async<readonly RequiredName[], ForgeErrorCode> {
   const branch = encodeURIComponent(base);
-  const protection = shownOr(
-    await http.request(
-      { op: "getChecks", method: "GET", path: `${repoPath(repo)}/branches/${branch}` },
-      BranchSchema,
-    ),
-    undefined,
+  const protection = await http.request(
+    { op: "getChecks", method: "GET", path: `${repoPath(repo)}/branches/${branch}` },
+    BranchSchema,
+    NOT_SHOWN,
   );
   if (!protection.ok) return protection;
-  const rules = shownOr(
-    await http.all(
-      { op: "getChecks", method: "GET", path: `${repoPath(repo)}/rules/branches/${branch}` },
-      { atCap: "fail", schema: v.array(RuleSchema) },
-    ),
-    [],
+  const rules = await http.all(
+    { op: "getChecks", method: "GET", path: `${repoPath(repo)}/rules/branches/${branch}` },
+    { atCap: "fail", emptyOn: NOT_SHOWN.statuses, schema: v.array(RuleSchema) },
   );
   if (!rules.ok) return rules;
-  const contexts = protection.value?.body.protection?.required_status_checks?.contexts ?? [];
+  const contexts =
+    protection.value.kind === "ok"
+      ? (protection.value.body.protection?.required_status_checks?.contexts ?? [])
+      : [];
   return ok([...contexts, ...rules.value.flat()].map(exactName));
 }
 
@@ -80,10 +78,13 @@ export async function deleteBranch(
   const answer = await http.request(
     { op: "deleteBranch", method: "DELETE", path: `${repoPath(repo)}/git/refs/heads/${ref}` },
     v.unknown(),
-    { statuses: [422], schema: v.optional(v.object({ message: v.optional(v.string()) })) },
+    {
+      statuses: [404, 422],
+      schema: v.fallback(v.optional(v.object({ message: v.optional(v.string()) })), undefined),
+    },
   );
-  if (!answer.ok) return answer.error.code === "not-found" ? ok(undefined) : answer;
-  if (answer.value.kind !== "expected") return ok(undefined);
+  if (!answer.ok) return answer;
+  if (answer.value.kind !== "expected" || answer.value.status === 404) return ok(undefined);
   const gone = answer.value.body?.message?.includes("Reference does not exist") === true;
   return gone ? ok(undefined) : err(domainError("invalid", "GitHub deleteBranch answered 422"));
 }

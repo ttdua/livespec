@@ -3,7 +3,7 @@ import { ok, type Async, type ForgeErrorCode, type RepoRef } from "@livespec/con
 import type { GiteaHttp } from "./http.ts";
 import { contextMatcher } from "./context-glob.ts";
 import { repoPath } from "./paths.ts";
-import { shownOr, type RequiredName } from "../rest/required-checks.ts";
+import { NOT_SHOWN, type RequiredName } from "../rest/required-checks.ts";
 
 const BranchSchema = v.object({
   enable_status_check: v.nullish(v.boolean()),
@@ -16,19 +16,17 @@ export async function readRequiredChecks(
   repo: RepoRef,
   base: string,
 ): Async<readonly RequiredName[], ForgeErrorCode> {
-  const answer = shownOr(
-    await http.request(
-      {
-        op: "getChecks",
-        method: "GET",
-        path: `${repoPath(repo)}/branches/${encodeURIComponent(base)}`,
-      },
-      BranchSchema,
-    ),
-    undefined,
+  const answer = await http.request(
+    {
+      op: "getChecks",
+      method: "GET",
+      path: `${repoPath(repo)}/branches/${encodeURIComponent(base)}`,
+    },
+    BranchSchema,
+    NOT_SHOWN,
   );
   if (!answer.ok) return answer;
-  const branch = answer.value?.body;
+  const branch = answer.value.kind === "ok" ? answer.value.body : undefined;
   const patterns = branch?.enable_status_check === true ? (branch.status_check_contexts ?? []) : [];
   return ok(patterns.map((name) => ({ name, matches: contextMatcher(name) })));
 }
@@ -43,7 +41,7 @@ export async function deleteBranch(
   const answer = await http.request(
     { op: "deleteBranch", method: "DELETE", path: `${repoPath(repo)}/branches/${name}` },
     v.unknown(),
+    { statuses: [404], schema: v.unknown() },
   );
-  if (!answer.ok) return answer.error.code === "not-found" ? ok(undefined) : answer;
-  return ok(undefined);
+  return answer.ok ? ok(undefined) : answer;
 }

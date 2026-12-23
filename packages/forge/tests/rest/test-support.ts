@@ -1,3 +1,6 @@
+import { domainError, err, ok, type ForgeErrorCode } from "@livespec/contracts";
+import type { TokenSource } from "../../src/services/token-source.ts";
+
 /** A scripted answer: a status with optional headers and body, or `"hang"`. */
 export type ScriptedAnswer =
   | {
@@ -65,4 +68,10 @@ export function scriptedFetch(answers: readonly ScriptedAnswer[]) {
     return answer === "hang" ? hang(init?.signal) : respond(answer);
   };
   return { fetch, requests };
+}
+
+/** A token read that answers `t1` `reads` times and then fails with `code`. */
+export function tokenFailingAfter(reads: number, code: ForgeErrorCode): TokenSource["token"] {
+  let left = reads;
+  return async () => (left-- > 0 ? ok("t1") : err(domainError(code, "token read failed")));
 }

@@ -1,17 +1,36 @@
-type Translated = Readonly<{ source: string; end: number }>;
+/** A state consumes one character, or forks without consuming to every state in `to`. */
+type State =
+  | Readonly<{ accepts: (char: string) => boolean; next: number }>
+  | Readonly<{ to: readonly number[] }>;
 
-/** A `RegExp` escape that stands for exactly this character, inside and outside a class. */
+type Group = Readonly<{ starts: number[]; exits: number[][] }>;
+type CharClass = Readonly<{ accepts: (char: string) => boolean; end: number }>;
+
+const anyChar = (): boolean => true;
+
+/** A `RegExp` escape that stands for exactly this character, inside a class. */
 const literal = (char: string): string => `\\u{${(char.codePointAt(0) ?? 0).toString(16)}}`;
 
-/** The class that starts after the `[` before `start`; `undefined` when it is empty or open. */
-function translateClass(chars: readonly string[], start: number): Translated | undefined {
+/** The test of one character against a class; `undefined` when a range is out of order. */
+function classTest(source: string): ((char: string) => boolean) | undefined {
+  try {
+    const expression = new RegExp(`^${source}$`, "u");
+    return (char) => expression.test(char);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The class that starts after the `[` before `start`; `undefined` when it cannot be read. */
+function readClass(chars: readonly string[], start: number): CharClass | undefined {
   const negated = chars[start] === "!";
   let members = "";
   for (let i = negated ? start + 1 : start; i < chars.length; i++) {
     const char = chars[i] ?? "";
     if (char === "]") {
       if (members === "") return undefined;
-      return { source: `[${negated ? "^" : ""}${members}]`, end: i };
+      const accepts = classTest(`[${negated ? "^" : ""}${members}]`);
+      return accepts === undefined ? undefined : { accepts, end: i };
     }
     const next = chars[i + 1];
     if (char === "\\") {
@@ -26,53 +45,84 @@ function translateClass(chars: readonly string[], start: number): Translated | u
   return undefined;
 }
 
-/** The `RegExp` source of a glob; `undefined` when a class, a brace or an escape is left open. */
-function translateGlob(pattern: string): string | undefined {
+/** The states of a glob; `undefined` when a class, a brace or an escape is left open. */
+function compile(pattern: string): readonly State[] | undefined {
   const chars = Array.from(pattern);
-  let source = "";
-  let depth = 0;
+  const states: State[] = [];
+  const open: Group[] = [];
+  const consume = (accepts: (char: string) => boolean): void => {
+    states.push({ accepts, next: states.length + 1 });
+  };
+  const consumeExactly = (expected: string): void => consume((char) => char === expected);
   for (let i = 0; i < chars.length; i++) {
     const char = chars[i] ?? "";
-    if (char === "*") source += ".*";
-    else if (char === "?") source += ".";
+    const group = open.at(-1);
+    if (char === "*") {
+      const fork = states.length;
+      states.push({ to: [fork + 1, fork + 2] }, { accepts: anyChar, next: fork });
+    } else if (char === "?") consume(anyChar);
     else if (char === "{") {
-      depth++;
-      source += "(?:";
-    } else if (char === "}" && depth > 0) {
-      depth--;
-      source += ")";
-    } else if (char === "," && depth > 0) source += "|";
-    else if (char === "[") {
-      const translated = translateClass(chars, i + 1);
-      if (translated === undefined) return undefined;
-      source += translated.source;
-      i = translated.end;
+      const starts = [states.length + 1];
+      states.push({ to: starts });
+      open.push({ starts, exits: [] });
+    } else if (char === "," && group !== undefined) {
+      const exit: number[] = [];
+      states.push({ to: exit });
+      group.exits.push(exit);
+      group.starts.push(states.length);
+    } else if (char === "}" && group !== undefined) {
+      open.pop();
+      for (const exit of group.exits) exit.push(states.length);
+    } else if (char === "[") {
+      const read = readClass(chars, i + 1);
+      if (read === undefined) return undefined;
+      consume(read.accepts);
+      i = read.end;
     } else if (char === "\\") {
       const next = chars[++i];
       if (next === undefined) return undefined;
-      source += literal(next);
-    } else source += literal(char);
+      consumeExactly(next);
+    } else consumeExactly(char);
   }
-  return depth === 0 ? source : undefined;
+  return open.length === 0 ? states : undefined;
 }
 
-function compile(pattern: string): RegExp | undefined {
-  const source = translateGlob(pattern);
-  if (source === undefined) return undefined;
-  try {
-    return new RegExp(`^${source}$`, "su");
-  } catch {
-    return undefined;
+/** `from` and every state reachable from them without consuming a character. */
+function reach(states: readonly State[], from: readonly number[]): ReadonlySet<number> {
+  const reached = new Set<number>();
+  const pending = [...from];
+  for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+    if (reached.has(at)) continue;
+    reached.add(at);
+    const state = states[at];
+    if (state !== undefined && "to" in state) pending.push(...state.to);
   }
+  return reached;
+}
+
+/** Whether the whole name leads to the end; the work is bounded by states times characters. */
+function run(states: readonly State[], name: string): boolean {
+  let current = reach(states, [0]);
+  for (const char of name) {
+    const next: number[] = [];
+    for (const at of current) {
+      const state = states[at];
+      if (state !== undefined && "accepts" in state && state.accepts(char)) next.push(state.next);
+    }
+    if (next.length === 0) return false;
+    current = reach(states, next);
+  }
+  return current.has(states.length);
 }
 
 /**
  * Matcher of one Gitea status check pattern, a glob over the whole name: `*` also crosses `/`,
  * `?` is one character, `[a-c]` and `[!a]` are classes, `{a,b}` are alternatives and `\` escapes.
- * A pattern that cannot be read as a glob matches only the name equal to it.
+ * A pattern that cannot be read as a glob matches only the name equal to it. Matching time grows
+ * with the pattern length times the name length, whatever the pattern.
  */
 export function contextMatcher(pattern: string): (name: string) => boolean {
-  const expression = compile(pattern);
-  if (expression === undefined) return (name) => name === pattern;
-  return (name) => expression.test(name);
+  const states = compile(pattern);
+  if (states === undefined) return (name) => name === pattern;
+  return (name) => run(states, name);
 }

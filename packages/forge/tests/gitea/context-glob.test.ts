@@ -35,6 +35,18 @@ describe("contextMatcher", () => {
     expect(matches("a,b}", "a,b}", "a")).toEqual([true, false]);
   });
 
+  test("a pattern that would backtrack is answered", () => {
+    const run = "a".repeat(3000);
+    for (const pattern of [`${"*a".repeat(8)}*b`, `${"{a,a}".repeat(30)}*b`]) {
+      expect(matches(pattern, run, `${run}b`)).toEqual([false, true]);
+    }
+  });
+
+  test("nested and empty alternatives", () => {
+    expect(matches("{a{b,c},d}e", "abe", "ace", "de", "ae")).toEqual([true, true, true, false]);
+    expect(matches("x{,y}", "x", "xy", "xz")).toEqual([true, true, false]);
+  });
+
   test("an unreadable pattern matches only the equal name", () => {
     for (const pattern of ["[a", "{a", "[]", "[c-a]", "a\\"]) {
       expect(matches(pattern, pattern, "a")).toEqual([true, false]);

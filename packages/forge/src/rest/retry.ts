@@ -13,7 +13,7 @@ import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { TokenSource } from "../services/token-source.ts";
-import { rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "./failures.ts";
+import { isRateLimited, rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "./failures.ts";
 import { parseJson } from "../parse-json.ts";
 import { messageOf } from "./json.ts";
 
@@ -35,7 +35,10 @@ export type RestRequest = {
   readonly path: string;
 };
 
-/** Statuses a caller treats as an answer instead of a failure, with the schema of their body. */
+/**
+ * Statuses a caller treats as an answer instead of a failure, with the schema of their body; a body
+ * that is not JSON is read as `undefined`. A rate-limited answer is never expected.
+ */
 export type Expected<E> = {
   readonly statuses: readonly number[];
   readonly schema: v.GenericSchema<unknown, E>;
@@ -58,7 +61,8 @@ const isSuccess = (status: number): boolean => status >= 200 && status < 300;
 
 /** Retry policy: one token refresh on 401 and one short rate-limit wait. */
 export function decide(raw: Raw, expect: readonly number[], state: RetryState, now: Date): Verdict {
-  if (isSuccess(raw.status) || expect.includes(raw.status)) return { kind: "done" };
+  const expected = expect.includes(raw.status) && !isRateLimited(raw.status, raw.headers);
+  if (isSuccess(raw.status) || expected) return { kind: "done" };
   if (raw.status === 401) {
     return state.refreshed ? { kind: "fail", code: "unauthorized" } : { kind: "refresh" };
   }
@@ -160,16 +164,20 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
     if (!raw.ok) return raw;
     const { status, headers } = raw.value;
     const json = parseJson(raw.value.text);
-    if (!json.ok) return fail("unavailable", `${label} ${r.op} answered ${status} without JSON`);
+    const isExpected = expected !== undefined && expected.statuses.includes(status);
+    if (!json.ok && !isExpected) {
+      return fail("unavailable", `${label} ${r.op} answered ${status} without JSON`);
+    }
+    const value = json.ok ? json.value : undefined;
     const unexpectedShape = () =>
       fail("unavailable", `${label} ${r.op} answered ${status} with an unexpected body shape`);
-    if (expected !== undefined && expected.statuses.includes(status)) {
-      const body = v.safeParse(expected.schema, json.value);
+    if (isExpected) {
+      const body = v.safeParse(expected.schema, value);
       return body.success
         ? ok({ kind: "expected", status, headers, body: body.output })
         : unexpectedShape();
     }
-    const body = v.safeParse(schema, json.value);
+    const body = v.safeParse(schema, value);
     return body.success
       ? ok({ kind: "ok", status, headers, body: body.output })
       : unexpectedShape();

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { nth } from "../support/lookup.ts";
-import type { ScriptedAnswer } from "../rest/test-support.ts";
+import { tokenFailingAfter, type ScriptedAnswer } from "../rest/test-support.ts";
 import { REPO, setup, urlOf } from "./forge-test-kit.ts";
 
 const pullJson = (fields: object = {}) => ({
@@ -97,6 +97,42 @@ describe("Gitea required checks", () => {
     }
   });
 
+  const unauthorized = { status: 401, body: { message: "bad credentials" } };
+  const limited = {
+    status: 403,
+    headers: { "retry-after": "900" },
+    body: { message: "slow down" },
+  };
+
+  test("a repeated 401 on the branch read fails the call", async () => {
+    const t = setup([
+      { status: 200, body: pullJson() },
+      statuses("ci"),
+      unauthorized,
+      unauthorized,
+    ]);
+    const r = await t.forge.getChecks(REPO, 9);
+    expect(!r.ok && r.error.code).toBe("unauthorized");
+  });
+
+  test("a token read that fails before the branch read fails the call", async () => {
+    for (const code of ["unauthorized", "not-found"] as const) {
+      const t = setup(
+        [{ status: 200, body: pullJson() }, statuses("ci")],
+        tokenFailingAfter(2, code),
+      );
+      const r = await t.forge.getChecks(REPO, 9);
+      expect(!r.ok && r.error.code).toBe(code);
+    }
+  });
+
+  test("a gone branch read and a rate-limited 403 fail the call", async () => {
+    const gone = await checksOf(["ci"], { status: 410, body: { message: "gone" } }).result;
+    expect(!gone.ok && gone.error.code).toBe("not-found");
+    const slow = await checksOf(["ci"], limited).result;
+    expect(!slow.ok && slow.error.code).toBe("rate-limited");
+  });
+
   test("another failed branch read fails the call", async () => {
     const r = await checksOf(["ci"], { status: 502, body: { message: "bad" } }).result;
     expect(!r.ok && r.error.code).toBe("unavailable");
@@ -132,6 +168,30 @@ describe("Gitea branch deletion", () => {
     expect(r.ok).toBe(true);
   });
 
+  test("a token read that fails deletes nothing and fails", async () => {
+    for (const code of ["unauthorized", "not-found"] as const) {
+      const t = setup([], tokenFailingAfter(0, code));
+      const r = await t.forge.deleteBranch(REPO, "livespec/per-ip-cap");
+      expect(!r.ok && r.error.code).toBe(code);
+      expect(t.requests).toHaveLength(0);
+    }
+  });
+
+  test("a repeated 401, a 410 and a rate-limited 403 fail", async () => {
+    const unauthorized = { status: 401, body: { message: "bad credentials" } };
+    const t = setup([unauthorized, unauthorized]);
+    const denied = await t.forge.deleteBranch(REPO, "x");
+    expect(!denied.ok && denied.error.code).toBe("unauthorized");
+    const gone = await remove({ status: 410, body: { message: "gone" } }).result;
+    expect(!gone.ok && gone.error.code).toBe("not-found");
+    const limited = await remove({
+      status: 403,
+      headers: { "retry-after": "900" },
+      body: { message: "slow down" },
+    }).result;
+    expect(!limited.ok && limited.error.code).toBe("rate-limited");
+  });
+
   test("another failure keeps its code", async () => {
     const r = await remove({ status: 403, body: { message: "protected" } }).result;
     expect(!r.ok && r.error.code).toBe("unauthorized");
@@ -158,4 +218,13 @@ describe("Gitea merge commit", () => {
     const pr = await read({ merge_commit_sha: "tmp" });
     expect("mergeSha" in pr).toBe(false);
   });
+});
+
+test("a 403 or 404 without a JSON body still counts by its status", async () => {
+  const text = (status: number) => ({ status, body: "<html>not here</html>" });
+  const reads = setup([{ status: 200, body: pullJson() }, statuses("ci"), text(404)]);
+  const r = await reads.forge.getChecks(REPO, 9);
+  expect(r.ok && r.value.checks).toEqual([{ name: "ci", state: "success" }]);
+  const removal = setup([text(404)]);
+  expect((await removal.forge.deleteBranch(REPO, "x")).ok).toBe(true);
 });
