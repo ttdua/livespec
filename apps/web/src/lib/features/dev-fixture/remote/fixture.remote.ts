@@ -42,6 +42,7 @@ import {
   chatRemoveProjectSchema,
   chatRouteSchema,
   seedChatSchema,
+  shapingOpenRequestSchema,
 } from "../schemas/chat-seed.ts";
 import {
   addBoardChangeSchema,
@@ -333,11 +334,14 @@ export const seedChat = command(seedChatSchema, async (input) => {
 });
 
 /** Posts one more message, like a user or the orchestrator would; returns its id. */
-export const chatPost = command(chatPostSchema, async ({ projectId, author, text }) => {
+export const chatPost = command(chatPostSchema, async ({ projectId, author, text, thread }) => {
   requireFixtures();
   const scope = getRequestEvent().locals.scope;
   const orchestrator = scope.resolve(OrchestratorToken);
+  const shaping = thread === undefined ? undefined : parseId("shaping", thread);
+  if (shaping?.ok === false) error(400, "Bad shaping id");
   const input = {
+    ...(shaping === undefined ? {} : { thread: { kind: "shaping", id: shaping.value } as const }),
     projectId: projectIdOf(projectId),
     text,
     key: `chat:live:${scope.resolve(IdGeneratorToken).next("event")}`,
@@ -347,6 +351,33 @@ export const chatPost = command(chatPostSchema, async ({ projectId, author, text
       ? await orchestrator.postUserMessage(input)
       : await orchestrator.postOrchestratorMessage(input);
   return unwrap(posted).id;
+});
+
+/** Opens a blocking question about a Shaping, citing the change; returns the request id. */
+export const shapingOpenRequest = command(shapingOpenRequestSchema, async (input) => {
+  requireFixtures();
+  const shaping = parseId("shaping", input.shapingId);
+  if (!shaping.ok) error(400, "Bad shaping id");
+  const opened = await getRequestEvent()
+    .locals.scope.resolve(RequestsToken)
+    .open({
+      projectId: projectIdOf(input.projectId),
+      kind: "question",
+      subject: { kind: "shaping", shapingId: shaping.value },
+      origin: {},
+      content: {
+        ask: "Cap the burst too?",
+        whyNow: "The brief names one cap",
+        evidence: [{ kind: "change", id: input.changeId, version: 1 }],
+        options: [
+          { id: "a", label: "Yes", consequence: "The brief grows" },
+          { id: "b", label: "No", consequence: "The brief stays" },
+        ],
+        ifNotAnswered: { blocking: true, onLater: "The Shaping waits" },
+      },
+      key: `fixture:shaping:${shaping.value}`,
+    });
+  return unwrap(opened).id;
 });
 
 /** Records the routing of a user message, as the orchestrator's `route_message` would. */

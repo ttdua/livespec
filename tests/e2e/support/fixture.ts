@@ -46,10 +46,11 @@ type SeedArg =
   | { gitVersion: string | null }
   | { projectId: string; requestId: string; ask: string; whyNow: string; round?: number }
   | ChatSeedArg
-  | { projectId: string; author: "user" | "orchestrator"; text: string }
+  | { projectId: string; author: "user" | "orchestrator"; text: string; thread?: string }
   | { projectId: string; messageId: string; decision: "reply" | "command" | "shape" }
   | { projectId: string; requestId: string }
   | { projectId: string; change: string }
+  | { projectId: string; shapingId: string; changeId: string }
   | { projectId: string; changeId: string }
   | { sessionId: string; updates: SessionStep[] }
   | { changeId: string; to: "next-phase" | "merge" }
@@ -619,10 +620,10 @@ export async function seedChat(page: Page, chat: ChatSeedArg): Promise<SeededCha
   return v.parse(seededChatSchema, await seed(page, "seedChat", chat));
 }
 
-/** Posts one more message; returns its id. */
+/** Posts one more message, into the thread of the Shaping `thread` if given; returns its id. */
 export async function chatPost(
   page: Page,
-  input: { projectId: string; author: "user" | "orchestrator"; text: string },
+  input: { projectId: string; author: "user" | "orchestrator"; text: string; thread?: string },
 ): Promise<string> {
   return v.parse(v.string(), await seed(page, "chatPost", input));
 }
@@ -647,6 +648,14 @@ export async function chatOpenRequest(
   input: { projectId: string; change: string },
 ): Promise<string> {
   return v.parse(v.string(), await seed(page, "chatOpenRequest", input));
+}
+
+/** Opens a blocking question about the Shaping, citing the change; returns the request id. */
+export async function shapingOpenRequest(
+  page: Page,
+  input: { projectId: string; shapingId: string; changeId: string },
+): Promise<string> {
+  return v.parse(v.string(), await seed(page, "shapingOpenRequest", input));
 }
 
 export async function chatRemoveProject(page: Page, input: { projectId: string }): Promise<void> {
