@@ -9,6 +9,10 @@ import { serveLaunch } from "./launch.ts";
 import { interruptSession, stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
+import { setFixRoundEffort } from "./fix-round-effort.ts";
+import { createPoolListeners } from "./pool-listeners.ts";
+import { isQuiet } from "./quiet.ts";
+import { reattachSession, restSession } from "./resting.ts";
 import { closeOpening } from "./opening.ts";
 import { listSessions, readActivity } from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
@@ -37,6 +41,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     decisions: createLaunchDecisions(),
     activity: createActivityPublisher(deps),
     events: createSessionEvents(deps),
+    listeners: createPoolListeners(deps.logger),
     flags: { disposed: false },
     stopping: new Set(),
     opening: new Set(),
@@ -57,6 +62,7 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
   const core = createCore(deps);
   deps.origin.onSet(() => core.kick());
   const unsubscribe = subscribeChangeEvents(core);
+  const firstRecovery = Promise.withResolvers<void>();
   return {
     open: (r) =>
       tracedCommand(
@@ -86,7 +92,22 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       ),
     listSessions: (q) => listSessions(deps.repo, q),
     activity: (s, q) => readActivity(deps.repo, s, q),
-    recover: (origin) => recoverSessions(core, origin),
+    recover: (origin) => recoverSessions(core, origin).finally(() => firstRecovery.resolve()),
+    recovered: () => firstRecovery.promise,
+    rest: (s) =>
+      tracedCommand(deps.tracer, "rest", { "session.id": s }, () => restSession(core, s)),
+    reattach: (s) =>
+      tracedCommand(deps.tracer, "reattach", { "session.id": s }, () => reattachSession(core, s)),
+    setFixRoundEffort: (s, fixRound) =>
+      tracedCommand(
+        deps.tracer,
+        "fix-round-effort",
+        { "session.id": s, "fix.round": fixRound },
+        () => setFixRoundEffort(core, s, fixRound),
+      ),
+    onTurnEnded: (f) => core.listeners.onTurnEnded(f),
+    onLaunchBlocked: (f) => core.listeners.onLaunchBlocked(f),
+    isQuiet: (s) => isQuiet(core, s),
     async dispose() {
       core.flags.disposed = true;
       unsubscribe();

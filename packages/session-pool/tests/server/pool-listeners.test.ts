@@ -1,0 +1,232 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { idOf, type SessionId } from "@livespec/contracts";
+import { createBed, modelRef, type Bed } from "../testing/index.ts";
+import {
+  enqueueOk,
+  implementerRequest,
+  openIdle,
+  openOk,
+  scoutRequest,
+  settled,
+  stateOf,
+  until,
+  USAGE,
+} from "../testing/support.ts";
+
+let bed: Bed;
+afterEach(async () => {
+  await bed.pool.dispose();
+  await bed.dispose();
+});
+
+async function runningSession(): Promise<SessionId> {
+  bed = await createBed({ tier: "broad" });
+  const id = await openIdle(bed, implementerRequest());
+  await enqueueOk(bed, id, "instruction", "go");
+  await until(async () => (await stateOf(bed, id)) === "running");
+  return id;
+}
+
+async function finishTurn(id: SessionId): Promise<void> {
+  bed.port.finishTurn(id, USAGE);
+  await until(async () => (await stateOf(bed, id)) === "idle");
+  await settled();
+}
+
+const reviewer = () =>
+  scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } });
+
+describe("turn end listeners", () => {
+  test("Listener may use the session", async () => {
+    const id = await runningSession();
+    const calls: SessionId[] = [];
+    let enqueued: Promise<unknown> | undefined;
+    bed.pool.onTurnEnded((s) => {
+      calls.push(s);
+      enqueued ??= enqueueOk(bed, s, "instruction", "next");
+    });
+    bed.port.finishTurn(id);
+    await until(() => bed.port.delivered(id).length === 2);
+    await enqueued;
+    await until(async () => (await stateOf(bed, id)) === "running");
+    expect(calls).toEqual([id]);
+  });
+
+  test("A listener sees the session idle with its usage recorded", async () => {
+    const id = await runningSession();
+    const seen: Promise<unknown>[] = [];
+    bed.pool.onTurnEnded((s) => {
+      seen.push(bed.repo.find(s).then((r) => r?.state));
+      seen.push(bed.usage.list({}).then((r) => r.length));
+    });
+    await finishTurn(id);
+    expect(await Promise.all(seen)).toEqual(["idle", 1]);
+  });
+
+  test("A throwing listener does not affect the session or the others", async () => {
+    const id = await runningSession();
+    const calls: SessionId[] = [];
+    bed.pool.onTurnEnded(() => {
+      throw new TypeError("listener bug");
+    });
+    bed.pool.onTurnEnded((s) => void calls.push(s));
+    await finishTurn(id);
+    expect(calls).toEqual([id]);
+    expect(await stateOf(bed, id)).toBe("idle");
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "pool listener failed",
+      fields: { sessionId: id, error: "TypeError" },
+    });
+  });
+
+  test("An unsubscribed listener is not called", async () => {
+    const id = await runningSession();
+    const calls: SessionId[] = [];
+    const stop = bed.pool.onTurnEnded((s) => void calls.push(s));
+    stop();
+    await finishTurn(id);
+    expect(calls).toEqual([]);
+  });
+});
+
+type Blocked = [SessionId, string];
+
+function blockedCalls(): Blocked[] {
+  const calls: Blocked[] = [];
+  bed.pool.onLaunchBlocked((s, reason) => void calls.push([s, reason]));
+  return calls;
+}
+
+/** Counts the launch attempts that read the eligible candidates. */
+function candidateReads(): { count: number } {
+  const reads = { count: 0 };
+  const candidates = bed.pools.candidates.bind(bed.pools);
+  bed.deps.pools.candidates = async (q) => {
+    reads.count += 1;
+    return candidates(q);
+  };
+  return reads;
+}
+
+describe("launch blocked listeners", () => {
+  test("No model for the role", async () => {
+    bed = await createBed({ agents: [{ id: "goose", command: "goose" }], tier: "broad" });
+    const reads = candidateReads();
+    const calls = blockedCalls();
+    const id = await openOk(bed, reviewer());
+    await until(() => reads.count === 1);
+    await openOk(bed, { ...reviewer(), taskId: "task-2" });
+    await until(() => reads.count >= 3);
+    await settled();
+    expect(calls.filter(([s]) => s === id)).toEqual([[id, "no-model"]]);
+    expect(await stateOf(bed, id)).toBe("pending");
+  });
+
+  test("No working sandbox blocks a read-only launch", async () => {
+    bed = await createBed({ tier: "broad" });
+    bed.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    const calls = blockedCalls();
+    const id = await openOk(bed, reviewer());
+    await until(() => calls.length > 0);
+    expect(calls).toEqual([[id, "no-sandbox"]]);
+    expect(await stateOf(bed, id)).toBe("pending");
+  });
+
+  test("Full slots are not a block", async () => {
+    bed = await createBed({ totalSessions: 1, tier: "broad" });
+    const reads = candidateReads();
+    const calls = blockedCalls();
+    const first = await openIdle(bed, implementerRequest());
+    await enqueueOk(bed, first, "instruction", "go");
+    await until(async () => (await stateOf(bed, first)) === "running");
+    const second = await openOk(bed, implementerRequest({ taskId: "task-2" }));
+    await until(() => reads.count >= 2);
+    await settled();
+    expect(await stateOf(bed, second)).toBe("pending");
+    expect(calls).toEqual([]);
+  });
+
+  test("A role without a model is told once no turn holds a slot", async () => {
+    bed = await createBed({ agents: [{ id: "goose", command: "goose" }], tier: "broad" });
+    const reads = candidateReads();
+    const calls = blockedCalls();
+    const writer = await openIdle(bed, implementerRequest());
+    await enqueueOk(bed, writer, "instruction", "go");
+    await until(async () => (await stateOf(bed, writer)) === "running");
+    const id = await openOk(bed, reviewer());
+    await until(() => reads.count >= 2);
+    await settled();
+    expect(calls).toEqual([]);
+    bed.port.finishTurn(writer);
+    await until(() => calls.length > 0);
+    expect(calls).toEqual([[id, "no-model"]]);
+  });
+
+  test("A slot taken while the candidates are read is not a block", async () => {
+    bed = await createBed({ totalSessions: 1, tier: "broad" });
+    const calls = blockedCalls();
+    const candidates = bed.pools.candidates.bind(bed.pools);
+    let reads = 0;
+    bed.deps.pools.candidates = async (q) => {
+      reads += 1;
+      await bed.pools.slots.acquire({
+        sessionId: idOf("session", "other"),
+        model: modelRef("model-a"),
+        role: "implementer",
+        purpose: "work",
+      });
+      return candidates(q);
+    };
+    const id = await openOk(bed, implementerRequest());
+    await until(() => reads > 0);
+    await settled();
+    expect(calls).toEqual([]);
+    expect(await stateOf(bed, id)).toBe("pending");
+  });
+
+  test("Waiting for the origin is not a block", async () => {
+    bed = await createBed({ originSet: false, agents: [{ id: "goose", command: "goose" }] });
+    const calls = blockedCalls();
+    await openOk(bed, reviewer());
+    await settled();
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("quiet session", () => {
+  test("A session is not quiet from a queued Input until its turn has ended", async () => {
+    bed = await createBed({ tier: "broad" });
+    const id = await openIdle(bed, implementerRequest());
+    expect(await bed.pool.isQuiet(id)).toBe(true);
+    const asked: Promise<boolean>[] = [];
+    const deliver = bed.port.deliver.bind(bed.port);
+    bed.port.deliver = async (s, input) => {
+      asked.push(bed.pool.isQuiet(s));
+      return deliver(s, input);
+    };
+    await enqueueOk(bed, id, "instruction", "go");
+    asked.push(bed.pool.isQuiet(id));
+    await until(async () => (await stateOf(bed, id)) === "running");
+    asked.push(bed.pool.isQuiet(id));
+    expect(await Promise.all(asked)).toEqual([false, false, false]);
+    await finishTurn(id);
+    expect(await bed.pool.isQuiet(id)).toBe(true);
+  });
+
+  test("A queued notice leaves a session quiet, a queued instruction does not", async () => {
+    bed = await createBed({ tier: "broad" });
+    const id = await openIdle(bed, implementerRequest());
+    await bed.pool.rest(id);
+    await enqueueOk(bed, id, "notice", "fyi");
+    expect(await bed.pool.isQuiet(id)).toBe(true);
+    await enqueueOk(bed, id, "instruction", "go");
+    expect(await bed.pool.isQuiet(id)).toBe(false);
+  });
+
+  test("A pending session is not quiet", async () => {
+    bed = await createBed({ originSet: false });
+    const id = await openOk(bed, implementerRequest());
+    expect(await bed.pool.isQuiet(id)).toBe(false);
+  });
+});

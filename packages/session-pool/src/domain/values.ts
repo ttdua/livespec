@@ -5,6 +5,7 @@ export const POOL_SESSION_STATES = [
   "starting",
   "idle",
   "running",
+  "resting",
   "closed",
   "failed",
 ] as const;

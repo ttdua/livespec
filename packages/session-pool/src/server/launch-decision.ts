@@ -88,6 +88,8 @@ export type Launch = {
   readonly leftOut: readonly AgentId[];
   /** Why no read-only session can run on this host. */
   readonly blocked?: string;
+  /** No model is eligible, and no held slot can be the reason. */
+  readonly noModel?: boolean;
 };
 
 /** Read-only roles only run on agents whose profile enforces it. */
@@ -126,7 +128,10 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     if (!sandbox.ok) return { decided: undefined, leftOut: [], blocked: sandbox.reason };
   }
   const settings = await deps.projects.settings(r.projectId);
+  const idle = (): boolean => deps.pools.slots.held().length === 0;
+  const idleBefore = idle();
   const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
+  const noSlotHeld = idleBefore && idle();
   const { kept: raw, leftOut } = await eligible(core, r, all);
   const reviewerIndependence = await independenceOf(core);
   const signals = raw.length === 0 ? [] : await sessionRiskSignals(core, r);
@@ -139,7 +144,7 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     { ...settings, reviewerIndependence },
     raw,
   );
-  return { decided, leftOut };
+  return { decided, leftOut, noModel: decided === undefined && noSlotHeld };
 }
 
 async function decideAmong(

@@ -711,6 +711,19 @@ describe("round four candidates", () => {
     expect(sent()?.offeredEfforts).toEqual(["low", "medium", "high", "xhigh"]);
   });
 
+  test("Without a previous tier every candidate is kept", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic" },
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    const id = await openOk(bed, implementerRequest(4, undefined));
+    await until(idle(id));
+    expect(sentModels()).toEqual(["model-basic", "model-broad", "model-deep"]);
+  });
+
   test("Already at the highest tier", async () => {
     bed = await createBed({
       models: [
@@ -801,6 +814,27 @@ describe("pinned launch", () => {
     await until(idle(id));
     expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
     expect(bed.port.requestOf(id)?.effort).toBe("xhigh");
+  });
+
+  test("A reviewer pinned to an agent that cannot run read-only is not launched on it", async () => {
+    bed = await createBed({
+      agents: [
+        { id: "goose", command: "goose" },
+        { id: "claude-1", command: "claude-agent-acp" },
+      ],
+      tier: "broad",
+    });
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "reviewer",
+        work: { kind: "reviewer", persona: "security" },
+        pin: { model: modelRef("model-a", idOf("agent", "goose")), effort: "high" },
+      }),
+    );
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a", idOf("agent", "claude-1")));
+    expect(bed.port.requestOf(id)?.effort).toBe("high");
   });
 
   test("Pinned model is gone", async () => {

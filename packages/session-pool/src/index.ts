@@ -12,6 +12,7 @@ export type {
   LaunchFacts,
   TriggerOutcome,
   NewSession,
+  SessionPin,
   SessionRecord,
   SessionRepository,
   StatePatch,

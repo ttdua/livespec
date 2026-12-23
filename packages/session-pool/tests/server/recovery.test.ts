@@ -315,6 +315,50 @@ describe("recovery", () => {
     expect(unread).toHaveLength(1);
   });
 
+  test("Waiting for the recovery", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const ids = [
+      await openIdle(bed, scoutRequest({ taskId: "t-1" })),
+      await openIdle(bed, scoutRequest({ taskId: "t-2" })),
+      await openIdle(bed, scoutRequest({ taskId: "t-3" })),
+    ];
+    const next = await restart(bed, true);
+    let done = false;
+    const waiting = next.pool.recovered().then(() => (done = true));
+    await settled();
+    expect(done).toBe(false);
+    const find = next.repo.find.bind(next.repo);
+    next.repo.find = async (id) => {
+      if (id === ids[0]) throw new Error("store down");
+      return find(id);
+    };
+    await next.pool.recover(ORIGIN);
+    await waiting;
+    expect(next.port.requestOf(ids[1]!)).toBeDefined();
+    expect(next.port.requestOf(ids[2]!)).toBeDefined();
+    expect(next.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "session recovery failed",
+      fields: { sessionId: ids[0]!, error: "Error" },
+    });
+  });
+
+  test("The recovery promise resolves when the recovery itself fails", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const next = await restart(bed, true);
+    next.repo.listByStates = async () => {
+      throw new Error("store down");
+    };
+    const failed = next.pool.recover(ORIGIN).then(
+      () => false,
+      () => true,
+    );
+    await next.pool.recovered();
+    expect(await failed).toBe(true);
+  });
+
   test("Pending sessions wait for slots again", async () => {
     const bed = await createBed({ originSet: false });
     beds.push(bed);

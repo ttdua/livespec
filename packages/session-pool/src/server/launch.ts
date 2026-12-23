@@ -73,9 +73,11 @@ async function warnBlocked(core: PoolCore, rec: SessionRecord, reason: string): 
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
   const kept = core.decisions.decision(rec.id);
   if (kept !== undefined) return kept;
-  const { decided, leftOut, blocked } = await decideLaunch(core, rec);
+  const { decided, leftOut, blocked, noModel } = await decideLaunch(core, rec);
   if (blocked !== undefined) await warnBlocked(core, rec, blocked);
   await warnLeftOut(core, rec, leftOut);
+  if (blocked !== undefined) core.decisions.markBlocked(rec.id, "no-sandbox");
+  if (noModel === true) core.decisions.markBlocked(rec.id, "no-model");
   if (decided !== undefined) core.decisions.keepDecision(rec.id, decided);
   return decided;
 }
@@ -212,8 +214,18 @@ async function failLaunch(
   }
 }
 
-/** Serves one waiting launch under the session's chain; waits while there is no origin, model or slot. */
-export function serveLaunch(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
+/**
+ * Serves one waiting launch under the session's chain; waits while there is no origin, model or
+ * slot. Tells the launch blocked listeners once the chain is left.
+ */
+export async function serveLaunch(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
+  const outcome = await launchOnChain(core, s);
+  const blocked = core.decisions.takeBlocked(s);
+  if (blocked !== undefined) core.listeners.launchBlocked(s, blocked);
+  return outcome;
+}
+
+function launchOnChain(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
   return core.serial.run(s, async () => {
     const { deps } = core;
     if (core.flags.disposed) return "dropped";

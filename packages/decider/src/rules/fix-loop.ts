@@ -23,6 +23,23 @@ export function fixLoopStep(fixRound: number): FixLoopStep {
   return { kind: "resume-round-four", effort: "max" };
 }
 
+/**
+ * `roundFourOffer` with each candidate listing only the offer's efforts it has, or left as it is
+ * when it has none of them.
+ */
+export function roundFourShortlist(
+  candidates: readonly RuleCandidate[],
+  implementerTier: ModelTier,
+  frontierAllowed: boolean,
+): RoundFourOffer {
+  const offer = roundFourOffer(candidates, implementerTier, frontierAllowed);
+  const narrowed = offer.candidates.map((c) => {
+    const shared = offer.efforts.filter((effort) => c.efforts?.includes(effort) === true);
+    return shared.length > 0 ? { ...c, efforts: shared } : c;
+  });
+  return { candidates: narrowed, efforts: offer.efforts };
+}
+
 /** Offer for round four; the candidates are filtered by tier rank and the frontier switch. */
 export function roundFourOffer(
   candidates: readonly RuleCandidate[],
