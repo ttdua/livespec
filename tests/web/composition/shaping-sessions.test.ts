@@ -299,7 +299,7 @@ describe("Shaping sessions composition", () => {
     expect(reply?.text).toContain("drop the CLI part");
     expect(reply?.text).not.toContain("<data");
     expect(issue?.text).toMatch(
-      /#12 Per-IP cap[\s\S]*<data[\s\S]*Limit requests per IP[\s\S]*<\/data/,
+      /### Issue #12 [\s\S]*<data[\s\S]*Per-IP cap[\s\S]*Limit requests per IP[\s\S]*<\/data/,
     );
     const acknowledged = await queue.acknowledgeNext(session, "dropping it");
     expect(acknowledged.ok && acknowledged.value.id).toBe(reply!.id);

@@ -17,7 +17,7 @@ export type ShapingSessionSourceDeps = {
 type Related = ShapingDetail["related"][number];
 
 function sourceLabel(s: ShapingSource): string {
-  if (s.kind === "issue") return `#${s.number} ${s.title}`;
+  if (s.kind === "issue") return `Issue #${s.number}`;
   if (s.kind === "message") return `message ${s.messageId}`;
   return s.ref;
 }
@@ -36,11 +36,22 @@ const isUserMessage = (s: ShapingSource): boolean => s.kind === "message";
 const inputClassOf = (s: ShapingSource) =>
   isUserMessage(s) ? ("instruction" as const) : ("signal" as const);
 
-/** The content as the agent reads it: only the user's own message is not marked as data. */
+const briefTitle = (s: ShapingSource): string =>
+  s.kind === "issue" ? `#${s.number} ${s.title}` : sourceLabel(s);
+
+/** An issue's title and the source's content; anything but a user message is in a data block. */
 function sourceContent(s: ShapingSource): string {
-  if (s.content === undefined) return "";
-  const content = cutText(s.content, CONTEXT_SOURCE_MAX);
-  return isUserMessage(s) ? content : renderDataBlock({ source: "shaping-source", content });
+  const content = s.content === undefined ? "" : cutText(s.content, CONTEXT_SOURCE_MAX);
+  if (isUserMessage(s)) return content;
+  const parts = s.kind === "issue" ? [s.title, content] : [content];
+  const text = parts.filter((part) => part !== "").join("\n\n");
+  return text === "" ? "" : renderDataBlock({ source: "shaping-source", content: text });
+}
+
+function relatedSection(related: readonly Related[]): readonly string[] {
+  if (related.length === 0) return [];
+  const content = related.map((r) => `- ${relatedLine(r)}`).join("\n");
+  return ["", "## Related issues", "", renderDataBlock({ source: "related-issues", content })];
 }
 
 /** Label, version and content of one source, the same in the context and in a later Input. */
@@ -55,9 +66,7 @@ export const shapingSourceText = (s: ShapingSource): string =>
 export function shapingContextText(s: ShapingDetail): string {
   const lines = [`# Shaping: ${s.title}`, "", "## Sources"];
   for (const source of s.sources) lines.push("", sourceBlock(source));
-  if (s.related.length > 0) {
-    lines.push("", "## Related issues", "", ...s.related.map((r) => `- ${relatedLine(r)}`));
-  }
+  lines.push(...relatedSection(s.related));
   lines.push("", "Use `read_forge` and `read_item` to read more of the project.");
   return lines.join("\n");
 }
@@ -97,7 +106,7 @@ export function shapingSessionSource(deps: ShapingSessionSourceDeps): ShapingSes
             kind: "shaping",
             title: shaping.title,
             sources: shaping.sources.map((s) => ({
-              title: sourceLabel(s),
+              title: briefTitle(s),
               body: s.content ?? "",
             })),
             related: shaping.related.map(relatedLine),
