@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { STEP_KINDS } from "@livespec/changes";
+import { idOf, REQUEST_KINDS, type RequestKind } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import {
   changeRows,
@@ -256,4 +257,27 @@ test("notes name the new priority, the iterations and the merge commit", () => {
     undefined,
     "0123456",
   ]);
+});
+
+test("a request shows who raised it", () => {
+  const sessionId = idOf("session", "m");
+  const actorOf = (kind: RequestKind, origin = inPhase("build")) =>
+    changeRows(
+      factsOf(started("build"), toBuild, { requests: [requestOf("q1", 4, { kind, origin })] }),
+    )
+      .flatMap((r) => r.children)
+      .map((c) => c.actor);
+  const raised = Object.fromEntries(REQUEST_KINDS.map((kind) => [kind, actorOf(kind)[0]]));
+  expect(raised).toEqual({
+    "shaping-review": "livespec",
+    "define-gate": "agent",
+    "plan-gate": "agent",
+    question: "agent",
+    stuck: "livespec",
+    amendment: "livespec",
+    "new-dependency": "agent",
+    "scope-decision": "agent",
+    "ship-gate": "agent",
+  });
+  expect(actorOf("amendment", { ...inPhase("build"), sessionId })).toEqual(["agent"]);
 });

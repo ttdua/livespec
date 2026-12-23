@@ -5,7 +5,7 @@ export type RowKey =
   | Readonly<{ kind: "request"; requestId: string }>;
 
 export const stepKey = (seq: number): string => `s${seq}`;
-/** `seq` is the one of the step's start receipt. */
+/** `seq` is the one of the step's first receipt. */
 export const unitStepKey = (unitId: string, seq: number): string => `u~${unitId}~${seq}`;
 export const reviewKey = (reviewId: string): string => `v~${reviewId}`;
 export const requestKey = (requestId: string): string => `q~${requestId}`;

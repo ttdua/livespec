@@ -14,3 +14,9 @@ export const hasDocument = (step: PhaseStep): boolean =>
 /** No later iteration of the step's phase kind exists: the stored document is its own. */
 export const isLatestOfKind = (facts: ChangeFacts, step: PhaseStep): boolean =>
   !facts.steps.some((s) => isPhaseStep(s) && s.phaseKind === step.phaseKind && s.seq > step.seq);
+
+/** Index of the phase step `time` falls in; a time before the first phase counts to the first. */
+export function phaseIndexAt(facts: ChangeFacts, time: Date): number {
+  const entered = facts.steps.filter((s) => isPhaseStep(s) && s.at.getTime() <= time.getTime());
+  return Math.max(0, entered.length - 1);
+}

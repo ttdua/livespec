@@ -28,11 +28,18 @@ function outcomeBlocks({ state }: ShapingDetail): readonly DetailBlock[] {
   ];
 }
 
-/** Findings carry the time of the step that recorded them. */
-const findingLines = (detail: ShapingDetail, step: ShapingStep): readonly string[] =>
-  detail.findings
-    .filter((f) => f.recordedAt.getTime() === step.at.getTime())
+const recordedCount = (step: ShapingStep): number => Number(step.detail ?? 0);
+
+/** Each step recorded as many findings as its detail says, numbered on from the step before. */
+function findingLines({ detail, steps }: ShapingFacts, step: ShapingStep): readonly string[] {
+  const from = steps
+    .filter((s) => s.kind === "findings-recorded" && s.seq < step.seq)
+    .reduce((sum, s) => sum + recordedCount(s), 0);
+  return detail.findings
+    .toSorted((a, b) => a.seq - b.seq)
+    .slice(from, from + recordedCount(step))
     .map((f) => [f.claim, f.status, ...f.evidence.map(evidenceText)].join(" · "));
+}
 
 function documentsOf(facts: ShapingFacts, step: ShapingStep): readonly DetailBlock[] {
   if (step.kind === "approved") return outcomeBlocks(facts.detail);
@@ -42,7 +49,7 @@ function documentsOf(facts: ShapingFacts, step: ShapingStep): readonly DetailBlo
 }
 
 function reportOf(facts: ShapingFacts, step: ShapingStep): readonly DetailBlock[] {
-  if (step.kind === "findings-recorded") return listBlock(findingLines(facts.detail, step));
+  if (step.kind === "findings-recorded") return listBlock(findingLines(facts, step));
   const note = stepText(step);
   return note === undefined ? [] : [textBlock(note)];
 }

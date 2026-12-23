@@ -103,6 +103,39 @@ describe("unit steps", () => {
     expect(unitDetail({}, "d2")?.brief).toEqual([{ kind: "replaced" }]);
   });
 
+  test("work that finished in a later build reports on the row of that build", () => {
+    const steps = stepsOf(enter("build"), back("plan", 2, "split"), enter("build", 2));
+    const receipts = [receipt("start", 1, 1.5), receipt("finish", 2, 4, { run: run("red", "x") })];
+    const units = [unitOf("u1", "client-ip", { contract, receipts })];
+    const facts = factsOf(started("build", 2), steps, { units });
+    expect(rowDetail("u~u1~1", facts, noExtras)).toEqual({
+      brief: contractBrief,
+      report: [],
+      documents: [],
+    });
+    const later = rowDetail("u~u1~2", facts, noExtras);
+    expect(later?.brief).toEqual(contractBrief);
+    expect(later?.report).toHaveLength(2);
+  });
+
+  test("a unit review of an amended contract does not show the current one", () => {
+    const briefAt = (minute: number) => {
+      const receipts = [
+        receipt("start", 1, 3),
+        receipt("finish", 2, 4),
+        receipt("start", 3, 6, { digest: "d2" }),
+      ];
+      const units = [unitOf("u1", "client-ip", { contract, receipts, digest: "d2" })];
+      const rounds = [roundOf("r1", minute, { subject: unitSubject("u1") })];
+      return rowDetail("v~r1", factsOf(started("build"), build, { units, rounds }), noExtras)
+        ?.brief;
+    };
+    const commit = { kind: "text", text: "Reviewed commit feedbeef" } as const;
+    expect(briefAt(5)).toEqual([{ kind: "replaced" }, commit]);
+    expect(briefAt(6)).toEqual([...contractBrief, commit]);
+    expect(briefAt(2)).toEqual([...contractBrief, commit]);
+  });
+
   test("a unit review shows the contract, the commit and its findings", () => {
     const rounds = [
       roundOf("r1", 5, {
@@ -377,6 +410,27 @@ describe("Shaping rows", () => {
     expect(shapingRowDetail("q~q1", facts)?.brief).toHaveLength(2);
     expect(shapingRowDetail("v~r1", facts)).toBeUndefined();
     expect(shapingRowDetail("s9", facts)).toBeUndefined();
+  });
+
+  test("steps with the same time keep their own findings, by count and seq", () => {
+    const at1 = at(1);
+    const recorded = {
+      detail: shapingOf({
+        findings: [3, 1, 2].map((seq) => ({ ...finding, seq, claim: `claim ${seq}` })),
+      }),
+      steps: shapingSteps(
+        ["findings-recorded", { detail: "2", at: at1 }],
+        ["progress", { detail: "7" }],
+        ["findings-recorded", { detail: "1", at: at1 }],
+      ),
+      requests: [],
+    };
+    const claims = (key: string) => {
+      const [block] = shapingRowDetail(key, recorded)?.report ?? [];
+      return block?.kind === "list" ? block.items.map((i) => i.split(" · ")[0]) : [];
+    };
+    expect(claims("s1")).toEqual(["claim 1", "claim 2"]);
+    expect(claims("s3")).toEqual(["claim 3"]);
   });
 
   test("an approval lists the changes", () => {

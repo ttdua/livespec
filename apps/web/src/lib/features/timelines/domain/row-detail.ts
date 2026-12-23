@@ -3,7 +3,7 @@ import { parseId } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import type { RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
-import type { UnitView } from "@livespec/units";
+import type { Receipt, UnitView } from "@livespec/units";
 import { hasDocument, isLatestOfKind, isPhaseStep, type PhaseStep } from "./change-steps.ts";
 import { listBlock, NO_DETAIL, referencesBlock, REPLACED, textBlock } from "./detail-blocks.ts";
 import { receiptReport } from "./receipt-report.ts";
@@ -11,6 +11,7 @@ import { answerText } from "./request-row.ts";
 import { parseRowKey, type RowKey } from "./row-keys.ts";
 import { specItems } from "./spec-items.ts";
 import type { ChangeFacts, DetailBlock, RowDetail, RowExtras } from "./types.ts";
+import { stepFinish } from "./unit-lines.ts";
 
 function phaseBrief(
   facts: ChangeFacts,
@@ -93,12 +94,18 @@ function contractBrief(unit: UnitView): readonly DetailBlock[] {
   ];
 }
 
-function unitDetail(unit: UnitView | undefined, seq: number): RowDetail | undefined {
-  const start = unit?.receipts.find((r) => r.seq === seq && r.kind === "start");
-  if (unit === undefined || start === undefined) return undefined;
+/** The contract the work of `receipt` followed; only the unit's current one is stored. */
+const contractAt = (unit: UnitView, receipt: Receipt | undefined): readonly DetailBlock[] =>
+  receipt === undefined || receipt.digest === unit.digest ? contractBrief(unit) : REPLACED;
+
+function unitDetail(facts: ChangeFacts, unitId: string, seq: number): RowDetail | undefined {
+  const unit = facts.units.units.find((u) => u.id === unitId);
+  const receipt = unit?.receipts.find((r) => r.seq === seq);
+  if (unit === undefined || receipt === undefined) return undefined;
+  const finish = stepFinish(facts, unit, receipt);
   return {
-    brief: start.digest === unit.digest ? contractBrief(unit) : REPLACED,
-    report: receiptReport(unit, start),
+    brief: contractAt(unit, receipt),
+    report: finish === undefined ? [] : receiptReport(finish),
     documents: [],
   };
 }
@@ -107,9 +114,10 @@ function reviewDetail(facts: ChangeFacts, round: RoundView): RowDetail {
   const { subject } = round;
   const unit =
     subject.kind === "unit" ? facts.units.units.find((u) => u.id === subject.unitId) : undefined;
+  const reviewed = unit?.receipts.findLast((r) => r.at.getTime() <= round.openedAt.getTime());
   return {
     brief: [
-      ...(unit === undefined ? [] : contractBrief(unit)),
+      ...(unit === undefined ? [] : contractAt(unit, reviewed)),
       textBlock(`Reviewed commit ${round.headSha}`),
     ],
     report: [
@@ -150,12 +158,7 @@ export function rowDetail(
   const key = parseRowKey(rawKey);
   if (key === undefined) return undefined;
   if (key.kind === "request") return requestDetailOf(key, facts.requests);
-  if (key.kind === "unit") {
-    return unitDetail(
-      facts.units.units.find((u) => u.id === key.unitId),
-      key.seq,
-    );
-  }
+  if (key.kind === "unit") return unitDetail(facts, key.unitId, key.seq);
   if (key.kind === "review") {
     const round = facts.rounds.find((r) => r.id === key.reviewId);
     return round === undefined ? undefined : reviewDetail(facts, round);

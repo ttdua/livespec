@@ -1,18 +1,14 @@
 import type { DocId } from "@livespec/contracts";
 import type { DeltaOp, DocItem, DocKind } from "@livespec/durable-docs";
 import { formatReference, type Reference } from "@livespec/references";
+import { DOCUMENT_TYPES } from "#lib/features/references/domain.ts";
 import type { LabelledReference } from "./types.ts";
-
-const DOCUMENT_TYPES = {
-  product: "product",
-  constraints: "constraints",
-  "glossary-term": "term",
-  decision: "decision",
-} as const satisfies Partial<Record<DocKind, string>>;
 
 function referenceOf(kind: DocKind, id: DocId, version: number): Reference {
   if (kind === "capability" || kind === "requirement") return { kind, id, version };
-  return { kind: "document", id: `${DOCUMENT_TYPES[kind]}:${id}`, version };
+  const specKind: keyof typeof DOCUMENT_TYPES =
+    kind === "glossary-term" ? "spec-term" : `spec-${kind}`;
+  return { kind: "document", id: `${DOCUMENT_TYPES[specKind]}:${id}`, version };
 }
 
 /** The name an item carries; `undefined` for the removal of a named item. */

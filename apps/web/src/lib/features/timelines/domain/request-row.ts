@@ -2,7 +2,7 @@ import type { RequestKind } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import type { RequestRow } from "@livespec/requests";
 import { requestKey } from "./row-keys.ts";
-import type { TimelineRow } from "./types.ts";
+import type { RowActor, TimelineRow } from "./types.ts";
 
 const TITLES: Readonly<Record<RequestKind, string>> = {
   "shaping-review": "Shaping review",
@@ -17,6 +17,18 @@ const TITLES: Readonly<Record<RequestKind, string>> = {
 };
 
 const OUTCOMES = { open: "current", answered: "done", withdrawn: "stopped" } as const;
+
+/** Kinds livespec raises by itself, unless a session asked for them. */
+const RAISED_BY_LIVESPEC: ReadonlySet<RequestKind> = new Set([
+  "stuck",
+  "amendment",
+  "shaping-review",
+]);
+
+function actorOf({ answer, kind, origin }: RequestRow): RowActor {
+  if (answer !== undefined) return "you";
+  return origin.sessionId === undefined && RAISED_BY_LIVESPEC.has(kind) ? "livespec" : "agent";
+}
 
 /** The user's own text, else the label of the option they picked. */
 export const answerText = (answer: NonNullable<RequestRow["answer"]>): string =>
@@ -35,7 +47,7 @@ export function requestRow(request: RequestRow): TimelineRow {
     title: TITLES[request.kind],
     outcome: OUTCOMES[request.state],
     note: noteOf(request),
-    actor: request.answer === undefined ? "agent" : "you",
+    actor: actorOf(request),
     at: (request.answer?.at ?? request.openedAt).toISOString(),
     waiting: request.state === "open" && !request.awaitingRevision,
     reference: formatReference({ kind: "request", id: request.id, version: 1 }),

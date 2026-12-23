@@ -1,5 +1,6 @@
 import type { RoundView } from "@livespec/reviews";
 import type { Receipt, UnitView } from "@livespec/units";
+import { isPhaseStep, phaseIndexAt } from "./change-steps.ts";
 import { isReviewSettled } from "./review-row.ts";
 import { reviewKey, unitStepKey } from "./row-keys.ts";
 import type { ChangeFacts, UnitLine, UnitStep } from "./types.ts";
@@ -16,43 +17,74 @@ export type UnitWindow = Readonly<{
 
 type PlacedStep = Readonly<{ step: UnitStep; time: number; round?: RoundView }>;
 
-/** The finish that ended the start `receipt`: the unit's next receipt. */
-export function finishOf(unit: UnitView, receipt: Receipt): Receipt | undefined {
-  const next = unit.receipts.find((r) => r.seq > receipt.seq);
+/** The finish that ended `start`: the unit's next receipt. */
+function finishOf(unit: UnitView, start: Receipt): Receipt | undefined {
+  const next = unit.receipts.find((r) => r.seq > start.seq);
   return next?.kind === "finish" ? next : undefined;
 }
 
-function startName(unit: UnitView, start: Receipt): UnitStep["name"] {
-  const last = unit.receipts.findLast((r) => r.kind === "finish" && r.seq < start.seq);
-  if (last === undefined) return "implement";
-  return last.outcome === "red" ? "retry" : "fix";
+/**
+ * The finish a step shows, by its first receipt. A start shows the finish of its own phase
+ * iteration only; a finish in a later iteration is a step of that one.
+ */
+export function stepFinish(
+  facts: ChangeFacts,
+  unit: UnitView,
+  receipt: Receipt,
+): Receipt | undefined {
+  if (receipt.kind === "finish") return receipt;
+  const finish = finishOf(unit, receipt);
+  if (finish === undefined) return undefined;
+  return phaseIndexAt(facts, finish.at) === phaseIndexAt(facts, receipt.at) ? finish : undefined;
 }
 
-function startOutcome(facts: ChangeFacts, unit: UnitView, start: Receipt): UnitStep["outcome"] {
-  const finish = finishOf(unit, start);
-  if (finish !== undefined) return finish.outcome;
-  const active =
+function startName(unit: UnitView, start: Receipt): UnitStep["name"] {
+  const earlier = unit.receipts.filter((r) => r.seq < start.seq);
+  if (earlier.length === 0) return "implement";
+  return earlier.findLast((r) => r.kind === "finish")?.outcome === "green" ? "fix" : "retry";
+}
+
+/** The work begun by `start` can still finish in the phase iteration it began in. */
+function isRunning(facts: ChangeFacts, unit: UnitView, start: Receipt): boolean {
+  return (
     facts.change.state.stage === "started" &&
     !unit.dropped &&
     start.digest === unit.digest &&
-    unit.receipts.at(-1) === start;
-  return active ? "running" : "stopped";
+    unit.receipts.at(-1) === start &&
+    !facts.steps.some((s) => isPhaseStep(s) && s.at.getTime() > start.at.getTime())
+  );
 }
 
+function workStep(
+  facts: ChangeFacts,
+  unit: UnitView,
+  start: Receipt,
+  receipt: Receipt,
+): PlacedStep {
+  const running = isRunning(facts, unit, start);
+  const sessionId = receipt.sessionId ?? start.sessionId;
+  const step: UnitStep = {
+    key: unitStepKey(unit.id, receipt.seq),
+    name: startName(unit, start),
+    outcome: stepFinish(facts, unit, receipt)?.outcome ?? (running ? "running" : "stopped"),
+    at: receipt.at.toISOString(),
+    ...(sessionId === undefined ? {} : { sessionId }),
+    final: !running,
+  };
+  return { step, time: receipt.at.getTime() };
+}
+
+/** One step per start, and one more for a finish in a later phase iteration than its start. */
 function workSteps(facts: ChangeFacts, unit: UnitView): readonly PlacedStep[] {
   return unit.receipts
     .filter((r) => r.kind === "start")
-    .map((start) => {
-      const outcome = startOutcome(facts, unit, start);
-      const step: UnitStep = {
-        key: unitStepKey(unit.id, start.seq),
-        name: startName(unit, start),
-        outcome,
-        at: start.at.toISOString(),
-        ...(start.sessionId === undefined ? {} : { sessionId: start.sessionId }),
-        final: outcome !== "running",
-      };
-      return { step, time: start.at.getTime() };
+    .flatMap((start) => {
+      const finish = finishOf(unit, start);
+      const isLater = finish !== undefined && stepFinish(facts, unit, start) === undefined;
+      return [
+        workStep(facts, unit, start, start),
+        ...(isLater ? [workStep(facts, unit, start, finish)] : []),
+      ];
     });
 }
 

@@ -146,11 +146,40 @@ test("a start that never finished is running only while it is the unit's work", 
     );
   expect(outcomes(started("build"))).toEqual([
     ["implement", "stopped"],
-    ["implement", "running"],
+    ["retry", "running"],
   ]);
-  expect(outcomes(abandoned)[1]).toEqual(["implement", "stopped"]);
-  expect(outcomes(started("build"), { ...unit, digest: "d3" })[1]).toEqual([
-    "implement",
-    "stopped",
+  expect(outcomes(abandoned)[1]).toEqual(["retry", "stopped"]);
+  expect(outcomes(started("build"), { ...unit, digest: "d3" })[1]).toEqual(["retry", "stopped"]);
+});
+
+const looped = stepsOf(enter("build"), back("plan", 2, "split"), enter("build", 2));
+const linesOf = (receipts: readonly ReturnType<typeof receipt>[], status: "running" | "done") =>
+  changeRows(
+    factsOf(started("build", 2), looped, { units: [unitOf("u1", "api", { status, receipts })] }),
+  ).map((r) => r.units.map((u) => u.steps.map((s) => [s.key, s.name, s.outcome, s.at, s.final])));
+const iso = (minute: number) => at(minute).toISOString();
+
+test("a unit that finishes in a later build is in both build rows, the earlier one unchanged", () => {
+  const start = receipt("start", 1, 1.5);
+  const first = [["u~u1~1", "implement", "stopped", iso(1.5), true]];
+  expect(linesOf([start], "running")).toEqual([[first], [], [[]]]);
+  expect(linesOf([start, receipt("finish", 2, 4, green)], "done")).toEqual([
+    [first],
+    [],
+    [[["u~u1~2", "implement", "green", iso(4), true]]],
   ]);
+  expect(linesOf([start, receipt("finish", 2, 4)], "running")).toEqual([
+    [first],
+    [],
+    [[["u~u1~2", "implement", "red", iso(4), true]]],
+  ]);
+});
+
+test("receipts exactly at a phase change belong to the new row", () => {
+  const start = receipt("start", 1, 3);
+  expect(linesOf([start], "running")[2]).toEqual([
+    [["u~u1~1", "implement", "running", iso(3), false]],
+  ]);
+  const finished = linesOf([receipt("start", 1, 1.5), receipt("finish", 2, 3, green)], "done");
+  expect(finished[2]).toEqual([[["u~u1~2", "implement", "green", iso(3), true]]]);
 });
