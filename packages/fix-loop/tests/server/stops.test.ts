@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { CHANGE, UNIT, loopUnit } from "../testing/builders.ts";
-import { API, REPORT, apiUnit, implementers, must, setupLoop, type Loop } from "./test-support.ts";
+import {
+  API,
+  REPORT,
+  apiUnit,
+  codeOf,
+  implementers,
+  must,
+  setupLoop,
+  type Loop,
+} from "./test-support.ts";
 
 const toDefine = { id: "define", kind: "specify", iteration: 2 } as const;
 const red = { receipt: { outcome: "red" } } as const;
@@ -473,6 +482,41 @@ describe("a stop that arrives during a dispatch", () => {
     must(await h.dispatch());
     expect(await h.stateOf()).toBe("halted:interrupted@1");
     expect(implementers(h)).toEqual([]);
+    await h.dispose();
+  });
+});
+
+/** A building unit with a stop recorded that no step has carried out yet. */
+async function stopRecorded() {
+  const h = await setupLoop();
+  must(await h.dispatch());
+  const task = await h.taskOf();
+  const session = await h.sessionOf();
+  const build = await h.build();
+  if (build === undefined || build.state.kind !== "building") throw new Error("not building");
+  await h.repo.putBuild({ ...build, state: { ...build.state, stop: "interrupted" } });
+  return { h, task, session };
+}
+
+describe("agent and main agent after a recorded stop", () => {
+  test("a report is refused and stores nothing", async () => {
+    const { h, task } = await stopRecorded();
+    expect(codeOf(await h.service.submitReport(task, REPORT))).toBe("round-not-open");
+    expect((await h.service.attempts(CHANGE))[0]?.report).toBeUndefined();
+    await h.dispose();
+  });
+
+  test("a question is refused and does not wake the main session", async () => {
+    const { h, task } = await stopRecorded();
+    expect(codeOf(await h.service.askParent(task, "which field?"))).toBe("round-not-open");
+    expect(await h.rawEffects()).toEqual([]);
+    await h.dispose();
+  });
+
+  test("a note is refused and does not reach the implementer", async () => {
+    const { h, session } = await stopRecorded();
+    expect(codeOf(await h.service.sendNote(UNIT, "go on"))).toBe("round-not-open");
+    expect(h.sessions.inputsOf(session)).toHaveLength(1);
     await h.dispose();
   });
 });

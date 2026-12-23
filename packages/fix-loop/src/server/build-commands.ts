@@ -114,13 +114,12 @@ export function dispatchUnit(
   );
 }
 
-/** A build that is building, in `taskId` when one is given. */
+/** A build that is building and not stopped, in `taskId` when one is given. */
 function building(build: Build | undefined, taskId?: string) {
   if (build === undefined) return undefined;
   const state = activeState(build);
-  if (state?.kind !== "building" || (taskId !== undefined && state.taskId !== taskId)) {
-    return undefined;
-  }
+  if (state?.kind !== "building" || state.stop !== undefined) return undefined;
+  if (taskId !== undefined && state.taskId !== taskId) return undefined;
   return { build, state };
 }
 
