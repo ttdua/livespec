@@ -181,6 +181,37 @@ const RUBRIC_V4 = {
   risks: RUBRIC_V3.risks,
 };
 
+/** Rubric version 5, copied verbatim so its fingerprint stays pinned. */
+const RUBRIC_V5 = {
+  version: 5,
+  tierInstruction: RUBRIC_V4.tierInstruction,
+  effortInstruction: RUBRIC_V4.effortInstruction,
+  modelInstruction: RUBRIC_V4.modelInstruction,
+  modePolicies: RUBRIC_V4.modePolicies,
+  tags: RUBRIC_V4.tags,
+  tiers: RUBRIC_V4.tiers,
+  efforts: RUBRIC_V4.efforts,
+  riskThreshold: RUBRIC_V4.riskThreshold,
+  risks: {
+    irreversible: {
+      instructions:
+        "Would a mistake in this work be impossible to undo by reverting the code? Inspect `work`, `facts`, `riskSignals`, `timeline` and `triggers`. You see descriptions, signals and path names only, never file contents. Answer from what these fields say the work changes; answer low when no change is described. Judge the whole work, done or remaining, but leave out a part that a later event or trigger says was dropped and will not ship.",
+      criteria: {
+        true: "if a mistake here were merged and released, reverting the code would not undo its effect: stored data or schema changed, a published contract or format others depend on, or history rewritten",
+        false: "a mistake here would be undone by reverting the code",
+      },
+    },
+    security: {
+      instructions:
+        "Does this work change who can do or see what? Inspect `work`, `facts`, `riskSignals`, `timeline` and `triggers`. You see descriptions, signals and path names only, never file contents. Answer from what these fields say the work changes; answer low when no change is described. Judge the whole work, done or remaining, but leave out a part that a later event or trigger says was dropped and will not ship.",
+      criteria: {
+        true: "the work changes who can do or see what: authentication, authorization, secrets, input handling at a trust boundary, or the isolation of what an agent may run",
+        false: "the work does not change who can do or see what",
+      },
+    },
+  },
+};
+
 const sha = (value: unknown): string =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
@@ -191,6 +222,7 @@ const FINGERPRINTS: Record<number, string> = {
   3: "d6d4bd7fbe5508cf542e54868be84dd9ef495e0aafb33da64e4e1ab49180600c",
   4: "ecd40a2517e8748a4b7fc7a6fc41280dee025913e29acc5ebf97f4269ab80397",
   5: "d1e6f04c965c771417a99ca1163fadf108d3b22b712231a8d19786181cd073fd",
+  6: "ffc17ff5114a0f666746873989e008af43edc51668d47a52c6deade4cdd81ddc",
 };
 
 const ANCHORS = {
@@ -205,9 +237,9 @@ const ANCHORS = {
 } as const;
 
 describe("session rubric", () => {
-  test("version is 5", () => {
-    expect(RUBRIC_VERSION).toBe(5);
-    expect(SESSION_RUBRIC.version).toBe(5);
+  test("version is 6", () => {
+    expect(RUBRIC_VERSION).toBe(6);
+    expect(SESSION_RUBRIC.version).toBe(6);
   });
 
   test("version 1 fingerprint stays pinned", () => {
@@ -233,12 +265,44 @@ describe("session rubric", () => {
     expect(sha(RUBRIC_V4)).toBe(FINGERPRINTS[4] ?? "");
   });
 
+  test("version 5 fingerprint stays pinned", () => {
+    expect(sha(RUBRIC_V5)).toBe(FINGERPRINTS[5] ?? "");
+  });
+
   test("version 5 changes only the risk instructions", () => {
-    const { version: _v, risks, ...rest } = SESSION_RUBRIC;
+    const { version: _v, risks, ...rest } = RUBRIC_V5;
     const { version: _v4, risks: risksV4, ...restV4 } = RUBRIC_V4;
     expect(rest).toEqual(restV4);
     expect(risks.irreversible.criteria).toEqual(risksV4.irreversible.criteria);
     expect(risks.security.criteria).toEqual(risksV4.security.criteria);
+  });
+
+  test("version 6 changes only the effort focus and the risk instructions", () => {
+    const { version: _v, risks, effortInstruction, ...rest } = SESSION_RUBRIC;
+    const { version: _v5, risks: risksV5, effortInstruction: effortV5, ...restV5 } = RUBRIC_V5;
+    expect(rest).toEqual(restV5);
+    expect({ ...effortInstruction, focus: "" }).toEqual({ ...effortV5, focus: "" });
+    expect(risks.irreversible.criteria).toEqual(risksV5.irreversible.criteria);
+    expect(risks.security.criteria).toEqual(risksV5.security.criteria);
+  });
+
+  test("effort focus explains turn events", () => {
+    const { focus } = SESSION_RUBRIC.effortInstruction;
+    for (const text of [
+      "`turn`",
+      "the agent's own report",
+      "repeated failures",
+      "never lower it",
+    ]) {
+      expect(focus).toContain(text);
+    }
+  });
+
+  test("the agent's report drops nothing", () => {
+    for (const { instructions } of Object.values(SESSION_RUBRIC.risks)) {
+      expect(instructions).toContain("the agent's own report");
+      expect(instructions).toContain("never that a part was dropped");
+    }
   });
 
   test("risk instructions cover the whole work", () => {
