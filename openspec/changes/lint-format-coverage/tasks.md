@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Write failing tests in `crates/pi-acp/src/scrub.rs`: a broken key pattern and a broken string pattern each make the constructor return an error with a one-line message; move the existing vector and idempotence tests to a `Scrubber` value
-- [ ] 1.2 Replace the two lazy statics with `Scrubber` and pass it through `crates/pi-acp/src/telemetry.rs`, so that a client cannot be built without one
-- [ ] 1.3 Test and implement one start function in `crates/pi-acp/src/telemetry.rs` that returns settings and scrubber or the error; `crates/pi-acp/src/main.rs` prints it in one line and keeps serving
-- [ ] 1.4 Run the Rust tests, including the shared vectors and `crates/pi-acp/tests/telemetry.rs`
+- [x] 1.1 Write failing tests in `crates/pi-acp/src/scrub.rs`: a broken key pattern and a broken string pattern each make the constructor return an error with a one-line message; move the existing vector and idempotence tests to a `Scrubber` value
+- [x] 1.2 Replace the two lazy statics with `Scrubber` and pass it through `crates/pi-acp/src/telemetry.rs`, so that a client cannot be built without one
+- [x] 1.3 Test and implement one start function in `crates/pi-acp/src/telemetry.rs` that returns settings and scrubber or the error; `crates/pi-acp/src/main.rs` prints it in one line and keeps serving
+- [x] 1.4 Run the Rust tests, including the shared vectors and `crates/pi-acp/tests/telemetry.rs`
 
 ## 2. Rust production rules
 
