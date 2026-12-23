@@ -2,15 +2,15 @@
 
 Blocked by: none
 
-- [ ] 1.1 `packages/contracts/src/ports/decider/port.ts`: export `RiskProbabilities`, use it on `SessionDecision` and as an optional field of `EffortDecision` (design D1)
-- [ ] 1.2 `packages/contracts/src/ports/decider/validate.ts`: `validateEffortDecision` validates and returns `riskProbabilities`, with and without effort probabilities ("Effort answer carries risk probabilities", "Invalid effort risk probabilities are invalid", "Fake returns the risk probabilities of an effort answer")
+- [x] 1.1 `packages/contracts/src/ports/decider/port.ts`: export `RiskProbabilities`, use it on `SessionDecision` and as an optional field of `EffortDecision` (design D1)
+- [x] 1.2 `packages/contracts/src/ports/decider/validate.ts`: `validateEffortDecision` validates and returns `riskProbabilities`, with and without effort probabilities ("Effort answer carries risk probabilities", "Invalid effort risk probabilities are invalid", "Fake returns the risk probabilities of an effort answer")
 
 ## 2. Rubric version 5
 
 Blocked by: none
 
-- [ ] 2.1 `packages/decider-system-one/src/domain/rubric.ts`: the risk instructions inspect `timeline` and `triggers` and judge the whole work; `RUBRIC_VERSION = 5` (design D3)
-- [ ] 2.2 `packages/decider-system-one/tests/domain/rubric.test.ts`: verbatim copy of version 4, fingerprints 1 to 4 pinned, version 5 pinned ("Version 1 is kept in the fingerprints", "Version 5 keeps the levels", "Version 5 keeps the risk anchors", "Instruction names what the decider can read", "Instruction covers the whole work")
+- [x] 2.1 `packages/decider-system-one/src/domain/rubric.ts`: the risk instructions inspect `timeline` and `triggers` and judge the whole work; `RUBRIC_VERSION = 5` (design D3)
+- [x] 2.2 `packages/decider-system-one/tests/domain/rubric.test.ts`: verbatim copy of version 4, fingerprints 1 to 4 pinned, version 5 pinned ("Version 1 is kept in the fingerprints", "Version 5 keeps the levels", "Version 5 keeps the risk anchors", "Instruction names what the decider can read", "Instruction covers the whole work")
 
 ## 3. Effort re-decision asks, applies and records risk
 
