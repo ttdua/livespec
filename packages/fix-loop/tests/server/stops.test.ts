@@ -520,3 +520,57 @@ describe("agent and main agent after a recorded stop", () => {
     await h.dispose();
   });
 });
+
+/** A building unit whose turn-end step has thrown, so that a retry is armed. */
+async function retryArmed() {
+  const h = await setupLoop();
+  must(await h.dispatch());
+  h.sessions.faults.fail("isQuiet");
+  await h.endTurn();
+  expect(h.timers.pending()).toBe(1);
+  return h;
+}
+
+describe("an armed retry", () => {
+  test("does not delay an interrupt", async () => {
+    const h = await retryArmed();
+    await h.interrupt();
+    expect(await h.stateOf()).toBe("halted:interrupted@1");
+    await h.dispose();
+  });
+
+  test("does not delay a closed session", async () => {
+    const h = await retryArmed();
+    await h.sessions.close(await h.sessionOf());
+    await h.idle();
+    expect(await h.stateOf()).toBe("halted:session-closed@1");
+    await h.dispose();
+  });
+
+  test("does not delay a blocked launch", async () => {
+    const h = await retryArmed();
+    h.sessions.block(await h.sessionOf(), "no-model");
+    await h.idle();
+    expect(await h.stateOf()).toBe("halted:no-model@1");
+    await h.dispose();
+  });
+
+  test("does not delay a new dispatch, which counts its failures afresh", async () => {
+    const h = await setupLoop();
+    h.sessions.faults.fail("open", 3);
+    must(await h.dispatch());
+    h.timers.runPending();
+    await h.idle();
+    h.timers.runPending();
+    await h.idle();
+    expect(h.timers.delays).toEqual([1000, 5000, 30_000]);
+    const build = await h.build();
+    if (build === undefined) throw new Error("no build");
+    const halted = { kind: "halted", round: 1, reason: "no-report", at: h.clock.now() } as const;
+    await h.repo.putBuild({ ...build, state: halted });
+    h.sessions.faults.fail("open");
+    must(await h.dispatch());
+    expect(h.timers.delays).toEqual([1000, 5000, 30_000, 1000]);
+    await h.dispose();
+  });
+});

@@ -88,16 +88,12 @@ export function createFixLoopService(deps: FixLoopServiceDeps): FixLoopService {
   const disposed = Promise.withResolvers<void>();
   const { rt, driver, listeners } = createParts(deps, abort.signal);
   let resuming = Promise.resolve();
-  const requested = async <T>(command: Promise<T>, key: (value: T) => string | undefined) => {
-    const value = await command;
-    const unitId = key(value);
-    if (unitId !== undefined) driver.request(unitId);
-    return value;
-  };
   return {
     async dispatchUnit(changeId, unitId) {
       await commands.promise;
-      return requested(dispatchUnit(rt, changeId, unitId), (r) => (r.ok ? unitId : undefined));
+      const dispatched = await dispatchUnit(rt, changeId, unitId);
+      if (dispatched.ok) driver.runNow(unitId);
+      return dispatched;
     },
     async submitReport(taskId, raw) {
       await commands.promise;
@@ -122,6 +118,7 @@ export function createFixLoopService(deps: FixLoopServiceDeps): FixLoopService {
     attach: () =>
       attachBuildEvents(rt, {
         request: (key) => driver.request(key),
+        runNow: (key) => driver.runNow(key),
         follow: (work) => listeners.follow(work),
       }),
     resume() {

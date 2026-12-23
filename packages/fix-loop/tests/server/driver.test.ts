@@ -181,4 +181,45 @@ describe("fix loop driver", () => {
     await driver.dispose();
     expect(timers.pending()).toBe(0);
   });
+
+  test("runNow cancels an armed retry, runs at once and counts failures afresh", async () => {
+    const { driver, calls, timers } = setup(async () => {
+      throw new Error("boom");
+    });
+    driver.open();
+    driver.request("a");
+    await driver.idle();
+    timers.runPending();
+    await driver.idle();
+    driver.runNow("a");
+    await driver.idle();
+    expect(calls).toHaveLength(3);
+    expect(timers.delays).toEqual([1000, 5000, 1000]);
+    expect(timers.pending()).toBe(1);
+  });
+
+  test("runNow during a step that throws runs the next one without a delay", async () => {
+    const held = gate();
+    const { driver, calls, timers } = setup(async (_key, seen) => {
+      if (seen.length > 1) return "wait";
+      await held.promise;
+      throw new Error("boom");
+    });
+    driver.open();
+    driver.request("a");
+    await Promise.resolve();
+    driver.runNow("a");
+    held.open();
+    await driver.idle();
+    expect(calls).toHaveLength(2);
+    expect(timers.delays).toEqual([]);
+  });
+
+  test("runNow before open is kept", async () => {
+    const { driver, calls } = setup(wait);
+    driver.runNow("a");
+    driver.open();
+    await driver.idle();
+    expect(calls).toEqual(["a"]);
+  });
 });

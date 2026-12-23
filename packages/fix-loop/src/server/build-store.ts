@@ -86,21 +86,24 @@ async function storeStop(
   repo: FixLoopRepository,
   build: Build,
   reason: StopRequest,
-): Promise<void> {
+): Promise<boolean> {
   const state = activeState(build);
-  if (state === undefined || state.stop !== undefined) return;
+  if (state === undefined || state.stop !== undefined) return false;
   await repo.putBuild({ ...build, state: { ...state, stop: reason } });
+  return true;
 }
 
 /**
  * In one transaction, stores `stop` on each active build of the change that has none and for
  * which the stored facts give a reason. `leftBuildAt` is when the change was seen entering a
- * phase that is not of kind `build`. Returns every unsettled unit of the change.
+ * phase that is not of kind `build`; `stopped` hears each unit that got a stop. Returns every
+ * unsettled unit of the change.
  */
 export async function recordStops(
   deps: FixLoopServiceDeps,
   changeId: ChangeId,
   leftBuildAt?: Date,
+  stopped?: (unitId: UnitId) => void,
 ): Promise<readonly UnitId[]> {
   const seen = await readRepo(deps).buildsOfChange(changeId);
   if (seen.length === 0) return [];
@@ -113,7 +116,7 @@ export async function recordStops(
       const unit = units.find((u) => u.id === build.unitId);
       const left = leftBuildAt !== undefined && leftBuildAt >= build.dispatchedAt;
       const reason = stopFor({ build, change, unit }) ?? (left ? "phase-left" : undefined);
-      if (reason !== undefined) await storeStop(repo, build, reason);
+      if (reason !== undefined && (await storeStop(repo, build, reason))) stopped?.(build.unitId);
     }
     return builds.filter((b) => !b.settled).map((b) => b.unitId);
   });

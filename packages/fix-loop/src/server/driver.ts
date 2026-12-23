@@ -20,6 +20,11 @@ export type Driver = {
    * the retry answers the request.
    */
   request(key: string): void;
+  /**
+   * Like `request`, but does not wait for an armed retry and counts the key's failures afresh; a
+   * running step that then throws is not counted.
+   */
+  runNow(key: string): void;
   /** Resolves when no step is running; an armed retry is not waited for. */
   idle(): Promise<void>;
   /** Cancels the retries and waits for the running steps; no step starts afterwards. */
@@ -29,6 +34,8 @@ export type Driver = {
 type Slot = {
   wanted: boolean;
   failures: number;
+  /** The running step was overtaken by `runNow`. */
+  overtaken: boolean;
   running?: Promise<void> | undefined;
   retry?: TimerHandle | undefined;
 };
@@ -47,6 +54,7 @@ export function createDriver(d: DriverDeps): Driver {
 
   const failedStep = async (key: string, slot: Slot, error: unknown): Promise<void> => {
     d.logger.warn("fix loop step failed", { key, code: "step-failed", error: errorName(error) });
+    if (slot.overtaken) return;
     const delay = RETRY_DELAYS_MS[slot.failures];
     if (delay !== undefined) {
       slot.failures += 1;
@@ -75,6 +83,7 @@ export function createDriver(d: DriverDeps): Driver {
   const drain = async (key: string, slot: Slot): Promise<void> => {
     while (runnable(slot)) {
       slot.wanted = false;
+      slot.overtaken = false;
       try {
         const next = await d.step(key);
         slot.failures = 0;
@@ -98,10 +107,21 @@ export function createDriver(d: DriverDeps): Driver {
       kept.add(key);
       return;
     }
-    const slot = slots.get(key) ?? { wanted: false, failures: 0 };
+    const slot = slots.get(key) ?? { wanted: false, failures: 0, overtaken: false };
     slots.set(key, slot);
     slot.wanted = true;
     start(key, slot);
+  };
+
+  const runNow = (key: string): void => {
+    const slot = slots.get(key);
+    if (slot !== undefined) {
+      d.timers.clearTimeout(slot.retry);
+      slot.retry = undefined;
+      slot.failures = 0;
+      slot.overtaken = slot.running !== undefined;
+    }
+    request(key);
   };
 
   return {
@@ -111,6 +131,7 @@ export function createDriver(d: DriverDeps): Driver {
       kept.clear();
     },
     request,
+    runNow,
     idle,
     async dispose() {
       disposed = true;

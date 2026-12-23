@@ -1,4 +1,4 @@
-import type { ChangeId, SessionId } from "@livespec/contracts";
+import type { ChangeId, SessionId, UnitId } from "@livespec/contracts";
 import { readRepo, recordSessionStop, recordStops } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
 
@@ -8,6 +8,8 @@ import type { LoopRuntime } from "./deps.ts";
  */
 export type BuildSignals = {
   request(key: string): void;
+  /** Asks for a step that a recorded stop must not wait for. */
+  runNow(key: string): void;
   /** Follows a listener's work to its end, so that it can be awaited and its failure logged. */
   follow(work: Promise<void>): void;
 };
@@ -18,7 +20,14 @@ async function stopChange(
   changeId: ChangeId,
   leftBuildAt?: Date,
 ): Promise<void> {
-  for (const unitId of await recordStops(rt, changeId, leftBuildAt)) to.request(unitId);
+  const stopped = new Set<UnitId>();
+  const units = await recordStops(rt, changeId, leftBuildAt, (id) => {
+    stopped.add(id);
+  });
+  for (const unitId of units) {
+    if (stopped.has(unitId)) to.runNow(unitId);
+    else to.request(unitId);
+  }
 }
 
 async function turnEnded(rt: LoopRuntime, to: BuildSignals, s: SessionId): Promise<void> {
@@ -43,7 +52,8 @@ async function sessionEnded(
     await stopChange(rt, to, build.changeId);
     const session = (await rt.sessions.ofTask(build.changeId, taskId)).find((x) => x.id === s);
     const reason = session?.endReason === "interrupted" ? "interrupted" : "session-closed";
-    await recordSessionStop(rt, taskId, reason);
+    const unitId = await recordSessionStop(rt, taskId, reason);
+    if (unitId !== undefined) return to.runNow(unitId);
   }
   to.request(build.unitId);
 }
@@ -57,7 +67,7 @@ async function launchBlocked(
   const taskId = await rt.sessions.taskOf(s);
   if (taskId === undefined) return;
   const unitId = await recordSessionStop(rt, taskId, reason);
-  if (unitId !== undefined) to.request(unitId);
+  if (unitId !== undefined) to.runNow(unitId);
 }
 
 function subscribeStops(rt: LoopRuntime, to: BuildSignals): (() => void)[] {
