@@ -14,7 +14,7 @@ import { closeFindings } from "./closing.ts";
 import { requestFindingDecision, type DecisionCode } from "./decisions.ts";
 import type { ReviewsServiceDeps } from "./deps.ts";
 import { rebutFindings, submitFindings, submitVerdicts } from "./findings.ts";
-import { completeReview, openRound } from "./rounds.ts";
+import { cancelRound, completeReview, openRound } from "./rounds.ts";
 import {
   exitCheck,
   reviewFindings,
@@ -43,6 +43,14 @@ export type ReviewsService = {
   completeReview(
     roundId: ReviewId,
     summary?: string,
+  ): Async<Round, "round-not-found" | "round-not-open">;
+  /**
+   * Cancels an open round with a non-empty one-line `reason` as its summary. Its findings stay
+   * open. Publishes `reviews.changed`, never `review.finished`.
+   */
+  cancelRound(
+    roundId: ReviewId,
+    reason: string,
   ): Async<Round, "round-not-found" | "round-not-open">;
   /** Item: `{ findingId; verdict: "confirmed" | "refuted"; reason }`. */
   submitVerdicts(
@@ -78,6 +86,7 @@ export function createReviewsService(deps: ReviewsServiceDeps): ReviewsService {
     openRound: (input) => openRound(deps, input),
     submitFindings: (roundId, items) => submitFindings(deps, roundId, items),
     completeReview: (roundId, summary) => completeReview(deps, roundId, summary),
+    cancelRound: (roundId, reason) => cancelRound(deps, roundId, reason),
     submitVerdicts: (sessionId, items) => submitVerdicts(deps, sessionId, items),
     rebutFindings: (changeId, items) => rebutFindings(deps, changeId, items),
     closeFindings: (changeId, items) => closeFindings(deps, changeId, items),

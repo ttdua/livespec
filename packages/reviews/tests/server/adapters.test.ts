@@ -116,6 +116,24 @@ describe("reviewFindings.ofPhase", () => {
   });
 });
 
+describe("reviewFindings.ofPhase of a cancelled round", () => {
+  const query = { changeId: CHANGE, phaseId: "review", iteration: 1, review: "plan" } as const;
+
+  test("a phase with only a cancelled round without findings has not run", async () => {
+    const { round: r } = await round({}, [], false);
+    must(await h.service.cancelRound(r.id, "stopped"));
+    expect(await h.service.reviewFindings.ofPhase(query)).toEqual({ ran: false, findings: [] });
+  });
+
+  test("an open finding of a cancelled round is reported and counts as ran", async () => {
+    const { round: r, ids } = await round({}, [findingItem()], false);
+    must(await h.service.cancelRound(r.id, "stopped"));
+    const report = await h.service.reviewFindings.ofPhase(query);
+    expect(report.ran).toBe(true);
+    expect(report.findings).toEqual([expect.objectContaining({ id: ids[0], open: true })]);
+  });
+});
+
 describe("unitReviews.ofChange", () => {
   const unit = { subject: { kind: "unit", unitId: api } };
   beforeEach(() => {
@@ -139,6 +157,25 @@ describe("unitReviews.ofChange", () => {
     await round(unit, [findingItem()]);
     expect((await h.service.unitReviews.ofChange(CHANGE)).get(api)).toEqual({
       latestClean: false,
+      openFindings: 1,
+    });
+  });
+
+  test("Cancelled unit round leaves the earlier result", async () => {
+    await round(unit);
+    const { round: second } = await round(unit, [], false);
+    must(await h.service.cancelRound(second.id, "stopped"));
+    expect((await h.service.unitReviews.ofChange(CHANGE)).get(api)).toEqual({
+      latestClean: true,
+      openFindings: 0,
+    });
+  });
+
+  test("a unit with only a cancelled round has no result but keeps its open findings", async () => {
+    const { round: r } = await round(unit, [findingItem()], false);
+    must(await h.service.cancelRound(r.id, "stopped"));
+    expect((await h.service.unitReviews.ofChange(CHANGE)).get(api)).toEqual({
+      latestClean: undefined,
       openFindings: 1,
     });
   });

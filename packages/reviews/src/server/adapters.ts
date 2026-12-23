@@ -92,7 +92,8 @@ export function reviewFindings(deps: ReviewsServiceDeps): ReviewsFindingsReport 
               severity: "major",
               open: true,
             }));
-          return { ran: rounds.length > 0, findings: [...reported, ...running] };
+          const reviewed = rounds.some((r) => r.state !== "cancelled") || reported.length > 0;
+          return { ran: reviewed, findings: [...reported, ...running] };
         },
         { "change.id": q.changeId },
       ),
@@ -122,7 +123,8 @@ export function unitReviews(deps: ReviewsServiceDeps): ReviewsUnitReviews {
           const unitOf = new Map<string, UnitId>();
           for (const round of rounds) {
             if (round.subject.kind !== "unit") continue;
-            stateOf(states, round.subject.unitId).latest = round;
+            const state = stateOf(states, round.subject.unitId);
+            if (round.state !== "cancelled") state.latest = round;
             unitOf.set(round.id, round.subject.unitId);
           }
           for (const f of findings) {
