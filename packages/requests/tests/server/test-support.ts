@@ -13,7 +13,8 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
-import type { OutboxTables } from "@livespec/store";
+import { publishAfterCommit } from "@livespec/contracts/app";
+import { transact, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { SelectQueryNode, TableNode, type KyselyPlugin } from "kysely";
 import { decideAnswer } from "../../src/domain/answer.ts";
@@ -31,9 +32,10 @@ import {
   sqliteRequestRepositories,
   type RequestsTables,
 } from "../../src/store/index.ts";
-import type { RequestsServiceDeps } from "../../src/server/deps.ts";
+import type { RequestUnit, RequestsServiceDeps } from "../../src/server/deps.ts";
+import { raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
 import type { RequestRepositoryFactory } from "../../src/server/ports.ts";
-import { createRequestsService } from "../../src/server/requests-service.ts";
+import { createRequestsService, type IterationStuck } from "../../src/server/requests-service.ts";
 
 export type Db = OutboxTables & RequestsTables;
 export type RecordedSpan = { name: string; attributes: Record<string, string | number | boolean> };
@@ -221,6 +223,15 @@ export async function answerStored(h: Harness, id: RequestId, optionId: string):
   const outcome = must(decided);
   await repo.save(outcome.request, r.version);
   return outcome.request;
+}
+
+/** Raises the iterations cap request in one unit and publishes its events. */
+export async function raiseStuckStored(h: Harness, cap: IterationStuck): Promise<RequestId> {
+  const { value, events } = await transact(h.store.db, h.clock, (unit: RequestUnit) =>
+    raiseIterationStuckInUnit(h.deps, unit, cap),
+  );
+  await publishAfterCommit(h.bus, events, h.logger);
+  return value;
 }
 
 /** Withdraws directly, bypassing the lifecycle. */

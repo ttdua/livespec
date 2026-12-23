@@ -5,7 +5,6 @@ import type { NewRequest } from "../domain/validate-request.ts";
 import { validateNewRequest } from "../validate/validate-request.ts";
 import type { InUnitDeps, RequestUnit } from "./deps.ts";
 import { insertInUnit } from "./insert.ts";
-import { stuckRequest } from "./queries.ts";
 import type { IterationStuck } from "./requests-service.ts";
 import type { RequestResult } from "./run-command.ts";
 
@@ -40,9 +39,41 @@ export function openInUnit(
   );
 }
 
+/** The application's Stuck request of the change-iterations cap. */
+function stuckRequest(q: IterationStuck): NewRequest {
+  return {
+    projectId: q.projectId,
+    kind: "stuck",
+    subject: { kind: "change", changeId: q.changeId },
+    origin: q.origin,
+    content: {
+      ask: `Change iterations cap reached (${q.iterations})`,
+      whyNow: q.reason,
+      evidence: [{ kind: "change", id: q.changeId, version: q.changeVersion }],
+      options: [
+        {
+          id: "continue",
+          label: "Continue",
+          consequence: "The change returns and its iteration budget restarts",
+          recommended: false,
+        },
+        {
+          id: "stop",
+          label: "Stop",
+          consequence: "The change stays where it is",
+          recommended: false,
+        },
+      ],
+      ifNotAnswered: { blocking: true, onLater: "The change stays stuck" },
+    },
+    key: `stuck:${q.changeId}:${q.iterations}`,
+  };
+}
+
 /**
  * Raises the Stuck request of the change-iterations cap inside the caller's unit, once per change
- * and iteration count. The caller publishes the unit's events after commit.
+ * and iteration count. Evidence is not resolved: the caller reads the change and its version
+ * through the unit. The caller publishes the unit's events after commit.
  *
  * @throws when the request is refused.
  */

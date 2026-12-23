@@ -14,6 +14,7 @@ import {
   must,
   present,
   question,
+  raiseStuckStored,
   setupRequests,
   type Harness,
 } from "./test-support.ts";
@@ -122,13 +123,15 @@ describe("openInUnit", () => {
 });
 
 describe("raiseIterationStuckInUnit", () => {
-  test("The iterations cap request is stored with the application content", async () => {
-    const { value: id } = await raise(cap());
-    const r = present(await h.repo().get(id), "stuck request");
+  test("raised once per change and count, stored with the application content", async () => {
+    const first = await raiseStuckStored(h, cap());
+    const second = await raiseStuckStored(h, cap());
+    expect(second).toBe(first);
+    expect(h.eventTypes()).toEqual(["request.opened"]);
+    const r = present(await h.repo().get(first), "stuck request");
     expect(r.kind).toBe("stuck");
     expect(r.asker).toBeUndefined();
     expect(r.subject).toEqual({ kind: "change", changeId: C1 });
-    expect((await h.repo().byKey(P1, "stuck:c1:4"))?.id).toBe(id);
     expect(r.content).toEqual({
       ask: "Change iterations cap reached (4)",
       whyNow: "Tests keep failing",
@@ -153,6 +156,16 @@ describe("raiseIterationStuckInUnit", () => {
       briefing: [],
       allowOwnAnswer: false,
     });
+    expect((await h.repo().byKey(P1, "stuck:c1:4"))?.id).toBe(first);
+    expect(await raiseStuckStored(h, cap({ iterations: 5 }))).not.toBe(first);
+  });
+
+  test("cites the current change version as evidence", async () => {
+    const id = await raiseStuckStored(h, cap({ changeVersion: 5 }));
+    const r = present(await h.repo().get(id), "stuck request");
+    expect(r.content.evidence).toEqual([{ kind: "change", id: C1, version: 5 }]);
+    const view = must(await h.service.get(id));
+    expect(view.evidence.map((e) => e.status)).toEqual(["current"]);
   });
 
   test("A refused iterations cap request throws", async () => {

@@ -4,12 +4,17 @@ import {
   idOf,
   ok,
   type ChangeId,
+  type Clock,
   type ProjectId,
   type RequestId,
   type SessionId,
 } from "@livespec/contracts";
+import { transact, type OutboxTables } from "@livespec/store";
+import type { Kysely } from "kysely";
 import type { ExitIssue, Flow, PackPin, StatusReason } from "../../src/domain/change.ts";
+import type { ChangesTables } from "../../src/store/schema.ts";
 import type {
+  ChangeUnit,
   GateStatus,
   IncomingFinding,
   IncomingFindings,
@@ -23,6 +28,7 @@ import type {
   ProjectRules,
   SpecDeltas,
   StatusSignalSource,
+  StuckRaiser,
   StuckRequests,
 } from "../../src/server/ports.ts";
 
@@ -208,10 +214,28 @@ export class FakePhaseEntries implements PhaseEntries {
   }
 }
 
-/** Keeps stuck requests in memory; also the production default until a request owner exists. */
+/** Keeps stuck requests in memory. */
 export class FakeStuckRequests implements StuckRequests {
   readonly raised: { id: RequestId; changeId: ChangeId; iterations: number; reason: string }[] = [];
   private readonly answers = new Map<RequestId, "allowing" | "not-allowing" | "pending">();
+
+  constructor(
+    private readonly db: Kysely<OutboxTables & ChangesTables>,
+    private readonly clock: Clock,
+  ) {}
+
+  /** A real transaction; a rollback also drops the requests raised inside it. */
+  async transact<T>(work: (unit: ChangeUnit, stuck: StuckRaiser) => Promise<T>) {
+    const before = [...this.raised];
+    try {
+      return await transact(this.db, this.clock, (uow: ChangeUnit) =>
+        work(uow, { raise: (req) => this.raise(req) }),
+      );
+    } catch (error) {
+      this.raised.splice(0, this.raised.length, ...before);
+      throw error;
+    }
+  }
 
   async raise(req: { changeId: ChangeId; iterations: number; reason: string }) {
     const known = this.raised.find(

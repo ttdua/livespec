@@ -1,12 +1,5 @@
-import type {
-  Clock,
-  DomainEvent,
-  EventBus,
-  IdGenerator,
-  Logger,
-  Tracer,
-} from "@livespec/contracts";
-import type { OutboxTables, UnitOfWork } from "@livespec/store";
+import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { Actor } from "../domain/change.ts";
 import type { Facts } from "../domain/decision.ts";
@@ -14,6 +7,7 @@ import type { ChangesTables } from "../store/schema.ts";
 import type {
   ChangeRepository,
   ChangeRepositoryFactory,
+  ChangeUnit,
   GateStatus,
   IncomingFindings,
   InputSink,
@@ -48,7 +42,7 @@ export type ChangesServiceDeps = {
   readonly tracer: Tracer;
 };
 
-export type ChangeUnit = UnitOfWork<OutboxTables & ChangesTables, DomainEvent>;
+export type { ChangeUnit };
 
 /** Repository on the outer store; never call it inside a unit (single connection). */
 export const readRepo = (deps: ChangesServiceDeps): ChangeRepository => deps.repos(deps.db);
