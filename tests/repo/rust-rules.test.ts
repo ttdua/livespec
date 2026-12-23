@@ -64,7 +64,12 @@ describe("lintAttributes", () => {
     ],
     [
       "an attribute after a lifetime and a char literal",
-      `fn a<'a>(x: &'a str) -> char { '"' }\n#[allow(dead_code)]\nfn b() {}`,
+      `fn a<'a>(x: &'a str) -> char { '"' }\n#[allow(dead_code)]\nfn b() { let _ = "x"; }`,
+      found(2, DEAD),
+    ],
+    [
+      "an attribute after a raw string",
+      `const A: &str = r"\\";\n#[allow(dead_code)]\nfn b() { let _ = "x"; }`,
       found(2, DEAD),
     ],
     ["text in a raw string", `const A: &str = r#"" #[allow(dead_code)]"#;`, []],
@@ -98,6 +103,31 @@ describe("lintAttributes", () => {
       found(4, DEAD),
     ],
     [
+      "an arm after a test arm named union",
+      `fn f(v: u8) {\n    match v {\n        #[cfg(test)]\n        union => 1,\n        #[allow(dead_code)]\n        _ => 2,\n    };\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "a guarded test arm named union",
+      `fn f(v: u8) {\n    match v {\n        #[cfg(test)]\n        union if true => 1,\n        #[allow(dead_code)]\n        _ => 2,\n    };\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "a shorthand after a test shorthand named union",
+      `fn f() -> A {\n    A {\n        #[cfg(test)]\n        union,\n        #[allow(dead_code)]\n        b,\n    }\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "a shorthand after a test shorthand named macro_rules",
+      `fn f() -> A {\n    A {\n        #[cfg(test)]\n        macro_rules,\n        #[allow(dead_code)]\n        b,\n    }\n}`,
+      found(5, DEAD),
+    ],
+    [
+      "an attribute in a test union and a test macro",
+      `#[cfg(test)]\nunion U<T> { #[allow(dead_code)] a: T, b: u8 }\n#[cfg(test)]\nmacro_rules! m { () => { #[allow(dead_code)] fn a() {} }; }`,
+      [],
+    ],
+    [
       "commas and semicolons in a test function",
       `#[cfg(test)]\nfn a<A, B>(x: [u8; 4]) { #[allow(dead_code)] fn b() {} }`,
       [],
@@ -118,6 +148,25 @@ describe("lintAttributes", () => {
 test("testModules names the out-of-line test modules", () => {
   const source = `#[cfg(test)]\nmod a;\nmod b;\n#[cfg(test)]\nmod c { }\n#[cfg(test)]\n#[rustfmt::skip]\npub(crate) mod d;`;
   expect(testModules(source)).toEqual(["a", "d"]);
+});
+
+describe("testModules leaves in production", () => {
+  const cases: readonly (readonly [string, string])[] = [
+    [
+      "a test module with a path after cfg(test)",
+      `#[cfg(not(test))]\nmod x;\n#[cfg(test)]\n#[path = "x_fake.rs"]\nmod x;`,
+    ],
+    ["a test module with a path before cfg(test)", `#[path = "x_fake.rs"]\n#[cfg(test)]\nmod x;`],
+    [
+      "a test module with a path through cfg_attr",
+      `#[cfg(test)]\n#[cfg_attr(unix, path = "x_unix.rs")]\nmod x;`,
+    ],
+    ["a test module nested in a block", `mod a {\n    #[cfg(test)]\n    mod x;\n}`],
+  ];
+
+  test.each(cases)("%s", (_name, source) => {
+    expect(testModules(source)).toEqual([]);
+  });
 });
 
 describe("check-rust-attributes", () => {
@@ -152,8 +201,12 @@ describe("check-rust-attributes", () => {
     await writeFiles(root, {
       "crates/a/src/foo.rs": "#[cfg(test)]\nmod x;",
       "crates/a/src/foo/x.rs": ALLOWED,
+      "crates/a/src/foo/y.rs": ALLOWED,
     });
-    expect(await run(["bun", SCRIPT], root)).toMatchObject({ code: 0, stderr: "" });
+    expect(await run(["bun", SCRIPT], root)).toMatchObject({
+      code: 1,
+      stderr: "crates/a/src/foo/y.rs:1: lint attribute in production code: #![allow(dead_code)]\n",
+    });
   });
 });
 

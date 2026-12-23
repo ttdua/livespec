@@ -11,8 +11,9 @@ type TestItem = { readonly start: number; readonly body: number; readonly end: n
 const NON_CODE =
   /\/\/.*|\/\*|(?<!\w)[bc]?r(#*)"[\s\S]*?"\1|"(?:\\[\s\S]|[^"\\])*"|'(?:\\(?:u\{[^}\n]*\}|.)[^'\n]*|[^\\'\n])'/gu;
 
+/** What makes a construct an item; `union` and `macro_rules` are keywords only in that position. */
 const ITEM =
-  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:fn|mod|struct|enum|union|trait|impl|use|const|static|type|unsafe|async|extern|macro_rules)\b(?!\s*:(?!:))/;
+  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|struct|enum|trait|impl|use|const|static|type|unsafe|async|extern)\b|union\s+(?!if\b)[\p{XID_Start}_]|macro_rules\s*!)/u;
 
 /** The offset past the block comment opened at `start`; Rust block comments nest. */
 function blockCommentEnd(source: string, start: number): number {
@@ -110,12 +111,22 @@ export function lintAttributes(source: string): LintAttribute[] {
     }));
 }
 
-/** The names `x` of every `#[cfg(test)] mod x;` in `source`. */
+/** Whether `offset` of the blanked `code` lies outside every `{}` block. */
+function atTopLevel(code: string, offset: number): boolean {
+  const before = code.slice(0, offset);
+  return before.split("{").length === before.split("}").length;
+}
+
+/**
+ * The names `x` of every `#[cfg(test)] mod x;` in `source` whose file is `x.rs` or `x/` by
+ * position: one with a `path` attribute or inside a block is left out, so its file stays checked.
+ */
 export function testModules(source: string): string[] {
   const code = blankNonCode(source);
   return testItemsOf(code, attributesOf(code)).flatMap((item) => {
     const declaration = /^(?:pub(?:\s*\([^)]*\))?\s*)?mod\s+(?:r#)?(\w+)\s*;/;
     const name = declaration.exec(code.slice(item.body))?.[1];
-    return name === undefined ? [] : [name];
+    const relocated = /\bpath\s*=/.test(code.slice(item.start, item.body));
+    return name === undefined || relocated || !atTopLevel(code, item.start) ? [] : [name];
   });
 }
