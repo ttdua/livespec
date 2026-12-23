@@ -62,7 +62,15 @@ async function routeShapingThread(
   if (shaping === undefined || shaping.projectId !== message.projectId) return false;
   if (shaping.state.stage === "approved" || shaping.state.stage === "declined") return false;
   const added = await addMessageSources(deps, message, thread.id, { mode: "record" });
-  if (!added.ok) return false;
+  if (!added.ok) {
+    deps.logger.warn("shaping sources not added", {
+      projectId: message.projectId,
+      messageId: message.id,
+      shapingId: thread.id,
+      code: added.error.code,
+    });
+    return false;
+  }
   return recorded(deps, message, { decision: "shape" });
 }
 

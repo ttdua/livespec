@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { domainError, err, idOf } from "@livespec/contracts";
 import { formatChip } from "@livespec/references";
 import type { ChatMessage } from "../../src/domain/message.ts";
 import { seedRouted, storeUser } from "../testing/seed-history.ts";
@@ -236,6 +236,19 @@ describe("thread replies with an issue", () => {
     const m = must(await post());
     expect(s.shapings.sourcesOf(sh.id)).toHaveLength(1);
     expect((await s.routing.get(P1, m.id)).ok).toBe(false);
+    expect(s.conversation.submissions).toEqual([{ projectId: P1, messageId: m.id, attempt: 1 }]);
+  });
+
+  test("a refused addition is logged with ids and the code only", async () => {
+    const { s, sh, post } = await shapingThread();
+    s.forge.setIssue(12, { title: "Secret title", body: "Secret body" });
+    s.deps.shapings.addSources = async () => err(domainError("shaping-closed", "Secret title"));
+    const m = must(await post());
+    const warnings = s.logger.logs.filter((l) => l.level === "warn");
+    expect(warnings.map((l) => l.fields)).toEqual([
+      { projectId: P1, messageId: m.id, shapingId: sh.id, code: "shaping-closed" },
+    ]);
+    expect(JSON.stringify(s.logger.logs)).not.toContain("Secret");
     expect(s.conversation.submissions).toEqual([{ projectId: P1, messageId: m.id, attempt: 1 }]);
   });
 
