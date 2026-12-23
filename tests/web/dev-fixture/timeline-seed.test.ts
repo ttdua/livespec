@@ -340,6 +340,7 @@ describe("seedTimeline", () => {
     const body = await bodyOf("shaping", id);
     expect(body.findings).toEqual([
       {
+        seq: 1,
         claim: "The limit is checked per request",
         status: "confirmed",
         evidence: ["src/limits/check.ts:12"],

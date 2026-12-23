@@ -78,9 +78,9 @@ Blocked by: 8
 
 Blocked by: 9
 
-- [ ] 10.1 Shared parts: timeline, rows, unit lines, row detail, action bar, related panel
-- [ ] 10.2 `ChangeMain` with the Cost group; kind `change`
-- [ ] 10.3 `ShapingMain` with findings, thread and outcome; kind `shaping`
+- [x] 10.1 Shared parts: timeline, rows, unit lines, row detail, action bar, related panel
+- [x] 10.2 `ChangeMain` with the Cost group; kind `change`
+- [x] 10.3 `ShapingMain` with findings, thread and outcome; kind `shaping`
 
 ## 11. Session dialog and entry points (`ui-timelines`, `ui-board`)
 
