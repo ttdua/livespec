@@ -23,7 +23,7 @@ A session SHALL have at most one `running` turn. One left by an earlier run of t
 - **THEN** its records are the first turn unchanged, the second as `interrupted` with its 1 failed call and its instant unchanged, and a third as `running`
 
 ### Requirement: Turn recording order and failure
-A tool call or a turn end SHALL be recorded before the step boundary it makes is handled. A turn that cannot be stored SHALL log a warning with the error name only, and MUST NOT stop the update from being handled; the next change of the same turn SHALL store the whole turn again. A turn whose number cannot be read when it starts SHALL NOT be recorded. The change to `interrupted` after a restart SHALL be tried again when the session's next turn starts. A turn whose end could not be stored therefore becomes `interrupted` when the next turn starts.
+A tool call or a turn end SHALL be recorded before the step boundary it makes is handled. A turn that cannot be stored SHALL log a warning with the error name only, and MUST NOT stop the update from being handled; the next change of the same turn SHALL store the whole turn again. A turn whose number cannot be read when it starts SHALL NOT be recorded. The change to `interrupted` after a restart SHALL be tried again when the session's next turn starts. A turn whose end could not be stored therefore becomes `interrupted` when a later turn's start is stored.
 
 #### Scenario: A turn that cannot be stored
 - **WHEN** storing a turn fails during a running session with an undecided `chat` trigger, and a tool call completes

@@ -15,7 +15,7 @@ See brainstorm.md.
 `TimelineEvent` (`@livespec/contracts`, public) gains `turn` with `state`, `toolCalls` and `failedToolCalls`. `TIMELINE_MAX_TURNS` (5) sits next to the existing bounds and is applied by the pool. The member has no text field, so the type itself keeps agent and tool text out.
 
 ### D2. Turns are their own record
-A new table `session_turns` holds one row per session and turn number. Pure functions in `domain/turn.ts` make every change to a turn; the repository only saves and reads.
+A new table `session_turns` holds one row per session and turn number. Pure functions in `domain/turn.ts` make every change an update brings; the repository saves and reads, and sets `interrupted` on leftover turns (D5).
 - Rejected: a turn column on `session_activity`. The counts would be parsed from `"<title> failed"` strings.
 - Rejected: memory only. A restart would lose the turns.
 

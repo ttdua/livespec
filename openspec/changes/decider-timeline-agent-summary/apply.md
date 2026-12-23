@@ -40,7 +40,7 @@ The composition test for issue #228 was seen to fail with no turn sent, and to p
 
 ## Contract deviations
 
-- `TimelineEvent` `turn` member, `TIMELINE_REPORT_MAX_CHARS`, `SessionPoolDeps.knownSecrets`, `scrubText`, rubric version 6 and the `pi-acp` notice markers: built under the first plan, then removed. The owner decided on 2026-12-23 to send counts only, because the excerpt of the agent's text kept leaking and its last fix needed a change to the public `SessionUpdate`. plan.md was rewritten and approved before the removal; the code matches it, with no open deviation.
+- The `text` field of the `TimelineEvent` `turn` member, `TIMELINE_REPORT_MAX_CHARS`, `SessionPoolDeps.knownSecrets`, `scrubText`, rubric version 6 and the `pi-acp` notice markers: built under the first plan, then removed. The owner decided on 2026-12-23 to send counts only, because the excerpt of the agent's text kept leaking and its last fix needed a change to the public `SessionUpdate`. plan.md was rewritten and approved before the removal; the code matches it, with no open deviation.
 
 ---
 
