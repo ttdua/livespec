@@ -1,0 +1,13 @@
+[fmt]
+printWidth = 100
+ignorePatterns = [
+  "docs/**",
+  "openspec/**",
+  "LICENSE.md",
+  "packages/adapter-bun/**",
+  "packages/packs/bundled/**",
+  "packages/durable-docs/tests/domain/fixtures/**",
+  "packages/forge/tests/fixtures/**",
+  "tests/repo/fixtures/remote-files/**",
+  "tests/repo/fixtures/typecheck-error/**",
+]

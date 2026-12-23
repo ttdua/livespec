@@ -47,7 +47,8 @@
     if (node === undefined || root === undefined) return;
     const observer = new IntersectionObserver(
       (hits) => {
-        if (hits.some((h) => h.isIntersecting) && pages.hasOlder) void scroll.keepView(pages.loadOlder);
+        if (hits.some((h) => h.isIntersecting) && pages.hasOlder)
+          void scroll.keepView(pages.loadOlder);
       },
       { root },
     );

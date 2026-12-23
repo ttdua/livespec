@@ -93,8 +93,7 @@ type OpFields = {
 
 /** A kind with its content (correlated per kind), or a kind without content. */
 type OpContent =
-  | StoredTagged
-  | { [K in DocKind]: { readonly kind: K; readonly content?: null } }[DocKind];
+  StoredTagged | { [K in DocKind]: { readonly kind: K; readonly content?: null } }[DocKind];
 
 function hasContent(t: OpContent): t is StoredTagged {
   return t.content !== undefined && t.content !== null;

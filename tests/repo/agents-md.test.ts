@@ -88,3 +88,14 @@ test("documents the user-journey commands and rule", () => {
   expect(agents).toContain("one journey per scenario");
   expect(agents).toContain(".e2e/cache/");
 });
+
+test("Rust production rules", () => {
+  for (const text of ["unwrap", "#[cfg(test)]", "task lint:rust"]) {
+    expect(agents).toContain(text);
+  }
+});
+
+test("names the lint and format configuration", () => {
+  expect(agents).toContain("bunfig.toml");
+  expect(agents).not.toContain(".oxfmtrc");
+});

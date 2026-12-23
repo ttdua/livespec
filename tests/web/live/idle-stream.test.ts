@@ -111,63 +111,69 @@ async function launchWithProject(data: string) {
   }
 }
 
-test.concurrent("the specs live stream stays open and alive past the connection idle timeout", async () => {
-  const data = await mkdtemp(join(tmpdir(), "livespec-idle-specs-"));
-  const { server, projectId } = await launchWithProject(data);
-  try {
-    const arg = [projectId];
-    const known = await fetch(remoteUrl(server.base, SPECS, "getSpecs", arg));
-    expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
-    const abort = new AbortController();
-    const specs = watch(
-      await fetch(remoteUrl(server.base, SPECS, "watchSpecs", arg), {
-        headers: { accept: "text/event-stream" },
-        signal: abort.signal,
-      }),
-    );
+test.concurrent(
+  "the specs live stream stays open and alive past the connection idle timeout",
+  async () => {
+    const data = await mkdtemp(join(tmpdir(), "livespec-idle-specs-"));
+    const { server, projectId } = await launchWithProject(data);
+    try {
+      const arg = [projectId];
+      const known = await fetch(remoteUrl(server.base, SPECS, "getSpecs", arg));
+      expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
+      const abort = new AbortController();
+      const specs = watch(
+        await fetch(remoteUrl(server.base, SPECS, "watchSpecs", arg), {
+          headers: { accept: "text/event-stream" },
+          signal: abort.signal,
+        }),
+      );
 
-    await Bun.sleep(IDLE_MS);
+      await Bun.sleep(IDLE_MS);
 
-    expect(specs.seen.data).toBeGreaterThanOrEqual(1);
-    expect(specs.seen.closed).toBe(false);
-    expect(specs.seen.comments).toBeGreaterThanOrEqual(
-      Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
-    );
-    abort.abort();
-    await specs.cancel();
-  } finally {
-    await server.dispose();
-    await rm(data, { recursive: true, force: true });
-  }
-});
+      expect(specs.seen.data).toBeGreaterThanOrEqual(1);
+      expect(specs.seen.closed).toBe(false);
+      expect(specs.seen.comments).toBeGreaterThanOrEqual(
+        Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
+      );
+      abort.abort();
+      await specs.cancel();
+    } finally {
+      await server.dispose();
+      await rm(data, { recursive: true, force: true });
+    }
+  },
+);
 
-test.concurrent("the chat live stream stays open and alive past the connection idle timeout", async () => {
-  const data = await mkdtemp(join(tmpdir(), "livespec-idle-chat-"));
-  const { server, projectId } = await launchWithProject(data);
-  try {
-    const arg = [projectId];
-    const known = await fetch(remoteUrl(server.base, CHAT, "getMessages", [{ projectId }]));
-    expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
-    await known.arrayBuffer();
-    const abort = new AbortController();
-    const chat = watch(
-      await fetch(remoteUrl(server.base, CHAT, "watchChat", arg), {
-        headers: { accept: "text/event-stream" },
-        signal: abort.signal,
-      }),
-    );
+test.concurrent(
+  "the chat live stream stays open and alive past the connection idle timeout",
+  async () => {
+    const data = await mkdtemp(join(tmpdir(), "livespec-idle-chat-"));
+    const { server, projectId } = await launchWithProject(data);
+    try {
+      const arg = [projectId];
+      const known = await fetch(remoteUrl(server.base, CHAT, "getMessages", [{ projectId }]));
+      expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
+      await known.arrayBuffer();
+      const abort = new AbortController();
+      const chat = watch(
+        await fetch(remoteUrl(server.base, CHAT, "watchChat", arg), {
+          headers: { accept: "text/event-stream" },
+          signal: abort.signal,
+        }),
+      );
 
-    await Bun.sleep(IDLE_MS);
+      await Bun.sleep(IDLE_MS);
 
-    expect(chat.seen.data).toBeGreaterThanOrEqual(1);
-    expect(chat.seen.closed).toBe(false);
-    expect(chat.seen.comments).toBeGreaterThanOrEqual(
-      Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
-    );
-    abort.abort();
-    await chat.cancel();
-  } finally {
-    await server.dispose();
-    await rm(data, { recursive: true, force: true });
-  }
-});
+      expect(chat.seen.data).toBeGreaterThanOrEqual(1);
+      expect(chat.seen.closed).toBe(false);
+      expect(chat.seen.comments).toBeGreaterThanOrEqual(
+        Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
+      );
+      abort.abort();
+      await chat.cancel();
+    } finally {
+      await server.dispose();
+      await rm(data, { recursive: true, force: true });
+    }
+  },
+);

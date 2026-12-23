@@ -29,7 +29,8 @@
     </select>
     {#if connectionList.length === 0}
       <p class="text-sm text-muted-foreground">
-        No connection yet. <a class="underline" href={resolve("/connections")}>Connect an account</a>
+        No connection yet. <a class="underline" href={resolve("/connections")}>Connect an account</a
+        >
       </p>
     {/if}
     {@render issuesOf(add.fields.connection.issues())}

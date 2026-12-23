@@ -2,12 +2,7 @@ import type { Async } from "../../kernel/result.ts";
 import type { RepoRef } from "../../kernel/records.ts";
 
 export type ForgeErrorCode =
-  | "not-found"
-  | "unauthorized"
-  | "conflict"
-  | "invalid"
-  | "rate-limited"
-  | "unavailable";
+  "not-found" | "unauthorized" | "conflict" | "invalid" | "rate-limited" | "unavailable";
 
 export type ForgeRepository = {
   readonly repo: RepoRef;

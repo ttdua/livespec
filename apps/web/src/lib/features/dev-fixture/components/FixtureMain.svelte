@@ -30,7 +30,8 @@
 
   <RadioGroup.Root
     value={answer.option ?? ""}
-    onValueChange={(value) => answer.setOption(value === "" ? null : v.parse(fixtureOptionSchema, value))}
+    onValueChange={(value) =>
+      answer.setOption(value === "" ? null : v.parse(fixtureOptionSchema, value))}
     aria-label="Option"
   >
     {#each FIXTURE_OPTIONS as option (option)}
