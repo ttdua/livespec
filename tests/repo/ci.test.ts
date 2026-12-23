@@ -165,6 +165,9 @@ test("Unrelated change skips the macOS job", () => {
     [["success", "skipped"], 0],
     [["failure", "skipped"], 1],
     [["success", "cancelled"], 1],
+    // GitHub reports this when no runner picks the job up.
+    [["success", "abandoned"], 1],
+    [["success", ""], 1],
   ] as const) {
     const found = runStep(ok?.run ?? "", { RESULTS: JSON.stringify(results, null, 2) });
     expect({ results, code: found }).toEqual({ results, code });

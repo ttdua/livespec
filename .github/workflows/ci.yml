@@ -45,9 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: fail on any failed or cancelled ci job
+      - name: fail unless every ci job succeeded or was skipped
         env:
           RESULTS: ${{ toJSON(needs.*.result) }}
         run: |
           echo "$RESULTS"
-          if grep -Eq 'failure|cancelled' <<<"$RESULTS"; then exit 1; fi
+          if grep -oE '"[^"]*"' <<<"$RESULTS" | grep -Evq '^"(success|skipped)"$'; then exit 1; fi
