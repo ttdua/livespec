@@ -5,8 +5,8 @@
 > Overwritten on each apply iteration; iteration counter grows.
 
 **Change**: `decider-redecision-risk`
-**Iteration**: `1`
-**Applied at**: `2026-12-23 11:46` (+07:00, `2026-12-23T04:46Z`)
+**Iteration**: `2`
+**Applied at**: `2026-12-23 12:12` (+07:00, `2026-12-23T05:12Z`)
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`; task reviews, whole-branch review and fix re-review by `superspec.task-reviewer`)
 
 ---
@@ -22,8 +22,8 @@
 
 ## Commits
 
-- **Range**: `598de6fc..30e5f105` (code ends at `42034654`; the receipt was added in `93c718e8`)
-- **Count**: `12` (6 code and test commits, 6 change-directory commits, the receipt included)
+- **Range**: `598de6fc..5e1eb004` (production code ends at `42034654`, tests at `5e1eb004`)
+- **Count**: `14` (7 code and test commits, 7 change-directory commits)
 
 ---
 
@@ -32,7 +32,9 @@
 - **Completed**: `9 of 9` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: `none`
 
-Gate: `task check` exits 0 on `42034654` (unit 8114 pass, 4 opt-in smoke tests skipped, 0 fail; Rust 259 pass, 3 ignored, 0 fail; Go and web build pass). Later commits change only this change directory.
+Gate: `task check` exits 0 on `5e1eb004` (unit 8114 pass, 4 opt-in smoke tests skipped, 0 fail; Rust 259 pass, 3 ignored, 0 fail; Go and web build pass). Later commits change only this change directory.
+
+Iteration 2 (owner question after verify): "Effort record keeps the rubric version" is a scenario this change edits, and its test asserted only part of it. The test now covers the kept decision and proves that neither the brief nor the timeline is stored. No production change.
 
 ---
 
@@ -55,6 +57,7 @@ none
 | `4` | `sequential` | `532c5763..188997b4` | PASS | n/a |
 | whole branch | `sequential` | `598de6fc..188997b4` | PASS (2 minors, 4 notes) | n/a |
 | final fix wave | `sequential` | `bb7b517f..42034654` | re-review PASS | n/a |
+| iteration 2 (test only, written by the parent) | `sequential` | `dc1a0693..5e1eb004` | PASS (1 minor, not doing: both requests share one input) | n/a |
 
 ---
 

@@ -6,9 +6,9 @@
 > Failed checks must be fixed in the corresponding artifact, then re-run verify.
 
 **Change**: `decider-redecision-risk`
-**Verified at**: `2026-12-23 11:57` (+07:00)
-**Iteration**: `1`
-**Verifier**: `superspec.verifier` (independent evidence and gate run); parent session (own validation, mapping check, line evidence, log inspection)
+**Verified at**: `2026-12-23 12:12` (+07:00)
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` (independent evidence and gate run); parent session (own validation, mapping check, line evidence, log inspection; for iteration 2 the gate run and the changed test, since only that test changed after the independent run)
 
 Paths starting with `src/` or `tests/` are under `packages/decider-system-one/` unless written in full.
 
@@ -66,10 +66,10 @@ Change 'decider-redecision-risk' is valid
 - [ ] Every scenario maps to a test: 113 of 114 do; "Retired signal name is dropped on read" has no real test (W1)
 - [x] The project test command was run fresh in this step
 
-**Test command**: `task check` at `30e5f105`, exit 0
+**Test command**: `task check` at `5e1eb004`, exit 0
 **Result**: unit `8114 pass, 4 skip, 0 fail` (8118 tests, 853 files; the skips are opt-in smoke tests against real agents); Rust `259 pass, 3 ignored, 0 fail`; Go `ok`; lint and types pass
 
-The gate used cached results for Go and the web build, so both were also run without cache: `go test -count=1` is ok and `task build:web --force` exits 0.
+The gate used cached results for Go and the web build. Both were run without cache in iteration 1, and no Go or production file changed since: `go test -count=1` is ok and `task build:web --force` exits 0.
 
 All 114 scenarios of the deltas are listed in `plan.md` "Scenario → test", and every test named there exists. Scenarios new or changed in behaviour:
 
@@ -87,6 +87,7 @@ All 114 scenarios of the deltas are listed in `plan.md` "Scenario → test", and
 | Floor of an earlier re-decision is not carried | `tests/server/effort-decision.test.ts`, same name |
 | Answer floor is not carried to re-decisions | `tests/server/effort-decision.test.ts`, same name |
 | Effort decision records its risk answers | `tests/server/effort-decision.test.ts` "Risk answer floors an effort re-decision"; round trip in `tests/testing/store-contract.ts` |
+| Effort record keeps the rubric version | `tests/server/effort-decision.test.ts` "effort record keeps the rubric version"; it fails when the request is written into the record |
 | Version 1 is kept in the fingerprints | `tests/domain/rubric.test.ts` "version 1 … version 4 fingerprint stays pinned", "an edit without a version bump changes the fingerprint" |
 | Version 5 keeps the levels; Version 5 keeps the risk anchors | `tests/domain/rubric.test.ts` "version 5 changes only the risk instructions" |
 | Instruction names what the decider can read | `tests/domain/rubric.test.ts` "risk instructions name their inputs and limits" |
@@ -133,7 +134,7 @@ All 114 scenarios of the deltas are listed in `plan.md` "Scenario → test", and
 
 `git status --porcelain` was empty before and after the gate.
 
-**Commit range**: `598de6fc..30e5f105` (12 commits; code ends at `42034654`, later commits change only this change directory). This report is committed on top.
+**Commit range**: `598de6fc..5e1eb004` (14 commits; production code ends at `42034654`). This report is committed on top.
 
 ---
 
@@ -143,16 +144,17 @@ All 114 scenarios of the deltas are listed in `plan.md` "Scenario → test", and
 
 **WARNING**
 
-- **W1. "Retired signal name is dropped on read" has no real test.** Nothing reads a stored row with a retired name, so removing the transform at `src/store/parse-stored.ts:53` would go unnoticed. The gap predates this change, and this change does not touch the store. Recommendation: add a test in `tests/store/sqlite-store.test.ts` that writes a risk block with signals `["retired-signal","migration"]` and expects `["migration"]` back. When: a test-only follow-up with S1 to S5 (issue: pending).
+- **W1. "Retired signal name is dropped on read" has no real test.** Nothing reads a stored row with a retired name, so removing the transform at `src/store/parse-stored.ts:53` would go unnoticed. The gap predates this change, and this change does not touch the store. Recommendation: add a test in `tests/store/sqlite-store.test.ts` that writes a risk block with signals `["retired-signal","migration"]` and expects `["migration"]` back. When: a test-only follow-up with S1 to S4 (issue: pending). The rule and its scenario came with #183.
 - **W2. The judgement of a real decider is not verified.** Every test scripts the answers, so nothing proves that a message about authentication scores above 0.7. Recommendation: after release, compare the recorded risk blocks with the triggers that caused them before changing the threshold or the wording.
 
-**SUGGESTION** (older tests that assert less than their scenario; no wrong behaviour found)
+**SUGGESTION** (tests of #160 and #184 that assert less than their scenario; this change edits neither the scenarios nor the code they cover; no wrong behaviour found)
 
 - **S1.** "Records keep mode, role and trigger kinds" (`tests/server/effort-decision.test.ts:387`): use the scenario's mode `standard` and the triggers `phase` and `chat`.
-- **S2.** "Effort record keeps the rubric version" (`tests/server/effort-decision.test.ts:707`): assert that the second decision is `kept`, and send a brief so that its absence is proven.
-- **S3.** "Older decisions cut by the read mark the timeline" (`tests/domain/timeline.test.ts:81`): use fewer decisions than the bound, so that only the read's flag can set `truncated`.
-- **S4.** "Stored milestone becomes a trigger" (`tests/store/migrations.test.ts:130`): also ask a new decision for `m-1` and expect no call.
-- **S5.** "Effort answer without probabilities is invalid" (`tests/domain/wire.test.ts:618`): add a service test that the next entry is asked.
+- **S2.** "Older decisions cut by the read mark the timeline" (`tests/domain/timeline.test.ts:81`): use fewer decisions than the bound, so that only the read's flag can set `truncated`.
+- **S3.** "Stored milestone becomes a trigger" (`tests/store/migrations.test.ts:130`): also ask a new decision for `m-1` and expect no call.
+- **S4.** "Effort answer without probabilities is invalid" (`tests/domain/wire.test.ts:618`): add a service test that the next entry is asked.
+
+**Resolved in iteration 2**: "Effort record keeps the rubric version" was listed as an older gap in iteration 1. That was wrong: this change edits the scenario, so its test was completed here (`5e1eb004`).
 
 **Not run**: Playwright and journeys (they run after merge to `main`) and `task test:os` (it runs in the pre-push hook). They are outside `task check`.
 
