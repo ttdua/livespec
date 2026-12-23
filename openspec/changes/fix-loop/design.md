@@ -89,7 +89,7 @@ Handlers only record a stop in the store and schedule the driver: `session.ended
 
 ## Migration Plan
 
-Two additive migrations: `202701030000_sessions_dispatch_facts` and `202701030001_fixloop_create_tables`. Rolling back the code leaves unused columns and tables. A session left `resting` or a round left `cancelled` cannot be read by older code, so a rollback after the first dispatched unit needs the database backup.
+Two additive migrations: `202701040000_sessions_dispatch_facts` and `202701040001_fixloop_create_tables`. Rolling back the code leaves unused columns and tables. A session left `resting` or a round left `cancelled` cannot be read by older code, so a rollback after the first dispatched unit needs the database backup.
 
 ## Open Questions
 
