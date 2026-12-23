@@ -13,24 +13,28 @@ import { checkRecording } from "./review-guard.ts";
 import type { Finding, RelatedIssue, Shaping, ShapingSource } from "./shaping.ts";
 import type { NewFinding } from "./validate-findings.ts";
 
-const sourceKey = (s: ShapingSource): string =>
+/** What a source is, whatever its version. */
+const sourceIdentity = (s: ShapingSource): string =>
   s.kind === "issue"
-    ? `issue\u0000${s.number}\u0000${s.version}`
+    ? `issue:${s.number}`
     : s.kind === "message"
-      ? `message\u0000${s.messageId}\u0000${s.version}`
-      : `reference\u0000${s.ref}\u0000${s.version}`;
+      ? `message:${s.messageId}`
+      : `reference:${s.ref}`;
 
-/** Sources not yet stored (same kind, ref and version), once each, in order. */
+/**
+ * The sources to store, in order: those whose version is not the latest one of the same source,
+ * counting the ones before them in `sources`. A return to an earlier version is stored again.
+ */
 export function freshSources(
   stored: readonly ShapingSource[],
   sources: readonly ShapingSource[],
 ): readonly ShapingSource[] {
-  const seen = new Set(stored.map(sourceKey));
+  const latest = new Map(stored.map((s) => [sourceIdentity(s), s.version]));
   const out: ShapingSource[] = [];
   for (const s of sources) {
-    const key = sourceKey(s);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const identity = sourceIdentity(s);
+    if (latest.get(identity) === s.version) continue;
+    latest.set(identity, s.version);
     out.push(s);
   }
   return out;

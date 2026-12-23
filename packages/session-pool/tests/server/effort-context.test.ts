@@ -14,7 +14,7 @@ import {
 import { PROJECT } from "../testing/index.ts";
 import type { StoredTrigger } from "../../src/store/index.ts";
 import { effortContextOf, WORK_CONTEXT_TIMEOUT_MS } from "../../src/server/effort-context.ts";
-import { shapingContextKey } from "../../src/server/shaping-sessions.ts";
+import { shapingContextKey, shapingSourceKey } from "../../src/server/shaping-sessions.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -144,12 +144,17 @@ describe("effortContextOf", () => {
       reason: "fits",
     });
     const id = await openIdle(bed, shapingRequest({ phaseKind: "specify" }));
-    await putInput(id, "instruction", "context", shapingContextKey(SHAPING, id));
+    await putInput(id, "instruction", "context", shapingContextKey(SHAPING, id, 2));
+    await putInput(id, "instruction", "old context", `shaping:${SHAPING}:context:${id}`);
     await putInput(id, "instruction", "answer text", "a1");
+    await putInput(id, "signal", "added source", shapingSourceKey(SHAPING, 3));
     const ctx = await contextOf(id);
     expect(bed.progress.calls).toBe(0);
     expect(ctx.phaseKind).toBe("specify");
-    expect(ctx.events?.events.map((e) => e.type === "input" && e.text)).toEqual(["answer text"]);
+    expect(ctx.events?.events.map((e) => e.type === "input" && e.text)).toEqual([
+      "answer text",
+      "added source",
+    ]);
   });
 
   test("Facts as at launch", async () => {

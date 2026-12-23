@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, type SessionId, type ShapingId } from "@livespec/contracts";
-import { createBed, type Bed } from "../testing/index.ts";
+import { createBed, ORIGIN, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
   openIdle,
@@ -15,6 +15,7 @@ import {
   createShapingSessions,
   SHAPING_FAILURE_CAP,
   shapingContextKey,
+  shapingSourceKey,
   type ShapingSessions,
   type ShapingSessionsDeps,
 } from "../../src/server/shaping-sessions.ts";
@@ -35,9 +36,26 @@ afterEach(async () => {
 
 type Read = { id: ShapingId; generation: number };
 
+type Answer = NonNullable<Awaited<ReturnType<ShapingSessionsDeps["source"]["read"]>>>;
+
+/** What the test source answers; tests change it between ensures. */
+type Answers = { none: boolean; covers: number; sources: Answer["sources"][number][] };
+
+const sourceAt = (seq: number): Answers["sources"][number] => ({
+  seq,
+  class: "signal",
+  text: `source ${seq}`,
+});
+
+/** A source stored after the last read: the next context would hold it too. */
+function addSource(answers: Answers, source = sourceAt(answers.sources.length + 1)): void {
+  answers.sources.push(source);
+  answers.covers = source.seq;
+}
+
 function setup(over: Partial<ShapingSessionsDeps> = {}, gate?: Promise<void>) {
   const reads: Read[] = [];
-  const answers = { none: false };
+  const answers: Answers = { none: false, covers: 0, sources: [] };
   const sessions: ShapingSessions = createShapingSessions({
     pool: bed.pool,
     repo: bed.repo,
@@ -48,7 +66,13 @@ function setup(over: Partial<ShapingSessionsDeps> = {}, gate?: Promise<void>) {
         reads.push({ id, generation });
         if (gate !== undefined) await gate;
         if (answers.none) return undefined;
-        return { request: shapingRequest({ generation }), context: "ctx" };
+        const { covers, sources } = answers;
+        return {
+          request: shapingRequest({ generation }),
+          context: "ctx",
+          covers,
+          sources: [...sources],
+        };
       },
     },
     ...over,
@@ -63,6 +87,25 @@ const rows = async () =>
 
 const inputsOf = (id: SessionId) =>
   bed.queue.list({ sessionId: id }, { states: ["queued", "delivered", "read", "acknowledged"] });
+
+const keysOf = async (id: SessionId) => (await inputsOf(id)).map((i) => i.idempotencyKey);
+
+const sourceTextsOf = async (id: SessionId) =>
+  (await inputsOf(id))
+    .filter((i) => i.idempotencyKey.startsWith(`shaping:${SHAPING}:source:`))
+    .map((i) => i.text);
+
+const contextKeysOf = async (id: SessionId) =>
+  (await keysOf(id)).filter((k) => k.startsWith(`shaping:${SHAPING}:context:`));
+
+/** Waits until the session has read its context, which starts its first turn. */
+const contextRead = (id: SessionId) =>
+  until(async () => (await inputsOf(id)).some((i) => i.text === "ctx" && i.state === "read"));
+
+const exit = async (id: SessionId) => {
+  bed.port.emit(id, { kind: "exited", code: 1 });
+  await until(async () => (await stateOf(bed, id)) === "failed");
+};
 
 const failLaunch = () => {
   bed.port.create = async () => err(domainError("unavailable", "cannot start"));
@@ -85,7 +128,9 @@ describe("createShapingSessions", () => {
     expect(all).toHaveLength(1);
     expect(all[0]?.generation).toBe(1);
     const inputs = await inputsOf(all[0]!.id);
-    expect(inputs.map((i) => i.idempotencyKey)).toEqual([shapingContextKey(SHAPING, all[0]!.id)]);
+    expect(inputs.map((i) => i.idempotencyKey)).toEqual([
+      shapingContextKey(SHAPING, all[0]!.id, 0),
+    ]);
   });
 
   test("a source without an answer opens nothing", async () => {
@@ -119,7 +164,7 @@ describe("createShapingSessions", () => {
     expect(inputs.filter((i) => i.text === "ctx")).toHaveLength(1);
     expect(inputs.some((i) => i.idempotencyKey.startsWith("unread"))).toBe(true);
     expect(inputs.find((i) => i.text === "ctx")?.idempotencyKey).toBe(
-      shapingContextKey(SHAPING, second.id),
+      shapingContextKey(SHAPING, second.id, 0),
     );
   });
 
@@ -136,7 +181,9 @@ describe("createShapingSessions", () => {
     const contexts = (await inputsOf(second.id)).filter((i) =>
       i.idempotencyKey.startsWith(`shaping:${SHAPING}:context:`),
     );
-    expect(contexts.map((i) => i.idempotencyKey)).toEqual([shapingContextKey(SHAPING, first.id)]);
+    expect(contexts.map((i) => i.idempotencyKey)).toEqual([
+      shapingContextKey(SHAPING, first.id, 0),
+    ]);
   });
 
   test("three failures in a row stop the replacements, a retry passes once", async () => {
@@ -266,5 +313,232 @@ describe("createShapingSessions", () => {
     const all = await rows();
     expect(all).toHaveLength(1);
     await until(async () => (await stateOf(bed, all[0]!.id)) === "closed");
+  });
+});
+
+describe("later sources of a Shaping session", () => {
+  test("added source reaches the live session once", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    addSource(answers);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    addSource(answers, { seq: 3, class: "instruction", text: "drop the CLI part" });
+    await sessions.ensure(SHAPING);
+    await sessions.ensure(SHAPING);
+    expect(await keysOf(id)).toEqual([
+      shapingContextKey(SHAPING, id, 2),
+      shapingSourceKey(SHAPING, 3),
+    ]);
+    expect((await inputsOf(id))[1]).toMatchObject({
+      class: "instruction",
+      text: "drop the CLI part",
+    });
+  });
+
+  test("sources in the first context are not repeated", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    addSource(answers);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    expect(await keysOf(id)).toEqual([shapingContextKey(SHAPING, id, 2)]);
+  });
+
+  test("several later sources go in sequence order with their class", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    answers.sources.push(
+      sourceAt(10),
+      { seq: 2, class: "instruction", text: "reply" },
+      sourceAt(9),
+    );
+    await sessions.ensure(SHAPING);
+    expect((await inputsOf(id)).slice(1).map((i) => [i.text, i.class])).toEqual([
+      ["reply", "instruction"],
+      ["source 9", "signal"],
+      ["source 10", "signal"],
+    ]);
+  });
+
+  test("a read context is not sent again", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    await contextRead(id);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    expect(await contextKeysOf(id)).toEqual([shapingContextKey(SHAPING, id, 1)]);
+    expect(await sourceTextsOf(id)).toEqual(["source 2"]);
+  });
+
+  test("a source added while the session is pending is sent once", async () => {
+    // Without the MCP origin nothing launches, so the session stays pending.
+    bed = await createBed({ ...BED, originSet: false });
+    const { sessions, answers } = setup();
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    addSource(answers);
+    await Promise.all([sessions.ensure(SHAPING), sessions.ensure(SHAPING)]);
+    expect(await stateOf(bed, id)).toBe("pending");
+    bed.origin.set(ORIGIN);
+    await until(() => bed.port.delivered(id).length === 2);
+    await sessions.ensure(SHAPING);
+    expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["ctx", "source 2"]);
+    expect(await keysOf(id)).toEqual([
+      shapingContextKey(SHAPING, id, 1),
+      shapingSourceKey(SHAPING, 2),
+    ]);
+  });
+
+  test("a source stored after the covered number was read is sent with the first context", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    addSource(answers);
+    answers.sources.push(sourceAt(2));
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    expect(await keysOf(id)).toEqual([
+      shapingContextKey(SHAPING, id, 1),
+      shapingSourceKey(SHAPING, 2),
+    ]);
+  });
+
+  test("unread source moves with the replacement", async () => {
+    bed = await createBed({ ...BED, originSet: false });
+    const original = bed.port.create;
+    failLaunch();
+    const { sessions, answers } = setup();
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const first = (await rows())[0]!.id;
+    bed.origin.set(ORIGIN);
+    await until(async () => (await stateOf(bed, first)) === "failed");
+    bed.port.create = original;
+    await sessions.ensure(SHAPING);
+    await sessions.ensure(SHAPING);
+    const second = (await rows())[1]!.id;
+    expect(await contextKeysOf(second)).toEqual([shapingContextKey(SHAPING, first, 1)]);
+    expect(await sourceTextsOf(second)).toEqual(["source 2"]);
+  });
+
+  test("a source added after the context moved is sent to the successor", async () => {
+    bed = await createBed(BED);
+    const original = bed.port.create;
+    failLaunch();
+    const { sessions, answers } = setup();
+    addSource(answers);
+    await failOne(sessions);
+    const first = (await rows())[0]!.id;
+    bed.port.create = original;
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const second = (await rows())[1]!.id;
+    expect(await contextKeysOf(second)).toEqual([shapingContextKey(SHAPING, first, 1)]);
+    expect(await sourceTextsOf(second)).toEqual(["source 2"]);
+  });
+
+  test("replacement after a read context", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup();
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const first = (await rows())[0]!.id;
+    await contextRead(first);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    await until(() => bed.port.delivered(first).length === 2);
+    bed.port.finishTurn(first);
+    await until(async () => (await inputsOf(first)).every((i) => i.state === "read"));
+    await exit(first);
+    await sessions.ensure(SHAPING);
+    const second = (await rows())[1]!.id;
+    expect(await contextKeysOf(second)).toEqual([shapingContextKey(SHAPING, second, 2)]);
+    expect(await sourceTextsOf(second)).toEqual([]);
+  });
+
+  test("context written before sources were numbered", async () => {
+    bed = await createBed(BED);
+    const opened = await bed.pool.open(shapingRequest());
+    if (!opened.ok) throw new Error("open failed");
+    const id = opened.value;
+    const old = `shaping:${SHAPING}:context:${id}`;
+    const queued = await bed.pool.enqueue(id, {
+      projectId: shapingRequest().projectId,
+      class: "instruction",
+      text: "ctx",
+      idempotencyKey: old,
+    });
+    if (!queued.ok) throw new Error("enqueue failed");
+    const { sessions, answers } = setup();
+    addSource(answers);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    await sessions.ensure(SHAPING);
+    expect(await contextKeysOf(id)).toEqual([old]);
+    expect(await sourceTextsOf(id)).toEqual(["source 1", "source 2"]);
+  });
+});
+
+describe("failed source delivery", () => {
+  /** The bed's pool with an enqueue that refuses the Inputs whose text `refused` holds. */
+  const refusing = (refused: Set<string>): ShapingSessionsDeps["pool"] => ({
+    open: bed.pool.open,
+    replace: bed.pool.replace,
+    close: bed.pool.close,
+    enqueue: async (s, input, trigger) =>
+      refused.has(input.text)
+        ? err(domainError("invalid-input", `refused ${input.text}`))
+        : bed.pool.enqueue(s, input, trigger),
+  });
+
+  test("failed context holds the sources back", async () => {
+    bed = await createBed(BED);
+    const refused = new Set(["ctx"]);
+    const { sessions, answers } = setup({ pool: refusing(refused) });
+    addSource(answers);
+    answers.sources.push(sourceAt(2));
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    expect(await keysOf(id)).toEqual([]);
+    refused.clear();
+    await sessions.ensure(SHAPING);
+    expect(await keysOf(id)).toEqual([
+      shapingContextKey(SHAPING, id, 1),
+      shapingSourceKey(SHAPING, 2),
+    ]);
+  });
+
+  test("a source that cannot be enqueued is logged by ids and code", async () => {
+    bed = await createBed(BED);
+    const refused = new Set(["source 2"]);
+    const { sessions, answers } = setup({ pool: refusing(refused) });
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    const id = (await rows())[0]!.id;
+    addSource(answers);
+    addSource(answers);
+    await sessions.ensure(SHAPING);
+    expect(bed.logger.logs.filter((l) => l.level === "warn")).toEqual([
+      {
+        level: "warn",
+        msg: "shaping source not enqueued",
+        fields: { shapingId: SHAPING, sessionId: id, seq: 2, error: "invalid-input" },
+      },
+    ]);
+    expect(await sourceTextsOf(id)).toEqual(["source 3"]);
+    refused.clear();
+    await sessions.ensure(SHAPING);
+    expect(await sourceTextsOf(id)).toEqual(["source 3", "source 2"]);
   });
 });
