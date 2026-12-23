@@ -222,4 +222,60 @@ describe("fix loop driver", () => {
     await driver.idle();
     expect(calls).toEqual(["a"]);
   });
+
+  test("retryLater runs the key again after the longest delay, failing into failed at once", async () => {
+    const timers = recordingTimers();
+    const failed: string[] = [];
+    let tries = 0;
+    const driver = createDriver({
+      step: async () => {
+        tries += 1;
+        throw new Error("boom");
+      },
+      failed: async (key) => {
+        failed.push(key);
+        driver.retryLater(key);
+      },
+      timers,
+      logger: recordingLogger(),
+    });
+    driver.open();
+    driver.request("a");
+    await driver.idle();
+    for (let i = 0; i < 5; i++) {
+      timers.runPending();
+      await driver.idle();
+    }
+    expect(timers.delays).toEqual([1000, 5000, 30_000, 30_000, 30_000, 30_000]);
+    expect(tries).toBe(6);
+    expect(failed).toEqual(["a", "a", "a"]);
+    await driver.dispose();
+    expect(timers.pending()).toBe(0);
+  });
+
+  test("a failed handler that throws is run again after the longest delay", async () => {
+    const timers = recordingTimers();
+    let handled = 0;
+    const driver = createDriver({
+      step: async () => {
+        throw new Error("boom");
+      },
+      failed: async () => {
+        handled += 1;
+        throw new Error("also boom");
+      },
+      timers,
+      logger: recordingLogger(),
+    });
+    driver.open();
+    driver.request("a");
+    await driver.idle();
+    for (let i = 0; i < 4; i++) {
+      timers.runPending();
+      await driver.idle();
+    }
+    expect(handled).toBe(2);
+    expect(timers.delays).toEqual([1000, 5000, 30_000, 30_000, 30_000]);
+    await driver.dispose();
+  });
 });

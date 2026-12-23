@@ -66,7 +66,8 @@ function createParts(deps: FixLoopServiceDeps, signal: AbortSignal): Parts {
   const driver = createDriver({
     step: (key) => buildStep(rt, key),
     failed: async (key) => {
-      if (await haltFailed(rt, key)) driver.request(key);
+      if (await haltFailed(rt, key)) driver.runNow(key);
+      else driver.retryLater(key);
     },
     timers: deps.timers,
     logger: deps.logger,
