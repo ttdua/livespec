@@ -1,41 +1,14 @@
 import { ok, type ChangeId, type UnitId } from "@livespec/contracts";
-import { noChange, type UnitsDecision } from "../domain/decision.ts";
+import { noChange } from "../domain/decision.ts";
 import { deriveStatuses } from "../domain/status.ts";
-import { decideContinue, decideMissingStuck, stuckKey } from "../domain/stuck.ts";
+import { decideContinue, decideMissingStuck } from "../domain/stuck.ts";
 import type { Unit } from "../domain/unit.ts";
 import { readRepo, type UnitsServiceDeps } from "./deps.ts";
-import type { UnitRequestOpener } from "./ports.ts";
 import { plainDecision, runPlain, type UnitsState } from "./run-command.ts";
 import { latestFinishSeq } from "./unit-statuses.ts";
 
 const errorNameOf = (error: unknown): string =>
   error instanceof Error ? error.constructor.name : typeof error;
-
-/**
- * Opens the Stuck request a decision asks for and returns the decision with the request id on the
- * unit; any other decision is returned unchanged. Rejects when the request cannot be opened.
- */
-export async function withStuckRequest(
-  open: UnitRequestOpener,
-  units: readonly Unit[],
-  d: UnitsDecision,
-): Promise<UnitsDecision> {
-  const { stuck, plan } = d;
-  if (!stuck) return d;
-  const unit = units.find((u) => u.id === stuck.unitId);
-  if (!plan || !unit) throw new Error(`stuck unit ${stuck.unitId} has no plan or unit to store`);
-  const requestId = await open.raiseStuck({
-    projectId: plan.projectId,
-    changeId: unit.changeId,
-    unitId: unit.id,
-    unitName: unit.name,
-    rounds: stuck.rounds,
-    key: stuckKey(unit),
-    planVersion: plan.version,
-  });
-  const others = d.units.filter((u) => u.id !== unit.id);
-  return { ...d, units: [...others, { ...unit, stuckRequestId: requestId }] };
-}
 
 /** The foreign facts a unit's status is derived from, read outside any unit of work. */
 async function statusFacts(deps: UnitsServiceDeps, changeId: ChangeId) {

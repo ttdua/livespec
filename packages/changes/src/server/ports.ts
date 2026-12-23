@@ -133,8 +133,7 @@ export type StuckRaiser = {
 export type StuckRequests = {
   /**
    * Runs `work` in one transaction that commits its writes and the raised request together; a
-   * throw rolls both back. The transaction belongs to this port because only its implementation
-   * can write on both sides of it.
+   * throw rolls both back.
    *
    * A refusal returned by `work` still commits, so raise only after every check has passed.
    * Inside `work`, read and write only through `unit`.

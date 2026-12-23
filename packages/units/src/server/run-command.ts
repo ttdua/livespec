@@ -14,7 +14,7 @@ import type { ReviewFacts } from "../domain/status.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "../domain/unit.ts";
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
 import type { UnitRepository, UnitRequestOpener } from "./ports.ts";
-import { withStuckRequest } from "./stuck-requests.ts";
+import { withStuckRequest } from "./with-stuck-request.ts";
 import { createUnitMutex, type UnitMutex } from "./unit-mutex.ts";
 
 /** A plain command that lost the plan version is read, gathered and decided once more. */

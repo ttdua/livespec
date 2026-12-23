@@ -24,7 +24,6 @@ import {
   type RequestInputs,
   type RequestOrigin,
   type RequestQueries,
-  type RequestUnit,
 } from "@livespec/requests";
 import { transact } from "@livespec/store";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
@@ -142,16 +141,19 @@ function originOf(change: Change): RequestOrigin {
   return { phaseId, phaseKind: kind, iteration };
 }
 
+/** The stored change, read through `unit`. */
+export const changeIn = (unit: ChangeUnit, id: ChangeId) =>
+  sqliteChangeRepositories(unit.trx).get(id);
+
 /** Reads the change and its version through the unit, as the cited evidence. */
 async function raiseForChange(
   requests: InUnitDeps,
-  changeUnit: ChangeUnit,
-  requestUnit: RequestUnit,
+  unit: AppUnit,
   req: Parameters<StuckRaiser["raise"]>[0],
 ) {
-  const change = await sqliteChangeRepositories(changeUnit.trx).get(req.changeId);
+  const change = await changeIn(unit, req.changeId);
   if (change === undefined) throw new Error(`stuck request of unknown change ${req.changeId}`);
-  return raiseIterationStuckInUnit(requests, requestUnit, {
+  return raiseIterationStuckInUnit(requests, unit, {
     projectId: change.projectId,
     changeId: change.id,
     changeVersion: change.version,
@@ -171,7 +173,7 @@ export function stuckRequestsOf(deps: {
   return {
     transact: (work) =>
       transact(deps.store, deps.clock, (uow: AppUnit) =>
-        work(uow, { raise: (req) => raiseForChange(deps.requests, uow, uow, req) }),
+        work(uow, { raise: (req) => raiseForChange(deps.requests, uow, req) }),
       ),
     answer: ({ changeId, id }) => deps.queries.stuckAnswer(changeId, id),
   };

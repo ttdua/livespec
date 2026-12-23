@@ -1,4 +1,3 @@
-import { sqliteChangeRepositories, type ChangeUnit } from "@livespec/changes";
 import {
   domainError,
   err,
@@ -11,6 +10,7 @@ import {
 import { openInUnit, type InUnitDeps, type NewRequest } from "@livespec/requests";
 import { transact } from "@livespec/store";
 import type { UnitRequestOpener, UnitRequests } from "@livespec/units";
+import { changeIn } from "./requests-adapters.ts";
 import type { AppUnit } from "./shapings-adapters.ts";
 import type { Store } from "./tokens.ts";
 
@@ -39,8 +39,6 @@ const STUCK_OPTIONS = [
   option("continue", "Continue", "The unit's fix-round budget restarts"),
   option("stop", "Stop", "The unit stays stuck until an amendment edits or drops it"),
 ];
-
-const changeIn = (unit: ChangeUnit, id: ChangeId) => sqliteChangeRepositories(unit.trx).get(id);
 
 type About = {
   readonly changeId: ChangeId;

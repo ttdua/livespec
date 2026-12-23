@@ -790,9 +790,12 @@ describe("UnitRequests", () => {
 
   test("openAmendment opens an amendment with approve/reject, change and unit evidence, the change origin", async () => {
     await using w = await world();
-    const { value: id } = await w.requests.transact((_unit, open) => open.openAmendment(edit));
+    const { value: id, events } = await w.requests.transact((_unit, open) =>
+      open.openAmendment(edit),
+    );
     const stored = await w.stored(edit.key);
     expect(id).toEqual(ok(stored!.id));
+    expect(events).toMatchObject([{ type: "request.opened", payload: { requestId: stored!.id } }]);
     expect(stored).toMatchObject({
       projectId: P1,
       kind: "amendment",
