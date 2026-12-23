@@ -438,11 +438,26 @@ export function deciderStoreContract(setup: Setup): void {
           kind: "effort",
           effort: { params: params("budget"), level: "low", noop: false },
         });
+        const answerFloor = decisionOf("r4", {
+          kind: "effort",
+          effort: {
+            params: params("budget"),
+            level: "high",
+            noop: false,
+            risk: {
+              signals: [],
+              probabilities: { irreversible: 0.2, security: 0.9 },
+              threshold: 0.7,
+              floor: { from: "medium", cause: "answer" },
+            },
+          },
+        });
         await store.insertDecision(withFloor);
         await store.insertDecision(noFloor);
         await store.insertDecision(legacy);
+        await store.insertDecision(answerFloor);
         const read = await store.listDecisions(CHANGE_A);
-        expect(read).toEqual([withFloor, noFloor, legacy]);
+        expect(read).toEqual([withFloor, noFloor, legacy, answerFloor]);
         expect(read[2]?.effort).not.toHaveProperty("risk");
       });
 

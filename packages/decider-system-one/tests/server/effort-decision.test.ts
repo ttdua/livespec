@@ -573,10 +573,11 @@ describe("effort decision", () => {
 
     test("Effort request carries signals and no risk question", async () => {
       const k = await buildKit({ entryIds: ["A"] });
-      await k.list.decideEffort(
+      const r = await k.list.decideEffort(
         req,
         context({ ...signal, ...chat("c-1", "x"), supportedEfforts: ["high"] }),
       );
+      expect(r.ok && r.value.value.level).toBe("high");
       expect(k.decider("A").requests).toHaveLength(0);
     });
 
