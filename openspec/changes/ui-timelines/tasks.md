@@ -10,9 +10,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 `RequestRow` carries `origin` and `answer`
-- [ ] 2.2 `listMessages` takes a `thread`, in the service, the SQLite and the in-memory chat store
-- [ ] 2.3 `InputDelivery.deliver` asks an optional `proceed` check before each Input; `InputQueue.enqueue` runs a caller's write in its transaction
+- [x] 2.1 `RequestRow` carries `origin` and `answer`
+- [x] 2.2 `listMessages` takes a `thread`, in the service, the SQLite and the in-memory chat store
+- [x] 2.3 `InputDelivery.deliver` asks an optional `proceed` check before each Input; `InputQueue.enqueue` runs a caller's write in its transaction
 
 ## 3. Session pool: tool call detail (`session-pool`)
 
