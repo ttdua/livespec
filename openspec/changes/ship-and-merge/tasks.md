@@ -1,0 +1,79 @@
+## 1. Shipment event and check state
+
+Blocked by: none
+
+- [ ] 1.1 Add `shipment.changed` (`changeId`, `version`) and the state `none` of `pull-request.checks-changed` to `packages/contracts/src/events/catalog.ts`; update `packages/contracts/tests/events/catalog.test.ts` to 50 types
+- [ ] 1.2 Handle the new type in `packages/orchestrator/src/server/event-routing.ts` and `packages/usage/src/store/facts-projector.ts`
+- [ ] 1.3 Add it to the board events in `apps/web/src/lib/features/board/server/board-tokens.ts`
+
+## 2. Forge port: required checks, merge commit, branch deletion
+
+Blocked by: none
+
+- [ ] 2.1 Extend `ForgePort`, `CheckRun` and `PullRequest`, the in-memory forge and the shared contract suite in `packages/contracts`
+- [ ] 2.2 Shared required-check marking in `packages/forge/src/rest/`
+- [ ] 2.3 GitHub adapter: required checks from protection and rulesets, merge commit, branch deletion
+- [ ] 2.4 Gitea adapter: required checks with Gitea's glob, merge commit, branch deletion
+- [ ] 2.5 Record the Gitea contract exchanges again with `packages/forge/scripts/record-gitea.ts`
+- [ ] 2.6 Record the GitHub contract exchanges again on the owner's sandbox repository
+
+## 3. Close a delta inside a caller's transaction
+
+Blocked by: none
+
+- [ ] 3.1 `applyDeltaInUnit` and `discardDeltaInUnit` in `packages/durable-docs`, sharing the decisions of the service
+
+## 4. Closing a change through one transaction
+
+Blocked by: 3
+
+- [ ] 4.1 `ChangeUnits` and `ChangeClosing` ports in `packages/changes`; every command runs through `ChangeUnits`; `StuckRequests` keeps only `answer`; fakes and test setups follow
+- [ ] 4.2 `recordMerge`, `abandon` and `returnToPhase` call `ChangeClosing`; `merge-in-progress`
+- [ ] 4.3 `mergeIssues` read
+- [ ] 4.4 Composition adapter that applies and discards the delta in the app transaction
+
+## 5. Shipping package: domain and store
+
+Blocked by: 1, 2
+
+- [ ] 5.1 Scaffold `packages/shipping` with its three entries, and the entries and guard tests in `tests/repo`
+- [ ] 5.2 Shipment type and stage transitions
+- [ ] 5.3 Merge decision over the checks, and the text written to the forge
+- [ ] 5.4 `shipping` migration, SQLite repository and repository contract suite
+
+## 6. Shipping service: publish, watch, merge, land
+
+Blocked by: 5
+
+- [ ] 6.1 Ports, their fakes, the per-change queue and the write helper that publishes `shipment.changed`
+- [ ] 6.2 Publish an approval, with the approved head, retries and a found pull request
+- [ ] 6.3 Read open pull requests and publish check changes; polling schedule
+- [ ] 6.4 Land a merged pull request, `unrecorded` included
+- [ ] 6.5 Merge command
+- [ ] 6.6 `sync` and the watcher
+
+## 7. Shipping service: after the close, issues and status
+
+Blocked by: 6
+
+- [ ] 7.1 In-unit transitions for a merged, abandoned and returned change, with their effects
+- [ ] 7.2 Issue links of a change, `issuesOf` and the `shipping.close-issues` handler
+- [ ] 7.3 `shipping.clean-up` and `shipping.release` handlers
+- [ ] 7.4 Status reasons
+
+## 8. Wire shipping into the application
+
+Blocked by: 4, 7
+
+- [ ] 8.1 Adapters of every shipping port in `apps/web/src/lib/server/composition/shipping-adapters.ts`, and the durable docs check of the ship phase
+- [ ] 8.2 `wire-shipping.ts`, tokens, migrations, effect handlers, status signals and the shipment part of `ChangeClosing`
+- [ ] 8.3 Start and stop with the application
+- [ ] 8.4 Wired tests from the approved gate to the merged and the abandoned change
+
+## 9. Acceptance on real git, and docs
+
+Blocked by: 8
+
+- [ ] 9.1 The repository adapter on real git: publish, fast-forward, next worktree, clean-up
+- [ ] 9.2 `docs/design/workbench/01-workflow.md` and `30-platform.md`
+- [ ] 9.3 `task check`, `task test:os` and `task e2e:journeys:replay` pass
