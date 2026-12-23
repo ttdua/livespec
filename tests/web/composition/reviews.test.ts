@@ -126,7 +126,7 @@ async function setup(order: Order = "none", scheduler?: ManualScheduler): Promis
   const { app, bus, mains } = wire(ts.db, git, scheduler);
   if (order !== "none") RESOLVE[order](app);
   startRequests(app);
-  startUnits(app);
+  await startUnits(app);
   await startReviews(app);
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));

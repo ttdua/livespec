@@ -5,6 +5,7 @@ export {
   FakeChangeSpec,
   FakePlanGates,
   FakePlanLimits,
+  FakeRequestAnswers,
   FakeUnitRequests,
   FakeUnitReviews,
   FakeUnitWorkspace,

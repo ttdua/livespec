@@ -362,6 +362,7 @@ export async function composeApp(
       scope.resolve(OutboxRetentionToken).start();
       // Answers missed while stopped are recorded first, so their follow-up effects run at start.
       await startReviews(scope);
+      await startUnits(scope);
       bindScoutEvents(scope);
       await startEffects(scope);
       await startScouts(scope);
@@ -372,7 +373,6 @@ export async function composeApp(
       startSessions(scope);
       await startShapingSessions(scope);
       startRequests(scope);
-      startUnits(scope);
       await startNotifications(scope);
       startTuning(scope);
     } catch (error) {

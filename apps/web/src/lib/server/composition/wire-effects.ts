@@ -12,6 +12,7 @@ import { requestsEffectContribution } from "./wire-requests.ts";
 import { reviewsEffectContribution } from "./wire-reviews.ts";
 import { scoutsEffectContribution } from "./wire-scouts.ts";
 import { shapingsEffectContribution } from "./wire-shapings.ts";
+import { unitsEffectContribution } from "./wire-units.ts";
 import { decorated } from "./wire-settings.ts";
 import {
   AppSettingsToken,
@@ -88,6 +89,7 @@ export function bindEffects(registry: Registry, a: AppAdapters): Registry {
               reviewsEffectContribution,
               scoutsEffectContribution,
               requestsEffectContribution,
+              unitsEffectContribution,
               ...(a.effectHandlers ?? []),
             ]),
             clock: r.resolve(ClockToken),

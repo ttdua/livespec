@@ -4,12 +4,24 @@ import {
   ok,
   type ChangeId,
   type Clock,
+  type RequestId,
   type SessionId,
   type UnitId,
 } from "@livespec/contracts";
-import { openInUnit, type InUnitDeps, type NewRequest } from "@livespec/requests";
+import {
+  openInUnit,
+  type InUnitDeps,
+  type NewRequest,
+  type Request,
+  type RequestRepository,
+} from "@livespec/requests";
 import { transact } from "@livespec/store";
-import type { UnitRequestOpener, UnitRequests } from "@livespec/units";
+import type {
+  RequestAnswers,
+  RequestOutcome,
+  UnitRequestOpener,
+  UnitRequests,
+} from "@livespec/units";
 import { changeIn } from "./requests-adapters.ts";
 import type { AppUnit } from "./shapings-adapters.ts";
 import type { Store } from "./tokens.ts";
@@ -147,5 +159,25 @@ export function unitRequestsOf(deps: UnitRequestsDeps): UnitRequests {
   return {
     transact: (work) =>
       transact(deps.store, deps.clock, (uow: AppUnit) => work(uow, openerIn(deps.requests, uow))),
+  };
+}
+
+const outcomeOf = ({ state }: Request): RequestOutcome | undefined => {
+  if (state.stage === "answered") return { kind: "answered", optionId: state.answer.optionId };
+  return state.stage === "withdrawn" ? { kind: "withdrawn" } : undefined;
+};
+
+/** The outcomes of requests as stored; reads the requests repository, not the service. */
+export function requestAnswersOf(requests: Pick<RequestRepository, "get">): RequestAnswers {
+  return {
+    outcomes: async (ids) => {
+      const outcomes = new Map<RequestId, RequestOutcome>();
+      for (const id of ids) {
+        const request = await requests.get(id);
+        const outcome = request && outcomeOf(request);
+        if (outcome) outcomes.set(id, outcome);
+      }
+      return outcomes;
+    },
   };
 }

@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  idOf,
-  type ChangeId,
-  type DomainEvent,
-  type PhaseKind,
-  type UnitId,
-} from "@livespec/contracts";
+import { idOf, type ChangeId, type DomainEvent, type PhaseKind } from "@livespec/contracts";
 import { CHANGE, PROJECT, changeInfo, rawUnit } from "../testing/builders.ts";
 import { merged } from "../testing/evidence.ts";
 import { attachUnitsLifecycle } from "../../src/server/lifecycle.ts";
@@ -17,6 +11,7 @@ import {
   round,
   SESSION,
   setupUnits,
+  stuckUnits,
   withdrawn,
   type Harness,
 } from "./test-support.ts";
@@ -245,29 +240,22 @@ describe("request answers", () => {
     expect((await unitNamed("api"))?.dropped).toBe(true);
   });
 
-  async function stuckForm(): Promise<UnitId> {
-    const [form] = await planInBuild(h, "form");
-    for (let n = 0; n < 5; n++) await round(h, form!, "form", "red");
-    expect((await unitNamed("form"))?.status).toBe("stuck");
-    return form!;
-  }
-
   test("Continue restarts the budget", async () => {
-    const form = await stuckForm();
+    const [form] = await stuckUnits(h, "form");
     const stuckId = h.requests.stuck[0]!.id;
     await publish(answered(stuckId, "continue"));
     const restarted = await unitNamed("form");
     expect(restarted?.status).not.toBe("stuck");
     expect(restarted?.round).toBe(0);
     expect(restarted?.stuckRequestId).toBeUndefined();
-    await round(h, form, "form", "red");
+    await round(h, form!, "form", "red");
     const finishes = (await h.repo().receipts(CHANGE)).filter((r) => r.kind === "finish");
     expect(finishes.at(-1)?.round).toBe(1);
     expect((await unitNamed("form"))?.status).not.toBe("stuck");
   });
 
   test("a continue answer for a unit no longer stuck does not restart the budget", async () => {
-    await stuckForm();
+    await stuckUnits(h, "form");
     const stuckId = h.requests.stuck[0]!.id;
     // An edit amendment restarts the unit between the gather and the decision.
     const of = h.limits.of.bind(h.limits);
@@ -284,7 +272,7 @@ describe("request answers", () => {
   });
 
   test("stop and a withdrawal keep the unit stuck", async () => {
-    await stuckForm();
+    await stuckUnits(h, "form");
     const stuckId = h.requests.stuck[0]!.id;
     const versions = h.unitsChanged().length;
     await publish(answered(stuckId, "stop"));
@@ -294,9 +282,9 @@ describe("request answers", () => {
   });
 
   test("a refused start after stop raises nothing more", async () => {
-    const form = await stuckForm();
+    const [form] = await stuckUnits(h, "form");
     await publish(answered(h.requests.stuck[0]!.id, "stop"));
-    expect(await h.service.start(form, {})).toMatchObject({
+    expect(await h.service.start(form!, {})).toMatchObject({
       ok: false,
       error: { code: "unit-stuck" },
     });
@@ -304,9 +292,9 @@ describe("request answers", () => {
   });
 
   test("a unit stuck again after continue gets a new request", async () => {
-    const form = await stuckForm();
+    const [form] = await stuckUnits(h, "form");
     await publish(answered(h.requests.stuck[0]!.id, "continue"));
-    for (let n = 0; n < 5; n++) await round(h, form, "form", "red");
+    for (let n = 0; n < 5; n++) await round(h, form!, "form", "red");
     const ids = h.requests.stuck.map((s) => s.id);
     expect(ids).toHaveLength(2);
     expect(ids[1]).not.toBe(ids[0]);
@@ -314,7 +302,7 @@ describe("request answers", () => {
   });
 
   test("an applied edit of a stuck unit restarts its budget", async () => {
-    await stuckForm();
+    await stuckUnits(h, "form");
     const amendment = must(
       await ask({ op: "edit", unitName: "form", contract, reason: "split the test" }),
     );
@@ -326,7 +314,7 @@ describe("request answers", () => {
   });
 
   test("an approved drop of a stuck unit drops it", async () => {
-    await stuckForm();
+    await stuckUnits(h, "form");
     const amendment = must(await ask({ op: "drop", unitName: "form", reason: "out of scope" }));
     await publish(answered(amendment.requestId, "approve"));
     expect((await unitNamed("form"))?.dropped).toBe(true);
