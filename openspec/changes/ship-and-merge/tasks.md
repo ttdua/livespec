@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `shipment.changed` (`changeId`, `version`) and the state `none` of `pull-request.checks-changed` to `packages/contracts/src/events/catalog.ts`; update `packages/contracts/tests/events/catalog.test.ts` to 50 types
-- [ ] 1.2 Handle the new type in `packages/orchestrator/src/server/event-routing.ts` and `packages/usage/src/store/facts-projector.ts`
-- [ ] 1.3 Add it to the board events in `apps/web/src/lib/features/board/server/board-tokens.ts`
+- [x] 1.1 Add `shipment.changed` (`changeId`, `version`) and the state `none` of `pull-request.checks-changed` to `packages/contracts/src/events/catalog.ts`; update `packages/contracts/tests/events/catalog.test.ts` to 50 types
+- [x] 1.2 Handle the new type in `packages/orchestrator/src/server/event-routing.ts` and `packages/usage/src/store/facts-projector.ts`
+- [x] 1.3 Add it to the board events in `apps/web/src/lib/features/board/server/board-tokens.ts`
 
 ## 2. Forge port: required checks, merge commit, branch deletion
 
@@ -21,7 +21,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 `applyDeltaInUnit` and `discardDeltaInUnit` in `packages/durable-docs`, sharing the decisions of the service
+- [x] 3.1 `applyDeltaInUnit` and `discardDeltaInUnit` in `packages/durable-docs`, sharing the decisions of the service
 
 ## 4. Closing a change through one transaction
 
