@@ -293,6 +293,26 @@ describe("request answers", () => {
     expect(h.unitsChanged()).toHaveLength(versions);
   });
 
+  test("a refused start after stop raises nothing more", async () => {
+    const form = await stuckForm();
+    await publish(answered(h.requests.stuck[0]!.id, "stop"));
+    expect(await h.service.start(form, {})).toMatchObject({
+      ok: false,
+      error: { code: "unit-stuck" },
+    });
+    expect(h.requests.stuck).toHaveLength(1);
+  });
+
+  test("a unit stuck again after continue gets a new request", async () => {
+    const form = await stuckForm();
+    await publish(answered(h.requests.stuck[0]!.id, "continue"));
+    for (let n = 0; n < 5; n++) await round(h, form, "form", "red");
+    const ids = h.requests.stuck.map((s) => s.id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).not.toBe(ids[0]);
+    expect((await unitNamed("form"))?.stuckRequestId).toBe(ids[1]);
+  });
+
   test("an applied edit of a stuck unit restarts its budget", async () => {
     await stuckForm();
     const amendment = must(
