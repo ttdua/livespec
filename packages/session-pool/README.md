@@ -29,14 +29,14 @@ The agent process of a `shaping`, `scout`, `reviewer` or `verifier` session, and
 
 - Locked: the projects root, the root of every stored project and the livespec data directory. Writing, deleting, moving and renaming a parent folder are refused. Reading and writes elsewhere are allowed, and on macOS `/bin/ps` runs outside the sandbox.
 - Use a dedicated projects root (the default is one). A root such as the home directory also locks the agents' own state folders, and they do not start.
-- Scratch folder: `<projects root>/.livespec/<installation>/<session id>/`, the only writable place under the locked paths and the session's `TMPDIR`. It is removed when the session ends; leftovers are swept at daemon start.
-- Working copy: `reviewer` and `verifier` work in `work/` inside it, a copy of the checkout with uncommitted and ignored files and its own git state, taken at launch. Later commits do not show up in it. Submodule git data, repository-local git config and sparse-checkout settings are not copied. `shaping` and `scout` read the real checkout.
+- Scratch folder: `<projects root>/.livespec/<installation>/<session id>/`, the only writable place under the locked paths. Its `tmp/` subfolder is the session's `TMPDIR`. It is removed when the session ends; leftovers are swept at daemon start.
+- Working copy: `reviewer` and `verifier` work in `work/` inside it, a copy of the checkout with uncommitted and ignored files and its own git state, taken at launch. Later commits do not show up in it. Submodule git data, repository-local git config and sparse-checkout settings are not copied, and an unstaged submodule bump does not show in the copy. `shaping` and `scout` read the real checkout.
 
 ### Linux
 
 - Install `bwrap` (package `bubblewrap`).
 - Ubuntu 24.04 and later can forbid unprivileged user namespaces through `kernel.apparmor_restrict_unprivileged_userns`; the warning then gives the reason. Default Ubuntu 24.04 or later was not tested.
-- A daemon that runs in a default container cannot start the sandbox, because `/proc` cannot be mounted there.
+- A daemon that runs in a default container cannot start the sandbox: the container's seccomp, AppArmor, masked system paths and missing capabilities block `bwrap`, not only the `/proc` mount.
 
 The behaviour tests run on macOS with `task test:os`. To run them on Linux, in a container with its protections relaxed:
 
@@ -51,6 +51,10 @@ docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconf
 ### Known limits
 
 - A process outside the sandbox can do the write, for example through the Docker daemon, `launchctl` or a server that is already running.
+- A read-only session can write configuration outside the locked paths that something unlocked reads later: `~/.gitconfig` (hooks, filters), shell or agent settings in the home folder, or a program early on `PATH` before a daemon restart. The daemon's repository commands ignore `core.fsmonitor`; skill downloads do not, and hooks and filters stay active.
+- On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed.
+- Absolute links or paths in a checkout (a Python virtual environment, for example) still lead from a working copy to the locked original.
+- A projects root or the data directory that starts to lead elsewhere (a redirected link, a removed folder) stops read-only sessions until the daemon is restarted.
 - `pig` with the real sandbox and `ocd` were not tested.
 - A read-only session has an empty temporary folder, so pi extensions rebuild their caches when it starts. If pi then needs more than the 10 s `pi-acp` waits for an answer, the session does not open. This was seen with `pi` 1.11.0 and locally installed extensions.
 - An agent that starts its own macOS sandbox inside this one fails to do so. Apple marks `sandbox-exec` deprecated.
