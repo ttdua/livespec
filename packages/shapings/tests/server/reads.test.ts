@@ -135,6 +135,32 @@ describe("get and timeline", () => {
     expect(codeOf(await hh.service.get(idOf("shaping", "nope")))).toBe("shaping-not-found");
   });
 
+  test("sources returns every version with its number", async () => {
+    const counting = countingRepos();
+    const hh = (h = await setupShapings({ repos: counting.repos }));
+    const extras = { content: "Limit requests per IP", tags: ["backend"] };
+    const s = await open(hh, {
+      sources: [
+        { ...issue(12), ...extras },
+        { kind: "message", messageId: "m-7", version: "1" },
+      ],
+    });
+    must(await hh.service.addSources(s.id, [issue(12, "v2")], "agent"));
+    const before = counting.count();
+    const stored = await hh.service.sources(s.id);
+    expect(counting.count() - before).toBe(1);
+    expect(stored).toMatchObject([
+      { seq: 1, kind: "issue", number: 12, version: "v1", ...extras },
+      { seq: 2, kind: "message", messageId: "m-7" },
+      { seq: 3, kind: "issue", number: 12, version: "v2" },
+    ]);
+    expect(hh.tracer.spans.at(-1)).toEqual({
+      name: "shapings.sources",
+      attributes: { "shaping.id": s.id },
+    });
+    expect(await hh.service.sources(idOf("shaping", "nope"))).toEqual([]);
+  });
+
   test("timeline is in order", async () => {
     const hh = (h = await setupShapings());
     const s = await inReview(hh);

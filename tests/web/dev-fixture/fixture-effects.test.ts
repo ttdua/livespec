@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
+import { ISSUE_LINK_EFFECT } from "@livespec/inputs";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
@@ -83,6 +84,28 @@ describe("Dev fixture effects", () => {
     const db = scope.resolve(StoreToken);
     const clock = scope.resolve(ClockToken);
     await seedFailedEffect(db, clock, { key: "fixture:1", lastError: "x" });
+    await resetFixtureState(scope, fixtureHandles());
+    expect(await effectRows(scope)).toEqual([]);
+  });
+
+  test("the fixture reset removes the effects of the removed issue links", async () => {
+    const scope = await compose();
+    const now = scope.resolve(ClockToken).now().getTime();
+    await scope
+      .resolve(StoreToken)
+      .insertInto("store_effects")
+      .values({
+        kind: ISSUE_LINK_EFFECT,
+        idempotency_key: "routing:p-1:m-1:1:c-1:12",
+        payload: "{}",
+        state: "failed",
+        consecutive_failures: 3,
+        next_attempt_at: now,
+        last_error: "x",
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
     await resetFixtureState(scope, fixtureHandles());
     expect(await effectRows(scope)).toEqual([]);
   });

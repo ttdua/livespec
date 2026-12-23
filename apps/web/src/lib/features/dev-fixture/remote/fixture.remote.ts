@@ -45,6 +45,7 @@ import {
 } from "../schemas/chat-seed.ts";
 import {
   addBoardChangeSchema,
+  linkBoardIssueSchema,
   seedBoardSchema,
   setBoardSignalSchema,
   seedAccountsSchema,
@@ -296,6 +297,23 @@ export const addBoardChange = command(addBoardChangeSchema, async ({ projectId, 
   );
   if (!created.ok) throw new Error(created.error.message);
   return created.value.id;
+});
+
+/** Records a message attached to the change that names the issue, as `route_message` would. */
+export const linkBoardIssue = command(linkBoardIssueSchema, async (input) => {
+  requireFixtures();
+  const scope = getRequestEvent().locals.scope;
+  const changeId = parseId("change", input.changeId);
+  if (!changeId.ok) error(400, "Bad change id");
+  unwrap(
+    await scope.resolve(RoutingLogToken).record({
+      projectId: projectIdOf(input.projectId),
+      messageId: `message-linked:${scope.resolve(IdGeneratorToken).next("event")}`,
+      routing: { decision: "attach", changeId: changeId.value, issues: [input.issue] },
+      reason: "attached by the fixture",
+      evidence: ["fixture"],
+    }),
+  );
 });
 
 /** Seeds one chat (design D14); returns the project id and the ids by name. */

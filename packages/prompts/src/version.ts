@@ -1,7 +1,7 @@
 import type { SessionRole } from "@livespec/contracts";
 import type { ReviewerPersona } from "./role/roles.ts";
 
-export const PROMPT_SET_VERSION = 1;
+export const PROMPT_SET_VERSION = 2;
 
 export function roleMarker(role: SessionRole, persona?: ReviewerPersona): string {
   const personaPart = persona === undefined ? "" : ` · persona: ${persona}`;

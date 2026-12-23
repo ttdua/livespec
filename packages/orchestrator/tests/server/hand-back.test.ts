@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err } from "@livespec/contracts";
+import { domainError, err, idOf } from "@livespec/contracts";
+import { formatChip } from "@livespec/references";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 import { forward } from "../../src/server/forward.ts";
 import { resumePending } from "../../src/server/thread.ts";
+import { routeMessage } from "../../src/server/tools/route-message.ts";
 
 let current: OrchestratorTestbed | undefined;
 const setup = async () => (current = await setupOrchestrator());
@@ -165,5 +167,32 @@ describe("hand-back when the routing log fails", () => {
     });
     expect(code(await down.handBack(P1, m.id, "why"))).toBe("store-failed");
     expect(await s.chat.isHandedBack(P1, m.id, 2)).toBe(false);
+  });
+});
+
+describe("hand-back and issue links", () => {
+  test("Hand-back keeps the link until the message is routed", async () => {
+    const s = await setup();
+    s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    s.changes.add({ id: "c2", projectId: P1, stage: "started", mainSession: "s2" });
+    const chip = formatChip("#12", { kind: "issue", id: "12", version: 1 });
+    const m = must(
+      await s.service.postUserMessage({ projectId: P1, text: `fix ${chip}`, key: "k1" }),
+    );
+    const route = (target: string, issues?: number[]) =>
+      routeMessage(s.deps, P1, {
+        messageId: m.id,
+        decision: "attach",
+        target,
+        reason: "r",
+        evidence: ["fix"],
+        ...(issues === undefined ? {} : { issues }),
+      });
+    const linked = async () => [...(await s.routing.changeIssues(P1)).keys()];
+    must(await route("ref:change/c1@1", [12]));
+    must(await s.service.handBack(P1, m.id, "needs another change"));
+    expect(await linked()).toEqual([idOf("change", "c1")]);
+    must(await route("ref:change/c2@1"));
+    expect(await linked()).toEqual([idOf("change", "c2")]);
   });
 });

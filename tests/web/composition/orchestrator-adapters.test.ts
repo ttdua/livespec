@@ -189,6 +189,65 @@ describe("orchestrator ChangesPort.appendContextAndRoute", () => {
     ]);
   });
 
+  test("a redirect with keepLinks keeps the old link; a refused one leaves no note or link", async () => {
+    const s = await setup();
+    const routing = s.app.resolve(RoutingLogToken);
+    const old = idOf("change", "old");
+    const attached = { decision: "attach", changeId: old, issues: [12] };
+    const moved = { decision: "attach", changeId: s.changeId, issues: [12] };
+    for (const messageId of ["msg-1", "msg-2"]) {
+      const stored = await routing.record({
+        ...record(s, messageId, ["x"]).raw,
+        routing: attached,
+      });
+      expect(stored.ok).toBe(true);
+    }
+    const redirect = (messageId: string, raw: object, keepLinks?: boolean) =>
+      s.port.appendContextAndRoute({
+        projectId: s.projectId,
+        changeId: s.changeId,
+        note: `note for ${messageId}`,
+        routing: {
+          kind: "redirect",
+          messageId,
+          raw,
+          ...(keepLinks === undefined ? {} : { keepLinks }),
+        },
+      });
+
+    const refused = await redirect("msg-9", moved, true);
+    expect(!refused.ok && refused.error.code).toBe("routing-not-found");
+    expect(await notesOf(s)).toEqual([]);
+    expect([...(await routing.changeIssues(s.projectId)).keys()]).toEqual([old]);
+
+    expect((await redirect("msg-1", moved, true)).ok).toBe(true);
+    expect((await redirect("msg-2", { decision: "reply", issues: [12] })).ok).toBe(true);
+    expect(Object.fromEntries(await routing.changeIssues(s.projectId))).toEqual({
+      [old]: [12],
+      [s.changeId]: [12],
+    });
+  });
+
+  test("a redirect without keepLinks takes the old link back", async () => {
+    const s = await setup();
+    const routing = s.app.resolve(RoutingLogToken);
+    await routing.record({
+      ...record(s, "msg-1", ["x"]).raw,
+      routing: { decision: "attach", changeId: idOf("change", "old"), issues: [12] },
+    });
+    await s.port.appendContextAndRoute({
+      projectId: s.projectId,
+      changeId: s.changeId,
+      note: "n",
+      routing: {
+        kind: "redirect",
+        messageId: "msg-1",
+        raw: { decision: "attach", changeId: s.changeId, issues: [12] },
+      },
+    });
+    expect([...(await routing.changeIssues(s.projectId)).keys()]).toEqual([s.changeId]);
+  });
+
   test("a change of another project is not found and gets no note", async () => {
     const s = await setup();
     const other = idOf("project", "other");
@@ -229,10 +288,12 @@ describe("orchestrator ports over the app services", () => {
       const closed = await changes.abandon(created.value.id, "user");
       if (!closed.ok) throw new Error(closed.error.code);
     };
+    const orchestrator = s.app.resolve(OrchestratorToken);
     const measure = async () => {
       const before = s.queries();
-      const units = await s.port.listOpen(s.projectId);
-      return { units, queries: s.queries() - before };
+      const status = await orchestrator.projectStatus(s.projectId);
+      if (!status.ok) throw new Error(status.error.code);
+      return { units: status.value.units, queries: s.queries() - before };
     };
     await abandon("closed-0");
     const few = await measure();
@@ -252,7 +313,12 @@ describe("orchestrator ports over the app services", () => {
       {
         projectId: s.projectId,
         title: "Rate limits",
-        sources: [{ kind: "issue", number: 12, version: "v1", title: "Issue 12" }],
+        sources: [15, 12].map((number) => ({
+          kind: "issue",
+          number,
+          version: "v1",
+          title: `Issue ${number}`,
+        })),
       },
       "application",
     );
@@ -287,6 +353,7 @@ describe("orchestrator ports over the app services", () => {
     if (!status.ok) throw new Error(status.error.code);
     expect(status.value.units.map((u) => u.id)).toEqual([s.changeId, shaping.value.id]);
     expect(status.value.units.every((u) => u.status !== "")).toBe(true);
+    expect(status.value.units.map((u) => u.issues)).toEqual([undefined, [12, 15]]);
     expect(status.value.openRequests.map((r) => r.id)).toEqual([question.value.id]);
   });
 

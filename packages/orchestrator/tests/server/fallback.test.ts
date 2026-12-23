@@ -85,3 +85,31 @@ describe("routing fallback when the routing log fails", () => {
     expect(code(await s.routing.get(P1, m.id))).toBe("routing-not-found");
   });
 });
+
+describe("routing fallback and named issues", () => {
+  test("a fallback reply redirect keeps the named issues and a closed change's link", async () => {
+    for (const stage of ["started", "closed"] as const) {
+      const s = await setup();
+      const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+      const m = must(await s.service.postUserMessage({ projectId: P1, text: "hello", key: "k1" }));
+      must(
+        await s.routing.record({
+          projectId: P1,
+          messageId: m.id,
+          routing: { decision: "attach", changeId: c1, issues: [12] },
+          reason: "r",
+          evidence: ["hello"],
+        }),
+      );
+      must(await s.service.handBack(P1, m.id, "no"));
+      s.changes.add({ id: "c1", projectId: P1, stage });
+      const r = must(await s.service.routeFallback(P1, m.id, "not routed by the orchestrator"));
+      expect(r.current).toEqual({ decision: "reply", issues: [12] });
+      expect([...(await s.routing.changeIssues(P1)).keys()]).toEqual(
+        stage === "closed" ? [c1] : [],
+      );
+      await s.dispose();
+      current = undefined;
+    }
+  });
+});

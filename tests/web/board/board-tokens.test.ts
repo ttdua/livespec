@@ -91,7 +91,7 @@ test("BOARD_EVENTS lists every change, shaping and request type plus the extras,
   ] as const)
     expect(BOARD_EVENTS).toContain(t);
   expect(BOARD_EVENTS.filter((t) => t.startsWith("doc."))).toEqual([]);
-  expect(BOARD_EVENTS).toHaveLength(prefixed.length + 5);
+  expect(BOARD_EVENTS).toHaveLength(prefixed.length + 6);
 });
 
 test("a request.opened of the project yields a new token", async () => {
@@ -106,6 +106,24 @@ test("a request.opened of the project yields a new token", async () => {
       occurredAt: new Date(0),
       projectId: P,
       payload: { requestId: idOf("request", "r1"), kind: "question" },
+    },
+  ]);
+  expect((await stream.next()).value).toBe("e.1");
+  abort.abort();
+});
+
+test("a message.routed of the project yields a new token", async () => {
+  const s = setup();
+  const abort = new AbortController();
+  const stream = boardTokens(s.service, s.bus, P, abort.signal);
+  await stream.next();
+  await s.bus.publish([
+    {
+      id: idOf("event", "e3"),
+      type: "message.routed",
+      occurredAt: new Date(0),
+      projectId: P,
+      payload: { messageId: "msg-1", decision: "attach" },
     },
   ]);
   expect((await stream.next()).value).toBe("e.1");

@@ -33,7 +33,12 @@ export type SubjectStatus = Readonly<{
   phase: string;
   status: string;
   openRequests: readonly { id: string; kind: string; title: string }[];
-  units: readonly { id: string; title: string; status: string }[];
+  units: readonly {
+    id: string;
+    title: string;
+    status: string;
+    issues?: readonly number[];
+  }[];
   allowedActions: readonly string[];
 }>;
 

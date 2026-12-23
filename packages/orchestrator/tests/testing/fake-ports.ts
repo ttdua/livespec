@@ -13,14 +13,13 @@ import {
   type ShapingId,
 } from "@livespec/contracts";
 import type { RoutingLog } from "@livespec/inputs";
-import type { Shaping, ShapingErrorCode } from "@livespec/shapings";
+import type { Shaping, ShapingErrorCode, ShapingSource } from "@livespec/shapings";
 import type { ChatMessage } from "../../src/domain/message.ts";
 import type { NoticeFacts } from "../../src/domain/texts.ts";
 import type { ChatStore } from "../../src/ports.ts";
 import type {
   ChangesPort,
   ConversationPort,
-  MessageSource,
   OpenUnit,
   ProjectsPort,
   RelaySubmission,
@@ -142,7 +141,9 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
       const stored =
         step.kind === "record"
           ? await routing.record(step.raw)
-          : await routing.redirect(projectId, step.messageId, step.raw);
+          : await routing.redirect(projectId, step.messageId, step.raw, {
+              keepLinks: step.keepLinks ?? false,
+            });
       if (!stored.ok) row.notes.pop();
       return stored;
     },
@@ -161,14 +162,24 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
 }
 
 export type FakeShapings = ShapingsPort & {
-  sourcesOf(id: ShapingId): readonly MessageSource[];
+  sourcesOf(id: ShapingId): readonly ShapingSource[];
   close(id: ShapingId): void;
   readonly all: () => readonly Shaping[];
   setOpen(projectId: ProjectId, units: readonly OpenUnit[]): void;
 };
 
+const identityOf = (s: ShapingSource): string =>
+  s.kind === "issue"
+    ? `issue/${s.number}`
+    : s.kind === "message"
+      ? `message/${s.messageId}`
+      : `reference/${s.ref}`;
+
+const holds = (sources: readonly ShapingSource[], messageId: string) =>
+  sources.some((s) => s.kind === "message" && s.messageId === messageId);
+
 export function fakeShapings(): FakeShapings {
-  const rows = new Map<ShapingId, { shaping: Shaping; sources: MessageSource[]; key: string }>();
+  const rows = new Map<ShapingId, { shaping: Shaping; sources: ShapingSource[]; key: string }>();
   const open = new Map<ProjectId, readonly OpenUnit[]>();
   const missing = (id: ShapingId) =>
     err(domainError<ShapingErrorCode>("shaping-not-found", `shaping ${id} not found`));
@@ -217,16 +228,15 @@ export function fakeShapings(): FakeShapings {
         return err(domainError<ShapingErrorCode>("shaping-closed", `shaping ${id} is closed`));
       }
       for (const source of sources) {
-        if (!row.sources.some((s) => s.messageId === source.messageId)) row.sources.push(source);
+        const latest = row.sources.findLast((s) => identityOf(s) === identityOf(source));
+        if (latest?.version !== source.version) row.sources.push(source);
       }
       return ok(row.shaping);
     },
     get: async (id) => rows.get(id)?.shaping,
     holdsMessage: async (projectId, id, messageId) => {
       const row = rows.get(id);
-      return (
-        row?.shaping.projectId === projectId && row.sources.some((s) => s.messageId === messageId)
-      );
+      return row?.shaping.projectId === projectId && holds(row.sources, messageId);
     },
     listOpen: async (projectId) => open.get(projectId) ?? [],
   };

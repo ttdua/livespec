@@ -133,7 +133,9 @@ describe("forwarding a handed-back message", () => {
         evidence: ["hello"],
       }),
     );
-    const second = must(await forward(s.deps, m, c2, { ...ATTACH, mode: "redirect" }));
+    const second = must(
+      await forward(s.deps, m, c2, { ...ATTACH, mode: "redirect", keepLinks: false }),
+    );
     const inputs = await s.queue.list({ sessionId: idOf("session", "s2") });
     expect(inputs.map((i) => i.idempotencyKey)).toEqual(["chat:p1:msg-1:2"]);
     expect(second.inputId).toBe(inputs[0]?.id);
@@ -145,7 +147,7 @@ describe("forwarding a handed-back message", () => {
     const c2 = s.changes.add({ id: "c2", projectId: P1, stage: "not-started" });
     const m = await post(s, P1, "hello");
     must(await forward(s.deps, m, c1, ATTACH));
-    const r = must(await forward(s.deps, m, c2, { ...ATTACH, mode: "redirect" }));
+    const r = must(await forward(s.deps, m, c2, { ...ATTACH, mode: "redirect", keepLinks: false }));
     expect(r.record?.current).toEqual({ decision: "attach", changeId: c2 });
     expect(s.changes.notesOf(c2)).toEqual(["hello"]);
   });

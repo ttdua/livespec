@@ -4,6 +4,7 @@ import { routingAttempt } from "../domain/attempt.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import { ANSWER_REDIRECT_REASON } from "../domain/texts.ts";
 import type { OrchestratorDeps } from "./deps.ts";
+import { nextEntry, redirectEntry, type NextEntry } from "./next-entry.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 import { markRecordRouted } from "./routed-marker.ts";
 import { submitToConversation } from "./submit.ts";
@@ -46,9 +47,13 @@ async function answer(
 ): Async<RoutingRecord, ServiceErrorCode> {
   let latest = record;
   if (redirected) {
-    const stored = await deps.routing.redirect(message.projectId, message.id, {
-      decision: "reply",
-    });
+    const stored = await redirectEntry(
+      deps,
+      message.projectId,
+      message.id,
+      { decision: "reply" },
+      await nextEntry(deps, record.current),
+    );
     if (!stored.ok) return stored;
     await markRecordRouted(deps, stored.value);
     latest = stored.value;
@@ -66,24 +71,31 @@ async function answer(
   return ok(latest);
 }
 
+const allChipsWhenNoneNamed = (named: readonly number[] | undefined) =>
+  named?.length === 0 ? undefined : named;
+
 function outcomeOf(
   deps: OrchestratorDeps,
   message: ChatMessage,
   target: Exclude<RedirectTarget, { decision: "reply" }>,
   attempt: number,
+  next: NextEntry,
 ): Async<RouteOutcome, ServiceErrorCode> {
   if (target.decision === "attach") {
     return attachRouting(
       deps,
       message,
-      { reason: REASON, evidence: [message.text], mode: "redirect" },
+      { reason: REASON, evidence: [message.text], mode: "redirect", ...next },
       `ref:change/${target.changeId}@1`,
     );
   }
   const key = `redirect:${message.projectId}:${message.id}:${attempt}`;
-  return "shapingId" in target
-    ? shapeRouting(deps, message, `ref:shaping/${target.shapingId}@1`, undefined, key)
-    : shapeRouting(deps, message, undefined, target.title, key);
+  const destination =
+    "shapingId" in target
+      ? { target: `ref:shaping/${target.shapingId}@1` }
+      : { title: target.title };
+  const issues = allChipsWhenNoneNamed(next.issues);
+  return shapeRouting(deps, message, { mode: "redirect", key, issues, ...destination });
 }
 
 /**
@@ -111,10 +123,11 @@ export async function redirectMessage(
     return answer(deps, message, record, current !== "reply");
   }
   if (!handedBack && (await sameTarget(deps, message, record.current, target))) return ok(record);
-  const routed = await outcomeOf(deps, message, target, attempt);
+  const next = await nextEntry(deps, record.current);
+  const routed = await outcomeOf(deps, message, target, attempt, next);
   if (!routed.ok) return routed;
   if ("record" in routed.value) return ok(routed.value.record);
-  const redirected = await deps.routing.redirect(projectId, messageId, routed.value.routing);
+  const redirected = await redirectEntry(deps, projectId, messageId, routed.value.routing, next);
   if (redirected.ok) await markRecordRouted(deps, redirected.value);
   return redirected;
 }
