@@ -3,6 +3,7 @@ import { idOf } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import {
   changeRelated,
+  keyedItems,
   sessionRelated,
   shapingRelated,
   type RelatedGroup,
@@ -169,4 +170,14 @@ test("a session names the item it works for", () => {
       items: [{ kind: "dialog", ref, title: "Rate limits", state: "queued" }],
     },
   ]);
+});
+
+test("a related item keeps its key when others are added, also when listed twice", () => {
+  const item = (id: string, state = "idle") =>
+    ({ kind: "dialog", ref: { kind: "session", id }, title: id, state }) as const;
+  const keys = (items: Parameters<typeof keyedItems>[0]) => keyedItems(items).map((k) => k.key);
+  const [first] = keys([item("s1")]);
+  expect(keys([item("s2"), item("s1", "running")])[1]).toBe(first);
+  const added = { kind: "reference", label: "Product (add)" } as const;
+  expect(new Set(keys([item("s1"), item("s1"), added, added])).size).toBe(4);
 });

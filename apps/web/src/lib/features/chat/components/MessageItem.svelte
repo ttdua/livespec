@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ReferenceChip, RichText, ShapingLabel } from "#lib/features/references/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
+  import { messageTime } from "#lib/shared/domain/message-time.ts";
   import { cardKind, widgetReferences } from "../domain/cards.ts";
   import type { RedirectChoice } from "../domain/redirect.ts";
-  import { messageTime } from "../domain/time.ts";
   import type { ChatEntryView, RelatedView } from "../domain/views.ts";
   import type { ReplyTarget } from "../hooks/use-composer.svelte.ts";
   import RoutingLine from "./RoutingLine.svelte";

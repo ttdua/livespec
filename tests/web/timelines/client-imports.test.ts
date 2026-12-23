@@ -13,3 +13,12 @@ test("the timeline hooks reach no server-only code", () => {
   expect(hooks.length).toBeGreaterThan(0);
   expect(clientViolations(hooks)).toEqual([]);
 });
+
+test("the timeline dialogs reach no server-only code", () => {
+  const feature = resolve("apps/web/src/lib/features/timelines");
+  const components = readdirSync(resolve(feature, "components")).map((file) =>
+    resolve(feature, "components", file),
+  );
+  expect(components.length).toBeGreaterThan(0);
+  expect(clientViolations([resolve(feature, "index.ts"), ...components])).toEqual([]);
+});

@@ -1,7 +1,7 @@
 import { EFFORTS, SESSION_ROLES } from "@livespec/contracts";
 import * as v from "valibot";
 
-const labelledReference = v.object({ label: v.string(), ref: v.string() });
+const labelledReference = v.object({ label: v.string(), ref: v.exactOptional(v.string()) });
 
 const relatedItem = v.variant("kind", [
   v.object({
@@ -13,7 +13,7 @@ const relatedItem = v.variant("kind", [
   }),
   v.object({
     kind: v.literal("reference"),
-    ref: v.string(),
+    ref: v.exactOptional(v.string()),
     label: v.string(),
     note: v.exactOptional(v.string()),
   }),
@@ -47,6 +47,9 @@ const detailBlocks = v.array(
     v.object({ kind: v.literal("replaced") }),
   ]),
 );
+
+/** The part of every body the related panel shows. */
+export const relatedBodySchema = v.object({ projectId: v.string(), groups });
 
 /** One schema per item kind: the dialog stack hands a panel its `body` untyped. */
 export const changeBodySchema = v.object({

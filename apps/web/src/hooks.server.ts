@@ -12,8 +12,6 @@ import { McpOriginToken } from "#lib/server/composition/tokens.ts";
 import "./routes/telemetry.remote.ts";
 // The provider remote functions have no screen yet (no page imports them), so they are pulled in here.
 import "#lib/features/settings/remote/orchestrator-providers.remote.ts";
-// Likewise until the timeline dialogs are registered in `routes/dialog-kinds.ts`.
-import "#lib/features/timelines/remote/timelines.remote.ts";
 
 async function composeForDev(): Promise<Scope> {
   const { composeApp } = await import("#lib/server/composition/compose.ts");

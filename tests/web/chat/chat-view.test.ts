@@ -5,7 +5,7 @@ import {
   nodeLength,
 } from "../../../apps/web/src/lib/features/chat/domain/composer-nodes.ts";
 import { mergeEntries, nextCursor } from "../../../apps/web/src/lib/features/chat/domain/pages.ts";
-import { messageTime } from "../../../apps/web/src/lib/features/chat/domain/time.ts";
+import { messageTime } from "../../../apps/web/src/lib/shared/domain/message-time.ts";
 import {
   cardKind,
   widgetReferences,

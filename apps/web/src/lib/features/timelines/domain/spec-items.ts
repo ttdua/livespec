@@ -19,7 +19,7 @@ function titleOf(item: DeltaOp | DocItem): string | undefined {
   return item.kind === "decision" ? item.content?.title : item.content?.name;
 }
 
-/** Each item of a spec delta with its operation: `Cap per IP (add)`. */
+/** Each item of a spec delta with its operation: `Cap per IP (add)`. One that is not living has no reference. */
 export function specItems(
   delta: readonly DeltaOp[],
   living: readonly DocItem[],
@@ -29,9 +29,9 @@ export function specItems(
     .toSorted((a, b) => a.seq - b.seq)
     .map((op) => {
       const title = titleOf(op) ?? titles.get(op.itemId) ?? "Removed item";
-      return {
-        label: `${title} (${op.op})`,
-        ref: formatReference(referenceOf(op.kind, op.itemId, op.baseVersion ?? 1)),
-      };
+      const label = `${title} (${op.op})`;
+      if (!titles.has(op.itemId)) return { label };
+      const ref = formatReference(referenceOf(op.kind, op.itemId, op.baseVersion ?? 1));
+      return { label, ref };
     });
 }
