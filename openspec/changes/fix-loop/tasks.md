@@ -18,17 +18,17 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Round state `cancelled` in the domain, store rows and both repositories
-- [ ] 3.2 `cancelRound` command
-- [ ] 3.3 Cap, clean check, gate and unit adapters leave cancelled rounds out and keep their findings
+- [x] 3.1 Round state `cancelled` in the domain, store rows and both repositories
+- [x] 3.2 `cancelRound` command
+- [x] 3.3 Cap, clean check, gate and unit adapters leave cancelled rounds out and keep their findings
 
 ## 4. Finish corrections in units
 
 Blocked by: none
 
-- [ ] 4.1 A finish of a changed contract is refused with `unit-changed`
-- [ ] 4.2 A cancelled start or finish is refused with `cancelled` and records nothing
-- [ ] 4.3 A finish may repeat without a commit after an environment failure in the change worktree
+- [x] 4.1 A finish of a changed contract is refused with `unit-changed`
+- [x] 4.2 A cancelled start or finish is refused with `cancelled` and records nothing
+- [x] 4.3 A finish may repeat without a commit after an environment failure in the change worktree
 
 ## 5. Session launch facts
 
