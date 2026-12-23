@@ -46,9 +46,9 @@ Two pool facts were confirmed with a throwaway test on the pool testbed (2026-12
 
 | Counter | Bumped by |
 |---|---|
-| `change:<id>` | `units.changed`, `reviews.changed`, `doc.delta-changed`, `session.state-changed` with that `changeId`; every `change.*`, `request.*` and `project.settings-changed` of the project |
-| `shaping:<id>` | `shaping.*`, `session.state-changed` with that `shapingId`; every `change.*`, `request.*` and `chat.message-posted` of the project |
-| `session:<id>` | `units.changed`, `reviews.changed` and `scouts.changed` of the project (its label); `session.state-changed`, `session.activity`, `input.queued`, `input.state-changed` with that `sessionId` |
+| `change:<id>` | `units.changed`, `reviews.changed`, `doc.delta-changed`, `session.state-changed` with that `changeId`; every `change.*`, `request.*`, `scouts.changed` and `project.settings-changed` of the project |
+| `shaping:<id>` | `shaping.*`, `session.state-changed` with that `shapingId`; every `change.*`, `request.*`, `scouts.changed` and `chat.message-posted` of the project |
+| `session:<id>` | `session.state-changed`, `session.activity`, `input.queued`, `input.state-changed` with that `sessionId`; every `change.*`, `request.*`, `shaping.*`, `units.changed`, `reviews.changed`, `scouts.changed` and `project.settings-changed` of the project (its label, and the status of the change or Shaping it works for) |
 
 A change's status and its `Dependencies` depend on other changes and on `dependencyBlock`, and `request.answered` and `chat.message-posted` carry no subject, so those events bump the whole project. The cost is one extra read of an open dialog. `shapings.recordProgress` gains the event it did not publish: a long investigation shows nothing else.
 
