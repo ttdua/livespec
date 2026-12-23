@@ -15,7 +15,7 @@
 - **Branch**: `change/decider-timeline-agent-summary`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `PENDING`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/334`
 
 The worktree branch `decider-timeline-agent-summary` was fast-forwarded into `change/decider-timeline-agent-summary` (`f05b3552..96219694`), which includes `main` at `ca6875b5`. `main` has one newer commit (`6b0db6dd`, #216) that is not merged here; it touches no file of this change and a trial merge had no conflict.
 
@@ -32,7 +32,7 @@ Deviations from the schema steps: the merge ran in the feature branch's own work
 
 ## PR comment
 
-- **PR comment status**: `PENDING`
+- **PR comment status**: `posted` (https://github.com/ttdua/livespec/pull/334#issuecomment-8000513972)
 
 ---
 
