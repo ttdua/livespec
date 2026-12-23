@@ -38,3 +38,4 @@ The pool stores each session's `generation`, `createdAt` and `endedAt`, and alre
 - [A pending session waiting for a slot counts from its creation] → accepted; it spreads replacements out further.
 - [The owner sees a spent budget only in the log] → the Shaping dialog of #56 is the place to show it. Its manual action must call `ensure` with `retry`, or the delay and the budget would hold it back.
 - [Timers are lost on a crash or restart] → app start ensures every active Shaping.
+- [The start pass runs before the pool recovers its sessions, so a stored session that then fails to resume counted as live, and its replacement gets no retry] → accepted: the bound on replacements holds and the refusal is logged. Closing the gap needs a signal from the pool that a resume failed, which changes a public contract; tracked in #327.

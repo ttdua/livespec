@@ -12,7 +12,8 @@
 | Window has passed after a stop | Nothing opens by itself; the next added source opens a session |
 | Source added while a replacement is waiting | The delay stands; the source reaches the next session |
 | Source added while the budget is spent | No session opens; the source stays with the Shaping and reaches the next session |
-| App start | One try at once, past the delay, the budget and the failure cap |
+| App start, no live session stored | One try at once, past the delay, the budget and the failure cap |
+| App start, a session was still live when the app stopped | That session is resumed; if this fails, its replacement follows the normal rules |
 | Shaping approved or declined, or app stopped, while a replacement is waiting | The waiting replacement is cancelled |
 
 An agent whose sessions each last less than about five minutes thus stops after five replacements, about five minutes of waiting in total. One that lasts between about five and 70 minutes slips past that limit, because its oldest replacement leaves the 30 minutes first; the daily limit stops it after 20 replacements.
@@ -67,7 +68,7 @@ Alternative D with a hard stop, rejecting A: the Shaping's stored sessions give 
 2. Delay: 10 s, 30 s, then 90 s, measured from the end of the previous session. A delay that has already elapsed adds no wait.
 3. A spent budget schedules nothing. Only an added source (once both limits allow it) or an app start opens a session again.
 4. An added source bypasses neither the delay nor the budget.
-5. An app start gives one immediate try past every limit; the session it opens counts toward the budget.
+5. An app start gives a Shaping without a live stored session one immediate try past every limit; the session it opens counts toward the budget.
 6. Approve, decline and app stop cancel a waiting replacement.
 7. The failure cap of 3 stays as it is, beside the budget.
 
@@ -78,6 +79,7 @@ Alternative D with a hard stop, rejecting A: the Shaping's stored sessions give 
 - An outage longer than the budget lasts needs a new source, an app start or, later, the manual action (#56).
 - The owner learns of a spent budget only from the log.
 - Restarting the app repeatedly gives one try per start.
+- When the app stopped with a live session and resuming it fails at the next start, the immediate try does not apply: the replacement waits for its delay, and none opens if the budget is spent or the failure cap is reached. Found in the whole-branch review and accepted by the owner on 2026-12-23; tracked in #327.
 
 ## Open Questions
 

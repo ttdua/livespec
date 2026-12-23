@@ -18,7 +18,7 @@ A Shaping session that fails or exits while its Shaping is active is replaced at
 
 **App start**
 - From: a start passes the failure cap.
-- To: a start passes the failure cap, the delay and the budget, and opens one session at once.
+- To: a start passes the failure cap, the delay and the budget, and opens one session at once for a Shaping without a live stored session. When a stored session is live but cannot be resumed, its replacement follows the normal rules (#327).
 - Reason: a restart stays the owner's way to try again.
 - Impact: non-breaking.
 

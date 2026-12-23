@@ -46,7 +46,7 @@ none. `REPLACEMENT_LIMITS` and `REPLACEMENT_DELAYS_MS` have the planned values a
 
 ## Review findings
 
-- **Open, owner decision (Important, whole-branch review)**: at app start, a Shaping whose stored session is still `idle` or `running` counts as live, so the start's retry opens nothing. When resuming that session then fails, its replacement follows the normal delay, and none opens if the budget is spent or the failure cap is reached. The delta specs hold as written, but `brainstorm.md` and `proposal.md` promise one try at once. Found by reading the code, not by running it. The failure cap already had this gap; the delay and the budget add to it.
+- **Accepted as a limit (Important, whole-branch review)**: at app start, a Shaping whose stored session is still `idle` or `running` counts as live, so the start's retry opens nothing. When resuming that session then fails, its replacement follows the normal delay, and none opens if the budget is spent or the failure cap is reached. The delta specs hold as written, but `brainstorm.md` and `proposal.md` promised one try at once. Found by reading the code, not by running it. The failure cap already had this gap; the delay and the budget add to it. The owner accepted it on 2026-12-23; `brainstorm.md`, `proposal.md` and `design.md` now state the limit, and #327 tracks it.
 - **Fixed in `38617780` (Minor, task review)**: two new test waits used a fixed sleep; one now waits for the close to finish, the other was not needed.
 - **Not done (Minor, whole-branch review)**: an ensure that runs after a close can log a spent budget or arm a timer for a closed Shaping. It opens nothing (design D7). To revisit when #56 shows the spent state.
 
@@ -65,4 +65,4 @@ none. `REPLACEMENT_LIMITS` and `REPLACEMENT_DELAYS_MS` have the planned values a
 
 ## Next step
 
-Owner decides the open finding above, then run `/opsx-verify`.
+Run `/opsx-verify`.
