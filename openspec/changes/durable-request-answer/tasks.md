@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 `SessionPool.enqueue` takes a delivery option; `background` returns once the Input and trigger are stored
-- [ ] 1.2 `scheduleDelivery` does nothing for a session the pool does not watch
+- [x] 1.1 `SessionPool.enqueue` takes a delivery option; `background` returns once the Input and trigger are stored
+- [x] 1.2 `scheduleDelivery` does nothing for a session the pool does not watch
 
 ## 2. Requests: Inputs committed as outbox effects
 
