@@ -24,5 +24,5 @@ Blocked by: 1, 2
 
 Blocked by: 3
 
-- [ ] 4.1 `tests/web/composition/milestones.test.ts`: a `chat` trigger about authentication raises the main session to `high`, and a later one with low risk answers lowers it again (issue #227 acceptance)
-- [ ] 4.2 Run `task check` and fix every failure
+- [x] 4.1 `tests/web/composition/milestones.test.ts`: a `chat` trigger about authentication raises the main session to `high`, and a later one with low risk answers lowers it again (issue #227 acceptance)
+- [x] 4.2 Run `task check` and fix every failure
