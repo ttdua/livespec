@@ -40,6 +40,8 @@ Deviation from the canonical closeout: the feature branch is not checked out any
 - **Reviewer tier**: human (the user approved the code review gate in chat), after per-task and whole-branch agent reviews
 - **Commit range reviewed**: `6bf78b92..af92c815`
 
+After the approval, `main` with #323 was merged. The one conflict was in `wire-effects.ts`: both sides registered effect handlers, and all of them are kept. The "Composition root" block of the delta spec was copied again from the main spec, so that archiving does not drop the text #323 added. No other file of this change was edited.
+
 ---
 
 ## Tests
