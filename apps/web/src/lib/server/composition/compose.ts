@@ -93,6 +93,8 @@ import {
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
+import type { TimelineService } from "#lib/features/timelines/server/timeline.service.ts";
+import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import type { ItemSource, ReferenceSearch } from "@livespec/references/server";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
@@ -109,6 +111,7 @@ import { bindScoutEvents, startScouts } from "./wire-scouts.ts";
 import { bindFixLoopEvents, startFixLoop } from "./wire-fix-loop.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 import { startChat } from "./wire-chat.ts";
+import { startTimelines } from "./wire-timelines.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
@@ -122,6 +125,9 @@ export type UiAdapters = {
   decorateChatService?: (service: ChatService) => ChatService;
   decorateChatVersions?: (counters: ChatVersionCounters) => ChatVersionCounters;
   decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
+  decorateTimelineService?: (service: TimelineService) => TimelineService;
+  /** Agent sessions of the pool; absent → the ACP adapter spawning the pool's agent commands. */
+  agentSessions?: AcpAgentSessions;
   /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
@@ -351,6 +357,10 @@ export async function composeApp(
       ...(deps.ui?.decorateChatVersions === undefined
         ? {}
         : { decorateChatVersions: deps.ui.decorateChatVersions }),
+      ...(deps.ui?.decorateTimelineService === undefined
+        ? {}
+        : { decorateTimelineService: deps.ui.decorateTimelineService }),
+      ...(deps.ui?.agentSessions === undefined ? {} : { agentSessions: deps.ui.agentSessions }),
       ...(deps.ui?.decorateReferenceSearch === undefined
         ? {}
         : { decorateReferenceSearch: deps.ui.decorateReferenceSearch }),
@@ -374,6 +384,7 @@ export async function composeApp(
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startChat(scope);
+      startTimelines(scope);
       await startOrchestrator(scope);
       startSessions(scope);
       startFixLoop(scope);
