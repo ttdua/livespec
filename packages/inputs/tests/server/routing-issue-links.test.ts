@@ -86,6 +86,30 @@ describe("routing issue links", () => {
     expect(await links(s)).toEqual(new Map([[C1, [12]]]));
   });
 
+  test("a kept link stays when its change is redirected to other issues", async () => {
+    const s = await setup();
+    await record(s, attach("c-1", [12]));
+    await redirect(s, attach("c-1", [9]), true);
+    await redirect(s, { decision: "reply" });
+    expect(await links(s)).toEqual(new Map([[C1, [12]]]));
+  });
+
+  test("a record with a repeated issue stores nothing", async () => {
+    const s = await setup();
+    const refused = await s.routing.record(raw(attach("c-1", [12, 12])));
+    expect(!refused.ok && refused.error.code).toBe("invalid-routing");
+    const stored = await s.routing.get(P1, "m-1");
+    expect(!stored.ok && stored.error.code).toBe("routing-not-found");
+    expect(await links(s)).toEqual(new Map());
+    expect(await effects(s)).toEqual([]);
+  });
+
+  test("invalid issues are refused before the missing record is noticed", async () => {
+    const s = await setup();
+    const refused = await s.routing.redirect(P1, "m-9", attach("c-1", [0]));
+    expect(!refused.ok && refused.error.code).toBe("invalid-routing");
+  });
+
   test("Other decisions link nothing", async () => {
     const s = await setup();
     const stored = await record(s, { decision: "reply", issues: [12] }, { messageId: "m-2" });
