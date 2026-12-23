@@ -20,6 +20,7 @@
 
 - **Range**: `687a0b40..0f6c7489` (this receipt is one commit later)
 - **Count**: `56`
+- **After the receipt**: spec text, verify.md and a merge of `origin/main` (`f87e2fea`); no code of this change was edited
 
 ---
 

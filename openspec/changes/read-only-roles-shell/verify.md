@@ -277,10 +277,29 @@ None.
 
 ---
 
+## Addendum (2026-12-23 18:09, merge with `main` at `f87e2fea`)
+
+Sections 1 to 6 describe `a423b744`. After them only spec text, design.md and plan.md were changed, and `origin/main` (`add3d556`) was merged without a conflict. Checked again on `f87e2fea`:
+
+- `openspec validate read-only-roles-shell`: valid.
+- `task check`: exit 0; 8475 pass, 4 skip, 0 fail. `task test:os`: exit 0.
+- The Linux container and the real agents were not run again after the merge.
+
+| Warning | State |
+|---|---|
+| W2 | Resolved: new requirement *Moved roots*. Its scenarios are covered by `scratch/session-scratch.test.ts`: `prepare refuses a redirected root`, `a root that is gone counts as moved`, `a root added later is locked too` |
+| W3 | Resolved in the text of *Hooks of the project only* |
+| W4 | Resolved: *Resume after restart* is now a MODIFIED requirement; `server/recovery.test.ts`, `Launch during the start` |
+| W5 | Tracked in #320 |
+| W1, W6 | Open |
+| S2, S4 | Resolved. S1, S3 and S5 are open |
+
+---
+
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 to W6
+- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W6 (W2 to W5 are resolved or tracked, see the addendum)
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
-**Next step**: W2, W3 and W4 are changes to the spec text and are best made before the change is archived. Then run `/opsx-continue` in this worktree to create the finalize artifact, and `/opsx-archive` after it.
+**Next step**: `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`.
