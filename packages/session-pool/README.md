@@ -51,7 +51,7 @@ docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconf
 ### Known limits
 
 - A process outside the sandbox can do the write, for example through the Docker daemon, `launchctl` or a server that is already running.
-- A read-only session can write configuration outside the locked paths that something unlocked reads later: `~/.gitconfig` (hooks, filters), shell or agent settings in the home folder, or a program early on `PATH` before a daemon restart. The daemon's repository commands ignore `core.fsmonitor`; skill downloads do not, and hooks and filters stay active.
+- A read-only session can write configuration outside the locked paths that something unlocked reads later: `~/.gitconfig` (hooks, filters), shell or agent settings in the home folder, or a program early on `PATH` before a daemon restart. Every git command of the daemon ignores `core.fsmonitor`; hooks and filters stay active.
 - On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed.
 - Absolute links or paths in a checkout (a Python virtual environment, for example) still lead from a working copy to the locked original.
 - A projects root or the data directory that starts to lead elsewhere (a redirected link, a removed folder) stops read-only sessions until the daemon is restarted.

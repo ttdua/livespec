@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bunCommandRunner } from "@livespec/repo-git";
@@ -54,6 +55,25 @@ describe("git fetcher", () => {
     expect(r.value.files.map((x) => [x.path, new TextDecoder().decode(x.bytes)])).toEqual([
       ["x/SKILL.md", skill],
     ]);
+  });
+
+  test("does not run the fsmonitor program of the home git config", async () => {
+    const home = await mkdtemp(join(root, "home-"));
+    const mark = join(home, "ran");
+    const program = join(home, "fsmonitor.sh");
+    await writeFile(program, `#!/bin/sh\necho ran > '${mark}'\n`);
+    await chmod(program, 0o755);
+    await writeFile(join(home, ".gitconfig"), `[core]\n\tfsmonitor = ${program}\n`);
+    const before = process.env.HOME;
+    process.env.HOME = home;
+    try {
+      const f = gitFetcher({ allowedSchemes: ["file:"] });
+      expect((await f.fetch({ kind: "git", url: url(), ref: "v1" })).ok).toBe(true);
+    } finally {
+      if (before === undefined) delete process.env.HOME;
+      else process.env.HOME = before;
+    }
+    expect(existsSync(mark)).toBe(false);
   });
 
   test("unknown ref is not-found", async () => {

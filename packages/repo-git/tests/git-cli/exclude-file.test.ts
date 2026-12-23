@@ -43,6 +43,16 @@ describe("appendExcludes", () => {
   });
 });
 
+describe("appendExcludes on a file that cannot be written", () => {
+  test.skipIf(process.getuid?.() === 0)("succeeds when there is nothing to add", async () => {
+    mkdirSync(join(dir, "info"));
+    writeFileSync(file(), "a/\n", { mode: 0o444 });
+    await appendExcludes(dir, ["a/"]);
+    await expect(appendExcludes(dir, ["b/"])).rejects.toThrow();
+    expect(readFileSync(file(), "utf8")).toBe("a/\n");
+  });
+});
+
 describe("appendExcludes on a link", () => {
   test("fails and leaves the target unchanged", async () => {
     mkdirSync(join(dir, "info"));

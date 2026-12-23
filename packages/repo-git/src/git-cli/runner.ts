@@ -35,8 +35,20 @@ export function inheritedEnv(): Record<string, string> {
   return base;
 }
 
+/** `env` with `core.fsmonitor` turned off after the git config that `env` already passes. */
+function withFsmonitorOff(env: Readonly<Record<string, string>>): Record<string, string> {
+  const index = Number(env["GIT_CONFIG_COUNT"] ?? 0);
+  return {
+    ...env,
+    GIT_CONFIG_COUNT: String(index + 1),
+    [`GIT_CONFIG_KEY_${index}`]: "core.fsmonitor",
+    [`GIT_CONFIG_VALUE_${index}`]: "",
+  };
+}
+
 function childEnv(extra: Readonly<Record<string, string>>): Record<string, string> {
-  return { ...inheritedEnv(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...extra };
+  const env = { ...inheritedEnv(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...extra };
+  return withFsmonitorOff(env);
 }
 
 async function readStream(
@@ -67,7 +79,10 @@ function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
   }
 }
 
-/** Spawns the system `git` with an allow-listed environment plus `opts.env`. */
+/**
+ * Spawns the system `git` with an allow-listed environment plus `opts.env`. The command runs no
+ * `core.fsmonitor` program named in a git config file or in the `GIT_CONFIG_*` entries of `opts.env`.
+ */
 export const bunCommandRunner: CommandRunner = (args, opts) =>
   runProcess(["git", ...args], { ...opts, env: childEnv(opts.env) });
 

@@ -1,32 +1,53 @@
 import { constants, mkdir, open } from "node:fs/promises";
 import { join } from "node:path";
+import { errnoCode } from "./fs-errors.ts";
 
-const READ_AND_APPEND_ITSELF =
-  constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
+const READ_ITSELF = constants.O_RDONLY | constants.O_NOFOLLOW;
+const APPEND_ITSELF =
+  constants.O_WRONLY | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW;
+
+async function readOrEmpty(path: string): Promise<string> {
+  try {
+    const handle = await open(path, READ_ITSELF);
+    try {
+      return await handle.readFile("utf8");
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    if (errnoCode(error) === "ENOENT") return "";
+    throw error;
+  }
+}
+
+async function append(path: string, text: string): Promise<void> {
+  const handle = await open(path, APPEND_ITSELF);
+  try {
+    await handle.appendFile(text);
+  } finally {
+    await handle.close();
+  }
+}
 
 /**
  * Append patterns to `<commonDir>/info/exclude`, skipping lines already listed. Creates the folder
- * and the file when missing. Rejects, changing nothing, when the file is a symbolic link.
+ * and the file when missing. Writes nothing when no pattern is new. Rejects, changing nothing,
+ * when the file is a symbolic link.
  */
 export async function appendExcludes(
   commonDir: string,
   patterns: readonly string[],
 ): Promise<void> {
-  if (patterns.length === 0) return;
+  const path = join(commonDir, "info", "exclude");
+  const current = await readOrEmpty(path);
+  const known = new Set(current.split("\n"));
+  const fresh = patterns.filter((pattern) => {
+    if (known.has(pattern)) return false;
+    known.add(pattern);
+    return true;
+  });
+  if (fresh.length === 0) return;
   await mkdir(join(commonDir, "info"), { recursive: true });
-  const handle = await open(join(commonDir, "info", "exclude"), READ_AND_APPEND_ITSELF);
-  try {
-    const current = await handle.readFile("utf8");
-    const known = new Set(current.split("\n"));
-    const fresh = patterns.filter((pattern) => {
-      if (known.has(pattern)) return false;
-      known.add(pattern);
-      return true;
-    });
-    if (fresh.length === 0) return;
-    const separator = current === "" || current.endsWith("\n") ? "" : "\n";
-    await handle.appendFile(`${separator}${fresh.join("\n")}\n`);
-  } finally {
-    await handle.close();
-  }
+  const separator = current === "" || current.endsWith("\n") ? "" : "\n";
+  await append(path, `${separator}${fresh.join("\n")}\n`);
 }

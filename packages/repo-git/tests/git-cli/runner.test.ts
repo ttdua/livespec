@@ -18,6 +18,20 @@ describe("bunCommandRunner", () => {
     expect(result.stdout).toContain("Zed <z@example.com>");
   });
 
+  test("turns core.fsmonitor off after the caller's own config entries", async () => {
+    const env = {
+      GIT_CONFIG_COUNT: "2",
+      GIT_CONFIG_KEY_0: "core.fsmonitor",
+      GIT_CONFIG_VALUE_0: "/planted",
+      GIT_CONFIG_KEY_1: "livespec.kept",
+      GIT_CONFIG_VALUE_1: "yes",
+    };
+    const get = (key: string) =>
+      bunCommandRunner(["config", "--get", key], { env, timeoutMs: 5000 });
+    expect((await get("livespec.kept")).stdout).toBe("yes\n");
+    expect((await get("core.fsmonitor")).stdout).toBe("\n");
+  });
+
   test("children see an allow-listed environment only", async () => {
     process.env.LIVESPEC_SENTINEL = "leak";
     try {
