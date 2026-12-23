@@ -66,6 +66,13 @@ export type InputDelivery = {
 
 export type DeliverResult = "started" | "steered";
 
+export type FileDiff = {
+  readonly path: string;
+  /** Absent for a file the call created. */
+  readonly oldText?: string;
+  readonly newText: string;
+};
+
 export type SessionUpdate =
   | { readonly kind: "turn-started"; readonly inputIds: readonly InputId[] }
   | { readonly kind: "message"; readonly text: string }
@@ -73,6 +80,9 @@ export type SessionUpdate =
       readonly kind: "tool-call";
       readonly name: string;
       readonly status: "started" | "completed" | "failed";
+      /** Set only on `completed` and `failed`, as is `output`. */
+      readonly diffs?: readonly FileDiff[];
+      readonly output?: string;
     }
   | {
       readonly kind: "turn-ended";

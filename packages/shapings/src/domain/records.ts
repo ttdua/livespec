@@ -134,5 +134,9 @@ export function decideRecordProgress(shaping: Shaping, text: string, f: Facts): 
   const problem = progressProblem(trimmed);
   if (problem !== undefined) return invalidProgress(problem);
   const next = advance(shaping, f, {});
-  return ok({ shaping: next, steps: [makeStep(next, "progress", f, trimmed)], events: [] });
+  return ok({
+    shaping: next,
+    steps: [makeStep(next, "progress", f, trimmed)],
+    events: [makeEvent(f, next, "shaping.step-recorded", { shapingId: next.id, step: "progress" })],
+  });
 }
