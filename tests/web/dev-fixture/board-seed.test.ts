@@ -129,7 +129,7 @@ async function setup() {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    stuck: new FakeStuckRequests(),
+    stuck: new FakeStuckRequests(store.db, clock),
     clock,
     ids,
     bus,

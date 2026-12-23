@@ -1,4 +1,12 @@
-import type { Async, ChangeId, ProjectId, RequestId, SessionId } from "@livespec/contracts";
+import type {
+  Async,
+  ChangeId,
+  DomainEvent,
+  ProjectId,
+  RequestId,
+  SessionId,
+} from "@livespec/contracts";
+import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type {
   Change,
@@ -11,7 +19,7 @@ import type {
   StepKind,
   TimelineStep,
 } from "../domain/change.ts";
-import type { ChangesDb } from "../store/schema.ts";
+import type { ChangesDb, ChangesTables } from "../store/schema.ts";
 
 /** `openOnly` leaves out the steps of closed changes. */
 export type StepReadOptions = Readonly<{ openOnly?: boolean }>;
@@ -115,8 +123,24 @@ export type PhaseEntries = {
   }): Async<string, "unavailable">;
 };
 
-export type StuckRequests = {
+export type ChangeUnit = UnitOfWork<OutboxTables & ChangesTables, DomainEvent>;
+
+/** Raises the Stuck request of the iterations cap, once per change and iteration count. */
+export type StuckRaiser = {
   raise(req: { changeId: ChangeId; iterations: number; reason: string }): Promise<RequestId>;
+};
+
+export type StuckRequests = {
+  /**
+   * Runs `work` in one transaction that commits its writes and the raised request together; a
+   * throw rolls both back.
+   *
+   * A refusal returned by `work` still commits, so raise only after every check has passed.
+   * Inside `work`, read and write only through `unit`.
+   */
+  transact<T>(
+    work: (unit: ChangeUnit, stuck: StuckRaiser) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>>;
   answer(req: {
     changeId: ChangeId;
     id: RequestId;

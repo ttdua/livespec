@@ -1,5 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { ManualClock } from "@livespec/contracts/fakes";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import { changesMigrations, type ChangesTables } from "../../src/store/index.ts";
 import { FakeInputSink, FakeMainSessions, FakeStuckRequests } from "./ports.ts";
 
 const project = idOf("project", "p1");
@@ -50,8 +54,32 @@ describe("FakeMainSessions", () => {
 });
 
 describe("FakeStuckRequests", () => {
+  const stores: (() => Promise<void>)[] = [];
+  afterEach(async () => {
+    await Promise.all(stores.splice(0).map((dispose) => dispose()));
+  });
+
+  async function stuckRequests() {
+    const store = await createTestStore<OutboxTables & ChangesTables>({
+      modules: [changesMigrations],
+    });
+    stores.push(() => store.dispose());
+    return new FakeStuckRequests(store.db, new ManualClock(new Date("2026-12-20T10:00:00Z")));
+  }
+
+  test("a rolled back transaction drops the raised request", async () => {
+    const s = await stuckRequests();
+    const kept = await s.raise({ changeId: a, iterations: 3, reason: "r" });
+    const run = s.transact(async (_unit, stuck) => {
+      await stuck.raise({ changeId: a, iterations: 4, reason: "r" });
+      throw new Error("boom");
+    });
+    await expect(run).rejects.toThrow("boom");
+    expect(s.raised.map((r) => r.id)).toEqual([kept]);
+  });
+
   test("raise is idempotent per change and iterations", async () => {
-    const s = new FakeStuckRequests();
+    const s = await stuckRequests();
     const one = await s.raise({ changeId: a, iterations: 3, reason: "r" });
     const two = await s.raise({ changeId: a, iterations: 3, reason: "r" });
     const three = await s.raise({ changeId: a, iterations: 4, reason: "r" });
@@ -61,7 +89,7 @@ describe("FakeStuckRequests", () => {
   });
 
   test("answer follows setAnswer, and another change's request is not allowing", async () => {
-    const s = new FakeStuckRequests();
+    const s = await stuckRequests();
     const id = await s.raise({ changeId: a, iterations: 3, reason: "r" });
     expect(await s.answer({ changeId: a, id })).toBe("pending");
     s.setAnswer(id, "allowing");

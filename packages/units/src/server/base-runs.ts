@@ -39,9 +39,7 @@ export async function startBaseRuns(
 ): Promise<void> {
   const base = plan.baseSha;
   if (base === undefined) return;
-  for (const f of followUps) {
-    if (f.kind === "start-base") await startBase(deps, plan, base, f.unit, f.command);
-  }
+  for (const f of followUps) await startBase(deps, plan, base, f.unit, f.command);
 }
 
 /** Base runs as the domain reads them: the runner's `base` runs only, oldest first. */

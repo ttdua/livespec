@@ -320,6 +320,34 @@ describe("Change iterations cap", () => {
     expect(h.stuck.raised).toHaveLength(1);
   });
 
+  test("Failed Stuck request leaves no row", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    const rows = (await h.service.timeline(change.id)).length;
+    const published = h.bus.published.length;
+    const raise = h.stuck.raise.bind(h.stuck);
+    h.stuck.raise = async () => {
+      throw new Error("down");
+    };
+    await expect(returnTo(h, change.id, "define")).rejects.toThrow("down");
+    expect(await h.service.timeline(change.id)).toHaveLength(rows);
+    expect(h.bus.published).toHaveLength(published);
+    h.stuck.raise = raise;
+    expect(must(await returnTo(h, change.id, "define")).kind).toBe("stuck-raised");
+  });
+
+  test("Row without a request gets its request", async () => {
+    const h = await setup();
+    const change = await capped(h);
+    must(await returnTo(h, change.id, "define"));
+    h.stuck.raised.length = 0;
+    const repeated = must(await returnTo(h, change.id, "define"));
+    if (repeated.kind !== "stuck-raised") throw new Error("expected stuck-raised");
+    expect(h.stuck.raised.map((r) => r.id)).toEqual([repeated.requestId]);
+    const rows = await h.service.timeline(change.id);
+    expect(rows.filter((s) => s.kind === "stuck-raised")).toHaveLength(1);
+  });
+
   test("An allowing answer moves past the cap", async () => {
     const h = await setup();
     const change = await capped(h);

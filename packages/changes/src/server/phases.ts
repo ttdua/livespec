@@ -1,12 +1,13 @@
 import { err, ok, type ChangeId, type RequestId, type Span } from "@livespec/contracts";
 import type { Actor, Change, Flow, TimelineStep } from "../domain/change.ts";
 import { decideMerge, decideNextPhase, type MoveDecision } from "../domain/phase-moves.ts";
-import { decideReturn, type ReturnDecision } from "../domain/return.ts";
+import { decideReturn } from "../domain/return.ts";
 import type { ReturnOutcome, ReturnRequest } from "./changes-service.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { NO_FLOW, gatherExitFacts, pinnedFlow, type PhaseFacts } from "./gather-exit-facts.ts";
 import { closeMainSession } from "./port-effects.ts";
 import { deliverPhaseEntry } from "./phase-entry.ts";
+import type { StuckRaiser } from "./ports.ts";
 import { refused, runCommand, type ChangeResult, type Effect } from "./run-command.ts";
 
 function fromMove(decision: ReturnType<typeof decideNextPhase>): Effect<Change> {
@@ -101,34 +102,26 @@ async function gatherReturnFacts(
   });
 }
 
-type Returned = Readonly<{ decision: ReturnDecision; reason: string }>;
-
-function fromReturn(decision: ReturnType<typeof decideReturn>, reason: string): Effect<Returned> {
+/** The effect of a return; an over-cap return raises its Stuck request in the running unit. */
+async function fromReturn(
+  decision: ReturnType<typeof decideReturn>,
+  stuck: StuckRaiser,
+  id: ChangeId,
+  reason: string,
+): Promise<Effect<ReturnOutcome>> {
   if (!decision.ok) return refused(decision.error);
   const value = decision.value;
-  const next = value.kind === "moved" ? value.change : undefined;
-  return {
-    ...(next && { next }),
-    steps: value.steps,
-    events: value.events,
-    result: ok({ decision: value, reason }),
-  };
-}
-
-/** Raises the Stuck request of an over-cap return after commit (idempotent per total count). */
-async function afterReturn(
-  deps: ChangesServiceDeps,
-  id: ChangeId,
-  returned: Returned,
-): Promise<ReturnOutcome> {
-  const { decision } = returned;
-  if (decision.kind === "moved") return { kind: "moved", change: decision.change };
-  const requestId = await deps.stuck.raise({
-    changeId: id,
-    iterations: decision.iterations,
-    reason: returned.reason,
-  });
-  return { kind: "stuck-raised", requestId };
+  const { steps, events } = value;
+  if (value.kind === "moved") {
+    return {
+      next: value.change,
+      steps,
+      events,
+      result: ok({ kind: "moved", change: value.change }),
+    };
+  }
+  const requestId = await stuck.raise({ changeId: id, iterations: value.iterations, reason });
+  return { steps, events, result: ok({ kind: "stuck-raised", requestId }) };
 }
 
 export async function returnToPhase(
@@ -138,10 +131,10 @@ export async function returnToPhase(
   request: ReturnRequest,
   actor: Actor,
 ): Promise<ChangeResult<ReturnOutcome>> {
-  const ran = await runCommand<ReturnFacts, Returned>(deps, span, id, {
+  const ran = await runCommand<ReturnFacts, ReturnOutcome>(deps, span, id, {
     actor,
     gather: (change) => gatherReturnFacts(deps, change, request.stuckRequestId),
-    decide: (change, facts, { f }) => {
+    decide: (change, facts, { f, stuck }) => {
       const input = {
         phaseId: request.phaseId,
         reason: request.reason,
@@ -150,17 +143,16 @@ export async function returnToPhase(
         stuckAlreadyRaised: facts.stuckAlreadyRaised,
         spentEpisodes: facts.spentEpisodes,
       };
-      return fromReturn(decideReturn(change, facts.flow, input, f), request.reason);
+      const decision = decideReturn(change, facts.flow, input, f);
+      return fromReturn(decision, stuck, id, request.reason);
     },
   });
-  if (!ran.result.ok) return ran.result;
-  const outcome = await afterReturn(deps, id, ran.result.value);
-  if (outcome.kind === "moved") {
+  if (ran.result.ok && ran.result.value.kind === "moved") {
     const from = ran.before?.state.stage === "started" ? ran.before.state.phase.phaseId : undefined;
-    await deliverPhaseEntry(deps, outcome.change, {
+    await deliverPhaseEntry(deps, ran.result.value.change, {
       milestone: true,
       ...(from !== undefined && { returnedFrom: { phaseId: from, reason: request.reason } }),
     });
   }
-  return ok(outcome);
+  return ran.result;
 }

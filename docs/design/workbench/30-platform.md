@@ -476,9 +476,9 @@ their trigger holds.
 | # | Rule |
 |---|---|
 | R1 | A command writes its aggregate state, timeline rows and events in exactly one `transact` unit; events are published after commit. |
-| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. |
+| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command an opener bound to it (`StuckRequests`, `UnitRequests`). |
 | R4 | Work the decision commits to, outside the aggregate (forge writes, follow-up changes or Shapings, closing a session, an Input the workflow waits for), is an outbox effect enqueued in the unit, with an idempotency key; its handler is idempotent and the dispatcher retries it with backoff. |
-| R5 | Only for calls outside the store. When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `reraiseStuck`, `resumeDecisions`). |
+| R5 | Only for calls outside the store. When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `resumeDecisions`). |
 | R6 | Best-effort work (clearing a draft, notices, UI refresh) runs after commit; the design states that it can be lost. |
 | R7 | The event bus notifies; it does not carry required work. A required reaction of another aggregate to an event also has a recovery: an outbox effect, or a `resume…` read at app start. |
 | R8 | Prefer reading another aggregate's data from its source over keeping a copy. A copy that is still needed (the references index) is a projector run inside the writing unit (`attachProjectors`), or is rebuilt from its source with a reconcile at app start; never a bare bus handler. |
@@ -503,12 +503,14 @@ Where the current code stands, by priority:
 | Outbox retention, failed effects shown and retryable | R10b, R11 | follows |
 | Change Start session (`ensureMainSession`), interrupt | R5 | follows |
 | References index (`attachProjectors`) | R8 | follows |
+| Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |
 | Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit, no repair: to fix (#238) |
 | Closing the Shaping session on approve and decline | R4, R9 | bus only, fire-and-forget: to fix (#245) |
 | Withdrawing a closed change's open requests (`requests` on `change.abandoned`/`merged`) | R9 | bus only: to fix (#243) |
-| Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | same-store write outside the unit: to fix (#246) |
+| Review-round Stuck request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
+| Finding decision request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | **Lost work the user can redo: fix next** | | |
 | The answer Input to the asker (`requests`) | R4 | after commit, can be lost: to fix (#239) |
 | Budget restart on `request.answered` (`units`) | R7 | bus only, no recovery: to fix (#240) |

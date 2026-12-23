@@ -4,7 +4,6 @@ import {
   ok,
   type DomainError,
   type DomainEvent,
-  type RequestId,
   type Result,
   type UnitId,
 } from "@livespec/contracts";
@@ -12,17 +11,11 @@ import type { ChangeInfo } from "./facts.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "./unit.ts";
 
 /** Work the service runs after the decision commits. */
-export type FollowUp =
-  | { readonly kind: "start-base"; readonly unit: string; readonly command: string }
-  | { readonly kind: "raise-stuck"; readonly unitId: UnitId; readonly rounds: number }
-  | {
-      readonly kind: "open-amendment";
-      readonly unitName: string;
-      readonly op: Amendment["op"];
-      readonly reason: string;
-      readonly unitId?: UnitId;
-      readonly requestId?: RequestId;
-    };
+export type FollowUp = {
+  readonly kind: "start-base";
+  readonly unit: string;
+  readonly command: string;
+};
 
 /**
  * What a decide function changed. `plan` is the next plan with its version
@@ -36,6 +29,8 @@ export type UnitsDecision = {
   readonly amendments: readonly Amendment[];
   readonly events: readonly DomainEvent[];
   readonly followUps: readonly FollowUp[];
+  /** A unit that needs its Stuck request opened in the transaction that writes this decision. */
+  readonly stuck?: { readonly unitId: UnitId; readonly rounds: number };
 };
 
 export type UnitsRefusal = DomainError<UnitsErrorCode>;

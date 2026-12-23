@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { publishAfterCommit } from "@livespec/contracts/app";
+import { transact } from "@livespec/store";
+import type { NewRequest } from "../../src/domain/validate-request.ts";
+import type { RequestUnit } from "../../src/server/deps.ts";
+import { openInUnit, raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
+import type { IterationStuck } from "../../src/server/requests-service.ts";
+import { validateNewRequest } from "../../src/validate/validate-request.ts";
+import {
+  C1,
+  P1,
+  codeOf,
+  gate,
+  must,
+  present,
+  question,
+  raiseStuckStored,
+  setupRequests,
+  type Harness,
+} from "./test-support.ts";
+
+let h: Harness;
+beforeEach(async () => {
+  h = await setupRequests();
+});
+afterEach(() => h.dispose());
+
+const inUnit = <T>(work: (unit: RequestUnit) => Promise<T>) =>
+  transact(h.store.db, h.clock, (unit: RequestUnit) => work(unit));
+
+const stuckInput = (): NewRequest =>
+  must(validateNewRequest(question({ kind: "stuck", key: "k1" })));
+
+const open = (input: NewRequest) => inUnit((unit) => openInUnit(h.deps, unit, input));
+
+const stored = () => h.repo().listWaiting(P1);
+
+const cap = (over: Partial<IterationStuck> = {}): IterationStuck => ({
+  projectId: P1,
+  changeId: C1,
+  changeVersion: 1,
+  origin: { phaseId: "build", phaseKind: "build", iteration: 4 },
+  iterations: 4,
+  reason: "Tests keep failing",
+  ...over,
+});
+
+const raise = (q: IterationStuck) => inUnit((unit) => raiseIterationStuckInUnit(h.deps, unit, q));
+
+describe("openInUnit", () => {
+  test("Request rolls back with the caller", async () => {
+    const run = inUnit(async (unit) => {
+      must(await openInUnit(h.deps, unit, stuckInput()));
+      throw new Error("boom");
+    });
+    await expect(run).rejects.toThrow("boom");
+    expect(await stored()).toEqual([]);
+    expect(h.bus.published).toEqual([]);
+  });
+
+  test("Committed request publishes through the caller", async () => {
+    const { value, events } = await open(stuckInput());
+    const id = must(value).id;
+    expect(events.map((e) => e.type)).toEqual(["request.opened"]);
+    expect(events[0]?.payload).toMatchObject({ requestId: id });
+    const r = present(await h.repo().get(id), "stored request");
+    expect(r.round).toBe(1);
+    expect(r.state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(h.bus.published).toEqual([]);
+    await publishAfterCommit(h.bus, events, h.logger);
+    expect(h.bus.published).toEqual([...events]);
+  });
+
+  test("Same key inside a unit returns the stored request", async () => {
+    const first = must(await h.service.open(stuckInput()));
+    const { value, events } = await open(stuckInput());
+    expect(must(value).id).toBe(first.id);
+    expect(events).toEqual([]);
+    expect(await stored()).toHaveLength(1);
+  });
+
+  test("Incomplete request is refused inside a unit", async () => {
+    const input = stuckInput();
+    const { value, events } = await open({
+      ...input,
+      content: { ...input.content, evidence: [] },
+    });
+    expect(codeOf(value)).toBe("incomplete-request");
+    expect(events).toEqual([]);
+    expect(await stored()).toEqual([]);
+  });
+
+  test("Gate kinds are rejected", async () => {
+    const input = must(validateNewRequest(gate("define-gate")));
+    const run = inUnit(async (unit) => {
+      must(await openInUnit(h.deps, unit, stuckInput()));
+      return openInUnit(h.deps, unit, input);
+    });
+    await expect(run).rejects.toThrow("define-gate cannot be opened inside a caller's unit");
+    expect(await stored()).toEqual([]);
+  });
+
+  test("No resolver call inside a transaction", async () => {
+    h.evidence.resolveMany = async () => {
+      throw new Error("resolver called");
+    };
+    const { value } = await open(stuckInput());
+    expect(await h.repo().get(must(value).id)).toBeDefined();
+  });
+
+  test("A refusal sets the span's error code", async () => {
+    const input = stuckInput();
+    await open({ ...input, content: { ...input.content, evidence: [] } });
+    const span = present(
+      h.tracer.spans.find((s) => s.name === "requests.openInUnit"),
+      "openInUnit span",
+    );
+    expect(span.attributes).toMatchObject({
+      "project.id": P1,
+      "error.code": "incomplete-request",
+    });
+  });
+});
+
+describe("raiseIterationStuckInUnit", () => {
+  test("raised once per change and count, stored with the application content", async () => {
+    const first = await raiseStuckStored(h, cap());
+    const second = await raiseStuckStored(h, cap());
+    expect(second).toBe(first);
+    expect(h.eventTypes()).toEqual(["request.opened"]);
+    const r = present(await h.repo().get(first), "stuck request");
+    expect(r.kind).toBe("stuck");
+    expect(r.asker).toBeUndefined();
+    expect(r.subject).toEqual({ kind: "change", changeId: C1 });
+    expect(r.content).toEqual({
+      ask: "Change iterations cap reached (4)",
+      whyNow: "Tests keep failing",
+      evidence: [{ kind: "change", id: C1, version: 1 }],
+      options: [
+        {
+          id: "continue",
+          label: "Continue",
+          consequence: "The change returns and its iteration budget restarts",
+          recommended: false,
+          requiresNotes: false,
+        },
+        {
+          id: "stop",
+          label: "Stop",
+          consequence: "The change stays where it is",
+          recommended: false,
+          requiresNotes: false,
+        },
+      ],
+      ifNotAnswered: { blocking: true, onLater: "The change stays stuck" },
+      briefing: [],
+      allowOwnAnswer: false,
+    });
+    expect((await h.repo().byKey(P1, "stuck:c1:4"))?.id).toBe(first);
+    expect(await raiseStuckStored(h, cap({ iterations: 5 }))).not.toBe(first);
+  });
+
+  test("cites the current change version as evidence", async () => {
+    const id = await raiseStuckStored(h, cap({ changeVersion: 5 }));
+    const r = present(await h.repo().get(id), "stuck request");
+    expect(r.content.evidence).toEqual([{ kind: "change", id: C1, version: 5 }]);
+    const view = must(await h.service.get(id));
+    expect(view.evidence.map((e) => e.status)).toEqual(["current"]);
+  });
+
+  test("A refused iterations cap request throws", async () => {
+    await expect(raise(cap({ reason: "" }))).rejects.toThrow("incomplete-request");
+    expect(await stored()).toEqual([]);
+  });
+});
