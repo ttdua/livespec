@@ -159,6 +159,7 @@ export function changeRows(facts: ChangeFacts): TimelineView["rows"] {
     const units = unitLines(facts, {
       ...receiptSpan(step, phases),
       holdsRound,
+      isCurrent: row.outcome === "current",
       listsPending: row.outcome === "current" && step.phaseKind === "build",
     });
     return withChildren({ ...row, units }, children);

@@ -11,6 +11,8 @@ export type UnitWindow = Readonly<{
   from: number;
   to: number;
   holdsRound: (round: RoundView) => boolean;
+  /** The row is the current phase, so its lines also show the present state of their unit. */
+  isCurrent: boolean;
   /** Also list the units still to do that have no step in the window. */
   listsPending: boolean;
 }>;
@@ -115,9 +117,19 @@ function reviewSteps(facts: ChangeFacts, unit: UnitView): readonly PlacedStep[] 
 }
 
 function waitsFor(facts: ChangeFacts, unit: UnitView): readonly string[] {
-  if (unit.dropped || unit.status !== "blocked") return [];
+  if (unit.status !== "blocked") return [];
   const done = new Set(facts.units.units.filter((u) => u.status === "done").map((u) => u.name));
   return unit.contract.depends.filter((name) => !done.has(name));
+}
+
+/** An earlier row keeps its content, so it tells of the unit's present only that it was dropped. */
+function presentState(
+  facts: ChangeFacts,
+  unit: UnitView,
+  isCurrent: boolean,
+): Pick<UnitLine, "status" | "waitsFor"> {
+  if (unit.dropped) return { status: "dropped", waitsFor: [] };
+  return isCurrent ? { status: unit.status, waitsFor: waitsFor(facts, unit) } : { waitsFor: [] };
 }
 
 const isIn = (window: UnitWindow, placed: PlacedStep): boolean =>
@@ -140,8 +152,7 @@ export function unitLines(facts: ChangeFacts, window: UnitWindow): readonly Unit
         {
           unitId: unit.id,
           name: unit.name,
-          status: unit.dropped ? "dropped" : unit.status,
-          waitsFor: waitsFor(facts, unit),
+          ...presentState(facts, unit, window.isCurrent),
           steps,
         },
       ];

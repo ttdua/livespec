@@ -127,6 +127,34 @@ test("dropped unit is marked", () => {
   expect(line?.steps[0]?.outcome).toBe("stopped");
 });
 
+test("only the current phase row shows the present state of a unit", () => {
+  const steps = stepsOf(enter("build"), back("plan", 2, "split"), enter("build", 2));
+  const receipts = [receipt("start", 1, 1.2), receipt("finish", 2, 1.4)];
+  const units = [
+    unitOf("u1", "form", { status: "blocked", contract: { depends: ["api"] }, receipts }),
+    unitOf("u2", "old", { position: 2, dropped: true, receipts }),
+    unitOf("u3", "api", { position: 3 }),
+  ];
+  const states = (state: Parameters<typeof factsOf>[0]) =>
+    changeRows(factsOf(state, steps, { units })).map((r) =>
+      r.units.map((u) => [u.name, u.status, u.waitsFor]),
+    );
+  const earlier = [
+    ["form", undefined, []],
+    ["old", "dropped", []],
+  ];
+  expect(states(started("build", 2))).toEqual([
+    earlier,
+    [],
+    [
+      ["form", "blocked", ["api"]],
+      ["old", "dropped", []],
+      ["api", "ready", []],
+    ],
+  ]);
+  expect(states(abandoned)).toEqual([earlier, [], []]);
+});
+
 test("a unit review opened in a review phase nests under that phase", () => {
   const steps = stepsOf(enter("build"), enter("review"));
   const rounds = [roundOf("r1", 3, { subject: unitSubject("u1"), phaseId: "review" })];

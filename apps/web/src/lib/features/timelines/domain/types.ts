@@ -28,8 +28,9 @@ export type UnitStep = Readonly<{
 export type UnitLine = Readonly<{
   unitId: string;
   name: string;
-  status: UnitStatus | "dropped";
-  /** Names of the units a blocked unit waits for. */
+  /** The unit's present status: on the current phase row only, but `dropped` on every row. */
+  status?: UnitStatus | "dropped";
+  /** Names of the units a blocked unit waits for; empty on an earlier phase row. */
   waitsFor: readonly string[];
   /** The steps of one phase iteration, oldest first. */
   steps: readonly UnitStep[];
