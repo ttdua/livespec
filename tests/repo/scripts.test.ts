@@ -332,7 +332,7 @@ test("type error fails the fast check and names the file", async () => {
 test("fixture with a type error is outside the root project, lint and format", async () => {
   const root = await Bun.file(resolve(ROOT, "tsconfig.json")).text();
   const lint = await Bun.file(resolve(ROOT, ".oxlintrc.json")).text();
-  const fmt = await Bun.file(resolve(ROOT, ".oxfmtrc.json")).text();
+  const fmt = await Bun.file(resolve(ROOT, "bunfig.toml")).text();
   for (const text of [root, lint, fmt]) {
     expect(text).toContain("tests/repo/fixtures/typecheck-error");
   }

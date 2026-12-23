@@ -94,3 +94,8 @@ test("Rust production rules", () => {
     expect(agents).toContain(text);
   }
 });
+
+test("names the lint and format configuration", () => {
+  expect(agents).toContain("bunfig.toml");
+  expect(agents).not.toContain(".oxfmtrc");
+});

@@ -239,10 +239,6 @@ const approvedExceptions = {
 const TEST_NAME =
   /\.(?:test|spec|fake)(?:\.(?:svelte|d))?\.[cm]?[jt]sx?$|\/(?:test|tests|testing|fakes|test-support)\/|\/(?:testing|test-support|testkit|fake)(?:\.(?:svelte|d))?\.[cm]?[jt]sx?$|-test-kit(?:\.(?:svelte|d))?\.[cm]?[jt]sx?$/;
 const PRODUCTION_SRC = /^(packages|apps)\/([^/]+)\/src\/(.*)$/;
-/** Packages whose test folder is not `packages/<name>/tests/`. */
-const TEST_FOLDER_OVERRIDES: Readonly<Record<string, string>> = {
-  "packages/adapter-bun": "packages/adapter-bun/test/",
-};
 const BUN_TEST = "bun:test";
 
 /** Where a production file's test code belongs; undefined outside `<kind>/<name>/src/`. */
@@ -251,7 +247,7 @@ function testFolderOf(file: string): string | undefined {
   if (match === null) return undefined;
   const [, kind = "", name = ""] = match;
   if (kind === "apps") return `tests/${name}/`;
-  return TEST_FOLDER_OVERRIDES[`packages/${name}`] ?? `packages/${name}/tests/`;
+  return `packages/${name}/tests/`;
 }
 
 /** Test-like names are judged inside `src/` only, so a package called `test` is not flagged. */
