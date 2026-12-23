@@ -340,6 +340,25 @@ describe("effortContextOf", () => {
     release();
   });
 
+  test("Hanging turn read is a failure", async () => {
+    const id = await main();
+    await putInput(id, "instruction", "keep the API stable", "k1");
+    await storeTurns(id, [turnAt(1)]);
+    let release: () => void = () => undefined;
+    bed.repo.latestTurns = () => new Promise((resolve) => (release = () => resolve([])));
+    const before = bed.timers.pending();
+    const pending = contextOf(id);
+    await until(() => bed.timers.pending() === before + 1);
+    bed.timers.tick(WORK_CONTEXT_TIMEOUT_MS);
+    const { events } = await pending;
+    expect(events?.events.map((e) => e.type)).toEqual(["input"]);
+    const warnings = bed.logger.logs.filter((l) => l.level === "warn");
+    expect(warnings.map((l) => [l.fields?.["part"], l.fields?.["error"]])).toEqual([
+      ["turns", "timeout"],
+    ]);
+    release();
+  });
+
   test("Late progress answer is ignored", async () => {
     const id = await main({ phaseKind: "plan" });
     bed.progress.phaseOf.set(CHANGE, "build");
