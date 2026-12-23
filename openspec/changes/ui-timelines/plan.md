@@ -27,7 +27,7 @@
 ## Review Focus
 
 - **Interrupt clicked while the agent hangs or while its turn is just ending.** The cancel goes out at once, no wait is left on an idle session. Owner: Task 4 (`interrupt.test.ts` "Unanswered steering request", "Turn ended just before the interrupt").
-- **A secret split over two message chunks or printed by a command.** It never reaches the database. Owner: Task 3 (`activity-detail.test.ts` "Secret in a message and a permission title").
+- **A secret split over two message chunks or printed by a command.** The stored row never holds a whole known secret, nor the rest of one whose start was redacted. Owner: Task 3 (`activity-detail.test.ts` "Secret in a message and a permission title").
 - **A long session left open while the agent is busy.** No gap in the list, no unbounded reads, one refresh in flight. Owner: Task 7 (`activity-pages.test.ts` "Burst larger than a page") and (`refresh-gate.test.ts` "tokens during a refresh cause one more").
 - **Double click on an action, or an action on an item that changed.** One command runs, the refusal shows its reason. Owner: Task 8 (`timeline-actions.test.ts`) and Task 13 ("Change closed meanwhile").
 - **A change with odd history: abandoned before Start, a flow that cannot be read, a phase left out of the flow, a request without an origin, a dropped unit.** Every step still shows. Owner: Task 7 (`change-rows.test.ts` "odd histories keep every step").
