@@ -2,12 +2,17 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitSync, isolatedGitEnv, makeTemp } from "./temp.ts";
 
+const installedGitVersion = () => Bun.spawnSync(["git", "--version"]).stdout.toString();
+
 /**
  * Why tests about hooks defined in config files cannot pass with the git of this machine, or
- * `null`. Git 2.54 and 2.55 are probed, because some of them ignore `hook.<event>.enabled`.
+ * `null`. Git before 2.54 does not read `[hook]` sections. Git 2.54 and 2.55 are probed, because
+ * some of them ignore `hook.<event>.enabled`.
  */
-export function configHooksSkipReason(): string | null {
-  const version = Bun.spawnSync(["git", "--version"]).stdout.toString();
+export function configHooksSkipReason(version = installedGitVersion()): string | null {
+  if (/ (1\.\d+|2\.([0-9]|[1-4]\d|5[0-3]))\./.test(version)) {
+    return "this git does not read [hook] sections";
+  }
   if (!/ 2\.5[45]\./.test(version)) return null;
   const root = makeTemp("repo-git-probe-");
   const home = join(root, "home");
