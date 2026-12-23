@@ -36,8 +36,8 @@ Blocked by: 1, 2, 3
 
 Blocked by: 4
 
-- [ ] 5.1 `SessionPool.session(id)` and the wider `SessionView`
-- [ ] 5.2 `ShapingSessions.ensure` reports what it did
+- [x] 5.1 `SessionPool.session(id)` and the wider `SessionView`
+- [x] 5.2 `ShapingSessions.ensure` reports what it did
 
 ## 6. Dialog shell: live kinds (`ui-shell-dialogs`)
 
