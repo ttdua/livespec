@@ -36,7 +36,7 @@ Fix round 5, a single offered level and every `keep` return before an entry is a
 
 ## Risks / Trade-offs
 
-- [An answer moving around 0.7 switches the floor on and off, and `flipFlopShare` counts recorded levels, so tuning may raise `lowerMargin`] → the existing revert undoes a rise that does not lower the share; the risk block shows the cause. Revisit a sticky floor if recorded data shows it.
+- [An answer moving around 0.7 switches the floor on and off, and `flipFlopShare` counts recorded levels, so tuning may raise `lowerMargin`] → the existing revert undoes a rise that does not lower the share; the risk block shows the cause. Revisit when recorded risk blocks show floors switching on and off within a session: leave floored decisions out of the share, or adopt a sticky floor (issue: pending).
 - [An old message about risk leaves the 20-event timeline] → the brief, the derived signals and later messages still count; accepted by the owner.
 - [More tokens per re-decision] → two short questions, at most one call per batch.
 - [Trigger text can push the risk answer up] → the floor only raises effort; its cost is tokens, and the next decision can lower it.
