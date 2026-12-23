@@ -32,6 +32,20 @@ test("pull requests with the expected title are read first, then the others by n
     expect(readNumbers(h)).toEqual([3, 1, 2]);
   }));
 
+test("a pull request into the integration branch is preferred, another base is the fallback", () =>
+  withPulls(async (h, find) => {
+    h.forge.setBranchHead(REPO, BRANCH, "sha");
+    const into = async (base: string) =>
+      must(
+        await h.forge.createPullRequest(REPO, { title: "wanted", body: "", head: BRANCH, base }),
+      );
+    await into("release");
+    await into("next");
+    expect(must(await find())?.number).toBe(1);
+    await into("main");
+    expect(must(await find())?.number).toBe(3);
+  }));
+
 test("issues, closed pull requests and other branches are not answers", () =>
   withPulls(async (h, find) => {
     must(await h.forge.createIssue(REPO, { title: "wanted", body: "" }));

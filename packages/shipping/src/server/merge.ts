@@ -5,7 +5,7 @@ import type { Shipment } from "../domain/shipment.ts";
 import { beginMerge, readPull } from "../domain/transitions.ts";
 import { readRepo, unitRepo, type ShipmentUnit, type ShippingDeps } from "./deps.ts";
 import { land } from "./land.ts";
-import { decideMerge, type Allowed } from "./merge-decision.ts";
+import { decideMerge, recordedMerges, type Allowed } from "./merge-decision.ts";
 import type { ShipChange } from "./ports.ts";
 import { squash, type Merging } from "./squash.ts";
 import { textOf } from "./text.ts";
@@ -53,27 +53,32 @@ type Begun =
   | Readonly<{ kind: "other"; changeId: ChangeId }>
   | Readonly<{ kind: "stale" }>;
 
-/** Stores `merging` unless another merge of the project is not recorded yet. */
+/**
+ * Stores `merging` unless another merge of the project is not recorded yet. A merge recorded
+ * since the docs were checked makes the decision stale.
+ */
 async function beginInUnit(
   deps: ShippingDeps,
   unit: ShipmentUnit,
   s: Merging,
   next: Merging,
+  docsInclude: Allowed["docsInclude"],
 ): Promise<Begun> {
   const shipments = await unitRepo(deps, unit).byProject(s.projectId);
   const other = shipments.find(
     (o) => o.changeId !== s.changeId && (o.stage === "merging" || o.stage === "landing"),
   );
   if (other !== undefined) return { kind: "other", changeId: other.changeId };
+  if (!recordedMerges(shipments).isSubsetOf(docsInclude)) return { kind: "stale" };
   const saved = await saveInUnit(deps, unit, s, next);
   return saved ? { kind: "merging", shipment: next } : { kind: "stale" };
 }
 
-async function begin(deps: ShippingDeps, s: Merging, { read }: Allowed): Promise<Begun> {
-  const next = beginMerge(s, read.pull);
+async function begin(deps: ShippingDeps, s: Merging, allowed: Allowed): Promise<Begun> {
+  const next = beginMerge(s, allowed.read.pull);
   if (next.stage !== "merging") throw new Error(`unexpected stage ${next.stage}`);
   const { value, events } = await transact(deps.db, deps.clock, (unit: ShipmentUnit) =>
-    beginInUnit(deps, unit, s, next),
+    beginInUnit(deps, unit, s, next, allowed.docsInclude),
   );
   await publishAfterCommit(deps.bus, events, deps.logger);
   return value;
@@ -109,7 +114,7 @@ async function decideAndMerge(
 const sameIteration = (a: ShipChange, b: ShipChange): boolean =>
   a.stage === b.stage && a.phase?.id === b.phase?.id && a.phase?.iteration === b.phase?.iteration;
 
-/** Decides on an `open` shipment, again when only the shipment moved. */
+/** Decides on an `open` shipment, again when only the shipment moved or another merge was recorded. */
 async function mergeOpen(deps: ShippingDeps, r: MergeRequest, first: Merging): Promise<Answer> {
   const decidedOn = await deps.changes.get(r.changeId);
   if (decidedOn === undefined) return refuse("change-not-found", "the change does not exist");
@@ -132,7 +137,7 @@ async function mergeOpen(deps: ShippingDeps, r: MergeRequest, first: Merging): P
  * Merges the pull request of a change. A shipment that is already `merging` or later is answered
  * as it is. Call it inside the queue of the change.
  *
- * @throws when the shipment moved during every decision.
+ * @throws when every decision was stale.
  */
 export async function merge(deps: ShippingDeps, r: MergeRequest): Async<Shipment, ShipErrorCode> {
   if (r.actor !== "user") return refuse("actor-not-allowed", "only the user merges a change");

@@ -1,13 +1,32 @@
-import { domainError, err, ok, type Async, type DomainError } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  type Async,
+  type ChangeId,
+  type DomainError,
+} from "@livespec/contracts";
 import { checksVerdict, type ChecksVerdict } from "../domain/merge-checks.ts";
 import type { ShippedPull, Shipment } from "../domain/shipment.ts";
-import type { ShippingDeps } from "./deps.ts";
+import { readRepo, type ShippingDeps } from "./deps.ts";
 import type { MergeRequest, ShipErrorCode } from "./merge.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { fetchPull, type PullRead } from "./read-pull.ts";
 
-/** What the merge was allowed on; `read.mergeSha` is set when the forge already merged it. */
-export type Allowed = Readonly<{ change: ShipChange; target: ForgeTarget; read: PullRead }>;
+/**
+ * What the merge was allowed on; `read.mergeSha` is set when the forge already merged it, and
+ * `docsInclude` are the changes of the project whose merge the docs check has seen.
+ */
+export type Allowed = Readonly<{
+  change: ShipChange;
+  target: ForgeTarget;
+  read: PullRead;
+  docsInclude: ReadonlySet<ChangeId>;
+}>;
+
+/** The changes among `shipments` that are recorded merged. */
+export const recordedMerges = (shipments: readonly Shipment[]): ReadonlySet<ChangeId> =>
+  new Set(shipments.filter((s) => s.stage === "merged").map((s) => s.changeId));
 
 type Refusal = DomainError<ShipErrorCode>;
 
@@ -79,13 +98,14 @@ export async function decideMerge(
   s: Extract<Shipment, { stage: "open" | "merging" }>,
   change: ShipChange,
 ): Async<Allowed, ShipErrorCode> {
+  const docsInclude = recordedMerges(await readRepo(deps).byProject(s.projectId));
   const blocked = await changeRefusal(deps, change);
   if (blocked !== undefined) return err(blocked);
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return err(forgeUnavailable(target.error.code));
   const read = await fetchPull(deps, target.value, s.pull);
   if (!read.ok) return err(forgeUnavailable(read.error.code));
-  const allowed = ok({ change, target: target.value, read: read.value });
+  const allowed = ok({ change, target: target.value, read: read.value, docsInclude });
   if (read.value.mergeSha !== undefined) return allowed;
   const refused = await pullRefusal(deps, r, target.value.base, read.value.pull);
   return refused === undefined ? allowed : err(refused);

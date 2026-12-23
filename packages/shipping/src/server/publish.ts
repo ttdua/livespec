@@ -1,8 +1,9 @@
 import type { ChangeId, PullRequest, RequestId } from "@livespec/contracts";
 import { approvalOutdated, publishFailed } from "../domain/problems.ts";
 import { samePull, shippedPull } from "../domain/pull-state.ts";
-import type { Shipment } from "../domain/shipment.ts";
+import type { ShipProblem, Shipment } from "../domain/shipment.ts";
 import {
+  abandoned,
   approvedAgain,
   beginPublish,
   forgetMerged,
@@ -104,17 +105,45 @@ async function storePublished(
   throw new Error(`shipment of change ${s.changeId} kept changing`);
 }
 
+/**
+ * Keeps `publishing` when the pull request was closed or merged before its update, so that the next
+ * attempt reads it. A merged one that was not stored yet lands now; no later read would find it.
+ */
+async function meetEnded(deps: ShippingDeps, s: Publishing, pr: PullRequest): Promise<Shipment> {
+  if (pr.mergeSha === undefined || pr.number === s.pull?.number) return s;
+  const pull = shippedPull(pr, undefined, deps.clock.now());
+  const written = await saveOrReload(deps, s, readPull(s, pull, pr.mergeSha));
+  return written.saved ? land(deps, written.shipment) : written.shipment;
+}
+
+/** Why the branch cannot be published under the approval of `approvedHead`. */
+async function coverageProblem(
+  deps: ShippingDeps,
+  changeId: ChangeId,
+  approvedHead: string,
+): Promise<ShipProblem | undefined> {
+  const others = await deps.repo.hasOtherCommits(changeId, approvedHead);
+  if (!others.ok) return publishFailed(others.error.code);
+  return others.value ? approvalOutdated : undefined;
+}
+
+/** Pushes the branch and opens its pull request, unless a commit joined the push unapproved. */
 async function pushAndOpen(
   deps: ShippingDeps,
   change: ShipChange,
   target: ForgeTarget,
   s: Publishing,
+  approvedHead: string,
 ): Promise<Shipment> {
   const pushed = await deps.repo.exportAndPush(change.id);
   if (!pushed.ok) return saveProblem(deps, s, publishFailed(pushed.error.code));
+  const uncovered = await coverageProblem(deps, change.id, approvedHead);
+  if (uncovered !== undefined) return saveProblem(deps, s, uncovered);
   const pr = await putPull(target, change.name, await textOf(deps, change), s.pull);
   if (!pr.ok) return saveProblem(deps, s, publishFailed(pr.error.code));
-  return storePublished(deps, target, s, pr.value);
+  return pr.value.state === "open"
+    ? storePublished(deps, target, s, pr.value)
+    : meetEnded(deps, s, pr.value);
 }
 
 type MergedPull = PullRead & Readonly<{ mergeSha: string }>;
@@ -144,27 +173,23 @@ async function publishHead(
   if (!target.ok) return saveProblem(deps, s, publishFailed(target.error.code));
   const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
   if (read?.ok === false) return saveProblem(deps, s, publishFailed(read.error.code));
-  const others = await deps.repo.hasOtherCommits(change.id, s.approvedHead ?? head);
-  if (!others.ok) return saveProblem(deps, s, publishFailed(others.error.code));
-  const outdated = others.value;
-  if (read === undefined) {
-    return outdated
-      ? saveProblem(deps, s, approvalOutdated)
-      : pushAndOpen(deps, change, target.value, s);
-  }
+  const approvedHead = s.approvedHead ?? head;
+  const open = (from: Publishing) => pushAndOpen(deps, change, target.value, from, approvedHead);
+  const uncovered = await coverageProblem(deps, change.id, approvedHead);
+  const outdated = uncovered === approvalOutdated;
+  if (uncovered !== undefined && !outdated) return saveProblem(deps, s, uncovered);
+  if (read === undefined) return outdated ? saveProblem(deps, s, approvalOutdated) : open(s);
   const { pull, mergeSha } = read.value;
   if (mergeSha !== undefined) {
     const met = await meetMerged(deps, s, { pull, mergeSha }, { head, outdated });
     const goesOn = met.saved && met.shipment.stage === "publishing";
-    return goesOn ? pushAndOpen(deps, change, target.value, met.shipment) : met.shipment;
+    return goesOn ? open(met.shipment) : met.shipment;
   }
   if (outdated) return saveProblem(deps, s, approvalOutdated);
-  if (s.pull !== undefined && samePull(s.pull, pull)) {
-    return pushAndOpen(deps, change, target.value, s);
-  }
+  if (s.pull !== undefined && samePull(s.pull, pull)) return open(s);
   const seen = await saveOrReload(deps, s, readPull(s, pull));
   const goesOn = seen.saved && seen.shipment.stage === "publishing";
-  return goesOn ? pushAndOpen(deps, change, target.value, seen.shipment) : seen.shipment;
+  return goesOn ? open(seen.shipment) : seen.shipment;
 }
 
 /** A merged pull request that could not be recorded: the branch head decides what the approval means. */
@@ -182,6 +207,20 @@ async function approveUnrecorded(
   if (head.value !== s.pull.headSha) return "publish";
   const written = await saveOrReload(deps, s, approvedAgain(s, requestId));
   return written.saved ? land(deps, written.shipment) : written.shipment;
+}
+
+/**
+ * The shipment to stop at when the approval no longer holds once the attempt is stored. Before
+ * that, an abandon or a return had no shipment to move; an abandoned change gets its here.
+ */
+async function withdrawnAt(
+  deps: ShippingDeps,
+  s: Publishing,
+  requestId: RequestId,
+): Promise<Shipment | undefined> {
+  if ((await approvalOf(deps, s.changeId))?.requestId === requestId) return undefined;
+  const isAbandoned = (await deps.changes.get(s.changeId))?.stage === "abandoned";
+  return isAbandoned ? (await saveOrReload(deps, s, abandoned(s))).shipment : s;
 }
 
 /**
@@ -203,6 +242,8 @@ export async function publish(
   }
   const begun = await begin(deps, approval, stored, head.ok ? head.value : undefined);
   if (!begun.saved || begun.shipment.stage !== "publishing") return begun.shipment;
+  const withdrawn = await withdrawnAt(deps, begun.shipment, approval.requestId);
+  if (withdrawn !== undefined) return withdrawn;
   if (!head.ok) return saveProblem(deps, begun.shipment, publishFailed(head.error.code));
   return publishHead(deps, approval.change, begun.shipment, head.value);
 }

@@ -352,6 +352,116 @@ describe("publishing survives failures and stops", () => {
     ] as never);
   });
 
+  /** Runs `move` while the next attempt reads the branch head. */
+  const duringHead = (move: () => Promise<void>) => {
+    const head = h.git.head.bind(h.git);
+    h.git.head = async (id) => {
+      h.git.head = head;
+      await move();
+      return head(id);
+    };
+  };
+
+  test.each(["readable", "unreadable"])(
+    "an abandon before the first shipment is stored publishes nothing (%s head)",
+    async (head) => {
+      duringHead(() => h.abandon());
+      if (head === "unreadable") h.git.failNext("head", "git-failed");
+      await h.approve(1);
+      expect(h.git.pushes).toEqual([]);
+      expect(h.shipForge.count("createPullRequest")).toBe(0);
+      const s = await h.shipment();
+      expect(s?.stage).toBe("abandoned");
+      expect(s?.problem).toBeUndefined();
+    },
+  );
+
+  test("a return before the first shipment is stored pushes nothing", async () => {
+    duringHead(() => h.returnTo("build"));
+    await h.approve(1);
+    await h.service.sync();
+    expect(h.git.pushes).toEqual([]);
+    expect(h.shipForge.count("createPullRequest")).toBe(0);
+    h.backToShip();
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "open", requestId: gateId(2) });
+  });
+
+  test("a return before a repeated attempt pushes nothing", async () => {
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    duringHead(() => h.returnTo("build"));
+    await h.service.sync();
+    expect(h.git.pushes).toEqual([]);
+  });
+
+  test("a pull request merged before its update stays publishing and then lands", async () => {
+    await publishedOnce();
+    h.shipForge.intercept("updatePullRequest", async (run) => {
+      h.forge.mergeOnForge(REPO, 1);
+      return run();
+    });
+    await h.approve(2);
+    expect((await h.shipment())?.stage).toBe("publishing");
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+  });
+
+  test("a pull request closed before its update stays publishing and is then replaced", async () => {
+    await publishedOnce();
+    h.shipForge.intercept("updatePullRequest", async (run) => {
+      await h.forge.closePullRequest(REPO, 1);
+      return run();
+    });
+    await h.approve(2);
+    expect((await h.shipment())?.stage).toBe("publishing");
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+  });
+
+  test("a commit made during the push needs a new gate", async () => {
+    h.git.duringPush = async () => h.git.commit(CAP, "c2");
+    await h.approve(1);
+    expect(pushedHeads()).toEqual(["c2"]);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+    expect(await openPulls()).toEqual([]);
+    expect(await h.merge({ headSha: "c2" })).toMatchObject({ error: { code: "not-published" } });
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c2" });
+  });
+
+  test("a found pull request merged before its update lands without a second one", async () => {
+    h.forge.setBranchHead(REPO, "livespec/per-ip-cap", "c1");
+    const head = "livespec/per-ip-cap";
+    await h.forge.createPullRequest(REPO, { title: "by hand", body: "", head, base: "main" });
+    h.forge.failNext("createPullRequest", "conflict");
+    h.shipForge.intercept("updatePullRequest", async (run) => {
+      h.forge.mergeOnForge(REPO, 1);
+      return run();
+    });
+    await h.approve(1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", pull: { number: 1 } });
+    expect(await openPulls()).toEqual([]);
+  });
+
+  test("a found pull request gets our title and body", async () => {
+    h.forge.setBranchHead(REPO, "livespec/per-ip-cap", "c1");
+    const head = "livespec/per-ip-cap";
+    const byHand = { title: "Fixes #12", body: "Closes #12", head, base: "main" };
+    await h.forge.createPullRequest(REPO, byHand);
+    h.forge.failNext("createPullRequest", "conflict");
+    await h.approve(1);
+    const pr = await h.pullRequest();
+    expect(pr.title).toBe("per-ip-cap: Cap requests per IP");
+    expect(pr.body).toContain("Cap requests per IP");
+    expect(pr.body).not.toContain("Closes");
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 1 } });
+  });
+
   test("a close that fails after an abandon is logged with its code", async () => {
     h.shipForge.intercept("createPullRequest", async (run) => {
       await h.abandon();

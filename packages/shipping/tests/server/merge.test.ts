@@ -226,6 +226,22 @@ describe("one merge at a time", () => {
     ]);
   });
 
+  test("a merge recorded while the forge is read makes the docs be checked again", async () => {
+    h.addChange(OTHER, "other", "Other", "o1");
+    await h.approve(9, OTHER);
+    h.setChecks(GREEN, 2);
+    h.shipForge.intercept("getChecks", async (run) => {
+      expect(must(await h.merge({ changeId: OTHER, headSha: "o1" })).stage).toBe("merged");
+      h.changes.issues.set(CAP, [{ code: "spec-conflict", message: "m", subject: "Per-IP cap" }]);
+      return run();
+    });
+    expect(codeOf(await h.merge())).toBe("phase-incomplete");
+    expect(h.shipForge.calls.filter((c) => c.op === "squashMerge").map((c) => c.args[1])).toEqual([
+      2,
+    ]);
+    expect((await h.shipment())?.stage).toBe("open");
+  });
+
   test.each(["returned", "abandoned"])("Return while the forge is read (%s)", async (move) => {
     h.shipForge.intercept("getChecks", async (run) => {
       await (move === "returned" ? h.returnTo("build") : h.abandon());
