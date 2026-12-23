@@ -2,8 +2,9 @@ import type {
   DialogItemSource,
   DialogItemSources,
 } from "#lib/features/dialogs/server/item-source.ts";
+import { TIMELINE_STEP_KIND } from "../domain.ts";
 import type { TimelineStamps } from "./timeline-stamps.ts";
-import { TIMELINE_STEP_KIND, type TimelineService } from "./timeline.service.ts";
+import type { TimelineService } from "./timeline.service.ts";
 
 type ItemReads = Pick<TimelineService, "item" | "version" | "detail">;
 

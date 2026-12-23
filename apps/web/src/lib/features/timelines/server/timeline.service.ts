@@ -13,6 +13,7 @@ import {
   shapingBody,
   shapingRowDetail,
   shapingRows,
+  TIMELINE_STEP_KIND,
   type ChangeBody,
   type ChangeFacts,
   type RowDetail,
@@ -34,8 +35,6 @@ import {
   readShapingSurroundings,
   type TimelineFactsDeps,
 } from "./timeline-facts.ts";
-
-export const TIMELINE_STEP_KIND = "timeline-step";
 
 /**
  * Reads of the change, Shaping and session dialogs. Each makes a fixed number of module reads,

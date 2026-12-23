@@ -10,7 +10,12 @@ export { sessionLabel } from "./domain/session-label.ts";
 export type { ListedChange } from "./domain/related-items.ts";
 export { changeRelated, sessionRelated, type ChangeRelatedInput } from "./domain/related.ts";
 export { shapingRelated, type ShapingRelatedInput } from "./domain/shaping-related.ts";
-export { timelineStepId, parseTimelineStepId, type TimelineStepRef } from "./domain/step-id.ts";
+export {
+  TIMELINE_STEP_KIND,
+  timelineStepId,
+  parseTimelineStepId,
+  type TimelineStepRef,
+} from "./domain/step-id.ts";
 export { changeBody, sessionBody, shapingBody } from "./domain/bodies.ts";
 export { inputView } from "./domain/input-view.ts";
 export {
@@ -22,3 +27,7 @@ export {
 } from "./domain/actions.ts";
 export { mergeActivity, prependActivity } from "./domain/activity-pages.ts";
 export { createRefreshGate, type RefreshGate } from "./domain/refresh-gate.ts";
+export { createLiveFollower, type LiveFollower } from "./domain/live-follower.ts";
+export { withNewestActivity, withOlderActivity, type ActivityLog } from "./domain/activity-log.ts";
+export { withNewestMessages, withOlderMessages } from "./domain/thread-log.ts";
+export { refusalOf } from "./domain/refusal.ts";
