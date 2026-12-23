@@ -1,5 +1,5 @@
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
-import { shownSubject, type FirstRead } from "../domain.ts";
+import { firstReadsSettled, type FirstRead } from "../domain.ts";
 import {
   getActivity,
   getSessionInputs,
@@ -9,8 +9,8 @@ import {
 
 export interface FirstReads {
   /**
-   * What the dialog reads besides its item has arrived or failed. Chips render only then, so those
-   * of the main and the related panel share one batch.
+   * What the dialog reads besides its item has arrived or failed, and stays so while it is read
+   * again. Chips render only then, so those of the main and the related panel share one batch.
    */
   readonly ready: boolean;
 }
@@ -25,15 +25,10 @@ function queriesOf({ kind, id }: DialogRef): readonly FirstRead[] {
 
 class FirstReadsState implements FirstReads {
   readonly #ready: boolean;
-  #shown: string | undefined;
 
   constructor(ref: () => DialogRef) {
-    const subject = $derived(`${ref().kind}:${ref().id}`);
     const queries = $derived(queriesOf(ref()));
-    this.#ready = $derived.by(() => {
-      this.#shown = shownSubject(this.#shown, subject, queries);
-      return this.#shown === subject;
-    });
+    this.#ready = $derived(firstReadsSettled(queries));
   }
 
   get ready(): boolean {
@@ -41,6 +36,10 @@ class FirstReadsState implements FirstReads {
   }
 }
 
+/**
+ * The first reads of a dialog. A panel calls the hooks that follow these reads at its mount, not
+ * once `ready`: a hook that finds its query answered reads it a second time.
+ */
 export function useFirstReads(ref: () => DialogRef): FirstReads {
   return new FirstReadsState(ref);
 }

@@ -17,11 +17,11 @@
   const reads = useFirstReads(() => item.ref);
 </script>
 
-{#if reads.ready}
-  <div class="flex flex-col gap-4">
-    <PanelHeader ref={panel.ref} title={item.title} {body} />
+<div class="flex flex-col gap-4">
+  <PanelHeader ref={panel.ref} title={item.title} {body} withChips={reads.ready} />
+  {#if reads.ready}
     <Timeline {panel} />
-  </div>
-{:else}
-  <p class="text-muted-foreground">Loading…</p>
-{/if}
+  {:else}
+    <p class="text-muted-foreground">Loading…</p>
+  {/if}
+</div>

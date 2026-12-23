@@ -12,7 +12,6 @@
   let { item, latest }: MainPanelProps = $props();
   const body = $derived(v.parse(sessionBodySchema, item.body));
   const live = { version: () => item.version, latest: () => latest };
-  // Read from the mount on: a read first made once shown would be made a second time.
   const activity = useActivity(() => item.ref.id, live);
   const inputs = useSessionInputs(() => item.ref.id, live);
   const reads = useFirstReads(() => item.ref);
