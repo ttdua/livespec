@@ -45,4 +45,4 @@ Refuse a numeric deadline passed through a same-file helper, at any length and f
 
 ## Open Questions
 
-None for this change. Outside its scope: guards R8, R9 and R10 are also missing from the `test-determinism` spec, and `tests/repo/hook-env.test.ts` failed once because the web build was reported as not current. Each needs its own issue.
+None for this change. Outside its scope: guards R8, R9 and R10 are also missing from the `test-determinism` spec, tracked in #290. `tests/repo/hook-env.test.ts` failed once because the web build was reported as not current; that was a source file swapped during the build in this worktree, not a defect of the test.

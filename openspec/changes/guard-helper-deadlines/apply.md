@@ -65,7 +65,7 @@ Final whole-branch review over `3c5fae25..9ce30af1`: approve with notes. Its one
 
 ## Deferred findings
 
-None of these has a tracking issue yet. Proposed issue: "R6 scan: known edge cases", with a unit test per case as acceptance.
+The first three are tracked in [#294](https://github.com/ttdua/livespec/issues/294); the last has no issue.
 
 - R6 does not see a helper called after a spread (`...helper(x, 500)`), miscounts a template chunk that is exactly a comma or bracket, and keeps only the last of two helpers with the same name. Not fixed: no such code exists today. Trigger: the next change to R6, or a wrong finding.
 - `listItems` changes `depth` inside a condition. Not fixed: readability only. Do it with the item above.

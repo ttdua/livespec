@@ -15,7 +15,7 @@
 
 **D1. Read the parameter position from tokens.** The scan finds `function name(` and `const name = (` declarations with a parameter named exactly `timeoutMs`, then checks the argument at that position in each call. It uses the tokenizer the timeout scan (R4) already uses. A regular expression was rejected because arguments hold nested objects, calls and arrow functions, whose commas would shift the position.
 
-**D2. Match the exact name `timeoutMs`.** This is the name of the option in every adapter, so the rule is easy to state and to follow. Matching any name that ends in `TimeoutMs` was rejected for this change: the only such helper today is `buildSibling(b, checkTimeoutMs)` in `packages/mcp-library/tests/server/check.test.ts`, whose 200 ms call checks a server that never answers. A helper that names its deadline differently is a known limit.
+**D2. Match the exact name `timeoutMs`.** This is the usual name of a deadline option, so the rule is easy to state and to follow. Matching any name that ends in `TimeoutMs` was rejected for this change: the only such helper today is `buildSibling(b, checkTimeoutMs)` in `packages/mcp-library/tests/server/check.test.ts`, whose 200 ms call checks a server that never answers. A helper that names its deadline differently is a known limit.
 
 **D3. Skip method calls.** `api.failure(…)` is not the helper `failure`, so a call after a dot is ignored.
 

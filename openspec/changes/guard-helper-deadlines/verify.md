@@ -127,19 +127,19 @@ Change 'guard-helper-deadlines' is valid   (exit 0)
 
 **WARNING**
 
-- **W1**: `design.md` D2 says `timeoutMs` "is the name of the option in every adapter". Other names exist, for example `localTimeoutMs` in `packages/repo-git/src/git-cli/git-cli.ts:36` and `probeTimeoutMs` in `packages/model-pools/src/server/model-pools.ts:39`. The decision and the code are not affected. Recommendation: say "the usual name of a deadline option" before finalize.
+- **W1** (fixed after this run, wording only): `design.md` D2 said `timeoutMs` "is the name of the option in every adapter". Other names exist, for example `localTimeoutMs` in `packages/repo-git/src/git-cli/git-cli.ts:36` and `probeTimeoutMs` in `packages/model-pools/src/server/model-pools.ts:39`. The decision and the code are not affected. It now says "the usual name of a deadline option".
 
 **SUGGESTION**
 
-- **S1**: the spec says "a helper declared in the same test file", while the scan sees only `function name(` and `const name = (`. Methods, generic helpers and arrows with a type annotation are missed. The scan header names the two forms. Recommendation: add these cases to the proposed issue "R6 scan: known edge cases".
-- **S2**: the deferred findings in `apply.md`, the missing guards R8 to R10 in the spec, the `hook-env.test.ts` failure and the 8 s real deadline in `packages/mcp-library/tests/server/check.test.ts` have no tracking issue. Recommendation: open them before finalize and link them in the PR.
+- **S1**: the spec says "a helper declared in the same test file", while the scan sees only `function name(` and `const name = (`. Methods, generic helpers and arrows with a type annotation are missed. The scan header names the two forms. Tracked in [#294](https://github.com/ttdua/livespec/issues/294).
+- **S2**: findings outside this change are tracked: the missing guards R8 to R10 in the spec in [#290](https://github.com/ttdua/livespec/issues/290), which starts after this change is archived, and the 8 s real deadline in `packages/mcp-library/tests/server/check.test.ts` in [#272](https://github.com/ttdua/livespec/issues/272). The earlier `hook-env.test.ts` failure needs no issue: a test file was swapped while `task test:unit` was building, which makes the build stale. Swapping a file during a build reproduces it.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: one inaccurate reason in design.md (W1) and two suggestions
+- [x] PASS_WITH_WARNINGS: proceed, noting: W1 is fixed (wording only); S1 and S2 are tracked in issues
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
