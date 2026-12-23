@@ -3,6 +3,7 @@ export * from "./kernel/guards.ts";
 export * from "./kernel/ids.ts";
 export * from "./kernel/records.ts";
 export * from "./kernel/result.ts";
+export * from "./kernel/text.ts";
 export * from "./kernel/values.ts";
 export * from "./kernel/triggers.ts";
 export * from "./events/catalog.ts";

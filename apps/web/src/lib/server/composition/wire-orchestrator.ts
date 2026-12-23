@@ -9,6 +9,7 @@ import {
   subscribeOrchestratorEvents,
 } from "@livespec/orchestrator/server";
 import { openOrchestratorRuntime, type OrchestratorRuntime } from "@livespec/orchestrator/runtime";
+import { systemTimers } from "@livespec/contracts/system";
 import {
   changesPortOf,
   projectsPortOf,
@@ -25,6 +26,7 @@ import {
   OrchestratorModelSourceToken,
   OrchestratorRuntimeToken,
   OrchestratorToken,
+  ProjectForgeToken,
   ProjectsToken,
   RequestsToken,
   RoutingLogToken,
@@ -64,6 +66,8 @@ function orchestratorDeps(
     shapings: shapingsPortOf(r.resolve(ShapingsToken)),
     requests: requestsPortOf(r.resolve(RequestsToken)),
     projects: projectsPortOf(r.resolve(ProjectsToken)),
+    forge: r.resolve(ProjectForgeToken),
+    timers: systemTimers,
     conversation: r.resolve(ConversationLinkToken),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),

@@ -1,5 +1,6 @@
-import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type { Clock, EventBus, IdGenerator, Logger, Timers, Tracer } from "@livespec/contracts";
 import type { InputQueue, RoutingDeps, RoutingLog } from "@livespec/inputs";
+import type { ProjectForge } from "@livespec/mcp";
 import type { ChatStore } from "../ports.ts";
 import type {
   ChangesPort,
@@ -18,6 +19,8 @@ export type OrchestratorDeps = Readonly<{
   shapings: ShapingsPort;
   requests: RequestsPort;
   projects: ProjectsPort;
+  forge: ProjectForge;
+  timers: Timers;
   conversation: ConversationPort;
   clock: Clock;
   ids: IdGenerator;

@@ -1,4 +1,5 @@
 import {
+  CAPABILITY_TAGS,
   domainError,
   err,
   idOf,
@@ -25,6 +26,11 @@ import { userMessage } from "./user-message.ts";
 
 const text = (max: number) => v.pipe(v.string(), v.minLength(1), v.maxLength(max));
 
+const tagList = v.pipe(
+  v.array(v.picklist(CAPABILITY_TAGS)),
+  v.check((tags) => new Set(tags).size === tags.length, "must not repeat a tag"),
+);
+
 const routeArgs = v.strictObject({
   messageId: v.pipe(v.string(), v.minLength(1), v.maxLength(100)),
   decision: v.picklist(["reply", "command", "attach", "shape"]),
@@ -32,6 +38,7 @@ const routeArgs = v.strictObject({
   evidence: v.pipe(v.array(text(500)), v.minLength(1), v.maxLength(10)),
   target: v.optional(text(400)),
   title: v.optional(text(120)),
+  tags: v.optional(tagList),
 });
 type RouteArgs = v.InferOutput<typeof routeArgs>;
 
@@ -68,7 +75,10 @@ async function dispatch(
   request: ForwardRouting,
 ): Async<RouteOutcome, ServiceErrorCode> {
   if (args.decision === "attach") return attachRouting(deps, message, request, args.target);
-  if (args.decision === "shape") return shapeRouting(deps, message, args.target, args.title);
+  if (args.decision === "shape") {
+    const { target, title, tags } = args;
+    return shapeRouting(deps, message, { mode: request.mode, target, title, tags });
+  }
   return ok({ routing: { decision: args.decision } });
 }
 
