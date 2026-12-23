@@ -50,6 +50,6 @@ Blocked by: 1, 2
 
 Blocked by: 3, 5, 6
 
-- [ ] 7.1 Make the smoke reviewer write through the shell in the real sandbox
-- [ ] 7.2 Update the session-pool README, `README.md` and `AGENTS.md`
-- [ ] 7.3 Run the behaviour suite in a Linux container and the smoke tests of the agents available, and record the results
+- [x] 7.1 Make the smoke reviewer write through the shell in the real sandbox
+- [x] 7.2 Update the session-pool README, `README.md` and `AGENTS.md`
+- [x] 7.3 Run the behaviour suite in a Linux container and the smoke tests of the agents available, and record the results
