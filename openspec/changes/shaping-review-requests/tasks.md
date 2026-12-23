@@ -11,10 +11,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Request validation: a `shaping-review` cites exactly its own Shaping
-- [ ] 2.2 The closed state `changes-requested`: domain, stored form and repository contract; Request changes on a Shaping review closes it without needing an asker, and its approval plans no Input
-- [ ] 2.3 `openInUnit` accepts a Shaping review; `withdrawInUnit` in `packages/requests/src/server/in-unit.ts`
-- [ ] 2.4 The usage facts projector ends a request's waiting on withdrawal and on Request changes of a Shaping review; the usage screen says `closed in` instead of `answered in`
+- [x] 2.1 Request validation: a `shaping-review` cites exactly its own Shaping
+- [x] 2.2 The closed state `changes-requested`: domain, stored form and repository contract; Request changes on a Shaping review closes it without needing an asker, and its approval plans no Input
+- [x] 2.3 `openInUnit` accepts a Shaping review; `withdrawInUnit` in `packages/requests/src/server/in-unit.ts`
+- [x] 2.4 The usage facts projector ends a request's waiting on withdrawal and on Request changes of a Shaping review; the usage screen says `closed in` instead of `answered in`
 
 ## 3. Review decisions in the shapings module
 
