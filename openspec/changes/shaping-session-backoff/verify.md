@@ -5,9 +5,9 @@
 > as the working directory. Overwritten on every run.
 
 **Change**: `shaping-session-backoff`
-**Verified at**: `2026-12-23 20:44 +0700`
+**Verified at**: `2026-12-23 20:55 +0700`
 **Iteration**: `1`
-**Verifier**: parent session (validate, tasks, full gate, clean tree, real-process probe, spot checks) and `superspec.verifier` (independent evidence for checks 1 to 6, scoped test run), both in this invocation, cwd `/Users/naicoi/Projects/oss/livespec.shaping-session-backoff`
+**Verifier**: parent session (validate, tasks, full gate, clean tree, real-process probe, spot checks) and `superspec.verifier` (independent evidence for checks 1 to 6, scoped test run), both run again after `origin/main` was merged, cwd `/Users/naicoi/Projects/oss/livespec.shaping-session-backoff`
 
 ---
 
@@ -59,19 +59,19 @@ Change 'shaping-session-backoff' is valid
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (30 mapped; 26 proven in full, 4 in part, see Issues)
+- [x] Every scenario maps to a test (30 mapped; 27 proven in full, 3 in part, see Issues)
 - [x] The project test command was run fresh in this step
 
-**Test command**: `task check` at `8be1ffa3`
-**Result**: exit 0. Unit tests: 8468 pass, 4 skip (opt-in real-agent smoke tests), 0 fail (8472 tests, 875 files); lint, Rust, Go and web build pass.
+**Test command**: `task check` at `9d1d71cd`, with `origin/main` (`2096b471`) merged
+**Result**: exit 0. Unit tests: 8734 pass, 4 skip (opt-in real-agent smoke tests), 0 fail (8738 tests, 892 files); lint, Rust, Go and web build pass.
 
-The verifier's scoped run `bun test packages/session-pool tests/web/composition/shaping-sessions.test.ts tests/web/composition/wire.test.ts`: exit 0, 585 pass, 4 skip, 0 fail.
+The verifier's scoped run `bun test packages/session-pool tests/web/composition/shaping-sessions.test.ts tests/web/composition/wire.test.ts`: exit 0, 758 pass, 4 skip, 0 fail.
 
-**Real process probe.** A throwaway test, removed afterwards, ran the wired app with the real ACP adapter and the repository's fake ACP agent as a child process. The agent finished a turn and was then killed with SIGKILL, each generation again:
+**Real process probe.** A throwaway test, removed afterwards and run on the merged code, ran the wired app with the real ACP adapter and the repository's fake ACP agent as a child process. The agent finished a turn and was then killed with SIGKILL, each generation again:
 
 | Step | Observed |
 |---|---|
-| Real clock and real timers, generation 1 killed | generation 2 created 10.005 s after the end of generation 1 |
+| Real clock and real timers, generation 1 killed | generation 2 created 10.003 s after the end of generation 1 |
 | Manual clock, generations 1 to 6 killed | replacements after 10, 30, 90, 90 and 90 s; after generation 6 none, 0 waiting, one error with count 5 and window 1 800 000 ms |
 | Timers advanced 30 minutes | still 6 sessions |
 | App start with the budget spent and no live session | generation 7 opened at once |
@@ -92,15 +92,15 @@ The probe called the composition as the tests do, not the packaged server, and u
 | Sessions that work longer are stopped by the daily limit | `R:237` |
 | The daily limit passes | `R:246` |
 | An ensure after the window opens again | `R:260` |
-| The count survives a restart | `R:278` |
+| The count survives a restart | `R:279` |
 | The window alone opens nothing | `R:253` |
-| An ensure within the window is refused (part) | `R:270` |
-| The failure cap answers first | `R:286` |
-| A retry passes a spent budget once | `R:298` |
-| A retry replaces a waiting replacement | `R:309` |
-| Closing cancels the waiting replacement | `R:320` |
-| Disposing cancels every waiting replacement | `R:339` |
-| A running ensure schedules nothing after disposing | `R:348` |
+| An ensure within the window is refused | `R:270` |
+| The failure cap answers first | `R:287` |
+| A retry passes a spent budget once | `R:299` |
+| A retry replaces a waiting replacement | `R:310` |
+| Closing cancels the waiting replacement | `R:321` |
+| Disposing cancels every waiting replacement | `R:340` |
+| A running ensure schedules nothing after disposing | `R:349` |
 | Ensuring twice opens one session (part) | `S:43` |
 | A failed session is replaced | `S:64` |
 | A failing handler is logged (part) | `W:559` |
@@ -132,9 +132,9 @@ The probe called the composition as the tests do, not the packaged server, and u
 | `bindShapingSessions` | matched | `WS:31-34` |
 | Contract deviations of apply.md | none recorded, none found | — |
 
-**Drift warnings** (non-blocking):
+**Drift warnings** (non-blocking): none.
 
-- The documents leave out one app start case, see warning 2.
+**Interaction with #211** (read-only roles in a sandbox, merged from `main`; read in the code, not run with a Shaping session): a Shaping session whose scratch folder cannot be prepared, or whose resume fails for want of a sandbox, ends as `failed`, so the cap, the delay and the budget apply. Without a sandbox at launch it stays `pending`, which counts as live and runs no turn. #211 adds no way to open a Shaping session past the limits.
 
 ---
 
@@ -142,9 +142,9 @@ The probe called the composition as the tests do, not the packaged server, and u
 
 - [x] Working tree is clean
 
-**Commit range**: `b954be56..38617780` (6 commits, 12 files). `c3427171` and `8be1ffa3` follow and change only this change directory; the commit of this report comes after them.
+**Commit range**: `b954be56..9d1d71cd`: the implementation `b954be56..38617780`, the merge of `origin/main` `513096a9`, the test fix `35edf1e6`, and commits that change only this change directory. The commit of this report follows.
 
-`origin/main` has moved by one commit, `2096b471` (#211), which also changes `session-pool`. A trial merge conflicts in `apps/web/src/lib/server/composition/wire.ts` and merges the rest; the merged code was not tested.
+The merge conflicted only in `apps/web/src/lib/server/composition/wire.ts` (imports and adapter options side by side); both sides are kept. `origin/main` has no newer commit at the time of this report.
 
 ---
 
@@ -152,25 +152,25 @@ The probe called the composition as the tests do, not the packaged server, and u
 
 **CRITICAL**: none.
 
-**WARNING**
+**WARNING**: none. The two of the previous run are fixed: `R:270` checks the fields of both errors (`35edf1e6`; it fails when the logged window is changed), and `brainstorm.md` and `proposal.md` state what an app start does with a session that was still `starting` (`9d1d71cd`).
 
-1. `R:270`, "An ensure within the window is refused": the test counts two errors but does not check that the second one names the Shaping, the count 5 and the window. The code uses one log call for both, so a wrong value is unlikely. Recommendation: compare the fields of both errors with `toEqual`.
-2. `brainstorm.md` and `proposal.md`, app start: a session that was still `starting` when the app stopped is not resumed. The pool fails it and opens its successor at once, past the cap, the delay and the budget (`packages/session-pool/src/server/recovery.ts:53-56,70-71`). This is older behaviour, the successor counts toward the budget, and it happens at most once per start, so the delta specs hold. Recommendation: add the case to the app start rows of both documents.
+**SUGGESTION**
 
-**SUGGESTION** (scenarios whose content this change did not alter)
+1. `W:559`, "A failing handler is logged": check that exactly one error is logged and that it holds no event text.
+2. `W:204`, "Activating a Shaping opens its session": check that the first Input has class `instruction`.
+3. `S:43`, "Ensuring twice opens one session": check a field of the source's request besides the generation.
+4. No test joins a Shaping session with a failed scratch folder or a missing sandbox; the statement in section 5 rests on the code and the general launch tests.
 
-3. `W:559`, "A failing handler is logged": check that exactly one error is logged and that it holds no event text.
-4. `W:204`, "Activating a Shaping opens its session": check that the first Input has class `instruction`.
-5. `S:43`, "Ensuring twice opens one session": check a field of the source's request besides the generation.
+1 to 3 concern scenarios whose content this change did not alter. Take all four up with the next change that edits these tests.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: two warnings and three suggestions about test precision and document wording; no behaviour defect
+- [x] PASS_WITH_WARNINGS: proceed, noting: four suggestions about test precision; no warning and no behaviour defect
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Before the PR, merge `origin/main`, resolve the conflict in `wire.ts` and rerun `task check`.
+Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`.

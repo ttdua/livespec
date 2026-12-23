@@ -38,6 +38,16 @@ The gate is not stable on this machine, which ran at a load average of 130 to 23
 
 ---
 
+## After verify
+
+- `513096a9` merges `origin/main` (`2096b471`, #211); the conflict in `wire.ts` keeps both sides.
+- `35edf1e6` makes the test "an ensure within the window is refused" check the logged fields.
+- `9d1d71cd` adds the `starting` case of an app start to `brainstorm.md` and `proposal.md`.
+
+No production code changed besides the merge. `verify.md` records the gate on the merged code.
+
+---
+
 ## Contract deviations
 
 none. `REPLACEMENT_LIMITS` and `REPLACEMENT_DELAYS_MS` have the planned values and are typed as fixed-length tuples.
