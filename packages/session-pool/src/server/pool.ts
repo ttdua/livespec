@@ -39,7 +39,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     flags: { disposed: false },
     stopping: new Set(),
     launched: new Set(),
-    removals: createRemovals(),
+    removals: createRemovals(deps.logger),
     kick() {
       if (core.flags.disposed) return;
       core.scheduler.run().catch((error: unknown) => {

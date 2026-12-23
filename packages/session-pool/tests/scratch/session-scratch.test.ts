@@ -493,3 +493,88 @@ test("removal while files are still being written into the folder resolves", asy
   await scratch().sweep(async () => true);
   expect(await readdir(home())).toEqual([]);
 });
+
+/** A projects root reached through a link, holding the checkout; `redirect` leads it elsewhere. */
+async function linkedRoot() {
+  const via = join(base, "link");
+  const elsewhere = join(base, "elsewhere");
+  await mkdir(join(elsewhere, "owner/repo"), { recursive: true });
+  await symlink(root, via);
+  roots = [via];
+  checkout = join(via, "owner/repo");
+  return {
+    via,
+    elsewhere,
+    redirect: async () => {
+      await rm(via);
+      await symlink(elsewhere, via);
+    },
+  };
+}
+
+const MOVED = {
+  ok: false,
+  error: {
+    code: "scratch-failed",
+    message: "a projects root now leads elsewhere; restart livespec",
+  },
+};
+
+test.each(["prepare", "reopen"] as const)("%s refuses a redirected root", async (method) => {
+  const linked = await linkedRoot();
+  const s = scratch();
+  await place(s.prepare(owner()));
+  await linked.redirect();
+  expect(await s[method](owner("scout", OTHER))).toMatchObject(MOVED);
+  expect(await exists(join(linked.elsewhere, ".livespec"))).toBe(false);
+});
+
+test("a root that is gone counts as moved", async () => {
+  const gone = join(base, "old");
+  await mkdir(gone);
+  roots = [root, gone];
+  const s = scratch();
+  await place(s.prepare(owner()));
+  await rm(gone, { recursive: true });
+  expect(await s.prepare(owner())).toMatchObject(MOVED);
+});
+
+test("a redirected data directory is refused", async () => {
+  const via = join(base, "data-link");
+  await symlink(data, via);
+  await mkdir(join(base, "other-data"));
+  const s = scratch({ dataDir: via });
+  await place(s.prepare(owner()));
+  await rm(via);
+  await symlink(join(base, "other-data"), via);
+  expect(await s.prepare(owner())).toMatchObject({
+    ok: false,
+    error: { message: "the data directory now leads elsewhere; restart livespec" },
+  });
+});
+
+test("a root added later is locked too", async () => {
+  const s = scratch();
+  await place(s.prepare(owner()));
+  const added = join(base, "added");
+  await mkdir(added);
+  roots = [root, added];
+  const p = await place(s.prepare(owner()));
+  expect(p.confinement.lockedPaths).toEqual([root, added, data]);
+});
+
+test("remove and sweep leave a redirected root alone and say so", async () => {
+  const linked = await linkedRoot();
+  const s = scratch();
+  await place(s.prepare(owner()));
+  const planted = join(home(linked.elsewhere), ID);
+  await mkdir(planted, { recursive: true });
+  await linked.redirect();
+  await s.remove(ID);
+  await s.sweep(async () => false);
+  expect(await exists(planted)).toBe(true);
+  expect(logger.logs.filter((l) => l.level === "warn").map((l) => l.msg)).toEqual([
+    "session scratch not removed",
+    "session scratch not swept",
+  ]);
+});

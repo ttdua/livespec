@@ -8,7 +8,8 @@ const INSTALLATION_ID_LENGTH = 8;
 /** The codes that mean a path is not there. */
 const MISSING_CODES: readonly unknown[] = ["ENOENT", "ENOTDIR"];
 
-const realPathIfAny = (path: string) =>
+/** The real location of `path`, `undefined` when it is not there. */
+export const realPathIfAny = (path: string) =>
   realpath(path).catch((error: unknown) => {
     if (MISSING_CODES.includes(errorCode(error))) return undefined;
     throw error;
@@ -19,10 +20,6 @@ export async function realPaths(paths: readonly string[]): Promise<readonly stri
   const resolved = await Promise.all(paths.map(realPathIfAny));
   return [...new Set(resolved.filter((path) => path !== undefined))];
 }
-
-/** What a read-only session may not change: every projects root and the data directory. */
-export const lockedPaths = (roots: readonly string[], dataDir: string) =>
-  realPaths([...roots, dataDir]);
 
 /** The deepest of the roots that holds the checkout. All paths must be real. */
 export function rootOf(checkout: string, realRoots: readonly string[]): string | undefined {

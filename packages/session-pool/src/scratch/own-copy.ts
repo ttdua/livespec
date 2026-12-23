@@ -36,8 +36,10 @@ async function isOwnExclude(path: string): Promise<boolean> {
 }
 
 /**
- * Throws `ScratchRefused` unless `work` is a copy that git and an exclude write stay inside:
- * no link on the way to `.git/info/exclude`, and no other git folder taken instead of `.git`.
+ * Throws `ScratchRefused` unless `work`, `work/.git` and `work/.git/info` are real folders,
+ * `info/exclude` is absent or a regular file of at most 1 MiB with one link, `.git/commondir` is
+ * absent, `HEAD` names a branch or commit, and `objects` and `refs` are searchable real folders.
+ * `.git/config` is not checked.
  */
 export async function requireOwnCopy(work: string): Promise<void> {
   for (const folder of [work, join(work, ".git"), join(work, ".git/info")]) {

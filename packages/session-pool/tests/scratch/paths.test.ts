@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installationId, lockedPaths, rootOf } from "../../src/scratch/paths.ts";
+import { installationId, realPaths, rootOf } from "../../src/scratch/paths.ts";
 
 let base: string;
 const folder = async (name: string) => {
@@ -20,30 +20,30 @@ afterEach(async () => {
 
 test("Project under an earlier root", async () => {
   const [old, current, data] = [await folder("old"), await folder("new"), await folder("data")];
-  expect(await lockedPaths([current, old], data)).toEqual([current, old, data]);
+  expect(await realPaths([current, old, data])).toEqual([current, old, data]);
 });
 
 test("Root given through a symbolic link", async () => {
   const [real, data] = [await folder("real"), await folder("data")];
   await symlink(real, join(base, "link"));
-  expect(await lockedPaths([join(base, "link")], data)).toEqual([real, data]);
+  expect(await realPaths([join(base, "link"), data])).toEqual([real, data]);
 });
 
 test("a missing path is left out", async () => {
   const data = await folder("data");
-  expect(await lockedPaths([join(base, "gone")], data)).toEqual([data]);
+  expect(await realPaths([join(base, "gone"), data])).toEqual([data]);
 });
 
 test("a path that cannot be resolved is not left out as if missing", async () => {
   const data = await folder("data");
   await symlink(join(base, "loop"), join(base, "loop"));
-  await expect(lockedPaths([join(base, "loop")], data)).rejects.toThrow();
+  await expect(realPaths([join(base, "loop"), data])).rejects.toThrow();
 });
 
 test("duplicates are returned once", async () => {
   const [root, data] = [await folder("root"), await folder("data")];
   await symlink(root, join(base, "link"));
-  expect(await lockedPaths([root, join(base, "link"), `${root}/`], data)).toEqual([root, data]);
+  expect(await realPaths([root, join(base, "link"), `${root}/`, data])).toEqual([root, data]);
 });
 
 test("rootOf picks the deepest root that holds the checkout", () => {

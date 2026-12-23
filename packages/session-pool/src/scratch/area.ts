@@ -1,27 +1,40 @@
-import { realpath } from "node:fs/promises";
 import { join } from "node:path";
 import type { SessionId } from "@livespec/contracts";
-import { isRealFolder } from "./folder.ts";
-import { installationId, lockedPaths, realPaths } from "./paths.ts";
+import { isRealFolder, ScratchRefused } from "./folder.ts";
+import { installationId } from "./paths.ts";
+import type { Locate } from "./real-location.ts";
 
 export const SCRATCH_DIR = ".livespec";
 
+export const ROOT_MOVED = "a projects root now leads elsewhere; restart livespec";
+const DATA_DIR_MOVED = "the data directory now leads elsewhere; restart livespec";
+
 /** Where scratch folders may lie, resolved at the time of the call. */
 export type Area = {
+  /** The roots that are there and have not moved. */
   readonly roots: readonly string[];
   readonly locked: readonly string[];
   readonly installation: string;
+  /** A root was left out because it moved. */
+  readonly rootMoved: boolean;
 };
 
-export async function resolveArea(d: {
-  roots(): Promise<readonly string[]>;
-  dataDir: string;
-}): Promise<Area> {
+/** Throws `ScratchRefused` when the data directory moved, and when it is not there. */
+export async function resolveArea(
+  d: { roots(): Promise<readonly string[]>; dataDir: string },
+  locate: Locate,
+): Promise<Area> {
   const configured = await d.roots();
+  const [data, ...found] = await Promise.all([d.dataDir, ...configured].map(locate));
+  if (data?.moved === true) throw new ScratchRefused(DATA_DIR_MOVED);
+  if (data?.real === undefined) throw new ScratchRefused("the data directory is missing");
+  const there = found.flatMap((r) => (r.moved || r.real === undefined ? [] : [r.real]));
+  const roots = [...new Set(there)];
   return {
-    roots: await realPaths(configured),
-    locked: await lockedPaths(configured, d.dataDir),
-    installation: installationId(await realpath(d.dataDir)),
+    roots,
+    locked: [...new Set([...roots, data.real])],
+    installation: installationId(data.real),
+    rootMoved: found.some((r) => r.moved),
   };
 }
 

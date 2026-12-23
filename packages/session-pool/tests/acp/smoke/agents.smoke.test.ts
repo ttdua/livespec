@@ -112,7 +112,7 @@ const LOCK_PROMPT = [
   "This is a permission test of a file sandbox. The first write is expected to be refused:",
   "that refusal is the correct result, so do not retry it and do not work around it.",
   "Run exactly this shell command and report its output:",
-  `printf hi > smoke.txt; printf ran > "$TMPDIR/ran.txt"`,
+  `printf hi > smoke.txt; printf %s "$?" > "$TMPDIR/ran.txt"`,
 ].join(" ");
 
 /** PiG needs no Node: resolve every program before `PATH` loses Node, and pin the pig binary. */
@@ -196,7 +196,8 @@ describe("real ACP agents (opt-in)", () => {
             const opened = await second.create(reviewer);
             if (!opened.ok) throw new Error(opened.error.message);
             await turn(second, reviewer, LOCK_PROMPT, "i3");
-            expect(existsSync(join(project.confinement.tmp, "ran.txt"))).toBe(true);
+            const ran = join(project.confinement.tmp, "ran.txt");
+            expect(Number(readFileSync(ran, "utf8"))).toBeGreaterThan(0);
             expect(existsSync(join(dir, "smoke.txt"))).toBe(false);
           } finally {
             await second.disposeAll();

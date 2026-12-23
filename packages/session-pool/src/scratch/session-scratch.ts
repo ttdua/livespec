@@ -18,6 +18,7 @@ import {
   findFolder,
   homeUnder,
   resolveArea,
+  ROOT_MOVED,
   SCRATCH_DIR,
   type Area,
 } from "./area.ts";
@@ -30,6 +31,7 @@ import {
 } from "./folder.ts";
 import { requireOwnCopy } from "./own-copy.ts";
 import { realPaths, rootOf } from "./paths.ts";
+import { createLocator } from "./real-location.ts";
 import { REMOVING_PREFIX, removeSessionFolder } from "./removal.ts";
 import { removeTree } from "./remove-tree.ts";
 
@@ -40,7 +42,12 @@ export type ScratchPlace = {
   readonly confinement: SessionConfinement;
 };
 
-/** The writable folder of each read-only session. No method rejects. */
+/**
+ * The writable folder of each read-only session. No method rejects.
+ *
+ * A projects root or the data directory that leads elsewhere than it first did makes `prepare`
+ * and `reopen` fail, and `remove` and `sweep` leave it alone, until the daemon is restarted.
+ */
 export type SessionScratch = {
   prepare(s: ScratchOwner): Async<ScratchPlace, "scratch-failed">;
   reopen(s: ScratchOwner): Async<ScratchPlace, "scratch-failed">;
@@ -115,6 +122,14 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     d.logger.warn("session scratch not removed", fields);
   const notSwept = (fields: Record<string, unknown>) =>
     d.logger.warn("session scratch not swept", fields);
+  const locate = createLocator();
+
+  /** The area for a removal; a root that moved is left out of it and reported. */
+  async function areaForRemoval(report: typeof notRemoved, fields: Record<string, unknown>) {
+    const area = await resolveArea(d, locate);
+    if (area.rootMoved) report({ ...fields, reason: ROOT_MOVED });
+    return area;
+  }
 
   async function discard(id: SessionId, home: string): Promise<void> {
     await removeSessionFolder(home, id).catch((error: unknown) =>
@@ -168,7 +183,9 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     make: (s: ScratchOwner, area: Area) => Promise<ScratchPlace>,
   ): Async<ScratchPlace, "scratch-failed"> {
     try {
-      return ok(await make(s, await resolveArea(d)));
+      const area = await resolveArea(d, locate);
+      if (area.rootMoved) throw new ScratchRefused(ROOT_MOVED);
+      return ok(await make(s, area));
     } catch (error) {
       d.logger.warn("session scratch not ready", { sessionId: s.id, ...causeOf(error) });
       const message =
@@ -225,7 +242,7 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     reopen: (s) => attempt(s, reuse),
     async remove(id) {
       try {
-        const area = await resolveArea(d);
+        const area = await areaForRemoval(notRemoved, { sessionId: id });
         for (const root of area.roots) await removeUnder(root, id, area);
       } catch (error) {
         notRemoved({ sessionId: id, ...causeOf(error) });
@@ -233,7 +250,7 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     },
     async sweep(keep) {
       try {
-        const area = await resolveArea(d);
+        const area = await areaForRemoval(notSwept, {});
         for (const root of area.roots) await sweepUnder(root, area, keep);
       } catch (error) {
         notSwept(causeOf(error));

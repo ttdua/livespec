@@ -132,6 +132,23 @@ describe("sandbox check", () => {
     expect(await sandbox.check()).toEqual({ ok: true });
   });
 
+  test("sessions start through the program that passed the check", async () => {
+    let current = "/usr/bin/bwrap";
+    const p = prober(() => ["scratch"]);
+    const sandbox = createAgentSandbox({ platform: "linux", which: () => current, run: p.run });
+    const wrapped = () =>
+      sandbox.wrap(
+        { command: "agent", args: [] },
+        { lockedPaths: ["/locked"], scratch: "/scratch", tmp: "/scratch/tmp" },
+      ).command;
+    current = "/before/bwrap";
+    expect(wrapped()).toBe("/before/bwrap");
+    current = "/usr/bin/bwrap";
+    expect(await sandbox.check()).toEqual({ ok: true });
+    current = "/planted/bwrap";
+    expect(wrapped()).toBe("/usr/bin/bwrap");
+  });
+
   test("concurrent checks share one run", async () => {
     const p = prober(() => ["scratch"]);
     const sandbox = createAgentSandbox({ platform: "linux", which: found, run: p.run });

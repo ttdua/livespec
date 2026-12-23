@@ -14,7 +14,8 @@ const ignoreMissing = (error: unknown) => {
 };
 
 /**
- * macOS renames a folder only when its owner can write it. Best effort: the rename decides.
+ * Adds the owner's full access to `folder`, which macOS needs to rename it; does nothing when
+ * `folder` is not a real folder, and a failed `chmod` is not reported.
  * `folder` must lie in a locked parent, so that no link can be swapped in under the `chmod`.
  */
 async function tryAllowRename(folder: string): Promise<void> {

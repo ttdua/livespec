@@ -12,9 +12,12 @@ export type { SandboxCheck, SandboxRunner } from "./check.ts";
 export type { AgentCommand } from "./command.ts";
 
 export type AgentSandbox = {
-  /** Whether the sandbox works on this host. A pass is kept; never rejects. */
+  /** Whether the sandbox works on this host. A pass and its program are kept; never rejects. */
   check(): Promise<SandboxCheck>;
-  /** The command inside the sandbox; throws when this host has none. */
+  /**
+   * The command inside the sandbox, run by the program that passed `check`, or by the one found
+   * now before any pass; throws when this host has none.
+   */
   wrap(a: AgentCommand, c: SessionConfinement): AgentCommand;
 };
 
@@ -32,6 +35,7 @@ export function createAgentSandbox(
   const which = o.which ?? ((name: string) => Bun.which(name));
   const run = o.run ?? bunSandboxRunner;
   let verdict: Promise<SandboxCheck> | undefined;
+  let proven: Program | undefined;
 
   /** The sandbox program of this host, looked up anew on each call. */
   function program(): Program {
@@ -41,15 +45,19 @@ export function createAgentSandbox(
     return bwrap === null ? { missing: "bwrap is not installed" } : { platform, bwrap };
   }
 
-  function wrap(a: AgentCommand, c: SessionConfinement): AgentCommand {
-    const found = program();
+  function wrapWith(found: Program, a: AgentCommand, c: SessionConfinement): AgentCommand {
     if ("missing" in found) throw new Error(found.missing);
     return sandboxCommand(found.platform, a, c, found.bwrap);
   }
 
+  const wrap = (a: AgentCommand, c: SessionConfinement) => wrapWith(proven ?? program(), a, c);
+
   async function checkOnce(): Promise<SandboxCheck> {
     const found = program();
-    return "missing" in found ? { ok: false, reason: found.missing } : checkSandbox(wrap, run);
+    if ("missing" in found) return { ok: false, reason: found.missing };
+    const result = await checkSandbox((a, c) => wrapWith(found, a, c), run);
+    if (result.ok) proven = found;
+    return result;
   }
 
   function keepOnlyPass(result: SandboxCheck): SandboxCheck {
