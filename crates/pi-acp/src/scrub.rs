@@ -9,6 +9,9 @@ use serde_json::Value;
 /// Replacement for every filtered value.
 pub const FILTERED: &str = "[Filtered]";
 
+/// Fields removed from any object stored under the key `request`.
+const REQUEST_REMOVED: [&str; 4] = ["cookies", "data", "env", "query_string"];
+
 /// A scrubbing rule does not compile.
 #[derive(Debug, thiserror::Error)]
 #[error("invalid scrubbing rule")]
@@ -24,6 +27,10 @@ pub struct Scrubber {
 impl Scrubber {
     /// The shipped rules. Keys whose whole value is replaced match the full
     /// key, case-insensitively; string matches are replaced by [`FILTERED`].
+    ///
+    /// # Errors
+    ///
+    /// [`InvalidRule`] when a shipped rule does not compile.
     pub fn new() -> Result<Self, InvalidRule> {
         Self::compile(
             &[
@@ -59,7 +66,11 @@ impl Scrubber {
         }
     }
 
-    /// Compile both rule lists; the first rule that does not compile is refused.
+    /// Compile both rule lists.
+    ///
+    /// # Errors
+    ///
+    /// [`InvalidRule`] for the first rule that does not compile.
     pub(crate) fn compile(keys: &[&str], strings: &[&str]) -> Result<Self, InvalidRule> {
         Ok(Self {
             keys: RegexSet::new(keys)?,
@@ -106,9 +117,6 @@ impl Scrubber {
         }
     }
 }
-
-/// Fields removed from any object stored under the key `request`.
-const REQUEST_REMOVED: [&str; 4] = ["cookies", "data", "env", "query_string"];
 
 #[cfg(test)]
 mod tests {

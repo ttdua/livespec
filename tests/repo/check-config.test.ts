@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
 import * as v from "valibot";
 import { withoutGitEnv } from "../../packages/repo-git/tests/support/temp";
 import { ROOT, readJson } from "./helpers";
@@ -49,17 +51,30 @@ function strayConfigFiles(files: readonly string[]): string[] {
   });
 }
 
-/** Files git tracks or would track that exist on disk. */
-function repositoryFiles(): string[] {
-  const proc = Bun.spawnSync(["git", "ls-files", "--cached", "--others", "--exclude-standard"], {
-    cwd: ROOT,
-    env: withoutGitEnv(process.env),
-  });
+/** Whether a parsed `package.json` configures Prettier, which `bun fmt` reads. */
+function hasPrettierKey(manifest: Readonly<Record<string, unknown>>): boolean {
+  return "prettier" in manifest;
+}
+
+const formatSection = v.strictObject({
+  printWidth: v.literal(100),
+  ignorePatterns: v.array(v.string()),
+});
+
+/** Files git tracks or would track under `root` that exist on disk. */
+function repositoryFiles(root: string = ROOT): string[] {
+  const proc = Bun.spawnSync(
+    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+    {
+      cwd: root,
+      env: withoutGitEnv(process.env),
+    },
+  );
   if (proc.exitCode !== 0) throw new Error(`git ls-files failed: ${proc.stderr.toString()}`);
   return proc.stdout
     .toString()
-    .split("\n")
-    .filter((file) => file !== "" && existsSync(resolve(ROOT, file)));
+    .split("\0")
+    .filter((file) => file !== "" && existsSync(resolve(root, file)));
 }
 
 const bunfig = async (): Promise<unknown> =>
@@ -67,10 +82,7 @@ const bunfig = async (): Promise<unknown> =>
 
 test("exclusions are exactly the named ones", async () => {
   const lint = await readJson(".oxlintrc.json", v.object({ ignorePatterns: v.array(v.string()) }));
-  const format = v.parse(
-    v.object({ fmt: v.object({ ignorePatterns: v.array(v.string()) }) }),
-    await bunfig(),
-  );
+  const format = v.parse(v.object({ fmt: formatSection }), await bunfig());
 
   expect(lint.ignorePatterns).toEqual(LINT_EXCLUSIONS);
   expect(format.fmt.ignorePatterns).toEqual(FORMAT_EXCLUSIONS);
@@ -89,7 +101,7 @@ test("no other file configures lint or format", async () => {
   const withPrettier = await Promise.all(
     manifests.map(async (file) => {
       const manifest = await readJson(file, v.record(v.string(), v.unknown()));
-      return "prettier" in manifest ? file : undefined;
+      return hasPrettierKey(manifest) ? file : undefined;
     }),
   );
   expect(withPrettier.filter((file) => file !== undefined)).toEqual([]);
@@ -119,5 +131,33 @@ test("stray configuration files are recognised", () => {
     "packages/a/.eslintignore",
   ]) {
     expect(strayConfigFiles([stray])).toEqual([stray]);
+  }
+});
+
+test("a manifest with a prettier key is recognised", () => {
+  expect(hasPrettierKey({ name: "a", prettier: {} })).toBe(true);
+  expect(hasPrettierKey({ name: "a" })).toBe(false);
+});
+
+test("[fmt] accepts only the line width and the exclusions", () => {
+  const section = { printWidth: 100, ignorePatterns: [] };
+  expect(v.is(formatSection, section)).toBe(true);
+  expect(v.is(formatSection, { ...section, semi: false })).toBe(false);
+  expect(v.is(formatSection, { ...section, printWidth: 200 })).toBe(false);
+});
+
+test("files with non-ASCII names are listed", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "check-config-"));
+  try {
+    const init = Bun.spawnSync(["git", "init", "-q"], {
+      cwd: dir,
+      env: withoutGitEnv(process.env),
+    });
+    expect(init.exitCode).toBe(0);
+    await Bun.write(join(dir, "gói/.prettierrc"), "{}\n");
+
+    expect(strayConfigFiles(repositoryFiles(dir))).toEqual(["gói/.prettierrc"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
   }
 });

@@ -55,7 +55,7 @@ tasks:
     deps: [fmt:ts, fmt:rust, fmt:go]
 
   fmt:ts:
-    desc: Format TypeScript with bun fmt
+    desc: Format with bun fmt
     deps: [deps:node]
     cmds:
       - bun fmt --no-script
@@ -167,7 +167,7 @@ tasks:
       - bun scripts/lint/check-exceptions.ts
 
   lint:format:
-    desc: Check TypeScript formatting
+    desc: Check formatting with bun fmt
     deps: [deps:node]
     cmds:
       - bun fmt --no-script --check

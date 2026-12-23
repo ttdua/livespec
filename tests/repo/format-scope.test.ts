@@ -7,11 +7,13 @@ import { ROOT } from "./helpers";
 const UNFORMATTED_MARKDOWN = "#   T\n*  x\n";
 const UNFORMATTED_SCRIPT = "const  a={b:1}\n";
 const UNFORMATTED_COMPONENT = "<div   ></div >\n";
+const UNFORMATTED_JSON = '{"a":1,   "b" :2}\n';
 
 const CHECKED: Readonly<Record<string, string>> = {
   "scripts/a.ts": UNFORMATTED_SCRIPT,
   "notes.md": UNFORMATTED_MARKDOWN,
   "apps/web/src/A.svelte": UNFORMATTED_COMPONENT,
+  "data.json": UNFORMATTED_JSON,
 };
 const VENDORED: Readonly<Record<string, string>> = {
   "packages/adapter-bun/src/a.js": UNFORMATTED_SCRIPT,

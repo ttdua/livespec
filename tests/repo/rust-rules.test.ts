@@ -234,7 +234,10 @@ describe("lint:rust Clippy runs", () => {
     });
     expect(commands).not.toEqual([]);
     for (const command of commands) {
-      const result = await run(command.split(" "), root, { CARGO_TARGET_DIR: target });
+      const result = await run(command.split(" "), root, {
+        CARGO_TARGET_DIR: target,
+        CLIPPY_CONF_DIR: ROOT,
+      });
       if (result.code !== 0) return result;
     }
     return { code: 0, stdout: "", stderr: "" };
@@ -246,12 +249,21 @@ describe("lint:rust Clippy runs", () => {
   const HELPER = "fn one() -> Option<u8> { Some(1) }\n";
   const UNWRAPPING_MAIN = `${HELPER}fn main() { one().unwrap(); }\n`;
   const CLEAN = "pub fn f() {}\n";
+  const onConstant = (item: string) => `const V: Option<u8> = Some(1);\n${item}\n`;
 
   const refused: readonly (readonly [string, Record<string, string>, string])[] = [
     ["unwrap", lib(onOption("v.unwrap()")), "src/lib.rs"],
     ["expect", lib(onOption('v.expect("x")')), "src/lib.rs"],
     ["unwrap_err", lib(onResult("v.unwrap_err()")), "src/lib.rs"],
     ["expect_err", lib(onResult('v.expect_err("x")')), "src/lib.rs"],
+    ["unwrap in a constant", lib(onConstant("pub const X: u8 = V.unwrap();")), "src/lib.rs"],
+    ["expect in a constant", lib(onConstant('pub const X: u8 = V.expect("x");')), "src/lib.rs"],
+    ["unwrap in a static", lib(onConstant("pub static X: u8 = V.unwrap();")), "src/lib.rs"],
+    [
+      "unwrap in an inline const block",
+      lib(onConstant("pub fn f() -> u8 { const { V.unwrap() } }")),
+      "src/lib.rs",
+    ],
     [
       "unwrap in a binary",
       { ...lib(CLEAN), "src/bin/tool.rs": UNWRAPPING_MAIN },
