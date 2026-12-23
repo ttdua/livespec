@@ -81,7 +81,7 @@ The wait after an interrupt SHALL survive a restart of the app. A session that r
 - **THEN** the interrupt succeeds, no wait starts and a queued `signal` is delivered
 
 ### Requirement: Interrupt does not wait for the agent
-An interrupt SHALL send the cancel without waiting for any request the agent has not answered, and SHALL answer once the cancel is sent, without waiting for the subagents it stops; a subagent that cannot be stopped MUST NOT keep another one running. The interrupted turn SHALL end when its prompt returns, whatever stop reason the agent gives, and MUST NOT continue with Inputs held for the turn's end. When a steering request is answered after the interrupt, an Input the agent took (`injected`, `startedNewTurn`) MUST NOT be sent again, and one it did not take MUST NOT start a turn. Held Inputs and Inputs not taken SHALL be sent with the next turn.
+An interrupt SHALL send the cancel without waiting for any request the agent has not answered. The interrupted turn SHALL end when its prompt returns, whatever stop reason the agent gives, and MUST NOT continue with Inputs held for the turn's end. When a steering request is answered after the interrupt, an Input the agent took (`injected`, `startedNewTurn`) MUST NOT be sent again, and one it did not take MUST NOT start a turn. Held Inputs and Inputs not taken SHALL be sent with the next turn.
 
 #### Scenario: Unanswered steering request
 - **WHEN** a steering request of a running main session is unanswered and the session is interrupted
@@ -90,10 +90,6 @@ An interrupt SHALL send the cancel without waiting for any request the agent has
 #### Scenario: Second Input of a wake hangs
 - **WHEN** an idle session is woken with two Inputs, the agent runs with the first, never answers the steering of the second, and the session is interrupted
 - **THEN** its stored state read `running` before the interrupt, and the agent receives the cancel
-
-#### Scenario: Hung subagent does not hold the interrupt
-- **WHEN** a main session and two subagents of its change run, the first subagent never answers a steering request, and the main session is interrupted
-- **THEN** the interrupt answers, the main turn ends `interrupted` and the second subagent is `closed`
 
 #### Scenario: Agent finishes as the cancel arrives
 - **WHEN** an agent without steering holds an Input, the session is interrupted, and the running prompt returns `end_turn`
@@ -106,6 +102,13 @@ An interrupt SHALL send the cancel without waiting for any request the agent has
 #### Scenario: Late injected answer
 - **WHEN** a session is interrupted, the agent then answers the pending steering request with `injected`, and a new `instruction` starts the next turn
 - **THEN** the next prompt holds only the new `instruction`
+
+### Requirement: Subagents stop in the background
+An interrupt SHALL answer once the cancel is sent, without waiting for the subagents it stops. A subagent that cannot be stopped MUST NOT keep another one running, and its failure SHALL be logged.
+
+#### Scenario: Hung subagent does not hold the interrupt
+- **WHEN** a main session and two subagents of its change run, the first subagent never answers a steering request, and the main session is interrupted
+- **THEN** the interrupt answers, the main turn ends `interrupted` and the second subagent is `closed`
 
 ### Requirement: Inputs stored through the queue are delivered
 When `input.queued` is published for a pool session, the pool SHALL schedule its delivery as for an Input enqueued through the pool. A failure MUST NOT fail the producer's enqueue.
