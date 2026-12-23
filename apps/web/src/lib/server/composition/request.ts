@@ -105,8 +105,7 @@ export interface ServerErrorLike {
   error: unknown;
   /** Validation failures only: the schema issues (their messages and values are never read). */
   issues?:
-    | readonly { path?: readonly unknown[] | undefined; message?: string | undefined }[]
-    | undefined;
+    readonly { path?: readonly unknown[] | undefined; message?: string | undefined }[] | undefined;
   /** Validation failures only: the remote function, as kit reports it. */
   remote?: { name?: string | undefined; file?: string | undefined } | undefined;
   event: {

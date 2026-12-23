@@ -21,8 +21,7 @@ export const showNewMessages = (
 ): boolean => !bottom && newestId !== undefined && newestId !== seenId;
 
 export type RestoreTarget =
-  | { readonly kind: "anchor"; readonly id: string }
-  | { readonly kind: "bottom" };
+  { readonly kind: "anchor"; readonly id: string } | { readonly kind: "bottom" };
 
 /** Where a freshly shown conversation scrolls: the remembered message when it is loaded, else the newest. */
 export function restoreTarget(

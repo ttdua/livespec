@@ -101,8 +101,7 @@ async function writeEffect(
 }
 
 type Attempt<V> =
-  | Readonly<{ kind: "stale" }>
-  | Readonly<{ kind: "done"; before: Change; result: ChangeResult<V> }>;
+  Readonly<{ kind: "stale" }> | Readonly<{ kind: "done"; before: Change; result: ChangeResult<V> }>;
 
 async function attemptUnit<F, V>(
   deps: ChangesServiceDeps,

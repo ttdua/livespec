@@ -19,7 +19,11 @@
     <FieldIssues issues={rootIssues(fields.allIssues())} />
     <SettingsField label="Projects root" issues={issuesFor(fields.allIssues(), "projectsRoot")}>
       {#snippet control(aria)}
-        <input {...fields.projectsRoot.as("text", stored.value.projectsRoot)} {...aria} class={inputClass} />
+        <input
+          {...fields.projectsRoot.as("text", stored.value.projectsRoot)}
+          {...aria}
+          class={inputClass}
+        />
       {/snippet}
     </SettingsField>
     <SettingsField label="Total sessions" issues={issuesFor(fields.allIssues(), "totalSessions")}>
@@ -49,7 +53,10 @@
     >
       {#snippet control(aria)}
         <select
-          {...fields.outboxRetentionDays.as("select", retentionValue(stored.value.outboxRetentionDays))}
+          {...fields.outboxRetentionDays.as(
+            "select",
+            retentionValue(stored.value.outboxRetentionDays),
+          )}
           {...aria}
           class={inputClass}
         >

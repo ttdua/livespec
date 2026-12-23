@@ -23,8 +23,7 @@ export interface UsagePage {
   readonly scopes: ReturnType<typeof getUsageScopes>;
   /** The query instances currently shown, for single-flight refreshes. */
   readonly shown: readonly (
-    | ReturnType<typeof getUsageCosts>
-    | ReturnType<typeof getWorkflowMetrics>
+    ReturnType<typeof getUsageCosts> | ReturnType<typeof getWorkflowMetrics>
   )[];
   select(patch: UsagePatch): Promise<void>;
 }

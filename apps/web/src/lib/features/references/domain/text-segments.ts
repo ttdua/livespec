@@ -1,8 +1,7 @@
 import { extractChips, type Reference } from "@livespec/references";
 
 export type TextSegment =
-  | { kind: "text"; text: string }
-  | { kind: "chip"; label: string; ref: Reference; forge: boolean };
+  { kind: "text"; text: string } | { kind: "chip"; label: string; ref: Reference; forge: boolean };
 
 const isForge = (ref: Reference): boolean => ref.kind === "issue" || ref.kind === "pull-request";
 

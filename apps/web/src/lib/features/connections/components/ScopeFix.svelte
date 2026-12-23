@@ -11,7 +11,9 @@
   {:else}
     <span>
       Create a new token at
-      <a class="underline" href={fix.settingsUrl} rel="noreferrer" target="_blank">{fix.settingsUrl}</a>
+      <a class="underline" href={fix.settingsUrl} rel="noreferrer" target="_blank"
+        >{fix.settingsUrl}</a
+      >
       with the scopes:
     </span>
     <span class="font-mono">{fix.scopes.join(", ")}</span>

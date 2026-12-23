@@ -67,11 +67,7 @@ export type VerifyRun = {
 };
 
 export type VerifyRunnerErrorCode =
-  | "invalid-request"
-  | "busy"
-  | "not-found"
-  | "not-running"
-  | "stopped";
+  "invalid-request" | "busy" | "not-found" | "not-running" | "stopped";
 
 export interface VerifyRunner {
   start(req: VerifyRunRequest): Async<VerifyRun, "invalid-request" | "busy" | "stopped">;

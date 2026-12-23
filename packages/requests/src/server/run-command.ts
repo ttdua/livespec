@@ -47,8 +47,7 @@ export async function writeOutcome(
 const ATTEMPTS = 2;
 
 type Attempt =
-  | Readonly<{ kind: "stale" }>
-  | Readonly<{ kind: "done"; result: RequestResult<Committed> }>;
+  Readonly<{ kind: "stale" }> | Readonly<{ kind: "done"; result: RequestResult<Committed> }>;
 
 async function attemptUnit<F>(
   deps: RequestsServiceDeps,

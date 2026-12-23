@@ -7,10 +7,7 @@ import type { PacksServiceDeps } from "./deps.ts";
 import { installLoaded, type InstallResult } from "./install-pack.ts";
 
 export type UpdateError =
-  | "invalid-manifest"
-  | "pack-not-installed"
-  | "breaking-update"
-  | "source-unavailable";
+  "invalid-manifest" | "pack-not-installed" | "breaking-update" | "source-unavailable";
 
 /** Refetches the pack's recorded source; nothing is stored when the update would break the pack. */
 export async function updatePack(

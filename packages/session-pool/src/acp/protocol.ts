@@ -73,8 +73,7 @@ export type PermissionAsk = {
 };
 
 export type PermissionAnswer =
-  | { readonly outcome: "selected"; readonly optionId: string }
-  | { readonly outcome: "cancelled" };
+  { readonly outcome: "selected"; readonly optionId: string } | { readonly outcome: "cancelled" };
 
 /** A JSON-RPC error answer or a broken connection (`code` undefined). */
 export class AcpRequestError extends Error {

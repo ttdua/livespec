@@ -6,6 +6,10 @@
   const dialogs = getDialogStack();
 </script>
 
-<Button variant="outline" size="sm" onclick={() => dialogs.openOrReturn({ kind: "chat", id: projectId })}>
+<Button
+  variant="outline"
+  size="sm"
+  onclick={() => dialogs.openOrReturn({ kind: "chat", id: projectId })}
+>
   Chat
 </Button>

@@ -2,8 +2,7 @@ import type { TokenUsage } from "@livespec/contracts";
 import type { ModelRates, ModelRateTier, ResolvedPrice } from "./prices.ts";
 
 export type RecordCost =
-  | { kind: "priced"; nanoUsd: number; source: "registry" | "override" }
-  | { kind: "unpriced" };
+  { kind: "priced"; nanoUsd: number; source: "registry" | "override" } | { kind: "unpriced" };
 
 export type CostSummary =
   | { status: "priced"; nanoUsd: number }
