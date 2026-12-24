@@ -100,6 +100,11 @@ describe("toolSummary", () => {
     });
   });
 
+  test("an edit with two hunks counts only the lines that changed", () => {
+    const diffs = [diff("/w/a.ts", "x\nb\nc\ny\nz", "a\nb\nc\nd")];
+    expect(toolSummary({ diffs }, "/w")?.files).toEqual([{ path: "a.ts", added: 3, removed: 2 }]);
+  });
+
   test("lists the kept diffs only and says how many were left out", () => {
     const diffs = Array.from({ length: 25 }, (_, i) => diff(`/w/${i}`));
     const summary = toolSummary({ diffs }, "/w");
