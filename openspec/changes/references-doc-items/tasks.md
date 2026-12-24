@@ -9,11 +9,11 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Entry `@livespec/durable-docs/references`: document types, document ids and the requirement of a scenario id
-- [ ] 2.2 `docItemTitle` in the domain of `packages/durable-docs`
-- [ ] 2.3 Pure mapping from an item version to its index operations in `packages/durable-docs/src/server/index-ops.ts`
-- [ ] 2.4 `docItemSource` in the new entry `@livespec/durable-docs/server`; a test per scenario of the reference item requirements
-- [ ] 2.5 Repository test for the entries and dependencies of the package
+- [x] 2.1 Entry `@livespec/durable-docs/references`: document types, document ids and the requirement of a scenario id
+- [x] 2.2 `docItemTitle` in the domain of `packages/durable-docs`
+- [x] 2.3 Pure mapping from an item version to its index operations in `packages/durable-docs/src/server/index-ops.ts`
+- [x] 2.4 `docItemSource` in the new entry `@livespec/durable-docs/server`; a test per scenario of the reference item requirements
+- [x] 2.5 Repository test for the entries and dependencies of the package
 
 ## 3. Wiring
 
