@@ -34,6 +34,6 @@ Blocked by: 2
 
 Blocked by: 3, 4
 
-- [ ] 5.1 Journeys for the four user-facing scenarios, recorded
-- [ ] 5.2 Both browser test groups replay; recordings made stale by the resolved spec chips are recorded again
-- [ ] 5.3 `task check` passes
+- [x] 5.1 Journeys for the four user-facing scenarios, recorded
+- [x] 5.2 Both browser test groups replay; recordings made stale by the resolved spec chips are recorded again
+- [x] 5.3 `task check` passes
