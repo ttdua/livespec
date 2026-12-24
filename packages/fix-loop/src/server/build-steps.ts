@@ -1,8 +1,9 @@
 import type { Span } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
 import type { ActiveBuildState, Build } from "../domain/build.ts";
+import type { LoopUnit } from "../domain/facts.ts";
 import { endBuild, type BuildOutcome } from "./build-end.ts";
-import { readFacts, stopOf, type BuildFacts } from "./build-facts.ts";
+import { stopOf, unitOf } from "./build-facts.ts";
 import { activeState, readRepo } from "./build-store.ts";
 import { buildingStep } from "./building-step.ts";
 import type { LoopRuntime } from "./deps.ts";
@@ -47,19 +48,32 @@ export async function buildStep(rt: LoopRuntime, key: string): Promise<"again" |
   );
 }
 
+/** A fact that was read; `undefined` in its place means that reading it failed. */
+type Read<T> = { readonly value: T } | undefined;
+
+const attemptRead = <T>(read: () => Promise<T>): Promise<Read<T>> =>
+  read().then(
+    (value) => ({ value }),
+    () => undefined,
+  );
+
 /**
  * How a build whose step kept failing ends: green when its finish has a green receipt, else the
- * stop, else `internal-error`. Facts that cannot be read leave the recorded stop.
+ * stop, else `internal-error`. A change or unit that cannot be read leaves the recorded stop.
  */
 async function outcomeAfterFailure(
   rt: LoopRuntime,
   build: Build,
   state: ActiveBuildState,
-  facts: BuildFacts | undefined,
+  unit: Read<LoopUnit | undefined>,
 ): Promise<BuildOutcome> {
-  const stop = facts ? await stopOf(rt, build, facts).catch(() => state.stop) : state.stop;
+  const change = await attemptRead(() => rt.changes.get(build.changeId));
+  const stop =
+    change && unit
+      ? await stopOf(rt, build, { change: change.value, unit: unit.value }).catch(() => state.stop)
+      : state.stop;
   const receipt =
-    state.kind === "finishing" ? finishReceipt(facts?.unit, state.startSeq) : undefined;
+    state.kind === "finishing" ? finishReceipt(unit?.value, state.startSeq) : undefined;
   if (receipt?.outcome === "green") return { kind: "green", stopped: stop !== undefined };
   return { kind: "halted", reason: stop ?? "internal-error" };
 }
@@ -69,12 +83,12 @@ export async function haltFailed(rt: LoopRuntime, key: string): Promise<boolean>
   const build = await buildOfKey(rt, key);
   const state = build && activeState(build);
   if (build === undefined || state === undefined) return false;
+  const unit = await attemptRead(() => unitOf(rt, build));
   await rt.tracer.span(
     "fix_loop.halt",
     async (span) => {
-      const facts = await readFacts(rt, build).catch(() => undefined);
-      const end = await outcomeAfterFailure(rt, build, state, facts);
-      await endBuild(rt, build, end, { unit: facts?.unit, span, unreadFindings: "say-so" });
+      const end = await outcomeAfterFailure(rt, build, state, unit);
+      await endBuild(rt, build, end, { unit: unit?.value, span, unreadFindings: "say-so" });
     },
     attributes(build),
   );

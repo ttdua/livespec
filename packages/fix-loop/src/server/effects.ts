@@ -1,6 +1,7 @@
 import { parseId, type ChangeId } from "@livespec/contracts";
 import type { EffectHandler, EffectToRun, NewEffect } from "@livespec/store";
 import * as v from "valibot";
+import { isOpen } from "./build-facts.ts";
 import type { FixLoopServiceDeps } from "./deps.ts";
 import type { MainMessage } from "./message-text.ts";
 
@@ -60,11 +61,16 @@ async function sendMessage(deps: FixLoopServiceDeps, effect: EffectToRun): Promi
   if (!sent.ok) throw new Error(`fix loop message refused: ${sent.error.code}`);
 }
 
+/** Closes until no session of the task is open: recovery may add a successor meanwhile. */
 async function closeReview(deps: FixLoopServiceDeps, effect: EffectToRun): Promise<void> {
   const { changeId, taskId } = payloadOf(CloseReviewPayload, effect);
-  for (const session of await deps.sessions.ofTask(changeId, taskId)) {
-    if (session.state !== "closed") await deps.sessions.close(session.id);
-  }
+  let sessions = await deps.sessions.ofTask(changeId, taskId);
+  do {
+    for (const session of sessions) {
+      if (session.state !== "closed") await deps.sessions.close(session.id);
+    }
+    sessions = await deps.sessions.ofTask(changeId, taskId);
+  } while (sessions.some(isOpen));
 }
 
 export function fixLoopEffectHandlers(

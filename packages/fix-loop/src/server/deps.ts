@@ -58,4 +58,6 @@ export type LoopRuntime = FixLoopServiceDeps & {
   readonly finishes: KeyedSerial<ChangeId>;
   /** Units a note is on its way to. */
   readonly notes: InFlight<UnitId>;
+  /** Review dispatches a command is opening, by session. */
+  readonly opening: InFlight<SessionId>;
 };

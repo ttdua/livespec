@@ -65,3 +65,7 @@ export function latestFailure(unit: LoopUnit): LatestFailure | undefined {
   const text = failed.outputTail === "" ? (failed.reason ?? "") : failed.outputTail;
   return { kind: "output", text };
 }
+
+/** Whether the unit's latest finish is green. */
+export const isBuilt = (unit: LoopUnit): boolean =>
+  unit.receipts.findLast((r) => r.kind === "finish")?.outcome === "green";

@@ -6,7 +6,7 @@ import type { LoopRuntime } from "./deps.ts";
  * What the handlers may do: record a stop in the store and ask for a step. They never wait for
  * the session pool, which publishes `session.ended` inside the session's own chain.
  */
-export type BuildSignals = {
+export type LoopSignals = {
   request(key: string): void;
   /** Asks for a step that a recorded stop must not wait for. */
   runNow(key: string): void;
@@ -19,7 +19,7 @@ export type BuildSignals = {
 
 async function stopChange(
   rt: LoopRuntime,
-  to: BuildSignals,
+  to: LoopSignals,
   changeId: ChangeId,
   leftBuildAt?: Date,
 ): Promise<void> {
@@ -33,17 +33,10 @@ async function stopChange(
   }
 }
 
-async function turnEnded(rt: LoopRuntime, to: BuildSignals, s: SessionId): Promise<void> {
-  const taskId = await rt.sessions.taskOf(s);
-  if (taskId === undefined) return;
-  const build = await readRepo(rt).buildByTask(taskId);
-  if (build !== undefined) to.request(build.unitId);
-}
-
 /** A closed implementer stops its build; a dead one is replaced by the step. */
 async function sessionEnded(
   rt: LoopRuntime,
-  to: BuildSignals,
+  to: LoopSignals,
   s: SessionId,
   closed: boolean,
 ): Promise<void> {
@@ -61,19 +54,7 @@ async function sessionEnded(
   to.request(build.unitId);
 }
 
-async function launchBlocked(
-  rt: LoopRuntime,
-  to: BuildSignals,
-  s: SessionId,
-  reason: "no-model" | "no-sandbox",
-): Promise<void> {
-  const taskId = await rt.sessions.taskOf(s);
-  if (taskId === undefined) return;
-  const unitId = await recordSessionStop(rt, taskId, reason);
-  if (unitId !== undefined) to.runNow(unitId);
-}
-
-function subscribeStops(rt: LoopRuntime, to: BuildSignals): (() => void)[] {
+function subscribeStops(rt: LoopRuntime, to: LoopSignals): (() => void)[] {
   const changed = (e: { readonly payload: { readonly changeId: ChangeId } }) =>
     stopChange(rt, to, e.payload.changeId);
   return [
@@ -90,14 +71,12 @@ function subscribeStops(rt: LoopRuntime, to: BuildSignals): (() => void)[] {
 }
 
 /** Subscribes the builds to what moves them; returns the unsubscribe. */
-export function attachBuildEvents(rt: LoopRuntime, to: BuildSignals): () => void {
+export function attachBuildEvents(rt: LoopRuntime, to: LoopSignals): () => void {
   const stops = [
     ...subscribeStops(rt, to),
     rt.bus.subscribe("session.ended", (e) =>
       sessionEnded(rt, to, e.payload.sessionId, e.payload.reason === "closed"),
     ),
-    rt.turnEnds((s) => to.follow(() => turnEnded(rt, to, s))),
-    rt.launchBlocks((s, reason) => to.follow(() => launchBlocked(rt, to, s, reason))),
   ];
   return () => {
     for (const stop of stops) stop();

@@ -137,6 +137,33 @@ describe("Messages to the main agent", () => {
   });
 });
 
+describe("closing the sessions of a review", () => {
+  test("a successor stored between the read and the close is closed too", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    const session = await h.sessionOf();
+    const taskId = await h.taskOf();
+    const next = idOf("session", "s-successor");
+    const ofTask = h.sessions.ofTask.bind(h.sessions);
+    let reads = 0;
+    h.sessions.ofTask = async (changeId, task) => {
+      const found = await ofTask(changeId, task);
+      reads += 1;
+      const request = h.sessions.opened.find((r) => r.id === session);
+      if (reads === 1 && request) must(await h.sessions.open({ ...request, id: next }));
+      return found;
+    };
+    await h.runEffect({
+      id: 1,
+      kind: "fixloop.close-review",
+      idempotencyKey: "fixloop.close-review:x",
+      payload: { changeId: CHANGE, taskId },
+    });
+    expect([h.sessions.stateOf(session), h.sessions.stateOf(next)]).toEqual(["closed", "closed"]);
+    await h.dispose();
+  });
+});
+
 const askedOf = async (h: Loop) => {
   const state = (await h.build())?.state;
   return state && "counters" in state ? state.counters.asked : undefined;
@@ -168,6 +195,22 @@ describe("a note that does not arrive", () => {
     expect(keyKinds(h, session)).toEqual(["task", "remind"]);
     await h.endTurn();
     expect(await h.stateOf()).toBe("halted:no-report@1");
+    await h.dispose();
+  });
+
+  test("a note that fails after a reminder halts with no-report and tells the main agent", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    await h.endTurn();
+    const session = await h.sessionOf();
+    must(await h.service.askParent(await h.taskOf(), "which field?"));
+    await h.endTurn();
+    h.sessions.faults.fail("enqueue");
+    await expect(h.service.sendNote(UNIT, "the email field")).rejects.toThrow("enqueue");
+    await h.idle();
+    expect(await h.stateOf()).toBe("halted:no-report@1");
+    expect(keyKinds(h, session)).toEqual(["task", "remind"]);
+    expect((await h.mainInputs()).at(-1)?.text).toContain("no-report");
     await h.dispose();
   });
 
