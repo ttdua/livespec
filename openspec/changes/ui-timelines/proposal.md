@@ -55,6 +55,7 @@ A change and a Shaping have no screen: their board rows lead to placeholders. Th
 - `ui-shell-dialogs`: dialog kinds that follow live data without the "Content changed" banner; related rows without a dialog are not clickable.
 - `ui-board`: rows open dialogs.
 - `user-journeys`: the seed allowlist gains `seedTimeline`.
+- `test-determinism`: a readiness check that runs before the page has hydrated is refused.
 - `composition-root`: the timelines service, its item sources and the scripted agent seam of the dev fixtures.
 
 ## Impact
