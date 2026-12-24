@@ -2,7 +2,7 @@ import type { DeciderStrategy } from "@livespec/decider-system-one";
 import * as v from "valibot";
 import { switchTarget, wholeNumber } from "./fields.ts";
 
-const STRATEGIES = ["ordered", "round-robin", "random"] as const satisfies DeciderStrategy[];
+export const STRATEGIES = ["ordered", "round-robin", "random"] as const satisfies DeciderStrategy[];
 
 const text = v.pipe(v.string(), v.maxLength(2048));
 const id = v.pipe(v.string(), v.maxLength(64));

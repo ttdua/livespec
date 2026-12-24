@@ -1,6 +1,24 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { domainError } from "@livespec/contracts";
-import { appSettingsFormError } from "../../../apps/web/src/lib/features/settings/server/app-settings.service.ts";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopLogger,
+  noopTracer,
+} from "@livespec/contracts/fakes";
+import {
+  createAppSettingsService,
+  projectsMigrations,
+  sqliteRepositories,
+  type ProjectsTables,
+} from "@livespec/projects";
+import type { OutboxTables } from "@livespec/store";
+import { createTestStore } from "@livespec/store/testing";
+import {
+  appSettingsFormError,
+  changeReviewerIndependence,
+} from "../../../apps/web/src/lib/features/settings/server/app-settings.service.ts";
 import { invalidFromDomain } from "../../../apps/web/src/lib/server/remote/domain-error.ts";
 
 const invalidSettings = (paths: string[]) =>
@@ -42,4 +60,58 @@ test("settings-conflict reaches the form with the fixed copy", () => {
       "Settings changed since they were loaded. Reload and try again.",
     );
   }
+});
+
+const disposers: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const dispose of disposers.splice(0)) await dispose();
+});
+
+async function settingsService() {
+  const store = await createTestStore<OutboxTables & ProjectsTables>({
+    modules: [projectsMigrations],
+  });
+  disposers.push(() => store.dispose());
+  const settings = createAppSettingsService({
+    db: store.db,
+    repos: sqliteRepositories,
+    clock: new ManualClock(new Date(0)),
+    ids: new SequentialIdGenerator(),
+    bus: new InMemoryEventBus(),
+    logger: noopLogger,
+    tracer: noopTracer,
+  });
+  await settings.ensure("/home/u/ls_projects");
+  return settings;
+}
+
+test("switching reviewer independence changes only that field, twice in a row", async () => {
+  const settings = await settingsService();
+  const before = await settings.get();
+
+  const on = await changeReviewerIndependence(settings, {
+    expectedVersion: before.version,
+    reviewerIndependence: true,
+  });
+  expect(on.ok && on.value.value).toEqual({ ...before.value, reviewerIndependence: true });
+
+  const off = await changeReviewerIndependence(settings, {
+    expectedVersion: (await settings.get()).version,
+    reviewerIndependence: false,
+  });
+  expect(off.ok && off.value.value).toEqual({ ...before.value, reviewerIndependence: false });
+});
+
+test("reviewer independence shown with an older version is refused and not stored", async () => {
+  const settings = await settingsService();
+  const shown = (await settings.get()).version;
+  await settings.change(shown, { limits: { totalSessions: 7 } });
+
+  const stale = await changeReviewerIndependence(settings, {
+    expectedVersion: shown,
+    reviewerIndependence: true,
+  });
+
+  expect(stale.ok === false && stale.error.code).toBe("settings-conflict");
+  expect((await settings.get()).value.reviewerIndependence).toBe(false);
 });
