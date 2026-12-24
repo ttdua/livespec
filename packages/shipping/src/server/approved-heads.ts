@@ -11,7 +11,11 @@ export type Head = Awaited<ReturnType<ShippingDeps["repo"]["head"]>>;
 export type ApprovedHeads = {
   /** Reads the head of `changeId` when `requestId` is asked for the first time. Never rejects. */
   of(changeId: ChangeId, requestId: RequestId): Promise<Head>;
-  /** Drops the head of an approval that the shipment of the change has stored. */
+  /** The changes that have an approval whose head is kept now. */
+  changes(): readonly ChangeId[];
+  /** The approvals of the change whose head is kept now. */
+  held(changeId: ChangeId): readonly RequestId[];
+  /** Drops the head of an approval that no later attempt reads. */
   forget(changeId: ChangeId, requestId: RequestId): void;
 };
 
@@ -29,17 +33,22 @@ async function readHead(
 }
 
 export function createApprovedHeads(deps: Pick<ShippingDeps, "repo" | "logger">): ApprovedHeads {
-  const heads = new Map<string, Promise<Head>>();
-  const keyOf = (changeId: ChangeId, requestId: RequestId) => `${changeId}/${requestId}`;
+  const heads = new Map<ChangeId, Map<RequestId, Promise<Head>>>();
   return {
     of(changeId, requestId) {
-      const key = keyOf(changeId, requestId);
-      const known = heads.get(key);
+      const ofChange = heads.get(changeId) ?? new Map<RequestId, Promise<Head>>();
+      const known = ofChange.get(requestId);
       if (known !== undefined) return known;
       const read = readHead(deps, changeId);
-      heads.set(key, read);
+      heads.set(changeId, ofChange.set(requestId, read));
       return read;
     },
-    forget: (changeId, requestId) => void heads.delete(keyOf(changeId, requestId)),
+    changes: () => [...heads.keys()],
+    held: (changeId) => [...(heads.get(changeId)?.keys() ?? [])],
+    forget(changeId, requestId) {
+      const ofChange = heads.get(changeId);
+      ofChange?.delete(requestId);
+      if (ofChange?.size === 0) heads.delete(changeId);
+    },
   };
 }

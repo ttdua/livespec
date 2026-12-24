@@ -52,9 +52,27 @@ export async function readApprovedHead(
   const approval = await approvalOf(deps, changeId);
   if (approval === undefined) return;
   const { requestId } = approval;
-  if ((await readRepo(deps).get(changeId))?.requestId === requestId) {
-    heads.forget(changeId, requestId);
-  } else await heads.of(changeId, requestId);
+  const stored = await readRepo(deps).get(changeId);
+  if (stored?.requestId !== requestId) await heads.of(changeId, requestId);
+}
+
+/**
+ * Drops the heads of the approvals that the shipment of the change has stored, or that the change no
+ * longer has. An approval that is not stored yet keeps its head, also one that is first asked for
+ * during the call. Call it inside the queue of the change.
+ */
+export async function releaseApprovedHeads(
+  deps: ShippingDeps,
+  heads: ApprovedHeads,
+  changeId: ChangeId,
+): Promise<void> {
+  const held = heads.held(changeId);
+  if (held.length === 0) return;
+  const current = (await approvalOf(deps, changeId))?.requestId;
+  const stored = (await readRepo(deps).get(changeId))?.requestId;
+  for (const requestId of held) {
+    if (requestId !== current || requestId === stored) heads.forget(changeId, requestId);
+  }
 }
 
 function logUnreadable(deps: ShippingDeps, changeId: ChangeId, code: string): void {

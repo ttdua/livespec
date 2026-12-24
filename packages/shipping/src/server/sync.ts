@@ -1,6 +1,6 @@
 import type { ChangeId } from "@livespec/contracts";
 import type { Shipment } from "../domain/shipment.ts";
-import { readApprovedHead } from "./approval.ts";
+import { readApprovedHead, releaseApprovedHeads } from "./approval.ts";
 import type { ApprovedHeads } from "./approved-heads.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { land, landAgain } from "./land.ts";
@@ -71,6 +71,16 @@ async function continueMerge(
   return s?.stage === "unrecorded" ? landAgain(deps, s) : s;
 }
 
+/** Drops the approved heads that no later attempt reads, also those no attempt came back to. */
+async function releaseHeads(deps: ShippingDeps, heads: ApprovedHeads): Promise<void> {
+  for (const changeId of heads.changes()) {
+    await syncChange(deps, changeId, async () => {
+      await releaseApprovedHeads(deps, heads, changeId);
+      return undefined;
+    });
+  }
+}
+
 async function readDue(
   deps: ShippingDeps,
   schedule: ReadSchedule,
@@ -85,9 +95,9 @@ async function readDue(
 }
 
 /**
- * One synchronisation per call: approvals, unfinished stages, then the pull requests that are
- * due. The due times are kept in memory between calls. A throw for one change is logged and does
- * not stop the others.
+ * One synchronisation per call: approvals, unfinished stages, the pull requests that are due, then
+ * the release of the approved heads that are no longer needed. The due times are kept in memory
+ * between calls. A throw for one change is logged and does not stop the others.
  */
 export function createSync(deps: ShippingDeps, heads: ApprovedHeads): () => Promise<void> {
   const schedule = createReadSchedule();
@@ -105,5 +115,6 @@ export function createSync(deps: ShippingDeps, heads: ApprovedHeads): () => Prom
       if (!schedule.isDue(s, deps.clock.now())) continue;
       await syncChange(deps, s.changeId, () => readDue(deps, schedule, s.changeId));
     }
+    await releaseHeads(deps, heads);
   };
 }

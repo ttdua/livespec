@@ -3,7 +3,7 @@ import { approvalOutdated, publishFailed } from "../domain/problems.ts";
 import { samePull, shippedPull } from "../domain/pull-state.ts";
 import type { ShipProblem, Shipment } from "../domain/shipment.ts";
 import { forgetMerged, foundMerged, published, readPull } from "../domain/transitions.ts";
-import { startAttempt, type Attempt, type Publishing } from "./approval.ts";
+import { releaseApprovedHeads, startAttempt, type Attempt, type Publishing } from "./approval.ts";
 import type { ApprovedHeads } from "./approved-heads.ts";
 import type { ShippingDeps } from "./deps.ts";
 import { findMergedPull } from "./find-pull.ts";
@@ -182,13 +182,7 @@ async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Sh
   return goesOn ? open(seen.shipment) : seen.shipment;
 }
 
-/**
- * One attempt to publish the approved Ship gate of the change's current phase iteration. Answers
- * the shipment after the attempt, or `undefined` when there was nothing to publish; an approval
- * met during a merge is stored for its end. Call it inside the queue of the change, after
- * `readApprovedHead` outside it.
- */
-export async function publish(
+async function attemptPublish(
   deps: ShippingDeps,
   heads: ApprovedHeads,
   changeId: ChangeId,
@@ -200,4 +194,20 @@ export async function publish(
   const { code } = head.error;
   const problem = isKnownApproval ? repeatFailed(shipment, code) : publishFailed(code);
   return saveProblem(deps, shipment, problem);
+}
+
+/**
+ * One attempt to publish the approved Ship gate of the change's current phase iteration. Answers
+ * the shipment after the attempt, or `undefined` when there was nothing to publish; an approval
+ * met during a merge is stored for its end. Call it inside the queue of the change, after
+ * `readApprovedHead` outside it.
+ */
+export async function publish(
+  deps: ShippingDeps,
+  heads: ApprovedHeads,
+  changeId: ChangeId,
+): Promise<Shipment | undefined> {
+  const shipment = await attemptPublish(deps, heads, changeId);
+  await releaseApprovedHeads(deps, heads, changeId);
+  return shipment;
 }

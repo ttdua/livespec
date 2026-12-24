@@ -1,7 +1,19 @@
-import { expect, test } from "bun:test";
-import { createApprovedHeads } from "../../src/server/approved-heads.ts";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readApprovedHead } from "../../src/server/approval.ts";
+import { createApprovedHeads, type ApprovedHeads } from "../../src/server/approved-heads.ts";
+import { publish } from "../../src/server/publish.ts";
+import { createSync } from "../../src/server/sync.ts";
 import { FakeShipRepo } from "../fakes/ports.ts";
-import { CAP, OTHER, gateId, recordingLogger } from "./test-support.ts";
+import {
+  CAP,
+  GREEN,
+  OTHER,
+  gateId,
+  must,
+  recordingLogger,
+  setupShipping,
+  type Harness,
+} from "./test-support.ts";
 
 function setup() {
   const repo = new FakeShipRepo();
@@ -63,4 +75,78 @@ test("a read that throws is no head and logs the kind of the error only", async 
       fields: { changeId: CAP, error: "Error" },
     },
   ]);
+});
+
+describe("in the synchronisation", () => {
+  let h: Harness;
+  let heads: ApprovedHeads;
+  let sync: () => Promise<void>;
+  beforeEach(async () => {
+    h = await setupShipping();
+    heads = createApprovedHeads(h.deps);
+    sync = createSync(h.deps, heads);
+  });
+  afterEach(() => h.dispose());
+
+  /** What a later read of gate `n` answers: the head kept for it, or `c2` once it was dropped. */
+  async function headAfterCommit(n: number) {
+    h.git.commit(CAP, "c2");
+    return must(await heads.of(CAP, gateId(n)));
+  }
+
+  test("the attempt that stores an approval keeps no head", async () => {
+    h.gates.approve(CAP, gateId(1), 1, "ship");
+    await readApprovedHead(h.deps, heads, CAP);
+    await publish(h.deps, heads, CAP);
+    expect(await headAfterCommit(1)).toBe("c2");
+  });
+
+  test("a head left by an attempt that threw is dropped once the approval is gone", async () => {
+    h.gates.approve(CAP, gateId(1), 1, "ship");
+    const transaction = h.deps.db.transaction.bind(h.deps.db);
+    h.deps.db.transaction = () => {
+      throw new Error("disk full");
+    };
+    await sync();
+    h.deps.db.transaction = transaction;
+    await h.abandon();
+    await sync();
+    expect(await headAfterCommit(1)).toBe("c2");
+  });
+
+  test("an approval stored while its change is recorded merged keeps no head", async () => {
+    h.gates.approve(CAP, gateId(1), 1, "ship");
+    await sync();
+    h.setChecks(GREEN);
+    h.git.failNext("updateMain", "not-fast-forward");
+    must(await h.merge());
+    h.gates.approve(CAP, gateId(2), 1, "ship");
+    await sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", requestId: gateId(2) });
+    expect(await headAfterCommit(2)).toBe("c2");
+  });
+
+  test.each(["returned", "abandoned"] as const)(
+    "an approval of a change that was %s while it waited keeps no head",
+    async (end) => {
+      h.gates.approve(CAP, gateId(1), 1, "ship");
+      await readApprovedHead(h.deps, heads, CAP);
+      await (end === "returned" ? h.returnTo("build") : h.abandon());
+      expect(await publish(h.deps, heads, CAP)).toBeUndefined();
+      await sync();
+      expect(await headAfterCommit(1)).toBe("c2");
+    },
+  );
+
+  test("an approval that is not stored yet keeps its first head over a synchronisation", async () => {
+    h.gates.approve(CAP, gateId(1), 1, "ship");
+    const transaction = h.deps.db.transaction.bind(h.deps.db);
+    h.deps.db.transaction = () => {
+      throw new Error("disk full");
+    };
+    await sync();
+    h.deps.db.transaction = transaction;
+    expect(await h.shipment()).toBeUndefined();
+    expect(await headAfterCommit(1)).toBe("c1");
+  });
 });
