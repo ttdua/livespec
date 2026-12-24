@@ -1283,6 +1283,19 @@ describe("publishing survives failures and stops", () => {
     expect(h.shipForge.count("createPullRequest")).toBe(1);
   });
 
+  test("a pull request stored as merged that is gone from the forge stays merged", async () => {
+    await foundByConflict(async () => {}, false);
+    await h.shipForge.deletePull(1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      pull: { number: 1, state: "merged" },
+      problem: { step: "publish", code: "not-found" },
+    });
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+    expect(h.logger.logs.filter((l) => l.msg === "pull request read failed")).not.toEqual([]);
+  });
+
   test("a searched pull request without a named merge commit is stored and lands once it is named", async () => {
     await mergedBeforeStored();
     for (let i = 0; i < 2; i++) h.shipForge.intercept("getPullRequest", mergedWithoutCommit);

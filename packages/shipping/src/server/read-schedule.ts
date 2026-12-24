@@ -8,8 +8,8 @@ export type ReadSchedule = {
   /** A shipment never read, or with another stage, approval, pull request or head since, is due. */
   isDue(s: Shipment, now: Date): boolean;
   /**
-   * `s` is the shipment as stored after the read; a failed read waits as long as one with settled
-   * checks. True when its checks answer otherwise than at the last read of the same stage,
+   * `s` is the shipment as stored after the read; a failed read and a pull request that is not open
+   * wait as long as one with settled checks. True when its checks answer otherwise than at the last read of the same stage,
    * approval, pull request and head.
    */
   wasRead(s: Shipment, read: boolean, now: Date): boolean;
@@ -36,7 +36,7 @@ export function createReadSchedule(): ReadSchedule {
       const answer = s.pull === undefined ? undefined : checksVerdict(s.pull, now);
       turns.set(s.changeId, {
         state,
-        at: nextReadAt(read ? (answer ?? "ready") : "ready", now),
+        at: nextReadAt(read && s.pull?.state === "open" ? (answer ?? "ready") : "ready", now),
         ...(answer === undefined ? {} : { answer }),
       });
       return last !== undefined && answer !== last;

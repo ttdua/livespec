@@ -4,6 +4,7 @@ import {
   ok,
   type Async,
   type ChangeId,
+  type DomainError,
   type ForgeErrorCode,
 } from "@livespec/contracts";
 import { samePull, shippedPull } from "../domain/pull-state.ts";
@@ -21,20 +22,25 @@ export type PullRead = Readonly<{ pull: ShippedPull; mergeSha?: string }>;
 export type PullReadErrorCode = ForgeErrorCode | "merge-commit-unknown";
 
 /**
- * `stored` as closed, for a pull request the forge answered with `not-found`. It fails when the
- * forge does not list the open items of the repository either, since the access may be lost.
+ * `stored` as closed, for a pull request the forge answered with `not-found` as `gone`. One stored
+ * as merged stays merged and the read fails with `gone`; one stored as closed needs no other call.
+ * An open one is closed only while the forge lists the open items of the repository, since the
+ * access may be lost.
  */
 async function goneFrom(
   { forge, repo }: ForgeTarget,
   stored: ShippedPull,
+  gone: DomainError<ForgeErrorCode>,
 ): Async<PullRead, PullReadErrorCode> {
+  if (stored.state === "merged") return err(gone);
+  if (stored.state === "closed") return ok({ pull: stored });
   const items = await forge.listOpenItems(repo);
   return items.ok ? ok({ pull: { ...stored, state: "closed" } }) : items;
 }
 
 /**
  * Reads the pull request of `stored` without its checks; those of the same head are kept. One that
- * is gone from a repository the forge still lists is closed.
+ * is gone from a repository the forge still lists is closed, unless it is stored as merged.
  */
 export async function fetchPullState(
   deps: Pick<ShippingDeps, "clock">,
@@ -42,7 +48,7 @@ export async function fetchPullState(
   stored: ShippedPull,
 ): Async<PullRead, PullReadErrorCode> {
   const pr = await target.forge.getPullRequest(target.repo, stored.number);
-  if (!pr.ok) return pr.error.code === "not-found" ? goneFrom(target, stored) : pr;
+  if (!pr.ok) return pr.error.code === "not-found" ? goneFrom(target, stored, pr.error) : pr;
   const pull = shippedPull(pr.value, stored, deps.clock.now());
   if (pull.state !== "merged") return ok({ pull });
   const { mergeSha } = pr.value;

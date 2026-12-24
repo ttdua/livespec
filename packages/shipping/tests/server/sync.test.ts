@@ -207,6 +207,31 @@ describe("Pull request deleted on the forge", () => {
     expect(checksChanged()).toBe(before + 1);
   });
 
+  test("one stored as closed is read again without listing the open items", async () => {
+    await h.approve(1);
+    await h.shipForge.deletePull(1);
+    await h.service.sync();
+    expect((await h.shipment())?.pull?.state).toBe("closed");
+    const listed = h.shipForge.count("listOpenItems");
+    expect(await readsAfter(300_000)).toBe(1);
+    expect(h.shipForge.count("listOpenItems")).toBe(listed);
+    expect(failedReads()).toEqual([]);
+  });
+
+  test("a closed one with pending checks is read at the slow turn", async () => {
+    await h.approve(1);
+    h.setChecks([{ name: "ci-ok", state: "pending" }]);
+    await h.service.sync();
+    await h.shipForge.deletePull(1);
+    await readsAfter(30_000);
+    expect((await h.shipment())?.pull).toMatchObject({
+      state: "closed",
+      checks: [{ name: "ci-ok", state: "pending" }],
+    });
+    expect(await readsAfter(299_999)).toBe(0);
+    expect(await readsAfter(1)).toBe(1);
+  });
+
   test("a publishing shipment that returned is stored as closed", async () => {
     await h.approve(1);
     h.git.commit(CAP, "c2");
