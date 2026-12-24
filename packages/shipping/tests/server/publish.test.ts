@@ -1404,6 +1404,16 @@ describe("publishing survives failures and stops", () => {
       await expectKept("git-failed");
     });
 
+    test("is kept under a second gate whose branch head could not be read", async () => {
+      await goneAfterMerge();
+      h.git.commit(CAP, "c2");
+      h.git.failNext("head", "git-failed");
+      await h.approve(2);
+      await expectKept("git-failed");
+      await h.service.sync();
+      await expectKept("approval-outdated");
+    });
+
     test("does not hold back an abandon", async () => {
       await goneAfterMerge();
       expect(await h.abandon()).toBe("done");
