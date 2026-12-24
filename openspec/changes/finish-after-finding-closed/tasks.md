@@ -20,5 +20,5 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Cover a finding closed during the round, with and without a commit, and after a halt, in `tests/web/composition/fix-loop.test.ts`
-- [ ] 3.2 Run the full gate `task check`
+- [x] 3.1 Cover a finding closed during the round, with and without a commit, and after a halt, in `tests/web/composition/fix-loop.test.ts`
+- [x] 3.2 Run the full gate `task check`
