@@ -237,7 +237,7 @@
     "count": 1,
     "test": "scrollActivityTo",
     "kind": "not-replayable",
-    "reason": "A scroll leaves nothing a replay can check. In two recordings (2026-12-24) the goal \"Scroll the activity list of the dialog up by about one screen\" saved nothing (write no-change). \"Scroll the activity list of the dialog up to its top\" saved nothing once; once it saved an entry only because the step took over a minute and the run time on the page changed, and three strict replays of it failed with end-mismatch."
+    "reason": "A scroll leaves nothing a replay can check. In two recordings (2026-12-24) the goal \"Scroll the activity list of the dialog up by about one screen\" saved nothing (write no-change). \"Scroll the activity list of the dialog up to its top\" did not scroll in the first, so that one shows nothing; in the second it scrolled and saved an entry whose only end state was the run time on the page passing one minute, and three strict replays of it failed with end-mismatch."
   },
   {
     "file": "tests/e2e/timelines-render.check.ts",
