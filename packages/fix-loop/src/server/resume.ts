@@ -39,9 +39,12 @@ async function cancelHalfOpened(rt: LoopRuntime): Promise<void> {
   }
 }
 
-async function requestActive(rt: LoopRuntime, r: Resume): Promise<void> {
-  for (const build of await readRepo(rt).unsettledBuilds()) r.driver.request(build.unitId);
-  for (const d of await readRepo(rt).activeReviews()) r.reviews.request(d.sessionId);
+async function requestBuilds(rt: LoopRuntime, driver: Driver): Promise<void> {
+  for (const build of await readRepo(rt).unsettledBuilds()) driver.request(build.unitId);
+}
+
+async function requestReviews(rt: LoopRuntime, reviews: Driver): Promise<void> {
+  for (const d of await readRepo(rt).activeReviews()) reviews.request(d.sessionId);
 }
 
 /**
@@ -57,5 +60,6 @@ export async function resume(rt: LoopRuntime, r: Resume): Promise<void> {
   if (rt.signal.aborted) return;
   r.driver.open();
   r.reviews.open();
-  await attempt(rt, "requests-failed", () => requestActive(rt, r));
+  await attempt(rt, "requests-failed", () => requestBuilds(rt, r.driver));
+  await attempt(rt, "requests-failed", () => requestReviews(rt, r.reviews));
 }
