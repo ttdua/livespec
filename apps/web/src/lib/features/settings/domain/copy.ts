@@ -22,3 +22,9 @@ export const PROJECT_HELD = "The project cannot be deleted while work is in prog
 
 export const deleteProjectPrompt = (name: string, clonePath: string): string =>
   `Delete ${name}? The clone folder ${clonePath} stays on disk.`;
+
+export const KEY_VARIABLE_HINT = "The name of the environment variable, not the key.";
+export const REVIEWER_LABEL = "Prefer another model for reviews";
+export const REVIEWER_HINT =
+  "On: deciders are told to prefer another model than the implementer's, and the rules use one when it is available. Off: any model may review.";
+export const RULES_FALLBACK = "rules — last fallback";

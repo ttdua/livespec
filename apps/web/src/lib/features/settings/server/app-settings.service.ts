@@ -19,6 +19,17 @@ export function appSettingsFormError(error: DomainError<string>): DomainError<st
   return { ...error, details: { ...error.details, issues: rekeyed } };
 }
 
+/** Changes only reviewer independence, from the settings version the switch was shown with. */
+export function changeReviewerIndependence(
+  settings: Pick<AppSettingsService, "change">,
+  {
+    expectedVersion,
+    reviewerIndependence,
+  }: { expectedVersion: number; reviewerIndependence: boolean },
+) {
+  return settings.change(expectedVersion, { reviewerIndependence });
+}
+
 /** The app settings version now and after each `app.settings-changed`. */
 export function appSettingsVersions(
   settings: Pick<AppSettingsService, "get">,

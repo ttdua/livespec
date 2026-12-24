@@ -110,10 +110,10 @@ describe("runtime refusals", () => {
 
   test("a gone runtime or model is a form-level issue", () => {
     expect(runtimeIssues(domainError("agent-not-found", "x"))).toEqual([
-      { path: [], message: "This runtime no longer exists." },
+      { path: [], message: "This runtime no longer exists.", gone: true },
     ]);
     expect(modelIssues(domainError("model-not-found", "x"))).toEqual([
-      { path: [], message: "This model no longer exists." },
+      { path: [], message: "This model no longer exists.", gone: true },
     ]);
   });
 });
@@ -137,7 +137,7 @@ describe("decider refusals", () => {
 
   test("a gone entry is a form-level issue", () => {
     expect(deciderIssues(domainError("not-found", "x"))).toEqual([
-      { path: [], message: "This decider no longer exists." },
+      { path: [], message: "This decider no longer exists.", gone: true },
     ]);
   });
 });
