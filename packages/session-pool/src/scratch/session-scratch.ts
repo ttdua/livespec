@@ -109,7 +109,13 @@ async function makeFolder(s: ScratchOwner, area: Area) {
 
 const placeOf = (s: ScratchOwner, folder: string, area: Area): ScratchPlace => ({
   cwd: COPY_ROLES.includes(s.role) ? join(folder, "work") : s.cwd,
-  confinement: { lockedPaths: area.locked, scratch: folder, tmp: join(folder, "tmp") },
+  confinement: {
+    lockedPaths: area.locked,
+    scratch: folder,
+    tmp: join(folder, "tmp"),
+    writablePaths: [],
+    writableFiles: [],
+  },
 });
 
 const causeOf = (error: unknown) => ({

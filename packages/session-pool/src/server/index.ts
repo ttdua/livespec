@@ -1,3 +1,4 @@
+export { existingOwnFiles, existingPaths } from "../sandbox/existing-paths.ts";
 export { createSessionPool } from "./pool.ts";
 export { createMcpOrigin } from "./origin.ts";
 export { systemTimers } from "./timers.ts";

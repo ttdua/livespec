@@ -1,4 +1,5 @@
-import { ok, type Async, type SessionConfinement } from "@livespec/contracts";
+import { ok, type Async, type DomainError, type SessionConfinement } from "@livespec/contracts";
+import { isSandboxRefusal } from "../sandbox/refusal.ts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import { appendUpdate } from "./activity-log.ts";
@@ -41,6 +42,15 @@ export const warnNoSandbox = (core: PoolCore, rec: SessionRecord, reason: string
     message: `read-only roles cannot run here: ${reason}`,
   });
 
+/** Appends the reason of a failed agent start when the sandbox refused it, else nothing. */
+export async function warnRefusedStart(
+  core: PoolCore,
+  rec: SessionRecord,
+  error: DomainError<string>,
+): Promise<void> {
+  if (isSandboxRefusal(error)) await warnNoSandbox(core, rec, error.message);
+}
+
 /** Appends a warning row. Call only under the session's serial chain. */
 export const warnFolderNotReady = (
   core: PoolCore,
@@ -48,3 +58,18 @@ export const warnFolderNotReady = (
   message: string,
 ): Promise<void> =>
   appendUpdate(core, rec, { kind: "warning", message: `session folder not ready: ${message}` });
+
+/**
+ * Why the sandbox cannot lock this place, which then gets a warning row holding the reason;
+ * `undefined` when it can.
+ * Call only under the session's serial chain.
+ */
+export async function objectionTo(
+  core: PoolCore,
+  rec: SessionRecord,
+  { confinement }: SessionPlace,
+): Promise<string | undefined> {
+  const reason = confinement === undefined ? undefined : core.deps.sandbox.objection(confinement);
+  if (reason !== undefined) await warnNoSandbox(core, rec, reason);
+  return reason;
+}

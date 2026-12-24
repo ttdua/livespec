@@ -79,22 +79,53 @@ describe("recovery of read-only sessions", () => {
     const id = await openIdle(bed, scoutRequest());
     await queueUnread(bed, id);
     const next = await restart(bed, true);
-    next.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    next.sandbox.result = { ok: false, reason: "nono is not installed" };
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("failed");
     expect(next.port.requestOf(id)).toBeUndefined();
     expect(await textsOf(next, id)).toEqual([
-      "read-only roles cannot run here: bwrap is not installed",
+      "read-only roles cannot run here: nono is not installed",
     ]);
     expect(next.scratch.calls.some((c) => c.method === "reopen")).toBe(false);
     expect(await unreadOf(next, id)).toHaveLength(1);
     expect(removedIds(next)).toEqual([id]);
   });
 
+  test("Projects root below the temporary folder", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    next.sandbox.refusal = "the projects lie in a temporary folder";
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(next.port.requestOf(id)).toBeUndefined();
+    expect(await textsOf(next, id)).toEqual([
+      "read-only roles cannot run here: the projects lie in a temporary folder",
+    ]);
+    expect(await unreadOf(next, id)).toHaveLength(1);
+  });
+
+  test("A sandbox refusal at a resume is shown in the session", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    const reason = "the agent's state folder is too wide";
+    next.port.resume = async () =>
+      err(domainError("unavailable", reason, { sandboxRefusal: true }));
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(await textsOf(next, id)).toEqual([`read-only roles cannot run here: ${reason}`]);
+    expect(await unreadOf(next, id)).toHaveLength(1);
+  });
+
   test("A writing session resumes without a working sandbox", async () => {
     const { bed, id } = await started();
     const next = await restart(bed, true);
-    next.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    next.sandbox.result = { ok: false, reason: "nono is not installed" };
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("idle");
     expect(next.port.requestOf(id)).not.toHaveProperty("confinement");

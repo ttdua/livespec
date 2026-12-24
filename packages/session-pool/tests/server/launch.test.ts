@@ -372,7 +372,8 @@ describe("launch eligibility", () => {
 });
 
 describe("read-only sessions", () => {
-  const NO_BWRAP = { ok: false, reason: "bwrap is not installed" } as const;
+  const REFUSAL = "the agent's state folder is too wide";
+  const NO_NONO = { ok: false, reason: "nono is not installed" } as const;
   const reviewer = () =>
     scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } });
   const warnings = async (id: Parameters<typeof stateOf>[1]) =>
@@ -385,7 +386,7 @@ describe("read-only sessions", () => {
 
   test("Host without a sandbox keeps a reviewer pending", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.sandbox.result = NO_BWRAP;
+    bed.sandbox.result = NO_NONO;
     const id = await openOk(bed, reviewer());
     await until(async () => (await warnings(id)).length === 1);
     await bed.pool.recover(ORIGIN);
@@ -395,12 +396,34 @@ describe("read-only sessions", () => {
     bed.sandbox.result = { ok: true };
     await bed.pool.recover(ORIGIN);
     await until(idle(id));
-    expect(await warnings(id)).toEqual(["read-only roles cannot run here: bwrap is not installed"]);
+    expect(await warnings(id)).toEqual(["read-only roles cannot run here: nono is not installed"]);
+  });
+
+  test("Projects root below the temporary folder", async () => {
+    bed = await createBed();
+    bed.sandbox.refusal = "the projects lie in a temporary folder";
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
+    expect(await stateOf(bed, id)).toBe("failed");
+    expect(await warnings(id)).toEqual([
+      "read-only roles cannot run here: the projects lie in a temporary folder",
+    ]);
+    expect(bed.port.requestOf(id)).toBeUndefined();
+  });
+
+  test("A sandbox refusal at the start is shown in the session", async () => {
+    bed = await createBed();
+    bed.port.create = async () =>
+      err(domainError("unavailable", REFUSAL, { sandboxRefusal: true }));
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
+    expect(await stateOf(bed, id)).toBe("failed");
+    expect(await warnings(id)).toEqual([`read-only roles cannot run here: ${REFUSAL}`]);
   });
 
   test("Host without a sandbox still runs writing roles", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.sandbox.result = NO_BWRAP;
+    bed.sandbox.result = NO_NONO;
     const id = await openOk(
       bed,
       scoutRequest({

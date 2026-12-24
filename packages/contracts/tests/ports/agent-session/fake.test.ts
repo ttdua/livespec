@@ -9,6 +9,7 @@ import { ScriptedAgentSession } from "./fake.ts";
 import type {
   CreateSessionRequest,
   McpServerSpec,
+  SessionConfinement,
   SessionUpdate,
 } from "../../../src/ports/agent-session/port.ts";
 
@@ -84,10 +85,12 @@ describe("ScriptedAgentSession", () => {
 
   test("Confinement is recorded", async () => {
     const fake = new ScriptedAgentSession();
-    const confinement = {
+    const confinement: SessionConfinement = {
       lockedPaths: ["/p"],
       scratch: "/p/.livespec/i/s",
       tmp: "/p/.livespec/i/s/tmp",
+      writablePaths: ["/p/app/target"],
+      writableFiles: ["/h/.cargo/.package-cache"],
     };
     const req = { ...request("s"), role: "scout", confinement } satisfies CreateSessionRequest;
     await fake.create(req);

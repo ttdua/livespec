@@ -213,7 +213,7 @@ export type SessionPoolDeps = {
   readonly repo: SessionRepository;
   readonly port: AgentSessionPort;
   /** Tells whether read-only sessions can be locked in on this host. */
-  readonly sandbox: Pick<AgentSandbox, "check">;
+  readonly sandbox: Pick<AgentSandbox, "check" | "objection">;
   /** The writable folders of read-only sessions. */
   readonly scratch: SessionScratch;
   readonly pools: Pick<

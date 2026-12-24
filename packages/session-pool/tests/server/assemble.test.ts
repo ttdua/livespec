@@ -55,6 +55,7 @@ describe("assembly", () => {
       readOnly: "exclude",
       mode: () => undefined,
       env: () => ({}),
+      sandboxAccess: () => ({ write: [], writeFiles: [], read: [], keychain: false }),
       sessionMeta: () => undefined,
       runtimeReport: report,
     });

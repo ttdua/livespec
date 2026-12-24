@@ -9,6 +9,7 @@ import {
   bunSpawner,
   createAcpAgentSessions,
   createAgentSandbox,
+  noAgentSandbox,
   nodePathResolver,
   type AcpAgentSessions,
   type AgentSandbox,
@@ -159,6 +160,10 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
   });
 }
 
+/** The host's sandbox, which keeps its files in the data directory. */
+const sandboxOf = (dataDir: string | undefined): AgentSandbox =>
+  dataDir === undefined ? noAgentSandbox("no data directory") : createAgentSandbox({ dataDir });
+
 /**
  * Binds the agent sessions adapter, the Input delivery over it, the MCP origin holder and the
  * session pool, which recovers the stored sessions once the origin is set. Instances are disposed
@@ -180,7 +185,7 @@ export function bindSessions(
   >,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
-  const sandbox = a.agentSandbox ?? createAgentSandbox();
+  const sandbox = a.agentSandbox ?? sandboxOf(a.dataDir);
   return registry
     .bind(
       AgentSessionsToken,

@@ -26,13 +26,18 @@ export type PermissionReason =
 
 /**
  * What a sandboxed agent process may not change. Every path must be absolute and real
- * (symbolic links resolved). Of the locked paths, only `scratch` stays writable.
+ * (symbolic links resolved). Of the locked paths, only `scratch`, `writablePaths` and
+ * `writableFiles` stay writable.
  */
 export type SessionConfinement = {
   readonly lockedPaths: readonly string[];
   readonly scratch: string;
   /** Temporary folder inside `scratch`. */
   readonly tmp: string;
+  /** Existing folders besides `scratch` that stay writable. */
+  readonly writablePaths: readonly string[];
+  /** Existing files that stay writable. */
+  readonly writableFiles: readonly string[];
 };
 
 export type CreateSessionRequest = {
