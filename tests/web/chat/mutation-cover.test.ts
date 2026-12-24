@@ -3,7 +3,12 @@ import { createMutationCover } from "../../../apps/web/src/lib/features/chat/dom
 import { createVersionFollower } from "../../../apps/web/src/lib/features/chat/domain/version-follower.ts";
 import type { ChatVersions } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
 
-const v = (latest: number, routing = 0, items = 0): ChatVersions => ({ latest, routing, items });
+const v = (latest: number, routing = 0, items = 0, forge = 0): ChatVersions => ({
+  latest,
+  routing,
+  items,
+  forge,
+});
 
 /** A `defer` the test runs by hand, standing in for "after the response was applied". */
 function manual() {
@@ -115,4 +120,19 @@ test("a skipped value is never lost when the mutation failed", () => {
   follower.observe(v(1), false);
   expect(follower.observe(v(1, 1), true)).toBeUndefined();
   expect(follower.flush()).toEqual({ before: v(1), now: v(1, 1) });
+});
+
+test("a change of forge alone is reported", () => {
+  const follower = createVersionFollower();
+  follower.observe(v(1), false);
+  expect(follower.observe(v(1, 0, 0, 1), false)).toEqual({ before: v(1), now: v(1, 0, 0, 1) });
+});
+
+test("a forge change a mutation's response carried is still reported, and only that", () => {
+  const follower = createVersionFollower();
+  follower.observe(v(1), false);
+  expect(follower.observe(v(2, 0, 0, 1), true)).toBeUndefined();
+  follower.rebase(v(2, 0, 0, 1));
+  expect(follower.flush()).toEqual({ before: v(2), now: v(2, 0, 0, 1) });
+  expect(follower.flush()).toBeUndefined();
 });

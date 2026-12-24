@@ -1,6 +1,7 @@
-import { resolveRef } from "#lib/features/references/index.ts";
+import { resolveForgeItem, resolveRef } from "#lib/features/references/index.ts";
+import { coalesced } from "../domain/coalesced.ts";
 import { createVersionFollower, type VersionChange } from "../domain/version-follower.ts";
-import { refreshableRefs } from "../domain/refresh-refs.ts";
+import { refreshableRefs, shownForgeItems } from "../domain/refresh-refs.ts";
 import {
   REDIRECT_FALLBACK_REASON,
   redirectReason,
@@ -41,6 +42,15 @@ class ChatState implements ChatHook {
   readonly #related: ReturnType<typeof getRelated>;
   readonly #follower = createVersionFollower();
   #refusals = $state<Readonly<Record<string, string>>>({});
+  /** Reads the stored copies of the loaded forge chips again; the forge is not read. */
+  readonly #refreshForge = coalesced(() => {
+    const projectId = this.#id();
+    return Promise.allSettled(
+      shownForgeItems(this.pages.entries).map((item) =>
+        resolveForgeItem({ projectId, ...item }).refresh(),
+      ),
+    );
+  });
 
   constructor(id: () => string, live: boolean) {
     this.#id = id;
@@ -85,11 +95,15 @@ class ChatState implements ChatHook {
     if (change !== undefined) this.#refreshChanged(change.before, change.now);
   }
 
-  /** A new message or routing refreshes the pages; an item event refreshes the related read and the chips. */
+  /**
+   * A new message or routing refreshes the pages, a changed forge copy the forge chips, and an item
+   * event the related read and the livespec chips.
+   */
   #refreshChanged(before: ChatVersions, now: ChatVersions): void {
     const projectId = this.#id();
     if (!sameVersion(before, now, "routing")) settle(this.pages.refreshAll());
     else if (!sameVersion(before, now, "latest")) settle(this.pages.refreshFirst());
+    if (!sameVersion(before, now, "forge")) this.#refreshForge();
     if (sameVersion(before, now, "items")) return;
     settle(getRelated(projectId).refresh());
     for (const ref of refreshableRefs(this.pages.entries))
