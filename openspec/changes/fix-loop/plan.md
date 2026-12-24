@@ -172,7 +172,7 @@
 - [ ] **Step 6:** Tests: `isQuiet` is false from the moment an Input is queued until its turn has ended, checked while the wake is being served; `recovered()` resolves after the first recovery, also when one session's recovery throws.
 - [ ] **Step 7:** Test "Interrupt is told apart from a close": `Ending` gains `storedReason?: "interrupted"`.
 - [ ] **Step 8:** Tests of "Continue after a cut turn", also for a reviewer, and not for a main session. Enqueue with key `session:<id>:continue:<n>`, `n` counting the earlier ones of the session, after the requeue and before the delivery is scheduled.
-- [ ] **Step 8b (added during apply):** `eligibleModels` in `packages/model-pools/src/server/pools/candidates.ts` with the two scenarios of `specs/model-pools`; then the new scenarios of "Round four candidates", "Pinned launch" and "Launch blocked listeners". The offer and the pin are taken from `eligibleModels`; among the offer the decider sees the free models; none free → the launch waits. A pinned decision is not kept between attempts, so a model disabled meanwhile is noticed.
+- [ ] **Step 8b (added during apply):** `eligibleModels` in `packages/model-pools/src/server/pools/candidates.ts` with the two scenarios of `specs/model-pools`; then the new scenarios of "Round four candidates", "Pinned launch" and "Launch blocked listeners". The offer and the pin are taken from `eligibleModels`; among the offer the decider sees the free models; none free → the launch waits. A decision that can use none of the eligible models, while none of them is busy, is `no-model` too. A pinned decision is not kept between attempts, so a model disabled meanwhile is noticed.
 - [ ] **Step 9:** Commit `feat(session-pool): rest, reattach and turn signals for subagents (#43)`.
 
 ## Task 7: Fix loop package: rules and store — implements 7
@@ -328,7 +328,7 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 - **Resting a session** → `packages/session-pool/tests/server/resting.test.ts`: Rest and reattach · Restart leaves it resting · Input waits for the reattach · Reattach fails
 - **Fix round effort** → `packages/session-pool/tests/server/fix-round-effort.test.ts`: Round five on a flagged model
 - **Turn end listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: Listener may use the session
-- **Launch blocked listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: No model for the role · No model while the pool is busy · Full slots are not a block
+- **Launch blocked listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: No model for the role · No model while the pool is busy · Eligible models that cannot be used · Unusable while another model is busy · Full slots are not a block
 - **Recovery is awaitable** → `packages/session-pool/tests/server/recovery.test.ts`: Waiting for the recovery
 - **Interrupted subagents** → `packages/session-pool/tests/server/lifecycle.test.ts`: Interrupt is told apart from a close
 - **Continue after a cut turn** → `packages/session-pool/tests/server/cut-turn.test.ts`: Cut turn continues · Idle session is left alone
