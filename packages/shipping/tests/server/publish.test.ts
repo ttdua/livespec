@@ -1187,6 +1187,38 @@ describe("publishing survives failures and stops", () => {
     expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
   });
 
+  test.each(["the same", "a new"])(
+    "a stored pull request deleted during a failing publish is replaced under %s approval",
+    async (which) => {
+      await publishedOnce();
+      h.git.failNext("exportAndPush", "push-rejected");
+      await h.approve(2);
+      expect((await h.shipment())?.stage).toBe("publishing");
+      await h.shipForge.deletePull(1);
+      await (which === "a new" ? h.approve(3) : h.service.sync());
+      const s = await h.shipment();
+      expect(s).toMatchObject({ stage: "open", pull: { number: 2, state: "open" } });
+      expect(s?.problem).toBeUndefined();
+    },
+  );
+
+  test("a pull request deleted before its update is replaced by the next synchronisation", async () => {
+    await publishedOnce();
+    h.shipForge.intercept("updatePullRequest", async (run) => {
+      await h.shipForge.deletePull(1);
+      return run();
+    });
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "not-found" },
+    });
+    await h.service.sync();
+    const s = await h.shipment();
+    expect(s).toMatchObject({ stage: "open", pull: { number: 2, state: "open" } });
+    expect(s?.problem).toBeUndefined();
+  });
+
   test("a commit made during the push needs a new gate", async () => {
     h.git.duringPush = async () => h.git.commit(CAP, "c2");
     await h.approve(1);

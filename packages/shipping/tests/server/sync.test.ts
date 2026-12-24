@@ -1,11 +1,15 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { domainError, err } from "@livespec/contracts";
 import {
   CAP,
   GREEN,
   OTHER,
   P1,
+  REPO,
+  codeOf,
   gateId,
   must,
+  pullIn,
   setupShipping,
   type Harness,
 } from "./test-support.ts";
@@ -134,6 +138,112 @@ test("Stop during the merge", async () => {
   await h.restart().sync();
   expect((await h.shipment())?.stage).toBe("open");
   expect(h.shipForge.count("squashMerge")).toBe(1);
+});
+
+/** Pull request 1 of `CAP`, whose merge request and the read after it got no answer. */
+const mergeWithUnknownOutcome = async () => {
+  await h.approve(1);
+  h.setChecks(GREEN);
+  h.shipForge.intercept("squashMerge", async () => {
+    h.forge.failNext("getPullRequest", "unavailable");
+    return err(domainError("unavailable", "timeout"));
+  });
+  expect(codeOf(await h.merge())).toBe("forge-unavailable");
+  expect((await h.shipment())?.stage).toBe("merging");
+};
+
+describe("Pull request deleted on the forge", () => {
+  const deletedDuringMerge = async () => {
+    await mergeWithUnknownOutcome();
+    await h.shipForge.deletePull(1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      pull: { number: 1, headSha: "c1", state: "closed" },
+    });
+  };
+
+  test("Pull request deleted on the forge", async () => {
+    await deletedDuringMerge();
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2, state: "open" } });
+    h.setChecks(GREEN, 2);
+    expect(must(await h.merge()).stage).toBe("merged");
+  });
+
+  test("the change can be abandoned and its clean-up ends", async () => {
+    await deletedDuringMerge();
+    expect(await h.abandon()).toBe("done");
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([]);
+  });
+
+  test("another change can merge", async () => {
+    await mergeWithUnknownOutcome();
+    h.addChange(OTHER, "other", "Other", "o1");
+    await h.approve(2, OTHER);
+    h.setChecks(GREEN, pullIn(await h.shipment(OTHER)).number);
+    const mergeOther = () => h.merge({ changeId: OTHER, headSha: "o1" });
+    expect(codeOf(await mergeOther())).toBe("other-merge-in-progress");
+    await h.shipForge.deletePull(1);
+    await h.service.sync();
+    expect(must(await mergeOther()).stage).toBe("merged");
+  });
+
+  test("an open shipment is stored as closed and published once", async () => {
+    await h.approve(1);
+    h.setChecks(GREEN);
+    await h.service.sync();
+    const checksChanged = () =>
+      h.bus.published.filter((e) => e.type === "pull-request.checks-changed").length;
+    const before = checksChanged();
+    await h.shipForge.deletePull(1);
+    await readsAfter(300_000);
+    await readsAfter(300_000);
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      pull: { number: 1, headSha: "c1", state: "closed", checks: GREEN },
+    });
+    expect(checksChanged()).toBe(before + 1);
+  });
+
+  test("a publishing shipment that returned is stored as closed", async () => {
+    await h.approve(1);
+    h.git.commit(CAP, "c2");
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(2);
+    await h.returnTo("build");
+    await h.shipForge.deletePull(1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "publishing", pull: { state: "closed" } });
+  });
+});
+
+const failedReads = () =>
+  h.logger.logs.filter((l) => l.msg === "pull request read failed").map((l) => l.fields);
+
+test("Repository no longer visible", async () => {
+  await mergeWithUnknownOutcome();
+  const before = await h.shipment();
+  h.shipForge.isHidden = true;
+  await h.service.sync();
+  expect(before?.stage).toBe("merging");
+  expect(await h.shipment()).toEqual(before);
+  expect(h.shipForge.count("listOpenItems")).toBe(1);
+  h.shipForge.isHidden = false;
+  h.forge.mergeOnForge(REPO, 1);
+  await h.service.sync();
+  expect((await h.shipment())?.stage).toBe("merged");
+});
+
+test("a deleted pull request whose repository cannot be listed is a failed read with that code", async () => {
+  await mergeWithUnknownOutcome();
+  const before = await h.shipment();
+  await h.shipForge.deletePull(1);
+  h.forge.failNext("listOpenItems", "rate-limited");
+  await h.service.sync();
+  expect(await h.shipment()).toEqual(before);
+  expect(failedReads().at(-1)).toEqual({ changeId: CAP, code: "rate-limited" });
 });
 
 test("Synchronisation during a slow merge", async () => {

@@ -20,14 +20,29 @@ export type PullRead = Readonly<{ pull: ShippedPull; mergeSha?: string }>;
 /** `merge-commit-unknown`: the forge says merged but does not name the merge commit yet. */
 export type PullReadErrorCode = ForgeErrorCode | "merge-commit-unknown";
 
-/** Reads the pull request of `stored` without its checks; those of the same head are kept. */
+/**
+ * `stored` as closed, for a pull request the forge answered with `not-found`. It fails when the
+ * forge does not list the open items of the repository either, since the access may be lost.
+ */
+async function goneFrom(
+  { forge, repo }: ForgeTarget,
+  stored: ShippedPull,
+): Async<PullRead, PullReadErrorCode> {
+  const items = await forge.listOpenItems(repo);
+  return items.ok ? ok({ pull: { ...stored, state: "closed" } }) : items;
+}
+
+/**
+ * Reads the pull request of `stored` without its checks; those of the same head are kept. One that
+ * is gone from a repository the forge still lists is closed.
+ */
 export async function fetchPullState(
   deps: Pick<ShippingDeps, "clock">,
   target: ForgeTarget,
   stored: ShippedPull,
 ): Async<PullRead, PullReadErrorCode> {
   const pr = await target.forge.getPullRequest(target.repo, stored.number);
-  if (!pr.ok) return pr;
+  if (!pr.ok) return pr.error.code === "not-found" ? goneFrom(target, stored) : pr;
   const pull = shippedPull(pr.value, stored, deps.clock.now());
   if (pull.state !== "merged") return ok({ pull });
   const { mergeSha } = pr.value;

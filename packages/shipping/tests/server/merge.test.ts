@@ -143,6 +143,21 @@ describe("merge command", () => {
     expect((await h.shipment())?.stage).toBe("open");
   });
 
+  test("a pull request deleted on the forge is closed", async () => {
+    await h.shipForge.deletePull(1);
+    expect(codeOf(await h.merge())).toBe("pull-request-closed");
+    expect(sent()).toBe(0);
+  });
+
+  test("a repository that is no longer visible refuses the merge as unavailable", async () => {
+    h.shipForge.isHidden = true;
+    expect(await h.merge()).toMatchObject({
+      ok: false,
+      error: { code: "forge-unavailable", details: { code: "not-found" } },
+    });
+    expect((await h.shipment())?.pull?.state).toBe("open");
+  });
+
   test("exit conditions that cannot be read block the merge", async () => {
     h.changes.issuesFailure = "pack-not-installed";
     expect(await h.merge()).toMatchObject({
@@ -371,6 +386,18 @@ describe("squash merge", () => {
     expect(await h.shipment()).toMatchObject({ stage: "open", pull: { state: "closed" } });
     await h.returnTo("build");
     expect((await h.shipment())?.stage).toBe("open");
+  });
+
+  test("a pull request deleted before the merge request ends the merge as closed", async () => {
+    h.shipForge.intercept("squashMerge", async (run) => {
+      await h.shipForge.deletePull(1);
+      return run();
+    });
+    expect(await h.merge()).toMatchObject({
+      ok: false,
+      error: { code: "merge-refused", details: { code: "not-found" } },
+    });
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { state: "closed" } });
   });
 
   test.each(["conflict", "rate-limited"] as const)("Forge refuses the merge (%s)", async (code) => {

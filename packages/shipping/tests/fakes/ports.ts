@@ -207,11 +207,14 @@ export class FakeShipForge implements ShipForge {
   readonly calls: { op: string; args: readonly unknown[] }[] = [];
   readonly #intercepts = new Map<string, Intercept[]>();
   readonly #forge: ForgePort;
+  readonly #deleted = new Set<unknown>();
   /** Code `forProject` answers instead of the forge. */
   failure: string | undefined;
+  /** Whether the forge answers `not-found` to every call, as after a lost access. */
+  isHidden = false;
 
   constructor(
-    inner: InMemoryForge,
+    private readonly inner: InMemoryForge,
     readonly repo: RepoRef,
     public base = "main",
   ) {
@@ -235,6 +238,12 @@ export class FakeShipForge implements ShipForge {
     this.#intercepts.set(op, [...(this.#intercepts.get(op) ?? []), work]);
   }
 
+  /** Deletes a pull request: it is listed no more, and every later call for it is `not-found`. */
+  async deletePull(number: number): Promise<void> {
+    await this.inner.closePullRequest(this.repo, number);
+    this.#deleted.add(number);
+  }
+
   clearIntercepts(): void {
     this.#intercepts.clear();
   }
@@ -245,8 +254,10 @@ export class FakeShipForge implements ShipForge {
 
   async #call(op: string, args: readonly unknown[], run: () => Promise<unknown>) {
     this.calls.push({ op, args });
+    const answer = async () =>
+      this.isHidden || this.#deleted.has(args[1]) ? failure("not-found") : run();
     const work = this.#intercepts.get(op)?.shift();
-    return work === undefined ? run() : work(run);
+    return work === undefined ? answer() : work(answer);
   }
 }
 
