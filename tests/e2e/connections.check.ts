@@ -9,6 +9,7 @@ import { openSettled } from "./support/settled-page.ts";
 import {
   finishedBodies,
   keepResourceTimings,
+  remoteName,
   trackRemote,
   untilQuiet,
 } from "./support/tracking.ts";
@@ -199,9 +200,7 @@ test("No response body contains the token", async ({ launch, screen }) => {
   await untilQuiet(() => tracker.count);
   const { bodies, skipped, pending, failed } = await finishedBodies(page, tracker);
   expect(bodies.length).toBeGreaterThan(3);
-  expect(skipped.map((url) => url.replace(/^.*\/_app\/remote\/[^/]+\//, ""))).toEqual([
-    "connectionsVersion",
-  ]);
+  expect(skipped.map(remoteName)).toEqual(["connectionsVersion"]);
   expect(pending).toEqual([]);
   expect(failed).toEqual([]);
   for (const body of bodies) expect(body).not.toContain("tok-");
