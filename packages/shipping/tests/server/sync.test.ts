@@ -171,6 +171,29 @@ describe("Pull request deleted on the forge", () => {
     expect(must(await h.merge()).stage).toBe("merged");
   });
 
+  test("a merge lost with its pull request shows it closed until another gate is approved", async () => {
+    await h.approve(1);
+    h.setChecks(GREEN);
+    h.shipForge.intercept("squashMerge", async () => {
+      h.forge.mergeOnForge(REPO, 1);
+      h.forge.failNext("getPullRequest", "unavailable");
+      return err(domainError("unavailable", "timeout"));
+    });
+    expect(codeOf(await h.merge())).toBe("forge-unavailable");
+    await h.shipForge.deletePull(1);
+    await h.service.sync();
+    await readsAfter(300_000);
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      pull: { number: 1, headSha: "c1", state: "closed" },
+    });
+    expect(h.changes.recorded).toEqual([]);
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2, state: "open" } });
+    expect(h.changes.recorded).toEqual([]);
+  });
+
   test("the change can be abandoned and its clean-up ends", async () => {
     await deletedDuringMerge();
     expect(await h.abandon()).toBe("done");
