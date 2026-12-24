@@ -9,19 +9,20 @@ import {
   type Result,
   type Span,
 } from "@livespec/contracts";
-import { formatReference, type Reference } from "@livespec/references";
+import { formatReference } from "@livespec/references";
 import { claimSupport, type SupportedClaim } from "../domain/claims.ts";
 import { contentVersion } from "../domain/content-version.ts";
 import { gateReviewQuery } from "../domain/findings.ts";
-import type {
-  EvidenceResolution,
-  FindingsReport,
-  Request,
-  RequestRound,
-  RequestState,
-  RequestSubject,
-  ReviewFinding,
-  ThreadMessage,
+import {
+  distinctReferences,
+  type EvidenceResolution,
+  type FindingsReport,
+  type Request,
+  type RequestRound,
+  type RequestState,
+  type RequestSubject,
+  type ReviewFinding,
+  type ThreadMessage,
 } from "../domain/request.ts";
 import { readRepo, type RequestsServiceDeps } from "./deps.ts";
 import type { ItemRef } from "./ports.ts";
@@ -49,24 +50,15 @@ export type RequestRow = Readonly<{
   openedAt: Date;
 }>;
 
-/** Evidence and claim references, each once, evidence first. */
-function distinctReferences(request: Request): readonly Reference[] {
-  const all = [...request.content.evidence, ...request.content.briefing.flatMap((c) => c.evidence)];
-  const seen = new Set<string>();
-  return all.filter((ref) => {
-    const key = formatReference(ref);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
 /** Resolutions of the distinct references, and those of the evidence in content order. */
 export async function resolveEvidence(
   deps: RequestsServiceDeps,
   request: Request,
 ): Promise<{ all: readonly EvidenceResolution[]; evidence: readonly EvidenceResolution[] }> {
-  const all = await deps.evidence.resolveMany(request.projectId, distinctReferences(request));
+  const all = await deps.evidence.resolveMany(
+    request.projectId,
+    distinctReferences(request.content),
+  );
   const byKey = new Map(all.map((r) => [formatReference(r.reference), r]));
   const evidence = request.content.evidence.map(
     (ref): EvidenceResolution =>

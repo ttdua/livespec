@@ -63,7 +63,7 @@ export interface ReferenceReader {
     projectId: ProjectId,
     ref: Reference,
   ): Promise<{
-    status: "current" | "changed" | "missing";
+    status: "current" | "changed" | "missing" | "unavailable";
     referencedVersion: number;
     item?: { updatedAt: Date } & Record<string, unknown>;
   }>;
