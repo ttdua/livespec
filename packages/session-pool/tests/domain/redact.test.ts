@@ -17,6 +17,11 @@ describe("redactSecrets", () => {
     expect(redactSecrets("abababababX", ["abababab"])).toBe("[redacted]X");
   });
 
+  test("an empty secret is found nowhere", () => {
+    expect(redactSecrets("abc", [""])).toBe("abc");
+    expect(redactPath("a/b", ["/w"], [""])).toBe("a/b");
+  });
+
   test("secrets that only touch are replaced one by one", () => {
     expect(redactSecrets("abcdefghijklmnop", ["abcdefgh", "ijklmnop"])).toBe(
       "[redacted][redacted]",
@@ -56,6 +61,39 @@ describe("secrets and the forms of the working directory", () => {
       "cd [redacted] && ls [redacted]/src",
     );
     expect(secretForms(["/private/w/"], cwds)).toEqual(["/private/w/", "/w/"]);
+  });
+
+  test("a short form is matched as a whole path, not inside other names", () => {
+    const secret = "/private/w/a";
+    for (const other of [
+      "/w/api.ts",
+      "/w/a.ts",
+      "/w/a-b",
+      "/w/a_b",
+      "/w/a\u00e9",
+      "src/w/a",
+      "~/w/a",
+    ]) {
+      expect(redacted(other, secret)).toBe(other);
+    }
+    for (const [text, clean] of [
+      ["'/w/a': no such file", "'[redacted]': no such file"],
+      ["/w/a/key and /w/a.", "[redacted]/key and [redacted]."],
+      ["file:///w/a:3", "file://[redacted]:3"],
+      ["P=/w/a,/w/api", "P=[redacted],/w/api"],
+    ] as const) {
+      expect(redacted(text, secret)).toBe(clean);
+    }
+  });
+
+  test("a short form of the working directory leaves other folders readable", () => {
+    expect(redacted("src/widgets /web /w /w/src", "/private/w")).toBe(
+      "src/widgets /web [redacted] [redacted]/src",
+    );
+    expect(redacted("src/w/x /w/src", "/private/w/")).toBe("src/w/x [redacted]src");
+    expect(redactPath("src/widgets/a.ts", cwds, secretForms(["/private/w"], cwds))).toBe(
+      "src/widgets/a.ts",
+    );
   });
 
   test("the root is no form: it would hide every path", () => {

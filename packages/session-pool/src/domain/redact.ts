@@ -3,12 +3,23 @@ const MIN_SECRET_LENGTH = 8;
 
 type Range = { readonly start: number; end: number };
 
+const PATH_GOES_ON_BEFORE = /[\p{L}\p{M}\p{N}_.~]$/u;
+const NAME_GOES_ON_AFTER = /^\.?[\p{L}\p{M}\p{N}_-]/u;
+
+/** Whether the path at `range` is no part of a longer name; a full stop after it ends a sentence. */
+function isWholePath(text: string, { start, end }: Range): boolean {
+  if (PATH_GOES_ON_BEFORE.test(text.slice(Math.max(0, start - 2), start))) return false;
+  return text[end - 1] === "/" || !NAME_GOES_ON_AFTER.test(text.slice(end, end + 3));
+}
+
+/** Where `secret` is in `text`; a short one, which only a form of a path can be, as a whole path. */
 function occurrences(text: string, secret: string): Range[] {
+  if (secret === "") return [];
   const found: Range[] = [];
   for (let at = text.indexOf(secret); at >= 0; at = text.indexOf(secret, at + 1)) {
     found.push({ start: at, end: at + secret.length });
   }
-  return found;
+  return secret.length < MIN_SECRET_LENGTH ? found.filter((r) => isWholePath(text, r)) : found;
 }
 
 /** Overlapping ranges are replaced as one, so no part of a secret is left behind. */
