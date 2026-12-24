@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, OUTPUT_TAIL_BYTES } from "@livespec/contracts";
+import type { RequestRow } from "@livespec/requests";
 import { phaseEntryKey } from "@livespec/changes";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import type { Input } from "@livespec/inputs";
@@ -409,6 +410,30 @@ describe("Shaping rows", () => {
     expect(shapingRowDetail("q~q1", facts)?.brief).toHaveLength(2);
     expect(shapingRowDetail("v~r1", facts)).toBeUndefined();
     expect(shapingRowDetail("s9", facts)).toBeUndefined();
+  });
+
+  test("a review reports the notes of the changes request that closed it", () => {
+    const review = (id: string, state: RequestRow["state"]) =>
+      requestOf(id, 1, { kind: "shaping-review", state });
+    const rounds = {
+      detail: shapingOf({ round: 3 }),
+      steps: shapingSteps(
+        ["brief-submitted", { detail: "rq1" }],
+        ["changes-requested", { detail: "split the cap" }],
+        ["brief-submitted", { round: 2, detail: "rq2" }],
+        ["changes-requested", { round: 2, detail: "name the default" }],
+        ["brief-submitted", { round: 3, detail: "rq3" }],
+      ),
+      requests: [
+        review("rq1", "changes-requested"),
+        review("rq2", "changes-requested"),
+        review("rq3", "open"),
+      ],
+    };
+    const reportOf = (id: string) => shapingRowDetail(`q~${id}`, rounds)?.report;
+    expect(reportOf("rq1")).toEqual([{ kind: "text", text: "split the cap" }]);
+    expect(reportOf("rq2")).toEqual([{ kind: "text", text: "name the default" }]);
+    expect(reportOf("rq3")).toEqual([]);
   });
 
   test("steps with the same time keep their own findings, by count and seq", () => {

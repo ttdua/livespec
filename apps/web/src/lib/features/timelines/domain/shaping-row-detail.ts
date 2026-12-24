@@ -54,10 +54,28 @@ function reportOf(facts: ShapingFacts, step: ShapingStep): readonly DetailBlock[
   return note === undefined ? [] : [textBlock(note)];
 }
 
+/** The notes the user closed the review `requestId` with; a request row does not hold them. */
+function changesNote({ steps }: ShapingFacts, requestId: string): string | undefined {
+  const brief = steps.find((s) => s.kind === "brief-submitted" && s.detail === requestId);
+  if (brief === undefined) return undefined;
+  return steps.find((s) => s.kind === "changes-requested" && s.round === brief.round)?.detail;
+}
+
+function requestDetail(
+  key: Parameters<typeof requestDetailOf>[0],
+  facts: ShapingFacts,
+): RowDetail | undefined {
+  const detail = requestDetailOf(key, facts.requests);
+  const note = changesNote(facts, key.requestId);
+  return detail === undefined || note === undefined
+    ? detail
+    : { ...detail, report: [textBlock(note)] };
+}
+
 /** What a row of a Shaping returned and wrote; `undefined` for a key it does not have. */
 export function shapingRowDetail(rawKey: string, facts: ShapingFacts): RowDetail | undefined {
   const key = parseRowKey(rawKey);
-  if (key?.kind === "request") return requestDetailOf(key, facts.requests);
+  if (key?.kind === "request") return requestDetail(key, facts);
   if (key?.kind !== "step") return undefined;
   const step = facts.steps.find((s) => s.seq === key.seq);
   if (step === undefined) return undefined;
