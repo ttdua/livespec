@@ -41,7 +41,12 @@
  *   and a port joined from parts are not seen.
  * - R13 (`earlyReadyChecks`) sees only a check named `ready` after a literal `.navigate(` or
  *   `.reload(` of the same function; it proves that the helper waits for the hydration, not for the
- *   first reads. A test's own `expect` after a navigation is not reported.
+ *   first reads. A test's own `expect` after a navigation is not reported. A navigation inside a
+ *   block or a callback that closes before the check (`if (fresh) { await s.navigate("/"); }`,
+ *   `test.step("open", () => s.navigate("/"))`) is not seen, nor is a check that is not awaited in
+ *   place (`return ready(screen)`, `() => ready(screen)`). A wait for the hydration inside such a
+ *   block or callback does not count (a false positive: move it out). The body of an arrow function
+ *   without braces is taken to end at the next `,`, `;` or closing bracket.
  */
 
 import { codeOnly, lineAt, scanSource, type Comment, type Token } from "./source-tokens";
@@ -503,6 +508,28 @@ function withoutClosedBlocks(code: string): string {
   return rest === code ? code : withoutClosedBlocks(rest);
 }
 
+/** Index after the expression that starts at `from`; -1 when `code` ends inside it. */
+function expressionEnd(code: string, from: number): number {
+  let depth = 0;
+  for (let i = from; i < code.length; i++) {
+    const char = code[i] ?? "";
+    if (depth === 0 && ",;)]}".includes(char)) return i;
+    if ("([{".includes(char)) depth++;
+    else if (")]}".includes(char)) depth--;
+  }
+  return -1;
+}
+
+/** `code` without the bodies of arrow functions without braces that end in it. */
+function withoutClosedArrows(code: string): string {
+  let rest = code;
+  for (let at = rest.indexOf("=>"); at >= 0; at = rest.indexOf("=>", at + 2)) {
+    const end = expressionEnd(rest, at + 2);
+    if (end >= 0) rest = rest.slice(0, at + 2) + rest.slice(end);
+  }
+  return rest;
+}
+
 /**
  * R13: a helper runs its caller's `ready` check right after a plain navigation. The check's own
  * timeout then also covers the hydration and the first reads, and runs out on a loaded machine; a
@@ -514,7 +541,8 @@ export function earlyReadyChecks(_file: string, source: string): number[] {
   for (const check of code.matchAll(/\bawait\s+(?:[\w$]+\.)?ready\s*\(/g)) {
     const steps =
       /\.\s*(?:navigate|reload)\s*\(|\b(?:whenHydrated|whenLoaded|openPage|openLoaded|openAnswered)\s*\(/g;
-    const last = [...withoutClosedBlocks(code.slice(0, check.index)).matchAll(steps)].at(-1)?.[0];
+    const reached = withoutClosedArrows(withoutClosedBlocks(code.slice(0, check.index)));
+    const last = [...reached.matchAll(steps)].at(-1)?.[0];
     if (last?.startsWith(".") === true) lines.push(lineAt(source, check.index));
   }
   return lines;

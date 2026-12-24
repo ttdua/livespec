@@ -455,6 +455,22 @@ describe("earlyReadyChecks", () => {
     ];
     expect(scan(...source)).toEqual([]);
   });
+  test("ignores a navigation of an arrow function without braces", () => {
+    const arrows = [
+      `const go = (s) => s.navigate("/");`,
+      `const go = (s) =>\n  s.navigate("/", { waitUntil: "load" });`,
+      `const steps = [(s) => s.navigate("/"), (s) => s.reload()];`,
+      `const on = { open: (s) => s.navigate("/"), again: (s) => s.reload() };`,
+    ];
+    const later = [`async function shown(s) {`, `  await ready(s);`, `}`];
+    for (const arrow of arrows) expect(scan(arrow, ...later)).toEqual([]);
+  });
+  test("an arrow function between the navigation and the check hides neither", () => {
+    const named = `const named = rows.filter((r) => r.name === "a");`;
+    expect(scan(`await screen.navigate("/");`, named, `await ready(screen);`)).toEqual([3]);
+    const curried = [`const open = (path) => async (s) => {`, `  await s.navigate(path);`];
+    expect(scan(...curried, `  await ready(s);`, `};`)).toEqual([3]);
+  });
   test("flags a check in a block inside the function of the navigation", () => {
     const source = [
       `async function open() {`,
@@ -465,6 +481,11 @@ describe("earlyReadyChecks", () => {
       `}`,
     ];
     expect(scan(...source)).toEqual([4]);
+  });
+  test("known miss: a navigation in a closed block and a returned check", () => {
+    const inBlock = [`if (fresh) {`, `  await screen.navigate("/");`, `}`, `await ready(screen);`];
+    expect(scan(...inBlock)).toEqual([]);
+    expect(scan(`await screen.navigate("/");`, `return ready(screen);`)).toEqual([]);
   });
   test("ignores comments and other calls", () => {
     const source = [
