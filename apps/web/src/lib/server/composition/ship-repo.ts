@@ -59,7 +59,7 @@ export type ShipRepoDeps = Readonly<{
     "resolveCommit" | "fastForwardMain" | "removeChange" | "removeUnit"
   >;
   specsExport: Pick<SpecsExport, "exportAndPush">;
-  git: Pick<GitPort, "status" | "readCommit" | "isAncestor" | "listWorktrees">;
+  git: Pick<GitPort, "status" | "readCommit" | "changedPaths" | "isAncestor" | "listWorktrees">;
 }>;
 
 /** A change's branch and worktree, with the project whose main clone holds them. */
@@ -90,20 +90,35 @@ async function locate(deps: ShipRepoDeps, changeId: ChangeId): Async<Located, "n
   });
 }
 
+const EXPORTED_PREFIX = "specs/";
+
+/** Whether the commit, already known to have the export message, changes only exported specs. */
+async function changesOnlySpecs(
+  { git }: ShipRepoDeps,
+  dir: string,
+  sha: string,
+): Async<boolean, string> {
+  const paths = await git.changedPaths(dir, sha);
+  return paths.ok ? ok(paths.value.every((path) => path.startsWith(EXPORTED_PREFIX))) : paths;
+}
+
 /** Walks the first parents of the branch down to `since`; a history without it counts as other. */
 async function hasOtherCommits(
-  { git }: ShipRepoDeps,
+  deps: ShipRepoDeps,
   { project, ref, branch }: Located,
   since: string,
 ): Async<boolean, string> {
   const exported = `docs(specs): export ${ref.change}`;
   let next: string | undefined = branch;
   while (next !== undefined) {
-    const read = await git.readCommit(project.clonePath, next);
+    const read = await deps.git.readCommit(project.clonePath, next);
     if (!read.ok) return read;
     const { sha, message, parents } = read.value;
     if (sha === since) return ok(false);
     if (message !== exported || parents.length !== 1) return ok(true);
+    const specsOnly = await changesOnlySpecs(deps, project.clonePath, sha);
+    if (!specsOnly.ok) return specsOnly;
+    if (!specsOnly.value) return ok(true);
     next = parents[0];
   }
   return ok(true);

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Change } from "@livespec/changes";
 import { idOf, ok, type Result } from "@livespec/contracts";
 import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
@@ -180,6 +180,18 @@ describe("publishing the change branch", () => {
     expect(await w.pushed()).toBe(must(await w.repo.head(C)));
     w.commit(w.dir, "late.ts");
     expect(must(await w.repo.hasOtherCommits(C, approved))).toBe(true);
+  });
+
+  test("Code under the export message", async () => {
+    const approved = w.commit(w.dir, "cap.ts");
+    for (const path of ["src/a.ts", "specs-old/a.md"]) {
+      w.run(w.dir, "reset", "--hard", approved);
+      mkdirSync(join(w.dir, dirname(path)), { recursive: true });
+      writeFileSync(join(w.dir, path), "x\n");
+      w.run(w.dir, "add", "-A");
+      w.run(w.dir, "commit", "-m", `docs(specs): export ${CHANGE}`);
+      expect(must(await w.repo.hasOtherCommits(C, approved))).toBe(true);
+    }
   });
 
   test("Token stays out of logs", async () => {

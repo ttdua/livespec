@@ -534,6 +534,32 @@ describe("shipRepoOf", () => {
     expect(must(await w.repo.hasOtherCommits(C, "unknown"))).toBe(true);
   });
 
+  test.each(["src/a.ts", "specs-old/a.md", "specs"])(
+    "Code under the export message: %s",
+    async (path) => {
+      const w = await world();
+      const approved = await w.commit(w.dir, "a.ts");
+      await w.commit(w.dir, path, "docs(specs): export per-ip-cap");
+      expect(must(await w.repo.hasOtherCommits(C, approved))).toBe(true);
+    },
+  );
+
+  test("Code under the export message: beside a spec file", async () => {
+    const w = await world();
+    const approved = await w.commit(w.dir, "a.ts");
+    await w.git.writeFile(w.dir, "specs/b.md", "b");
+    await w.commit(w.dir, "src/a.ts", "docs(specs): export per-ip-cap");
+    expect(must(await w.repo.hasOtherCommits(C, approved))).toBe(true);
+  });
+
+  test("a failing read of the paths of an export keeps its error", async () => {
+    const w = await world();
+    const approved = await w.commit(w.dir, "a.ts");
+    must(await w.repo.exportAndPush(C));
+    w.git.changedPaths = async () => err(domainError("failed", "unreadable"));
+    expect(codeOf(await w.repo.hasOtherCommits(C, approved))).toBe("failed");
+  });
+
   test("a push uses the credentials of the project and needs them before it exports", async () => {
     const w = await world();
     const before = must(await w.repo.head(C));
