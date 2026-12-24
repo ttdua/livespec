@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `forge-item.changed` to the event catalog and to every exhaustive switch (`domain-contracts` › Domain event catalog)
-- [ ] 1.2 Name the forge item of a reference in `@livespec/references` and use it in the orchestrator (`references-search` › Forge item of a reference)
-- [ ] 1.3 Leave issues and pull requests out of searches without a prefix (`references-search` › Kind prefixes and short queries)
+- [x] 1.1 Add `forge-item.changed` to the event catalog and to every exhaustive switch (`domain-contracts` › Domain event catalog)
+- [x] 1.2 Name the forge item of a reference in `@livespec/references` and use it in the orchestrator (`references-search` › Forge item of a reference)
+- [x] 1.3 Leave issues and pull requests out of searches without a prefix (`references-search` › Kind prefixes and short queries)
 
 ## 2. Read items by number
 
