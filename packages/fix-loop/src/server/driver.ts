@@ -7,7 +7,8 @@ export type DriverDeps = {
   step(key: string): Promise<"again" | "wait">;
   /**
    * Runs when a step has thrown once more than there are retries, and after each later throw
-   * until a step succeeds. When it throws, the key runs again after the longest delay.
+   * until a step succeeds. When it throws, the key runs again after the longest delay. It does
+   * not run once the driver is disposed.
    */
   failed(key: string): Promise<void>;
   readonly timers: Timers;
@@ -72,7 +73,7 @@ export function createDriver(d: DriverDeps): Driver {
 
   const failedStep = async (key: string, slot: Slot, error: unknown): Promise<void> => {
     d.logger.warn("fix loop step failed", { key, code: "step-failed", error: errorName(error) });
-    if (slot.overtaken) return;
+    if (disposed || slot.overtaken) return;
     const delay = RETRY_DELAYS_MS[slot.failures];
     if (delay !== undefined) {
       slot.failures += 1;

@@ -28,6 +28,28 @@ function setup(step: (key: string, calls: string[]) => Promise<"again" | "wait">
 const wait = async () => "wait" as const;
 
 describe("fix loop driver", () => {
+  test("a step that throws once the driver is disposed does not run failed", async () => {
+    const held = gate();
+    const { driver, calls, failed, timers } = setup(async (_key, made) => {
+      if (made.length === 4) await held.promise;
+      throw new Error("store closed");
+    });
+    driver.open();
+    driver.request("a");
+    await driver.idle();
+    for (let retry = 0; retry < 2; retry++) {
+      timers.runPending();
+      await driver.idle();
+    }
+    timers.runPending();
+    await Promise.resolve();
+    expect(calls).toHaveLength(4);
+    const disposed = driver.dispose();
+    held.open();
+    await disposed;
+    expect(failed).toEqual([]);
+  });
+
   test("nothing runs before open, and requests made before it are kept", async () => {
     const { driver, calls } = setup(wait);
     driver.request("a");
