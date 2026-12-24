@@ -15,6 +15,12 @@ export const REFERENCE_KINDS = [
 
 export type ReferenceKind = (typeof REFERENCE_KINDS)[number];
 
+/** Kinds that name an item of the forge. */
+export const FORGE_ITEM_KINDS = [
+  "issue",
+  "pull-request",
+] as const satisfies readonly ReferenceKind[];
+
 export const KIND_PREFIXES: Readonly<Record<ReferenceKind, string>> = {
   change: "chg",
   shaping: "sh",
