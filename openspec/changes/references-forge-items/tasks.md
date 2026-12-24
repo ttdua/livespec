@@ -35,10 +35,10 @@ Blocked by: none
 
 Blocked by: 3, 4
 
-- [ ] 5.1 Bind the service, its migrations and its item source (`composition-root` › Forge items wiring)
-- [ ] 5.2 Load through it in `read_item` and in the evidence resolver (`mcp-server` › Item reading tool; `requests` › Evidence must resolve)
-- [ ] 5.3 Force reads after sent messages and changed checks (`composition-root` › Forge items read after events)
-- [ ] 5.4 Read items again after the application's own forge writes (`composition-root` › Forge writes read the item again)
+- [x] 5.1 Bind the service, its migrations and its item source (`composition-root` › Forge items wiring)
+- [x] 5.2 Load through it in `read_item` and in the evidence resolver (`mcp-server` › Item reading tool; `requests` › Evidence must resolve)
+- [x] 5.3 Force reads after sent messages and changed checks (`composition-root` › Forge items read after events)
+- [x] 5.4 Read items again after the application's own forge writes (`composition-root` › Forge writes read the item again)
 
 ## 6. Chips from stored copies
 
