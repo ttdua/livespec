@@ -651,7 +651,7 @@ describe("shipRepoOf", () => {
     const head = must(await w.repo.head(C));
     w.git.status = async () =>
       err(domainError("failed", "git status timed out", { timedOut: true }));
-    expect(codeOf(await w.repo.removeLocal(C, head))).toBe("dirty");
+    expect(codeOf(await w.repo.removeLocal(C, head))).toBe("failed");
     expect((await w.local()).worktrees).toEqual(["main", BRANCH]);
   });
 
