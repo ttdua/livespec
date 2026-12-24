@@ -155,11 +155,20 @@ async function unitBranches(
   return ok(found);
 }
 
-/** Whether the change has a worktree at another place than the one the application opens. */
-function hasForeignWorktree(branch: string, worktrees: readonly WorktreeInfo[]): boolean {
-  return worktrees.some(({ branch: at, path }) => {
-    if (at !== branch && at?.startsWith(`${branch}--`) !== true) return false;
-    return !path.endsWith(`/.worktrees/${at.slice(at.indexOf("/") + 1)}`);
+const WORKTREES = "/.worktrees/";
+
+/**
+ * Whether a worktree of the change is not as the application opened it: one of its branches is
+ * checked out elsewhere, or one of its folders has another branch or a detached HEAD.
+ */
+function hasForeignWorktree(change: string, worktrees: readonly WorktreeInfo[]): boolean {
+  const isOwn = (name: string) => name === change || name.startsWith(`${change}--`);
+  return worktrees.some(({ branch, path }) => {
+    const at = path.lastIndexOf(WORKTREES);
+    const folder = at === -1 ? "" : path.slice(at + WORKTREES.length);
+    const checkedOut =
+      branch?.startsWith("livespec/") === true ? branch.slice("livespec/".length) : "";
+    return (isOwn(folder) || isOwn(checkedOut)) && folder !== checkedOut;
   });
 }
 
@@ -181,14 +190,14 @@ async function isAllMerged(
   return ok(true);
 }
 
-async function removeLocal(
+async function removeMerged(
   deps: ShipRepoDeps,
   at: Located,
   mergedHead: string,
 ): Async<"removed" | "kept", string> {
   const worktrees = await deps.git.listWorktrees(at.project.clonePath);
   if (!worktrees.ok) return worktrees;
-  if (hasForeignWorktree(at.branch, worktrees.value)) return ok("kept");
+  if (hasForeignWorktree(at.ref.change, worktrees.value)) return ok("kept");
   const units = await unitBranches(deps, at, worktrees.value);
   if (!units.ok) return units;
   const merged = await isAllMerged(deps, at, units.value, mergedHead);
@@ -201,6 +210,16 @@ async function removeLocal(
     if (!left.ok) return left;
   }
   return ok("removed");
+}
+
+/** `kept` also when git cannot read the main clone: only a removed project is `not-found`. */
+async function removeLocal(
+  deps: ShipRepoDeps,
+  at: Located,
+  mergedHead: string,
+): Async<"removed" | "kept", string> {
+  const removed = await removeMerged(deps, at, mergedHead);
+  return isNotFound(removed) ? ok("kept") : removed;
 }
 
 /** The change branch, its worktrees and the main clone behind the shipping port. */

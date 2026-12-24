@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Change, ChangeState } from "@livespec/changes";
 import {
   domainError,
@@ -26,7 +29,7 @@ import {
 } from "@livespec/durable-docs";
 import type { Connection } from "@livespec/forge";
 import { DEFAULT_PROJECT_SETTINGS, type Project } from "@livespec/projects";
-import { changePath, RepoWorkspace, SpecsExport, unitPath } from "@livespec/repo-git";
+import { changePath, GitCli, RepoWorkspace, SpecsExport, unitPath } from "@livespec/repo-git";
 import type { Request } from "@livespec/requests";
 import { createTestStore } from "@livespec/store/testing";
 import {
@@ -636,5 +639,105 @@ describe("shipRepoOf", () => {
     w.state.project = undefined;
     expect(codeOf(await w.repo.removeLocal(C, "x"))).toBe("not-found");
     expect(codeOf(await w.repo.updateMain(C, "x"))).toBe("not-found");
+  });
+});
+
+describe("removeLocal with real git", () => {
+  async function world() {
+    const root = await realpath(await mkdtemp(join(tmpdir(), "ship-repo-")));
+    disposers.push(() => rm(root, { recursive: true, force: true }));
+    const env = {
+      HOME: root,
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.com",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.com",
+    };
+    const run = (cwd: string, ...args: string[]): string => {
+      const proc = Bun.spawnSync(["git", ...args], {
+        cwd,
+        env: { PATH: process.env.PATH ?? "", ...env },
+      });
+      if (proc.exitCode !== 0) throw new Error(proc.stderr.toString());
+      return proc.stdout.toString().trim();
+    };
+    const ref = { ...REF, root };
+    const clone = join(root, "acme", "api");
+    await mkdir(clone, { recursive: true });
+    run(clone, "init", "-q", "-b", "main");
+    await writeFile(join(clone, ".git", "info", "exclude"), ".worktrees/\n");
+    run(clone, "commit", "-q", "--allow-empty", "-m", "one");
+    const merged = run(clone, "rev-parse", "main");
+    const git = new GitCli({ env });
+    const workspace = new RepoWorkspace({ git, logger: noopLogger, tracer: noopTracer });
+    must(await workspace.openChange(ref, { from: "main" }));
+    must(await workspace.openUnit({ ...ref, unit: "form" }));
+    const repo = shipRepoOf({
+      changes: { get: async () => changeOf() },
+      projects: { findById: async () => projectOf({ clonePath: clone }) },
+      unitNames: async () => ["form"],
+      credentials: unused,
+      workspace,
+      specsExport: { exportAndPush: unused },
+      git,
+    });
+    const paths = { change: changePath(ref), unit: unitPath({ ...ref, unit: "form" }) };
+    return {
+      run,
+      paths,
+      clone,
+      remove: async () => {
+        const answer = await repo.removeLocal(C, merged);
+        return answer.ok ? answer.value : answer.error.code;
+      },
+      branches: () => run(clone, "branch", "--format=%(refname:short)").split("\n"),
+    };
+  }
+  const ALL = [BRANCH, `${BRANCH}--form`, "main"];
+
+  for (const gone of ["change", "unit"] as const) {
+    test(`a ${gone} worktree whose folder was deleted by hand is cleaned up`, async () => {
+      const w = await world();
+      await rm(w.paths[gone], { recursive: true });
+      expect(await w.remove()).toBe("removed");
+      expect(w.branches()).toEqual(["main"]);
+      expect(w.run(w.clone, "worktree", "list").split("\n")).toHaveLength(1);
+    });
+  }
+
+  test("an unmerged commit of a deleted worktree folder is kept", async () => {
+    const w = await world();
+    w.run(w.paths.unit, "commit", "-q", "--allow-empty", "-m", "late");
+    await rm(w.paths.unit, { recursive: true });
+    expect(await w.remove()).toBe("kept");
+    expect(w.branches()).toEqual(ALL);
+  });
+
+  for (const at of ["change", "unit"] as const) {
+    test(`a ${at} worktree on a detached HEAD keeps everything`, async () => {
+      const w = await world();
+      w.run(w.paths[at], "checkout", "-q", "--detach");
+      await writeFile(join(w.paths[at], "wip.ts"), "w");
+      expect(await w.remove()).toBe("kept");
+      expect(w.branches()).toEqual(ALL);
+      expect(await Bun.file(join(w.paths[at], "wip.ts")).exists()).toBe(true);
+      expect(w.run(w.clone, "worktree", "list").split("\n")).toHaveLength(3);
+    });
+
+    test(`a ${at} worktree on another branch keeps everything`, async () => {
+      const w = await world();
+      w.run(w.paths[at], "checkout", "-q", "-b", "spike");
+      expect(await w.remove()).toBe("kept");
+      expect(w.branches()).toEqual([...ALL, "spike"]);
+      expect(w.run(w.clone, "worktree", "list").split("\n")).toHaveLength(3);
+    });
+  }
+
+  test("a main clone git cannot read is kept, never not-found", async () => {
+    const w = await world();
+    await rename(join(w.clone, ".git"), join(w.clone, "moved"));
+    expect(await w.remove()).toBe("kept");
   });
 });

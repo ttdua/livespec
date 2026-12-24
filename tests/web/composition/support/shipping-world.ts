@@ -283,41 +283,55 @@ export async function shippingWorld(
     return id;
   }
 
-  /** A stored request, because a gate cites evidence besides its change. */
-  async function evidenceRequest(changeId: ChangeId, origin: object) {
-    const opened = must(
-      await requests.open({
-        projectId,
-        kind: "question",
-        subject: { kind: "change", changeId },
-        origin,
-        content: {
-          ask: "Ready?",
-          whyNow: "The work is done",
-          evidence: [{ kind: "change", id: changeId, version: 1 }],
-          options: [{ id: "yes", label: "Yes", consequence: "go on", recommended: true }],
-          ifNotAnswered: { blocking: false, onLater: "nothing" },
-        },
-      }),
-    );
-    must(await requests.withdraw(opened.id, "only evidence"));
-    return { kind: "request", id: opened.id, version: opened.version };
-  }
-
-  async function openShipGate(changeId: ChangeId): Promise<RequestId> {
+  /** Where a request about a started change comes from: its current phase. */
+  async function originOf(changeId: ChangeId) {
     const { state } = must(await changes.get(changeId));
     if (state.stage !== "started") throw new Error("the change is not started");
     const { phaseId, kind: phaseKind, iteration } = state.phase;
-    const origin = { phaseId, phaseKind, iteration };
+    return { phaseId, phaseKind, iteration };
+  }
+
+  /** Opens a question about the change with the one option `optionId`. */
+  async function openQuestion(changeId: ChangeId, optionId: string) {
+    const opened = await requests.open({
+      projectId,
+      kind: "question",
+      subject: { kind: "change", changeId },
+      origin: await originOf(changeId),
+      content: {
+        ask: "Ready?",
+        whyNow: "The work is done",
+        evidence: [{ kind: "change", id: changeId, version: 1 }],
+        options: [{ id: optionId, label: "Yes", consequence: "go on", recommended: true }],
+        ifNotAnswered: { blocking: false, onLater: "nothing" },
+      },
+    });
+    return must(opened);
+  }
+
+  /** A stored request, because a gate cites evidence besides its change. */
+  async function evidenceRequest(changeId: ChangeId) {
+    const { id, version } = await openQuestion(changeId, "yes");
+    must(await requests.withdraw(id, "only evidence"));
+    return { kind: "request", id, version };
+  }
+
+  /** The user picks `optionId` of an open request. */
+  async function answer(id: RequestId, optionId: string): Promise<void> {
+    const { contentVersion } = must(await requests.get(id));
+    must(await app.resolve(UserAnswersToken).answer(id, { optionId, contentVersion }));
+  }
+
+  async function openShipGate(changeId: ChangeId): Promise<RequestId> {
     const gate = await requests.open({
       projectId,
       kind: "ship-gate",
       subject: { kind: "change", changeId },
-      origin,
+      origin: await originOf(changeId),
       content: {
         ask: "Ship it?",
         whyNow: "The work is done",
-        evidence: [await evidenceRequest(changeId, origin)],
+        evidence: [await evidenceRequest(changeId)],
         ifNotAnswered: { blocking: true, onLater: "the change waits" },
       },
     });
@@ -327,8 +341,7 @@ export async function shippingWorld(
   /** Opens a Ship gate and answers it as the user; does not wait for the publish. */
   async function approveShipGate(changeId: ChangeId): Promise<RequestId> {
     const id = await openShipGate(changeId);
-    const { contentVersion } = must(await requests.get(id));
-    must(await app.resolve(UserAnswersToken).answer(id, { optionId: "approve", contentVersion }));
+    await answer(id, "approve");
     return id;
   }
 
@@ -367,7 +380,8 @@ export async function shippingWorld(
     clonePath: project.clonePath,
     shipReady,
     approveShipGate,
-    openShipGate,
+    answerQuestion: async (changeId: ChangeId, optionId: string) =>
+      answer((await openQuestion(changeId, optionId)).id, optionId),
     publish,
     merge,
     shipmentOf,

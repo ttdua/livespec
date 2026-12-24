@@ -1,10 +1,12 @@
 import {
   sqliteChangeRepositories,
+  type ChangesService,
   type PhaseExitCheck,
   type StatusSignalSource,
 } from "@livespec/changes";
 import type { EventBus, EventOf } from "@livespec/contracts";
 import { singleton, token, type Registry, type Resolver } from "@livespec/di";
+import type { ChangeIssuesRead } from "@livespec/orchestrator";
 import { sqliteRepositories as sqliteProjectRepositories } from "@livespec/projects";
 import { sqliteRequestRepositories, type RequestRepository } from "@livespec/requests";
 import { errorName } from "@livespec/session-pool";
@@ -49,16 +51,31 @@ import {
 import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 
+/** The services that depend on shipping, or on one that does. */
+type ShippingPeers = Readonly<{ changes: ChangesService; changeIssues: ChangeIssuesRead }>;
+
+/** Resolves the peers at the first call and keeps them, so that they outlive the scope's disposal. */
+const ShippingPeersToken = token<() => ShippingPeers>("ShippingPeers");
+
+function shippingPeers(late: Resolver): () => ShippingPeers {
+  let peers: ShippingPeers | undefined;
+  return () =>
+    (peers ??= {
+      changes: late.resolve(ChangesToken),
+      changeIssues: late.resolve(ChangeIssuesToken),
+    });
+}
+
 /** The one deps object of the service, the watcher and the effect handlers, with their one queue. */
 const ShippingDepsToken = token<ShippingDeps>("ShippingDeps");
 
-/** `late` resolves the changes service, which reads the shipping signals, and what depends on it. */
-function shippingDeps(r: Resolver, late: Resolver): ShippingDeps {
+function shippingDeps(r: Resolver): ShippingDeps {
   const store = r.resolve(StoreToken);
   const changes = sqliteChangeRepositories(store);
   const units = sqliteUnitRepositories(store);
   const { projects } = sqliteProjectRepositories(store);
   const docs = r.resolve(DurableDocsToken);
+  const peers = r.resolve(ShippingPeersToken);
   const credentials = projectCredentialsOf({
     connections: r.resolve(ForgeConnectionsToken),
     tokens: r.resolve(TokenSourceToken),
@@ -66,7 +83,7 @@ function shippingDeps(r: Resolver, late: Resolver): ShippingDeps {
   return {
     db: store,
     repos: sqliteShipmentRepositories,
-    changes: shipChangesOf({ changes, projects, service: () => late.resolve(ChangesToken) }),
+    changes: shipChangesOf({ changes, projects, service: () => peers().changes }),
     gates: shipGatesOf(sqliteRequestRepositories(store)),
     docs: shipDocsOf(docs),
     repo: shipRepoOf({
@@ -79,7 +96,7 @@ function shippingDeps(r: Resolver, late: Resolver): ShippingDeps {
       git: r.resolve(GitToken),
     }),
     forge: shipForgeOf({ forge: r.resolve(ProjectForgeToken), projects, credentials }),
-    issueLinks: { linked: (projectId) => late.resolve(ChangeIssuesToken)(projectId) },
+    issueLinks: { linked: (projectId) => peers().changeIssues(projectId) },
     queue: createChangeQueue(),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
@@ -163,8 +180,12 @@ export function bindShipping(
 ): Registry {
   return registry
     .bind(
+      ShippingPeersToken,
+      singleton(() => shippingPeers(late)),
+    )
+    .bind(
       ShippingDepsToken,
-      singleton((r) => shippingDeps(r, late)),
+      singleton((r) => shippingDeps(r)),
     )
     .bind(
       ShippingToken,
@@ -178,9 +199,11 @@ export function bindShipping(
 
 /**
  * Publishes Ship gates as they are approved and starts the synchronisations, the first one at
- * once; an app-start step after the effects dispatcher.
+ * once; an app-start step after the effects dispatcher. The peers are resolved here, so that a
+ * publish still running at disposal can finish.
  */
 export function startShipping(r: Resolver): void {
+  r.resolve(ShippingPeersToken)();
   r.resolve(ShippingWatcherToken).start();
 }
 

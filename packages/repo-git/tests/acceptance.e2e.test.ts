@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -110,6 +111,55 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(proc.stderr.toString()).toContain("disabled");
     expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBeNull();
   }, 30_000);
+
+  async function withUnit() {
+    const change = { ...ref, change: "add-login" };
+    const unit = { ...change, unit: "form" };
+    const paths = {
+      change: must(await ws.openChange(change, { from: "main" })).path,
+      unit: must(await ws.openUnit(unit)).path,
+    };
+    return { change, unit, paths };
+  }
+  const branches = () =>
+    gitSync(clone, env, "branch", "--format=%(refname:short)").trim().split("\n");
+
+  test("a unit whose worktree folder was deleted by hand is removed", async () => {
+    const { unit, paths } = await withUnit();
+    rmSync(paths.unit, { recursive: true });
+    must(await ws.removeUnit(unit));
+    expect(branches()).toEqual(["livespec/add-login", "main"]);
+    expect(must(await git.listWorktrees(clone)).map((w) => w.path)).toEqual([clone, paths.change]);
+  });
+
+  test.each(["change", "unit"] as const)(
+    "a change whose %s worktree folder was deleted by hand is removed",
+    async (gone) => {
+      const { change, paths } = await withUnit();
+      rmSync(paths[gone], { recursive: true });
+      must(await ws.removeChange(change));
+      expect(branches()).toEqual(["main"]);
+      expect(must(await git.listWorktrees(clone))).toHaveLength(1);
+    },
+  );
+
+  test("a deleted worktree folder does not hide a dirty one", async () => {
+    const { change, paths } = await withUnit();
+    rmSync(paths.unit, { recursive: true });
+    writeFileSync(join(paths.change, "wip.ts"), "w\n");
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+    expect(branches()).toHaveLength(3);
+    expect(existsSync(join(paths.change, "wip.ts"))).toBe(true);
+  });
+
+  test("a worktree folder that lost only its git link keeps its files and every other worktree", async () => {
+    const { change, paths } = await withUnit();
+    rmSync(join(paths.change, ".git"));
+    expect(codeOf(await ws.removeChange(change))).toBe("failed");
+    expect(existsSync(join(paths.change, "README.md"))).toBe(true);
+    expect(existsSync(join(paths.unit, "README.md"))).toBe(true);
+    expect(branches()).toHaveLength(3);
+  });
 
   test("application push succeeds despite the guard", async () => {
     const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));

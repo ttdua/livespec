@@ -72,9 +72,16 @@ describe("shipping in the wired app", () => {
   test("an answer that is no approved Ship gate publishes nothing", async () => {
     const w = await world();
     const id = await w.shipReady();
-    await w.openShipGate(id);
-    await w.shipping.sync();
-    expect(await w.shipmentOf(id)).toBeUndefined();
+    const asked: string[] = [];
+    w.shipping.publishApproved = async (changeId) => void asked.push(changeId);
+    const answered: string[] = [];
+    w.bus.subscribe("request.answered", ({ payload }) => void answered.push(payload.optionId));
+    await w.answerQuestion(id, "approve");
+    expect(answered).toEqual(["approve"]);
+    // Disposal waits for the handler.
+    await w.dispose();
+    current = undefined;
+    expect(asked).toEqual([]);
   });
 
   test("Merged change in the wired app", async () => {
@@ -275,6 +282,29 @@ describe("shipping watcher in the wired app", () => {
     answer.resolve();
     await disposed;
     expect(changed()).toBe(2);
+    expect(logger.entries.filter((e) => e.level === "error")).toEqual([]);
+  });
+
+  test("a publish that is pushing at disposal still opens its pull request", async () => {
+    const logger = recordingLogger();
+    const w = await world({ logger });
+    const id = await w.shipReady();
+    const pushing = Promise.withResolvers<void>();
+    const go = Promise.withResolvers<void>();
+    const push = w.git.push.bind(w.git);
+    w.git.push = async (dir, opts) => {
+      pushing.resolve();
+      await go.promise;
+      return push(dir, opts);
+    };
+    await w.approveShipGate(id);
+    await pushing.promise;
+    const disposed = w.dispose();
+    current = undefined;
+    go.resolve();
+    await disposed;
+    const listed = must(await w.forge.listOpenItems(REPO));
+    expect(listed.filter((i) => i.kind === "pull-request")).toHaveLength(1);
     expect(logger.entries.filter((e) => e.level === "error")).toEqual([]);
   });
 

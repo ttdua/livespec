@@ -167,24 +167,36 @@ export class WorktreeLifecycle {
   }
 
   /**
+   * The targets in the order to remove them, or `dirty` when one has uncommitted changes. Those
+   * without a readable worktree folder come first: git removes one whose folder is gone and refuses
+   * one that only lost its link to the repository, before any other target is touched.
+   */
+  async #removalOrder(targets: readonly WorktreeInfo[]): Out<readonly WorktreeInfo[]> {
+    const gone: WorktreeInfo[] = [];
+    const present: WorktreeInfo[] = [];
+    for (const target of targets) {
+      const status = await this.#git.status(target.path);
+      if (!status.ok && status.error.code !== "not-found") return status;
+      if (status.ok && !status.value.clean)
+        return err(domainError("dirty", "worktree has uncommitted changes"));
+      (status.ok ? present : gone).push(target);
+    }
+    return ok([...gone, ...present]);
+  }
+
+  /**
    * All-or-nothing dirty check, then remove each worktree and delete its branch and
    * every branch in `extraBranches` (leftovers of a partial cleanup); a missing branch is fine.
    */
   async #remove(
     clone: string,
-    targets: readonly (WorktreeInfo & { branch: string | null })[],
+    targets: readonly WorktreeInfo[],
     extraBranches: readonly string[],
     opts?: { readonly force?: boolean },
   ): Out<void> {
-    if (opts?.force !== true) {
-      for (const t of targets) {
-        const status = await this.#git.status(t.path);
-        if (!status.ok) return status;
-        if (!status.value.clean)
-          return err(domainError("dirty", "worktree has uncommitted changes"));
-      }
-    }
-    for (const t of targets) {
+    const ordered = opts?.force === true ? ok(targets) : await this.#removalOrder(targets);
+    if (!ordered.ok) return ordered;
+    for (const t of ordered.value) {
       const removed = await this.#git.removeWorktree(clone, t.path, { force: true });
       if (!removed.ok && removed.error.code !== "not-found") return removed;
     }

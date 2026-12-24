@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { idOf, isRecord, type CloneOptions, type GitAuth, type Result } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  idOf,
+  isRecord,
+  type CloneOptions,
+  type GitAuth,
+  type Result,
+} from "@livespec/contracts";
 import {
   InMemoryEventBus,
   InMemoryGit,
@@ -250,6 +258,14 @@ describe("RepoWorkspace", () => {
     expect(code(await ws.removeChange(change()))).toBe("dirty");
     expect(must(await git.listWorktrees(CLONE)).length).toBe(3);
     expect((await git.resolveRef(CLONE, "livespec/add-login")).ok).toBe(true);
+  });
+
+  test("an unreadable worktree status refuses the cleanup and removes nothing", async () => {
+    const { git, ws } = await withUnit();
+    git.status = async () => err(domainError("failed", "unreadable"));
+    expect(code(await ws.removeChange(change()))).toBe("failed");
+    expect(must(await git.listWorktrees(CLONE)).length).toBe(3);
+    expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(true);
   });
 
   test("unit cleanup deletes a leftover branch", async () => {
