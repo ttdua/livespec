@@ -17,6 +17,15 @@ const HOST = "127.0.0.1";
 // passes --no-sandbox there only.
 const STARTUP_TIMEOUT_MS = 15_000;
 const STOP_GRACE_MS = 5_000;
+/**
+ * Reports a mouse that hovers (hover type 2) and points precisely (pointer type 4). Chrome otherwise
+ * derives `@media (hover: hover)` from the input devices of the machine, and a CI runner has none,
+ * so every `hover:` style would stay off there. `@e2e-dev/web` passes the same flag to the browsers
+ * it launches itself. It goes after the caller's arguments, because Chrome takes the last value of a
+ * repeated switch.
+ */
+const MOUSE_FLAG =
+  "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4";
 
 type Running = { child: ChildProcess; profile: string };
 
@@ -37,6 +46,7 @@ export function chromeHeadless(
         "--no-first-run",
         "--no-default-browser-check",
         ...(options.args ?? []),
+        MOUSE_FLAG,
         "about:blank",
       ];
       const child = spawn(binary, args, {
@@ -136,7 +146,8 @@ function stop({ child, profile }: Running): Promise<void> {
   });
 }
 
-function freePort(): Promise<number> {
+/** A loopback port that was free when asked. */
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
     probe.once("error", reject);

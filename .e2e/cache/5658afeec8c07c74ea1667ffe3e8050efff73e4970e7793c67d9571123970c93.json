@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T17:01:25.074Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"7 days\" in combobox \"Outbox retention\" in \"App settings\"",
+        "target": {
+          "role": "combobox",
+          "name": "Outbox retention",
+          "within": "App settings"
+        },
+        "value": "7 days"
+      },
+      {
+        "name": "tap",
+        "summary": "tap combobox \"Outbox retention\" in \"App settings\"",
+        "target": {
+          "role": "combobox",
+          "name": "Outbox retention",
+          "within": "App settings"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"App settings\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "App settings"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-app.journey.ts::default%20config::App%20settings%20form%20%2F%20Change%20the%20outbox%20retention",
+      "targetId": "journeys",
+      "instructionDigest": "1e05c17d06b30ade04dda9fdeae879b4ea97de564028df504a74209292f0ad7f",
+      "paramsDigest": "7c60cbf16d4652da7ae0888a5a8c3d81200252db3877731851e75556cb3742df",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected 7 days for Outbox retention and clicked Save in the App settings form.",
+    "startPath": "/settings",
+    "endPath": "/settings",
+    "endAnchors": [
+      {
+        "role": "combobox",
+        "name": "Outbox retention",
+        "value": "7"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "combobox",
+        "name": "Outbox retention",
+        "value": "30"
+      }
+    ],
+    "endWaitMs": 16900,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

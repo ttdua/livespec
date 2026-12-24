@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T23:08:58.216Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on dialog \"Fixture ss2\"",
+        "target": {
+          "role": "dialog",
+          "name": "Fixture ss2"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/live.check.ts::superseded%20stack%20streams%20are%20released",
+      "targetId": "technical",
+      "instructionDigest": "e261e2b50e4dc6d044349f574332b8c71fcbf66a2f28833e4a922f1ef27fdcd5",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 1,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Escape; the active Fixture ss2 dialog closed and Fixture ss1 is now the active dialog.",
+    "startPath": "/?d=fixture%3Ass1&d=fixture%3Ass2",
+    "endPath": "/?d=fixture%3Ass1",
+    "endAnchors": [
+      {
+        "text": "untitled page"
+      },
+      {
+        "role": "heading",
+        "name": "Fixture ss1"
+      },
+      {
+        "text": "Details of fixture ss1"
+      },
+      {
+        "text": "Spec ss1"
+      },
+      {
+        "text": "Origin ss1"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture ss1"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec ss1 open"
+      },
+      {
+        "role": "button",
+        "name": "fixture Origin ss1 open"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture ss2"
+      },
+      {
+        "text": "Details of fixture ss2"
+      },
+      {
+        "role": "link",
+        "name": "Fixture ss2"
+      },
+      {
+        "text": "Spec ss2"
+      },
+      {
+        "text": "Origin ss2"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture ss2"
+      },
+      {
+        "role": "listitem",
+        "name": "Fixture ss2"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec ss2 open"
+      }
+    ],
+    "endWaitMs": 12647,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

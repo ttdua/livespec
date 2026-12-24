@@ -16,7 +16,7 @@ type Step = {
   uses?: string;
   run?: string;
   if?: string;
-  with?: Record<string, string | number>;
+  with?: Record<string, string | number | boolean>;
   "working-directory"?: string;
   env?: Record<string, string>;
 };
@@ -262,17 +262,19 @@ test("e2e runs on main and manual dispatch, never on pull requests", () => {
   expect(e2eDoc.concurrency?.["cancel-in-progress"]).toBe(false);
 });
 
-test("e2e runs playwright and journeys replay in parallel and reports e2e-ok", () => {
-  const playwright = jobOf(e2eDoc, "playwright");
-  const journeys = jobOf(e2eDoc, "journeys");
-  for (const job of [playwright, journeys]) expect(needs(job)).toEqual([]);
+test("e2e runs technical and journeys replay in parallel and reports e2e-ok", () => {
+  expect(Object.keys(e2eDoc.jobs).toSorted()).toEqual(["e2e-ok", "journeys", "technical"]);
+  for (const name of ["technical", "journeys"]) expect(needs(jobOf(e2eDoc, name))).toEqual([]);
   const ok = jobOf(e2eDoc, "e2e-ok");
-  expect(needs(ok).toSorted()).toEqual(["journeys", "playwright"]);
+  expect(needs(ok).toSorted()).toEqual(["journeys", "technical"]);
   expect(ok.if).toBe("always()");
 });
 
 test("e2e jobs call task through the shared setup-task action", () => {
-  const expected = { playwright: "task e2e:playwright", journeys: "task e2e:journeys:replay" };
+  const expected = {
+    technical: "task e2e:technical:replay",
+    journeys: "task e2e:journeys:replay",
+  };
   for (const [name, command] of Object.entries(expected)) {
     const job = jobOf(e2eDoc, name);
     const taskStep = runs(job).indexOf(command);
@@ -311,16 +313,18 @@ test("setup-task pins Task 3.55.0", () => {
   expect(step?.with?.version).toBe("3.55.0");
 });
 
-test("journeys failure artifacts upload both report and results only on failure", () => {
-  const journeys = jobOf(e2eDoc, "journeys");
-  const uploads = (journeys.steps ?? []).filter(
-    (step) => step.uses?.startsWith("actions/upload-artifact@") === true,
-  );
-  expect(uploads.length).toBe(1);
-  expect(uploads[0]?.if).toBe("failure()");
-  expect(uploads[0]?.with?.path).toContain(".e2e/report.json");
-  expect(uploads[0]?.with?.path).toContain(".e2e/results");
-});
+test.each(["technical", "journeys"])(
+  "a failed %s job uploads its report folder, hidden files included",
+  (group) => {
+    const uploads = (jobOf(e2eDoc, group).steps ?? []).filter(
+      (step) => step.uses?.startsWith("actions/upload-artifact@") === true,
+    );
+    expect(uploads.length).toBe(1);
+    expect(uploads[0]?.if).toBe("failure()");
+    expect(uploads[0]?.with?.path).toBe(`.e2e/${group}/`);
+    expect(uploads[0]?.with?.["include-hidden-files"]).toBe(true);
+  },
+);
 
 test("setup-bun action pins Bun from package.json and installs the frozen lockfile", () => {
   expect(setupBunDoc.runs.using).toBe("composite");

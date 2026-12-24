@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:14:42.111Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Breakdown\" in \"Cost\"",
+        "target": {
+          "role": "button",
+          "name": "Breakdown",
+          "within": "Cost"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/usage-page.journey.ts::Unpriced%20usage%20is%20labelled%20%2F%20Unpriced%20model%20is%20labelled",
+      "targetId": "journeys",
+      "instructionDigest": "b12153df54a2abebbbeab3784729dfa915195c79f942dd56216c00266cbb48a3",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Breakdown tab; the breakdown table is displayed and visibly labels the unpriced provider row as “Unpriced 1 record” and the total as “+ 1 unpriced”.",
+    "startPath": "/usage",
+    "endPath": "/usage?view=breakdown",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Cost"
+      },
+      {
+        "role": "button",
+        "name": "Breakdown",
+        "states": ["pressed"]
+      },
+      {
+        "text": "Break down by"
+      },
+      {
+        "role": "option",
+        "name": "provider",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "agent"
+      },
+      {
+        "role": "option",
+        "name": "model"
+      },
+      {
+        "role": "option",
+        "name": "tier"
+      },
+      {
+        "role": "option",
+        "name": "role"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Cost",
+        "states": ["pressed"]
+      },
+      {
+        "role": "button",
+        "name": "Breakdown"
+      },
+      {
+        "text": "Total cost"
+      },
+      {
+        "role": "group",
+        "name": "Daily usage"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-a"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-b"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-c"
+      },
+      {
+        "role": "listitem",
+        "name": "fixture-d"
+      }
+    ],
+    "endWaitMs": 19662,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

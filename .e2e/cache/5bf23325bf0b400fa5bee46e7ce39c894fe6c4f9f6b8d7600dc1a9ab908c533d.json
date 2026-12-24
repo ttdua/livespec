@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:53:48.229Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Delete project\" in \"Maintenance\"",
+        "target": {
+          "role": "button",
+          "name": "Delete project",
+          "within": "Maintenance"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/project-delete.journey.ts::Delete%20project%20action%20%2F%20Confirmation%20names%20the%20repository",
+      "targetId": "journeys",
+      "instructionDigest": "a05d9a872760d61831f0862bdf26ab6e8a3082ba8f7660c14d69d30519509cb2",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Delete project. The confirmation alert appears and names the repository as “acme/settings-a”.",
+    "startPath": "/projects/01a2a3d2-973e-7004-8e53-b8f4d5118d97/settings",
+    "endPath": "/projects/01a2a3d2-973e-7004-8e53-b8f4d5118d97/settings",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "Delete acme/settings-a? The clone folder /home/u/ls_projects/acme/settings-a stays on disk."
+      },
+      {
+        "role": "button",
+        "name": "Confirm delete"
+      },
+      {
+        "role": "button",
+        "name": "Cancel"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Delete project"
+      }
+    ],
+    "endWaitMs": 14728,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

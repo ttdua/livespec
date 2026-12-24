@@ -1,0 +1,56 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T00:50:14.041Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "hover",
+        "summary": "hover over button \"capability Fixture capability open\" in \"Orchestrator\"",
+        "target": {
+          "role": "button",
+          "name": "capability Fixture capability open",
+          "within": "Orchestrator"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/reference-chips.check.ts::Chip%20path%20tooltip%20on%20hover%20and%20keyboard%20focus",
+      "targetId": "technical",
+      "instructionDigest": "730fc0bdebcc469daf0b2e4a2d2b90c09ce1a46d3073bd959568173bb1c71ece",
+      "paramsDigest": "420c1122ed2c4771c3e395063e9420f76c9a77def1ff2bd763d476d82367590b",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Hovered over the “Fixture capability” chip without clicking; the tooltip appeared showing “src/limits/**”.",
+    "startPath": "/?d=chat:01a2a586-ab30-75cd-8e37-a3d0e6994a9b",
+    "endPath": "/?d=chat:01a2a586-ab30-75cd-8e37-a3d0e6994a9b",
+    "endAnchors": [
+      {
+        "role": "tooltip",
+        "name": "src/limits/**"
+      },
+      {
+        "role": "button",
+        "name": "capability Fixture capability open src/limits/**"
+      }
+    ],
+    "endWaitMs": 12139,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

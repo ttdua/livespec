@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T00:29:21.766Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"sent while an event happens\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "sent while an event happens"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Send\" in \"Chat\"",
+        "target": {
+          "role": "button",
+          "name": "Send",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-live.check.ts::Event%20during%20a%20send%20is%20refreshed",
+      "targetId": "technical",
+      "instructionDigest": "7d38179644b80bd3950f0ee1fb55fa361b39828ce8a8deb8b37e0cbf1e5f5591",
+      "paramsDigest": "404e8ccacafab3952c05a4d4afde2e34a85d9cb78be9f17e32b2f9400528ee12",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “sent while an event happens” in the Message box and clicked Send.",
+    "startPath": "/?d=chat:01a2a573-b43b-70c5-bb5a-6f0485347c69",
+    "endPath": "/?d=chat:01a2a573-b43b-70c5-bb5a-6f0485347c69",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "sent while an event happens",
+        "value": "sent while an event happens"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message"
+      }
+    ],
+    "endWaitMs": 11854,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

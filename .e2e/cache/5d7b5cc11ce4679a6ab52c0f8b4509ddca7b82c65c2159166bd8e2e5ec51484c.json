@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:24:10.629Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap radio \"acme/api\"",
+        "target": {
+          "role": "radio",
+          "name": "acme/api"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Adding%20a%20project::the%20repository%20is%20already%20a%20project::Add%20a%20project%20%2F%20Repository%20already%20added",
+      "targetId": "journeys",
+      "instructionDigest": "9f4feacc64ca0d7c293e79afdf41d9bd2f9e94303b09958470ee61b4dae58b0e",
+      "paramsDigest": "f923b507bdea5254d6cbd1ffdec82b886039e39d9b268fd66a3d4b4f8a692841",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the acme/api repository radio button; it is now checked.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "acme/api",
+        "states": ["checked"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "radio",
+        "name": "acme/api"
+      }
+    ],
+    "endWaitMs": 12177,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T21:04:22.013Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"requirement Per-IP cap add-cache\" in \"rate-limit\"",
+        "target": {
+          "role": "button",
+          "name": "requirement Per-IP cap add-cache",
+          "within": "rate-limit"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/specs-view.journey.ts::Item%20history%20%2F%20Requirement%20history%20names%20its%20changes",
+      "targetId": "journeys",
+      "instructionDigest": "b047903a7332cd7c59d1e89db8fb61f95136f48ef5aeb29474734c451a500773",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the requirement Per-IP cap in the open capability dialog. Its detail dialog is now open and shows the requirement history, including version 2 by tighten-limits and version 1 by seed-docs.",
+    "startPath": "/projects/01a2a4b7-f197-77f5-ad5b-61654cd8fc75/specs?d=spec-capability%3A01a2a4b7-f197-77f5-ad5b-61654cd8fc75%7E01a2a4b7-f199-7015-9a09-ec8fcc1f48f8",
+    "endPath": "/projects/01a2a4b7-f197-77f5-ad5b-61654cd8fc75/specs?d=spec-capability%3A01a2a4b7-f197-77f5-ad5b-61654cd8fc75%7E01a2a4b7-f199-7015-9a09-ec8fcc1f48f8&d=spec-requirement%3A01a2a4b7-f197-77f5-ad5b-61654cd8fc75%7E01a2a4b7-f199-7018-8b91-d88c1a95a07f",
+    "endAnchors": [
+      {
+        "text": "livespec"
+      },
+      {
+        "role": "heading",
+        "name": "Per-IP cap"
+      },
+      {
+        "role": "link",
+        "name": "Per-IP cap"
+      },
+      {
+        "text": "Each IP SHALL be capped at 100 requests."
+      },
+      {
+        "role": "heading",
+        "name": "Per-IP cap holds"
+      },
+      {
+        "text": "WHEN"
+      },
+      {
+        "text": "a client sends a request"
+      },
+      {
+        "text": "THEN"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "rate-limit"
+      },
+      {
+        "text": "src/limits/**"
+      },
+      {
+        "text": "Burst"
+      },
+      {
+        "role": "button",
+        "name": "Requirements",
+        "states": ["expanded"]
+      },
+      {
+        "text": "requirement"
+      },
+      {
+        "text": "living"
+      },
+      {
+        "role": "dialog",
+        "name": "rate-limit"
+      },
+      {
+        "role": "listitem",
+        "name": "src/limits/**"
+      }
+    ],
+    "endWaitMs": 14483,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

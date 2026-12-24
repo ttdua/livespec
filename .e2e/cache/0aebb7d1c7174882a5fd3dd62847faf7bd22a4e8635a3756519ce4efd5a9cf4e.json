@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T00:56:30.303Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Shift+Tab\" on button \"scenario Fixture scenario open src/limi…\" in \"Orchestrator\"",
+        "target": {
+          "role": "button",
+          "name": "scenario Fixture scenario open src/limits/burst.test.ts",
+          "within": "Orchestrator"
+        },
+        "key": "Shift+Tab"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/reference-chips.check.ts::Chip%20path%20tooltip%20on%20hover%20and%20keyboard%20focus",
+      "targetId": "technical",
+      "instructionDigest": "c67b5543fd00d4099ab634e05836daa32f34b4f6d57bd547b8f13a8faf85e25a",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Shift+Tab exactly once while the Fixture scenario chip was focused. The scenario chip is no longer focused, and focus moved backward to the capability chip, whose tooltip is visible.",
+    "startPath": "/?d=chat:01a2a58a-db6d-76d5-a3ab-26daa188e44d",
+    "endPath": "/?d=chat:01a2a58a-db6d-76d5-a3ab-26daa188e44d",
+    "endAnchors": [
+      {
+        "role": "tooltip",
+        "name": "src/limits/**"
+      },
+      {
+        "role": "button",
+        "name": "capability Fixture capability open src/limits/**"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "tooltip",
+        "name": "src/limits/burst.test.ts"
+      },
+      {
+        "role": "button",
+        "name": "scenario Fixture scenario open src/limits/burst.test.ts"
+      }
+    ],
+    "endWaitMs": 14289,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

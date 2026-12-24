@@ -1,21 +1,22 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 describe("an empty chat", () => {
   let projectId = "";
 
-  beforeEach(async ({ browser }) => {
-    projectId = (await seedChat(browser, { messages: [] })).projectId;
+  beforeEach(async ({ screen }) => {
+    projectId = (await seedChat(screen, { messages: [] })).projectId;
   });
 
-  test("Sending a message / Send a message", async ({ app, agent, screen }) => {
-    await app.open(`/?d=chat:${projectId}`);
+  test("Sending a message / Send a message", async ({ agent, screen }) => {
+    await openPage(screen, `/?d=chat:${projectId}`);
     await agent.act("Type {text} in the Message box, then press Enter", {
       params: { text: "what is running?" },
     });
@@ -25,24 +26,19 @@ describe("an empty chat", () => {
     await expect(screen.getByRole("textbox", "Message")).toHaveText("");
   });
 
-  test("Sending a message / Blank message is refused", async ({ app, agent, screen }) => {
-    await app.open(`/?d=chat:${projectId}`);
+  test("Sending a message / Blank message is refused", async ({ agent, screen }) => {
+    await openPage(screen, `/?d=chat:${projectId}`);
     await agent.act("Type three spaces in the Message box, then press Enter");
     await expect(screen.getByRole("alert")).toContainText("empty");
     await expect(screen.getByText("No messages yet.")).toBeVisible();
   });
 
-  test("Sending a message / Too long message is refused", async ({
-    app,
-    agent,
-    browser,
-    screen,
-  }) => {
-    await app.open(`/?d=chat:${projectId}`);
+  test("Sending a message / Too long message is refused", async ({ agent, screen }) => {
+    await openPage(screen, `/?d=chat:${projectId}`);
     await expect(screen.getByRole("textbox", "Message")).toBeVisible();
     // Owner-approved setup step (like `browser.evaluate` in `support/seed.ts`): the agent's `type`
     // sends 20001 characters one key at a time and never finishes, so the text is inserted at once.
-    await browser.evaluate(() => {
+    await screen.evaluate(() => {
       const editor = document.querySelector("[aria-label='Message'][contenteditable]");
       if (!(editor instanceof HTMLElement)) throw new Error("composer not found");
       editor.focus();
@@ -55,12 +51,8 @@ describe("an empty chat", () => {
     await expect(screen.getByText("No messages yet.")).toBeVisible();
   });
 
-  test("Forge references in the composer / Typed number stays text", async ({
-    app,
-    agent,
-    screen,
-  }) => {
-    await app.open(`/?d=chat:${projectId}`);
+  test("Forge references in the composer / Typed number stays text", async ({ agent, screen }) => {
+    await openPage(screen, `/?d=chat:${projectId}`);
     await agent.act("Type {text} in the Message box, then press Enter", {
       params: { text: "#99 is related" },
     });
@@ -71,14 +63,14 @@ describe("an empty chat", () => {
 });
 
 describe("a change per-ip-cap with a question in its thread", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", start: true }],
       messages: [
         { author: "orchestrator", text: "Which status code?", thread: "change:per-ip-cap" },
       ],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Threads / Reply goes to the thread", async ({ agent, screen }) => {
@@ -92,12 +84,12 @@ describe("a change per-ip-cap with a question in its thread", () => {
 });
 
 describe("a started change per-ip-cap", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "per-ip-cap", start: true }],
       messages: [],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Livespec references in the composer / Escape closes the picker only", async ({
@@ -129,13 +121,13 @@ describe("a started change per-ip-cap", () => {
 });
 
 describe("a started change define-gate with a waiting request", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       changes: [{ name: "define-gate", start: true }],
       requests: [{ change: "define-gate", ask: "Define gate (2)", whyNow: "Gate review" }],
       messages: [],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Livespec references in the composer / Choose a request", async ({ agent, screen }) => {
@@ -158,15 +150,15 @@ describe("a started change define-gate with a waiting request", () => {
 });
 
 describe("an issue 12 and a pull request 30", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
       forgeItems: [
         { number: 12, kind: "issue", title: "Rate limit bug", state: "open" },
         { number: 30, kind: "pull-request", title: "Add Retry-After header", state: "open" },
       ],
       messages: [],
     });
-    await app.open(`/?d=chat:${projectId}`);
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Forge references in the composer / Issues and pull requests together", async ({
@@ -192,9 +184,9 @@ describe("an issue 12 and a pull request 30", () => {
 });
 
 describe("a project without a forge connection", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, { forge: "unavailable", messages: [] });
-    await app.open(`/?d=chat:${projectId}`);
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, { forge: "unavailable", messages: [] });
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Forge references in the composer / No forge connection", async ({ agent, screen }) => {
@@ -204,9 +196,9 @@ describe("a project without a forge connection", () => {
 });
 
 describe("a project whose forge cannot be read", () => {
-  beforeEach(async ({ app, browser }) => {
-    const { projectId } = await seedChat(browser, { forge: "read-fails", messages: [] });
-    await app.open(`/?d=chat:${projectId}`);
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, { forge: "read-fails", messages: [] });
+    await openPage(screen, `/?d=chat:${projectId}`);
   });
 
   test("Forge picker failures / Forge read fails", async ({ agent, screen }) => {

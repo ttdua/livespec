@@ -26,7 +26,7 @@ tasks:
   deps:node:
     internal: true
     preconditions:
-      - sh: test -x node_modules/.bin/playwright
+      - sh: test -x node_modules/.bin/e2e
         msg: "run `bun install` first"
 
   # `apps/web/tsconfig.json` extends a file only SvelteKit generates, so lint and the web type check
@@ -99,7 +99,6 @@ tasks:
       - tests/**
       - e2e/**
       - e2e.config.ts
-      - playwright.config.ts
       - Taskfile.yml
       - package.json
       - apps/web/package.json
@@ -247,42 +246,54 @@ tasks:
 
   # --- e2e ---
   e2e:
-    desc: Run Playwright checks, then replay the journeys
+    desc: Replay the technical checks, then the journeys (no model)
     cmds:
-      - task: e2e:playwright
+      - task: e2e:technical:replay
       - task: e2e:journeys:replay
 
-  e2e:data:
+  e2e:run-dir:
     internal: true
+    requires: { vars: [GROUP] }
     cmds:
       # Materialised skills are read-only on purpose, so a previous run leaves dirs rm cannot empty.
-      - if [ -d .e2e/data ]; then chmod -R u+w .e2e/data; fi
-      - rm -rf .e2e/data && mkdir -p .e2e/data
+      - if [ -d ".e2e/run/{{.GROUP}}" ]; then chmod -R u+w ".e2e/run/{{.GROUP}}"; fi
+      - rm -rf ".e2e/run/{{.GROUP}}" && mkdir -p ".e2e/run/{{.GROUP}}/data" ".e2e/run/{{.GROUP}}/tmp"
 
-  e2e:playwright:
-    desc: Run the Playwright technical checks (extra args are forwarded)
-    deps: [deps:node, build:web]
+  e2e:run:
+    internal: true
+    deps: [deps:node]
+    requires: { vars: [GROUP] }
     cmds:
-      - bunx --no-install playwright test {{.CLI_ARGS}}
+      - task: e2e:run-dir
+        vars: { GROUP: "{{.GROUP}}" }
+      # Prefixes, not `env:`, which does not override a variable the shell already has.
+      - '{{if .STRICT}}CI=1 {{end}}TMPDIR="{{.ROOT_DIR}}/.e2e/run/{{.GROUP}}/tmp" bunx --no-install e2e run --target {{.GROUP}} --output .e2e/{{.GROUP}} {{.ARGS}}'
 
   e2e:journeys:replay:
     desc: Replay the committed journey cache strictly (no model)
-    deps: [deps:node]
-    env:
-      CI: "1"
-      LIVESPEC_DATA_DIR: "{{.ROOT_DIR}}/.e2e/data"
     cmds:
-      - task: e2e:data
-      - bunx --no-install e2e run
+      - task: e2e:run
+        vars: { GROUP: journeys, STRICT: "1", ARGS: "{{.CLI_ARGS}}" }
 
   e2e:journeys:record:
     desc: Run the journeys and record missing cache entries (extra args are forwarded)
-    deps: [deps:node]
-    env:
-      LIVESPEC_DATA_DIR: "{{.ROOT_DIR}}/.e2e/data"
     cmds:
-      - task: e2e:data
-      - bunx --no-install e2e run {{.CLI_ARGS}}
+      - task: e2e:run
+        vars: { GROUP: journeys, STRICT: "", ARGS: "{{.CLI_ARGS}}" }
+
+  e2e:technical:replay:
+    desc: Build the web app and replay the technical checks strictly (no model)
+    deps: [deps:node, build:web]
+    cmds:
+      - task: e2e:run
+        vars: { GROUP: technical, STRICT: "1", ARGS: "{{.CLI_ARGS}}" }
+
+  e2e:technical:record:
+    desc: Build the web app, run the technical checks and record missing cache entries (extra args are forwarded)
+    deps: [deps:node, build:web]
+    cmds:
+      - task: e2e:run
+        vars: { GROUP: technical, STRICT: "", ARGS: "{{.CLI_ARGS}}" }
 
   # --- build / dev ---
   build:
@@ -317,7 +328,8 @@ tasks:
     generates:
       - apps/web/build/server
     cmds:
-      - bun run --cwd apps/web build
+      # Vite runs on Node, which caches compiled code in TMPDIR; a test run leaves nothing outside.
+      - rm -rf .task/tmp && mkdir -p .task/tmp && TMPDIR="{{.ROOT_DIR}}/.task/tmp" bun run --cwd apps/web build
 
   build:pi-acp:
     desc: Build the pi-acp release binary

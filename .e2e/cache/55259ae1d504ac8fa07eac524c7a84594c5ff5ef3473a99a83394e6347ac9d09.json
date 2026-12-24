@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T01:50:53.675Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Check again\" in \"github:github.com:bob\"",
+        "target": {
+          "role": "button",
+          "name": "Check again",
+          "within": "github:github.com:bob"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/connections.check.ts::Check%20fails%20keeps%20the%20previous%20report",
+      "targetId": "technical",
+      "instructionDigest": "fcfe8513c952b5e3f169622614bc87f19cc4f4051ac0dc9aab54ad2e924e0bfa",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Check again. The check failed with “Check failed: unavailable,” and the previous report remains visible with its missing-scope details and prior checked timestamp.",
+    "startPath": "/connections",
+    "endPath": "/connections",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "Check failed: unavailable"
+      }
+    ],
+    "endWaitMs": 12420,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

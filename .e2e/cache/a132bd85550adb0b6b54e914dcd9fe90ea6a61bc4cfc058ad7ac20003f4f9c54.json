@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:22:25.274Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"new\" into searchbox \"Search repositories\" in \"Repository\"",
+        "target": {
+          "role": "searchbox",
+          "name": "Search repositories",
+          "placeholder": "Search owner/name",
+          "within": "Repository"
+        },
+        "value": "new"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Add%20project::a%20repository%20was%20created%20after%20the%20listing%20was%20cached::Repository%20search%20%2F%20Refresh%20lists%20again",
+      "targetId": "journeys",
+      "instructionDigest": "6dfcceb9ee60e292bc0965ad51c07331e3356277fdff88903b02999f45287d4d",
+      "paramsDigest": "188ca4824164202a410b4bb0f258685568c512691eecedbfacaa8a9df15b2e8f",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed \"new\" into the Search repositories box; the field now shows value=\"new\".",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name",
+        "value": "new"
+      },
+      {
+        "text": "No repository matches."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name"
+      },
+      {
+        "role": "radio",
+        "name": "acme/api"
+      },
+      {
+        "text": "acme/api"
+      },
+      {
+        "role": "radio",
+        "name": "acme/web"
+      },
+      {
+        "text": "acme/web"
+      },
+      {
+        "role": "radio",
+        "name": "bob/notes"
+      },
+      {
+        "text": "bob/notes"
+      },
+      {
+        "role": "radio",
+        "name": "acme/site Missing push access"
+      }
+    ],
+    "endWaitMs": 12601,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

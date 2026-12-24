@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T17:10:28.111Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Init specs\" in \"Maintenance\"",
+        "target": {
+          "role": "button",
+          "name": "Init specs",
+          "within": "Maintenance"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-project.journey.ts::spec%20init%20available::Project%20maintenance%20%2F%20Init%20specs%20starts%20a%20change",
+      "targetId": "journeys",
+      "instructionDigest": "060e87de333cd82d0eb8fe919603bcddc2f3cc9bef2aea89ffd70ca4a8457a19",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Init specs; the button became disabled and the app reported “Started spec-init-fixture” with “Spec init is already open: spec-init-fixture”.",
+    "startPath": "/projects/01a2a3e1-ed74-7210-ac27-d337e206ea24/settings",
+    "endPath": "/projects/01a2a3e1-ed74-7210-ac27-d337e206ea24/settings",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Started spec-init-fixture"
+      },
+      {
+        "text": "Spec init is already open: spec-init-fixture"
+      }
+    ],
+    "endWaitMs": 13506,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

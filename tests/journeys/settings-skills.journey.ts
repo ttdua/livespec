@@ -1,21 +1,22 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect, unique } from "e2e";
 import { resetFixture, seedSettings, type SeededSettings } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 let seeded: SeededSettings;
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 describe("fresh library", () => {
-  beforeEach(async ({ browser }) => {
-    seeded = await seedSettings(browser);
+  beforeEach(async ({ screen }) => {
+    seeded = await seedSettings(screen);
   });
 
-  test("Skill library management / Import a folder source", async ({ app, agent, screen }) => {
-    await app.open("/settings?tab=skills");
+  test("Skill library management / Import a folder source", async ({ agent, screen }) => {
+    await openPage(screen, "/settings?tab=skills");
     await expect(screen.getByRole("heading", "Skills")).toBeVisible();
     await agent.act(
       "Choose Folder as the source kind, enter the folder path {path} and click Import",
@@ -40,12 +41,8 @@ describe("fresh library", () => {
     ).toBeVisible();
   });
 
-  test("Skill library management / Folder outside home is refused", async ({
-    app,
-    agent,
-    screen,
-  }) => {
-    await app.open("/settings?tab=skills");
+  test("Skill library management / Folder outside home is refused", async ({ agent, screen }) => {
+    await openPage(screen, "/settings?tab=skills");
     await expect(screen.getByRole("heading", "Skills")).toBeVisible();
     await agent.act(
       "Choose Folder as the source kind, enter the folder path {path} and click Import",
@@ -57,8 +54,8 @@ describe("fresh library", () => {
     await expect(screen.getByText("No sources yet.")).toBeVisible();
   });
 
-  test("Skill library management / Import failure is named", async ({ app, agent, screen }) => {
-    await app.open("/settings?tab=skills");
+  test("Skill library management / Import failure is named", async ({ agent, screen }) => {
+    await openPage(screen, "/settings?tab=skills");
     await expect(screen.getByRole("heading", "Skills")).toBeVisible();
     await agent.act(
       "Choose Folder as the source kind, enter the folder path {path} and click Import",
@@ -72,12 +69,12 @@ describe("fresh library", () => {
 });
 
 describe("imported library", () => {
-  beforeEach(async ({ browser }) => {
-    seeded = await seedSettings(browser, "skills-imported");
+  beforeEach(async ({ screen }) => {
+    seeded = await seedSettings(screen, "skills-imported");
   });
 
-  test("Skill library management / Unchanged update", async ({ app, agent, screen }) => {
-    await app.open("/settings?tab=skills");
+  test("Skill library management / Unchanged update", async ({ agent, screen }) => {
+    await openPage(screen, "/settings?tab=skills");
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await agent.act("Click Update on the source row");
     await expect(screen.getByText("Already up to date.")).toBeVisible();
@@ -91,16 +88,12 @@ describe("imported library", () => {
 });
 
 describe("changed skill", () => {
-  beforeEach(async ({ browser }) => {
-    seeded = await seedSettings(browser, "skill-changed");
+  beforeEach(async ({ screen }) => {
+    seeded = await seedSettings(screen, "skill-changed");
   });
 
-  test("Skill library management / Update creates a new version", async ({
-    app,
-    agent,
-    screen,
-  }) => {
-    await app.open("/settings?tab=skills");
+  test("Skill library management / Update creates a new version", async ({ agent, screen }) => {
+    await openPage(screen, "/settings?tab=skills");
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await agent.act("Click Update on the source row");
     await expect(screen.getByText("Updated: fixture-a")).toBeVisible();

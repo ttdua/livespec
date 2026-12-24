@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T02:01:54.826Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"anthropic/claude-opus-5\" in combobox \"Orchestrator model\"",
+        "target": {
+          "role": "combobox",
+          "name": "Orchestrator model"
+        },
+        "value": "anthropic/claude-opus-5"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/projects.check.ts::No%20response%20or%20stream%20body%20contains%20the%20token",
+      "targetId": "technical",
+      "instructionDigest": "9d90046255a68a79c647a43478fb3d6b7c9238011ca900744831b2766b8c3f5d",
+      "paramsDigest": "6a75b66f20ccc1d9d48cf8efbcda9c3685b504d5c2f97cdd155a2e7fbc834300",
+      "callIndex": 0,
+      "agent": "default",
+      "actor": "watched"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected anthropic/claude-opus-5 in the Orchestrator model list; the combobox shows the requested model.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "Choose a model"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "Choose a model",
+        "states": ["selected"]
+      },
+      {
+        "role": "combobox",
+        "name": "Orchestrator model"
+      }
+    ],
+    "endWaitMs": 13670,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

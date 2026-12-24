@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:16:58.398Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"@Def\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "@Def"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::a%20started%20change%20define-gate%20with%20a%20waiting%20request::Livespec%20references%20in%20the%20composer%20%2F%20Choose%20a%20request",
+      "targetId": "journeys",
+      "instructionDigest": "ca5aedaabcd6d4bc8950ea9119b29d74c4ae83127818a1f661c305bfa7249818",
+      "paramsDigest": "a3ead4c1c2fda4cc3e3f72c0d30312400cc57ebc0d06f85d2484c5f18f3a4df0",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed @Def into the Message box; the References listbox is displayed with the Define gate request selected and the define-gate change listed.",
+    "startPath": "/?d=chat:01a2a3b0-dddf-7627-ad7f-894e26fe01a1",
+    "endPath": "/?d=chat:01a2a3b0-dddf-7627-ad7f-894e26fe01a1",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "@Def",
+        "value": "@Def"
+      },
+      {
+        "role": "listbox",
+        "name": "References"
+      },
+      {
+        "role": "option",
+        "name": "request Define gate (2) open",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "change define-gate phase define"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message"
+      }
+    ],
+    "endWaitMs": 13213,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

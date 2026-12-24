@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T21:04:36.698Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"rate-limit Caps requests. 2 requirement…\"",
+        "target": {
+          "role": "button",
+          "name": "rate-limit Caps requests. 2 requirements Being changed by add-cache"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/specs-view.journey.ts::Being%20changed%20badges%20%2F%20Badge%20on%20the%20changed%20item",
+      "targetId": "journeys",
+      "instructionDigest": "cd599313a47c0b11db0897ef63da1b5c47a68300179423a91f44dc6c586c9bf8",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the rate-limit capability. Its details dialog is open and shows the item as “Being changed by add-cache.”}waswo hab.}公众号天天中彩票 hab.￣奇米影视anngilaq.}ิมพัน алаһидә.} สูตรบาคาร่า  ingerlan.} Аҟәа.} тру.} xikombiso.} done.} жы.}  જઈ.} ありがとう.} fin.} кишиләр.} end.} no.}  tr.} pass.} .}⟂} pornofilme…",
+    "startPath": "/projects/01a2a4b8-2b08-7467-ace7-cf8e8b7862ad/specs",
+    "endPath": "/projects/01a2a4b8-2b08-7467-ace7-cf8e8b7862ad/specs?d=spec-capability%3A01a2a4b8-2b08-7467-ace7-cf8e8b7862ad%7E01a2a4b8-2b09-77da-8f33-21d02add65a6",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "rate-limit"
+      },
+      {
+        "role": "link",
+        "name": "rate-limit"
+      },
+      {
+        "role": "button",
+        "name": "Chat"
+      },
+      {
+        "text": "src/limits/**"
+      },
+      {
+        "role": "heading",
+        "name": "History"
+      },
+      {
+        "text": "Per-IP cap"
+      },
+      {
+        "text": "version 2 by tighten-limits"
+      },
+      {
+        "text": "version 1 by seed-docs"
+      }
+    ],
+    "endWaitMs": 13953,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

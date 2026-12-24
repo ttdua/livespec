@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T21:04:54.822Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"All projects\" in combobox \"Project\"",
+        "target": {
+          "role": "combobox",
+          "name": "Project"
+        },
+        "value": "All projects"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/usage-filters.journey.ts::Usage%20filters%20%2F%20Clear%20the%20project%20filter",
+      "targetId": "journeys",
+      "instructionDigest": "cfbf582db2ea403fa53c155be0623bd4504aa07a21caccfc265b4b0c81d75763",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected All projects in the Project selector; the option is selected and the URL no longer contains the project filter.",
+    "startPath": "/usage?project=01a2a4b8-92a8-7193-88a2-d4971e25086c",
+    "endPath": "/usage",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "All projects",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "acme/demo"
+      },
+      {
+        "text": "$10.00"
+      },
+      {
+        "text": "+ 1 unpriced"
+      },
+      {
+        "text": "$1.00 + 1 unpriced"
+      },
+      {
+        "text": "Phase None"
+      },
+      {
+        "text": "56%"
+      },
+      {
+        "text": "Model fixture-c/unpriced"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "All projects"
+      },
+      {
+        "role": "option",
+        "name": "acme/demo",
+        "states": ["selected"]
+      },
+      {
+        "text": "Change"
+      },
+      {
+        "role": "option",
+        "name": "All changes",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "fixture-a"
+      },
+      {
+        "role": "option",
+        "name": "fixture-b"
+      },
+      {
+        "role": "option",
+        "name": "fixture-c"
+      },
+      {
+        "role": "option",
+        "name": "fixture-e"
+      }
+    ],
+    "endWaitMs": 12518,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

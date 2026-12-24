@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T23:08:11.386Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Reload\" in \"Fixture lv5\"",
+        "target": {
+          "role": "button",
+          "name": "Reload",
+          "within": "Fixture lv5"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/live.check.ts::item%20removed%20while%20open",
+      "targetId": "technical",
+      "instructionDigest": "08618e52db28763fbc3c2860600922c4eb40b04e4f9b084d839534ec3243ae93",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Reload in the dialog; the open fixture now shows a Not found state for fixture: lv5.",
+    "startPath": "/?d=fixture:lv5",
+    "endPath": "/?d=fixture:lv5",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "lv5"
+      },
+      {
+        "role": "link",
+        "name": "lv5"
+      },
+      {
+        "role": "heading",
+        "name": "Not found"
+      },
+      {
+        "text": "fixture: lv5"
+      },
+      {
+        "role": "dialog",
+        "name": "lv5"
+      },
+      {
+        "role": "listitem",
+        "name": "lv5"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Content changed Reload"
+      },
+      {
+        "role": "heading",
+        "name": "Fixture lv5"
+      },
+      {
+        "role": "link",
+        "name": "Fixture lv5"
+      },
+      {
+        "text": "Content changed"
+      },
+      {
+        "role": "button",
+        "name": "Reload"
+      },
+      {
+        "text": "0",
+        "testId": "version"
+      },
+      {
+        "text": "r pressed: 0"
+      },
+      {
+        "role": "radio",
+        "name": "Option A"
+      }
+    ],
+    "endWaitMs": 13300,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
