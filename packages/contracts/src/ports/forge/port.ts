@@ -66,6 +66,8 @@ export type PullRequest = {
   readonly url: string;
   /** The merge commit. Present only when `state` is `merged`. */
   readonly mergeSha?: string;
+  /** Set when the head branch is not in the repository itself, a deleted fork included. */
+  readonly fromFork?: true;
 };
 
 export type NewPullRequest = {

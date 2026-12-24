@@ -36,8 +36,8 @@ const pull: GtPull = {
   body: "pb",
   state: "closed",
   merged: true,
-  head: { ref: "feat", sha: "abc123" },
-  base: { ref: "main" },
+  head: { ref: "feat", sha: "abc123", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "https://git.example:3000/acme/app/pulls/4",
 };
 const status = (overrides: Partial<GtStatus>): GtStatus => ({
@@ -157,6 +157,12 @@ describe("toPullRequest", () => {
       comments: [],
       url: "https://git.example:3000/acme/app/pulls/4",
     });
+  });
+
+  test("Pull request from a fork", () => {
+    const from = (repo: GtPull["head"]["repo"]) =>
+      toPullRequest({ ...pull, head: { ...pull.head, repo } }, []).fromFork;
+    expect([from({ id: 1 }), from({ id: 2 }), from(null)]).toEqual([undefined, true, true]);
   });
 
   test("maps open and unmerged closed states", () => {

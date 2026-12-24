@@ -8,8 +8,8 @@ const pull = (extra: object = {}) => ({
   body: "b",
   state: "open",
   merged_at: null,
-  head: { ref: "feat", sha: "abc" },
-  base: { ref: "main" },
+  head: { ref: "feat", sha: "abc", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "https://github.com/acme/app/pull/9",
   ...extra,
 });

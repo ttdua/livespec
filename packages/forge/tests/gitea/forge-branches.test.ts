@@ -9,8 +9,8 @@ const pullJson = (fields: object = {}) => ({
   body: "B",
   state: "open",
   merged: false,
-  head: { ref: "feature", sha: "abc" },
-  base: { ref: "main" },
+  head: { ref: "feature", sha: "abc", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "https://git.example:3000/acme/app/pulls/9",
   ...fields,
 });
@@ -28,7 +28,7 @@ const requiring = (...status_check_contexts: readonly string[]) => ({
 
 const checksOf = (names: readonly string[], branch: ScriptedAnswer, base = "main") => {
   const t = setup([
-    { status: 200, body: pullJson({ base: { ref: base } }) },
+    { status: 200, body: pullJson({ base: { ref: base, repo: { id: 1 } } }) },
     statuses(...names),
     branch,
   ]);

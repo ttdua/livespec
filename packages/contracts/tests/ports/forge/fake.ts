@@ -114,6 +114,14 @@ export class InMemoryForge implements ForgePort {
     if (!result.ok) throw new Error(result.error.message);
   }
 
+  /**
+   * Opens a pull request from the branch `pr.head` of a fork; returns its number. The head needs no
+   * branch in the repository, `setBranchHead` never moves it, and the body is stored as given.
+   */
+  openForkPull(repo: RepoRef, pr: NewPullRequest): number {
+    return this.#must(repo).pulls.createFromFork(pr);
+  }
+
   setChecks(repo: RepoRef, prNumber: number, checks: CheckRun[]): void {
     const result = this.#must(repo).pulls.setChecks(prNumber, checks);
     if (!result.ok) throw new Error(`no pull request ${prNumber}`);

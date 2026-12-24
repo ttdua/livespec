@@ -21,6 +21,7 @@ type PullRecord = {
   state: "open" | "closed" | "merged";
   comments: ForgeComment[];
   checks: CheckRun[];
+  fromFork?: true;
 };
 
 type R<T> = Result<T, DomainError<ForgeErrorCode>>;
@@ -63,6 +64,24 @@ export class PullStore {
     };
     this.#pulls.set(record.number, record);
     return ok(this.#view(record));
+  }
+
+  /** Inserts an open pull request whose head branch is in a fork; returns its number. */
+  createFromFork(pr: NewPullRequest): number {
+    const number = this.#nextNumber();
+    this.#pulls.set(number, {
+      number,
+      title: pr.title,
+      body: pr.body,
+      head: pr.head,
+      base: pr.base,
+      headSha: `fork-sha-${number}`,
+      state: "open",
+      comments: [],
+      checks: [],
+      fromFork: true,
+    });
+    return number;
   }
 
   /** Inserts a pull request at a fixed number, for fixtures. */
@@ -138,10 +157,11 @@ export class PullStore {
     return ok(undefined);
   }
 
-  /** Moves the head of every open pull request from `branch`. */
+  /** Moves the head of every open pull request from `branch` of the repository. */
   moveHead(branch: string, sha: string): void {
     for (const record of this.#pulls.values()) {
-      if (record.state === "open" && record.head === branch) record.headSha = sha;
+      if (record.state !== "open" || record.fromFork) continue;
+      if (record.head === branch) record.headSha = sha;
     }
   }
 

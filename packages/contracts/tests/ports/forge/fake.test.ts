@@ -274,3 +274,28 @@ describe("mergeItemHits", () => {
     expect(merged.some((h) => h.kind === "pull-request")).toBe(true);
   });
 });
+
+test("Pull request from a fork", async () => {
+  const forge = newForge();
+  const own = await forge.createPullRequest(REPO, PR);
+  const fork = forge.openForkPull(REPO, PR);
+  forge.setBranchHead(REPO, PR.head, "sha-2");
+  const read = async (n: number) => {
+    const pr = await forge.getPullRequest(REPO, n);
+    if (!pr.ok) throw new Error("read failed");
+    return pr.value;
+  };
+  const first = await read(own.ok ? own.value.number : 0);
+  const second = await read(fork);
+  expect(first.fromFork).toBeUndefined();
+  expect(second).toMatchObject({ fromFork: true, head: PR.head, state: "open", body: "B" });
+  expect(first.headSha).toBe("sha-2");
+  expect(second.headSha).not.toBe("sha-2");
+});
+
+test("a pull request from a fork needs no branch in the repository", async () => {
+  const forge = newForge();
+  const number = forge.openForkPull(REPO, { ...PR, head: "only-in-the-fork" });
+  const pr = await forge.getPullRequest(REPO, number);
+  expect(pr.ok && pr.value.fromFork).toBe(true);
+});

@@ -11,8 +11,8 @@ const pull = (base = "main") => ({
     body: "B",
     state: "open",
     merged_at: null,
-    head: { ref: "feature", sha: "abc" },
-    base: { ref: base },
+    head: { ref: "feature", sha: "abc", repo: { id: 1 } },
+    base: { ref: base, repo: { id: 1 } },
     html_url: "https://github.com/acme/app/pull/9",
   },
 });

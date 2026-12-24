@@ -10,8 +10,8 @@ const pull = (extra: object = {}) => ({
   body: "b",
   state: "open",
   merged: false,
-  head: { ref: "feat", sha: "abc" },
-  base: { ref: "main" },
+  head: { ref: "feat", sha: "abc", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "u",
   ...extra,
 });

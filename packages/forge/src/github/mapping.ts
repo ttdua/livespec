@@ -43,14 +43,16 @@ export const GhIssueSchema = v.object({
 });
 export type GhIssue = v.InferOutput<typeof GhIssueSchema>;
 
+const GhPullRepoSchema = v.object({ id: v.number() });
+
 export const GhPullSchema = v.object({
   number: v.number(),
   title: v.string(),
   body: v.nullable(v.string()),
   state: v.string(),
   merged_at: v.nullable(v.string()),
-  head: v.object({ ref: v.string(), sha: v.string() }),
-  base: v.object({ ref: v.string() }),
+  head: v.object({ ref: v.string(), sha: v.string(), repo: v.nullable(GhPullRepoSchema) }),
+  base: v.object({ ref: v.string(), repo: GhPullRepoSchema }),
   html_url: v.string(),
   merge_commit_sha: v.optional(v.nullable(v.string())),
 });
@@ -146,6 +148,7 @@ export function toPullRequest(json: GhPull, comments: readonly GhComment[]): Pul
     state,
     comments: comments.map(toComment),
     url: json.html_url,
+    ...(json.head.repo?.id === json.base.repo.id ? {} : { fromFork: true }),
   };
   const sha = json.merge_commit_sha;
   return state === "merged" && typeof sha === "string" && sha !== ""
