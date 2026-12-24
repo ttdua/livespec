@@ -44,12 +44,13 @@
 | `spawnConfined` (`session-pool/src/acp/confined-spawn.ts`) | new | `(deps: Pick<AcpAgentSessionsDeps, "sandbox" \| "spawner">, a: { own: AgentCommand; cwd: string; env: Record<string, string>; confinement: SessionConfinement; access: SandboxAccess; ended(): boolean }) => Promise<AgentProcess \| undefined>`: wraps, answers `undefined` without spawning when `ended()` is true by then, sets the three temporary variables, spawns, releases the profile when the process ends or does not start | no |
 | `temporaryFolderObjection` (`session-pool/src/sandbox/confinement.ts`) | new | `(c: SessionConfinement, platform: "darwin" \| "linux") => string \| undefined` | no |
 | `AgentSandbox` | modified | `{ check(): Promise<SandboxCheck>; objection(c: SessionConfinement): string \| undefined; wrap(a: AgentCommand & { path: string }, c: SessionConfinement, access: SandboxAccess): Promise<WrappedCommand> }`, `path` being the `PATH` the agent gets with `WrappedCommand = AgentCommand & { release(): Promise<void> }` (never rejects) | no |
-| `createAgentSandbox` | modified | `(o: { dataDir: string; home?: string; platform?: NodeJS.Platform; which?(name: string): string \| null; run?: SandboxRunner; gitConfigFiles?(): Promise<readonly string[]> }) => AgentSandbox` | no |
+| `createAgentSandbox` | modified | `(o: { dataDir: string; env: Readonly<Record<string, string \| undefined>> (added in Task 6: a package may not read process.env); home?: string; platform?: NodeJS.Platform; which?(name: string): string \| null; run?: SandboxRunner; gitConfigFiles?(): Promise<readonly string[]> }) => AgentSandbox` | no |
 | `SandboxRunner` | modified | `(a: AgentCommand & { cwd: string }) => Promise<{ code: number \| null; stdout: string; stderr: string }>` | no |
+| `openableCaches` (`@livespec/session-pool/server`) | new (Task 6: keeps the lock rule in one place; replaces the export of `existingPaths`) | `(caches, home: string, lockedPaths: readonly string[])` answers the cache folders and files that may be opened | no |
 | `SandboxRefusal` (`session-pool/src/sandbox/refusal.ts`) | new (added in Task 1 review: a refused agent folder has to reach the user) | error `wrap` rejects with; the port error carries `details.sandboxRefusal` with the reason | no |
 | `HostPaths`, readable access | deviation, Task 1 | reading grants name a linked path as written and as its real path, because git and agents open the link name; `spawnConfined` has an extra `spawned(proc)` called in the turn of the spawn | no |
 | Profile file | new | `<data dir>/sandbox/<uuid>.json`, mode `0600`, folder `0700`; deleted by `release()`, leftovers at the first `check()` | no |
-| `BuildFolders` (`@livespec/repo-git`) | new | `{ open(worktree: string, extra: readonly string[]): Promise<{ readonly folders: readonly string[]; readonly refused: readonly RefusedFolder[] }> }`, `RefusedFolder = { readonly folder: string; readonly reason: "not-ignored" \| "tracked-files" \| "link" \| "not-a-folder" \| "git-data" \| "failed" }`; `folders` absolute and real, `refused` names setting folders only; never rejects | no |
+| `BuildFolders` (`@livespec/repo-git`) | new | `{ open(worktree: string, extra: readonly string[]): Promise<{ readonly folders: readonly string[]; readonly refused: readonly RefusedFolder[] }> }`, `RefusedFolder = { readonly folder: string; readonly reason: "not-ignored" \| "tracked-files" \| "link" \| "not-a-folder" \| "git-data" \| "failed" }`; `folders` absolute and real, `refused` names setting folders, and found folders refused with `git-data` or `failed` (final review: a silent closing cannot be cleaned up); never rejects | no |
 | `createBuildFolders` (`@livespec/repo-git`) | new | `(o?: { exec?: ExecConfig }) => BuildFolders` | no |
 | `plainFolders`, `isLeftClosed` (`repo-git/src/build-folders/rules.ts`) | new | `(gitignore: string) => readonly string[]`; `(folder: string) => boolean`, both on paths relative to the worktree | no |
 | `ProjectSettings` (`@livespec/projects`) | modified | adds `writableFolders: readonly string[]` | yes |
@@ -60,7 +61,7 @@
 | `ReviewDispatch.work` of kind `verifier` | modified | adds `readonly headSha?: string` | no |
 | `ReviewEnd` of kinds `completed` and `verified` | modified | adds `readonly outdated?: true` | no |
 | `ScratchPlace` | modified | adds `readonly warnings: readonly string[]` | no |
-| `SessionScratchDeps` | modified | drops `copyCheckout`; adds `openFolders(s: ScratchOwner): Promise<{ readonly paths: readonly string[]; readonly files: readonly string[]; readonly warnings: readonly string[] }>` | no |
+| `SessionScratchDeps` | modified | drops `copyCheckout`; adds `openFolders(s: ScratchOwner, lockedPaths: readonly string[], checkoutRoots: readonly string[]): Promise<{ readonly paths: readonly string[]; readonly files: readonly string[]; readonly warnings: readonly string[] }>` | no |
 | `ScratchOwner` | modified | `Pick<SessionRecord, "id" \| "role" \| "cwd" \| "projectId">` | no |
 | `CheckoutCopier` and its exports | removed | — | no |
 | `PROMPT_SET_VERSION` | modified | `4` | no |
@@ -281,6 +282,7 @@
 - Setting opens a folder the rule leaves out → the same file (Task 2) and `server/launch.test.ts` for the warning (Task 6)
 - Projects root below the temporary folder → `server/launch.test.ts` and `sandbox/confinement.test.ts` (Task 1)
 - State folder linked into a project → `sandbox/sandbox.test.ts`, `server/launch.test.ts` and `tests/os/sandbox.os.ts` (Task 1); Inherited sandbox variable → `sandbox/environment.test.ts` (Task 1) and `tests/os/sandbox.os.ts` (Task 7)
+- Folder that became a link before the start → `tests/os/sandbox.os.ts` and `sandbox/profile.test.ts` (final fix wave)
 - Outliving process swaps folders during a resume → `tests/os/sandbox.os.ts` (Task 7)
 
 **session-pool**

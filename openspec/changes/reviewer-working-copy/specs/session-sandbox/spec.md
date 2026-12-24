@@ -30,7 +30,7 @@ A read-only session SHALL be able to write in its scratch folder, in `/tmp` and 
 ### Requirement: Build folders
 The build folders of a checkout SHALL be: the folders git ignores in it; the missing folders that a tracked `.gitignore` names plainly and that may be opened, which SHALL be created first; and the folders of the project setting `writableFolders`, created when missing. A pattern names a folder plainly when it is a path below the folder of its `.gitignore`, has no wildcard and no negation and ends in `/`, or is `target`, `dist`, `build`, `out` or `coverage`. It names one path, relative to the folder of its `.gitignore`; no folder is created deeper where the pattern would match too. `.dockerignore` MUST NOT be read.
 
-A folder MUST NOT be opened when it is not ignored by git, holds a tracked file, is or is reached through a symbolic link, lies outside the checkout or in `.git`, holds a git repository, or is, holds or lies in the hooks folder of the clone. A folder that the project setting does not name MUST NOT be opened either when a segment of its path is `node_modules`, `.venv`, `venv` or `vendor`, or when a segment starts with a dot and is not a known build folder. A folder inside one that is refused because it holds a git repository, touches the hooks folder or could not be checked MUST NOT be opened either. Single ignored files MUST stay locked. Folders of the project setting that are not opened SHALL be named with their reasons in one `warning` activity row per start of the agent, and the session SHALL start without them. When git cannot list the folders of a checkout, no folder of it SHALL be opened, the session SHALL start, and every folder of the project setting SHALL be named in the warning.
+A folder MUST NOT be opened when it is not ignored by git, holds a tracked file, is or is reached through a symbolic link, lies outside the checkout or in `.git`, holds a git repository, or is, holds or lies in the hooks folder of the clone. A folder that the project setting does not name MUST NOT be opened either when a segment of its path is `node_modules`, `.venv`, `venv` or `vendor`, or when a segment starts with a dot and is not a known build folder. A folder inside one that is refused because it holds a git repository, touches the hooks folder or could not be checked MUST NOT be opened either. Single ignored files MUST stay locked. Folders of the project setting that are not opened, and folders found by the rule that stay closed because they hold a git repository or could not be checked, SHALL be named with their reasons in one `warning` activity row per start of the agent; other found folders and the hooks folder stay closed without a warning, and the session SHALL start without them. When git cannot list the folders of a checkout, no folder of it SHALL be opened, the session SHALL start, and every folder of the project setting SHALL be named in the warning.
 
 #### Scenario: Ignored folders are opened
 - **WHEN** a checkout ignores `target/`, `.svelte-kit/`, `node_modules/`, `.env` and `.husky/_/`, all of them present
@@ -58,7 +58,7 @@ A folder MUST NOT be opened when it is not ignored by git, holds a tracked file,
 
 #### Scenario: Folder inside a refused one
 - **WHEN** `target` is ignored and holds `other/.git`, and the project setting names `target/sub`
-- **THEN** neither `target` nor `target/sub` is opened, and the warning names `target/sub`
+- **THEN** neither `target` nor `target/sub` is opened, and the warning names both
 
 #### Scenario: Setting cannot open the hooks folder
 - **WHEN** the project setting names `.husky/_`, which git ignores and the clone uses as its hooks folder
@@ -100,6 +100,10 @@ A read-only session MUST NOT start or resume when a state folder or file of its 
 
 ### Requirement: Processes that outlive a session
 Nothing the daemon does for a resumed read-only session SHALL be led to a file outside the scratch folder and the opened build folders by a process of that session that is still running. The mode change that "Scratch removal" allows on Linux is the only exception.
+
+#### Scenario: Folder that became a link before the start
+- **WHEN** on macOS an opened build folder is replaced by a symbolic link to a source folder after it was checked and before the sandbox starts, and a sandboxed command writes through it
+- **THEN** the write fails and the source folder is unchanged
 
 #### Scenario: Outliving process swaps folders during a resume
 - **WHEN** on macOS a sandboxed process of a reviewer keeps replacing entries of the scratch and build folders by symbolic links to an outside folder while the session's place is reopened, repeatedly
