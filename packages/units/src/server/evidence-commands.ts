@@ -116,9 +116,7 @@ function finishCommand(
       if (unitState.unit?.digest !== p.unit.digest) return refused(changed());
       const moved = finishStateRefusal(unitState);
       if (moved) return refused(moved);
-      const review = p.facts.reviews.get(p.unit.id);
-      const results = { ...e.value, ...(review ? { review } : {}) };
-      return receiptOf(decideFinish({ ...unitState, ...results }, ctxOf(deps, ctx)));
+      return receiptOf(decideFinish({ ...unitState, ...e.value }, ctxOf(deps, ctx)));
     },
   };
 }

@@ -56,6 +56,19 @@ describe("deriveStatus", () => {
     expect(deriveStatus(unit, [green(1), start], open).status).toBe("running");
     expect(deriveStatus(unit, [green(1), start, red(3)], open).status).toBe("reopened");
   });
+  test("Finding closed while its fix runs keeps the unit running", () => {
+    const start = receiptOf(unit, { seq: 2, kind: "start" });
+    const closed = f({ review: { latestClean: true, openFindings: 0 } });
+    expect(deriveStatus(unit, [green(1), start], closed).status).toBe("running");
+    expect(deriveStatus(unit, [green(1), start, green(3)], closed).status).toBe("done");
+  });
+  test("a start for another contract does not keep the unit from done", () => {
+    const start = receiptOf(unit, { seq: 2, kind: "start", digest: "other" });
+    expect(deriveStatus(unit, [green(1), start], f()).status).toBe("done");
+  });
+  test("Green last round is done, not stuck", () => {
+    expect(deriveStatus(unit, [...[1, 2, 3, 4].map(red), green(5)], f()).status).toBe("done");
+  });
   test("stuck after 5 finishes with budget 5", () => {
     const rs = [1, 2, 3, 4, 5].map(red);
     expect(deriveStatus(unit, rs, f())).toMatchObject({
