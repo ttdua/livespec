@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CHANGE, UNIT, loopFinding, loopRound } from "../testing/builders.ts";
+import { CHANGE, UNIT, loopChange, loopFinding, loopRound } from "../testing/builders.ts";
 import { REPORT, codeOf, implementers, must, setupLoop } from "./test-support.ts";
 
 describe("Unit report", () => {
@@ -85,6 +85,23 @@ describe("Turn without a report", () => {
     expect(reminders()).toHaveLength(1);
     expect(await h.stateOf()).toBe("halted:no-report@1");
     expect((await h.mainInputs())[0]?.text).toContain("no-report");
+    await h.dispose();
+  });
+
+  test("Question without a main session", async () => {
+    const h = await setupLoop();
+    const { mainSession: _, ...alone } = loopChange();
+    h.changes.set(alone);
+    must(await h.dispatch());
+    must(await h.service.askParent(await h.taskOf(), "which field?"));
+    await h.endTurn();
+    const session = await h.sessionOf();
+    const reminders = () => h.sessions.inputsOf(session).filter((i) => i.key.includes("remind"));
+    expect(reminders()).toHaveLength(1);
+    expect(await h.stateOf()).toBe("building@1");
+    await h.endTurn();
+    expect(reminders()).toHaveLength(1);
+    expect(await h.stateOf()).toBe("halted:no-report@1");
     await h.dispose();
   });
 

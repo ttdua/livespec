@@ -16,14 +16,16 @@ afterEach(async () => {
   await bed.dispose();
 });
 
-async function flaggedSession(effort: Effort = "high") {
+const LEVELS: readonly Effort[] = ["low", "medium", "high", "xhigh", "max"];
+
+async function flaggedSession(effort: Effort = "high", levels = LEVELS) {
   bed = await createBed({
     models: [
       {
         id: "model-a",
         tier: "broad",
         breaksCache: true,
-        levels: ["low", "medium", "high", "xhigh", "max"],
+        levels: [...levels],
       },
     ],
   });
@@ -48,6 +50,13 @@ describe("fix round effort", () => {
     expect(sent).toEqual(["max"]);
     expect(await effortOf(id)).toBe("max");
     expect((await effortDecisions()).map((d) => d.entry)).toEqual(["rules"]);
+  });
+
+  test("round five on a model that stops at xhigh is set to xhigh", async () => {
+    const { id, sent } = await flaggedSession("high", ["low", "medium", "high", "xhigh"]);
+    expect(await bed.pool.setFixRoundEffort(id, 5)).toEqual({ ok: true, value: undefined });
+    expect(sent).toEqual(["xhigh"]);
+    expect(await effortOf(id)).toBe("xhigh");
   });
 
   test("A decision that cannot be recorded uses the highest offered level", async () => {
