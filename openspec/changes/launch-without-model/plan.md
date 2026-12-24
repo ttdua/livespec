@@ -48,6 +48,7 @@
 | `LaunchDecisions` | modified | adds `keepRefusal(s, inputs: string): void`, `isRefused(s, inputs: string): boolean`, `dropDecision(s): void`, `cutPointsChanged(): void`, `cutPoints(): number`; `forget` also drops the refusal | no |
 | `launchInputsOf` | new | `(i: LaunchInputs) => string` in `launch-inputs.ts`; `LaunchInputs = { free, busy: readonly RuleCandidate[]; mode; frontier; emptyTier; reviewerIndependence: boolean; priority: Priority; signals: readonly RiskSignal[]; cutPoints: number }` | no |
 | `offerFor` | new | `(core: PoolCore, r: SessionRecord, settings: { frontier: boolean }) => Promise<Offer>` in `launch-offer.ts`; `Offer = { eligible, free, busy: readonly RuleCandidate[]; leftOut: readonly AgentId[] }`; `eligible` is before the round-four offer, for pins | no |
+| `DeciderStore.listTuningDecisions` | modified (final review) | same signature; `limit` counts sessions with a decision that chose a model, and every session decision since the oldest of them is returned, refusals included, with the effort decisions of the returned sessions. Reason: counting rows let refusals push samples out of the tuning window | no |
 | `subscribeLaunchTriggers` | new | `(core: PoolCore) => () => void` in `launch-triggers.ts` | no |
 
 ---

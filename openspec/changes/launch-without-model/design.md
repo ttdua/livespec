@@ -29,7 +29,7 @@
 
 **D4. A busy tier on the decider path does not call the rules.** The rules compute their own tier and could pick another one, which would replace a busy model. The decision is recorded like any `no-candidate` after an answer: entry `rules`, `answeredBy`, the requested tier and no used tier.
 
-The tier and effort windows take only the latest session record that chose a model (`answer` is not null) of each session, so a session that is refused or decided again (D10) gives one sample.
+The tier and effort windows take only the latest session record that chose a model (`answer` is not null) of each session, so a session that is refused or decided again (D10) gives one sample. The store applies the window limit to those launches, not to rows, so refusals do not push samples out of the window.
 
 **D5. Names of the rules.** A move is always `tier-up` or `tier-down`, whatever the fit; `below-threshold` stays for a weak fit inside the requested tier. `tier-up` does not raise the effort, because the model is stronger than needed; `tier-down` still does.
 
@@ -53,7 +53,7 @@ The tier and effort windows take only the latest session record that chose a mod
 - [A `deep` task may run on `broad` when nothing higher exists] → rule `tier-down` raises the effort to `xhigh` on the rules path, and the move is visible.
 - [A refusal made while every decider entry failed is kept although the decider recovers] → it only matters when all eligible models are `frontier` or the tier is busy; any change of candidates or settings, or a restart, asks again. Editing the decider list publishes no event; noticing it needs a new app event and is left out; tracked in `decider-list-events` (#394).
 - [Slots that free often change the free candidates and ask again] → that is a changed input; the number of questions is bounded by slot changes, not by scheduler runs.
-- [A busy tier is recorded with entry `rules`, so usage metrics count it as a fallback] → accepted: `no-candidate` results are recorded this way today, and each is recorded once.
+- [A busy tier is recorded with entry `rules`, so usage metrics count it as a fallback] → accepted: `no-candidate` results are recorded this way today. One launch may record several, one per changed set of inputs, so the reported fallback share rises while a pool is busy; no tuning step reads that share.
 - [More scheduler runs after settings edits] → a pass without waiting requests reads nothing.
 
 ## Migration Plan
