@@ -27,6 +27,11 @@ describe("unit findings", () => {
     expect(await findingsOf(round)).toEqual({ toFix: [], keepsOpen: true });
   });
 
+  test("open findings of another unit's own review do not count", async () => {
+    const round = { subject: { kind: "unit", unitId: API }, findings: [loopFinding()] } as const;
+    expect(await findingsOf(round)).toEqual({ toFix: [], keepsOpen: false });
+  });
+
   test("closed findings and those of other units do not count", async () => {
     const closed = loopFinding({ unitId: UNIT, open: false });
     const other = loopFinding({ id: idOf("finding", "f-2"), unitId: API });
