@@ -174,5 +174,29 @@
     "test": "Another tab checks again",
     "kind": "not-an-action",
     "reason": "Reads the window marker, which proves the other tab did not reload."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "screen.evaluate(() => {",
+    "count": 1,
+    "test": "notes",
+    "kind": "not-an-action",
+    "reason": "Reads the notifications the stub recorded; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "await screen.evaluate(() => {",
+    "count": 1,
+    "test": "Clicking a browser notification opens the dialog",
+    "kind": "not-expressible",
+    "reason": "Calls onclick of the stubbed notification, which is not on the page, so no user goal can reach it."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "await navigateInApp(screen, \"/settings\");",
+    "count": 1,
+    "test": "Leaving the project screen hands back at once",
+    "kind": "not-expressible",
+    "reason": "The project screen has no visible link that leaves it: every link stays under the project layout. The agent attempt (2026-12-24) failed for that reason, so no user goal can express the client-side leave."
   }
 ]
