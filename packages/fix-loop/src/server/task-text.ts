@@ -6,12 +6,11 @@ import {
   type TaskPacketRequest,
 } from "@livespec/prompts";
 import type { Attempt } from "../domain/attempt.ts";
+import { isEscalated } from "../domain/choose-session.ts";
 import type { LoopFinding, LoopUnit } from "../domain/facts.ts";
 import { latestFailure } from "../domain/finish-result.ts";
 import type { ReviewRange } from "../domain/review-range.ts";
 import { findingText, oneLine } from "./data-text.ts";
-
-const OWNERSHIP_ROUND = 4;
 
 type Fact = TaskPacketRequest["facts"][number];
 
@@ -85,7 +84,7 @@ function implementerFacts(i: ImplementerTask, conflicted: boolean): Fact[] {
     fact("Commit trailer", `Livespec-Unit: ${i.changeName}/${unit.name}`),
     fact("Round", `${round} of ${unit.budget}`),
   ];
-  if (round >= OWNERSHIP_ROUND && history.length > 0) {
+  if (isEscalated(round) && history.length > 0) {
     const times = new Set(history.map((a) => `${a.budgetFrom}/${a.round}`)).size;
     facts.push(
       fact(
