@@ -74,6 +74,17 @@ describe("issues a merge will close", () => {
     },
   );
 
+  test("a repository without issues lists the linked ones as complete", async () => {
+    await h.addIssue(12);
+    h.changes.update(CAP, { fromShaping: true });
+    h.issueLinks.links.set(CAP, [12]);
+    h.forge.failNext("listOpenIssues", "not-found");
+    expect(await issuesOf()).toEqual({
+      issues: [{ number: 12, closes: true, keptOpenBy: [] }],
+      complete: true,
+    });
+  });
+
   test("an unknown change is refused, in its span", async () => {
     const id = idOf("change", "chg-none");
     expect(codeOf(await h.service.issuesOf(id))).toBe("change-not-found");

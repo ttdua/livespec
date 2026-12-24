@@ -14,6 +14,7 @@ import {
   type LabelledIssue,
 } from "../domain/issue-links.ts";
 import type { ShippingDeps } from "./deps.ts";
+import { isGone } from "./is-gone.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 
 /** The issues of a change; `complete` is false when they are only those known from the store. */
@@ -25,19 +26,21 @@ export const mayHaveIssues = (change: ShipChange, linked: readonly number[]): bo
 
 /**
  * The numbers of the issues of a change in ascending order: those `linked` in the store, open or
- * not, and for a change created by a Shaping the open ones with its label.
+ * not, and for a change created by a Shaping the open ones with its label. A repository whose issues
+ * are gone, while the forge still lists its open items, has only the linked ones.
  */
 export async function issueNumbersOf(
-  { forge, repo }: ForgeTarget,
+  target: ForgeTarget,
   change: ShipChange,
   linked: readonly number[],
 ): Async<readonly number[], ForgeErrorCode> {
   const numbers = new Set(linked);
   if (change.fromShaping) {
-    const open = await forge.listOpenIssues(repo);
-    if (!open.ok) return open;
+    const open = await target.forge.listOpenIssues(target.repo);
+    if (!open.ok && !(await isGone(target, open))) return open;
     const label = changeLabel(change.name);
-    for (const issue of open.value) if (issue.labels.includes(label)) numbers.add(issue.number);
+    for (const issue of open.ok ? open.value : [])
+      if (issue.labels.includes(label)) numbers.add(issue.number);
   }
   return ok([...numbers].toSorted((a, b) => a - b));
 }

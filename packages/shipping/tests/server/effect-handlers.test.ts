@@ -476,6 +476,18 @@ describe("clean-up after an abandon", () => {
     expect((await h.issue(12)).labels).toEqual([]);
   });
 
+  test("issues that are gone while the repository is listed leave the linked ones", async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    link(CAP, 12);
+    await h.abandon();
+    h.forge.failNext("listOpenIssues", "not-found");
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([]);
+    expect((await h.issue(12)).labels).toEqual([]);
+    expect(await comments(12)).toHaveLength(1);
+  });
+
   test.each(["comment", "removeLabel"] as const)(
     "a lost access at the %s fails the release, and the retry comments once",
     async (op) => {

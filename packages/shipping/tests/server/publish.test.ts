@@ -77,6 +77,14 @@ describe("publishing on Ship gate approval", () => {
     expect((await h.pullRequest(13)).body).toContain("Refs #12");
   });
 
+  test("a repository without issues is published with the linked ones", async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    h.issueLinks.links.set(CAP, [30]);
+    h.forge.failNext("listOpenIssues", "not-found");
+    await h.approve(1);
+    expect((await h.pullRequest()).body).toEndWith("Refs #30");
+  });
+
   test("a change without links or a Shaping is published without an issue call", async () => {
     await publishedOnce();
     expect(h.shipForge.calls.map((c) => c.op)).toEqual(["createPullRequest"]);
