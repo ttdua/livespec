@@ -75,6 +75,6 @@ Blocked by: 3, 4, 5, 6, 7
 
 Blocked by: 8
 
-- [ ] 9.1 Run `task check` and both replays from a clean state
-- [ ] 9.2 Repeat the #326 checks and the two-worktree run
-- [ ] 9.3 Draft the follow-up issue for stable `0.27.0` for the owner's approval
+- [x] 9.1 Run `task check` and both replays from a clean state
+- [x] 9.2 Repeat the #326 checks and the two-worktree run
+- [x] 9.3 Draft the follow-up issue for stable `0.27.0` for the owner's approval
