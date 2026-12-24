@@ -84,7 +84,7 @@
 - Tests ran with scripted agents only; no real agent was driven through the loop. Nothing calls the service until the tools of #40 exist.
 - A unit of difficulty `low` halts with `no-model` when no `basic` model is enabled and `allowTierDown` is off (existing decider rule).
 - Several parts were written before their tests (tasks 8, 9 and 10); their tests were checked afterwards by removing the behaviour.
-- Tracked: #333, #345, #346, #363 (the `no-model` case above). #368 (waiting launches in the pool), #369 (a recovery successor stored after the last read of the review close; also the column `fixloop_review.round_id`, which is written and no longer read).
+- Tracked: #370 (commits of a round whose finding was closed meanwhile), #371 (effort of round 5 on a busy session), #333, #345, #346, #363 (the `no-model` case above). #368 (waiting launches in the pool), #369 (a recovery successor stored after the last read of the review close; also the column `fixloop_review.round_id`, which is written and no longer read).
 
 ---
 

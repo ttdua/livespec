@@ -350,12 +350,12 @@ The warnings of iteration 1 are resolved: review ranges stay inside one phase, a
 **CRITICAL**: none.
 
 **WARNING**
-1. Closing a finding while its fix round runs strands the round's commits. `done` comes before `running` in `packages/units/src/domain/status.ts:73`, so `finish` answers `unit-not-running` and a new `start` answers `unit-done` (reproduced on the units service with fakes). The build halts and the main agent is told, and the branch keeps the commits, but livespec has no way left to merge them. The status order predates this change; before D20 the branch was deleted. Recommendation: a separate change of `units-and-evidence` that lets a unit with an open start receipt finish, before #40 gives agents `close_findings` and `dispatch_subagent`. Not tracked yet.
+1. Closing a finding while its fix round runs strands the round's commits. `done` comes before `running` in `packages/units/src/domain/status.ts:73`, so `finish` answers `unit-not-running` and a new `start` answers `unit-done` (reproduced on the units service with fakes). The build halts and the main agent is told, and the branch keeps the commits, but livespec has no way left to merge them. The status order predates this change; before D20 the branch was deleted. Recommendation: a separate change of `units-and-evidence` that lets a unit with an open start receipt finish, before #40 gives agents `close_findings` and `dispatch_subagent`. Tracked: #370.
 
 **SUGGESTION**
-1. `packages/fix-loop/tests/server/start-round.test.ts:87` ("Round follows the receipts") does not assert the round of `unit.attempt-finished`. Assert it in the test through the app.
+1. `packages/fix-loop/tests/server/start-round.test.ts:87` ("Round follows the receipts") does not assert the round of `unit.attempt-finished`. Assert it in the test through the app. Tracked: #371.
 2. `reviewsOfChange` (`packages/fix-loop/src/server/ports.ts:153`) is used by tests only. Settle it with #369.
-3. `packages/fix-loop/src/server/deliver-task.ts` `raiseEffort` goes on after `session-busy` as after a refusal, so round 5 could run below `max` when the resumed session is already busy with a queued note. Read in the code, not reproduced. Reproduce it first; if it holds, wait until the session is quiet and retry.
+3. `packages/fix-loop/src/server/deliver-task.ts` `raiseEffort` goes on after `session-busy` as after a refusal, so round 5 could run below `max` when the resumed session is already busy with a queued note. Read in the code, not reproduced. Reproduce it first; if it holds, wait until the session is quiet and retry. Tracked: #371.
 
 **Not verified**: the loop with a real agent, and end to end through a UI or CLI. Nothing calls the service until #40.
 
@@ -364,7 +364,7 @@ The warnings of iteration 1 are resolved: review ranges stay inside one phase, a
 ## Overall Decision
 
 - [ ] PASS
-- [x] PASS_WITH_WARNINGS: proceed, noting warning 1, which needs an issue
+- [x] PASS_WITH_WARNINGS: proceed, noting warning 1, tracked in #370
 - [ ] FAIL
 
-**Next step**: open the issue of warning 1, then run `/opsx-continue` in this worktree to finalize, then `/opsx-archive`.
+**Next step**: run `/opsx-continue` in this worktree to finalize, then `/opsx-archive`.
