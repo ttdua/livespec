@@ -102,9 +102,9 @@ describe("shapings guard: only the composition root decides a review", () => {
   test("invariant holds on the repository", async () => {
     const files: SourceFile[] = [];
     for (const path of await repoFiles([
-      "packages/*/src/**/*.ts",
-      "packages/*/tests/**/*.ts",
-      "apps/web/src/**/*.{ts,svelte}",
+      "packages/**/*.{ts,tsx,js,mjs,cjs,mts,cts,svelte}",
+      "apps/web/src/**/*.{ts,js,svelte}",
+      "apps/web/*.{ts,js}",
     ])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
     }
