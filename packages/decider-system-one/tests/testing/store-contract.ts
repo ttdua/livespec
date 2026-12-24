@@ -329,6 +329,20 @@ export function deciderStoreContract(setup: Setup): void {
         expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
       });
 
+      test("a session record with rule tier-up round trips", async () => {
+        const record = decisionOf("s3", {
+          tier: {
+            offeredTiers: ["basic", "broad", "deep"],
+            cutPoints: { mode: "standard", broadMax: 1.6 },
+            requested: "basic",
+            used: "broad",
+            rule: "tier-up",
+          },
+        });
+        await store.insertDecision(record);
+        expect(await store.listDecisions(CHANGE_A)).toEqual([record]);
+      });
+
       test("a minimal tier block round trips", async () => {
         const record = decisionOf("s2", {
           tier: {

@@ -155,3 +155,37 @@ test("Batch with a phase trigger starts a segment", () => {
   });
   expect(effortSamples([session, first, batch], 500).map((s) => s.score)).toEqual([0.9, 1.6]);
 });
+
+test("Refused decision never enters", () => {
+  const records = [
+    sessionRecord({ sessionId: "x", tierScore: 0.4, refused: true }),
+    sessionRecord({ sessionId: "x", tierScore: 0.5 }),
+  ];
+  expect(tierSamples(records, 500).map((s) => s.score)).toEqual([0.5]);
+});
+
+test("Launch decided on two models counts once", () => {
+  const records = [
+    sessionRecord({ sessionId: "x", tierScore: 1.1, effortScore: 1 }),
+    sessionRecord({ sessionId: "x", tierScore: 1.3, effortScore: 2 }),
+  ];
+  expect(tierSamples(records, 500).map((s) => s.score)).toEqual([1.3]);
+  expect(effortSamples(records, 500).map((s) => [s.segment, s.score])).toEqual([[0, 2]]);
+});
+
+test("Session decided again counts once", () => {
+  const records = [
+    sessionRecord({ sessionId: "x", effortScore: 0.4, refused: true }),
+    sessionRecord({ sessionId: "x", effortScore: 1 }),
+    milestoneRecord({ sessionId: "x", score: 2 }),
+  ];
+  expect(effortSamples(records, 500).map((s) => s.score)).toEqual([2]);
+});
+
+test("a later refusal does not replace the decision that chose a model", () => {
+  const records = [
+    sessionRecord({ sessionId: "x", tierScore: 1.1 }),
+    sessionRecord({ sessionId: "x", tierScore: 0.4, refused: true }),
+  ];
+  expect(tierSamples(records, 500).map((s) => s.score)).toEqual([1.1]);
+});

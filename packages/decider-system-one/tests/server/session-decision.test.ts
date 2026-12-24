@@ -34,6 +34,9 @@ const answer = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const noRules = () => err(domainError("no-candidate", "no candidate"));
+const frontierOnly: ModelCandidate = { ...m1, model: ref("m6"), tier: "frontier" };
+const frontierRequest = () => sessionRequest({ candidates: [frontierOnly] });
+const frontierAnswer = () => answer({ model: ref("m6"), modelProbabilities: [1] });
 
 describe("session decision from probabilities", () => {
   test("a tier, model and effort answer is final and its record keeps the tuning data", async () => {
@@ -146,16 +149,11 @@ describe("session decision from probabilities", () => {
 });
 
 describe("empty requested tier", () => {
-  const noBroad = { candidates: [m1, m2] };
-
-  test("tier down off calls the rules once and records answeredBy", async () => {
+  test("only frontier calls the rules once and records answeredBy", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.decider("A").answerNext(
-      "session",
-      answer({ model: ref("m1"), modelProbabilities: [0.1, 0.2] }),
-    );
+    k.decider("A").answerNext("session", frontierAnswer());
     let calls = 0;
-    const r = await k.list.decideSession(sessionRequest(noBroad), context(), () => {
+    const r = await k.list.decideSession(frontierRequest(), context(), () => {
       calls++;
       return rulesSession({ model: ref("m1"), tier: "deep", requestedTier: "deep", rule: "cut" });
     });
@@ -174,11 +172,8 @@ describe("empty requested tier", () => {
 
   test("a rules tier different from the requested tier is visible", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.decider("A").answerNext(
-      "session",
-      answer({ model: ref("m1"), modelProbabilities: [0.1, 0.2] }),
-    );
-    await k.list.decideSession(sessionRequest(noBroad), context(), () =>
+    k.decider("A").answerNext("session", frontierAnswer());
+    await k.list.decideSession(frontierRequest(), context(), () =>
       rulesSession({ model: ref("m1"), tier: "deep" }),
     );
     expect(k.bus.published[0]?.payload).toMatchObject({
@@ -202,7 +197,7 @@ describe("empty requested tier", () => {
       }),
     );
     let calls = 0;
-    const r = await k.list.decideSession(req, context({ allowTierDown: true }), () => {
+    const r = await k.list.decideSession(req, context({ emptyTier: "down" }), () => {
       calls++;
       return rulesSession();
     });
@@ -216,14 +211,11 @@ describe("empty requested tier", () => {
     expect(k.bus.published[0]?.payload).toMatchObject({
       tier: { requested: "deep", used: "broad" },
     });
-    expect(k.logger.lines.some((l) => l.level === "warn" && l.msg === "tier moved down")).toBe(
-      true,
-    );
+    expect(k.logger.lines.some((l) => l.level === "warn" && l.msg === "tier moved")).toBe(true);
   });
 
-  test("a move is never upward", async () => {
+  test("an upward move logs a warning and is published", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    const req = sessionRequest({ candidates: [m1, m3] });
     k.decider("A").answerNext(
       "session",
       answer({
@@ -232,27 +224,73 @@ describe("empty requested tier", () => {
         modelProbabilities: [0.1, 0.9],
       }),
     );
-    let calls = 0;
-    await k.list.decideSession(req, context({ allowTierDown: true }), () => {
-      calls++;
-      return rulesSession();
+    const r = await k.list.decideSession(
+      sessionRequest({ candidates: [m3, m1] }),
+      context(),
+      noRules,
+    );
+    expect(r.ok && [r.value.value.tier, r.value.value.rule]).toEqual(["broad", "tier-up"]);
+    expect(k.bus.published[0]?.payload).toMatchObject({
+      tier: { requested: "basic", used: "broad" },
     });
-    expect(calls).toBe(1);
+    expect(k.logger.lines.some((l) => l.level === "warn" && l.msg === "tier moved")).toBe(true);
+  });
+
+  test("a move up by the rules is recorded and visible", async () => {
+    const k = await buildKit({ entryIds: ["A"] });
+    k.decider("A").stallNext("session");
+    await k.list.decideSession(sessionRequest(), context(), () =>
+      rulesSession({ requestedTier: "basic", tier: "broad", rule: "tier-up" }),
+    );
+    const [rec] = await k.store.listDecisions(CHANGE);
+    expect(rec?.tier).toMatchObject({ requested: "basic", used: "broad", rule: "tier-up" });
+    expect(k.bus.published[0]?.payload).toMatchObject({
+      tier: { requested: "basic", used: "broad" },
+    });
+    expect(k.logger.lines.some((l) => l.level === "warn" && l.msg === "tier moved")).toBe(true);
+  });
+});
+
+describe("busy used tier", () => {
+  const basicAnswer = (over: Record<string, unknown> = {}) =>
+    answer({
+      model: ref("m3"),
+      tierProbabilities: { basic: 0.9, broad: 0.1, deep: 0 },
+      modelProbabilities: [1],
+      ...over,
+    });
+
+  test.each([
+    ["with model probabilities", {}],
+    ["without model probabilities", { modelProbabilities: undefined }],
+  ])("records one decision and calls no rules %s", async (_name, over) => {
+    const k = await buildKit({ entryIds: ["A", "B"] });
+    k.decider("A").answerNext("session", basicAnswer(over));
+    let calls = 0;
+    const r = await k.list.decideSession(
+      sessionRequest({ candidates: [m3] }),
+      context({ busyTiers: ["basic"] }),
+      () => {
+        calls++;
+        return rulesSession();
+      },
+    );
+    expect(!r.ok && r.error.code).toBe("no-candidate");
+    expect(calls).toBe(0);
+    expect(k.decider("B").requests).toHaveLength(0);
+    const recs = await k.store.listDecisions(CHANGE);
+    expect(recs).toHaveLength(1);
+    expect(recs[0]).toMatchObject({ entry: "rules", answeredBy: "A", answer: null });
+    expect(recs[0]?.tier?.requested).toBe("basic");
+    expect(recs[0]?.tier?.used).toBeUndefined();
   });
 });
 
 describe("no candidate", () => {
   test("empty tier with no rules candidate records one decision and errors", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.decider("A").answerNext(
-      "session",
-      answer({ model: ref("m1"), modelProbabilities: [0.1, 0.2] }),
-    );
-    const r = await k.list.decideSession(
-      sessionRequest({ candidates: [m1, m2] }),
-      context(),
-      noRules,
-    );
+    k.decider("A").answerNext("session", frontierAnswer());
+    const r = await k.list.decideSession(frontierRequest(), context(), noRules);
     expect(!r.ok && r.error.code).toBe("no-candidate");
     const recs = await k.store.listDecisions(CHANGE);
     expect(recs).toHaveLength(1);
@@ -394,13 +432,8 @@ describe("risk floor on session decisions", () => {
 
   test("Rules after an empty tier hold no risk block", async () => {
     const k = await buildKit({ entryIds: ["A"] });
-    k.decider("A").answerNext(
-      "session",
-      answer({ model: ref("m1"), modelProbabilities: [0.1, 0.2] }),
-    );
-    await k.list.decideSession(sessionRequest({ candidates: [m1, m2] }), signal(), () =>
-      rulesSession(),
-    );
+    k.decider("A").answerNext("session", frontierAnswer());
+    await k.list.decideSession(frontierRequest(), signal(), () => rulesSession());
     const [rec] = await k.store.listDecisions(CHANGE);
     expect(rec?.entry).toBe("rules");
     expect(rec?.answeredBy).toBe("A");

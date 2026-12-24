@@ -3,6 +3,7 @@ import {
   type AgentId,
   type DeciderPort,
   type Effort,
+  type EmptyTier,
   type LogFields,
   type Logger,
   type ModelRef,
@@ -179,11 +180,11 @@ export type BedOptions = {
   /** Tier of models without their own `tier`. `basic` is the cut tier of scout work, `deep` of main work. */
   readonly tier?: ModelTier;
   readonly originSet?: boolean;
-  /** Project settings the launch reads; unset fields keep `standard`, no frontier, no tier down. */
+  /** Project settings the launch reads; unset fields keep `standard`, no frontier, `emptyTier` `up`. */
   readonly settings?: {
     readonly mode?: ProjectMode;
     readonly frontier?: boolean;
-    readonly allowTierDown?: boolean;
+    readonly emptyTier?: EmptyTier;
   };
   /** App setting the launch reads; a function may reject. Change it with `setReviewerIndependence`. */
   readonly reviewerIndependence?: boolean | (() => Promise<boolean>);
@@ -368,7 +369,7 @@ export async function createBed(options: BedOptions = {}) {
   const settings = {
     mode: "standard" as ProjectMode,
     frontier: false,
-    allowTierDown: false,
+    emptyTier: "up" as EmptyTier,
     ...options.settings,
   };
   const coreSkillRoles: SessionRole[] = [];

@@ -1,6 +1,12 @@
-import { sameModel, type Effort, type ModelRef, type ModelTier } from "@livespec/contracts";
+import {
+  sameModel,
+  type Effort,
+  type EmptyTier,
+  type ModelRef,
+  type ModelTier,
+} from "@livespec/contracts";
 import type { SessionDecision, SessionDecisionRequest } from "@livespec/contracts";
-import { knownSignals, tierOf, type CutPoints } from "@livespec/decider";
+import { knownSignals, moveRule, reachableTier, tierOf, type CutPoints } from "@livespec/decider";
 import { decodeDeciderContext } from "./context.ts";
 import type { EffortParameters } from "./effort-params.ts";
 import { effortLevel } from "./effort-level.ts";
@@ -23,7 +29,9 @@ export type SessionChoiceInput = {
   readonly request: SessionDecisionRequest;
   readonly tierParams: TierParameters;
   readonly effortParams: EffortParameters;
-  readonly allowTierDown: boolean;
+  readonly emptyTier: EmptyTier;
+  /** Tiers of the models the session may be offered that have no free slot. */
+  readonly busyTiers: readonly ModelTier[];
 };
 
 export type SessionChoice =
@@ -35,6 +43,12 @@ export type SessionChoice =
     }
   | {
       readonly kind: "empty-tier";
+      readonly effort: EffortChoiceData;
+      readonly tier: SessionTierBlock;
+    }
+  /** Every model of the used tier is busy: the launch waits, so no model is chosen. */
+  | {
+      readonly kind: "busy-tier";
       readonly effort: EffortChoiceData;
       readonly tier: SessionTierBlock;
     }
@@ -66,21 +80,6 @@ function requestedTier(i: SessionChoiceInput, score: number | undefined): Reques
   if (candidate === undefined)
     return { ok: false, reason: "the answered model is not among the candidates" };
   return { ok: true, tier: candidate.tier, rule: "answered-model" };
-}
-
-const LOWER_FIRST: readonly ModelTier[] = ["deep", "broad", "basic"];
-
-/** The requested tier when it has a candidate; else the nearest lower one if allowed, never frontier. */
-function usedTier(
-  requested: ModelTier,
-  candidateTiers: ReadonlySet<ModelTier>,
-  allowTierDown: boolean,
-): ModelTier | undefined {
-  if (candidateTiers.has(requested)) return requested;
-  if (!allowTierDown) return undefined;
-  const start = LOWER_FIRST.indexOf(requested);
-  const below = start < 0 ? LOWER_FIRST : LOWER_FIRST.slice(start + 1);
-  return below.find((t) => candidateTiers.has(t));
 }
 
 type ModelPick =
@@ -151,8 +150,8 @@ export function chooseSession(i: SessionChoiceInput): SessionChoice {
   const requested = requestedTier(i, score);
   if (!requested.ok) return { kind: "invalid", reason: requested.reason };
 
-  const candidateTiers = new Set(request.candidates.map((c) => c.tier));
-  const used = usedTier(requested.tier, candidateTiers, i.allowTierDown);
+  const freeTiers = new Set(request.candidates.map((c) => c.tier));
+  const used = reachableTier(requested.tier, new Set([...freeTiers, ...i.busyTiers]), i.emptyTier);
   const block: SessionTierBlock = {
     offeredTiers: request.offeredTiers,
     ...(answer.tierProbabilities === undefined
@@ -168,9 +167,10 @@ export function chooseSession(i: SessionChoiceInput): SessionChoice {
   };
   const effort = effortAtCreation(i);
   if (used === undefined) return { kind: "empty-tier", effort, tier: block };
+  if (!freeTiers.has(used)) return { kind: "busy-tier", effort, tier: block };
 
   const pick = modelInTier(answer, request, used, requested.rule);
   if (!pick.found) return { kind: "invalid", reason: pick.reason };
-  const rule = used === requested.tier ? requested.rule : "tier-down";
+  const rule = moveRule(requested.tier, used) ?? requested.rule;
   return { kind: "chosen", model: pick.model, effort, tier: { ...block, used, rule } };
 }
