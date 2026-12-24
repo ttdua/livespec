@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
+import { approvalOutdated } from "../../src/domain/problems.ts";
+import type { Shipment } from "../../src/domain/shipment.ts";
 import { CAP, REPO, gateId, pullIn, setupShipping, type Harness } from "./test-support.ts";
 
 let h: Harness;
@@ -184,11 +186,16 @@ describe("approval after the pull request was merged", () => {
 
   test("an unreadable branch head after a new approval keeps the merged pull request", async () => {
     await unrecordedOnce();
-    const before = await h.shipment();
+    const { approvedHead: _head, ...before } = (await h.shipment())!;
     h.changes.issues.clear();
     h.git.failNext("head", "git-failed");
     await h.approve(2);
-    expect(await h.shipment()).toEqual(before);
+    expect(await h.shipment()).toEqual({
+      ...before,
+      requestId: gateId(2),
+      problem: approvalOutdated,
+      version: before.version + 1,
+    } as Shipment);
     await h.service.sync();
     expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
   });
@@ -310,6 +317,34 @@ describe("only approved work is published", () => {
     await h.approve(2);
     expect(pushedHeads()).toEqual(["c2"]);
     expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c2" });
+  });
+
+  test("Branch head unreadable after a merge", async () => {
+    await unrecordedOnce();
+    h.changes.issues.clear();
+    h.git.failNext("head", "git-failed");
+    await h.approve(2);
+    h.git.commit(CAP, "c2");
+    await h.service.sync();
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect(await openPulls()).toEqual([]);
+    const s = await h.shipment();
+    expect(s).toMatchObject({
+      stage: "unrecorded",
+      requestId: gateId(2),
+      pull: { number: 1, state: "merged" },
+      mergeSha: "squash-1",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+    expect(s?.approvedHead).toBeUndefined();
+    expect(h.changes.recorded).toEqual([]);
+    await h.approve(3);
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      approvedHead: "c2",
+      pull: { number: 2, headSha: "c2" },
+    });
   });
 
   test("an approval whose head was never read stays outdated without a commit and after a restart", async () => {

@@ -1,10 +1,13 @@
 import type { RequestId } from "@livespec/contracts";
-import { sameProblem } from "./problems.ts";
+import { approvalOutdated, sameProblem } from "./problems.ts";
 import type { ShipProblem, ShippedPull, Shipment } from "./shipment.ts";
 
 function refuse(transition: string, s: Shipment): never {
   throw new Error(`${transition} from ${s.stage} is not allowed`);
 }
+
+/** A Ship gate approval; without `head` the branch could not be read and it covers no commit. */
+export type StoredApproval = Readonly<{ requestId: RequestId; head?: string }>;
 
 /** What every stage carries, one version on; the problem is left behind. */
 function next(s: Shipment) {
@@ -31,10 +34,7 @@ function landing(s: Shipment, pull: ShippedPull, mergeSha: string | undefined): 
  *
  * @throws for the stored request, and from `unrecorded` unless `head` differs from the merged head.
  */
-export function beginPublish(
-  s: Shipment,
-  approval: Readonly<{ requestId: RequestId; head?: string }>,
-): Shipment {
+export function beginPublish(s: Shipment, approval: StoredApproval): Shipment {
   if (s.stage !== "publishing" && s.stage !== "open" && s.stage !== "unrecorded") {
     return refuse("beginPublish", s);
   }
@@ -134,8 +134,15 @@ export function abandoned(s: Shipment): Shipment {
   return { ...next(s), stage: "abandoned", ...(s.pull === undefined ? {} : { pull: s.pull }) };
 }
 
-/** Stores a new approval of the merged head of an `unrecorded` shipment; everything else is kept. */
-export function approvedAgain(s: Shipment, requestId: RequestId): Shipment {
+/**
+ * Stores a new approval of an `unrecorded` shipment and keeps its merged pull request. Without a
+ * head the problem becomes `approval-outdated`; otherwise it is kept.
+ */
+export function approvedAgain(s: Shipment, { requestId, head }: StoredApproval): Shipment {
   if (s.stage !== "unrecorded") return refuse("approvedAgain", s);
-  return { ...s, requestId, approvedHead: s.pull.headSha, version: s.version + 1 };
+  const { approvedHead: _previous, ...kept } = s;
+  const approved = { ...kept, requestId, version: s.version + 1 };
+  return head === undefined
+    ? { ...approved, problem: approvalOutdated }
+    : { ...approved, approvedHead: head };
 }

@@ -1,3 +1,4 @@
+import { approvalOutdated } from "../../src/domain/problems.ts";
 import { approvedAgain } from "../../src/domain/transitions.ts";
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
@@ -244,7 +245,7 @@ describe("forbidden stages", () => {
 test("approvedAgain stores the approval of an unrecorded shipment and keeps the rest", () => {
   const s = shipmentIn.unrecorded();
   const requestId = idOf("request", "req-2");
-  expect(approvedAgain(s, requestId)).toEqual({
+  expect(approvedAgain(s, { requestId, head: "head-1" })).toEqual({
     ...s,
     requestId,
     approvedHead: "head-1",
@@ -252,10 +253,21 @@ test("approvedAgain stores the approval of an unrecorded shipment and keeps the 
   });
 });
 
+test("approvedAgain without a head drops the approved head and needs a new gate", () => {
+  const { approvedHead: _head, ...rest } = shipmentIn.unrecorded();
+  const requestId = idOf("request", "req-2");
+  expect(approvedAgain(shipmentIn.unrecorded(), { requestId })).toEqual({
+    ...rest,
+    requestId,
+    problem: approvalOutdated,
+    version: 2,
+  } as Shipment);
+});
+
 test.each(["publishing", "open", "merging", "landing", "merged", "abandoned"] as const)(
   "approvedAgain from %s throws",
   (stage) => {
-    expect(() => approvedAgain(shipmentIn[stage](), idOf("request", "req-2"))).toThrow(
+    expect(() => approvedAgain(shipmentIn[stage](), approval)).toThrow(
       `approvedAgain from ${stage} is not allowed`,
     );
   },

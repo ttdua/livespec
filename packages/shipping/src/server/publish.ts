@@ -236,7 +236,10 @@ async function publishHead(deps: ShippingDeps, attempt: Attempt, s: Publishing):
   return goesOn ? open(seen.shipment) : seen.shipment;
 }
 
-/** A merged pull request that could not be recorded: the branch head decides what the approval means. */
+/**
+ * A merged pull request that could not be recorded: the branch head decides what the approval
+ * means. An approval whose head cannot be read is stored as outdated.
+ */
 async function approveUnrecorded(
   deps: ShippingDeps,
   s: Extract<Shipment, { stage: "unrecorded" }>,
@@ -246,10 +249,10 @@ async function approveUnrecorded(
   if (!head.ok) {
     const { code } = head.error;
     deps.logger.warn("change branch not readable", { changeId: s.changeId, code });
-    return s;
+    return (await saveOrReload(deps, s, approvedAgain(s, { requestId }))).shipment;
   }
   if (head.value !== s.pull.headSha) return "publish";
-  const written = await saveOrReload(deps, s, approvedAgain(s, requestId));
+  const written = await saveOrReload(deps, s, approvedAgain(s, { requestId, head: head.value }));
   return written.saved ? land(deps, written.shipment) : written.shipment;
 }
 
