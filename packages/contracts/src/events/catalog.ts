@@ -170,6 +170,11 @@ export type EventPayloads = {
   "chat.message-posted": { readonly messageId: string; readonly author: "user" | "orchestrator" };
   "reviews.changed": { readonly changeId: ChangeId; readonly version: number };
   "scouts.changed": { readonly surveyId: SessionId; readonly version: number };
+  "forge-item.changed": {
+    readonly kind: "issue" | "pull-request";
+    readonly number: number;
+    readonly version: number;
+  };
 };
 
 export type EventType = keyof EventPayloads;
@@ -234,6 +239,7 @@ const EVENT_TYPE_KEYS = {
   "chat.message-posted": true,
   "reviews.changed": true,
   "scouts.changed": true,
+  "forge-item.changed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

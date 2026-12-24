@@ -1,6 +1,6 @@
 import { isOneOf, type ProjectId } from "@livespec/contracts";
 import { sql, type Kysely } from "kysely";
-import { REFERENCE_KINDS, type ReferenceKind } from "../domain/kinds.ts";
+import { FORGE_ITEM_KINDS, REFERENCE_KINDS, type ReferenceKind } from "../domain/kinds.ts";
 import type { ReferencesTables } from "./schema.ts";
 
 export type TitleRow = Readonly<{
@@ -19,7 +19,10 @@ export type ItemRow = TitleRow & Readonly<{ text: string }>;
 
 const FTS_MIN_TERM = 3;
 
-/** Titles, paths and state of every item of the project (optionally one kind); no full text. */
+/**
+ * Titles, paths and state of the project's items; no full text. Without a `kind`,
+ * issues and pull requests are left out.
+ */
 export async function titlesOf(
   db: Kysely<ReferencesTables>,
   projectId: ProjectId,
@@ -40,7 +43,7 @@ export async function titlesOf(
       "updated_at",
     ])
     .where("project_id", "=", projectId);
-  if (kind !== undefined) q = q.where("kind", "=", kind);
+  q = kind === undefined ? q.where("kind", "not in", FORGE_ITEM_KINDS) : q.where("kind", "=", kind);
   const rows = await q.execute();
   return rows.map((r) => toRow(r, storedKind(r)));
 }
@@ -54,7 +57,10 @@ function storedKind(r: { project_id: string; item_id: string; kind: string }): R
   return r.kind;
 }
 
-/** Row ids whose title, path or text contains `term` as one literal phrase. */
+/**
+ * Row ids whose title, path or text contains `term` as one literal phrase. Without a `kind`,
+ * issues and pull requests are left out.
+ */
 export async function textMatches(
   db: Kysely<ReferencesTables>,
   projectId: ProjectId,
@@ -69,7 +75,10 @@ export async function textMatches(
     .select("reference_items.id")
     .where(sql<boolean>`reference_items_fts match ${phrase}`)
     .where("reference_items.project_id", "=", projectId);
-  if (kind !== undefined) q = q.where("reference_items.kind", "=", kind);
+  q =
+    kind === undefined
+      ? q.where("reference_items.kind", "not in", FORGE_ITEM_KINDS)
+      : q.where("reference_items.kind", "=", kind);
   return new Set((await q.execute()).map((r) => r.id));
 }
 

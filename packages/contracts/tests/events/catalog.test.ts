@@ -86,6 +86,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "chat.message-posted": { messageId: "msg-1", author: "user" },
   "reviews.changed": { changeId, version: 1 },
   "scouts.changed": { surveyId: idOf("session", "s-9"), version: 2 },
+  "forge-item.changed": { kind: "pull-request", number: 30, version: 2 },
   "project.clone-progress": {
     repo: { host: "h", owner: "o", name: "n" },
     phase: "receiving",
@@ -160,6 +161,7 @@ function describeType(e: DomainEvent): string {
     case "chat.message-posted":
     case "reviews.changed":
     case "scouts.changed":
+    case "forge-item.changed":
       return e.type;
     default:
       return assertNever(e);
@@ -167,7 +169,7 @@ function describeType(e: DomainEvent): string {
 }
 
 describe("event catalog", () => {
-  test("lists the 49 types in catalog order without duplicates", () => {
+  test("lists the 50 types in catalog order without duplicates", () => {
     expect(EVENT_TYPES).toEqual([
       "project.added",
       "project.removed",
@@ -218,8 +220,9 @@ describe("event catalog", () => {
       "chat.message-posted",
       "reviews.changed",
       "scouts.changed",
+      "forge-item.changed",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(49);
+    expect(new Set(EVENT_TYPES).size).toBe(50);
   });
 
   test("Shaping lifecycle events", () => {
@@ -441,9 +444,9 @@ describe("event catalog", () => {
     expect(e.type).toBe("units.changed");
     const payload: EventPayloads["units.changed"] = { changeId, version: 3 };
     expect(payload).toEqual({ changeId, version: 3 });
-    expect(EVENT_TYPES.at(-4)).toBe("units.changed");
-    expect(EVENT_TYPES.at(-3)).toBe("chat.message-posted");
-    expect(EVENT_TYPES.at(-2)).toBe("reviews.changed");
+    expect(EVENT_TYPES.at(-5)).toBe("units.changed");
+    expect(EVENT_TYPES.at(-4)).toBe("chat.message-posted");
+    expect(EVENT_TYPES.at(-3)).toBe("reviews.changed");
   });
 
   test("reviews.changed carries changeId and version", () => {
@@ -462,7 +465,14 @@ describe("event catalog", () => {
     };
     expect(e.type).toBe("scouts.changed");
     expect(e.payload).toEqual({ surveyId, version: 2 });
-    expect(EVENT_TYPES.at(-1)).toBe("scouts.changed");
+    expect(EVENT_TYPES.at(-2)).toBe("scouts.changed");
+  });
+
+  test("Forge item changed event", () => {
+    const e: DomainEvent = build("forge-item.changed");
+    expect(e.type).toBe("forge-item.changed");
+    expect(e.payload).toEqual({ kind: "pull-request", number: 30, version: 2 });
+    expect(EVENT_TYPES.at(-1)).toBe("forge-item.changed");
   });
 
   test("session activity and requeued input payloads carry their fields", () => {
