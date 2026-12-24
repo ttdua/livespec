@@ -22,12 +22,6 @@ describe("redactSecrets", () => {
       "[redacted][redacted]",
     );
   });
-
-  test("a value shorter than 8 characters is left alone", () => {
-    expect(redactSecrets("true 1234567 12345678", ["true", "", "1234567", "12345678"])).toBe(
-      "true 1234567 [redacted]",
-    );
-  });
 });
 
 describe("secretForms", () => {
@@ -38,6 +32,37 @@ describe("secretForms", () => {
       "token-value",
       "/linked/x",
     ]);
+  });
+});
+
+describe("secrets and the forms of the working directory", () => {
+  const cwds = ["/private/w", "/w"];
+  const redacted = (text: string, ...secrets: string[]) =>
+    redactSecrets(text, secretForms(secrets, cwds));
+
+  test("a value shorter than 8 characters is left alone", () => {
+    expect(redacted("true 1234567 12345678", "true", "", "1234567", "12345678")).toBe(
+      "true 1234567 [redacted]",
+    );
+    expect(redacted("/w/a /private/w/a", "/w/a")).toBe("/w/a /private/w/a");
+  });
+
+  test("a form shorter than 8 characters goes with its secret", () => {
+    expect(redacted("cat /private/w/a /w/a", "/private/w/a")).toBe("cat [redacted] [redacted]");
+  });
+
+  test("a secret equal to the working directory is known in every form", () => {
+    expect(redacted("cd /private/w && ls /w/src", "/private/w")).toBe(
+      "cd [redacted] && ls [redacted]/src",
+    );
+    expect(secretForms(["/private/w/"], cwds)).toEqual(["/private/w/", "/w/"]);
+  });
+
+  test("the root is no form: it would hide every path", () => {
+    const forms = secretForms(["/private/w", "/private/w/"], ["/private/w", "/"]);
+    expect(forms).toContain("/private/w");
+    expect(forms).not.toContain("/");
+    expect(forms).not.toContain("");
   });
 });
 

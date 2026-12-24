@@ -11,9 +11,6 @@ function occurrences(text: string, secret: string): Range[] {
   return found;
 }
 
-const longEnough = (secrets: readonly string[]): readonly string[] =>
-  secrets.filter((secret) => secret.length >= MIN_SECRET_LENGTH);
-
 /** Overlapping ranges are replaced as one, so no part of a secret is left behind. */
 function replaceRanges(text: string, ranges: readonly Range[]): string {
   const merged: Range[] = [];
@@ -31,35 +28,43 @@ function replaceRanges(text: string, ranges: readonly Range[]): string {
   return out + text.slice(copied);
 }
 
-/** Replaces every secret by `[redacted]`; all are matched against the original text. */
+/**
+ * Replaces every one of `secrets`, as `secretForms` gives them, by `[redacted]`; all are matched
+ * against the original text.
+ */
 export function redactSecrets(text: string, secrets: readonly string[]): string {
   return replaceRanges(
     text,
-    longEnough(secrets).flatMap((secret) => occurrences(text, secret)),
+    secrets.flatMap((secret) => occurrences(text, secret)),
   );
 }
 
-const folderOf = (cwd: string): string => (cwd.endsWith("/") ? cwd : `${cwd}/`);
+/** Without a trailing slash; the root is empty. */
+const folderOf = (cwd: string): string => (cwd.endsWith("/") ? cwd.slice(0, -1) : cwd);
 
-/** The part of a secret path inside each of the folders that hold it. */
-const restsIn = (secret: string, folders: readonly string[]): readonly string[] =>
+/** What follows the folder in a secret that is one of `folders` or a path inside it. */
+const restsAfter = (secret: string, folders: readonly string[]): readonly string[] =>
   folders
-    .filter((folder) => secret.startsWith(folder) && secret.length > folder.length)
+    .filter((folder) => secret === folder || secret.startsWith(`${folder}/`))
     .map((folder) => secret.slice(folder.length));
 
+const isRoot = (path: string): boolean => path === "" || path === "/";
+
 /**
- * The secrets, with one that is a path inside a form of the working directory given in every form
- * of `cwds`.
+ * What to remove for `secrets`: each one that is long enough, and one that is a form of the working
+ * directory or a path inside it in every form of `cwds`, however short that is.
  */
 export function secretForms(
   secrets: readonly string[],
   cwds: readonly string[],
 ): readonly string[] {
   const folders = cwds.map(folderOf);
-  return secrets.flatMap((secret) => {
-    const forms = restsIn(secret, folders).flatMap((rest) => folders.map((f) => `${f}${rest}`));
-    return [...new Set([secret, ...forms])];
-  });
+  return secrets
+    .filter((secret) => secret.length >= MIN_SECRET_LENGTH)
+    .flatMap((secret) => {
+      const forms = restsAfter(secret, folders).flatMap((rest) => folders.map((f) => f + rest));
+      return [...new Set([secret, ...forms.filter((form) => !isRoot(form))])];
+    });
 }
 
 /**
@@ -73,13 +78,14 @@ export function redactPath(
   secrets: readonly string[],
 ): string {
   const folders = cwds.map(folderOf);
-  const known = longEnough(secrets);
-  const relative = known
-    .flatMap((secret) => restsIn(secret, folders))
+  const relative = secrets
+    .flatMap((secret) => restsAfter(secret, folders))
+    .map((rest) => rest.slice(1))
+    .filter((rest) => rest !== "")
     .filter((rest) => path === rest || path.startsWith(rest.endsWith("/") ? rest : `${rest}/`))
     .map((rest): Range => ({ start: 0, end: rest.length }));
   return replaceRanges(path, [
     ...relative,
-    ...known.flatMap((secret) => occurrences(path, secret)),
+    ...secrets.flatMap((secret) => occurrences(path, secret)),
   ]);
 }
