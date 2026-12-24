@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: ForgePort pull requests
-`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); squash-merge it only when its head is the expected head sha, returning the merge commit sha; and delete a branch of the repository, where deleting a branch that does not exist SHALL succeed. A merged pull request SHALL read with its merge commit sha, and any other MUST read without one. A pull request whose head branch is not in the repository itself, a deleted fork included, SHALL read with `fromFork: true`, and any other MUST read without that mark. Each check SHALL have its name, its state, optionally its URL, and `required: true` when the forge requires it to merge into the pull request's base branch. A required check that has not reported SHALL be listed as `pending` and MUST count in the summary's state. When the forge does not show which checks are required, no check MUST be marked.
+`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); squash-merge it only when its head is the expected head sha, returning the merge commit sha; and delete a branch of the repository, where deleting a branch that does not exist SHALL succeed. A merged pull request SHALL read with its merge commit sha, and any other MUST read without one. The head of a merged pull request SHALL be the branch name and the head sha it was merged with, also after the branch moved or was deleted. A pull request whose head branch is not in the repository itself, a deleted fork included, SHALL read with `fromFork: true`, and any other MUST read without that mark. Each check SHALL have its name, its state, optionally its URL, and `required: true` when the forge requires it to merge into the pull request's base branch. A required check that has not reported SHALL be listed as `pending` and MUST count in the summary's state. When the forge does not show which checks are required, no check MUST be marked.
 
 #### Scenario: Pull request lifecycle
 - **WHEN** a pull request is created from the fixture head branch to the base branch, its title is updated, and it is read
@@ -18,6 +18,10 @@
 #### Scenario: Squash merge closes the pull request
 - **WHEN** an open pull request is squash-merged with its current head sha
 - **THEN** the result carries the merge commit sha and reading the pull request reports `merged` with the same sha
+
+#### Scenario: Branch moved after the merge
+- **WHEN** a pull request is merged at `c1`, commit `c2` is pushed to its branch, and the branch is then deleted
+- **THEN** after each of the two steps the pull request reads with the name of its branch and head sha `c1`
 
 #### Scenario: Merged pull request cannot merge again
 - **WHEN** a merged pull request is squash-merged again

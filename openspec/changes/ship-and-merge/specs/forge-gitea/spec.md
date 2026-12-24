@@ -52,7 +52,7 @@ The adapter SHALL summarise the checks of a pull request's head commit from ever
 - **THEN** the summary is `pending`
 
 ### Requirement: Gitea pull requests
-The adapter SHALL create, update, read (with all its comments) and close a pull request, writing the body with the marker line on create and on every update that sets a body. A pull request whose `merged` field is true SHALL read as `merged` with `merge_commit_sha` as its merge commit; an unmerged one MUST read without a merge commit. A pull request whose `head.repo` is null or is not its `base.repo` SHALL read with `fromFork: true`. Creating a pull request when one already exists for the head MUST fail with `conflict`.
+The adapter SHALL create, update, read (with all its comments) and close a pull request, writing the body with the marker line on create and on every update that sets a body. A pull request whose `merged` field is true SHALL read as `merged` with `merge_commit_sha` as its merge commit; an unmerged one MUST read without a merge commit. Gitea gives the current head of the branch as `head.sha` and, once the branch is deleted, `refs/pull/<n>/head` as `head.ref`; the adapter SHALL therefore read the head sha of a merged pull request from the ref `refs/pull/<n>/head`, and the branch name from `head.label` when it is not empty. When that ref cannot be read, the call MUST fail, with `unavailable` instead of `not-found`, and MUST NOT answer `head.sha`. A pull request whose `head.repo` is null or is not its `base.repo` SHALL read with `fromFork: true`. Creating a pull request when one already exists for the head MUST fail with `conflict`.
 
 #### Scenario: Pull request body carries the marker
 - **WHEN** a pull request is created with body `P` and later updated with body `Q`
@@ -61,6 +61,14 @@ The adapter SHALL create, update, read (with all its comments) and close a pull 
 #### Scenario: Update without body keeps the body untouched
 - **WHEN** a pull request is updated with only a title
 - **THEN** the update request carries no `body` field
+
+#### Scenario: Head of a merged pull request
+- **WHEN** a merged pull request answers `head.sha` `c2`, `head.ref` `refs/pull/7/head` and `head.label` `livespec/x`, and the ref `refs/pull/7/head` is at `c1`
+- **THEN** its head is `livespec/x` and its head sha `c1`
+
+#### Scenario: Head of a merged pull request is not readable
+- **WHEN** a merged pull request is read and the read of its ref answers 404
+- **THEN** the call fails with `unavailable`
 
 #### Scenario: Merged state
 - **WHEN** a pull request is read whose answer is `closed` with `merged` true and `merge_commit_sha` `def`

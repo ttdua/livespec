@@ -31,12 +31,16 @@ The service SHALL remove a unit worktree together with its branch, and a change 
 - **WHEN** the index of a change worktree is damaged and the change is removed without `force`
 - **THEN** the result is an error with code `dirty`, and the folder and the branch still exist
 
+#### Scenario: Unsaved work in an ignored submodule
+- **WHEN** a submodule of a change worktree has `ignore = all` in `.gitmodules` and holds a new file, and the change is removed without `force`
+- **THEN** the result is an error with code `dirty` and the file still exists
+
 #### Scenario: Worktree folder deleted by hand
 - **WHEN** the folder of a change worktree was deleted by hand and the change is removed without `force`
 - **THEN** the result is success and the branch does not resolve
 
 ### Requirement: Git CLI adapter
-The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file. Every command SHALL read the stored history: replacement refs, grafts and the commit-graph file MUST NOT change the parents or content of a commit it reads.
+The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file. The status SHALL report a changed submodule whatever its `ignore` setting is. Every command SHALL read the stored history: replacement refs, grafts and the commit-graph file MUST NOT change the parents or content of a commit it reads.
 
 #### Scenario: Adapter passes the contract suite
 - **WHEN** `describeGitContract` runs against the git CLI adapter with a local bare remote

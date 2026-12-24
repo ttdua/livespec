@@ -37,7 +37,7 @@
 | `EventPayloads["shipment.changed"]` | new | `{ readonly changeId: ChangeId; readonly version: number }` | yes |
 | `EventPayloads["pull-request.checks-changed"].state` | modified | `"none" \| "pending" \| "success" \| "failure"` | yes |
 | `CheckRun` | modified | `+ readonly required?: true` | yes |
-| `PullRequest` | modified | `+ readonly mergeSha?: string` (only when `merged`); `+ readonly fromFork?: true` (head branch not in the repository; added during apply, decided by the owner on 2026-12-24, because a fork can use the branch name of a change) | yes |
+| `PullRequest` | modified | `+ readonly mergeSha?: string` (only when `merged`); `+ readonly fromFork?: true` (head branch not in the repository; added during apply, decided by the owner on 2026-12-24, because a fork can use the branch name of a change); `head` and `headSha` of a merged one are those it was merged with (clarified in iteration 4, decided by the owner on 2026-12-24, because Gitea answers the live head) | yes |
 | `ForgePort.deleteBranch` | new | `(repo: RepoRef, branch: string) => F<void>`; a missing branch succeeds | yes |
 | `GitPort.changedPaths` | new | `(dir: string, ref: string) => G<readonly string[]>`; against the first parent, sorted by code point (added after apply, decided by the owner on 2026-12-24, because a commit message can be copied) | yes |
 | `InMemoryForge` hooks | new | `setRequiredChecks(repo, base: string, names: string[])`, `mergeOnForge(repo, n): string` (returns the merge sha), `retarget(repo, n, base: string)`, `openForkPull(repo, pr: NewPullRequest): number` (added with `fromFork`); `setBranchHead` also moves the head of open pull requests from that branch | test entry |
@@ -385,6 +385,19 @@ Source: `verify.md` of iteration 2 (W1, W2). No public contract or schema change
 
 ---
 
+## Task 12: Fix iteration 4 — implements 12
+
+Blocked by: 11
+
+Source: `verify.md` of iteration 3 (C1, W1, W2) and the rebase onto the timeline dialogs. The shape of no contract changes; the meaning of `PullRequest.head` and `headSha` is stated.
+
+- [ ] **Step 1 (C1, W1):** Doc comments of `PullRequest`; the contract scenario "Branch moved after the merge" in `describeForgeContract`, with an optional setup hook that pushes a commit to the branch, so that a forge without a recording of it is skipped by name. The Gitea adapter reads the merged head from the ref and the branch from `head.label` in every operation that answers a pull request. Record the Gitea exchange with the documented script.
+- [ ] **Step 2 (C1 in the service):** the scenario "Second pull request fails once" and a merge between the read and the push, through the Gitea adapter or an equivalent of its answers, record nothing merged that is not in the merged head.
+- [ ] **Step 3 (W2):** "Unsaved work in an ignored submodule" on real git; `--ignore-submodules=none` in the status.
+- [ ] **Step 4 (rebase):** an open change dialog follows `shipment.changed` and `pull-request.checks-changed`, because it shows the status reasons of the change ("Timelines update live" in `ui-timelines`).
+
+---
+
 ## Scenario → test
 
 Every test has the scenario's name as its title. `S` is `packages/shipping/tests`, `W` is `tests/web/composition`. Scenarios of a MODIFIED requirement that did not change keep their existing test in the file named.
@@ -502,6 +515,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **domain-contracts**
 
+- Branch moved after the merge → `packages/contracts/tests/testing/forge.ts`
 - Pull request lifecycle → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
 - Pull request without checks → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
 - Squash merge requires the expected head → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
@@ -555,6 +569,8 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **forge-gitea**
 
+- Head of a merged pull request → `packages/forge/tests/gitea/forge-pulls.test.ts`
+- Head of a merged pull request is not readable → `packages/forge/tests/gitea/forge-pulls.test.ts`
 - Named check is required → `packages/forge/tests/gitea/forge-branches.test.ts`
 - Pattern matches several checks → `packages/forge/tests/gitea/forge-branches.test.ts`
 - Pattern without a report → `packages/forge/tests/gitea/forge-branches.test.ts`
@@ -626,6 +642,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 **repo-workspace**
 
 - Damaged index needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
+- Unsaved work in an ignored submodule → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Unreadable worktree needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Worktree folder deleted by hand → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Replacement refs do not hide a commit → `packages/repo-git/tests/git-cli.contract.test.ts`

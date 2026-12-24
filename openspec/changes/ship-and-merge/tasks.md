@@ -100,3 +100,12 @@ Blocked by: 10
 - [x] 11.2 A pull request deleted on the forge counts as closed while the repository is readable
 - [x] 11.3 A lost access is never taken for a finished clean-up, and unreadable worktrees are logged
 - [x] 11.4 A merged pull request that is gone does not block a new Ship gate, and one rule decides what is gone
+
+## 12. Fix iteration 4
+
+Blocked by: 11
+
+- [ ] 12.1 A merged pull request reads with the head it was merged with, proven by a recorded Gitea exchange
+- [ ] 12.2 Commits made after a merge are never recorded as merged or deleted
+- [ ] 12.3 Unsaved work in an ignored submodule keeps the worktree
+- [ ] 12.4 An open change dialog follows the shipment of its change
