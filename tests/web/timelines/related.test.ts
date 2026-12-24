@@ -247,6 +247,8 @@ test("a source that is a living spec item has its title and kind, a decision als
     [undefined, "Document", undefined],
     [undefined, "Document", undefined],
   ]);
+  // The reference its button opens the requirement's dialog from.
+  expect(sources?.items[0]).toMatchObject({ ref: "ref:requirement/r1@1" });
 });
 
 test("a session names the item it works for", () => {
