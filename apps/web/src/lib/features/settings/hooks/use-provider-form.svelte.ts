@@ -1,5 +1,4 @@
 import type { Attachment } from "svelte/attachments";
-import { originToConfirm } from "../domain/provider-origin.ts";
 import { availableBuiltins, nameAfterChoice, type BuiltinChoice } from "../domain/providers.ts";
 import {
   clearOrchestratorProviderKey,
@@ -7,6 +6,7 @@ import {
   saveOrchestratorProvider,
 } from "../remote/orchestrator-providers.remote.ts";
 import { providerFormSchema } from "../schemas/orchestrator-provider.schema.ts";
+import { createOriginGuard, UNASKED, type OriginGuard } from "./origin-guard.ts";
 import { coveredForm } from "./pool-mutations.ts";
 import type { ProviderOpening } from "./use-open-provider.svelte.ts";
 import type { ProviderClearKeyHandle } from "./use-providers.svelte.ts";
@@ -37,12 +37,9 @@ export interface ProviderFormHook {
 }
 
 class ProviderFormState implements ProviderFormHook {
-  #question = $state<string | null>(null);
-  #cleared = $state(false);
   #clearGone = $state<string>();
-  #kept: string | null = null;
-  /** The origin the running clear was asked for. */
-  #clearing: string | null = null;
+  readonly #guardState = $state({ current: UNASKED });
+  readonly #guard: OriginGuard;
   readonly #opening: ProviderOpening;
   readonly form: ProviderSaveHandle;
   readonly clear: ProviderClearKeyHandle;
@@ -50,19 +47,21 @@ class ProviderFormState implements ProviderFormHook {
 
   constructor(opening: ProviderOpening, saved: () => void) {
     this.#opening = opening;
+    this.#guard = createOriginGuard({
+      stored: () => this.#stored,
+      submit: () => this.#submit(),
+      state: this.#guardState,
+    });
     this.form = coveredForm(
       saveOrchestratorProvider.for(opening.key).preflight(providerFormSchema),
-      { before: this.#mayLeave, saved },
+      { before: () => this.#guard.mayLeave(this.#typedUrl), saved },
     );
     this.clear = coveredForm(clearOrchestratorProviderKey.for(opening.key), {
-      before: () => {
-        this.#clearing = this.#question;
-        return this.#question !== null;
-      },
-      saved: this.#saveCleared,
+      before: () => this.#guard.clearStarts(),
+      saved: () => this.#guard.clearAccepted(),
       gone: (message) => {
         this.#clearGone = message;
-        this.#question = null;
+        this.#guard.withdraw();
       },
     });
     this.firstBuiltin = this.builtins[0];
@@ -83,23 +82,16 @@ class ProviderFormState implements ProviderFormHook {
   }
 
   get question() {
-    return this.#question;
+    return this.#guard.question;
   }
 
   get keyCleared() {
-    return this.#cleared && this.#stored?.hasKey !== true;
+    return this.#guard.keyCleared;
   }
 
-  keepKey = (): void => {
-    this.#kept = this.#question;
-    this.#question = null;
-    this.#submit();
-  };
+  keepKey = (): void => this.#guard.keep();
 
-  urlEdited = (): void => {
-    this.#kept = null;
-    this.#question = null;
-  };
+  urlEdited = (): void => this.#guard.withdraw();
 
   kindChosen = (): void => {
     const first = this.kind === "builtin" ? this.firstBuiltin : undefined;
@@ -131,21 +123,11 @@ class ProviderFormState implements ProviderFormHook {
     return { baseUrl: now.baseUrl, hasKey: now.keyState === "set" };
   }
 
-  #mayLeave = (): boolean => {
+  get #typedUrl(): string {
     const { provider } = this.#opening;
     const shown = provider?.kind === "custom" ? provider.baseUrl : "";
-    const typed = this.form.fields.baseUrl.value() ?? shown;
-    this.#question = originToConfirm(this.#stored, typed, this.#kept);
-    return this.#question === null;
-  };
-
-  /** Saves after the clear, unless the question it answered was withdrawn meanwhile. */
-  #saveCleared = (): void => {
-    this.#cleared = true;
-    if (this.#question === null || this.#question !== this.#clearing) return;
-    this.#question = null;
-    this.#submit();
-  };
+    return this.form.fields.baseUrl.value() ?? shown;
+  }
 }
 
 /** The form of one opening; `saved` is called after an accepted save. */

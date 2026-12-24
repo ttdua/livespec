@@ -23,6 +23,13 @@ const form: ProviderForm = {
   models: [],
 };
 
+/** What a save reads besides its command: no stored provider, no built-in one. */
+const reads = {
+  findProvider: async () => undefined,
+  clearProviderKey: async () => ok(undefined),
+  builtinProviderChoices: () => [],
+};
+
 const stamps = { stamp: (scope: string) => `${scope}.0` };
 
 const customView = {
@@ -67,6 +74,7 @@ test("the view carries the orchestrator stamp read before listProviders", async 
 test("Saving a provider registers it with headers as a record, then the view lists it", async () => {
   const stored: unknown[] = [];
   const pools = {
+    ...reads,
     registerProvider: async (input: unknown) => {
       stored.push(input);
       return ok(input as never);
@@ -86,6 +94,7 @@ test("Saving a provider registers it with headers as a record, then the view lis
 test("originalId edits; a rename is refused at id", async () => {
   let edited = 0;
   const pools = {
+    ...reads,
     registerProvider: async () => err(domainError("provider-exists", "x")),
     editProvider: async (i: unknown) => {
       edited++;
@@ -101,6 +110,7 @@ test("originalId edits; a rename is refused at id", async () => {
 test("validation issues land at their paths; provider-exists at id", async () => {
   const invalid = await saveProvider(
     {
+      ...reads,
       registerProvider: async () =>
         err(
           domainError("invalid-provider", "bad", {
@@ -116,6 +126,7 @@ test("validation issues land at their paths; provider-exists at id", async () =>
   ]);
   const exists = await saveProvider(
     {
+      ...reads,
       registerProvider: async () => err(domainError("provider-exists", "x")),
       editProvider: async () => err(domainError("provider-not-found", "x")),
     },
@@ -200,6 +211,7 @@ test("Discovery returns candidates and never mutates; refusals are form-level", 
 });
 
 const refusing = (issues: { path: string; message: string }[]) => ({
+  ...reads,
   registerProvider: async () => err(domainError("invalid-provider", "bad", { issues })),
   editProvider: async () => err(domainError("provider-not-found", "x")),
 });
@@ -210,10 +222,11 @@ test("a removed model row is not stored and issues keep the index the form sent"
   const stored: unknown[] = [];
   const rows = {
     ...form,
-    models: [undefined, model, undefined, { ...model, id: "m-2", name: "" }],
+    models: [undefined, model, undefined, { ...model, id: "m-2" }],
   };
   await saveProvider(
     {
+      ...reads,
       registerProvider: async (input: unknown) => {
         stored.push(input);
         return ok(input as never);
