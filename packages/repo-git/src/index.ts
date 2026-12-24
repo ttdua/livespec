@@ -34,3 +34,8 @@ export {
   type CheckoutCopyErrorCode,
 } from "./checkout-copy/copier.ts";
 export type { CopyFiles, CopyOutcome } from "./checkout-copy/copy-files.ts";
+export {
+  createBuildFolders,
+  type BuildFolders,
+  type RefusedFolder,
+} from "./build-folders/build-folders.ts";
