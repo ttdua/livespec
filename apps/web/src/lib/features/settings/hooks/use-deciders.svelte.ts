@@ -1,5 +1,6 @@
 import type { DeciderEntry } from "@livespec/decider-system-one";
 import { tick } from "svelte";
+import type { Attachment } from "svelte/attachments";
 import {
   closed,
   EMPTY_PANEL,
@@ -17,6 +18,7 @@ import {
   switchDecider,
 } from "../remote/deciders.remote.ts";
 import { deciderEntrySchema } from "../schemas/decider.schema.ts";
+import { createEditorFocus } from "./editor-focus.ts";
 
 /** A form of the section: `form` holds its fields and state, `attributes` go on the element. */
 export type SectionForm<F, A> = { readonly form: F; readonly attributes: A };
@@ -68,8 +70,12 @@ export interface Deciders {
   readonly editor: DeciderEditor | undefined;
   /** The refusal of a row action on a removed entry. */
   readonly notice: string | undefined;
-  readonly open: (entry: DeciderEntry) => void;
+  /** Opens the edit form of `entry`; `trigger` gets the focus back when it closes. */
+  readonly open: (entry: DeciderEntry, trigger: HTMLElement) => void;
   readonly close: () => void;
+  readonly reveal: Attachment<HTMLElement>;
+  /** Marks the section heading, focused when the entry's row is gone. */
+  readonly heading: Attachment<HTMLElement>;
   remove(id: string): DeciderRemoveForm;
   toggle(id: string): DeciderSwitchForm;
   move(id: string): DeciderMoveForm;
@@ -77,6 +83,9 @@ export interface Deciders {
 
 class DecidersHook implements Deciders {
   #panel = $state.raw<DeciderPanel>(EMPTY_PANEL);
+  readonly #focus = createEditorFocus();
+  readonly reveal = this.#focus.reveal;
+  readonly heading = this.#focus.fallback;
 
   get listing() {
     return getDeciders();
@@ -103,13 +112,21 @@ class DecidersHook implements Deciders {
     return this.#panel.notice;
   }
 
-  readonly open = (entry: DeciderEntry): void => {
+  readonly open = (entry: DeciderEntry, trigger: HTMLElement): void => {
+    this.#focus.opened(trigger);
     this.#panel = opened(this.#panel, entry);
   };
 
   readonly close = (): void => {
-    this.#panel = closed(this.#panel);
+    this.#apply(closed(this.#panel));
   };
+
+  /** Takes `panel`, giving the focus back when it closes the open form. */
+  #apply(panel: DeciderPanel): void {
+    const closes = this.#panel.editing !== undefined && panel.editing === undefined;
+    this.#panel = panel;
+    if (closes) this.#focus.closed();
+  }
 
   readonly remove = (id: string): DeciderRemoveForm => {
     const form = removeDecider.for(id);
@@ -133,7 +150,7 @@ class DecidersHook implements Deciders {
 
   #saved(key: string) {
     return (gone: string | undefined): void => {
-      this.#panel = saveAnswered(this.#panel, key, gone);
+      this.#apply(saveAnswered(this.#panel, key, gone));
     };
   }
 

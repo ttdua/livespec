@@ -1,4 +1,6 @@
 import type { AppEventPayloads, EventBus } from "@livespec/contracts";
+import { liveValue } from "#lib/server/live/live-value.ts";
+import { watchAppEvents } from "#lib/server/live/watch-events.ts";
 
 export type PoolScope = AppEventPayloads["pools.changed"]["scope"];
 
@@ -22,4 +24,23 @@ export function createPoolsStamps(bus: EventBus, epoch: string): PoolsStamps {
     stamp: (scope) => `${epoch}.${counts[scope]}`,
     dispose: off,
   };
+}
+
+export type PoolsVersions = Readonly<Record<PoolScope, string>>;
+
+/**
+ * The stamps of both sides now and after each `pools.changed` that moves one. `stamps` must have
+ * been created before this subscribes, so it has counted an event when the stream reads it.
+ */
+export function poolsVersions(
+  stamps: Pick<PoolsStamps, "stamp">,
+  bus: EventBus,
+  abort: AbortSignal,
+): AsyncGenerator<PoolsVersions> {
+  return liveValue(
+    async () => ({ worker: stamps.stamp("worker"), orchestrator: stamps.stamp("orchestrator") }),
+    watchAppEvents(bus, ["pools.changed"], () => true),
+    abort,
+    (a, b) => a.worker === b.worker && a.orchestrator === b.orchestrator,
+  );
 }

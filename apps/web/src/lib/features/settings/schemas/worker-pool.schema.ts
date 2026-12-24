@@ -3,19 +3,24 @@ import type { SkillDelivery } from "@livespec/model-pools";
 import * as v from "valibot";
 import {
   COMMAND_MESSAGE,
+  CUSTOM_RUNTIME_KEY,
   SCORE_MESSAGE,
   SCORED_TAGS,
   WHOLE_NUMBER_MESSAGE,
 } from "../domain/worker-pool.ts";
 import { lineList, switchTarget, wholeNumber } from "./fields.ts";
 
-const DELIVERIES = ["flag", "project-dir", "inline"] as const satisfies readonly SkillDelivery[];
+export const DELIVERIES = [
+  "flag",
+  "project-dir",
+  "inline",
+] as const satisfies readonly SkillDelivery[];
 
 const agentId = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 const modelId = v.pipe(v.string(), v.minLength(1), v.maxLength(256));
 const command = v.pipe(v.string(), v.trim(), v.maxLength(2048));
 
-/** A known runtime by its profile name, or `custom`, which needs the fields that describe it. */
+/** A known runtime by its profile name, or `CUSTOM_RUNTIME_KEY`, which needs the fields that describe it. */
 export const runtimeAddSchema = v.pipe(
   v.object({
     runtime: agentId,
@@ -28,7 +33,7 @@ export const runtimeAddSchema = v.pipe(
   v.forward(
     v.partialCheck(
       [["runtime"], ["id"]],
-      (input) => input.runtime !== "custom" || (input.id ?? "") !== "",
+      (input) => input.runtime !== CUSTOM_RUNTIME_KEY || (input.id ?? "") !== "",
       "must be a valid agent id",
     ),
     ["id"],
@@ -36,7 +41,7 @@ export const runtimeAddSchema = v.pipe(
   v.forward(
     v.partialCheck(
       [["runtime"], ["command"]],
-      (input) => input.runtime !== "custom" || (input.command ?? "") !== "",
+      (input) => input.runtime !== CUSTOM_RUNTIME_KEY || (input.command ?? "") !== "",
       COMMAND_MESSAGE,
     ),
     ["command"],
@@ -44,7 +49,7 @@ export const runtimeAddSchema = v.pipe(
   v.forward(
     v.partialCheck(
       [["runtime"], ["skillDelivery"]],
-      (input) => input.runtime !== "custom" || input.skillDelivery !== undefined,
+      (input) => input.runtime !== CUSTOM_RUNTIME_KEY || input.skillDelivery !== undefined,
       `must be one of ${DELIVERIES.join(", ")}`,
     ),
     ["skillDelivery"],
@@ -52,7 +57,7 @@ export const runtimeAddSchema = v.pipe(
   v.forward(
     v.partialCheck(
       [["runtime"], ["sessionLimit"]],
-      (input) => input.runtime !== "custom" || input.sessionLimit !== undefined,
+      (input) => input.runtime !== CUSTOM_RUNTIME_KEY || input.sessionLimit !== undefined,
       WHOLE_NUMBER_MESSAGE,
     ),
     ["sessionLimit"],
