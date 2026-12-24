@@ -37,8 +37,8 @@ Public:
 
 - `StatePatch` (`@livespec/session-pool`): no `holdAfter`; only `setHold` and `restoreHold` write it, so a state write cannot overwrite a fresh interrupt. Approved by the owner on 2026-12-23.
 - `SessionsTables`: a `type` instead of an `interface`, because Kysely's `$extendTables` needs the implicit index signature. Approved by the owner on 2026-12-23.
-- `session.state-changed`: same payload, also published with an unchanged state when a wait after an interrupt ends and when the effort changes, because the dialog shows both. **Not yet confirmed by the owner.**
-- `phaseEntryKey` (`@livespec/changes`): new export, because the timeline held a second copy of the key format. Additive. **Not yet confirmed by the owner.**
+- `session.state-changed`: same payload, also published with an unchanged state when a wait after an interrupt ends and when the effort changes, because the dialog shows both. Approved by the owner on 2026-12-24.
+- `phaseEntryKey` (`@livespec/changes`): new export, because the timeline held a second copy of the key format. Additive. Approved by the owner on 2026-12-24.
 
 Internal:
 
@@ -126,6 +126,16 @@ Work after the lanes, on `ui-timelines` itself: merge of `main` (`0e5537d1`, `e6
 | Stop closes the subagent | `tests/journeys/timeline-actions.journey.ts` | Stop a subagent / Stop closes the subagent | `371408e6` |
 | Old change link opens the dialog | `tests/journeys/timeline-actions.journey.ts` | Timeline page links / Old change link opens the dialog | none (no `act`: deep link or route) |
 | Clone progress is held by the fixture | `tests/journeys/connections-projects.journey.ts` (existing) | unchanged | unchanged |
+
+---
+
+## Follow-up issues
+
+- `session-pool`: #305, #347, #348, #349, #352
+- `orchestrator`: #350
+- `web-ui`: #351, #353, #355, #356
+- `workflow-core`: #354, #357
+- Tests and dev fixture: #358, #359, #360, #361
 
 ---
 

@@ -40,8 +40,8 @@
 |---|---|---|---|
 | `FileDiff` | new | `{ readonly path: string; readonly oldText?: string; readonly newText: string }` | yes (`@livespec/contracts`) |
 | `SessionUpdate` `tool-call` | modified | gains `readonly diffs?: readonly FileDiff[]; readonly output?: string` | yes |
-| Event `session.state-changed` | new | `{ readonly sessionId: SessionId; readonly state: "pending" \| "starting" \| "idle" \| "running" \| "closed" \| "failed" } & ({ readonly changeId: ChangeId } \| { readonly shapingId: ShapingId })`, last in the catalog; also published with an unchanged state when a wait ends or the effort changes (deviation: the dialog shows both) | yes |
-| `phaseEntryKey` (`@livespec/changes`) | new export | `(id: ChangeId, phase: Pick<PhasePosition, "phaseId" \| "iteration">) => string`, the idempotency key of a phase entry Input (deviation: the timeline had a second copy of the format) | yes |
+| Event `session.state-changed` | new | `{ readonly sessionId: SessionId; readonly state: "pending" \| "starting" \| "idle" \| "running" \| "closed" \| "failed" } & ({ readonly changeId: ChangeId } \| { readonly shapingId: ShapingId })`, last in the catalog; also published with an unchanged state when a wait ends or the effort changes (deviation, approved by the owner 2026-12-24: the dialog shows both) | yes |
+| `phaseEntryKey` (`@livespec/changes`) | new export | `(id: ChangeId, phase: Pick<PhasePosition, "phaseId" \| "iteration">) => string`, the idempotency key of a phase entry Input (deviation, approved by the owner 2026-12-24: the timeline had a second copy of the format) | yes |
 | `ShapingStepEvent` | modified | gains `"progress"` | yes |
 | `RequestRow` | modified | gains `origin: RequestOrigin; answer?: { optionId: string; label?: string; ownAnswer?: string; notes: string; at: Date }` | yes (`@livespec/requests`) |
 | `OrchestratorService.listMessages` | modified | `opts` gains `thread?: ChatThread` | yes |

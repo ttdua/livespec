@@ -151,9 +151,9 @@ The change, Shaping and session kinds bring their own `Related` component over g
 ## Risks / Trade-offs
 
 - [`input.queued` now wakes sessions that used to stay idle] → This is the specified behaviour of `inputs`. Contract tests cover idle, running, held and pending sessions. The slot rules still apply.
-- [Stopping a subagent whose steering request hangs waits for that agent] → As today. The main session's cancel is already sent by then. Proposed as a follow-up.
+- [Stopping a subagent whose steering request hangs waits for that agent] → As today. The main session's cancel is already sent by then. Follow-up: #305.
 - [An application `instruction` also releases the wait] → Phase entries and review hand-offs come from the user's answers. Accepted; a stricter rule needs an origin on Inputs.
-- [Activity rows grow by up to about 330 KiB per call] → Only edits reach that size, and pages do not carry it. Activity has no retention today; a retention change is proposed as a follow-up.
+- [Activity rows grow by up to about 330 KiB per call] → Only edits reach that size, and pages do not carry it. Activity has no retention today; retention is a follow-up: #349.
 - [Secrets printed from files are stored in the local database] → Same exposure as the agent's own history. Known secrets are removed.
 - [A busy session refreshes its dialog up to four times a second] → An activity event reads the session row twice and the newest activity page once, coalesced to one in flight.
 - [Unit and review rows stay empty in production until #40 and #43] → Seeded journeys prove the rendering.
