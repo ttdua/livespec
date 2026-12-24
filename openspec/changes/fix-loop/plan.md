@@ -36,6 +36,7 @@
 | Name | new / modified | Shape | public |
 |---|---|---|---|
 | `FixLoopStep` | modified | `{ kind: "new-implementer" } \| { kind: "resume-implementer" } \| { kind: "fresh-implementer" } \| { kind: "resume-round-four"; effort: "max" }`; `fixLoopStep(round)` still throws `RangeError` below 1 or for a non-integer | yes |
+| `roundFourShortlist` (`@livespec/decider`) | new (added during apply: one rule for the pool and the rules fallback) | `(candidates: readonly RuleCandidate[], implementerTier: ModelTier, frontierAllowed: boolean) => { candidates: readonly RuleCandidate[] }` and the offer's efforts, as declared in `rules/fix-loop.ts` | yes |
 | `ReviewerPersona` (decider); `WorkFacts.persona`, `WorkBrief` reviewer `persona` (contracts) | modified | `"security" \| "performance" \| "ui"` | yes |
 | `GitPort.mergeBase` | new | `(dir: string, a: string, b: string) => G<string>`; no common ancestor → `not-found` | yes |
 | `GitPort.diffStat` | new | `(dir: string, from: string, to: string) => G<{ readonly files: number; readonly lines: number }>` | yes |
@@ -274,7 +275,7 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 - **Turn without a report** → `packages/fix-loop/tests/server/reports.test.ts`: Dispatched again after silence · Reminder, then halt
 - **Questions and notes** → `packages/fix-loop/tests/server/reports.test.ts`: Waiting for an answer is not silence · Answer clears the wait
 - **Stopping builds** → `packages/fix-loop/tests/server/stops.test.ts`: Return to define · Only the amended unit stops · Amendment during a finish · Changed unit loses its resting session · Interrupt halts the loop · Stopped while its finish waits · One session closed · Left and re-entered during a finish · Dispatch after a stop
-- **Messages to the main agent** → `packages/fix-loop/tests/server/messages.test.ts`: Idle main agent is woken once · Replaced main session
+- **Messages to the main agent** → `packages/fix-loop/tests/server/messages.test.ts`: Uncommitted work of a stopped implementer · Idle main agent is woken once · Replaced main session
 - **Dispatching a reviewer** → `packages/fix-loop/tests/server/dispatch-reviewer.test.ts`: Whole-change review · Performance persona · Round refused · Session cannot be opened
 - **Reviewer task** → `packages/fix-loop/tests/server/dispatch-reviewer.test.ts`: First review range · Re-review is scoped and fresh · Cancelled round is not the base
 - **Dispatching a verifier** → `packages/fix-loop/tests/server/dispatch-verifier.test.ts`: Verifier for a finding · Closed finding
@@ -317,6 +318,7 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 ### units-and-evidence
 
 - **Finish of a changed contract** → `packages/units/tests/server/evidence-commands.test.ts`: Amendment approved during a finish
+- **Worktree of a unit being fixed** → `packages/units/tests/server/evidence-commands.test.ts`: Finding closed during its fix · Leftover worktree is still removed
 - **Cancelled evidence commands** → `packages/units/tests/server/evidence-commands.test.ts`: Cancelled after the merge
 - **Clean worktree and unit trailer** → `packages/units/tests/server/evidence-commands.test.ts`: Evidence repeated after an environment failure · Finishing with uncommitted changes is refused *(existing)* · Missing trailer *(existing)* · Merged-in commits are not the unit's *(existing)* · Conflict resolved by a merge only *(existing)*
 

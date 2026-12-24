@@ -7,6 +7,17 @@ When the unit's digest at the time a finish would be recorded differs from the d
 - **WHEN** an amendment giving `form` a new `Verify` is approved while `form`'s finish runs the old one, which exits 0
 - **THEN** the finish is refused with `unit-changed`, no receipt is recorded and `form` is not `done`
 
+### Requirement: Worktree of a unit being fixed
+The cleanup of worktrees left behind by done units MUST NOT remove the worktree or the branch of a unit that has a start receipt after its last finish receipt, whatever its status. Closing the finding a round works on makes the unit `done` while its commits are not merged yet.
+
+#### Scenario: Finding closed during its fix
+- **WHEN** a merged unit is reopened by a finding, started again and has a new commit, the finding is closed, and another unit of the change is then started
+- **THEN** the unit's worktree and branch still exist and hold that commit
+
+#### Scenario: Leftover worktree is still removed
+- **WHEN** a unit is done, its last receipt is its green finish and its worktree still exists, and another unit is started
+- **THEN** that worktree and its branch are removed
+
 ### Requirement: Cancelled evidence commands
 A start or finish whose caller cancels it before its receipt is stored SHALL be refused with `cancelled`, recording no receipt, counting no round and raising no Stuck request, whichever run was cancelled.
 

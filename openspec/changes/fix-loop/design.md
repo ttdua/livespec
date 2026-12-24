@@ -79,6 +79,8 @@ Handlers only record a stop in the store and schedule the driver: `session.ended
 
 **D19. Limits.** Three finishes sent back to the implementer in one round, three replaced sessions in one round, one reminder per round. A driver step that throws is retried after 1, 5 and 30 seconds. Past a limit the build halts and says why. These are constants, not settings.
 
+**D20. Two findings of the final review.** The units cleanup removed a done unit's worktree and branch at every `start` or `finish` of the change. A unit becomes done when the finding under repair is closed, so the unmerged commits of that round were deleted. The cleanup now leaves a unit alone while its last receipt is a start. And an amendment can stop an implementer with uncommitted files, after which `start` refuses the worktree. The application does not commit or discard work it did not write, so the halt names the path and the main agent, which has a shell, decides.
+
 ## Risks / Trade-offs
 
 - [`packages/session-pool` is also changed by #56 and #228] → pool additions live in new files where possible; whoever merges second rebases.
