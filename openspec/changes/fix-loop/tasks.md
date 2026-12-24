@@ -43,11 +43,11 @@ Blocked by: 1
 
 Blocked by: 5
 
-- [ ] 6.1 `rest` and `reattach` with the state `resting`
-- [ ] 6.2 `setFixRoundEffort`
-- [ ] 6.3 `onTurnEnded`, `onLaunchBlocked`, `isQuiet` and `recovered`
-- [ ] 6.4 End reason `interrupted`; continuing a turn cut by a restart
-- [ ] 6.5 `eligibleModels` in the model pools; round 4, pins and the `no-model` report use it and wait for busy models
+- [x] 6.1 `rest` and `reattach` with the state `resting`
+- [x] 6.2 `setFixRoundEffort`
+- [x] 6.3 `onTurnEnded`, `onLaunchBlocked`, `isQuiet` and `recovered`
+- [x] 6.4 End reason `interrupted`; continuing a turn cut by a restart
+- [x] 6.5 `eligibleModels` in the model pools; round 4, pins and the `no-model` report use it and wait for busy models
 
 ## 7. Fix loop package: rules and store
 

@@ -79,7 +79,7 @@ The pool SHALL call its turn end listeners once for each ended turn of a session
 - **THEN** the call returns and the Input starts the next turn
 
 ### Requirement: Launch blocked listeners
-The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible model for the session's role, regardless of slots, finds eligible models of which none is busy and the decision can use none, or finds no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
+The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible model for the session's role, regardless of slots, finds eligible models of which none is busy and the decision can use none (for a round-4 session, those of its offer), or finds no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
 
 #### Scenario: No model for the role
 - **WHEN** a reviewer session is launched twice while no model is eligible
