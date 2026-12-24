@@ -14,6 +14,14 @@ test.each([
   ["issue", "012"],
   ["issue", "0"],
   ["issue", "1234567890"],
+  ["issue", ""],
+  ["issue", "abc"],
+  ["issue", "-3"],
+  ["issue", "1.5"],
+  ["issue", "NaN"],
+  ["issue", " 30"],
+  ["issue", "1e3"],
+  ["issue", "030"],
   ["change", "12"],
 ] as const)("Other ids name no item: %s/%s", (kind, id) => {
   expect(forgeItemOf(ref(kind, id))).toBeUndefined();

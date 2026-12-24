@@ -1,4 +1,3 @@
-import { forgeItemOf } from "@livespec/references";
 import type { ForgeItemView, RefView } from "./views.ts";
 
 export type ChipView = {
@@ -43,11 +42,6 @@ export type ForgeChipView = {
   state: string;
   href: string | undefined;
 };
-
-/** The forge item number of a reference id, or `undefined` when the id names no forge item. */
-export function forgeNumber(id: string): number | undefined {
-  return forgeItemOf({ kind: "issue", id, version: 1 })?.number;
-}
 
 /** A stored label `#<n> <title>` shows its title after the number. */
 function titleOf(label: string, number: string): string {

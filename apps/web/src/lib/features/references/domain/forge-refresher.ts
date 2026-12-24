@@ -15,7 +15,10 @@ export type ForgeRefresherDeps = Readonly<{
 export interface ForgeRefresher {
   /** The item is shown until the returned function is called; counted per caller. */
   show(item: ShownItem): () => void;
-  /** The chip was resolved; `due` as the server said. */
+  /**
+   * The chip was resolved; `due` as the server said. On the first resolve after the item is
+   * shown, an item last asked for at least a minute ago is due whatever `due` says.
+   */
   resolved(item: ShownItem, due: boolean): void;
   /** The item's forge page was opened. */
   opened(item: ShownItem): void;
@@ -25,6 +28,7 @@ export interface ForgeRefresher {
 
 const ASK_EVERY_MS = 60_000;
 const ITEMS_PER_SEND = 100;
+const SEND_LIMIT_MS = 30_000;
 
 type Shown = {
   readonly item: ShownItem;
@@ -41,7 +45,8 @@ const keyOf = ({ projectId, kind, number }: ShownItem) => `${projectId}/${kind}/
 /**
  * Sends one command at a time. Due items go out in the next task, all shown items a minute
  * after the last answer, and items whose forge page was opened are forced on return. Sends
- * nothing while the page is hidden. A rejected send is ignored.
+ * nothing while the page is hidden. A rejected send is ignored, and a send not settled after
+ * 30 000 ms is no longer waited for.
  */
 export class QueuedForgeRefresher implements ForgeRefresher {
   readonly #deps: ForgeRefresherDeps;
@@ -82,10 +87,12 @@ export class QueuedForgeRefresher implements ForgeRefresher {
     const key = keyOf(item);
     const shown = this.#shown.get(key);
     if (shown === undefined) return;
-    shown.due = due;
-    if (due) this.#fresh.delete(key);
-    else if (!shown.isResolved && this.#mayAsk(key)) this.#fresh.add(key);
+    const askedBefore = this.#askedAt.has(key);
+    const isOverdue = askedBefore && this.#mayAsk(key) && (!shown.isResolved || shown.due);
+    shown.due = due || isOverdue;
     shown.isResolved = true;
+    if (shown.due) this.#fresh.delete(key);
+    else if (!askedBefore) this.#fresh.add(key);
     this.#cancelCollect ??= this.#deps.schedule(() => this.#collect(), 0);
   }
 
@@ -142,12 +149,20 @@ export class QueuedForgeRefresher implements ForgeRefresher {
     this.#sending = true;
     this.#stopTimer();
     while (batch !== undefined) {
-      const { projectId, items, force } = batch;
-      await this.#deps.send(projectId, items, force).catch(() => undefined);
+      await this.#sendWithinLimit(batch);
       batch = this.#nextBatch();
     }
     this.#sending = false;
     if (this.#shown.size > 0) this.#startTimer(ASK_EVERY_MS);
+  }
+
+  /** Resolves when the send settles or after the limit, and never rejects. */
+  async #sendWithinLimit({ projectId, items, force }: Batch): Promise<void> {
+    const limit = Promise.withResolvers<void>();
+    const cancelLimit = this.#deps.schedule(() => limit.resolve(), SEND_LIMIT_MS);
+    const sent = this.#deps.send(projectId, items, force).catch(() => undefined);
+    await Promise.race([sent, limit.promise]);
+    cancelLimit();
   }
 
   #nextBatch(): Batch | undefined {

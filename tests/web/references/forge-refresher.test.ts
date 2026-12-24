@@ -23,6 +23,7 @@ function page() {
   const timers = new Set<Timer>();
   const sent: Sent[] = [];
   const answers: (() => void)[] = [];
+  const rejections: ((cause: Error) => void)[] = [];
   const refresher = new QueuedForgeRefresher({
     now: () => state.now,
     schedule: (fn, ms) => {
@@ -35,7 +36,10 @@ function page() {
       sent.push({ projectId, numbers: items.map((i) => i.number), force, at: state.now });
       if (state.failing) return Promise.reject(new Error("404"));
       if (!state.held) return Promise.resolve();
-      return new Promise((answer) => answers.push(answer));
+      return new Promise((answer, reject) => {
+        answers.push(answer);
+        rejections.push(reject);
+      });
     },
   });
   async function advance(ms: number) {
@@ -67,7 +71,19 @@ function page() {
     await advance(0);
   }
   const numbers = () => sent.map((s) => s.numbers);
-  return { refresher, state, timers, sent, answers, advance, chips, hide, show, numbers };
+  return {
+    refresher,
+    state,
+    timers,
+    sent,
+    answers,
+    rejections,
+    advance,
+    chips,
+    hide,
+    show,
+    numbers,
+  };
 }
 
 describe("forge refresher", () => {
@@ -205,17 +221,78 @@ describe("forge refresher", () => {
     expect(p.numbers()).toEqual([[1]]);
   });
 
-  test("a fresh chip shown again long after it was asked for waits a minute", async () => {
+  test("a chip shown again long after it was asked for is asked at once", async () => {
     const p = page();
     const [release] = p.chips(true, item(1));
     await p.advance(0);
     release?.();
     await p.advance(5 * MINUTE);
     p.chips(false, item(1));
+    await p.advance(0);
+    expect(p.numbers()).toEqual([[1], [1]]);
+  });
+
+  test("two chips of an old item shown again send it once, at once", async () => {
+    const p = page();
+    const [release] = p.chips(true, item(1));
+    await p.advance(0);
+    release?.();
+    await p.advance(5 * MINUTE);
+    p.chips(false, item(1));
+    p.chips(false, item(1));
+    await p.advance(0);
+    expect(p.numbers()).toEqual([[1], [1]]);
+  });
+
+  test("a fresh chip shown again within the minute is not sent", async () => {
+    const p = page();
+    const [release] = p.chips(true, item(1));
+    await p.advance(0);
+    release?.();
     await p.advance(MINUTE - 1);
+    p.chips(false, item(1));
+    await p.advance(0);
+    expect(p.sent).toHaveLength(1);
+  });
+
+  test("a send that never settles does not stop the refreshing", async () => {
+    const p = page();
+    p.state.held = true;
+    p.chips(true, item(1));
+    await p.advance(30_000 + MINUTE - 1);
     expect(p.sent).toHaveLength(1);
     await p.advance(1);
     expect(p.sent).toHaveLength(2);
+  });
+
+  test("the next batch goes out when a send is given up", async () => {
+    const p = page();
+    p.state.held = true;
+    p.chips(true, item(1, "p1"), item(2, "p2"));
+    await p.advance(29_999);
+    expect(p.sent).toHaveLength(1);
+    await p.advance(1);
+    expect(p.sent.map((s) => s.projectId)).toEqual(["p1", "p2"]);
+  });
+
+  test("a late rejection of a given up send starts nothing", async () => {
+    const p = page();
+    p.state.held = true;
+    p.chips(true, item(1));
+    await p.advance(30_000);
+    const pending = p.timers.size;
+    p.rejections[0]?.(new Error("late"));
+    await p.advance(0);
+    expect(p.timers.size).toBe(pending);
+    expect(p.sent).toHaveLength(1);
+  });
+
+  test("a normal send leaves no timer when nothing is shown", async () => {
+    const p = page();
+    const releases = p.chips(true, item(1));
+    await p.advance(0);
+    for (const release of releases) release();
+    expect(p.timers.size).toBe(0);
   });
 
   test("a chip resolved fresh again does not postpone its refresh", async () => {

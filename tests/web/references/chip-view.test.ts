@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   chipView,
   forgeChipView,
-  forgeNumber,
 } from "../../../apps/web/src/lib/features/references/domain/chip-view.ts";
 
 describe("chipView", () => {
@@ -87,18 +86,6 @@ describe("forgeChipView", () => {
   });
   test("unresolved has no link", () => {
     expect(forgeChipView("#12 Bug", undefined, "12", "issue").href).toBeUndefined();
-  });
-});
-
-describe("forgeNumber", () => {
-  test("accepts a positive integer id of at most 9 digits", () => {
-    expect(forgeNumber("30")).toBe(30);
-    expect(forgeNumber("999999999")).toBe(999_999_999);
-  });
-  test("rejects ids that name no forge item", () => {
-    for (const id of ["", "abc", "0", "-3", "1.5", "NaN", " 30", "1e3", "030", "1234567890"]) {
-      expect(forgeNumber(id)).toBeUndefined();
-    }
   });
 });
 
