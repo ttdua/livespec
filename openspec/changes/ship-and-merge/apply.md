@@ -18,10 +18,10 @@
 
 ## Commits
 
-- **Range**: `893f184b..10bbd6c4` (the commit of this receipt follows)
+- **Range**: `0ac52879..cdfa220c` (the commits of this receipt follow)
 - **Count**: `105`
-- **Iteration 1**: `893f184b..07d1a19d`; **iteration 2**: `42f75dd2..6bfa8654`; **iteration 3**: `e0bdc478..10bbd6c4`
-- **Rebase**: on 2026-12-24 both branches were rebased onto `main` twice, to `1dc161e6` and then, without a conflict, to `b16474c6`. The rulings, gaps and lanes of iterations 1 and 2, and the older `verify.md` reports, name the commits before; the local branches `backup/ship-and-merge-before-rebase` and `backup/change-ship-and-merge-before-rebase` keep those from before the first rebase.
+- **Iteration 1**: `0ac52879..441fd5c4`; **iteration 2**: `ffccab26..405784b5`; **iteration 3**: `3d187a9d..cdfa220c`
+- **Rebase**: on 2026-12-24 both branches were rebased onto `main` three times, to `1dc161e6`, `b16474c6` and `65141b3e`; only the first had conflicts, the last added only `AGENTS.md`. Rulings, gaps, validation and lanes below, and older `verify.md` reports, name the commits before; the local branches `backup/*ship-and-merge-before-rebase` and `backup/*ship-and-merge-before-rebase-3` keep them.
 
 ---
 
