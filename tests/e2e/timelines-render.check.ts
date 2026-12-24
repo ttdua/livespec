@@ -104,6 +104,36 @@ test("Markup in agent output", async ({ agent, context, screen }) => {
   expect(alerts).toEqual([]);
 });
 
+test("Session activity: a folded edit shows its path and line counts", async ({ screen }) => {
+  await openActivity(screen);
+  const edit = activity(screen).getByRole("button", /^edit completed/);
+  await expect(edit).toHaveAttribute("aria-expanded", "false");
+  await expect(edit).toHaveText(/src\/net\/client-ip\.ts \+1 -1$/);
+  await expect(dialogGroup(screen, "src/net/client-ip.ts")).toHaveCount(0);
+});
+
+test("Session dialog: an interrupted session waits for your message", async ({ agent, screen }) => {
+  const seeded = await seedTimeline(screen, "running");
+  const waits = topDialog(screen).getByText("Waits for your message", { exact: true });
+  await openLoadedDialog(screen, "session", idOf(seeded, "main"));
+  await expect(waits).toHaveCount(0);
+  await openLoadedDialog(screen, "change", idOf(seeded, "per-ip-cap"));
+  await agent.act("Click Interrupt");
+  await expect(actionButton(screen, "Interrupt")).toHaveCount(0);
+  await openLoadedDialog(screen, "session", idOf(seeded, "main"));
+  await expect(waits).toBeVisible();
+});
+
+test("Session Inputs: an Input unfolds to its full text", async ({ agent, screen }) => {
+  await openLoadedDialog(screen, "session", idOf(await seedTimeline(screen, "idle"), "main"));
+  const context = dialogList(screen, "Inputs").getByRole("listitem").first();
+  await expect(context).toContainText("Change context");
+  await expect(context).not.toContainText("Fixture change per-ip-cap");
+  await agent.act("Unfold the Input Change context");
+  await expect(context.getByRole("button")).toHaveAttribute("aria-expanded", "true");
+  await expect(context).toContainText("Fixture change per-ip-cap");
+});
+
 test("Older activity loads on request: the reader keeps their place", async ({ agent, screen }) => {
   await openActivity(screen);
   await scrollActivityTo(screen, 0);
