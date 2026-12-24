@@ -9,14 +9,13 @@ import {
   EventBusToken,
   FailedEffectsToken,
   OutboxRetentionToken,
-  ShapingsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import {
   DuplicateEffectKindError,
   type EffectHandlerContribution,
 } from "../../../apps/web/src/lib/server/composition/wire-effects.ts";
 import { startEffects } from "../../../apps/web/src/lib/server/composition/wire.ts";
-import { approvable, REPO, setup } from "./support/app-setup.ts";
+import { answerReview, approvable, REPO, setup } from "./support/app-setup.ts";
 
 type Entry = { level: string; message: string; fields?: LogFields | undefined };
 
@@ -345,7 +344,7 @@ describe("app-wide effects dispatcher", () => {
       return result;
     };
     const id = await approvable(app, projectId);
-    const approved = await app.resolve(ShapingsToken).approve(id, "user");
+    const approved = await answerReview(app, id, "approve");
     if (!approved.ok) throw new Error(approved.error.code);
     await commented.promise;
     await app.resolve(EffectDispatcherToken).wake();

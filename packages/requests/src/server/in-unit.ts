@@ -1,12 +1,13 @@
 import type { RequestId } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import { isGateKind, type Request } from "../domain/request.ts";
+import { decideWithdraw } from "../domain/rounds.ts";
 import type { NewRequest } from "../domain/validate-request.ts";
 import { validateNewRequest } from "../validate/validate-request.ts";
-import type { InUnitDeps, RequestUnit } from "./deps.ts";
+import { factsOf, unitRepo, type InUnitDeps, type RequestUnit } from "./deps.ts";
 import { insertInUnit } from "./insert.ts";
 import type { IterationStuck } from "./requests-service.ts";
-import type { RequestResult } from "./run-command.ts";
+import { writeOutcome, type RequestResult } from "./run-command.ts";
 
 /**
  * Opens a request inside the caller's unit, reading and writing only through it. A refusal has
@@ -15,7 +16,7 @@ import type { RequestResult } from "./run-command.ts";
  * Evidence is not resolved: cite only items the caller read or writes in the unit. The caller
  * publishes the unit's events after commit.
  *
- * @throws for a gate kind, so that the caller's unit rolls back.
+ * @throws for a gate kind other than `shaping-review`, so that the caller's unit rolls back.
  */
 export function openInUnit(
   deps: InUnitDeps,
@@ -27,7 +28,7 @@ export function openInUnit(
     "requests.openInUnit",
     { "project.id": input.projectId },
     async (span) => {
-      if (isGateKind(input.kind)) {
+      if (isGateKind(input.kind) && input.kind !== "shaping-review") {
         throw new Error(`${input.kind} cannot be opened inside a caller's unit`);
       }
       const valid = validateNewRequest(input);
@@ -36,6 +37,32 @@ export function openInUnit(
       if (opened.ok) span.setAttribute("request.id", opened.value.id);
       return opened;
     },
+  );
+}
+
+/**
+ * Withdraws an open request inside the caller's unit, reading and writing only through it, and
+ * records `request.withdrawn` on it for the caller to publish after commit. Does nothing for a
+ * request that is closed or not stored.
+ */
+export function withdrawInUnit(
+  deps: InUnitDeps,
+  unit: RequestUnit,
+  id: RequestId,
+  reason: string,
+): Promise<void> {
+  return deps.tracer.span(
+    "requests.withdrawInUnit",
+    async (span) => {
+      const repo = unitRepo(deps, unit);
+      const request = await repo.get(id);
+      if (request === undefined) return;
+      span.setAttribute("project.id", request.projectId);
+      const decision = decideWithdraw(request, reason, factsOf(deps));
+      if (!decision.ok) throw new Error(`withdraw ${id} refused: ${decision.error.code}`);
+      await writeOutcome(repo, unit, request, decision.value);
+    },
+    { "request.id": id },
   );
 }
 

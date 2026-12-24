@@ -14,10 +14,9 @@ export type BoardSeedPorts = {
     ChangesService,
     "create" | "get" | "start" | "pause" | "nextPhase" | "recordMerge" | "abandon"
   >;
-  shapings: Pick<
-    ShapingsService,
-    "open" | "recordFindings" | "submitBrief" | "approve" | "decline"
-  >;
+  shapings: Pick<ShapingsService, "open" | "recordFindings" | "submitBrief" | "decline">;
+  /** Approves the Shaping's open review request as the user; rejects when it is refused. */
+  approveReview(id: ShapingId): Promise<void>;
   routing: Pick<RoutingLog, "record">;
   gates: Pick<FixtureGates, "approve">;
   signals: Pick<FixtureSignals, "set">;

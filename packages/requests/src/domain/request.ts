@@ -59,7 +59,8 @@ export type AnswerRecord = Readonly<{
 export type RequestState =
   | Readonly<{ stage: "open"; awaitingRevision: boolean }>
   | Readonly<{ stage: "answered"; answer: AnswerRecord }>
-  | Readonly<{ stage: "withdrawn"; reason: string; at: Date }>;
+  | Readonly<{ stage: "withdrawn"; reason: string; at: Date }>
+  | Readonly<{ stage: "changes-requested"; at: Date }>;
 
 export type RequestRound = Readonly<{
   round: number;
@@ -105,7 +106,8 @@ export type RequestErrorCode =
   | "invalid-answer"
   | "stale"
   | "not-the-asker"
-  | "no-asker";
+  | "no-asker"
+  | "shaping-refused";
 
 export type RequestError = DomainError<RequestErrorCode>;
 

@@ -11,6 +11,7 @@ import {
   P2,
   PIN,
   type Res,
+  approveReview,
   brief,
   codeOf,
   inReview,
@@ -20,7 +21,9 @@ import {
   open,
   present,
   proposed,
+  requestReviewChanges,
   setupShapings,
+  stateOf,
   type Harness,
 } from "./test-support.ts";
 import { createShapingsService } from "../../src/server/shapings-service.ts";
@@ -340,9 +343,47 @@ describe("review", () => {
     const hh = await setup();
     const s = await inReview(hh);
     expect(await hh.reviews.opened(hh.store.db)).toMatchObject([
-      { idempotency_key: `shaping:${s.id}:review:1` },
+      {
+        idempotency_key: `shaping:${s.id}:review:1`,
+        state: "open",
+        version: 1,
+        content: { ask: expect.stringContaining("Rate limits") },
+      },
     ]);
     expect(must(await hh.service.get(s.id)).status).toBe("waiting-for-you");
+  });
+
+  test("the review carries the reference version and the findings of the Shaping", async () => {
+    const hh = await setup();
+    const s = await open(hh);
+    must(await hh.service.recordFindings(s.id, [finding("the cap is missing")], "agent"));
+    must(await hh.service.submitBrief(s.id, brief(), "agent"));
+    const [review] = await hh.reviews.opened(hh.store.db);
+    expect(review?.version).toBe(2);
+    expect(review?.content.briefing).toContain("Finding (confirmed): the cap is missing");
+  });
+
+  test("the review names existing changes, or shows the id of an unknown one", async () => {
+    const hh = await setup();
+    await hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: idOf("change", "c-1"),
+      name: "add-login",
+      stage: "not-started",
+    });
+    await inReview(
+      hh,
+      brief({
+        changes: [proposed("rate-limit", { dependsOn: [{ change: "c-1" }, { change: "ghost" }] })],
+        amendments: [{ changeId: "c-1", note: "also cover #10", covers: [] }],
+      }),
+    );
+    const [review] = await hh.reviews.opened(hh.store.db);
+    expect(review?.content.briefing).toEqual([
+      "Decision: keep the default at 100",
+      expect.stringContaining("Depends on: add-login, ghost"),
+      "Amend add-login: also cover #10",
+    ]);
   });
 
   test("unavailable review stores nothing", async () => {
@@ -366,7 +407,7 @@ describe("review", () => {
   test("request changes starts a new round", async () => {
     const hh = await setup();
     const s = await inReview(hh);
-    must(await hh.service.requestChanges(s.id, "split the cap into its own change", "user"));
+    must(await requestReviewChanges(hh.deps, s.id, "split the cap into its own change"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
     const steps = await hh.service.timeline(s.id);
     expect(
@@ -396,7 +437,7 @@ describe("review", () => {
   test("blank change-request note", async () => {
     const hh = await setup();
     const s = await inReview(hh);
-    const r = await hh.service.requestChanges(s.id, "", "user");
+    const r = await requestReviewChanges(hh.deps, s.id, "");
     expect(codeOf(r)).toBe("invalid-shaping");
     expect(r.ok === false && r.error.details).toMatchObject({ issues: [{ path: "note" }] });
     expect(must(await hh.service.get(s.id)).state).toMatchObject({ review: expect.anything() });
@@ -405,7 +446,9 @@ describe("review", () => {
   test("an agent cannot approve", async () => {
     const hh = await setup();
     const s = await inReview(hh);
-    expect(codeOf(await hh.service.approve(s.id, "agent"))).toBe("actor-not-allowed");
+    const before = await stateOf(hh);
+    expect(codeOf(await hh.service.decline(s.id, "not needed", "agent"))).toBe("actor-not-allowed");
+    expect(await stateOf(hh)).toEqual(before);
   });
 });
 
@@ -438,14 +481,44 @@ describe("decline", () => {
     must(await hh.service.decline(s.id, "not needed", "user"));
     expect(must(await hh.service.get(s.id)).status).toBe("declined");
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
+    expect(await hh.reviews.opened(hh.store.db)).toMatchObject([
+      { state: "withdrawn", reason: "not needed" },
+    ]);
+  });
+
+  test("Failed withdrawal keeps the Shaping in review", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    const before = await stateOf(hh);
+    hh.reviews.throwOnWithdraw("down");
+    await expect(hh.service.decline(s.id, "not needed", "user")).rejects.toThrow("down");
+    expect(await stateOf(hh)).toEqual(before);
+    expect(before.reviews).toMatchObject([{ state: "open" }]);
+    expect(must(await hh.service.get(s.id)).state).toMatchObject({ review: expect.anything() });
+  });
+
+  test("a refused decline leaves the review request open", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    expect(codeOf(await hh.service.decline(s.id, "not needed", "agent"))).toBe("actor-not-allowed");
+    expect(codeOf(await hh.service.decline(s.id, " ", "user"))).toBe("invalid-shaping");
+    expect(await hh.reviews.opened(hh.store.db)).toMatchObject([{ state: "open", reason: null }]);
+  });
+
+  test("declining a Shaping that is not in review withdraws nothing", async () => {
+    const hh = await setup();
+    const s = await inReview(hh);
+    must(await requestReviewChanges(hh.deps, s.id, "split"));
+    must(await hh.service.decline(s.id, "not needed", "user"));
+    expect(hh.reviews.withdrawCalls).toBe(0);
   });
 
   test("late review answer after decline", async () => {
     const hh = await setup();
     const s = await inReview(hh);
     must(await hh.service.decline(s.id, "not needed", "user"));
-    expect(codeOf(await hh.service.approve(s.id, "user"))).toBe("shaping-closed");
-    expect(codeOf(await hh.service.requestChanges(s.id, "x", "user"))).toBe("shaping-closed");
+    expect(codeOf(await approveReview(hh.deps, s.id))).toBe("shaping-closed");
+    expect(codeOf(await requestReviewChanges(hh.deps, s.id, "x"))).toBe("shaping-closed");
     expect(await hh.changes.changes(hh.store.db)).toEqual([]);
   });
 });
@@ -499,7 +572,7 @@ describe("version, rows and rollback", () => {
     const hh = await setup();
     const s = await open(hh);
     must(await hh.service.recordFindings(s.id, [finding()], "agent"));
-    expect(await hh.service.approve(s.id, "agent")).toMatchObject({ ok: false });
+    expect(await hh.service.decline(s.id, "not needed", "agent")).toMatchObject({ ok: false });
     expect(await hh.service.shapingsVersion(P1)).toBe(2);
   });
 
@@ -532,12 +605,12 @@ describe("version, rows and rollback", () => {
       ["shaping-closed", () => hh.service.addSources(closed.id, [issue(3)], "agent")],
       ["invalid-shaping", () => hh.service.recordFindings(a.id, [], "agent")],
       ["actor-not-allowed", () => hh.service.decline(a.id, "x", "agent")],
-      ["not-in-review", () => hh.service.approve(a.id, "user")],
-      ["not-in-review", () => hh.service.requestChanges(a.id, "n", "user")],
+      ["not-in-review", () => approveReview(hh.deps, a.id)],
+      ["not-in-review", () => requestReviewChanges(hh.deps, a.id, "n")],
       ["invalid-brief", () => hh.service.submitBrief(a.id, {}, "agent")],
       ["brief-in-review", () => hh.service.recordFindings(rev.id, [finding()], "agent")],
-      ["amend-not-allowed", () => hh.service.approve(amend.id, "user")],
-      ["change-refused", () => hh.service.approve(refused.id, "user")],
+      ["amend-not-allowed", () => approveReview(hh.deps, amend.id)],
+      ["change-refused", () => approveReview(hh.deps, refused.id)],
       [
         "review-unavailable",
         async () => {
@@ -571,7 +644,7 @@ describe("version, rows and rollback", () => {
       sources: [issue(12, "SECRET-VERSION")],
     });
     hh.changes.refuseOn(0, "invalid-change");
-    await hh.service.approve(s.id, "user");
+    await approveReview(hh.deps, s.id);
     const logs =
       hh.deps.logger instanceof Object && "logs" in hh.deps.logger ? hh.deps.logger.logs : [];
     expect(logs).toContainEqual(
@@ -601,9 +674,9 @@ describe("version, rows and rollback", () => {
     must(await hh.service.recordFindings(s.id, [finding()], "agent"));
     must(await hh.service.recordProgress(s.id, "surveyed", "agent"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
-    must(await hh.service.requestChanges(s.id, "n", "user"));
+    must(await requestReviewChanges(hh.deps, s.id, "n"));
     must(await hh.service.submitBrief(s.id, brief(), "agent"));
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     expect(await kinds(hh, s.id)).toEqual([
       "opened",
       "activated",
@@ -660,29 +733,16 @@ describe("version, rows and rollback", () => {
   });
 });
 
-const setupFailing = async (hh: Harness) =>
-  createShapingsService({ ...hh.deps, db: hh.store.db.withPlugin(failOn("shaping_board")) });
-
-const stateOf = async (hh: Harness) => ({
-  shapings: await hh.repo().byProject(P1),
-  other: await hh.repo().byProject(P2),
-  version: [await hh.repo().version(P1), await hh.repo().version(P2)],
-  steps: await hh.store.db.selectFrom("shaping_step").selectAll().execute(),
-  findings: await hh.store.db.selectFrom("shaping_finding").selectAll().execute(),
-  related: await hh.store.db.selectFrom("shaping_related_issue").selectAll().execute(),
-  sources: await hh.store.db.selectFrom("shaping_source").selectAll().execute(),
-  changeIssues: await hh.store.db.selectFrom("shaping_change_issue").selectAll().execute(),
-  effects: await hh.effects(),
-  changes: await hh.changes.changes(hh.store.db),
-  notes: await hh.changes.notes(hh.store.db),
-  reviews: await hh.reviews.opened(hh.store.db),
-  events: hh.bus.published.length,
+const failingDeps = (hh: Harness): Harness["deps"] => ({
+  ...hh.deps,
+  db: hh.store.db.withPlugin(failOn("shaping_board")),
 });
+const setupFailing = async (hh: Harness) => createShapingsService(failingDeps(hh));
 
 type Sid = ReturnType<typeof idOf<"shaping">>;
 
 describe("every command writes in one transaction", () => {
-  type Run = (service: Harness["service"], id: Sid) => Promise<unknown>;
+  type Run = (service: Harness["service"], id: Sid, deps: Harness["deps"]) => Promise<unknown>;
   const cases: [string, (hh: Harness) => Promise<Sid>, Run][] = [
     [
       "open",
@@ -718,7 +778,7 @@ describe("every command writes in one transaction", () => {
     [
       "requestChanges",
       async (hh) => (await inReview(hh)).id,
-      (s, id) => s.requestChanges(id, "n", "user"),
+      (_s, id, deps) => requestReviewChanges(deps, id, "n"),
     ],
     [
       "approve",
@@ -726,7 +786,7 @@ describe("every command writes in one transaction", () => {
         const b = brief({ changes: [proposed("a", { covers: [12] }), proposed("b")] });
         return (await inReview(hh, b)).id;
       },
-      (s, id) => s.approve(id, "user"),
+      (_s, id, deps) => approveReview(deps, id),
     ],
     [
       "decline",
@@ -754,7 +814,7 @@ describe("every command writes in one transaction", () => {
       const hh = await setup(name === "decline" ? 1 : 5);
       const id = await fixture(hh);
       const before = await stateOf(hh);
-      await expect(run(await setupFailing(hh), id)).rejects.toThrow("injected");
+      await expect(run(await setupFailing(hh), id, failingDeps(hh))).rejects.toThrow("injected");
       expect(await stateOf(hh)).toEqual(before);
     });
   }
@@ -778,13 +838,24 @@ describe("tracing", () => {
 
   test("refused command is traced", async () => {
     const hh = await setup();
-    const s = await inReview(hh);
-    await hh.service.approve(s.id, "agent");
-    const span = present(
-      hh.tracer.spans.findLast((x) => x.name === "shapings.approve"),
-      "span",
+    const id = idOf("change", "c-1");
+    await hh.changes.seed(hh.store.db, { projectId: P1, id, name: "started", stage: "started" });
+    const s = await inReview(
+      hh,
+      brief({ amendments: [{ changeId: "c-1", note: "n", covers: [] }] }),
     );
-    expect(span.attributes).toMatchObject({
+    await approveReview(hh.deps, s.id);
+    await hh.service.decline(s.id, "not needed", "agent");
+    const attributesOf = (name: string) =>
+      present(
+        hh.tracer.spans.findLast((x) => x.name === name),
+        "span",
+      ).attributes;
+    expect(attributesOf("shapings.approve")).toMatchObject({
+      "shaping.id": s.id,
+      "error.code": "amend-not-allowed",
+    });
+    expect(attributesOf("shapings.decline")).toMatchObject({
       "shaping.id": s.id,
       "error.code": "actor-not-allowed",
     });

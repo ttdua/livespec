@@ -1,9 +1,13 @@
 import {
+  err,
   idOf,
+  type DomainEvent,
   type IdGenerator,
   type LogFields,
   type Logger,
   type ProjectId,
+  type RequestId,
+  type ShapingId,
   type Span,
   type SpanAttributes,
   type Tracer,
@@ -14,6 +18,8 @@ import {
   SequentialIdGenerator,
   noopLogger,
 } from "@livespec/contracts/fakes";
+import { publishAfterCommit } from "@livespec/contracts/app";
+import { transact, type ModuleMigrations, type UnitOfWork } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { Kysely, KyselyPlugin } from "kysely";
 import {
@@ -26,9 +32,20 @@ import {
   shapingFakesMigrations,
   type FakeDb,
 } from "../fakes/index.ts";
-import { shapingsMigrations, sqliteShapingRepositories } from "../../src/store/index.ts";
+import type { Shaping } from "../../src/domain/shaping.ts";
+import {
+  approveInUnit,
+  requestChangesInUnit,
+  type ReviewDecisionRequest,
+} from "../../src/review/index.ts";
+import {
+  shapingsMigrations,
+  sqliteShapingRepositories,
+  type ShapingsDb,
+} from "../../src/store/index.ts";
 import type { ShapingRepositoryFactory } from "../../src/server/ports.ts";
-import type { ShapingsServiceDeps } from "../../src/server/deps.ts";
+import { readRepo, type ShapingsServiceDeps } from "../../src/server/deps.ts";
+import type { ShapingError, ShapingResult } from "../../src/server/run-command.ts";
 import { createShapingsService } from "../../src/server/shapings-service.ts";
 
 export const P1 = idOf("project", "p1");
@@ -95,6 +112,8 @@ export type SetupOptions = {
   limit?: number;
   ids?: IdGenerator;
   repos?: ShapingRepositoryFactory;
+  /** Migrations of other modules, run on the same store. */
+  modules?: readonly ModuleMigrations[];
   /** Wraps the service's database (e.g. `failOn`); the store stays plain. */
   wrap?: (db: Kysely<FakeDb>) => Kysely<FakeDb>;
 };
@@ -102,7 +121,7 @@ export type SetupOptions = {
 /** A migrated store with the fake tables, every port fake and the service over them. */
 export async function setupShapings(options: SetupOptions = {}) {
   const store = await createTestStore<FakeDb>({
-    modules: [shapingsMigrations, shapingFakesMigrations],
+    modules: [shapingsMigrations, shapingFakesMigrations, ...(options.modules ?? [])],
   });
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
   const ids = options.ids ?? new SequentialIdGenerator();
@@ -217,5 +236,82 @@ export async function inReview(
   const s = await open(h, over);
   return must(await h.service.submitBrief(s.id, b, "agent"));
 }
+
+/** Every stored row and the number of published events, to compare before and after. */
+export const stateOf = async (hh: Harness) => ({
+  shapings: await hh.repo().byProject(P1),
+  other: await hh.repo().byProject(P2),
+  version: [await hh.repo().version(P1), await hh.repo().version(P2)],
+  steps: await hh.store.db.selectFrom("shaping_step").selectAll().execute(),
+  findings: await hh.store.db.selectFrom("shaping_finding").selectAll().execute(),
+  related: await hh.store.db.selectFrom("shaping_related_issue").selectAll().execute(),
+  sources: await hh.store.db.selectFrom("shaping_source").selectAll().execute(),
+  changeIssues: await hh.store.db.selectFrom("shaping_change_issue").selectAll().execute(),
+  effects: await hh.effects(),
+  changes: await hh.changes.changes(hh.store.db),
+  notes: await hh.changes.notes(hh.store.db),
+  reviews: await hh.reviews.opened(hh.store.db),
+  events: hh.bus.published.length,
+});
+
+class Refused extends Error {
+  constructor(readonly error: ShapingError) {
+    super(error.code);
+  }
+}
+
+/** Decides as the caller of the `review` entry does: rolls back on a refusal, publishes after commit. */
+async function decideReview<DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  id: ShapingId,
+  requestId: RequestId | undefined,
+  decide: (
+    unit: UnitOfWork<DB, DomainEvent>,
+    req: ReviewDecisionRequest,
+  ) => Promise<ShapingResult<Shaping>>,
+): Promise<ShapingResult<Shaping>> {
+  const limit = await deps.limit.max();
+  const state = (await readRepo(deps).get(id))?.state;
+  const stored = state?.stage === "active" ? state.review?.requestId : undefined;
+  const req = {
+    shapingId: id,
+    requestId: requestId ?? stored ?? idOf("request", "no-review"),
+    limit,
+  };
+  try {
+    const { value, events } = await transact(
+      deps.db,
+      deps.clock,
+      async (unit: UnitOfWork<DB, DomainEvent>) => {
+        const result = await decide(unit, req);
+        if (!result.ok) throw new Refused(result.error);
+        return result;
+      },
+    );
+    await publishAfterCommit(deps.bus, events, deps.logger);
+    return value;
+  } catch (error) {
+    if (error instanceof Refused) return err(error.error);
+    throw error;
+  }
+}
+
+/** Approves under the stored review request, or under `requestId` when given. */
+export const approveReview = <DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  id: ShapingId,
+  requestId?: RequestId,
+) => decideReview(deps, id, requestId, (unit, req) => approveInUnit(deps, unit, req));
+
+/** Requests changes under the stored review request, or under `requestId` when given. */
+export const requestReviewChanges = <DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  id: ShapingId,
+  note: string,
+  requestId?: RequestId,
+) =>
+  decideReview(deps, id, requestId, (unit, req) =>
+    requestChangesInUnit(deps, unit, { ...req, note }),
+  );
 
 export type { ProjectId };

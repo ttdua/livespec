@@ -18,7 +18,7 @@ import {
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startEffects } from "../../../apps/web/src/lib/server/composition/wire.ts";
 import { MODULES } from "../support/app-modules.ts";
-import { REPO, setup } from "./support/app-setup.ts";
+import { answerReview, REPO, setup } from "./support/app-setup.ts";
 
 const chip = formatChip("#12", { kind: "issue", id: "12", version: 1 });
 const issueSource = (number: number) => ({
@@ -104,7 +104,7 @@ describe("issue link wiring", () => {
     };
     const submitted = await shapings.submitBrief(opened.value.id, brief, "agent");
     if (!submitted.ok) throw new Error(submitted.error.code);
-    const approved = await shapings.approve(opened.value.id, "user");
+    const approved = await answerReview(s.app, opened.value.id, "approve");
     if (!approved.ok) throw new Error(approved.error.code);
     const listed = await s.app.resolve(ChangesToken).listChanges(s.projectId);
     const c1 = listed[0]!.id;

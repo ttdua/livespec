@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { decideRequestChanges, decideRevise, decideWithdraw } from "../../src/domain/rounds.ts";
-import { content, facts, noAsker, openRequest, rid, sid, valid } from "./testkit.ts";
+import { decideDiscuss } from "../../src/domain/thread.ts";
+import { content, facts, noAsker, NOW, openRequest, rid, sid, valid } from "./testkit.ts";
 import type { Decision } from "../../src/domain/decision.ts";
 
 const CV = "1|document/d1@1";
@@ -117,5 +118,43 @@ describe("request-changes trigger", () => {
       const d = decideRequestChanges(openRequest({ kind }), input, ctx, facts());
       expect(d.ok && d.value.inputs[0]).not.toHaveProperty("trigger");
     }
+  });
+});
+
+describe("Request changes on a Shaping review", () => {
+  const review = () => ({ ...noAsker(), kind: "shaping-review" as const });
+
+  test("Request changes closes a Shaping review", () => {
+    const d = decideRequestChanges(review(), input, ctx, facts());
+    if (!d.ok) throw new Error(`unexpected ${d.error.code}`);
+    expect(d.value.request.state).toEqual({ stage: "changes-requested", at: NOW });
+    expect(d.value.rounds).toEqual([
+      expect.objectContaining({
+        round: 1,
+        outcome: "changes-requested",
+        notes: "Split the scenario",
+      }),
+    ]);
+    expect(d.value.events.map((e) => e.type)).toEqual(["request.changes-requested"]);
+    expect(d.value.inputs.map((i) => i.trigger)).toEqual([
+      { kind: "gate", id: `request:${rid}:round:1` },
+    ]);
+  });
+
+  test("the closed review refuses every later command and ignores a withdrawal", () => {
+    const closed = { ...review(), state: { stage: "changes-requested" as const, at: NOW } };
+    expect(code(decideRequestChanges(closed, input, ctx, facts()))).toBe("request-closed");
+    expect(code(decideRevise(closed, valid(), { application: true }, facts()))).toBe(
+      "request-closed",
+    );
+    expect(code(decideDiscuss(closed, "still there?", facts()))).toBe("request-closed");
+    const withdrawn = decideWithdraw(closed, "x", facts());
+    expect(withdrawn.ok && withdrawn.value.events).toEqual([]);
+    expect(withdrawn.ok && withdrawn.value.request).toBe(closed);
+  });
+
+  test("a Define gate still stays open and awaits a revision", () => {
+    const d = decideRequestChanges(openRequest({ kind: "define-gate" }), input, ctx, facts());
+    expect(d.ok && d.value.request.state).toEqual({ stage: "open", awaitingRevision: true });
   });
 });

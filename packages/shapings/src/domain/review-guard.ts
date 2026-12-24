@@ -1,4 +1,4 @@
-import { ok, type Result, type DomainError } from "@livespec/contracts";
+import { ok, type DomainError, type RequestId, type Result } from "@livespec/contracts";
 import { refuse } from "./decision.ts";
 import type { Actor, Shaping, ShapingErrorCode } from "./shaping.ts";
 
@@ -17,6 +17,18 @@ export function checkReviewDecision(
   }
   if (op !== "decline" && !(state.stage === "active" && state.review !== undefined)) {
     return refuse("not-in-review", "the brief is not in review");
+  }
+  return ok(shaping);
+}
+
+/** Refuses with `not-in-review` when the Shaping is not in review under `requestId`. */
+export function checkAnsweredReview(
+  shaping: Shaping,
+  requestId: RequestId,
+): Result<Shaping, DomainError<ShapingErrorCode>> {
+  const { state } = shaping;
+  if (state.stage !== "active" || state.review?.requestId !== requestId) {
+    return refuse("not-in-review", "the brief is not in review under this request");
   }
   return ok(shaping);
 }

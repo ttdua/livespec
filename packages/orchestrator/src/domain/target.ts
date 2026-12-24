@@ -3,7 +3,6 @@ import { parseId } from "@livespec/contracts";
 export type TargetKind = "change" | "shaping";
 export type Target = Readonly<{ kind: TargetKind; id: string }>;
 
-// Shapings have no reference kind in `@livespec/references`, so a target is parsed here.
 const TARGET = /^ref:(change|shaping)\/([^@\s]+)@[1-9]\d*$/;
 
 /** Parses a change or Shaping reference text (`ref:change/<id>@<n>`); `undefined` when it is neither. */

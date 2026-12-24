@@ -86,8 +86,24 @@ export class FakeShapingForge implements ShapingForge {
   }
 }
 
+type ReviewRequest = Parameters<ShapingReviews<FakeUnit>["open"]>[1];
+
+const reviewRow = (req: ReviewRequest, key: string, requestId: string) => ({
+  idempotency_key: key,
+  request_id: requestId,
+  project_id: req.projectId,
+  shaping_id: req.shapingId,
+  round: req.round,
+  version: req.version,
+  content: JSON.stringify(req.content),
+  state: "open",
+  reason: null,
+});
+
 /** Idempotent per key; rows are written through the unit. */
 export class FakeShapingReviews implements ShapingReviews<FakeUnit> {
+  withdrawCalls = 0;
+  private withdrawFailure: string | undefined;
   private failing = false;
   private dirty = false;
 
@@ -101,20 +117,16 @@ export class FakeShapingReviews implements ShapingReviews<FakeUnit> {
     this.dirty = on;
   }
 
-  async open(
-    unit: FakeUnit,
-    req: { projectId: ProjectId; shapingId: ShapingId; round: number; key: string },
-  ): Async<RequestId, "unavailable"> {
+  /** Makes `withdraw` throw `message` after its write. */
+  throwOnWithdraw(message: string): void {
+    this.withdrawFailure = message;
+  }
+
+  async open(unit: FakeUnit, req: ReviewRequest): Async<RequestId, "unavailable"> {
     if (this.dirty) {
       await unit.trx
         .insertInto("shapingfake_review")
-        .values({
-          idempotency_key: `dirty:${req.key}`,
-          request_id: "dirty",
-          project_id: req.projectId,
-          shaping_id: req.shapingId,
-          round: req.round,
-        })
+        .values(reviewRow(req, `dirty:${req.key}`, "dirty"))
         .execute();
       unit.recordEvent({
         id: idOf("event", `dirty-${req.key}`),
@@ -134,19 +146,29 @@ export class FakeShapingReviews implements ShapingReviews<FakeUnit> {
     const requestId = idOf("request", `review:${req.key}`);
     await unit.trx
       .insertInto("shapingfake_review")
-      .values({
-        idempotency_key: req.key,
-        request_id: requestId,
-        project_id: req.projectId,
-        shaping_id: req.shapingId,
-        round: req.round,
-      })
+      .values(reviewRow(req, req.key, requestId))
       .execute();
     return ok(requestId);
   }
 
+  async withdraw(unit: FakeUnit, requestId: RequestId, reason: string): Promise<void> {
+    this.withdrawCalls += 1;
+    await unit.trx
+      .updateTable("shapingfake_review")
+      .set({ state: "withdrawn", reason })
+      .where("request_id", "=", requestId)
+      .where("state", "=", "open")
+      .execute();
+    if (this.withdrawFailure !== undefined) throw new Error(this.withdrawFailure);
+  }
+
   async opened(db: Kysely<FakeDb>) {
-    return db.selectFrom("shapingfake_review").selectAll().orderBy("request_id").execute();
+    const rows = await db
+      .selectFrom("shapingfake_review")
+      .selectAll()
+      .orderBy("request_id")
+      .execute();
+    return rows.map((r) => ({ ...r, content: JSON.parse(r.content) }));
   }
 }
 

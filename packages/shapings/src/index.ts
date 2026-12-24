@@ -16,6 +16,7 @@ export {
 } from "./domain/records.ts";
 export { decideDecline, decideRequestChanges, decideSubmitBrief } from "./domain/review.ts";
 export { checkRecording, checkReviewDecision, type ReviewOp } from "./domain/review-guard.ts";
+export type { ReviewContent } from "./domain/review-content.ts";
 export { approvalOrder, decideApproved } from "./domain/approval.ts";
 export * from "./domain/effects.ts";
 export { contextOf, latestSources, sourceRef } from "./domain/context.ts";
@@ -35,6 +36,7 @@ export {
 } from "./store/index.ts";
 export { deriveShapingStatus, type StatusFacts } from "./domain/status.ts";
 export { validateRelated } from "./domain/validate-related.ts";
+export { shapingItemSource } from "./server/item-source.ts";
 export type {
   ChangeCreator,
   ChangeStageOf,

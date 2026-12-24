@@ -1,4 +1,4 @@
-import { ok, type ShapingId, type Span } from "@livespec/contracts";
+import { ok, type ChangeId, type ShapingId, type Span } from "@livespec/contracts";
 import { decideOpen } from "../domain/open.ts";
 import {
   decideAddSources,
@@ -9,14 +9,17 @@ import {
   toFindings,
 } from "../domain/records.ts";
 import { decideDecline, decideRequestChanges, decideSubmitBrief } from "../domain/review.ts";
+import { referenceVersion } from "../domain/reference-version.ts";
+import { reviewContent, type ReviewContent } from "../domain/review-content.ts";
 import { checkRecording } from "../domain/review-guard.ts";
 import { refuse } from "../domain/decision.ts";
-import type { Actor, Shaping } from "../domain/shaping.ts";
+import type { Actor, Brief, Shaping } from "../domain/shaping.ts";
 import { validateBrief } from "../domain/validate-brief.ts";
 import { validateFindings } from "../domain/validate-findings.ts";
 import { validateOpen, validateSources } from "../domain/validate-open.ts";
 import { validateRelated } from "../domain/validate-related.ts";
 import type { ShapingsDb } from "../store/schema.ts";
+import { namedChanges } from "./approve.ts";
 import { readRepo, type ShapingsServiceDeps } from "./deps.ts";
 import {
   activateInUnit,
@@ -166,6 +169,27 @@ async function coverable<DB extends ShapingsDb>(ctx: UnitCtx<DB>, id: ShapingId)
   return numbers;
 }
 
+/** The reference version and the text of the review request of `brief`, read through the unit. */
+async function reviewOf<DB extends ShapingsDb>(
+  ctx: UnitCtx<DB>,
+  shaping: Shaping,
+  brief: Brief,
+): Promise<{ version: number; content: ReviewContent }> {
+  const steps = await ctx.repo.timeline(shaping.id);
+  const findings = await ctx.repo.findings(shaping.id);
+  const stages = await ctx.deps.changes.stages(ctx.uow, shaping.projectId, namedChanges(brief));
+  const changeNames = new Map(
+    [...stages].flatMap(([id, found]): [ChangeId, string][] =>
+      found === "missing" ? [] : [[id, found.name]],
+    ),
+  );
+  const { title, round } = shaping;
+  return {
+    version: referenceVersion(steps),
+    content: reviewContent({ title, round, brief, findings, changeNames }),
+  };
+}
+
 export const submitBrief = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
   span: Span,
@@ -182,6 +206,7 @@ export const submitBrief = <DB extends ShapingsDb>(
       projectId: before.projectId,
       shapingId: id,
       round: before.round,
+      ...(await reviewOf(ctx, before, valid.value)),
       key: `shaping:${id}:review:${before.round}`,
     });
     if (!review.ok) {
@@ -191,16 +216,14 @@ export const submitBrief = <DB extends ShapingsDb>(
     return prepared(decideSubmitBrief(before, valid.value, review.value, ctx.f));
   });
 
-export const requestChanges = <DB extends ShapingsDb>(
-  deps: ShapingsServiceDeps<DB>,
-  span: Span,
-  id: ShapingId,
-  note: string,
-  actor: Actor,
-) =>
-  runCommand(deps, span, id, actor, async ({ f }, before) =>
-    prepared(decideRequestChanges(before, note, f)),
-  );
+/** Ends the review with the user's `note` and starts the next round. */
+export const prepareRequestChanges =
+  (note: string) =>
+  async <DB extends ShapingsDb>(
+    { f }: UnitCtx<DB>,
+    before: Shaping,
+  ): Promise<ShapingResult<Prepared>> =>
+    prepared(decideRequestChanges(before, note, f));
 
 export const decline = <DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
@@ -209,9 +232,15 @@ export const decline = <DB extends ShapingsDb>(
   reason: string,
   actor: Actor,
 ) =>
-  runCommand(deps, span, id, actor, async ({ f }, before) =>
-    prepared(decideDecline(before, reason, f), { frees: true }),
-  );
+  runCommand(deps, span, id, actor, async ({ uow, f }, before) => {
+    const review = before.state.stage === "active" ? before.state.review : undefined;
+    return prepared(decideDecline(before, reason, f), {
+      frees: true,
+      write: async () => {
+        if (review !== undefined) await deps.reviews.withdraw(uow, review.requestId, reason);
+      },
+    });
+  });
 
 /** Activates queued Shapings while places are free; one unit, versions bumped last. */
 export async function activateQueued<DB extends ShapingsDb>(

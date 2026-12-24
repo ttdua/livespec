@@ -55,3 +55,11 @@ test("a stuck count shows once there is data", () => {
   const rows = metricGroups({ ...empty, stuckCount: 2 })[2]?.rows;
   expect(rows?.[0]).toEqual({ label: "Stuck units", value: "2" });
 });
+
+test("Waiting for you counts every closed request, answered or not", () => {
+  const rows = metricGroups({
+    ...empty,
+    waiting: { answeredMs: 20 * 60_000, answered: 2, open: [] },
+  })[5]?.rows;
+  expect(rows?.at(-1)).toEqual({ label: "Waiting for you", value: "2 closed in 20 min, 0 open" });
+});

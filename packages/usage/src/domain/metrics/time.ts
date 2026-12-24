@@ -5,7 +5,10 @@ import { byInstantThenId, groupBy } from "./order.ts";
 export type TimeMetrics = {
   timePerPhaseMs: readonly { phaseKind: PhaseKind; ms: number }[];
   waiting: {
+    /** Total waiting of every request whose waiting ended: answered, withdrawn, or a Shaping
+     * review with changes requested. */
     answeredMs: number;
+    /** How many requests `answeredMs` covers. */
     answered: number;
     open: readonly { requestId: RequestId; ageMs: number }[];
   };
