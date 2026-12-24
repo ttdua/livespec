@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T00:42:42.269Z",
+  "createdAt": "2026-12-24T03:13:26.154Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Expanded the Define (2) timeline row. Its Brief, Report, and Documents details are visible, including the rate-limit and Cap additions.",
-    "startPath": "/?d=change:01a2a57f-e5ce-7256-8f03-419276d9352c",
-    "endPath": "/?d=change:01a2a57f-e5ce-7256-8f03-419276d9352c",
+    "summary": "Expanded the Define (2) timeline row. Its Brief, Report, and Documents sections are now visible, including the returned-from-build context and the capability/requirement documents.",
+    "startPath": "/?d=change:01a2a609-f19d-774d-9d27-8c4df46c8735",
+    "endPath": "/?d=change:01a2a609-f19d-774d-9d27-8c4df46c8735",
     "endAnchors": [
       {
         "role": "button",
@@ -46,11 +46,11 @@
       },
       {
         "role": "listitem",
-        "name": "rate-limit (add)"
+        "name": "capability rate-limit (add)"
       },
       {
         "role": "listitem",
-        "name": "Cap (add)"
+        "name": "requirement Cap (add)"
       }
     ],
     "goneAnchors": [
@@ -63,7 +63,7 @@
         "name": "Define (2) done agent · just now U3 needs a requirement change"
       }
     ],
-    "endWaitMs": 12558,
+    "endWaitMs": 14486,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
