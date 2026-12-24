@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Seeding outside the agent
-A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions through the seed helper, in a `beforeEach` hook or in its body before its first user action, and seeding MUST NOT simulate user actions. The `browser.evaluate` calls of a journey SHALL be limited to seeding and resetting, with the fixture functions the repository's journey check allows; seeding MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions through the seed helper, in a `beforeEach` hook or in its body before its first user action, and seeding MUST NOT simulate user actions. The `browser.evaluate` calls of the seed helper SHALL be limited to seeding and resetting, with the fixture functions the repository's journey check allows; seeding MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project

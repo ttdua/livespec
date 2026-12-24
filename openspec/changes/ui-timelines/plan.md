@@ -555,6 +555,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Related row content → *existing* `tests/e2e/dialogs.e2e.ts`
 - Row of a kind without a dialog → `tests/e2e/dialogs.e2e.ts`
 - Spec item without a living version → `tests/e2e/dialogs.e2e.ts`
+- Living spec item as a source → `tests/web/timelines/related.test.ts`, `tests/web/timelines/timeline.service.test.ts`
 - Unknown kind → *existing* `tests/e2e/dialogs.e2e.ts`
 - Missing item → *existing* `tests/e2e/dialogs.e2e.ts`
 - Development fixture kind → *existing* `tests/e2e/binary.e2e.ts`
