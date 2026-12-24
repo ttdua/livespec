@@ -221,7 +221,23 @@ describe("finish receipts and the unit merge", () => {
     expect((await statusOf(form!))?.status).toBe("done");
   });
 
-  test("a done unit whose worktree removal failed is cleaned by the next start", async () => {
+  test("Finding closed during its fix", async () => {
+    const [form, api] = await planAndLock("form", "api");
+    await startAt(form!, "s0");
+    commitAt("h1");
+    h.verify.script(FORM, green);
+    must(await h.service.finish(form!, {}));
+    h.reviews.set(CHANGE, new Map([[form!, { latestClean: false, openFindings: 1 }]]));
+    await startAt(form!, "h1");
+    commitAt("h2");
+    h.reviews.set(CHANGE, new Map([[form!, { latestClean: true, openFindings: 0 }]]));
+    h.workspace.calls.length = 0;
+    await startAt(api!, "s1", "api");
+    expect((await statusOf(form!))?.status).toBe("done");
+    expect(h.workspace.calls).not.toContain("remove form");
+  });
+
+  test("Leftover worktree is still removed", async () => {
     const [form, api] = await planAndLock("form", "api");
     await startAt(form!, "s0");
     commitAt("h1");

@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { changePath } from "@livespec/repo-git";
+import { idOf } from "@livespec/contracts";
+import { changePath, unitPath } from "@livespec/repo-git";
 import {
   ChangesToken,
   FixLoopToken,
+  ProjectsToken,
   RequestsToken,
   ReviewsToken,
   SessionPoolToken,
+  UnitsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { MODEL_ID, until } from "../support/sessions.ts";
 import {
@@ -23,7 +26,7 @@ import {
   taskOfRound,
   type LoopWorld,
 } from "./support/loop-world.ts";
-import { changeRefOf } from "./support/units-world.ts";
+import { changeRefOf, commitForm } from "./support/units-world.ts";
 
 let current: LoopWorld | undefined;
 afterEach(async () => {
@@ -39,6 +42,12 @@ async function world(o: Parameters<typeof loopWorld>[0] = {}): Promise<LoopWorld
 async function restarted(w: LoopWorld): Promise<LoopWorld> {
   current = await restartLoop(w);
   return current;
+}
+
+async function projectOf(w: LoopWorld) {
+  const project = await w.app.resolve(ProjectsToken).get(w.projectId);
+  if (!project.ok) throw new Error(project.error.code);
+  return project.value;
 }
 
 const buildState = async (w: LoopWorld) => (await buildOf(w))?.state;
@@ -166,6 +175,53 @@ describe("Fix loop wiring", () => {
 
     const next = await restarted(w);
     expect((await taskOfRound(next, 1)).tasks).toHaveLength(1);
+  });
+
+  test("Finding closed during its fix", async () => {
+    const w = await world();
+    await builtForm(w);
+    const reviews = w.app.resolve(ReviewsToken);
+    const opened = await reviews.openRound({
+      changeId: w.changeId,
+      subject: { kind: "unit", unitId: w.unitId },
+      reviewerSession: idOf("session", "s-reviewer"),
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    const submitted = await reviews.submitFindings(opened.value.id, [
+      {
+        severity: "minor",
+        category: "defect",
+        title: "cap is not checked",
+        location: { kind: "file", path: "src/form.ts" },
+        evidence: "src/form.ts",
+        fix: "check it",
+      },
+    ]);
+    if (!submitted.ok) throw new Error(submitted.error.code);
+    const completed = await reviews.completeReview(opened.value.id);
+    if (!completed.ok) throw new Error(completed.error.code);
+    w.clock.advance(1000);
+    await dispatchForm(w);
+    await taskOfRound(w, 2);
+    await commitForm(w, "export const cap = 42;\n");
+    const dir = unitPath({ ...(await changeRefOf(w)), unit: "form" });
+    const committed = await w.git.status(dir);
+    if (!committed.ok) throw new Error(committed.error.code);
+    const [finding] = submitted.value.accepted;
+    const closed = await reviews.closeFindings(w.changeId, [
+      { findingId: finding!.id, disposition: "rejected", kind: "rejected", reason: "as designed" },
+    ]);
+    if (!closed.ok) throw new Error(closed.error.code);
+    expect((await formOf(w)).status).toBe("done");
+
+    // Any command of the change runs the cleanup, a refused start as well.
+    await w.app.resolve(UnitsToken).start(w.unitId, {});
+
+    const { clonePath } = await projectOf(w);
+    expect(await w.git.resolveRef(clonePath, "livespec/per-ip-cap--form")).toEqual({
+      ok: true,
+      value: committed.value.head,
+    });
   });
 
   test("Review through the app", async () => {
