@@ -22,7 +22,9 @@ function messageEnd(
   end: BuildOutcome,
   unit: LoopUnit | undefined,
   findings: readonly LoopFinding[] | "unread",
+  dirtyWorktree: string | undefined,
 ): BuildEnd {
+  if (end.kind === "halted") return { ...end, dirtyWorktree };
   if (end.kind !== "green") return end;
   return { kind: "green", openFindings: findings, stuckRaised: unit?.status === "stuck" };
 }
@@ -60,6 +62,34 @@ async function findingsOf(
 }
 
 /**
+ * The unit's worktree when it has uncommitted changes, else the change's; `undefined` when it
+ * cannot be read.
+ */
+async function dirtyWorktreeOf(
+  deps: FixLoopServiceDeps,
+  build: Build,
+  unit: LoopUnit | undefined,
+): Promise<string | undefined> {
+  const unread = () => {
+    deps.logger.warn("fix loop dirty worktree not read", {
+      changeId: build.changeId,
+      unitId: build.unitId,
+      code: "worktree-unread",
+    });
+    return undefined;
+  };
+  if (unit === undefined) return unread();
+  try {
+    const worktree = await deps.units.worktree(build.changeId, unit.name);
+    if (!worktree.ok) return unread();
+    if (!worktree.value.clean) return worktree.value.path;
+    return await deps.git.changeWorktree(build.changeId);
+  } catch {
+    return unread();
+  }
+}
+
+/**
  * Ends the build, its release and its one message in one transaction. `again` performs the
  * release, or decides anew when the build has moved.
  */
@@ -79,10 +109,14 @@ export async function endBuild(
   const release = await releaseOf(deps, build, end);
   const findings =
     end.kind === "green" ? await findingsOf(deps, build, o.unreadFindings ?? "throw") : [];
+  const dirtyWorktree =
+    end.kind === "halted" && end.reason === "dirty-worktree"
+      ? await dirtyWorktreeOf(deps, build, o.unit)
+      : undefined;
   const message = buildEndMessage({
     unitName: o.unit?.name ?? build.unitId,
     round,
-    end: messageEnd(end, o.unit, findings),
+    end: messageEnd(end, o.unit, findings, dirtyWorktree),
   });
   const state =
     end.kind === "halted"

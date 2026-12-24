@@ -12,7 +12,12 @@ export type BuildEnd =
       readonly stuckRaised: boolean;
     }
   | { readonly kind: "stuck" }
-  | { readonly kind: "halted"; readonly reason: HaltReason };
+  | {
+      readonly kind: "halted";
+      readonly reason: HaltReason;
+      /** For `dirty-worktree`: the worktree that has uncommitted changes. */
+      readonly dirtyWorktree?: string | undefined;
+    };
 
 const signal = (text: string): MainMessage => ({ class: "signal", text });
 
@@ -37,10 +42,16 @@ export function buildEndMessage(i: {
   if (end.kind === "halted") {
     return {
       class: NOTICE_REASONS.includes(end.reason) ? "notice" : "signal",
-      text: `${unit} halted in round ${round}: ${end.reason}.`,
+      text: `${unit} halted in round ${round}: ${end.reason}.${dirtyAdvice(end)}`,
     };
   }
   return greenMessage(`${unit} finished green in round ${round}.`, end);
+}
+
+function dirtyAdvice(end: Extract<BuildEnd, { kind: "halted" }>): string {
+  if (end.reason !== "dirty-worktree") return "";
+  const where = end.dirtyWorktree ?? "A worktree whose path could not be read";
+  return ` ${where} has uncommitted changes, which have to be committed or discarded before the next dispatch.`;
 }
 
 function greenMessage(summary: string, end: Extract<BuildEnd, { kind: "green" }>): MainMessage {

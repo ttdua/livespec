@@ -109,7 +109,9 @@ describe("Finishing a round", () => {
     await h.finishRound();
     expect(await h.stateOf()).toBe("halted:dirty-worktree@1");
     expect(h.sessions.inputsOf(await h.sessionOf())).toHaveLength(1);
-    expect(await h.mainInputs()).toMatchObject([{ class: "signal" }]);
+    const inputs = await h.mainInputs();
+    expect(inputs).toMatchObject([{ class: "signal" }]);
+    expect(inputs[0]?.text).toContain(`/work/${CHANGE} has uncommitted changes`);
     await h.dispose();
   });
 

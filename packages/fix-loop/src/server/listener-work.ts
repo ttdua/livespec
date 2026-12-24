@@ -1,12 +1,13 @@
 import type { Logger, TimerHandle, Timers } from "@livespec/contracts";
 import { errorName } from "./error-name.ts";
-import { RETRY_DELAYS_MS } from "./retry-delays.ts";
+import { LONGEST_DELAY_MS, RETRY_DELAYS_MS } from "./retry-delays.ts";
 
 /** The work of listeners that nobody awaits when they are called. */
 export type ListenerWork = {
   /**
    * Runs the work and follows it to its end. A rejection is logged by its error name and the
-   * work runs again after each of the retry delays, so it has to be safe to repeat.
+   * work runs again after each of the retry delays, then at the longest one until it succeeds or
+   * the work is disposed, so it has to be safe to repeat.
    */
   follow(work: () => Promise<void>): void;
   busy(): boolean;
@@ -25,8 +26,8 @@ export function createListenerWork(d: {
   let disposed = false;
 
   const retry = (work: () => Promise<void>, failures: number): void => {
-    const delay = RETRY_DELAYS_MS[failures];
-    if (disposed || delay === undefined) return;
+    if (disposed) return;
+    const delay = RETRY_DELAYS_MS[failures] ?? LONGEST_DELAY_MS;
     const handle = d.timers.setTimeout(() => {
       retries.delete(handle);
       run(work, failures + 1);

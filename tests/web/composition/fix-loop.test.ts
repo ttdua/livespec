@@ -50,6 +50,33 @@ async function projectOf(w: LoopWorld) {
   return project.value;
 }
 
+/** Has the amendment of `form`'s Verify requested and approved. */
+async function amendVerify(w: LoopWorld, verify: string) {
+  const form = await formOf(w);
+  const requested = await w.app.resolve(UnitsToken).requestAmendment(
+    w.changeId,
+    {
+      op: "edit",
+      unitName: "form",
+      unit: "form",
+      name: "form",
+      reason: "narrower",
+      contract: { ...form.contract, verify },
+    },
+    {},
+  );
+  if (!requested.ok) throw new Error(requested.error.code);
+  await w.bus.publish([
+    {
+      id: idOf("event", "amendment-answered"),
+      type: "request.answered",
+      occurredAt: new Date(),
+      projectId: w.projectId,
+      payload: { requestId: requested.value.requestId, optionId: "approve" },
+    },
+  ]);
+}
+
 const buildState = async (w: LoopWorld) => (await buildOf(w))?.state;
 
 /** Builds `form` green in round 1; returns its implementer. */
@@ -222,6 +249,36 @@ describe("Fix loop wiring", () => {
       ok: true,
       value: committed.value.head,
     });
+  });
+
+  test("Uncommitted work of a stopped implementer", async () => {
+    const w = await world();
+    await dispatchForm(w);
+    await taskOfRound(w, 1);
+    const dir = unitPath({ ...(await changeRefOf(w)), unit: "form" });
+    await w.git.writeFile(dir, "src/form.ts", "half written");
+    await amendVerify(w, "bun test src/other.test.ts");
+    await until(async () => (await buildState(w))?.kind === "halted", "stopped");
+
+    w.clock.advance(1000);
+    await dispatchForm(w);
+    await until(async () => (await buildState(w))?.kind === "halted", "halted");
+    expect(await buildState(w)).toMatchObject({ reason: "dirty-worktree" });
+    const named = async () =>
+      (await inputsOf(w, w.main, "signal")).filter((text) => text.includes("dirty-worktree"));
+    await until(async () => (await named()).length > 0, "main signal");
+    expect((await named())[0]).toContain(`${dir} has uncommitted changes`);
+    expect(await w.git.status(dir)).toMatchObject({ value: { changed: ["src/form.ts"] } });
+
+    const committed = await w.git.commitAll(dir, {
+      message: "keep the half",
+      trailers: [{ key: "Livespec-Unit", value: "per-ip-cap/form" }],
+    });
+    if (!committed.ok) throw new Error(committed.error.code);
+    w.clock.advance(1000);
+    await dispatchForm(w);
+    await until(async () => (await buildState(w))?.kind === "building", "building");
+    await w.app.resolve(FixLoopToken).idle();
   });
 
   test("Review through the app", async () => {

@@ -65,6 +65,25 @@ describe("Stopping builds", () => {
     await h.dispose();
   });
 
+  test("Uncommitted work of a stopped implementer", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    h.units.dirty.add("form");
+    h.units.patch(UNIT, { digest: "d2", status: "ready" });
+    await h.publish("units.changed", { changeId: CHANGE, version: 2 });
+    must(await h.dispatch());
+    expect(await h.stateOf()).toBe("halted:dirty-worktree@1");
+    const message = (await h.mainInputs()).at(-1);
+    expect(message?.class).toBe("signal");
+    expect(message?.text).toContain("/work/form has uncommitted changes");
+    expect(message?.text).toContain("committed or discarded before the next dispatch");
+    expect(JSON.stringify([h.logger.logs, h.tracer.spans])).not.toContain("/work/form");
+    h.units.dirty.delete("form");
+    must(await h.dispatch());
+    expect(await h.stateOf()).toBe("building@1");
+    await h.dispose();
+  });
+
   test("Amendment during a finish", async () => {
     const h = await setupLoop();
     must(await h.dispatch());

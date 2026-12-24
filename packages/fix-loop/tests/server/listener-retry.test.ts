@@ -31,18 +31,20 @@ describe("a turn or launch listener that throws", () => {
     await h.dispose();
   });
 
-  test("is given up after the last delay of the driver", async () => {
+  test("is retried at the longest delay until it succeeds", async () => {
     const { h, session } = await building();
-    h.sessions.faults.fail("taskOf", 4);
+    h.sessions.faults.fail("taskOf", 5);
     h.sessions.block(session, "no-model");
     await h.idle();
-    for (let retry = 0; retry < 3; retry++) {
+    for (let retry = 0; retry < 4; retry++) {
       h.timers.runPending();
       await h.idle();
     }
-    expect(h.timers.delays).toEqual([1000, 5000, 30_000]);
-    expect(h.timers.pending()).toBe(0);
     expect(await h.stateOf()).toBe("building@1");
+    h.timers.runPending();
+    await h.idle();
+    expect(h.timers.delays).toEqual([1000, 5000, 30_000, 30_000, 30_000]);
+    expect(await h.stateOf()).toBe("halted:no-model@1");
     await h.dispose();
   });
 

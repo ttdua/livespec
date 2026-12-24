@@ -69,6 +69,9 @@ export class FakeLoopUnits implements LoopUnits {
       this.stuckRaised.add(unitId);
       return err(domainError("unit-stuck", "the unit used its budget"));
     }
+    if (this.dirty.has(this.#unitOf(unitId)?.name ?? "")) {
+      return err(domainError("dirty-worktree", "the unit worktree has uncommitted changes"));
+    }
     return this.#record(unitId, "start", this.#starts.get(unitId)?.shift());
   }
 
@@ -98,8 +101,12 @@ export class FakeLoopUnits implements LoopUnits {
     });
   }
 
+  #unitOf(unitId: UnitId): LoopUnit | undefined {
+    return [...this.#units.values()].flat().find((u) => u.id === unitId);
+  }
+
   #statusOf(unitId: UnitId): LoopUnit["status"] | undefined {
-    return [...this.#units.values()].flat().find((u) => u.id === unitId)?.status;
+    return this.#unitOf(unitId)?.status;
   }
 
   #cancelled() {
@@ -116,7 +123,7 @@ export class FakeLoopUnits implements LoopUnits {
       const { error, details } = scripted;
       return err(domainError(error, `scripted refusal ${error}`, details));
     }
-    const unit = [...this.#units.values()].flat().find((u) => u.id === unitId);
+    const unit = this.#unitOf(unitId);
     if (unit === undefined) return err(domainError("unit-not-found", "the unit does not exist"));
     const receipt = receiptOf(unit, kind, scripted?.receipt ?? {}, sessionId);
     this.patch(unitId, { receipts: [...unit.receipts, receipt], ...movedBy(unit, receipt) });
