@@ -20,7 +20,6 @@ import {
 import { join } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
 import { bunSpawner, createAgentSandbox } from "@livespec/session-pool/acp";
-import { listGitConfigFiles } from "../../packages/session-pool/src/sandbox/host-paths.ts";
 import {
   gitSync,
   isolatedGitEnv,
@@ -40,7 +39,7 @@ function fixtureFolder(prefix: string): string {
 }
 
 const dataDir = realpathSync(mkdtempSync(join(FIXTURES, "sandbox-")));
-const sandbox = createAgentSandbox({ dataDir });
+const sandbox = createAgentSandbox({ dataDir, env: process.env });
 afterAll(() => rmSync(dataDir, { recursive: true, force: true }));
 
 /** A new folder below `/tmp`, which the sandbox leaves writable; removed after the test. */
@@ -321,7 +320,7 @@ test("a linked git configuration and .config folder are read, not written", asyn
   const linked = createAgentSandbox({
     dataDir,
     home: f.home,
-    gitConfigFiles: () => listGitConfigFiles(env),
+    env,
   });
   const script = [
     "git config user.name",
@@ -351,7 +350,12 @@ test("a linked git configuration and .config folder are read, not written", asyn
 
 /** A sandbox whose home folder is the fixture's. */
 const sandboxAtHome = () =>
-  createAgentSandbox({ dataDir, home: f.home, gitConfigFiles: async () => [] });
+  createAgentSandbox({
+    dataDir,
+    env: { ...process.env, HOME: f.home },
+    home: f.home,
+    gitConfigFiles: async () => [],
+  });
 
 const stateAccess = { ...NO_ACCESS, write: ["~/.claude"] };
 

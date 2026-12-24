@@ -1,10 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { bunSandboxRunner } from "../../src/sandbox/check.ts";
 import { withoutNonoSettings } from "../../src/sandbox/environment.ts";
-
-afterEach(() => {
-  delete process.env.NONO_ALLOW;
-});
 
 describe("the environment of a nono run", () => {
   test("loses nono's own settings and nothing else", () => {
@@ -25,10 +21,9 @@ describe("the environment of a nono run", () => {
     });
   });
 
-  test("the check's runner passes none of them on", async () => {
-    process.env.NONO_ALLOW = "/u/x";
-    const { stdout } = await bunSandboxRunner({ command: "/usr/bin/env", args: [], cwd: "/" });
-    expect(stdout).not.toContain("NONO_");
-    expect(stdout).toContain("PATH=");
+  test("the check's runner passes on the given environment without them", async () => {
+    const run = bunSandboxRunner({ NONO_ALLOW: "/u/x", PATH: "/bin", ONLY_HERE: "1" });
+    const { stdout } = await run({ command: "/usr/bin/env", args: [], cwd: "/" });
+    expect(stdout.split("\n").filter(Boolean).toSorted()).toEqual(["ONLY_HERE=1", "PATH=/bin"]);
   });
 });

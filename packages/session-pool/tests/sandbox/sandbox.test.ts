@@ -27,6 +27,7 @@ function fixture(o: { which?: () => string | null } = {}) {
     dataDir,
     home,
     platform: "darwin",
+    env: { ...process.env, HOME: home },
     which: o.which ?? FOUND,
     run: prober(() => ["scratch"]).run,
     gitConfigFiles: async () => [],
@@ -39,6 +40,24 @@ function fixture(o: { which?: () => string | null } = {}) {
 const profileOf = (args: readonly string[]) => args[args.indexOf("--profile") + 1] ?? "";
 
 describe("wrap", () => {
+  test("git lists its configuration with the given environment", async () => {
+    const f = fixture();
+    const config = join(f.base, "own-gitconfig");
+    writeFileSync(config, "[user]\n\tname = own\n");
+    const sandbox = createAgentSandbox({
+      dataDir: f.dataDir,
+      platform: "darwin",
+      env: { PATH: process.env.PATH, HOME: f.home, GIT_CONFIG_GLOBAL: config },
+      which: FOUND,
+    });
+    const wrapped = await sandbox.wrap(
+      { command: "agent", args: [], path: "" },
+      f.confinement,
+      NO_SANDBOX_ACCESS,
+    );
+    expect(readFileSync(profileOf(wrapped.args), "utf8")).toContain(config);
+  });
+
   test("runs the agent through nono wrap with a private profile file", async () => {
     const f = fixture();
     const wrapped = await f.wrap();

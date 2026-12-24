@@ -25,6 +25,8 @@ export type CheckTarget = {
   /** The `nono` program to prove. */
   readonly nono: string;
   readonly platform: "darwin" | "linux";
+  /** The `PATH` of the probe. */
+  readonly path: string;
   /** Makes the folder for the probe inside the data directory and answers its real path. */
   folder(): Promise<string>;
   readonly wrap: ProbeWrap;
@@ -40,23 +42,26 @@ export const NOT_STARTED = "the sandbox did not start";
 /** Writes into the locked folder (`$1`), then into the scratch folder (`$2`). */
 const PROBE = 'echo x > "$1/probe"; echo x > "$2/probe"';
 
-export const bunSandboxRunner: SandboxRunner = async ({ command, args, cwd }) => {
-  const proc = Bun.spawn([command, ...args], {
-    cwd,
-    env: withoutNonoSettings(process.env),
-    stdin: "ignore",
-    stdout: "pipe",
-    stderr: "pipe",
-    timeout: PROBE_TIMEOUT_MS,
-    killSignal: "SIGKILL",
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { code, stdout, stderr };
-};
+/** Runs a command with `env`, without the variables that configure `nono`, within 10 s. */
+export const bunSandboxRunner =
+  (env: Readonly<Record<string, string | undefined>>): SandboxRunner =>
+  async ({ command, args, cwd }) => {
+    const proc = Bun.spawn([command, ...args], {
+      cwd,
+      env: withoutNonoSettings(env),
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: PROBE_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    });
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return { code, stdout, stderr };
+  };
 
 const failed = (reason: string): SandboxCheck => ({ ok: false, reason });
 
@@ -106,7 +111,7 @@ async function probe(t: CheckTarget, folder: string): Promise<SandboxCheck> {
     const shell = {
       command: "/bin/sh",
       args: ["-c", PROBE, "sh", locked, scratch],
-      path: process.env.PATH ?? "",
+      path: t.path,
     };
     const confinement = {
       lockedPaths: [locked],

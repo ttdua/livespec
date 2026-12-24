@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
 import type { Logger, SessionRole } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
@@ -162,9 +163,21 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
   });
 }
 
-/** The host's sandbox, which keeps its files in the data directory. */
-const sandboxOf = (dataDir: string | undefined): AgentSandbox =>
-  dataDir === undefined ? noAgentSandbox("no data directory") : createAgentSandbox({ dataDir });
+/**
+ * The host's sandbox, which keeps its files in the data directory. It refuses every read-only
+ * session without a data directory, or when `HOME` of `env` does not name `home`.
+ */
+export function sandboxOf(
+  dataDir: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+  home: string,
+): AgentSandbox {
+  if (dataDir === undefined) return noAgentSandbox("no data directory");
+  if (env.HOME === undefined || resolve(env.HOME) !== resolve(home)) {
+    return noAgentSandbox("HOME does not name the user's home folder");
+  }
+  return createAgentSandbox({ dataDir, env, home });
+}
 
 /**
  * Binds the agent sessions adapter, the Input delivery over it, the MCP origin holder and the
@@ -187,7 +200,7 @@ export function bindSessions(
   >,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
-  const sandbox = a.agentSandbox ?? sandboxOf(a.dataDir);
+  const sandbox = a.agentSandbox ?? sandboxOf(a.dataDir, a.env ?? {}, a.skills.home);
   return registry
     .bind(
       AgentSessionsToken,

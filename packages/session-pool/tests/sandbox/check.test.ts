@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createAgentSandbox, type SandboxRunner } from "../../src/sandbox/sandbox.ts";
@@ -13,6 +21,7 @@ const sandboxOf = (o: Partial<Parameters<typeof createAgentSandbox>[0]> = {}) =>
     platform: "linux",
     which: FOUND,
     gitConfigFiles: async () => [],
+    env: process.env,
     ...o,
   });
 
@@ -26,6 +35,24 @@ describe("sandbox check", () => {
     const sandbox = sandboxOf({ platform, which: () => null, run: p.run });
     expect(await sandbox.check()).toEqual({ ok: false, reason: "nono is not installed" });
     expect(p.runs).toEqual([]);
+  });
+
+  test("nono is looked up on the PATH of the given environment", async () => {
+    const sandbox = createAgentSandbox({ dataDir: freshDataDir(), env: { PATH: "" } });
+    expect(await sandbox.check()).toEqual({ ok: false, reason: "nono is not installed" });
+  });
+
+  test("the probe reads the PATH of the given environment", async () => {
+    const onPath = freshDataDir();
+    const p = prober(() => ["scratch"]);
+    let profile = "";
+    const run: SandboxRunner = async (a) => {
+      const file = a.args[a.args.indexOf("--profile") + 1];
+      if (a.args.includes("--profile") && file !== undefined) profile = readFileSync(file, "utf8");
+      return p.run(a);
+    };
+    await sandboxOf({ run, env: { PATH: onPath } }).check();
+    expect(profile).toContain(onPath);
   });
 
   test("Untested version", async () => {

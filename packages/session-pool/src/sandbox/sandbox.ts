@@ -41,9 +41,13 @@ export type AgentSandbox = {
 type Platform = "darwin" | "linux";
 type Program = { platform: Platform; nono: string } | { missing: string };
 
-/** The sandbox of this host: `nono` on macOS and Linux. */
+/**
+ * The sandbox of this host: `nono` on macOS and Linux. `env` is where `nono` and git are looked up
+ * and what they run with; its `HOME` is expected to name `home`, by default the user's home folder.
+ */
 export function createAgentSandbox(o: {
   dataDir: string;
+  env: Readonly<Record<string, string | undefined>>;
   home?: string;
   platform?: NodeJS.Platform;
   which?: (name: string) => string | null;
@@ -51,9 +55,9 @@ export function createAgentSandbox(o: {
   gitConfigFiles?: () => Promise<readonly string[]>;
 }): AgentSandbox {
   const platform = o.platform ?? process.platform;
-  const which = o.which ?? ((name: string) => Bun.which(name));
-  const run = o.run ?? bunSandboxRunner;
-  const gitConfigFiles = o.gitConfigFiles ?? (() => listGitConfigFiles());
+  const which = o.which ?? ((name: string) => Bun.which(name, { PATH: o.env.PATH ?? "" }));
+  const run = o.run ?? bunSandboxRunner(o.env);
+  const gitConfigFiles = o.gitConfigFiles ?? (() => listGitConfigFiles(o.env));
   const files = profileFiles(o.dataDir);
   let verdict: Promise<SandboxCheck> | undefined;
   let proven: Program | undefined;
@@ -97,6 +101,7 @@ export function createAgentSandbox(o: {
     if ("missing" in found) return { ok: false, reason: found.missing };
     const result = await checkSandbox({
       ...found,
+      path: o.env.PATH ?? "",
       folder: () => files.folder(),
       wrap: (a, c, access) => wrapWith(found, a, c, access),
       run,

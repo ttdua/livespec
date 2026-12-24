@@ -43,7 +43,7 @@ function filesOf(listing: string, home: string): string[] {
  * them. Rejects when git cannot list the configuration.
  */
 export async function listGitConfigFiles(
-  env: Readonly<Record<string, string | undefined>> = process.env,
+  env: Readonly<Record<string, string | undefined>>,
 ): Promise<readonly string[]> {
   const args = ["config", "--includes", "--list", "--show-origin", "-z"];
   const proc = Bun.spawn(["git", ...args], {
