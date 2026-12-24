@@ -555,6 +555,14 @@ describe("publishing survives failures and stops", () => {
       },
     ],
     [
+      "that was merged into another branch",
+      async () => {
+        await ownPull(BRANCH, "c1");
+        h.forge.retarget(REPO, 1, "release");
+        h.forge.mergeOnForge(REPO, 1);
+      },
+    ],
+    [
       "that was closed unmerged",
       async () => {
         await ownPull(BRANCH, "c1");

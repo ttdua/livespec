@@ -82,7 +82,7 @@ test.each(["listOpenItems", "getPullRequest"] as const)("a failed %s is answered
   }),
 );
 
-test("the newest merged pull request into the integration branch is preferred", () =>
+test("the newest merged pull request into the integration branch is taken, no other", () =>
   withPulls(async (h) => {
     const target = must(await h.shipForge.forProject());
     const find = async () => must(await findMergedPull(target, "per-ip-cap", "sha"))?.number;
@@ -93,7 +93,7 @@ test("the newest merged pull request into the integration branch is preferred", 
     }
     expect(await find()).toBeUndefined();
     h.forge.mergeOnForge(REPO, 3);
-    expect(await find()).toBe(3);
+    expect(await find()).toBeUndefined();
     h.forge.mergeOnForge(REPO, 1);
     h.forge.mergeOnForge(REPO, 2);
     expect(await find()).toBe(2);
