@@ -271,6 +271,17 @@ describe("evidence the forge cannot confirm", () => {
     expect((await h.service.open(question({}, { evidence: [issue] }))).ok).toBe(true);
   });
 
+  test("a reference that the load makes resolve opens the request", async () => {
+    h.evidence.set(issue, "missing");
+    const load = h.evidence.load.bind(h.evidence);
+    h.evidence.load = async (projectId, refs) => {
+      const unchecked = await load(projectId, refs);
+      h.evidence.set(issue, "current");
+      return unchecked;
+    };
+    expect((await h.service.open(question({}, { evidence: [issue] }))).ok).toBe(true);
+  });
+
   test("Forge down while revising", async () => {
     const r = must(await h.service.open(question()));
     h.evidence.setUnavailable(issue);
