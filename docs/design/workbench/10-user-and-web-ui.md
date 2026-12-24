@@ -305,9 +305,10 @@ How far `blocked` reaches is a project setting `dependencyBlock`:
   dependency is done. Its spec is always written on code that already has them.
 - `build`: the dependent change can be started and go through define and plan in
   parallel; it stops as `blocked` before build. When the dependencies are done,
-  its branch is rebased on the integration branch and build continues. If a
-  dependency changes its spec after the dependent change's plan was approved,
-  the dependent change goes back to define.
+  its main agent merges the integration branch into the change branch and build
+  continues; the branch is never rebased. If a dependency changes its spec after
+  the dependent change's plan was approved, the dependent change goes back to
+  define.
 
 ## Change status (derived)
 
@@ -325,8 +326,8 @@ Besides its phase, a change has one derived **status**, with every reason listed
 | `done` / `abandoned` | closed | change recorded merged / abandon action |
 
 System problems that block: the project's connection lacks a permission, the
-branch conflicts with the integration branch and needs a rebase decision, the
-worktree is missing or dirty outside any unit, a required tool is missing.
+branch conflicts with the integration branch and needs a decision, the worktree
+is missing or dirty outside any unit, a required tool is missing.
 
 Precedence when several apply: `waiting-for-you` > `blocked` > `paused` >
 `running` > `waiting-external` > `queued` > `ready`. The status line lists every
