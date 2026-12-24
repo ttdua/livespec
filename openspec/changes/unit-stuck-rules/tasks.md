@@ -43,6 +43,6 @@ Blocked by: none
 
 Blocked by: 2, 3, 4, 5
 
-- [ ] 6.1 Cover a new finding after an ended episode, and an unreadable request row at start ("Units answer recovery wiring")
-- [ ] 6.2 Update the state table in `docs/design/workbench/30-platform.md` §7
-- [ ] 6.3 Run the full gate `task check`
+- [x] 6.1 Cover a new finding after an ended episode, and an unreadable request row at start ("Units answer recovery wiring")
+- [x] 6.2 Update the state table in `docs/design/workbench/30-platform.md` §7
+- [x] 6.3 Run the full gate `task check`
