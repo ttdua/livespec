@@ -893,6 +893,22 @@ describe("publishing survives failures and stops", () => {
     expect(h.shipForge.count("createPullRequest")).toBe(1);
   });
 
+  test("a searched pull request without a named merge commit is stored and lands once it is named", async () => {
+    await mergedBeforeStored();
+    for (let i = 0; i < 2; i++) h.shipForge.intercept("getPullRequest", mergedWithoutCommit);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      pull: { number: 1, state: "merged" },
+    });
+    expect(h.changes.recorded).toEqual([]);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+    expect(h.shipForge.count("searchItems")).toBe(1);
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
   test("a return while a found pull request is merged keeps its number", async () => {
     await foundByConflict(() => h.returnTo("build"));
     expect(await h.shipment()).toMatchObject({
