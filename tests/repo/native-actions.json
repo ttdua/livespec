@@ -214,5 +214,13 @@
     "test": "Server refuses a held project",
     "kind": "not-expressible",
     "reason": "Removes the disabled attribute to bypass the UI guard so that the server refuses; no user goal changes markup."
+  },
+  {
+    "file": "tests/e2e/support/input-log.ts",
+    "line": "screen.evaluate((key: string) => Reflect.get(window, key) as string[], LOG);",
+    "count": 1,
+    "test": "inputLog",
+    "kind": "not-an-action",
+    "reason": "Reads the clicks and Enter presses an init script notes, which proves how a recorded step reached its control."
   }
 ]
