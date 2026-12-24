@@ -39,6 +39,7 @@
 | `CheckRun` | modified | `+ readonly required?: true` | yes |
 | `PullRequest` | modified | `+ readonly mergeSha?: string` (only when `merged`); `+ readonly fromFork?: true` (head branch not in the repository; added during apply, decided by the owner on 2026-12-24, because a fork can use the branch name of a change) | yes |
 | `ForgePort.deleteBranch` | new | `(repo: RepoRef, branch: string) => F<void>`; a missing branch succeeds | yes |
+| `GitPort.changedPaths` | new | `(dir: string, ref: string) => G<readonly string[]>`; against the first parent, sorted by code point (added after apply, decided by the owner on 2026-12-24, because a commit message can be copied) | yes |
 | `InMemoryForge` hooks | new | `setRequiredChecks(repo, base: string, names: string[])`, `mergeOnForge(repo, n): string` (returns the merge sha), `retarget(repo, n, base: string)`, `openForkPull(repo, pr: NewPullRequest): number` (added with `fromFork`); `setBranchHead` also moves the head of open pull requests from that branch | test entry |
 | `applyDeltaInUnit` | new | `(deps: DocsInUnitDeps, unit: DocsUnit, p: ProjectId, c: ChangeId) => Async<ApplyResult, "spec-conflict" \| "invalid-docs">` | yes (`@livespec/durable-docs`) |
 | `discardDeltaInUnit` | new | `(deps: DocsInUnitDeps, unit: DocsUnit, p: ProjectId, c: ChangeId) => Promise<void>` | yes |
@@ -375,6 +376,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Approval after the docs were repaired → `S/server/publish.test.ts`
 - Commit after a failed publish → `S/server/publish.test.ts`
 - Export commit does not outdate the approval → `S/server/publish.test.ts`
+- Code under the export message → `W/shipping-adapters.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Return during a failing publish → `S/server/publish.test.ts`
 - Approval missed before a stop → `S/server/sync.test.ts`
 - Dirty worktree blocks the publish → `S/server/publish.test.ts`
@@ -480,6 +482,11 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Reviews changed event → `packages/contracts/tests/events/catalog.test.ts`
 - Scouts changed event → `packages/contracts/tests/events/catalog.test.ts`
 - Shipment changed event → `packages/contracts/tests/events/catalog.test.ts`
+- Commit records message and trailers → `packages/contracts/tests/testing/git.ts`
+- Nothing to commit → `packages/contracts/tests/testing/git.ts`
+- Dirty status lists changed paths → `packages/contracts/tests/testing/git.ts`
+- Ancestry is reported → `packages/contracts/tests/testing/git.ts`
+- Paths of a commit → `packages/contracts/tests/testing/git.ts`
 
 **forge-github**
 

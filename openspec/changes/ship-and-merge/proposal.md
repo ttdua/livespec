@@ -32,7 +32,7 @@ A change can be shaped, built and reviewed in the workbench, but approving its S
 
 ### Modified Capabilities
 
-- `domain-contracts`: "ForgePort pull requests" gains the required mark, the merge commit of a merged pull request and branch deletion; "Domain event catalog" lets `pull-request.checks-changed` say `none` and adds `shipment.changed`.
+- `domain-contracts`: "GitPort commits and history" lists the paths of a commit; "ForgePort pull requests" gains the required mark, the merge commit of a merged pull request and branch deletion; "Domain event catalog" lets `pull-request.checks-changed` say `none` and adds `shipment.changed`.
 - `forge-github`: "GitHub check summary" and "GitHub pull requests" change accordingly; required checks and branch deletion are added.
 - `forge-gitea`: "Gitea check summary" and "Gitea pull requests" change the same way.
 - `change-lifecycle`: "Merge recorded", "Abandon" and "Return to an earlier phase" change as described above; "Change iterations cap" names the port that now raises the Stuck request; a read of what blocks a merge is added.

@@ -109,3 +109,26 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 #### Scenario: Shipment changed event
 - **WHEN** a `shipment.changed` event is sampled
 - **THEN** it has `changeId` and `version` and type-checks as a `DomainEvent`
+
+### Requirement: GitPort commits and history
+`GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), list the paths a commit changed against its first parent (every path of a commit without a parent; a renamed file as both its old and its new path), resolve a ref to a sha, and test whether one commit is an ancestor of another.
+
+#### Scenario: Commit records message and trailers
+- **WHEN** a file is written in a worktree and committed with message `M` and trailer `Livespec-Unit: c/u`
+- **THEN** the status is clean, and the new head has message `M`, the trailer `Livespec-Unit` with value `c/u`, and the previous head as its only parent
+
+#### Scenario: Nothing to commit
+- **WHEN** a clean worktree is committed
+- **THEN** the result is an error with code `nothing-to-commit`
+
+#### Scenario: Dirty status lists changed paths
+- **WHEN** a file `a.txt` is written in a clean worktree
+- **THEN** the status is not clean and its changed paths contain `a.txt`
+
+#### Scenario: Ancestry is reported
+- **WHEN** a commit is made on a branch
+- **THEN** the previous head is an ancestor of the new head and the new head is not an ancestor of the previous head
+
+#### Scenario: Paths of a commit
+- **WHEN** a commit changes `a.txt`, removes `b.txt` and renames `c.txt` to `specs/c.txt`
+- **THEN** its changed paths are `a.txt`, `b.txt`, `c.txt` and `specs/c.txt`

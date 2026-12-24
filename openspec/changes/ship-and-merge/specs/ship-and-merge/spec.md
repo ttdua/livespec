@@ -76,7 +76,7 @@ While a shipment is `merging` or `landing`, a new approval MUST NOT be published
 - **THEN** the change is recorded merged with the merge commit of its pull request and no pull request is opened
 
 ### Requirement: Only approved work is published
-The shipment SHALL store the change branch head at the first attempt to publish an approval. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
+The shipment SHALL store the change branch head at the first attempt to publish an approval. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
 
 #### Scenario: Commit after a failed publish
 - **WHEN** publishing failed because the forge was unreachable, the agent commits to the change branch, and publishing is repeated
@@ -85,6 +85,10 @@ The shipment SHALL store the change branch head at the first attempt to publish 
 #### Scenario: Export commit does not outdate the approval
 - **WHEN** the export commit was made, the push failed, and publishing is repeated
 - **THEN** the branch is pushed and the pull request is opened
+
+#### Scenario: Code under the export message
+- **WHEN** a commit that changes `src/a.ts` with the message of the export is made after the approval, and the publish is repeated or the user confirms the merge
+- **THEN** nothing is pushed or merged, and the answers are `approval-outdated` and `head-moved`
 
 #### Scenario: Return during a failing publish
 - **WHEN** publishing failed and the change returned to `build`
