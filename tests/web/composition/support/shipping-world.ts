@@ -14,6 +14,7 @@ import {
   noopLogger,
   type InMemoryForge,
 } from "@livespec/contracts/fakes";
+import { systemClock } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { changePath, verifyMigrations } from "@livespec/repo-git";
 import { sessionsMigrations } from "@livespec/session-pool";
@@ -42,6 +43,7 @@ import { startRequests } from "../../../../apps/web/src/lib/server/composition/w
 import { startShipping } from "../../../../apps/web/src/lib/server/composition/wire-shipping.ts";
 import type { AppAdapters } from "../../../../apps/web/src/lib/server/composition/wire.ts";
 import { MODULES, REPO, setup } from "./app-setup.ts";
+import { GiteaApi } from "./gitea-api.ts";
 
 const CLONE_URL = "https://github.com/acme/api.git";
 export const TOKEN = "tok-octo";
@@ -145,6 +147,14 @@ class ForgeSide {
     return forge;
   }
 
+  /** The head of a branch in the forge's repository; `undefined` once it was deleted. */
+  async branchHead(branch: string): Promise<string | undefined> {
+    if (this.deletedBranches.includes(branch)) return undefined;
+    must(await this.git.fetch(FORGE_CLONE, AUTH));
+    const head = await this.git.resolveRef(FORGE_CLONE, `origin/${branch}`);
+    return head.ok ? head.value : undefined;
+  }
+
   async #commitToMain(n: number, message: string): Promise<string> {
     const { git } = this;
     must(await git.fetch(FORGE_CLONE, AUTH));
@@ -171,10 +181,12 @@ export async function shippingWorld(
     scheduler?: ManualScheduler;
     before?: (app: Scope) => unknown;
     started?: boolean;
+    /** The app reaches the forge through the Gitea adapter and an API that answers like Gitea. */
+    gitea?: boolean;
     exitChecks?: Pick<AppAdapters, "unitsExitCheck" | "reviewsExitCheck" | "phaseExitChecks">;
   } = {},
 ) {
-  const { before, started = true, ...rest } = opts;
+  const { before, started = true, gitea: viaGitea = false, ...rest } = opts;
   const git = new InMemoryGit();
   git.createRemote(CLONE_URL, { "README.md": "x" }, AUTH);
   must(await git.clone(CLONE_URL, FORGE_CLONE, AUTH));
@@ -183,9 +195,15 @@ export async function shippingWorld(
   const mainSessions = new WorktreeMainSessions(ts);
   const ids = new SequentialIdGenerator();
   const shared = { ts, git, mainSessions, ids, defaultForge: true } as const;
+  let giteaApi: GiteaApi | undefined;
   const { app, bus, forge, clock, projectId } = await setup({
     ...shared,
-    wrapForge: (inner) => forgeSide.wrap(inner),
+    wrapForge: (inner) => {
+      const wrapped = forgeSide.wrap(inner);
+      if (!viaGitea) return wrapped;
+      giteaApi = new GiteaApi(inner, REPO, forgeSide);
+      return giteaApi.adapter(systemClock);
+    },
     ...rest,
   });
   mainSessions.app = app;
@@ -408,6 +426,10 @@ export async function shippingWorld(
     git,
     forge,
     forgeSide,
+    get gitea(): GiteaApi {
+      if (giteaApi === undefined) throw new Error("the world has no Gitea API");
+      return giteaApi;
+    },
     projectId,
     changes,
     docs,
