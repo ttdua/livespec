@@ -363,7 +363,7 @@ Source: `verify.md` of iteration 1 (C1, W1 to W7). No public contract changes; `
 - [ ] **Step 2 (W1):** "Issue known by its label". `textOf` takes its issues from `issueNumbersOf`, for the body and the squash message; a failed forge read fails the publish with a problem, and refuses the merge as other failed forge reads do. A change with neither links nor a Shaping makes no issue call.
 - [ ] **Step 3 (W2):** "Closing keyword in HTML", without a length limit and in linear time: a 200,000 character text of repeated keywords and unclosed `<` or `<!--` must not take quadratic time.
 - [ ] **Step 4 (W3):** "Pull request merged before it was stored". Every attempt that finds a stored `publishing` shipment without a pull request, or with a closed one, searches, whatever its request: `searchItems` with the change name, then the merged pull requests into the integration branch, whose head branch is the change branch, whose `headSha` is the branch head, and that are not from a fork. The search comes after the approval is found to cover the head and before the push, so that a branch the forge deleted is not pushed again. The found one goes through the existing path of a pull request that ended.
-- [ ] **Step 4b (review of iteration 2):** "Branch head unreadable after a merge" and "Commit after an approval during the landing". A new approval met in `merging`, `landing` or `unrecorded` is stored by one transition with the head when it can be read; no table change.
+- [ ] **Step 4b (review of iteration 2):** "Branch head unreadable after a merge" and "Commit after an approval during the landing". A new approval met in `merging`, `landing` or `unrecorded` is stored by one transition with the head when it can be read; no table change. "Approval during the landing is not lost": an `unrecorded` shipment publishes its stored approval when `approvedHead` is known, `hasOtherCommits(merged head)` is true and `hasOtherCommits(approvedHead)` is false.
 - [ ] **Step 5 (W4):** "Shipping problem appears live" as a Playwright check that reaches the row through `shipment.changed`.
 - [ ] **Step 6 (W5, W6):** Assert the whole THEN of "Main clone cannot be fast-forwarded", "Stop between the merge and the record", "Problem reaches the board" and "Code under the export message"; add "Failed row leaves no Stuck request".
 
@@ -394,6 +394,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Branch head unreadable at the approval → `S/server/publish.test.ts`
 - Branch head unreadable after a merge → `S/server/publish.test.ts`
 - Commit after an approval during the landing → `S/server/publish.test.ts`
+- Approval during the landing is not lost → `S/server/publish.test.ts`
 - Export commit does not outdate the approval → `S/server/publish.test.ts`
 - Code under the export message → `W/shipping-adapters.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Return during a failing publish → `S/server/publish.test.ts`

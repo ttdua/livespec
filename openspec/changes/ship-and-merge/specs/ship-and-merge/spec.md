@@ -61,7 +61,7 @@ When the current phase iteration of a started, open change in a phase of kind `s
 - **THEN** a new pull request is opened and stored
 
 ### Requirement: Approval after the pull request was merged
-While a shipment is `merging` or `landing`, a new approval MUST NOT be published; the shipment SHALL store its request and the branch head at that moment, and commits other than that head need another Ship gate once the merge ended without being recorded. When a new approval meets a merged pull request, stored as `unrecorded` or found merged on the forge, the branch head before the export SHALL decide: equal to the merged head, the merge SHALL land; different, the shipment SHALL forget that pull request, its merge commit and its problem, and SHALL be published with a new pull request. An approval whose request the shipment already stored is not new, also when a landing overtook it.
+While a shipment is `merging` or `landing`, a new approval MUST NOT be published; the shipment SHALL store its request and the branch head at that moment, and commits other than that head need another Ship gate once the merge ended without being recorded. When a new approval meets a merged pull request, stored as `unrecorded` or found merged on the forge, the branch head before the export SHALL decide: equal to the merged head, the merge SHALL land; different, the shipment SHALL forget that pull request, its merge commit and its problem, and SHALL be published with a new pull request. An approval whose request the shipment already stored is not new. When a landing overtook it and the shipment became `unrecorded`, it SHALL still be published if the head stored with it is known, the branch holds a commit after the merged head that is not the application's `specs/` export, and no such commit follows the stored head; otherwise another Ship gate is needed.
 
 #### Scenario: Remaining commits get their own pull request
 - **WHEN** pull request 7 was merged on the forge while the change branch had one unpushed commit, and the user approves a new Ship gate
@@ -74,6 +74,10 @@ While a shipment is `merging` or `landing`, a new approval MUST NOT be published
 #### Scenario: Commit after an approval during the landing
 - **WHEN** a shipment is `landing` because the main clone is dirty, the agent commits, a new Ship gate is approved, the agent commits again, and the main clone is repaired
 - **THEN** the shipment is `unrecorded` with code `head-moved` and nothing is pushed, and approving another Ship gate opens a new pull request
+
+#### Scenario: Approval during the landing is not lost
+- **WHEN** a shipment is `landing` because the main clone is dirty, the agent commits, a new Ship gate is approved, nothing more is committed, and the main clone is repaired
+- **THEN** a new pull request is opened with the approved commit without another Ship gate
 
 #### Scenario: Approval after the docs were repaired
 - **WHEN** a merged change could not be recorded because of `invalid-docs`, returned to `define`, repaired its delta without a new commit, and its new Ship gate is approved
