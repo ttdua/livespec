@@ -208,6 +208,13 @@ async function isAllMerged(
   return ok(true);
 }
 
+/**
+ * Whether a refused removal is one to keep the worktrees for. A status that timed out says nothing
+ * about them, so the removal has failed and can be repeated.
+ */
+const keepsWork = (refusal: DomainError<string>): boolean =>
+  refusal.code === "dirty" && refusal.details?.["timedOut"] !== true;
+
 async function removeMerged(
   deps: ShipRepoDeps,
   at: Located,
@@ -222,7 +229,7 @@ async function removeMerged(
   if (!merged.ok) return merged;
   if (!merged.value) return ok("kept");
   const removed = await deps.workspace.removeChange(at.ref);
-  if (!removed.ok) return removed.error.code === "dirty" ? ok("kept") : removed;
+  if (!removed.ok) return keepsWork(removed.error) ? ok("kept") : removed;
   for (const { unit } of units.value) {
     const left = await deps.workspace.removeUnit({ ...at.ref, unit });
     if (!left.ok) return left;

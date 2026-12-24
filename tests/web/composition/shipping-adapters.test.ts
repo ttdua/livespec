@@ -646,6 +646,15 @@ describe("shipRepoOf", () => {
     expect((await w.local()).worktrees).toEqual(["main", BRANCH]);
   });
 
+  test("a status that timed out fails the removal instead of keeping the worktrees", async () => {
+    const w = await world();
+    const head = must(await w.repo.head(C));
+    w.git.status = async () =>
+      err(domainError("failed", "git status timed out", { timedOut: true }));
+    expect(codeOf(await w.repo.removeLocal(C, head))).toBe("dirty");
+    expect((await w.local()).worktrees).toEqual(["main", BRANCH]);
+  });
+
   test("a worktree of the change elsewhere keeps everything", async () => {
     const w = await world();
     const head = must(await w.repo.head(C));
