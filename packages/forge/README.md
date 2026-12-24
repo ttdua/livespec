@@ -33,7 +33,6 @@ LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_
 
 - The run writes to the sandbox: issues, pull requests, branches and squash merges. It waits 8 s after each write because GitHub listings lag.
 - On a red run, delete `contract.json.tmp` and keep the committed cassette.
-- "Branch moved after the merge" is skipped for GitHub until its exchange is recorded: pass `pushToHeadBranch` to `describeForgeContract` first.
 - Review the cassette for personal data (emails, logins, IDs you do not want public) before committing. Tokens are scrubbed by the recorder.
 
 ## Gitea adapter

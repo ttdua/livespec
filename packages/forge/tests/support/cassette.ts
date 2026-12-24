@@ -118,6 +118,9 @@ export function replayFetch(c: Cassette<CassetteMeta>): FetchFn {
   };
 }
 
+/** Whether a URL in `text` has a `token` parameter that was not redacted. */
+export const hasUrlToken = (text: string): boolean => /[?&]token=(?!\*\*\*)/.test(text);
+
 /** Addresses in `text` that a committed cassette must not hold. */
 export function strayEmails(text: string): string[] {
   // In JSON text the letter of an escaped line break would read as part of the address.
