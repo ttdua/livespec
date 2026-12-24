@@ -70,6 +70,8 @@ export type BranchHeads = { branchHead(branch: string): Promise<string | undefin
 export class GiteaApi {
   /** Runs once, after the next answer to `METHOD path`, before the caller sees it. */
   readonly #after = new Map<string, () => Promise<void>>();
+  /** Calls this API has no answer for; the adapter reports each only as a broken forge. */
+  readonly #unknown: string[] = [];
 
   constructor(
     private readonly forge: InMemoryForge,
@@ -79,6 +81,12 @@ export class GiteaApi {
 
   after(call: string, work: () => Promise<void>): void {
     this.#after.set(call, work);
+  }
+
+  /** @throws when a call had no answer here, so that the test fails and names it. */
+  expectOnlyKnownCalls(): void {
+    if (this.#unknown.length === 0) return;
+    throw new Error(`the Gitea API of this test does not know ${this.#unknown.join(", ")}`);
   }
 
   /** The Gitea adapter of the application on this API. */
@@ -175,7 +183,8 @@ export class GiteaApi {
         return deleted.ok ? { status: 204 } : refused(deleted);
       }
       default:
-        throw new Error(`the Gitea API of this test does not know ${call}`);
+        this.#unknown.push(call);
+        return { status: 501, body: { message: `unknown call ${call}` } };
     }
   }
 

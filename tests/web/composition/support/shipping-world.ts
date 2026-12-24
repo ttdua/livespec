@@ -108,22 +108,30 @@ class WorktreeMainSessions extends FakeMainSessions {
 /** Real git effects of the forge: pushed heads reach it, and a merge is a commit on `main`. */
 class ForgeSide {
   readonly #mergeShas = new Map<number, string>();
+  /** The deletions that were asked for, in order. */
   readonly deletedBranches: string[] = [];
+  /** Deleted branches that nobody pushed again; the in-memory remote keeps every branch. */
+  readonly #missing = new Set<string>();
   /** Runs once, right after the next merge on the forge. */
   afterMerge: (() => Promise<void>) | undefined;
 
-  constructor(private readonly git: InMemoryGit) {}
+  constructor(private readonly git: InMemoryGit) {
+    const push = git.push.bind(git);
+    git.push = async (dir, opts) => {
+      const pushed = await push(dir, opts);
+      if (pushed.ok) this.#missing.delete(opts.branch);
+      return pushed;
+    };
+  }
 
   wrap(forge: InMemoryForge): ForgePort {
-    const { git } = this;
     const create = forge.createPullRequest.bind(forge);
     const squash = forge.squashMerge.bind(forge);
     const read = forge.getPullRequest.bind(forge);
     const deleteBranch = forge.deleteBranch.bind(forge);
     forge.createPullRequest = async (repo, pr) => {
-      must(await git.fetch(FORGE_CLONE, AUTH));
-      const head = await git.resolveRef(FORGE_CLONE, `origin/${pr.head}`);
-      if (head.ok) forge.setBranchHead(repo, pr.head, head.value);
+      const head = await this.branchHead(pr.head);
+      if (head !== undefined) forge.setBranchHead(repo, pr.head, head);
       return create(repo, pr);
     };
     forge.squashMerge = async (repo, n, opts) => {
@@ -142,14 +150,16 @@ class ForgeSide {
     };
     forge.deleteBranch = async (repo, branch) => {
       this.deletedBranches.push(branch);
-      return deleteBranch(repo, branch);
+      const deleted = await deleteBranch(repo, branch);
+      if (deleted.ok) this.#missing.add(branch);
+      return deleted;
     };
     return forge;
   }
 
-  /** The head of a branch in the forge's repository; `undefined` once it was deleted. */
+  /** The head of a branch in the forge's repository; `undefined` from its deletion to the next push. */
   async branchHead(branch: string): Promise<string | undefined> {
-    if (this.deletedBranches.includes(branch)) return undefined;
+    if (this.#missing.has(branch)) return undefined;
     must(await this.git.fetch(FORGE_CLONE, AUTH));
     const head = await this.git.resolveRef(FORGE_CLONE, `origin/${branch}`);
     return head.ok ? head.value : undefined;
@@ -469,6 +479,7 @@ export async function shippingWorld(
     async dispose() {
       await (restarted ?? app).dispose();
       await ts.dispose();
+      giteaApi?.expectOnlyKnownCalls();
     },
   };
 }
