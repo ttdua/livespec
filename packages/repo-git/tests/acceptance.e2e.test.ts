@@ -207,6 +207,30 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(branches()).toEqual(["main"]);
   });
 
+  test("Unsaved work in an ignored submodule", async () => {
+    const { change, paths } = await withUnit();
+    const library = join(base, "srv", "acme", `lib${counter}.git`);
+    await server.seed(`acme/lib${counter}`, { "lib.ts": "l\n" });
+    const local = ["-c", "protocol.file.allow=always"];
+    gitSync(paths.change, env, ...local, "submodule", "add", library, "lib");
+    gitSync(paths.change, env, "config", "-f", ".gitmodules", "submodule.lib.ignore", "all");
+    gitSync(paths.change, env, "add", "-A");
+    gitSync(paths.change, env, "commit", "-m", "add lib");
+    expect(must(await git.status(paths.change)).clean).toBe(true);
+    const wip = join(paths.change, "lib", "wip.ts");
+    writeFileSync(wip, "w\n");
+    expect(status(paths.change)).toBe("");
+
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+
+    expect(existsSync(wip)).toBe(true);
+    expect(existsSync(paths.unit)).toBe(true);
+    expect(branches()).toHaveLength(3);
+    rmSync(wip);
+    must(await ws.removeChange(change));
+    expect(branches()).toEqual(["main"]);
+  });
+
   test("a deleted unit folder beside a damaged index stays registered", async () => {
     const { change, paths } = await withUnit();
     const gitDir = gitSync(paths.change, env, "rev-parse", "--absolute-git-dir").trim();

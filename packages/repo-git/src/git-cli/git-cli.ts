@@ -467,7 +467,14 @@ export class GitCli implements GitPort {
   }
 }
 
-const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"];
+const STATUS_ARGS = [
+  "status",
+  "--porcelain=v1",
+  "-z",
+  "--branch",
+  "--untracked-files=all",
+  "--ignore-submodules=none",
+];
 /** Plumbing `diff-tree`, so that no `diff.*` or submodule setting changes which paths are listed. */
 const CHANGED_PATHS_ARGS = [
   "diff-tree",
