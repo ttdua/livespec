@@ -99,9 +99,66 @@ describe("pull request text", () => {
     "fix the bug in #12",
     "fixtures/x#1 changed",
     "2fix #1",
-    `fix ${"-".repeat(199)} #1`,
+    "Fixes <b>the parser</b> #12",
+    "Fixes <!-- see --> the parser #12",
+    "Fixes&nbsp;the parser #12",
+    "Fixes&#32;the parser",
+    "Fixes <https://example.com/a> #12",
+    "Fixes [the parser](https://example.com/a) #12",
+    "Fixes <b #12",
+    "Fixes &amp #12",
+    "Fixes \u{1d49c} #12",
   ])("%p is unchanged", (summary) => {
     expect(text({ summary }).body).toStartWith(`${summary}\n`);
+  });
+
+  test("Closing keyword in HTML", () => {
+    const { body } = text({
+      summary: "<b>Fixes</b> #12, closes <!-- see --> #7 and Resolves&nbsp;#9",
+    });
+    expect(body).toStartWith("<b>Refs</b> #12, Refs <!-- see --> #7 and Refs&nbsp;#9\n");
+  });
+
+  test.each([
+    ["<b>Fixes:</b> #12", "<b>Refs</b> #12"],
+    ["Fixes<br/>#12", "Refs<br/>#12"],
+    ["Fixes <a title=\"a > b\" href='x'>#12</a>", "Refs <a title=\"a > b\" href='x'>#12</a>"],
+    ["Fixes <!-- a > b\n\n<i>c</i> -->\n#12", "Refs <!-- a > b\n\n<i>c</i> -->\n#12"],
+    ["Fixes <!----> #12", "Refs <!----> #12"],
+    ["Fixes <!-- #12", "Refs <!-- #12"],
+    ["Fixes <!-- #12 --> it", "Refs <!-- #12 --> it"],
+    ["Fixes < #12", "Refs < #12"],
+    ["Fixes&#32;&#x20;&NBSP;GH-9", "Refs&#32;&#x20;&NBSP;GH-9"],
+    ["Fixes &#35;12", "Refs &#35;12"],
+    [
+      "**<i>Fixes</i>**&nbsp;<!-- x -->**acme/api#7**",
+      "**<i>Refs</i>**&nbsp;<!-- x -->**acme/api#7**",
+    ],
+    ["[Fixes](https://example.com/a) #12", "[Refs](https://example.com/a) #12"],
+    ["[Fixes][a] #12", "[Refs][a] #12"],
+    ["Fixes \u{1f41b} #12", "Refs \u{1f41b} #12"],
+    [`fix ${"-".repeat(5_000)} #1`, `Refs ${"-".repeat(5_000)} #1`],
+    [`fix <!-- ${"word ".repeat(5_000)}--> #1`, `Refs <!-- ${"word ".repeat(5_000)}--> #1`],
+  ])("%p is defused over HTML", (summary, written) => {
+    expect(text({ summary }).body).toStartWith(`${written}\n`);
+  });
+
+  test.each([
+    "fix <",
+    "fix <!-- ",
+    "fix <a ",
+    'fix <a b="',
+    "fix <a b='\"",
+    "fix ](",
+    "fix &",
+    "fix &#1",
+    "fix ./",
+  ])("200,000 characters of %p are handled in linear time", (repeated) => {
+    const open = repeated.repeat(Math.ceil(200_000 / repeated.length));
+    const closed = `${open}-->"'>)${" ".repeat(200_000)}`;
+    expect(text({ summary: open }).body).toContain("No spec change.");
+    expect(text({ summary: `${closed}x` }).body).toContain("No spec change.");
+    expect(text({ summary: `${closed}#1` }).body).toContain("Refs");
   });
 
   test("an issue listed twice gets one Refs line", () => {
