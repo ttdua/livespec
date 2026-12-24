@@ -53,7 +53,10 @@ export async function raiseMissingStuck(deps: UnitsServiceDeps, unitId: UnitId):
   }
 }
 
-/** A Stuck request answered `continue`: the unit's budget restarts after its latest finish. */
+/**
+ * A Stuck request answered `continue`: the unit gives up the request and, while it is still stuck,
+ * its budget restarts after its latest finish.
+ */
 export async function continueStuck(deps: UnitsServiceDeps, unit: Unit): Promise<void> {
   const requestId = unit.stuckRequestId;
   if (requestId === undefined) return;

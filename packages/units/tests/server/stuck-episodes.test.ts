@@ -188,6 +188,33 @@ describe("end of a stuck episode", () => {
     expect(await lastRound(form!)).toBe(1);
   });
 
+  test("an edit approved before the end of the episode was recorded", async () => {
+    const { form, request } = await askedForm();
+    await h.bus.publish([answered(request, "stop")]);
+    const {
+      name: _n,
+      difficulty: _d,
+      ...contract
+    } = rawUnit("form", { verify: "bun test form-v2.test.ts" });
+    const edit = must(
+      await h.service.requestAmendment(
+        CHANGE,
+        { op: "edit", unitName: "form", contract, reason: "new test" },
+        { sessionId: SESSION },
+      ),
+    );
+    const budgetFrom = await budgetFromOf(form);
+    findings([form, 0]);
+    await h.bus.publish([answered(edit.requestId, "approve")]);
+    expect(h.requests.withdrawn).toEqual([{ id: request, reason: NO_LONGER_STUCK }]);
+    expect((await unitNamed("form")).status).toBe("stuck");
+    expect(await requestOf("form")).toBeUndefined();
+    expect(await budgetFromOf(form)).toBe(budgetFrom);
+    await refusedStart(form);
+    expect(h.requests.stuck).toHaveLength(2);
+    expect(await requestOf("form")).toBe(h.requests.stuck[1]!.id);
+  });
+
   test("Finding closed while the request is raised", async () => {
     const [form] = await mergedOnLastRound("form");
     findings([form!, 1]);

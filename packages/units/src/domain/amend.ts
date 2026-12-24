@@ -111,7 +111,7 @@ export type ApplyFacts = {
   readonly digest?: string;
   readonly newId?: UnitId;
   readonly advised?: AdvisedBuildMode;
-  /** The edited unit is stuck: its budget restarts from this finish seq, its Stuck id cleared. */
+  /** The edited unit is stuck: its budget restarts from this finish seq. */
   readonly restartFrom?: number;
 };
 
@@ -122,10 +122,13 @@ function applied(f: ApplyFacts, a: Amendment): Unit | undefined {
   const contract = a.contract;
   if (a.op === "edit") {
     if (!existing) return undefined;
-    const edited = { ...existing, contract, digest: f.digest, lockedDigest: f.digest };
-    return f.restartFrom === undefined
-      ? edited
-      : { ...withoutStuck(edited), budgetFrom: f.restartFrom };
+    const edited = {
+      ...withoutStuck(existing),
+      contract,
+      digest: f.digest,
+      lockedDigest: f.digest,
+    };
+    return f.restartFrom === undefined ? edited : { ...edited, budgetFrom: f.restartFrom };
   }
   if (!f.newId || !f.plan) return undefined;
   const planned = {
