@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T02:03:58.488Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"acme/api\" into searchbox \"Search repositories\" in \"Repository\"",
+        "target": {
+          "role": "searchbox",
+          "name": "Search repositories",
+          "placeholder": "Search owner/name",
+          "within": "Repository"
+        },
+        "value": "acme/api"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/projects.check.ts::Cancel%20a%20running%20clone",
+      "targetId": "technical",
+      "instructionDigest": "e023bab4a2b4c3c7faefcf56b233d0d708fa7205bb0fe1c203bdae9539564f4f",
+      "paramsDigest": "f923b507bdea5254d6cbd1ffdec82b886039e39d9b268fd66a3d4b4f8a692841",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed `acme/api` into the Search repositories field.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name",
+        "value": "acme/api"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name"
+      },
+      {
+        "role": "radio",
+        "name": "acme/web"
+      },
+      {
+        "text": "acme/web"
+      },
+      {
+        "role": "radio",
+        "name": "bob/notes"
+      },
+      {
+        "text": "bob/notes"
+      },
+      {
+        "role": "radio",
+        "name": "acme/site Missing push access"
+      },
+      {
+        "text": "acme/site"
+      },
+      {
+        "text": "Missing push access"
+      }
+    ],
+    "endWaitMs": 12068,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

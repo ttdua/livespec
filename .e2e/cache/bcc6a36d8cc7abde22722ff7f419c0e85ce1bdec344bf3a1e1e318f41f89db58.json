@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T02:00:30.769Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Refresh\" in \"Repository\"",
+        "target": {
+          "role": "button",
+          "name": "Refresh",
+          "within": "Repository"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/projects.check.ts::Refresh%20lists%20again",
+      "targetId": "technical",
+      "instructionDigest": "cce5d2c6e46446418003a415b82a047cf5e6c3e2018cf0040610ec541111f6b8",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Refresh button; the repository list refreshed and now includes acme/new.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "acme/new"
+      },
+      {
+        "text": "acme/new"
+      },
+      {
+        "role": "listitem",
+        "name": "acme/new"
+      }
+    ],
+    "endWaitMs": 12163,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
