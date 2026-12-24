@@ -1,7 +1,7 @@
 import type { Kysely } from "kysely";
 import type { EnqueuedEffect } from "./outbox/enqueue";
 
-/** Notified synchronously after a unit commits with the effects it newly added. */
+/** Notified synchronously after a unit commits with the effects it newly added or rearmed. */
 export interface CommitListener {
   onCommit(effects: readonly EnqueuedEffect[]): void;
   /** Receives an error thrown by `onCommit`; must not throw (if it does, the error is dropped). */

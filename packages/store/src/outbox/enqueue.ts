@@ -10,7 +10,7 @@ export interface NewEffect {
   readonly payload: unknown;
 }
 
-/** Identity of a newly stored effect. */
+/** Identity of a newly stored or rearmed effect. */
 export interface EnqueuedEffect {
   readonly id: number;
   readonly kind: string;
