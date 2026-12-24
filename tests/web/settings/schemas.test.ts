@@ -70,7 +70,7 @@ test("denialFormSchema maps role all to null", () => {
   expect(parsed(denialFormSchema, { ...base, role: "reviewer" }).role).toBe("reviewer");
 });
 
-test("source and tab schemas", () => {
+test("source schema", () => {
   expect(passes(sourceFormSchema, { kind: "folder", path: "/a" })).toBe(true);
   expect(passes(sourceFormSchema, { kind: "git", url: "https://a", ref: "main" })).toBe(true);
   expect(passes(sourceFormSchema, { kind: "folder", url: "x" })).toBe(false);

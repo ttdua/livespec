@@ -1,7 +1,7 @@
-import { beforeEach, test, type WebFixtures, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, test, type WebContext, type WebFixtures, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { openPage, whenLoaded } from "../../e2e/pending.ts";
-import { openLoaded } from "./support/loaded-screen.ts";
+import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { seedSettings } from "./support/settings-seed.ts";
 import { keptRequests, remoteName, untilQuiet } from "./support/tracking.ts";
@@ -230,4 +230,112 @@ test("Already deleted project", async ({ agent, context, launch, screen }) => {
   // The list comes with the form response, as on a successful delete.
   expect(requests.filter((r) => remoteName(r.url) === "getProjects")).toEqual([]);
   expect(requests.flatMap((r) => r.response?.status ?? []).filter((s) => s >= 500)).toEqual([]);
+});
+
+interface PageFixtures {
+  agent: WebContext["agent"];
+  context: WebContext;
+  screen: WebScreen;
+}
+
+const SAVE_MODE = "Choose {mode} in the Mode list of the Models section and click its Save button";
+const SAVE_FRONTIER = "Check Allow frontier models and click the Save button of the Models section";
+
+/**
+ * Saves a mode, then only the frontier switch, on the project settings page shown on `screen`. The
+ * values are read after each save has finished: its button is enabled again once the form was reset.
+ */
+async function saveModeThenFrontier({ agent, context, screen }: PageFixtures, projectId: string) {
+  const section = screen.getByRole("region", "Models");
+  const mode = section.getByLabel("Mode");
+  const frontier = section.getByLabel("Allow frontier models");
+  const save = section.getByRole("button", "Save");
+  const finished = () => expect(save).toBeEnabled();
+  await expect(mode).toHaveValue("standard");
+
+  const first = await remoteRequestsOf(
+    context,
+    () => agent.act(SAVE_MODE, { params: { mode: "premium" } }),
+    finished,
+  );
+  expect(first).toEqual(["saveProjectModels"]);
+  await expect(mode).toHaveValue("premium");
+
+  const second = await remoteRequestsOf(context, () => agent.act(SAVE_FRONTIER), finished);
+  expect(second).toEqual(["saveProjectModels"]);
+  await openPage(screen, `/projects/${projectId}/settings`);
+  await expect(mode).toHaveValue("premium");
+  await expect(frontier).toBeChecked();
+}
+
+test("A saved mode stays in the form after a direct load", async ({ agent, context, screen }) => {
+  const seeded = await seedSettings(screen);
+  await openPage(screen, `/projects/${seeded.projectId}/settings`);
+  await saveModeThenFrontier({ agent, context, screen }, seeded.projectId);
+});
+
+test("A saved mode stays in the form after a client-side navigation", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  const seeded = await seedSettings(screen);
+  await openPage(screen, `/projects/${seeded.projectId}`);
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await agent.act("Click the Settings link in the project header");
+  await expect(screen).toHaveURL(`/projects/${seeded.projectId}/settings`);
+  await saveModeThenFrontier({ agent, context, screen }, seeded.projectId);
+});
+
+/**
+ * Saves only the total sessions on the App page shown on `screen`: the stored retention of 30 days,
+ * which is not the first option, has to stay selected.
+ */
+async function saveTotalKeepsRetention({ agent, context, screen }: PageFixtures) {
+  const retention = screen.getByLabel("Outbox retention");
+  await expect(retention).toHaveValue("30");
+  const saved = context.waitForResponse((r) => remoteName(r.url) === "saveAppSettings");
+  const requests = await remoteRequestsOf(
+    context,
+    () => agent.act(SAVE_TOTAL, { params: { total: "10" } }),
+    async () => void (await saved),
+  );
+  expect(requests).toContain("saveAppSettings");
+  await expect(total(screen)).toHaveValue("10");
+  await expect(retention).toHaveValue("30");
+}
+
+test("A save keeps the retention after a direct load", async ({ agent, context, screen }) => {
+  await openPage(screen, "/settings");
+  await saveTotalKeepsRetention({ agent, context, screen });
+});
+
+test("A save keeps the retention after a client-side navigation", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await openPage(screen, "/");
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await agent.act("Click the Settings link");
+  await expect(screen).toHaveURL("/settings");
+  await saveTotalKeepsRetention({ agent, context, screen });
+});
+
+test("A failed settings page does not stay on the next page", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await context.route(/\/_app\/remote\/[^/]+\/getMcpLibrary(?![A-Za-z])/, (route) => route.abort());
+  await openPage(screen, "/settings");
+  const sections = screen.getByRole("navigation", "Settings sections");
+  await expect(sections.getByRole("link", "MCP servers")).toBeVisible();
+  await agent.act("Click MCP servers in the settings navigation");
+  await expect(screen.getByRole("alert")).toHaveText("Settings could not be loaded.");
+
+  await agent.act("Click Skills in the settings navigation");
+  await expect(screen).toHaveURL("/settings/skills");
+  await expect(screen.getByRole("heading", "Sources")).toBeVisible();
+  await expect(screen.getByText("Settings could not be loaded.")).toHaveCount(0);
 });

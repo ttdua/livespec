@@ -27,13 +27,15 @@
     {/each}
   </nav>
   <section aria-label={current?.label} class="flex flex-col gap-6">
-    <svelte:boundary>
-      {@render children()}
-      {#snippet pending()}<p class="text-muted-foreground">Loading…</p>{/snippet}
-      {#snippet failed(_error, reset)}
-        <p role="alert" class="text-destructive">Settings could not be loaded.</p>
-        <button type="button" onclick={reset}>Retry</button>
-      {/snippet}
-    </svelte:boundary>
+    {#key page.url.pathname}
+      <svelte:boundary>
+        {@render children()}
+        {#snippet pending()}<p class="text-muted-foreground">Loading…</p>{/snippet}
+        {#snippet failed(_error, reset)}
+          <p role="alert" class="text-destructive">Settings could not be loaded.</p>
+          <button type="button" onclick={reset}>Retry</button>
+        {/snippet}
+      </svelte:boundary>
+    {/key}
   </section>
 </main>

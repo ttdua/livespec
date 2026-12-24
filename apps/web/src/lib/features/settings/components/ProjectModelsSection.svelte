@@ -27,6 +27,7 @@
         <select
           {...form.fields.mode.as("select", view.project.mode)}
           {...aria}
+          defaultValue={view.project.mode}
           class="border-input bg-background h-8 rounded-lg border px-2 text-sm"
         >
           {#each PROJECT_MODES as mode (mode)}

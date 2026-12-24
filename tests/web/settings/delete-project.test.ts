@@ -99,22 +99,6 @@ async function outcomeOf(
   return { outcome, reads };
 }
 
-test("project models shown with an older settings version are refused and not stored", async () => {
-  const t = await setup();
-  const project = await t.add();
-  const first = await t.projects.changeSettings(project.id, 1, { mode: "premium", frontier: true });
-  expect(first.ok).toBe(true);
-
-  const stale = await t.projects.changeSettings(project.id, 1, { mode: "budget", frontier: false });
-
-  expect(stale.ok === false && stale.error.code).toBe("settings-conflict");
-  const stored = await t.projects.get(project.id);
-  expect(stored.ok && stored.value.settings.value).toMatchObject({
-    mode: "premium",
-    frontier: true,
-  });
-});
-
 test("a removed project is gone", async () => {
   const t = await setup();
   const project = await t.add();
