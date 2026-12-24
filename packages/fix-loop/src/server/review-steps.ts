@@ -88,49 +88,51 @@ async function afterTurn(rt: LoopRuntime, s: Step, session: LoopSession): Promis
   return "again";
 }
 
-/** Whether a result or a stop or pause of the change has arrived since the step read them. */
-async function overtaken(
-  rt: LoopRuntime,
-  d: ReviewDispatch,
-  sessions: readonly LoopSession[],
-): Promise<boolean> {
+/** What the stored facts ask of a running dispatch. */
+type Move =
+  | { readonly kind: "end"; readonly end: () => Promise<unknown> }
+  | { readonly kind: "cancel"; readonly reason: string; readonly tell: "cancelled" | "stopped" }
+  | { readonly kind: "wait" }
+  /** The work is open and `session` may have ended its turn. */
+  | { readonly kind: "idle"; readonly session: LoopSession };
+
+/** A finished result ends the dispatch; else a stop or a failure cancels it. */
+async function nextMove(rt: LoopRuntime, d: ReviewDispatch): Promise<Move> {
   const change = await rt.changes.get(d.changeId);
-  if (reviewStopFor(d, change) !== undefined || change?.paused !== false) return true;
-  return (await resultOf(rt, d, sessions)).end !== undefined;
+  const sessions = await rt.sessions.ofTask(d.changeId, d.taskId);
+  const latest = sessions.at(-1);
+  const result = await resultOf(rt, d, sessions);
+  if (result.end !== undefined) return { kind: "end", end: result.end };
+  const stop = reviewStopFor(d, change) ?? closedReason(latest);
+  if (stop !== undefined) return { kind: "cancel", reason: stop, tell: "stopped" };
+  const failure = failureOf(d, result, latest);
+  if (failure !== undefined) return { kind: "cancel", reason: failure, tell: "cancelled" };
+  if (change?.paused !== false || latest === undefined || !isOpen(latest)) return { kind: "wait" };
+  return { kind: "idle", session: latest };
 }
 
 /**
- * One reminder once the subagent is quiet, then the cancel. The facts are read again after the
+ * One reminder once the subagent is quiet, then the cancel. The move is decided again after the
  * pool answered, so that what arrived meanwhile is not missed.
  */
 async function idleSubagent(
   rt: LoopRuntime,
   s: Step,
   session: LoopSession,
-  sessions: readonly LoopSession[],
 ): Promise<"again" | "wait"> {
   if (!(await rt.sessions.isQuiet(session.id))) return "wait";
-  if (await overtaken(rt, s.dispatch, sessions)) return "again";
+  const move = await nextMove(rt, s.dispatch);
+  if (move.kind !== "idle" || move.session.id !== session.id) return "again";
   return afterTurn(rt, s, session);
 }
 
-/** A finished result ends the dispatch; else a stop, a failure or the end of a turn moves it. */
 async function running(rt: LoopRuntime, s: Step): Promise<"again" | "wait"> {
-  const d = s.dispatch;
-  const change = await rt.changes.get(d.changeId);
-  const sessions = await rt.sessions.ofTask(d.changeId, d.taskId);
-  const latest = sessions.at(-1);
-  const result = await resultOf(rt, d, sessions);
-  if (result.end !== undefined) {
-    await result.end();
-    return "again";
-  }
-  const stop = reviewStopFor(d, change) ?? closedReason(latest);
-  if (stop !== undefined) return cancel(rt, s, stop, "stopped");
-  const failure = failureOf(d, result, latest);
-  if (failure !== undefined) return cancel(rt, s, failure, "cancelled");
-  if (change?.paused !== false || latest === undefined || !isOpen(latest)) return "wait";
-  return idleSubagent(rt, s, latest, sessions);
+  const move = await nextMove(rt, s.dispatch);
+  if (move.kind === "wait") return "wait";
+  if (move.kind === "idle") return idleSubagent(rt, s, move.session);
+  if (move.kind === "cancel") return cancel(rt, s, move.reason, move.tell);
+  await move.end();
+  return "again";
 }
 
 const isRunning = (d: ReviewDispatch): d is Running => d.state.kind === "running";

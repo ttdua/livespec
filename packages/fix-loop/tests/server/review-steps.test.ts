@@ -39,6 +39,17 @@ const verdictOf = (sessionId: SessionId, verdict: "confirmed" | "refuted" = "con
   verdicts: [{ sessionId, verdict }],
 });
 
+/** Runs `arrive` once, after the pool has found the session quiet and before it answers. */
+function whileAskedForQuiet(h: Loop, arrive: () => unknown) {
+  const isQuiet = h.sessions.isQuiet.bind(h.sessions);
+  h.sessions.isQuiet = async (s) => {
+    const quiet = await isQuiet(s);
+    h.sessions.isQuiet = isQuiet;
+    await arrive();
+    return quiet;
+  };
+}
+
 const changed = (h: Loop) => h.publish("reviews.changed", { changeId: CHANGE, version: 1 });
 
 /** The outbox closes the session and hands the main agent its messages. */
@@ -187,6 +198,59 @@ describe("End of a review dispatch", () => {
     await endTurnOf(h, sessionId);
     expect(remindersOf(h, sessionId)).toEqual([]);
     expect(await reviewState(h, sessionId)).toMatchObject({ kind: "ended" });
+    await h.dispose();
+  });
+
+  test.each([1, 2])(
+    "a round cancelled by someone else while turn %d is checked for quiet is not reminded",
+    async (turns) => {
+      const { h, sessionId, roundId } = await reviewer();
+      for (let turn = 1; turn < turns; turn++) await endTurnOf(h, sessionId);
+      whileAskedForQuiet(h, () => h.reviews.update(roundId, { state: "cancelled" }));
+      await endTurnOf(h, sessionId);
+      expect(remindersOf(h, sessionId)).toHaveLength(turns - 1);
+      expect(await reviewState(h, sessionId)).toMatchObject({ reason: "round-cancelled" });
+      await h.dispose();
+    },
+  );
+
+  test.each([1, 2])(
+    "a session closed while turn %d is checked for quiet stops with a notice only",
+    async (turns) => {
+      const { h, sessionId } = await reviewer();
+      for (let turn = 1; turn < turns; turn++) await endTurnOf(h, sessionId);
+      whileAskedForQuiet(h, () => h.sessions.close(sessionId));
+      await endTurnOf(h, sessionId);
+      expect(remindersOf(h, sessionId)).toHaveLength(turns - 1);
+      expect((await delivered(h, sessionId)).main).toEqual([
+        ["notice", "Review round 1 was stopped: session-closed."],
+      ]);
+      await h.dispose();
+    },
+  );
+
+  test.each([1, 2])(
+    "a session that fails while turn %d is checked for quiet is session-lost",
+    async (turns) => {
+      const { h, sessionId } = await reviewer();
+      for (let turn = 1; turn < turns; turn++) await endTurnOf(h, sessionId);
+      whileAskedForQuiet(h, () => h.sessions.die(sessionId));
+      await endTurnOf(h, sessionId);
+      expect(remindersOf(h, sessionId)).toHaveLength(turns - 1);
+      expect(await reviewState(h, sessionId)).toMatchObject({ reason: "session-lost" });
+      await h.dispose();
+    },
+  );
+
+  test("a successor stored while the pool is asked for quiet is the one reminded", async () => {
+    const { h, sessionId } = await reviewer();
+    let next = sessionId;
+    whileAskedForQuiet(h, async () => {
+      next = await h.succeed(sessionId);
+    });
+    await endTurnOf(h, sessionId);
+    expect(remindersOf(h, next)).toHaveLength(1);
+    expect(await reviewState(h, sessionId)).toEqual({ kind: "running", reminded: true });
     await h.dispose();
   });
 
