@@ -16,6 +16,7 @@ import { docsMigrations } from "@livespec/durable-docs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
 import { forgeMigrations } from "@livespec/forge";
+import { forgeItemsMigrations } from "@livespec/forge-items";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { inputsMigrations } from "@livespec/inputs";
 import { decidersMigrations } from "@livespec/decider-system-one/server";
@@ -25,6 +26,7 @@ import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { changesMigrations } from "@livespec/changes";
 import { shapingsMigrations } from "@livespec/shapings";
+import type { ProjectForge } from "@livespec/mcp";
 import { fakeProjectForge } from "@livespec/mcp/testing";
 import { requestsMigrations } from "@livespec/requests";
 import { unitsMigrations } from "@livespec/units";
@@ -56,6 +58,7 @@ export const MODULES = [
   projectsMigrations,
   docsMigrations,
   referencesMigrations,
+  forgeItemsMigrations,
   mcpMigrations,
   inputsMigrations,
   poolsMigrations,
@@ -100,6 +103,8 @@ export const setup = async (
     /** Effect handler contributions passed to the wiring. */
     effectHandlers?: readonly EffectHandlerContribution[];
     logger?: Logger;
+    /** Wraps the fake project forge. */
+    wrapProjectForge?: (inner: ProjectForge) => ProjectForge;
     clock?: ManualClock;
     /** The project already stored in `ts`. */
     existing?: boolean;
@@ -112,6 +117,7 @@ export const setup = async (
   const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
   if (!created.ok) throw new Error("fixture issue");
   const bus = new InMemoryEventBus();
+  const wrap = opts.wrapProjectForge ?? ((inner: ProjectForge) => inner);
   const adapters = fakeForgeAdapters();
   const connection = opts.defaultForge === true ? "github:github.com:octo" : "conn-1";
   const app = wireApp({
@@ -137,7 +143,7 @@ export const setup = async (
         }
       : opts.withForge === false
         ? {}
-        : { projectForge: fakeProjectForge({ "project-1": { forge, repo: REPO } }) }),
+        : { projectForge: wrap(fakeProjectForge({ "project-1": { forge, repo: REPO } })) }),
     ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
     ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
   });

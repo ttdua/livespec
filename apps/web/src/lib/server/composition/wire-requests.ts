@@ -25,6 +25,7 @@ import {
   ClockToken,
   DialogDraftsToken,
   EventBusToken,
+  ForgeItemsToken,
   InputQueueToken,
   LoggerToken,
   ReferenceSearchToken,
@@ -53,7 +54,11 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
   return {
     ...requestUnitDepsOf(r),
     db: store,
-    evidence: evidenceResolverOf(changes, r.resolve(ReferenceSearchToken)),
+    evidence: evidenceResolverOf(
+      changes,
+      r.resolve(ReferenceSearchToken),
+      r.resolve(ForgeItemsToken),
+    ),
     findings: a.reviewFindings ?? reviewFindingsOf(r),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     mainSessions: {

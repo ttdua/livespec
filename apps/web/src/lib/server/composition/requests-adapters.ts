@@ -12,7 +12,8 @@ import {
 import { ok, parseId, type ChangeId, type Clock, type ProjectId } from "@livespec/contracts";
 import type { InputQueue } from "@livespec/inputs";
 import type { SessionPool } from "@livespec/session-pool/server";
-import type { Reference } from "@livespec/references";
+import type { ForgeItemsService } from "@livespec/forge-items";
+import { forgeItemOf, type Reference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
 import {
   raiseIterationStuckInUnit,
@@ -54,16 +55,37 @@ async function resolveChanges(
   });
 }
 
+/** Loads the issues and pull requests in one call; returns the references of the unread ones. */
+async function loadForgeItems(
+  forgeItems: Pick<ForgeItemsService, "load">,
+  projectId: ProjectId,
+  refs: readonly Reference[],
+): Promise<readonly Reference[]> {
+  const cited = refs.flatMap((reference) => {
+    const item = forgeItemOf(reference);
+    return item === undefined ? [] : [{ reference, item }];
+  });
+  if (cited.length === 0) return [];
+  const answers = await forgeItems.load(
+    projectId,
+    cited.map((c) => c.item),
+    "if-old",
+  );
+  return cited.filter((_, i) => answers[i]?.status === "unread").map((c) => c.reference);
+}
+
 /**
  * Change references through the changes repository (one `byIds`), every other kind through the
- * reference index (one `resolveMany`); results in input order.
+ * reference index (one `resolveMany`); results in input order. Loading reads issues and pull
+ * requests only.
  */
 export function evidenceResolverOf(
   changes: Pick<ChangeRepository, "byIds">,
   search: Pick<ReferenceSearch, "resolveMany">,
+  forgeItems: Pick<ForgeItemsService, "load">,
 ): EvidenceResolver {
   return {
-    load: async () => [],
+    load: (projectId, refs) => loadForgeItems(forgeItems, projectId, refs),
     resolveMany: async (projectId, refs) => {
       const changeRefs = refs.filter((r) => r.kind === "change");
       const otherRefs = refs.filter((r) => r.kind !== "change");

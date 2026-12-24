@@ -56,6 +56,7 @@ import type {
 } from "@livespec/model-pools/server";
 import type { AppSettingsService, ProjectService, ProjectsTables } from "@livespec/projects";
 import type { ReferenceSearch, ReferencesTables } from "@livespec/references/server";
+import type { ForgeItemsService, ForgeItemsTables } from "@livespec/forge-items";
 import type { RepoWorkspace, SpecsExport, VerifyRunner, VerifyTables } from "@livespec/repo-git";
 import type { McpLibrary, McpLibraryTables } from "@livespec/mcp-library/server";
 import type { ChangeIssuesRead, OrchestratorService } from "@livespec/orchestrator";
@@ -88,6 +89,7 @@ export type AppDatabase = OutboxTables &
   ProjectsTables &
   DocsTables &
   ReferencesTables &
+  ForgeItemsTables &
   McpTables &
   InputsTables &
   PoolsTables &
@@ -128,7 +130,11 @@ export const ForgeConnectionsToken = token<ForgeConnections>("ForgeConnections")
 export const TokenSourceToken = token<TokenSource>("TokenSource");
 export const GithubForgeFactoryToken = token<GithubForgeFactory>("GithubForgeFactory");
 export const GiteaForgeFactoryToken = token<GiteaForgeFactory>("GiteaForgeFactory");
+/** The project forge every consumer but the forge items service takes: its writes read the item again. */
 export const ProjectForgeToken = token<ProjectForge>("ProjectForge");
+/** The unwatched project forge; only the forge items service resolves it. */
+export const PlainProjectForgeToken = token<ProjectForge>("PlainProjectForge");
+export const ForgeItemsToken = token<ForgeItemsService>("ForgeItems");
 export const EnvironmentProbeToken = token<EnvironmentProbe>("EnvironmentProbe");
 export const ConnectionsViewToken = token<ConnectionsView>("ConnectionsView");
 export const RepositorySearchToken = token<RepositorySearch>("RepositorySearch");

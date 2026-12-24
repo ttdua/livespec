@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadAppConfig, ConfigError, type AppConfig, type ProcessInput } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
-import { idOf, isRecord } from "@livespec/contracts";
+import { idOf, isRecord, ok } from "@livespec/contracts";
+import { InMemoryForge } from "@livespec/contracts/fakes";
 import { noopTracer, systemClock } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { fakeSentryBunModule } from "@livespec/telemetry/testing";
@@ -103,6 +104,7 @@ import {
   ShapingsToken,
   ProjectsToken,
   ReferenceSearchToken,
+  ForgeItemsToken,
   RequestsToken,
   SessionPoolToken,
   SessionTokensToken,
@@ -272,6 +274,48 @@ describe("composeApp settings bindings", () => {
 });
 
 describe("composeApp", () => {
+  test("forge items are read after events from app start", async () => {
+    const forge = new InMemoryForge({ marker: "<!-- m -->", clock: systemClock });
+    const repo = { host: "github.com", owner: "acme", name: "read" };
+    forge.addRepository({ repo, defaultBranch: "main", private: false });
+    forge.seedItem(repo, { number: 30, kind: "pull-request", title: "Limit", state: "open" });
+    const read = Promise.withResolvers<readonly number[]>();
+    const getItems = forge.getItems.bind(forge);
+    forge.getItems = async (at, numbers) => {
+      read.resolve(numbers);
+      return getItems(at, numbers);
+    };
+    const gh = new FakeGhCli();
+    gh.setAccounts([{ host: "github.com", user: "octo" }]);
+    app = await compose(config(), {
+      forge: (c, knownTokens) => ({ ...forgeDeps(c, knownTokens), gh }),
+      forgeFactories: {
+        github: { forConnection: () => ok(forge) },
+        gitea: { forConnection: () => ok(forge) },
+      },
+    });
+    const connection = "github:github.com:octo";
+    const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
+    if (!connected.ok) throw new Error(connected.error.message);
+    const added = await app.resolve(ProjectsToken).add({
+      repo: { forge: "github", ...repo },
+      integrationBranch: "main",
+      connection,
+      orchestratorModel: await poolModel(app),
+    });
+    if (!added.ok) throw new Error(added.error.message);
+    await app.resolve(EventBusToken).publish([
+      {
+        id: idOf("event", "checks-1"),
+        type: "pull-request.checks-changed",
+        occurredAt: new Date(0),
+        projectId: added.value.id,
+        payload: { changeId: idOf("change", "c1"), number: 30, state: "success" },
+      },
+    ]);
+    expect(await read.promise).toEqual([30]);
+  });
+
   test("container from AppConfig", async () => {
     app = await compose(config());
     const tables = await app.resolve(StoreToken).selectFrom("store_effects").selectAll().execute();
@@ -290,8 +334,12 @@ describe("composeApp", () => {
     app.resolve(EventBusToken);
     expect(await app.resolve(ProjectsToken).list()).toEqual([]);
     expect(await app.resolve(StoreToken).selectFrom("projects").selectAll().execute()).toEqual([]);
+    expect(await app.resolve(StoreToken).selectFrom("forge_items").selectAll().execute()).toEqual(
+      [],
+    );
     app.resolve(AppSettingsToken);
     app.resolve(ReferenceSearchToken);
+    app.resolve(ForgeItemsToken);
     app.resolve(ToolRegistryToken);
     app.resolve(SessionTokensToken);
     app.resolve(ToolCallsToken);

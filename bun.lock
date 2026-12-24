@@ -59,6 +59,7 @@
         "@livespec/durable-docs": "workspace:*",
         "@livespec/fix-loop": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/forge-items": "workspace:*",
         "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
