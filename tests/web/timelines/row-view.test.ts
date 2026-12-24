@@ -61,6 +61,11 @@ describe("outcomeLabel", () => {
     expect(outcomeLabel(rowOf({ kind: "review", outcome: "done", note: "Clean" }))).toBeUndefined();
   });
 
+  test("a cancelled review is told by its note only", () => {
+    const cancelled = rowOf({ kind: "review", outcome: "stopped", note: "Cancelled" });
+    expect(outcomeLabel(cancelled)).toBeUndefined();
+  });
+
   test("an event has no outcome", () => {
     expect(outcomeLabel(rowOf({ kind: "event" }))).toBeUndefined();
   });
@@ -72,6 +77,7 @@ test("each outcome has its own mark", () => {
   expect(new Set(marks).size).toBe(marks.length);
   expect(rowMark("green")).toBe(rowMark("done"));
   expect(rowMark("running")).toBe(rowMark("current"));
+  expect(rowMark("cancelled")).toBe(rowMark("stopped"));
 });
 
 describe("unit lines", () => {

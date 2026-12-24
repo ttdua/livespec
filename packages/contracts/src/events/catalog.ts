@@ -173,7 +173,7 @@ export type EventPayloads = {
   "scouts.changed": { readonly surveyId: SessionId; readonly version: number };
   "session.state-changed": {
     readonly sessionId: SessionId;
-    readonly state: "pending" | "starting" | "idle" | "running" | "closed" | "failed";
+    readonly state: "pending" | "starting" | "idle" | "running" | "resting" | "closed" | "failed";
   } & (ChangeSubject | { readonly shapingId: ShapingId });
 };
 

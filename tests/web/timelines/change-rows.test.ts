@@ -167,6 +167,8 @@ test("change reviews nest with the requests of their phase, oldest first", () =>
       roundOf("r2", 6, { persona: "security", number: 2 }),
       roundOf("r3", 7, { state: "open" }),
       roundOf("r4", 8, { findings: [findingOf("f2", { disposition: fixed })] }),
+      roundOf("r5", 9, { number: 2, state: "cancelled", summary: "interrupted" }),
+      roundOf("r6", 10, { number: 3, state: "cancelled", findings: [findingOf("f3")] }),
     ],
   });
   const children = changeRows(facts)[2]?.children ?? [];
@@ -176,6 +178,8 @@ test("change reviews nest with the requests of their phase, oldest first", () =>
     ["v~r2", "Review · security (2)", "Clean", "done", true],
     ["v~r3", "Review", undefined, "current", false],
     ["v~r4", "Review", "1 finding", "done", true],
+    ["v~r5", "Review (2)", "Cancelled", "stopped", true],
+    ["v~r6", "Review (3)", "Cancelled", "stopped", false],
   ]);
   expect(children[0]?.sessionId).toBe("s-r1");
 });

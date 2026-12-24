@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { SessionId } from "@livespec/contracts";
+import { idOf, type SessionId } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
   CHANGE,

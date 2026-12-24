@@ -6,13 +6,20 @@ import type { TimelineRow } from "./types.ts";
 export const reviewTitle = (round: RoundView): string =>
   numbered(round.persona === undefined ? "Review" : `Review · ${round.persona}`, round.number);
 
-/** The round is over and every finding is closed. */
+/** The round is over, completed or cancelled, and every finding is closed. */
 export const isReviewSettled = (round: RoundView): boolean =>
-  round.state === "completed" && round.findings.every((f) => f.disposition !== undefined);
+  round.state !== "open" && round.findings.every((f) => f.disposition !== undefined);
 
-/** `Clean` or the number of findings; `undefined` while the round is open. */
+const OUTCOMES = {
+  open: "current",
+  completed: "done",
+  cancelled: "stopped",
+} as const satisfies Readonly<Record<RoundView["state"], TimelineRow["outcome"]>>;
+
+/** `Clean`, the number of findings or `Cancelled`; `undefined` while the round is open. */
 export function reviewResult(round: RoundView): string | undefined {
   if (round.state === "open") return undefined;
+  if (round.state === "cancelled") return "Cancelled";
   return round.findings.length === 0 ? "Clean" : counted(round.findings.length, "finding");
 }
 
@@ -23,7 +30,7 @@ export function reviewRow(round: RoundView): TimelineRow {
     kind: "review",
     title: reviewTitle(round),
     iteration: round.number,
-    outcome: round.state === "open" ? "current" : "done",
+    outcome: OUTCOMES[round.state],
     ...(note === undefined ? {} : { note }),
     actor: "agent",
     at: round.openedAt.toISOString(),

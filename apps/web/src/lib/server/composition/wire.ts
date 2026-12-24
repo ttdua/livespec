@@ -878,7 +878,7 @@ export function wireApp(a: AppAdapters): Scope {
                   bindRequests(
                     bindScouts(
                       bindShapingSessions(
-                        bindSessions(bindSettings(registry, a), a, inputsDeps),
+                        bindSessions(bindSettings(services, a), a, inputsDeps),
                         a,
                       ),
                     ),

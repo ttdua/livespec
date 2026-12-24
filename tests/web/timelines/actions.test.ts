@@ -34,7 +34,7 @@ test("a Shaping offers a new session only while active and without one", () => {
   const offered = (state: PoolSessionState) =>
     shapingActions(shapingOf(), [sessionOf("s", { role: "shaping", state })]).length > 0;
   expect(shapingActions(shapingOf(), [])).toEqual(["new-session"]);
-  expect(POOL_SESSION_STATES.filter(offered)).toEqual(["closed", "failed"]);
+  expect(POOL_SESSION_STATES.filter(offered)).toEqual(["resting", "closed", "failed"]);
   expect(
     shapingActions(shapingOf(), [sessionOf("s", { role: "scout", state: "running" })]),
   ).toEqual(["new-session"]);
@@ -43,7 +43,7 @@ test("a Shaping offers a new session only while active and without one", () => {
   expect(shapingActions(shapingOf({ state: declined }), [])).toEqual([]);
 });
 
-test("only a pending or live subagent can be stopped", () => {
+test("only a pending or live subagent can be stopped, not a resting one", () => {
   const roles = SESSION_ROLES.filter((role) => canStop(sessionOf("s", { role })));
   expect(roles).toEqual(["scout", "implementer", "reviewer", "verifier"]);
   const states = POOL_SESSION_STATES.filter((state) =>

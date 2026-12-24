@@ -21,19 +21,18 @@ async function waits(
  * Clears the wait read with `rec` and publishes that; the wait of an interrupt that arrived since
  * then stays.
  */
-async function endWait(core: PoolCore, rec: SessionRecord): Promise<void> {
+export async function endWait(core: PoolCore, rec: SessionRecord): Promise<void> {
   if (rec.holdAfter === null) return;
   await core.deps.repo.restoreHold(rec.id, rec.holdAfter, null);
   await core.events.stateChanged(rec, rec.state);
 }
 
 /**
- * The queued Inputs that wake the idle session `rec`; none while it waits after an interrupt. A
- * wait that has ended is cleared.
+ * The queued Inputs that wake `rec` once it is idle; none while it waits after an interrupt. Only
+ * reads: whoever delivers them clears the wait with `endWait`.
  */
 export async function wakingInputs(core: PoolCore, rec: SessionRecord): Promise<readonly Input[]> {
   const queued = await core.deps.queue.list({ sessionId: rec.id }, { states: ["queued"] });
   if (await waits(core, rec, queued)) return [];
-  await endWait(core, rec);
   return queued.filter((i) => wakes(i.class));
 }

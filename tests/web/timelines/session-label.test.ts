@@ -6,7 +6,7 @@ import {
   sessionLabel,
   type SessionFacts,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
-import { at, receipt, roundOf, sessionOf, unitOf, unitSubject } from "./support.ts";
+import { at, attemptOf, receipt, roundOf, sessionOf, unitOf, unitSubject } from "./support.ts";
 
 /** Compile-time guard: what the pool lists is what the domain reads. */
 export const fromPool = (view: SessionView): SessionFacts => view;
@@ -34,8 +34,9 @@ const rounds = [
   roundOf("r2", 4, { reviewerSession: idOf("session", "whole") }),
 ];
 const surveys = [surveyOf("sc", "\nSurvey the rate limiter\nand its callers")];
+const attempts = [attemptOf("next", 5)];
 const label = (id: string, role: SessionFacts["role"]) =>
-  sessionLabel(sessionOf(id, { role }), units, rounds, surveys);
+  sessionLabel(sessionOf(id, { role }), units, rounds, surveys, attempts);
 
 test("Labels of sessions", () => {
   expect(label("m", "main")).toBe("main");
@@ -43,9 +44,18 @@ test("Labels of sessions", () => {
   expect(label("sc", "scout")).toBe("scout · Survey the rate limiter");
 });
 
+test("the successor of an implementer keeps the unit of their task", () => {
+  const successor = sessionOf("after-restart", { role: "implementer", taskId: "task-of-next" });
+  expect(sessionLabel(successor, units, rounds, surveys, attempts)).toBe("implementer · client-ip");
+});
+
+test("an implementer without a receipt is named by the unit it was opened for", () => {
+  expect(label("next", "implementer")).toBe("implementer · client-ip");
+});
+
 test("a chip in a scout's task reads as its label", () => {
   const survey = surveyOf("sc", "Survey @[the limiter](ref:change/c1@3)\nand more");
-  expect(sessionLabel(sessionOf("sc", { role: "scout" }), [], [], [survey])).toBe(
+  expect(sessionLabel(sessionOf("sc", { role: "scout" }), [], [], [survey], [])).toBe(
     "scout · Survey the limiter",
   );
 });

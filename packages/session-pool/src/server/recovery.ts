@@ -17,7 +17,7 @@ import {
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
-import { resumed } from "./state.ts";
+import { moveTo, resumed } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
 import { watchSession, workingDirectoryOf } from "./watch.ts";
@@ -81,18 +81,17 @@ export async function resumeOne(
   const handle = await openAgent(core, rec.id, () =>
     deps.port.resume({ ...request, agentSessionId }),
   );
-  if (handle === "called-off") return;
+  if (handle === "called-off") return handle;
   if (!handle.ok) {
     await failResume(core, rec, handle.error.code);
-    return;
+    return "failed";
   }
-  await resumed(core, rec);
   await interruptLeftTurns(core, rec.id);
   watchSession(core, rec.id, request, cwd);
   await deps.delivery.requeue(rec.id);
   await continueCutTurn(core, rec);
   if (rec.state === "resting") await moveTo(core, rec, "reattach");
-  else await deps.repo.setState(rec.id, "idle");
+  else await resumed(core, rec);
   void scheduleDelivery(core, rec.id);
   return "resumed";
 }

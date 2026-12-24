@@ -1,6 +1,7 @@
 import type { Change, TimelineStep } from "@livespec/changes";
 import type { ChangeId, Effort, SessionId, SessionRole, UnitStatus } from "@livespec/contracts";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
+import type { Attempt } from "@livespec/fix-loop";
 import type { Input, InputClass, InputState } from "@livespec/inputs";
 import type { RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
@@ -18,7 +19,7 @@ export type UnitStep = Readonly<{
   name: "implement" | "retry" | "fix" | "review" | "re-review";
   persona?: string;
   /** `stopped`: a start whose finish can no longer come. */
-  outcome: "running" | "green" | "red" | "clean" | "findings" | "stopped";
+  outcome: "running" | "green" | "red" | "clean" | "findings" | "cancelled" | "stopped";
   at: string;
   sessionId?: string;
   /** The step's detail no longer changes. */
@@ -192,6 +193,8 @@ export type ChangeFacts = Readonly<{
   units: UnitsView;
   rounds: readonly RoundView[];
   requests: readonly RequestRow[];
+  /** The sessions the fix loop used for the units, in order. */
+  attempts: readonly Pick<Attempt, "unitId" | "sessionId" | "taskId" | "openedAt">[];
 }>;
 
 /** What the details of a Shaping's rows are built from. */
@@ -219,5 +222,7 @@ export type SessionFacts = Readonly<{
   role: SessionRole;
   state: PoolSessionState;
   held: boolean;
+  /** Kept by the session that replaces this one after a restart. Internal: never shown. */
+  taskId: string;
   createdAt: Date;
 }>;

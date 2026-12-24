@@ -4,8 +4,10 @@ import type { ActionId, SessionFacts } from "./types.ts";
 
 type SessionState = Pick<SessionFacts, "role" | "state">;
 
-/** Pending or live: the pool has not ended the session. */
-const isOpen = ({ state }: SessionState): boolean => state !== "closed" && state !== "failed";
+const OPEN_STATES: readonly SessionState["state"][] = ["pending", "starting", "idle", "running"];
+
+/** Pending or live; a resting session is neither. */
+const isOpen = ({ state }: SessionState): boolean => OPEN_STATES.includes(state);
 
 /** What the user can do with a change now; `main` is its current main session, if it has one. */
 export function changeActions(
@@ -40,5 +42,5 @@ const SUBAGENTS: readonly SessionFacts["role"][] = ["scout", "implementer", "rev
 export const isSubagent = ({ role }: Pick<SessionFacts, "role">): boolean =>
   SUBAGENTS.includes(role);
 
-/** Only a subagent that has not ended can be stopped by the user. */
+/** Only a pending or live subagent can be stopped by the user. */
 export const canStop = (session: SessionState): boolean => isSubagent(session) && isOpen(session);

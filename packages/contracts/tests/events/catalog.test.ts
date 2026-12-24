@@ -481,6 +481,12 @@ describe("event catalog", () => {
     };
     expect(ofChange.payload).toEqual({ sessionId, state: "running", changeId });
     expect(ofShaping.payload).toEqual({ sessionId, state: "idle", shapingId });
+    const resting: EventPayloads["session.state-changed"] = {
+      sessionId,
+      state: "resting",
+      changeId,
+    };
+    expect(resting.state).toBe("resting");
   });
 
   test("session activity and requeued input payloads carry their fields", () => {

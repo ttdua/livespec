@@ -74,7 +74,7 @@ export const sessionBodySchema = v.object({
   projectId: v.string(),
   label: v.string(),
   role: v.picklist(SESSION_ROLES),
-  state: v.picklist(["pending", "starting", "idle", "running", "closed", "failed"]),
+  state: v.picklist(["pending", "starting", "idle", "running", "resting", "closed", "failed"]),
   agent: v.exactOptional(v.string()),
   model: v.exactOptional(v.string()),
   effort: v.exactOptional(v.picklist(EFFORTS)),

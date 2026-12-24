@@ -14,9 +14,9 @@ import type { Handles } from "./handles.ts";
 /** The agent of every seeded session; its row also tells that a timeline is seeded. */
 export const FIXTURE_AGENT_ID: AgentId = idOf("agent", "fixture-agent");
 
-const OPEN_STATES = ["pending", "starting", "idle", "running"] as const;
+const OPEN_STATES = ["pending", "starting", "idle", "running", "resting"] as const;
 
-/** Children before parents. The surveys are deleted before the sessions close, so not listed here. */
+/** Children before parents. The surveys and the rows of the fix loop go before the sessions close, so not listed here. */
 const TIMELINE_TABLES = [
   "session_activity",
   "session_effort_triggers",
@@ -45,6 +45,15 @@ async function clearSurveys(scope: Scope): Promise<void> {
   await db.deleteFrom("store_effects").where("kind", "like", "scouts.%").execute();
 }
 
+/** The end of an implementer's or reviewer's session would move its build or review dispatch. */
+async function clearFixLoop(scope: Scope): Promise<void> {
+  const db = scope.resolve(StoreToken);
+  for (const table of ["fixloop_build", "fixloop_attempt", "fixloop_review"] as const) {
+    await db.deleteFrom(table).execute();
+  }
+  await db.deleteFrom("store_effects").where("kind", "like", "fixloop.%").execute();
+}
+
 /** Waits for a Shaping session that is still being opened, then closes it. */
 async function closeShapingSessions(scope: Scope): Promise<void> {
   const shapings = scope.resolve(ShapingsToken);
@@ -67,7 +76,7 @@ async function closePoolSessions(scope: Scope): Promise<void> {
 
 /**
  * Ends every pool session through the pool, then deletes what the timeline seeds store: sessions,
- * Inputs, units, reviews, requests, surveys and the fixture agent. Call it while the changes and
+ * Inputs, units, reviews, requests, surveys, fix-loop rows and the fixture agent. Call it while the changes and
  * Shapings are still stored.
  */
 export async function clearTimelineData(
@@ -75,6 +84,7 @@ export async function clearTimelineData(
   handles: Pick<Handles, "agent" | "sessions">,
 ): Promise<void> {
   await clearSurveys(scope);
+  await clearFixLoop(scope);
   await closeShapingSessions(scope);
   await closePoolSessions(scope);
   const db = scope.resolve(StoreToken);

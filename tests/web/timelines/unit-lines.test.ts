@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import {
   changeRows,
@@ -7,6 +7,7 @@ import {
 import {
   abandoned,
   at,
+  attemptOf,
   back,
   enter,
   factsOf,
@@ -210,4 +211,54 @@ test("receipts exactly at a phase change belong to the new row", () => {
   ]);
   const finished = linesOf([receipt("start", 1, 1.5), receipt("finish", 2, 3, green)], "done");
   expect(finished[2]).toEqual([[["u~u1~2", "implement", "green", iso(3), true]]]);
+});
+
+test("a cancelled review of a unit is no result", () => {
+  const subject = unitSubject("u1");
+  const cancelled = { subject, state: "cancelled" } as const;
+  const rounds = [
+    roundOf("r1", 3, cancelled),
+    roundOf("r2", 4, { ...cancelled, number: 2, findings: [findingOf("f1")] }),
+  ];
+  const units = [unitOf("u1", "client-ip")];
+  const line = row(changeRows(factsOf(started("build"), build, { units, rounds })), "Build")
+    ?.units[0];
+  expect(line?.steps.map((s) => [s.name, s.outcome, s.final])).toEqual([
+    ["review", "cancelled", true],
+    ["re-review", "cancelled", false],
+  ]);
+});
+
+describe("sessions of the fix loop", () => {
+  const sessionsOf = (
+    receipts: readonly ReturnType<typeof receipt>[],
+    attempts: readonly ReturnType<typeof attemptOf>[],
+    steps = build,
+  ) =>
+    changeRows(
+      factsOf(started("build"), steps, { units: [unitOf("u1", "form", { receipts })], attempts }),
+    ).map((r) => r.units.flatMap((u) => u.steps.map((s) => [s.name, s.sessionId])));
+
+  test("a step names the session on its finish when its start has none", () => {
+    const finish = receipt("finish", 2, 5, { sessionId: idOf("session", "impl") });
+    expect(sessionsOf([receipt("start", 1, 3), finish], [])[1]).toEqual([["implement", "impl"]]);
+  });
+
+  test("a step without a finish names the latest session opened for it", () => {
+    const receipts = [receipt("start", 1, 3), receipt("finish", 2, 6), receipt("start", 3, 7)];
+    const attempts = [attemptOf("s1", 4), attemptOf("s2", 5), attemptOf("s3", 8)];
+    expect(sessionsOf(receipts, attempts)[1]).toEqual([
+      ["implement", "s2"],
+      ["retry", "s3"],
+    ]);
+    expect(sessionsOf([receipt("start", 1, 3)], [])[1]).toEqual([["implement", undefined]]);
+  });
+
+  test("a session opened in a later phase iteration is not of the earlier step", () => {
+    const steps = stepsOf(enter("build"), back("plan", 2, "split"), enter("build", 2));
+    const attempts = [attemptOf("s1", 1.6), attemptOf("s2", 4)];
+    expect(sessionsOf([receipt("start", 1, 1.5)], attempts, steps)[0]).toEqual([
+      ["implement", "s1"],
+    ]);
+  });
 });

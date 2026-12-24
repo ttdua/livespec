@@ -60,7 +60,7 @@ test("Related items are grouped", () => {
     facts: factsOf(started("build"), stepsOf(enter("build")), {
       change: { dependsOn: [idOf("change", "base")] },
       units: [unitOf("u2", "form", { position: 2, dropped: true }), unitOf("u1", "api")],
-      rounds: [roundOf("r1", 3)],
+      rounds: [roundOf("r1", 3), roundOf("r2", 4, { number: 2, state: "cancelled" })],
       requests: [
         requestOf("q1", 1, { ask: "answered", state: "answered", answer }),
         requestOf("q2", 4, { ask: "open" }),
@@ -88,7 +88,10 @@ test("Related items are grouped", () => {
     "withdrawn",
     "answered",
   ]);
-  expect(itemsOf(groups, "Review")).toEqual([["Review", "clean", undefined]]);
+  expect(itemsOf(groups, "Review")).toEqual([
+    ["Review (2)", "cancelled", undefined],
+    ["Review", "clean", undefined],
+  ]);
   expect(itemsOf(groups, "Sessions")).toEqual([
     ["main", "idle", "Waits for your message"],
     ["main", "closed", undefined],

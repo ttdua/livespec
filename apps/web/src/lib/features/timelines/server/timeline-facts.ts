@@ -1,6 +1,7 @@
 import { phaseEntryKey, type ChangesService } from "@livespec/changes";
 import { parseId, type ProjectId } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
+import type { FixLoopService } from "@livespec/fix-loop";
 import type { InputQueue } from "@livespec/inputs";
 import type { RequestsService } from "@livespec/requests";
 import type { ReviewsService } from "@livespec/reviews";
@@ -23,6 +24,7 @@ export type TimelineFactsDeps = {
   shapings: Pick<ShapingsService, "get" | "timeline" | "listShapings" | "changeIssues">;
   units: Pick<UnitsService, "listUnits">;
   reviews: Pick<ReviewsService, "listFindings">;
+  fixLoop: Pick<FixLoopService, "attempts">;
   requests: Pick<RequestsService, "listByItem">;
   docs: Pick<DurableDocs, "delta" | "living">;
   pool: Pick<SessionPool, "session" | "listSessions">;
@@ -107,13 +109,14 @@ export async function readChangeFacts(
   const read = await readChange(deps, raw);
   if (read === undefined) return undefined;
   const { value: change, version } = read;
-  const [steps, units, rounds, requests] = await Promise.all([
+  const [steps, units, rounds, requests, attempts] = await Promise.all([
     deps.changes.timeline(change.id),
     deps.units.listUnits(change.id),
     deps.reviews.listFindings(change.id),
     deps.requests.listByItem(change.projectId, { kind: "change", changeId: change.id }),
+    deps.fixLoop.attempts(change.id),
   ]);
-  return { value: { change, steps, units, rounds, requests }, version };
+  return { value: { change, steps, units, rounds, requests, attempts }, version };
 }
 
 export async function readShapingFacts(
@@ -180,17 +183,18 @@ export async function readSessionSurroundings(
     const about = shaping.ok
       ? { title: shaping.value.title, state: shaping.value.status }
       : { title: "Shaping", state: "" };
-    return { surveys, units: [], rounds: [], about };
+    return { surveys, units: [], rounds: [], attempts: [], about };
   }
-  const [surveys, { units }, rounds, changes] = await Promise.all([
+  const [surveys, { units }, rounds, attempts, changes] = await Promise.all([
     deps.scouts.listBySubject({ kind: "change", changeId: subject.id }),
     deps.units.listUnits(subject.id),
     deps.reviews.listFindings(subject.id),
+    deps.fixLoop.attempts(subject.id),
     deps.changes.listChanges(projectId),
   ]);
   const change = changes.find((c) => c.id === subject.id);
   const about = { title: change?.name ?? "Change", state: change?.status.status ?? "" };
-  return { surveys, units, rounds, about };
+  return { surveys, units, rounds, attempts, about };
 }
 
 const NO_EXTRAS: RowExtras = { inputs: [], delta: [], living: [], names: new Map() };

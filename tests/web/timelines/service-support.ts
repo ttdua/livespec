@@ -8,6 +8,7 @@ import {
   type ShapingId,
 } from "@livespec/contracts";
 import { noopLogger } from "@livespec/contracts/fakes";
+import type { Attempt } from "@livespec/fix-loop";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import type { Input, InputListScope } from "@livespec/inputs";
 import type { PinnedFlow } from "@livespec/packs";
@@ -33,6 +34,7 @@ export type ModuleData = {
   sessions: readonly SessionView[];
   surveys: readonly Survey[];
   inputs: readonly Input[];
+  attempts: readonly Attempt[];
   delta: readonly DeltaOp[];
   living: readonly DocItem[];
   flows: () => Promise<readonly PinnedFlow[]>;
@@ -111,6 +113,7 @@ export async function setupTimelines(over: Partial<TimelineServiceDeps> = {}) {
     sessions: [],
     surveys: [],
     inputs: [],
+    attempts: [],
     delta: [],
     living: [],
     flows: async () => [FLOW],
@@ -193,6 +196,11 @@ export async function setupTimelines(over: Partial<TimelineServiceDeps> = {}) {
         list: async (scope: InputListScope) =>
           data.inputs.filter((i) => "sessionId" in scope && i.sessionId === scope.sessionId),
       },
+      calls,
+    ),
+    fixLoop: counted(
+      "fixLoop",
+      { attempts: async (id: ChangeId) => data.attempts.filter((a) => a.changeId === id) },
       calls,
     ),
     orchestrator: counted(

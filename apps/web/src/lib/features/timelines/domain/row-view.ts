@@ -11,6 +11,7 @@ const MARKS: Readonly<Record<Outcome, string>> = {
   returned: "←",
   red: "✗",
   findings: "!",
+  cancelled: "■",
   stopped: "■",
 };
 

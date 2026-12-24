@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, idOf, type SessionId } from "@livespec/contracts";
-import { createBed, ORIGIN, type Bed } from "../testing/index.ts";
+import { createBed, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
 import {
   endedReasons,
+  CHANGE,
   enqueueOk,
   implementerRequest,
   openIdle,
@@ -317,5 +318,98 @@ describe("a rest followed at once by a reattach", () => {
     await settled();
     expect(await stateOf(bed, id)).toBe("idle");
     expect(endedReasons(bed, id)).toEqual([]);
+  });
+});
+
+/** The states published for `id` from now on. */
+function statesOf(bed: Bed, id: SessionId): readonly string[] {
+  const states: string[] = [];
+  bed.bus.subscribe("session.state-changed", ({ payload }) => {
+    if (payload.sessionId === id && "changeId" in payload && payload.changeId === CHANGE) {
+      states.push(payload.state);
+    }
+  });
+  return states;
+}
+
+describe("what readers see of a resting session", () => {
+  test("a rest and a reattach publish the state", async () => {
+    const { bed, id } = await idleSession();
+    const states = statesOf(bed, id);
+    await restOk(bed, id);
+    expect(states).toEqual(["resting"]);
+    await bed.pool.reattach(id);
+    expect(states).toEqual(["resting", "idle"]);
+  });
+
+  test("a failed reattach publishes failed", async () => {
+    const { bed, id } = await idleSession();
+    await restOk(bed, id);
+    const states = statesOf(bed, id);
+    bed.port.resume = async () => err(domainError("unavailable", "agent says no"));
+    await bed.pool.reattach(id);
+    expect(states).toEqual(["failed"]);
+  });
+
+  test("the effort set for a fix round publishes the unchanged state", async () => {
+    const bed = await bedOf();
+    const id = await openIdle(bed, implementerRequest({ pin: { effort: "medium" } }));
+    const states = statesOf(bed, id);
+    expect(await bed.pool.setFixRoundEffort(id, 5)).toEqual({ ok: true, value: undefined });
+    expect((await bed.repo.find(id))?.effort).toBe("xhigh");
+    expect(states).toEqual(["idle"]);
+  });
+
+  test("interrupting a resting session changes nothing", async () => {
+    const { bed, id } = await idleSession();
+    await restOk(bed, id);
+    const states = statesOf(bed, id);
+    expect(await bed.pool.interrupt(id)).toEqual({ ok: true, value: undefined });
+    expect(states).toEqual([]);
+    expect(await bed.pool.session(id)).toMatchObject({ state: "resting", held: false });
+  });
+
+  test("an Input stored through the queue waits for the reattach", async () => {
+    const { bed, id } = await idleSession();
+    await restOk(bed, id);
+    const input = { projectId: PROJECT, sessionId: id, idempotencyKey: "k" } as const;
+    await bed.queue.enqueue({ ...input, class: "instruction", text: "later" });
+    await settled();
+    expect(await stateOf(bed, id)).toBe("resting");
+    await bed.pool.reattach(id);
+    await until(async () => (await stateOf(bed, id)) === "running");
+    expect(bed.port.delivered(id).map((d) => d.text)).toEqual(["later"]);
+  });
+
+  test("a reattached session keeps its secrets and paths out of its rows", async () => {
+    const bed = await bedOf({
+      paths: { realpathOfDeepestExisting: async (path) => `/private${path}` },
+    });
+    bed.mcp.plan = {
+      ...bed.mcp.plan,
+      mcpServers: [
+        { transport: "stdio", name: "db", command: "db", args: [], env: { T: "s3cret-value" } },
+      ],
+    };
+    const id = await openIdle(bed, implementerRequest());
+    await restOk(bed, id);
+    await bed.pool.reattach(id);
+    const update = { kind: "tool-call", name: "Edit", status: "completed" } as const;
+    const diffs = [{ path: "/private/work/a.ts", newText: "x" }];
+    bed.port.emit(id, { ...update, diffs, output: "s3cret-value" });
+    await until(async () => (await bed.pool.activity(id, { after: 0, limit: 9 })).length === 1);
+    expect(await bed.pool.activityDetail(id, 1)).toMatchObject({
+      diffs: [{ path: "a.ts" }],
+      output: { text: "[redacted]" },
+    });
+  });
+
+  test("asking whether a session is quiet does not end its wait", async () => {
+    const { bed, id } = await idleSession();
+    await restOk(bed, id);
+    await enqueueOk(bed, id, "instruction", "later");
+    await bed.repo.setHold(id, 0);
+    expect(await bed.pool.isQuiet(id)).toBe(false);
+    expect((await bed.repo.find(id))?.holdAfter).toBe(0);
   });
 });

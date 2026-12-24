@@ -1,5 +1,6 @@
 import type { Change, ChangeState, TimelineStep } from "@livespec/changes";
 import { idOf, type PhaseKind } from "@livespec/contracts";
+import type { Attempt } from "@livespec/fix-loop";
 import type { RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
 import type { ShapingDetail, ShapingStep } from "@livespec/shapings";
@@ -98,6 +99,7 @@ export const factsOf = (
     units: readonly UnitView[];
     rounds: readonly RoundView[];
     requests: readonly RequestRow[];
+    attempts: ChangeFacts["attempts"];
   }> = {},
 ): ChangeFacts => ({
   change: changeOf(state, over.change),
@@ -105,6 +107,18 @@ export const factsOf = (
   units: { plan: undefined, budget: 3, units: over.units ?? [], coverage: [], gaps: [] },
   rounds: over.rounds ?? [],
   requests: over.requests ?? [],
+  attempts: over.attempts ?? [],
+});
+
+/** A session the fix loop used for unit `u1`. */
+export const attemptOf = (
+  session: string,
+  minute: number,
+): Pick<Attempt, "unitId" | "sessionId" | "taskId" | "openedAt"> => ({
+  unitId: idOf("unit", "u1"),
+  sessionId: idOf("session", session),
+  taskId: `task-of-${session}`,
+  openedAt: at(minute),
 });
 
 export const run = (outcome: VerifyResult["outcome"], outputTail = ""): VerifyResult => ({
@@ -243,6 +257,7 @@ export const sessionOf = (id: string, over: Partial<SessionFacts> = {}): Session
   role: "main",
   state: "idle",
   held: false,
+  taskId: `task-of-${id}`,
   createdAt: at(1),
   ...over,
 });

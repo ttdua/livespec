@@ -473,3 +473,9 @@ describe("Shaping rows", () => {
     ]);
   });
 });
+
+test("a cancelled review gives the reason as its report", () => {
+  const rounds = [roundOf("r1", 4, { state: "cancelled", summary: "the change was interrupted" })];
+  const detail = rowDetail("v~r1", factsOf(started("build"), build, { rounds }), noExtras);
+  expect(detail?.report).toEqual([{ kind: "text", text: "the change was interrupted" }]);
+});

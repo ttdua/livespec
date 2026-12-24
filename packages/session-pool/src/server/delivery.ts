@@ -3,7 +3,7 @@ import type { SessionId } from "@livespec/contracts";
 import { wakes, type Input } from "@livespec/inputs";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import { wakingInputs } from "./queued.ts";
+import { endWait, wakingInputs } from "./queued.ts";
 import { applyMilestone, firstOpenMilestone } from "./milestones.ts";
 
 /**
@@ -67,6 +67,7 @@ export function scheduleDelivery(core: PoolCore, s: SessionId): Promise<void> {
       }
       if (rec.state !== "idle") return;
       if ((await wakingInputs(core, rec)).length === 0) return;
+      await endWait(core, rec);
       core.scheduler.requestWake(s, rec.warmUntil);
       core.kick();
     })

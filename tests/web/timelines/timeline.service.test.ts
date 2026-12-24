@@ -68,6 +68,7 @@ describe("reads", () => {
     "changes.listChanges": 1,
     "units.listUnits": 1,
     "reviews.listFindings": 1,
+    "fixLoop.attempts": 1,
     "requests.listByItem": 1,
     "docs.delta": 1,
     "docs.living": 1,
@@ -81,6 +82,7 @@ describe("reads", () => {
     "changes.timeline": 1,
     "units.listUnits": 1,
     "reviews.listFindings": 1,
+    "fixLoop.attempts": 1,
     "requests.listByItem": 1,
     "packs.flows": 1,
   };
@@ -133,6 +135,7 @@ describe("reads", () => {
       "changes.listChanges": 1,
       "units.listUnits": 1,
       "reviews.listFindings": 1,
+      "fixLoop.attempts": 1,
       "scouts.listBySubject": 1,
     });
   });
@@ -296,6 +299,38 @@ describe("change", () => {
     expect(JSON.stringify([body, own])).not.toContain("task-of-");
   });
 
+  test("a running implementer of the fix loop is named and opened by its attempt", async () => {
+    const t = await setup();
+    const change = await started(t.ch, "per-ip-cap");
+    await moveTo(t.ch, change.id, "build");
+    const sessionId = idOf("session", "impl");
+    t.data.sessions = [changeSession(change.id, "impl", { role: "implementer", state: "running" })];
+    const openedAt = new Date(Date.now() + 60_000);
+    const start = receipt("start", 1, 0, { at: openedAt });
+    t.data.units = [
+      ownUnit(change.id, "u1", "client-ip", { status: "running", receipts: [start] }),
+    ];
+    t.data.attempts = [
+      {
+        unitId: idOf("unit", "u1"),
+        changeId: change.id,
+        budgetFrom: 0,
+        round: 1,
+        sessionId,
+        taskId: "task-of-impl",
+        openedAt,
+      },
+    ];
+    const { body } = await itemOf(t, "change", change.id);
+    expect(titles(body.groups, "Sessions")).toEqual(["implementer · client-ip"]);
+    expect((await itemOf(t, "session", "impl")).title).toBe("implementer · client-ip");
+    const view = must(await t.service.timeline({ kind: "change", id: change.id }));
+    const steps = view.rows.flatMap((r) => r.units.flatMap((u) => u.steps));
+    expect(steps.map((s) => [s.name, s.outcome, s.sessionId])).toEqual([
+      ["implement", "running", "impl"],
+    ]);
+  });
+
   test("the timeline shows the rows and the phases still expected", async () => {
     const t = await setup();
     const change = await started(t.ch, "per-ip-cap");
@@ -366,6 +401,7 @@ describe("change", () => {
     expect(Object.keys(await t.callsOf(() => t.service.detail(id))).toSorted()).toEqual([
       "changes.get",
       "changes.timeline",
+      "fixLoop.attempts",
       "requests.listByItem",
       "reviews.listFindings",
       "units.listUnits",

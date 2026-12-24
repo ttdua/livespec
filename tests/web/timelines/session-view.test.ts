@@ -33,6 +33,10 @@ describe("sessionFields", () => {
       "under 1m",
     ]);
   });
+  test("a resting session says so; its run time goes on until it ends", () => {
+    const fields = sessionFields({ ...body, state: "resting" }, at(12));
+    expect([fields[1]?.value, fields.at(-1)?.value]).toEqual(["resting", "12m"]);
+  });
   test("the run time of an ended session stops at its end", () => {
     const ended = { ...body, endedAt: new Date(at(120)).toISOString() };
     expect(sessionFields(ended, at(5000)).at(-1)?.value).toBe("2h");

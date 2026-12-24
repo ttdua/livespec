@@ -97,19 +97,19 @@ export const sessionsMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
-    "202701030001_sessions_detail_and_hold": {
-      up: async (trx) => {
-        await sql`alter table session_activity add column summary text`.execute(trx);
-        await sql`alter table session_activity add column detail text`.execute(trx);
-        await sql`alter table sessions add column hold_after integer`.execute(trx);
-      },
-    },
     "202701040000_sessions_dispatch_facts": {
       up: async (trx) => {
         await sql`alter table sessions add column unit_id text`.execute(trx);
         await sql`alter table sessions add column attempt integer`.execute(trx);
         await sql`alter table sessions add column tried_models text`.execute(trx);
         await sql`alter table sessions add column pin text`.execute(trx);
+      },
+    },
+    "202701040002_sessions_detail_and_hold": {
+      up: async (trx) => {
+        await sql`alter table session_activity add column summary text`.execute(trx);
+        await sql`alter table session_activity add column detail text`.execute(trx);
+        await sql`alter table sessions add column hold_after integer`.execute(trx);
       },
     },
   },

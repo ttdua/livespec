@@ -17,7 +17,7 @@ import { stopSession } from "./lifecycle.ts";
 async function stopSubagent(core: PoolCore, s: SessionId): Promise<void> {
   const { logger } = core.deps;
   try {
-    const stopped = await stopSession(core, s);
+    const stopped = await stopSession(core, s, "interrupted");
     if (!stopped.ok)
       logger.warn("subagent stop failed", { sessionId: s, code: stopped.error.code });
   } catch (error) {

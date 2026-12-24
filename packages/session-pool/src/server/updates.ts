@@ -129,6 +129,7 @@ export function updateListener(core: PoolCore, id: SessionRecord["id"]) {
   return (u: SessionUpdate): void => {
     const live = core.live.get(id);
     if (u.kind === "turn-ended" && live !== undefined) live.turnEnds += 1;
+    let turnEnded = false;
     void core.serial
       .run(id, async () => {
         if (core.flags.disposed) return;

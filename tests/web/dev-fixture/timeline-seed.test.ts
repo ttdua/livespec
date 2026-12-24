@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { testAppConfig } from "@livespec/config/testing";
 import { idOf } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
+import { sqliteFixLoopRepository } from "@livespec/fix-loop";
+import { attemptOf, buildOf, reviewOf } from "@livespec/fix-loop/testing";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
 import type { ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import {
@@ -525,6 +527,37 @@ describe("drive and count", () => {
 });
 
 describe("resetFixture", () => {
+  test("a resting session and what the fix loop stored are gone", async () => {
+    const seeded = await seed("units");
+    const changeId = idOf("change", idIn(seeded, "per-ip-cap"));
+    const resting = idOf("session", idIn(seeded, "main"));
+    await ports().sessions.setState(resting, "resting");
+    const loop = sqliteFixLoopRepository(app.resolve(StoreToken));
+    await loop.putBuild(buildOf({ changeId }));
+    await loop.putAttempt(attemptOf({ changeId }));
+    await loop.putReview(reviewOf({ changeId }));
+    await resetFixtureState(app, fixtureHandles());
+    expect(await timelines().item({ kind: "session", id: resting })).toBeNull();
+    const db = app.resolve(StoreToken);
+    for (const table of [
+      "sessions",
+      "fixloop_build",
+      "fixloop_attempt",
+      "fixloop_review",
+    ] as const) {
+      expect({ table, rows: await db.selectFrom(table).selectAll().execute() }).toEqual({
+        table,
+        rows: [],
+      });
+    }
+    const effects = await db
+      .selectFrom("store_effects")
+      .select("kind")
+      .where("kind", "like", "fixloop.%")
+      .execute();
+    expect(effects).toEqual([]);
+  });
+
   test("no session and no row of a seed is left, and a board seed behaves as before", async () => {
     for (const scenario of ["running", "units", "shaping"] as const) {
       const seeded = await seed(scenario);

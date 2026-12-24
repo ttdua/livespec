@@ -1,3 +1,4 @@
+import type { SessionId } from "@livespec/contracts";
 import type { RoundView } from "@livespec/reviews";
 import type { Receipt, UnitView } from "@livespec/units";
 import { isPhaseStep, phaseIndexAt } from "./change-steps.ts";
@@ -57,6 +58,26 @@ function isRunning(facts: ChangeFacts, unit: UnitView, start: Receipt): boolean 
   );
 }
 
+/**
+ * The session that did the work of `start`: the one a receipt names, else the latest one the fix
+ * loop opened for it, as its start receipts name none.
+ */
+function workSession(facts: ChangeFacts, unit: UnitView, start: Receipt): SessionId | undefined {
+  if (start.sessionId !== undefined) return start.sessionId;
+  const next = unit.receipts.find((r) => r.seq > start.seq);
+  const finished = stepFinish(facts, unit, start)?.sessionId;
+  return (
+    finished ??
+    facts.attempts.findLast(
+      ({ unitId, openedAt }) =>
+        unitId === unit.id &&
+        openedAt.getTime() >= start.at.getTime() &&
+        (next === undefined || openedAt.getTime() < next.at.getTime()) &&
+        phaseIndexAt(facts, openedAt) === phaseIndexAt(facts, start.at),
+    )?.sessionId
+  );
+}
+
 function workStep(
   facts: ChangeFacts,
   unit: UnitView,
@@ -64,7 +85,7 @@ function workStep(
   receipt: Receipt,
 ): PlacedStep {
   const running = isRunning(facts, unit, start);
-  const sessionId = receipt.sessionId ?? start.sessionId;
+  const sessionId = receipt.sessionId ?? workSession(facts, unit, start);
   const step: UnitStep = {
     key: unitStepKey(unit.id, receipt.seq),
     name: startName(unit, start),
@@ -92,6 +113,7 @@ function workSteps(facts: ChangeFacts, unit: UnitView): readonly PlacedStep[] {
 
 function roundOutcome(round: RoundView): UnitStep["outcome"] {
   if (round.state === "open") return "running";
+  if (round.state === "cancelled") return "cancelled";
   return round.findings.length === 0 ? "clean" : "findings";
 }
 
