@@ -65,10 +65,10 @@ Blocked by: 6
 
 Blocked by: 4, 7
 
-- [ ] 8.1 Adapters of every shipping port in `apps/web/src/lib/server/composition/shipping-adapters.ts`, and the durable docs check of the ship phase
-- [ ] 8.2 `wire-shipping.ts`, tokens, migrations, effect handlers, status signals and the shipment part of `ChangeClosing`
-- [ ] 8.3 Start and stop with the application
-- [ ] 8.4 Wired tests from the approved gate to the merged and the abandoned change
+- [x] 8.1 Adapters of every shipping port in `apps/web/src/lib/server/composition/shipping-adapters.ts`, and the durable docs check of the ship phase
+- [x] 8.2 `wire-shipping.ts`, tokens, migrations, effect handlers, status signals and the shipment part of `ChangeClosing`
+- [x] 8.3 Start and stop with the application
+- [x] 8.4 Wired tests from the approved gate to the merged and the abandoned change
 
 ## 9. Acceptance on real git, and docs
 
