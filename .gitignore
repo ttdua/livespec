@@ -10,10 +10,8 @@ dist/
 .superpowers/
 *.log
 /target
-test-results/
 .task/
 .e2e/*
 !.e2e/cache/
-playwright-report/
 packages/forge/tests/fixtures/github/*.tmp
 crates/pi-acp/pig-bridge/pi-acp-pig-bridge

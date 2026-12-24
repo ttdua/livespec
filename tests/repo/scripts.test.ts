@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
 
-type Command = string | { cmd?: string; task?: string; if?: string };
+type Command = string | { cmd?: string; task?: string; if?: string; vars?: object };
 type Task = {
   desc?: string;
   failfast?: boolean;
@@ -64,15 +64,17 @@ const CONTRACT = [
   "test:rust",
   "test:go",
   "test:macos",
-  "e2e:playwright",
   "e2e:journeys:replay",
   "e2e:journeys:record",
+  "e2e:technical:replay",
+  "e2e:technical:record",
   "test:smoke",
   "build:web",
   "build:pi-acp",
   "dev:web",
   "ci:macos-paths",
-  "e2e:data",
+  "e2e:run-dir",
+  "e2e:run",
   "deps:node",
 ];
 
@@ -167,8 +169,30 @@ test("umbrellas fan out to their leaves", () => {
     "lint:go",
   ]);
   expect(depNames(taskOf("test"))).toEqual(["test:unit", "test:rust", "test:go"]);
-  expect(taskOf("e2e").cmds).toEqual([{ task: "e2e:playwright" }, { task: "e2e:journeys:replay" }]);
+  expect(taskOf("e2e").cmds).toEqual([
+    { task: "e2e:technical:replay" },
+    { task: "e2e:journeys:replay" },
+  ]);
   expect(depNames(taskOf("build"))).toEqual(["build:web", "build:pi-acp"]);
+});
+
+test("the technical tasks build the web app, then run their own target; only replay is strict", () => {
+  for (const [name, strict] of [
+    ["e2e:technical:replay", "1"],
+    ["e2e:technical:record", ""],
+  ] as const) {
+    const task = taskOf(name);
+    expect({ name, deps: depNames(task) }).toEqual({ name, deps: ["deps:node", "build:web"] });
+    expect({ name, cmds: task.cmds }).toEqual({
+      name,
+      cmds: [
+        {
+          task: "e2e:run",
+          vars: { GROUP: "technical", STRICT: strict, ARGS: "{{.CLI_ARGS}}" },
+        },
+      ],
+    });
+  }
 });
 
 test("warnings fail lint and web typecheck", async () => {
@@ -265,7 +289,6 @@ test("skippable leaves declare complete sources", () => {
       "tests/**",
       "e2e/**",
       "e2e.config.ts",
-      "playwright.config.ts",
       "apps/web/package.json",
       "apps/web/*.ts",
       "packages/adapter-bun/*.d.ts",

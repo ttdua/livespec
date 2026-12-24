@@ -1,0 +1,107 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T23:01:28.505Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"fixture Origin r1 open\" in \"Fixture r1\"",
+        "target": {
+          "role": "button",
+          "name": "fixture Origin r1 open",
+          "within": "Fixture r1"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/dialogs.check.ts::closing%20the%20top%20restores%20the%20one%20below",
+      "targetId": "technical",
+      "instructionDigest": "9ea8ba4a32a523bedf7035bcfe0f9b770e2da2ea02fcb42aad906004a627b843",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the related item Origin r1; the Fixture r1-origin dialog opened above the existing Fixture r1 dialog.",
+    "startPath": "/?d=fixture:r1",
+    "endPath": "/?d=fixture%3Ar1&d=fixture%3Ar1-origin",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture r1-origin"
+      },
+      {
+        "text": "Details of fixture r1-origin"
+      },
+      {
+        "role": "link",
+        "name": "Fixture r1-origin"
+      },
+      {
+        "role": "textbox",
+        "name": "Notes"
+      },
+      {
+        "role": "button",
+        "name": "Spec",
+        "states": ["expanded"]
+      },
+      {
+        "text": "Spec r1-origin"
+      },
+      {
+        "text": "Origin r1-origin"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture r1-origin"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Fixture r1"
+      },
+      {
+        "text": "Details of fixture r1"
+      },
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "keep me"
+      },
+      {
+        "role": "button",
+        "name": "Spec"
+      },
+      {
+        "text": "Origin r1"
+      },
+      {
+        "role": "dialog",
+        "name": "Fixture r1"
+      },
+      {
+        "role": "button",
+        "name": "fixture Origin r1 open"
+      }
+    ],
+    "endWaitMs": 12550,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

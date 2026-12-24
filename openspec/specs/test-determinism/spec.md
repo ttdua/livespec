@@ -29,21 +29,25 @@ A test SHALL wait for readiness by observing a signal the code under test sets (
 - **THEN** only the top dialog's binding runs
 
 ### Requirement: Negative checks use a named quiet window
-An e2e test or journey that checks that nothing more happens SHALL wait through the shared helper `quietFor(page, ms, reason)` in `tests/e2e/support/`, which states what the window proves. Outside that helper, `waitForTimeout` MUST NOT appear under `tests/e2e/` or `tests/journeys/`.
+An e2e test or journey that checks that nothing more happens SHALL wait through the shared helper `quietFor(ms, reason)` in `tests/e2e/support/`, which states what the window proves. Outside that helper, `waitForTimeout` MUST NOT appear under `tests/e2e/` or `tests/journeys/`, and `setTimeout` and `Bun.sleep` MUST NOT appear there outside `support/`.
 
 #### Scenario: Bare wait is refused
-- **WHEN** a test file under `tests/e2e/` calls `page.waitForTimeout(1500)` directly
+- **WHEN** a test file under `tests/e2e/` calls `Bun.sleep(1500)` directly
 - **THEN** `task test:unit` fails and names that file
 
 #### Scenario: The helper may wait
-- **WHEN** `tests/e2e/support/` defines `quietFor` with a `waitForTimeout` call inside it
+- **WHEN** `tests/e2e/support/` defines `quietFor` with a timer inside it
 - **THEN** the guard accepts it
 
 ### Requirement: Test determinism guards
-`tests/repo/test-determinism.test.ts` SHALL fail `task test:unit`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code, which for packages is every TypeScript file other than `*.test.ts` under `packages/*/tests/` and `packages/adapter-bun/test/`; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; a bare `waitForTimeout`; a test that spawns its own web app build instead of using the build `task test:unit` prepares (concurrent builds collide on Vite's build lock when test files run in parallel workers); a test that spawns, with a literal argument list, a task which builds the web app without first checking that the prepared build is current; and a test case that, without injecting `ManualTimers` and outside its reasoned allow-list, passes a numeric `timeoutMs` and asserts a timeout outcome, or passes a numeric literal for a parameter named `timeoutMs` of a helper declared in the same test file, whatever outcome it asserts. A stale allow-list or baseline entry MUST also fail it, and so MUST a path pattern of a guard that matches no file.
+`tests/repo/test-determinism.test.ts` SHALL fail `task test:unit`, naming each offending file, on the known patterns of each flaky class: a timer outside its reasoned allow-list in fake, seed, fixture or test support code, which for packages is every TypeScript file other than `*.test.ts` under `packages/*/tests/` and `packages/adapter-bun/test/`; a call to a stopped server's address; a write then exec of a file; a test timeout over 5000 ms with neither a `// timeout:` reason comment nor an entry in `tests/repo/timeout-baseline.json`; a bare `waitForTimeout`, `setTimeout` or `Bun.sleep` in an e2e test or journey; a journey that calls `navigate` or `reload` outside the `openPage` helper of `e2e/pending.ts`, which waits for the page to hydrate and show no pending placeholder; a test that spawns its own web app build instead of using the build `task test:unit` prepares (concurrent builds collide on Vite's build lock when test files run in parallel workers); a test that spawns, with a literal argument list, a task which builds the web app without first checking that the prepared build is current; and a test case that, without injecting `ManualTimers` and outside its reasoned allow-list, passes a numeric `timeoutMs` and asserts a timeout outcome, or passes a numeric literal for a parameter named `timeoutMs` of a helper declared in the same test file, whatever outcome it asserts. A stale allow-list or baseline entry MUST also fail it, and so MUST a path pattern of a guard that matches no file.
 
 #### Scenario: New meaning-carrying timer is refused
 - **WHEN** a fake under `packages/session-pool/tests/testing/` ends a turn with `setTimeout`
+- **THEN** `task test:unit` fails and names that file
+
+#### Scenario: Navigation outside openPage is refused
+- **WHEN** a journey calls `screen.navigate` itself instead of `openPage`, or calls `screen.reload`
 - **THEN** `task test:unit` fails and names that file
 
 #### Scenario: Write then exec is refused

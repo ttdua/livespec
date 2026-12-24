@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T00:01:17.398Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"bulk-1 Bulk capability 1. 1 requirement\"",
+        "target": {
+          "role": "button",
+          "name": "bulk-1 Bulk capability 1. 1 requirement"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/specs-request-count.check.ts::a%20capability%20dialog%20makes%20the%20same%20requests%20for%201%20and%2020%20requirements",
+      "targetId": "technical",
+      "instructionDigest": "13c0cdc2774aec00677bf8eda0706864f1ecc85b1191a205ce6c070c732948f3",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the bulk-1 capability. Its detail dialog opened, showing the capability description, history, and one living requirement (Req 1). Did not proceed to the next test step.",
+    "startPath": "/projects/01a2a559-e098-70ce-93fc-83eedb380496/specs",
+    "endPath": "/projects/01a2a559-e098-70ce-93fc-83eedb380496/specs?d=spec-capability%3A01a2a559-e098-70ce-93fc-83eedb380496%7E01a2a559-e0a8-70d2-a8db-4e388c59a0f7",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "bulk-1"
+      },
+      {
+        "role": "link",
+        "name": "bulk-1"
+      },
+      {
+        "role": "button",
+        "name": "Chat"
+      },
+      {
+        "role": "heading",
+        "name": "History"
+      },
+      {
+        "text": "version 1 by bulk-1-1"
+      },
+      {
+        "text": "Req 1"
+      },
+      {
+        "role": "button",
+        "name": "Requirements",
+        "states": ["expanded"]
+      },
+      {
+        "text": "requirement"
+      }
+    ],
+    "endWaitMs": 12537,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

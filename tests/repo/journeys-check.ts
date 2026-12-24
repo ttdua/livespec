@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { resolve } from "node:path";
+import { judgedAgentCalls } from "./native-actions";
 
-const FORBIDDEN_AGENT = /\bagent\s*\.\s*(assert|waitFor|extract)\b/;
 const SEED_ALLOWED = new Set([
   "seedProject",
   "seedProjects",
@@ -22,6 +22,17 @@ const SEED_ALLOWED = new Set([
   "seedEnvironment",
 ]);
 const TITLE = /\btest\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g;
+
+/**
+ * The texts a Svelte component shows as a whole element content and that end in `…`, which is how
+ * the app writes a pending placeholder. Limit: a text built by an expression is not read, whether it
+ * is a button label while its form is pending or a page load placeholder such as the `Searching…` of
+ * `MentionPicker.svelte`.
+ */
+export function placeholderTexts(component: string): string[] {
+  const markup = component.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/g, "");
+  return [...markup.matchAll(/>\s*([^<>{}]*…)\s*(?=<)/g)].flatMap((m) => m[1]?.trim() ?? []);
+}
 
 /** `Requirement / Scenario` pairs of a living spec. */
 export function parseScenarios(specText: string): Set<string> {
@@ -76,7 +87,8 @@ export async function checkJourneys(dir: string, scenarios: Set<string>): Promis
   const seen = new Map<string, string>();
   for await (const path of new Glob("**/*.ts").scan({ cwd: dir })) {
     const text = await Bun.file(resolve(dir, path)).text();
-    if (FORBIDDEN_AGENT.test(text)) problems.push(`${path}: uses agent.assert/waitFor/extract`);
+    if (judgedAgentCalls(path, text).length > 0)
+      problems.push(`${path}: uses agent.assert/waitFor/extract`);
     if (path === "support/seed.ts") problems.push(...checkSeed(text));
     if (!path.endsWith(".journey.ts")) continue;
     for (const match of text.matchAll(TITLE)) {

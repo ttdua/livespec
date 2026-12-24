@@ -1,17 +1,18 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat, seedSpecs } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 let projectId = "";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
-  projectId = await seedSpecs(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
+  projectId = await seedSpecs(screen);
 });
 
-test("Interactive references / Chip in a text", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Interactive references / Chip in a text", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
   const dialog = screen.getByRole("dialog").last();
@@ -21,8 +22,8 @@ test("Interactive references / Chip in a text", async ({ app, agent, screen }) =
   await expect(dialog).not.toContainText("](");
 });
 
-test("Interactive references / Chip opens the item", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Interactive references / Chip opens the item", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
   await expect(screen.getByRole("dialog")).toHaveCount(2);
@@ -33,8 +34,8 @@ test("Interactive references / Chip opens the item", async ({ app, agent, screen
   ).toBeVisible();
 });
 
-test("Interactive references / Forge chip opens the forge", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Interactive references / Forge chip opens the forge", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
   const chip = screen.getByRole("dialog").last().getByRole("link", /#12/);
@@ -44,8 +45,8 @@ test("Interactive references / Forge chip opens the forge", async ({ app, agent,
   await expect(screen.getByRole("dialog")).toHaveCount(2);
 });
 
-test("Item dialog content / Requirement text shows chips", async ({ app, agent, screen }) => {
-  await app.open(`/projects/${projectId}/specs`);
+test("Item dialog content / Requirement text shows chips", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${projectId}/specs`);
   await agent.act("Click the capability rate-limit");
   await agent.act("Click the requirement Burst in the open dialog");
   const dialog = screen.getByRole("dialog").last();
@@ -54,11 +55,11 @@ test("Item dialog content / Requirement text shows chips", async ({ app, agent, 
 });
 
 describe("a chat with a forge chip that has no link", () => {
-  beforeEach(async ({ app, browser }) => {
-    const seeded = await seedChat(browser, {
+  beforeEach(async ({ screen }) => {
+    const seeded = await seedChat(screen, {
       messages: [{ author: "orchestrator", text: "see @[Old ticket](ref:issue/legacy@1)" }],
     });
-    await app.open(`/?d=chat:${seeded.projectId}`);
+    await openPage(screen, `/?d=chat:${seeded.projectId}`);
   });
 
   test("Forge chip without a link / Unresolved forge chip label on focus", async ({

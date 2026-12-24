@@ -2829,7 +2829,7 @@ The common request frame, the `request` dialog kind and the Question dialog.
 - Live staleness: "Content changed" disables the answer until reload; the answer is checked on submit against the version the user saw. A draft answer survives closing the dialog.
 - Question dialog: candidate answers with consequences, write my own, answer later (non-blocking).
 - Remote functions (`30-platform.md` §1b): `getRequest(id)` is one `query` returning the request with its evidence list and briefing; answering is a `form.for(requestId)` with a preflight schema, `invalid(issue...)` for a stale version, that `.set`s the request and reconnects `waitingForYou`; draft answers use the shell's draft commands.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Out of scope
 
@@ -2909,7 +2909,7 @@ The Shaping review and the Define gate dialogs, on the common request frame.
 - Define gate: structured spec delta (New / Changed / Removed blocks, word diff, WHEN/THEN cards), inline comments per requirement or scenario, raw `spec.md` toggle.
 - Both are main views of the `request` dialog kind from `ui-request-frame`; the frame (ask, evidence, briefing, options, answer form, drafts) is not rebuilt here.
 - Remote functions (`30-platform.md` §1b): the Define gate delta is one query per change, never one per requirement; inline comments are `command`s with `withOverride`; answers go through the frame's answer form.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Acceptance criteria
 
@@ -2977,7 +2977,7 @@ The Plan gate, the build-time request dialogs and the unit dialog.
 - Stuck (attempts with diffs and output), Amendment (old vs new), Scope decision (options with cost), as main views of the `request` dialog kind from `ui-request-frame`.
 - Dialog kind `unit` (dialog id = the unit id): main panel with the unit's contract (files, Verify), state and attempts; related panel with its change and its requests.
 - Remote functions (`30-platform.md` §1b): the Plan gate reads units, dependency graph, coverage and red-on-base output in one `query` per change; edits are part of the answer `form`, not separate commands; Stuck attempts with diffs come from one query per request; answers go through the frame's answer form.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Out of scope
 
@@ -3049,7 +3049,7 @@ The New dependency dialog.
 - New dependency: what was discovered, where (unit, file), the other change's state, the dependency graph before and after (a cycle is shown refused), the effect on start and build (`dependencyBlock`); choices add or refuse.
 - A main view of the `request` dialog kind from `ui-request-frame`; opened by the main agent's `request_dependency` tool (`mcp-tools-change`).
 - Remote functions (`30-platform.md` §1b): both graphs come from one `query` per request; the answer goes through the frame's answer form.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Acceptance criteria
 
@@ -3113,7 +3113,7 @@ The Ship gate dialog and the Merge action.
 - Merge button gated on CI, warning without CI, confirmation.
 - Remote functions (`30-platform.md` §1b): `getShipGate(changeId)` is one `query` (review summary, durable docs table, diff by file, spec diff, PR preview); CI state comes from one `query.live` per change reading the stored checks; Merge is a `command` that refreshes the change and reconnects the board in the same request; follow-up issues are created with a `form`.
 - The Ship gate is a main view of the `request` dialog kind from `ui-request-frame`; answers go through the frame's answer form.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Acceptance criteria
 
@@ -3180,7 +3180,7 @@ Change and Shaping dialogs with their timelines and live sessions.
 - Live session activity (messages, tool calls, diffs) for the main session and subagents.
 - Pause, Interrupt, stop a subagent, open a new session; mount `ui-usage`'s Cost group component in the change dialog's related panel.
 - Remote functions (`30-platform.md` §1b): `getTimeline(ref)` is one `query` with every step and nested unit step; an expanded row loads its brief, report and documents through the shell's `getItem`; live activity is one `query.live` per open session panel yielding an activity cursor, plus a paged `query` for its messages; Inputs per session come from `InputQueue.list` (`inputs-remote-ready`); Pause, Interrupt and stop are `command`s that `.set` the timeline and reconnect its live query; the Cost group uses `ui-usage`'s batched per-change cost.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Acceptance criteria
 
@@ -3375,7 +3375,7 @@ The usage page and the cost in the change dialog.
 - Per-change cost for many items at once (board cards, lists) through one `query.batch` remote function: group the batched change ids by project and call `UsageReports.costs({ projectId, groupBy: "change" })` once per project, then look each change up; no per-change server call.
 - Remote functions (`30-platform.md` §1b): the Usage page reads `costs` and `workflow` once per view and window (`query` with an object argument); price overrides, aliases and the retention setting are `form`s that refresh the page queries in the same request, with `invalid(issue...)` for refused values.
 - Builds the request-count test helper (render a list with 1 and 20 rows, count remote requests and service calls) and the mapping from domain errors to `error()` / `invalid(issue...)` that later `ui-*` changes reuse; usage settings forms use the field issues of `usage-remote-ready`.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Out of scope
 
@@ -3783,7 +3783,7 @@ Delete a project from the project settings.
 - "Delete project" in the project maintenance section of the project settings (`ui-settings-library`), next to "Init specs", with a confirmation that names the repository.
 - Removes the project, its settings and history through `ProjectService.remove` (added by `ui-connections-projects`) and publishes the change so the project list updates.
 - Remote functions (`30-platform.md` §1b): delete is a `form` that refreshes `getProjects()` in the same request and redirects to the project list.
-- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) stay in Playwright or `bun test`.
+- User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.
 
 ### Acceptance criteria
 

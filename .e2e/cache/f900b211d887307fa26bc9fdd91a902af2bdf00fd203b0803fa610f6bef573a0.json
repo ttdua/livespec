@@ -1,0 +1,51 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T02:10:47.684Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Add project\"",
+        "target": {
+          "role": "button",
+          "name": "Add project"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/projects.check.ts::Repository%20already%20added",
+      "targetId": "technical",
+      "instructionDigest": "8994debf3bcf2af4113ce8074163bccbae3afa1c1e6ce62af021884fd0b24a98",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Add project once; the form refused the duplicate repository and displayed: “project github.com/acme/api already exists”.",
+    "startPath": "/projects/new",
+    "endPath": "/projects/new",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "project github.com/acme/api already exists"
+      }
+    ],
+    "endWaitMs": 17350,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

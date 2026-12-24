@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:44:24.863Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Send to change…\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Send to change…"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-redirect.journey.ts::a%20reply%20to%20a%20message%20and%20an%20open%20change::Redirect%20a%20message%20%2F%20Redirect%20to%20a%20change",
+      "targetId": "journeys",
+      "instructionDigest": "e90587154bccb42da983505849b6858f2d8bea48e364a16270f8da4a731e45bb",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened Redirect on “what is the cap?” and selected “Send to change…”. The change picker is now open with a Search changes field and the per-ip-cap change listed.",
+    "startPath": "/?d=chat:01a2a3c9-85a5-767a-a829-bb9b4c81cd53",
+    "endPath": "/?d=chat:01a2a3c9-85a5-767a-a829-bb9b4c81cd53",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Search changes",
+        "placeholder": "Search changes"
+      },
+      {
+        "role": "button",
+        "name": "per-ip-cap"
+      }
+    ],
+    "endWaitMs": 20132,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

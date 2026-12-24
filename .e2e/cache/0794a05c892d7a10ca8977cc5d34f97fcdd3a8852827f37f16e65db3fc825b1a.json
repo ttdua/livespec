@@ -1,0 +1,92 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:41:32.304Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"cover the CLI\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "cover the CLI"
+      },
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "text": "cover the CLI",
+          "within": "Chat"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-open.journey.ts::a%20project%20with%20specs%2C%20requirement%20Per-IP%20cap%20and%20requirement%20Retry-After::Composer%20prefilled%20from%20the%20dialog%20below%20%2F%20Draft%20is%20kept",
+      "targetId": "journeys",
+      "instructionDigest": "844816c5ce554b25921d4c1b0efd6882602b22b268ea3ef538aafad21a0754a9",
+      "paramsDigest": "996afad532ec2ef6a466cdb864811c7524f635917347a11ea2f709d3ca2d55f1",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “cover the CLI” in the Message box and pressed Escape; the chat dialog closed.",
+    "startPath": "/projects/01a2a3c6-c028-762e-a77e-c5915fd6763e/specs?d=chat:01a2a3c6-c028-762e-a77e-c5915fd6763e",
+    "endPath": "/projects/01a2a3c6-c028-762e-a77e-c5915fd6763e/specs",
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "role": "link",
+        "name": "Chat"
+      },
+      {
+        "role": "button",
+        "name": "Chat"
+      },
+      {
+        "role": "listitem",
+        "name": "No messages yet."
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "text": "None"
+      }
+    ],
+    "endWaitMs": 15880,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

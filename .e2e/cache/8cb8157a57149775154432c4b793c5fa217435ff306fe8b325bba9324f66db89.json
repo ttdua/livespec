@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:21:24.757Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Connect\"",
+        "target": {
+          "role": "button",
+          "name": "Connect"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/connections-projects.journey.ts::Connect%20an%20account::the%20account%20vanishes%20after%20it%20was%20offered::Connect%20an%20account%20%2F%20Connect%20fails",
+      "targetId": "journeys",
+      "instructionDigest": "d44830ece999405ce73258f8b22bcb2db3430958cca4b49af7d14d0423937375",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Connections heading Connect button; the \"Connect an account\" dialog is open and shows the available GitHub account.",
+    "startPath": "/connections",
+    "endPath": "/connections",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Connect",
+        "states": ["expanded"]
+      },
+      {
+        "role": "heading",
+        "name": "Connect an account"
+      },
+      {
+        "text": "Accounts found through gh and the tea config."
+      },
+      {
+        "text": "GitHub"
+      },
+      {
+        "role": "radio",
+        "name": "bob github.com"
+      },
+      {
+        "text": "bob"
+      },
+      {
+        "text": "github.com"
+      },
+      {
+        "text": "Close"
+      }
+    ],
+    "endWaitMs": 20403,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

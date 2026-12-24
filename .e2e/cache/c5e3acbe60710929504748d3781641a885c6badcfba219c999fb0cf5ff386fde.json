@@ -1,0 +1,119 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:55:56.493Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Delete project\" in \"Maintenance\"",
+        "target": {
+          "role": "button",
+          "name": "Delete project",
+          "within": "Maintenance"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Confirm delete\" in \"Maintenance\"",
+        "target": {
+          "role": "button",
+          "name": "Confirm delete",
+          "within": "Maintenance"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/project-delete.journey.ts::Deleting%20a%20project%20%2F%20Deleted%20project%20leaves%20the%20list",
+      "targetId": "journeys",
+      "instructionDigest": "ac6073fef616bc36c957f303b4b7d4a3f569f96e6969c61642536f659b6752d4",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Delete project and Confirm delete. The app returned to the Projects list, where acme/settings-a is no longer listed.",
+    "startPath": "/projects/01a2a3d4-98bb-722e-8922-18ed46a6c41a/settings",
+    "endPath": "/",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Projects"
+      },
+      {
+        "role": "link",
+        "name": "Add project"
+      },
+      {
+        "role": "link",
+        "name": "Connections"
+      },
+      {
+        "role": "link",
+        "name": "Usage"
+      },
+      {
+        "role": "link",
+        "name": "github.com/acme/settings-held"
+      },
+      {
+        "text": "Connection: conn-1"
+      },
+      {
+        "text": "/home/u/ls_projects/acme/settings-held"
+      },
+      {
+        "role": "navigation",
+        "name": "Main"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "acme/settings-a"
+      },
+      {
+        "text": "Notifications blocked by the browser"
+      },
+      {
+        "role": "link",
+        "name": "Shapings"
+      },
+      {
+        "role": "link",
+        "name": "Changes"
+      },
+      {
+        "role": "link",
+        "name": "Specs"
+      },
+      {
+        "role": "heading",
+        "name": "Settings"
+      },
+      {
+        "role": "heading",
+        "name": "Workflow pack"
+      },
+      {
+        "text": "Workflow pack"
+      }
+    ],
+    "endWaitMs": 12653,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

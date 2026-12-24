@@ -279,7 +279,6 @@ const TEST_FILE_PATTERNS = [
   "tests/**",
   "e2e/**",
   "e2e.config.ts",
-  "playwright.config.ts",
   "scripts/**",
   "crates/*/tests/**",
 ];

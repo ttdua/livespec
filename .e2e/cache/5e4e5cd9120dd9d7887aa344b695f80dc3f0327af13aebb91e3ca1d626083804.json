@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T23:52:56.530Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Start per-ip-cap\" in \"per-ip-cap\"",
+        "target": {
+          "role": "button",
+          "name": "Start per-ip-cap",
+          "text": "Start",
+          "within": "per-ip-cap"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/board-actions.check.ts::Board%20actions%20%2F%20Signal%20during%20a%20refused%20start%20still%20shows",
+      "targetId": "technical",
+      "instructionDigest": "55a11f2151ae284797f20cdb79f1fe189e3ec71ec5d0700173cfef4b55adb063",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Start for the per-ip-cap change; the board now shows the item in a Starting… state.",
+    "startPath": "/projects/01a2a552-4db4-7753-b596-5b38dbd96420",
+    "endPath": "/projects/01a2a552-4db4-7753-b596-5b38dbd96420",
+    "endAnchors": [
+      {
+        "text": "Starting…"
+      },
+      {
+        "role": "listitem",
+        "name": "per-ip-cap ready Starting… just now"
+      },
+      {
+        "role": "link",
+        "name": "per-ip-cap ready Starting… just now"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Start per-ip-cap",
+        "text": "Start"
+      },
+      {
+        "role": "listitem",
+        "name": "per-ip-cap ready just now Start per-ip-cap"
+      },
+      {
+        "role": "link",
+        "name": "per-ip-cap ready just now"
+      }
+    ],
+    "endWaitMs": 20136,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

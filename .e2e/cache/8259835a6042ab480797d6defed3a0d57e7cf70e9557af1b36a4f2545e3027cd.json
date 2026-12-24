@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T23:01:28.504Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Spec\" in \"Fixture r1\"",
+        "target": {
+          "role": "button",
+          "name": "Spec",
+          "within": "Fixture r1"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/dialogs.check.ts::closing%20the%20top%20restores%20the%20one%20below",
+      "targetId": "technical",
+      "instructionDigest": "dfe297e1292bc8c674628f5696f9de96a96c855cd678d2e09c8abd1f2ce132c7",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Spec heading; the Spec group is now collapsed and its contents are hidden.",
+    "startPath": "/?d=fixture:r1",
+    "endPath": "/?d=fixture:r1",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Spec"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Spec",
+        "states": ["expanded"]
+      },
+      {
+        "text": "Spec r1"
+      },
+      {
+        "role": "button",
+        "name": "fixture Spec r1 open"
+      }
+    ],
+    "endWaitMs": 12390,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

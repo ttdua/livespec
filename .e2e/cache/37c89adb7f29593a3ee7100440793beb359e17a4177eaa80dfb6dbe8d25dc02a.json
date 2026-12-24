@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T21:04:48.315Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"fixture-c\" in combobox \"Change\"",
+        "target": {
+          "role": "combobox",
+          "name": "Change"
+        },
+        "value": "fixture-c"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/usage-filters.journey.ts::Usage%20filters%20%2F%20Filter%20by%20change",
+      "targetId": "journeys",
+      "instructionDigest": "fc735884ed0fa96a104bba722c6155809d69cf9f354200decb93d12a426d782a",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected fixture-c in the Change selector; the URL now includes the fixture-c change and the usage metrics updated to the filtered $3.00 total.",
+    "startPath": "/usage?project=01a2a4b8-770c-70b3-85cd-f9bf82d70820",
+    "endPath": "/usage?project=01a2a4b8-770c-70b3-85cd-f9bf82d70820&change=01a2a4b8-772e-7011-8307-bf0f70919ca7",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "All changes"
+      },
+      {
+        "role": "option",
+        "name": "fixture-c",
+        "states": ["selected"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "All changes",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "fixture-c"
+      },
+      {
+        "text": "$9.00"
+      },
+      {
+        "text": "$4.00"
+      },
+      {
+        "text": "$8.00"
+      },
+      {
+        "text": "Model fixture-b/m2"
+      },
+      {
+        "text": "No data, 0 lost after effort change"
+      },
+      {
+        "role": "combobox",
+        "name": "Change"
+      }
+    ],
+    "endWaitMs": 12809,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

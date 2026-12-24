@@ -1,0 +1,104 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T16:42:13.548Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"requirement Per-IP cap add-cache\" in \"rate-limit\"",
+        "target": {
+          "role": "button",
+          "name": "requirement Per-IP cap add-cache",
+          "within": "rate-limit"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-open.journey.ts::a%20project%20with%20specs%2C%20requirement%20Per-IP%20cap%20and%20requirement%20Retry-After::Composer%20prefilled%20from%20the%20dialog%20below%20%2F%20Untouched%20prefill%20is%20replaced",
+      "targetId": "journeys",
+      "instructionDigest": "b047903a7332cd7c59d1e89db8fb61f95136f48ef5aeb29474734c451a500773",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Per-IP cap requirement in the open rate-limit dialog; its details dialog is now open.",
+    "startPath": "/projects/01a2a3c7-88e2-76a0-9a69-ba5c3ed43860/specs?d=spec-capability%3A01a2a3c7-88e2-76a0-9a69-ba5c3ed43860%7E01a2a3c7-88e3-72c2-bf20-965e6739d769",
+    "endPath": "/projects/01a2a3c7-88e2-76a0-9a69-ba5c3ed43860/specs?d=spec-capability%3A01a2a3c7-88e2-76a0-9a69-ba5c3ed43860%7E01a2a3c7-88e3-72c2-bf20-965e6739d769&d=spec-requirement%3A01a2a3c7-88e2-76a0-9a69-ba5c3ed43860%7E01a2a3c7-88e4-7341-b002-a3ced2838478",
+    "endAnchors": [
+      {
+        "text": "livespec"
+      },
+      {
+        "role": "heading",
+        "name": "Per-IP cap"
+      },
+      {
+        "role": "link",
+        "name": "Per-IP cap"
+      },
+      {
+        "text": "Each IP SHALL be capped at 100 requests."
+      },
+      {
+        "role": "heading",
+        "name": "Per-IP cap holds"
+      },
+      {
+        "text": "WHEN"
+      },
+      {
+        "text": "a client sends a request"
+      },
+      {
+        "text": "THEN"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "rate-limit"
+      },
+      {
+        "text": "src/limits/**"
+      },
+      {
+        "text": "Retry-After"
+      },
+      {
+        "text": "version 1 by req-retry-after"
+      },
+      {
+        "text": "Burst"
+      },
+      {
+        "role": "button",
+        "name": "Requirements",
+        "states": ["expanded"]
+      },
+      {
+        "text": "requirement"
+      },
+      {
+        "text": "living"
+      }
+    ],
+    "endWaitMs": 12320,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

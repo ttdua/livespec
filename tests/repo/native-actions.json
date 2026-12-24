@@ -1,0 +1,218 @@
+[
+  {
+    "file": "tests/journeys/chat-compose.journey.ts",
+    "line": "await screen.evaluate(() => {",
+    "count": 1,
+    "test": "Sending a message / Too long message is refused",
+    "kind": "not-expressible",
+    "reason": "Inserts 20001 characters; a recording holds at most 4096 typed characters, so no agent step can enter them."
+  },
+  {
+    "file": "tests/journeys/support/seed.ts",
+    "line": "return screen.evaluate(",
+    "count": 1,
+    "test": "callFixture",
+    "kind": "not-an-action",
+    "reason": "Calls the dev fixture from the page to seed and reset data; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/support/remote-bridge.ts",
+    "line": "return screen.evaluate(async (request: RemoteCall): Promise<RemoteOutcome> => {",
+    "count": 1,
+    "test": "invokeRemote",
+    "kind": "not-an-action",
+    "reason": "Calls a remote function from the page to seed, read or probe the fixture; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/support/dialogs-seed.ts",
+    "line": "await screen.evaluate(",
+    "count": 1,
+    "test": "editFixture",
+    "kind": "not-an-action",
+    "reason": "Calls the dev fixture from the page to bump an item and reconnect its streams; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/support/navigate-in-app.ts",
+    "line": "await screen.evaluate((target: string) => {",
+    "count": 1,
+    "test": "navigateInApp",
+    "kind": "not-expressible",
+    "reason": "Follows a link the app does not render, so that kit grows the history as for an in-app link; no user goal names that link."
+  },
+  {
+    "file": "tests/e2e/support/tracking.ts",
+    "line": "const finished = await screen.evaluate(",
+    "count": 1,
+    "test": "finishedUrls",
+    "kind": "not-an-action",
+    "reason": "Reads the resource timing entries of the page."
+  },
+  {
+    "file": "tests/e2e/theme.check.ts",
+    "line": "return session.screen.evaluate(() => {",
+    "count": 1,
+    "test": "tokenColors",
+    "kind": "not-an-action",
+    "reason": "Reads computed colours through a probe element that it removes again."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "return screen.evaluate(",
+    "count": 1,
+    "test": "mainScroll",
+    "kind": "not-an-action",
+    "reason": "Reads the scroll offset of the main panel of the top dialog."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "await screen.evaluate((to: number) => {",
+    "count": 1,
+    "test": "scrollMainTo",
+    "kind": "not-replayable",
+    "reason": "Recording the goal \"Scroll the open dialog down\" ended in write: no-change, so strict replay could not repeat it."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "await expect(lower.getByRole(\"button\", \"Submit\").click({ timeout: 500 })).rejects.toThrow();",
+    "count": 1,
+    "test": "lower dialogs are inert",
+    "kind": "not-expressible",
+    "reason": "Aims a click at a control of an inert dialog and expects it to be refused; the agent does not see inert content, so no goal can aim there."
+  },
+  {
+    "file": "tests/e2e/dialogs.check.ts",
+    "line": "await navigateInApp(screen, \"/?d=fixture:b1\");",
+    "count": 1,
+    "test": "back closes the top",
+    "kind": "not-expressible",
+    "reason": "Opens the dialog through a link the app does not render, so that Back has an in-app history entry under it."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "const before = await screen.evaluate(() => history.length);",
+    "count": 1,
+    "test": "opening adds a history entry",
+    "kind": "not-an-action",
+    "reason": "Reads history.length."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "expect(await screen.evaluate(() => history.length)).toBe(before + 2);",
+    "count": 1,
+    "test": "opening adds a history entry",
+    "kind": "not-an-action",
+    "reason": "Reads history.length."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "await navigateInApp(screen, \"/?d=fixture:l6\");",
+    "count": 1,
+    "test": "opening adds a history entry",
+    "kind": "not-expressible",
+    "reason": "Opens a dialog over the page through a link the app does not render, so that the history entry it adds can be counted."
+  },
+  {
+    "file": "tests/e2e/deep-links.check.ts",
+    "line": "await navigateInApp(screen, `${path}/specs`);",
+    "count": 1,
+    "test": "back after leaving the page keeps closing in the app",
+    "kind": "not-expressible",
+    "reason": "Leaves for another view in the app while two dialogs cover the navigation; no user goal can reach a link there."
+  },
+  {
+    "file": "tests/e2e/live.check.ts",
+    "line": "expect(await screen.evaluate(() => Reflect.get(window, \"__rPresses\"))).toBe(2);",
+    "count": 1,
+    "test": "typing does not trigger shortcuts",
+    "kind": "not-an-action",
+    "reason": "Reads the count of r keydown events an init script keeps, which proves the recording pressed the keys."
+  },
+  {
+    "file": "tests/e2e/chat-live.check.ts",
+    "line": "await screen.evaluate(() => {",
+    "count": 2,
+    "test": "Message arrives right after the user scrolls up",
+    "kind": "not-expressible",
+    "reason": "Swallows the scroll event of a jump to the top, so the app still believes the view is at the bottom when a message arrives; no user goal describes a swallowed event."
+  },
+  {
+    "file": "tests/e2e/chat-live.check.ts",
+    "line": "screen.evaluate(() => {",
+    "count": 1,
+    "test": "scrollChatToTop",
+    "kind": "not-replayable",
+    "reason": "Recording the goal \"Scroll the message list of the chat all the way up to the top\" passed, but the report entry of the step reads cache mode missed, reason no-entry, write no-change (3 model calls, 2026-12-24), so strict replay could not repeat it."
+  },
+  {
+    "file": "tests/e2e/reference-chips.check.ts",
+    "line": "screen.evaluate(",
+    "count": 1,
+    "test": "chipInput",
+    "kind": "not-an-action",
+    "reason": "Reads the Tab keydown and chip pointerdown counts an init script keeps, which proves the focus came from the keyboard."
+  },
+  {
+    "file": "tests/e2e/reference-chips.check.ts",
+    "line": "await screen.mouse.move(0, 0);",
+    "count": 1,
+    "test": "Disclosure of an unclickable chip",
+    "kind": "not-replayable",
+    "reason": "Recording the goal \"Move the pointer off the chip by hovering over the Send button, without clicking\" while the tooltip is pinned saved nothing (the step changed nothing a replay could check)."
+  },
+  {
+    "file": "tests/e2e/connections.check.ts",
+    "line": "await other.evaluate(() => {",
+    "count": 1,
+    "test": "Another tab checks again",
+    "kind": "not-an-action",
+    "reason": "Sets a window marker in the other tab; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/connections.check.ts",
+    "line": "expect(await other.evaluate(() => Reflect.get(window, \"stillHere\"))).toBe(true);",
+    "count": 1,
+    "test": "Another tab checks again",
+    "kind": "not-an-action",
+    "reason": "Reads the window marker, which proves the other tab did not reload."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "screen.evaluate(() => {",
+    "count": 1,
+    "test": "notes",
+    "kind": "not-an-action",
+    "reason": "Reads the notifications the stub recorded; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "await screen.evaluate(() => {",
+    "count": 1,
+    "test": "Clicking a browser notification opens the dialog",
+    "kind": "not-expressible",
+    "reason": "Calls onclick of the stubbed notification, which is not on the page, so no user goal can reach it."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "await screen.evaluate(() => Reflect.set(window, \"stillHere\", true));",
+    "count": 1,
+    "test": "Leaving the project screen hands back at once",
+    "kind": "not-an-action",
+    "reason": "Sets a window marker before leaving; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "expect(await screen.evaluate(() => Reflect.get(window, \"stillHere\"))).toBe(true);",
+    "count": 1,
+    "test": "Leaving the project screen hands back at once",
+    "kind": "not-an-action",
+    "reason": "Reads the window marker, which proves that leaving did not reload the document."
+  },
+  {
+    "file": "tests/e2e/settings.check.ts",
+    "line": "await screen.evaluate((selector: string) => {",
+    "count": 1,
+    "test": "Server refuses a held project",
+    "kind": "not-expressible",
+    "reason": "Removes the disabled attribute to bypass the UI guard so that the server refuses; no user goal changes markup."
+  }
+]

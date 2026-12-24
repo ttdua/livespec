@@ -1,15 +1,16 @@
 import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedUsage } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
-  await seedUsage(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
+  await seedUsage(screen);
 });
 
-test("Price settings / Override prices an unpriced model", async ({ app, agent, screen }) => {
-  await app.open("/usage?view=breakdown&by=model");
+test("Price settings / Override prices an unpriced model", async ({ agent, screen }) => {
+  await openPage(screen, "/usage?view=breakdown&by=model");
   const row = screen.getByRole("row").filter({ hasText: "fixture-c/unpriced" }).first();
   await expect(row).toContainText("Unpriced");
   await agent.act(
@@ -21,8 +22,8 @@ test("Price settings / Override prices an unpriced model", async ({ app, agent, 
   await expect(row).toContainText("$0.50");
 });
 
-test("Price settings / Alias maps a model", async ({ app, agent, screen }) => {
-  await app.open("/usage?view=breakdown&by=model");
+test("Price settings / Alias maps a model", async ({ agent, screen }) => {
+  await openPage(screen, "/usage?view=breakdown&by=model");
   const row = screen.getByRole("row").filter({ hasText: "fixture-c/unpriced" }).first();
   await expect(row).toContainText("Unpriced");
   await agent.act("In the alias form set From to {from} and To to {to}, then click Set alias", {
@@ -32,8 +33,8 @@ test("Price settings / Alias maps a model", async ({ app, agent, screen }) => {
   await expect(row).not.toContainText("Unpriced");
 });
 
-test("Price settings / Remove an override", async ({ app, agent, screen }) => {
-  await app.open("/usage?view=breakdown&by=model");
+test("Price settings / Remove an override", async ({ agent, screen }) => {
+  await openPage(screen, "/usage?view=breakdown&by=model");
   const row = screen.getByRole("row").filter({ hasText: "fixture-b/m2" }).first();
   await expect(row).not.toContainText("Unpriced");
   await agent.act("Click Remove next to the price override fixture-b/m2");
@@ -41,8 +42,8 @@ test("Price settings / Remove an override", async ({ app, agent, screen }) => {
   await expect(row).toContainText("Unpriced");
 });
 
-test("Price settings / Remove an alias", async ({ app, agent, screen }) => {
-  await app.open("/usage?view=breakdown&by=model");
+test("Price settings / Remove an alias", async ({ agent, screen }) => {
+  await openPage(screen, "/usage?view=breakdown&by=model");
   const row = screen.getByRole("row").filter({ hasText: "fixture-d/proxy" }).first();
   await expect(row).not.toContainText("Unpriced");
   await agent.act("Click Remove next to the alias fixture-d/proxy");
@@ -50,8 +51,8 @@ test("Price settings / Remove an alias", async ({ app, agent, screen }) => {
   await expect(row).toContainText("Unpriced");
 });
 
-test("Price settings / Refused rate is shown on its field", async ({ app, agent, screen }) => {
-  await app.open("/usage");
+test("Price settings / Refused rate is shown on its field", async ({ agent, screen }) => {
+  await openPage(screen, "/usage");
   await expect(screen.getByLabel("Input")).toBeVisible();
   await agent.act(
     "In the price override form set Model id to {model}, Input to {input} and Output, Cache read and Cache write to {rate}, then click Set price",
@@ -64,8 +65,8 @@ test("Price settings / Refused rate is shown on its field", async ({ app, agent,
   await expect(screen.getByText(/fixture-z\/refused: input/)).toHaveCount(0);
 });
 
-test("Price settings / Self alias is refused", async ({ app, agent, screen }) => {
-  await app.open("/usage");
+test("Price settings / Self alias is refused", async ({ agent, screen }) => {
+  await openPage(screen, "/usage");
   await expect(screen.getByLabel("To")).toBeVisible();
   await agent.act("In the alias form set From to {id} and To to {id}, then click Set alias", {
     params: { id: "a/x" },

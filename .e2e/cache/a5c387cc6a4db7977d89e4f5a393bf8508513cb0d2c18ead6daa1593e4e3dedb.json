@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-23T17:06:22.995Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "check",
+        "summary": "uncheck checkbox \"Enabled\" in \"fixture-a\"",
+        "target": {
+          "role": "checkbox",
+          "name": "Enabled",
+          "within": "fixture-a"
+        },
+        "checked": false
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save fixture-a\" in \"fixture-a\"",
+        "target": {
+          "role": "button",
+          "name": "Save fixture-a",
+          "text": "Save",
+          "within": "fixture-a"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-project.journey.ts::default%20fixture::Project%20skill%20state%20%2F%20Disable%20a%20skill%20for%20a%20project",
+      "targetId": "journeys",
+      "instructionDigest": "11b77390d4fc50d2097cefc7a55ca02c5f6dd85ef54deacb4735f680373abe9e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Unchecked Enabled for fixture-a and clicked Save fixture-a; the skill now displays Disabled.",
+    "startPath": "/projects/01a2a3dd-fb5c-75a2-9d60-edfb2ad419a7/settings",
+    "endPath": "/projects/01a2a3dd-fb5c-75a2-9d60-edfb2ad419a7/settings",
+    "endAnchors": [
+      {
+        "text": "Disabled"
+      },
+      {
+        "role": "checkbox",
+        "name": "Enabled"
+      }
+    ],
+    "endWaitMs": 12544,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
