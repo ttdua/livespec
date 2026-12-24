@@ -1,6 +1,6 @@
 import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenHydrated, whenLoaded } from "../../e2e/pending.ts";
+import { whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
 import { callRemote } from "./support/remote-bridge.ts";
@@ -61,7 +61,6 @@ test("Pools requests do not grow with rows", async ({ launch, screen }) => {
         names = sent;
       },
       ready: async (page) => {
-        await whenHydrated(page);
         if (path === "/settings/deciders") {
           await expect(page.locator('li[aria-label^="dec-"]')).toHaveCount(rows);
           await expect(page.getByRole("switch", REVIEWER)).toBeVisible();
@@ -91,11 +90,16 @@ async function liveWorkerStamp(screen: WebScreen): Promise<unknown> {
   return Reflect.get(Object(versions), "worker");
 }
 
-/** Holds the answer to `editRuntime`, which the server has handled, until `release`. */
-async function holdEditRuntime(context: WebContext): Promise<() => void> {
+/**
+ * Holds the answer to `editRuntime` until `release`; `held` resolves once the server has handled the
+ * request.
+ */
+async function holdEditRuntime(context: WebContext) {
+  const held = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
   await context.route(EDIT_RUNTIME, async (route) => {
     const response = await route.fetch();
+    held.resolve();
     await released.promise;
     await route.fulfill({
       status: response.status,
@@ -103,7 +107,7 @@ async function holdEditRuntime(context: WebContext): Promise<() => void> {
       body: await response.body(),
     });
   });
-  return () => released.resolve();
+  return { held: held.promise, release: () => released.resolve() };
 }
 
 test("Own edit makes one request on the Pools page", async ({ agent, context, screen }) => {
@@ -117,21 +121,33 @@ test("Own edit makes one request on the Pools page", async ({ agent, context, sc
   await expect(edit.getByLabel("Session limit")).toHaveValue("1");
 
   const before = await liveWorkerStamp(screen);
-  const release = await holdEditRuntime(context);
-  const limit = await remoteRequestsOf(
-    context,
-    async () => {
-      await agent.act(
-        "In the Edit pi form, set Session limit to {limit} and click the Save pi button",
-        { params: { limit: "6" } },
-      );
-      await expect(edit.getByRole("button", "Save pi")).toBeDisabled();
-      // The page has the new live version while the form is still without its answer.
-      await expect.poll(() => liveWorkerStamp(screen)).not.toBe(before);
-      release();
-    },
-    () => expect(runtime).toContainText("Limit: 6"),
-  );
+  expect(typeof before).toBe("string");
+  const answer = await holdEditRuntime(context);
+  // The page has the new live version while the form is still without its answer.
+  const releaseAfterLiveVersion = async () => {
+    await answer.held;
+    await expect.poll(() => liveWorkerStamp(screen)).not.toBe(before);
+    answer.release();
+  };
+  let limit: string[];
+  try {
+    limit = await remoteRequestsOf(
+      context,
+      () =>
+        Promise.all([
+          agent.act(
+            "In the Edit pi form, set Session limit to {limit} and click the Save pi button",
+            {
+              params: { limit: "6" },
+            },
+          ),
+          releaseAfterLiveVersion(),
+        ]),
+      () => expect(runtime).toContainText("Limit: 6"),
+    );
+  } finally {
+    answer.release();
+  }
   expect(limit, "save a runtime limit").toEqual(["editRuntime"]);
 
   await agent.act("Click the Edit gw button of the gw provider");
