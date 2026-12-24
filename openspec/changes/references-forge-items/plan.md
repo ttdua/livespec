@@ -38,6 +38,8 @@
 | `EventPayloads["forge-item.changed"]` | new | `{ readonly kind: "issue" \| "pull-request"; readonly number: number; readonly version: number }` | yes |
 | `ForgeItemRef` (`@livespec/references`) | new | `Readonly<{ kind: "issue" \| "pull-request"; number: number }>` | yes |
 | `forgeItemOf` (`@livespec/references`) | new | `(ref: Reference) => ForgeItemRef \| undefined` | yes |
+| `MAX_FORGE_ITEM_NUMBER` (`@livespec/references`) | new | `999_999_999` (added in the final review: one copy of the 9-digit limit for `forgeItemOf` and the remote schemas) | yes |
+| `distinctReferences` (`@livespec/requests`) | new | `(content: RequestContent) => readonly Reference[]` (reaches the root entry because `request.ts` is exported whole) | yes |
 | `FORGE_ITEM_KINDS` (`@livespec/references`) | new | `readonly ["issue", "pull-request"]` | yes |
 | `GithubForgeOptions.graphqlUrl` | new | `(host: string) => string`, optional | no |
 | `GithubHttp.graphql` | new | `<T>(r: { op: string; query: string; variables: Readonly<Record<string, unknown>> }, data: v.GenericSchema<unknown, T>) => Async<{ data: T \| null; errors: readonly GraphqlError[] }, ForgeErrorCode>` | no |
@@ -57,7 +59,7 @@
 | `ReferenceReader.resolve` (`@livespec/mcp`) | modified | `status` also `"unavailable"` | yes |
 | `EvidenceResolver.load` (`@livespec/requests`) | new | `(projectId: ProjectId, refs: readonly Reference[]) => Promise<readonly Reference[]>`: the references that could not be checked | yes |
 | `RequestErrorCode` | modified | also `"evidence-unavailable"`, details `{ references: string[] }` | yes |
-| `watchedProjectForge` (`apps/web`) | new | `(inner: ProjectForge, written: (projectId: ProjectId, item: ForgeItemRef) => void) => ProjectForge` | no |
+| `watchedProjectForge` (`apps/web`) | new | `(inner: ProjectForge, written: (projectId: ProjectId, item: ForgeItemRef) => void, logger: Pick<Logger, "warn">) => ProjectForge` (logger added in the final review: a throwing callback must be logged, not dropped) | no |
 | `ForgeItemView` (`apps/web`) | modified | `{ status: "known"; number; kind; title: string; state: string; url: string; due: boolean } \| { status: "missing" \| "unread"; number; kind; url: string; due: boolean }` | no |
 | `refreshForgeItems` (`apps/web`) | new | `command({ projectId, items: { kind, number }[] (1 to 100), force: boolean }) => void` | no |
 | `resolveForgeItemArgSchema.number` | modified | at most 999 999 999 | no |
