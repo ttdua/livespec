@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { findPull } from "../../src/server/find-pull.ts";
+import { findMergedPull, findPull } from "../../src/server/find-pull.ts";
 import { REPO, must, setupShipping, type Harness } from "./test-support.ts";
 
 const BRANCH = "livespec/per-ip-cap";
@@ -81,3 +81,20 @@ test.each(["listOpenItems", "getPullRequest"] as const)("a failed %s is answered
     expect(await find()).toMatchObject({ ok: false, error: { code: "rate-limited" } });
   }),
 );
+
+test("the newest merged pull request into the integration branch is preferred", () =>
+  withPulls(async (h) => {
+    const target = must(await h.shipForge.forProject());
+    const find = async () => must(await findMergedPull(target, "per-ip-cap", "sha"))?.number;
+    h.forge.setBranchHead(REPO, BRANCH, "sha");
+    for (const base of ["main", "main", "release"]) {
+      const pr = { title: "per-ip-cap: x", body: "", head: BRANCH, base };
+      must(await h.forge.createPullRequest(REPO, pr));
+    }
+    expect(await find()).toBeUndefined();
+    h.forge.mergeOnForge(REPO, 3);
+    expect(await find()).toBe(3);
+    h.forge.mergeOnForge(REPO, 1);
+    h.forge.mergeOnForge(REPO, 2);
+    expect(await find()).toBe(2);
+  }));

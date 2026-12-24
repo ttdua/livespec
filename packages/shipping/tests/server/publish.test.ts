@@ -387,6 +387,141 @@ describe("publishing survives failures and stops", () => {
     expect(await openPulls()).toEqual([1]);
   });
 
+  /** Pull request 1 created and merged on the forge, with the application stopped before storing it. */
+  const mergedBeforeStored = async () => {
+    h.shipForge.intercept("createPullRequest", async (run) => {
+      await run();
+      h.forge.mergeOnForge(REPO, 1);
+      throw new Error("stopped");
+    });
+    await expect(h.approve(1)).rejects.toThrow("stopped");
+    expect((await h.shipment())?.pull).toBeUndefined();
+  };
+
+  test("Pull request merged before it was stored", async () => {
+    h.git.exports = true;
+    await mergedBeforeStored();
+    await h.restart().sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "merged",
+      mergeSha: "squash-1",
+      pull: { number: 1, headSha: "export-1" },
+    });
+    expect(h.changes.recorded).toEqual([{ id: CAP, sha: "squash-1" }]);
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+    expect(pushedHeads()).toEqual(["export-1"]);
+    expect(h.shipForge.calls.find((c) => c.op === "searchItems")?.args).toEqual([
+      REPO,
+      "per-ip-cap",
+    ]);
+  });
+
+  test("a merged pull request is not searched for by the first attempt of an approval", async () => {
+    h.forge.failNext("createPullRequest", "unavailable");
+    await h.approve(1);
+    h.forge.failNext("createPullRequest", "unavailable");
+    await h.approve(2);
+    expect(h.shipForge.count("searchItems")).toBe(0);
+    await h.service.sync();
+    expect(h.shipForge.count("searchItems")).toBe(1);
+  });
+
+  test("a merged pull request is not searched for under an outdated approval", async () => {
+    await mergedBeforeStored();
+    h.git.commit(CAP, "c2");
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ problem: { code: "approval-outdated" } });
+    expect(h.shipForge.count("searchItems")).toBe(0);
+    expect(h.changes.recorded).toEqual([]);
+  });
+
+  test.each(["searchItems", "getPullRequest"] as const)(
+    "a failed %s of the search for a merged pull request is a problem until it succeeds",
+    async (op) => {
+      await mergedBeforeStored();
+      h.forge.failNext(op, "rate-limited");
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({
+        stage: "publishing",
+        problem: { step: "publish", code: "rate-limited" },
+      });
+      expect(pushedHeads()).toEqual(["c1"]);
+      await h.service.sync();
+      expect((await h.shipment())?.stage).toBe("merged");
+    },
+  );
+
+  const BRANCH = "livespec/per-ip-cap";
+  const ownPull = async (head: string, sha: string) => {
+    h.forge.setBranchHead(REPO, head, sha);
+    const pr = { title: "per-ip-cap: Cap requests per IP", body: "", head, base: "main" };
+    expect((await h.forge.createPullRequest(REPO, pr)).ok).toBe(true);
+  };
+
+  test.each([
+    [
+      "from a fork",
+      async () => {
+        const pr = { title: "per-ip-cap: theirs", body: "", head: BRANCH, base: "main" };
+        h.forge.openForkPull(REPO, pr);
+        h.forge.mergeOnForge(REPO, 1);
+        h.shipForge.intercept("getPullRequest", async () =>
+          ok({ ...(await h.pullRequest()), headSha: "c1" }),
+        );
+      },
+    ],
+    [
+      "with another head sha",
+      async () => {
+        await ownPull(BRANCH, "c0");
+        h.forge.mergeOnForge(REPO, 1);
+      },
+    ],
+    [
+      "from another head branch",
+      async () => {
+        await ownPull("livespec/per-ip-cap-2", "c1");
+        h.forge.mergeOnForge(REPO, 1);
+      },
+    ],
+    [
+      "that was closed unmerged",
+      async () => {
+        await ownPull(BRANCH, "c1");
+        await h.forge.closePullRequest(REPO, 1);
+      },
+    ],
+  ])("a pull request %s is not taken by a repeated attempt", async (_which, arrange) => {
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    await arrange();
+    await h.service.sync();
+    expect(h.shipForge.count("searchItems")).toBe(1);
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+    expect(h.changes.recorded).toEqual([]);
+  });
+
+  test.each([
+    ["an abandoned", () => h.abandon(), { stage: "abandoned" }],
+    [
+      "a returned",
+      () => h.returnTo("build"),
+      { stage: "unrecorded", problem: { code: "not-in-ship-phase" } },
+    ],
+  ] as const)(
+    "%s change does not land through the search for a merged pull request",
+    async (_which, close, expected) => {
+      await mergedBeforeStored();
+      h.shipForge.intercept("searchItems", async (run) => {
+        await close();
+        return run();
+      });
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject(expected);
+      expect(h.changes.recorded).toEqual([]);
+    },
+  );
+
   test("a conflict without a pull request of the branch is a problem", async () => {
     h.forge.failNext("createPullRequest", "conflict");
     await h.approve(1);

@@ -1,4 +1,5 @@
 import { ok, type Async, type ForgeErrorCode, type PullRequest } from "@livespec/contracts";
+import { changeBranch } from "../domain/branch.ts";
 import type { ForgeTarget } from "./ports.ts";
 
 /** Whether `pr` is open from the branch `branch` of the repository itself, not of a fork. */
@@ -51,4 +52,33 @@ export async function findPulls(
     if (!pr.ok && pr.error.code !== "not-found") return pr;
   }
   return ok(found);
+}
+
+/**
+ * The merged pull request of the branch of `changeName` whose head is `headSha`, the newest one into
+ * the integration branch before one into another; a fork's is not one. Reads what the forge finds
+ * for the change name, so one its search does not show yet is missed.
+ */
+export async function findMergedPull(
+  { forge, repo, base }: ForgeTarget,
+  changeName: string,
+  headSha: string,
+): Async<PullRequest | undefined, ForgeErrorCode> {
+  const items = await forge.searchItems(repo, changeName);
+  if (!items.ok) return items;
+  const branch = changeBranch(changeName);
+  const candidates = items.value
+    .filter((item) => item.kind === "pull-request" && item.state === "merged")
+    .toSorted((a, b) => b.number - a.number);
+  let intoOtherBase: PullRequest | undefined;
+  for (const { number } of candidates) {
+    const pr = await forge.getPullRequest(repo, number);
+    if (!pr.ok && pr.error.code === "not-found") continue;
+    if (!pr.ok) return pr;
+    const { head, fromFork } = pr.value;
+    if (head !== branch || fromFork || pr.value.headSha !== headSha) continue;
+    if (pr.value.base === base) return pr;
+    intoOtherBase ??= pr.value;
+  }
+  return ok(intoOtherBase);
 }

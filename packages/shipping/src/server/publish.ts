@@ -12,6 +12,7 @@ import {
   readPull,
 } from "../domain/transitions.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
+import { findMergedPull } from "./find-pull.ts";
 import { land } from "./land.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { putPull } from "./put-pull.ts";
@@ -21,6 +22,10 @@ import { reload, saveOrReload, saveProblem, saveShipment, type Written } from ".
 
 type Publishing = Extract<Shipment, { stage: "publishing" }>;
 type Approval = Readonly<{ change: ShipChange; requestId: RequestId }>;
+
+/** An attempt whose branch had the head `head` before the export; a repeated one follows a failure or a stop. */
+type Attempt = Readonly<{ change: ShipChange; head: string; isRepeated: boolean }>;
+
 type Head = Awaited<ReturnType<ShippingDeps["repo"]["head"]>>;
 
 /** How often the final write is repeated on a shipment that a return moved. */
@@ -168,6 +173,24 @@ async function pushAndOpen(
     : meetEnded(deps, s, pr.value);
 }
 
+/**
+ * Publishes a shipment without a pull request. An attempt before this one may have created one that
+ * was merged since; it is met instead of pushing its branch again.
+ */
+async function openFirst(
+  deps: ShippingDeps,
+  { change, head, isRepeated }: Attempt,
+  target: ForgeTarget,
+  s: Publishing,
+): Promise<Shipment> {
+  if (!isRepeated) return pushAndOpen(deps, change, target, s);
+  const lost = await findMergedPull(target, change.name, head);
+  if (!lost.ok) return saveProblem(deps, s, publishFailed(lost.error.code));
+  return lost.value === undefined
+    ? pushAndOpen(deps, change, target, s)
+    : meetEnded(deps, s, lost.value);
+}
+
 type MergedPull = PullRead & Readonly<{ mergeSha: string }>;
 
 /** Lands a merged pull request that is the work of the branch, or whose approval is outdated. */
@@ -184,13 +207,9 @@ async function meetMerged(
   return written.saved ? { saved: true, shipment: await land(deps, written.shipment) } : written;
 }
 
-/** Publishes the approved head of `s`; `head` is the branch head before the export. */
-async function publishHead(
-  deps: ShippingDeps,
-  change: ShipChange,
-  s: Publishing,
-  head: string,
-): Promise<Shipment> {
+/** Publishes the approved head of `s`. */
+async function publishHead(deps: ShippingDeps, attempt: Attempt, s: Publishing): Promise<Shipment> {
+  const { change, head } = attempt;
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return saveProblem(deps, s, repeatFailed(s, target.error.code));
   const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
@@ -199,7 +218,11 @@ async function publishHead(
   const uncovered = await coverageProblem(deps, s);
   const outdated = uncovered === approvalOutdated;
   if (uncovered !== undefined && !outdated) return saveProblem(deps, s, uncovered);
-  if (read === undefined) return outdated ? saveProblem(deps, s, approvalOutdated) : open(s);
+  if (read === undefined) {
+    return outdated
+      ? saveProblem(deps, s, approvalOutdated)
+      : openFirst(deps, attempt, target.value, s);
+  }
   const { pull, mergeSha } = read.value;
   if (mergeSha !== undefined) {
     const met = await meetMerged(deps, s, { pull, mergeSha }, { head, outdated });
@@ -265,11 +288,15 @@ export async function publish(
   if (!begun.saved || begun.shipment.stage !== "publishing") return begun.shipment;
   const withdrawn = await withdrawnAt(deps, begun.shipment, approval.requestId);
   if (withdrawn !== undefined) return withdrawn;
+  const isRepeated = stored?.requestId === approval.requestId;
   if (!head.ok) {
     const { code } = head.error;
-    const isRepeated = stored?.requestId === approval.requestId;
     const problem = isRepeated ? repeatFailed(begun.shipment, code) : publishFailed(code);
     return saveProblem(deps, begun.shipment, problem);
   }
-  return publishHead(deps, approval.change, begun.shipment, head.value);
+  return publishHead(
+    deps,
+    { change: approval.change, head: head.value, isRepeated },
+    begun.shipment,
+  );
 }
