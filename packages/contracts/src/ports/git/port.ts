@@ -81,7 +81,8 @@ export interface GitPort {
   listWorktrees(repoDir: string): G<readonly WorktreeInfo[]>;
   /**
    * Without `force`, a worktree with uncommitted changes, an initialised submodule or a status that
-   * cannot be read is refused with `dirty`.
+   * cannot be read is refused with `dirty`. A locked worktree is refused with `dirty`, also with
+   * `force`.
    */
   removeWorktree(repoDir: string, path: string, opts?: { readonly force?: boolean }): G<void>;
   /** Force-delete a local branch; refuses a branch checked out in a worktree. */

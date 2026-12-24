@@ -659,4 +659,4 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **units-and-evidence**
 
-- Worktree with a submodule is kept → `tests/web/composition/units-adapters.test.ts`, `packages/units/tests/server`
+- Worktree with a submodule is kept → `tests/web/composition/units-adapters.test.ts`, `packages/units/tests/server/evidence-commands.test.ts`

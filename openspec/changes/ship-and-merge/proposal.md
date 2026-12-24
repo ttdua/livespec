@@ -32,12 +32,12 @@ A change can be shaped, built and reviewed in the workbench, but approving its S
 
 ### Modified Capabilities
 
-- `domain-contracts`: "GitPort commits and history" lists the paths of a commit; "ForgePort pull requests" gains the required mark, the merge commit of a merged pull request and branch deletion; "Domain event catalog" lets `pull-request.checks-changed` say `none` and adds `shipment.changed`.
+- `domain-contracts`: "GitPort commits and history" lists the paths of a commit; "ForgePort pull requests" gains the required mark, the merge commit of a merged pull request and branch deletion; "Domain event catalog" lets `pull-request.checks-changed` say `none` and adds `shipment.changed`. A merged pull request keeps the head it was merged with, a pull request from a fork is marked, an unreadable merged head names its branch, and the status of a worktree marks an initialised submodule.
 - `forge-github`: "GitHub check summary" and "GitHub pull requests" change accordingly; required checks and branch deletion are added.
 - `forge-gitea`: "Gitea check summary" and "Gitea pull requests" change the same way.
 - `change-lifecycle`: "Merge recorded", "Abandon" and "Return to an earlier phase" change as described above; "Change iterations cap" names the port that now raises the Stuck request; a read of what blocks a merge is added.
 - `units-and-evidence`: a unit worktree that cannot be removed safely is kept and logged.
-- `repo-workspace`: "Worktree cleanup" says what a worktree without a readable status or folder means, and "Git CLI adapter" reads the stored history only.
+- `repo-workspace`: "Worktree cleanup" says what a worktree without a readable status or folder means, and "Git CLI adapter" reads the stored history only. A worktree with an initialised submodule is kept.
 - `durable-docs`: applying and discarding a delta inside a caller's transaction is added.
 - `orchestrator`: "Limits of the issue label" is limited to the label effect of a link, because the abandon clean-up removes the label of a closed change.
 - `ui-board`: "Board updates live" gains `shipment.changed`.
