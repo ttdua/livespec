@@ -93,7 +93,7 @@ What exists and is reused:
 - `resetFixture` deletes the pool and decider rows through the store, in two steps: `pool_models` and the decider rows before the settings reset (which deletes agent `pi`, referenced by its models), and `pool_agents` last, because closing the seeded sessions still needs their agent. This replaces the "public calls only" rule of the first design: a runtime cannot be removed through the API, so journeys would share state, and `main` already resets forge, board and chat rows this way in dev-only code.
 - `restoreAppSettings` restores every app setting, not only the root and limits, or a switched-on reviewer independence would leak into later journeys.
 
-**D17. No new UI components.** The settings forms use native inputs with the shared `Button`. The shadcn-svelte additions of the first design are dropped.
+**D17. No new UI components.** The settings forms use native inputs with the shared `Button`. The shadcn-svelte additions of the first design are dropped. SvelteKit resets a form after a successful save, and `field.as("select", value)` sets no default option, so every select of a form that stays open gets `defaultValue` with the stored value. The same defect on `main` (`Log level`, `Send logs`, the transport of the MCP edit form) is fixed here, because it wrote a wrong value at the next save.
 
 ## Risks / Trade-offs
 

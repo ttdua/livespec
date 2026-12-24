@@ -21,9 +21,9 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 Replace the settings tabs with a layout and one route per page, add empty `Pools` and `Deciders` pages, and state the path rule in `AGENTS.md`
-- [ ] 3.2 Add `mode` and `frontier` to the project settings view, `saveProjectModels` and the `Models` section
-- [ ] 3.3 Move the settings tests, checks and journeys to the new paths, and re-record stale cache entries
+- [x] 3.1 Replace the settings tabs with a layout and one route per page, add empty `Pools` and `Deciders` pages, and state the path rule in `AGENTS.md`
+- [x] 3.2 Add `mode` and `frontier` to the project settings view, `saveProjectModels` and the `Models` section
+- [x] 3.3 Move the settings tests, checks and journeys to the new paths, and re-record stale cache entries
 
 ## 4. Dev fixture
 
