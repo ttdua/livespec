@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T18:52:15.697Z",
+  "createdAt": "2026-12-24T20:41:22.937Z",
   "payload": {
     "actions": [
       {
@@ -39,7 +39,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set the Configuration form’s Environment field to e2e-edit and clicked Save. The app displayed “Saved. Restart livespec to apply.”",
+    "summary": "The Configuration form shows Environment set to “e2e-edit” and the visible status confirms “Saved. Restart livespec to apply.”",
     "startPath": "/settings",
     "endPath": "/settings",
     "endAnchors": [
@@ -51,20 +51,6 @@
         "role": "textbox",
         "name": "Environment",
         "value": "e2e-edit"
-      },
-      {
-        "role": "option",
-        "name": "debug",
-        "states": ["selected"]
-      },
-      {
-        "role": "option",
-        "name": "info"
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "debug"
       }
     ],
     "goneAnchors": [
@@ -72,23 +58,9 @@
         "role": "textbox",
         "name": "Environment",
         "value": "production"
-      },
-      {
-        "role": "option",
-        "name": "debug"
-      },
-      {
-        "role": "option",
-        "name": "info",
-        "states": ["selected"]
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "info"
       }
     ],
-    "endWaitMs": 12258,
+    "endWaitMs": 10087,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

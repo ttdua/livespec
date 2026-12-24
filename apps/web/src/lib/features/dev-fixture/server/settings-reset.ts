@@ -74,10 +74,13 @@ async function deleteOrphanFiles(db: Store, hashes: string[]): Promise<void> {
     await db.deleteFrom("skill_files").where("content_hash", "in", drop).execute();
 }
 
-const SEEDED_SERVERS: readonly string[] = [
+/** The MCP servers the seed, the journeys and the checks add. */
+const FIXTURE_SERVERS: readonly string[] = [
   "docs",
   "wiki",
   "notes",
+  "remote",
+  "kept",
   ...Array.from({ length: MAX_FIXTURE_ROWS }, (_, i) => rowServerName(i + 1)),
 ];
 
@@ -91,8 +94,8 @@ async function clearLibraries(ports: SettingsResetPorts, projectIds: string[]): 
   const { db, paths, ledger } = ports;
   await clearFixtureSkills(db, paths.skillsRoot);
   await clearSeededProjectData(db, projectIds);
-  await db.deleteFrom("project_mcp_servers").where("server_name", "in", SEEDED_SERVERS).execute();
-  await db.deleteFrom("mcp_servers").where("name", "in", SEEDED_SERVERS).execute();
+  await db.deleteFrom("project_mcp_servers").where("server_name", "in", FIXTURE_SERVERS).execute();
+  await db.deleteFrom("mcp_servers").where("name", "in", FIXTURE_SERVERS).execute();
   if (ledger.agent) {
     await db.deleteFrom("runtime_tool_reports").where("agent_id", "=", "pi").execute();
     await db.deleteFrom("pool_agents").where("id", "=", "pi").execute();
