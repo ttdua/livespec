@@ -2,6 +2,7 @@ import type { Span } from "@livespec/contracts";
 import type { Attempt } from "../domain/attempt.ts";
 import type { Build, BuildState } from "../domain/build.ts";
 import type { LoopChange, LoopSession, LoopUnit } from "../domain/facts.ts";
+import { firstRoundOf } from "../domain/choose-session.ts";
 import { inputKeys } from "../domain/input-keys.ts";
 import { latestSession } from "./build-facts.ts";
 import { readRepo } from "./build-store.ts";
@@ -10,9 +11,6 @@ import { implementerRequest } from "./implementer-request.ts";
 import { newSession } from "./round-session.ts";
 import { implementerTask } from "./task-text.ts";
 import { openFindings } from "./unit-findings.ts";
-
-/** From this round on the implementer works at its model's highest effort. */
-const HIGHEST_EFFORT_ROUND = 5;
 
 export type Delivery = {
   readonly build: Build;
@@ -80,8 +78,9 @@ async function taskText(
 }
 
 async function raiseEffort(rt: LoopRuntime, d: Delivery, session: LoopSession): Promise<void> {
-  if (d.state.round < HIGHEST_EFFORT_ROUND) return;
-  const set = await rt.sessions.setFixRoundEffort(session.id, HIGHEST_EFFORT_ROUND);
+  const highestFrom = firstRoundOf("resume-round-four", d.state.round);
+  if (highestFrom === undefined) return;
+  const set = await rt.sessions.setFixRoundEffort(session.id, highestFrom);
   if (set.ok) return;
   rt.logger.warn("fix round effort not set", {
     changeId: d.build.changeId,

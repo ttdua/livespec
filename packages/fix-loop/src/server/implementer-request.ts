@@ -1,14 +1,12 @@
 import { sameModel, type ModelRef, type ModelTier, type WorkBrief } from "@livespec/contracts";
 import type { Attempt } from "../domain/attempt.ts";
 import type { Build } from "../domain/build.ts";
-import type { SessionChoice } from "../domain/choose-session.ts";
+import { firstRoundOf, isEscalated, type SessionChoice } from "../domain/choose-session.ts";
 import type { LoopChange, LoopFinding, LoopSession, LoopUnit } from "../domain/facts.ts";
 import { latestFailure } from "../domain/finish-result.ts";
 import { findingText } from "./data-text.ts";
 import type { FixLoopServiceDeps } from "./deps.ts";
 import type { LoopOpenRequest } from "./ports.ts";
-
-const ROUND_FOUR = 4;
 
 export type ImplementerRequest = {
   readonly build: Build;
@@ -45,7 +43,7 @@ function triedModels(used: readonly Used[]): readonly ModelRef[] {
 /** Tier of the last model used before round four. */
 const previousTier = (used: readonly Used[]): ModelTier | undefined =>
   used
-    .filter((u) => u.round < ROUND_FOUR)
+    .filter((u) => !isEscalated(u.round))
     .flatMap((u) => u.sessions)
     .findLast((s) => s.tier !== undefined)?.tier;
 
@@ -76,8 +74,9 @@ export async function implementerRequest(
   r: ImplementerRequest,
 ): Promise<LoopOpenRequest> {
   const used = await usedSessions(deps, r);
-  const fixRound = r.choice.roundFour ? ROUND_FOUR : r.round;
-  const tier = fixRound >= ROUND_FOUR ? previousTier(used) : undefined;
+  const roundFour = r.choice.roundFour ? firstRoundOf("fresh-implementer", r.round) : undefined;
+  const fixRound = roundFour ?? r.round;
+  const tier = isEscalated(fixRound) ? previousTier(used) : undefined;
   const pack = await deps.pack.pin(r.build.changeId);
   return {
     id: r.sessionId,

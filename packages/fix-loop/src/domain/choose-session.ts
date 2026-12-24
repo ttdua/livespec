@@ -1,9 +1,16 @@
 import type { SessionId } from "@livespec/contracts";
+import { fixLoopStep, type FixLoopStep } from "@livespec/decider";
 import type { Attempt } from "./attempt.ts";
 import type { LoopPin, LoopSession } from "./facts.ts";
 
-const ROUND_FOUR = 4;
-const HIGHEST_EFFORT_ROUND = 5;
+/** The first round up to `round` whose step is of `kind`; `undefined` when `round` is before it. */
+export function firstRoundOf(kind: FixLoopStep["kind"], round: number): number | undefined {
+  return Array.from({ length: round }, (_, at) => at + 1).find((r) => fixLoopStep(r).kind === kind);
+}
+
+/** Whether `round` is that of the fresh implementer on a higher tier, or a later one. */
+export const isEscalated = (round: number): boolean =>
+  firstRoundOf("fresh-implementer", round) !== undefined;
 
 export type SessionChoice =
   | { readonly kind: "reuse"; readonly attempt: Attempt; readonly highestEffort: boolean }
@@ -34,16 +41,20 @@ export function chooseSession(i: SessionQuestion): SessionChoice {
     .filter((a) => a.budgetFrom === i.budgetFrom)
     .toSorted((a, b) => a.round - b.round || a.openedAt.getTime() - b.openedAt.getTime())
     .at(-1);
-  const highestEffort = i.round >= HIGHEST_EFFORT_ROUND;
+  const step = fixLoopStep(i.round);
+  const highestEffort = step.kind === "resume-round-four";
+  const escalated = isEscalated(i.round);
   const fresh = { kind: "open", highestEffort, ...closing(i.latest) } as const;
-  if (i.round >= ROUND_FOUR && (newest === undefined || newest.round < ROUND_FOUR)) {
-    return { ...fresh, roundFour: true, ...(highestEffort ? { pin: { effort: "max" } } : {}) };
+  const escalatedBefore = newest !== undefined && isEscalated(newest.round);
+  const highest = step.kind === "resume-round-four" ? step.effort : undefined;
+  if (escalated && !escalatedBefore) {
+    return { ...fresh, roundFour: true, ...(highest ? { pin: { effort: highest } } : {}) };
   }
   if (newest === undefined) return { ...fresh, roundFour: false };
   if (i.usable) return { kind: "reuse", attempt: newest, highestEffort };
-  const pin = pinOf(i.latest, highestEffort);
+  const pin = pinOf(i.latest, highest);
   const launched = i.latest?.model !== undefined;
-  return { ...fresh, roundFour: i.round >= ROUND_FOUR && !launched, ...(pin ? { pin } : {}) };
+  return { ...fresh, roundFour: escalated && !launched, ...(pin ? { pin } : {}) };
 }
 
 const closing = (latest: LoopSession | undefined): { readonly close?: SessionId } =>
@@ -51,9 +62,13 @@ const closing = (latest: LoopSession | undefined): { readonly close?: SessionId 
     ? {}
     : { close: latest.id };
 
-function pinOf(latest: LoopSession | undefined, highestEffort: boolean): LoopPin | undefined {
+/** `highest` is the effort the round asks for, when it asks for one. */
+function pinOf(
+  latest: LoopSession | undefined,
+  highest: LoopPin["effort"] | undefined,
+): LoopPin | undefined {
   const model = latest?.model;
-  const effort = highestEffort ? "max" : latest?.effort;
-  if (effort === undefined || (model === undefined && !highestEffort)) return undefined;
+  const effort = highest ?? latest?.effort;
+  if (effort === undefined || (model === undefined && highest === undefined)) return undefined;
   return model === undefined ? { effort } : { model, effort };
 }
