@@ -105,11 +105,11 @@ Blocked by: 10
 
 Blocked by: 11
 
-- [ ] 12.1 A merged pull request reads with the head it was merged with, proven by a recorded Gitea exchange
-- [ ] 12.2 Commits made after a merge are never recorded as merged or deleted
-- [ ] 12.3 Unsaved work in an ignored submodule keeps the worktree
-- [ ] 12.4 An open change dialog follows the shipment of its change
-- [ ] 12.5 A worktree with an initialised submodule is kept, and the status keeps the project's `ignore` settings
-- [ ] 12.6 A merged pull request of another branch that cannot be read does not block a publish
-- [ ] 12.7 The merged head is proven by a recorded GitHub exchange
-- [ ] 12.8 The abandon clean-up ends for a merged pull request without a readable head, and refused removals are `dirty` and logged
+- [x] 12.1 A merged pull request reads with the head it was merged with, proven by a recorded Gitea exchange
+- [x] 12.2 Commits made after a merge are never recorded as merged or deleted
+- [x] 12.3 Unsaved work in an ignored submodule keeps the worktree
+- [x] 12.4 An open change dialog follows the shipment of its change
+- [x] 12.5 A worktree with an initialised submodule is kept, and the status keeps the project's `ignore` settings
+- [x] 12.6 A merged pull request of another branch that cannot be read does not block a publish
+- [x] 12.7 The merged head is proven by a recorded GitHub exchange
+- [x] 12.8 The abandon clean-up ends for a merged pull request without a readable head, and refused removals are `dirty` and logged

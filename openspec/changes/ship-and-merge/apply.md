@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ship-and-merge`
-**Iteration**: `3`
-**Applied at**: `2026-12-24 22:37`
+**Iteration**: `4`
+**Applied at**: `2026-12-25 02:21`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviewer `superspec.task-reviewer`)
 
 ---
@@ -18,16 +18,17 @@
 
 ## Commits
 
-- **Range**: `0ac52879..cdfa220c` (the commits of this receipt follow)
-- **Count**: `105`
-- **Iteration 1**: `0ac52879..441fd5c4`; **iteration 2**: `ffccab26..405784b5`; **iteration 3**: `3d187a9d..cdfa220c`
-- **Rebase**: on 2026-12-24 both branches were rebased onto `main` three times, to `1dc161e6`, `b16474c6` and `65141b3e`; only the first had conflicts, the last added only `AGENTS.md`. Rulings, gaps, validation and lanes below, and older `verify.md` reports, name the commits before; the local branches `backup/*ship-and-merge-before-rebase` and `backup/*ship-and-merge-before-rebase-3` keep them.
+- **Range**: `ea043539..8a8dade3` (the commit of this receipt follows)
+- **Count**: `127`
+- **Iteration 1**: `ea043539..69d4eb97`; **iteration 2**: `84297599..0c94040d`; **iteration 3**: `c1d80515..95c6a5c6`; **iteration 4**: `1fc6c67f..8a8dade3`
+- **Rebase**: both branches were rebased onto `main` four times, last on 2026-12-24 to `7f27f3f9` (timeline dialogs). Rulings, gaps, validation and lanes of iterations 1 to 3, and older `verify.md` reports, name the commits before.
+- **Rewritten**: on 2026-12-25 the commit that recorded the GitHub exchanges again was rewritten with its 20 URL tokens redacted; the final tree did not change. The local `backup/*` branches still hold the unredacted file and MUST NOT be pushed.
 
 ---
 
 ## Tasks
 
-- **Completed**: `48 of 48` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `56 of 56` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 ---
@@ -36,6 +37,9 @@
 
 - `PullRequest.fromFork?: true` (public, new) and the test hook `InMemoryForge.openForkPull`: a fork can open a pull request from a branch with a change's name, and the application would have adopted or closed it. Decided by the owner on 2026-12-24.
 - `Shipment.approvalWaiting?: true` on the stage `merging` (public) and the column `shipment.approval_waiting` (schema, in the unreleased migration `202701050000_shipping_create_shipments`): an approval that waits for a running merge is no problem, and the board showed it as blocked. Decided by the owner on 2026-12-24.
+- `PullRequest.head` and `headSha` of a merged pull request are those it was merged with (public, meaning stated): Gitea answers the live head of the branch. Decided by the owner on 2026-12-24.
+- `GitStatus.hasSubmodules?: true` (public, new): removing a worktree deletes the repository of an initialised submodule with its unpushed commits. Decided by the owner on 2026-12-25.
+- `ForgePort.getPullRequest` and `updatePullRequest`: `unavailable` for an unreadable merged head carries `details: { head, fromFork? }` (public, new), so that an unrelated pull request can be skipped. Decided by the owner on 2026-12-25.
 - `GitPort.changedPaths(dir, ref)` (public, new): the paths a commit changed, because the message of the `specs/` export can be copied. Decided by the owner on 2026-12-24.
 
 ---
@@ -84,6 +88,22 @@ Spec changes: "Watching pull requests", "Approval after the pull request was mer
 
 ---
 
+## Fix iteration 4
+
+Source: `verify.md` of iteration 3 (C1, W1, W2). The owner chose to fix all three, and decided the two contract additions and the GitHub recording after the first review.
+
+| Item | Root cause | Fix |
+|---|---|---|
+| C1 | Gitea answers the live branch head for a merged pull request, so later commits looked merged and the clean-up deleted them | The merged head is read from `refs/pull/<n>/head`; the port promises it; the contract suite moves and deletes the branch after a merge, recorded on Gitea 1.27.3 and GitHub |
+| W1 | Gitea names `refs/pull/<n>/head` as the branch once it is deleted | The branch name is read from `head.label` |
+| W2 | A clean status hides ignored files in a submodule; the removal was forced | A worktree with an initialised submodule is kept; clean worktrees are removed without `--force` |
+| Found in review | An unreadable merged head of another branch blocked a publish; one of the own branch blocked the abandon clean-up | Both are recognised by the error details |
+| Rebase | The new change dialog did not follow shipping | `shipment.changed` and `pull-request.checks-changed` refresh change and session dialogs |
+
+Spec changes: "ForgePort pull requests", "GitPort commits and history", "Gitea pull requests", "Worktree cleanup", "Publishing survives failures and stops", "Clean-up after an abandon"; new delta `units-and-evidence`; design D12b and D12c.
+
+---
+
 ## Rulings by the controller
 
 | Ruling | Decision | Cost if wrong |
@@ -100,6 +120,8 @@ Spec changes: "Watching pull requests", "Approval after the pull request was mer
 | R14 | A squash without linked issues sends `No linked issue.` | one needless line |
 | R15, R16 | Every git command reads the stored history: replacement refs, grafts and the commit-graph file are ignored | slower history reads in very large repositories |
 | R17 | An `unrecorded` shipment publishes its stored approval by itself when only the export follows the approved head | the user would approve the same commit once more |
+| R18 | A unit whose worktree was kept for a submodule goes on from its old head when it is reopened (D12c) | a round lost to missing or conflicting code |
+| R19 | A worktree folder deleted by hand is removed with its submodule repositories (D12c) | unpushed submodule commits of a folder the user deleted |
 
 R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespec-forge-sandbox` with the owner's consent.
 
@@ -116,6 +138,10 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - Not tracked yet: the search for a lost pull request sees at most 50 hits and depends on the forge's search index, and it runs at every synchronisation while such a publish keeps failing; `listOpenIssues` stops after 10 pages, so a labelled issue beyond them gets no `Refs` line; `[Fixes][a\]b] #12` and an address with two levels of parentheses plus a `)` in the title keep their keyword.
 - Not tracked yet, all after a 404 that does not mean "gone": Gitea answers 404 to pull requests, and still lists issues, when the pull request unit cannot be read (seen in its source), so such a pull request looks closed; a single 404 followed by a readable list does the same for a pull request or an issue; `findMergedPull` skips a candidate that answers `not-found`; `deleteBranch` of both adapters answers success on 404.
 - Not tracked yet: a pull request whose head was moved on the forge ("Update branch") and merged, and which is gone or whose approval still covers the branch, is replaced by a second one with the same work; the user still confirms its merge.
+- Not tracked yet: a `merging` shipment whose outcome cannot be read shows no problem on the board, because no stored problem is allowed in that stage; abandon and other merges stay refused until the forge can be read.
+- Not tracked yet: after a merge the remote branch is deleted even when someone pushed to it after the merge, as "Clean-up after a merge" says; the local branch must be at the merged head.
+- Not tracked yet: a unit worktree kept for its submodule is logged again at every clean-up (`packages/units/src/server/worktree-cleanup.ts:25`); a locked change worktree is refused only after its clean unit worktrees were removed (their branches stay).
+- `origin/main` holds a GitHub recording with 19 URL tokens of the private sandbox repository. This branch replaces the file; the history of `main` keeps them. Whether they still work was not tested.
 - A development database that ran this branch before the rebase has to be deleted: the migration was renamed from `202701030000` to `202701050000`, because `main` now has `202701040001`.
 
 ---
@@ -126,13 +152,15 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - `main` removed Playwright. "Shipping problem appears live" is now a technical check in `tests/e2e/board-live.check.ts`; it needs no cache entry and fails when `shipment.changed` is removed from the board tokens. The commit that changed only the Playwright version is dropped.
 - The delta of "GitPort commits and history" starts from the requirement as `main` has it now.
 - The verifier of iteration 2 compared the conflict resolutions with both sides and found nothing lost.
+- The rebase of iteration 4 met the timeline dialogs: the event catalog (51 types now), `wire.ts` and `fixture-reset.ts` had conflicts. The last review of iteration 4 compared them with `main` and found nothing lost.
 
 ---
 
-## Validation on 10bbd6c4
+## Validation
 
-- `task check`: exit 0 (unit: 10504 pass, 4 skip, 0 fail). The run before it ended with exit 201: two tests of `crates/pi-acp/tests/steering.rs` timed out on a busy machine (#314). They passed three times alone; this branch changes no Rust file.
-- `task e2e:technical:replay`: exit 0 (171 pass). `task e2e:journeys:replay`: exit 0 (176 pass, 220 replayed). `task test:os`: exit 0 (16 pass, 1 skip).
+- `task check` on `8a8dade3`: exit 0 (unit: 11165 pass, 4 skip, 0 fail).
+- On `4b3d77c6`, which differs only in documents and one doc comment: `task e2e:technical:replay` exit 0 (217 pass), `task e2e:journeys:replay` exit 0 (206 pass, 241 replayed), `task test:os` exit 0 (16 pass, 1 skip).
+- The machine had a load average of 100 to 200. Earlier runs of this iteration failed on it: three checks of `binary.check.ts` (the binary did not start within 15 s; passed alone), one case of `release-preflight.test.ts` (30 s limit; passed alone, #272), pi-acp `config_options` (`pi --version` over 5 s, #314), `project-hooks.test.ts` with the 5 s default of plain `bun test`, and one technical run whose dev server was not ready in time and ran no test. The files under test there are not changed by this branch, except that the binary contains it.
 
 ---
 
@@ -155,6 +183,7 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 | 10, minor findings | sequential | `065c7702..88f63685` | read by the parent only | - |
 | 11 (iteration 3) | sequential | `5089737f..3dc97b82` | approved after 2 fix rounds | - |
 | 11, minor findings | sequential | `a81663d3..10bbd6c4` | read by the parent only | - |
+| 12 (iteration 4) | sequential | `bd0581e6..4b3d77c6` | approved after 2 fix rounds | - |
 
 The whole-branch review of `1c86ac1a..e7edbc75` found 0 Critical and 3 Important; the final wave fixed all three.
 
