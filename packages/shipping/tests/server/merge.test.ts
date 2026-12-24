@@ -311,11 +311,36 @@ describe("squash merge", () => {
     ]);
   });
 
+  const labelledIssue = async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+  };
+
+  test("Issue known by its label", async () => {
+    await labelledIssue();
+    expect(must(await h.merge()).stage).toBe("merged");
+    expect(h.shipForge.calls.find((c) => c.op === "squashMerge")?.args[2]).toMatchObject({
+      message: "Refs #12",
+    });
+  });
+
+  test("a failed read of the issues refuses the merge", async () => {
+    await labelledIssue();
+    h.forge.failNext("listOpenIssues", "rate-limited");
+    expect(await h.merge()).toMatchObject({
+      ok: false,
+      error: { code: "forge-unavailable", details: { code: "rate-limited" } },
+    });
+    expect((await h.shipment())?.stage).toBe("open");
+    expect(sent()).toBe(0);
+  });
+
   test("a merge without a linked issue sends its own message", async () => {
     must(await h.merge());
     expect(h.shipForge.calls.find((c) => c.op === "squashMerge")?.args[2]).toMatchObject({
       message: "No linked issue.",
     });
+    expect(h.shipForge.count("listOpenIssues")).toBe(0);
   });
 
   test("merging is stored before the forge is asked", async () => {

@@ -104,11 +104,15 @@ async function decideAndMerge(
     const written = await saveOrReload(deps, s, readPull(s, read.pull, read.mergeSha));
     return written.saved ? ok(await land(deps, written.shipment)) : "stale";
   }
-  const text = await textOf(deps, change);
+  const text = await textOf(deps, target, change);
+  if (!text.ok) {
+    const message = "the issues of the change could not be read from the forge";
+    return err(domainError("forge-unavailable", message, { code: text.error.code }));
+  }
   const begun = await begin(deps, s, decided.value);
   if (begun.kind === "stale") return "stale";
   if (begun.kind === "other") return otherInProgress(deps, begun.changeId);
-  return squash(deps, target, begun.shipment, text);
+  return squash(deps, target, begun.shipment, text.value);
 }
 
 const sameIteration = (a: ShipChange, b: ShipChange): boolean =>

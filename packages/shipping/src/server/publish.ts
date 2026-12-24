@@ -159,7 +159,9 @@ async function pushAndOpen(
   if (!pushed.ok) return saveProblem(deps, s, publishFailed(pushed.error.code));
   const uncovered = await coverageProblem(deps, s);
   if (uncovered !== undefined) return saveProblem(deps, s, uncovered);
-  const pr = await putPull(target, change.name, await textOf(deps, change), s.pull);
+  const text = await textOf(deps, target, change);
+  if (!text.ok) return saveProblem(deps, s, publishFailed(text.error.code));
+  const pr = await putPull(target, change.name, text.value, s.pull);
   if (!pr.ok) return saveProblem(deps, s, publishFailed(pr.error.code));
   return pr.value.state === "open"
     ? storePublished(deps, target, s, pr.value)

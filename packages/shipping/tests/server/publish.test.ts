@@ -51,6 +51,35 @@ describe("publishing on Ship gate approval", () => {
     });
   });
 
+  test("Issue known by its label", async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    h.issueLinks.links.set(CAP, [30]);
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    await h.addIssue(13, ["livespec:other"]);
+    await h.approve(1);
+    expect((await h.pullRequest(14)).body).toEndWith("No spec change.\n\nRefs #12\nRefs #30");
+  });
+
+  test("a failed read of the issues is a problem until it succeeds", async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    h.forge.failNext("listOpenIssues", "rate-limited");
+    await h.approve(1);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "rate-limited" },
+    });
+    expect(h.shipForge.count("createPullRequest")).toBe(0);
+    await h.service.sync();
+    expect((await h.shipment())?.stage).toBe("open");
+    expect((await h.pullRequest(13)).body).toContain("Refs #12");
+  });
+
+  test("a change without links or a Shaping is published without an issue call", async () => {
+    await publishedOnce();
+    expect(h.shipForge.calls.map((c) => c.op)).toEqual(["createPullRequest"]);
+  });
+
   test("Second approval updates the same pull request", async () => {
     await publishedOnce();
     await h.returnTo("build");
