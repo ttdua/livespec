@@ -187,6 +187,7 @@ describe("fixture modes", () => {
   test("flag on: every override is present", () => {
     const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
     expect(Object.keys(adapters).toSorted()).toEqual([
+      "agentProbe",
       "agentSandbox",
       "agentSessions",
       "attention",
@@ -209,6 +210,7 @@ describe("fixture modes", () => {
       "mainSessions",
       "mcpLibrary",
       "modelRegistry",
+      "providerCatalog",
       "referenceSources",
       "reviewsExitCheck",
       "sessionScratch",

@@ -305,6 +305,8 @@ describe("resetSettingsScenario", () => {
     const before = await appSettings.get();
     const changed = await appSettings.change(before.version, {
       limits: { totalSessions: 5, shapingSessions: 1 },
+      reviewerIndependence: true,
+      outboxRetentionDays: 1,
     });
     expect(changed.ok).toBe(true);
 

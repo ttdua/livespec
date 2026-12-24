@@ -142,18 +142,11 @@ async function clearPageConfig(config: SettingsResetPorts["config"]): Promise<vo
     throw new Error(`clearing config.toml: ${written.error.map((i) => i.message).join("; ")}`);
 }
 
-/** Puts the app settings back to the first stored version (the defaults), as a user change. */
+/** Puts every app setting back to the first stored version (the defaults), as a user change. */
 async function restoreAppSettings(service: SettingsResetPorts["appSettings"]): Promise<void> {
   const initial = (await service.history()).find((h) => h.version === 1);
-  const current = await service.get();
   if (initial === undefined) return;
-  const { projectsRoot, limits } = initial.settings;
-  const same =
-    current.value.projectsRoot === projectsRoot &&
-    current.value.limits.totalSessions === limits.totalSessions &&
-    current.value.limits.shapingSessions === limits.shapingSessions;
-  if (same) return;
-  const result = await service.change(current.version, { projectsRoot, limits });
+  const result = await service.change((await service.get()).version, initial.settings);
   if (!result.ok) throw new Error(`restoring app settings: ${result.error.message}`);
 }
 

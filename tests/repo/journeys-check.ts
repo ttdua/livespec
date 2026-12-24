@@ -21,6 +21,7 @@ const SEED_ALLOWED = new Set([
   "releaseClone",
   "seedOrchestratorModel",
   "seedEnvironment",
+  "seedPools",
 ]);
 const TITLE = /\btest\(\s*(["'`])((?:\\.|(?!\1).)*)\1/g;
 

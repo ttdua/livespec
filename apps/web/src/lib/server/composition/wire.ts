@@ -727,21 +727,24 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       ModelPoolsToken,
       singleton((r) =>
-        createModelPools({
-          repo: sqlitePoolsRepository(a.store),
-          probe: a.agentProbe ?? createAcpProbe(),
-          registry: a.modelRegistry ?? piModelRegistry(),
-          limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
-          clock: a.clock,
-          logger: a.logger,
-          tracer: a.tracer,
-          bus: r.resolve(EventBusToken),
-          ids: r.resolve(IdGeneratorToken),
-          credentials: r.resolve(OrchestratorCredentialsToken),
-          catalog: a.providerCatalog ?? httpProviderModelCatalog(),
-          usage: modelUsageOf(r),
-          builtin: piBuiltinCatalog(),
-        }),
+        decorated(
+          a.decorateSettingsServices?.pools,
+          createModelPools({
+            repo: sqlitePoolsRepository(a.store),
+            probe: a.agentProbe ?? createAcpProbe(),
+            registry: a.modelRegistry ?? piModelRegistry(),
+            limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
+            clock: a.clock,
+            logger: a.logger,
+            tracer: a.tracer,
+            bus: r.resolve(EventBusToken),
+            ids: r.resolve(IdGeneratorToken),
+            credentials: r.resolve(OrchestratorCredentialsToken),
+            catalog: a.providerCatalog ?? httpProviderModelCatalog(),
+            usage: modelUsageOf(r),
+            builtin: piBuiltinCatalog(),
+          }),
+        ),
       ),
     )
     .bind(
