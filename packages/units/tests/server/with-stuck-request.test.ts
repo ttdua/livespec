@@ -10,6 +10,7 @@ const REQUEST = idOf("request", "r1");
 const opener: UnitRequestOpener = {
   openAmendment: async () => ok(REQUEST),
   raiseStuck: async () => REQUEST,
+  withdrawStuck: async () => {},
 };
 
 describe("withStuckRequest", () => {

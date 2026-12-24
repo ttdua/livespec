@@ -150,3 +150,14 @@ test("listeners are per handle", async () => {
     await other.dispose();
   }
 });
+
+test("Listener receives a rearmed effect", async () => {
+  const { db } = store;
+  await transact(db, clock, (uow) => uow.enqueueEffect(effect("a")));
+  await db.updateTable("store_effects").set({ state: "done" }).execute();
+  const listener = recorder();
+  attachCommitListener(db, listener);
+  const { value } = await transact(db, clock, (uow) => uow.rearmEffect(effect("a")));
+  if (!value.added) throw new Error("effect not rearmed");
+  expect(listener.calls).toEqual([[value.effect]]);
+});
