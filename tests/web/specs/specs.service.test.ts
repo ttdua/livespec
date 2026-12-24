@@ -102,6 +102,21 @@ describe("SpecsService.item", () => {
     ]);
   });
 
+  test("the view carries the version number of the item", async () => {
+    const s = setup();
+    const { cap, reqs } = await seedCapability(s, 1);
+    await s.write({
+      projectId: P,
+      changeId: TIGHTEN,
+      op: "change",
+      itemId: reqs[0]!,
+      content: { capabilityId: cap, name: "Req 1", text: "It SHALL more.", scenarios: [scenario] },
+    });
+    s.must(await s.docs.applyOnMerge(P, TIGHTEN));
+    const item = await s.service.item("spec-requirement", P, reqs[0]!);
+    expect(item?.itemVersion).toBe(2);
+  });
+
   test("null for a missing doc, another project and a kind mismatch", async () => {
     const s = setup();
     const { cap } = await seedCapability(s, 1);

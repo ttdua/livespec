@@ -58,6 +58,15 @@ describe("dialogOf", () => {
     expect(dialogOf({ kind: "document", id: "other:d1", version: 1 }, P, all)).toBeUndefined();
     expect(dialogOf({ kind: "document", id: "nocolon", version: 1 }, P, all)).toBeUndefined();
   });
+  test("a scenario opens the dialog of its requirement", () => {
+    expect(dialogOf({ kind: "scenario", id: "d1:0123456789abcdef", version: 1 }, P, all)).toEqual({
+      kind: "spec-requirement",
+      id: id("d1"),
+    });
+  });
+  test("undefined for a scenario id that names no requirement", () => {
+    expect(dialogOf({ kind: "scenario", id: "sc-fixture", version: 1 }, P, all)).toBeUndefined();
+  });
   test("is the inverse of referenceOf", () => {
     const dialog = { kind: "spec-decision", id: id("d9") };
     const ref = referenceOf(dialog);
