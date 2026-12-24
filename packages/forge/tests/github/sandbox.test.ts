@@ -33,6 +33,7 @@ describe("createSandbox", () => {
         return ok({ kind: "ok", status: 200, headers: new Headers(), body });
       },
       all: async () => ok([]),
+      graphql: async () => ok({ data: null, errors: [] }),
     };
     const sb = createSandbox({
       http,

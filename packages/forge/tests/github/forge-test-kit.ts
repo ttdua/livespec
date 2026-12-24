@@ -37,15 +37,22 @@ export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
   };
 }
 
-export function setup(answers: readonly ScriptedAnswer[]) {
+export function setup(
+  answers: readonly ScriptedAnswer[],
+  options: { readonly host?: string; readonly freshToken?: string } = {},
+) {
   const script = scriptedFetch(answers);
   const tracer = recordingTracer();
   const knownTokens = createKnownTokens();
   knownTokens.add("t1");
   const forge = createGithubForge({
-    connection,
+    connection: { ...connection, host: options.host ?? connection.host },
     marker: MARKER,
-    tokens: { token: async () => ok("t1"), fresh: async () => ok("t1"), clear() {} },
+    tokens: {
+      token: async () => ok("t1"),
+      fresh: async () => ok(options.freshToken ?? "t1"),
+      clear() {},
+    },
     knownTokens,
     clock: new ManualClock(NOW),
     logger: noopLogger,

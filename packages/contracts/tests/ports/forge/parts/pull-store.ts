@@ -77,6 +77,11 @@ export class PullStore {
     });
   }
 
+  setState(n: number, state: "open" | "closed" | "merged"): void {
+    const record = this.#pulls.get(n);
+    if (record !== undefined) record.state = state;
+  }
+
   /** Open pull requests. */
   listOpen(): PullRequest[] {
     return [...this.#pulls.values()].filter((p) => p.state === "open").map((p) => this.#view(p));

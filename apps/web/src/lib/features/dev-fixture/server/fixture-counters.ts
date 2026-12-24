@@ -7,6 +7,8 @@ export type FixtureCounts = {
   projectLists: number;
   /** `listOpenItems` and `searchItems` calls on the fixture forges. */
   forgeLists: number;
+  /** `getItems` calls on the fixture forges. */
+  forgeReads: number;
 };
 
 export interface FixtureCounters {
@@ -25,6 +27,7 @@ export function createFixtureCounters(): FixtureCounters {
     tokenReads: 0,
     projectLists: 0,
     forgeLists: 0,
+    forgeReads: 0,
   };
   return {
     count(name) {
@@ -37,6 +40,7 @@ export function createFixtureCounters(): FixtureCounters {
       counts.tokenReads = 0;
       counts.projectLists = 0;
       counts.forgeLists = 0;
+      counts.forgeReads = 0;
     },
     wrapProjects(service) {
       return {
