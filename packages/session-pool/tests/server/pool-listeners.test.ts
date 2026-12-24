@@ -114,10 +114,10 @@ function blockedCalls(): Blocked[] {
 /** Counts the launch attempts that read the eligible candidates. */
 function candidateReads(): { count: number } {
   const reads = { count: 0 };
-  const candidates = bed.pools.candidates.bind(bed.pools);
-  bed.deps.pools.candidates = async (q) => {
+  const eligibleModels = bed.pools.eligibleModels.bind(bed.pools);
+  bed.deps.pools.eligibleModels = async (q) => {
     reads.count += 1;
-    return candidates(q);
+    return eligibleModels(q);
   };
   return reads;
 }
@@ -160,20 +160,16 @@ describe("launch blocked listeners", () => {
     expect(calls).toEqual([]);
   });
 
-  test("A role without a model is told once no turn holds a slot", async () => {
+  test("No model while the pool is busy", async () => {
     bed = await createBed({ agents: [{ id: "goose", command: "goose" }], tier: "broad" });
-    const reads = candidateReads();
     const calls = blockedCalls();
     const writer = await openIdle(bed, implementerRequest());
     await enqueueOk(bed, writer, "instruction", "go");
     await until(async () => (await stateOf(bed, writer)) === "running");
     const id = await openOk(bed, reviewer());
-    await until(() => reads.count >= 2);
-    await settled();
-    expect(calls).toEqual([]);
-    bed.port.finishTurn(writer);
     await until(() => calls.length > 0);
     expect(calls).toEqual([[id, "no-model"]]);
+    expect(await stateOf(bed, writer)).toBe("running");
   });
 
   test("A slot taken while the candidates are read is not a block", async () => {

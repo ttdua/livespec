@@ -3,11 +3,17 @@ import { blendedCost, offeredEfforts, type WorkerAgent, type WorkerModel } from 
 import type { PoolsRepository } from "../ports.ts";
 import type { SlotLedger } from "../slot-ledger.ts";
 
+type CandidateQuery = { role: SessionRole; frontierAllowed: boolean };
+
 export type Candidates = {
-  candidates(q: {
-    role: SessionRole;
-    frontierAllowed: boolean;
-  }): Promise<readonly ModelCandidate[]>;
+  /** The eligible models that have a free slot for the role, in the same order. */
+  candidates(q: CandidateQuery): Promise<readonly ModelCandidate[]>;
+  /**
+   * The models a session of the role may run on, whether or not a slot is free: enabled,
+   * available, with a tier, on a ready agent, frontier ones only when allowed. None for the
+   * orchestrator.
+   */
+  eligibleModels(q: CandidateQuery): Promise<readonly ModelCandidate[]>;
   offeredEfforts(ref: ModelRef): Promise<readonly Effort[]>;
 };
 
@@ -28,20 +34,31 @@ function toCandidate(m: WorkerModel & { tier: NonNullable<WorkerModel["tier"]> }
 }
 
 export function createCandidates({ repo, slots }: Deps): Candidates {
+  async function eligibleModels({
+    role,
+    frontierAllowed,
+  }: CandidateQuery): Promise<readonly ModelCandidate[]> {
+    if (role === "orchestrator") return [];
+    const agents = new Map((await repo.listAgents()).map((a) => [a.id, a]));
+    const found: ModelCandidate[] = [];
+    for (const m of await repo.listModels()) {
+      const { tier } = m;
+      if (!m.enabled || !m.available || tier === undefined) continue;
+      if (tier === "frontier" && !frontierAllowed) continue;
+      if (!agentReady(agents.get(m.ref.agentId))) continue;
+      found.push(toCandidate({ ...m, tier }));
+    }
+    return found;
+  }
+
   return {
-    async candidates({ role, frontierAllowed }) {
-      if (role === "orchestrator") return [];
-      const agents = new Map((await repo.listAgents()).map((a) => [a.id, a]));
-      const found: ModelCandidate[] = [];
-      for (const m of await repo.listModels()) {
-        const { tier } = m;
-        if (!m.enabled || !m.available || tier === undefined) continue;
-        if (tier === "frontier" && !frontierAllowed) continue;
-        if (!agentReady(agents.get(m.ref.agentId))) continue;
-        if (!(await slots.wouldFit({ model: m.ref, role, purpose: "work" }))) continue;
-        found.push(toCandidate({ ...m, tier }));
+    eligibleModels,
+    async candidates(q) {
+      const free: ModelCandidate[] = [];
+      for (const c of await eligibleModels(q)) {
+        if (await slots.wouldFit({ model: c.model, role: q.role, purpose: "work" })) free.push(c);
       }
-      return found;
+      return free;
     },
     async offeredEfforts(ref) {
       const m = await repo.findModel(ref);

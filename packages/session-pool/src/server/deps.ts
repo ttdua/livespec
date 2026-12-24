@@ -85,7 +85,10 @@ export type OpenSessionRequest = {
   readonly attempt?: number;
   /** Models earlier attempts ran on. */
   readonly triedModels?: readonly ModelRef[];
-  /** Launches on the pinned model when eligible; the pinned effort applies either way. */
+  /**
+   * Launches on the pinned model when eligible, waiting while it is busy; the pinned effort applies
+   * either way.
+   */
   readonly pin?: SessionPin;
 };
 
@@ -196,7 +199,13 @@ export type SessionPoolDeps = {
   readonly scratch: SessionScratch;
   readonly pools: Pick<
     ModelPools,
-    "candidates" | "offeredEfforts" | "listModels" | "listAgents" | "reportCacheLoss" | "slots"
+    | "candidates"
+    | "eligibleModels"
+    | "offeredEfforts"
+    | "listModels"
+    | "listAgents"
+    | "reportCacheLoss"
+    | "slots"
   >;
   readonly deciders: Pick<DeciderList, "decideSession" | "decideEffort">;
   readonly projects: {

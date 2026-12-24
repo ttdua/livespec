@@ -383,6 +383,23 @@ describe("recovery", () => {
     expect(await stateOf(next, healthy)).toBe("idle");
   });
 
+  test("A session stopped while its recovery throws is closed, not failed", async () => {
+    const { next, broken } = await twoToRecover();
+    const setState = next.repo.setState.bind(next.repo);
+    let stopped: Promise<unknown> | undefined;
+    next.repo.setState = async (id, state, patch) => {
+      if (id === broken && state === "idle") {
+        stopped = next.pool.close(broken);
+        throw new Error("store down");
+      }
+      return setState(id, state, patch);
+    };
+    await next.pool.recover(ORIGIN);
+    expect(await stopped).toEqual({ ok: true, value: undefined });
+    expect(await stateOf(next, broken)).toBe("closed");
+    expect(endedReasons(next, broken)).toEqual(["closed"]);
+  });
+
   test("A broken session that cannot be stored as failed is logged", async () => {
     const { next, broken, healthy } = await twoToRecover();
     const setState = next.repo.setState.bind(next.repo);

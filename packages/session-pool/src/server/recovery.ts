@@ -8,7 +8,7 @@ import type { PoolCore } from "./context.ts";
 import { continueCutTurn } from "./cut-turn.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
-import { openAgent } from "./opening.ts";
+import { isCalledOff, openAgent } from "./opening.ts";
 import {
   isReadOnly,
   reopenPlace,
@@ -168,7 +168,7 @@ function recoverLogged(core: PoolCore, s: SessionId, origin: string): Promise<vo
       await recoverOne(core, s, origin);
     } catch (error) {
       core.deps.logger.warn("session recovery failed", { sessionId: s, error: errorName(error) });
-      if (!broughtUp && !core.flags.disposed) await failBroken(core, s, isLive);
+      if (!broughtUp && !isCalledOff(core, s)) await failBroken(core, s, isLive);
     }
   });
 }

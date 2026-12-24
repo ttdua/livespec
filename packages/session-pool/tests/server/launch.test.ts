@@ -7,12 +7,23 @@ import {
   type ModelRef,
   type ModelTier,
   type SessionDecisionRequest,
+  type SessionId,
 } from "@livespec/contracts";
 import { decideSessionByRules, type SessionRulesInput } from "@livespec/decider";
 import { decodeDeciderContext } from "@livespec/decider-system-one";
 import type { OpenSessionRequest } from "../../src/server/deps.ts";
 import { createBed, modelRef, ORIGIN, type Bed } from "../testing/index.ts";
-import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
+import {
+  CHANGE,
+  enqueueOk,
+  mainRequest,
+  openIdle,
+  openOk,
+  scoutRequest,
+  settled,
+  stateOf,
+  until,
+} from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -884,5 +895,87 @@ describe("pinned launch", () => {
     const id = await openOk(bed, implementerRequest(1, undefined, { pin: { effort: "low" } }));
     await until(idle(id));
     expect(bed.port.requestOf(id)?.effort).toBe("low");
+  });
+});
+
+/** A running turn that holds the only slot of `modelId`. */
+async function busyOn(modelId: string): Promise<SessionId> {
+  const request = implementerRequest(1, undefined, {
+    pin: { model: modelRef(modelId), effort: "high" },
+    taskId: "task-busy",
+  });
+  const id = await openIdle(bed, request);
+  await enqueueOk(bed, id, "instruction", "go");
+  await until(async () => (await stateOf(bed, id)) === "running");
+  return id;
+}
+
+/** Opens `request` and waits until a launch attempt of it has read the eligible models. */
+async function openAttempted(request: OpenSessionRequest): Promise<SessionId> {
+  const eligibleModels = bed.pools.eligibleModels.bind(bed.pools);
+  let reads = 0;
+  bed.deps.pools.eligibleModels = async (q) => {
+    reads += 1;
+    return eligibleModels(q);
+  };
+  const id = await openOk(bed, request);
+  await until(() => reads > 0);
+  await settled();
+  return id;
+}
+
+describe("busy model of the right tier", () => {
+  const MODELS = [
+    { id: "model-broad", tier: "broad" },
+    { id: "model-deep", tier: "deep", sessionLimit: 1 },
+  ] as const;
+
+  test("Busy higher tier is waited for", async () => {
+    bed = await createBed({ models: MODELS });
+    const busy = await busyOn("model-deep");
+    const id = await openAttempted(implementerRequest(4, "broad"));
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(bed.decider.requests).toHaveLength(0);
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
+  });
+
+  test("The decider sees the free models of the offer", async () => {
+    bed = await createBed({
+      models: [...MODELS, { id: "model-deep-2", tier: "deep" }],
+    });
+    await busyOn("model-deep");
+    const id = await openOk(bed, implementerRequest(4, "broad"));
+    await until(idle(id));
+    const request = bed.decider.requests[0] as SessionDecisionRequest;
+    expect(request.candidates.map((c) => c.model.modelId)).toEqual(["model-deep-2"]);
+  });
+
+  test("Busy pinned model is waited for", async () => {
+    bed = await createBed({ models: MODELS });
+    const busy = await busyOn("model-deep");
+    const pin = { model: modelRef("model-deep"), effort: "high" } as const;
+    const id = await openAttempted(implementerRequest(1, undefined, { pin }));
+    expect(await stateOf(bed, id)).toBe("pending");
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
+    expect(bed.decider.requests).toHaveLength(0);
+  });
+
+  test("Pinned model disabled while waiting", async () => {
+    bed = await createBed({ models: MODELS, tier: "broad" });
+    const busy = await busyOn("model-deep");
+    const pin = { model: modelRef("model-deep"), effort: "high" } as const;
+    const id = await openAttempted(implementerRequest(1, undefined, { pin }));
+    expect(await stateOf(bed, id)).toBe("pending");
+    const disabled = await bed.pools.editModel(modelRef("model-deep"), { enabled: false });
+    expect(disabled.ok).toBe(true);
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.decider.requests).toHaveLength(1);
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-broad"));
+    expect(bed.port.requestOf(id)?.effort).toBe("high");
   });
 });

@@ -8,6 +8,7 @@ import {
   type ModelRef,
   type ProjectMode,
   type SessionDecisionRequest,
+  type SessionRole,
 } from "@livespec/contracts";
 import {
   decideSessionByRules,
@@ -82,13 +83,15 @@ function request(
 }
 
 export type Launch = {
-  /** `undefined`: no eligible candidate or no sandbox, the session stays pending. */
+  /** `undefined`: no eligible or free candidate, or no sandbox; the session stays pending. */
   readonly decided: Decided | undefined;
+  /** The decision is the session's pin, to be made again at every attempt. */
+  readonly pinned?: boolean;
   /** Agents dropped because their profile cannot enforce read-only roles. */
   readonly leftOut: readonly AgentId[];
   /** Why no read-only session can run on this host. */
   readonly blocked?: string;
-  /** No model is eligible, and no held slot can be the reason. */
+  /** No model is eligible for the session, whatever slots are held. */
   readonly noModel?: boolean;
 };
 
@@ -121,6 +124,24 @@ async function independenceOf(core: PoolCore): Promise<boolean> {
   }
 }
 
+type SlotQuery = { readonly role: SessionRole; readonly frontierAllowed: boolean };
+
+/**
+ * The models to decide among: those of the session's offer that have a free slot. The offer is made
+ * from every eligible model, so a busy one is waited for rather than replaced by a model outside it.
+ */
+async function freeOfOffer(
+  core: PoolCore,
+  work: Work,
+  eligibleOnes: readonly ModelCandidate[],
+  query: SlotQuery,
+): Promise<readonly RuleCandidate[]> {
+  const rated = await withEfforts(core, eligibleOnes);
+  const offer = roundFourCandidates(work, rated, query.frontierAllowed);
+  const free = await core.deps.pools.candidates(query);
+  return offer.filter((c) => free.some((f) => sameModel(f.model, c.model)));
+}
+
 export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
   const { deps } = core;
   if (isReadOnly(r)) {
@@ -128,13 +149,18 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     if (!sandbox.ok) return { decided: undefined, leftOut: [], blocked: sandbox.reason };
   }
   const settings = await deps.projects.settings(r.projectId);
-  const idle = (): boolean => deps.pools.slots.held().length === 0;
-  const idleBefore = idle();
-  const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
-  const noSlotHeld = idleBefore && idle();
-  const { kept: raw, leftOut } = await eligible(core, r, all);
+  const query = { role: r.role, frontierAllowed: settings.frontier };
+  const { kept, leftOut } = await eligible(core, r, await deps.pools.eligibleModels(query));
+  if (kept.length === 0) return { decided: undefined, leftOut, noModel: true };
+  const pin = pinnedDecision(r, kept);
+  if (pin !== undefined) {
+    const decided = await clamped(core, r, kept, pin, pin.decisionId);
+    return { decided, leftOut, pinned: true };
+  }
+  const candidates = await freeOfOffer(core, r.work, kept, query);
+  if (candidates.length === 0) return { decided: undefined, leftOut };
   const reviewerIndependence = await independenceOf(core);
-  const signals = raw.length === 0 ? [] : await sessionRiskSignals(core, r);
+  const signals = await sessionRiskSignals(core, r);
   const work = withRisk(r.work, signals);
   const decided = await decideAmong(
     core,
@@ -142,9 +168,9 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     work,
     signals,
     { ...settings, reviewerIndependence },
-    raw,
+    candidates,
   );
-  return { decided, leftOut, noModel: decided === undefined && noSlotHeld };
+  return { decided, leftOut };
 }
 
 async function decideAmong(
@@ -158,13 +184,9 @@ async function decideAmong(
     allowTierDown: boolean;
     reviewerIndependence: boolean;
   },
-  raw: readonly ModelCandidate[],
+  candidates: readonly RuleCandidate[],
 ): Promise<Decided | undefined> {
   const { deps } = core;
-  if (raw.length === 0) return undefined;
-  const candidates = roundFourCandidates(work, await withEfforts(core, raw), settings.frontier);
-  const pinned = pinnedDecision(r, candidates);
-  if (pinned !== undefined) return clamped(core, r, candidates, pinned, pinned.decisionId);
   const { allowTierDown, reviewerIndependence } = settings;
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
