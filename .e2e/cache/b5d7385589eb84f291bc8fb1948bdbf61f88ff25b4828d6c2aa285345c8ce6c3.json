@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T22:51:48.933Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Scores\" (3 of 3)",
+        "target": {
+          "name": "Scores",
+          "position": {
+            "index": 2,
+            "of": 3
+          }
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::Decider%20does%20not%20override%20a%20user%20score",
+      "targetId": "technical",
+      "instructionDigest": "ff3bc1938c8e7ee29ebc6ccd0c84e45f62405e0a43ff0b87d77f15a7d582fc32",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Scores in the Edit pi/model-a form; the score fields are now visible.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "text": "Changing one score makes you the source of all scores of this model."
+      },
+      {
+        "role": "spinbutton",
+        "name": "investigation",
+        "value": "0.5"
+      },
+      {
+        "role": "spinbutton",
+        "name": "specification",
+        "value": "0.5"
+      },
+      {
+        "role": "spinbutton",
+        "name": "planning",
+        "value": "0.5"
+      },
+      {
+        "role": "spinbutton",
+        "name": "writing",
+        "value": "0.5"
+      },
+      {
+        "role": "spinbutton",
+        "name": "verification",
+        "value": "0.5"
+      },
+      {
+        "role": "spinbutton",
+        "name": "backend",
+        "value": "0.5"
+      },
+      {
+        "role": "spinbutton",
+        "name": "frontend",
+        "value": "0.5"
+      }
+    ],
+    "endWaitMs": 12332,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
