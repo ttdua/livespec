@@ -3,8 +3,7 @@ import { expect } from "e2e";
 import { navigateInApp } from "./support/navigate-in-app.ts";
 import { seedProject } from "./support/projects-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { whenLoaded } from "../../e2e/pending.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 
 /** Waits for the URL's `d` entries; the dialog count changes before kit commits the new URL. */
 async function expectStack(
@@ -31,7 +30,7 @@ const relatedRow = (screen: WebScreen, title: string) =>
   top(screen).getByRole("button", new RegExp(title));
 
 test("reloading a deep link reopens the stack", async ({ agent, screen }) => {
-  await openSettled(screen, "/?d=fixture:l1");
+  await openPage(screen, "/?d=fixture:l1");
   await expect(relatedRow(screen, "Spec l1")).toBeVisible();
   await agent.act("Click the related item Spec l1 in the open dialog");
   await expect(dialogs(screen)).toHaveCount(2);
@@ -56,7 +55,7 @@ test("malformed entries are ignored", async ({ screen }) => {
 });
 
 test("opening adds a history entry", async ({ agent, screen }) => {
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const before = await screen.evaluate(() => history.length);
   await navigateInApp(screen, "/?d=fixture:l6");
   await expect(dialogs(screen)).toHaveCount(1);
@@ -69,8 +68,8 @@ test("opening adds a history entry", async ({ agent, screen }) => {
 });
 
 test("closing a deep-linked stack", async ({ agent, screen }) => {
-  await openSettled(screen, "/");
-  await openSettled(screen, "/?d=fixture:l7&d=fixture:l8");
+  await openPage(screen, "/");
+  await openPage(screen, "/?d=fixture:l7&d=fixture:l8");
   await expect(dialogs(screen)).toHaveCount(2);
   await expect(screen.getByRole("heading", "Fixture l8").first()).toBeVisible();
   await agent.act("Press the Escape key");
@@ -89,7 +88,7 @@ test("closing a deep-linked stack", async ({ agent, screen }) => {
 test("back after leaving the page keeps closing in the app", async ({ agent, screen }) => {
   const id = await seedProject(screen);
   const path = `/projects/${id}`;
-  await openSettled(screen, `${path}?d=fixture:l9&d=fixture:l10`);
+  await openPage(screen, `${path}?d=fixture:l9&d=fixture:l10`);
   await expect(dialogs(screen)).toHaveCount(2);
   await navigateInApp(screen, `${path}/specs`);
   await expect(dialogs(screen)).toHaveCount(0);

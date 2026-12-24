@@ -13,7 +13,7 @@ import { seedProject } from "./support/projects-seed.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import { whenShortcutScope } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import {
   keepResourceTimings,
   openRequests,
@@ -102,7 +102,7 @@ test("banner on change", async ({ screen }) => {
 });
 
 test("item removed while open", async ({ agent, screen }) => {
-  await openSettled(screen, "/?d=fixture:lv5");
+  await openPage(screen, "/?d=fixture:lv5");
   await expect(heading(screen, "Fixture lv5")).toBeVisible();
   await removeFixture(screen, "lv5");
   await expect(banner(screen)).toBeVisible();
@@ -112,7 +112,7 @@ test("item removed while open", async ({ agent, screen }) => {
 });
 
 test("reload clears the banner", async ({ agent, screen }) => {
-  await openSettled(screen, "/?d=fixture:lv6");
+  await openPage(screen, "/?d=fixture:lv6");
   const version = top(screen).getByTestId("version");
   await expect(version).toHaveText("0");
   await bumpFixture(screen, "lv6");
@@ -124,7 +124,7 @@ test("reload clears the banner", async ({ agent, screen }) => {
 });
 
 test("top dialog scope only", async ({ agent, screen }) => {
-  await openSettled(screen, "/?d=fixture:lv7&d=fixture:lv8");
+  await openPage(screen, "/?d=fixture:lv7&d=fixture:lv8");
   await expect(dialogs(screen)).toHaveCount(2);
   await expect(heading(screen, "Fixture lv8")).toBeVisible();
   await whenShortcutScope(screen, "fixture:lv8");
@@ -149,7 +149,7 @@ async function countRKeys(context: WebContext): Promise<void> {
 
 test("typing does not trigger shortcuts", async ({ agent, context, screen }) => {
   await countRKeys(context);
-  await openSettled(screen, "/?d=fixture:lv9");
+  await openPage(screen, "/?d=fixture:lv9");
   const notes = top(screen).getByLabel("Notes");
   await expect(notes).toBeVisible();
   await agent.act(
@@ -185,7 +185,7 @@ test("eight stacked dialogs keep the app responsive", async ({ context, screen }
 
 test("dialog deeper than 32 shows content changed", async ({ agent, screen }) => {
   const ids = Array.from({ length: 34 }, (_, n) => `dp${n}`);
-  await openSettled(screen, `/?${ids.map((id) => `d=fixture:${id}`).join("&")}`);
+  await openPage(screen, `/?${ids.map((id) => `d=fixture:${id}`).join("&")}`);
   await expect(dialogs(screen)).toHaveCount(34);
   const bottom = dialogs(screen).first();
   await expect(bottom.getByTestId("version")).toHaveText("0");
@@ -200,7 +200,7 @@ test("dialog deeper than 32 shows content changed", async ({ agent, screen }) =>
 });
 
 test("superseded stack streams are released", async ({ agent, screen }) => {
-  await openSettled(screen, "/?d=fixture:ss1&d=fixture:ss2&d=fixture:ss3");
+  await openPage(screen, "/?d=fixture:ss1&d=fixture:ss2&d=fixture:ss3");
   await expect(dialogs(screen)).toHaveCount(3);
   await expect(heading(screen, "Fixture ss3")).toBeVisible();
   await expect(screen.locator("html[data-shortcuts-scope]")).toHaveCount(1);
@@ -236,7 +236,7 @@ async function watchRequests(count: () => number, settle = 1500): Promise<number
 test("superseded streams are not reconnected in a loop", async ({ agent, context, screen }) => {
   const tracker = await trackRemote(context);
   const count = () => remoteNames(tracker).filter((name) => name === "watchItems").length;
-  await openSettled(screen, "/?d=fixture:rs1");
+  await openPage(screen, "/?d=fixture:rs1");
   await expect(top(screen).getByRole("button", /Spec rs1/)).toBeVisible();
   await agent.act("Click the related item Spec rs1 in the open dialog");
   await expect(dialogs(screen)).toHaveCount(2);

@@ -21,3 +21,13 @@ export async function whenLoaded(screen: WebScreen): Promise<void> {
   await whenHydrated(screen);
   await expect(screen.getByText(PENDING)).toHaveCount(0);
 }
+
+/**
+ * Opens `path` and resolves once the page has loaded (`whenLoaded`), so the next step or fixture
+ * call acts on a loaded page and a recording does not take the page load for an effect of the step.
+ * Wait for the content the step needs as well: a placeholder may not have appeared yet.
+ */
+export async function openPage(screen: WebScreen, path: string): Promise<void> {
+  await screen.navigate(path);
+  await whenLoaded(screen);
+}

@@ -3,8 +3,7 @@ import { expect, type Agent } from "e2e";
 import { isRecord } from "@livespec/contracts";
 import { getDraft, saveDraft } from "./support/dialogs-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { whenLoaded } from "../../e2e/pending.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -14,7 +13,7 @@ const top = (screen: WebScreen) => screen.getByRole("dialog").last();
 
 /** Opens the dialog and waits for its form, so an agent step can start. */
 async function openForm(screen: WebScreen, path: string): Promise<void> {
-  await openSettled(screen, path);
+  await openPage(screen, path);
   await expect(top(screen).getByLabel("Notes")).toBeVisible();
 }
 

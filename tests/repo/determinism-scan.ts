@@ -276,7 +276,7 @@ export function hardcodedOrigins(_file: string, source: string): number[] {
   return matchLines(source, source, /127\.0\.0\.1:\d+/g);
 }
 
-const OPEN_PAGE_HELPER = "tests/journeys/support/open-page.ts";
+const OPEN_PAGE_HELPER = "e2e/pending.ts";
 
 /**
  * R11: a journey that calls `navigate` or `reload` itself. They resolve at DOMContentLoaded and

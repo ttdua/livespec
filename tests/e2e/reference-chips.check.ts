@@ -5,7 +5,7 @@ import {
   FIXTURE_SCENARIO,
   INDEX_FIXTURES_CHANGE,
 } from "../../apps/web/src/lib/features/dev-fixture/server/fixture-reference-source.ts";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import {
   chatDialog,
   chatMessages,
@@ -15,7 +15,6 @@ import {
 } from "./support/chat-dialog.ts";
 import { chatCalls, chatPost, seedChat, type ChatSeedArg } from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
 import { seedSpecs } from "./support/specs-seed.ts";
 import { remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
 
@@ -105,7 +104,7 @@ test("Chips resolve in one batch / dialog text", async ({ launch, screen }) => {
   const id = await seedSpecs(screen, "chips-batch");
   const text = await measured(launch, "chips-dialog", screen, async (session) => {
     const own = session.screen;
-    await openSettled(own, `/projects/${id}/specs`);
+    await openPage(own, `/projects/${id}/specs`);
     await expect(own.getByRole("button", /rate-limit/)).toBeVisible();
     await session.agent.act("Click the capability rate-limit");
     await expect(own.getByRole("dialog").last().getByRole("button", /Burst/)).toBeVisible();
@@ -332,13 +331,13 @@ test("Disclosure of an unclickable chip", async ({ agent, screen }) => {
 });
 
 test("Kind with its own related panel", async ({ screen }) => {
-  await openSettled(screen, "/?d=fixture-related:r1");
+  await openPage(screen, "/?d=fixture-related:r1");
   const dialog = chatDialog(screen);
   const work = dialog.getByRole("button", "Work", { exact: false });
   await expect(dialog.getByTestId("fixture-related-panel")).toContainText("Related fixture r1");
   await expect(work).toHaveCount(0);
   // A dialog of a kind without its own panel does have the control, so the zero above means something.
-  await openSettled(screen, "/?d=fixture:r1");
+  await openPage(screen, "/?d=fixture:r1");
   await expect(work).toBeVisible();
 });
 

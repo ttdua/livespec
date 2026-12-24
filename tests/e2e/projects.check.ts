@@ -1,6 +1,6 @@
 import { beforeEach, test, type WebContext, type WebFixtures, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import {
   fixtureCounters,
   seedAccounts,
@@ -15,7 +15,6 @@ import {
   seedProjects,
 } from "./support/projects-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
 import {
   finishedBodies,
   keepResourceTimings,
@@ -60,7 +59,7 @@ const projectList = (screen: WebScreen) => screen.getByRole("list", "Projects", 
 
 /** Opens the Add project form and waits until its connections are listed. */
 async function openAdd(screen: WebScreen): Promise<void> {
-  await openSettled(screen, "/projects/new");
+  await openPage(screen, "/projects/new");
   await expect(screen.getByRole("option", BOB)).toBeAttached();
 }
 
@@ -98,7 +97,7 @@ async function listRender(launch: WebFixtures["launch"], setup: WebScreen, count
   const session = await launch({ name: `projects-${count}` });
   try {
     const tracker = await trackRemote(session);
-    await openSettled(session.screen, "/");
+    await openPage(session.screen, "/");
     await expect(session.screen.getByRole("link", "github.com/acme/bulk-1")).toBeVisible();
     await untilQuiet(() => tracker.count);
     const after = await fixtureCounters(setup);
@@ -120,7 +119,7 @@ test("Project list requests stay constant", async ({ launch, screen }) => {
 
 test("Projects are listed and open", async ({ agent, screen }) => {
   await seedProjects(screen, 2);
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const items = projectList(screen).getByRole("listitem");
   await expect(items).toHaveCount(2);
   const first = items.filter({ hasText: "github.com/acme/bulk-1" });
@@ -132,7 +131,7 @@ test("Projects are listed and open", async ({ agent, screen }) => {
 });
 
 test("Fresh install shows the first-run steps", async ({ screen }) => {
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const steps = screen.getByRole("list", "First run steps");
   await expect(steps.getByRole("listitem", "Step Environment")).toContainText("ok");
   const connections = steps.getByRole("listitem", "Step Connections");
@@ -147,7 +146,7 @@ test("Fresh install shows the first-run steps", async ({ screen }) => {
 test("Ready to add enables Add project", async ({ screen }) => {
   await seedAccounts(screen, { github: ["bob"], gitea: [] });
   await seedConnection(screen, { ref: BOB, scopes: FULL });
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const steps = screen.getByRole("list", "First run steps");
   await expect(steps.getByRole("listitem", "Step Connections")).toContainText("ok");
   await expect(steps.getByRole("link", "Add project")).toBeVisible();
@@ -155,7 +154,7 @@ test("Ready to add enables Add project", async ({ screen }) => {
 
 test("Missing git shows its fix command and keeps Add project disabled", async ({ screen }) => {
   await seedEnvironment(screen, null);
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const step = screen.getByRole("listitem", "Step Environment");
   await expect(step.getByText("git is missing.", { exact: false })).toBeVisible();
   await expect(screen.locator("code", { within: step })).toHaveText(
@@ -166,12 +165,12 @@ test("Missing git shows its fix command and keeps Add project disabled", async (
 
 test("Old git offers an upgrade", async ({ screen }) => {
   await seedEnvironment(screen, "git version 2.25.1");
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await expect(screen.getByText("git 2.25.1 is too old", { exact: false })).toBeVisible();
 });
 
 test("Connections follow changes live on the first run", async ({ screen }) => {
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const step = screen.getByRole("listitem", "Step Connections");
   await expect(step).toContainText("no connection");
   await seedAccounts(screen, { github: ["bob"], gitea: [] });
@@ -180,19 +179,19 @@ test("Connections follow changes live on the first run", async ({ screen }) => {
 });
 
 test("Header links to Add project and Connections", async ({ screen }) => {
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const nav = screen.getByRole("navigation", "Main");
   await expect(nav.getByRole("link", "Add project")).toHaveAttribute("href", "/projects/new");
   await expect(nav.getByRole("link", "Connections")).toHaveAttribute("href", "/connections");
 });
 
 test("New is not a project id", async ({ screen }) => {
-  await openSettled(screen, "/projects/new");
+  await openPage(screen, "/projects/new");
   await expect(screen.getByRole("heading", "Add project")).toBeVisible();
   const notFound = screen.getByText("Project not found", { exact: false });
   await expect(notFound).toHaveCount(0);
   // The same query finds the text on a project that does not exist.
-  await openSettled(screen, "/projects/prj-unknown");
+  await openPage(screen, "/projects/prj-unknown");
   await expect(notFound).toBeVisible();
 });
 
@@ -264,7 +263,7 @@ test("Project is added and cloned", async ({ agent, screen }) => {
   await expect(
     progress.getByText("Available once spec init ships", { exact: false }),
   ).toBeVisible();
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   const item = screen.getByRole("listitem").filter({ hasText: "github.com/acme/api" });
   await expect(item).toContainText("/home/u/ls_projects/acme/api");
 });
@@ -283,7 +282,7 @@ test("Reload during a clone", async ({ agent, screen }) => {
   const noJob = progress.getByText("No clone in progress", { exact: false });
   await expect(noJob).toHaveCount(0);
   // The same query finds the text where no job runs.
-  await openSettled(screen, "/projects/new/prj-unknown");
+  await openPage(screen, "/projects/new/prj-unknown");
   await expect(noJob).toBeVisible();
 });
 
@@ -297,12 +296,12 @@ test("Cancel a running clone", async ({ agent, screen }) => {
   await agent.act("Click the Cancel button");
   await expect(progress.getByText("Clone cancelled", { exact: false })).toBeVisible();
   await expect(progress.getByRole("link", "Back to Add project")).toBeVisible();
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await expect(screen.getByRole("list", "First run steps")).toBeVisible();
   await expect(projectList(screen)).toHaveCount(0);
   // The same query finds the list once a project exists.
   await seedProjects(screen, 1);
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await expect(projectList(screen)).toHaveCount(1);
 });
 
@@ -317,7 +316,7 @@ test("Wrong token fails the clone and allows a retry", async ({ agent, screen })
     "href",
     "/projects/new",
   );
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await expect(screen.getByRole("list", "First run steps")).toBeVisible();
   await expect(projectList(screen)).toHaveCount(0);
 
@@ -328,7 +327,7 @@ test("Wrong token fails the clone and allows a retry", async ({ agent, screen })
   );
   await expect(progressOf(screen).getByText("Project ready", { exact: false })).toBeVisible();
   // The same list query finds the project the retry added.
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await expect(projectList(screen)).toHaveCount(1);
 });
 
@@ -354,7 +353,7 @@ test("Existing clone is reused", async ({ agent, screen }) => {
 });
 
 test("No-job page", async ({ screen }) => {
-  await openSettled(screen, "/projects/new/prj-unknown");
+  await openPage(screen, "/projects/new/prj-unknown");
   await expect(screen.getByText("No clone in progress", { exact: false })).toBeVisible();
   await expect(screen.getByRole("link", "Back to projects")).toHaveAttribute("href", "/");
 });

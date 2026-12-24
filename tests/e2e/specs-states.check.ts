@@ -1,12 +1,12 @@
 import { test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { seedProject } from "./support/projects-seed.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import { seedSpecs } from "./support/specs-seed.ts";
 
 test("a project without docs reads None in every section", async ({ screen }) => {
   const id = await seedProject(screen, "specs-empty");
-  await openSettled(screen, `/projects/${id}/specs`);
+  await openPage(screen, `/projects/${id}/specs`);
   await expect(screen.getByRole("heading", "Capabilities", { exact: false })).toBeVisible();
   await expect(screen.getByRole("main").getByText("None")).toHaveCount(5);
 });

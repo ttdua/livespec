@@ -1,7 +1,7 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedFailedEffect, seedSettings } from "./support/seed.ts";
-import { openPage } from "./support/open-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 beforeEach(async ({ screen }) => {
   await openPage(screen, "/");

@@ -9,7 +9,7 @@ import {
 } from "./support/board-seed.ts";
 import { openLoaded } from "./support/loaded-screen.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import { trackRemote } from "./support/tracking.ts";
 
 const rowOf = (screen: WebScreen, name: string) =>
@@ -20,7 +20,7 @@ const notStarted = (screen: WebScreen) =>
 test("Start from the board / Refused start keeps the row", async ({ agent, screen }) => {
   await resetFixture(screen);
   const { projectId } = await seedBoard(screen, "missing-pack");
-  await openSettled(screen, `/projects/${projectId}`);
+  await openPage(screen, `/projects/${projectId}`);
   const row = rowOf(screen, "per-ip-cap");
   const start = row.getByRole("button", "Start per-ip-cap", { exact: false });
   await expect(start).toBeVisible();
@@ -79,7 +79,7 @@ test("Board actions / Signal during a refused start still shows", async ({
 }) => {
   await resetFixture(screen);
   const { projectId, ids } = await seedBoard(screen, "missing-pack");
-  await openSettled(screen, `/projects/${projectId}`);
+  await openPage(screen, `/projects/${projectId}`);
   const row = rowOf(screen, "per-ip-cap");
   await expect(row.getByRole("button", "Start per-ip-cap", { exact: false })).toBeVisible();
   // Hold the command's request so the signal lands while the command is in flight.

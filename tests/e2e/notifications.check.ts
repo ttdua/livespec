@@ -9,7 +9,7 @@ import {
 } from "./support/notifications-seed.ts";
 import { seedProject } from "./support/projects-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import { remoteNames, trackRemote } from "./support/tracking.ts";
 
 interface Note {
@@ -48,7 +48,7 @@ const notificationsOn = (screen: WebScreen) => screen.getByText("Notifications o
 test("Granted permission shows the notification", async ({ context, screen }) => {
   await stubNotification(context, "granted");
   const id = await seedProject(screen);
-  await openSettled(screen, `/projects/${id}`);
+  await openPage(screen, `/projects/${id}`);
   await expect(notificationsOn(screen)).toBeVisible();
   await feedReady(screen, id);
   await seedWaitingRequest(screen, row(id, "r1"));
@@ -60,7 +60,7 @@ test("Granted permission shows the notification", async ({ context, screen }) =>
 test("Clicking a browser notification opens the dialog", async ({ context, screen }) => {
   await stubNotification(context, "granted");
   const id = await seedProject(screen);
-  await openSettled(screen, `/projects/${id}`);
+  await openPage(screen, `/projects/${id}`);
   await expect(notificationsOn(screen)).toBeVisible();
   await feedReady(screen, id);
   await seedWaitingRequest(screen, row(id, "r2"));
@@ -80,7 +80,7 @@ test("Clicking a browser notification opens the dialog", async ({ context, scree
 test("Asking for permission", async ({ agent, context, screen }) => {
   await stubNotification(context, "default");
   const id = await seedProject(screen);
-  await openSettled(screen, `/projects/${id}`);
+  await openPage(screen, `/projects/${id}`);
   await expect(screen.getByRole("button", "Turn on notifications")).toBeVisible();
   await agent.act("Click the Turn on notifications button");
   await expect(notificationsOn(screen)).toBeVisible();
@@ -95,7 +95,7 @@ test("Feed requests are observable with granted permission", async ({ context, s
   await stubNotification(context, "granted");
   const tracker = await trackRemote(context);
   const id = await seedProject(screen);
-  await openSettled(screen, `/projects/${id}`);
+  await openPage(screen, `/projects/${id}`);
   await expect.poll(() => feedRequests(remoteNames(tracker)).length).toBeGreaterThan(0);
 });
 
@@ -105,7 +105,7 @@ for (const permission of ["denied", "default"] as const) {
     const tracker = await trackRemote(context);
     const id = await seedProject(screen);
     await seedWaitingRequest(screen, row(id, "r4"));
-    await openSettled(screen, `/projects/${id}`);
+    await openPage(screen, `/projects/${id}`);
     await expect(
       permission === "denied"
         ? screen.getByText("Notifications blocked by the browser")
@@ -121,7 +121,7 @@ for (const permission of ["denied", "default"] as const) {
 test("No notification support", async ({ context, screen }) => {
   await stubNotification(context, "unsupported");
   const id = await seedProject(screen);
-  await openSettled(screen, `/projects/${id}`);
+  await openPage(screen, `/projects/${id}`);
   await expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
   for (const text of [
     "Turn on notifications",
@@ -136,7 +136,7 @@ test("No prefix at zero", async ({ context, screen }) => {
   await stubNotification(context, "granted");
   const id = await seedProject(screen);
   await setAttention(screen, id, 1);
-  await openSettled(screen, `/projects/${id}`);
+  await openPage(screen, `/projects/${id}`);
   await expect(screen).toHaveTitle(/^\(1\) /);
   await setAttention(screen, id, 0);
   await expect(screen).not.toHaveTitle(/^\(/);
@@ -150,7 +150,7 @@ test("Unknown project feed", async ({ screen }) => {
 test("Leaving the project screen hands back at once", async ({ agent, context, screen }) => {
   await stubNotification(context, "granted");
   const id = await seedProject(screen);
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await agent.act("Click the {project} project link", { params: { project: "acme/demo" } });
   await expect(notificationsOn(screen)).toBeVisible();
   await feedReady(screen, id);

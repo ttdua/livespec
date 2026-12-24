@@ -1,8 +1,7 @@
 import { beforeEach, test, type WebContext } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
 import { remoteName, trackRemote } from "./support/tracking.ts";
 import { getUsageCostsStatus, seedUsage, type SeededUsage } from "./support/usage-seed.ts";
 
@@ -20,11 +19,11 @@ const retention = (context: WebContext) =>
 
 test("Stale retention form", async ({ launch }) => {
   const b = await launch({ name: "b" });
-  await openSettled(b.screen, "/usage");
+  await openPage(b.screen, "/usage");
   await expect(retention(b)).toHaveValue("92");
 
   const a = await launch({ name: "a" });
-  await openSettled(a.screen, "/usage");
+  await openPage(a.screen, "/usage");
   await expect(retention(a)).toHaveValue("92");
   const tracker = await trackRemote(a);
   await a.agent.act("Set the Retention (days) field to {days} and click its Save button", {
@@ -54,7 +53,7 @@ test("Unknown time zone", async ({ screen }) => {
 });
 
 test("Malformed filter is ignored", async ({ screen }) => {
-  await openSettled(screen, "/usage?project=not-an-id");
+  await openPage(screen, "/usage?project=not-an-id");
   await expect(screen.getByRole("combobox", "Project", { exact: false })).toHaveValue("");
   await expect(
     screen.getByRole("option", "All projects", { exact: false, selected: true }),
@@ -63,7 +62,7 @@ test("Malformed filter is ignored", async ({ screen }) => {
 });
 
 test("State survives a reload", async ({ screen }) => {
-  await openSettled(screen, "/usage?view=breakdown&window=30d&by=model");
+  await openPage(screen, "/usage?view=breakdown&window=30d&by=model");
   const expectState = async () => {
     await expect(screen.getByRole("button", "Breakdown", { exact: false })).toHaveAttribute(
       "aria-pressed",

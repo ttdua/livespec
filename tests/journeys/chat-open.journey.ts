@@ -2,7 +2,7 @@ import { beforeEach, describe, test } from "@e2e-dev/web";
 import type { WebContext } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat, seedSpecs, SPECS_REPO } from "./support/seed.ts";
-import { openPage } from "./support/open-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 /**
  * The shortcut is `Ctrl+J` off macOS: fix the platform so a replay does not depend on the host.

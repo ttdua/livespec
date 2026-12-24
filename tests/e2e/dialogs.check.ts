@@ -2,9 +2,8 @@ import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { removeFixture } from "./support/dialogs-seed.ts";
 import { navigateInApp } from "./support/navigate-in-app.ts";
-import { whenHydrated } from "../../e2e/pending.ts";
+import { openPage, whenHydrated } from "../../e2e/pending.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -19,7 +18,7 @@ const heading = (screen: WebScreen, within: ReturnType<typeof top>, title: strin
 
 /** Opens the stack and waits until its top dialog shows its content, so an agent step can start. */
 async function openStack(screen: WebScreen, path: string, title: string): Promise<void> {
-  await openSettled(screen, path);
+  await openPage(screen, path);
   await expect(heading(screen, top(screen), title)).toBeVisible();
 }
 
@@ -120,7 +119,7 @@ test("escape closes only the top", async ({ agent, screen }) => {
 });
 
 test("back closes the top", async ({ agent, screen }) => {
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await navigateInApp(screen, "/?d=fixture:b1");
   await expect(dialogs(screen)).toHaveCount(1);
   await expect(row(screen, "Spec b1")).toBeVisible();

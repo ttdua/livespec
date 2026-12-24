@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { openLoaded } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import { addCapabilities, getSpecsFailure, seedSpecs } from "./support/specs-seed.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import { measureRequests, untilQuiet } from "./support/tracking.ts";
 
 type Setup = { repo: string; capabilities: number; requirements: number };
@@ -61,7 +61,7 @@ test("a capability dialog makes the same requests for 1 and 20 requirements", as
   ] as const) {
     const id = await projectWith(screen, { repo, capabilities: 1, requirements });
     // The first capability's doc id, read from the URL after opening its row.
-    await openSettled(screen, `/projects/${id}/specs`);
+    await openPage(screen, `/projects/${id}/specs`);
     await expect(screen.getByRole("button", /bulk-1\b/)).toBeVisible();
     await agent.act("Click the bulk-1 capability in the list");
     await expect(screen.getByRole("dialog")).toBeVisible();

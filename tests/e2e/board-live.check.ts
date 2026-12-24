@@ -10,7 +10,7 @@ import {
 import { openLoaded } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import { trackRemote, untilQuiet } from "./support/tracking.ts";
 
 const rowOf = (screen: WebScreen, name: string) =>
@@ -21,7 +21,7 @@ const waiting = (screen: WebScreen, name: string) =>
 test("Board updates live / New waiting reason appears live", async ({ screen }) => {
   await resetFixture(screen);
   const { projectId, ids } = await seedBoard(screen, "flow-order");
-  await openSettled(screen, `/projects/${projectId}`);
+  await openPage(screen, `/projects/${projectId}`);
   await expect(rowOf(screen, "auth-refresh")).toBeVisible();
   await expect(waiting(screen, "auth-refresh")).toHaveCount(0);
   await setBoardSignal(screen, {
@@ -35,7 +35,7 @@ test("Board updates live / New waiting reason appears live", async ({ screen }) 
 test("Board updates live / Created change appears live", async ({ screen }) => {
   await resetFixture(screen);
   const { projectId } = await seedBoard(screen, "flow-order");
-  await openSettled(screen, `/projects/${projectId}`);
+  await openPage(screen, `/projects/${projectId}`);
   await expect(rowOf(screen, "per-ip-cap")).toBeVisible();
   await addBoardChange(screen, projectId, "fresh-change");
   const group = screen.locator("details").filter({ hasText: "Not started" });
@@ -45,7 +45,7 @@ test("Board updates live / Created change appears live", async ({ screen }) => {
 test("Board updates live / Linked issue appears live", async ({ screen }) => {
   await resetFixture(screen);
   const { projectId, ids } = await seedBoard(screen, "flow-order");
-  await openSettled(screen, `/projects/${projectId}`);
+  await openPage(screen, `/projects/${projectId}`);
   const row = rowOf(screen, "per-ip-cap");
   await expect(row).toBeVisible();
   await expect(row).not.toContainText("#12");
@@ -57,7 +57,7 @@ test("Board live stream / Other project ignored", async ({ screen }) => {
   await resetFixture(screen);
   const other = await seedBoard(screen, "phases-only");
   const { projectId, ids } = await seedBoard(screen, "flow-order");
-  await openSettled(screen, `/projects/${projectId}`);
+  await openPage(screen, `/projects/${projectId}`);
   await expect(rowOf(screen, "per-ip-cap")).toBeVisible();
   const before = await untilQuiet(() => boardCalls(screen));
   await setBoardSignal(screen, {

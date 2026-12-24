@@ -1,11 +1,10 @@
 import { beforeEach, test, type WebFixtures, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { fixtureCounters, seedAccounts, seedConnection } from "./support/connections-seed.ts";
 import { openLoaded } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { openSettled } from "./support/settled-page.ts";
 import {
   finishedBodies,
   keepResourceTimings,
@@ -45,7 +44,7 @@ async function openWith(
   const session = await launch({ name: `accounts-${users.length}` });
   try {
     const tracker = await trackRemote(session);
-    await openSettled(session.screen, "/connections");
+    await openPage(session.screen, "/connections");
     for (const user of users) {
       await expect(row(session.screen, `github:github.com:${user}`)).toBeVisible();
     }
@@ -68,7 +67,7 @@ test("Listing makes no forge call", async ({ launch, screen }) => {
 test("Missing scope shows the fix command", async ({ screen }) => {
   await seedAccounts(screen, { github: ["bob"], gitea: [] });
   await seedConnection(screen, { ref: BOB, scopes: ["repo"] });
-  await openSettled(screen, "/connections");
+  await openPage(screen, "/connections");
   const bob = row(screen, BOB);
   await expect(bob.getByText("read:org", { exact: true })).toBeVisible();
   await expect(screen.locator("code", { within: bob })).toHaveText(
@@ -79,7 +78,7 @@ test("Missing scope shows the fix command", async ({ screen }) => {
 test("Gitea missing scope shows the token steps", async ({ screen }) => {
   await seedAccounts(screen, { github: [], gitea: ["work"] });
   await seedConnection(screen, { ref: "gitea:gitea.example.com:work", scopes: ["read:user"] });
-  await openSettled(screen, "/connections");
+  await openPage(screen, "/connections");
   const work = row(screen, "gitea:gitea.example.com:work");
   await expect(work.getByText("write:issue", { exact: false }).first()).toBeVisible();
   await expect(work.getByRole("link", /applications/)).toBeVisible();
@@ -91,9 +90,9 @@ test("Gitea missing scope shows the token steps", async ({ screen }) => {
 test("Another tab checks again", async ({ agent, context, screen }) => {
   await seedAccounts(screen, { github: ["bob"], gitea: [] });
   await seedConnection(screen, { ref: BOB, scopes: ["repo"] });
-  await openSettled(screen, "/connections");
+  await openPage(screen, "/connections");
   const other = await context.newScreen();
-  await openSettled(other, "/connections");
+  await openPage(other, "/connections");
   await expect(row(other, BOB).getByText("read:org", { exact: true })).toBeVisible();
   await expect(other.locator("code", { within: row(other, BOB) })).toBeVisible();
   await other.evaluate(() => {
@@ -138,7 +137,7 @@ test("Check again sets the list", async ({ agent, context, screen }) => {
 test("Check fails keeps the previous report", async ({ agent, screen }) => {
   await seedAccounts(screen, { github: ["bob"], gitea: [] });
   await seedConnection(screen, { ref: BOB, scopes: ["repo"] });
-  await openSettled(screen, "/connections");
+  await openPage(screen, "/connections");
   await expect(row(screen, BOB).getByText("read:org", { exact: true })).toBeVisible();
   await seedConnection(screen, { ref: BOB, scopes: FULL, checkFails: "unavailable" });
   await agent.act("Click the Check again button");
@@ -148,7 +147,7 @@ test("Check fails keeps the previous report", async ({ agent, screen }) => {
 
 test("Connect an account", async ({ agent, screen }) => {
   await seedAccounts(screen, { github: ["bob"], gitea: ["work"] });
-  await openSettled(screen, "/connections");
+  await openPage(screen, "/connections");
   await expect(screen.getByText("No connections yet", { exact: false })).toBeVisible();
   await agent.act("Click the Connect button");
   const dialog = screen.getByRole("dialog", "Connect an account");
@@ -169,7 +168,7 @@ test("Connect an account", async ({ agent, screen }) => {
 
 test("gh unavailable still offers tea logins", async ({ agent, screen }) => {
   await seedAccounts(screen, { github: [], gitea: ["work"], ghFails: "unavailable" });
-  await openSettled(screen, "/connections");
+  await openPage(screen, "/connections");
   await agent.act("Click the Connect button");
   const dialog = screen.getByRole("dialog");
   await expect(dialog.getByLabel("work", { exact: false })).toBeVisible();
@@ -186,7 +185,7 @@ test("No response body contains the token", async ({ launch, screen }) => {
   const page = session.screen;
   await keepResourceTimings(session);
   const tracker = await session.trackRequests(/./);
-  await openSettled(page, "/connections");
+  await openPage(page, "/connections");
   await expect(row(page, BOB).getByText("read:org", { exact: true })).toBeVisible();
   await seedConnection(screen, { ref: BOB, scopes: FULL });
   await session.agent.act("Click the Check again button");

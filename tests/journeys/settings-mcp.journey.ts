@@ -1,7 +1,7 @@
 import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedSettings } from "./support/seed.ts";
-import { openPage } from "./support/open-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 const HINT = "Stored as plain text. Put secrets in variables and reference them as ${NAME}.";
 const DAEMON = "livespec uses this variable itself; its value would be passed to the server.";

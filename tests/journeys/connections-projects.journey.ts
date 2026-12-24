@@ -12,7 +12,7 @@ import {
   seedProjects,
   seedRepositories,
 } from "./support/seed.ts";
-import { openPage } from "./support/open-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 type Ctx = Pick<TestFixtures, "agent"> & { screen: WebScreen };
 type Seeder = Parameters<typeof resetFixture>[0];

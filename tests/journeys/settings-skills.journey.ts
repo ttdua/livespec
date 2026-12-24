@@ -1,7 +1,7 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect, unique } from "e2e";
 import { resetFixture, seedSettings, type SeededSettings } from "./support/seed.ts";
-import { openPage } from "./support/open-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 
 let seeded: SeededSettings;
 

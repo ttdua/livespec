@@ -221,7 +221,7 @@ describe("bareNavigations", () => {
   });
   test("accepts the openPage helper itself and ignores a comment", () => {
     const source = `await screen.navigate(path);`;
-    expect(bareNavigations("tests/journeys/support/open-page.ts", source)).toEqual([]);
+    expect(bareNavigations("e2e/pending.ts", source)).toEqual([]);
     expect(bareNavigations("tests/journeys/a.journey.ts", `// screen.navigate("/")`)).toEqual([]);
   });
 });

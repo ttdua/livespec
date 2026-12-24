@@ -1,13 +1,13 @@
 import { test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { openSettled } from "./support/settled-page.ts";
+import { openPage } from "../../e2e/pending.ts";
 import { seedSpecs, writeSpecDelta } from "./support/specs-seed.ts";
 
 const top = (screen: WebScreen) => screen.getByRole("dialog").last();
 
 test("a new badge appears live", async ({ screen }) => {
   const id = await seedSpecs(screen, "live-badge");
-  await openSettled(screen, `/projects/${id}/specs`);
+  await openPage(screen, `/projects/${id}/specs`);
   const row = screen.getByRole("button", /rate-limit/);
   await expect(row).toBeVisible();
   const badge = row.getByText("Being changed by live-badge-change", { exact: false });
@@ -18,7 +18,7 @@ test("a new badge appears live", async ({ screen }) => {
 
 test("a merged version appears live", async ({ screen }) => {
   const id = await seedSpecs(screen, "live-merged");
-  await openSettled(screen, `/projects/${id}/specs`);
+  await openPage(screen, `/projects/${id}/specs`);
   await expect(screen.getByLabel("Search glossary", { exact: false })).toBeVisible();
   const quota = screen.getByRole("button", /Quota/);
   await expect(quota).toHaveCount(0);
@@ -28,7 +28,7 @@ test("a merged version appears live", async ({ screen }) => {
 
 test("an open dialog notices a new badge", async ({ agent, screen }) => {
   const id = await seedSpecs(screen, "live-dialog");
-  await openSettled(screen, `/projects/${id}/specs`);
+  await openPage(screen, `/projects/${id}/specs`);
   await expect(screen.getByRole("button", /rate-limit/)).toBeVisible();
   await agent.act("Click the rate-limit capability in the list");
   const burst = top(screen).getByRole("button", /Burst/);

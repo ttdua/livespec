@@ -1,10 +1,9 @@
 import { beforeEach, test, type WebFixtures, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded } from "./support/loaded-screen.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { seedSettings } from "./support/settings-seed.ts";
-import { openSettled } from "./support/settled-page.ts";
 import { keptRequests, remoteName, untilQuiet } from "./support/tracking.ts";
 
 const CONFLICT = "Settings changed since they were loaded. Reload and try again.";
@@ -33,7 +32,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
   const page = session.screen;
   const tracker = await session.trackRequests(/^https?:\/\/[^/]+\/(_app\/remote\/|settings(\?|$))/);
 
-  await openSettled(page, "/settings?tab=app");
+  await openPage(page, "/settings?tab=app");
   const config = page.locator("form").filter({ has: page.getByLabel("Telemetry DSN") });
   await expect(config.getByText("Set", { exact: true })).toBeVisible();
   await session.agent.act(
@@ -75,7 +74,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
 /** A session of its own on the App tab, so two of them share no storage. */
 async function openTab(launch: WebFixtures["launch"], name: string) {
   const session = await launch({ name });
-  await openSettled(session.screen, "/settings?tab=app");
+  await openPage(session.screen, "/settings?tab=app");
   await expect(total(session.screen)).toBeVisible();
   return session;
 }
@@ -109,7 +108,7 @@ test("Stale app settings save is refused", async ({ launch }) => {
 
 test("An http MCP server is added and listed with transport http", async ({ agent, screen }) => {
   await seedSettings(screen);
-  await openSettled(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings?tab=mcp");
   await expect(screen.getByText("Add a server", { exact: true })).toBeVisible();
   await agent.act("Click Add a server to open the form");
   const form = screen.getByRole("form", "Add a server");
@@ -140,7 +139,7 @@ test("An http MCP server is added and listed with transport http", async ({ agen
 
 test("Delete confirmation keeps keyboard focus", async ({ agent, screen }) => {
   const seeded = await seedSettings(screen);
-  await openSettled(screen, `/projects/${seeded.projectId}/settings`);
+  await openPage(screen, `/projects/${seeded.projectId}/settings`);
   await expect(screen.getByRole("button", "Delete project")).toBeVisible();
   await agent.act("Click the Delete project button");
   await expect(screen.getByRole("button", "Confirm delete")).toBeFocused();
@@ -150,7 +149,7 @@ test("Delete confirmation keeps keyboard focus", async ({ agent, screen }) => {
 
 test("Disabled delete button is described", async ({ screen }) => {
   const seeded = await seedSettings(screen);
-  await openSettled(screen, `/projects/${seeded.heldProjectId}/settings`);
+  await openPage(screen, `/projects/${seeded.heldProjectId}/settings`);
   const button = screen.getByRole("button", "Delete project");
   await expect(button).toHaveAttribute("aria-describedby", /\S/);
   const reason = await button.getAttribute("aria-describedby");
@@ -162,7 +161,7 @@ test("List refreshed in the same request", async ({ agent, context, screen }) =>
   const tracker = await context.trackRequests(/\/_app\/remote\/[^/]+\/getProjects/, {
     captureBodies: false,
   });
-  await openSettled(screen, `/projects/${seeded.projectId}/settings`);
+  await openPage(screen, `/projects/${seeded.projectId}/settings`);
   await expect(screen.getByRole("button", "Delete project")).toBeVisible();
   const before = await untilQuiet(() => tracker.count);
 
@@ -178,7 +177,7 @@ test("List refreshed in the same request", async ({ agent, context, screen }) =>
 
 test("Server refuses a held project", async ({ agent, screen }) => {
   const seeded = await seedSettings(screen);
-  await openSettled(screen, `/projects/${seeded.heldProjectId}/settings`);
+  await openPage(screen, `/projects/${seeded.heldProjectId}/settings`);
   await expect(screen.getByRole("button", "Delete project")).toBeDisabled();
   // The UI guard is only a hint: bypass it so the server is the one refusing.
   await screen.evaluate((selector: string) => {
@@ -199,7 +198,7 @@ test("Server refuses a held project", async ({ agent, screen }) => {
   await expect(prompt).toHaveCount(0);
   // The trigger is disabled again, so focus lands on the reason instead of falling to the body.
   await expect(screen.getByText(HELD_REASON, { exact: true })).toBeFocused();
-  await openSettled(screen, "/");
+  await openPage(screen, "/");
   await expect(screen.getByText("github.com/acme/settings-held", { exact: false })).toBeVisible();
 });
 
@@ -211,7 +210,7 @@ test("Already deleted project", async ({ agent, context, launch, screen }) => {
   await expect(screen.getByRole("button", "Delete project")).toBeVisible();
 
   const other = await launch({ name: "other" });
-  await openSettled(other.screen, path);
+  await openPage(other.screen, path);
   await expect(other.screen.getByRole("button", "Delete project")).toBeVisible();
   await other.agent.act("Click the Delete project button");
   await expect(other.screen.getByRole("button", "Confirm delete")).toBeVisible();
