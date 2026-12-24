@@ -3,6 +3,7 @@ import {
   bareNavigations,
   bareWaits,
   droppedPollEffects,
+  earlyReadyChecks,
   freedPortCalls,
   hardcodedOrigins,
   injectedDeadlines,
@@ -429,6 +430,52 @@ describe("hardcodedOrigins", () => {
   });
 });
 
+describe("earlyReadyChecks", () => {
+  const scan = (...lines: string[]) => earlyReadyChecks("a.ts", lines.join("\n"));
+  test("flags a caller's check right after a navigation", () => {
+    const checks = ["await ready(screen);", "await opts.ready(screen);"];
+    expect(scan("await screen.navigate(path, { waitUntil: 'load' });", ...checks)).toEqual([2, 3]);
+    expect(scan("await screen.reload();", ...checks)).toEqual([2, 3]);
+  });
+  test.each(["whenHydrated(screen)", "openAnswered(context, screen, path, reads)"])(
+    "accepts a check after %s",
+    (wait) => {
+      const source = [`await screen.navigate("/");`, `await ${wait};`, `await ready(screen);`];
+      expect(scan(...source)).toEqual([]);
+    },
+  );
+  test("ignores a navigation of another function", () => {
+    const source = [
+      `beforeEach(async ({ screen }) => {`,
+      `  await screen.navigate("/");`,
+      `});`,
+      `async function shown(screen) {`,
+      `  await ready(screen);`,
+      `}`,
+    ];
+    expect(scan(...source)).toEqual([]);
+  });
+  test("flags a check in a block inside the function of the navigation", () => {
+    const source = [
+      `async function open() {`,
+      `  await screen.navigate(path);`,
+      `  try {`,
+      `    await ready(screen);`,
+      `  } finally {}`,
+      `}`,
+    ];
+    expect(scan(...source)).toEqual([4]);
+  });
+  test("ignores comments and other calls", () => {
+    const source = [
+      `await screen.navigate(path);`,
+      `// await ready(screen)`,
+      `await shown(screen);`,
+    ];
+    expect(scan(...source)).toEqual([]);
+  });
+});
+
 describe("droppedPollEffects", () => {
   test("flags a poll that drops a control line when nothing is in flight", () => {
     const source = `setInterval(() => {\n  for (const line of read()) {\n    state.inflight?.finish(line);\n  }\n}, 5);`;
@@ -581,6 +628,11 @@ describe("repository rules", () => {
   test("R12: browser tests take the app origin from the runner", async () => {
     const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
     expect(offences(sources, hardcodedOrigins)).toEqual([]);
+  });
+
+  test("R13: a caller's readiness check starts from a hydrated page", async () => {
+    const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts", "e2e/**/*.ts"]);
+    expect(offences(sources, earlyReadyChecks)).toEqual([]);
   });
 
   test("R11: journeys open a page through openPage", async () => {
