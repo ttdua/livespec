@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `shaping-review-requests`
-**Verified at**: `2026-12-24 09:50`
-**Iteration**: `1`
-**Verifier**: `superspec.verifier` (checks 1 to 6, read-only) and the parent session (full test runs, spot checks, this receipt)
+**Verified at**: `2026-12-24 09:48`
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` (checks 1 to 6, read-only) and the parent session (full test runs, spot checks, this receipt). Iteration 2 changed one repository test; checks 1, 2, 4 and 6 and the guard were run again, and the evidence of checks 3 and 5 still holds because no other file changed
 
 Paths: `R` = `packages/requests/src`, `S` = `packages/shapings/src`, `C` = `apps/web/src/lib/server/composition`.
 
@@ -60,7 +60,7 @@ Change 'shaping-review-requests' is valid (exit 0)
 | shaping / Shapings service surface | MODIFIED | Pass | `S/server/shapings-service.ts:54-70` |
 | shaping / Shapings ports | MODIFIED | Pass | `S/server/ports.ts:85-100` |
 | shaping / Shaping review request | MODIFIED | Pass | `S/server/commands.ts:200-218`, `S/domain/review.ts:21-46` |
-| shaping / User decides the review | MODIFIED | Pass, with W1 | `S/review/decisions.ts:44-104`, `S/domain/review-guard.ts:7-33`, `tests/repo/shapings-guard.test.ts:102-112` |
+| shaping / User decides the review | MODIFIED | Pass | `S/review/decisions.ts:44-104`, `S/domain/review-guard.ts:7-33`, `tests/repo/shapings-guard.test.ts:102-113` |
 | shaping / Approval creates the changes | MODIFIED | Pass | `S/server/approve.ts:32-150` |
 | shaping / Approval is all or nothing | MODIFIED | Pass | `R/server/review-answers.ts:77-78`, `S/server/approve.ts:85,107` |
 | shaping / Decline | MODIFIED | Pass | `S/server/commands.ts:229-244` |
@@ -79,7 +79,7 @@ Change 'shaping-review-requests' is valid (exit 0)
 - [x] Every scenario maps to a test
 - [x] The project test command was run fresh in this step
 
-All runs are on `a4d0c23e`.
+`task check` ran on `37d11e9a`. The other runs are on `a4d0c23e`; between the two only `tests/repo/shapings-guard.test.ts` and receipts changed.
 
 | Command | Exit | Result |
 |---|---|---|
@@ -124,7 +124,7 @@ Scenarios copied unchanged follow "Scenario → test" in `plan.md`. A script che
 | Entry | Result | Compared with |
 |---|---|---|
 | D1 to D3, D5 to D10 | matched | `C/reviewed-shapings.ts`, `R/server/review-answers.ts`, `S/domain/reference-version.ts`, `S/domain/review-content.ts`, `R/domain/rounds.ts` |
-| D4 separate `review` entry with an import guard | warning W1 | `S/review/index.ts`, `tests/repo/shapings-guard.test.ts` |
+| D4 separate `review` entry with an import guard | matched | `S/review/index.ts`, `tests/repo/shapings-guard.test.ts` |
 | `REFERENCE_KINDS`, `KIND_PREFIXES`, `referenceVersion`, `shapingItemSource` | matched | `kinds.ts`, `reference-version.ts`, `item-source.ts` |
 | `ReviewContent`, `reviewContent`, `ShapingReviews<U>` | matched | `review-content.ts`, `S/server/ports.ts:85-100` |
 | `ReviewDecisionRequest`, `approveInUnit`, `requestChangesInUnit`, `shapingVersionInUnit`, `@livespec/shapings/review` | matched | `S/review/decisions.ts:30,68,84,96`, `packages/shapings/package.json:8` |
@@ -135,7 +135,7 @@ Scenarios copied unchanged follow "Scenario → test" in `plan.md`. A script che
 | `reviewedShapingsOf`, `shapingSessionOf`, `shapingReviewsOf`, `BoardSeedPorts` | matched | `C/reviewed-shapings.ts`, `C/shapings-adapters.ts:92`, `board-seed-steps.ts:17-19` |
 | Deviations: `RequestUnit`, `ShapingsDepsToken`, `requestUnitDepsOf` | matched | `R/server/ports.ts:26`, `C/wire-shapings.ts:43`, `C/request-unit-deps.ts:9` |
 
-**Drift warnings** (non-blocking): W1.
+**Drift warnings** (non-blocking): none.
 
 ---
 
@@ -143,7 +143,7 @@ Scenarios copied unchanged follow "Scenario → test" in `plan.md`. A script che
 
 - [x] Working tree is clean
 
-**Commit range**: `84030864..a4d0c23e` (16 commits), before the commit of this receipt
+**Commit range**: `84030864..37d11e9a` (19 commits), before the commit of the receipts
 
 ---
 
@@ -151,9 +151,7 @@ Scenarios copied unchanged follow "Scenario → test" in `plan.md`. A script che
 
 **CRITICAL**: none.
 
-**WARNING**
-
-- **W1: the import guard misses test folders of other packages.** "User decides the review" says any module under `packages/` outside `packages/shapings`. The guard scans only `packages/*/src` and `apps/web/src` (`tests/repo/shapings-guard.test.ts:104-107`), while the guard of `@livespec/requests/user` also scans `packages/*/tests`. No file breaks the rule today. Recommendation: add `packages/*/tests/**/*.ts` to the list.
+**WARNING**: none. W1 of iteration 1 (the import guard missed modules outside `src`) is fixed: the guard scans every module of `packages/` and `apps/web`, 2416 files, and named a temporary importer placed in each folder it used to miss.
 
 **SUGGESTION**
 
@@ -166,9 +164,9 @@ Findings that other work tracks are listed in `apply.md` (#343, #344, #53, #238)
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: the import guard is narrower than its requirement (W1); nothing breaks the rule today
+- [x] PASS_WITH_WARNINGS: proceed, noting: one suggestion about names in `plan.md` remains (W2)
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact. W1 can be fixed before that in a second apply iteration.
+Run `/opsx-continue` in this worktree to create the finalize artifact.

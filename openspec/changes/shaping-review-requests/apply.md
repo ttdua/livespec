@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `shaping-review-requests`
-**Iteration**: `1`
-**Applied at**: `2026-12-24 06:36`
+**Iteration**: `2`
+**Applied at**: `2026-12-24 09:48`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviewer `superspec.task-reviewer`)
 
 ---
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `84030864..58f15378`, followed by the commit of this receipt
-- **Count**: `14`
+- **Range**: `84030864..37d11e9a`, receipts of iteration 1 included, followed by the commit of this receipt
+- **Count**: `19`
 
 ---
 
@@ -51,13 +51,15 @@ No public contract changed its shape. Internal changes, also recorded in plan.md
 | 5 | sequential | `dc794c9c..ad7140c1` | PASS | none |
 | 6 | sequential | `12e3e530..58f15378` | PASS, with one docs fix wave | none |
 
-Whole-branch review of `84030864..49bb17e4`: PASS, no blocker or major finding. The later commit is the docs fix wave, reviewed on its own: PASS.
+Iteration 2 (sequential, `37483272..37d11e9a`): the import guard of the `review` entry now scans every module, which closes W1 of the first `verify.md`. Review: CHANGES_REQUESTED on the first fix, PASS after the second.
+
+Whole-branch review of `84030864..49bb17e4`: PASS, no blocker or major finding. The docs fix wave and iteration 2 came later and were reviewed on their own: PASS.
 
 ---
 
 ## Validation
 
-Run at `49bb17e4`; only a design document changed after it.
+`task check` ran again at `37d11e9a` with the same counts. The e2e suites ran at `a4d0c23e`; only a repository test changed after it.
 
 - `task check`: exit 0 (bun 8896 pass, 4 skip, 0 fail; cargo 268 pass; go and web build pass)
 - `task e2e:playwright`: 173 passed
