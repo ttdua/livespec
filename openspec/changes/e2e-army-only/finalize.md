@@ -11,7 +11,7 @@
 - **Branch**: `issue-326`
 - **Base branch**: `main`
 - **Final state**: `pr-updated`
-- **PR URL**: N/A, no PR is open yet
+- **PR URL**: https://github.com/ttdua/livespec/pull/374
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -45,4 +45,4 @@
 
 ## Next step
 
-Open a PR from `issue-326` to `main`. After its review, run `/opsx-archive` on this branch, push, and squash-merge the PR.
+Wait for the review of PR 374. After the approval, run `/opsx-archive` on this branch, push, and squash-merge the PR.
