@@ -99,7 +99,7 @@ Every recorded row and unit step SHALL expand in place to its brief (what the ac
 - **THEN** a `Paused` row appears and `Define` stays expanded
 
 ### Requirement: Row detail content
-A phase row SHALL give its phase entry text as brief; a unit step its unit contract as brief and its receipt or review findings as report; a review row the reviewed commit as brief and its summary and findings, each with its severity and how it was closed, as report; a request row its ask and why now as brief and its answer with notes as report. A red step's report SHALL show the part that failed: the unit's run, the merge conflict with its paths, or the run on the change branch.
+A phase row SHALL give its phase entry text as brief; a unit step its unit contract as brief and its receipt or review findings as report; a review row the reviewed commit as brief and its summary and findings, each with its severity and how it was closed, as report; a request row its ask and why now as brief and its answer with notes, or the notes of a changes request, as report. A red step's report SHALL show the part that failed: the unit's run, the merge conflict with its paths, or the run on the change branch.
 
 #### Scenario: Red unit step shows its output
 - **WHEN** the user expands a unit's `implement` step whose Verify finished red

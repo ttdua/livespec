@@ -47,7 +47,7 @@ Two pool facts were confirmed with a throwaway test on the pool testbed (2026-12
 | Counter | Bumped by |
 |---|---|
 | `change:<id>` | `units.changed`, `reviews.changed`, `doc.delta-changed`, `session.state-changed` with that `changeId`; every `change.*`, `request.*`, `scouts.changed` and `project.settings-changed` of the project |
-| `shaping:<id>` | `shaping.*`, `session.state-changed` with that `shapingId`; every `change.*`, `request.*`, `scouts.changed` and `chat.message-posted` of the project |
+| `shaping:<id>` | `session.state-changed` with that `shapingId`; every `shaping.*` (a Shaping can show another one as a chip), `change.*`, `request.*`, `scouts.changed` and `chat.message-posted` of the project |
 | `session:<id>` | `session.activity` bumps a counter of its own, which only the newest activity page follows; the rest of the dialog follows `session.state-changed`, `input.queued`, `input.state-changed` with that `sessionId`; every `change.*`, `request.*`, `shaping.*`, `units.changed`, `reviews.changed`, `scouts.changed` and `project.settings-changed` of the project (its label, and the status of the change or Shaping it works for) |
 
 A change's status and its `Dependencies` depend on other changes and on `dependencyBlock`, and `request.answered` and `chat.message-posted` carry no subject, so those events bump the whole project. The cost is one extra read of an open dialog. `shapings.recordProgress` gains the event it did not publish: a long investigation shows nothing else.
@@ -132,7 +132,7 @@ An expanded row loads `getItem({ kind: "timeline-step", id: "<change|shaping>~<s
 
 ### D11. Related panels
 
-The change, Shaping and session kinds bring their own `Related` component over groups in the item body. A row opens a dialog when its kind is registered and is plain text otherwise. Issues use `ReferenceChip`. A living spec item is a button with its kind and title that opens its dialog, because the reference index holds no durable docs yet (#233) and a chip would say "not found"; an item the delta adds is plain text with its kind and title. Both show the operation of the delta in place of a state. Every stored prose text goes through `RichText`; inside a button only the chip's label is shown. The change panel ends with `CostGroup`. `dialogOf` maps `session` references to the new dialog.
+The change, Shaping and session kinds bring their own `Related` component over groups in the item body. A row opens a dialog when its kind is registered and is plain text otherwise. Issues use `ReferenceChip`. A living spec item is a button with its kind and title that opens its dialog, because the reference index holds no durable docs yet (#233) and a chip would say "not found"; an item the delta adds is plain text with its kind and title. Both show the operation of the delta in place of a state. Every stored prose text goes through `RichText`; inside a button only the chip's label is shown. The change panel ends with `CostGroup`. `dialogOf` maps `session` and `shaping` references to the new dialogs, so the Shaping label in the chat opens its dialog too.
 
 ### D12. Entry points
 
