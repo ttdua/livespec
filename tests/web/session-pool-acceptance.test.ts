@@ -186,7 +186,7 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
     expect(row?.summary?.files.map((f) => f.path)).toEqual(paths);
     const detail = await pool.activityDetail(session, row?.seq ?? 0);
     expect(detail?.diffs.map((d) => d.path)).toEqual(paths);
-  }, 20_000);
+  });
 
   test("Restart delivers unread Inputs once", async () => {
     world = await createWorld();
