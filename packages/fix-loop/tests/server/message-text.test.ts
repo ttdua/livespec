@@ -56,6 +56,19 @@ describe("review end messages", () => {
       text: "Review round 1 is completed with 2 findings.",
     });
   });
+  test("an outdated review asks for a repeat once its findings are closed", () => {
+    expect(
+      reviewEndMessage({ kind: "completed", round: 1, findings: 1, outdated: true }).text,
+    ).toBe(
+      "Review round 1 is completed with 1 finding. The change moved on meanwhile, so this result is outdated: review again once its findings are closed.",
+    );
+  });
+  test("outdated verdicts ask for a new verification", () => {
+    const verdicts = [{ findingId: FINDING, verdict: "unclear" as const }];
+    expect(reviewEndMessage({ kind: "verified", verdicts, outdated: true }).text).toBe(
+      "Verification is done: f-1 unclear. The change moved on meanwhile, so these verdicts are outdated: verify again.",
+    );
+  });
   test("a verification names every verdict", () => {
     const message = reviewEndMessage({
       kind: "verified",

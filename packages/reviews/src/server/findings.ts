@@ -184,7 +184,7 @@ async function saveUpdated(
   return { value: { accepted, refused }, touched };
 }
 
-const VERDICTS = ["confirmed", "refuted"] as const;
+const VERDICTS = ["confirmed", "refuted", "unclear"] as const;
 
 function parseVerdict(item: unknown, sessionId: SessionId, at: string): ParsedItem {
   const findingId = findingIdOf(item);

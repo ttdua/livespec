@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, type ReviewId, type SessionId } from "@livespec/contracts";
+import type { LoopVerdict } from "../../src/domain/facts.ts";
 import { CHANGE, UNIT, loopFinding } from "../testing/builders.ts";
 import {
   F1,
@@ -35,7 +36,7 @@ async function complete(h: Loop, roundId: ReviewId) {
   await h.publish("review.finished", { changeId: CHANGE });
 }
 
-const verdictOf = (sessionId: SessionId, verdict: "confirmed" | "refuted" = "confirmed") => ({
+const verdictOf = (sessionId: SessionId, verdict: LoopVerdict = "confirmed") => ({
   verdicts: [{ sessionId, verdict }],
 });
 
@@ -145,6 +146,18 @@ describe("End of a review dispatch", () => {
     patchFinding(h, F2, verdictOf(sessionId));
     await changed(h);
     expect(await reviewState(h, sessionId)).toMatchObject({ kind: "running" });
+    await h.dispose();
+  });
+
+  test("Finding could not be checked", async () => {
+    const h = await withFindings();
+    const { sessionId } = must(await dispatchVerifier(h, [F1]));
+    patchFinding(h, F1, verdictOf(sessionId, "unclear"));
+    await changed(h);
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "ended" });
+    expect((await delivered(h, sessionId)).main).toEqual([
+      ["signal", "Verification is done: f-1 unclear."],
+    ]);
     await h.dispose();
   });
 
@@ -316,6 +329,91 @@ describe("End of a review dispatch", () => {
       reason: "internal-error",
     });
     expect(h.tracer.spans.map((s) => s.attributes["error.code"])).toContain("internal-error");
+    await h.dispose();
+  });
+});
+
+const OUTDATED_REVIEW =
+  "Review round 1 is completed with 2 findings. The change moved on meanwhile, so this result is outdated: review again once its findings are closed.";
+const CURRENT_REVIEW = "Review round 1 is completed with 2 findings.";
+
+describe("A change that moved on", () => {
+  test("Change moved during the review", async () => {
+    const { h, sessionId, roundId } = await reviewer();
+    h.git.headSha = "head-2";
+    await complete(h, roundId);
+    expect((await delivered(h, sessionId)).main).toEqual([["signal", OUTDATED_REVIEW]]);
+    await h.dispose();
+  });
+
+  test("Change moved during a verification", async () => {
+    const h = await withFindings();
+    const { sessionId } = must(await dispatchVerifier(h, [F1]));
+    h.git.headSha = "head-2";
+    patchFinding(h, F1, verdictOf(sessionId));
+    await changed(h);
+    expect((await delivered(h, sessionId)).main).toEqual([
+      [
+        "signal",
+        "Verification is done: f-1 confirmed. The change moved on meanwhile, so these verdicts are outdated: verify again.",
+      ],
+    ]);
+    await h.dispose();
+  });
+
+  test("a verifier dispatch stored without a head is never outdated", async () => {
+    const { h, sessionId } = await verifier();
+    const stored = await h.repo.review(sessionId);
+    if (stored?.work.kind !== "verifier") throw new Error("no verifier dispatch");
+    const { headSha: _, ...work } = stored.work;
+    await h.repo.putReview({ ...stored, work });
+    h.git.headSha = "head-2";
+    patchFinding(h, F1, verdictOf(sessionId));
+    patchFinding(h, F2, verdictOf(sessionId));
+    await changed(h);
+    expect((await delivered(h, sessionId)).main).toEqual([
+      ["signal", "Verification is done: f-1 confirmed, f-2 confirmed."],
+    ]);
+    await h.dispose();
+  });
+
+  test("a head that cannot be read is read again before the dispatch ends", async () => {
+    const { h, sessionId, roundId } = await reviewer();
+    h.git.headSha = "head-2";
+    h.git.faults.fail("head", 1);
+    await complete(h, roundId);
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "running" });
+    h.timers.runPending();
+    await h.idle();
+    expect((await delivered(h, sessionId)).main).toEqual([["signal", OUTDATED_REVIEW]]);
+    await h.dispose();
+  });
+
+  async function completedWhileCancelled(arrange: (h: Loop) => void) {
+    const { h, sessionId, roundId } = await reviewer();
+    const findings = [loopFinding(), loopFinding({ id: F2 })];
+    h.reviews.cancelRound = async () => h.reviews.update(roundId, { state: "completed", findings });
+    arrange(h);
+    h.sessions.die(sessionId);
+    await h.idle();
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "ended" });
+    const { main } = await delivered(h, sessionId);
+    return { h, main };
+  }
+
+  test("a round completed while its dispatch is cancelled can be outdated", async () => {
+    const { h, main } = await completedWhileCancelled((loop) => (loop.git.headSha = "head-2"));
+    expect(main).toEqual([["signal", OUTDATED_REVIEW]]);
+    await h.dispose();
+  });
+
+  test("on a cancel a head that cannot be read counts as not moved", async () => {
+    const { h, main } = await completedWhileCancelled((loop) => {
+      loop.git.headSha = "head-2";
+      loop.git.faults.fail("head", 1);
+    });
+    expect(main).toEqual([["signal", CURRENT_REVIEW]]);
+    expect(h.logger.logs.map((l) => l.msg)).toContain("fix loop change head not read");
     await h.dispose();
   });
 });

@@ -28,7 +28,12 @@ export type ReviewDispatch = {
         readonly subject: ReviewSubject;
         readonly persona?: ReviewerPersona;
       }
-    | { readonly kind: "verifier"; readonly findingIds: readonly FindingId[] };
+    | {
+        readonly kind: "verifier";
+        readonly findingIds: readonly FindingId[];
+        /** The head of the change at the dispatch. */
+        readonly headSha?: string;
+      };
   readonly state:
     | { readonly kind: "opening" }
     | { readonly kind: "running"; readonly reminded: boolean }

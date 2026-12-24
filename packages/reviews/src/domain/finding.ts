@@ -22,7 +22,7 @@ export type Route =
   | { kind: "fix-here" };
 
 export type Verdict = {
-  verdict: "confirmed" | "refuted";
+  verdict: "confirmed" | "refuted" | "unclear";
   reason: string;
   sessionId: SessionId;
   at: string;

@@ -9,7 +9,13 @@ import { closedReason, isOpen } from "./build-facts.ts";
 import { readRepo } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
 import { reviewReminder } from "./message-text.ts";
-import { cancelDispatch, closeDispatch, endCompleted, roundOf } from "./review-end.ts";
+import {
+  cancelDispatch,
+  closeDispatch,
+  endCompleted,
+  hasMovedPast,
+  roundOf,
+} from "./review-end.ts";
 import { isActive, replaceReview } from "./review-store.ts";
 
 type Running = ReviewDispatch & {
@@ -32,7 +38,9 @@ async function resultOf(
   if (d.work.kind === "reviewer") {
     const round = await roundOf(rt, d);
     if (round?.state !== "completed") return { roundCancelled: round?.state !== "open" };
-    return { end: () => endCompleted(rt, d, round), roundCancelled: false };
+    const end = async () =>
+      endCompleted(rt, d, round, await hasMovedPast(rt, d.changeId, round.headSha));
+    return { end, roundCancelled: false };
   }
   const rounds = await rt.reviews.ofChange(d.changeId);
   const verdicts = verification({
@@ -42,7 +50,12 @@ async function resultOf(
   });
   if (verdicts === undefined) return { roundCancelled: false };
   const state = { kind: "ended", at: rt.clock.now() } as const;
-  const end = () => closeDispatch(rt, d, state, { kind: "verified", verdicts });
+  const { headSha } = d.work;
+  const end = async () => {
+    const outdated = headSha !== undefined && (await hasMovedPast(rt, d.changeId, headSha));
+    const verified = { kind: "verified", verdicts, ...(outdated ? { outdated } : {}) } as const;
+    return closeDispatch(rt, d, state, verified);
+  };
   return { end, roundCancelled: false };
 }
 
