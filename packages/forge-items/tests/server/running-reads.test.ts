@@ -46,15 +46,29 @@ describe("running reads", () => {
     expect([watch.outcome("a"), watch.outcome("b")]).toEqual(["failed", "stored"]);
   });
 
-  test("a stopped watch ends without outcomes", async () => {
+  test("a stopped watch keeps the delivered outcomes and takes no more", async () => {
     const reads = createRunningReads();
-    const read = {};
-    reads.register(["a", "b"], read);
+    const first = {};
+    const second = {};
+    reads.register(["a"], first);
+    reads.register(["b"], second);
     const watch = reads.watch(["a", "b"]);
-    reads.register(["b"], {});
-    reads.release(read, "stored");
+    reads.release(first, "stored");
     watch.stop();
     await watch.settled;
+    reads.release(second, "stored");
+    expect([watch.outcome("a"), watch.outcome("b")]).toEqual(["stored", undefined]);
+  });
+
+  test("a key taken by a new read loses its earlier outcome", () => {
+    const reads = createRunningReads();
+    const first = {};
+    reads.register(["a"], first);
+    reads.register(["b"], {});
+    const watch = reads.watch(["a", "b"]);
+    reads.release(first, "stored");
+    reads.register(["a"], {});
+    watch.stop();
     expect(watch.outcome("a")).toBeUndefined();
   });
 

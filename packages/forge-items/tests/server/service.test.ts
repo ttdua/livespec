@@ -228,7 +228,10 @@ describe("Failed forge reads", () => {
     await forge.answer(0, [forgeItem(12, "open", { title: "secret title" })]);
     expect(statusOf(await answers)).toEqual(["unread"]);
     expect(t.logs).toEqual([
-      { msg: "forge items read failed", fields: { projectId: P1, code: "store-failed" } },
+      {
+        msg: "forge items read failed",
+        fields: { projectId: P1, code: "store-failed", errorName: "SQLiteError" },
+      },
     ]);
     expect(t.published()).toEqual([]);
     await t.dispose();

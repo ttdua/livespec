@@ -146,6 +146,7 @@ describe("Read after a write", () => {
 describe("Limited wait", () => {
   test("Slow forge", async () => {
     await seedCopy();
+    const registeredAt = h.clock.now().getTime();
     const slow = h.service.load(P1, [ISSUE12], "if-old");
     await h.forge.call(1);
     expect(h.timers.delays.at(-1)).toBe(10_000);
@@ -154,6 +155,8 @@ describe("Limited wait", () => {
     expect(stateOf(await slow)).toBe("open");
     await h.forge.answer(1, [forgeItem(12, "closed")]);
     expect(await stored(12)).toBe("closed");
+    const row = await h.store.db.selectFrom("forge_items").select("read_at").executeTakeFirst();
+    expect(row?.read_at).toBe(registeredAt);
   });
 
   test("Slow forge without a copy", async () => {
@@ -164,6 +167,35 @@ describe("Limited wait", () => {
     await h.forge.answer(0, [forgeItem(12)]);
     expect(statusOf(await h.service.load(P1, [ISSUE12], "if-old"))).toEqual(["known"]);
     expect(h.forge.calls).toHaveLength(1);
+  });
+
+  test("a miss confirmed before the wait ran out is missing while another read runs", async () => {
+    const first = h.service.load(P1, [issue(30)], "now");
+    const both = h.service.load(P1, [issue(30), issue(999)], "if-old");
+    await h.forge.answer(1, []);
+    h.timers.runPending();
+    expect(statusOf(await both)).toEqual(["unread", "missing"]);
+    expect(h.forge.calls.map((c) => c.numbers)).toEqual([[30], [999]]);
+    await first;
+  });
+
+  test("a miss confirmed before the service closed is missing while another read runs", async () => {
+    const first = h.service.load(P1, [issue(30)], "now");
+    const both = h.service.load(P1, [issue(30), issue(999)], "if-old");
+    await h.forge.answer(1, []);
+    await h.service.close();
+    expect(statusOf(await both)).toEqual(["unread", "missing"]);
+    await first;
+  });
+
+  test("an old miss is unread when the wait for its new read ran out", async () => {
+    const seeded = h.service.load(P1, [issue(999)], "now");
+    await h.forge.answer(0, []);
+    expect(statusOf(await seeded)).toEqual(["missing"]);
+    const slow = h.service.load(P1, [issue(999)], "now");
+    await h.forge.call(1);
+    h.timers.runPending();
+    expect(statusOf(await slow)).toEqual(["unread"]);
   });
 
   test.each([

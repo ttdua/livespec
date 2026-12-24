@@ -32,8 +32,13 @@ function unitRepository(uow: Unit): ForgeItemRepository {
   return sqliteForgeItemRepository(trx);
 }
 
-function logFailure(deps: ForgeItemsServiceDeps, read: ForgeRead, code: string): void {
-  deps.logger.warn("forge items read failed", { projectId: read.projectId, code });
+function logFailure(
+  deps: ForgeItemsServiceDeps,
+  read: ForgeRead,
+  code: string,
+  detail: Readonly<{ errorName?: string }> = {},
+): void {
+  deps.logger.warn("forge items read failed", { projectId: read.projectId, code, ...detail });
 }
 
 /** The items the forge answers; nothing when it failed or the service closed meanwhile. */
@@ -120,8 +125,9 @@ export function createForgeReader(deps: ForgeItemsServiceDeps, reads: RunningRea
     writes.add(write);
     try {
       return (await write).events;
-    } catch {
-      logFailure(deps, read, "store-failed");
+    } catch (error) {
+      const errorName = error instanceof Error ? error.name : typeof error;
+      logFailure(deps, read, "store-failed", { errorName });
       return undefined;
     } finally {
       writes.delete(write);

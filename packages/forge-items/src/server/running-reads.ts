@@ -5,9 +5,9 @@ export type ReadOutcome = "stored" | "failed";
 export type ReadWatch = {
   /** Resolves when no read is registered for any watched key, or the watch is stopped. */
   readonly settled: Promise<void>;
-  /** The outcome of the last read that owned the key; none for a stopped watch. */
+  /** The outcome of the last read that owned the key; none while a read of the key runs. */
   outcome(key: string): ReadOutcome | undefined;
-  /** Ends the watch and forgets its outcomes. */
+  /** Ends the watch; it keeps the outcomes it has and takes no more. */
   stop(): void;
 };
 
@@ -48,7 +48,6 @@ export function createRunningReads(): RunningReads {
     watcher.end();
   };
   const stop = (watcher: Watcher) => {
-    watcher.outcomes.clear();
     watchers.delete(watcher);
     watcher.end();
   };
@@ -59,7 +58,10 @@ export function createRunningReads(): RunningReads {
     },
     register(keys, read) {
       if (closed) return;
-      for (const key of keys) owners.set(key, read);
+      for (const key of keys) {
+        owners.set(key, read);
+        for (const watcher of watchers) watcher.outcomes.delete(key);
+      }
     },
     current: (key) => owners.get(key),
     owns: (key, read) => owners.get(key) === read,
