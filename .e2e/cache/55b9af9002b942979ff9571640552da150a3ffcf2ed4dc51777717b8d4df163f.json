@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:38:01.460Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Clear key of gw\" in \"gw\"",
+        "target": {
+          "role": "button",
+          "name": "Clear key of gw",
+          "text": "Clear key",
+          "within": "gw"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Provider%20keys%20in%20the%20settings%20%2F%20Clearing%20a%20provider%20key",
+      "targetId": "journeys",
+      "instructionDigest": "c66d1b6a0b92c35e3cc5f708b26eaa649177d4b9e367fb1423b9fe68e6f8c6a0",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Clear key of gw; the provider status now shows “Key not set” and the clear-key button was removed.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Key not set"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Key set"
+      },
+      {
+        "role": "button",
+        "name": "Clear key of gw",
+        "text": "Clear key"
+      }
+    ],
+    "endWaitMs": 12242,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

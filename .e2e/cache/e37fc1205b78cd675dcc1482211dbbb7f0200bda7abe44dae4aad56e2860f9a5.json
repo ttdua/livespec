@@ -1,0 +1,155 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:52:57.786Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"m-1\" into textbox \"Model id\" in \"Model 1\"",
+        "target": {
+          "role": "textbox",
+          "name": "Model id",
+          "within": "Model 1"
+        },
+        "value": "m-1"
+      },
+      {
+        "name": "type",
+        "summary": "type \"m-1\" into textbox \"Model name\" in \"Model 1\"",
+        "target": {
+          "role": "textbox",
+          "name": "Model name",
+          "within": "Model 1"
+        },
+        "value": "m-1"
+      },
+      {
+        "name": "type",
+        "summary": "type \"128000\" into spinbutton \"Context window\" in \"Model 1\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Context window",
+          "within": "Model 1"
+        },
+        "value": "128000"
+      },
+      {
+        "name": "type",
+        "summary": "type \"16384\" into spinbutton \"Maximum output\" in \"Model 1\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Maximum output",
+          "within": "Model 1"
+        },
+        "value": "16384"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add provider\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Add provider",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Orchestrator%20providers%20%2F%20Adding%20a%20custom%20provider",
+      "targetId": "journeys",
+      "instructionDigest": "36ea91ee801125dac59d5236bef940c6e7ad27ddb726d9210ad27dafad1be550",
+      "paramsDigest": "f30e2b5fffe603c1f69d718ab3a3368604365edef4eaaa918179dbc3475af7bf",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Filled Model id and Model name with m-1, Context window with 128000, Maximum output with 16384, and clicked Add provider. The gateway provider now appears in the Orchestrator models list.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Key not set"
+      },
+      {
+        "text": "gateway"
+      },
+      {
+        "text": "Custom"
+      },
+      {
+        "text": "https://gw.example.com/v1"
+      },
+      {
+        "role": "listitem",
+        "name": "No pool models yet."
+      },
+      {
+        "role": "textbox",
+        "name": "Key of gateway",
+        "inputPurpose": "password"
+      },
+      {
+        "text": "of gateway"
+      },
+      {
+        "role": "textbox",
+        "name": "Model"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "listitem",
+        "name": "No providers yet."
+      },
+      {
+        "role": "heading",
+        "name": "Add a provider"
+      },
+      {
+        "role": "option",
+        "name": "Built-in"
+      },
+      {
+        "role": "option",
+        "name": "Custom",
+        "states": ["selected"]
+      },
+      {
+        "role": "textbox",
+        "name": "Provider id",
+        "value": "gateway"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "gateway"
+      },
+      {
+        "role": "option",
+        "name": "openai-completions",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "openai-responses"
+      }
+    ],
+    "endWaitMs": 12617,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
