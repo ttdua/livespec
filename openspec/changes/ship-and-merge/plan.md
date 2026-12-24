@@ -51,12 +51,12 @@
 | `ChangesServiceDeps` | modified | `+ units: ChangeUnits`; `stuck: StuckRequests` | yes |
 | `ChangeErrorCode` | modified | `+ "merge-in-progress"` | yes |
 | `ChangesService.mergeIssues` | new | `(id: ChangeId) => Async<readonly ExitIssue[], ChangeErrorCode>` | yes |
-| `Shipment` | new | see below | yes (`@livespec/shipping`) |
+| `Shipment` | new | see below; `approvalWaiting` added in iteration 2, decided by the owner on 2026-12-24, because a waiting approval is no problem | yes (`@livespec/shipping`) |
 | `ShippingService` | new | see below | yes |
 | Ports `ShipChanges`, `ShipGates`, `ShipDocs`, `ShipRepo`, `ShipForge`, `ShipIssueLinks` | new | see below | yes |
 | `shipmentMergedInUnit`, `shipmentAbandonedInUnit`, `shipmentReturnedInUnit` | new | see below | yes |
 | Effect kinds | new | `shipping.close-issues`, `shipping.clean-up`, `shipping.release`; payload `{ projectId, changeId }`; keys `change:<changeId>:close-issues`, `:clean-up`, `:release` | no |
-| Table `shipment` | new | migration `202701030000_shipping_create_shipments`: `change_id text primary key, project_id text not null, request_id text not null, approved_head text, version integer not null, stage text not null, pull text, merge_sha text, problem text`; index `shipment_project (project_id)`, `shipment_stage (stage)`; `pull` and `problem` are JSON text validated on read | no |
+| Table `shipment` | new | migration `202701030000_shipping_create_shipments`: `change_id text primary key, project_id text not null, request_id text not null, approved_head text, version integer not null, stage text not null, pull text, merge_sha text, problem text, approval_waiting integer`; index `shipment_project (project_id)`, `shipment_stage (stage)`; `pull` and `problem` are JSON text validated on read | no |
 | `changeUnitsOf` | new, replaces `stuckRequestsOf`'s transaction | `(deps: { store: Store; clock: Clock; ids: IdGenerator; requests: InUnitDeps }) => ChangeUnits` | no |
 | `shipDocsCheckOf` | new | `(docs: Pick<DurableDocs, "conflicts" \| "validate">) => PhaseExitCheck` | no |
 | `ShippingToken`, `ShippingWatcherToken` | new | `ShippingService`; `{ start(): void; stop(): Promise<void> }` | no |
@@ -73,7 +73,8 @@ type Shipment = Readonly<{
   approvedHead?: string; version: number; problem?: ShipProblem;
 }> & (
   | Readonly<{ stage: "publishing"; pull?: ShippedPull }>
-  | Readonly<{ stage: "open" | "merging"; pull: ShippedPull }>
+  | Readonly<{ stage: "open"; pull: ShippedPull }>
+  | Readonly<{ stage: "merging"; pull: ShippedPull; approvalWaiting?: true }>
   | Readonly<{ stage: "landing" | "merged"; pull: ShippedPull; mergeSha: string }>
   | Readonly<{ stage: "unrecorded"; pull: ShippedPull; mergeSha: string; problem: ShipProblem }>
   | Readonly<{ stage: "abandoned"; pull?: ShippedPull }>
@@ -365,6 +366,7 @@ Source: `verify.md` of iteration 1 (C1, W1 to W7). No public contract changes; `
 - [ ] **Step 4 (W3):** "Pull request merged before it was stored". Every attempt that finds a stored `publishing` shipment without a pull request, or with a closed one, searches, whatever its request: `searchItems` with the change name, then the merged pull requests into the integration branch, whose head branch is the change branch, whose `headSha` is the branch head, and that are not from a fork. The search comes after the approval is found to cover the head and before the push, so that a branch the forge deleted is not pushed again. The found one goes through the existing path of a pull request that ended.
 - [ ] **Step 4b (review of iteration 2):** "Branch head unreadable after a merge" and "Commit after an approval during the landing". A new approval met in `merging`, `landing` or `unrecorded` is stored by one transition with the head when it can be read; no table change. "Approval during the landing is not lost": an `unrecorded` shipment publishes its stored approval when `approvedHead` is known, `hasOtherCommits(merged head)` is true and `hasOtherCommits(approvedHead)` is false.
 - [ ] **Step 4c (second review):** "Commit while the approval waits for a running merge": request and head are read before the queue, by the service and by the synchronisation. Coverage is checked again directly before the push. The decisions about an approval move from `publish.ts` to `approval.ts`.
+- [ ] **Step 4d (owner's decision):** "Approval waiting for a merge". `approvalWaiting` on `merging` and the column `approval_waiting` in the unreleased migration `202701030000_shipping_create_shipments` replace the problem code `merge-in-progress`.
 - [ ] **Step 5 (W4):** "Shipping problem appears live" as a Playwright check that reaches the row through `shipment.changed`.
 - [ ] **Step 6 (W5, W6):** Assert the whole THEN of "Main clone cannot be fast-forwarded", "Stop between the merge and the record", "Problem reaches the board" and "Code under the export message"; add "Failed row leaves no Stuck request".
 
@@ -470,6 +472,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Issues listed for the Ship gate → `S/server/issues.test.ts`
 - Forge unreachable → `S/server/issues.test.ts`
 - CI running → `S/server/signals.test.ts`
+- Approval waiting for a merge → `S/server/signals.test.ts`
 - Ready and failed checks → `S/server/signals.test.ts`
 - Pull request without checks → `S/server/signals.test.ts`
 - Problem shown → `S/server/signals.test.ts`

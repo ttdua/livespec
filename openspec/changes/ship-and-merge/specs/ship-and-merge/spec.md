@@ -12,7 +12,7 @@ The repository SHALL contain the workspace package `@livespec/shipping` at `pack
 - **THEN** it finds no other import and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.`, `Bun.` or `process.`
 
 ### Requirement: Shipment record
-The package SHALL store at most one shipment per change, through the migration set `shipping`, with its project, the approved Ship gate request it was published for, the change branch head at that approval until its pull request is merged, its stage (`publishing`, `open`, `merging`, `landing`, `unrecorded`, `merged` or `abandoned`), the pull request (number, URL, head sha, state, checks with their required mark, time of the last push) once there is one, the merge commit once the pull request is merged, and the current problem (step, code and message) when a step failed. A write MUST be refused when the stored version moved since it was read. `shipments(projectId)` SHALL return every shipment of the project with one query and no forge call.
+The package SHALL store at most one shipment per change, through the migration set `shipping`, with its project, the approved Ship gate request it was published for, the change branch head at that approval until its pull request is merged, its stage (`publishing`, `open`, `merging`, `landing`, `unrecorded`, `merged` or `abandoned`), the pull request (number, URL, head sha, state, checks with their required mark, time of the last push) once there is one, the merge commit once the pull request is merged, whether a newer approval waits for the end of a running merge, and the current problem (step, code and message) when a step failed. A waiting approval is no problem. A write MUST be refused when the stored version moved since it was read. `shipments(projectId)` SHALL return every shipment of the project with one query and no forge call.
 
 #### Scenario: Restart keeps the shipment
 - **WHEN** a shipment with an open pull request and two checks, one required, and an `unrecorded` shipment are stored and read by a new service on the same database
@@ -438,6 +438,10 @@ A change's status reasons SHALL include, read from the store with a fixed number
 #### Scenario: CI running
 - **WHEN** a change in `ship` has open pull request 7 with a pending check
 - **THEN** its reasons include `external-wait` with detail `CI running on PR #7`
+
+#### Scenario: Approval waiting for a merge
+- **WHEN** a new Ship gate is approved while the shipment of the change is `merging` pull request 7
+- **THEN** its only reason from the shipment is `external-wait`, and it has no `system-problem`
 
 #### Scenario: Ready and failed checks
 - **WHEN** the checks of pull request 7 allow the merge, and later a deciding check fails
