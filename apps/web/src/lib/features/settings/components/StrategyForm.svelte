@@ -13,14 +13,15 @@
   }
 
   let { form, strategy }: Props = $props();
+  const fields = $derived(form.form.fields);
 </script>
 
-<form {...form} class="flex max-w-md flex-col gap-2">
-  <FieldIssues issues={rootIssues(form.fields.allIssues())} />
-  <SettingsField label="Strategy" issues={issuesFor(form.fields.allIssues(), "strategy")}>
+<form {...form.attributes} class="flex max-w-md flex-col gap-2">
+  <FieldIssues issues={rootIssues(fields.allIssues())} />
+  <SettingsField label="Strategy" issues={issuesFor(fields.allIssues(), "strategy")}>
     {#snippet control(aria)}
       <select
-        {...form.fields.strategy.as("select", strategy)}
+        {...fields.strategy.as("select", strategy)}
         {...aria}
         defaultValue={strategy}
         class="border-input bg-background h-8 rounded-lg border px-2 text-sm"
@@ -31,5 +32,5 @@
       </select>
     {/snippet}
   </SettingsField>
-  <div><Button type="submit" size="sm" disabled={form.pending > 0}>Save</Button></div>
+  <div><Button type="submit" size="sm" disabled={form.form.pending > 0}>Save</Button></div>
 </form>

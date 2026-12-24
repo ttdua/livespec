@@ -14,17 +14,21 @@
   }
 
   let { form, entry }: Props = $props();
-  const fields = $derived(form.fields);
+  const fields = $derived(form.form.fields);
   const all = $derived(fields.allIssues());
+  const result = $derived(form.form.result);
   const inputClass = "border-input bg-background h-8 rounded-lg border px-2 text-sm";
 </script>
 
 <form
-  {...form}
+  {...form.attributes}
   class="flex max-w-md flex-col gap-3 pt-2"
   aria-label={entry === undefined ? "Add a decider" : `Edit ${entry.id}`}
 >
   {#if entry !== undefined}<input {...fields.originalId.as("hidden", entry.id)} />{/if}
+  {#if result?.gone !== undefined}
+    <p role="alert" class="text-destructive text-xs">{result.gone}</p>
+  {/if}
   <FieldIssues issues={rootIssues(all)} />
   <SettingsField label="Id" issues={issuesFor(all, "id")}>
     {#snippet control(aria)}
@@ -67,11 +71,11 @@
     {/snippet}
   </SettingsField>
   <div class="flex items-center gap-3">
-    <Button type="submit" size="sm" disabled={form.pending > 0}
+    <Button type="submit" size="sm" disabled={form.form.pending > 0}
       >{entry === undefined ? "Add decider" : "Save"}</Button
     >
-    {#if form.result !== undefined}<p role="status" class="text-sm">
-        Saved {form.result.saved}.
-      </p>{/if}
+    {#if result?.saved !== undefined && (all ?? []).length === 0}
+      <p role="status" class="text-sm">Saved {result.saved}.</p>
+    {/if}
   </div>
 </form>

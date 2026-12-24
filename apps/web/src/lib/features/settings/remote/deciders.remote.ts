@@ -17,36 +17,38 @@ import {
   setStrategy,
   switchDecider as turn,
 } from "../server/deciders.service.ts";
-import { invalidIssues } from "./invalid-issues.ts";
+import { refuseUnlessGone } from "./invalid-issues.ts";
 
 const list = () => getRequestEvent().locals.scope.resolve(DeciderListToken);
 
 export const getDeciders = query(async () => decidersView(list()));
 
-/** Re-sets the page query, after a refusal too, then shows the refusal on the form. */
-async function refreshed(done: Result<void, FormIssue[]>): Promise<void> {
+/** What a decider form answers: the saved id, or why the entry is gone. */
+type Answer = { readonly saved?: string; readonly gone?: string };
+
+/** Re-sets the page query, then answers a refusal as `refuseUnlessGone` does. */
+async function refreshed(done: Result<void, FormIssue[]>): Promise<Answer | undefined> {
   getDeciders().set(await decidersView(list()));
-  if (!done.ok) invalidIssues(done.error);
+  return done.ok ? undefined : refuseUnlessGone(done.error);
 }
 
 /** `saveDecider.for("new" | "edit:<id>")`: adds, or edits when `originalId` is sent. */
-export const saveDecider = form(deciderEntrySchema, async (data) => {
-  await refreshed(await save(list(), data));
-  return { saved: data.id };
+export const saveDecider = form(deciderEntrySchema, async (data): Promise<Answer> => {
+  return (await refreshed(await save(list(), data))) ?? { saved: data.id };
 });
 
 export const removeDecider = form(deciderIdSchema, async (data) => {
-  await refreshed(await remove(list(), data));
+  return refreshed(await remove(list(), data));
 });
 
 export const switchDecider = form(deciderSwitchSchema, async (data) => {
-  await refreshed(await turn(list(), data));
+  return refreshed(await turn(list(), data));
 });
 
 export const moveDecider = form(deciderMoveSchema, async (data) => {
-  await refreshed(await move(list(), data));
+  return refreshed(await move(list(), data));
 });
 
 export const setDeciderStrategy = form(strategySchema, async (data) => {
-  await refreshed(await setStrategy(list(), data));
+  return refreshed(await setStrategy(list(), data));
 });
