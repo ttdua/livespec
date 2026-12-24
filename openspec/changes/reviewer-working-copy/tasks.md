@@ -19,9 +19,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Add `writableFolders` to the project settings with its validation, default and reading of older rows
-- [ ] 3.2 Add the `Writable folders` section to the project settings page
-- [ ] 3.3 Add the journeys of the section and record their cache
+- [x] 3.1 Add `writableFolders` to the project settings with its validation, default and reading of older rows
+- [x] 3.2 Add the `Writable folders` section to the project settings page
+- [x] 3.3 Add the journeys of the section and record their cache
 
 ## 4. Verdict unclear and outdated results
 
