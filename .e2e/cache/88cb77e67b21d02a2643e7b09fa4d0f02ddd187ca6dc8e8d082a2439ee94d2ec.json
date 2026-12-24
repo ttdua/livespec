@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T12:00:37.272Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Enter\" on button \"Stop\"",
+        "target": {
+          "role": "button",
+          "name": "Stop"
+        },
+        "key": "Enter"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/timelines-render.check.ts::Stop%20closes%20the%20subagent%3A%20focus%20stays%20when%20the%20button%20goes",
+      "targetId": "technical",
+      "instructionDigest": "c9dc1ba01f1c1431a2a97af8bedfb11bbb2db29d37281dae7acef2e88711a7a5",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Enter on the focused Stop button. The Stop button expanded and the confirmation prompt appeared with Confirm and Cancel options.",
+    "startPath": "/?d=session:01a2a7ec-9f9b-778b-af96-89a0c5df9937",
+    "endPath": "/?d=session:01a2a7ec-9f9b-778b-af96-89a0c5df9937",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Stop",
+        "states": ["expanded"]
+      },
+      {
+        "text": "Stop this session? Only this session is closed."
+      },
+      {
+        "role": "button",
+        "name": "Confirm"
+      },
+      {
+        "role": "button",
+        "name": "Cancel"
+      },
+      {
+        "role": "group",
+        "name": "Stop this session? Only this session is closed."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Stop"
+      }
+    ],
+    "endWaitMs": 12702,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
