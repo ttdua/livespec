@@ -48,6 +48,8 @@ describe("createShapingSessions", () => {
     // A declined Shaping has no session and the source answers nothing for it.
     await sessions.close(SHAPING);
     answers.none = true;
+    // Past the replacement delay, so the answer is the source's.
+    bed.clock.advance(90_000);
     expect(await sessions.ensure(SHAPING)).toBe("none");
   });
 

@@ -401,7 +401,8 @@ describe("Shaping sessions composition", () => {
   });
 
   test("ensure tells an opened session, a live one and none for a declined Shaping", async () => {
-    const { app, projectId } = await seeded();
+    const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
+    const { app, projectId } = await seeded({ clock, timers: manualTimers() });
     const sessions = app.resolve(ShapingSessionsToken);
     const id = await openShaping(app, projectId, { title: "A", number: 1 });
     // The activation handler may have opened it first; this call finds it either way.
@@ -412,6 +413,8 @@ describe("Shaping sessions composition", () => {
       async () => (await shapingSessionsOf(app, id)).every((s) => s.state === "closed"),
       "closed",
     );
+    // Past the replacement delay, so the answer is the source's.
+    clock.advance(90_000);
     expect(await sessions.ensure(id)).toBe("none");
   });
 
