@@ -63,8 +63,8 @@ The first `task e2e` ended with `APP_UNREACHABLE` before any test, at a load ave
 
 ## Left open
 
-- A read that throws while a waiting launch is served drops the launch until the next recovery. It existed before for a first decision and now also applies to a launch with a kept decision. Needs an issue before the merge.
-- Launches without a tier score, or of an older rubric, count toward the tuning window limit, so a window may hold fewer samples than allowed. It existed before.
+- A read that throws while a waiting launch is served drops the launch until the next recovery. It existed before for a first decision and now also applies to a launch with a kept decision. Tracked in #398.
+- Launches without a tier score, or of an older rubric, count toward the tuning window limit, so a window may hold fewer samples than allowed. It existed before. Tracked in #399.
 - A pinned launch reads the efforts and free slots of the eligible models at every attempt. Revisit when scheduling is measured to be slow.
 - A change of the decider list does not wake a waiting launch: #394.
 
