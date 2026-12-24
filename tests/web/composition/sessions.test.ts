@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { idOf, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { profileFor } from "@livespec/session-pool";
@@ -13,6 +13,7 @@ import {
   DeciderListToken,
   McpOriginToken,
   ModelPoolsToken,
+  ProjectsToken,
   SessionPoolToken,
   SessionTokensToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -31,6 +32,7 @@ import {
   wireSessions,
   type SessionWorld,
 } from "../support/sessions.ts";
+import { gitSync, isolatedGitEnv } from "../../../packages/repo-git/tests/support/temp.ts";
 
 const ORIGIN = "http://127.0.0.1:4321";
 
@@ -41,6 +43,23 @@ afterEach(async () => {
   await world?.dispose();
   world = undefined;
 });
+
+/**
+ * Makes `worktree` a real git worktree of a clone beside it, ignoring `target/` and `gen/`; the
+ * answer runs git in it, without the host's git configuration.
+ */
+async function gitWorktreeAt(worktree: string, home: string) {
+  const clone = dirname(dirname(worktree));
+  const env = isolatedGitEnv(home);
+  await rm(worktree, { recursive: true, force: true });
+  await mkdir(clone, { recursive: true });
+  gitSync(clone, env, "init", "-q", "--initial-branch=main");
+  await writeFile(join(clone, ".gitignore"), "target/\ngen/\n.worktrees/\n");
+  gitSync(clone, env, "add", "-A");
+  gitSync(clone, env, "commit", "-q", "-m", "seed");
+  gitSync(clone, env, "worktree", "add", "-q", "-b", "livespec/per-ip-cap", worktree);
+  return (...args: string[]) => gitSync(worktree, env, ...args);
+}
 
 async function open(w: SessionWorld, port: ScriptedAcpSessions) {
   const app = wireSessions(w, { agentSessions: port });
@@ -117,6 +136,53 @@ describe("read-only sessions in the app", () => {
     apps.splice(apps.indexOf(app), 1);
     await app.dispose();
     expect(existsSync(confinement.scratch)).toBe(false);
+  });
+
+  test("A reviewer works in the worktree with its build folders and caches opened", async () => {
+    const port = new ScriptedAcpSessions();
+    const w = await createWorld();
+    world = w;
+    const dataDir = join(w.dir, "data dir");
+    await mkdir(dataDir);
+    const app = wireSessions(w, { agentSessions: port, extra: { dataDir } });
+    apps.push(app);
+    const { projectId, agentId } = await seedProject(w, app, {
+      command: "claude-agent-acp",
+      args: [],
+    });
+    await app.resolve(ModelPoolsToken).editModel({ agentId, modelId: MODEL_ID }, { tier: "broad" });
+    const projects = app.resolve(ProjectsToken);
+    const project = await projects.get(projectId);
+    if (!project.ok) throw new Error(project.error.code);
+    const saved = await projects.changeSettings(projectId, project.value.settings.version, {
+      writableFolders: ["gen"],
+    });
+    if (!saved.ok) throw new Error(saved.error.code);
+    const worktree = changeWorktreeOf(w);
+    const git = await gitWorktreeAt(worktree, w.dir);
+    await mkdir(join(w.dir, ".npm"));
+    const status = git("status", "--porcelain", "--ignored");
+
+    app.resolve(McpOriginToken).set(ORIGIN);
+    const changeId = idOf("change", "change-1");
+    const opened = await app.resolve(SessionPoolToken).open({
+      projectId,
+      subject: { kind: "change", id: changeId },
+      role: "reviewer",
+      cwd: worktree,
+      work: { kind: "reviewer", persona: "security" },
+      taskId: "task-1",
+    });
+    if (!opened.ok) throw new Error(opened.error.code);
+    await until(async () => (await stateOf(app, changeId, opened.value)) === "idle", "reviewer");
+
+    const request = port.requestOf(opened.value);
+    expect(request?.cwd).toBe(worktree);
+    expect(request?.confinement?.writablePaths.toSorted()).toEqual(
+      [join(w.dir, ".npm"), join(worktree, "gen"), join(worktree, "target")].toSorted(),
+    );
+    expect(request?.confinement?.writableFiles).toEqual([]);
+    expect(git("status", "--porcelain", "--ignored")).toBe(status);
   });
 
   test("Project under an earlier root", async () => {

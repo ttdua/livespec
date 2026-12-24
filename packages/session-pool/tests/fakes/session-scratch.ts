@@ -11,21 +11,22 @@ export type RecordingScratch = SessionScratch & {
   readonly calls: ScratchCall[];
   /** While set, `prepare` and `reopen` fail with it. */
   failure: DomainError<"scratch-failed"> | undefined;
+  /** The warnings of every place answered from now on. */
+  warnings: readonly string[];
   /** Keeps later calls of `method` waiting until the returned function is called. */
   hold(method: "prepare" | "remove"): () => void;
 };
 
 const SCRATCH = "/projects/.livespec/00000000/session";
 
-/** A scratch that touches no disk: a copy role gets `<cwd>/.copy` as its folder. */
+/** A scratch that touches no disk; every session works in its `cwd`. */
 export function recordingScratch(): RecordingScratch {
   const held = new Map<"prepare" | "remove", Promise<void>>();
 
   const place = (owner: ScratchOwner) => {
     if (fake.failure !== undefined) return err(fake.failure);
-    const copies = owner.role === "reviewer" || owner.role === "verifier";
     return ok({
-      cwd: copies ? `${owner.cwd}/.copy` : owner.cwd,
+      cwd: owner.cwd,
       confinement: {
         lockedPaths: ["/projects", "/data"],
         scratch: SCRATCH,
@@ -33,12 +34,14 @@ export function recordingScratch(): RecordingScratch {
         writablePaths: [],
         writableFiles: [],
       },
+      warnings: fake.warnings,
     });
   };
 
   const fake: RecordingScratch = {
     calls: [],
     failure: undefined,
+    warnings: [],
     hold(method) {
       const gate = Promise.withResolvers<void>();
       held.set(method, gate.promise);

@@ -19,7 +19,6 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
-import { createCheckoutCopier } from "@livespec/repo-git";
 import { bunSpawner, createAgentSandbox } from "@livespec/session-pool/acp";
 import { listGitConfigFiles } from "../../packages/session-pool/src/sandbox/host-paths.ts";
 import {
@@ -289,27 +288,6 @@ test("Root given through a symbolic link", async () => {
 test("Temporary files go to the scratch folder", async () => {
   expect((await sandboxed('printf hi > "$TMPDIR/x"', [])).code).toBe(0);
   expect(read(join(f.confinement.tmp, "x"))).toBe("hi");
-});
-
-test("Copy is writable and separate", async () => {
-  const work = join(f.scratch, "work");
-  const copied = await createCheckoutCopier({ exec: { env: f.env } }).copy(f.checkout, work);
-  expect(copied).toEqual({ ok: true, value: undefined });
-  const clone = () => ({
-    refs: gitSync(f.app, f.env, "for-each-ref"),
-    status: gitSync(f.checkout, f.env, "status", "--porcelain", "--branch"),
-  });
-  const before = clone();
-  const script = [
-    "printf hi > new.txt",
-    "git add new.txt",
-    "git commit -q -m new",
-    "git checkout -q -b feature",
-  ].join(" && ");
-  expect((await sandboxed(script, [], { cwd: work })).code).toBe(0);
-  expect(gitSync(work, f.env, "log", "-1", "--format=%s %D")).toContain("new HEAD -> feature");
-  expect(clone()).toEqual(before);
-  expect(existsSync(join(f.checkout, "new.txt"))).toBe(false);
 });
 
 test("a data directory inside the projects root keeps only the scratch folder writable", async () => {

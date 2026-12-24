@@ -435,22 +435,22 @@ describe("read-only sessions", () => {
     expect(await warnings(id)).toEqual([]);
   });
 
-  test("Copy error", async () => {
+  test("Folder that cannot be made", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.scratch.failure = domainError("scratch-failed", "copy files: the copy command failed");
+    bed.scratch.failure = domainError("scratch-failed", "the scratch folder could not be prepared");
     const id = await openOk(bed, reviewer());
     await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
     expect(await stateOf(bed, id)).toBe("failed");
     const ended = bed.bus.published.filter((e) => e.type === "session.ended");
     expect(ended.map((e) => e.payload)).toEqual([{ sessionId: id, reason: "failed" }]);
     expect(await warnings(id)).toEqual([
-      "session folder not ready: copy files: the copy command failed",
+      "session folder not ready: the scratch folder could not be prepared",
     ]);
     expect(bed.port.requestOf(id)).toBeUndefined();
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
   });
 
-  test("Stopped during the copy", async () => {
+  test("Stopped while the place is prepared", async () => {
     bed = await createBed({ tier: "broad" });
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
@@ -464,7 +464,7 @@ describe("read-only sessions", () => {
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
   });
 
-  test("Replaced during the copy", async () => {
+  test("Replaced while the place is prepared", async () => {
     bed = await createBed({ tier: "broad" });
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
@@ -488,7 +488,7 @@ describe("read-only sessions", () => {
     expect(removed(next.value)).toBe(0);
   });
 
-  test("Disposed during the copy", async () => {
+  test("Disposed while the place is prepared", async () => {
     bed = await createBed({ tier: "broad" });
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
@@ -499,6 +499,15 @@ describe("read-only sessions", () => {
     expect(await stateOf(bed, id)).toBe("starting");
     expect(bed.port.requestOf(id)).toBeUndefined();
     expect(removed(id)).toBe(0);
+  });
+
+  test("Folders that were not opened are named in one warning", async () => {
+    const NOT_OPENED = "writable folders not opened: src (not-ignored), gen (link)";
+    bed = await createBed({ tier: "broad" });
+    bed.scratch.warnings = [NOT_OPENED];
+    const id = await openOk(bed, reviewer());
+    await until(idle(id));
+    expect(await warnings(id)).toEqual([NOT_OPENED]);
   });
 
   test("Removed when the launch fails after the folder was made", async () => {

@@ -10,6 +10,7 @@ import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
+  appendPlaceWarnings,
   isReadOnly,
   objectionTo,
   reopenPlace,
@@ -42,7 +43,9 @@ async function resumePlace(
     return place;
   }
   const refused = await objectionTo(core, rec, place.value);
-  return refused === undefined ? place : err(domainError("no-sandbox", refused));
+  if (refused !== undefined) return err(domainError("no-sandbox", refused));
+  await appendPlaceWarnings(core, rec, place.value);
+  return place;
 }
 
 /** `called-off`: the session was stopped or the pool disposed meanwhile; it is left as stored. */

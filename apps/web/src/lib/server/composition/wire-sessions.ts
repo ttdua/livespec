@@ -118,7 +118,9 @@ function poolOf(
     repo: sqliteSessionRepository(r.resolve(StoreToken)),
     port: r.resolve(AgentSessionsToken),
     sandbox,
-    scratch: a.sessionScratch ?? sessionScratchOf(a.dataDir, { settings, projects, logger }),
+    scratch:
+      a.sessionScratch ??
+      sessionScratchOf(a.dataDir, { settings, projects, home: a.skills.home, logger }),
     pools: r.resolve(ModelPoolsToken),
     deciders: r.resolve(DeciderListToken),
     projects: { settings: projectSettingsOf(projects, logger) },

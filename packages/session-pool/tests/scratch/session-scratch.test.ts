@@ -1,25 +1,24 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import {
   chmod,
-  link,
   lstat,
   mkdir,
   mkdtemp,
   readdir,
   realpath,
-  rename,
   rm,
   symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { domainError, err, ok, type SessionId, type SessionRole } from "@livespec/contracts";
+import { idOf, type SessionId, type SessionRole } from "@livespec/contracts";
 import { isLockingConfinement } from "../../src/sandbox/confinement.ts";
 import { installationId } from "../../src/scratch/paths.ts";
 import { removeTree } from "../../src/scratch/remove-tree.ts";
 import {
   createSessionScratch,
+  type ScratchOwner,
   type ScratchPlace,
   type SessionScratchDeps,
 } from "../../src/scratch/session-scratch.ts";
@@ -33,30 +32,34 @@ let root: string;
 let data: string;
 let checkout: string;
 let roots: string[];
-let copies: [string, string][];
+let opened: [ScratchOwner, readonly string[]][];
 let logger: ReturnType<typeof recordingLogger>;
 
 const ID = "0b9f6a52-1111-4222-8333-944445555666" as SessionId;
 const OTHER = "0b9f6a52-1111-4222-8333-944445555667" as SessionId;
 
-/** The parts of a git folder that make git take it as the repository. */
-const fakeCopy = async (to: string) => {
-  for (const name of ["info", "objects", "refs"]) {
-    await mkdir(join(to, ".git", name), { recursive: true });
-  }
-  await writeFile(join(to, ".git/HEAD"), "ref: refs/heads/main\n");
-};
+const PROJECT = idOf("project", "project-1");
 
-const owner = (role: SessionRole = "scout", id = ID) => ({ id, role, cwd: checkout });
+const owner = (role: SessionRole = "scout", id = ID) => ({
+  id,
+  role,
+  cwd: checkout,
+  projectId: PROJECT,
+});
+
+const folders = () => ({
+  paths: [join(checkout, "target")],
+  files: [join(base, "cache.lock")],
+  warnings: ["writable folders not opened: src (not-ignored)"],
+});
 
 const scratch = (over: Partial<SessionScratchDeps> = {}) =>
   createSessionScratch({
     roots: async () => roots,
     dataDir: data,
-    copyCheckout: async (from, to) => {
-      copies.push([from, to]);
-      await fakeCopy(to);
-      return ok(undefined);
+    openFolders: async (o, lockedPaths) => {
+      opened.push([o, lockedPaths]);
+      return folders();
     },
     logger,
     ...over,
@@ -77,14 +80,16 @@ const place = async (result: ReturnType<ReturnType<typeof scratch>["prepare"]>) 
   return r.value;
 };
 
-const expectConfined = (p: ScratchPlace) => {
+type Writable = { paths: readonly string[]; files: readonly string[] };
+
+const expectConfined = (p: ScratchPlace, open = { paths: [], files: [] } as Writable) => {
   expect(isLockingConfinement(p.confinement)).toBe(true);
   expect(p.confinement).toEqual({
     lockedPaths: [root, data],
     scratch: folderOf(),
     tmp: join(folderOf(), "tmp"),
-    writablePaths: [],
-    writableFiles: [],
+    writablePaths: open.paths,
+    writableFiles: open.files,
   });
 };
 
@@ -96,7 +101,7 @@ beforeEach(async () => {
   await mkdir(checkout, { recursive: true });
   await mkdir(data);
   roots = [root];
-  copies = [];
+  opened = [];
   logger = recordingLogger();
 });
 afterEach(async () => {
@@ -109,23 +114,34 @@ test("Scout reads the real checkout", async () => {
   expectConfined(p);
   expect((await lstat(p.confinement.tmp)).mode & 0o777).toBe(0o700);
   expect(await readdir(folderOf())).toEqual(["tmp"]);
-  expect(copies).toEqual([]);
 });
 
-test.each(["reviewer", "verifier"] as const)("a %s works in a copy", async (role) => {
+test.each(["scout", "shaping"] as const)(
+  "Scout cannot write to build folders: %s",
+  async (role) => {
+    const s = scratch();
+    for (const p of [await place(s.prepare(owner(role))), await place(s.reopen(owner(role)))]) {
+      expectConfined(p);
+      expect(p.warnings).toEqual([]);
+    }
+    expect(opened).toEqual([]);
+  },
+);
+
+test.each(["reviewer", "verifier"] as const)("a %s works in the checkout", async (role) => {
   const p = await place(scratch().prepare(owner(role)));
-  expect(p.cwd).toBe(join(folderOf(), "work"));
-  expectConfined(p);
-  expect(copies).toEqual([[checkout, p.cwd]]);
-  expect(logger.logs).toContainEqual(
-    expect.objectContaining({ level: "info", msg: "working copy made" }),
-  );
+  expect(p.cwd).toBe(checkout);
+  expectConfined(p, folders());
+  expect(p.warnings).toEqual(folders().warnings);
+  expect(opened).toEqual([[owner(role), [root, data]]]);
+  expect(await readdir(folderOf())).toEqual(["tmp"]);
 });
 
-test("the copy gets the real checkout", async () => {
+test("the folders are opened in the real checkout", async () => {
   await symlink(checkout, join(base, "linked"));
-  await place(scratch().prepare({ id: ID, role: "reviewer", cwd: join(base, "linked") }));
-  expect(copies[0]?.[0]).toBe(checkout);
+  const p = await place(scratch().prepare({ ...owner("reviewer"), cwd: join(base, "linked") }));
+  expect(p.cwd).toBe(join(base, "linked"));
+  expect(opened[0]?.[0].cwd).toBe(checkout);
 });
 
 test("Checkout outside the roots", async () => {
@@ -139,23 +155,9 @@ test("Checkout outside the roots", async () => {
   expect(await exists(join(base, "elsewhere/.livespec"))).toBe(false);
 });
 
-test("a failing copy fails with its message and leaves no folder", async () => {
+test("an openFolders that rejects fails and leaves no folder", async () => {
   const failing = scratch({
-    copyCheckout: async (_from, to) => {
-      await mkdir(to);
-      return err(domainError("failed", "copy of the checkout failed at clone"));
-    },
-  });
-  expect(await failing.prepare(owner("reviewer"))).toEqual({
-    ok: false,
-    error: { code: "scratch-failed", message: "copy of the checkout failed at clone" },
-  });
-  expect(await exists(folderOf())).toBe(false);
-});
-
-test("a copy that rejects fails and leaves no folder", async () => {
-  const failing = scratch({
-    copyCheckout: async () => {
+    openFolders: async () => {
       throw new Error(`secret ${root}`);
     },
   });
@@ -185,13 +187,12 @@ test.each([".livespec", "installation"])("a linked %s folder is refused", async 
   expect(await readdir(elsewhere)).toEqual([]);
 });
 
-test("Same copy after a restart", async () => {
+test("the folders are opened again at a reopen", async () => {
   const first = await place(scratch().prepare(owner("reviewer")));
-  copies = [];
+  opened = [];
   const again = await place(scratch().reopen(owner("reviewer")));
   expect(again).toEqual(first);
-  expectConfined(again);
-  expect(copies).toEqual([]);
+  expect(opened).toEqual([[owner("reviewer"), [root, data]]]);
 });
 
 test("Session from before the upgrade", async () => {
@@ -201,62 +202,16 @@ test("Session from before the upgrade", async () => {
   expect(await exists(p.confinement.tmp)).toBe(true);
 });
 
-test("Missing copy", async () => {
-  expect((await scratch().reopen(owner("reviewer"))).ok).toBe(false);
-  expect(await exists(folderOf())).toBe(false);
-
-  await place(scratch().prepare(owner("reviewer")));
-  await rm(join(folderOf(), "work"), { recursive: true });
-  copies = [];
-  expect((await scratch().reopen(owner("reviewer"))).ok).toBe(false);
-  expect(copies).toEqual([]);
-});
-
-/** Moves `path` away and puts a link to the real thing of that name in its place. */
-const linkAway = async (path: string) => {
-  const moved = join(base, "moved");
-  await rename(path, moved);
-  await symlink(moved, path);
-};
-
-test.each<[string, (work: string) => Promise<unknown>]>([
-  ["work a link", linkAway],
-  ["work/.git a link", (work) => linkAway(join(work, ".git"))],
-  [
-    "work/.git a file",
-    async (work) => {
-      await rm(join(work, ".git"), { recursive: true });
-      await writeFile(join(work, ".git"), `gitdir: ${checkout}/.git`);
-    },
-  ],
-  ["work/.git/info a link", (work) => linkAway(join(work, ".git/info"))],
-  [
-    "work/.git/info/exclude a link",
-    (work) => symlink(join(checkout, "exclude"), join(work, ".git/info/exclude")),
-  ],
-  [
-    "work/.git/info/exclude a hard link",
-    async (work) => {
-      await writeFile(join(checkout, "exclude"), "");
-      await link(join(checkout, "exclude"), join(work, ".git/info/exclude"));
-    },
-  ],
-  ["work/.git/info/exclude a folder", (work) => mkdir(join(work, ".git/info/exclude"))],
-  ["work/.git/commondir present", (work) => writeFile(join(work, ".git/commondir"), "../..")],
-])("Copy replaced by a link: %s", async (_case, tamper) => {
-  const p = await place(scratch().prepare(owner("reviewer")));
-  await tamper(p.cwd);
-  expect(await scratch().reopen(owner("reviewer"))).toMatchObject({
-    ok: false,
-    error: { code: "scratch-failed" },
-  });
-});
-
-test("a real exclude file is accepted", async () => {
-  const p = await place(scratch().prepare(owner("verifier")));
-  await writeFile(join(p.cwd, ".git/info/exclude"), "x\n");
-  expect((await scratch().reopen(owner("verifier"))).ok).toBe(true);
-});
+test.each(["reviewer", "verifier"] as const)(
+  "a %s without a scratch folder gets a new one",
+  async (role) => {
+    const p = await place(scratch().reopen(owner(role)));
+    expect(p.cwd).toBe(checkout);
+    expectConfined(p, folders());
+    expect(await exists(p.confinement.tmp)).toBe(true);
+    expect(opened).toEqual([[owner(role), [root, data]]]);
+  },
+);
 
 test("tmp replaced by a link is unlinked and made again", async () => {
   const p = await place(scratch().prepare(owner()));
@@ -369,12 +324,6 @@ test("remove and sweep resolve when roots rejects", async () => {
   expect(logger.logs.map((l) => l.level)).toEqual(["warn", "warn"]);
 });
 
-test("a reviewer is resumed after its checkout was removed", async () => {
-  const first = await place(scratch().prepare(owner("reviewer")));
-  await rm(checkout, { recursive: true });
-  expect(await place(scratch().reopen(owner("reviewer")))).toEqual(first);
-});
-
 test("prepare replaces a leftover folder of the same session", async () => {
   const p = await place(scratch().prepare(owner()));
   await writeFile(join(p.confinement.scratch, "old"), "x");
@@ -382,46 +331,26 @@ test("prepare replaces a leftover folder of the same session", async () => {
   expect(await readdir(folderOf())).toEqual(["tmp"]);
 });
 
-test.each<[string, (git: string) => Promise<unknown>]>([
-  ["HEAD missing", (git) => rm(join(git, "HEAD"))],
-  ["HEAD not a ref or commit", (git) => writeFile(join(git, "HEAD"), "junk")],
-  ["objects missing", (git) => rm(join(git, "objects"), { recursive: true })],
-])("a copy git would not take as its own is refused: %s", async (_case, tamper) => {
-  const p = await place(scratch().prepare(owner("reviewer")));
-  await tamper(join(p.cwd, ".git"));
-  expect((await scratch().reopen(owner("reviewer"))).ok).toBe(false);
-});
-
-test.skipIf(asRoot).each<[string, string]>([
-  ["HEAD unreadable", "HEAD"],
-  ["refs closed", "refs"],
-])("a copy the daemon cannot read is refused: %s", async (_case, name) => {
-  const p = await place(scratch().prepare(owner("reviewer")));
-  await chmod(join(p.cwd, ".git", name), 0o000);
-  expect((await scratch().reopen(owner("reviewer"))).ok).toBe(false);
-});
-
-test("a detached HEAD is accepted", async () => {
-  const p = await place(scratch().prepare(owner("reviewer")));
-  await writeFile(join(p.cwd, ".git/HEAD"), `${"a1".repeat(20)}\n`);
-  expect((await scratch().reopen(owner("reviewer"))).ok).toBe(true);
-});
-
 test("a reviewer whose checkout is now outside the roots is not resumed", async () => {
   await place(scratch().prepare(owner("reviewer")));
   const outside = join(base, "outside");
   await mkdir(outside);
-  expect((await scratch().reopen({ id: ID, role: "reviewer", cwd: outside })).ok).toBe(false);
+  expect((await scratch().reopen({ ...owner("reviewer"), cwd: outside })).ok).toBe(false);
 });
 
-test("a scout whose checkout is gone is not resumed", async () => {
-  await place(scratch().prepare(owner()));
-  await rm(checkout, { recursive: true });
-  expect(await scratch().reopen(owner())).toMatchObject({
-    ok: false,
-    error: { code: "scratch-failed", message: "the checkout is missing" },
-  });
-});
+test.each(["scout", "reviewer"] as const)(
+  "a %s whose checkout is gone is not resumed",
+  async (role) => {
+    await place(scratch().prepare(owner(role)));
+    await rm(checkout, { recursive: true });
+    opened = [];
+    expect(await scratch().reopen(owner(role))).toMatchObject({
+      ok: false,
+      error: { code: "scratch-failed", message: "the checkout is missing" },
+    });
+    expect(opened).toEqual([]);
+  },
+);
 
 test.skipIf(asRoot)("a failure after the folder was made leaves no folder", async () => {
   await place(scratch().prepare(owner("scout", OTHER)));

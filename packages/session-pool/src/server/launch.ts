@@ -19,6 +19,7 @@ import type { Decided } from "./launch-decisions.ts";
 import { decideLaunch } from "./launch-decision.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
+  appendPlaceWarnings,
   discardPlace,
   objectionTo,
   preparePlace,
@@ -110,6 +111,7 @@ async function startAgent(
   if ((await objectionTo(core, starting, place.value)) !== undefined) {
     return { failed: "no-sandbox" };
   }
+  await appendPlaceWarnings(core, starting, place.value);
   return createAgent(core, { starting, decided, agent, place: place.value }, origin, progress);
 }
 

@@ -9,6 +9,7 @@ import type { PoolCore } from "./context.ts";
 export type SessionPlace = {
   readonly cwd: string;
   readonly confinement?: SessionConfinement;
+  readonly warnings?: readonly string[];
 };
 
 export const isReadOnly = (rec: Pick<SessionRecord, "role">): boolean =>
@@ -33,6 +34,15 @@ export async function reopenPlace(
 /** Starts removing the scratch folder of a read-only session; the pool's disposal waits for it. */
 export function discardPlace(core: PoolCore, rec: Pick<SessionRecord, "id" | "role">): void {
   if (isReadOnly(rec)) core.removals.track(core.deps.scratch.remove(rec.id));
+}
+
+/** Appends one warning row per warning of the place. Call only under the session's serial chain. */
+export async function appendPlaceWarnings(
+  core: PoolCore,
+  rec: SessionRecord,
+  { warnings = [] }: SessionPlace,
+): Promise<void> {
+  for (const message of warnings) await appendUpdate(core, rec, { kind: "warning", message });
 }
 
 /** Appends a warning row. Call only under the session's serial chain. */

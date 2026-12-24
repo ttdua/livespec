@@ -131,23 +131,21 @@ describe("recovery of read-only sessions", () => {
     expect(next.port.requestOf(id)).not.toHaveProperty("confinement");
   });
 
-  test("Missing copy", async () => {
+  test("A folder that cannot be made fails the resume", async () => {
     const bed = await createBed({ tier: "broad" });
     beds.push(bed);
     const id = await openIdle(bed, reviewerRequest());
     await queueUnread(bed, id);
     const next = await restart(bed, true);
-    next.scratch.failure = domainError("scratch-failed", "the working copy is missing");
+    next.scratch.failure = domainError("scratch-failed", "the checkout is missing");
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("failed");
-    expect(await textsOf(next, id)).toEqual([
-      "session folder not ready: the working copy is missing",
-    ]);
+    expect(await textsOf(next, id)).toEqual(["session folder not ready: the checkout is missing"]);
     expect(next.port.requestOf(id)).toBeUndefined();
     expect(await unreadOf(next, id)).toHaveLength(1);
   });
 
-  test("Same copy after a restart", async () => {
+  test("Same place after a restart", async () => {
     const bed = await createBed({ tier: "broad" });
     beds.push(bed);
     const id = await openIdle(bed, reviewerRequest());
@@ -156,12 +154,24 @@ describe("recovery of read-only sessions", () => {
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("idle");
     const resumed = next.port.requestOf(id);
-    expect(resumed?.cwd).toBe("/p/acme/app/.worktrees/add-login/.copy");
+    expect(resumed?.cwd).toBe("/p/acme/app/.worktrees/add-login");
     expect(resumed?.cwd).toBe(before?.cwd ?? "missing");
     expect(resumed?.confinement).toBeDefined();
     expect(resumed?.confinement).toEqual(before?.confinement);
     expect(next.scratch.calls.filter((c) => c.method === "prepare")).toHaveLength(1);
     expect(removedIds(next)).toEqual([]);
+  });
+
+  test("A resume names the folders that were not opened in one warning", async () => {
+    const NOT_OPENED = "writable folders not opened: src (not-ignored), gen (link)";
+    const bed = await createBed({ tier: "broad" });
+    beds.push(bed);
+    const id = await openIdle(bed, reviewerRequest());
+    const next = await restart(bed, true);
+    next.scratch.warnings = [NOT_OPENED];
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("idle");
+    expect(await textsOf(next, id)).toEqual([NOT_OPENED]);
   });
 
   test("The folder of a session left starting is removed, not its successor's", async () => {

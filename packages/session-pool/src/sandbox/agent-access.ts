@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { SandboxAccess } from "../domain/sandbox-access.ts";
-import { isWithin, reachesLockedPath } from "./confinement.ts";
+import { overlapsLockedPath, reachesLockedPath } from "./confinement.ts";
 import { existingOwnFiles, existingPaths, readablePaths } from "./existing-paths.ts";
 import { KEYCHAIN_FOLDER } from "./profile.ts";
 import { SandboxRefusal } from "./refusal.ts";
@@ -26,10 +26,7 @@ const MOVE_OUT = "move it out of the projects root and the data directory";
 
 /** For what is written: neither may lie in the other. */
 function requireApart(kind: Kind, paths: readonly string[], l: Limits): void {
-  const overlaps = (path: string) =>
-    reachesLockedPath(path, l.lockedPaths) ||
-    l.lockedPaths.some((locked) => isWithin(path, locked));
-  if (paths.some(overlaps)) {
+  if (paths.some((path) => overlapsLockedPath(path, l.lockedPaths))) {
     throw new SandboxRefusal(
       `the agent's ${kind} lies in a locked folder or holds one; ${MOVE_OUT}`,
     );
