@@ -49,8 +49,8 @@ Blocked by: 1, 2, 3
 
 Blocked by: 5, 6
 
-- [ ] 7.1 Rewrite the macOS sandbox tests for `nono`, with the test of a process that outlives its session
-- [ ] 7.2 Install a pinned `nono` in the macOS job and adapt the path filter
-- [ ] 7.3 Adapt the smoke tests and run them with the real agents
-- [ ] 7.4 Run the sandbox tests on Linux in a container
-- [ ] 7.5 Update the READMEs: requirements, writable folders, known limits
+- [x] 7.1 Rewrite the macOS sandbox tests for `nono`, with the test of a process that outlives its session
+- [x] 7.2 Install a pinned `nono` in the macOS job and adapt the path filter
+- [x] 7.3 Adapt the smoke tests and run them with the real agents
+- [x] 7.4 Run the sandbox tests on Linux in a container
+- [x] 7.5 Update the READMEs: requirements, writable folders, known limits
