@@ -52,8 +52,8 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 Refresh forge chips and cards when a copy changes (`ui-chat` › Widgets, Forge chips are not refreshed by livespec events)
-- [ ] 7.2 Give issues chosen in the `@` picker the `#` chip (`ui-chat` › Livespec references in the composer)
+- [x] 7.1 Refresh forge chips and cards when a copy changes (`ui-chat` › Widgets, Forge chips are not refreshed by livespec events)
+- [x] 7.2 Give issues chosen in the `@` picker the `#` chip (`ui-chat` › Livespec references in the composer)
 
 ## 8. Browser tests and documents
 
