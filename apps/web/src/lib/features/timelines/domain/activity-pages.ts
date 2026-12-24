@@ -3,18 +3,17 @@ type Sequenced = Readonly<{ seq: number }>;
 /**
  * The loaded rows joined with the newest page, both ascending. The page must overlap the loaded
  * rows, not just touch them, because the last loaded row may have grown since; without an overlap
- * only the page is kept and `reset` is true.
+ * only the page is kept.
  */
 export function mergeActivity<T extends Sequenced>(
   loaded: readonly T[],
   newest: readonly T[],
-): { rows: readonly T[]; reset: boolean } {
+): readonly T[] {
   const first = newest[0];
   const last = loaded.at(-1);
-  if (first === undefined) return { rows: loaded, reset: false };
-  if (last === undefined) return { rows: newest, reset: false };
-  if (last.seq < first.seq) return { rows: newest, reset: true };
-  return { rows: [...loaded.filter((r) => r.seq < first.seq), ...newest], reset: false };
+  if (first === undefined) return loaded;
+  if (last === undefined || last.seq < first.seq) return newest;
+  return [...loaded.filter((r) => r.seq < first.seq), ...newest];
 }
 
 /**

@@ -31,15 +31,12 @@ import {
   threadOf,
 } from "../../../apps/web/src/lib/features/chat/server/chat-input.ts";
 import {
-  BOTTOM_SLACK,
   followsArrival,
   restoreTarget,
-} from "../../../apps/web/src/lib/features/chat/domain/scroll.ts";
-import type { RelatedView } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
-import {
-  atBottom,
   showNewMessages,
 } from "../../../apps/web/src/lib/features/chat/domain/scroll.ts";
+import type { RelatedView } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
+import { atBottom, BOTTOM_SLACK } from "../../../apps/web/src/lib/shared/domain/scroll-end.ts";
 import type { ChatEntryView } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
 
 const entry = (id: string, text: string, routed = true): ChatEntryView => ({

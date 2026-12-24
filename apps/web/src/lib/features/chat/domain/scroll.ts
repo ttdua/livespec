@@ -1,7 +1,5 @@
 import { BOTTOM_SLACK } from "#lib/shared/domain/scroll-end.ts";
 
-export { atBottom, BOTTOM_SLACK, type ScrollMetrics } from "#lib/shared/domain/scroll-end.ts";
-
 /**
  * Whether the `New messages` control shows: a message newer than the one last seen arrived while
  * the user is not at the bottom.

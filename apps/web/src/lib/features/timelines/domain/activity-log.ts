@@ -10,7 +10,7 @@ export function withNewestActivity(
   { rows: newest, hasOlder }: ActivityPage,
 ): ActivityLog {
   if (log === undefined) return { rows: newest, hasOlder };
-  const { rows } = mergeActivity(log.rows, newest);
+  const rows = mergeActivity(log.rows, newest);
   const startsWithPage = rows[0]?.seq === newest[0]?.seq;
   return { rows, hasOlder: startsWithPage ? hasOlder : log.hasOlder };
 }
