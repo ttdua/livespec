@@ -183,10 +183,11 @@ describe("publishing the change branch", () => {
   });
 
   test("Token stays out of logs", async () => {
-    const pushed = await w.repo.exportAndPush(C);
+    const accepted = [await w.repo.exportAndPush(C), await w.repo.updateMain(C, "main")];
     w.state.token = WRONG_TOKEN;
     const refused = [await w.repo.exportAndPush(C), await w.repo.updateMain(C, "main")];
-    expect([pushed, ...refused].map(codeOf)).toEqual(["ok", "unauthorized", "unauthorized"]);
+    expect(accepted.map(codeOf)).toEqual(["ok", "ok"]);
+    expect(refused.map(codeOf)).toEqual(["unauthorized", "unauthorized"]);
     const seen = w.recorded() + JSON.stringify(refused);
     expect(seen).toContain("repo.fastForwardMain failed");
     expect(seen).not.toContain(TOKEN);

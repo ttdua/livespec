@@ -295,8 +295,9 @@ several changes with their dependencies, and the user approves the split on the
 triage screen. A worker that discovers a missing dependency while working files
 a request; the user approves adding it. Cycles are refused.
 
-A dependency is satisfied when the change it points to is **done** (its pull
-request merged). Until then the dependent change is `blocked`.
+A dependency is satisfied when the change it points to is **done**: recorded
+merged, after the main clone was updated. Until then the dependent change is
+`blocked`.
 
 How far `blocked` reaches is a project setting `dependencyBlock`:
 
@@ -318,10 +319,10 @@ Besides its phase, a change has one derived **status**, with every reason listed
 | `ready` | not started, every dependency done: the user can start it | not started, no blocker |
 | `waiting-for-you` | started, an answer from the user is needed | an open human request (gate, question, stuck, amendment, decision) |
 | `running` | started, at least one worker is working on it | a live worker session bound to the change |
-| `waiting-external` | started, the forge must act | CI running, PR waiting for merge or review |
+| `waiting-external` | started, the forge must act | CI running, PR waiting for merge |
 | `queued` | started, work is ready but no worker slot is free | ready work, no slot |
 | `paused` | started, paused by the user | pause flag |
-| `done` / `abandoned` | closed | merged PR / abandon action |
+| `done` / `abandoned` | closed | change recorded merged / abandon action |
 
 System problems that block: the project's connection lacks a permission, the
 branch conflicts with the integration branch and needs a rebase decision, the
@@ -349,9 +350,10 @@ created **not started** (status `ready` or `blocked`).
 
 **Forge after triage.** The issue gets the label of every change it maps to
 (`livespec:<change-name>`, created when missing) and **one** comment listing the
-changes in dependency order. No sub-issues are created. When an issue maps to
-several changes, the application closes it when the **last** of them is done; a
-decline adds one comment with the reason and leaves the issue open for the user.
+changes in dependency order. No sub-issues are created. After a merge the
+application closes the issue with one comment when every other linked change is
+merged or abandoned; until then it stays open without a comment. A decline adds
+one comment with the reason and leaves the issue open for the user.
 
 ## Other review screens
 
@@ -368,18 +370,21 @@ Ship gate content: durable docs table, review summary (disputed and rebutted
 findings with the verifier's reason, follow-ups), the full diff, CI state.
 Follow-ups can be turned into forge issues with one action.
 
-After the ship gate is approved, the application marks the PR ready and requests
-the configured reviewers. **Merge happens in the app**:
+After the ship gate is approved, the application pushes the branch and opens the
+PR, or updates the open one. **Merge happens in the app** (rules in
+[01-workflow.md](01-workflow.md#ship-pr-and-merge)):
 
 - Merge method is always **squash**.
 - When the PR has CI checks, the **Merge** button appears only when every
-  required check has passed (and the forge's branch protection allows it).
-- When the PR has no CI checks at all (for example, before the project has CI),
-  the button appears with a **warning** that nothing was checked by CI.
+  required check has passed, or every check when none is marked required.
+- When the PR still has no CI check 2 minutes after the push (for example,
+  before the project has CI), the button appears with a **warning** that
+  nothing was checked by CI.
 - Merging cannot be undone, so the button asks for a separate confirmation.
-- After the merge the application closes the change, deletes the branch and
-  worktree, comments on the linked issues and closes an issue when its last
-  change is done.
+- After the merge the application updates the main clone, records the change
+  merged, deletes the branch and worktrees (unmerged local work is kept) and
+  closes, with one comment, each linked issue whose other changes are all merged
+  or abandoned.
 
 ## Notifications
 

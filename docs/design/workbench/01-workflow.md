@@ -175,7 +175,8 @@ not.
   `reopened`.
 - Priority `urgent | high | normal | low` orders worker slots among started
   changes; a running unit is never interrupted.
-- `dependsOn` between changes; satisfied when the other change is merged.
+- `dependsOn` between changes; satisfied when the other change is recorded
+  merged (see Ship, PR and merge).
   Project setting `dependencyBlock`: `start` (default) or `build`.
 
 ### Ship, PR and merge
@@ -191,10 +192,12 @@ Single-user workflow: review happens in the review phase, not on the PR.
    confirmation. When the forge marks checks as required, only those decide;
    otherwise every check must pass. A PR that still has no check 2 minutes after
    the push can be merged after an extra acknowledgement. The merge reads the PR
-   and its checks from the forge again and is refused when the PR's head is not
-   the head the user saw or its base is not the integration branch.
-3. **One merge at a time per project**: the next merge waits until the merged
-   change is recorded, because its docs check must see the new living docs.
+   and its checks from the forge again and is refused unless the PR's head is
+   both the head of the change branch and the head the user saw, and its base is
+   the integration branch.
+3. **One merge at a time per project**: another merge is refused until the
+   merged change is recorded, because its docs check must see the new living
+   docs.
    While a change is merging or landing it cannot be returned or abandoned.
 4. After the merge, **the main clone is updated first**: the application fetches
    and fast-forwards the integration branch in `$HOME/ls_projects/<owner>/<repo>`
@@ -216,8 +219,8 @@ problem: the change is not in the ship phase, its branch has other commits than
 the PR, the PR had another base, the integration branch does not contain the
 merge commit, or an exit condition such as the docs check refuses it. Such a
 change does not hold back other merges. The user can return it, abandon it, or
-approve a new Ship gate: without new commits the same merge is recorded, with
-new commits a new PR is opened.
+approve a new Ship gate: without new commits, recording the same merge is
+tried again; with new commits, a new PR is opened.
 
 ## 6. Fix without a spec change
 

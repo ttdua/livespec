@@ -181,7 +181,7 @@ verdict), code aggregates them. Tools that take one action (`request_gate`,
 | Code of a unit | the agent building it (main agent inline, or the implementer), with git in its worktree | the agent commits in the unit worktree with the trailer `Livespec-Unit: <change>/<unit>`; `finish_unit` (inline) or `submit_unit_report` (subagent) **refuses** while the worktree has uncommitted changes, so every receipt points at a commit |
 | Merge of a unit into the change branch | the application | after the green receipt: merge into `livespec/<change>`, run `Verify` there, remove the unit worktree |
 | `specs/` export | the application, never an agent | rendered from the durable docs plus the change's delta, committed on the change branch as `docs(specs): export <change>`; done before every push, so the PR always shows the spec diff, and at the latest on the ship gate |
-| Push | the application | on the ship gate approval (and before CI reruns) |
+| Push | the application | on a Ship gate approval, and only the work it covers; a failed publish is repeated |
 
 There is therefore no "commit" tool: agents commit code with git as they
 normally do; the application commits what it renders and checks the rest.
