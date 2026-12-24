@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { CHANGE, MAIN, UNIT, loopFinding, loopRound } from "../testing/builders.ts";
-import { loopUnit } from "../testing/builders.ts";
+import { loopReceipt, loopUnit } from "../testing/builders.ts";
 import {
   IN_REVIEW,
+  PIN,
   buildGreen,
   dispatchReviewer,
   subagents,
   taskOfSubagent,
+  withPack,
 } from "./review-support.ts";
 import { unitDone, unitsOf } from "./scenarios.ts";
 import { codeOf, modelOf, must, setupLoop, type Loop } from "./test-support.ts";
@@ -67,6 +69,19 @@ describe("Dispatching a reviewer", () => {
       brief: { persona: "performance" },
     });
     expect(await taskOfSubagent(h)).toContain("Persona: performance");
+    await h.dispose();
+  });
+
+  test("the pack gives the reviewer of a persona its skills and its pin", async () => {
+    const h = await reviewing();
+    withPack(h, "reviewer");
+    must(await dispatchReviewer(h, { persona: "security" }));
+    expect(h.pack.contexts).toEqual([[CHANGE, "reviewer", "security"]]);
+    expect(h.pack.pins).toEqual([[CHANGE]]);
+    expect(subagents(h)[0]?.pack).toEqual(PIN);
+    const text = await taskOfSubagent(h);
+    expect(text).toContain("reviewer-checklist");
+    expect(text).toContain("/skills/reviewer/SKILL.md");
     await h.dispose();
   });
 
@@ -208,11 +223,18 @@ describe("Reviewer task", () => {
   });
 
   test("a first unit review runs from its start receipt to its latest finish", async () => {
-    const h = await reviewing();
+    const green = { outcome: "green", run: { outcome: "green", outputTail: "ok" } } as const;
+    const receipts = [
+      loopReceipt({ seq: 1, kind: "start", sha: "start-1" }),
+      loopReceipt({ seq: 2, round: 1, sha: "finish-1" }),
+      loopReceipt({ seq: 3, kind: "start", sha: "start-2" }),
+      loopReceipt({ seq: 4, round: 2, sha: "finish-2", ...green, merge: { sha: "merge-4" } }),
+    ];
+    const h = await reviewing([unitDone({ receipts })]);
     must(await dispatchReviewer(h, { subject: { kind: "unit", unitId: UNIT } }));
     const text = await taskOfSubagent(h);
     expect(text).toContain("Subject: unit form");
-    expect(text).toContain("Diff range: abc1..abc1");
+    expect(text).toContain("Diff range: start-1..finish-2");
     await h.dispose();
   });
 

@@ -93,9 +93,12 @@ describe("End of a review dispatch", () => {
 
   test("a successor of a dead reviewer keeps the dispatch", async () => {
     const { h, sessionId } = await reviewer();
-    await h.succeed(sessionId);
+    const next = await h.succeed(sessionId);
     await h.publish("session.ended", { sessionId, reason: "exited" });
     expect(await reviewState(h, sessionId)).toMatchObject({ kind: "running" });
+    await endTurnOf(h, next);
+    expect(remindersOf(h, next)).toHaveLength(1);
+    expect(await reviewState(h, sessionId)).toEqual({ kind: "running", reminded: true });
     await h.dispose();
   });
 

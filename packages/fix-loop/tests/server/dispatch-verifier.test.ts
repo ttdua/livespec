@@ -1,17 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { CHANGE } from "../testing/builders.ts";
+import { CHANGE, UNIT } from "../testing/builders.ts";
 import {
   F1,
   F2,
   IN_REVIEW,
+  PIN,
   dispatchVerifier,
   patchFinding,
   subagents,
   taskOfSubagent,
   withFindings,
+  withPack,
 } from "./review-support.ts";
-import { codeOf, must } from "./test-support.ts";
+import { codeOf, modelOf, must } from "./test-support.ts";
 
 describe("Dispatching a verifier", () => {
   test("Verifier for a finding", async () => {
@@ -32,6 +34,28 @@ describe("Dispatching a verifier", () => {
     expect(text).toContain("Evidence: console.log(password)");
     expect(text).toContain("Suggested fix: remove the log");
     expect((await h.repo.review(sessionId))?.state).toEqual({ kind: "running", reminded: false });
+    await h.dispose();
+  });
+
+  test("the verifier's work names the model that built the change", async () => {
+    const h = await withFindings();
+    h.units.patch(UNIT, { buildMode: "inline" });
+    h.sessions.main = modelOf("main-model");
+    must(await dispatchVerifier(h, [F1]));
+    expect(subagents(h)[0]?.work).toMatchObject({ implementerModel: modelOf("main-model") });
+    await h.dispose();
+  });
+
+  test("the pack gives the verifier its skills and its pin", async () => {
+    const h = await withFindings();
+    withPack(h, "verifier");
+    must(await dispatchVerifier(h, [F1]));
+    expect(h.pack.contexts).toEqual([[CHANGE, "verifier"]]);
+    expect(h.pack.pins).toEqual([[CHANGE]]);
+    expect(subagents(h)[0]?.pack).toEqual(PIN);
+    const text = await taskOfSubagent(h);
+    expect(text).toContain("verifier-checklist");
+    expect(text).toContain("/skills/verifier/SKILL.md");
     await h.dispose();
   });
 

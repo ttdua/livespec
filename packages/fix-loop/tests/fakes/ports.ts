@@ -110,12 +110,18 @@ export class FakeLoopPack implements LoopPack {
   readonly faults = new Faults();
   phase: PhaseContext | undefined;
   pinned: { versionId: string; phaseId: string } | undefined;
+  readonly contexts: Parameters<LoopPack["context"]>[] = [];
+  readonly pins: Parameters<LoopPack["pin"]>[] = [];
 
-  context(): Promise<PhaseContext | undefined> {
+  context(...args: Parameters<LoopPack["context"]>): Promise<PhaseContext | undefined> {
+    this.contexts.push(args);
     return this.faults.run("context", () => this.phase);
   }
 
-  pin(): Promise<{ versionId: string; phaseId: string } | undefined> {
+  pin(
+    ...args: Parameters<LoopPack["pin"]>
+  ): Promise<{ versionId: string; phaseId: string } | undefined> {
+    this.pins.push(args);
     return this.faults.run("pin", () => this.pinned);
   }
 }

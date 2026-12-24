@@ -7,6 +7,20 @@ import { modelOf, must, setupLoop, type Loop } from "./test-support.ts";
 
 export const IN_REVIEW = { phase: { id: "review", kind: "review", iteration: 1 } } as const;
 
+export const PIN = { versionId: "pack-v1", phaseId: "review" };
+
+/** Makes the pack answer a phase with one skill for `role`, and a pin. */
+export function withPack(h: Loop, role: "reviewer" | "verifier"): void {
+  h.pack.phase = {
+    phase: { id: "review", kind: "review", gate: "human", checks: [], fragments: {} },
+    iteration: 1,
+    packRepo: "acme/pack",
+    role,
+    skills: [{ name: `${role}-checklist`, path: `/skills/${role}/SKILL.md`, required: true }],
+  };
+  h.pack.pinned = PIN;
+}
+
 /** Sessions the loop opened for reviewers and verifiers. */
 export const subagents = (h: Loop) => h.sessions.opened.filter((r) => r.role !== "implementer");
 
