@@ -36,7 +36,7 @@
 **Public, decided by the user**
 - `ModelPools.eligibleModels`: new. `candidates` hides busy models, so round 4 and pinned sessions launched on the wrong model and "no model" looked like "busy" (user's decision, 2026-12-24).
 
-**Public, added by the agent and to be confirmed by the user**
+**Public, added by the agent and confirmed by the user (2026-12-24)**
 - `roundFourShortlist` (`@livespec/decider`): new export, so that the session pool and the rules fallback share one rule. Noted in plan.md after the fact.
 - `PoolSessionStateName` (`@livespec/scouts`) gains `resting`, as planned.
 
@@ -80,7 +80,7 @@
 - Tests ran with scripted agents only; no real agent was driven through the loop. Nothing calls the service until the tools of #40 exist.
 - A unit of difficulty `low` halts with `no-model` when no `basic` model is enabled and `allowTierDown` is off (existing decider rule).
 - Several parts were written before their tests (tasks 8, 9 and 10); their tests were checked afterwards by removing the behaviour.
-- Tracked: #333, #345, #346. Not tracked yet: the `no-model` case above; a recovery successor stored after the last read of the review close; enabling a model does not retry a waiting launch at once; repeated `no-candidate` decisions of a launch no model can serve.
+- Tracked: #333, #345, #346, #363 (the `no-model` case above). Not tracked yet: a recovery successor stored after the last read of the review close; enabling a model does not retry a waiting launch at once; repeated `no-candidate` decisions of a launch no model can serve.
 
 ---
 
