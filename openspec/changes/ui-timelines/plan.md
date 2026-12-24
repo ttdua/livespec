@@ -605,7 +605,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Request-changes round is a new row → `tests/journeys/timeline-shaping.journey.ts` "Shaping timeline / Request-changes round is a new row"
 - Thread is read in the dialog → `tests/journeys/timeline-shaping.journey.ts` "Shaping thread / Thread is read in the dialog"
 - Session opens from the change → `tests/journeys/timeline-session.journey.ts` "Session dialog / Session opens from the change"
-- Labels of sessions → `tests/web/timelines/session-label.test.ts`
+- Labels of sessions (successors after a restart included) → `tests/web/timelines/session-label.test.ts`
 - Diff of an edited file → `tests/journeys/timeline-session.journey.ts` "Session activity / Diff of an edited file"
 - Activity arrives live → `tests/e2e/timelines-live.check.ts`
 - Markup in agent output → `tests/e2e/timelines-render.check.ts`

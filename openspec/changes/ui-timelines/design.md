@@ -104,7 +104,7 @@ The pool subscribes to `input.queued` and calls `scheduleDelivery` without await
 - `unitLines(units, reviews, window)` attaches receipts to the phase row whose time window holds them, and unit reviews by their phase and iteration. Step names: first start `implement`, start after a red finish `retry`, after a green one `fix`; the first round of a persona `review`, its later rounds `re-review`.
 - The current build row also lists units without steps, with their status. Earlier build rows list only units with steps.
 - `expectedPhases(flow, position)` gives the phases after the current one, from `packs.flows([pin.versionId])`.
-- `sessionLabel` builds a session's label from its role and a unit name (found through `Receipt.sessionId`, `Round.reviewerSession` and `FixLoopService.attempts`, one more fixed read, because a unit the fix loop is building has no receipt that names its session) or a scout's task (`scouts.listBySubject`). `taskId` is internal and never shown.
+- `sessionLabel` builds a session's label from its role and a unit name (found through `Receipt.sessionId`, `Round.reviewerSession` and `FixLoopService.attempts`, one more fixed read, because a unit the fix loop is building has no receipt that names its session) or a scout's task (`scouts.listBySubject`). A restart can replace a session by a successor with a new id and the same `taskId`, so surveys, review rounds and attempts are matched by `taskId`, and a step or review row opens the latest session of the task. `taskId` is internal and never shown.
 - `shapingRows` maps every Shaping step to a row. A Shaping has no fixed flow, so it has no expected rows.
 
 Row keys are stable (`s<seq>`, `u~<unitId>~<receipt seq>`, `v~<reviewId>`, `q~<requestId>`), so expanded rows survive a refresh.
