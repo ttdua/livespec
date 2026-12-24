@@ -19,11 +19,11 @@ Blocked by: none
 
 Blocked by: 2
 
-- [ ] 3.1 Withdraw a request through the opener, in the port, its fake and the app adapter
-- [ ] 3.2 Withdraw what a decision detaches in the shared commit, and detach on a drop ("End of a stuck episode", "Unit amendments", design D3)
-- [ ] 3.3 Key a Stuck request by plan version (design D4)
-- [ ] 3.4 Check for ended episodes on review and unit changes ("Check for ended stuck episodes", design D1, D2)
-- [ ] 3.5 End the episode on a `continue` for a unit that is not stuck ("New stuck episode", design D5)
+- [x] 3.1 Withdraw a request through the opener, in the port, its fake and the app adapter
+- [x] 3.2 Withdraw what a decision detaches in the shared commit, and detach on a drop ("End of a stuck episode", "Unit amendments", design D3)
+- [x] 3.3 Key a Stuck request by plan version (design D4)
+- [x] 3.4 Check for ended episodes on review and unit changes ("Check for ended stuck episodes", design D1, D2)
+- [x] 3.5 End the episode on a `continue` for a unit that is not stuck ("New stuck episode", design D5)
 
 ## 4. Units: recovery per request with one outstanding effect
 
