@@ -38,10 +38,10 @@ Blocked by: 2
 
 Blocked by: 2, 3, 4
 
-- [ ] 5.1 Add `remote/worker-pool.remote.ts` with `getWorkerPool`, `getPoolsVersions` and the forms
-- [ ] 5.2 Add the live hook with its mutation cover, and the runtime and model hooks
-- [ ] 5.3 Build the `Agent runtimes` and `Worker models` sections
-- [ ] 5.4 Add the repository test that refuses runtime commands in `features/settings`
+- [x] 5.1 Add `remote/worker-pool.remote.ts` with `getWorkerPool`, `getPoolsVersions` and the forms
+- [x] 5.2 Add the live hook with its mutation cover, and the runtime and model hooks
+- [x] 5.3 Build the `Agent runtimes` and `Worker models` sections
+- [x] 5.4 Add the repository test that refuses runtime commands in `features/settings`
 
 ## 6. Orchestrator models section
 
