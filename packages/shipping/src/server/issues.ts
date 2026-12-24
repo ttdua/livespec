@@ -45,7 +45,7 @@ export async function issueNumbersOf(
   return ok([...numbers].toSorted((a, b) => a - b));
 }
 
-/** The open issues of a change in ascending order; an issue unknown on the forge is left out. */
+/** The open issues of a change in ascending order; one that is gone from the forge is left out. */
 async function openIssuesOf(
   target: ForgeTarget,
   change: ShipChange,
@@ -57,7 +57,7 @@ async function openIssuesOf(
   for (const number of numbers.value) {
     const issue = await target.forge.getIssue(target.repo, number);
     if (issue.ok && issue.value.state === "open") issues.push(issue.value);
-    if (!issue.ok && issue.error.code !== "not-found") return issue;
+    if (!issue.ok && !(await isGone(target, issue))) return issue;
   }
   return ok(issues);
 }

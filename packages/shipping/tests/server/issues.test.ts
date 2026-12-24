@@ -74,6 +74,24 @@ describe("issues a merge will close", () => {
     },
   );
 
+  test.each(["before the issues are listed", "between the list and an issue"])(
+    "a lost access %s answers the stored issues",
+    async (when) => {
+      await h.addIssue(12);
+      h.changes.update(CAP, { fromShaping: true });
+      h.issueLinks.links.set(CAP, [12]);
+      if (when === "before the issues are listed") h.shipForge.isHidden = true;
+      h.shipForge.intercept("getIssue", async (run) => {
+        h.shipForge.isHidden = true;
+        return run();
+      });
+      expect(await issuesOf()).toEqual({
+        issues: [{ number: 12, closes: true, keptOpenBy: [] }],
+        complete: false,
+      });
+    },
+  );
+
   test("a repository without issues lists the linked ones as complete", async () => {
     await h.addIssue(12);
     h.changes.update(CAP, { fromShaping: true });
