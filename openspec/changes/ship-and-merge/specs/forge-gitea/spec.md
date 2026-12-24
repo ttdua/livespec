@@ -52,7 +52,7 @@ The adapter SHALL summarise the checks of a pull request's head commit from ever
 - **THEN** the summary is `pending`
 
 ### Requirement: Gitea pull requests
-The adapter SHALL create, update, read (with all its comments) and close a pull request, writing the body with the marker line on create and on every update that sets a body. A pull request whose `merged` field is true SHALL read as `merged` with `merge_commit_sha` as its merge commit; an unmerged one MUST read without a merge commit. Creating a pull request when one already exists for the head MUST fail with `conflict`.
+The adapter SHALL create, update, read (with all its comments) and close a pull request, writing the body with the marker line on create and on every update that sets a body. A pull request whose `merged` field is true SHALL read as `merged` with `merge_commit_sha` as its merge commit; an unmerged one MUST read without a merge commit. A pull request whose `head.repo` is null or is not its `base.repo` SHALL read with `fromFork: true`. Creating a pull request when one already exists for the head MUST fail with `conflict`.
 
 #### Scenario: Pull request body carries the marker
 - **WHEN** a pull request is created with body `P` and later updated with body `Q`
@@ -65,6 +65,10 @@ The adapter SHALL create, update, read (with all its comments) and close a pull 
 #### Scenario: Merged state
 - **WHEN** a pull request is read whose answer is `closed` with `merged` true and `merge_commit_sha` `def`
 - **THEN** its state is `merged` and its merge commit is `def`
+
+#### Scenario: Pull request from a fork
+- **WHEN** three pull requests are read whose `head.repo` is the base repository, another repository, and null
+- **THEN** the second and third have `fromFork: true` and the first has no such mark
 
 #### Scenario: Duplicate pull request
 - **WHEN** a pull request is created and Gitea answers 409

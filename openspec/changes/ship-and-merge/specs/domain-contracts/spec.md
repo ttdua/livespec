@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: ForgePort pull requests
-`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); squash-merge it only when its head is the expected head sha, returning the merge commit sha; and delete a branch of the repository, where deleting a branch that does not exist SHALL succeed. A merged pull request SHALL read with its merge commit sha, and any other MUST read without one. Each check SHALL have its name, its state, optionally its URL, and `required: true` when the forge requires it to merge into the pull request's base branch. A required check that has not reported SHALL be listed as `pending` and MUST count in the summary's state. When the forge does not show which checks are required, no check MUST be marked.
+`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); squash-merge it only when its head is the expected head sha, returning the merge commit sha; and delete a branch of the repository, where deleting a branch that does not exist SHALL succeed. A merged pull request SHALL read with its merge commit sha, and any other MUST read without one. A pull request whose head branch is not in the repository itself, a deleted fork included, SHALL read with `fromFork: true`, and any other MUST read without that mark. Each check SHALL have its name, its state, optionally its URL, and `required: true` when the forge requires it to merge into the pull request's base branch. A required check that has not reported SHALL be listed as `pending` and MUST count in the summary's state. When the forge does not show which checks are required, no check MUST be marked.
 
 #### Scenario: Pull request lifecycle
 - **WHEN** a pull request is created from the fixture head branch to the base branch, its title is updated, and it is read
@@ -30,6 +30,10 @@
 #### Scenario: Deleted branch
 - **WHEN** the fixture head branch is deleted twice and a pull request from it is then created
 - **THEN** both deletions succeed and the creation fails
+
+#### Scenario: Pull request from a fork
+- **WHEN** the forge fake holds one pull request from branch `x` of the repository and one from branch `x` of a fork
+- **THEN** only the second reads with `fromFork: true`
 
 #### Scenario: Required check that has not reported
 - **WHEN** the forge fake requires checks `ci-ok` and `e2e` and holds one successful run `ci-ok` and one successful run `lint`

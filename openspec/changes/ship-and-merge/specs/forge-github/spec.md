@@ -48,7 +48,7 @@ The adapter SHALL summarise the checks of a pull request's head commit from ever
 - **THEN** the summary is `none` and lists no checks
 
 ### Requirement: GitHub pull requests
-The adapter SHALL create, update, read (with every page of its comments) and close a pull request, writing the body with the marker line on create and on every update that sets a body. A pull request with a merge time SHALL read as `merged` with `merge_commit_sha` as its merge commit; the `merge_commit_sha` GitHub gives an unmerged pull request MUST be ignored. Creating a pull request when one already exists for the head MUST fail with `conflict`.
+The adapter SHALL create, update, read (with every page of its comments) and close a pull request, writing the body with the marker line on create and on every update that sets a body. A pull request with a merge time SHALL read as `merged` with `merge_commit_sha` as its merge commit; the `merge_commit_sha` GitHub gives an unmerged pull request MUST be ignored. A pull request whose `head.repo` is null or is not its `base.repo` SHALL read with `fromFork: true`. Creating a pull request when one already exists for the head MUST fail with `conflict`.
 
 #### Scenario: Pull request comment and close
 - **WHEN** a comment `C` is added to pull request 9 and the pull request is then closed
@@ -61,6 +61,10 @@ The adapter SHALL create, update, read (with every page of its comments) and clo
 #### Scenario: Merged state
 - **WHEN** a pull request is read whose answer is `closed` with `merged_at` set and `merge_commit_sha` `def`
 - **THEN** its state is `merged` and its merge commit is `def`
+
+#### Scenario: Pull request from a fork
+- **WHEN** three pull requests are read whose `head.repo` is the base repository, another repository, and null
+- **THEN** the second and third have `fromFork: true` and the first has no such mark
 
 #### Scenario: Test merge commit is ignored
 - **WHEN** an open pull request is read whose answer has `merge_commit_sha` `tmp`

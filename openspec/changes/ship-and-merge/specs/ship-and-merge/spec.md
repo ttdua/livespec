@@ -87,7 +87,7 @@ The shipment SHALL store the change branch head at the first attempt to publish 
 - **THEN** later synchronisations push nothing
 
 ### Requirement: Publishing survives failures and stops
-A failed publish SHALL keep the shipment `publishing` with the problem's step and code, and SHALL be repeated by a later synchronisation, which clears the problem on success. An approval whose event was missed SHALL be published by the synchronisation at start. When the forge answers that a pull request for the branch already exists, the application SHALL use that pull request. When the change is abandoned while it is being published, its open pull request SHALL be closed, also when the application stops before the forge answered.
+A failed publish SHALL keep the shipment `publishing` with the problem's step and code, and SHALL be repeated by a later synchronisation, which clears the problem on success. An approval whose event was missed SHALL be published by the synchronisation at start. When the forge answers that a pull request for the branch already exists, the application SHALL use that pull request. A pull request from a fork MUST NOT be used, changed or closed, whatever its branch is called. When the change is abandoned while it is being published, its open pull request SHALL be closed, also when the application stops before the forge answered.
 
 #### Scenario: Approval missed before a stop
 - **WHEN** a Ship gate was approved, the application stopped before publishing and it starts again
@@ -100,6 +100,10 @@ A failed publish SHALL keep the shipment `publishing` with the problem's step an
 #### Scenario: Pull request created before a stop is found again
 - **WHEN** the pull request was created on the forge, the application stopped before storing it, and publishing is repeated
 - **THEN** the shipment is `open` with that pull request and no second one exists
+
+#### Scenario: Fork with the same branch name
+- **WHEN** an open pull request comes from branch `livespec/per-ip-cap` of a fork, and change `per-ip-cap` is published after a stop, and later abandoned
+- **THEN** the application uses and closes only its own pull request, and the one from the fork is open with its text unchanged
 
 #### Scenario: Abandoned during the publish
 - **WHEN** a change is abandoned after its branch was pushed and before its pull request is stored

@@ -37,9 +37,9 @@
 | `EventPayloads["shipment.changed"]` | new | `{ readonly changeId: ChangeId; readonly version: number }` | yes |
 | `EventPayloads["pull-request.checks-changed"].state` | modified | `"none" \| "pending" \| "success" \| "failure"` | yes |
 | `CheckRun` | modified | `+ readonly required?: true` | yes |
-| `PullRequest` | modified | `+ readonly mergeSha?: string` (only when `merged`) | yes |
+| `PullRequest` | modified | `+ readonly mergeSha?: string` (only when `merged`); `+ readonly fromFork?: true` (head branch not in the repository; added during apply, decided by the owner on 2026-12-24, because a fork can use the branch name of a change) | yes |
 | `ForgePort.deleteBranch` | new | `(repo: RepoRef, branch: string) => F<void>`; a missing branch succeeds | yes |
-| `InMemoryForge` hooks | new | `setRequiredChecks(repo, base: string, names: string[])`, `mergeOnForge(repo, n): string` (returns the merge sha), `retarget(repo, n, base: string)`; `setBranchHead` also moves the head of open pull requests from that branch | test entry |
+| `InMemoryForge` hooks | new | `setRequiredChecks(repo, base: string, names: string[])`, `mergeOnForge(repo, n): string` (returns the merge sha), `retarget(repo, n, base: string)`, `openForkPull(repo, pr: NewPullRequest): number` (added with `fromFork`); `setBranchHead` also moves the head of open pull requests from that branch | test entry |
 | `applyDeltaInUnit` | new | `(deps: DocsInUnitDeps, unit: DocsUnit, p: ProjectId, c: ChangeId) => Async<ApplyResult, "spec-conflict" \| "invalid-docs">` | yes (`@livespec/durable-docs`) |
 | `discardDeltaInUnit` | new | `(deps: DocsInUnitDeps, unit: DocsUnit, p: ProjectId, c: ChangeId) => Promise<void>` | yes |
 | `DocsInUnitDeps`, `DocsUnit` | new | `Readonly<{ clock: Clock; ids: IdGenerator }>`; `UnitOfWork<OutboxTables & DocsTables, DomainEvent>` | yes |
@@ -378,6 +378,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Approval missed before a stop → `S/server/sync.test.ts`
 - Dirty worktree blocks the publish → `S/server/publish.test.ts`
 - Pull request created before a stop is found again → `S/server/publish.test.ts`
+- Fork with the same branch name → `S/server/effect-handlers.test.ts and S/server/publish.test.ts`
 - Abandoned during the publish → `S/server/publish.test.ts`
 - Stop during an abandoned publish → `S/server/effect-handlers.test.ts`
 - Standard description → `S/domain/pull-text.test.ts`
@@ -458,6 +459,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Merged pull request cannot merge again → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
 - Closed pull request → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
 - Deleted branch → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
+- Pull request from a fork → `packages/contracts/tests/ports/forge/fake.test.ts`
 - Required check that has not reported → `packages/contracts/tests/ports/forge/fake.test.ts`
 - Catalog is closed and complete → `packages/contracts/tests/events/catalog.test.ts`
 - Payloads carry their subjects → `packages/contracts/tests/events/catalog.test.ts`
@@ -491,6 +493,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Pull request comment and close → `packages/forge/tests/github/forge-pulls.test.ts`
 - Update without body keeps the body untouched → `packages/forge/tests/github/forge-pulls.test.ts`
 - Merged state → `packages/forge/tests/github/forge-pulls.test.ts`
+- Pull request from a fork → `packages/forge/tests/github/forge-pulls.test.ts`
 - Test merge commit is ignored → `packages/forge/tests/github/forge-pulls.test.ts`
 - Duplicate pull request → `packages/forge/tests/github/forge-pulls.test.ts`
 
@@ -509,6 +512,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Pull request body carries the marker → `packages/forge/tests/gitea/forge-pulls.test.ts`
 - Update without body keeps the body untouched → `packages/forge/tests/gitea/forge-pulls.test.ts`
 - Merged state → `packages/forge/tests/gitea/forge-pulls.test.ts`
+- Pull request from a fork → `packages/forge/tests/gitea/forge-pulls.test.ts`
 - Duplicate pull request → `packages/forge/tests/gitea/forge-pulls.test.ts`
 
 **change-lifecycle**
