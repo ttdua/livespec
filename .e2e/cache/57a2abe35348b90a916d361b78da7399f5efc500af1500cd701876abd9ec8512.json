@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T18:28:47.117Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"node_modules/.cache\" into textbox \"Folders, one per line\" in \"Writable folders\"",
+        "target": {
+          "role": "textbox",
+          "name": "Folders, one per line",
+          "within": "Writable folders"
+        },
+        "value": "node_modules/.cache"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save folders\" in \"Writable folders\"",
+        "target": {
+          "role": "button",
+          "name": "Save folders",
+          "within": "Writable folders"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-writable-folders.journey.ts::Writable%20folders%20section%20%2F%20Save%20a%20writable%20folder",
+      "targetId": "journeys",
+      "instructionDigest": "61d0372fe952b7082fd4b48d8de14bc7a9b44c5c1079adcd70f3423fac094aed",
+      "paramsDigest": "98a0ac524154705d5a59ee43b60811d759da350744c81f28d642caf65095d2ae",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered node_modules/.cache in Writable folders and clicked Save folders.",
+    "startPath": "/projects/01a2a94f-e3b4-7040-871d-90cd9d761729/settings",
+    "endPath": "/projects/01a2a94f-e3b4-7040-871d-90cd9d761729/settings",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Folders, one per line",
+        "text": "node_modules/.cache",
+        "value": "node_modules/.cache"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Folders, one per line"
+      }
+    ],
+    "endWaitMs": 13626,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

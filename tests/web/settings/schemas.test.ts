@@ -8,6 +8,7 @@ import {
   denialFormSchema,
   optInFormSchema,
   skillSettingFormSchema,
+  writableFoldersFormSchema,
 } from "../../../apps/web/src/lib/features/settings/schemas/project-settings.schema.ts";
 import { serverFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/server.schema.ts";
 import { settingsTabSchema } from "../../../apps/web/src/lib/features/settings/schemas/settings-tab.schema.ts";
@@ -34,6 +35,12 @@ test("empty roles and phase kinds become null, never []", () => {
     roles: null,
     phaseKinds: null,
   });
+});
+
+test("the writable folders field takes up to 60 000 characters", () => {
+  const base = { projectId: "p1", expectedVersion: 1 };
+  expect(passes(writableFoldersFormSchema, { ...base, folders: "a".repeat(60_000) })).toBe(true);
+  expect(passes(writableFoldersFormSchema, { ...base, folders: "a".repeat(60_001) })).toBe(false);
 });
 
 test("tracesSampleRate '1,5' is refused by type", () => {

@@ -47,6 +47,7 @@ function projectOf(id: ProjectId, repo: ProjectRepo, connection: string): Projec
         dependencyBlock: "start",
         specConcurrency: "lock",
         workflowPack: "agent-skills",
+        writableFolders: [],
       },
     },
   };
