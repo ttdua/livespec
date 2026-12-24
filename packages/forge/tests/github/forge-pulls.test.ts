@@ -68,6 +68,17 @@ describe("pull requests", () => {
     expect(!r.ok && r.error.code).toBe("invalid");
   });
 
+  test("createPullRequest 422 with a body that is not JSON is invalid", async () => {
+    const t = setup([{ status: 422, body: "<html>Unprocessable</html>" }]);
+    const r = await t.forge.createPullRequest(REPO, {
+      title: "T",
+      body: "P",
+      head: "feat",
+      base: "main",
+    });
+    expect(!r.ok && r.error.code).toBe("invalid");
+  });
+
   test("updatePullRequest omits body unless given", async () => {
     const t = setup([
       { status: 200, body: pull() },

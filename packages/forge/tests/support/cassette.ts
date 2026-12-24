@@ -11,6 +11,8 @@ const KEPT_HEADERS = [
   "content-type",
 ] as const;
 const REDACTED_EMAIL = "redacted@example.invalid";
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const ALLOWED_EMAIL = /^redacted@example\.invalid$|^git@github\.com$|@users\.noreply\.github\.com$/;
 
 export const CassetteMetaSchema = v.object({
   repo: v.string(),
@@ -116,7 +118,18 @@ export function replayFetch(c: Cassette<CassetteMeta>): FetchFn {
   };
 }
 
+/** Addresses in `text` that a committed cassette must not hold. */
+export function strayEmails(text: string): string[] {
+  // In JSON text the letter of an escaped line break would read as part of the address.
+  const unescaped = text.replaceAll(/\\[nrt]/g, " ");
+  return (unescaped.match(EMAIL) ?? []).filter((e) => !ALLOWED_EMAIL.test(e));
+}
+
+/** Redacts every `email` value and every address inside any other string, at any depth. */
 export function scrubEmails(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value.replace(EMAIL, (e) => (ALLOWED_EMAIL.test(e) ? e : REDACTED_EMAIL));
+  }
   if (Array.isArray(value)) return value.map(scrubEmails);
   if (typeof value === "object" && value !== null) {
     return Object.fromEntries(
