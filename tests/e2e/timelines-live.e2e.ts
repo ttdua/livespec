@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { COVER_LIMIT_MS } from "../../apps/web/src/lib/shared/domain/mutation-cover.ts";
 import { remoteName } from "./support/chat.ts";
 import {
   driveChange,
@@ -11,6 +12,7 @@ import { untilQuiet } from "./support/request-count.ts";
 import {
   actionButton,
   dialogGroup,
+  gateRequests,
   openDialog,
   timelineList,
   topDialog,
@@ -87,6 +89,46 @@ test("Activity arrives live", async ({ page }) => {
   await expect(rows.filter({ hasText: "Reading the limiter" })).toHaveCount(1);
   await expect(rows.last()).toContainText("read_limiter");
   await expect(banner(page)).toHaveCount(0);
+});
+
+test("Activity arrives live: only its newest page is read again", async ({ page }) => {
+  const { ids } = await seedTimeline(page, "idle");
+  const main = ids["main"] ?? "";
+  await driveSession(page, main, [{ kind: "start-turn" }]);
+  const reads: string[] = [];
+  page.on("request", (r) => {
+    const name = remoteName(r.url());
+    if (name?.startsWith("get") === true) reads.push(name);
+  });
+  await openDialog(page, "session", main);
+  await expect(topDialog(page).getByRole("region", { name: "Activity" })).toContainText("None");
+  await untilQuiet(() => reads.length);
+  reads.length = 0;
+  await driveSession(page, main, [{ kind: "message", text: "Reading the limiter" }]);
+  await expect(topDialog(page).getByRole("region", { name: "Activity" })).toContainText(
+    "Reading the limiter",
+  );
+  await untilQuiet(() => reads.length);
+  expect(new Set(reads)).toEqual(new Set(["getActivity"]));
+});
+
+test("Timelines update live: a command that hangs holds the reloads back only for a while", async ({
+  page,
+}) => {
+  const { ids } = await seedTimeline(page, "running");
+  await page.clock.install();
+  await openDialog(page, "session", ids["scout"]);
+  const activity = topDialog(page).getByRole("region", { name: "Activity" });
+  await expect(activity).toContainText("None");
+  const gate = await gateRequests(page, "stopSession");
+  await actionButton(page, "Stop").click();
+  await topDialog(page).getByRole("button", { name: "Confirm" }).click();
+  await gate.reached;
+  await driveSession(page, ids["scout"] ?? "", [{ kind: "message", text: "Still surveying" }]);
+  await page.clock.runFor(COVER_LIMIT_MS);
+  await expect(activity).toContainText("Still surveying");
+  gate.release();
+  await expect(topDialog(page).getByText("closed", { exact: true })).toBeVisible();
 });
 
 /** The live streams the page holds open now. */
