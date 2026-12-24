@@ -95,6 +95,9 @@ An earlier version refuses settings and verdicts it does not know. Before going 
 - A projects root or the data directory that starts to lead elsewhere (a redirected link, a removed folder) stops read-only sessions until the daemon is restarted.
 - Files written outside the scratch folder (such as directly in `/tmp`, or by macOS `mktemp` without a template) are not cleaned up.
 - Scratch folders under a root that no setting and no project names any more are not swept; delete them by hand.
+- A read-only session has an empty temporary folder, so pi extensions rebuild their caches when it starts. If pi then needs more than the 60 s `pi-acp` waits for its first answer, the session does not open.
+- An agent that starts its own macOS sandbox inside this one fails to do so (`sandbox_apply: Operation not permitted`). Apple marks `sandbox-exec` deprecated.
+- Compilers outside the system folders and the home toolchains (for example in `/opt` or `/nix` on Linux) may be closed.
 - A long projects root can push socket paths in the scratch folder past the OS limit of about 104 bytes.
 - `pig` and `ocd` were not tested with the real sandbox, and no real agent was tested on Linux.
 

@@ -448,7 +448,25 @@ test("a linked state folder is written through its link name", async () => {
   expect(read(join(state, "w"))).toBe("x\n");
 });
 
-test("the variables the daemon sets for an agent reach it", async () => {
+/** Variables that load code into a program; `nono` keeps them from the agent. */
+const DROPPED = {
+  NODE_OPTIONS: "--no-warnings",
+  NODE_PATH: "/nowhere",
+  PYTHONPATH: "/nowhere",
+  GOFLAGS: "-v",
+  JAVA_TOOL_OPTIONS: "-Dx=1",
+  LD_LIBRARY_PATH: "/nowhere",
+  LD_PRELOAD: "",
+  DYLD_LIBRARY_PATH: "/nowhere",
+  DYLD_INSERT_LIBRARIES: "",
+};
+/** Run by the runtime, because macOS itself drops `DYLD_*` for system programs such as `env`. */
+const PRINT_ENV = [
+  "-e",
+  "for (const [k, v] of Object.entries(process.env)) console.log(`${k}=${v}`)",
+];
+
+test("the variables the daemon sets for an agent reach it, the code-loading ones do not", async () => {
   const set = {
     HOME: f.home,
     OPENCODE_CONFIG_CONTENT: '{"permission":{"edit":"ask"}}',
@@ -457,16 +475,26 @@ test("the variables the daemon sets for an agent reach it", async () => {
     NODE_EXTRA_CA_CERTS: "/ca.pem",
     TMPDIR: f.confinement.tmp,
   };
-  const wrapped = await wrap("/usr/bin/env", [], f.confinement);
-  const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
-    cwd: f.scratch,
-    env: { PATH: process.env.PATH ?? "", ...set },
-    stdout: "pipe",
-    timeout: SPAWN_LIMIT_MS,
-  });
+  const env = { PATH: process.env.PATH ?? "", ...set, ...DROPPED };
+  const printed = (command: readonly string[]) => {
+    const proc = Bun.spawnSync([...command], {
+      cwd: f.scratch,
+      env,
+      stdout: "pipe",
+      timeout: SPAWN_LIMIT_MS,
+    });
+    return proc.stdout.toString().split("\n");
+  };
+  const names = Object.keys(DROPPED);
+  const arrived = (lines: readonly string[]) =>
+    names.filter((name) => lines.some((line) => line.startsWith(`${name}=`)));
+  // Without the sandbox they all arrive, so their absence below is the sandbox's doing.
+  expect(arrived(printed([process.execPath, ...PRINT_ENV]))).toEqual(names);
+  const wrapped = await wrap(process.execPath, PRINT_ENV, f.confinement);
+  const lines = printed([wrapped.command, ...wrapped.args]);
   await wrapped.release();
-  const lines = proc.stdout.toString().split("\n");
   for (const [name, value] of Object.entries(set)) expect(lines).toContain(`${name}=${value}`);
+  expect(arrived(lines)).toEqual([]);
 });
 
 /**
@@ -771,6 +799,16 @@ test("Installed programs stay locked", async () => {
   });
 });
 
+test("an opened cache folder cannot be replaced by a link", async () => {
+  const registry = join(f.home, ".cargo/registry");
+  mkdirSync(registry, { recursive: true });
+  const platform = process.platform === "darwin" ? "darwin" : "linux";
+  const caches = await openableCaches(toolchainCaches(platform), f.home, f.confinement.lockedPaths);
+  const o = { atHome: true, confinement: { ...f.confinement, writablePaths: caches.write } };
+  expect((await sandboxed('printf hi > "$1/x" && rm "$1/x"', [registry], o)).code).toBe(0);
+  await expectPinned(registry, o);
+});
+
 test("Inherited sandbox variable", async () => {
   const target = join(f.checkout, "smoke.txt");
   const env = { ...sandboxEnv(f.confinement.tmp), NONO_ALLOW: f.checkout };
@@ -895,10 +933,16 @@ test.skipIf(process.platform !== "darwin")(
     await until(() => links().every((count) => count > 0));
 
     const before = links();
+    // Refused calls change nothing either, so some have to get through for the check to mean much.
+    const reached = { reopened: 0, openedTarget: 0 };
     for (let i = 0; i < REOPENINGS; i += 1) {
-      await scratch.reopen(owner);
-      await buildFolders.open(f.checkout, setting);
+      if ((await scratch.reopen(owner)).ok) reached.reopened += 1;
+      const { folders } = await buildFolders.open(f.checkout, setting);
+      if (folders.includes(target)) reached.openedTarget += 1;
     }
+    console.log("reached", reached);
+    expect(reached.reopened).toBeGreaterThan(0);
+    expect(reached.openedTarget).toBeGreaterThan(0);
     // The writer kept swapping all the while.
     expect(links().every((count, i) => count > (before[i] ?? 0) + REOPENINGS / 10)).toBe(true);
     expect(observed()).toEqual(untouched);
