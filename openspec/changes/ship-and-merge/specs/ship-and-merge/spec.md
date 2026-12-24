@@ -61,7 +61,7 @@ When the current phase iteration of a started, open change in a phase of kind `s
 - **THEN** a new pull request is opened and stored
 
 ### Requirement: Approval after the pull request was merged
-While a shipment is `merging` or `landing`, a new approval MUST NOT be published. When a new approval meets a merged pull request, stored as `unrecorded` or found merged on the forge, the branch head before the export SHALL decide: equal to the merged head, the merge SHALL land; different, the shipment SHALL forget that pull request, its merge commit and its problem, and SHALL be published with a new pull request. An approval whose request the shipment already stored is not new, also when a landing overtook it.
+While a shipment is `merging` or `landing`, a new approval MUST NOT be published; the shipment SHALL store its request and the branch head at that moment, and commits other than that head need another Ship gate once the merge ended without being recorded. When a new approval meets a merged pull request, stored as `unrecorded` or found merged on the forge, the branch head before the export SHALL decide: equal to the merged head, the merge SHALL land; different, the shipment SHALL forget that pull request, its merge commit and its problem, and SHALL be published with a new pull request. An approval whose request the shipment already stored is not new, also when a landing overtook it.
 
 #### Scenario: Remaining commits get their own pull request
 - **WHEN** pull request 7 was merged on the forge while the change branch had one unpushed commit, and the user approves a new Ship gate
@@ -71,12 +71,16 @@ While a shipment is `merging` or `landing`, a new approval MUST NOT be published
 - **WHEN** a new approval replaces merged pull request 7, the forge answers `unavailable` to the creation, and the next synchronisation runs
 - **THEN** the new pull request is opened and pull request 7 is not landed again
 
+#### Scenario: Commit after an approval during the landing
+- **WHEN** a shipment is `landing` because the main clone is dirty, the agent commits, a new Ship gate is approved, the agent commits again, and the main clone is repaired
+- **THEN** the shipment is `unrecorded` with code `head-moved` and nothing is pushed, and approving another Ship gate opens a new pull request
+
 #### Scenario: Approval after the docs were repaired
 - **WHEN** a merged change could not be recorded because of `invalid-docs`, returned to `define`, repaired its delta without a new commit, and its new Ship gate is approved
 - **THEN** the change is recorded merged with the merge commit of its pull request and no pull request is opened
 
 ### Requirement: Only approved work is published
-The shipment SHALL store the change branch head at the first attempt to publish an approval. When that attempt cannot read the head, a later one MUST NOT take over the head it finds: the problem SHALL have code `approval-outdated` until a new Ship gate is approved. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
+The shipment SHALL store the change branch head at the first attempt to publish an approval. When that attempt cannot read the head, a later one MUST NOT take over the head it finds, also when it met an `unrecorded` shipment: the problem SHALL have code `approval-outdated` until a new Ship gate is approved. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
 
 #### Scenario: Commit after a failed publish
 - **WHEN** publishing failed because the forge was unreachable, the agent commits to the change branch, and publishing is repeated
@@ -85,6 +89,10 @@ The shipment SHALL store the change branch head at the first attempt to publish 
 #### Scenario: Branch head unreadable at the approval
 - **WHEN** the branch head cannot be read when the Ship gate is approved, the agent commits, and publishing is repeated
 - **THEN** nothing is pushed and the problem has code `approval-outdated`, and approving a new Ship gate publishes the new head
+
+#### Scenario: Branch head unreadable after a merge
+- **WHEN** a shipment is `unrecorded`, the branch head cannot be read when a new Ship gate is approved, the agent commits, and the synchronisation runs
+- **THEN** nothing is pushed, the shipment keeps its merged pull request and has a problem with code `approval-outdated`, and approving another Ship gate publishes the new head
 
 #### Scenario: Export commit does not outdate the approval
 - **WHEN** the export commit was made, the push failed, and publishing is repeated
@@ -99,7 +107,7 @@ The shipment SHALL store the change branch head at the first attempt to publish 
 - **THEN** later synchronisations push nothing
 
 ### Requirement: Publishing survives failures and stops
-A failed publish SHALL keep the shipment `publishing` with the problem's step and code, and SHALL be repeated by a later synchronisation, which clears the problem on success. An approval whose event was missed SHALL be published by the synchronisation at start. When the forge answers that a pull request for the branch already exists, the application SHALL use that pull request. When publishing is repeated without a stored pull request, one of the branch that was merged on the forge with the branch head as its head SHALL be used too, instead of opening a second one. A pull request from a fork MUST NOT be used, changed or closed, whatever its branch is called. When the change is abandoned while it is being published, its open pull request SHALL be closed, also when the application stops before the forge answered.
+A failed publish SHALL keep the shipment `publishing` with the problem's step and code, and SHALL be repeated by a later synchronisation, which clears the problem on success. An approval whose event was missed SHALL be published by the synchronisation at start. When the forge answers that a pull request for the branch already exists, the application SHALL use that pull request. When publishing follows an attempt that may have created a pull request without storing it, also under a new approval, one of the branch that was merged into the integration branch with the branch head as its head SHALL be used too, instead of opening a second one. A pull request from a fork MUST NOT be used, changed or closed, whatever its branch is called. When the change is abandoned while it is being published, its open pull request SHALL be closed, also when the application stops before the forge answered.
 
 #### Scenario: Approval missed before a stop
 - **WHEN** a Ship gate was approved, the application stopped before publishing and it starts again
