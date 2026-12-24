@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSy
 import { dirname, join } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
 import { NO_SANDBOX_ACCESS, type SandboxAccess } from "../../src/domain/sandbox-access.ts";
+import { SandboxRefusal } from "../../src/sandbox/refusal.ts";
 import { createAgentSandbox, noAgentSandbox } from "../../src/sandbox/sandbox.ts";
 import { FOUND, freshDataDir, prober, removeDataDirs } from "./support.ts";
 
@@ -116,7 +117,8 @@ describe("wrap", () => {
         expect(await wrapping.catch((error: unknown) => String(error))).toContain("locked");
         return;
       }
-      for (const path of [f.home, f.projects]) {
+      const paths = field === "read" ? [f.projects] : [f.projects, join(f.projects, ".livespec")];
+      for (const path of paths) {
         const wrapping = f.wrap({ ...NO_SANDBOX_ACCESS, [field]: [path] });
         expect(await wrapping.catch((error: unknown) => String(error))).toContain("locked");
       }
@@ -138,6 +140,103 @@ describe("wrap", () => {
     expect(await f.wrap().catch((error: unknown) => String(error))).toContain(
       "nono is not installed",
     );
+  });
+});
+
+const refusalOf = (wrapping: Promise<unknown>) =>
+  wrapping.then(
+    () => "wrapped",
+    (error: unknown) => (error instanceof SandboxRefusal ? error.message : String(error)),
+  );
+
+const LOCKED = "lies in a locked folder or holds one";
+const WIDE = "is, or holds, the home folder or ~/.local";
+
+describe("the agent's own folders and a locked path", () => {
+  /** A fixture with `~/name` linked to `target`, which is made as a folder. */
+  function linkedInto(name: string, target: (f: ReturnType<typeof fixture>) => string) {
+    const f = fixture();
+    const real = target(f);
+    mkdirSync(real, { recursive: true });
+    symlinkSync(real, join(f.home, name));
+    return f;
+  }
+
+  test.each([
+    ["the projects root", (f: ReturnType<typeof fixture>) => join(f.projects, "dotfiles/claude")],
+    ["the data directory", (f: ReturnType<typeof fixture>) => join(f.dataDir, "claude")],
+  ])("refuses a state folder that lies in %s", async (_, target) => {
+    const f = linkedInto(".claude", target);
+    const reason = await refusalOf(f.wrap({ ...NO_SANDBOX_ACCESS, write: ["~/.claude"] }));
+    expect(reason).toContain(`state folder ${LOCKED}`);
+    expect(reason).not.toContain(f.base);
+  });
+
+  test("refuses a state file that lies in a locked path", async () => {
+    const f = fixture();
+    writeFileSync(join(f.projects, "claude.json"), "{}");
+    const access = { ...NO_SANDBOX_ACCESS, writeFiles: ["~/projects/claude.json"] };
+    expect(await refusalOf(f.wrap(access))).toContain(`state file ${LOCKED}`);
+  });
+
+  test("refuses a state file that a linked parent folder leads into a locked path", async () => {
+    const f = linkedInto("state", (made) => join(made.projects, "dotfiles"));
+    writeFileSync(join(f.projects, "dotfiles/claude.json"), "{}");
+    const access = { ...NO_SANDBOX_ACCESS, writeFiles: ["~/state/claude.json"] };
+    expect(await refusalOf(f.wrap(access))).toContain(`state file ${LOCKED}`);
+  });
+
+  test("refuses a keychain folder inside a locked path", async () => {
+    const f = fixture();
+    mkdirSync(join(f.home, "Library/Keychains"), { recursive: true });
+    const wrapping = f.sandbox.wrap(
+      { command: "agent", args: [], path: "" },
+      { ...f.confinement, lockedPaths: [join(f.home, "Library")] },
+      { ...NO_SANDBOX_ACCESS, keychain: true },
+    );
+    expect(await refusalOf(wrapping)).toContain(`keychain folder ${LOCKED}`);
+  });
+
+  test("reads a folder inside a locked path, which is readable anyway", async () => {
+    const f = linkedInto(".agents", (made) => join(made.projects, "dotfiles/agents"));
+    const wrapped = await f.wrap({ ...NO_SANDBOX_ACCESS, read: ["~/.agents"] });
+    expect(wrapped.command).toBe(FOUND());
+  });
+
+  test.each([
+    ["write", ".claude", "state folder", (f: ReturnType<typeof fixture>) => f.home],
+    ["write", ".claude", "state folder", (f: ReturnType<typeof fixture>) => f.base],
+    ["write", ".claude", "state folder", (f: ReturnType<typeof fixture>) => join(f.home, ".local")],
+    ["read", ".agents", "readable folder", (f: ReturnType<typeof fixture>) => f.home],
+    [
+      "read",
+      ".agents",
+      "readable folder",
+      (f: ReturnType<typeof fixture>) => join(f.home, ".local"),
+    ],
+  ] as const)("refuses to %s ~/%s linked to a folder that wide", async (field, name, kind, to) => {
+    const f = linkedInto(name, to);
+    const wrapping = f.sandbox.wrap(
+      { command: "agent", args: [], path: "" },
+      { ...f.confinement, lockedPaths: [f.dataDir + "-other"] },
+      { ...NO_SANDBOX_ACCESS, [field]: [`~/${name}`] },
+    );
+    const reason = await refusalOf(wrapping);
+    expect(reason).toContain(`${kind} ${WIDE}`);
+    expect(reason).not.toContain(f.base);
+  });
+
+  test("reads a linked state folder under its link name too, but no linked state file", async () => {
+    const f = linkedInto(".claude", (made) => join(made.home, "dotfiles/claude"));
+    writeFileSync(join(f.home, "dotfiles/claude.json"), "{}");
+    symlinkSync(join(f.home, "dotfiles/claude.json"), join(f.home, ".claude.json"));
+    const access = { ...NO_SANDBOX_ACCESS, write: ["~/.claude"], writeFiles: ["~/.claude.json"] };
+    const wrapped = await f.wrap(access);
+    const { filesystem } = JSON.parse(readFileSync(profileOf(wrapped.args), "utf8"));
+    expect(filesystem.allow).toContain(join(f.home, "dotfiles/claude"));
+    expect(filesystem.allow).not.toContain(join(f.home, ".claude"));
+    expect(filesystem.read).toContain(join(f.home, ".claude"));
+    expect(JSON.stringify(filesystem)).not.toContain("claude.json");
   });
 });
 

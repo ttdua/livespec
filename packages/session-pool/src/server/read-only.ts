@@ -1,4 +1,5 @@
-import { ok, type Async, type SessionConfinement } from "@livespec/contracts";
+import { ok, type Async, type DomainError, type SessionConfinement } from "@livespec/contracts";
+import { isSandboxRefusal } from "../sandbox/refusal.ts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import { appendUpdate } from "./activity-log.ts";
@@ -40,6 +41,15 @@ export const warnNoSandbox = (core: PoolCore, rec: SessionRecord, reason: string
     kind: "warning",
     message: `read-only roles cannot run here: ${reason}`,
   });
+
+/** Appends the reason of a failed agent start when the sandbox refused it, else nothing. */
+export async function warnRefusedStart(
+  core: PoolCore,
+  rec: SessionRecord,
+  error: DomainError<string>,
+): Promise<void> {
+  if (isSandboxRefusal(error)) await warnNoSandbox(core, rec, error.message);
+}
 
 /** Appends a warning row. Call only under the session's serial chain. */
 export const warnFolderNotReady = (

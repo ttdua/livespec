@@ -1,6 +1,5 @@
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
 import type { SandboxAccess } from "../domain/sandbox-access.ts";
 import {
@@ -11,11 +10,11 @@ import {
   type SandboxCheck,
   type SandboxRunner,
 } from "./check.ts";
-import { reachesLockedPath, temporaryFolderObjection } from "./confinement.ts";
-import { existingOwnFiles, existingPaths, readablePaths } from "./existing-paths.ts";
+import { agentAccess } from "./agent-access.ts";
+import { temporaryFolderObjection } from "./confinement.ts";
 import { listGitConfigFiles, hostPaths } from "./host-paths.ts";
 import { profileFiles } from "./profile-files.ts";
-import { KEYCHAIN_FOLDER, nonoProfile } from "./profile.ts";
+import { nonoProfile } from "./profile.ts";
 
 export type { AgentCommand, SandboxCheck, SandboxRunner } from "./check.ts";
 
@@ -30,7 +29,7 @@ export type AgentSandbox = {
   /**
    * The command inside the sandbox, run by the program that passed `check`, or by the one found
    * now before any pass. `path` is the `PATH` the command gets. Rejects when this host has no
-   * sandbox program or `access` would open a locked path.
+   * sandbox program; with a `SandboxRefusal` when `access` is too wide or would open a locked path.
    */
   wrap(
     a: AgentCommand & { readonly path: string },
@@ -41,26 +40,6 @@ export type AgentSandbox = {
 
 type Platform = "darwin" | "linux";
 type Program = { platform: Platform; nono: string } | { missing: string };
-
-/** The parts of `access` that exist on this host; the written ones as real paths only. */
-async function presentAccess(access: SandboxAccess, home: string): Promise<SandboxAccess> {
-  const [write, writeFiles, read, [keychain]] = await Promise.all([
-    existingPaths(access.write, home),
-    existingOwnFiles(access.writeFiles, home),
-    readablePaths(access.read, home),
-    existingPaths([`~/${KEYCHAIN_FOLDER}`], home),
-  ]);
-  const hasKeychain = keychain === join(home, KEYCHAIN_FOLDER);
-  return { write, writeFiles, read, keychain: access.keychain && hasKeychain };
-}
-
-function requireLocked(access: SandboxAccess, home: string, c: SessionConfinement): void {
-  const opened = [...access.write, ...access.writeFiles, ...access.read];
-  if (access.keychain) opened.push(join(home, KEYCHAIN_FOLDER));
-  if (opened.some((path) => reachesLockedPath(path, c.lockedPaths))) {
-    throw new Error("the agent's own folders would open a locked path");
-  }
-}
 
 /** The sandbox of this host: `nono` on macOS and Linux. */
 export function createAgentSandbox(o: {
@@ -96,8 +75,7 @@ export function createAgentSandbox(o: {
   ): Promise<WrappedCommand> {
     if ("missing" in found) throw new Error(found.missing);
     const home = await realpath(o.home ?? homedir());
-    const present = await presentAccess(access, home);
-    requireLocked(present, home, c);
+    const present = await agentAccess(access, home, c.lockedPaths);
     const host = await hostPaths({ home, path: a.path, command: a.command, gitConfigFiles });
     const profile = nonoProfile({
       platform: found.platform,

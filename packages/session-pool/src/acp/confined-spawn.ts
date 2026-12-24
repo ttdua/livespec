@@ -20,6 +20,8 @@ export async function spawnConfined(
     confinement: SessionConfinement;
     access: SandboxAccess;
     ended(): boolean;
+    /** Called with the process in the same turn that starts it. */
+    spawned(proc: AgentProcess): void;
   },
 ): Promise<AgentProcess | undefined> {
   const env = withoutNonoSettings(a.env);
@@ -42,6 +44,7 @@ export async function spawnConfined(
     await wrapped.release();
     throw error;
   }
+  a.spawned(proc);
   void releaseOnExit(proc, wrapped);
   return proc;
 }

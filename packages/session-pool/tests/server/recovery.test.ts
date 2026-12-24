@@ -107,6 +107,21 @@ describe("recovery of read-only sessions", () => {
     expect(await unreadOf(next, id)).toHaveLength(1);
   });
 
+  test("A sandbox refusal at a resume is shown in the session", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    const reason = "the agent's state folder is too wide";
+    next.port.resume = async () =>
+      err(domainError("unavailable", reason, { sandboxRefusal: true }));
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(await textsOf(next, id)).toEqual([`read-only roles cannot run here: ${reason}`]);
+    expect(await unreadOf(next, id)).toHaveLength(1);
+  });
+
   test("A writing session resumes without a working sandbox", async () => {
     const { bed, id } = await started();
     const next = await restart(bed, true);

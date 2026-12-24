@@ -17,6 +17,7 @@ import type { TracePropagator } from "@livespec/telemetry";
 import type { AgentProfile } from "../domain/profiles.ts";
 import { READ_ONLY_ROLES } from "../domain/roles.ts";
 import { isLockingConfinement } from "../sandbox/confinement.ts";
+import { REFUSAL_DETAILS, SandboxRefusal } from "../sandbox/refusal.ts";
 import type { AgentSandbox } from "../sandbox/sandbox.ts";
 import { spawnConfined } from "./confined-spawn.ts";
 import { agentEnv } from "./env.ts";
@@ -51,6 +52,8 @@ export type AcpAgentSessions = AgentSessionPort & {
 
 const fail = (code: C, message: string) => err(domainError<C>(code, message));
 const notFound = (id: SessionId) => fail("not-found", `Unknown session ${id}`);
+const refused = (error: SandboxRefusal) =>
+  err(domainError<C>("unavailable", error.message, REFUSAL_DETAILS));
 const closedError = (id: SessionId) => fail("closed", `Session ${id} is closed`);
 
 /** `AgentSessionPort` over ACP v1: one agent process per session. */
@@ -100,7 +103,7 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
       log.warn("read-only session refused without a locking confinement");
       return fail("unavailable", `Session ${req.sessionId} has no locking sandbox confinement`);
     }
-    /** Read through a call, because a `close` can set it during any await. */
+    /** Whether the start has been given up by now. */
     const givenUp = () => starting.ended;
     let proc: AgentProcess | undefined;
     try {
@@ -116,10 +119,12 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
               confinement,
               access: profile.sandboxAccess(req.model.modelId),
               ended: givenUp,
+              spawned: (p) => starting.stopWith(() => discard(undefined, p, log)),
             });
     } catch (error) {
       if (starting.ended) return closedError(req.sessionId);
       log.warn("agent process did not start", { error: errorName(error) });
+      if (error instanceof SandboxRefusal) return refused(error);
       return fail("unavailable", `cannot start agent ${agent.id}`);
     }
     if (proc === undefined) return closedError(req.sessionId);

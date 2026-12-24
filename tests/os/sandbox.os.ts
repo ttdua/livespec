@@ -371,6 +371,57 @@ test("a linked git configuration and .config folder are read, not written", asyn
   expect(read(join(dotfiles, "gitconfig"))).toBe("[user]\n\tname = linked\n");
 });
 
+/** A sandbox whose home folder is the fixture's. */
+const sandboxAtHome = () =>
+  createAgentSandbox({ dataDir, home: f.home, gitConfigFiles: async () => [] });
+
+const stateAccess = { ...NO_ACCESS, write: ["~/.claude"] };
+
+test("a state folder that leads into the projects is not opened", async () => {
+  const state = join(f.checkout, "state");
+  mkdirSync(state);
+  symlinkSync(state, join(f.home, ".claude"));
+  const wrapping = sandboxAtHome().wrap(
+    { command: "/bin/sh", args: ["-c", 'echo x > "$1"', "sh", join(state, "x")], path: "" },
+    f.confinement,
+    stateAccess,
+  );
+  const reason = await wrapping.then(
+    () => "wrapped",
+    (error: unknown) => String(error),
+  );
+  expect(reason).toContain("state folder lies in a locked folder");
+  expect(existsSync(join(state, "x"))).toBe(false);
+});
+
+test("a linked state folder is written through its link name", async () => {
+  const state = join(f.base, "dotfiles/claude");
+  mkdirSync(state, { recursive: true });
+  symlinkSync(state, join(f.home, ".claude"));
+  const wrapped = await sandboxAtHome().wrap(
+    {
+      command: "/bin/sh",
+      args: ["-c", 'echo x > "$1/w" && cat "$1/w"', "sh", join(f.home, ".claude")],
+      path: "",
+    },
+    f.confinement,
+    stateAccess,
+  );
+  const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
+    cwd: f.scratch,
+    env: sandboxEnv(f.confinement.tmp),
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: SPAWN_LIMIT_MS,
+  });
+  await wrapped.release();
+  expect({ code: proc.exitCode, stdout: proc.stdout.toString() }).toEqual({
+    code: 0,
+    stdout: "x\n",
+  });
+  expect(read(join(state, "w"))).toBe("x\n");
+});
+
 test("the variables the daemon sets for an agent reach it", async () => {
   const set = {
     HOME: f.home,

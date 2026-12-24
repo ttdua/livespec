@@ -5,6 +5,7 @@ import { profileFor } from "../../src/domain/profiles.ts";
 import { bunSpawner } from "../../src/acp/process.ts";
 import type { AgentProcess, AgentSpawner } from "../../src/acp/protocol.ts";
 import { rig, until, type Rig } from "./test-support.ts";
+import { SandboxRefusal } from "../../src/sandbox/refusal.ts";
 import { passThroughSandbox } from "../fakes/agent-sandbox.ts";
 
 const rigs: Rig[] = [];
@@ -753,6 +754,43 @@ describe("ACP adapter: sandbox", () => {
     expect(r.spawned[0]?.env).toMatchObject({ NODE_OPTIONS: "--no-warnings", HOME: "/h" });
     expect(r.spawned[0]?.env).not.toHaveProperty("NONO_ALLOW");
   });
+
+  test("a sandbox refusal reaches the caller with its reason", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      { sandbox: { wrap: () => Promise.reject(new SandboxRefusal("the folder is too wide")) } },
+    );
+    const created = await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(!created.ok && created.error).toEqual({
+      code: "unavailable",
+      message: "the folder is too wide",
+      details: { sandboxRefusal: true },
+    });
+    expect(r.spawned).toEqual([]);
+  });
+
+  test.each(["close", "disposeAll"] as const)(
+    "%s in the turn after the spawn resolves only when the process is gone",
+    async (stop) => {
+      let stopped: Promise<boolean> | undefined;
+      let exited = false;
+      const spawner: AgentSpawner = {
+        spawn(a) {
+          const proc = bunSpawner.spawn(a);
+          void proc.exited.then(() => (exited = true));
+          queueMicrotask(() => {
+            const stopping = stop === "close" ? r.sessions.close(S1) : r.sessions.disposeAll();
+            stopped = stopping.then(() => exited);
+          });
+          return proc;
+        },
+      };
+      const r: Rig = await open({ configOptions: MODEL_OPTIONS }, { spawner });
+      const created = await r.sessions.create(r.request("s1", { role: "scout" }));
+      expect(!created.ok && created.error.code).toBe("closed");
+      expect(await stopped).toBe(true);
+    },
+  );
 
   test("an agent command that does not exist fails although the wrapper starts", async () => {
     const r = await open(

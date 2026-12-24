@@ -1,4 +1,4 @@
-/** nono reads options from these, which could widen a profile. */
+/** The prefix of the variables `nono` reads its own options from. */
 const NONO_PREFIX = "NONO_";
 
 /** `env` without the variables that configure `nono`. */

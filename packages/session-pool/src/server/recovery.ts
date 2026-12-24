@@ -15,6 +15,7 @@ import {
   reopenPlace,
   warnFolderNotReady,
   warnNoSandbox,
+  warnRefusedStart,
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
@@ -88,6 +89,7 @@ export async function resumeOne(
   );
   if (handle === "called-off") return handle;
   if (!handle.ok) {
+    await warnRefusedStart(core, rec, handle.error);
     await failResume(core, rec, handle.error.code);
     return "failed";
   }

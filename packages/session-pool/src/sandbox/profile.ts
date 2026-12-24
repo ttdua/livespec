@@ -22,7 +22,7 @@ export type NonoProfile = {
 /** The keychain folder, relative to the home folder. */
 export const KEYCHAIN_FOLDER = "Library/Keychains";
 
-/** They refuse programs such as `rm` by name at start and lock nothing. */
+/** The default profile's groups that block commands by name; every profile leaves them out. */
 const COMMAND_BLOCKLISTS = [
   "dangerous_commands",
   "dangerous_commands_macos",

@@ -86,6 +86,19 @@ describe("hostPaths", () => {
     expect(paths.read).toEqual([at(".local/bin"), at("bin")]);
   });
 
+  test.each([".cargo", "go"])("reads only the bin folder of a program in ~/%s", async (folder_) => {
+    const command = await program(`${folder_}/bin/agent`);
+    const paths = await found({ command, path: [at(`${folder_}/bin`)] });
+    expect(paths.read).toEqual([at(`${folder_}/bin`)]);
+  });
+
+  test("reads only the bin folder when ~/.cargo is a link", async () => {
+    await program("disk/cargo/bin/agent");
+    await symlink(at("disk/cargo"), at(".cargo"));
+    const paths = await found({ command: at("disk/cargo/bin/agent") });
+    expect(paths.read).toEqual([at("disk/cargo/bin"), at(".cargo/bin")]);
+  });
+
   test("reads the toolchain folders that exist", async () => {
     const rustup = await folder(".rustup");
     const config = await file(".cargo/config.toml");

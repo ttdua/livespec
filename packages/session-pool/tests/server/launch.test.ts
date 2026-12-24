@@ -372,6 +372,7 @@ describe("launch eligibility", () => {
 });
 
 describe("read-only sessions", () => {
+  const REFUSAL = "the agent's state folder is too wide";
   const NO_NONO = { ok: false, reason: "nono is not installed" } as const;
   const reviewer = () =>
     scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } });
@@ -408,6 +409,16 @@ describe("read-only sessions", () => {
       "read-only roles cannot run here: the projects lie in a temporary folder",
     ]);
     expect(bed.port.requestOf(id)).toBeUndefined();
+  });
+
+  test("A sandbox refusal at the start is shown in the session", async () => {
+    bed = await createBed();
+    bed.port.create = async () =>
+      err(domainError("unavailable", REFUSAL, { sandboxRefusal: true }));
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
+    expect(await stateOf(bed, id)).toBe("failed");
+    expect(await warnings(id)).toEqual([`read-only roles cannot run here: ${REFUSAL}`]);
   });
 
   test("Host without a sandbox still runs writing roles", async () => {

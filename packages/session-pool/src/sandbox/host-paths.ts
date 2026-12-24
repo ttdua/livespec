@@ -1,8 +1,8 @@
 import { realpath, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { TOOLCHAIN_READS } from "../domain/toolchains.ts";
-import { isWithin } from "./confinement.ts";
 import { existingPaths, expandHome, readablePaths } from "./existing-paths.ts";
+import { isTooWide, sharedFolders } from "./width.ts";
 
 /**
  * What a confined agent reads of this host besides the system's own folders. A path that leads
@@ -18,6 +18,8 @@ export type HostPaths = {
 const GIT_TIMEOUT_MS = 10_000;
 const FILE_ORIGIN = "file:";
 const INCLUDE_KEY = /^include(?:if\..*)?\.path$/s;
+/** Below the home folder: never opened as a whole, although programs are installed in them. */
+const SHARED_FOLDERS = [".local", ".cargo", "go"];
 
 /** The files named by the NUL-separated `origin`, `key\nvalue` pairs of `git config`. */
 function filesOf(listing: string, home: string): string[] {
@@ -68,20 +70,17 @@ async function only(paths: readonly string[], kind: "isFile" | "isDirectory") {
   return found.filter((path) => path !== undefined);
 }
 
-/** Whether `folder` is too wide to open: it holds the home folder, or is `~/.local`. */
-const isTooWide = (folder: string, home: string) =>
-  isWithin(home, folder) || folder === join(home, ".local");
-
 /** The folder that holds the installation of the program whose real file is `file`. */
-function installationOf(file: string, home: string): string {
+function installationOf(file: string, home: string, shared: readonly string[]): string {
   const folder = dirname(file);
   const above = dirname(folder);
-  return basename(folder) === "bin" && !isTooWide(above, home) ? above : folder;
+  return basename(folder) === "bin" && !isTooWide(above, home, shared) ? above : folder;
 }
 
 async function installations(
   names: readonly string[],
   o: { home: string; path: string },
+  shared: readonly string[],
 ): Promise<readonly string[]> {
   const located = names.map((name) =>
     isAbsolute(name) ? name : Bun.which(name, { PATH: o.path }),
@@ -90,13 +89,17 @@ async function installations(
     located.filter((file) => file !== null),
     o.home,
   );
-  return files.map((file) => installationOf(file, o.home));
+  return files.map((file) => installationOf(file, o.home, shared));
 }
 
 /** The names of the folders, leaving out every one that either name shows to be too wide. */
-async function openable(folders: readonly string[], home: string): Promise<readonly string[]> {
+async function openable(
+  folders: readonly string[],
+  home: string,
+  shared: readonly string[],
+): Promise<readonly string[]> {
   const named = await Promise.all(folders.map((folder) => readablePaths([folder], home)));
-  return named.filter((names) => !names.some((name) => isTooWide(name, home))).flat();
+  return named.filter((names) => !names.some((name) => isTooWide(name, home, shared))).flat();
 }
 
 /** The name of a command given by a path that leads through a link, else nothing. */
@@ -130,9 +133,10 @@ export async function hostPaths(o: {
   gitConfigFiles(): Promise<readonly string[]>;
 }): Promise<HostPaths> {
   const onPath = await only(o.path.split(":").filter(isAbsolute), "isDirectory");
-  const installed = await installations([o.command, "node"], o);
+  const shared = await sharedFolders(o.home, SHARED_FOLDERS);
+  const installed = await installations([o.command, "node"], o, shared);
   const toolchains = TOOLCHAIN_READS.map((path) => expandHome(path, o.home));
-  const opened = await openable([...onPath, ...installed, ...toolchains], o.home);
+  const opened = await openable([...onPath, ...installed, ...toolchains], o.home, shared);
   const gitFiles = await o.gitConfigFiles().catch((): readonly string[] => []);
   const configs = await only(await readablePaths(gitFiles, o.home), "isFile");
   return {
