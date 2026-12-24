@@ -190,7 +190,7 @@ export async function composeApp(
     /** Applied where the project service is bound; absent → unchanged. */
     wrapProjects?: (s: ProjectService) => ProjectService;
     loadSentry?: () => Promise<SentryBunModule>;
-    /** Work that holds a project's workflow pack; absent → none. */
+    /** Work that holds a project: blocks its delete and pack switch; absent → none. Read inside transactions: must not query the store. */
     holderSources?: readonly HolderSource[];
     /** Extra reference index sources (dev fixtures); absent → none. */
     referenceSources?: readonly ItemSource<AppDatabase>[];
@@ -282,6 +282,7 @@ export async function composeApp(
       },
       env: deps.env,
       configSettings: lazyConfigSettings(deps.input, config.dataDir),
+      dataDir: config.dataDir,
       orchestratorDbPath: join(config.dataDir, "orchestrator.db"),
       orchestratorCredentialsPath: join(config.dataDir, "orchestrator-credentials.json"),
       agentTelemetryEnv: piAcpEnv(settings),

@@ -1,8 +1,10 @@
-import type { Logger, SessionId, ShapingId } from "@livespec/contracts";
+import type { Clock, Logger, SessionId, ShapingId } from "@livespec/contracts";
 import type { InputQueue, NewInput } from "@livespec/inputs";
+import { planReplacement } from "../domain/replacement-budget.ts";
 import { errorName } from "../error-name.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
-import type { OpenSessionRequest, SessionPool } from "./deps.ts";
+import { createDelayedRuns, type DelayedRuns } from "./delayed-runs.ts";
+import type { OpenSessionRequest, PoolTimers, SessionPool } from "./deps.ts";
 
 /** A Shaping session is replaced after failures without a finished turn only up to this run. */
 export const SHAPING_FAILURE_CAP = 3;
@@ -41,6 +43,8 @@ export type ShapingSessionSource = {
 export type ShapingSessions = {
   ensure(shapingId: ShapingId, opts?: { retry?: boolean }): Promise<void>;
   close(shapingId: ShapingId): Promise<void>;
+  /** Cancels every waiting replacement; nothing is scheduled afterwards. */
+  dispose(): void;
 };
 
 export type ShapingSessionsDeps = {
@@ -49,6 +53,10 @@ export type ShapingSessionsDeps = {
   readonly queue: Pick<InputQueue, "list">;
   readonly source: ShapingSessionSource;
   readonly logger: Logger;
+  /** The instant the replacement delay and budget are measured at. */
+  readonly clock: Clock;
+  /** Waits out the delay of a replacement. */
+  readonly timers: PoolTimers;
 };
 
 const LIVE = ["pending", "starting", "idle", "running"];
@@ -133,10 +141,34 @@ async function deliverSources(
   }
 }
 
+/**
+ * Whether the replacement delay and budget let the next session of a Shaping open now. A spent
+ * budget is logged; a delay still running arms `later` for when it has passed.
+ */
+function admitReplacement(
+  deps: Pick<ShapingSessionsDeps, "clock" | "logger">,
+  delayed: DelayedRuns<ShapingId>,
+  shapingId: ShapingId,
+  rows: readonly SessionRecord[],
+  later: () => void,
+): boolean {
+  const plan = planReplacement(rows, deps.clock.now());
+  if (plan.kind === "spent") {
+    deps.logger.error("shaping session replacement budget spent", {
+      shapingId,
+      count: plan.count,
+      windowMs: plan.windowMs,
+    });
+  }
+  if (plan.kind === "wait") delayed.arm(shapingId, plan.ms, later);
+  return plan.kind === "open";
+}
+
 /** Shaping sessions over the pool; `ensure` and `close` run one at a time per Shaping. */
 export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSessions {
   const { pool, repo, source, logger } = deps;
   const chains = new Map<ShapingId, Promise<void>>();
+  const delayed = createDelayedRuns<ShapingId>(deps.timers);
 
   function serial(id: ShapingId, work: () => Promise<void>): Promise<void> {
     const run = (chains.get(id) ?? Promise.resolve()).then(work);
@@ -146,6 +178,15 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       if (chains.get(id) === tail) chains.delete(id);
     });
     return run;
+  }
+
+  const ensure = (id: ShapingId, retry: boolean): Promise<void> =>
+    serial(id, () => doEnsure(id, retry));
+
+  function ensureLater(id: ShapingId): void {
+    ensure(id, false).catch((e: unknown) => {
+      logger.error("shaping session replacement failed", { shapingId: id, error: errorName(e) });
+    });
   }
 
   async function openNext(
@@ -158,6 +199,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       logger.error("shaping session failure cap reached", { shapingId: id, count: run });
       return;
     }
+    if (!retry && !admitReplacement(deps, delayed, id, rows, () => ensureLater(id))) return;
     const latest = rows.at(-1);
     const generation = Math.max(0, ...rows.map((r) => r.generation ?? 0)) + 1;
     const answer = await source.read(id, generation);
@@ -177,6 +219,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     const rows = (await repo.listBySubject({ kind: "shaping", id })).filter(
       (r) => r.role === "shaping",
     );
+    delayed.cancel(id);
     const live = rows.findLast(isLive);
     if (live === undefined) return openNext(id, rows, retry);
     const answer = await source.read(id, live.generation ?? 1);
@@ -203,12 +246,14 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
   }
 
   async function doClose(id: ShapingId): Promise<void> {
+    delayed.cancel(id);
     const rows = (await repo.listBySubject({ kind: "shaping", id })).filter(isLive);
     for (const r of rows) await stop(id, r.id);
   }
 
   return {
-    ensure: (id, opts) => serial(id, () => doEnsure(id, opts?.retry === true)),
+    ensure: (id, opts) => ensure(id, opts?.retry === true),
     close: (id) => serial(id, () => doClose(id)),
+    dispose: () => delayed.dispose(),
   };
 }

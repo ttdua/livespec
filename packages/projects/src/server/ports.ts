@@ -1,15 +1,17 @@
-import type { DomainError, Result } from "@livespec/contracts";
-import type { OutboxTables } from "@livespec/store";
+import type { DomainError, DomainEvent, Result } from "@livespec/contracts";
+import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ProjectsTables } from "../store/schema.ts";
 import type {
   AppSettings,
   HistoryEntry,
+  Holder,
   Project,
   ProjectSettings,
   Versioned,
 } from "../domain/values.ts";
 import type { ProjectId } from "@livespec/contracts";
+import type { WorkflowPackGuard } from "./guard.ts";
 
 export interface ProjectRepository {
   findById(id: ProjectId): Promise<Project | undefined>;
@@ -50,4 +52,23 @@ export interface AppSettingsRepository {
 export type RepositoryFactory = (db: Kysely<OutboxTables & ProjectsTables>) => {
   projects: ProjectRepository;
   appSettings: AppSettingsRepository;
+};
+
+export type SettingsUnit = UnitOfWork<OutboxTables & ProjectsTables, DomainEvent>;
+
+/** Guards of one unit of work: each reads through that unit's transaction. */
+export type ProjectGuards = {
+  /** Work in progress on the project. */
+  holders(projectId: ProjectId): Promise<readonly Holder[]>;
+  readonly pack: WorkflowPackGuard;
+};
+
+export type GuardedProjectUnits = {
+  /**
+   * Runs `work` in one unit of work whose `guards` read through the unit's transaction. `work`
+   * must use only `unit` and `guards`: any other store access deadlocks.
+   */
+  transact<T>(
+    work: (unit: SettingsUnit, guards: ProjectGuards) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>>;
 };

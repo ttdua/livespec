@@ -14,6 +14,7 @@ import {
 import { PROJECT } from "../testing/index.ts";
 import type { StoredTrigger } from "../../src/store/index.ts";
 import { effortContextOf, WORK_CONTEXT_TIMEOUT_MS } from "../../src/server/effort-context.ts";
+import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import { shapingContextKey, shapingSourceKey } from "../../src/server/shaping-sessions.ts";
 
 let bed: Bed;
@@ -240,6 +241,86 @@ describe("effortContextOf", () => {
     );
   });
 
+  const turnAt = (seq: number, over: Partial<TurnRecord> = {}): TurnRecord => ({
+    seq,
+    state: "completed",
+    toolCalls: 1,
+    failedToolCalls: 0,
+    at: new Date(2026, 11, 15, 11, seq),
+    ...over,
+  });
+
+  async function storeTurns(id: SessionId, turns: readonly TurnRecord[]): Promise<void> {
+    for (const t of turns) await bed.repo.saveTurn(id, t);
+  }
+
+  const turnEventsOf = (events: TimelineEvents | undefined) =>
+    (events?.events ?? []).filter((e) => e.type === "turn");
+
+  test("Only the latest turns are sent", async () => {
+    const id = await main();
+    const worked = Array.from({ length: 7 }, (_, i) => turnAt(i + 1, { toolCalls: i + 1 }));
+    await storeTurns(id, [...worked, turnAt(8, { toolCalls: 0 })]);
+    const { events } = await contextOf(id);
+    expect(turnEventsOf(events)).toEqual(
+      worked.slice(2).map((t) => ({
+        at: t.at,
+        type: "turn",
+        state: "completed",
+        toolCalls: t.toolCalls,
+        failedToolCalls: 0,
+      })),
+    );
+    expect(events?.truncated).toBe(true);
+  });
+
+  test("Five turns are not marked as cut", async () => {
+    const id = await main();
+    await storeTurns(
+      id,
+      Array.from({ length: 5 }, (_, i) => turnAt(i + 1)),
+    );
+    const { events } = await contextOf(id);
+    expect(turnEventsOf(events)).toHaveLength(5);
+    expect(events?.truncated).toBe(false);
+  });
+
+  test("Session without recorded turns", async () => {
+    const id = await main();
+    const { events } = await contextOf(id);
+    expect(turnEventsOf(events)).toEqual([]);
+    expect(events?.truncated).toBe(false);
+    expect(bed.logger.logs.filter((l) => l.level === "warn")).toEqual([]);
+  });
+
+  test("Failed turn read keeps the decision", async () => {
+    const id = await main();
+    await putInput(id, "instruction", "keep the API stable", "k1");
+    await storeTurns(id, [turnAt(1)]);
+    bed.repo.latestTurns = async () => {
+      throw new Error("db down");
+    };
+    const { events } = await contextOf(id);
+    expect(events?.events.map((e) => e.type)).toEqual(["input"]);
+    expect(bed.logger.logs.some((l) => l.level === "warn" && l.fields?.["part"] === "turns")).toBe(
+      true,
+    );
+  });
+
+  test("Shaping session sends its turns", async () => {
+    bed = await createBed({ tier: "deep" });
+    bed.decider.answerNext("session", {
+      model: { agentId: "agent-a", modelId: "model-a" },
+      effort: "medium",
+      reason: "fits",
+    });
+    const id = await openIdle(bed, shapingRequest({ phaseKind: "specify" }));
+    await storeTurns(id, [turnAt(1, { toolCalls: 2, failedToolCalls: 2 })]);
+    expect(turnEventsOf((await contextOf(id)).events)).toEqual([
+      expect.objectContaining({ toolCalls: 2, failedToolCalls: 2 }),
+    ]);
+  });
+
   /** Waits until the hanging read has registered its timeout (reads that answered cancel theirs). */
   const readsStarted = (before: number) => until(() => bed.timers.pending() > before);
 
@@ -256,6 +337,25 @@ describe("effortContextOf", () => {
     const ctx = await pending;
     expect(ctx.phaseKind).toBe("plan");
     expect(timeoutWarnings().map((l) => l.fields?.["error"])).toEqual(["timeout"]);
+    release();
+  });
+
+  test("Hanging turn read is a failure", async () => {
+    const id = await main();
+    await putInput(id, "instruction", "keep the API stable", "k1");
+    await storeTurns(id, [turnAt(1)]);
+    let release: () => void = () => undefined;
+    bed.repo.latestTurns = () => new Promise((resolve) => (release = () => resolve([])));
+    const before = bed.timers.pending();
+    const pending = contextOf(id);
+    await until(() => bed.timers.pending() === before + 1);
+    bed.timers.tick(WORK_CONTEXT_TIMEOUT_MS);
+    const { events } = await pending;
+    expect(events?.events.map((e) => e.type)).toEqual(["input"]);
+    const warnings = bed.logger.logs.filter((l) => l.level === "warn");
+    expect(warnings.map((l) => [l.fields?.["part"], l.fields?.["error"]])).toEqual([
+      ["turns", "timeout"],
+    ]);
     release();
   });
 

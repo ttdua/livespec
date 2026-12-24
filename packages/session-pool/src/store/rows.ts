@@ -10,6 +10,7 @@ import {
 import type { Work } from "@livespec/decider";
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
+import { TURN_STATES, type TurnRecord } from "../domain/turn-record.ts";
 import {
   ACTIVITY_KINDS,
   POOL_SESSION_STATES,
@@ -18,7 +19,12 @@ import {
 } from "../domain/values.ts";
 import type { SessionRecord, StoredTrigger } from "./records.ts";
 import type { Selectable } from "kysely";
-import type { SessionActivityTable, SessionEffortTriggersTable, SessionsTable } from "./schema.ts";
+import type {
+  SessionActivityTable,
+  SessionEffortTriggersTable,
+  SessionsTable,
+  SessionTurnsTable,
+} from "./schema.ts";
 
 const WORK_KINDS = ["shaping", "main", "scout", "implementer", "reviewer", "verifier"] as const;
 
@@ -149,6 +155,17 @@ export function rowToActivity(r: SessionActivityTable): ActivityRow {
     seq: r.seq,
     kind: pick(ACTIVITY_KINDS, owner, "kind", r.kind),
     text: r.text,
+    at: date(owner, r.at),
+  };
+}
+
+export function rowToTurn(r: SessionTurnsTable): TurnRecord {
+  const owner = `turn ${r.session_id}/${r.seq}`;
+  return {
+    seq: r.seq,
+    state: pick(TURN_STATES, owner, "state", r.state),
+    toolCalls: r.tool_calls,
+    failedToolCalls: r.failed_tool_calls,
     at: date(owner, r.at),
   };
 }

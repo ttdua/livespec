@@ -37,6 +37,12 @@ export const TIMELINE_MAX_EVENTS = 20;
 /** Longest Input text kept on a timeline event; the rest is cut. */
 export const TIMELINE_INPUT_MAX_CHARS = 500;
 
+/** Most agent turns a re-decision carries; the latest win. */
+export const TIMELINE_MAX_TURNS = 5;
+
+/** How an agent turn stands: still going, or how it ended. */
+export type TurnState = "running" | "completed" | "interrupted" | "failed";
+
 export type WorkFacts = {
   readonly difficulty?: Difficulty;
   readonly files?: readonly string[];
@@ -127,6 +133,12 @@ export type TimelineEvent = { readonly at: Date } & (
   | { readonly type: "attempt"; readonly round: number; readonly outcome: "green" | "red" }
   | { readonly type: "review"; readonly round: number; readonly findings: number }
   | { readonly type: "input"; readonly inputClass: string; readonly text: string }
+  | {
+      readonly type: "turn";
+      readonly state: TurnState;
+      readonly toolCalls: number;
+      readonly failedToolCalls: number;
+    }
 );
 
 export type TimelineEvents = {

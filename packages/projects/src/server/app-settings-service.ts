@@ -3,10 +3,10 @@ import { transact } from "@livespec/store";
 import { changeAppSettings, defaultAppSettings } from "../domain/app-settings.ts";
 import { validateAppSettingsPatch } from "../domain/validate-settings.ts";
 import type { AppSettings, HistoryEntry, Versioned } from "../domain/values.ts";
-import { reposFor, type ProjectServiceDeps, type SettingsUnit } from "./deps.ts";
+import { reposFor, type AppSettingsDeps, type SettingsUnit } from "./deps.ts";
 import { publishAfterCommit, traced } from "@livespec/contracts/app";
 
-export type AppSettingsDeps = ProjectServiceDeps;
+export type { AppSettingsDeps };
 
 export type AppSettingsService = {
   ensure(home: string): Promise<Versioned<AppSettings>>;

@@ -19,6 +19,7 @@ import { PROMPT_SET_VERSION } from "../src/version.ts";
 const RECORDED: Record<number, string> = {
   1: "7825a709983b6c04c475ebc41bc27ed0412555f87f3def9a74b1e009c633015f",
   2: "2d281487b7f392ddb7797f375d37823702db246fb63c3f4258ba1e4e144df3f7",
+  3: "7622585ea9a5a8677cd46681572fdbd754443751029b486f8cbebf0a136e9acc",
 };
 
 const SKILL_PATH = (name: string) => `/fixed/skills/${name}`;

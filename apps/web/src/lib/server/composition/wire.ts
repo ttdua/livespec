@@ -1,5 +1,4 @@
 import {
-  createChangeHolderSource,
   createChangesService,
   sqliteChangeRepositories,
   changeItemSource,
@@ -100,7 +99,6 @@ import type { McpProbe, SecretSource } from "@livespec/mcp-library";
 import {
   createPacksService,
   createPackSkills,
-  createWorkflowPackGuard,
   sqliteRepository as sqlitePacksRepository,
   type HolderSource,
 } from "@livespec/packs";
@@ -115,12 +113,13 @@ import {
   fsSkillLinks,
   gitLinkExcludes,
 } from "@livespec/skills/server";
-import { createShapingHolderSource, sqliteShapingRepositories } from "@livespec/shapings";
+import { sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
 import { scoutSurveyItemSource } from "@livespec/scouts";
-import type { AcpAgentSessions } from "@livespec/session-pool/acp";
+import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
+import type { PoolTimers, SessionScratch } from "@livespec/session-pool/server";
 import { attachProjectors, listFailedEffects, type Scheduler } from "@livespec/store";
 import {
   noopPropagator,
@@ -168,7 +167,6 @@ import {
   OrchestratorCredentialsToken,
   PacksToken,
   ProjectForgeToken,
-  ProjectHoldersToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -196,11 +194,11 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { guardedProjectUnitsOf, holderSourcesOf } from "./guarded-projects.ts";
 import { phaseEntriesOf } from "./phase-entries.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
 import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
-import type { ProjectHolders } from "#lib/features/settings/server/delete-project.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
@@ -280,12 +278,20 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   scheduler?: Scheduler;
   /** Dialog item sources by kind; absent → none. */
   dialogItemSources?: DialogItemSources;
-  /** Work that holds a project's pack; absent → none. */
+  /** Work that holds a project: blocks its delete and pack switch; absent → none. Read inside transactions: must not query the store. */
   holderSources?: readonly HolderSource[];
   /** Opens the main session of a change; absent → the session pool's main sessions. */
   mainSessions?: MainSessions;
   /** Agent sessions of the pool; absent → the ACP adapter spawning the pool's agent commands. */
   agentSessions?: AcpAgentSessions;
+  /** Waits out the delay of a Shaping session replacement; absent → `systemTimers`. */
+  shapingSessionTimers?: PoolTimers;
+  /** The app's data directory, locked for read-only sessions; absent (and no `sessionScratch`) → they fail to start. */
+  dataDir?: string;
+  /** Locks read-only sessions in; absent → the sandbox of the operating system. */
+  agentSandbox?: AgentSandbox;
+  /** Writable folders of read-only sessions; absent → folders under the projects root. */
+  sessionScratch?: SessionScratch;
   /** Telemetry variables for the spawned agents (`piAcpEnv`); absent → none. */
   agentTelemetryEnv?: Record<string, string>;
   /** Gate approvals and escalations; absent → the requests service's gates. */
@@ -339,11 +345,13 @@ export function wireApp(a: AppAdapters): Scope {
   const t = a.telemetry;
   const repo = createConnectionRepository(a.store);
   const packsRepo = sqlitePacksRepository(a.store);
-  const holderSources = [
-    createChangeHolderSource(sqliteChangeRepositories(a.store)),
-    createShapingHolderSource(sqliteShapingRepositories(a.store)),
-    ...(a.holderSources ?? []),
-  ];
+  const holderSources = holderSourcesOf(
+    {
+      changes: sqliteChangeRepositories(a.store),
+      shapings: sqliteShapingRepositories(a.store),
+    },
+    a.holderSources ?? [],
+  );
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
       [
@@ -429,19 +437,17 @@ export function wireApp(a: AppAdapters): Scope {
           bus: r.resolve(EventBusToken),
           logger: r.resolve(LoggerToken),
           tracer: r.resolve(TracerToken),
-          packGuard: createWorkflowPackGuard({ repo: packsRepo, sources: holderSources }),
+          guarded: guardedProjectUnitsOf({
+            store: r.resolve(StoreToken),
+            clock: r.resolve(ClockToken),
+            extraSources: a.holderSources ?? [],
+          }),
           modelGuard: modelGuardOf(r, a),
         });
         return decorated(
           a.decorateSettingsServices?.projects,
           a.wrapProjects?.(projects) ?? projects,
         );
-      }),
-    )
-    .bind(
-      ProjectHoldersToken,
-      value<ProjectHolders>({
-        holders: async (id) => (await Promise.all(holderSources.map((s) => s.holders(id)))).flat(),
       }),
     )
     .bind(
@@ -859,7 +865,7 @@ export function wireApp(a: AppAdapters): Scope {
               bindShapings(
                 bindRequests(
                   bindScouts(
-                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
                   ),
                   a,
                 ),

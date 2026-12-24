@@ -11,3 +11,4 @@ export function recordingCommandRunner(inner: CommandRunner = bunCommandRunner):
   return Object.assign(runner, { calls });
 }
 export { RecordingDependencyLinker } from "../src/verify/dependency-links.ts";
+export { configHooksSkipReason } from "./support/config-hooks.ts";

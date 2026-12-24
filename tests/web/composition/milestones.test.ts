@@ -157,7 +157,7 @@ async function setup(
 type EffortBody = {
   state: Record<string, unknown> & {
     workProfile: { phaseKind: string };
-    timeline: { events: { tier?: unknown }[] };
+    timeline: { events: { tier?: unknown; type?: unknown; state?: unknown }[] };
   };
   questions: { effort: { type: string } };
 };
@@ -443,6 +443,57 @@ describe("milestones through the session pool", () => {
     expect(await effortAfterChat("chat:3", "leave authentication out")).toBe("medium");
     expect(bodies).toHaveLength(3);
     expect(bodies.every((b) => hasQuestion(b, "risk:security"))).toBe(true);
+  });
+
+  test("Repeated tool failures show in the next re-decision", async () => {
+    const bodies: unknown[] = [];
+    const { app, port, projectId, changeId, session } = await setup({
+      fetch: async (_url, init) => {
+        bodies.push(JSON.parse(typeof init.body === "string" ? init.body : "{}"));
+        return systemOneAnswer({
+          model: "unused",
+          effortProbabilities: [0.15, 0.85, 0],
+          risk: 0.05,
+        });
+      },
+    });
+    const send = async (id: string, trigger?: { kind: "chat"; id: string }) => {
+      const before = port.delivered(session).length;
+      const input = { projectId, class: "instruction", text: "go on", idempotencyKey: id } as const;
+      const sent = await app.resolve(SessionPoolToken).enqueue(session, input, trigger);
+      if (!sent.ok) throw new Error(sent.error.code);
+      await until(() => port.delivered(session).length > before, `${id} delivered`);
+    };
+
+    await send("work");
+    const stateIs = (state: string) => async () => {
+      const listed = await app.resolve(SessionPoolToken).listSessions({ changeId });
+      return listed.find((s) => s.id === session)?.state === state;
+    };
+    await until(stateIs("running"), "work turn running");
+    const name = "cat /etc/secret-path";
+    for (let i = 0; i < 3; i++) {
+      port.emit(session, { kind: "tool-call", name, status: "started" });
+      port.emit(session, { kind: "tool-call", name, status: "failed" });
+    }
+    port.emit(session, { kind: "message", text: "OUTPUT-MARKER Still stuck." });
+    port.finishTurn(session);
+    // A chat sent while these updates are still queued is decided in the middle of the turn.
+    await until(stateIs("idle"), "work turn ended");
+    await send("chat:1", { kind: "chat", id: "chat:1" });
+    port.finishTurn(session);
+    await until(() => settled(app, "chat:1"), "chat:1 settled");
+
+    const last = bodies.filter((b) => hasQuestion(b, "effort")).at(-1) as EffortBody;
+    const turn = last.state.timeline.events.find(
+      (e) => e.type === "turn" && e.state === "completed",
+    );
+    expect(turn).toMatchObject({ toolCalls: 3, failedToolCalls: 3 });
+    expect(turn).not.toHaveProperty("text");
+    const sentOut = JSON.stringify(bodies);
+    expect(sentOut).not.toContain("secret-path");
+    expect(sentOut).not.toContain("OUTPUT-MARKER");
+    expect(sentOut).not.toContain("Still stuck");
   });
 });
 

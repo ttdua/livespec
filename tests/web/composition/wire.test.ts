@@ -92,7 +92,6 @@ import {
   McpLibraryToken,
   ModelPoolsToken,
   PacksToken,
-  ProjectHoldersToken,
   ChangesToken,
   ProjectsToken,
   ReferenceSearchToken,
@@ -359,10 +358,9 @@ describe("wireApp", () => {
     await app.dispose();
   });
 
-  test("project holders merge the pack guard's holder sources", async () => {
+  test("a holder source of the wiring refuses the removal", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const holders = new InMemoryHolderSource();
-    holders.add(idOf("project", "p1"), { kind: "shaping", id: "s1", title: "Spike" });
     const app = wireApp({
       bus: new InMemoryEventBus(),
       store: ts.db,
@@ -378,11 +376,23 @@ describe("wireApp", () => {
       modelRegistry: new StaticModelRegistry([]),
       holderSources: [holders],
     });
-    const token = app.resolve(ProjectHoldersToken);
-    expect(await token.holders(idOf("project", "p1"))).toEqual([
+    await app.resolve(AppSettingsToken).ensure("/home/u");
+    const projects = app.resolve(ProjectsToken);
+    const added = await projects.add({
+      repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
+      integrationBranch: "main",
+      connection: "conn-1",
+      orchestratorModel: { agentId: "agent-1", modelId: "m-1" },
+    });
+    if (!added.ok) throw new Error(added.error.code);
+    holders.add(added.value.id, { kind: "shaping", id: "s1", title: "Spike" });
+
+    const removed = await projects.remove(added.value.id);
+
+    expect(!removed.ok && removed.error.code).toBe("project-held");
+    expect(!removed.ok && removed.error.details?.holders).toEqual([
       { kind: "shaping", id: "s1", title: "Spike" },
     ]);
-    expect(await token.holders(idOf("project", "p2"))).toEqual([]);
     await app.dispose();
   });
 
@@ -2314,13 +2324,14 @@ describe("Scout results in the app", () => {
     expect(stored?.state === "idle" || stored?.state === "running").toBe(true);
     expect(stored?.agentSessionId).not.toBeNull();
     second.resolve(McpOriginToken).set("http://127.0.0.1:4321");
+    // A close that comes before the resume prevents it, so the effects start after it.
+    await until(() => fresh.requestOf(scoutId) !== undefined, "scout resumed");
     await startEffects(second);
-    // Recovery is not awaited: the effects run again until the resumed scout is closed.
+    // The rest of the recovery is not awaited: the effects run again until the scout is closed.
     await until(async () => {
       await second.resolve(EffectDispatcherToken).runDue();
       return (await repo(second).find(scoutId))?.state === "closed";
     }, "scout closed");
-    expect(fresh.requestOf(scoutId)).toBeDefined();
     const results = (await signalsOf(second, t.parent)).filter((i) => i.text.includes("SUMMARY-1"));
     expect(results).toHaveLength(1);
     await second.dispose();
@@ -2346,7 +2357,10 @@ describe("Scout results in the app", () => {
   test("Failed parent keeps the result for its replacement", async () => {
     const t = await setup();
     const { binding } = await dispatch(t);
-    await sqliteSessionRepository(t.app.resolve(StoreToken)).setState(t.parent, "failed");
+    // Ended 10 seconds before the fixed clock: its replacement delay has passed.
+    await sqliteSessionRepository(t.app.resolve(StoreToken)).setState(t.parent, "failed", {
+      endedAt: new Date("2026-12-20T09:59:50Z"),
+    });
     expect(await submit(t, binding)).toMatchObject({ outcome: "ok" });
     await t.app.resolve(EffectDispatcherToken).runDue();
     // The failed parent is the latest of its role: the Input waits on it.

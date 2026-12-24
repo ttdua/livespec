@@ -49,8 +49,19 @@ export interface SessionActivityTable {
   at: string;
 }
 
+/** One turn of a session. */
+export interface SessionTurnsTable {
+  session_id: string;
+  seq: number;
+  state: string;
+  tool_calls: number;
+  failed_tool_calls: number;
+  at: string;
+}
+
 export interface SessionsTables {
   sessions: SessionsTable;
   session_effort_triggers: SessionEffortTriggersTable;
   session_activity: SessionActivityTable;
+  session_turns: SessionTurnsTable;
 }

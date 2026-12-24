@@ -28,6 +28,12 @@ use crate::launch::SpawnSpec;
 use crate::rpc::codes;
 use crate::runtime_kind::Runtime;
 
+/// Upper bound for one pi RPC command (write plus response) sent before
+/// the process answered anything.
+pub const START_TIMEOUT: Duration = Duration::from_secs(60);
+/// Test-only: start timeout in milliseconds, read once. Absent, empty, zero
+/// or non-numeric values keep [`START_TIMEOUT`].
+pub const TEST_START_TIMEOUT_ENV: &str = "PI_ACP_TEST_START_TIMEOUT_MS";
 /// Upper bound for one pi RPC command (write plus response).
 pub const RPC_TIMEOUT: Duration = Duration::from_secs(10);
 /// Test-only: RPC timeout in milliseconds, read once. Absent, empty, zero
@@ -38,14 +44,25 @@ pub const TEST_RPC_TIMEOUT_ENV: &str = "PI_ACP_TEST_RPC_TIMEOUT_MS";
 /// [`TEST_RPC_TIMEOUT_ENV`] overrides it.
 fn rpc_timeout() -> Duration {
     static TIMEOUT: OnceLock<Duration> = OnceLock::new();
-    *TIMEOUT.get_or_init(|| rpc_timeout_from(std::env::var(TEST_RPC_TIMEOUT_ENV).ok().as_deref()))
+    *TIMEOUT.get_or_init(|| env_timeout(TEST_RPC_TIMEOUT_ENV, RPC_TIMEOUT))
 }
 
-fn rpc_timeout_from(value: Option<&str>) -> Duration {
+/// The start timeout in force: [`START_TIMEOUT`] unless the test-only
+/// [`TEST_START_TIMEOUT_ENV`] overrides it.
+fn start_timeout() -> Duration {
+    static TIMEOUT: OnceLock<Duration> = OnceLock::new();
+    *TIMEOUT.get_or_init(|| env_timeout(TEST_START_TIMEOUT_ENV, START_TIMEOUT))
+}
+
+fn env_timeout(name: &str, default: Duration) -> Duration {
+    timeout_from(std::env::var(name).ok().as_deref(), default)
+}
+
+fn timeout_from(value: Option<&str>, default: Duration) -> Duration {
     value
         .and_then(|v| v.trim().parse::<u64>().ok())
         .filter(|ms| *ms > 0)
-        .map_or(RPC_TIMEOUT, Duration::from_millis)
+        .map_or(default, Duration::from_millis)
 }
 
 /// How long `reap` waits for pi to exit after stdin closes.
@@ -53,21 +70,38 @@ const REAP_GRACE: Duration = Duration::from_secs(2);
 
 type Waiter = oneshot::Sender<Value>;
 
-/// Callers awaiting a response, by id. `None` once pi's stdout closed:
-/// no response can arrive, so new calls fail at once.
+/// The responses of one pi process: who awaits them, and whether any came.
 #[derive(Default)]
-struct PendingCalls(Mutex<Option<HashMap<String, Waiter>>>);
+struct PendingCalls {
+    /// Callers awaiting a response, by id. `None` once pi's stdout closed:
+    /// no response can arrive, so new calls fail at once.
+    waiters: Mutex<Option<HashMap<String, Waiter>>>,
+    answered: AtomicBool,
+}
 
 type Pending = Arc<PendingCalls>;
 
 impl PendingCalls {
     fn open() -> Pending {
-        Arc::new(PendingCalls(Mutex::new(Some(HashMap::new()))))
+        Arc::new(PendingCalls {
+            waiters: Mutex::new(Some(HashMap::new())),
+            ..PendingCalls::default()
+        })
+    }
+
+    /// The limit of a command starting now: the start timeout until pi's
+    /// first response, the RPC timeout afterwards.
+    fn command_limit(&self) -> Duration {
+        if self.answered.load(Ordering::SeqCst) {
+            rpc_timeout()
+        } else {
+            start_timeout()
+        }
     }
 
     /// Register a waiter; `false` when stdout is already closed.
     fn register(&self, id: String, waiter: Waiter) -> bool {
-        match lock(&self.0).as_mut() {
+        match lock(&self.waiters).as_mut() {
             Some(map) => {
                 map.insert(id, waiter);
                 true
@@ -77,12 +111,12 @@ impl PendingCalls {
     }
 
     fn take(&self, id: &str) -> Option<Waiter> {
-        lock(&self.0).as_mut()?.remove(id)
+        lock(&self.waiters).as_mut()?.remove(id)
     }
 
     /// Drop every waiter (their callers see `Closed`) and refuse new ones.
     fn close(&self) {
-        lock(&self.0).take();
+        lock(&self.waiters).take();
     }
 }
 
@@ -198,10 +232,12 @@ impl PiRuntime {
     /// Returns the response's `data` (`Null` when absent).
     ///
     /// # Errors
-    /// `Closed` when pi went away, `Timeout` after the RPC timeout ([`RPC_TIMEOUT`] unless a test overrides it),
-    /// `CommandFailed` when pi answered `success: false`.
+    /// `Closed` when pi went away, `CommandFailed` when pi answered `success: false`,
+    /// `Timeout` after the limit fixed when the call starts: [`START_TIMEOUT`] while pi has
+    /// answered nothing, [`RPC_TIMEOUT`] afterwards (unless a test overrides them).
     pub async fn call(&self, command: &str, fields: Value) -> Result<Value, RuntimeError> {
-        self.call_within(rpc_timeout(), command, fields).await
+        self.call_within(self.inner.pending.command_limit(), command, fields)
+            .await
     }
 
     /// [`PiRuntime::call`] with its own time limit.
@@ -375,6 +411,7 @@ async fn route_frames<R: AsyncRead + Unpin>(
             continue;
         };
         if frame.get("type").and_then(Value::as_str) == Some("response") {
+            pending.answered.store(true, Ordering::SeqCst);
             let waiter = frame
                 .get("id")
                 .and_then(response_id_key)
@@ -405,11 +442,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rpc_timeout_falls_back_to_the_default() {
+    fn timeouts_fall_back_to_the_default() {
         for value in [None, Some(""), Some("0"), Some("abc")] {
-            assert_eq!(rpc_timeout_from(value), RPC_TIMEOUT, "{value:?}");
+            assert_eq!(timeout_from(value, RPC_TIMEOUT), RPC_TIMEOUT, "{value:?}");
         }
-        assert_eq!(rpc_timeout_from(Some("200")), Duration::from_millis(200));
+        assert_eq!(
+            timeout_from(Some("200"), RPC_TIMEOUT),
+            Duration::from_millis(200)
+        );
+    }
+
+    #[tokio::test]
+    async fn only_a_response_ends_the_start_limit() {
+        let pending = PendingCalls::open();
+        let (events_tx, _events_rx) = mpsc::unbounded_channel();
+        let before = concat!(
+            "{\"type\":\"extension_ui_request\",\"id\":\"ui-1\",\"method\":\"select\"}\n",
+            "{\"type\":\"message_update\"}\n",
+            "not json\n",
+        );
+        route_frames(before.as_bytes(), &pending, &events_tx).await;
+        assert_eq!(pending.command_limit(), Duration::from_secs(60));
+
+        let answer = "{\"type\":\"response\",\"id\":\"0\",\"success\":false}\n";
+        route_frames(answer.as_bytes(), &pending, &events_tx).await;
+        assert_eq!(pending.command_limit(), Duration::from_secs(10));
     }
 
     #[test]

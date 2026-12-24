@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createProjectService, sqliteRepositories, type ProjectsTables } from "@livespec/projects";
+import { fakeProjectUnits } from "@livespec/projects/fakes";
 import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
 import { InMemoryEventBus, noopLogger } from "@livespec/contracts/fakes";
 import { openStore, type OutboxTables } from "@livespec/store";
@@ -96,6 +97,7 @@ async function launchWithProject(data: string) {
       bus: new InMemoryEventBus(),
       logger: noopLogger,
       tracer: noopTracer,
+      guarded: fakeProjectUnits(db, systemClock),
     });
     const added = await projects.add({
       repo: { forge: "github", host: "github.com", owner: "acme", name: "idle" },

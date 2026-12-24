@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { SessionId } from "@livespec/contracts";
+import type { EffortDecisionRequest, SessionId } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
@@ -40,7 +40,87 @@ async function running(models: Parameters<typeof createBed>[0] = {}): Promise<Se
 const chat = (id: SessionId, text: string, key: string) =>
   enqueueOk(bed, id, "instruction", text, { kind: "chat", id: key });
 
+const sentRequest = () => bed.decider.requests[1] as EffortDecisionRequest;
+const sentTurns = () => (sentRequest().timeline?.events ?? []).filter((e) => e.type === "turn");
+
 describe("effort batch", () => {
+  test("Repeated tool failures reach the next re-decision", async () => {
+    const id = await running();
+    for (let i = 0; i < 5; i++) boundary(id, "failed");
+    boundary(id);
+    bed.port.finishTurn(id, USAGE);
+    await until(async () => (await stateOf(bed, id)) === "idle");
+    answer("high");
+    await chat(id, "any news?", "chat:a");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    boundary(id);
+    await until(() => asked() === 1);
+    expect(sentTurns()).toContainEqual(
+      expect.objectContaining({
+        state: "completed",
+        toolCalls: 6,
+        failedToolCalls: 5,
+      }),
+    );
+  });
+
+  test("The failure that leads to the decision is counted", async () => {
+    const id = await running();
+    boundary(id, "failed");
+    boundary(id, "failed");
+    await until(async () => (await bed.repo.lastTurn(id))?.failedToolCalls === 2);
+    answer("high");
+    await chat(id, "look", "chat:a");
+    const save = bed.repo.saveTurn.bind(bed.repo);
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    bed.repo.saveTurn = async (sid, turn) => {
+      await held;
+      await save(sid, turn);
+    };
+    boundary(id, "failed");
+    await settle();
+    release();
+    await until(() => asked() === 1);
+    expect(sentTurns()).toEqual([
+      expect.objectContaining({ state: "running", toolCalls: 3, failedToolCalls: 3 }),
+    ]);
+  });
+
+  test("Tool data and agent text are not sent", async () => {
+    const id = await running();
+    bed.port.emit(id, { kind: "message", text: "agent-text-marker" });
+    bed.port.emit(id, { kind: "warning", message: "disk almost full" });
+    bed.port.emit(id, {
+      kind: "permission",
+      tool: "rm -rf build",
+      toolKind: "execute",
+      decision: "denied",
+      reason: "role-read-only",
+    });
+    answer("high");
+    await chat(id, "look", "chat:a");
+    bed.port.emit(id, {
+      kind: "tool-call",
+      name: "curl -H 'X-Key: abc' https://example.com",
+      status: "failed",
+    });
+    await until(() => asked() === 1);
+    expect(sentTurns()).toEqual([expect.objectContaining({ toolCalls: 1, failedToolCalls: 1 })]);
+    expect(Object.keys(sentTurns()[0]!).toSorted()).toEqual([
+      "at",
+      "failedToolCalls",
+      "state",
+      "toolCalls",
+      "type",
+    ]);
+    const sent = JSON.stringify(sentRequest());
+    expect(sent).not.toContain("agent-text-marker");
+    expect(sent).not.toContain("curl");
+    expect(sent).not.toContain("disk almost full");
+    expect(sent).not.toContain("rm -rf build");
+  });
+
   test("Chat trigger is delivered at once and decided at the step boundary", async () => {
     const id = await running();
     answer("high");

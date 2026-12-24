@@ -82,5 +82,20 @@ export const sessionsMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701030000_sessions_turns": {
+      up: async (trx) => {
+        await sql`
+          create table session_turns (
+            session_id text not null,
+            seq integer not null,
+            state text not null,
+            tool_calls integer not null,
+            failed_tool_calls integer not null,
+            at text not null,
+            primary key (session_id, seq)
+          )
+        `.execute(trx);
+      },
+    },
   },
 };

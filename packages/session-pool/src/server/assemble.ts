@@ -14,6 +14,7 @@ import type { WorkerAgent } from "@livespec/model-pools";
 import { READ_ONLY_ROLES, WRITE_TOOLS } from "../domain/roles.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
+import type { SessionPlace } from "./read-only.ts";
 
 export type Assembled = {
   readonly request: CreateSessionRequest;
@@ -26,6 +27,7 @@ type Target = {
   readonly agent: WorkerAgent;
   readonly model: ModelRef;
   readonly effort: Effort;
+  readonly place: SessionPlace;
 };
 
 const unavailable = (message: string): DomainError<"unavailable"> =>
@@ -43,7 +45,7 @@ export async function assemble(
   origin: string,
 ): Promise<Result<Assembled, DomainError<"unavailable">>> {
   const { deps } = core;
-  const { rec, agent } = t;
+  const { rec, agent, place } = t;
   const profile = deps.profiles.forAgent(agent);
   if (profile.runtimeReport !== undefined) {
     await deps.mcp.reportRuntimeTools(agent.id, profile.runtimeReport);
@@ -65,7 +67,7 @@ export async function assemble(
     ...(rec.phaseKind === null ? {} : { phaseKind: rec.phaseKind }),
     ...(rec.pack === null ? {} : { pack: rec.pack }),
     delivery,
-    worktreeDir: rec.cwd,
+    worktreeDir: place.cwd,
   });
   if (!prepared.ok) return err(unavailable(`skill preparation failed: ${prepared.error.code}`));
   const corePath = await deps.coreSkills.pathFor(rec.role);
@@ -101,7 +103,8 @@ export async function assemble(
     agentId: agent.id,
     model: t.model,
     effort: t.effort,
-    cwd: rec.cwd,
+    cwd: place.cwd,
+    ...(place.confinement === undefined ? {} : { confinement: place.confinement }),
     role: rec.role,
     tools: [],
     skillPaths: prepared.value.skillPaths,

@@ -491,7 +491,7 @@ The composition root SHALL bind the decider tuning service built from the decide
 - **THEN** no tuning step runs
 
 ### Requirement: Shaping sessions wiring
-The composition root SHALL ensure a Shaping's session on `shaping.activated`, on `shaping.step-recorded` with step `sources-added`, and on `session.ended` (reason `exited` or `failed`) of a session with role `shaping` of that Shaping, and SHALL close its sessions on `shaping.approved` and `shaping.declined`. A failing handler SHALL be logged by ids and error name only; subscriptions SHALL be released on dispose.
+The composition root SHALL ensure a Shaping's session on `shaping.activated`, on `shaping.step-recorded` with step `sources-added`, and on `session.ended` (reason `exited` or `failed`) of a session with role `shaping` of that Shaping, and SHALL close its sessions on `shaping.approved` and `shaping.declined`. A failing handler SHALL be logged by ids and error name only; on dispose, subscriptions SHALL be released and waiting replacements cancelled.
 
 #### Scenario: A failing handler is logged
 - **WHEN** ensuring a Shaping's session throws while `shaping.activated` is handled
@@ -514,8 +514,8 @@ The composition root SHALL ensure a Shaping's session on `shaping.activated`, on
 - **THEN** each Shaping session is `closed`
 
 #### Scenario: A failed Shaping session is replaced
-- **WHEN** the agent of an active Shaping's session exits on its own
-- **THEN** the pool lists a second Shaping session for it, of generation 2
+- **WHEN** the agent of an active Shaping's session exits on its own, and 10 seconds pass
+- **THEN** the pool lists only the failed session for it before the 10 seconds have passed, and a second one, of generation 2, after them
 
 #### Scenario: Added source reaches the running session
 - **WHEN** a source is added to an active Shaping with a live session
@@ -524,6 +524,14 @@ The composition root SHALL ensure a Shaping's session on `shaping.activated`, on
 #### Scenario: Source added to a queued Shaping waits
 - **WHEN** a source is added to a queued Shaping
 - **THEN** no session is opened, and after its activation the context holds that source
+
+#### Scenario: Declining cancels a waiting replacement
+- **WHEN** the agent of an active Shaping's session exits on its own, the Shaping is declined within 10 seconds, and 10 seconds pass
+- **THEN** the pool lists one Shaping session for it
+
+#### Scenario: Disposed container opens no waiting replacement
+- **WHEN** the agent of an active Shaping's session exits on its own, the container is disposed within 10 seconds, and 10 seconds pass
+- **THEN** no replacement is waiting and no session is opened
 
 ### Requirement: Shaping sessions at start
 An app start step, run after the session pool's start step, SHALL ensure with a retry the session of every `active` Shaping of every project.

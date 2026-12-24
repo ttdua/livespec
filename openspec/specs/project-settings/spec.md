@@ -114,7 +114,7 @@ Every input to adding a project, changing project settings and changing app sett
 - **THEN** the change is refused with an issue at path `settings.limits.totalSessions`
 
 ### Requirement: Changing project settings
-Changing project settings SHALL take the project id, the expected current settings version and a partial set of settings. When a value changes, it SHALL store the merged settings as the next version with a history entry and, after commit, publish one `project.settings-changed` event with the new version and changed names. A change that alters no value (an empty one included) SHALL succeed, storing and publishing nothing. An unknown project MUST be refused with `project-not-found`. When the patch changes `workflowPack`, the change SHALL first ask the pack switch guard, when one is bound; the guard runs only after the version check has passed and the patch changes `workflowPack` to a different value; a refusal (`pack-switch-refused` naming the holders, or `pack-not-installed`; the holder refusal wins when both apply) MUST be returned unchanged, and the refused change MUST NOT store settings, append history or publish an event.
+Changing project settings SHALL take the project id, the expected current settings version and a partial set of settings. When a value changes, it SHALL store the merged settings as the next version with a history entry and, after commit, publish one `project.settings-changed` event with the new version and changed names. A change that alters no value (an empty one included) SHALL succeed, storing and publishing nothing. An unknown project MUST be refused with `project-not-found`. When the patch changes `workflowPack`, the change SHALL ask the pack switch guard inside the unit of work that stores the settings, so that a holder committed at any moment before that unit begins refuses the switch, and no holder can be committed between the guard's answer and the write; the guard runs only after the version check has passed and the patch changes `workflowPack` to a different value; a refusal (`pack-switch-refused` naming the holders, or `pack-not-installed`; the holder refusal wins when both apply) MUST be returned unchanged, and the refused change MUST NOT store settings, append history or publish an event.
 
 #### Scenario: Mode change emits an event
 - **WHEN** the mode of a project at settings version 1 is changed from `standard` to `premium` with expected version 1
@@ -151,6 +151,10 @@ Changing project settings SHALL take the project id, the expected current settin
 #### Scenario: Version conflict wins over the guard
 - **WHEN** the expected version is stale and the patch changes `workflowPack` while a holder exists
 - **THEN** the change fails with `settings-conflict`
+
+#### Scenario: Holder that appears before the write refuses the switch
+- **WHEN** a project without holders is switched to another installed pack, and a Shaping of the project is opened after the command began and before its unit of work begins
+- **THEN** the change fails with `pack-switch-refused` naming that Shaping, and the settings version, history and events are unchanged
 
 ### Requirement: Settings version conflicts
 A change of project or app settings whose expected version differs from the stored version MUST be refused with `settings-conflict` and change nothing. The version is checked before the values are compared, so a stale change is refused even when it alters no value.
@@ -290,7 +294,7 @@ Projects and settings SHALL be stored in the shared SQLite database through the 
 - **THEN** both pass
 
 ### Requirement: Removing a project
-Removing a project SHALL delete the project, its settings and settings history and record `project.removed` with its repository in one transaction, publishing it after commit. Removing an id that has no project MUST fail with `project-not-found` and change nothing. Removal MUST NOT touch any file on disk and SHALL delete only what the projects module stores. The in-memory and SQLite repositories SHALL pass the same contract tests for it.
+Removing a project SHALL delete the project, its settings and settings history and record `project.removed` with its repository in one transaction, publishing it after commit. The same transaction SHALL first read the project's holders; when there is any, the removal MUST fail with `project-held`, with every holder in `details.holders` and the message "The project cannot be deleted while work is in progress:" followed by every holder as `<kind> <title or id>`, separated by commas, and MUST change nothing and publish no event. Removing an id that has no project MUST fail with `project-not-found` and change nothing, even when a holder still names that id. Removal MUST NOT touch any file on disk and SHALL delete only what the projects module stores. The in-memory and SQLite repositories SHALL pass the same contract tests for it.
 
 #### Scenario: Removed project is gone
 - **WHEN** a project for `github.com/acme/api` is added and then removed
@@ -312,8 +316,20 @@ Removing a project SHALL delete the project, its settings and settings history a
 - **WHEN** a project whose clone path exists on disk is removed
 - **THEN** the clone path still exists with its contents unchanged
 
+#### Scenario: Held project is not removed
+- **WHEN** a project with the holders change `c1` titled "Rate limit" and Shaping `s1` without a title is removed
+- **THEN** the result is `project-held` with the message "The project cannot be deleted while work is in progress: change Rate limit, shaping s1", the project and its history are still stored and no event is published
+
+#### Scenario: Holder that appears before the removal refuses it
+- **WHEN** a project without holders is removed, and a Shaping of the project is opened after the command began and before its unit of work begins
+- **THEN** the result is `project-held` naming that Shaping, the project is still stored and no `project.removed` event is published
+
+#### Scenario: Missing project with a holder
+- **WHEN** a project id that has no project but is named by a holder is removed
+- **THEN** the result is `project-not-found`
+
 ### Requirement: Orchestrator model guard
-The project service SHALL accept an optional orchestrator model guard that answers whether a `ModelRef` is in the orchestrator pool. When one is bound, adding a project MUST ask it for the given orchestrator model, and changing project settings MUST ask it when the patch changes `orchestratorModel` to a value different from the current one, after the version check has passed. A refusal MUST be returned as `model-not-in-pool` and the refused command MUST NOT store a project or settings, append history or publish an event. Settings validation (`invalid-settings`) runs before the guard, and the guard is asked outside the settings unit of work. When a patch changes both `workflowPack` and `orchestratorModel` and both guards refuse, the pack switch refusal wins. Without a guard, the orchestrator model is checked only for shape.
+The project service SHALL accept an optional orchestrator model guard that answers whether a `ModelRef` is in the orchestrator pool. When one is bound, adding a project MUST ask it for the given orchestrator model, and changing project settings MUST ask it when the patch changes `orchestratorModel` to a value different from the current one, after the version check has passed. A refusal MUST be returned as `model-not-in-pool` and the refused command MUST NOT store a project or settings, append history or publish an event. Settings validation (`invalid-settings`) runs before the guard, and the guard is asked outside the settings unit of work. When a patch changes both `workflowPack` and `orchestratorModel` and both guards refuse, the pack switch refusal wins: a model refusal is returned only after the project, its version and the pack switch have been checked in that unit. Without a guard, the orchestrator model is checked only for shape.
 
 #### Scenario: Project with a model outside the pool is refused
 - **WHEN** the guard reports `pi-ai`/`acme/none` is not in the pool and a project is added with that orchestrator model
@@ -346,3 +362,18 @@ The project service SHALL accept an optional orchestrator model guard that answe
 #### Scenario: Version conflict wins over the model guard
 - **WHEN** the expected version is stale and the patch changes `orchestratorModel` to a model the guard refuses
 - **THEN** the change fails with `settings-conflict`
+
+### Requirement: Discarding a project
+The project service SHALL offer `discard`, which removes a project as *Removing a project* specifies but MUST NOT read its holders. It is for a project whose setup failed and for the development fixture reset; a delete requested by the user MUST use `remove`. An id that has no project MUST fail with `project-not-found`.
+
+#### Scenario: Held project is discarded
+- **WHEN** a project that has a holder is discarded
+- **THEN** the project and its settings history are gone and one `project.removed` event is published
+
+#### Scenario: Unknown project is not discarded
+- **WHEN** a project id that was never added is discarded
+- **THEN** the result is `project-not-found` and no event is published
+
+#### Scenario: Discard is traced
+- **WHEN** a project is discarded with a recording tracer
+- **THEN** the tracer recorded one span `projects.discard` with attribute `project.id` equal to the project's id

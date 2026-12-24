@@ -16,7 +16,7 @@ import {
   sqliteRepositories,
   type Project,
 } from "@livespec/projects";
-import { poolModelGuard } from "@livespec/projects/fakes";
+import { fakeProjectUnits, poolModelGuard } from "@livespec/projects/fakes";
 import { createTestStore } from "@livespec/store/testing";
 import type { OutboxTables } from "@livespec/store";
 import type { OrchestratorModelGuard, ProjectsTables } from "@livespec/projects";
@@ -59,6 +59,7 @@ async function setup(opts: { models?: string[]; guard?: OrchestratorModelGuard }
   await createAppSettingsService(deps).ensure("/home/u");
   const projects = createProjectService({
     ...deps,
+    guarded: fakeProjectUnits(store.db, clock),
     ...(opts.guard === undefined ? {} : { modelGuard: opts.guard }),
   });
   const forge = new InMemoryForge({ marker: "m", clock });

@@ -36,7 +36,7 @@ async function compose(): Promise<Scope> {
   dir = await mkdtemp(join(tmpdir(), "livespec-fixture-provider-"));
   const adapters = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1" });
   const { forge, forgeFactories, git, clock, environment, modelRegistry } = adapters;
-  const { wrapProjects } = adapters;
+  const { wrapProjects, holderSources } = adapters;
   app = await composeApp(
     testAppConfig({ dataDir: dir, storage: { databasePath: join(dir, "l.db") } }),
     {
@@ -52,6 +52,7 @@ async function compose(): Promise<Scope> {
       ...(environment === undefined ? {} : { environment }),
       ...(modelRegistry === undefined ? {} : { modelRegistry }),
       ...(wrapProjects === undefined ? {} : { wrapProjects }),
+      ...(holderSources === undefined ? {} : { holderSources }),
     },
   );
   return app;
@@ -101,5 +102,24 @@ describe("Dev fixture projects use a pool model", () => {
     const pools = scope.resolve(ModelPoolsToken);
     expect(await pools.listOrchestrator()).toEqual([]);
     expect(await pools.listProviders()).toEqual([]);
+  });
+
+  test("reset removes a project that has a holder", async () => {
+    const scope = await compose();
+    await seedProjectsOn(
+      scope.resolve(ProjectsToken),
+      { count: 1 },
+      await ensureFixtureModel(scope.resolve(ModelPoolsToken)),
+    );
+    const projects = scope.resolve(ProjectsToken);
+    const [project] = await projects.list();
+    if (project === undefined) throw new Error("no seeded project");
+    fixtureHandles().holders.set(project.id, [{ kind: "change", id: "c1", title: "Rate limit" }]);
+    const refused = await projects.remove(project.id);
+    expect(!refused.ok && refused.error.code).toBe("project-held");
+
+    await resetFixtureState(scope, fixtureHandles());
+
+    expect(await projects.list()).toEqual([]);
   });
 });

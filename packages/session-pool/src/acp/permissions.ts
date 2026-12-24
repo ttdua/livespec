@@ -1,12 +1,12 @@
 import { lstat, readlink, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute } from "node:path";
 import type { SessionRole, SessionUpdate } from "@livespec/contracts";
+import { errorCode } from "../error-name.ts";
 import { decidePermission, type PermissionDecision } from "../domain/permission.ts";
 import type { PathResolver, PermissionAnswer, PermissionAsk } from "./protocol.ts";
 
 const MISSING = new Set(["ENOENT", "ENOTDIR"]);
 const MAX_LINK_HOPS = 40;
-const codeOf = (e: unknown) => (e instanceof Error && "code" in e ? e.code : undefined);
 
 /**
  * Where one pass stopped: a fully resolved path, or a dangling link whose target (a string the
@@ -27,7 +27,7 @@ async function resolvePass(path: string): Promise<Pass> {
     try {
       return { done: await realpath(current), tail: missing };
     } catch (error) {
-      if (!MISSING.has(String(codeOf(error)))) throw error;
+      if (!MISSING.has(String(errorCode(error)))) throw error;
       const target = await danglingTarget(current);
       if (target !== undefined) {
         return { next: join(target, missing) };
@@ -49,7 +49,7 @@ async function danglingTarget(path: string): Promise<string | undefined> {
     const stat = await lstat(path);
     if (!stat.isSymbolicLink()) return undefined;
   } catch (error) {
-    if (MISSING.has(String(codeOf(error)))) return undefined;
+    if (MISSING.has(String(errorCode(error)))) return undefined;
     throw error;
   }
   const target = await readlink(path);
