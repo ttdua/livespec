@@ -49,9 +49,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 6.1 Move `connections` (9) and `projects` (21)
-- [ ] 6.2 Move `notifications` (9)
-- [ ] 6.3 Record, replay, and list the native actions that remain
+- [x] 6.1 Move `connections` (9) and `projects` (21)
+- [x] 6.2 Move `notifications` (9)
+- [x] 6.3 Record, replay, and list the native actions that remain
 
 ## 7. Move settings and binary checks
 
