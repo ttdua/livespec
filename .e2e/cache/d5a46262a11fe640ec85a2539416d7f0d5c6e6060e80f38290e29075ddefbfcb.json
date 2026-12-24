@@ -1,0 +1,72 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T20:30:23.224Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"KEPT_TOKEN\" into textbox \"Variables\" in \"Edit kept\"",
+        "target": {
+          "role": "textbox",
+          "name": "Variables",
+          "within": "Edit kept"
+        },
+        "value": "KEPT_TOKEN"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Edit kept\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Edit kept"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::A%20saved%20http%20MCP%20server%20keeps%20its%20transport%20in%20the%20edit%20form",
+      "targetId": "technical",
+      "instructionDigest": "07bb4b834fd1ffda936703fe15dfb5fe80f986cffb51ee6c6713fdf0bc983fb6",
+      "paramsDigest": "f1e07b6c669b7553a0663190b821cc0a9ad57387264035c0d55e5bc9bb780e29",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered KEPT_TOKEN in the Edit kept form's Variables field and clicked Save; the kept server now shows KEPT_TOKEN and a Saved kept confirmation.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
+    "endAnchors": [
+      {
+        "text": "KEPT_TOKEN"
+      },
+      {
+        "role": "textbox",
+        "name": "Variables",
+        "text": "KEPT_TOKEN",
+        "value": "KEPT_TOKEN"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "No variables"
+      }
+    ],
+    "endWaitMs": 15344,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

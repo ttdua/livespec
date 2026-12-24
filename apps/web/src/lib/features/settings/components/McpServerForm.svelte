@@ -47,6 +47,7 @@
       <select
         {...fields.transport.as("select", server?.transport.kind ?? "stdio")}
         {...aria}
+        defaultValue={server?.transport.kind ?? "stdio"}
         class={inputClass}
       >
         <option value="stdio">stdio</option>

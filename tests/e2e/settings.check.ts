@@ -339,3 +339,93 @@ test("A failed settings page does not stay on the next page", async ({
   await expect(screen.getByRole("heading", "Sources")).toBeVisible();
   await expect(screen.getByText("Settings could not be loaded.")).toHaveCount(0);
 });
+
+/** The Configuration form of the App page, and a wait for one of its saves to finish. */
+function configForm({ agent, context, screen }: PageFixtures) {
+  const form = screen.locator("form").filter({ has: screen.getByLabel("Telemetry DSN") });
+  const save = async (instruction: string, params: Record<string, string>) => {
+    const requests = await remoteRequestsOf(
+      context,
+      () => agent.act(instruction, { params }),
+      () => expect(form.getByRole("button", "Save")).toBeEnabled(),
+    );
+    expect(requests).toContain("saveAppConfig");
+  };
+  return { form, save };
+}
+
+const SAVE_ENVIRONMENT =
+  "Set the Environment field to {environment} and click the Save button of the Configuration form";
+
+test("A saved log level stays in the config form", async ({ agent, context, screen }) => {
+  await openPage(screen, "/settings");
+  const { form, save } = configForm({ agent, context, screen });
+  const level = form.getByLabel("Log level");
+  await expect(level).toHaveValue("info");
+
+  await save("Choose {level} in the Log level list and click the Save button of its form", {
+    level: "warn",
+  });
+  await expect(level).toHaveValue("warn");
+
+  await save(SAVE_ENVIRONMENT, { environment: "level-check" });
+  await openPage(screen, "/settings");
+  await expect(form.getByLabel("Environment")).toHaveValue("level-check");
+  await expect(level).toHaveValue("warn");
+});
+
+test("A saved log switch stays in the config form", async ({ agent, context, screen }) => {
+  await openPage(screen, "/settings");
+  const { form, save } = configForm({ agent, context, screen });
+  const logs = form.getByLabel("Send logs");
+  await expect(logs).toHaveValue("true");
+
+  await save("Choose {logs} in the Send logs list and click the Save button of its form", {
+    logs: "false",
+  });
+  await expect(logs).toHaveValue("false");
+
+  await save(SAVE_ENVIRONMENT, { environment: "logs-check" });
+  await openPage(screen, "/settings");
+  await expect(form.getByLabel("Environment")).toHaveValue("logs-check");
+  await expect(logs).toHaveValue("false");
+});
+
+test("A saved http MCP server keeps its transport in the edit form", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await seedSettings(screen);
+  await openPage(screen, "/settings/mcp");
+  await expect(screen.getByText("Add a server", { exact: true })).toBeVisible();
+  await agent.act("Click Add a server to open the form");
+  const add = screen.getByRole("form", "Add a server");
+  await expect(add.getByLabel("Command", { exact: false })).toBeVisible();
+  await agent.act(
+    "In the Add a server form, type {name} into Name and choose {transport} in the Transport list",
+    { params: { name: "kept", transport: "http" } },
+  );
+  await expect(add.getByLabel("URL")).toBeVisible();
+  await agent.act("In the Add a server form, type {url} into URL, then click Add server", {
+    params: { url: "https://mcp.example.com/mcp" },
+  });
+  await expect(screen.getByRole("listitem", "kept")).toBeVisible();
+
+  await agent.act("Click Edit kept to open its form");
+  const edit = screen.getByRole("form", "Edit kept");
+  const transport = edit.getByLabel("Transport");
+  await expect(transport).toHaveValue("http");
+  const requests = await remoteRequestsOf(
+    context,
+    () =>
+      agent.act("In the Edit kept form, type {variables} into Variables, then click Save", {
+        params: { variables: "KEPT_TOKEN" },
+      }),
+    () => expect(edit.getByText("Saved kept.")).toBeVisible(),
+  );
+  expect(requests).toContain("saveMcpServer");
+  await expect(screen.getByRole("listitem", "kept")).toContainText("KEPT_TOKEN");
+  await expect(transport).toHaveValue("http");
+  await expect(edit.getByLabel("URL")).toHaveValue("https://mcp.example.com/mcp");
+});

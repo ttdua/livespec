@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T18:33:13.304Z",
+  "createdAt": "2026-12-24T20:13:32.633Z",
   "payload": {
     "actions": [
       {
@@ -40,7 +40,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set Environment to dsn-check and clicked Save in the Configuration form. The app displayed “Saved. Restart livespec to apply.”",
+    "summary": "Environment is set to dsn-check, and the Configuration form shows “Saved. Restart livespec to apply.” after Save.",
     "startPath": "/settings",
     "endPath": "/settings",
     "endAnchors": [
@@ -52,20 +52,6 @@
         "role": "textbox",
         "name": "Environment",
         "value": "dsn-check"
-      },
-      {
-        "role": "option",
-        "name": "debug",
-        "states": ["selected"]
-      },
-      {
-        "role": "option",
-        "name": "info"
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "debug"
       }
     ],
     "goneAnchors": [
@@ -73,23 +59,9 @@
         "role": "textbox",
         "name": "Environment",
         "value": "production"
-      },
-      {
-        "role": "option",
-        "name": "debug"
-      },
-      {
-        "role": "option",
-        "name": "info",
-        "states": ["selected"]
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "info"
       }
     ],
-    "endWaitMs": 12310,
+    "endWaitMs": 10094,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

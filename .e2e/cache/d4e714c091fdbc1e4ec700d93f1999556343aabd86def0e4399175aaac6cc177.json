@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T20:24:09.920Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Edit kept\"",
+        "target": {
+          "name": "Edit kept"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::A%20saved%20http%20MCP%20server%20keeps%20its%20transport%20in%20the%20edit%20form",
+      "targetId": "technical",
+      "instructionDigest": "265dd5f090b6ca6a27259f4bb6a3fbf54df6e09479e2dd801ed2baeaa5867f87",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Edit kept; the Edit kept form is open and its Transport field shows http.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "kept"
+      },
+      {
+        "role": "option",
+        "name": "stdio"
+      },
+      {
+        "role": "option",
+        "name": "http",
+        "states": ["selected"]
+      },
+      {
+        "role": "textbox",
+        "name": "URL",
+        "value": "https://mcp.example.com/mcp"
+      },
+      {
+        "role": "textbox",
+        "name": "Headers"
+      },
+      {
+        "role": "button",
+        "name": "Save"
+      },
+      {
+        "role": "form",
+        "name": "Edit kept"
+      },
+      {
+        "role": "combobox",
+        "name": "Transport",
+        "value": "http"
+      }
+    ],
+    "endWaitMs": 12754,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
