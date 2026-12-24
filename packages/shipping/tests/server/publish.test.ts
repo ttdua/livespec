@@ -512,6 +512,23 @@ describe("only approved work is published", () => {
     expect(pushedHeads()).toEqual(["c1"]);
   });
 
+  test("a commit made during the search for a lost pull request is not pushed", async () => {
+    h.forge.failNext("createPullRequest", "unavailable");
+    await h.approve(1);
+    h.shipForge.intercept("searchItems", async (run) => {
+      h.git.commit(CAP, "c2");
+      return run();
+    });
+    await h.service.sync();
+    expect(h.shipForge.count("searchItems")).toBe(1);
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      approvedHead: "c1",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+  });
+
   test("Export commit does not outdate the approval", async () => {
     h.git.exports = true;
     h.git.failNext("exportAndPush", "push-rejected");

@@ -177,17 +177,22 @@ async function coverageProblem(
   return others.value ? approvalOutdated : undefined;
 }
 
-/** Pushes the branch and opens its pull request, unless a commit joined the push unapproved. */
+/**
+ * Pushes the branch and opens its pull request. A commit the approval does not cover stops it, also
+ * one that was made since the caller checked or that joined the push.
+ */
 async function pushAndOpen(
   deps: ShippingDeps,
   change: ShipChange,
   target: ForgeTarget,
   s: Publishing,
 ): Promise<Shipment> {
-  const pushed = await deps.repo.exportAndPush(change.id);
-  if (!pushed.ok) return saveProblem(deps, s, publishFailed(pushed.error.code));
   const uncovered = await coverageProblem(deps, s);
   if (uncovered !== undefined) return saveProblem(deps, s, uncovered);
+  const pushed = await deps.repo.exportAndPush(change.id);
+  if (!pushed.ok) return saveProblem(deps, s, publishFailed(pushed.error.code));
+  const joined = await coverageProblem(deps, s);
+  if (joined !== undefined) return saveProblem(deps, s, joined);
   const text = await textOf(deps, target, change);
   if (!text.ok) return saveProblem(deps, s, publishFailed(text.error.code));
   const pr = await putPull(target, change.name, text.value, s.pull);
