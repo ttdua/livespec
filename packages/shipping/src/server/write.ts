@@ -13,27 +13,36 @@ import {
   type ShippingDeps,
 } from "./deps.ts";
 
-function eventsOf(
-  deps: Pick<ShippingDeps, "clock" | "ids">,
-  before: Shipment | undefined,
-  next: Shipment,
-): DomainEvent[] {
-  const base = () => ({
-    id: deps.ids.next("event"),
-    occurredAt: deps.clock.now(),
-    projectId: next.projectId,
-  });
+type EventDeps = Pick<ShippingDeps, "clock" | "ids">;
+
+const baseEvent = (deps: EventDeps, s: Shipment) => ({
+  id: deps.ids.next("event"),
+  occurredAt: deps.clock.now(),
+  projectId: s.projectId,
+});
+
+const changedEvent = (deps: EventDeps, s: Shipment): DomainEvent => ({
+  ...baseEvent(deps, s),
+  type: "shipment.changed",
+  payload: { changeId: s.changeId, version: s.version },
+});
+
+function eventsOf(deps: EventDeps, before: Shipment | undefined, next: Shipment): DomainEvent[] {
   const events: DomainEvent[] = [];
   if (before?.stage !== next.stage || !sameProblem(before.problem, next.problem)) {
-    const payload = { changeId: next.changeId, version: next.version };
-    events.push({ ...base(), type: "shipment.changed", payload });
+    events.push(changedEvent(deps, next));
   }
   if (before?.pull !== undefined && next.pull !== undefined && !samePull(before.pull, next.pull)) {
     const { number, checks } = next.pull;
     const payload = { changeId: next.changeId, number, state: checkState(checks) };
-    events.push({ ...base(), type: "pull-request.checks-changed", payload });
+    events.push({ ...baseEvent(deps, next), type: "pull-request.checks-changed", payload });
   }
   return events;
+}
+
+/** Publishes `shipment.changed` for a stored shipment that is shown otherwise without a write. */
+export async function announce(deps: ShippingDeps, s: Shipment): Promise<void> {
+  await publishAfterCommit(deps.bus, [changedEvent(deps, s)], deps.logger);
 }
 
 /**

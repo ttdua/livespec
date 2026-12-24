@@ -71,6 +71,25 @@ describe("merge command", () => {
     expect(sent()).toBe(0);
   });
 
+  test("Commit pushed outside the application", async () => {
+    h.git.commit(CAP, "c2");
+    h.forge.setBranchHead(REPO, "livespec/per-ip-cap", "c2");
+    h.setChecks(GREEN);
+    expect(codeOf(await h.merge({ headSha: "c2" }))).toBe("head-moved");
+    expect(sent()).toBe(0);
+    await h.approve(2);
+    h.setChecks(GREEN);
+    expect(must(await h.merge({ headSha: "c2" })).stage).toBe("merged");
+  });
+
+  test("a shipment without an approved head is not merged", async () => {
+    const stored = (await h.shipment())!;
+    const { approvedHead: _head, ...without } = stored;
+    await h.repo().save({ ...without, version: stored.version + 1 }, stored.version);
+    expect(codeOf(await h.merge())).toBe("head-moved");
+    expect(sent()).toBe(0);
+  });
+
   test("a head other than the one the user saw is refused", async () => {
     expect(codeOf(await h.merge({ headSha: "c0" }))).toBe("head-moved");
   });
@@ -112,6 +131,7 @@ describe("merge command", () => {
   test.each([
     ["clean", "workspace-failed"],
     ["head", "workspace-failed"],
+    ["hasOtherCommits", "workspace-failed"],
   ] as const)("a failed read of %s is %s", async (op, code) => {
     h.git.failNext(op, "not-found");
     expect(codeOf(await h.merge())).toBe(code);
@@ -289,6 +309,13 @@ describe("squash merge", () => {
         },
       ],
     ]);
+  });
+
+  test("a merge without a linked issue sends its own message", async () => {
+    must(await h.merge());
+    expect(h.shipForge.calls.find((c) => c.op === "squashMerge")?.args[2]).toMatchObject({
+      message: "No linked issue.",
+    });
   });
 
   test("merging is stored before the forge is asked", async () => {

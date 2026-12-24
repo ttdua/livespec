@@ -1,4 +1,5 @@
 import type { RequestId } from "@livespec/contracts";
+import { sameProblem } from "./problems.ts";
 import type { ShipProblem, ShippedPull, Shipment } from "./shipment.ts";
 
 function refuse(transition: string, s: Shipment): never {
@@ -127,12 +128,7 @@ export function unrecorded(s: Shipment, problem: ShipProblem): Shipment {
  */
 export function failed(s: Shipment, problem: ShipProblem): Shipment {
   if (s.stage !== "publishing" && s.stage !== "landing") return refuse("failed", s);
-  const stored = s.problem;
-  const same =
-    stored?.step === problem.step &&
-    stored.code === problem.code &&
-    stored.message === problem.message;
-  return same ? s : { ...s, problem, version: s.version + 1 };
+  return sameProblem(s.problem, problem) ? s : { ...s, problem, version: s.version + 1 };
 }
 
 /** The change was abandoned; the pull request is kept for the clean-up. */

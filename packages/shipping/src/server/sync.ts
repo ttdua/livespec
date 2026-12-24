@@ -6,6 +6,7 @@ import { publish } from "./publish.ts";
 import { readPull } from "./read-pull.ts";
 import { createReadSchedule, type ReadSchedule } from "./read-schedule.ts";
 import { settleMerge } from "./squash.ts";
+import { announce } from "./write.ts";
 
 /** Runs one step of a change in its queue and span; a throw is logged by its kind only. */
 function syncChange(
@@ -56,7 +57,8 @@ async function readDue(
   const s = await readRepo(deps).get(id);
   if (s?.stage !== "open" && s?.stage !== "publishing") return s;
   const { read, shipment } = await readPull(deps, s);
-  schedule.wasRead(shipment, read, deps.clock.now());
+  const answersOtherwise = schedule.wasRead(shipment, read, deps.clock.now());
+  if (answersOtherwise && shipment.version === s.version) await announce(deps, shipment);
   return shipment;
 }
 

@@ -18,7 +18,6 @@ import { fetchPull, type PullRead } from "./read-pull.ts";
  * `docsInclude` are the changes of the project whose merge the docs check has seen.
  */
 export type Allowed = Readonly<{
-  change: ShipChange;
   target: ForgeTarget;
   read: PullRead;
   docsInclude: ReadonlySet<ChangeId>;
@@ -73,18 +72,33 @@ function checksRefusal(verdict: ChecksVerdict, r: MergeRequest): Refusal | undef
   return verdict === "no-checks" && r.withoutChecks === true ? undefined : refusal(verdict);
 }
 
+/** Why the approval of `approvedHead` does not cover the branch; without that head it covers none. */
+async function approvalRefusal(
+  deps: ShippingDeps,
+  changeId: ChangeId,
+  approvedHead: string | undefined,
+): Promise<Refusal | undefined> {
+  if (approvedHead === undefined) return refusal("head-moved");
+  const others = await deps.repo.hasOtherCommits(changeId, approvedHead);
+  if (!others.ok) return workspaceFailed(others.error.code);
+  return others.value ? refusal("head-moved") : undefined;
+}
+
 /** Why the pull request, as just read, cannot be merged. */
 async function pullRefusal(
   deps: ShippingDeps,
   r: MergeRequest,
   base: string,
   pull: ShippedPull,
+  approvedHead: string | undefined,
 ): Promise<Refusal | undefined> {
   if (pull.state === "closed") return refusal("pull-request-closed");
   if (pull.base !== base) return refusal("base-changed");
   const head = await deps.repo.head(r.changeId);
   if (!head.ok) return workspaceFailed(head.error.code);
   if (pull.headSha !== head.value || pull.headSha !== r.headSha) return refusal("head-moved");
+  const unapproved = await approvalRefusal(deps, r.changeId, approvedHead);
+  if (unapproved !== undefined) return unapproved;
   return checksRefusal(checksVerdict(pull, deps.clock.now()), r);
 }
 
@@ -105,8 +119,9 @@ export async function decideMerge(
   if (!target.ok) return err(forgeUnavailable(target.error.code));
   const read = await fetchPull(deps, target.value, s.pull);
   if (!read.ok) return err(forgeUnavailable(read.error.code));
-  const allowed = ok({ change, target: target.value, read: read.value, docsInclude });
+  const allowed = ok({ target: target.value, read: read.value, docsInclude });
   if (read.value.mergeSha !== undefined) return allowed;
-  const refused = await pullRefusal(deps, r, target.value.base, read.value.pull);
+  const { base } = target.value;
+  const refused = await pullRefusal(deps, r, base, read.value.pull, s.approvedHead);
   return refused === undefined ? allowed : err(refused);
 }

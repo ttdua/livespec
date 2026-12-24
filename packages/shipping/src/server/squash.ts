@@ -9,6 +9,9 @@ import type { ForgeTarget } from "./ports.ts";
 import { fetchPullState, logFailedRead, type PullRead } from "./read-pull.ts";
 import { saveShipment } from "./write.ts";
 
+/** Sent when no issue is linked: a forge may fill an empty message with the commit messages. */
+const NO_ISSUE_MESSAGE = "No linked issue.";
+
 export type Merging = Extract<Shipment, { stage: "open" | "merging" }>;
 
 /**
@@ -33,7 +36,7 @@ export async function squash(
   const sent = await target.forge.squashMerge(target.repo, number, {
     expectedHeadSha: headSha,
     title: `${text.title} (#${number})`,
-    message: text.refs,
+    message: text.refs === "" ? NO_ISSUE_MESSAGE : text.refs,
   });
   if (sent.ok) {
     const pull = { ...s.pull, state: "merged" } as const;

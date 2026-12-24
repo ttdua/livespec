@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
-import { CAP, GREEN, OTHER, gateId, must, setupShipping, type Harness } from "./test-support.ts";
+import {
+  CAP,
+  GREEN,
+  OTHER,
+  P1,
+  gateId,
+  must,
+  setupShipping,
+  type Harness,
+} from "./test-support.ts";
 
 let h: Harness;
 beforeEach(async () => {
@@ -30,6 +39,53 @@ test("Polling slows down when checks are settled", async () => {
   expect(await readsAfter(1)).toBe(1);
   expect(await readsAfter(299_999)).toBe(0);
   expect(await readsAfter(1)).toBe(1);
+});
+
+const changedEvents = () => h.bus.published.filter((e) => e.type === "shipment.changed");
+
+test("Project without CI", async () => {
+  await h.approve(1);
+  await h.service.sync();
+  const before = changedEvents().length;
+  expect(await readsAfter(120_000)).toBe(1);
+  expect(await readsAfter(300_000)).toBe(1);
+  const published = changedEvents().slice(before);
+  expect(published.map((e) => e.payload)).toEqual([
+    { changeId: CAP, version: (await h.shipment())!.version },
+  ]);
+  expect((await h.service.signals(P1)).get(CAP)).toEqual([
+    { code: "external-wait", detail: "PR #1 has no checks" },
+  ]);
+});
+
+test("a failed read announces an answer changed by time, once", async () => {
+  await h.approve(1);
+  await h.service.sync();
+  const before = changedEvents().length;
+  h.forge.failNext("getPullRequest", "unavailable");
+  await readsAfter(120_000);
+  expect(changedEvents()).toHaveLength(before + 1);
+  await readsAfter(300_000);
+  expect(changedEvents()).toHaveLength(before + 1);
+});
+
+test("a first read that failed still counts the answer the board was given", async () => {
+  await h.approve(1);
+  const before = changedEvents().length;
+  h.forge.failNext("getPullRequest", "unavailable");
+  await h.service.sync();
+  await readsAfter(300_000);
+  expect(changedEvents()).toHaveLength(before + 1);
+});
+
+test("an answer changed by the checks is announced by their event alone", async () => {
+  await h.approve(1);
+  h.setChecks([{ name: "ci-ok", state: "pending" }]);
+  await h.service.sync();
+  const before = changedEvents().length;
+  h.setChecks(GREEN);
+  await readsAfter(30_000);
+  expect(changedEvents()).toHaveLength(before);
 });
 
 test("a failed read waits for the slow turn", async () => {
