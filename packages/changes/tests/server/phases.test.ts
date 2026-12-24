@@ -491,6 +491,25 @@ describe("Merge recorded", () => {
     ]);
   });
 
+  test("a change saved while the merge gathers its facts tells the closing port once", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    await moveTo(h, change.id, "ship");
+    h.gates.approve(change.id, "ship", 1);
+    let asked = 0;
+    h.deps.deltas.has = async (id) => {
+      asked += 1;
+      if (asked === 1) must(await h.service.setPriority(id, "high", "user"));
+      return false;
+    };
+    const merged = must(await h.service.recordMerge(change.id, "abc"));
+    expect(asked).toBe(2);
+    expect(merged.priority).toBe("high");
+    expect(h.closing.calls).toEqual([
+      { kind: "merged", projectId: P1, changeId: change.id, sha: "abc" },
+    ]);
+  });
+
   test("Refused delta keeps the change open", async () => {
     const h = await setup();
     const change = await started(h, "x");

@@ -152,7 +152,10 @@ export type ChangeClosing = {
     projectId: ProjectId;
     changeId: ChangeId;
   }): Promise<"done" | "merge-in-progress">;
-  /** Hears that the change returns; refused while the merge of the change is being completed. */
+  /**
+   * Hears an accepted return of the change, also one that is held at the iterations cap; refused
+   * while the merge of the change is being completed.
+   */
   returned(req: {
     projectId: ProjectId;
     changeId: ChangeId;

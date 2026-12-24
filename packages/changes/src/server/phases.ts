@@ -67,7 +67,7 @@ export async function recordMerge(deps: ChangesServiceDeps, span: Span, id: Chan
   return ran.result;
 }
 
-/** What `recordMerge` would refuse now, from the same facts and conditions; writes nothing. */
+/** Every failing exit condition that `recordMerge` would report now; writes nothing. */
 export async function mergeIssues(
   deps: ChangesServiceDeps,
   span: Span,
