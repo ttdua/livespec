@@ -74,6 +74,6 @@ Blocked by: 4, 7
 
 Blocked by: 8
 
-- [ ] 9.1 The repository adapter on real git: publish, fast-forward, next worktree, clean-up
-- [ ] 9.2 `docs/design/workbench/01-workflow.md` and `30-platform.md`
-- [ ] 9.3 `task check`, `task test:os` and `task e2e:journeys:replay` pass
+- [x] 9.1 The repository adapter on real git: publish, fast-forward, next worktree, clean-up
+- [x] 9.2 `docs/design/workbench/01-workflow.md` and `30-platform.md`
+- [x] 9.3 `task check`, `task test:os` and `task e2e:journeys:replay` pass
