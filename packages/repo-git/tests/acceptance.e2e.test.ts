@@ -155,10 +155,41 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
   test("a worktree folder that lost only its git link keeps its files and every other worktree", async () => {
     const { change, paths } = await withUnit();
     rmSync(join(paths.change, ".git"));
-    expect(codeOf(await ws.removeChange(change))).toBe("failed");
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
     expect(existsSync(join(paths.change, "README.md"))).toBe(true);
     expect(existsSync(join(paths.unit, "README.md"))).toBe(true);
     expect(branches()).toHaveLength(3);
+  });
+
+  test("a unit worktree whose branch ref is gone keeps its files unless forced", async () => {
+    const { unit, paths } = await withUnit();
+    writeFileSync(join(paths.unit, "wip.ts"), "w\n");
+    gitSync(clone, env, "update-ref", "-d", "refs/heads/livespec/add-login--form");
+    expect(codeOf(await ws.removeUnit(unit))).toBe("dirty");
+    expect(existsSync(join(paths.unit, "wip.ts"))).toBe(true);
+    must(await ws.removeUnit(unit, { force: true }));
+    expect(existsSync(paths.unit)).toBe(false);
+  });
+
+  test("a change worktree whose branch ref is gone keeps its files and its units", async () => {
+    const { change, paths } = await withUnit();
+    writeFileSync(join(paths.change, "wip.ts"), "w\n");
+    gitSync(clone, env, "update-ref", "-d", "refs/heads/livespec/add-login");
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+    expect(existsSync(join(paths.change, "wip.ts"))).toBe(true);
+    expect(existsSync(join(paths.unit, "README.md"))).toBe(true);
+    expect(branches()).toEqual(["livespec/add-login--form", "main"]);
+  });
+
+  test("deleted folders beside an unreadable one: no folder and no branch is removed", async () => {
+    const { change, paths } = await withUnit();
+    const other = must(await ws.openUnit({ ...change, unit: "other" })).path;
+    rmSync(other, { recursive: true });
+    rmSync(paths.unit, { recursive: true });
+    rmSync(join(paths.change, ".git"));
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+    expect(existsSync(join(paths.change, "README.md"))).toBe(true);
+    expect(branches()).toHaveLength(4);
   });
 
   test("application push succeeds despite the guard", async () => {

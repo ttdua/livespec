@@ -735,6 +735,31 @@ describe("removeLocal with real git", () => {
     });
   }
 
+  for (const at of ["change", "unit"] as const) {
+    test(`a ${at} worktree that lost its git link keeps everything`, async () => {
+      const w = await world();
+      await writeFile(join(w.paths[at], "wip.ts"), "w");
+      await rm(join(w.paths[at], ".git"));
+      expect(await w.remove()).toBe("kept");
+      expect(await Bun.file(join(w.paths[at], "wip.ts")).exists()).toBe(true);
+      expect(w.branches()).toEqual(ALL);
+    });
+
+    test(`a ${at} worktree whose branch ref is gone keeps its files`, async () => {
+      const w = await world();
+      await writeFile(join(w.paths[at], "wip.ts"), "w");
+      w.run(
+        w.clone,
+        "update-ref",
+        "-d",
+        `refs/heads/${at === "unit" ? `${BRANCH}--form` : BRANCH}`,
+      );
+      expect(await w.remove()).toBe("kept");
+      expect(await Bun.file(join(w.paths[at], "wip.ts")).exists()).toBe(true);
+      expect(w.run(w.clone, "worktree", "list").split("\n")).toHaveLength(3);
+    });
+  }
+
   test("a main clone git cannot read is kept, never not-found", async () => {
     const w = await world();
     await rename(join(w.clone, ".git"), join(w.clone, "moved"));

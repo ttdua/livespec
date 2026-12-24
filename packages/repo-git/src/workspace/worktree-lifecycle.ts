@@ -167,21 +167,33 @@ export class WorktreeLifecycle {
   }
 
   /**
-   * The targets in the order to remove them, or `dirty` when one has uncommitted changes. Those
-   * without a readable worktree folder come first: git removes one whose folder is gone and refuses
-   * one that only lost its link to the repository, before any other target is touched.
+   * Removes the worktrees unless one has uncommitted changes. One without a readable status comes
+   * first and is removed without force, which git refuses with `dirty` while its folder exists.
    */
-  async #removalOrder(targets: readonly WorktreeInfo[]): Out<readonly WorktreeInfo[]> {
-    const gone: WorktreeInfo[] = [];
-    const present: WorktreeInfo[] = [];
+  async #removeClean(clone: string, targets: readonly WorktreeInfo[]): Out<void> {
+    const unreadable: WorktreeInfo[] = [];
+    const clean: WorktreeInfo[] = [];
     for (const target of targets) {
       const status = await this.#git.status(target.path);
       if (!status.ok && status.error.code !== "not-found") return status;
       if (status.ok && !status.value.clean)
         return err(domainError("dirty", "worktree has uncommitted changes"));
-      (status.ok ? present : gone).push(target);
+      (status.ok ? clean : unreadable).push(target);
     }
-    return ok([...gone, ...present]);
+    const removed = await this.#removeWorktrees(clone, unreadable, false);
+    return removed.ok ? this.#removeWorktrees(clone, clean, true) : removed;
+  }
+
+  async #removeWorktrees(
+    clone: string,
+    targets: readonly WorktreeInfo[],
+    force: boolean,
+  ): Out<void> {
+    for (const { path } of targets) {
+      const removed = await this.#git.removeWorktree(clone, path, { force });
+      if (!removed.ok && removed.error.code !== "not-found") return removed;
+    }
+    return ok(undefined);
   }
 
   /**
@@ -194,12 +206,11 @@ export class WorktreeLifecycle {
     extraBranches: readonly string[],
     opts?: { readonly force?: boolean },
   ): Out<void> {
-    const ordered = opts?.force === true ? ok(targets) : await this.#removalOrder(targets);
-    if (!ordered.ok) return ordered;
-    for (const t of ordered.value) {
-      const removed = await this.#git.removeWorktree(clone, t.path, { force: true });
-      if (!removed.ok && removed.error.code !== "not-found") return removed;
-    }
+    const removed =
+      opts?.force === true
+        ? await this.#removeWorktrees(clone, targets, true)
+        : await this.#removeClean(clone, targets);
+    if (!removed.ok) return removed;
     const branches = new Set([
       ...targets.flatMap((t) => (t.branch === null ? [] : [t.branch])),
       ...extraBranches,

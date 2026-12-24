@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { rm } from "node:fs/promises";
 import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
@@ -115,6 +116,29 @@ describe("GitCli", () => {
     must(await s.git.clone(s.remoteUrl, clone));
     const result = await s.git.removeWorktree(clone, clone, { force: true });
     expect(!result.ok && result.error.code).toBe("failed");
+  });
+
+  test("a worktree whose folder is gone is removed without force", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    await rm(path, { recursive: true });
+    must(await s.git.removeWorktree(clone, path));
+    expect(must(await s.git.listWorktrees(clone))).toHaveLength(1);
+  });
+
+  test("a worktree folder whose state cannot be read is dirty", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    await rm(join(path, ".git"));
+    const refused = await s.git.removeWorktree(clone, path);
+    expect(!refused.ok && refused.error.code).toBe("dirty");
+    expect(await s.readFile(path, "README.md")).not.toBeNull();
   });
 
   test("a worktree path behind a symlink compares equal", async () => {

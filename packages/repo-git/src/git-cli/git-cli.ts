@@ -23,7 +23,7 @@ import { discardClone, targetState, type TargetState } from "./clone-cleanup.ts"
 import { CloneReporter } from "./clone-reporter.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
-import { canonicalPath } from "./paths.ts";
+import { canonicalPath, isMissing } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
 import { commonGitDir, repositoryRoot } from "./repo.ts";
@@ -180,11 +180,14 @@ export class GitCli implements GitPort {
     if (index < 0) return err(domainError("not-found", `no worktree at ${path}`));
     if (index === 0) return err(domainError("failed", "the main worktree cannot be removed"));
     const force = opts?.force === true;
-    if (!force) {
-      const changed = await this.#changedPaths(target);
-      if (!changed.ok) return changed;
-      if (changed.value.length > 0)
-        return err(domainError("dirty", `worktree has changes: ${path}`));
+    if (!force && !(await isMissing(target))) {
+      const status = await this.status(target);
+      if (!status.ok) {
+        return status.error.code === "not-found"
+          ? err(domainError("dirty", `worktree cannot be read: ${path}`))
+          : status;
+      }
+      if (!status.value.clean) return err(domainError("dirty", `worktree has changes: ${path}`));
     }
     const args = force ? ["worktree", "remove", "--force", target] : ["worktree", "remove", target];
     return this.#discard(await this.#exec.run(args, { cwd: cwd.value }));
