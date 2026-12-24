@@ -15,13 +15,20 @@ export type RefView =
 /** A forge reference resolved for display; `url` is always built from the project's repository. */
 export type ForgeItemView =
   | {
-      status: "open";
+      status: "known";
       number: number;
       kind: ForgeItemKind;
       title: string;
       state: string;
       url: string;
+      due: boolean;
     }
-  | { status: "not-open" | "unavailable"; number: number; kind: ForgeItemKind; url: string };
+  | {
+      status: "missing" | "unread";
+      number: number;
+      kind: ForgeItemKind;
+      url: string;
+      due: boolean;
+    };
 
 export type ForgeItemKind = "issue" | "pull-request";

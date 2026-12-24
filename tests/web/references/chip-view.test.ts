@@ -44,22 +44,11 @@ describe("chipView", () => {
 
 describe("forgeChipView", () => {
   const url = "https://github.com/o/r/pull/30";
+  const known = (number: number, kind: "issue" | "pull-request", title: string, state: string) =>
+    ({ status: "known", number, kind, title, state, url, due: false }) as const;
   test("Open pull request chip", () => {
-    expect(
-      forgeChipView(
-        "#30 old",
-        {
-          status: "open",
-          number: 30,
-          kind: "pull-request",
-          title: "Add Retry-After header",
-          state: "open",
-          url,
-        },
-        "30",
-        "pull-request",
-      ),
-    ).toEqual({
+    const view = known(30, "pull-request", "Add Retry-After header", "open");
+    expect(forgeChipView("#30 old", view, "30", "pull-request")).toEqual({
       number: "#30",
       kindLabel: "PR",
       title: "Add Retry-After header",
@@ -68,27 +57,33 @@ describe("forgeChipView", () => {
     });
   });
   test("Closed issue chip", () => {
-    const view = forgeChipView(
-      "#7 Old bug",
-      { status: "not-open", number: 7, kind: "issue", url },
-      "7",
-      "issue",
-    );
-    expect(view).toMatchObject({
+    const view = known(7, "issue", "Old crash", "closed");
+    expect(forgeChipView("#7 Old bug", view, "7", "issue")).toMatchObject({
       number: "#7",
       kindLabel: "issue",
-      title: "Old bug",
-      state: "not open",
+      title: "Old crash",
+      state: "closed",
+    });
+  });
+  test("Merged pull request chip", () => {
+    const view = known(12, "pull-request", "Cap", "merged");
+    expect(forgeChipView("#12 Cap", view, "12", "pull-request").state).toBe("merged");
+  });
+  test("Unknown forge item", () => {
+    const view = { status: "missing", number: 999, kind: "issue", url, due: false } as const;
+    expect(forgeChipView("#999 Ghost", view, "999", "issue")).toMatchObject({
+      title: "Ghost",
+      state: "not found",
+      href: url,
     });
   });
   test("Forge unreachable", () => {
-    const view = forgeChipView(
-      "#12 Bug",
-      { status: "unavailable", number: 12, kind: "issue", url },
-      "12",
-      "issue",
-    );
-    expect(view).toMatchObject({ title: "Bug", state: "", href: url });
+    const view = { status: "unread", number: 12, kind: "issue", url, due: true } as const;
+    expect(forgeChipView("#12 Bug", view, "12", "issue")).toMatchObject({
+      title: "Bug",
+      state: "",
+      href: url,
+    });
   });
   test("unresolved has no link", () => {
     expect(forgeChipView("#12 Bug", undefined, "12", "issue").href).toBeUndefined();
@@ -96,11 +91,12 @@ describe("forgeChipView", () => {
 });
 
 describe("forgeNumber", () => {
-  test("accepts a positive integer id", () => {
+  test("accepts a positive integer id of at most 9 digits", () => {
     expect(forgeNumber("30")).toBe(30);
+    expect(forgeNumber("999999999")).toBe(999_999_999);
   });
-  test("rejects ids that are not a positive integer", () => {
-    for (const id of ["", "abc", "0", "-3", "1.5", "NaN", " 30", "1e3", "030"]) {
+  test("rejects ids that name no forge item", () => {
+    for (const id of ["", "abc", "0", "-3", "1.5", "NaN", " 30", "1e3", "030", "1234567890"]) {
       expect(forgeNumber(id)).toBeUndefined();
     }
   });
