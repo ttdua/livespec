@@ -87,6 +87,17 @@ A read-only session MUST NOT start or resume when a projects root or the data di
 - **WHEN** the sandbox is checked while the data directory is `/tmp/livespec`
 - **THEN** the check fails with a reason that says the data directory lies in a temporary folder
 
+### Requirement: Agent folders apart from locked paths
+A read-only session MUST NOT start or resume when a state folder or file of its agent, or the keychain folder, resolves to a place that equals, holds or lies in a locked path, or when a folder opened for its agent is or holds the home folder or is `~/.local`. The session SHALL become `failed` with one `warning` activity row that names the kind of folder and no path, and no process SHALL be started. `NONO_*` variables of the daemon MUST NOT reach the sandbox program or the agent.
+
+#### Scenario: State folder linked into a project
+- **WHEN** `~/.claude` is a symbolic link to a folder below the projects root and a `claude` scout is launched
+- **THEN** the session is `failed`, one warning names the state folder and no path, and no process is started
+
+#### Scenario: Inherited sandbox variable
+- **WHEN** the daemon environment holds `NONO_ALLOW` naming a checkout and a sandboxed command writes into that checkout
+- **THEN** the write fails
+
 ### Requirement: Processes that outlive a session
 Nothing the daemon does for a resumed read-only session SHALL be led to a file outside the scratch folder and the opened build folders by a process of that session that is still running. The mode change that "Scratch removal" allows on Linux is the only exception.
 

@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `writablePaths` to `SessionConfinement` and refuse a confinement whose writable paths would open a locked path
-- [ ] 1.2 Build the `nono` profile from the confinement and the agent's access: readable and writable paths, the `ps` exception, the rules that pin opened folders, the keychain
-- [ ] 1.3 Add the agent state folders to the profiles, and the readable toolchain, `PATH` and git configuration paths
-- [ ] 1.4 Replace the check: `nono` on `PATH`, supported version, proof of the lock in the data directory, and the objection to projects in a temporary folder
-- [ ] 1.5 Start agents through `nono wrap`, with the profile file written to the data directory and removed when the agent ends; wire it in the app
+- [x] 1.1 Add `writablePaths` to `SessionConfinement` and refuse a confinement whose writable paths would open a locked path
+- [x] 1.2 Build the `nono` profile from the confinement and the agent's access: readable and writable paths, the `ps` exception, the rules that pin opened folders, the keychain
+- [x] 1.3 Add the agent state folders to the profiles, and the readable toolchain, `PATH` and git configuration paths
+- [x] 1.4 Replace the check: `nono` on `PATH`, supported version, proof of the lock in the data directory, and the objection to projects in a temporary folder
+- [x] 1.5 Start agents through `nono wrap`, with the profile file written to the data directory and removed when the agent ends; wire it in the app
 
 ## 2. Build folders of a worktree
 

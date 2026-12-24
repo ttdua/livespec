@@ -46,6 +46,8 @@
 | `AgentSandbox` | modified | `{ check(): Promise<SandboxCheck>; objection(c: SessionConfinement): string \| undefined; wrap(a: AgentCommand & { path: string }, c: SessionConfinement, access: SandboxAccess): Promise<WrappedCommand> }`, `path` being the `PATH` the agent gets with `WrappedCommand = AgentCommand & { release(): Promise<void> }` (never rejects) | no |
 | `createAgentSandbox` | modified | `(o: { dataDir: string; home?: string; platform?: NodeJS.Platform; which?(name: string): string \| null; run?: SandboxRunner; gitConfigFiles?(): Promise<readonly string[]> }) => AgentSandbox` | no |
 | `SandboxRunner` | modified | `(a: AgentCommand & { cwd: string }) => Promise<{ code: number \| null; stdout: string; stderr: string }>` | no |
+| `SandboxRefusal` (`session-pool/src/sandbox/refusal.ts`) | new (added in Task 1 review: a refused agent folder has to reach the user) | error `wrap` rejects with; the port error carries `details.sandboxRefusal` with the reason | no |
+| `HostPaths`, readable access | deviation, Task 1 | reading grants name a linked path as written and as its real path, because git and agents open the link name; `spawnConfined` has an extra `spawned(proc)` called in the turn of the spawn | no |
 | Profile file | new | `<data dir>/sandbox/<uuid>.json`, mode `0600`, folder `0700`; deleted by `release()`, leftovers at the first `check()` | no |
 | `BuildFolders` (`@livespec/repo-git`) | new | `{ open(worktree: string, extra: readonly string[]): Promise<{ readonly folders: readonly string[]; readonly refused: readonly RefusedFolder[] }> }`, `RefusedFolder = { readonly folder: string; readonly reason: "not-ignored" \| "tracked-files" \| "link" \| "not-a-folder" \| "git-data" \| "failed" }`; `folders` absolute and real, `refused` names setting folders only; never rejects | no |
 | `createBuildFolders` (`@livespec/repo-git`) | new | `(o?: { exec?: ExecConfig }) => BuildFolders` | no |
@@ -278,6 +280,7 @@
 - Ignored folders are opened; Missing folder is created; Names that may be files are not created; Folder that would stay locked is not created; Folder with ignored files only; Folder inside a refused one; Git cannot list the folders; Setting cannot open the hooks folder; Folder with a tracked file stays locked; Linked build folder stays locked → `repo-git/tests/build-folders/build-folders.test.ts` (Task 2)
 - Setting opens a folder the rule leaves out → the same file (Task 2) and `server/launch.test.ts` for the warning (Task 6)
 - Projects root below the temporary folder → `server/launch.test.ts` and `sandbox/confinement.test.ts` (Task 1)
+- State folder linked into a project → `sandbox/sandbox.test.ts`, `server/launch.test.ts` and `tests/os/sandbox.os.ts` (Task 1); Inherited sandbox variable → `sandbox/environment.test.ts` (Task 1) and `tests/os/sandbox.os.ts` (Task 7)
 - Outliving process swaps folders during a resume → `tests/os/sandbox.os.ts` (Task 7)
 
 **session-pool**
