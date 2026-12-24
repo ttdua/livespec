@@ -160,7 +160,6 @@ export async function interruptSession(
     const rec = await core.deps.repo.find(s);
     if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
     if (!isLive(rec.state)) return ok(undefined);
-    // shortcut: an interrupted subagent gets no wait and no follow-up delivery, handle it when a caller interrupts one (issue: pending)
     const result = await (rec.role === "main" ? cancelAndWait(core, s) : cancelTurn(core, s));
     if (!result.ok) return result;
     if (result.value === "cancelled" && rec.role === "main") {

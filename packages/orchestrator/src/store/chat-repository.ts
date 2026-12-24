@@ -203,8 +203,6 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         .selectAll()
         .where("project_id", "=", p);
       if (beforeSeq !== undefined) query = query.where("seq", "<", beforeSeq);
-      // shortcut: the thread filter has no index, add one when a thread page is measurably slow
-      // (issue: pending)
       if (thread !== undefined) {
         query = query.where("thread_kind", "=", thread.kind).where("thread_id", "=", thread.id);
       }
