@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:06:48.197Z",
+  "createdAt": "2026-12-24T18:33:13.304Z",
   "payload": {
     "actions": [
       {
@@ -40,9 +40,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set Environment to dsn-check and clicked Save in the Configuration form. The app showed “Saved. Restart livespec to apply.”",
-    "startPath": "/settings?tab=app",
-    "endPath": "/settings?tab=app",
+    "summary": "Set Environment to dsn-check and clicked Save in the Configuration form. The app displayed “Saved. Restart livespec to apply.”",
+    "startPath": "/settings",
+    "endPath": "/settings",
     "endAnchors": [
       {
         "role": "status",
@@ -89,7 +89,7 @@
         "value": "info"
       }
     ],
-    "endWaitMs": 14748,
+    "endWaitMs": 12310,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

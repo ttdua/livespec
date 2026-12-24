@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:13:03.289Z",
+  "createdAt": "2026-12-24T18:06:32.920Z",
   "payload": {
     "actions": [
       {
@@ -29,16 +29,16 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Update on the source row; the fetched timestamp refreshed and the app reported “Already up to date.”",
-    "startPath": "/settings?tab=skills",
-    "endPath": "/settings?tab=skills",
+    "summary": "Clicked Update on the source row; the app reported “Already up to date.” and refreshed the fetched timestamp.",
+    "startPath": "/settings/skills",
+    "endPath": "/settings/skills",
     "endAnchors": [
       {
         "role": "status",
         "name": "Already up to date."
       }
     ],
-    "endWaitMs": 13598,
+    "endWaitMs": 13557,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

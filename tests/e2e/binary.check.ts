@@ -88,7 +88,7 @@ test("built binary serves no settings fixture and lists no fixture server", asyn
     { json: { payload: "" }, headers: { origin: new URL(binary.url).origin } },
   );
   expect(seeded.status).toBe(404);
-  await binary.open("/settings?tab=mcp");
+  await binary.open("/settings/mcp");
   await whenLoaded(screen);
   await expect(screen.getByText("No servers yet.")).toBeVisible();
   await expect(screen.getByLabel("docs", { exact: true })).toHaveCount(0);
@@ -96,7 +96,7 @@ test("built binary serves no settings fixture and lists no fixture server", asyn
 
 test("a value set by the environment is read-only", async ({ screen, startBinary }) => {
   const binary = await startBinary({ LIVESPEC_LOG_LEVEL: "debug" });
-  await binary.open("/settings?tab=app");
+  await binary.open("/settings");
   await whenLoaded(screen);
   const level = screen.getByLabel("Log level");
   await expect(level).toBeDisabled();

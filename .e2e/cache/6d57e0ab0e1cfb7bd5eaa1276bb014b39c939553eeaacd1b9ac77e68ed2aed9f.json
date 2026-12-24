@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:02:24.928Z",
+  "createdAt": "2026-12-24T18:02:41.995Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the project header Settings link; the project settings page opened at /projects/01a2a3da-8845-715c-8696-52cda406dbc8/settings and displays the Settings sections.",
-    "startPath": "/projects/01a2a3da-8845-715c-8696-52cda406dbc8",
-    "endPath": "/projects/01a2a3da-8845-715c-8696-52cda406dbc8/settings",
+    "summary": "The project Settings link has opened the project settings page, showing workflow pack, model, skills, MCP server, runtime tools, and maintenance settings.",
+    "startPath": "/projects/01a2a937-e773-7140-88c2-25661356d9a6",
+    "endPath": "/projects/01a2a937-e773-7140-88c2-25661356d9a6/settings",
     "endAnchors": [
       {
         "role": "heading",
@@ -59,8 +59,8 @@
         "name": "fixture-pack version 1"
       },
       {
-        "role": "radio",
-        "name": "two-reviews version 1"
+        "role": "button",
+        "name": "Switch pack"
       }
     ],
     "goneAnchors": [
@@ -76,7 +76,7 @@
         "name": "livespec"
       }
     ],
-    "endWaitMs": 13353,
+    "endWaitMs": 10096,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

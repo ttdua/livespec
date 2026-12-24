@@ -1,17 +1,8 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:14:52.458Z",
+  "createdAt": "2026-12-24T18:52:15.693Z",
   "payload": {
     "actions": [
-      {
-        "name": "tap",
-        "summary": "tap listitem \"docs\" in \"MCP servers\"",
-        "target": {
-          "role": "listitem",
-          "name": "docs",
-          "within": "MCP servers"
-        }
-      },
       {
         "name": "tap",
         "summary": "tap button \"Check docs\" in \"docs\"",
@@ -39,9 +30,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Check button for the docs server. The check completed successfully: status shows “ok,” with DOCS_TOKEN and DOCS_URL available and search/fetch tools listed.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Clicked the Check button for the docs MCP server. The server now shows Last check: ok with the current timestamp and lists its available tools.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "listitem",
@@ -63,7 +54,7 @@
         "name": "Last check"
       }
     ],
-    "endWaitMs": 13357,
+    "endWaitMs": 12723,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:14:52.459Z",
+  "createdAt": "2026-12-24T18:52:15.697Z",
   "payload": {
     "actions": [
       {
@@ -39,9 +39,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set Environment to e2e-edit and clicked Save in the Configuration form. The page displayed “Saved. Restart livespec to apply.”",
-    "startPath": "/settings?tab=app",
-    "endPath": "/settings?tab=app",
+    "summary": "Set the Configuration form’s Environment field to e2e-edit and clicked Save. The app displayed “Saved. Restart livespec to apply.”",
+    "startPath": "/settings",
+    "endPath": "/settings",
     "endAnchors": [
       {
         "role": "status",
@@ -88,7 +88,7 @@
         "value": "info"
       }
     ],
-    "endWaitMs": 12522,
+    "endWaitMs": 12258,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -16,7 +16,7 @@ describe("fresh library", () => {
   });
 
   test("Skill library management / Import a folder source", async ({ agent, screen }) => {
-    await openPage(screen, "/settings?tab=skills");
+    await openPage(screen, "/settings/skills");
     await expect(screen.getByRole("heading", "Skills")).toBeVisible();
     await agent.act(
       "Choose Folder as the source kind, enter the folder path {path} and click Import",
@@ -42,7 +42,7 @@ describe("fresh library", () => {
   });
 
   test("Skill library management / Folder outside home is refused", async ({ agent, screen }) => {
-    await openPage(screen, "/settings?tab=skills");
+    await openPage(screen, "/settings/skills");
     await expect(screen.getByRole("heading", "Skills")).toBeVisible();
     await agent.act(
       "Choose Folder as the source kind, enter the folder path {path} and click Import",
@@ -55,7 +55,7 @@ describe("fresh library", () => {
   });
 
   test("Skill library management / Import failure is named", async ({ agent, screen }) => {
-    await openPage(screen, "/settings?tab=skills");
+    await openPage(screen, "/settings/skills");
     await expect(screen.getByRole("heading", "Skills")).toBeVisible();
     await agent.act(
       "Choose Folder as the source kind, enter the folder path {path} and click Import",
@@ -74,7 +74,7 @@ describe("imported library", () => {
   });
 
   test("Skill library management / Unchanged update", async ({ agent, screen }) => {
-    await openPage(screen, "/settings?tab=skills");
+    await openPage(screen, "/settings/skills");
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await agent.act("Click Update on the source row");
     await expect(screen.getByText("Already up to date.")).toBeVisible();
@@ -93,7 +93,7 @@ describe("changed skill", () => {
   });
 
   test("Skill library management / Update creates a new version", async ({ agent, screen }) => {
-    await openPage(screen, "/settings?tab=skills");
+    await openPage(screen, "/settings/skills");
     await expect(screen.getByRole("cell", "fixture-a")).toBeVisible();
     await agent.act("Click Update on the source row");
     await expect(screen.getByText("Updated: fixture-a")).toBeVisible();

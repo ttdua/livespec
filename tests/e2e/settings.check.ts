@@ -32,7 +32,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
   const page = session.screen;
   const tracker = await session.trackRequests(/^https?:\/\/[^/]+\/(_app\/remote\/|settings(\?|$))/);
 
-  await openPage(page, "/settings?tab=app");
+  await openPage(page, "/settings");
   const config = page.locator("form").filter({ has: page.getByLabel("Telemetry DSN") });
   await expect(config.getByText("Set", { exact: true })).toBeVisible();
   await session.agent.act(
@@ -74,7 +74,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
 /** A session of its own on the App tab, so two of them share no storage. */
 async function openTab(launch: WebFixtures["launch"], name: string) {
   const session = await launch({ name });
-  await openPage(session.screen, "/settings?tab=app");
+  await openPage(session.screen, "/settings");
   await expect(total(session.screen)).toBeVisible();
   return session;
 }
@@ -108,7 +108,7 @@ test("Stale app settings save is refused", async ({ launch }) => {
 
 test("An http MCP server is added and listed with transport http", async ({ agent, screen }) => {
   await seedSettings(screen);
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByText("Add a server", { exact: true })).toBeVisible();
   await agent.act("Click Add a server to open the form");
   const form = screen.getByRole("form", "Add a server");

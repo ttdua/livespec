@@ -13,7 +13,7 @@ beforeEach(async ({ screen }) => {
 });
 
 test("MCP library management / Add a server", async ({ agent, screen }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act(
     "Open Add a server, enter the name {name}, keep transport stdio, enter the command {command}, enter the variable {variable} and click Add server",
@@ -26,7 +26,7 @@ test("MCP library management / Add a server", async ({ agent, screen }) => {
 });
 
 test("MCP library management / Stored-text hint", async ({ agent, screen }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Open Add a server");
   const form = screen.getByRole("form", "Add a server");
@@ -40,7 +40,7 @@ test("MCP library management / Stored-text hint", async ({ agent, screen }) => {
 });
 
 test("MCP library management / Daemon variable warning", async ({ agent, screen }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Open Add a server and enter the variable {variable} in the Variables field", {
     params: { variable: "LIVESPEC_TELEMETRY_DSN" },
@@ -55,7 +55,7 @@ test("MCP library management / Invalid command is shown on its field", async ({
   agent,
   screen,
 }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act(
     "Open Add a server, enter the name {name}, keep transport stdio, enter the command {command} and click Add server",
@@ -68,7 +68,7 @@ test("MCP library management / Invalid command is shown on its field", async ({
 });
 
 test("MCP library management / Remove a server", async ({ agent, screen }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByRole("listitem", "docs")).toBeVisible();
   await agent.act("Click Remove for the server docs and confirm the removal");
   await expect(screen.getByRole("listitem", "docs")).not.toBeVisible();
@@ -76,7 +76,7 @@ test("MCP library management / Remove a server", async ({ agent, screen }) => {
 });
 
 test("MCP server check / Check lists tools and variable sources", async ({ agent, screen }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   const row = screen.getByRole("listitem", "docs");
   await expect(row).toBeVisible();
   await agent.act("Click Check for the server docs");
@@ -88,7 +88,7 @@ test("MCP server check / Check lists tools and variable sources", async ({ agent
 });
 
 test("MCP server check / Missing variable is named", async ({ agent, screen }) => {
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   const row = screen.getByRole("listitem", "wiki");
   await expect(row).toBeVisible();
   await agent.act("Click Check for the server wiki");

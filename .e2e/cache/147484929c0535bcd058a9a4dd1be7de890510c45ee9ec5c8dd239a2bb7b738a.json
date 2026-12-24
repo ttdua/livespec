@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:25.981Z",
+  "createdAt": "2026-12-24T18:03:19.329Z",
   "payload": {
     "actions": [
       {
@@ -37,9 +37,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Opened Add a server and entered LIVESPEC_TELEMETRY_DSN in the Variables field; the app displayed a warning that livespec uses this variable itself.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Opened the Add a server form and entered LIVESPEC_TELEMETRY_DSN in the Variables field; the warning text is displayed.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "textbox",
@@ -74,7 +74,7 @@
         "text": "LIVESPEC_TELEMETRY_DSN: livespec uses this variable itself; its value would be passed to the server."
       }
     ],
-    "endWaitMs": 12724,
+    "endWaitMs": 13089,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
