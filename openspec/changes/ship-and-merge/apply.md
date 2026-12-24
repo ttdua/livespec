@@ -71,7 +71,7 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 
 ## Known gaps
 
-- Outside shipping, some revisions are still short branch names, which a tag of the same name takes over: `unit-workspace.ts:110`, `reviews-adapters.ts:114`, `worktree-lifecycle.ts:65` and `:79`, and `origin/<branch>` in `integration.ts:99` (a landing then stops as `unrecorded`; nothing wrong is merged). Not tracked by an issue yet.
+- Outside shipping, some revisions are still short branch names, which a tag of the same name takes over: `unit-workspace.ts:110`, `reviews-adapters.ts:114`, `worktree-lifecycle.ts:65` and `:79`, and `origin/<branch>` in `integration.ts:99` (a landing then stops as `unrecorded`; nothing wrong is merged). Tracked by #372.
 - Minor, tracked: repeated error log of a main clone that cannot be updated (#364); stopping waits for the running synchronisation (#365); only the first 100 GitHub commit statuses are read (#366); unused members and copied constants (#367); a commit made between the clean-up's check and the removal (#238). Not tracked: a git list entry can be pruned before another folder is refused.
 - An export can still take in a file written while it runs; that commit then does not count as the export and needs a new Ship gate.
 - `ShippingService.merge` has no caller in the application until #55.
