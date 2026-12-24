@@ -12,7 +12,7 @@ The repository SHALL contain the workspace package `@livespec/shipping` at `pack
 - **THEN** it finds no other import and no use of `Date.now()`, `new Date()`, `Math.random()`, `crypto.`, `Bun.` or `process.`
 
 ### Requirement: Shipment record
-The package SHALL store at most one shipment per change, through the migration set `shipping`, with its project, the approved Ship gate request it was published for, the change branch head at that approval, its stage (`publishing`, `open`, `merging`, `landing`, `unrecorded`, `merged` or `abandoned`), the pull request (number, URL, head sha, state, checks with their required mark, time of the last push) once there is one, the merge commit once the pull request is merged, and the current problem (step, code and message) when a step failed. A write MUST be refused when the stored version moved since it was read. `shipments(projectId)` SHALL return every shipment of the project with one query and no forge call.
+The package SHALL store at most one shipment per change, through the migration set `shipping`, with its project, the approved Ship gate request it was published for, the change branch head at that approval until its pull request is merged, its stage (`publishing`, `open`, `merging`, `landing`, `unrecorded`, `merged` or `abandoned`), the pull request (number, URL, head sha, state, checks with their required mark, time of the last push) once there is one, the merge commit once the pull request is merged, and the current problem (step, code and message) when a step failed. A write MUST be refused when the stored version moved since it was read. `shipments(projectId)` SHALL return every shipment of the project with one query and no forge call.
 
 #### Scenario: Restart keeps the shipment
 - **WHEN** a shipment with an open pull request and two checks, one required, and an `unrecorded` shipment are stored and read by a new service on the same database
@@ -84,7 +84,7 @@ While a shipment is `merging` or `landing`, a new approval MUST NOT be published
 - **THEN** the change is recorded merged with the merge commit of its pull request and no pull request is opened
 
 ### Requirement: Only approved work is published
-The shipment SHALL store the change branch head at the first attempt to publish an approval. When that attempt cannot read the head, a later one MUST NOT take over the head it finds, also when it met an `unrecorded` shipment: the problem SHALL have code `approval-outdated` until a new Ship gate is approved. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
+The shipment SHALL store the change branch head at the first attempt to publish an approval, read before that attempt waits for other work on the change. When that attempt cannot read the head, a later one MUST NOT take over the head it finds, also when it met an `unrecorded` shipment: the problem SHALL have code `approval-outdated` until a new Ship gate is approved. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
 
 #### Scenario: Commit after a failed publish
 - **WHEN** publishing failed because the forge was unreachable, the agent commits to the change branch, and publishing is repeated
@@ -97,6 +97,10 @@ The shipment SHALL store the change branch head at the first attempt to publish 
 #### Scenario: Branch head unreadable after a merge
 - **WHEN** a shipment is `unrecorded`, the branch head cannot be read when a new Ship gate is approved, the agent commits, and the synchronisation runs
 - **THEN** nothing is pushed, the shipment keeps its merged pull request and has a problem with code `approval-outdated`, and approving another Ship gate publishes the new head
+
+#### Scenario: Commit while the approval waits for a running merge
+- **WHEN** a new Ship gate is approved while the merge request waits for the forge, the agent commits, and the forge refuses the merge
+- **THEN** nothing is pushed and the problem has code `approval-outdated`
 
 #### Scenario: Export commit does not outdate the approval
 - **WHEN** the export commit was made, the push failed, and publishing is repeated
@@ -257,7 +261,7 @@ Storing a shipment as `merging` MUST be refused with `other-merge-in-progress`, 
 - **THEN** the result is `change-moved` and no merge request is sent
 
 ### Requirement: Squash merge
-An allowed merge SHALL store the shipment as `merging`, then squash-merge the pull request guarded by its head sha with the title of "Pull request text" followed by ` (#<number>)` and a message that holds only the `Refs` lines, or `No linked issue.` when there is none, so that the forge puts no text of its own there, and store the merge commit with stage `landing`. When the forge refuses, the shipment SHALL return to `open` with result `merge-refused`. When the outcome is unknown, the application MUST only read the pull request: a merged one SHALL continue as `landing`, an open or closed one SHALL return to `open` with that state, and an unreadable one SHALL stay `merging` until a later synchronisation can read it. A synchronisation MUST NOT act on a shipment whose merge command is still running. Repeating a confirmed command of the user for a shipment that is `merging`, `landing`, `unrecorded` or `merged` SHALL return the shipment without any further check or merge request.
+An allowed merge SHALL store the shipment as `merging`, then squash-merge the pull request guarded by its head sha with the title of "Pull request text" followed by ` (#<number>)` and a message that holds only the `Refs` lines, or `No linked issue.` when there is none, so that the forge puts no text of its own there, and store the merge commit with stage `landing`. When the forge refuses, the shipment SHALL return to `open` with result `merge-refused`. When the outcome is unknown, the application MUST only read the pull request: a merged one SHALL continue as `landing`, an open or closed one SHALL return to `open` with that state, or to `publishing` when a newer approval was stored during the merge, and an unreadable one SHALL stay `merging` until a later synchronisation can read it. A synchronisation MUST NOT act on a shipment whose merge command is still running. Repeating a confirmed command of the user for a shipment that is `merging`, `landing`, `unrecorded` or `merged` SHALL return the shipment without any further check or merge request.
 
 #### Scenario: Merge is a squash
 - **WHEN** the user confirms the merge of pull request 7 of change `per-ip-cap`, whose title was edited on the forge to `Fixes #12`, with every check green

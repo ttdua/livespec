@@ -24,10 +24,11 @@
 | | `merging` | merge command allowed |
 | | `landing` | merged on the forge |
 | `merging` | `landing`, `open` | merged; refused, still open or closed |
+| | `publishing` | not merged, and a newer approval was stored meanwhile |
 | `landing` | `merged` | main clone updated and change recorded |
 | | `unrecorded` | the merge does not fit the change, or the record is refused |
 | `unrecorded` | `landing`'s steps again | in `ship`, gate approved, same head |
-| | `publishing` | new approval with new commits |
+| | `publishing` | new approval with new commits, or a stored one that the landing overtook |
 | any but `merging`, `landing`, `merged` | `abandoned` | change abandoned |
 
 Alternative: fields on `Change`. Rejected in `brainstorm.md`.
@@ -36,7 +37,7 @@ Alternative: fields on `Change`. Rejected in `brainstorm.md`.
 
 **D3. Work after a close is an outbox effect (R4).** Three kinds, enqueued in the transaction that closes the change: `shipping.close-issues`, `shipping.clean-up` and `shipping.release` (abandon). Comments carry a marker line, as the Shaping comments do, so a repeat does not comment twice.
 
-**D4. A gate approval is identified by its request id.** The latest approved Ship gate of the current phase iteration is published once per request id. New commits after an approval need a new Ship gate, which the main agent can already open in the same iteration, so nothing is pushed that the user did not approve. The first attempt stores the branch head before it calls the forge; a retry walks the first-parent chain and accepts only commits with the message `docs(specs): export <change>` that change nothing outside `specs/` after it. The message alone could be copied, and a file written while the export runs can land in its commit. When the first attempt cannot read the head, the approved head stays unknown for that approval and only a new gate helps: any head read later may hold work the user never saw. A commit made between the approval and the first attempt is not detected: the attempt follows the approval at once, and only a stop of the application widens that gap. An approval that meets a running merge or landing is stored at once with the head of that moment, because a landing can wait for hours.
+**D4. A gate approval is identified by its request id.** The latest approved Ship gate of the current phase iteration is published once per request id. New commits after an approval need a new Ship gate, which the main agent can already open in the same iteration, so nothing is pushed that the user did not approve. The first attempt stores the branch head before it calls the forge; a retry walks the first-parent chain and accepts only commits with the message `docs(specs): export <change>` that change nothing outside `specs/` after it. The message alone could be copied, and a file written while the export runs can land in its commit. When the first attempt cannot read the head, the approved head stays unknown for that approval and only a new gate helps: any head read later may hold work the user never saw. A commit made between the approval and the first attempt is not detected: the attempt follows the approval at once, and only a stop of the application widens that gap. An approval that meets a running merge or landing is stored with the head of that moment, because a landing can wait for hours; the head is read before the attempt enters the queue of the change (D12).
 
 **D5. `merging` is stored before the forge is asked.** When the answer is lost, the service only reads the pull request: merged → `landing`; open → back to `open`. It never sends a second merge request on its own. The unit that stores `merging` also refuses while another shipment of the project is on its way to be recorded, because the docs check cannot see that delta yet. A return bumps the shipment's version through D6, so a merge decided before it loses the optimistic write; the command then reads the change again and either decides anew (the watcher stored a check) or answers `change-moved`.
 
