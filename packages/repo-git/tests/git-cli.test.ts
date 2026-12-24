@@ -130,6 +130,24 @@ describe("GitCli", () => {
     expect(!result.ok && result.error.code).toBe("failed");
   });
 
+  test.each([
+    ["without --force by default", undefined, []],
+    ["without --force when force is false", { force: false }, []],
+    ["with --force when forced", { force: true }, ["--force"]],
+  ])("git removes a worktree %s", async (_name, opts, flags) => {
+    const runner = recordingCommandRunner();
+    const s = cliSubject({ runner });
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    must(await s.git.removeWorktree(clone, path, opts));
+    const removals = runner.calls
+      .map((c) => c.args)
+      .filter((args) => args.includes("worktree") && args.includes("remove"));
+    expect(removals).toEqual([["worktree", "remove", ...flags, path]]);
+  });
+
   test("a worktree whose folder is gone is removed without force", async () => {
     const s = cliSubject();
     const clone = join(s.workDir, "clone");
