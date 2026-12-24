@@ -19,6 +19,12 @@ The chat's `@` search and every reference chip read one index, and durable docs 
 - Reason: once spec items are indexed, a version 1 chip of a requirement at version 3 would say `changed` as soon as it is sent.
 - Impact: non-breaking.
 
+**Scenario source of a Shaping** (added in iteration 2, after merging #391)
+- From: a Shaping's scenario source always shows `Scenario` alone, because living scenarios have no id.
+- To: it shows the scenario's name and opens its requirement's dialog.
+- Reason: this change gives living scenarios a reference id, so the old reason no longer holds.
+- Impact: non-breaking.
+
 ## Capabilities
 
 ### New Capabilities
@@ -30,11 +36,11 @@ None.
 - `durable-docs`: *Apply on merge* records its version events in the merge transaction; new requirements define the durable docs reference items.
 - `composition-root`: *Composition root* attaches the durable docs item source to the references projector.
 - `ui-chat`: *Composer prefilled from the dialog below* states the version of the prefilled chip; a new requirement covers choosing spec items in the picker.
-- `ui-shell-dialogs`: *Interactive references* states that a scenario chip opens its requirement's dialog.
+- `ui-shell-dialogs`: *Interactive references* states that a scenario chip opens its requirement's dialog; *Two-panel dialog layout* shows a living scenario source by its name.
 
 ## Impact
 
-- Code: `packages/durable-docs` (repository port, apply, item source, two new package entries), `apps/web` composition root, `features/references`, `features/specs`, `features/dialogs` and `features/chat`.
+- Code: `packages/durable-docs` (repository port, apply, item source, two new package entries), `apps/web` composition root, `features/references`, `features/specs`, `features/dialogs`, `features/chat` and `features/timelines`.
 - Dependencies: `@livespec/durable-docs` depends on `@livespec/references` (workspace). No external dependency and no database migration.
 - Behaviour elsewhere: request evidence and review fix evidence that cite a living spec item now resolve.
 - Tests: recorded browser tests that show a spec chip may need a new recording, because the chip now shows its kind and state.

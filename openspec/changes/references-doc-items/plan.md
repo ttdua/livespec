@@ -52,6 +52,8 @@
 | `BelowDialog` | modified | the loaded variant gets `readonly itemVersion?: number` | no |
 | `referenceOf` | modified | `(ref: DialogRef, version?: number) => Reference \| undefined`; default 1; applied to spec kinds only, other kinds keep version 1 | no |
 | `dialogOf` | modified | same signature; `scenario` maps to `spec-requirement` of `requirementOfScenario(id)` | no |
+| `ShapingRelatedInput` | modified (Task 6) | `+ scenarioNames: ReadonlyMap<string, string>`: "Names of the living scenarios by reference id; empty when no source names one." | no |
+| `referencesSpecItem` | modified (Task 6) | same signature; also true for a scenario source | no |
 
 Index item per kind (all with `open: true` and `state: "living"` unless noted, `version` and `updatedAt` from the `ItemVersion`):
 
@@ -179,6 +181,26 @@ Index item per kind (all with `open: true` and `state: "living"` unless noted, `
 
 ---
 
+## Task 6: Scenario sources of a Shaping — implements 6
+
+**Covers:** 6.1, 6.2, 6.3
+**Difficulty:** Normal
+**Blocked by:** Task 5
+
+**Files:**
+- Modify: `apps/web/src/lib/features/timelines/domain/shaping-related.ts`, `apps/web/src/lib/features/timelines/domain/spec-items.ts`, `apps/web/src/lib/features/timelines/domain/reference-view.ts` (JSDoc only), `apps/web/src/lib/features/timelines/server/timeline-facts.ts`, `apps/web/src/lib/features/dev-fixture/server/timeline-seed.ts`, `tests/web/timelines/related.test.ts`, `tests/web/timelines/timeline.service.test.ts`, `tests/web/dev-fixture/timeline-seed.test.ts`, `tests/journeys/timeline-shaping.journey.ts`, `.e2e/cache/**` (recordings only)
+
+**Interfaces:** Consumes `scenarioReferenceId` (`@livespec/durable-docs/server`, server files only) and the `scenario` mapping of `dialogOf`.
+
+- [ ] **Step 1:** `related.test.ts`: with `scenarioNames` holding `r1:0123456789abcdef` → `Over cap`, the source `scenario/r1:0123456789abcdef` gives `itemKind` `scenario`, label `Over cap` and its `ref`, and `referenceView` opens `spec-requirement` of `r1`. "Source of a scenario that is gone": an id outside the map gives the label `Scenario` and the view `text`. → FAIL. Implement.
+- [ ] **Step 2:** `timeline.service.test.ts`, "Living scenario as a source": a living requirement with scenario `Over cap` and a source with its `scenarioReferenceId`; the title is `Over cap` and `docs.living` is read once. "a Shaping without a spec source reads no docs" still passes. → FAIL. Build the map in `readShapingSurroundings`; a scenario with a blank name is left out.
+- [ ] **Step 3:** Correct the JSDoc that this change made false: `livingSpecItem` ("as always for a scenario, which has no id of its own"), `namesSpecItem` ("though it has no id to be found by") and `reference-view.ts` ("an item the index does not hold (living spec items)").
+- [ ] **Step 4:** Give the fixture `shaping-spec-source` a second source, the scenario of `Cap per IP`, and return the scenario's id by name. The scenario's name must not match `/Cap per IP/`, which `tests/e2e/dialogs.check.ts` uses for the requirement.
+- [ ] **Step 5:** Journey `Two-panel dialog layout / Living scenario as a source` in `timeline-shaping.journey.ts`: the row shows the kind and the name; clicking it opens a second dialog with heading `Cap per IP`. Record it, then `bun fmt --no-script .e2e/cache`.
+- [ ] **Step 6:** `task check` and `task e2e` → PASS; a recording made stale by the merge or by the second source is recorded again, nothing else. Commit `feat(web): name the scenario sources of a Shaping (#233)`.
+
+---
+
 ## Scenario → test
 
 durable-docs, `packages/durable-docs/tests/server/item-source.test.ts` unless noted (test named after the scenario):
@@ -218,5 +240,8 @@ ui-chat:
 ui-shell-dialogs:
 
 - Scenario chip opens its requirement → `tests/journeys/chat-spec-items.journey.ts`
+- Living scenario as a source → `tests/journeys/timeline-shaping.journey.ts`, `tests/web/timelines/timeline.service.test.ts`
+- Source of a scenario that is gone → `tests/web/timelines/related.test.ts`
+- Related groups in fixed order, Related row content, Row of a kind without a dialog, Spec item without a living version, Living spec item as a source → `tests/e2e/dialogs.check.ts` and the journeys of #391 (existing)
 - Chip in a text, Chip opens the item, Forge chip opens the forge → `tests/journeys/reference-chips.journey.ts` (existing)
 - Markup in text is not rendered → `tests/e2e/reference-chips.check.ts` (existing)

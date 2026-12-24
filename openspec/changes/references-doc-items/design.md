@@ -77,6 +77,12 @@ This entry has no runtime import, like `@livespec/projects/retention`. It holds 
 
 Package tests run the real projector on SQLite, as `packages/shapings/tests/server/item-source.test.ts` does. One composition test merges a delta through the wired service. The user-facing scenarios get journeys on the existing `seedSpecs` data, with no new seed function.
 
+### D8. The server names the scenario sources of a Shaping
+
+Added in iteration 2. `features/timelines/domain` reaches the browser, so it cannot hash scenario names. `readShapingSurroundings`, which already reads the living docs when a source names a spec item, builds a map from scenario reference id to scenario name with `scenarioReferenceId` and passes it on as a value. The docs are read for a scenario source too.
+
+- **Alternative: show the source as a chip resolved by the index.** The other spec sources of the panel are named from the living docs; one kind that loads differently would make the group change after it is shown.
+
 ## Risks / Trade-offs
 
 - [An error in the item source now makes a merge fail] → This is the specified behaviour of the projector. The source only throws on corrupt rows, which already make reads of the docs fail.
