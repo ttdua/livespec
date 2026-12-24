@@ -392,6 +392,40 @@ test("a linked git configuration and .config folder are read, not written", asyn
   expect(read(join(dotfiles, "gitconfig"))).toBe("[user]\n\tname = linked\n");
 });
 
+test("Git reads its global ignore and attributes files", async () => {
+  const dotfiles = join(f.base, "dotfiles");
+  mkdirSync(join(f.home, ".config/git"), { recursive: true });
+  mkdirSync(dotfiles);
+  writeFileSync(join(f.home, ".gitconfig"), "[core]\n\tattributesFile = ~/attributes\n");
+  writeFileSync(join(dotfiles, "attributes"), "*.md marked\n");
+  symlinkSync(join(dotfiles, "attributes"), join(f.home, "attributes"));
+  writeFileSync(join(f.home, ".config/git/ignore"), "*.swp\n");
+  writeFileSync(join(f.checkout, "a.swp"), "");
+  writeFileSync(join(f.checkout, "new.txt"), "");
+  const env = { PATH: process.env.PATH ?? "", HOME: f.home, GIT_CONFIG_NOSYSTEM: "1" };
+  const wrapped = await createAgentSandbox({ dataDir, home: f.home, env }).wrap(
+    {
+      command: "/bin/sh",
+      args: ["-c", "git status --porcelain && git check-attr marked README.md"],
+      path: env.PATH,
+    },
+    f.confinement,
+    NO_ACCESS,
+  );
+  const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
+    cwd: f.checkout,
+    env: { ...env, TMPDIR: f.confinement.tmp },
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: SPAWN_LIMIT_MS,
+  });
+  await wrapped.release();
+  expect({ stdout: proc.stdout.toString(), stderr: proc.stderr.toString() }).toEqual({
+    stdout: "?? new.txt\nREADME.md: marked: set\n",
+    stderr: "",
+  });
+});
+
 /** A sandbox whose home folder is the fixture's. */
 const sandboxAtHome = () =>
   createAgentSandbox({

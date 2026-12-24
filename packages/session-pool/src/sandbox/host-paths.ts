@@ -11,13 +11,17 @@ import { isTooWide, sharedFolders } from "./width.ts";
 export type HostPaths = {
   /** Folders, and the toolchains' single files. */
   readonly read: readonly string[];
-  /** Git's configuration files. */
+  /** Git's configuration files and the user's ignore and attributes files. */
   readonly readFiles: readonly string[];
 };
 
 const GIT_TIMEOUT_MS = 10_000;
 const FILE_ORIGIN = "file:";
 const INCLUDE_KEY = /^include(?:if\..*)?\.path$/s;
+/** The settings that name the user's own ignore and attributes files, as git lists them. */
+const USER_FILE_KEYS: ReadonlySet<string> = new Set(["core.excludesfile", "core.attributesfile"]);
+/** The names of those files in git's folder of the user's configuration. */
+const USER_FILE_DEFAULTS = ["ignore", "attributes"];
 /** Below the home folder: never opened as a whole, although programs are installed in them. */
 const SHARED_FOLDERS = [".local", ".cargo", "go"];
 
@@ -27,6 +31,21 @@ const LINUX_COMPILER_FOLDERS = ["/usr/libexec", "/usr/include"];
 /** The system folders to read besides the ones `nono` opens itself, as far as they exist. */
 export async function systemReads(platform: "darwin" | "linux"): Promise<readonly string[]> {
   return platform === "linux" ? readablePaths(LINUX_COMPILER_FOLDERS, "") : [];
+}
+
+/** The files a setting of the configuration `file` makes git read; relative ones only for includes. */
+function filesOfSetting(file: string, key: string, value: string, home: string): string[] {
+  const named = expandHome(value, home);
+  if (INCLUDE_KEY.test(key)) return [resolve(dirname(file), named)];
+  return USER_FILE_KEYS.has(key) && isAbsolute(named) ? [named] : [];
+}
+
+/** The ignore and attributes files git reads when no setting names others. */
+function defaultUserFiles(env: Readonly<Record<string, string | undefined>>): string[] {
+  const { HOME: home = "", XDG_CONFIG_HOME: configured = "" } = env;
+  const folder = configured === "" ? join(home, ".config") : configured;
+  if (!isAbsolute(folder)) return [];
+  return USER_FILE_DEFAULTS.map((name) => join(folder, "git", name));
 }
 
 /** The files named by the NUL-separated `origin`, `key\nvalue` pairs of `git config`. */
@@ -39,16 +58,15 @@ function filesOf(listing: string, home: string): string[] {
     const file = origin.slice(FILE_ORIGIN.length);
     files.push(file);
     const [key = "", ...value] = (records[i + 1] ?? "").split("\n");
-    if (INCLUDE_KEY.test(key)) {
-      files.push(resolve(dirname(file), expandHome(value.join("\n"), home)));
-    }
+    files.push(...filesOfSetting(file, key, value.join("\n"), home));
   }
   return files;
 }
 
 /**
  * The files of git's system and global configuration, those they include under any condition among
- * them. Rejects when git cannot list the configuration.
+ * them, and the user's ignore and attributes files, the default ones included; they may be missing.
+ * Rejects when git cannot list the configuration.
  */
 export async function listGitConfigFiles(
   env: Readonly<Record<string, string | undefined>>,
@@ -65,7 +83,7 @@ export async function listGitConfigFiles(
   });
   const [listing, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
   if (code !== 0) throw new Error("git cannot list its configuration");
-  return [...new Set(filesOf(listing, env.HOME ?? ""))];
+  return [...new Set([...filesOf(listing, env.HOME ?? ""), ...defaultUserFiles(env)])];
 }
 
 async function only(paths: readonly string[], kind: "isFile" | "isDirectory") {
@@ -132,7 +150,7 @@ async function missingBehindLink(home: string): Promise<readonly string[]> {
 
 /**
  * The folders of `path`, the installations of `command` and of `node`, the toolchain folders and
- * git's configuration files, as far as they exist. `home` must be real.
+ * git's files that `gitConfigFiles` names, as far as they exist. `home` must be real.
  */
 export async function hostPaths(o: {
   home: string;

@@ -147,8 +147,9 @@ describe("hostPaths", () => {
 });
 
 describe("listGitConfigFiles", () => {
-  const list = () =>
-    listGitConfigFiles({ PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1" });
+  const list = (env: Readonly<Record<string, string>> = {}) =>
+    listGitConfigFiles({ PATH: process.env.PATH, HOME: home, GIT_CONFIG_NOSYSTEM: "1", ...env });
+  const userDefaults = (folder_: string) => ["ignore", "attributes"].map((n) => join(folder_, n));
 
   test("names the global file and what it includes, also under a condition", async () => {
     const main = await file(
@@ -163,16 +164,44 @@ describe("listGitConfigFiles", () => {
     );
     await file("always", "[user]\n\tname = a\n");
     await file("sometimes", "[user]\n\tname = b\n");
-    expect(new Set(await list())).toEqual(new Set([main, at("always"), at("sometimes")]));
+    expect(new Set(await list())).toEqual(
+      new Set([main, at("always"), at("sometimes"), ...userDefaults(at(".config/git"))]),
+    );
   });
 
   test("names the file below .config besides the one in the home folder", async () => {
     const main = await file(".gitconfig", "[user]\n\tname = a\n");
     const other = await file(".config/git/config", "[user]\n\temail = b\n");
-    expect(new Set(await list())).toEqual(new Set([main, other]));
+    expect(new Set(await list())).toEqual(
+      new Set([main, other, ...userDefaults(at(".config/git"))]),
+    );
   });
 
-  test("names nothing without a configuration", async () => {
-    expect(await list()).toEqual([]);
+  test("names only the default ignore and attributes files without a configuration", async () => {
+    expect(await list()).toEqual(userDefaults(at(".config/git")));
+    expect(await list({ XDG_CONFIG_HOME: "" })).toEqual(userDefaults(at(".config/git")));
+  });
+
+  test("takes the default files from XDG_CONFIG_HOME, unless it is relative", async () => {
+    expect(await list({ XDG_CONFIG_HOME: at("xdg") })).toEqual(userDefaults(at("xdg/git")));
+    expect(await list({ XDG_CONFIG_HOME: "xdg" })).toEqual([]);
+  });
+
+  test("names the ignore and attributes files the configuration sets", async () => {
+    const main = await file(
+      ".gitconfig",
+      `[core]\n\texcludesFile = ~/my ignore\n\tattributesFile = ${at("attributes")}\n`,
+    );
+    expect(new Set(await list())).toEqual(
+      new Set([main, at("my ignore"), at("attributes"), ...userDefaults(at(".config/git"))]),
+    );
+  });
+
+  test("leaves out an ignore file that is relative, empty or without a value", async () => {
+    const main = await file(
+      ".gitconfig",
+      "[core]\n\texcludesFile = relative\n\texcludesFile =\n\tattributesFile\n",
+    );
+    expect(await list()).toEqual([main, ...userDefaults(at(".config/git"))]);
   });
 });
