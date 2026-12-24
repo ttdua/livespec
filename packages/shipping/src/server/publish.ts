@@ -8,6 +8,7 @@ import {
   beginPublish,
   forgetMerged,
   foundMerged,
+  publishOvertaken,
   published,
   readPull,
 } from "../domain/transitions.ts";
@@ -21,6 +22,7 @@ import { textOf } from "./text.ts";
 import { reload, saveOrReload, saveProblem, saveShipment, type Written } from "./write.ts";
 
 type Publishing = Extract<Shipment, { stage: "publishing" }>;
+type Unrecorded = Extract<Shipment, { stage: "unrecorded" }>;
 type Approval = Readonly<{ change: ShipChange; requestId: RequestId }>;
 
 /** An attempt whose branch had the head `head` before the export; `isResumed` when one before it did not end. */
@@ -39,10 +41,30 @@ async function approvalOf(deps: ShippingDeps, id: ChangeId): Promise<Approval | 
   return requestId === undefined ? undefined : { change, requestId };
 }
 
+/** Whether the landing of `s` overtook its approval, which still covers every commit after the merge. */
+async function isOvertaken(deps: ShippingDeps, s: Unrecorded): Promise<boolean> {
+  const { changeId, approvedHead, pull } = s;
+  if (approvedHead === undefined) return false;
+  const sinceMerge = await deps.repo.hasOtherCommits(changeId, pull.headSha);
+  if (sinceMerge.ok && !sinceMerge.value) return false;
+  const others = sinceMerge.ok
+    ? await deps.repo.hasOtherCommits(changeId, approvedHead)
+    : sinceMerge;
+  if (others.ok) return !others.value;
+  deps.logger.warn("change branch not readable", { changeId, code: others.error.code });
+  return false;
+}
+
 /** What `stored` lets an approval do now; one met during a merge is only stored. */
-function useOf(stored: Shipment | undefined, requestId: RequestId): "publish" | "store" | "none" {
+async function useOf(
+  deps: ShippingDeps,
+  stored: Shipment | undefined,
+  requestId: RequestId,
+): Promise<"publish" | "store" | "none"> {
   if (stored === undefined || stored.stage === "publishing") return "publish";
-  if (stored.requestId === requestId) return "none";
+  if (stored.requestId === requestId) {
+    return stored.stage === "unrecorded" && (await isOvertaken(deps, stored)) ? "publish" : "none";
+  }
   if (stored.stage === "open" || stored.stage === "unrecorded") return "publish";
   return stored.stage === "merging" || stored.stage === "landing" ? "store" : "none";
 }
@@ -75,6 +97,7 @@ async function begin(
     const approval = head === undefined ? { requestId } : { requestId, head };
     return saveOrReload(deps, stored, beginPublish(stored, approval));
   }
+  if (stored.stage === "unrecorded") return saveOrReload(deps, stored, publishOvertaken(stored));
   return { saved: true, shipment: stored };
 }
 
@@ -250,7 +273,7 @@ async function storeApproval(
 /** A merged pull request that could not be recorded: the branch head decides what the approval means. */
 async function approveUnrecorded(
   deps: ShippingDeps,
-  s: Extract<Shipment, { stage: "unrecorded" }>,
+  s: Unrecorded,
   requestId: RequestId,
   head: Head,
 ): Promise<Shipment | "publish"> {
@@ -285,14 +308,14 @@ export async function publish(
   const stored = await readRepo(deps).get(changeId);
   const approval = await approvalOf(deps, changeId);
   if (approval === undefined) return undefined;
-  const use = useOf(stored, approval.requestId);
+  const use = await useOf(deps, stored, approval.requestId);
   if (use === "none") return undefined;
   const head = await deps.repo.head(changeId);
   if (use === "store" && stored !== undefined) {
     await storeApproval(deps, stored, approval.requestId, head);
     return undefined;
   }
-  if (stored?.stage === "unrecorded") {
+  if (stored?.stage === "unrecorded" && stored.requestId !== approval.requestId) {
     const landed = await approveUnrecorded(deps, stored, approval.requestId, head);
     if (landed !== "publish") return landed;
   }

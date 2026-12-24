@@ -259,6 +259,123 @@ describe("approval after the pull request was merged", () => {
     });
   });
 
+  /** Pull request 1 merged at `c1` and `landing`, as the main clone is dirty. */
+  const landingDirty = async () => {
+    await publishedOnce();
+    h.forge.mergeOnForge(REPO, 1);
+    h.git.failNext("updateMain", "dirty");
+    await h.service.sync();
+    expect((await h.shipment())?.stage).toBe("landing");
+  };
+  const syncTwice = async () => {
+    for (let i = 0; i < 2; i++) await h.service.sync();
+  };
+  const expectNothingPublished = async () => {
+    expect(await h.shipment()).toMatchObject({ stage: "unrecorded", pull: { number: 1 } });
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+  };
+
+  test("Approval during the landing is not lost", async () => {
+    await landingDirty();
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    expect(pushedHeads()).toEqual(["c1"]);
+    await syncTwice();
+    const s = await h.shipment();
+    expect(s).toMatchObject({
+      stage: "open",
+      requestId: gateId(2),
+      approvedHead: "c2",
+      pull: { number: 2, headSha: "c2" },
+    });
+    expect(s?.problem).toBeUndefined();
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+    expect(h.changes.recorded).toEqual([]);
+  });
+
+  test("an approval that a landing overtook while its publish failed is published", async () => {
+    await publishedOnce();
+    h.git.commit(CAP, "c2");
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(2);
+    h.git.failNext("exportAndPush", "push-rejected");
+    h.shipForge.intercept("getPullRequest", (run) => run());
+    h.shipForge.intercept("getPullRequest", async (run) => {
+      h.forge.mergeOnForge(REPO, 1);
+      return run();
+    });
+    await syncTwice();
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+  });
+
+  test("an approval stored during the landing without a head is never published", async () => {
+    await landingDirty();
+    h.git.commit(CAP, "c2");
+    h.git.failNext("head", "git-failed");
+    await h.approve(2);
+    await syncTwice();
+    await expectNothingPublished();
+    expect((await h.shipment())?.approvedHead).toBeUndefined();
+    await h.approve(3);
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+  });
+
+  test("only our export after the merged head opens no pull request", async () => {
+    await landingDirty();
+    h.git.commitExport(CAP, "e1");
+    await h.approve(2);
+    expect((await h.shipment())?.approvedHead).toBe("e1");
+    await syncTwice();
+    await expectNothingPublished();
+  });
+
+  test("a change that returned publishes no approval stored during its landing", async () => {
+    await landingDirty();
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    h.changes.update(CAP, { phase: { id: "build", kind: "build", iteration: 2 } });
+    await syncTwice();
+    await expectNothingPublished();
+    h.backToShip();
+    await syncTwice();
+    await expectNothingPublished();
+  });
+
+  test.each([1, 2])(
+    "a failed read %d of the commits publishes nothing until the next synchronisation",
+    async (failing) => {
+      await landingDirty();
+      h.git.commit(CAP, "c2");
+      await h.approve(2);
+      await h.service.sync();
+      const read = h.git.hasOtherCommits.bind(h.git);
+      let reads = 0;
+      h.git.hasOtherCommits = async (id, since) => {
+        if (++reads === failing) h.git.failNext("hasOtherCommits", "git-failed");
+        return read(id, since);
+      };
+      await h.service.sync();
+      await expectNothingPublished();
+      expect(h.logger.logs.filter((l) => l.level === "warn").at(-1)?.fields).toEqual({
+        changeId: CAP,
+        code: "git-failed",
+      });
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+    },
+  );
+
+  test("a published approval is not published again when the forge merged a head we never had", async () => {
+    await publishedOnce();
+    h.forge.setBranchHead(REPO, "livespec/per-ip-cap", "forge-update");
+    h.forge.mergeOnForge(REPO, 1);
+    await syncTwice();
+    await expectNothingPublished();
+    expect(await h.shipment()).toMatchObject({ problem: { code: "head-moved" } });
+  });
+
   /** Pull request 1 `merging`, its merge request and the read of its outcome unanswered. */
   const mergingUnknown = async () => {
     await publishedOnce();

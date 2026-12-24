@@ -12,6 +12,7 @@ import {
   foundMerged,
   mergeEnded,
   merged,
+  publishOvertaken,
   published,
   readPull,
   unrecorded,
@@ -53,18 +54,18 @@ describe("stage table", () => {
     });
   });
 
-  test("open lands when the pull request was merged on the forge", () => {
-    expect(readPull(shipmentIn.open(), mergedPull, "merge-1")).toEqual({
-      ...shipmentIn.landing(),
-      version: 2,
-    });
+  const { approvedHead: _published, ...landingWithoutHead } = shipmentIn.landing();
+
+  test("open lands without the head of its published approval", () => {
+    const landed = readPull(shipmentIn.open(), mergedPull, "merge-1");
+    expect(landed).toEqual({ ...landingWithoutHead, version: 2 } as Shipment);
+    expect(landed).not.toHaveProperty("approvedHead");
   });
 
-  test("merging lands when the pull request was merged", () => {
-    expect(mergeEnded(shipmentIn.merging(), mergedPull, "merge-1")).toEqual({
-      ...shipmentIn.landing(),
-      version: 2,
-    });
+  test("merging lands without the head of its published approval", () => {
+    const landed = mergeEnded(shipmentIn.merging(), mergedPull, "merge-1");
+    expect(landed).toEqual({ ...landingWithoutHead, version: 2 } as Shipment);
+    expect(landed).not.toHaveProperty("approvedHead");
   });
 
   test.each(["open", "closed"] as const)(
@@ -166,6 +167,15 @@ describe("publishing", () => {
     expect(move(s)).not.toHaveProperty("approvedHead");
   });
 
+  test("publishOvertaken keeps the approval and forgets the merged pull request", () => {
+    const s = { ...shipmentIn.unrecorded(), approvedHead: "head-2" };
+    expect(publishOvertaken(s)).toEqual({
+      ...shipmentIn.publishing(),
+      approvedHead: "head-2",
+      version: 2,
+    });
+  });
+
   test("forgetMerged drops the pull request and the problem only", () => {
     const s = failed({ ...shipmentIn.publishing(), pull: mergedPull }, problemOf());
     expect(forgetMerged(s)).toEqual({ ...shipmentIn.publishing(), version: 3 });
@@ -221,6 +231,7 @@ describe("failed", () => {
 const ALL = Object.keys(shipmentIn) as Shipment["stage"][];
 const TRANSITIONS: [string, Shipment["stage"][], (s: Shipment) => Shipment][] = [
   ["beginPublish", ["publishing", "open", "unrecorded"], (s) => beginPublish(s, approval)],
+  ["publishOvertaken", ["unrecorded"], publishOvertaken],
   ["forgetMerged", ["publishing"], forgetMerged],
   ["published", ["publishing"], (s) => published(s, pullOf())],
   ["readPull", ["publishing", "open"], (s) => readPull(s, pullOf())],

@@ -124,6 +124,11 @@ export class FakeShipRepo implements ShipRepo {
     this.#must(id).commits.push({ sha, ours: false });
   }
 
+  /** Adds our own `specs/` export commit. */
+  commitExport(id: ChangeId, sha: string): void {
+    this.#must(id).commits.push({ sha, ours: true });
+  }
+
   setClean(id: ChangeId, clean: boolean): void {
     this.#must(id).clean = clean;
   }

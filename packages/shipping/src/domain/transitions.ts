@@ -20,11 +20,26 @@ function next(s: Shipment) {
   };
 }
 
+/** Whether the approval of a `merging` shipment is newer than its merge. */
+const hasWaitingApproval = (s: Shipment): boolean => s.problem?.code === approvalWaits.code;
+
+/**
+ * Lands a merged pull request. The approved head is kept only for an approval that was not
+ * published yet; a published one is used up by the merge and covers no other pull request.
+ */
 function landing(s: Shipment, pull: ShippedPull, mergeSha: string | undefined): Shipment {
   if (mergeSha === undefined) {
     throw new Error(`pull request ${pull.number} is merged without a merge commit`);
   }
-  return { ...next(s), stage: "landing", pull, mergeSha };
+  const { approvedHead, ...base } = next(s);
+  const isUnpublished = s.stage === "publishing" || hasWaitingApproval(s);
+  return {
+    ...base,
+    ...(isUnpublished && approvedHead !== undefined ? { approvedHead } : {}),
+    stage: "landing",
+    pull,
+    mergeSha,
+  };
 }
 
 /**
@@ -54,6 +69,15 @@ export function beginPublish(s: Shipment, approval: StoredApproval): Shipment {
     stage: "publishing",
     ...(pull === undefined ? {} : { pull }),
   };
+}
+
+/**
+ * Starts publishing the approval stored with an `unrecorded` shipment, whose landing overtook it.
+ * The merged pull request, its merge commit and the problem are dropped.
+ */
+export function publishOvertaken(s: Shipment): Shipment {
+  if (s.stage !== "unrecorded") return refuse("publishOvertaken", s);
+  return { ...next(s), stage: "publishing" };
 }
 
 /** Drops the merged pull request of a `publishing` shipment, and its problem. */
@@ -103,7 +127,7 @@ export function beginMerge(s: Shipment, pull: ShippedPull): Shipment {
 export function mergeEnded(s: Shipment, pull: ShippedPull, mergeSha?: string): Shipment {
   if (s.stage !== "merging") return refuse("mergeEnded", s);
   if (pull.state === "merged") return landing(s, pull, mergeSha);
-  const stage = s.problem?.code === approvalWaits.code ? "publishing" : "open";
+  const stage = hasWaitingApproval(s) ? "publishing" : "open";
   return { ...next(s), stage, pull };
 }
 
