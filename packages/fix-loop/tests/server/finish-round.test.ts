@@ -96,13 +96,17 @@ describe("Finishing a round", () => {
     await h.dispose();
   });
 
-  test("a green end of a stuck unit says that a Stuck request was raised", async () => {
+  test("Green last round with an open finding", async () => {
     const h = await setupLoop();
     must(await h.dispatch());
+    h.reviews.add(CHANGE, loopRound({ findings: [loopFinding({ unitId: UNIT })] }));
     h.units.afterFinish = () => h.units.patch(UNIT, { status: "stuck" });
     await h.finishRound();
     expect(await h.stateOf()).toBe("green@1");
-    expect((await h.mainInputs())[0]?.text).toContain("A Stuck request was raised.");
+    const text = (await h.mainInputs())[0]?.text ?? "";
+    expect(text).toContain("still to be closed: f-1");
+    expect(text).not.toContain("Stuck request");
+    expect([...h.units.stuckRaised]).toEqual([]);
     await h.dispose();
   });
 
