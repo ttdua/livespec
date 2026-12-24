@@ -79,7 +79,7 @@ The pool SHALL call its turn end listeners once for each ended turn of a session
 - **THEN** the call returns and the Input starts the next turn
 
 ### Requirement: Launch blocked listeners
-The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible model for the session's role, regardless of slots, or no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
+The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible model for the session's role, regardless of slots, finds eligible models of which none is busy and the decision can use none, or finds no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
 
 #### Scenario: No model for the role
 - **WHEN** a reviewer session is launched twice while no model is eligible
@@ -88,6 +88,14 @@ The pool SHALL call its launch blocked listeners once per session when a launch 
 #### Scenario: No model while the pool is busy
 - **WHEN** a session of another role holds a slot and a session is launched whose role has no eligible model
 - **THEN** the listener is called at that attempt with `no-model`
+
+#### Scenario: Eligible models that cannot be used
+- **WHEN** a session is launched whose decision needs a tier that no eligible model has, and none of the eligible models is busy
+- **THEN** the listener is called once with `no-model` and the session is `pending`
+
+#### Scenario: Unusable while another model is busy
+- **WHEN** the same launch is tried while an eligible model is busy
+- **THEN** no listener is called at that attempt
 
 #### Scenario: Full slots are not a block
 - **WHEN** a launch waits because every slot is held
