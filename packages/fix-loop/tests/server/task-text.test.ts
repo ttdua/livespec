@@ -15,9 +15,20 @@ const task = (patch: Partial<Parameters<typeof implementerTask>[0]> = {}) =>
     unit: loopUnit(),
     round: 1,
     findings: [],
+    keepsOpen: false,
     ...patch,
   });
 const red = (seq: number, round: number, patch = {}) => loopReceipt({ seq, round, ...patch });
+const green = loopReceipt({
+  seq: 2,
+  round: 1,
+  outcome: "green",
+  run: { outcome: "green", outputTail: "ok" },
+  merge: { sha: "m" },
+});
+const NOTHING_LEFT = "Nothing left to fix";
+const merged = (patch: Partial<Parameters<typeof implementerTask>[0]> = {}) =>
+  task({ round: 2, unit: loopUnit({ receipts: [green] }), ...patch });
 
 describe("implementer task", () => {
   test("round 1 names the unit and keeps the command and files as data", () => {
@@ -93,9 +104,34 @@ describe("implementer task", () => {
   });
 
   test("open findings are data and Verify may already pass", () => {
-    const text = task({ round: 2, findings: [loopFinding()] });
+    const text = task({ round: 2, findings: [loopFinding()], keepsOpen: true });
     expect(blocks(text, "open-finding")[0]).toContain("Password is logged");
     expect(outsideData(text)).toContain("Verify may already pass");
+  });
+
+  test("Nothing left to fix", () => {
+    const facts = outsideData(merged());
+    expect(facts).toContain(NOTHING_LEFT);
+    expect(facts).toContain("report without a new commit");
+  });
+
+  test("Finding that waits for a decision", () => {
+    expect(merged({ keepsOpen: true })).not.toContain(NOTHING_LEFT);
+  });
+
+  test("a red finish leaves work", () => {
+    const text = task({ round: 3, unit: loopUnit({ receipts: [green, red(4, 2)] }) });
+    expect(text).not.toContain(NOTHING_LEFT);
+    expect(blocks(text, "latest-failure")).toEqual(["1 failing"]);
+  });
+
+  test("a merge for another contract leaves work", () => {
+    const unit = loopUnit({ receipts: [{ ...green, digest: "old" }] });
+    expect(merged({ unit })).not.toContain(NOTHING_LEFT);
+  });
+
+  test("a first round has work", () => {
+    expect(task()).not.toContain(NOTHING_LEFT);
   });
 
   test("a name with line breaks stays on one fact line", () => {
