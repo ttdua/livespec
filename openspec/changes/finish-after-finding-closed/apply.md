@@ -18,10 +18,10 @@
 
 ## Commits
 
-- **Range**: `962090f2..10d601fa` (this receipt follows it)
-- **Count**: `10`, lane merges included
-- `task check` on `f9e2aa6d`: exit 0, 9600 unit tests pass, 4 skipped (opt-in smoke tests with real agents), 0 fail. Only `tasks.md` changed after it.
-- Final whole-branch review of the range: PASS.
+- **Range**: `962090f2..0bdc254f` (this update of the receipt follows it)
+- **Count**: `12`, lane merges and the first receipt included
+- `task check` on `f9e2aa6d`: exit 0, 9600 unit tests pass, 4 skipped (opt-in smoke tests with real agents), 0 fail. After it came `tasks.md`, the first receipt and `0bdc254f`, which `/opsx-verify` covers with a new full run.
+- Final whole-branch review of `962090f2..10d601fa`: PASS. `0bdc254f` is its one minor finding, fixed afterwards by the parent with the user's approval: one message and its test.
 
 ---
 
@@ -52,7 +52,6 @@ none
 
 - Plan change during apply: step 2 of Task 3 closed the finding before the commit; the spec has the commit first. The plan and the test now follow the spec.
 - Added to Task 3 from the review of Task 2: a test that open findings of another unit's own review do not count.
-- Not fixed: the message of `unit-not-running` (`packages/units/src/domain/evidence.ts`) still says "the unit has no start receipt", while the spec now says "without an open round". The code and the behaviour are correct, and the message predates this change. No issue tracks it yet.
 - The main spec still says that closing a finding makes the unit `done` ("Worktree of a unit being fixed"). The delta removes that sentence; check it after the sync.
 
 ---
