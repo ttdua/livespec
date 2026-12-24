@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { remoteName, remoteRequests, settled } from "./support/chat.ts";
 import {
   driveChange,
+  driveSession,
   resetFixture,
   seedProject,
   seedTimeline,
@@ -135,4 +136,38 @@ test("Refused actions: a second click sends nothing", async ({ page }) => {
   await resources(page);
   expect(sent).toHaveLength(1);
   await expect(topDialog(page).getByRole("alert")).toHaveCount(0);
+});
+
+const sessionState = (page: Page) =>
+  topDialog(page).locator("dl > div").filter({ hasText: "State" });
+
+test("Interrupt without a running turn", async ({ page }) => {
+  const { ids } = await seedTimeline(page, "idle");
+  const interrupt = { kind: "change", id: ids["per-ip-cap"], action: "interrupt" };
+  expect(await remoteStatus(page, "runTimelineAction", interrupt)).toBe(409);
+  await openDialog(page, "change", ids["per-ip-cap"]);
+  await expect(timelineList(page).getByRole("button", { name: /^Define/ })).toBeVisible();
+  await expect(timelineList(page).getByRole("button", { name: "Interrupted" })).toHaveCount(0);
+});
+
+test("Shaping with a live session", async ({ page }) => {
+  const { ids } = await seedTimeline(page, "shaping");
+  await driveSession(page, ids["session"] ?? "", [{ kind: "finish-turn" }]);
+  await openDialog(page, "session", ids["session"]);
+  await expect(sessionState(page)).toContainText("idle");
+  const open = { kind: "shaping", id: ids["Rate limits"], action: "new-session" };
+  expect(await remoteStatus(page, "runTimelineAction", open)).toBe(409);
+  await openDialog(page, "shaping", ids["Rate limits"]);
+  await expect(
+    dialogGroup(page, "Sessions").getByRole("button", { name: /^session / }),
+  ).toHaveCount(1);
+});
+
+test("Main session cannot be stopped", async ({ page }) => {
+  const { ids } = await seedTimeline(page, "idle");
+  await openDialog(page, "session", ids["main"]);
+  await expect(sessionState(page)).toContainText("idle");
+  expect(await remoteStatus(page, "stopSession", { sessionId: ids["main"] })).toBe(409);
+  await openDialog(page, "session", ids["main"]);
+  await expect(sessionState(page)).toContainText("idle");
 });
