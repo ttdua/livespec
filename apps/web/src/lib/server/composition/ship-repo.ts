@@ -90,6 +90,9 @@ async function locate(deps: ShipRepoDeps, changeId: ChangeId): Async<Located, "n
   });
 }
 
+/** `branch` as a revision that a tag or another ref of the same short name cannot take over. */
+const branchRef = (branch: string): string => `refs/heads/${branch}`;
+
 const EXPORTED_PREFIX = "specs/";
 
 /** Whether the commit, already known to have the export message, changes only exported specs. */
@@ -109,7 +112,7 @@ async function hasOtherCommits(
   since: string,
 ): Async<boolean, string> {
   const exported = `docs(specs): export ${ref.change}`;
-  let next: string | undefined = branch;
+  let next: string | undefined = branchRef(branch);
   while (next !== undefined) {
     const read = await deps.git.readCommit(project.clonePath, next);
     if (!read.ok) return read;
@@ -143,7 +146,7 @@ async function updateMain(
   const branch = project.integrationBranch;
   const moved = await deps.workspace.fastForwardMain(ref, { branch, auth: auth.value });
   if (!moved.ok) return moved;
-  const contains = await deps.git.isAncestor(project.clonePath, sha, branch);
+  const contains = await deps.git.isAncestor(project.clonePath, sha, branchRef(branch));
   if (contains.ok) return ok({ contains: contains.value });
   return isNotFound(contains) ? ok({ contains: false }) : contains;
 }
@@ -163,7 +166,7 @@ async function unitBranches(
   }
   const found: UnitBranch[] = [];
   for (const unit of names) {
-    const head = await deps.workspace.resolveCommit(ref, `${prefix}${unit}`);
+    const head = await deps.workspace.resolveCommit(ref, branchRef(`${prefix}${unit}`));
     if (head.ok) found.push({ unit, head: head.value });
     else if (!isNotFound(head)) return head;
   }
@@ -194,7 +197,7 @@ async function isAllMerged(
   units: readonly UnitBranch[],
   mergedHead: string,
 ): Async<boolean, string> {
-  const head = await deps.workspace.resolveCommit(ref, branch);
+  const head = await deps.workspace.resolveCommit(ref, branchRef(branch));
   if (!head.ok && !isNotFound(head)) return head;
   if (head.ok && head.value !== mergedHead) return ok(false);
   for (const unit of units) {
@@ -244,7 +247,7 @@ export function shipRepoOf(deps: ShipRepoDeps): ShipRepo {
     return located.ok ? work(located.value) : located;
   };
   return {
-    head: (id) => at(id, ({ ref, branch }) => deps.workspace.resolveCommit(ref, branch)),
+    head: (id) => at(id, ({ ref, branch }) => deps.workspace.resolveCommit(ref, branchRef(branch))),
     clean: (id) =>
       at(id, async ({ ref }) => {
         const status = await deps.git.status(changePath(ref));

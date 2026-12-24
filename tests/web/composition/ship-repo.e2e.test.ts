@@ -228,6 +228,39 @@ describe("publishing the change branch", () => {
   });
 });
 
+describe("a tag named like a branch", () => {
+  test("head and the commits after the approval are read from the branch", async () => {
+    const approved = w.commit(w.dir, "cap.ts");
+    w.run(w.dir, "tag", BRANCH, approved);
+    const late = w.commit(w.dir, "late.ts");
+    expect(must(await w.repo.head(C))).toBe(late);
+    expect(must(await w.repo.hasOtherCommits(C, approved))).toBe(true);
+  });
+
+  test("a later commit on the change branch is kept", async () => {
+    const merged = w.commit(w.dir, "cap.ts");
+    w.run(w.dir, "tag", BRANCH, merged);
+    const late = w.commit(w.dir, "late.ts");
+    expect(must(await w.repo.removeLocal(C, merged))).toBe("kept");
+    expect(w.run(w.clone, "rev-parse", `refs/heads/${BRANCH}`)).toBe(late);
+  });
+
+  test("a later commit on a unit branch is kept", async () => {
+    const unit = await w.openUnit();
+    const merged = must(await w.repo.head(C));
+    w.run(w.clone, "tag", `${BRANCH}--form`, merged);
+    const late = w.commit(unit, "late.ts");
+    expect(must(await w.repo.removeLocal(C, merged))).toBe("kept");
+    expect(w.run(w.clone, "rev-parse", `refs/heads/${BRANCH}--form`)).toBe(late);
+  });
+
+  test("the merge commit is looked for on the integration branch", async () => {
+    w.run(w.clone, "tag", "main", "refs/heads/main");
+    const sha = await w.squash();
+    expect(must(await w.repo.updateMain(C, sha))).toEqual({ contains: true });
+  });
+});
+
 describe("updating the main clone", () => {
   test("Next worktree starts from the merged code", async () => {
     const sha = await w.squash();
