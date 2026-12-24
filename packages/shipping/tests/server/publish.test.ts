@@ -1309,13 +1309,15 @@ describe("publishing survives failures and stops", () => {
       expect(pushedHeads()).toEqual(["c1"]);
     };
 
-    test("stays merged, and a commit with a second gate gets its own pull request", async () => {
+    test("Merged pull request deleted on the forge", async () => {
       await goneAfterMerge();
       expect(h.logger.logs.filter((l) => l.msg === "pull request read failed")).not.toEqual([]);
+      await h.approve(2);
+      await expectKept("not-found");
       h.git.commit(CAP, "c2");
       await h.service.sync();
       await expectKept("approval-outdated");
-      await h.approve(2);
+      await h.approve(3);
       const s = await h.shipment();
       expect(s).toMatchObject({
         stage: "open",
@@ -1324,13 +1326,8 @@ describe("publishing survives failures and stops", () => {
       });
       expect(s?.problem).toBeUndefined();
       expect(pushedHeads()).toEqual(["c1", "c2"]);
+      expect(await openPulls()).toEqual([2]);
       expect(h.changes.recorded).toEqual([]);
-    });
-
-    test("is kept under a new gate for the merged head", async () => {
-      await goneAfterMerge();
-      await h.approve(2);
-      await expectKept("not-found");
     });
 
     test("is kept when only our export follows the approved merged head", async () => {
@@ -1386,14 +1383,6 @@ describe("publishing survives failures and stops", () => {
       );
       await h.approve(2);
       await expectKept("unavailable");
-    });
-
-    test("a commit after the approval of its merged head outdates that approval", async () => {
-      await goneAfterMerge();
-      await h.approve(2);
-      h.git.commit(CAP, "c2");
-      await h.service.sync();
-      await expectKept("approval-outdated");
     });
 
     test("is kept with the code of a failed coverage read", async () => {
