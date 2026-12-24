@@ -101,7 +101,32 @@ describe("Gitea pull requests", () => {
         { status: 404, body: { message: "not found" } },
       ]);
       const r = await readOf[op](t);
-      expect(r.ok ? "ok" : r.error.code).toBe("unavailable");
+      expect(r).toMatchObject({ ok: false, error: { code: "unavailable" } });
+      expect(!r.ok && r.error.details).toEqual({ head: "livespec/x" });
+    });
+
+    test.each([
+      ["another repository", { id: 2 }],
+      ["a deleted fork", null],
+    ])("an unreadable merged head of %s names the fork", async (_name, repo) => {
+      const head = { ...movedPull.head, repo };
+      const t = setup([
+        { status: 200, body: pull({ ...movedPull, head }) },
+        { status: 404, body: { message: "not found" } },
+      ]);
+      const r = await readOf[op](t);
+      expect(!r.ok && r.error.details).toEqual({ head: "livespec/x", fromFork: true });
+    });
+
+    test("a failed read of the comments names no head", async () => {
+      const t = setup([
+        { status: 200, body: pull(movedPull) },
+        { status: 200, body: [ref("refs/pull/7/head", "c1")] },
+        { status: 404, body: { message: "not found" } },
+      ]);
+      const r = await readOf[op](t);
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.error.details).toBeUndefined();
     });
 
     test.each([
@@ -115,7 +140,10 @@ describe("Gitea pull requests", () => {
         { status: 200, body },
       ]);
       const r = await readOf[op](t);
-      expect(r.ok ? "ok" : r.error.code).toBe("unavailable");
+      expect(r).toMatchObject({
+        ok: false,
+        error: { code: "unavailable", details: { head: "livespec/x" } },
+      });
     });
 
     test("another failure of the ref keeps its code", async () => {
@@ -125,6 +153,7 @@ describe("Gitea pull requests", () => {
       ]);
       const r = await readOf[op](t);
       expect(r.ok ? "ok" : r.error.code).toBe("rate-limited");
+      expect(!r.ok && r.error.details?.["head"]).toBeFalsy();
     });
 
     test.each(["open", "closed"])(

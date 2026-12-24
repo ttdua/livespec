@@ -182,10 +182,13 @@ async function closePull(target: ForgeTarget, number: number): Promise<void> {
   await goneOr(target, closed, "closePullRequest");
 }
 
-/** Closes the stored pull request while it is open, then every other open one of the branch. */
+/**
+ * Closes the stored pull request while it is open, then every other open one of the branch. One
+ * stored as merged is not read, since it stays merged.
+ */
 async function closePulls(target: ForgeTarget, change: ShipChange, s: Shipment): Promise<void> {
   const { forge, repo } = target;
-  if (s.pull !== undefined) {
+  if (s.pull !== undefined && s.pull.state !== "merged") {
     const read = await forge.getPullRequest(repo, s.pull.number);
     const stored = await goneOr(target, read, "getPullRequest");
     if (stored?.state === "open") await closePull(target, stored.number);

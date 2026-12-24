@@ -2,7 +2,18 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
 import { approvalOutdated } from "../../src/domain/problems.ts";
 import type { Shipment } from "../../src/domain/shipment.ts";
-import { CAP, GREEN, REPO, gateId, pullIn, setupShipping, type Harness } from "./test-support.ts";
+import {
+  CAP,
+  GREEN,
+  REPO,
+  gateId,
+  must,
+  pullIn,
+  setupShipping,
+  type Harness,
+} from "./test-support.ts";
+
+const BRANCH = "livespec/per-ip-cap";
 
 let h: Harness;
 beforeEach(async () => {
@@ -935,6 +946,24 @@ describe("publishing survives failures and stops", () => {
     ]);
   });
 
+  test.each([
+    ["livespec/other", { stage: "open", pull: { number: 2 } }],
+    [BRANCH, { stage: "publishing", problem: { code: "unavailable" } }],
+  ])("Unreadable pull request of another branch: %s", async (head, expected) => {
+    h.forge.setBranchHead(REPO, "livespec/other", "o1");
+    const pr = { title: "per-ip-cap follow-up", body: "", head: "livespec/other", base: "main" };
+    must(await h.forge.createPullRequest(REPO, pr));
+    h.forge.mergeOnForge(REPO, 1);
+    h.forge.failNext("createPullRequest", "unavailable");
+    await h.approve(1);
+    expect(await h.shipment()).toMatchObject({ stage: "publishing" });
+    h.shipForge.intercept("getPullRequest", async () =>
+      err(domainError("unavailable", "the merged head is not readable", { head })),
+    );
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject(expected);
+  });
+
   test("a merged pull request is searched for by every attempt after an unfinished one", async () => {
     h.forge.failNext("createPullRequest", "unavailable");
     await h.approve(1);
@@ -1005,7 +1034,6 @@ describe("publishing survives failures and stops", () => {
     },
   );
 
-  const BRANCH = "livespec/per-ip-cap";
   const ownPull = async (head: string, sha: string) => {
     h.forge.setBranchHead(REPO, head, sha);
     const pr = { title: "per-ip-cap: Cap requests per IP", body: "", head, base: "main" };

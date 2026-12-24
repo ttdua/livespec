@@ -399,6 +399,24 @@ describe("clean-up after an abandon", () => {
     expect(await comments(12)).toHaveLength(1);
   });
 
+  test("a pull request stored as merged is not read, and the issues are released", async () => {
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    link(CAP, 12);
+    await h.approve(1);
+    const { number } = pullIn(await h.shipment());
+    h.changes.issues.set(CAP, [{ code: "invalid-docs", message: "text", subject: "Per-IP cap" }]);
+    h.forge.mergeOnForge(REPO, number);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "unrecorded", pull: { state: "merged" } });
+    await h.abandon();
+    h.shipForge.intercept("getPullRequest", async () =>
+      err(domainError("unavailable", "the merged head is not readable", { head: BRANCH })),
+    );
+    await deliver("shipping.release");
+    expect((await h.issue(12)).labels).toEqual([]);
+    expect(await comments(12)).toHaveLength(1);
+  });
+
   test("Abandon before any pull request", async () => {
     h.changes.update(CAP, { stage: "not-started" });
     await h.addIssue(12, ["livespec:per-ip-cap"]);

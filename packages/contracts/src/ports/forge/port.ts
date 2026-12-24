@@ -138,7 +138,13 @@ export interface ForgePort {
   comment(repo: RepoRef, n: number, body: string): F<ForgeComment>;
   closeIssue(repo: RepoRef, n: number): F<void>;
   createPullRequest(repo: RepoRef, pr: NewPullRequest): F<PullRequest>;
+  /** Answers and fails as `getPullRequest` does. */
   updatePullRequest(repo: RepoRef, n: number, patch: PullRequestPatch): F<PullRequest>;
+  /**
+   * A merged pull request whose merged head the forge does not show is `unavailable` with
+   * `details: { head: string; fromFork?: true }`, as `PullRequest` has them. No other failure
+   * carries these details.
+   */
   getPullRequest(repo: RepoRef, n: number): F<PullRequest>;
   closePullRequest(repo: RepoRef, n: number): F<void>;
   getChecks(repo: RepoRef, n: number): F<CheckSummary>;

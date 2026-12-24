@@ -138,6 +138,14 @@ export function isPullRequestItem(json: { readonly pull_request?: unknown }): bo
   return json.pull_request !== undefined && json.pull_request !== null;
 }
 
+/** The branch a pull request comes from, and the mark of a fork. */
+export function toHeadBranch({ head, base }: GtPull): Pick<PullRequest, "head" | "fromFork"> {
+  return {
+    head: head.label === "" ? head.ref : head.label,
+    ...(head.repo?.id === base.repo.id ? {} : { fromFork: true }),
+  };
+}
+
 /**
  * `headSha` is the head of the pull request; `json.head.sha` is that of its branch now, which can
  * be another one once it is merged.
@@ -152,13 +160,12 @@ export function toPullRequest(
     number: json.number,
     title: json.title,
     body: json.body ?? "",
-    head: json.head.label === "" ? json.head.ref : json.head.label,
+    ...toHeadBranch(json),
     base: json.base.ref,
     headSha,
     state,
     comments: comments.map(toComment),
     url: json.html_url,
-    ...(json.head.repo?.id === json.base.repo.id ? {} : { fromFork: true }),
   };
   const sha = json.merge_commit_sha;
   return state === "merged" && typeof sha === "string" && sha !== ""

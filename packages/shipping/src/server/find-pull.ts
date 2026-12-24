@@ -1,5 +1,12 @@
-import { ok, type Async, type ForgeErrorCode, type PullRequest } from "@livespec/contracts";
+import {
+  ok,
+  type Async,
+  type DomainError,
+  type ForgeErrorCode,
+  type PullRequest,
+} from "@livespec/contracts";
 import { changeBranch } from "../domain/branch.ts";
+import { isGone } from "./is-gone.ts";
 import type { ForgeTarget } from "./ports.ts";
 
 /** Whether `pr` is open from the branch `branch` of the repository itself, not of a fork. */
@@ -61,15 +68,27 @@ export async function findPulls(
 }
 
 /**
+ * Whether the failed read of a merged pull request says that it is not one of `branch`: its merged
+ * head is unreadable, and its details name another branch or a fork.
+ */
+function isOfOtherBranch({ code, details }: DomainError<ForgeErrorCode>, branch: string): boolean {
+  const head = details?.["head"];
+  if (code !== "unavailable" || typeof head !== "string" || head === "") return false;
+  return head !== branch || details?.["fromFork"] === true;
+}
+
+/**
  * The newest pull request of the branch of `changeName` that was merged into the integration branch
  * with `headSha` as its head; a fork's is not one. Reads what the forge finds for the change name,
- * so one its search does not show yet is missed.
+ * so one its search does not show yet is missed. One that cannot be read is left out only when it is
+ * gone or known to be of another branch or a fork.
  */
 export async function findMergedPull(
-  { forge, repo, base }: ForgeTarget,
+  target: ForgeTarget,
   changeName: string,
   headSha: string,
 ): Async<PullRequest | undefined, ForgeErrorCode> {
+  const { forge, repo, base } = target;
   const items = await forge.searchItems(repo, changeName);
   if (!items.ok) return items;
   const branch = changeBranch(changeName);
@@ -78,8 +97,10 @@ export async function findMergedPull(
     .toSorted((a, b) => b.number - a.number);
   for (const { number } of candidates) {
     const pr = await forge.getPullRequest(repo, number);
-    if (!pr.ok && pr.error.code === "not-found") continue;
-    if (!pr.ok) return pr;
+    if (!pr.ok) {
+      if (isOfOtherBranch(pr.error, branch) || (await isGone(target, pr))) continue;
+      return pr;
+    }
     const { head, fromFork } = pr.value;
     const isOwn = head === branch && !fromFork && pr.value.headSha === headSha;
     if (isOwn && pr.value.base === base) return pr;

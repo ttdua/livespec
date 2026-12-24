@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import { domainError, err } from "@livespec/contracts";
 import { findMergedPull, findPull } from "../../src/server/find-pull.ts";
 import { REPO, must, setupShipping, type Harness } from "./test-support.ts";
 
@@ -98,3 +99,60 @@ test("the newest merged pull request into the integration branch is taken, no ot
     h.forge.mergeOnForge(REPO, 2);
     expect(await find()).toBe(2);
   }));
+
+describe("a merged candidate that cannot be read", () => {
+  /** Two merged pull requests of the branch; the newer one, read first, answers `details`. */
+  const search = (code: "unavailable" | "rate-limited", details?: Record<string, unknown>) =>
+    withPulls(async (h) => {
+      h.forge.setBranchHead(REPO, BRANCH, "sha");
+      for (const number of [1, 2]) {
+        const pr = { title: "per-ip-cap: x", body: "", head: BRANCH, base: "main" };
+        must(await h.forge.createPullRequest(REPO, pr));
+        h.forge.mergeOnForge(REPO, number);
+      }
+      h.shipForge.intercept("getPullRequest", async () => err(domainError(code, "x", details)));
+      const target = must(await h.shipForge.forProject());
+      found = await findMergedPull(target, "per-ip-cap", "sha");
+    });
+  let found: Awaited<ReturnType<typeof findMergedPull>>;
+
+  test.each([
+    ["another branch", { head: "livespec/other" }],
+    ["the same branch of a fork", { head: BRANCH, fromFork: true }],
+  ])("of %s is skipped", async (_name, details) => {
+    await search("unavailable", details);
+    expect(must(found)?.number).toBe(1);
+  });
+
+  test.each([
+    ["the change's branch", "unavailable", { head: BRANCH }],
+    ["no details", "unavailable", undefined],
+    ["a head that is no text", "unavailable", { head: 7 }],
+    ["an empty head", "unavailable", { head: "" }],
+    ["a fork mark that is not true", "unavailable", { head: BRANCH, fromFork: "yes" }],
+    ["another failure", "rate-limited", { head: "livespec/other" }],
+  ] as const)("with %s stops the search", async (_name, code, details) => {
+    await search(code, details);
+    expect(found).toMatchObject({ ok: false, error: { code } });
+  });
+});
+
+test.each([
+  ["is skipped while the repository is listed", false],
+  ["stops the search after a lost access", true],
+] as const)("a merged candidate that is gone %s", (_name, isHidden) =>
+  withPulls(async (h) => {
+    h.forge.setBranchHead(REPO, BRANCH, "sha");
+    await open(h, BRANCH, "per-ip-cap: x");
+    h.forge.mergeOnForge(REPO, 1);
+    h.forge.failNext("getPullRequest", "not-found");
+    h.shipForge.intercept("getPullRequest", async (run) => {
+      h.shipForge.isHidden = isHidden;
+      return run();
+    });
+    const target = must(await h.shipForge.forProject());
+    const found = await findMergedPull(target, "per-ip-cap", "sha");
+    if (isHidden) expect(found).toMatchObject({ ok: false, error: { code: "not-found" } });
+    else expect(must(found)).toBeUndefined();
+  }),
+);

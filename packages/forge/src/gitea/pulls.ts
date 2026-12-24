@@ -14,25 +14,29 @@ import {
 } from "@livespec/contracts";
 import type { GiteaHttp } from "./http.ts";
 import { readComments } from "./issues.ts";
-import { GtPullSchema, GtRefsSchema, toPullRequest, type GtPull } from "./mapping.ts";
+import { GtPullSchema, GtRefsSchema, toHeadBranch, toPullRequest, type GtPull } from "./mapping.ts";
 import { repoPath } from "./paths.ts";
 
 type F<T> = Async<T, ForgeErrorCode>;
 
 export const pullPath = (repo: RepoRef, n: number): string => `${repoPath(repo)}/pulls/${n}`;
 
-/** The head the merged pull request `n` was merged with; never `not-found`, since `n` exists. */
-async function readMergedHead(http: GiteaHttp, op: string, repo: RepoRef, n: number): F<string> {
-  const name = `refs/pull/${n}/head`;
-  const unreadable = () =>
-    err(domainError("unavailable", `Gitea ${op}: the merged head is not readable`));
-  const refs = await http.request(
+/**
+ * The head the merged pull request of `json` was merged with. When Gitea does not show it, the read
+ * is `unavailable` with the branch in its details, never `not-found`, since the pull request exists.
+ */
+async function readMergedHead(http: GiteaHttp, op: string, repo: RepoRef, json: GtPull): F<string> {
+  const name = `refs/pull/${json.number}/head`;
+  const answer = await http.request(
     { op, method: "GET", path: `${repoPath(repo)}/git/${name}` },
-    GtRefsSchema,
+    v.unknown(),
   );
-  if (!refs.ok) return refs.error.code === "not-found" ? unreadable() : refs;
-  const head = refs.value.body.find(({ ref }) => ref === name);
-  return head === undefined ? unreadable() : ok(head.object.sha);
+  if (!answer.ok && answer.error.code !== "not-found") return answer;
+  const refs = v.safeParse(GtRefsSchema, answer.ok ? answer.value.body : []);
+  const head = refs.success ? refs.output.find(({ ref }) => ref === name) : undefined;
+  if (head !== undefined) return ok(head.object.sha);
+  const message = `Gitea ${op}: the merged head is not readable`;
+  return err(domainError("unavailable", message, toHeadBranch(json)));
 }
 
 /** The pull request of `json` with its comments, and its merged head once it is merged. */
@@ -42,7 +46,7 @@ async function completePull(
   repo: RepoRef,
   json: GtPull,
 ): F<PullRequest> {
-  const head = json.merged ? await readMergedHead(http, op, repo, json.number) : ok(json.head.sha);
+  const head = json.merged ? await readMergedHead(http, op, repo, json) : ok(json.head.sha);
   if (!head.ok) return head;
   const comments = await readComments(http, op, repo, json.number);
   return comments.ok ? ok(toPullRequest(json, head.value, comments.value)) : comments;
