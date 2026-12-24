@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-timelines`
-**Iteration**: `1`
-**Applied at**: `2026-12-24 07:53`
+**Iteration**: `2`
+**Applied at**: `2026-12-24 10:56`
 **Executor**: `subagent-driven-development`
 
 ---
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `10f249ac..a217ed94`, followed by the commit of this receipt
-- **Count**: `104`
+- **Range**: `10f249ac..478d8168`, followed by the commit of this receipt
+- **Count**: `121`
 - `main` at `7eec0e3a` is merged in (`0d7fae38`, adaptations `5a813455`), so the range also holds `main`'s commits.
 - After the receipt, two `shortcut:` comments were removed (their limits are in #348 and #350), and 23 unpushed commits were rewritten to drop unrelated model text from one recorded cache entry. The code at the head did not change; the hashes here are the new ones.
 
@@ -50,6 +50,12 @@ Internal:
 - `useActivity`, `useThread`, `useSessionInputs`: take `{ version, latest }`.
 - `mergeActivity`: returns the rows only. `createMutationCover`: takes an optional timer and covers for at most 10 s.
 - `ShapingSessions.ensure`: answers `none` in two more cases of `main`'s replacement limits.
+- `TimelineStamps`: gains `activity(id)`, the counter only the newest activity page follows.
+- `LabelledReference`, also in a detail block and a Shaping outcome: `ref` optional, new `itemKind`, the kind of a spec item in words.
+- Findings of a Shaping body: carry `seq`, their stable key.
+- `UiAdapters`: also gains `agentSandbox` and `sessionScratch`, so the dev fixture can replace `main`'s read-only locks.
+- Fixture `driveSession`: also takes `acknowledge`.
+- `redactSecrets`: replaces overlapping matches as one instead of longest first, which could leave the end of a secret.
 - Migration name: `202701030001_sessions_detail_and_hold`, after `main`'s `202701030000_sessions_turns`.
 
 ---
@@ -75,9 +81,15 @@ Internal:
 
 Work after the lanes, on `ui-timelines` itself: merge of `main` (`0d7fae38`, `5a813455`) and the fix wave of the final whole-branch review (`34338c99..50be16d5`). The scoped re-review approved both, with two minors left open.
 
+Iteration 2 closed the findings of `verify.md` (iteration 1) on `ui-timelines` itself, `b6427a94..478d8168`: one implementer, review after 1 fix round approved.
+
+- C1: every spec item shows its kind, a source that is a living spec item its title. The delta says what stands for a state.
+- C2: the delta describes the seed rule the repository checks.
+- W1 to W3: tests for the status 409, the last step of `ensure`, and rows without a dialog. W4: the deviations above.
+
 ---
 
-## Validation
+## Validation (iteration 1)
 
 | Command | Commit | Result |
 |---|---|---|
