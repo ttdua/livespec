@@ -344,7 +344,7 @@ An own edit on the `Pools` or the `Deciders` page answered within 10 seconds MUS
 - **THEN** the only remote request of each is its save, and the page shows the new value
 
 ### Requirement: Pools remote functions
-The runtimes and worker models SHALL be one `query` `getWorkerPool()`, built from one `listAgents`, one `listModels` and one `eligibleModels` call, and the deciders one `query` `getDeciders()`. Every edit and row action SHALL be a `form` or `form.for(id)` that re-sets the query it changed in the same request, after a refusal too; only model discovery stays the `command` of `orchestrator-providers`. A read MUST NOT return a secret.
+The runtimes and worker models SHALL be one `query` `getWorkerPool()`, built from one `listAgents`, one `listModels` and one `eligibleModels` call, and the deciders one `query` `getDeciders()`. Every edit and row action SHALL be a `form` or `form.for(id)` that re-sets the query it changed in the same request, also when it is refused because the entry no longer exists; only model discovery stays the `command` of `orchestrator-providers`. A read MUST NOT return a secret.
 
 #### Scenario: Pools requests do not grow with rows
 - **WHEN** the `Pools` and the `Deciders` page are each rendered with 1 runtime, provider and decider and 2 worker models, and with 5 of each and 20 worker models
