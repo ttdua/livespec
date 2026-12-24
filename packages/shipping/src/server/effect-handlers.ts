@@ -7,6 +7,7 @@ import type { Shipment } from "../domain/shipment.ts";
 import { abandoned } from "../domain/transitions.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { findPulls } from "./find-pull.ts";
+import { isGone } from "./is-gone.ts";
 import { issueNumbersOf, mayHaveIssues } from "./issues.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { saveShipment } from "./write.ts";
@@ -32,20 +33,13 @@ function valueOf<T>(r: Result<T, DomainError<string>>, op: string): T {
   return r.value;
 }
 
-/**
- * The value of a step on one forge object, or `undefined` when that object is gone. A forge also
- * answers `not-found` after a lost access, so it is gone only while the forge lists the open items
- * of the repository; otherwise the step failed.
- */
+/** The value of a step on one forge object, or `undefined` when that object is gone. */
 async function goneOr<T>(
-  { forge, repo }: ForgeTarget,
+  target: ForgeTarget,
   r: Result<T, DomainError<string>>,
   op: string,
 ): Promise<T | undefined> {
-  if (!r.ok && r.error.code === "not-found" && !(await forge.listOpenItems(repo)).ok) {
-    throw new Error(`${op} failed: ${r.error.code}`);
-  }
-  return doneOr(r, op);
+  return (await isGone(target, r)) ? undefined : valueOf(r, op);
 }
 
 /** The forge of the change's project; `undefined`, logged, when the project was removed. */

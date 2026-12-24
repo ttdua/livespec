@@ -1,4 +1,4 @@
-import type { ChangeId, PullRequest } from "@livespec/contracts";
+import type { ChangeId, DomainError, PullRequest, Result } from "@livespec/contracts";
 import { approvalOutdated, publishFailed } from "../domain/problems.ts";
 import { samePull, shippedPull } from "../domain/pull-state.ts";
 import type { ShipProblem, Shipment } from "../domain/shipment.ts";
@@ -7,6 +7,7 @@ import { releaseApprovedHeads, startAttempt, type Attempt, type Publishing } fro
 import type { ApprovedHeads } from "./approved-heads.ts";
 import type { ShippingDeps } from "./deps.ts";
 import { findMergedPull } from "./find-pull.ts";
+import { isGone } from "./is-gone.ts";
 import { land } from "./land.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { putPull } from "./put-pull.ts";
@@ -155,14 +156,36 @@ async function meetMerged(
   return written.saved ? { saved: true, shipment: await land(deps, written.shipment) } : written;
 }
 
+/**
+ * Whether the failed read of a pull request stored as merged leaves it behind: it is gone, and the
+ * approval covers the branch while neither is at the merged head.
+ */
+async function isLeftBehind(
+  deps: ShippingDeps,
+  target: ForgeTarget,
+  { shipment: s, head }: HeadAttempt,
+  read: Result<unknown, DomainError<string>>,
+): Promise<boolean> {
+  if (s.pull?.state !== "merged") return false;
+  const { headSha } = s.pull;
+  if (s.approvedHead === headSha || head === headSha) return false;
+  return (await isGone(target, read)) && (await coverageProblem(deps, s)) === undefined;
+}
+
 /** Publishes the approved head of the shipment of `attempt`. */
 async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Shipment> {
   const s = attempt.shipment;
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return saveProblem(deps, s, repeatFailed(s, target.error.code));
   const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
-  if (read?.ok === false) return saveProblem(deps, s, repeatFailed(s, read.error.code));
   const open = (from: Publishing) => openCovered(deps, attempt, target.value, from);
+  const goOn = ({ saved, shipment }: Written) =>
+    saved && shipment.stage === "publishing" ? open(shipment) : shipment;
+  if (read?.ok === false) {
+    return (await isLeftBehind(deps, target.value, attempt, read))
+      ? goOn(await saveOrReload(deps, s, forgetMerged(s)))
+      : saveProblem(deps, s, repeatFailed(s, read.error.code));
+  }
   const uncovered = await coverageProblem(deps, s);
   const outdated = uncovered === approvalOutdated;
   if (uncovered !== undefined && !outdated) return saveProblem(deps, s, uncovered);
@@ -171,15 +194,11 @@ async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Sh
   }
   const { pull, mergeSha } = read.value;
   if (mergeSha !== undefined) {
-    const met = await meetMerged(deps, s, { pull, mergeSha }, { head: attempt.head, outdated });
-    const goesOn = met.saved && met.shipment.stage === "publishing";
-    return goesOn ? open(met.shipment) : met.shipment;
+    return goOn(await meetMerged(deps, s, { pull, mergeSha }, { head: attempt.head, outdated }));
   }
   if (outdated) return saveProblem(deps, s, approvalOutdated);
   if (s.pull !== undefined && samePull(s.pull, pull)) return open(s);
-  const seen = await saveOrReload(deps, s, readPull(s, pull));
-  const goesOn = seen.saved && seen.shipment.stage === "publishing";
-  return goesOn ? open(seen.shipment) : seen.shipment;
+  return goOn(await saveOrReload(deps, s, readPull(s, pull)));
 }
 
 async function attemptPublish(

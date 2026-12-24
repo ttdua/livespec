@@ -1283,17 +1283,109 @@ describe("publishing survives failures and stops", () => {
     expect(h.shipForge.count("createPullRequest")).toBe(1);
   });
 
-  test("a pull request stored as merged that is gone from the forge stays merged", async () => {
-    await foundByConflict(async () => {}, false);
-    await h.shipForge.deletePull(1);
-    await h.service.sync();
-    expect(await h.shipment()).toMatchObject({
-      stage: "publishing",
-      pull: { number: 1, state: "merged" },
-      problem: { step: "publish", code: "not-found" },
+  describe("a pull request stored as merged that is gone from the forge", () => {
+    const goneAfterMerge = async () => {
+      await foundByConflict(async () => {}, false);
+      await h.shipForge.deletePull(1);
+      await h.service.sync();
+      await expectKept("not-found");
+    };
+    const expectKept = async (code: string) => {
+      expect(await h.shipment()).toMatchObject({
+        stage: "publishing",
+        pull: { number: 1, headSha: "c1", state: "merged" },
+        problem: { step: "publish", code },
+      });
+      expect(h.shipForge.count("createPullRequest")).toBe(1);
+      expect(pushedHeads()).toEqual(["c1"]);
+    };
+
+    test("stays merged, and a commit with a second gate gets its own pull request", async () => {
+      await goneAfterMerge();
+      expect(h.logger.logs.filter((l) => l.msg === "pull request read failed")).not.toEqual([]);
+      h.git.commit(CAP, "c2");
+      await h.service.sync();
+      await expectKept("not-found");
+      await h.approve(2);
+      const s = await h.shipment();
+      expect(s).toMatchObject({
+        stage: "open",
+        approvedHead: "c2",
+        pull: { number: 2, headSha: "c2", state: "open" },
+      });
+      expect(s?.problem).toBeUndefined();
+      expect(pushedHeads()).toEqual(["c1", "c2"]);
+      expect(h.changes.recorded).toEqual([]);
     });
-    expect(h.shipForge.count("createPullRequest")).toBe(1);
-    expect(h.logger.logs.filter((l) => l.msg === "pull request read failed")).not.toEqual([]);
+
+    test("is kept under a new gate for the merged head", async () => {
+      await goneAfterMerge();
+      await h.approve(2);
+      await expectKept("not-found");
+    });
+
+    test("is kept when only our export follows the approved merged head", async () => {
+      await goneAfterMerge();
+      await h.approve(2);
+      h.git.commitExport(CAP, "export-1");
+      await h.service.sync();
+      await expectKept("not-found");
+    });
+
+    test("is kept under a new gate when its head was our own export", async () => {
+      h.git.exports = true;
+      await foundByConflict(async () => {}, false);
+      expect((await h.shipment())?.pull).toMatchObject({ headSha: "export-1", state: "merged" });
+      await h.shipForge.deletePull(1);
+      await h.service.sync();
+      await h.approve(2);
+      expect(await h.shipment()).toMatchObject({
+        stage: "publishing",
+        pull: { number: 1 },
+        problem: { code: "not-found" },
+      });
+      expect(pushedHeads()).toEqual(["export-1"]);
+    });
+
+    test("is kept when the second gate does not cover a later commit", async () => {
+      await goneAfterMerge();
+      h.git.commit(CAP, "c2");
+      h.shipForge.failure = "unavailable";
+      await h.approve(2);
+      h.shipForge.failure = undefined;
+      h.git.commit(CAP, "c3");
+      await h.service.sync();
+      await expectKept("not-found");
+    });
+
+    test("is kept under a second gate after a lost access, until the access is back", async () => {
+      await goneAfterMerge();
+      h.git.commit(CAP, "c2");
+      h.shipForge.isHidden = true;
+      await h.approve(2);
+      await expectKept("not-found");
+      h.shipForge.isHidden = false;
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+    });
+
+    test("is kept under a second gate when its read fails otherwise", async () => {
+      await goneAfterMerge();
+      h.git.commit(CAP, "c2");
+      h.shipForge.intercept("getPullRequest", async () =>
+        err(domainError("unavailable", "arranged")),
+      );
+      await h.approve(2);
+      await expectKept("unavailable");
+    });
+
+    test("does not hold back an abandon", async () => {
+      await goneAfterMerge();
+      expect(await h.abandon()).toBe("done");
+      await h.runEffects();
+      expect((await h.shipment())?.stage).toBe("abandoned");
+      expect(await h.openEffects()).toEqual([]);
+    });
   });
 
   test("a searched pull request without a named merge commit is stored and lands once it is named", async () => {
