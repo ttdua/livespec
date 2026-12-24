@@ -1,0 +1,78 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T03:07:54.941Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Add a server\"",
+        "target": {
+          "name": "Add a server"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::An%20http%20MCP%20server%20is%20added%20and%20listed%20with%20transport%20http",
+      "targetId": "technical",
+      "instructionDigest": "368a25b1f7dc2deed275413cfda38860830a18191f5787e1891439061360dffb",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked “Add a server”; the Add a server form is open with Name, Transport, Command, Arguments, Variables fields and an Add server button.",
+    "startPath": "/settings?tab=mcp",
+    "endPath": "/settings?tab=mcp",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Name"
+      },
+      {
+        "role": "option",
+        "name": "stdio",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "http"
+      },
+      {
+        "role": "textbox",
+        "name": "Command"
+      },
+      {
+        "role": "textbox",
+        "name": "Arguments"
+      },
+      {
+        "text": "Stored as plain text. Put secrets in variables and reference them as ${NAME}."
+      },
+      {
+        "role": "textbox",
+        "name": "Variables"
+      },
+      {
+        "role": "button",
+        "name": "Add server"
+      }
+    ],
+    "endWaitMs": 12444,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

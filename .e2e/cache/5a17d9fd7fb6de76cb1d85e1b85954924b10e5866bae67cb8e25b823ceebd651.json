@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T03:07:29.516Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"10\" into spinbutton \"Total sessions\" in \"App settings\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Total sessions",
+          "within": "App settings"
+        },
+        "value": "10"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"App settings\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "App settings"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::Stale%20app%20settings%20save%20is%20refused",
+      "targetId": "technical",
+      "instructionDigest": "6d9a74d181999259c273bc8084a295bf21cb58b98cfc0769464fd0f084cb3b13",
+      "paramsDigest": "c6c9fe9fa5b669c7b21d11c8eb66dc33ae2e76ceee6cf7d85154e1a542a3b1b7",
+      "callIndex": 0,
+      "agent": "default",
+      "actor": "a"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set Total sessions to 10 and clicked the App settings Save button. The settings page remained unchanged after the save attempt, consistent with the stale save being refused.",
+    "startPath": "/settings?tab=app",
+    "endPath": "/settings?tab=app",
+    "endAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Total sessions",
+        "value": "10"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Total sessions",
+        "value": "8"
+      }
+    ],
+    "endWaitMs": 25111,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

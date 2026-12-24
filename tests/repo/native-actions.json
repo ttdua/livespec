@@ -206,5 +206,13 @@
     "test": "Leaving the project screen hands back at once",
     "kind": "not-an-action",
     "reason": "Reads the window marker, which proves that leaving did not reload the document."
+  },
+  {
+    "file": "tests/e2e/settings.check.ts",
+    "line": "await screen.evaluate((selector: string) => {",
+    "count": 1,
+    "test": "Server refuses a held project",
+    "kind": "not-expressible",
+    "reason": "Removes the disabled attribute to bypass the UI guard so that the server refuses; no user goal changes markup."
   }
 ]
