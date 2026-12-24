@@ -1,7 +1,8 @@
 import { idOf, type SessionId } from "@livespec/contracts";
+import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import type { TriggerRef } from "../../src/domain/trigger-ref.ts";
 import type { OpenSessionRequest } from "../../src/server/deps.ts";
-import { PROJECT, type Bed } from "./index.ts";
+import { createBed, PROJECT, type Bed } from "./index.ts";
 
 export const CHANGE = idOf("change", "change-1");
 
@@ -42,6 +43,30 @@ export function shapingRequest(over: Partial<OpenSessionRequest> = {}): OpenSess
       sources: [{ title: "#1 Issue", body: "" }],
     },
     ...over,
+  });
+}
+
+export function implementerRequest(over: Partial<OpenSessionRequest> = {}): OpenSessionRequest {
+  return scoutRequest({
+    role: "implementer",
+    work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 1 },
+    ...over,
+  });
+}
+
+/** How often `session.ended` was published for `id`, with each reason. */
+export const endedReasons = (bed: Bed, id: SessionId): readonly string[] =>
+  bed.bus.published.flatMap((e) =>
+    e.type === "session.ended" && e.payload.sessionId === id ? [e.payload.reason] : [],
+  );
+
+/** A restart: a second pool over the same store with a new agent port, before its recovery. */
+export async function restartBed(first: Bed): Promise<Bed> {
+  await first.pool.dispose();
+  for (const s of await first.repo.listLive()) await first.port.close(s.id);
+  return createBed({
+    continueFrom: { ...first.shared, port: new ScriptedAgentSession() },
+    originSet: false,
   });
 }
 

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, type ModelRef, type ModelTier } from "@livespec/contracts";
 import type { RuleCandidate } from "../../src/rules/candidate.ts";
-import { fixLoopStep, roundFourOffer, type FixLoopStep } from "../../src/rules/fix-loop.ts";
+import {
+  fixLoopStep,
+  roundFourOffer,
+  roundFourShortlist,
+  type FixLoopStep,
+} from "../../src/rules/fix-loop.ts";
 
 const model = (name: string): ModelRef => ({ agentId: idOf("agent", "test"), modelId: name });
 
@@ -59,5 +64,16 @@ describe("roundFourOffer", () => {
 
   test("empty candidates", () => {
     expect(roundFourOffer([], "basic", true)).toEqual({ candidates: [], efforts: ["xhigh"] });
+  });
+});
+
+describe("roundFourShortlist", () => {
+  test("each candidate lists the efforts shared with the offer, else its own", () => {
+    const shared = { ...candidate("shared", "deep"), efforts: ["high", "xhigh"] as const };
+    const own = { ...candidate("own", "deep"), efforts: ["low", "high"] as const };
+    const unlisted = candidate("unlisted", "deep");
+    const shortlist = roundFourShortlist([shared, own, unlisted], "deep", false);
+    expect(shortlist.candidates).toEqual([{ ...shared, efforts: ["xhigh"] }, own, unlisted]);
+    expect(shortlist.efforts).toEqual(["xhigh"]);
   });
 });

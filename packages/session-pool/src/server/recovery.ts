@@ -1,11 +1,14 @@
+import { errorName } from "../error-name.ts";
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
-import { isOver } from "../domain/session.ts";
+import { isLive, isOver } from "../domain/session.ts";
+import type { PoolSessionState } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
 import { assemble } from "./assemble.ts";
 import type { PoolCore } from "./context.ts";
+import { continueCutTurn } from "./cut-turn.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
-import { openAgent } from "./opening.ts";
+import { isCalledOff, openAgent } from "./opening.ts";
 import {
   isReadOnly,
   reopenPlace,
@@ -14,6 +17,7 @@ import {
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
+import { moveTo } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
 import { watchSession } from "./watch.ts";
@@ -35,7 +39,19 @@ async function resumePlace(
   return place;
 }
 
-async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Promise<void> {
+/** `called-off`: the session was stopped or the pool disposed meanwhile; it is left as stored. */
+export type ResumeOutcome = "resumed" | "failed" | "called-off";
+
+/**
+ * Resumes the agent session of a stored session and makes it `idle`, or `failed` when it cannot be
+ * resumed. A cut turn's signal is queued before `idle` is stored; rejects when a step cannot be
+ * completed, leaving the session to `failBroken`. Call only under the session's serial chain.
+ */
+export async function resumeOne(
+  core: PoolCore,
+  rec: SessionRecord,
+  origin: string,
+): Promise<ResumeOutcome> {
   const { deps } = core;
   const agentId = rec.agentId;
   const model = rec.model;
@@ -43,43 +59,71 @@ async function resumeOne(core: PoolCore, rec: SessionRecord, origin: string): Pr
   const agentSessionId = rec.agentSessionId;
   if (agentId === null || model === null || effort === null || agentSessionId === null) {
     await failResume(core, rec, "incomplete-row");
-    return;
+    return "failed";
   }
   const agent = (await deps.pools.listAgents()).find((a) => a.id === agentId);
   if (agent === undefined) {
     await failResume(core, rec, "agent-missing");
-    return;
+    return "failed";
   }
   const place = await resumePlace(core, rec);
   if (!place.ok) {
     await failResume(core, rec, place.error.code);
-    return;
+    return "failed";
   }
   const assembled = await assemble(core, { rec, agent, model, effort, place: place.value }, origin);
   if (!assembled.ok) {
     await failResume(core, rec, assembled.error.code);
-    return;
+    return "failed";
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
   const resumed = await openAgent(core, rec.id, () =>
     deps.port.resume({ ...request, agentSessionId }),
   );
-  if (resumed === "called-off") return;
+  if (resumed === "called-off") return resumed;
   if (!resumed.ok) {
     await failResume(core, rec, resumed.error.code);
-    return;
+    return "failed";
   }
-  await deps.repo.setState(rec.id, "idle");
   await interruptLeftTurns(core, rec.id);
   watchSession(core, rec.id);
   await deps.delivery.requeue(rec.id);
+  await continueCutTurn(core, rec);
+  if (rec.state === "resting") await moveTo(core, rec, "reattach");
+  else await deps.repo.setState(rec.id, "idle");
   void scheduleDelivery(core, rec.id);
+  return "resumed";
 }
 
 /** A session that cannot be resumed, for whatever reason, becomes `failed`; its Inputs stay. */
-async function failResume(core: PoolCore, rec: SessionRecord, code: string): Promise<void> {
+export async function failResume(core: PoolCore, rec: SessionRecord, code: string): Promise<void> {
   core.deps.logger.warn("session resume failed", { sessionId: rec.id, code });
   await endSession(core, rec, { event: "agent-exited", reason: "failed" });
+}
+
+/**
+ * Ends a session an operation broke off on as `failed`, when `applies` to its stored state, and
+ * closes its agent session. Never rejects; what cannot be stored or closed is logged. Call only
+ * under the session's serial chain.
+ */
+export async function failBroken(
+  core: PoolCore,
+  s: SessionId,
+  applies: (state: PoolSessionState) => boolean,
+): Promise<void> {
+  const { deps } = core;
+  try {
+    const rec = await deps.repo.find(s);
+    if (rec === undefined || !applies(rec.state)) return;
+    await endSession(core, rec, { event: "agent-exited", reason: "failed" });
+  } catch (error) {
+    deps.logger.warn("broken session not ended", { sessionId: s, error: errorName(error) });
+  }
+  try {
+    await deps.port.close(s);
+  } catch (error) {
+    deps.logger.warn("agent session close failed", { sessionId: s, error: errorName(error) });
+  }
 }
 
 /**
@@ -91,10 +135,19 @@ async function failAndReopen(core: PoolCore, rec: SessionRecord): Promise<void> 
   await endSession(core, rec, { event: "launch-failed", reason: "failed" });
 }
 
-/** Brings back one session as it is stored now, unless it is over or was launched by this pool. */
+function isBroughtUp(core: PoolCore, s: SessionId): boolean {
+  return core.launched.has(s) || core.live.get(s) !== undefined;
+}
+
+/** Whether recovery leaves the session alone: over, resting, or already brought up by this pool. */
+function isSettled(core: PoolCore, rec: SessionRecord): boolean {
+  return isOver(rec.state) || rec.state === "resting" || isBroughtUp(core, rec.id);
+}
+
+/** Brings back one session as it is stored now, unless recovery leaves it alone. */
 async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise<void> {
   const rec = await core.deps.repo.find(s);
-  if (rec === undefined || isOver(rec.state) || core.launched.has(s)) return;
+  if (rec === undefined || isSettled(core, rec)) return;
   if (rec.state === "pending") {
     core.scheduler.requestLaunch(s);
   } else if (rec.state === "starting") {
@@ -102,6 +155,22 @@ async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise
   } else {
     await resumeOne(core, rec, origin);
   }
+}
+
+/**
+ * One session's failure is logged, ends that session as `failed` and does not cut the recovery of
+ * the others short.
+ */
+function recoverLogged(core: PoolCore, s: SessionId, origin: string): Promise<void> {
+  return core.serial.run(s, async () => {
+    const broughtUp = isBroughtUp(core, s);
+    try {
+      await recoverOne(core, s, origin);
+    } catch (error) {
+      core.deps.logger.warn("session recovery failed", { sessionId: s, error: errorName(error) });
+      if (!broughtUp && !isCalledOff(core, s)) await failBroken(core, s, isLive);
+    }
+  });
 }
 
 /** Whether the scratch folder of `s` is still in use, by the state stored now. */
@@ -121,9 +190,7 @@ export async function recoverSessions(core: PoolCore, origin: string): Promise<v
   await tracedCommand(deps.tracer, "resume", {}, async (span) => {
     const stored = await deps.repo.listByStates(["pending", "starting", "idle", "running"]);
     span.setAttribute("sessions.count", stored.length);
-    await Promise.all(
-      stored.map(({ id }) => core.serial.run(id, () => recoverOne(core, id, origin))),
-    );
+    await Promise.all(stored.map(({ id }) => recoverLogged(core, id, origin)));
     core.kick();
     return ok(undefined);
   });

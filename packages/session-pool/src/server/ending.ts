@@ -7,6 +7,8 @@ import { moveTo } from "./state.ts";
 export type Ending = {
   readonly event: Extract<SessionEvent, "stop" | "launch-failed" | "agent-exited">;
   readonly reason: "closed" | "exited" | "failed";
+  /** Stored as the end reason in place of `reason`, which the event keeps. */
+  readonly storedReason?: "interrupted";
 };
 
 /**
@@ -22,7 +24,7 @@ export async function endSession(core: PoolCore, rec: SessionRecord, e: Ending):
   core.live.untrack(rec.id);
   const moved = await moveTo(core, rec, e.event, {
     endedAt: deps.clock.now(),
-    endReason: e.reason,
+    endReason: e.storedReason ?? e.reason,
   });
   if (moved !== undefined || isOver(rec.state)) discardPlace(core, rec);
   if (moved === undefined) return;

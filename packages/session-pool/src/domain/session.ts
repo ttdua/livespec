@@ -1,7 +1,15 @@
 import type { PoolSessionState } from "./values.ts";
 
 export type SessionEvent =
-  "launch" | "created" | "launch-failed" | "turn-start" | "turn-end" | "stop" | "agent-exited";
+  | "launch"
+  | "created"
+  | "launch-failed"
+  | "turn-start"
+  | "turn-end"
+  | "rest"
+  | "reattach"
+  | "stop"
+  | "agent-exited";
 
 const LIVE: readonly PoolSessionState[] = ["starting", "idle", "running"];
 
@@ -18,8 +26,9 @@ const TABLE: Partial<Record<PoolSessionState, Partial<Record<SessionEvent, PoolS
     stop: "closed",
     "agent-exited": "failed",
   },
-  idle: { "turn-start": "running", stop: "closed", "agent-exited": "failed" },
+  idle: { "turn-start": "running", rest: "resting", stop: "closed", "agent-exited": "failed" },
   running: { "turn-end": "idle", stop: "closed", "agent-exited": "failed" },
+  resting: { reattach: "idle", stop: "closed", "agent-exited": "failed" },
 };
 
 /** Next state, or `invalid` when the event does not apply; `closed` and `failed` are final. */

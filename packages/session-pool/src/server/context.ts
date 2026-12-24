@@ -3,6 +3,7 @@ import type { SessionPoolDeps } from "./deps.ts";
 import type { ActivityPublisher, SessionEvents } from "./events.ts";
 import type { LaunchDecisions } from "./launch-decisions.ts";
 import type { LiveSessions } from "./live-sessions.ts";
+import type { PoolListeners } from "./pool-listeners.ts";
 import type { Removals } from "./removals.ts";
 import type { Scheduler } from "./scheduler.ts";
 import type { SessionSerial } from "./serial.ts";
@@ -16,6 +17,7 @@ export type PoolCore = {
   readonly decisions: LaunchDecisions;
   readonly activity: ActivityPublisher;
   readonly events: SessionEvents;
+  readonly listeners: PoolListeners;
   readonly flags: { disposed: boolean };
   /** Sessions with a requested stop that is not done yet. */
   readonly stopping: Set<SessionId>;

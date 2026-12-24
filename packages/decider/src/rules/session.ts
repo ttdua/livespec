@@ -12,7 +12,7 @@ import type { ModelChoice, ModelRule, RuleCandidate } from "./candidate.ts";
 import { chooseModel, chooseRoundFour } from "./choose-model.ts";
 import { type CutPointSource, cutPointsFor, tierOf } from "./cutpoints.ts";
 import { decideEffort, type EffortRule } from "./effort.ts";
-import { roundFourOffer } from "./fix-loop.ts";
+import { roundFourShortlist } from "./fix-loop.ts";
 import { knowledgeScore } from "./knowledge.ts";
 import { workProfile } from "./profile.ts";
 import type { Work } from "./work.ts";
@@ -48,13 +48,11 @@ function chooseFor(
 ): { choice: Result<ModelChoice, NoCandidate>; offered: readonly Effort[] | undefined } {
   const { work } = input;
   if (work.kind === "implementer" && work.fixRound === 4 && work.previousTier !== undefined) {
-    const offer = roundFourOffer(input.candidates, work.previousTier, input.frontierAllowed);
+    const offer = roundFourShortlist(input.candidates, work.previousTier, input.frontierAllowed);
     const choice = chooseRoundFour(offer, needs);
     if (!choice.ok) return { choice, offered: undefined };
     const own = choice.value.candidate.efforts;
-    if (own === undefined || own.length === 0) return { choice, offered: offer.efforts };
-    const shared = offer.efforts.filter((effort) => own.includes(effort));
-    return { choice, offered: shared.length > 0 ? shared : own };
+    return { choice, offered: own === undefined || own.length === 0 ? offer.efforts : own };
   }
   const avoid =
     input.reviewerIndependence && (work.kind === "reviewer" || work.kind === "verifier")

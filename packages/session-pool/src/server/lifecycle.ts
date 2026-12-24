@@ -2,19 +2,24 @@ import { domainError, err, ok, type Async, type SessionId } from "@livespec/cont
 import { isLive, isOver } from "../domain/session.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
-import { endSession } from "./ending.ts";
+import { endSession, type Ending } from "./ending.ts";
 import { closeOpening } from "./opening.ts";
 
 /**
  * Stops one session, also one whose launch is running: agent session closed when there is one,
  * token and slot released, state `closed`. An agent that is still starting is ended, not waited for.
+ * `storedReason` replaces `closed` as the stored end reason.
  */
-export async function stopSession(core: PoolCore, s: SessionId): Async<void, "session-not-found"> {
+export async function stopSession(
+  core: PoolCore,
+  s: SessionId,
+  storedReason?: Ending["storedReason"],
+): Async<void, "session-not-found"> {
   core.stopping.add(s);
   try {
     const [, stopped] = await Promise.all([
       closeOpening(core, s),
-      core.serial.run(s, () => closeStored(core, s)),
+      core.serial.run(s, () => closeStored(core, s, storedReason)),
     ]);
     return stopped;
   } finally {
@@ -22,7 +27,11 @@ export async function stopSession(core: PoolCore, s: SessionId): Async<void, "se
   }
 }
 
-async function closeStored(core: PoolCore, s: SessionId): Async<void, "session-not-found"> {
+async function closeStored(
+  core: PoolCore,
+  s: SessionId,
+  storedReason: Ending["storedReason"],
+): Async<void, "session-not-found"> {
   const { deps } = core;
   const rec = await deps.repo.find(s);
   if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
@@ -34,7 +43,11 @@ async function closeStored(core: PoolCore, s: SessionId): Async<void, "session-n
     const failed = !closed.ok && closed.error.code !== "not-found";
     if (failed) deps.logger.warn("agent session close failed", { sessionId: s });
   }
-  await endSession(core, rec, { event: "stop", reason: "closed" });
+  await endSession(core, rec, {
+    event: "stop",
+    reason: "closed",
+    ...(storedReason === undefined ? {} : { storedReason }),
+  });
   return ok(undefined);
 }
 
@@ -42,7 +55,7 @@ async function stopRunningSubagents(core: PoolCore, main: SessionRecord): Promis
   const siblings = await core.deps.repo.listBySubject(main.subject);
   for (const sib of siblings) {
     if (sib.role === "main" || sib.role === "shaping") continue;
-    if (sib.state === "running") await stopSession(core, sib.id);
+    if (sib.state === "running") await stopSession(core, sib.id, "interrupted");
   }
 }
 

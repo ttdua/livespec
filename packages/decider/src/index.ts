@@ -27,6 +27,7 @@ export {
   fixLoopStep,
   type RoundFourOffer,
   roundFourOffer,
+  roundFourShortlist,
 } from "./rules/fix-loop.ts";
 export { knowledgeScore } from "./rules/knowledge.ts";
 export { inferUnitTags, isDataFile, workProfile } from "./rules/profile.ts";

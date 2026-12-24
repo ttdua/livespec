@@ -1,4 +1,4 @@
-import { roundFourOffer, type RuleCandidate, type Work } from "@livespec/decider";
+import { roundFourShortlist, type RuleCandidate, type Work } from "@livespec/decider";
 
 /**
  * The candidates a session may be launched on. An implementer at fix round 4 that knows its previous
@@ -13,9 +13,5 @@ export function roundFourCandidates(
   if (work.kind !== "implementer" || work.fixRound !== 4 || work.previousTier === undefined) {
     return candidates;
   }
-  const offer = roundFourOffer(candidates, work.previousTier, frontierAllowed);
-  return offer.candidates.map((c) => {
-    const shared = offer.efforts.filter((effort) => c.efforts?.includes(effort) === true);
-    return shared.length > 0 ? { ...c, efforts: shared } : c;
-  });
+  return roundFourShortlist(candidates, work.previousTier, frontierAllowed).candidates;
 }

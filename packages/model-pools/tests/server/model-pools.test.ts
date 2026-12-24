@@ -449,10 +449,41 @@ describe("candidates", () => {
     expect(await ids()).toEqual([]);
   });
 
+  const eligibleIds = async (query = q) =>
+    (await c.pools.eligibleModels(query)).map((x) => x.model.modelId).toSorted();
+
+  test("Busy model is still eligible", async () => {
+    await agentChecked("m/deep-1", "m/deep-2");
+    await ready("m/deep-1", { sessionLimit: 1 });
+    await ready("m/deep-2");
+    await c.pools.slots.acquire({
+      sessionId: idOf("session", "s1"),
+      model: ref("m/deep-1"),
+      role: "implementer",
+      purpose: "work",
+    });
+    const query = { role: "implementer", frontierAllowed: false } as const;
+    expect(await ids(query)).toEqual(["m/deep-2"]);
+    expect(await eligibleIds(query)).toEqual(["m/deep-1", "m/deep-2"]);
+  });
+
+  test("Disabled model is in neither list", async () => {
+    await agentChecked("m/on", "m/off");
+    await ready("m/on");
+    await ready("m/off", { enabled: false });
+    expect(await ids()).toEqual(["m/on"]);
+    expect(await eligibleIds()).toEqual(["m/on"]);
+    c.script.pi = err(domainError("start-failed", "nope"));
+    await c.pools.checkAgent(PI);
+    expect(await ids()).toEqual([]);
+    expect(await eligibleIds()).toEqual([]);
+  });
+
   test("orchestrator role lists no candidates", async () => {
     await agentChecked("m/ok");
     await ready("m/ok");
     expect(await ids({ role: "orchestrator", frontierAllowed: true })).toEqual([]);
+    expect(await eligibleIds({ role: "orchestrator", frontierAllowed: true })).toEqual([]);
   });
 
   test("Full agent hides its models", async () => {

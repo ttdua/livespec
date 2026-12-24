@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isLive, transition } from "../../src/domain/session.ts";
+import { isLive, isOver, transition } from "../../src/domain/session.ts";
 
 describe("session state machine", () => {
   test("happy path", () => {
@@ -21,6 +21,38 @@ describe("session state machine", () => {
     for (const s of ["pending", "starting", "idle", "running"] as const) {
       expect(transition(s, "stop")).toBe("closed");
     }
+  });
+  test("an idle session rests and is reattached", () => {
+    expect(transition("idle", "rest")).toBe("resting");
+    expect(transition("resting", "reattach")).toBe("idle");
+  });
+  test("a resting session is stopped or fails", () => {
+    expect(transition("resting", "stop")).toBe("closed");
+    expect(transition("resting", "agent-exited")).toBe("failed");
+  });
+  test("a resting session takes no other event", () => {
+    for (const ev of [
+      "launch",
+      "created",
+      "launch-failed",
+      "turn-start",
+      "turn-end",
+      "rest",
+    ] as const) {
+      expect(transition("resting", ev)).toBe("invalid");
+    }
+  });
+  test("only an idle session rests and only a resting one is reattached", () => {
+    for (const s of ["pending", "starting", "running", "closed", "failed"] as const) {
+      expect(transition(s, "rest")).toBe("invalid");
+    }
+    for (const s of ["pending", "starting", "idle", "running", "closed", "failed"] as const) {
+      expect(transition(s, "reattach")).toBe("invalid");
+    }
+  });
+  test("a resting session is neither live nor over", () => {
+    expect(isLive("resting")).toBe(false);
+    expect(isOver("resting")).toBe(false);
   });
   test("closed and failed are final", () => {
     for (const s of ["closed", "failed"] as const) {

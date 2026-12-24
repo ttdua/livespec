@@ -85,7 +85,10 @@ export type OpenSessionRequest = {
   readonly attempt?: number;
   /** Models earlier attempts ran on. */
   readonly triedModels?: readonly ModelRef[];
-  /** Launches on the pinned model when eligible; the pinned effort applies either way. */
+  /**
+   * Launches on the pinned model when eligible, waiting while it is busy; the pinned effort applies
+   * either way.
+   */
   readonly pin?: SessionPin;
 };
 
@@ -108,6 +111,9 @@ export type { ActivityRow, TriggerRef };
  */
 export type EnqueueOptions = { readonly delivery?: "awaited" | "background" };
 
+/** Why a launch cannot proceed until the models or the host change. */
+export type LaunchBlockReason = "no-model" | "no-sandbox";
+
 export type SessionPool = {
   open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed">;
   enqueue(
@@ -123,6 +129,48 @@ export type SessionPool = {
     q: { changeId: ChangeId } | { shapingId: ShapingId },
   ): Promise<readonly SessionView[]>;
   activity(s: SessionId, q: { after: number; limit: number }): Promise<readonly ActivityRow[]>;
+  /**
+   * Ends the agent process of an idle session, revokes its token and makes it `resting`; no
+   * `session.ended` is published. A resting or ended session is left as it is. A pending, starting
+   * or running one answers `session-busy`.
+   */
+  rest(s: SessionId): Async<void, "session-not-found" | "session-busy">;
+  /**
+   * Resumes the agent session of a resting session with a new token, makes it `idle` and delivers
+   * its queued Inputs; a pending or live one is left as it is. A failed resume makes it `failed`.
+   * Answers `unavailable` then, for an ended session, and while the origin is not set, in which
+   * case the session stays `resting`.
+   */
+  reattach(s: SessionId): Async<void, "session-not-found" | "unavailable">;
+  /**
+   * Sets the effort the decider policy fixes for `fixRound` on an idle session, whatever its role
+   * and model; the highest offered level when the decision cannot be recorded. The policy fixes a
+   * level for round 5 only, so pass 5 for later rounds. A pending, starting
+   * or running session answers `session-busy`; a resting or ended one, or a refusing agent,
+   * `unavailable`, keeping the effort.
+   */
+  setFixRoundEffort(
+    s: SessionId,
+    fixRound: number,
+  ): Async<void, "session-not-found" | "session-busy" | "unavailable">;
+  /**
+   * Calls `f` once for each ended turn, after the session is stored `idle`, outside the session's
+   * serial chain. What `f` throws is logged. Returns the unsubscribe function.
+   */
+  onTurnEnded(f: (s: SessionId) => void): () => void;
+  /**
+   * Calls `f` once per session when a launch attempt finds no working sandbox, no eligible model,
+   * or no eligible model busy and none that can be chosen, outside the session's serial chain.
+   * What `f` throws is logged. Returns the unsubscribe function.
+   */
+  onLaunchBlocked(f: (s: SessionId, reason: LaunchBlockReason) => void): () => void;
+  /**
+   * Whether the session is neither pending, starting nor running and has no queued Input that
+   * wakes it; decided on the session's serial chain.
+   */
+  isQuiet(s: SessionId): Promise<boolean>;
+  /** Resolves once the first `recover` has ended, also when parts of it failed. */
+  recovered(): Promise<void>;
   /** Resumes the stored sessions after a restart; `origin` is the daemon's MCP origin. */
   recover(origin: string): Promise<void>;
   /**
@@ -151,7 +199,13 @@ export type SessionPoolDeps = {
   readonly scratch: SessionScratch;
   readonly pools: Pick<
     ModelPools,
-    "candidates" | "offeredEfforts" | "listModels" | "listAgents" | "reportCacheLoss" | "slots"
+    | "candidates"
+    | "eligibleModels"
+    | "offeredEfforts"
+    | "listModels"
+    | "listAgents"
+    | "reportCacheLoss"
+    | "slots"
   >;
   readonly deciders: Pick<DeciderList, "decideSession" | "decideEffort">;
   readonly projects: {
