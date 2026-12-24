@@ -392,8 +392,8 @@ None. C1 of iteration 3 is closed.
 
 - **W1. After a restart replaced a main session that was still starting, the change keeps the old session's id.** The dialog then offers no `Interrupt`, and the changes service answers ok without stopping the successor. The cause is in `packages/changes` on `main`; the UI should not repair it alone. Tracked in #388.
 - **W2. `Origin` leaves out issues linked from the chat**, which the board shows. The spec says "the issues it covers", so the text holds. Tracked in #353.
-- **W3. The row of a Shaping brief shows only part of the brief:** scope, constraints, open questions, priority, dependencies and covered issues are missing (`T/domain/shaping-row-detail.ts`). Tracked in #389.
-- **W4. Opening a missing main session is recorded as `application`,** although the user pressed `New session` (`packages/changes/src/server/start.ts`). Tracked in #389.
+- **W3. The row of a Shaping brief shows only part of the brief:** scope, constraints, open questions, priority, dependencies and covered issues are missing (`T/domain/shaping-row-detail.ts`). Tracked in #353.
+- **W4. Opening a missing main session is recorded as `application`,** although the user pressed `New session` (`packages/changes/src/server/start.ts`). Tracked in #353.
 
 ### SUGGESTION
 

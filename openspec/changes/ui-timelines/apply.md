@@ -184,7 +184,7 @@ Several of the first issues were merged into others since; these are the open on
 
 - `session-pool`: #305, #347, #352
 - `workflow-core`: #354, #388
-- `web-ui`: #351, #353, #360, #389
+- `web-ui`: #351, #353, #360
 - `foundation`: #267, #272; `agents`: #314
 
 ---

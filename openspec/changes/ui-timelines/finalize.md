@@ -2,7 +2,7 @@
 
 **Change**: `ui-timelines`
 **Finalized at**: `2026-12-24 22:39`
-**Outcome**: `pr-updated` (branch pushed, no pull request yet)
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/ui-timelines`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `N/A`
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/391`
 
 The worktree branch was merged with a fast-forward to `1da7a809`. `origin/main` is one commit ahead (`65141b3e`, two lines in `AGENTS.md`), without a conflict.
 
@@ -26,7 +26,7 @@ The worktree branch was merged with a fast-forward to `1da7a809`. `origin/main` 
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -58,4 +58,4 @@ The change touches neither `crates` nor `packages/repo-git`. Run alone, both tes
 
 ## Next step
 
-Open a pull request. After its approval, run `/opsx-archive` on this feature branch, push the archive commits to update the pull request, then merge it.
+Wait for the review of the pull request. After its approval, run `/opsx-archive` on this feature branch, push the archive commits to update the pull request, then merge it.
