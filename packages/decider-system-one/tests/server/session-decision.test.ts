@@ -174,14 +174,14 @@ describe("empty requested tier", () => {
     const k = await buildKit({ entryIds: ["A"] });
     k.decider("A").answerNext("session", frontierAnswer());
     await k.list.decideSession(frontierRequest(), context(), () =>
-      rulesSession({ model: ref("m1"), tier: "deep" }),
+      rulesSession({ model: ref("m6"), tier: "frontier", rule: "frontier" }),
     );
     expect(k.bus.published[0]?.payload).toMatchObject({
-      tier: { requested: "broad", used: "deep" },
+      tier: { requested: "broad", used: "frontier" },
     });
     expect(k.logger.lines.find((l) => l.level === "warn")?.fields).toMatchObject({
       requested: "broad",
-      used: "deep",
+      used: "frontier",
     });
   });
 

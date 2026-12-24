@@ -974,6 +974,34 @@ describe("empty and busy tiers", () => {
     expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-broad"));
   });
 
+  test("A busy tier named by the decider holds the launch", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic", sessionLimit: 1 },
+        { id: "model-broad", tier: "broad" },
+      ],
+    });
+    const busy = await busyOn("model-basic");
+    bed.decider.answerNext("session", {
+      model: modelRef("model-broad"),
+      effort: "medium",
+      reason: "basic",
+      tier: "basic",
+      modelProbabilities: [1],
+    });
+    const id = await openAttempted(scoutRequest());
+    await until(async () => (await bed.deciderStore.listDecisions(CHANGE)).length > 0);
+    await settled();
+    expect(await stateOf(bed, id)).toBe("pending");
+    const [recorded] = await bed.deciderStore.listDecisions(CHANGE);
+    expect(recorded).toMatchObject({ kind: "session", tier: { requested: "basic" } });
+    expect(recorded?.tier?.used).toBeUndefined();
+    bed.decider.stallNext("session");
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-basic"));
+  });
+
   test("Busy tier holds the launch", async () => {
     bed = await createBed({
       models: [

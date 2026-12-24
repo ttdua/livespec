@@ -189,3 +189,11 @@ test("a later refusal does not replace the decision that chose a model", () => {
   ];
   expect(tierSamples(records, 500).map((s) => s.score)).toEqual([1.1]);
 });
+
+test("session decisions without a session id each stand for themselves", () => {
+  const records = [1.1, 1.3].map((tierScore) => {
+    const { sessionId: _sessionId, ...record } = sessionRecord({ tierScore });
+    return record;
+  });
+  expect(tierSamples(records, 500).map((s) => s.score)).toEqual([1.1, 1.3]);
+});
