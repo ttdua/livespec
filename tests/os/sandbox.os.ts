@@ -978,6 +978,13 @@ function trackedState() {
 
 const REOPENINGS = 200;
 
+/** What `support/outliving-writer.ts` reports. */
+type WriterReport = {
+  readonly rounds: number;
+  readonly links: Readonly<Record<string, number>>;
+  readonly awaitedMade: number;
+};
+
 test.skipIf(process.platform !== "darwin")(
   "Outliving process swaps folders during a resume",
   async () => {
@@ -1019,6 +1026,7 @@ test.skipIf(process.platform !== "darwin")(
     writeFileSync(keepRunning, "");
     stops.push(async () => rmSync(keepRunning, { force: true }));
     const sub = join(target, "sub");
+    const deep = join(sub, "deep");
     await startOutliving(
       [script],
       {
@@ -1027,27 +1035,39 @@ test.skipIf(process.platform !== "darwin")(
         OUTSIDE: f.outside,
         REPORT: report,
         KEEP_RUNNING: keepRunning,
+        SPARED: sub,
+        AWAITED: deep,
       },
       confinement,
     );
-    const swapped = [confinement.tmp, sub, join(sub, "deep")];
+    const swapped = [confinement.tmp, sub, deep];
+    const reported = (): WriterReport =>
+      existsSync(report) ? JSON.parse(read(report)) : { rounds: 0, links: {}, awaitedMade: 0 };
     const links = (): number[] => {
-      const counted: Record<string, number> = existsSync(report) ? JSON.parse(read(report)) : {};
+      const counted = reported().links;
       return swapped.map((path) => counted[path] ?? 0);
+    };
+    /** How often the daemon has made `deep`, once the writer has seen what is there now. */
+    const timesDeepWasMade = async (): Promise<number> => {
+      const { rounds } = reported();
+      // The second round that ends from now on also started after now.
+      await until(() => reported().rounds >= rounds + 2);
+      return reported().awaitedMade;
     };
     await until(() => links().every((count) => count > 0));
 
     const before = links();
     // Refused calls change nothing either, so some have to get through for the check to mean much.
-    const reached = { reopened: 0, openedTarget: 0 };
+    const reached = { reopened: 0, createdDeep: 0 };
     for (let i = 0; i < REOPENINGS; i += 1) {
       if ((await scratch.reopen(owner)).ok) reached.reopened += 1;
+      const madeBefore = await timesDeepWasMade();
       const { folders } = await buildFolders.open(f.checkout, setting);
-      if (folders.includes(target)) reached.openedTarget += 1;
+      const wasMade = (await timesDeepWasMade()) > madeBefore;
+      if (folders.includes(target) && wasMade) reached.createdDeep += 1;
     }
-    console.log("reached", reached);
     expect(reached.reopened).toBeGreaterThan(0);
-    expect(reached.openedTarget).toBeGreaterThan(0);
+    expect(reached.createdDeep).toBeGreaterThan(0);
     // The writer kept swapping all the while.
     expect(links().every((count, i) => count > (before[i] ?? 0) + REOPENINGS / 10)).toBe(true);
     expect(observed()).toEqual(untouched);

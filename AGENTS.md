@@ -4,7 +4,7 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 
 ## Commands
 
-Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install once: `bun install` (use `bun install --frozen-lockfile` in CI), then `brew install go-task lefthook` and `task setup` (installs the git hooks).
+Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install once: `bun install` (use `bun install --frozen-lockfile` in CI), then `brew install go-task lefthook` and `task setup` (installs the git hooks). On macOS also `brew install nono`: `task test:os`, which the pre-push hook runs, needs `nono` 0.84 on `PATH` (check `nono --version`; the session-pool README names the release archive).
 
 - `task check`: the full gate, stops at the first failing step:
   1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `bun lint --type-aware --deny-warnings`; `task lint:format`: `bun fmt --check`; `task lint:rust`; `task lint:go`)
@@ -18,7 +18,7 @@ Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install 
 - `task e2e:technical:record -- --workers 1`: build the web app, run the technical checks and record missing cache entries
 - `task e2e:technical:replay`: build the web app and replay the technical checks strictly; needs no model
 - Both groups: `CHROME_HEADLESS_SHELL_PATH` points at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary. Each run starts its own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so both groups and parallel worktrees need no setup; app data and temporary files stay in `.e2e/run/<group>/`. To record, export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
-- `task test:os`: the OS-specific tests of the current OS (today `task test:macos`, the real-sandbox suite `tests/os/sandbox.os.ts`; `bun test` does not discover `*.os.ts`). The session-pool README has the command that runs the suite on Linux
+- `task test:os`: the OS-specific tests of the current OS (today `task test:macos`, the real-sandbox suite `tests/os/sandbox.os.ts`; `bun test` does not discover `*.os.ts`). On macOS it needs `nono` 0.84 on `PATH`. The session-pool README has the command that runs the suite on Linux
 - `task test:smoke`: real-agent ACP smoke tests (`packages/session-pool/README.md`); set `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` for `PI`, `PIG`, `OPENCODE` or `CLAUDE`, unset ones are skipped
 
 Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. The pull request workflow (`.github/workflows/ci.yml`) runs only the macOS tests: `changes` (`task ci:macos-paths`), `test-macos` when a covered path changed, and `ci-ok`. Fmt, lint, unit tests and build are not rerun remotely, so a bypassed hook goes unchecked until `e2e` (technical checks and journeys) runs after merge to `main`.
