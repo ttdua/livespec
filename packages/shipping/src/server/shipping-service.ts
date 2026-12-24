@@ -1,9 +1,12 @@
 import type { Async, ChangeId, ProjectId, Span } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
+import type { ShipReason } from "../domain/reasons.ts";
 import type { Shipment } from "../domain/shipment.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
+import { issuesOf, type ChangeIssues } from "./issues.ts";
 import { merge, type MergeRequest, type ShipErrorCode } from "./merge.ts";
 import { publish } from "./publish.ts";
+import { signals } from "./signals.ts";
 import { createSync } from "./sync.ts";
 
 export type { MergeRequest, ShipErrorCode } from "./merge.ts";
@@ -15,6 +18,13 @@ export type ShippingService = {
   /** One synchronisation: approvals, unfinished stages, then the pull requests that are due. */
   sync(): Promise<void>;
   shipments(projectId: ProjectId): Promise<readonly Shipment[]>;
+  /**
+   * The open issues linked to the change and whether its merge closes them. `complete` is false
+   * when the forge could not be read; the issues are then those known from the store.
+   */
+  issuesOf(changeId: ChangeId): Async<ChangeIssues, "change-not-found">;
+  /** The status reasons of the project's changes from the store; a change without one is absent. */
+  signals(projectId: ProjectId): Promise<ReadonlyMap<ChangeId, readonly ShipReason[]>>;
 };
 
 export function createShippingService(deps: ShippingDeps): ShippingService {
@@ -39,5 +49,11 @@ export function createShippingService(deps: ShippingDeps): ShippingService {
       tracer.span("shipping.shipments", () => readRepo(deps).byProject(projectId), {
         "project.id": projectId,
       }),
+    issuesOf: (changeId) =>
+      traced(tracer, "shipping.issuesOf", { "change.id": changeId }, () =>
+        issuesOf(deps, changeId),
+      ),
+    signals: (projectId) =>
+      tracer.span("shipping.signals", () => signals(deps, projectId), { "project.id": projectId }),
   };
 }

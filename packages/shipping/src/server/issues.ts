@@ -1,0 +1,75 @@
+import {
+  domainError,
+  err,
+  ok,
+  type Async,
+  type ChangeId,
+  type ForgeErrorCode,
+  type ForgeIssue,
+} from "@livespec/contracts";
+import {
+  changeLabel,
+  closingOf,
+  type IssueClosing,
+  type LabelledIssue,
+} from "../domain/issue-links.ts";
+import type { ShippingDeps } from "./deps.ts";
+import type { ForgeTarget, ShipChange } from "./ports.ts";
+
+/** The issues of a change; `complete` is false when they are only those known from the store. */
+export type ChangeIssues = Readonly<{ issues: readonly IssueClosing[]; complete: boolean }>;
+
+/** Whether the forge can hold an open issue of `change`, whose stored issues are `linked`. */
+export const mayHaveIssues = (change: ShipChange, linked: readonly number[]): boolean =>
+  linked.length > 0 || change.fromShaping;
+
+/**
+ * The open issues of a change in ascending order: those `linked` in the store and, for a change
+ * created by a Shaping, those with its label. An issue unknown on the forge is left out.
+ */
+export async function openIssuesOf(
+  target: ForgeTarget,
+  change: ShipChange,
+  linked: readonly number[],
+): Async<readonly ForgeIssue[], ForgeErrorCode> {
+  const { forge, repo } = target;
+  const numbers = new Set(linked);
+  if (change.fromShaping) {
+    const open = await forge.listOpenIssues(repo);
+    if (!open.ok) return open;
+    const label = changeLabel(change.name);
+    for (const issue of open.value) if (issue.labels.includes(label)) numbers.add(issue.number);
+  }
+  const issues: ForgeIssue[] = [];
+  for (const number of [...numbers].toSorted((a, b) => a - b)) {
+    const issue = await forge.getIssue(repo, number);
+    if (issue.ok && issue.value.state === "open") issues.push(issue.value);
+    if (!issue.ok && issue.error.code !== "not-found") return issue;
+  }
+  return ok(issues);
+}
+
+/** The open issues linked to a change and whether merging it closes them; never writes. */
+export async function issuesOf(
+  deps: ShippingDeps,
+  changeId: ChangeId,
+): Async<ChangeIssues, "change-not-found"> {
+  const change = await deps.changes.get(changeId);
+  if (change === undefined) {
+    return err(domainError("change-not-found", "the change does not exist"));
+  }
+  const links = await deps.issueLinks.linked(change.projectId);
+  const linked = links.get(changeId) ?? [];
+  if (!mayHaveIssues(change, linked)) return ok({ issues: [], complete: true });
+  const target = await deps.forge.forProject(change.projectId);
+  const read = target.ok ? await openIssuesOf(target.value, change, linked) : target;
+  if (!read.ok) {
+    deps.logger.warn("issues of a change not read", { changeId, code: read.error.code });
+  }
+  const known: readonly LabelledIssue[] = read.ok
+    ? read.value
+    : linked.toSorted((a, b) => a - b).map((number) => ({ number, labels: [] }));
+  const changes = await deps.changes.ofProject(change.projectId);
+  const issues = known.map((issue) => closingOf(issue, changes, links, changeId));
+  return ok({ issues, complete: read.ok });
+}

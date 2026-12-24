@@ -110,6 +110,7 @@ export class FakeShipRepo implements ShipRepo {
   readonly missing = new Set<string>();
   readonly mainUpdates: string[] = [];
   local: "removed" | "kept" = "removed";
+  readonly removals: { id: ChangeId; mergedHead: string }[] = [];
 
   addBranch(id: ChangeId, head: string): void {
     this.#branches.set(id, { commits: [{ sha: head, ours: false }], clean: true });
@@ -175,8 +176,11 @@ export class FakeShipRepo implements ShipRepo {
     return ok({ contains: !this.missing.has(sha) });
   }
 
-  async removeLocal() {
-    return this.#failed("removeLocal") ?? ok(this.local);
+  async removeLocal(id: ChangeId, mergedHead: string) {
+    const failed = this.#failed("removeLocal");
+    if (failed !== undefined) return failed;
+    this.removals.push({ id, mergedHead });
+    return ok(this.local);
   }
 
   #failed(op: keyof ShipRepo) {

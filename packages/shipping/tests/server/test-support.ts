@@ -17,12 +17,13 @@ import {
   noopLogger,
 } from "@livespec/contracts/fakes";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import { transact, type OutboxTables } from "@livespec/store";
+import { createEffectDispatcher, transact, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { Closed } from "../../src/domain/effects.ts";
 import type { ShippedPull, Shipment } from "../../src/domain/shipment.ts";
 import { createChangeQueue } from "../../src/server/change-queue.ts";
 import type { ShipInUnitDeps, ShipmentUnit, ShippingDeps } from "../../src/server/deps.ts";
+import { shippingEffectHandlers } from "../../src/server/effect-handlers.ts";
 import {
   shipmentAbandonedInUnit,
   shipmentMergedInUnit,
@@ -160,6 +161,15 @@ export async function setupShipping(options: { repos?: ShipmentRepositoryFactory
   changes.onMerged = (id) => closeInUnit(id, shipmentMergedInUnit);
 
   const service = createShippingService(deps);
+  const effects = createEffectDispatcher({
+    db: store.db,
+    handlers: shippingEffectHandlers(deps),
+    clock,
+    onFailed: () => {},
+    onError: (error) => {
+      throw error;
+    },
+  });
   const harness = {
     store,
     deps,
@@ -203,6 +213,21 @@ export async function setupShipping(options: { repos?: ShipmentRepositoryFactory
     merge: (patch: Partial<MergeRequest> = {}) =>
       service.merge({ changeId: CAP, actor: "user", headSha: "c1", confirmed: true, ...patch }),
     eventTypes: () => bus.published.map((e) => e.type),
+    /** Runs the due effects, as the application's dispatcher does. */
+    runEffects: () => effects.runDue(),
+    /** Failures in a row and last error of the effects that did not end. */
+    openEffects: () =>
+      store.db
+        .selectFrom("store_effects")
+        .select(["kind", "last_error"])
+        .where("state", "!=", "done")
+        .orderBy("id")
+        .execute(),
+    addIssue: async (n: number, labels: readonly string[] = []) => {
+      forge.seedItem(REPO, { number: n, kind: "issue", title: `Issue ${n}`, state: "open" });
+      must(await forge.addLabels(REPO, n, labels));
+    },
+    issue: async (n: number) => must(await forge.getIssue(REPO, n)),
     dispose: () => store.dispose(),
   };
   return harness;

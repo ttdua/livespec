@@ -28,3 +28,23 @@ export async function findPull(
   }
   return ok(intoOtherBase);
 }
+
+/**
+ * Every open pull request whose head is `branch`, whatever its base, in number order. One that is
+ * gone since the list was read is left out.
+ */
+export async function findPulls(
+  { forge, repo }: ForgeTarget,
+  branch: string,
+): Async<readonly PullRequest[], ForgeErrorCode> {
+  const items = await forge.listOpenItems(repo);
+  if (!items.ok) return items;
+  const found: PullRequest[] = [];
+  for (const { number, kind } of items.value.toSorted((a, b) => a.number - b.number)) {
+    if (kind !== "pull-request") continue;
+    const pr = await forge.getPullRequest(repo, number);
+    if (pr.ok && pr.value.head === branch && pr.value.state === "open") found.push(pr.value);
+    if (!pr.ok && pr.error.code !== "not-found") return pr;
+  }
+  return ok(found);
+}

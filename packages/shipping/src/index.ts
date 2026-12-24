@@ -15,9 +15,20 @@ export {
 } from "./domain/transitions.ts";
 export { checksVerdict, NO_CHECKS_AFTER_MS, type ChecksVerdict } from "./domain/merge-checks.ts";
 export { pullText, type PullText } from "./domain/pull-text.ts";
+export type { Closed, ShippingEffectKind } from "./domain/effects.ts";
+export type { IssueClosing } from "./domain/issue-links.ts";
+export type { ShipReason } from "./domain/reasons.ts";
 export { nextReadAt, READ_FAST_MS, READ_SLOW_MS } from "./domain/schedule.ts";
 export { createChangeQueue, type ChangeQueue } from "./server/change-queue.ts";
 export type { ShipInUnitDeps, ShipmentUnit, ShippingDeps } from "./server/deps.ts";
+export { shippingEffectHandlers } from "./server/effect-handlers.ts";
+export {
+  shipmentAbandonedInUnit,
+  shipmentMergedInUnit,
+  shipmentReturnedInUnit,
+  type CloseAnswer,
+} from "./server/in-unit.ts";
+export type { ChangeIssues } from "./server/issues.ts";
 export {
   createShippingService,
   type MergeRequest,
