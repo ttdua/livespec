@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:28:08.329Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"pi-acp\" into textbox \"Command\" in \"Edit pi\"",
+        "target": {
+          "role": "textbox",
+          "name": "Command",
+          "within": "Edit pi"
+        },
+        "value": "pi-acp"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save pi\" in \"Edit pi\"",
+        "target": {
+          "role": "button",
+          "name": "Save pi",
+          "text": "Save",
+          "within": "Edit pi"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-runtimes.journey.ts::Runtime%20settings%20%2F%20Changed%20command%20is%20checked%20again",
+      "targetId": "journeys",
+      "instructionDigest": "7627ddf3028e8a0f67553b01eab246df6ab9a0e284935a1d14e04686035d173c",
+      "paramsDigest": "245f20f067f5b6fedbad90b7fb8f9aaf9fdd786e55eeffeb55871666dbfd6762",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set the pi runtime Command to pi-acp and clicked Save pi. The runtime now shows command pi-acp and status ok.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Not used: disabled"
+      },
+      {
+        "text": "pi-acp"
+      },
+      {
+        "role": "textbox",
+        "name": "Command",
+        "value": "pi-acp"
+      },
+      {
+        "text": "model-a"
+      },
+      {
+        "text": "Disabled"
+      },
+      {
+        "text": "Tier: not set"
+      },
+      {
+        "text": "Limit: not set"
+      },
+      {
+        "text": "Efforts: low, high, xhigh"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "broken-acp"
+      },
+      {
+        "role": "textbox",
+        "name": "Command",
+        "value": "broken-acp"
+      },
+      {
+        "role": "listitem",
+        "name": "No models yet."
+      }
+    ],
+    "endWaitMs": 12449,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
