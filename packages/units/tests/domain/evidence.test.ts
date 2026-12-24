@@ -312,6 +312,17 @@ describe("finishOutcome", () => {
 });
 
 describe("decideFinish", () => {
+  const results = (patch = {}) => ({
+    head: "h1",
+    commits: ["aaaaaaa1"],
+    unitRun: verifyRun("green"),
+    merge: { sha: "m" },
+    changeRun: verifyRun("green"),
+    ...patch,
+  });
+  const finish = (patch = {}, s = state({ receipts: running })) =>
+    decideFinish({ ...s, ...results(patch) }, ctx);
+
   const fixRound = [
     receiptOf(form, { seq: 1, sha: "s0" }),
     merged(form, 2, { sha: "h1" }),
@@ -358,17 +369,6 @@ describe("decideFinish", () => {
   test("a round that adds nothing is recorded when no finding is open", () => {
     expect(withoutCommit({}, 0).ok).toBe(true);
   });
-
-  const results = (patch = {}) => ({
-    head: "h1",
-    commits: ["aaaaaaa1"],
-    unitRun: verifyRun("green"),
-    merge: { sha: "m" },
-    changeRun: verifyRun("green"),
-    ...patch,
-  });
-  const finish = (patch = {}, s = state({ receipts: running })) =>
-    decideFinish({ ...s, ...results(patch) }, ctx);
 
   test("records a green receipt, an attempt event and no follow-up", () => {
     const r = finish();
