@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T12:06:13.672Z",
+  "createdAt": "2026-12-24T22:11:40.097Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Expanded the Define row in the timeline; its button is now marked expanded and Brief, Report, and Documents are visible.",
-    "startPath": "/?d=change:01a2a7f1-68a7-7139-9a79-c2f6f27d5f26",
-    "endPath": "/?d=change:01a2a7f1-68a7-7139-9a79-c2f6f27d5f26",
+    "summary": "The Define timeline row is visibly expanded, showing its Brief, Report, Documents, and Requests and reviews of Define sections.",
+    "startPath": "/?d=change:01a2aa1b-467b-7557-b737-7fb5d4232599",
+    "endPath": "/?d=change:01a2aa1b-467b-7557-b737-7fb5d4232599",
     "endAnchors": [
       {
         "role": "button",
@@ -42,7 +42,7 @@
         "text": "Brief"
       },
       {
-        "text": "<phase-entered version=\"3\"> ## Facts Phase: define (kind: specify) Iteration: 1 Gate: human Checks: spec-format, capabilities-match-diff, product-impact, glossary-terms, behavior-change ## What this phase asks Shape what the change must do: turn the request into requirements and scenarios, and expl…"
+        "text": "<phase-entered version=\"4\"> ## Facts Phase: define (kind: specify) Iteration: 1 Gate: human Checks: spec-format, capabilities-match-diff, product-impact, glossary-terms, behavior-change ## What this phase asks Shape what the change must do: turn the request into requirements and scenarios, and expl…"
       },
       {
         "text": "Report"
@@ -73,7 +73,7 @@
         "name": "Define done you · just now Requests and reviews of Define"
       }
     ],
-    "endWaitMs": 12367,
+    "endWaitMs": 10110,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
