@@ -15,7 +15,14 @@ import {
   type UnitsRefusal,
 } from "./decision.ts";
 import type { ChangeInfo } from "./facts.ts";
-import { deriveStatus, lastSeq, latestFinish, nextRound, type ReviewFacts } from "./status.ts";
+import {
+  deriveStatus,
+  hasMergedFinish,
+  lastSeq,
+  latestFinish,
+  nextRound,
+  type ReviewFacts,
+} from "./status.ts";
 import type { Receipt, Unit, UnitPlan, UnitStatusView, VerifyResult } from "./unit.ts";
 
 export const TRAILER_KEY = "Livespec-Unit";
@@ -30,6 +37,7 @@ export type UnitState = {
   readonly receipts: readonly Receipt[];
   readonly status: UnitStatusView | undefined;
   readonly depsDone: boolean;
+  readonly review?: ReviewFacts;
 };
 
 export type StartFacts = UnitState & {
@@ -143,7 +151,7 @@ export function finishStateRefusal(s: UnitState): UnitsRefusal | undefined {
   const refusal = (r: Result<never, UnitsRefusal>) => (r.ok ? undefined : r.error);
   if (status === "stuck") return refusal(refuse("unit-stuck", "the unit used its budget"));
   if (status !== "running") {
-    return refusal(refuse("unit-not-running", "the unit has no start receipt"));
+    return refusal(refuse("unit-not-running", "the unit has no open round"));
   }
   return undefined;
 }
@@ -160,6 +168,11 @@ function onlyChangeRunMissing(unit: Unit, receipts: readonly Receipt[], head: st
   );
 }
 
+/** A green finish merged this contract and no finding of the unit is open. */
+function nothingLeftToFix(f: UnitState, unit: Unit): boolean {
+  return hasMergedFinish(unit, f.receipts) && (f.review?.openFindings ?? 0) === 0;
+}
+
 /** Refusals of a finish before any Verify run, in spec order; ok with the unit's own commits. */
 export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[] }, UnitsRefusal> {
   const refused = finishStateRefusal(f);
@@ -169,7 +182,11 @@ export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[]
   if (!f.unitClean || !f.changeClean) {
     return refuse("dirty-worktree", "a worktree has uncommitted changes");
   }
-  if (f.head === startShaOf(f.receipts) && !onlyChangeRunMissing(unit, f.receipts, f.head)) {
+  if (
+    f.head === startShaOf(f.receipts) &&
+    !onlyChangeRunMissing(unit, f.receipts, f.head) &&
+    !nothingLeftToFix(f, unit)
+  ) {
     return refuse("no-commits", "the unit has no new commit");
   }
   const expected = expectedTrailer(plan.changeName, unit.name);
@@ -202,7 +219,6 @@ export type FinishResults = {
   readonly unitRun: VerifyResult;
   readonly merge?: Receipt["merge"];
   readonly changeRun?: VerifyResult;
-  readonly review?: ReviewFacts;
 };
 
 /**

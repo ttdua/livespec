@@ -66,6 +66,11 @@ export function latestFailure(unit: LoopUnit): LatestFailure | undefined {
   return { kind: "output", text };
 }
 
+/** Whether the unit's latest finish is green and was recorded for its current contract. */
+export function isBuiltForContract(unit: LoopUnit): boolean {
+  return isBuilt(unit) && latestFinish(unit)?.digest === unit.digest;
+}
+
 /** Whether the unit's latest finish is green. */
 export const isBuilt = (unit: LoopUnit): boolean =>
   unit.receipts.findLast((r) => r.kind === "finish")?.outcome === "green";

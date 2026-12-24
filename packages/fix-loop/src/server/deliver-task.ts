@@ -10,7 +10,7 @@ import type { LoopRuntime } from "./deps.ts";
 import { implementerRequest } from "./implementer-request.ts";
 import { newSession } from "./round-session.ts";
 import { implementerTask } from "./task-text.ts";
-import { openFindings } from "./unit-findings.ts";
+import { openFindings, unitFindings } from "./unit-findings.ts";
 
 export type Delivery = {
   readonly build: Build;
@@ -67,12 +67,14 @@ async function taskText(
   const later = state.round >= 2 || build.budgetFrom > 0;
   const history = fresh && later ? attempts.filter((a) => a.taskId !== state.taskId) : [];
   const phase = await rt.pack.context(build.changeId, "implementer");
+  const { toFix, keepsOpen } = await unitFindings(rt, build);
   return implementerTask({
     ...(phase ? { phase } : {}),
     changeName: d.change.name,
     unit: d.unit,
     round: state.round,
-    findings: await openFindings(rt, d.build),
+    findings: toFix,
+    keepsOpen,
     history,
   });
 }

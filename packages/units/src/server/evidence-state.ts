@@ -22,8 +22,10 @@ export function unitStateOf(state: EffectState, facts: EffectFacts): UnitState {
     const dep = byName.get(name);
     return dep !== undefined && statuses.get(dep.id)?.status === "done";
   });
+  const review = facts.reviews.get(unit.id);
   return {
     ...base,
+    ...(review ? { review } : {}),
     receipts: state.receipts.filter((r) => r.unitId === unit.id),
     status: statuses.get(unit.id),
     depsDone,

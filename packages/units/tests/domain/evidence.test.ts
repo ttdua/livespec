@@ -177,6 +177,13 @@ describe("checkFinish refusals", () => {
     expect(code(checkFinish(facts))).toBe(expected);
   });
 
+  test("unit-not-running names the missing open round", () => {
+    const receipts = [receiptOf(form, { seq: 1 }), merged(form, 2)];
+    expect(checkFinish(finishFacts({ receipts }))).toMatchObject({
+      error: { code: "unit-not-running", message: "the unit has no open round" },
+    });
+  });
+
   test("Missing trailer names the short sha and the expected trailer", () => {
     const r = checkFinish(
       finishFacts({ commits: [commit("aaaaaaa1", OK), commit("9f3e2a1c0ffee")] }),
@@ -251,6 +258,44 @@ describe("checkFinish without a new commit", () => {
   });
 });
 
+describe("checkFinish when nothing is left to fix", () => {
+  const start = receiptOf(form, { seq: 1, sha: "s0" });
+  const firstMerge = merged(form, 2, { sha: "h1" });
+  const fixStart = receiptOf(form, { seq: 3, sha: "h1" });
+  const fixRound = [start, firstMerge, fixStart];
+  const noCommit = (patch: Partial<FinishFacts> = {}) =>
+    checkFinish(finishFacts({ receipts: fixRound, head: "h1", commits: [], ...patch }));
+  const accepted = { ok: true, value: { commits: [] } } as const;
+
+  const rows: [string, Partial<FinishFacts>][] = [
+    ["no finding is open", { review: { latestClean: true, openFindings: 0 } }],
+    ["no review ran", {}],
+    ["a review in progress without findings", { review: { latestClean: false, openFindings: 0 } }],
+    [
+      "a red round followed the merge",
+      {
+        receipts: [
+          ...fixRound,
+          receiptOf(form, { seq: 4, kind: "finish", round: 2, sha: "h2" }),
+          receiptOf(form, { seq: 5, sha: "h2" }),
+        ],
+        head: "h2",
+      },
+    ],
+  ];
+  test.each(rows)("%s", (_name, patch) => {
+    expect(noCommit(patch)).toEqual(accepted);
+  });
+
+  test("a finding is open", () => {
+    expect(code(noCommit({ review: { latestClean: false, openFindings: 1 } }))).toBe("no-commits");
+  });
+  test("the merge was for another contract", () => {
+    const receipts = [start, { ...firstMerge, digest: "old" }, fixStart];
+    expect(code(noCommit({ receipts }))).toBe("no-commits");
+  });
+});
+
 describe("finishOutcome", () => {
   const g = verifyRun("green");
   const r = verifyRun("red");
@@ -314,6 +359,15 @@ describe("decideFinish", () => {
     expect(r.value.receipts[0]?.round).toBe(5);
     expect(r.value.stuck).toEqual({ unitId: form.id, rounds: 5 });
     expect(r.value.followUps).toEqual([]);
+  });
+  test("Green last round raises no Stuck request", () => {
+    const four = [1, 2, 3, 4].map((n) =>
+      receiptOf(form, { seq: n, kind: "finish", outcome: "red", round: n }),
+    );
+    const r = finish({}, state({ receipts: [...four, receiptOf(form, { seq: 5 })] }));
+    if (!r.ok) throw new Error("refused");
+    expect(r.value.receipts[0]).toMatchObject({ round: 5, outcome: "green" });
+    expect(r.value.stuck).toBeUndefined();
   });
   test("round restarts after budgetFrom", () => {
     const unit = { ...form, budgetFrom: 5 };

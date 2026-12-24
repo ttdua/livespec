@@ -251,9 +251,9 @@ it. Examples:
 |---|---|---|
 | Unit | `blocked` | a unit in `Depends` is not done |
 | Unit | `ready` | every dependency done, plan locked, not started |
-| Unit | `running` | start receipt recorded, no finish receipt |
+| Unit | `running` | start receipt recorded, no finish receipt after it, also when its findings are closed meanwhile |
 | Unit | `stuck` | attempt cap reached and no stuck answer since |
-| Unit | `done` | green finish receipt at a commit on the branch |
+| Unit | `done` | green finish receipt at a commit on the branch, no open finding and no round in progress |
 | Unit | `reopened` | a review finding inside its `Files` after done |
 | Change | phase | the latest valid gate result and checks |
 | Change | waiting for user | at least one open human request |

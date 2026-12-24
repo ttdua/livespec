@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { CHANGE, UNIT, loopFinding, loopRound, loopUnit } from "../testing/builders.ts";
+import type { LoopRound } from "../../src/domain/facts.ts";
+import { CHANGE, FINDING, UNIT, loopFinding, loopRound, loopUnit } from "../testing/builders.ts";
+import { unitDone } from "./scenarios.ts";
 import {
   API,
   REPORT,
@@ -23,6 +25,51 @@ async function reportBoth(h: Loop) {
   must(await h.report(UNIT));
   must(await h.report(API));
 }
+
+/** A merged unit that an open finding of `round` reopened. */
+async function reopened(round: Partial<LoopRound>) {
+  const h = await setupLoop([unitDone({ status: "reopened" })]);
+  h.reviews.add(CHANGE, loopRound(round));
+  return h;
+}
+const routedToUnit = { findings: [loopFinding({ unitId: UNIT })] };
+const closeFinding = (h: Loop) => h.reviews.patchFinding(FINDING, { open: false });
+const taskText = async (h: Loop) => (await h.taskInputs(await h.sessionOf()))[0]?.text;
+
+describe("Implementer task of a reopened unit", () => {
+  test("Finding closed before the task was delivered", async () => {
+    const h = await reopened(routedToUnit);
+    h.units.duringStart = () => closeFinding(h);
+    must(await h.dispatch());
+    expect(await h.taskInputs(await h.sessionOf())).toHaveLength(1);
+    expect(await taskText(h)).toContain("Nothing left to fix");
+    await h.dispose();
+  });
+
+  test("Finding that waits for a decision", async () => {
+    const h = await reopened({
+      subject: { kind: "unit", unitId: UNIT },
+      findings: [loopFinding()],
+    });
+    must(await h.dispatch());
+    expect(await taskText(h)).not.toContain("Nothing left to fix");
+    await h.dispose();
+  });
+
+  test("Halted build of a closed finding", async () => {
+    const h = await reopened(routedToUnit);
+    must(await h.dispatch());
+    await h.endTurn();
+    await h.endTurn();
+    expect(await h.stateOf()).toBe("halted:no-report@2");
+    closeFinding(h);
+    must(await h.dispatch());
+    await h.finishRound();
+    expect(h.units.started).toHaveLength(1);
+    expect(await h.stateOf()).toBe("green@2");
+    await h.dispose();
+  });
+});
 
 describe("Finishing a round", () => {
   test("Red round continues by itself", async () => {

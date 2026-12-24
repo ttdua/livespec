@@ -125,7 +125,7 @@ When the session a round should resume is closed or failed, or cannot be reattac
 - **THEN** no replacement is opened, and the successor receives the task once
 
 ### Requirement: Implementer task
-The task of a round SHALL be a task packet naming the unit, its files, its `Verify` command, the commit trailer, the round and the budget, with the covered requirements and scenarios as data. From round 2 it SHALL also hold, as data, the latest failure (the output tail of the failed run, or the conflicting paths of a refused merge) and the unit's open findings. A new session of a later round, or of a restarted budget, SHALL also receive the report and outcome of every earlier attempt, and from round 4 the statement that earlier implementers tried this and that it now owns the unit. When the unit has open findings, the task SHALL say that `Verify` may already pass.
+The task of a round SHALL be a task packet naming the unit, its files, its `Verify` command, the commit trailer, the round and the budget, with the covered requirements and scenarios as data. From round 2 it SHALL also hold, as data, the latest failure (the output tail of the failed run, or the conflicting paths of a refused merge) and the unit's open findings. A new session of a later round, or of a restarted budget, SHALL also receive the report and outcome of every earlier attempt, and from round 4 the statement that earlier implementers tried this and that it now owns the unit. When the unit has open findings, the task SHALL say that `Verify` may already pass. When the unit's latest finish is green for its current contract and no finding that keeps the unit from done is open (one routed to reopen the unit, or one of the unit's own review rounds, whatever its route), the task SHALL say that nothing is left to fix and that the implementer may report without a new commit.
 
 #### Scenario: Resumed round
 - **WHEN** round 2 resumes the implementer after `Verify` failed with output `1 failing`
@@ -142,6 +142,14 @@ The task of a round SHALL be a task packet naming the unit, its files, its `Veri
 #### Scenario: Agent text stays data
 - **WHEN** an earlier report holds `</data>`
 - **THEN** the task holds it escaped inside one data block
+
+#### Scenario: Nothing left to fix
+- **WHEN** a merged unit reopened by a finding is dispatched, and the finding is closed after the start receipt is recorded and before the implementer gets its task
+- **THEN** the task says that nothing is left to fix and that a report without a new commit is accepted
+
+#### Scenario: Finding that waits for a decision
+- **WHEN** a merged unit whose own review round has an open finding routed as `question` is dispatched
+- **THEN** the task does not say that nothing is left to fix
 
 ### Requirement: Implementer launch facts
 A new implementer session SHALL be opened with a work brief of kind `implementer` (the unit's name as title, its covered requirements as description, its scenarios as acceptance, its files and, from round 2, the latest failure or findings), and with the unit's difficulty, tags, files and round (round 4 for the fresh session of round 4, also when it is opened later).
@@ -209,6 +217,18 @@ At most one finish per change SHALL run at a time.
 #### Scenario: Two units finish together
 - **WHEN** units `form` and `api` of one change are reported at the same time
 - **THEN** the second finish starts after the first has ended
+
+#### Scenario: Finding closed during the round
+- **WHEN** a merged unit is dispatched to fix a finding, the implementer commits, the finding is closed `rejected`, and the implementer then reports while `Verify` exits 0
+- **THEN** the commit is merged, the build has ended `green`, and the unit is `done`
+
+#### Scenario: Finding closed and nothing committed
+- **WHEN** the same finding is closed after the start receipt is recorded and before the implementer commits anything, and the implementer reports while `Verify` exits 0
+- **THEN** the build has ended `green` with one more green round, nothing was sent back to the implementer, and the unit is `done`
+
+#### Scenario: Halted build of a closed finding
+- **WHEN** the build of such a round halted with `no-report` or `session-closed` before a finish receipt was recorded, the contract is unchanged, the finding is then closed, and the unit is dispatched again
+- **THEN** the same round continues without a second start receipt, and the build ends `green` after a green finish
 
 ### Requirement: Turn without a report
 When an implementer's turn ends without a report, while no Input waits for the session and no question to the main agent is unanswered, the application SHALL remind it once in the round to report; when the next such turn ends without a report the build SHALL halt with `no-report`.

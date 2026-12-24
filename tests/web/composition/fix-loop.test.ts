@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type FindingId } from "@livespec/contracts";
 import { changePath, unitPath } from "@livespec/repo-git";
 import {
   ChangesToken,
@@ -19,6 +19,7 @@ import {
   formOf,
   inputsOf,
   loopWorld,
+  REPORT,
   reportRound,
   restartLoop,
   sessionStateOf,
@@ -87,6 +88,80 @@ async function builtForm(w: LoopWorld) {
   const implementer = await reportRound(w, 1);
   await until(async () => (await buildState(w))?.kind === "ended", "build ended");
   return implementer;
+}
+
+/** Opens a review of `form` with one `minor` finding and completes it. */
+async function reopenForm(w: LoopWorld): Promise<FindingId> {
+  const reviews = w.app.resolve(ReviewsToken);
+  const opened = await reviews.openRound({
+    changeId: w.changeId,
+    subject: { kind: "unit", unitId: w.unitId },
+    reviewerSession: idOf("session", "s-reviewer"),
+  });
+  if (!opened.ok) throw new Error(opened.error.code);
+  const submitted = await reviews.submitFindings(opened.value.id, [
+    {
+      severity: "minor",
+      category: "defect",
+      title: "cap is not checked",
+      location: { kind: "file", path: "src/form.ts" },
+      evidence: "src/form.ts",
+      fix: "check it",
+    },
+  ]);
+  if (!submitted.ok) throw new Error(submitted.error.code);
+  const completed = await reviews.completeReview(opened.value.id);
+  if (!completed.ok) throw new Error(completed.error.code);
+  const [finding] = submitted.value.accepted;
+  if (finding === undefined) throw new Error("no finding");
+  return finding.id;
+}
+
+async function rejectFinding(w: LoopWorld, findingId: FindingId): Promise<void> {
+  const closed = await w.app
+    .resolve(ReviewsToken)
+    .closeFindings(w.changeId, [
+      { findingId, disposition: "rejected", kind: "rejected", reason: "as designed" },
+    ]);
+  if (!closed.ok) throw new Error(closed.error.code);
+}
+
+/** Builds `form` green, reopens it and starts the fix round; returns the finding to fix. */
+async function fixingForm(w: LoopWorld): Promise<FindingId> {
+  await builtForm(w);
+  const findingId = await reopenForm(w);
+  w.clock.advance(1000);
+  await dispatchForm(w);
+  await taskOfRound(w, 2);
+  return findingId;
+}
+
+/** Reports the task of round 2 and ends the turn; commits nothing itself. */
+async function reportAndEndTurn(w: LoopWorld): Promise<void> {
+  const { taskId, sessionId } = await taskOfRound(w, 2);
+  const reported = await w.app.resolve(FixLoopToken).submitReport(taskId, REPORT);
+  if (!reported.ok) throw new Error(reported.error.code);
+  w.port.finishTurn(sessionId);
+}
+
+/** Waits for the build to end and checks that round 2 ended green with a done unit. */
+async function expectFixRoundDone(w: LoopWorld) {
+  await until(async () => (await buildState(w))?.kind === "ended", "build ended");
+  expect(await buildState(w)).toMatchObject({ kind: "ended", outcome: "green", round: 2 });
+  const form = await formOf(w);
+  expect(form.status).toBe("done");
+  return form;
+}
+
+/** Checks that the last receipt has exactly one commit and that it is on the change branch. */
+async function expectOneCommitMerged(w: LoopWorld, form: Awaited<ReturnType<typeof formOf>>) {
+  const commits = form.receipts.at(-1)?.commits ?? [];
+  expect(commits).toHaveLength(1);
+  const { clonePath } = await projectOf(w);
+  expect(await w.git.isAncestor(clonePath, commits[0]!, "livespec/per-ip-cap")).toEqual({
+    ok: true,
+    value: true,
+  });
 }
 
 describe("Fix loop wiring", () => {
@@ -206,40 +281,13 @@ describe("Fix loop wiring", () => {
 
   test("Finding closed during its fix", async () => {
     const w = await world();
-    await builtForm(w);
-    const reviews = w.app.resolve(ReviewsToken);
-    const opened = await reviews.openRound({
-      changeId: w.changeId,
-      subject: { kind: "unit", unitId: w.unitId },
-      reviewerSession: idOf("session", "s-reviewer"),
-    });
-    if (!opened.ok) throw new Error(opened.error.code);
-    const submitted = await reviews.submitFindings(opened.value.id, [
-      {
-        severity: "minor",
-        category: "defect",
-        title: "cap is not checked",
-        location: { kind: "file", path: "src/form.ts" },
-        evidence: "src/form.ts",
-        fix: "check it",
-      },
-    ]);
-    if (!submitted.ok) throw new Error(submitted.error.code);
-    const completed = await reviews.completeReview(opened.value.id);
-    if (!completed.ok) throw new Error(completed.error.code);
-    w.clock.advance(1000);
-    await dispatchForm(w);
-    await taskOfRound(w, 2);
+    const findingId = await fixingForm(w);
     await commitForm(w, "export const cap = 42;\n");
     const dir = unitPath({ ...(await changeRefOf(w)), unit: "form" });
     const committed = await w.git.status(dir);
     if (!committed.ok) throw new Error(committed.error.code);
-    const [finding] = submitted.value.accepted;
-    const closed = await reviews.closeFindings(w.changeId, [
-      { findingId: finding!.id, disposition: "rejected", kind: "rejected", reason: "as designed" },
-    ]);
-    if (!closed.ok) throw new Error(closed.error.code);
-    expect((await formOf(w)).status).toBe("done");
+    await rejectFinding(w, findingId);
+    expect((await formOf(w)).status).toBe("running");
 
     // Any command of the change runs the cleanup, a refused start as well.
     await w.app.resolve(UnitsToken).start(w.unitId, {});
@@ -249,6 +297,49 @@ describe("Fix loop wiring", () => {
       ok: true,
       value: committed.value.head,
     });
+  });
+
+  test("Finding closed during the round", async () => {
+    const w = await world();
+    const findingId = await fixingForm(w);
+    await commitForm(w, "export const cap = 42;\n");
+    await rejectFinding(w, findingId);
+    await reportAndEndTurn(w);
+
+    await expectOneCommitMerged(w, await expectFixRoundDone(w));
+  });
+
+  test("Finding closed and nothing committed", async () => {
+    const w = await world();
+    const findingId = await fixingForm(w);
+    await rejectFinding(w, findingId);
+    const { sessionId } = await taskOfRound(w, 2);
+    await reportAndEndTurn(w);
+
+    const form = await expectFixRoundDone(w);
+    expect(form.receipts.at(-1)).toMatchObject({ kind: "finish", commits: [] });
+    // The tasks of rounds 1 and 2; anything sent back would be a third Input.
+    expect(w.port.delivered(sessionId)).toHaveLength(2);
+  });
+
+  test("Halted build of a closed finding", async () => {
+    const w = await world();
+    const findingId = await fixingForm(w);
+    await commitForm(w, "export const cap = 42;\n");
+    const stopped = (await taskOfRound(w, 2)).sessionId;
+    const closed = await w.app.resolve(SessionPoolToken).close(stopped);
+    if (!closed.ok) throw new Error(closed.error.code);
+    await until(async () => (await buildState(w))?.kind === "halted", "halted");
+    expect(await buildState(w)).toMatchObject({ reason: "session-closed" });
+    await rejectFinding(w, findingId);
+    w.clock.advance(1000);
+    await dispatchForm(w);
+    await until(async () => (await taskOfRound(w, 2)).sessionId !== stopped, "new implementer");
+    await reportAndEndTurn(w);
+
+    const form = await expectFixRoundDone(w);
+    expect(form.receipts.map((r) => r.kind)).toEqual(["start", "finish", "start", "finish"]);
+    await expectOneCommitMerged(w, form);
   });
 
   test("Uncommitted work of a stopped implementer", async () => {
