@@ -23,6 +23,8 @@ const form: ProviderForm = {
   models: [],
 };
 
+const stamps = { stamp: (scope: string) => `${scope}.0` };
+
 const customView = {
   ...form,
   kind: "custom",
@@ -33,15 +35,33 @@ const customView = {
 
 test("view makes one listProviders call and carries built-in choices", async () => {
   let calls = 0;
-  const view = await orchestratorProvidersView({
-    listProviders: async () => {
-      calls++;
-      return [customView] as never;
+  const view = await orchestratorProvidersView(
+    {
+      listProviders: async () => {
+        calls++;
+        return [customView] as never;
+      },
+      builtinProviderChoices: () => [{ id: "openai", name: "OpenAI" }],
     },
-    builtinProviderChoices: () => [{ id: "openai", name: "OpenAI" }],
-  });
+    stamps,
+  );
   expect(calls).toBe(1);
   expect(view.builtin).toEqual([{ id: "openai", name: "OpenAI" }]);
+});
+
+test("the view carries the orchestrator stamp read before listProviders", async () => {
+  let count = 0;
+  const view = await orchestratorProvidersView(
+    {
+      listProviders: async () => {
+        count++;
+        return [];
+      },
+      builtinProviderChoices: () => [],
+    },
+    { stamp: (scope) => `${scope}.${count}` },
+  );
+  expect(view.version).toBe("orchestrator.0");
 });
 
 test("Saving a provider registers it with headers as a record, then the view lists it", async () => {
@@ -56,10 +76,10 @@ test("Saving a provider registers it with headers as a record, then the view lis
   const saved = await saveProvider(pools, form);
   expect(saved.ok).toBe(true);
   expect(stored[0]).toMatchObject({ id: "commandcode", headers: { "X-Org": "acme" } });
-  const view = await orchestratorProvidersView({
-    listProviders: async () => [customView] as never,
-    builtinProviderChoices: () => [],
-  });
+  const view = await orchestratorProvidersView(
+    { listProviders: async () => [customView] as never, builtinProviderChoices: () => [] },
+    stamps,
+  );
   expect(view.providers[0]).toMatchObject({ id: "commandcode", keyState: "not-set" });
 });
 
@@ -84,7 +104,7 @@ test("validation issues land at their paths; provider-exists at id", async () =>
       registerProvider: async () =>
         err(
           domainError("invalid-provider", "bad", {
-            issues: [{ path: "models.0.id", message: "is declared twice" }],
+            issues: [{ path: "models.1.name", message: "must not be empty" }],
           }),
         ),
       editProvider: async () => err(domainError("provider-not-found", "x")),
@@ -92,7 +112,7 @@ test("validation issues land at their paths; provider-exists at id", async () =>
     form,
   );
   expect(!invalid.ok && invalid.error).toEqual([
-    { path: ["models", "0", "id"], message: "is declared twice" },
+    { path: ["models", "1", "name"], message: "must not be empty" },
   ]);
   const exists = await saveProvider(
     {
