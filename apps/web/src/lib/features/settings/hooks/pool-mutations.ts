@@ -18,19 +18,22 @@ export const onPoolsReleased = (listener: () => void): (() => void) =>
 export type EnhancedForm = {
   readonly element: Pick<HTMLFormElement, "isConnected" | "reset">;
   submit(): PromiseLike<boolean>;
+  /** Holds `gone` when the edited entry no longer exists; such a submission saved nothing. */
+  readonly result?: { readonly gone?: string } | undefined;
 };
 
 /**
  * Submits a pool form under the cover and, after a save, resets it to the saved values. Resolves
- * with whether the save was accepted; a refused form keeps what was typed.
+ * with whether the save was accepted; a refused form, or one whose entry is gone, keeps what was
+ * typed.
  */
 export async function submitPoolForm(form: EnhancedForm): Promise<boolean> {
-  const saved = await poolMutations.run(
+  const accepted = await poolMutations.run(
     POOLS,
     async () => form.submit(),
     () => undefined,
   );
-  if (!saved) return false;
+  if (!accepted || form.result?.gone !== undefined) return false;
   await tick();
   if (form.element.isConnected) form.element.reset();
   return true;
@@ -38,13 +41,22 @@ export async function submitPoolForm(form: EnhancedForm): Promise<boolean> {
 
 type PoolForm = { enhance(callback: (form: EnhancedForm) => Promise<void>): unknown };
 
+type Outcomes = {
+  readonly saved?: () => void;
+  /** Receives the message of a refusal because the entry no longer exists. */
+  readonly gone?: (message: string) => void;
+};
+
 /**
- * Makes `form` submit through `submitPoolForm`, calling `saved` after an accepted save, and returns
- * the same instance.
+ * Makes `form` submit through `submitPoolForm`, reporting an accepted save or a gone entry, and
+ * returns the same instance.
  */
-export function coveredForm<F extends PoolForm>(form: F, saved?: () => void): F {
+export function coveredForm<F extends PoolForm>(form: F, { saved, gone }: Outcomes = {}): F {
   form.enhance(async (instance) => {
-    if (await submitPoolForm(instance)) saved?.();
+    const accepted = await submitPoolForm(instance);
+    const message = instance.result?.gone;
+    if (accepted) saved?.();
+    else if (message !== undefined) gone?.(message);
   });
   return form;
 }

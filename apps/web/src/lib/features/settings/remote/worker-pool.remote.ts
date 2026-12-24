@@ -24,7 +24,7 @@ import {
   workerPoolView,
   type WorkerPoolDeps,
 } from "../server/worker-pool.service.ts";
-import { invalidIssues } from "./invalid-issues.ts";
+import { refuseUnlessGone } from "./invalid-issues.ts";
 
 function deps(): WorkerPoolDeps {
   const { scope } = getRequestEvent().locals;
@@ -46,12 +46,17 @@ export const getPoolsVersions = query.live(async () => {
   return poolsVersions(scope.resolve(PoolsStampsToken), scope.resolve(EventBusToken), abort);
 });
 
-/** Runs a worker pool command, re-sets the page query, and only then refuses the form. */
-async function run(command: (d: WorkerPoolDeps) => ReturnType<typeof saveModel>): Promise<void> {
+/**
+ * Runs a worker pool command and re-sets the page query, after a refusal too. A runtime or model
+ * that no longer exists is answered as the form's `gone` result.
+ */
+async function run(
+  command: (d: WorkerPoolDeps) => ReturnType<typeof saveModel>,
+): Promise<{ readonly gone: string } | undefined> {
   const d = deps();
   const done = await command(d);
   getWorkerPool().set(await workerPoolView(d));
-  if (!done.ok) invalidIssues(done.error);
+  return done.ok ? undefined : refuseUnlessGone(done.error);
 }
 
 export const addRuntime = form(runtimeAddSchema, (data) => run((d) => addRuntimeTo(d, data)));

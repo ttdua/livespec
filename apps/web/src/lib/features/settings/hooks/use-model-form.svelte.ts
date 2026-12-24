@@ -21,7 +21,7 @@ let openings = 0;
 export function useModelForm(model: ModelView, saved: () => void): ModelFormHook {
   const { agentId, modelId, enabled, tier, sessionLimit, breaksCache, scores } = model;
   const key = `${agentId}/${modelId}#${++openings}`;
-  const form = coveredForm(saveWorkerModel.for(key).preflight(modelFormSchema), saved);
+  const form = coveredForm(saveWorkerModel.for(key).preflight(modelFormSchema), { saved });
   return {
     copy: { enabled, tier, sessionLimit, breaksCache, scores: { ...scores } },
     form,

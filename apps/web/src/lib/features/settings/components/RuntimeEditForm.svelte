@@ -13,7 +13,7 @@
   }
 
   let { runtime, runtimes, opening }: Props = $props();
-  const form = $derived(runtimes.edit(opening));
+  const form = $derived(runtimes.edit(runtime.id, opening));
   const all = $derived(form.fields.allIssues());
 </script>
 

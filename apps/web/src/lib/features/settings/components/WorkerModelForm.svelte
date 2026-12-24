@@ -35,6 +35,9 @@
   <input {...fields.modelId.as("hidden", opened.modelId)} />
   <input {...fields.shown.as("hidden", JSON.stringify(copy))} />
   <FieldIssues issues={rootIssues(all)} />
+  {#if form.result?.gone !== undefined}
+    <p role="alert" class="text-destructive text-xs">{form.result.gone}</p>
+  {/if}
   <label class="flex items-center gap-2 text-sm">
     <input {...fields.enabled.as("checkbox", copy.enabled)} />
     Enabled

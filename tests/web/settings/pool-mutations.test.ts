@@ -80,8 +80,27 @@ test("a covered form is the same instance and reports an accepted save only", as
       submit = () => callback(formOf(outcomes.shift() ?? false).form);
     },
   };
-  expect(coveredForm(instance, () => saves++)).toBe(instance);
+  expect(coveredForm(instance, { saved: () => saves++ })).toBe(instance);
   await submit();
   await submit();
   expect(saves).toBe(1);
+});
+
+test("a gone entry is not saved: no reset, no saved, and its message is reported", async () => {
+  const { form, seen } = formOf(true);
+  const gone = { ...form, result: { gone: "This model no longer exists." } };
+  const calls: string[] = [];
+  let submit = async (): Promise<void> => {};
+  coveredForm(
+    {
+      enhance(callback: (f: Parameters<typeof submitPoolForm>[0]) => Promise<void>) {
+        submit = () => callback(gone);
+      },
+    },
+    { saved: () => calls.push("saved"), gone: (message) => calls.push(message) },
+  );
+  await submit();
+  expect(seen.resets).toBe(0);
+  expect(calls).toEqual(["This model no longer exists."]);
+  expect(await submitPoolForm(gone)).toBe(false);
 });

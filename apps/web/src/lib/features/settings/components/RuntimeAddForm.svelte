@@ -24,6 +24,9 @@
 
 <form {...form} class="preflight flex max-w-md flex-col gap-3" aria-label="Add a runtime">
   <FieldIssues issues={rootIssues(all)} />
+  {#if form.result?.gone !== undefined && all === undefined}
+    <p role="alert" class="text-destructive text-xs">{form.result.gone}</p>
+  {/if}
   <SettingsField label="Runtime" issues={issuesFor(all, "runtime")}>
     {#snippet control(aria)}
       <select
