@@ -33,9 +33,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Move `board-actions` (5), `board-live` (6), `board-request-count` (1) and `request-count` (2)
-- [ ] 4.2 Move `specs-live` (3), `specs-request-count` (4), `specs-states` (2), `usage` (5) and `usage-request-count` (2)
-- [ ] 4.3 Record, replay, and list the native actions that remain
+- [x] 4.1 Move `board-actions` (5), `board-live` (6), `board-request-count` (1) and `request-count` (2)
+- [x] 4.2 Move `specs-live` (3), `specs-request-count` (4), `specs-states` (2), `usage` (5) and `usage-request-count` (2)
+- [x] 4.3 Record, replay, and list the native actions that remain
 
 ## 5. Move chat and reference chip checks
 
