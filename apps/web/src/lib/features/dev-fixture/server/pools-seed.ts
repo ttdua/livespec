@@ -76,7 +76,6 @@ function providerInput(ports: PoolsSeedPorts, { id, baseUrl, models = [] }: Prov
   if (baseUrl === undefined) {
     const builtin = ports.pools.builtinProviderChoices().find((p) => p.id === id);
     if (builtin === undefined) throw new Error(`seedPools: no built-in provider ${id}`);
-    for (const model of models) ports.models.add(`${id}/${model}`);
     return { kind: "builtin", ...builtin };
   }
   return {
@@ -101,6 +100,9 @@ function providerInput(ports: PoolsSeedPorts, { id, baseUrl, models = [] }: Prov
 async function seedProvider(ports: PoolsSeedPorts, provider: Provider): Promise<void> {
   const { id, models = [], key = false } = provider;
   const input = providerInput(ports, provider);
+  if (provider.baseUrl === undefined) {
+    for (const model of models) ports.models.add(`${id}/${model}`);
+  }
   seeded(`provider ${id}`, await ports.pools.registerProvider(input));
   if (key) seeded(`key of ${id}`, await ports.pools.setProviderKey(id, FIXTURE_KEY));
   for (const model of models) {

@@ -10,10 +10,7 @@ import type { Handles } from "./handles.ts";
 import { settingsResetPorts } from "./settings-ports.ts";
 import { resetSettingsScenario } from "./settings-reset.ts";
 
-/**
- * Dev-only deletes through the store of the worker models and the deciders, and a fresh probe and
- * catalog. The models go before any runtime they reference.
- */
+/** Deletes the worker models, the decider entries and the strategy, and resets the probe and the catalog. */
 async function clearPoolValues(
   scope: Resolver,
   handles: Pick<Handles, "probe" | "catalog">,
@@ -26,10 +23,7 @@ async function clearPoolValues(
   handles.catalog.reset();
 }
 
-/**
- * Deletes every runtime with its tool report, which the pool API cannot do. The store deletes
- * publish nothing, so both sides are announced for the pages that are open.
- */
+/** Deletes the runtimes and their tool reports, then publishes `pools.changed` for both scopes. */
 async function clearRuntimes(scope: Resolver): Promise<void> {
   const db = scope.resolve(StoreToken);
   await db.deleteFrom("runtime_tool_reports").execute();
@@ -46,10 +40,7 @@ async function clearRuntimes(scope: Resolver): Promise<void> {
   );
 }
 
-/**
- * Empties what the seeds and journeys stored. The order matters: runtimes go last, because closing
- * the seeded sessions still needs theirs.
- */
+/** Empties what the seeds and journeys stored; deletes the runtimes last, after the seeded sessions are closed. */
 export async function resetStoredFixture(scope: Scope, handles: Handles): Promise<void> {
   await clearPoolValues(scope, handles);
   await resetSettingsScenario(settingsResetPorts(scope));
