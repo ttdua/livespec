@@ -41,9 +41,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 Move `chat-live` (17), `chat-picker` (2), `chat-remote` (6) and `chat-request-count` (1)
-- [ ] 5.2 Move `reference-chips` (12)
-- [ ] 5.3 Record, replay, and list the native actions that remain
+- [x] 5.1 Move `chat-live` (17), `chat-picker` (2), `chat-remote` (6) and `chat-request-count` (1)
+- [x] 5.2 Move `reference-chips` (12)
+- [x] 5.3 Record, replay, and list the native actions that remain
 
 ## 6. Move connections, projects and notification checks
 
