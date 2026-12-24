@@ -48,7 +48,7 @@ const PAYLOAD = { changeId: C, shapingId: S, sessionId: X };
 /** The counters each event bumps (design D2); any other event bumps none. */
 function bumpedBy(type: EventType): readonly Counter[] {
   if (/^(change|request)\./.test(type)) return EVERY;
-  if (type.startsWith("shaping.")) return ["shaping", ...SESSIONS];
+  if (type.startsWith("shaping.")) return [...SHAPINGS, ...SESSIONS];
   if (type === "project.settings-changed") return [...CHANGES, ...SESSIONS];
   if (type === "chat.message-posted") return SHAPINGS;
   if (type === "units.changed" || type === "reviews.changed") return ["change", ...SESSIONS];

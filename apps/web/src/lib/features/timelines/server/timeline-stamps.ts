@@ -94,8 +94,8 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
       }),
     ),
     ...EVENT_TYPES.filter(isShapingEvent).map((type) =>
-      bus.subscribe(type, ({ payload, projectId }) => {
-        bumpItem("shaping", payload.shapingId);
+      bus.subscribe(type, ({ projectId }) => {
+        bumpProject("shaping", projectId);
         bumpProject("session", projectId);
       }),
     ),
