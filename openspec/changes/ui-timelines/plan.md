@@ -235,7 +235,7 @@
 - Test: `tests/web/timelines/{change-rows,unit-lines,shaping-rows,row-detail,session-label,related,actions,activity-pages,refresh-gate}.test.ts`
 
 **Interfaces:**
-- Produces: `changeRows(input: ChangeFacts, now: Date): TimelineView["rows"]` with `ChangeFacts = { change; steps; units: UnitsView; rounds: readonly RoundView[]; requests: readonly RequestRow[] }`; `unitLines(facts, window): readonly UnitLine[]`; `expectedPhases(flow: PinnedFlow | undefined, change)`; `shapingRows(detail, steps, requests)`; `rowDetail(key, facts, extras): RowDetail | undefined`; `parseRowKey(raw)`; `sessionLabel(view, units, rounds, surveys): string`; `changeActions(change, main: SessionView | undefined): readonly ActionId[]`; `shapingActions(shaping, sessions)`; `canStop(view)`; `mergeActivity(loaded, newest): { rows; reset: boolean }`.
+- Produces: `changeRows(input: ChangeFacts, now: Date): TimelineView["rows"]` with `ChangeFacts = { change; steps; units: UnitsView; rounds: readonly RoundView[]; requests: readonly RequestRow[]; attempts; sessions: readonly SessionFacts[] }` (the last two, deviation, internal: they name the session of a unit the fix loop builds); `unitLines(facts, window): readonly UnitLine[]`; `expectedPhases(flow: PinnedFlow | undefined, change)`; `shapingRows(detail, steps, requests)`; `rowDetail(key, facts, extras): RowDetail | undefined`; `parseRowKey(raw)`; `sessionLabel(view, units, rounds, surveys): string`; `changeActions(change, main: SessionView | undefined): readonly ActionId[]`; `shapingActions(shaping, sessions)`; `canStop(view)`; `mergeActivity(loaded, newest): { rows; reset: boolean }`.
 
 - [ ] **Step 1:** Move `formatSince` and `phaseLabel` with their tests; board tests stay green.
 - [ ] **Step 2:** `change-rows.test.ts`:
