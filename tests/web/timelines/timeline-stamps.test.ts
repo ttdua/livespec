@@ -53,6 +53,7 @@ function bumpedBy(type: EventType): readonly Counter[] {
   if (type === "chat.message-posted") return SHAPINGS;
   if (type === "units.changed" || type === "reviews.changed") return ["change", ...SESSIONS];
   if (type === "doc.delta-changed") return ["change"];
+  if (type === "shipment.changed" || type === "pull-request.checks-changed") return ["change"];
   if (type === "scouts.changed") return EVERY;
   if (type === "session.activity") return ["activity"];
   const ownSession = ["input.queued", "input.state-changed"];
@@ -113,6 +114,20 @@ describe("watch", () => {
     await publish(bus, "units.changed", { changeId: C });
     expect(signals).toBe(2);
   });
+
+  test.each(["shipment.changed", "pull-request.checks-changed"] as const)(
+    "an open change dialog follows %s of its change only",
+    async (type) => {
+      const bus = new InMemoryEventBus();
+      const stamps = createTimelineStamps(bus, "e");
+      const seen: string[] = [];
+      stamps.watch({ kind: "change", id: C }, () => seen.push(stamps.change(C, P)));
+      await publish(bus, type, { changeId: "c2" });
+      expect(seen).toEqual([]);
+      await publish(bus, type, { changeId: C });
+      expect(seen).toEqual(["e.1"]);
+    },
+  );
 
   test("one listener watching two items is released one item at a time", async () => {
     const bus = new InMemoryEventBus();

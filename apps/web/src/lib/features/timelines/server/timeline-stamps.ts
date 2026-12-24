@@ -86,7 +86,9 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
       bumpProject("session", projectId);
     }),
     bus.subscribe("chat.message-posted", (e) => bumpProject("shaping", e.projectId)),
-    bus.subscribe("doc.delta-changed", (e) => bumpItem("change", e.payload.changeId)),
+    ...(["doc.delta-changed", "shipment.changed", "pull-request.checks-changed"] as const).map(
+      (type) => bus.subscribe(type, (e) => bumpItem("change", e.payload.changeId)),
+    ),
     ...(["units.changed", "reviews.changed"] as const).map((type) =>
       bus.subscribe(type, ({ payload, projectId }) => {
         bumpItem("change", payload.changeId);
