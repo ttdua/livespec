@@ -163,7 +163,7 @@ test.each([
 - The read time is `clock.now()` at registration.
 - Ownership is checked, and the previous copies are read, inside the `transact` callback right before the write, always through `uow.trx`. A read drops the numbers it lost. Its registration is released only after the transaction ended.
 - A waiting `load` waits until no read is registered for its numbers, its wait limit has passed on `Timers`, or the service closes; then it reads the store once and clears its timer.
-- The outcome is kept per number and comes from the last read that owned the number. It is handed only to the loads waiting for that number and then forgotten; a load whose wait ran out has no outcome.
+- The outcome is kept per number and comes from the last read that owned the number. It is handed only to the loads waiting for that number and then forgotten. When the wait ran out or the service closed, only the numbers whose read was still running have no outcome (changed in the Task 3 review: a confirmed miss must not become `unread` because another number is slow).
 - An item without a copy is `missing` only when its miss is stored and the outcome of its number is `"stored"`, or nothing had to be read. Otherwise it is `unread`.
 - `close()` in this order: mark closed, drop all ownership, wake the waiters, then wait for every `load` that already started (also one still in its first store read) and for a running transaction. Test it with the first lookup held back. The mark is checked again before registering and before `getItems` is called.
 - After `close()`, `load` answers from the store without a read, and `lookup` works until the store is destroyed.

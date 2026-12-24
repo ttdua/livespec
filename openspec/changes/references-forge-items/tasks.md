@@ -19,10 +19,10 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 3.1 Create the package with its guards, version rule and freshness rule (`forge-items` › Forge items package, Version of a forge item)
-- [ ] 3.2 Store copies and misses, and look them up (`forge-items` › Stored copy of a forge item, Looking up stored copies)
-- [ ] 3.3 Load items with shared, forced and after-write reads, a limited wait and a close (`forge-items` › Loading forge items, Shared reads, Read after a write, Items the forge does not have, Failed forge reads, Limited wait, Closing the service, Forge item loads are traced)
-- [ ] 3.4 Feed the reference index (`forge-items` › Forge items in the reference index)
+- [x] 3.1 Create the package with its guards, version rule and freshness rule (`forge-items` › Forge items package, Version of a forge item)
+- [x] 3.2 Store copies and misses, and look them up (`forge-items` › Stored copy of a forge item, Looking up stored copies)
+- [x] 3.3 Load items with shared, forced and after-write reads, a limited wait and a close (`forge-items` › Loading forge items, Shared reads, Read after a write, Items the forge does not have, Failed forge reads, Limited wait, Closing the service, Forge item loads are traced)
+- [x] 3.4 Feed the reference index (`forge-items` › Forge items in the reference index)
 
 ## 4. Unavailable items in the agent tools and requests
 
