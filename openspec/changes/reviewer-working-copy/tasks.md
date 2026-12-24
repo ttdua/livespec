@@ -27,8 +27,8 @@ Blocked by: none
 
 Blocked by: 3
 
-- [ ] 4.1 Accept, store and read the verdict `unclear`
-- [ ] 4.2 End a verification on `unclear`, and say in the message when a review or verification is outdated
+- [x] 4.1 Accept, store and read the verdict `unclear`
+- [x] 4.2 End a verification on `unclear`, and say in the message when a review or verification is outdated
 
 ## 5. Role texts
 
