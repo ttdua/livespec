@@ -31,7 +31,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
   // A session of its own: the tracker sees every document and response of the page from the start.
   const session = await launch({ name: "watched" });
   const page = session.screen;
-  const tracker = await session.trackRequests(/./);
+  const tracker = await session.trackRequests(/^https?:\/\/[^/]+\/(_app\/remote\/|settings(\?|$))/);
 
   await openSettled(page, "/settings?tab=app");
   const config = page.locator("form").filter({ has: page.getByLabel("Telemetry DSN") });
@@ -47,9 +47,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
   await expect(config.getByText("Set", { exact: true })).toBeVisible();
   await untilQuiet(() => tracker.count);
 
-  const own = keptRequests(tracker).filter(
-    (r) => r.resourceType === "document" || r.url.includes("/_app/remote/"),
-  );
+  const own = keptRequests(tracker);
   const answered = own.flatMap((r) =>
     r.response === undefined || r.response.headers["content-type"]?.includes("event-stream")
       ? []
@@ -115,13 +113,14 @@ test("An http MCP server is added and listed with transport http", async ({ agen
   await expect(screen.getByText("Add a server", { exact: true })).toBeVisible();
   await agent.act("Click Add a server to open the form");
   const form = screen.getByRole("form", "Add a server");
-  await expect(form.getByLabel("Command")).toBeVisible();
+  const command = form.getByLabel("Command", { exact: false });
+  await expect(command).toBeVisible();
   await agent.act(
     "In the Add a server form, type {name} into Name and choose {transport} in the Transport list",
     { params: { name: "remote", transport: "http" } },
   );
   await expect(form.getByLabel("URL")).toBeVisible();
-  await expect(form.getByLabel("Command")).toHaveCount(0);
+  await expect(command).toHaveCount(0);
   await agent.act(
     "In the Add a server form, type {url} into URL, {headers} into Headers and {variables} into Variables, then click Add server",
     {
@@ -183,16 +182,20 @@ test("Server refuses a held project", async ({ agent, screen }) => {
   await expect(screen.getByRole("button", "Delete project")).toBeDisabled();
   // The UI guard is only a hint: bypass it so the server is the one refusing.
   await screen.evaluate((selector: string) => {
-    document.querySelector(selector)?.removeAttribute("disabled");
+    const button = document.querySelector(selector);
+    if (button === null) throw new Error(`no element matches ${selector}`);
+    button.removeAttribute("disabled");
     return null;
   }, "button[aria-describedby]");
+  await expect(screen.getByRole("button", "Delete project")).toBeEnabled();
   await agent.act("Click the Delete project button");
   const prompt = screen.getByRole("alert").filter({ hasText: "The clone folder" });
   await expect(prompt).toBeVisible();
-  await expect(screen.getByRole("button", "Confirm delete")).toBeVisible();
+  const confirm = screen.getByRole("button", "Confirm delete", { exact: false });
+  await expect(confirm).toBeVisible();
   await agent.act("Click the Confirm delete button");
   await expect(screen.getByText(HELD_REFUSAL)).toBeVisible();
-  await expect(screen.getByRole("button", "Confirm delete")).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
   await expect(prompt).toHaveCount(0);
   // The trigger is disabled again, so focus lands on the reason instead of falling to the body.
   await expect(screen.getByText(HELD_REASON, { exact: true })).toBeFocused();

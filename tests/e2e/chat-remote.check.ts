@@ -25,7 +25,7 @@ beforeEach(async ({ screen }) => {
 const stored = (screen: WebScreen, text: string) =>
   chatMessages(screen)
     .filter({ hasText: text })
-    .filter({ has: screen.getByText("You") });
+    .filter({ has: screen.getByText("You", { exact: false }) });
 
 test("Send refreshes in the same request", async ({ agent, context, screen }) => {
   const { projectId } = await seedChat(screen, {

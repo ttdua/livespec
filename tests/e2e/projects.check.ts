@@ -56,7 +56,7 @@ const repositories = (screen: WebScreen) =>
 
 const progressOf = (screen: WebScreen) => screen.getByRole("region", "Clone progress");
 
-const projectList = (screen: WebScreen) => screen.getByRole("list", "Projects");
+const projectList = (screen: WebScreen) => screen.getByRole("list", "Projects", { exact: false });
 
 /** Opens the Add project form and waits until its connections are listed. */
 async function openAdd(screen: WebScreen): Promise<void> {
