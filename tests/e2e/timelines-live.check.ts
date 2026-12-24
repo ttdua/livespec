@@ -1,6 +1,7 @@
 import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { COVER_LIMIT_MS } from "../../apps/web/src/lib/shared/domain/mutation-cover.ts";
+import { quietFor } from "./support/quiet-window.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import {
   actionButton,
@@ -28,6 +29,11 @@ import {
   trackRemote,
   untilQuiet,
 } from "./support/tracking.ts";
+
+/** Long enough for a new version to reach the page and cause a read when nothing holds it back. */
+const HOLD_WINDOW_MS = 2000;
+/** `pauseAt` needs a time the page has not reached yet. */
+const PAUSE_AHEAD_MS = 60_000;
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -129,13 +135,22 @@ test("Timelines update live: a command that hangs holds the reloads back only fo
   const confirm = topDialog(screen).getByRole("button", "Confirm");
   await agent.act("Click Stop in the session dialog. It is expected to ask for a confirmation");
   await expect(confirm).toBeVisible();
+  // From here only `runFor` moves the page's time, so a slow machine cannot use up the hold.
+  await context.clock.pauseAt(Date.now() + PAUSE_AHEAD_MS);
   await agent.act("Click Confirm once");
   await expect(confirm).toHaveCount(0);
   await expect(actionButton(screen, "Stop")).toHaveAttribute("aria-disabled", "true");
   await gate.reached;
+  const tracker = await trackRemote(context);
+  const reads = () => remoteNames(tracker).filter((name) => name.startsWith("get"));
   await driveSession(screen, scout, [{ kind: "message", text: "Still surveying" }]);
+  await quietFor(HOLD_WINDOW_MS, "the running command holds the reload back");
+  expect(reads()).toEqual([]);
+  await expect(activity(screen)).not.toContainText("Still surveying");
   await context.clock.runFor(COVER_LIMIT_MS);
   await expect(activity(screen)).toContainText("Still surveying");
+  expect(reads()).toContain("getActivity");
+  await context.clock.resume();
   gate.release();
   await expect(topDialog(screen).getByText("closed", { exact: true })).toBeVisible();
 });
