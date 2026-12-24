@@ -70,6 +70,7 @@ import type { UnitsService, UnitsTables } from "@livespec/units";
 import type { ReviewsService, ReviewsTables } from "@livespec/reviews";
 import type { ScoutsService, ScoutsTables } from "@livespec/scouts";
 import type { FixLoopService, FixLoopTables } from "@livespec/fix-loop";
+import type { ShippingService, ShippingTables } from "@livespec/shipping";
 import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
@@ -111,7 +112,8 @@ export type AppDatabase = OutboxTables &
   ReviewsTables &
   ScoutsTables &
   FixLoopTables &
-  OrchestratorTables;
+  OrchestratorTables &
+  ShippingTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -190,6 +192,11 @@ export const ReviewsToken = token<ReviewsService>("Reviews");
 export const ReviewsLifecycleToken = token<{ stop(): void }>("ReviewsLifecycle");
 export const ScoutsToken = token<ScoutsService>("Scouts");
 export const FixLoopToken = token<FixLoopService>("FixLoop");
+export const ShippingToken = token<ShippingService>("Shipping");
+/** Publishes answered Ship gates and synchronises the shipments; disposal stops both. */
+export const ShippingWatcherToken = token<{ start(): void; stop(): Promise<void> }>(
+  "ShippingWatcher",
+);
 export const ConfigSettingsToken = token<ConfigSettings>("ConfigSettings");
 export const SpecInitToken = token<SpecInit>("SpecInit");
 export const TuningServiceToken = token<TuningService>("TuningService");

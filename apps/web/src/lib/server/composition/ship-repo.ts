@@ -1,0 +1,224 @@
+import type { ChangeRepository } from "@livespec/changes";
+import {
+  domainError,
+  err,
+  ok,
+  type Async,
+  type ChangeId,
+  type DomainError,
+  type ForgeErrorCode,
+  type GitAuth,
+  type GitPort,
+  type ProjectId,
+  type Result,
+  type WorktreeInfo,
+} from "@livespec/contracts";
+import type { ForgeConnections, TokenSource } from "@livespec/forge";
+import type { Project, ProjectRepository } from "@livespec/projects";
+import {
+  changeBranch,
+  changePath,
+  type ChangeRef,
+  type RepoWorkspace,
+  type SpecsExport,
+} from "@livespec/repo-git";
+import type { ShipRepo } from "@livespec/shipping";
+import { connectionServes } from "#lib/features/projects/server/connection-serves.ts";
+import { changeRef } from "./main-session-request.ts";
+
+/** The git credentials of a project, read again at each call; never `not-found`. */
+export type ProjectCredentials = (project: Project) => Async<GitAuth, ForgeErrorCode>;
+
+/** Credentials from the project's connection and the token source. */
+export function projectCredentialsOf(deps: {
+  connections: Pick<ForgeConnections, "get">;
+  tokens: Pick<TokenSource, "token">;
+}): ProjectCredentials {
+  return async (project) => {
+    const found = await deps.connections.get(project.settings.value.connection);
+    if (!found.ok || !connectionServes(project.repo, found.value)) {
+      return err(domainError("unavailable", "the project's connection is not connected"));
+    }
+    const connection = found.value;
+    const token = await deps.tokens.token(connection);
+    if (token.ok) return ok({ username: connection.user, token: token.value });
+    return token.error.code === "not-found"
+      ? err(domainError("unauthorized", "the project's account has no login"))
+      : token;
+  };
+}
+
+export type ShipRepoDeps = Readonly<{
+  changes: Pick<ChangeRepository, "get">;
+  projects: Pick<ProjectRepository, "findById">;
+  /** Names of the change's units, dropped ones included. */
+  unitNames: (id: ChangeId) => Promise<readonly string[]>;
+  credentials: ProjectCredentials;
+  workspace: Pick<
+    RepoWorkspace,
+    "resolveCommit" | "fastForwardMain" | "removeChange" | "removeUnit"
+  >;
+  specsExport: Pick<SpecsExport, "exportAndPush">;
+  git: Pick<GitPort, "status" | "readCommit" | "isAncestor" | "listWorktrees">;
+}>;
+
+/** A change's branch and worktree, with the project whose main clone holds them. */
+type Located = Readonly<{
+  changeId: ChangeId;
+  projectId: ProjectId;
+  project: Project;
+  ref: ChangeRef;
+  branch: string;
+}>;
+
+const isNotFound = (r: Result<unknown, DomainError<string>>): boolean =>
+  !r.ok && r.error.code === "not-found";
+
+async function locate(deps: ShipRepoDeps, changeId: ChangeId): Async<Located, "not-found"> {
+  const change = await deps.changes.get(changeId);
+  const project = change === undefined ? undefined : await deps.projects.findById(change.projectId);
+  if (change === undefined || project === undefined) {
+    return err(domainError("not-found", "the change or its project does not exist"));
+  }
+  const ref = changeRef(project, change);
+  return ok({
+    changeId,
+    projectId: project.id,
+    project,
+    ref,
+    branch: changeBranch(ref.change),
+  });
+}
+
+/** Walks the first parents of the branch down to `since`; a history without it counts as other. */
+async function hasOtherCommits(
+  { git }: ShipRepoDeps,
+  { project, ref, branch }: Located,
+  since: string,
+): Async<boolean, string> {
+  const exported = `docs(specs): export ${ref.change}`;
+  let next: string | undefined = branch;
+  while (next !== undefined) {
+    const read = await git.readCommit(project.clonePath, next);
+    if (!read.ok) return read;
+    const { sha, message, parents } = read.value;
+    if (sha === since) return ok(false);
+    if (message !== exported || parents.length !== 1) return ok(true);
+    next = parents[0];
+  }
+  return ok(true);
+}
+
+async function exportAndPush(deps: ShipRepoDeps, at: Located): Async<void, string> {
+  const auth = await deps.credentials(at.project);
+  if (!auth.ok) return auth;
+  const { projectId, changeId, ref: repo } = at;
+  const target = { projectId, changeId, repo };
+  const pushed = await deps.specsExport.exportAndPush(target, { auth: auth.value });
+  return pushed.ok ? ok(undefined) : pushed;
+}
+
+async function updateMain(
+  deps: ShipRepoDeps,
+  { project, ref }: Located,
+  sha: string,
+): Async<{ contains: boolean }, string> {
+  const auth = await deps.credentials(project);
+  if (!auth.ok) return auth;
+  const branch = project.integrationBranch;
+  const moved = await deps.workspace.fastForwardMain(ref, { branch, auth: auth.value });
+  if (!moved.ok) return moved;
+  const contains = await deps.git.isAncestor(project.clonePath, sha, branch);
+  if (contains.ok) return ok({ contains: contains.value });
+  return isNotFound(contains) ? ok({ contains: false }) : contains;
+}
+
+type UnitBranch = Readonly<{ unit: string; head: string }>;
+
+/** The unit branches of the change that exist: those of its worktrees and of its stored units. */
+async function unitBranches(
+  deps: ShipRepoDeps,
+  { changeId, ref, branch }: Located,
+  worktrees: readonly WorktreeInfo[],
+): Async<readonly UnitBranch[], string> {
+  const prefix = `${branch}--`;
+  const names = new Set(await deps.unitNames(changeId));
+  for (const w of worktrees) {
+    if (w.branch?.startsWith(prefix) === true) names.add(w.branch.slice(prefix.length));
+  }
+  const found: UnitBranch[] = [];
+  for (const unit of names) {
+    const head = await deps.workspace.resolveCommit(ref, `${prefix}${unit}`);
+    if (head.ok) found.push({ unit, head: head.value });
+    else if (!isNotFound(head)) return head;
+  }
+  return ok(found);
+}
+
+/** Whether the change has a worktree at another place than the one the application opens. */
+function hasForeignWorktree(branch: string, worktrees: readonly WorktreeInfo[]): boolean {
+  return worktrees.some(({ branch: at, path }) => {
+    if (at !== branch && at?.startsWith(`${branch}--`) !== true) return false;
+    return !path.endsWith(`/.worktrees/${at.slice(at.indexOf("/") + 1)}`);
+  });
+}
+
+/** Whether every commit of the change and its unit branches is in `mergedHead`. */
+async function isAllMerged(
+  deps: ShipRepoDeps,
+  { project, ref, branch }: Located,
+  units: readonly UnitBranch[],
+  mergedHead: string,
+): Async<boolean, string> {
+  const head = await deps.workspace.resolveCommit(ref, branch);
+  if (!head.ok && !isNotFound(head)) return head;
+  if (head.ok && head.value !== mergedHead) return ok(false);
+  for (const unit of units) {
+    const merged = await deps.git.isAncestor(project.clonePath, unit.head, mergedHead);
+    if (!merged.ok && !isNotFound(merged)) return merged;
+    if (!merged.ok || !merged.value) return ok(false);
+  }
+  return ok(true);
+}
+
+async function removeLocal(
+  deps: ShipRepoDeps,
+  at: Located,
+  mergedHead: string,
+): Async<"removed" | "kept", string> {
+  const worktrees = await deps.git.listWorktrees(at.project.clonePath);
+  if (!worktrees.ok) return worktrees;
+  if (hasForeignWorktree(at.branch, worktrees.value)) return ok("kept");
+  const units = await unitBranches(deps, at, worktrees.value);
+  if (!units.ok) return units;
+  const merged = await isAllMerged(deps, at, units.value, mergedHead);
+  if (!merged.ok) return merged;
+  if (!merged.value) return ok("kept");
+  const removed = await deps.workspace.removeChange(at.ref);
+  if (!removed.ok) return removed.error.code === "dirty" ? ok("kept") : removed;
+  for (const { unit } of units.value) {
+    const left = await deps.workspace.removeUnit({ ...at.ref, unit });
+    if (!left.ok) return left;
+  }
+  return ok("removed");
+}
+
+/** The change branch, its worktrees and the main clone behind the shipping port. */
+export function shipRepoOf(deps: ShipRepoDeps): ShipRepo {
+  const at = async <T>(id: ChangeId, work: (l: Located) => Async<T, string>): Async<T, string> => {
+    const located = await locate(deps, id);
+    return located.ok ? work(located.value) : located;
+  };
+  return {
+    head: (id) => at(id, ({ ref, branch }) => deps.workspace.resolveCommit(ref, branch)),
+    clean: (id) =>
+      at(id, async ({ ref }) => {
+        const status = await deps.git.status(changePath(ref));
+        return status.ok ? ok(status.value.clean) : status;
+      }),
+    hasOtherCommits: (id, since) => at(id, (l) => hasOtherCommits(deps, l, since)),
+    exportAndPush: (id) => at(id, (l) => exportAndPush(deps, l)),
+    updateMain: (id, sha) => at(id, (l) => updateMain(deps, l, sha)),
+    removeLocal: (id, mergedHead) => at(id, (l) => removeLocal(deps, l, mergedHead)),
+  };
+}
