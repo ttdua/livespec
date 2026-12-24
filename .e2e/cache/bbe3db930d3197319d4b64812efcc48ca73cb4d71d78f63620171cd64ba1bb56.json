@@ -15,7 +15,7 @@
       },
       {
         "name": "type",
-        "summary": "type \"/Users/naicoi/Projects/oss/livespec.e2e…\" into textbox \"Folder path\" in \"Sources\"",
+        "summary": "type \"/Users/user/Projects/oss/livespec.e2e…\" into textbox \"Folder path\" in \"Sources\"",
         "target": {
           "role": "textbox",
           "name": "Folder path",
