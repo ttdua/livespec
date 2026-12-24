@@ -31,6 +31,7 @@ function codeOf<T>(result: Result<T, DomainError<ForgeErrorCode>>): ForgeErrorCo
 
 const POLL_MS = 100;
 const DEFAULT_SEARCH_TIMEOUT_MS = 5000;
+const UNKNOWN_NUMBER = 999_999_999;
 
 /** Behaviour every `ForgePort` must satisfy; run against each adapter and fake. */
 export function describeForgeContract(
@@ -260,6 +261,34 @@ export function describeForgeContract(
       must(await s.forge.comment(s.repo, number, "C"));
       const comments = must(await s.forge.getPullRequest(s.repo, number)).comments;
       expect(comments.at(-1)?.body).toBe(withMarker(s.marker, "C"));
+    });
+
+    test("items are read by number", async () => {
+      const s = await setup();
+      const open = must(await s.forge.createIssue(s.repo, { title: "A", body: "Body A" }));
+      const closed = must(await s.forge.createIssue(s.repo, { title: "C", body: "Body C" }));
+      must(await s.forge.closeIssue(s.repo, closed.number));
+      const pr = await openPull(s, "Body P");
+      const numbers = [open.number, closed.number, pr.number, UNKNOWN_NUMBER, open.number];
+      const items = must(await s.forge.getItems(s.repo, numbers)).toSorted(
+        (a, b) => a.number - b.number,
+      );
+      expect(items.map(({ body: _body, url: _url, ...item }) => item)).toEqual([
+        { number: open.number, kind: "issue", title: "A", state: "open" },
+        { number: closed.number, kind: "issue", title: "C", state: "closed" },
+        { number: pr.number, kind: "pull-request", title: "Pull", state: "open" },
+      ]);
+      expect(items.map((i) => i.url)).toEqual([open.url, closed.url, pr.url]);
+      expect(items[0]?.body.endsWith("Body A")).toBe(true);
+      expect(items[1]?.body.endsWith("Body C")).toBe(true);
+      expect(items[2]?.body.endsWith("Body P")).toBe(true);
+    });
+
+    test("items of an unknown repository", async () => {
+      const s = await setup();
+      const missing = { ...s.repo, name: `${s.repo.name}-missing` };
+      expect(codeOf(await s.forge.getItems(missing, [1]))).toBe("not-found");
+      expect(must(await s.forge.getItems(missing, []))).toEqual([]);
     });
 
     test("unknown issue is not found", async () => {
