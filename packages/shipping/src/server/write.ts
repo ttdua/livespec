@@ -27,15 +27,19 @@ const changedEvent = (deps: EventDeps, s: Shipment): DomainEvent => ({
   payload: { changeId: s.changeId, version: s.version },
 });
 
-/** Whether two states of a shipment differ in what its change shows, apart from the pull request. */
-const isShownOtherwise = (before: Shipment, next: Shipment): boolean =>
+/**
+ * Whether the write of `next` over `before` is announced as `shipment.changed`: the stage or the
+ * problem differs, or an approval starts or stops waiting, also though the shown reason then stays
+ * the same. A difference in the pull request alone does not count.
+ */
+const isAnnounced = (before: Shipment, next: Shipment): boolean =>
   before.stage !== next.stage ||
   isApprovalWaiting(before) !== isApprovalWaiting(next) ||
   !sameProblem(before.problem, next.problem);
 
 function eventsOf(deps: EventDeps, before: Shipment | undefined, next: Shipment): DomainEvent[] {
   const events: DomainEvent[] = [];
-  if (before === undefined || isShownOtherwise(before, next)) {
+  if (before === undefined || isAnnounced(before, next)) {
     events.push(changedEvent(deps, next));
   }
   if (before?.pull !== undefined && next.pull !== undefined && !samePull(before.pull, next.pull)) {
