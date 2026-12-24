@@ -303,7 +303,7 @@ The first reason SHALL stand. Stopping SHALL close the implementer session, keep
 - **THEN** it runs round 2 in a new session on the model of the stopped one, with the earlier reports
 
 ### Requirement: Messages to the main agent
-When a build ends or halts, the change's current main session SHALL receive exactly one Input naming the unit, the round and the outcome or reason: a `signal` for an end or a halt, and for a stop a `notice`, except `session-closed`, which is a `signal`. A halt with `dirty-worktree` SHALL name the worktree that has uncommitted changes and say that they have to be committed or discarded before the next dispatch. A `green` message SHALL name the open findings of the unit; when a Stuck request was raised it SHALL say so. The Input SHALL be stored through the outbox under a key unique to that end, and SHALL be enqueued through the session pool so that a `signal` wakes an idle session. Without a main session nothing SHALL be enqueued and the change id is logged.
+When a build ends or halts, the change's current main session SHALL receive exactly one Input naming the unit, the round and the outcome or reason: a `signal` for an end or a halt, and for a stop a `notice`, except `session-closed`, which is a `signal`. A halt with `dirty-worktree` SHALL name the worktree that has uncommitted changes and say that they have to be committed or discarded before the next dispatch. A `green` message SHALL name the open findings of the unit and MUST NOT say that a Stuck request was raised, because a green finish raises none; a `stuck` message SHALL say that one was raised. The Input SHALL be stored through the outbox under a key unique to that end, and SHALL be enqueued through the session pool so that a `signal` wakes an idle session. Without a main session nothing SHALL be enqueued and the change id is logged.
 
 #### Scenario: Idle main agent is woken once
 - **WHEN** a build ends `green` while the main session is idle, and the message effect runs twice
@@ -316,6 +316,10 @@ When a build ends or halts, the change's current main session SHALL receive exac
 #### Scenario: Replaced main session
 - **WHEN** the main session was replaced after the dispatch and the build then ends
 - **THEN** the new main session receives the message
+
+#### Scenario: Green last round with an open finding
+- **WHEN** the last round of the budget ends `green` while the finding it fixed is still open
+- **THEN** the message names the finding as still to be closed and mentions no Stuck request
 
 ### Requirement: Dispatching a reviewer
 Dispatching a reviewer SHALL take a change, a subject (the whole change or one unit) and an optional persona (`security`, `performance` or `ui`), open a review round for a new session, then open that session and give it its task, and return the round and session ids. It MUST be refused with `change-not-active`, `change-paused`, `wrong-phase` (the phase is not of kind `build` or `review`), `invalid-persona` or `unit-not-built` (the unit's latest finish is not green), and a refusal to open the round SHALL be returned unchanged with its details; in all these cases no session SHALL be opened. When the session cannot be opened or its task not enqueued, the round SHALL be cancelled and the call SHALL fail with `session-unavailable`.

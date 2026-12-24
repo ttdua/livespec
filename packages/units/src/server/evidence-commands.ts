@@ -57,7 +57,7 @@ const unknownUnit = (state: EffectState): UnitsRefusal | undefined =>
 function startCommand(
   deps: UnitsServiceDeps,
   ctx: EvidenceContext,
-): EffectCommand<StartPlan, Result<StartResults, UnitsRefusal>, Receipt> {
+): EffectCommand<StartPlan, Result<StartResults, UnitsRefusal>, undefined, Receipt> {
   return {
     name: "start",
     pre: (state, facts) => {
@@ -84,11 +84,13 @@ function startCommand(
       });
       return ok({ head: status.value.head, run });
     },
+    recordFacts: async () => undefined,
     record: (state, p, e) => {
       if (ctx.signal?.aborted === true) return refused(cancelled());
       if (!e.ok) return e;
-      const facts = { ...unitStateOf(state, p.facts), clean: true, ...e.value };
-      return receiptOf(decideStart(facts, ctxOf(deps, ctx)));
+      const unitState = unitStateOf(state, p.facts);
+      if (unitState.unit?.digest !== p.unit.digest) return refused(changed());
+      return receiptOf(decideStart({ ...unitState, clean: true, ...e.value }, ctxOf(deps, ctx)));
     },
   };
 }
@@ -96,7 +98,12 @@ function startCommand(
 function finishCommand(
   deps: UnitsServiceDeps,
   ctx: EvidenceContext,
-): EffectCommand<WithFacts<FinishPlan>, Result<FinishResults, UnitsRefusal>, Receipt> {
+): EffectCommand<
+  WithFacts<FinishPlan>,
+  Result<FinishResults, UnitsRefusal>,
+  EffectFacts["reviews"],
+  Receipt
+> {
   return {
     name: "finish",
     pre: (state, facts) => {
@@ -109,10 +116,11 @@ function finishCommand(
       return ok({ state: unitState, plan, unit, startSha, facts });
     },
     effects: (p, signal) => finishEffects(deps, p, signal),
-    record: (state, p, e) => {
+    recordFacts: async (p, e) => (e.ok ? deps.reviews.ofChange(p.unit.changeId) : p.facts.reviews),
+    record: (state, p, e, reviews) => {
       if (ctx.signal?.aborted === true) return refused(cancelled());
       if (!e.ok) return e;
-      const unitState = unitStateOf(state, p.facts);
+      const unitState = unitStateOf(state, { ...p.facts, reviews });
       if (unitState.unit?.digest !== p.unit.digest) return refused(changed());
       const moved = finishStateRefusal(unitState);
       if (moved) return refused(moved);

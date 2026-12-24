@@ -13,6 +13,7 @@ import {
   type UnitsRefusal,
 } from "./decision.ts";
 import type { ChangeInfo, SpecFacts } from "./facts.ts";
+import { withoutStuck } from "./stuck.ts";
 import type { PlannedUnit, Unit, UnitPlan } from "./unit.ts";
 
 export type WritePlanFacts = {
@@ -81,7 +82,7 @@ function matchUnits(
   const names = new Set(planned.map((p) => p.name));
   const dropped = stored
     .filter((u) => !names.has(u.name))
-    .map((u, i): Unit => ({ ...u, position: kept.length + i, dropped: true }));
+    .map((u, i): Unit => ({ ...withoutStuck(u), position: kept.length + i, dropped: true }));
   return [...kept, ...dropped];
 }
 
