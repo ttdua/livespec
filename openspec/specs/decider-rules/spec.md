@@ -24,7 +24,7 @@ The workspace SHALL provide `@livespec/decider`. Its root entry SHALL export the
 - **THEN** it reports that file
 
 ### Requirement: Work profiles
-The rules SHALL derive the tag needs of a work item as `TagNeed`s, each `core` (weight 1.0) or `useful` (weight 0.5), by its session kind. A tag listed twice MUST keep its highest weight and its first position.
+The rules SHALL derive the tag needs of a work item as `TagNeed`s, each `core` (weight 1.0) or `useful` (weight 0.5), by its session kind. The fix round of an implementer is the unit's round number: 1 is the first build, and a retry starts at 2. A tag listed twice MUST keep its highest weight and its first position.
 
 #### Scenario: Profile table
 
@@ -33,8 +33,8 @@ The rules SHALL derive the tag needs of a work item as `TagNeed`s, each `core` (
 | Shaping | `investigation`, `specification`, `verification`, `writing` | `long-context`, plus the tags of its sources |
 | change main session | `specification`, `planning`, `writing`, `investigation`, plus the brief's implementation areas | `long-context`, plus `ui-design` for a UI change |
 | scout | `investigation` | `speed` |
-| implementer | the unit's tags, the tags inferred from its files, `testing`, plus `debugging` when the fix round is at least 1 | none |
-| reviewer | `code-review`, plus `security-review` for the security persona and `ui-design` for the UI persona | none |
+| implementer | the unit's tags, the tags inferred from its files, `testing`, plus `debugging` when the fix round is at least 2 | none |
+| reviewer | `code-review`, plus `security-review` for the security persona and `ui-design` for the UI persona; the performance persona adds none | none |
 | verifier | `verification` | none |
 
 - **WHEN** the needs of each kind of work are derived
@@ -45,7 +45,7 @@ The rules SHALL derive the tag needs of a work item as `TagNeed`s, each `core` (
 - **THEN** its needs are `backend`, `frontend`, `data` and `testing`, all `core`, in that order
 
 #### Scenario: Retry adds debugging
-- **WHEN** the same implementer runs fix round 1
+- **WHEN** the same implementer runs fix round 2
 - **THEN** its needs also include `debugging` as `core`
 
 #### Scenario: Main session of a UI change
@@ -63,6 +63,10 @@ The rules SHALL derive the tag needs of a work item as `TagNeed`s, each `core` (
 #### Scenario: Duplicate tag keeps the highest weight
 - **WHEN** a Shaping's sources add the tag `investigation`
 - **THEN** its needs hold `investigation` once, as `core`, in its first position
+
+#### Scenario: Performance reviewer
+- **WHEN** a reviewer has the persona `performance`
+- **THEN** its needs are `code-review` only, as `core`
 
 ### Requirement: Unit tags inferred from files
 The rules SHALL add implementation tags from a unit's file paths:
@@ -276,7 +280,7 @@ The rules SHALL derive effort from the care the work needs, not from the model o
 | main session in `specify` or `plan` | `xhigh` |
 | main session in `build`, `review` or `ship` | `high` |
 | implementer, difficulty low / medium / high | `medium` / `high` / `xhigh` |
-| implementer, fix round at least 1 | `xhigh` |
+| implementer, fix round at least 2 | `xhigh` |
 
 #### Scenario: Scout works with care
 - **WHEN** the rules decide a scout launch on a model offering every effort
@@ -285,6 +289,10 @@ The rules SHALL derive effort from the care the work needs, not from the model o
 #### Scenario: Efforts by work
 - **WHEN** the rules decide a low unit, a medium unit, a high unit, a main session in `plan` and a main session in `ship`
 - **THEN** the efforts are `medium`, `high`, `xhigh`, `xhigh` and `high`
+
+#### Scenario: First build is not a retry
+- **WHEN** the rules decide a medium unit at fix round 1 and at fix round 2
+- **THEN** the efforts are `high` and `xhigh`
 
 ### Requirement: Effort adjustments
 After the work effort, the rules SHALL apply in order: risky work is raised to at least `high`; a model chosen by rule `tier-down` or `below-threshold` raises effort to `xhigh`; effort is capped at `xhigh`. The rules MUST NOT produce `low` except by the clamp to the model. The result MUST name the last step that changed the effort: `risk-floor`, `fallback-move` or `clamp`, or `work` when none did.
@@ -336,36 +344,36 @@ It MUST be computed from its inputs only, so the same inputs always give the sam
 - **THEN** the decision carries requested tier `deep`, tier `broad` and rule `tier-down`
 
 ### Requirement: Build mode by rules
-The build mode setting SHALL be `auto`, `inline` or `subagent`. For a unit the first match MUST win: a unit override (`unit-override`); a change setting of `inline` or `subagent` (`change-setting`); under `auto`, `subagent` on a retry (`retry`), with 3 or more units (`unit-count`), with difficulty medium or high (`difficulty`), with main context at least 60% full (`context`), or with the main model's fit on the unit's needs below 0.6 (`main-fit`); otherwise `inline` (`inline`).
+The build mode setting SHALL be `auto`, `inline` or `subagent`. For a unit the first match MUST win: a unit override (`unit-override`); a change setting of `inline` or `subagent` (`change-setting`); under `auto`, `subagent` on a retry, which is a fix round of at least 2 (`retry`), with 3 or more units (`unit-count`), with difficulty medium or high (`difficulty`), with main context at least 60% full (`context`), or with the main model's fit on the unit's needs below 0.6 (`main-fit`); otherwise `inline` (`inline`).
 
 #### Scenario: Build mode table
 
 | Setting | Override | Units | Difficulty | Context | Main fit | Fix round | Result |
 |---|---|---|---|---|---|---|---|
-| auto | – | 2 | low | 0.3 | 0.8 | 0 | `inline`, rule `inline` |
-| auto | – | 3 | low | 0.3 | 0.8 | 0 | `subagent`, rule `unit-count` |
-| auto | – | 2 | medium | 0.3 | 0.8 | 0 | `subagent`, rule `difficulty` |
-| auto | – | 2 | low | 0.6 | 0.8 | 0 | `subagent`, rule `context` |
-| auto | – | 2 | low | 0.3 | 0.5 | 0 | `subagent`, rule `main-fit` |
-| auto | – | 2 | low | 0.3 | 0.8 | 1 | `subagent`, rule `retry` |
-| inline | – | 5 | high | 0.9 | 0.2 | 0 | `inline`, rule `change-setting` |
-| subagent | inline | 5 | high | 0.9 | 0.2 | 0 | `inline`, rule `unit-override` |
+| auto | – | 2 | low | 0.3 | 0.8 | 1 | `inline`, rule `inline` |
+| auto | – | 3 | low | 0.3 | 0.8 | 1 | `subagent`, rule `unit-count` |
+| auto | – | 2 | medium | 0.3 | 0.8 | 1 | `subagent`, rule `difficulty` |
+| auto | – | 2 | low | 0.6 | 0.8 | 1 | `subagent`, rule `context` |
+| auto | – | 2 | low | 0.3 | 0.5 | 1 | `subagent`, rule `main-fit` |
+| auto | – | 2 | low | 0.3 | 0.8 | 2 | `subagent`, rule `retry` |
+| inline | – | 5 | high | 0.9 | 0.2 | 1 | `inline`, rule `change-setting` |
+| subagent | inline | 5 | high | 0.9 | 0.2 | 1 | `inline`, rule `unit-override` |
 
 - **WHEN** each row is decided
 - **THEN** the result matches the row
 
 ### Requirement: Fix loop steps
-The rules SHALL give the step of a unit's fix round, where round 1 is the first fix after the first failed attempt:
-- rounds 1–3: resume the implementer session;
-- round 4: a fresh implementer session;
-- round 5: resume the round-4 session with effort `max`;
-- any later round: stuck.
+The rules SHALL give the step of a unit's fix round, where a round is one finish receipt and round 1 is the first build:
+- round 1: a new implementer session;
+- rounds 2 and 3: resume the implementer session;
+- round 4: a fresh implementer session on the round four offer;
+- round 5, and any later round a larger budget allows: resume the round-4 session with effort `max`.
 
-A round below 1 or not an integer MUST be refused.
+Whether a unit is stuck is decided by its budget in `units-and-evidence`, not here. A round below 1 or not an integer MUST be refused.
 
 #### Scenario: Steps by round
-- **WHEN** the steps of rounds 1, 3, 4, 5 and 6 are asked
-- **THEN** they are resume, resume, fresh, resume with `max`, and stuck
+- **WHEN** the steps of rounds 1, 2, 3, 4, 5 and 6 are asked
+- **THEN** they are new, resume, resume, fresh, and twice resume the round-4 session with `max`
 
 #### Scenario: Invalid round
 - **WHEN** the step of round 0 is asked
@@ -419,7 +427,7 @@ The rules package SHALL build the work brief of a work item as a structured obje
 |---|---|
 | `change-main` | `name`, `summary`, `references`, `notes` |
 | `shaping` | `title`, `sources` (each with `title` and `body`), `related` |
-| `implementer` | `title`, `description`, `lastFailure` (only when the fix round is at least 1), `acceptance`, `files` |
+| `implementer` | `title`, `description`, `lastFailure` (only when the fix round is at least 2), `acceptance`, `files` |
 | `reviewer` | `persona`, `diff` (files: `small` up to 5, `medium` up to 20, else `large`; lines: `small` up to 100, `medium` up to 500, else `large`), `summary` |
 | `verifier` | `target`, `scope` |
 | `scout` | `question`, `scope` |
@@ -429,7 +437,7 @@ The rules package SHALL build the work brief of a work item as a structured obje
 - **THEN** it is `{ kind: "change-main", name: "add-login", summary: "Add login", references: ["#12"] }` with no `notes` field
 
 #### Scenario: Last failure only on a fix round
-- **WHEN** the briefs of an implementer on fix round 0 and on fix round 2 with the same last failure are built
+- **WHEN** the briefs of an implementer on fix round 1 and on fix round 2 with the same last failure are built
 - **THEN** only the second holds `lastFailure`
 
 #### Scenario: Diff size as words

@@ -182,14 +182,22 @@ When a finding decision request is answered, the service SHALL apply the option:
 - **THEN** the follow-up fake holds no change and `f1` stays `fixed`
 
 ### Requirement: Re-review after every finding is closed
-Opening round N+1 of a subject key MUST be refused with `round-open` while round N is open, and with `previous-round-open-findings` listing them while any finding of round N is open. A completed round with no findings is clean and does not block.
+Opening round N+1 of a subject key MUST be refused with `round-open` while round N is open, and with `previous-round-open-findings` listing them while any finding of round N is open. A completed round with no findings is clean and does not block. A cancelled round does not block by itself, but its open findings do.
 
 #### Scenario: A minor finding blocks the next round
 - **WHEN** round 1 has one closed `major` and one open `nit` finding and round 2 is opened
 - **THEN** the result is `previous-round-open-findings` listing the `nit`
 
+#### Scenario: Cancelled round lets the next one open
+- **WHEN** round 1 is cancelled with no finding and a round is opened for the same subject
+- **THEN** round 2 opens
+
+#### Scenario: Findings of a cancelled round still block
+- **WHEN** round 1 is cancelled with one open finding and a round is opened for the same subject
+- **THEN** the result is `previous-round-open-findings` listing it
+
 ### Requirement: Review-round cap
-The cap per subject key SHALL be the pinned pack's `loops.review_rounds` read through the `ReviewLimits` port, or 3. Opening a round beyond the cap since the subject's last allowing answer MUST NOT open it: it SHALL raise a Stuck request through the `ReviewRequests` port and return `review-rounds-exhausted` with the request id; while that request is pending, opening again SHALL return the same id. When that request is answered `continue`, the next round SHALL open and the count SHALL restart; after any other answer or a withdrawal the subject MUST stay at the cap, and the next opening SHALL raise a new Stuck request (key `<subject key>:<round count>:<n>`, `n` counting the earlier ones).
+The cap per subject key SHALL be the pinned pack's `loops.review_rounds` read through the `ReviewLimits` port, or 3. A cancelled round MUST NOT count. Opening a round beyond the cap since the subject's last allowing answer MUST NOT open it: it SHALL raise a Stuck request through the `ReviewRequests` port and return `review-rounds-exhausted` with the request id; while that request is pending, opening again SHALL return the same id. When that request is answered `continue`, the next round SHALL open and the count SHALL restart; after any other answer or a withdrawal the subject MUST stay at the cap, and the next opening SHALL raise a new Stuck request (key `<subject key>:<round count>:<n>`, `n` counting the earlier ones).
 
 #### Scenario: Fourth round raises Stuck
 - **WHEN** a subject of a pack without `review_rounds` has run three rounds, all clean, and a fourth is opened
@@ -203,8 +211,12 @@ The cap per subject key SHALL be the pinned pack's `loops.review_rounds` read th
 - **WHEN** that request is answered with another option and the round is opened
 - **THEN** the result is `review-rounds-exhausted` with a new request id
 
+#### Scenario: Cancelled round is not counted
+- **WHEN** a subject with a cap of 3 has run two completed rounds and one cancelled round, all without open findings, and a round is opened
+- **THEN** round 4 opens and no Stuck request is raised
+
 ### Requirement: Review clean check
-For the change's current phase, the review state SHALL be clean when every round of the phase id, in any iteration, is completed and every finding of those rounds is closed. When the phase lists the `review-clean` check it MUST also require a completed whole-change round in the current iteration, and that the latest whole-change and persona round of every subject key was opened at the change's current branch head. A phase in which no round ran SHALL be clean unless it lists `review-clean`.
+For the change's current phase, the review state SHALL be clean when every round of the phase id, in any iteration, is completed or cancelled and every finding of those rounds is closed. When the phase lists the `review-clean` check it MUST also require a completed whole-change round in the current iteration, and that the latest whole-change and persona round of every subject key was opened at the change's current branch head; cancelled rounds are left out of both. A phase in which no round ran SHALL be clean unless it lists `review-clean`.
 
 #### Scenario: New commit makes the review stale
 - **WHEN** the latest whole-change round of `review` was clean at `abc1` and a commit moves the head to `abc2`
@@ -213,6 +225,10 @@ For the change's current phase, the review state SHALL be clean when every round
 #### Scenario: Findings of an earlier iteration still count
 - **WHEN** a change returned from `review` iteration 1, with one open finding, to `build` and entered `review` iteration 2
 - **THEN** the open finding of iteration 1 is still reported until it is closed
+
+#### Scenario: Cancelled review is not a review
+- **WHEN** the only whole-change round of a phase that lists `review-clean` is cancelled
+- **THEN** the review is not clean with issue `review-missing`
 
 ### Requirement: Phase exit check
 The package SHALL provide a `PhaseExitCheck` adapter with source `reviews` that, for the change and its current phase, reports `open-finding` for every open finding of the phase id in any iteration (with the finding as subject), `review-open` for every open round, and, when the phase lists `review-clean`, `review-missing` and `review-stale` as in "Review clean check". A phase where no review ran and that does not list `review-clean` MUST report no issue. Findings of other phase ids MUST NOT be reported by this check; they stay open and listed by `listFindings`.
@@ -226,7 +242,7 @@ The package SHALL provide a `PhaseExitCheck` adapter with source `reviews` that,
 - **THEN** the exit check reports no issue
 
 ### Requirement: Gate and unit adapters
-The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ran` true when any round exists in that change's phase id, and every finding of those rounds in any iteration with its id, title, severity, `open` flag and disposition kind (`fixed`, `rejected`, `moved-to-change`, `new-change` or `needs-shaping`) when closed, plus one open entry with id `round:<round id>`, title `Review in progress` and severity `major` for every round still open (the phase id determines the review; the `review` argument is not used); and a `UnitReviews` adapter whose `ofChange` returns, per unit with a unit-subject round or a finding routed to it, `latestClean` of its latest unit-subject round (false while it is open or has an open finding, undefined when none; unit rounds are not checked against the head) and `openFindings`, the open findings of its unit-subject rounds plus the open findings routed `reopen-unit` to it.
+The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ran` true when that change's phase id has a round that is not cancelled or a finding, and every finding of the phase id's rounds in any iteration, cancelled rounds included, with its id, title, severity, `open` flag and disposition kind (`fixed`, `rejected`, `moved-to-change`, `new-change` or `needs-shaping`) when closed, plus one open entry with id `round:<round id>`, title `Review in progress` and severity `major` for every round still open (the phase id determines the review; the `review` argument is not used); and a `UnitReviews` adapter whose `ofChange` returns, per unit with a unit-subject round or a finding routed to it, `latestClean` of its latest unit-subject round that is not cancelled (false while it is open or has an open finding, undefined when none; unit rounds are not checked against the head) and `openFindings`, the open findings of its unit-subject rounds plus the open findings routed `reopen-unit` to it.
 
 #### Scenario: Gate sees dispositions
 - **WHEN** a plan-review round has one finding closed `fixed` and one closed `rejected`
@@ -243,6 +259,10 @@ The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ra
 #### Scenario: Whole-change finding reopens the unit
 - **WHEN** a whole-change finding is routed `reopen-unit` to unit `api` and is open
 - **THEN** `ofChange` reports `api` with `openFindings` 1
+
+#### Scenario: Cancelled unit round leaves the earlier result
+- **WHEN** unit `api`'s round 1 is clean and its round 2 is cancelled with no finding
+- **THEN** `ofChange` reports `api` with `latestClean` true
 
 ### Requirement: Findings list read
 `listFindings(changeId)` SHALL return, in one call with a fixed number of queries, every round of the change (phase, iteration, subject, persona, reviewed sha, advisory, state, summary) with its findings, each with its routing proposal, verdicts (the latest first, `disputed` when it is refuted), rebuttals, pending decision, the user's decision choice and disposition with its reason and target. An unknown change returns an empty list.
@@ -328,3 +348,14 @@ Every batch command (`submitFindings`, `submitVerdicts`, `rebutFindings`, `close
 #### Scenario: Oversized and unsafe fields are refused per item
 - **WHEN** findings are submitted with a 301-character title, a path `src\a.ts`, a path `src//a.ts`, and one valid finding
 - **THEN** the valid finding is stored, and the others are refused with issues at `title`, `location.path` and `location.path`
+
+### Requirement: Cancelling a round
+`cancelRound` SHALL take an open round id and a one-line reason, and move the round to `cancelled` with the reason as its summary and the clock time. It SHALL raise the review version and publish `reviews.changed`, and MUST NOT publish `review.finished`. Findings already stored in the round SHALL stay open. A cancelled round MUST refuse findings, completion and a second cancel with `round-not-open`; an unknown round with `round-not-found`.
+
+#### Scenario: Round cancelled
+- **WHEN** an open round with one finding is cancelled with reason "the reviewer stopped"
+- **THEN** it is `cancelled` with that summary, the finding is still open, `reviews.changed` is published and `review.finished` is not
+
+#### Scenario: Cancelled round is closed for good
+- **WHEN** findings are submitted to a cancelled round, and it is completed
+- **THEN** both results are `round-not-open`

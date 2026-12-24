@@ -181,7 +181,7 @@ Resuming a session SHALL start a new agent process and reattach to the stored ag
 - **THEN** the resume succeeds and subscribers receive no `message` update from the replay
 
 ### Requirement: Opening a session
-Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional pack version and phase, the change's priority (for a change subject), an optional work brief (the object built by the `decider-rules` work brief), and for a main or Shaping session a generation, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Orchestrator sessions MUST be refused with `invalid-role`. The pool SHALL store the work brief with the session, bounded as the `decider-rules` work brief bounds it, and a session opened without one SHALL have none. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
+Opening a session SHALL take the project, the subject (a change or a Shaping), the role, the working directory, the work the decider rules take (the `Work` input of the `decider-rules` session rules: kind, phase, areas, difficulty, tags, files, fix round, persona, risk), an optional phase kind, an optional pack version and phase, the change's priority (for a change subject), an optional work brief (the object built by the `decider-rules` work brief), for a main or Shaping session a generation, and for a subagent an optional session id chosen by the caller, unit id, attempt number, list of tried models and pinned effort with an optional pinned model, and SHALL return the session id at once in state `pending`. Opening a main or Shaping session again for the same subject and generation MUST return the same session. Opening again with a stored session id MUST return that session. Orchestrator sessions MUST be refused with `invalid-role`. The pool SHALL store the work brief with the session, bounded as the `decider-rules` work brief bounds it, and a session opened without one SHALL have none. A pending session SHALL be launched when the slots allow it; stopping a pending session SHALL close it without creating an agent session.
 
 #### Scenario: Open is idempotent per generation
 - **WHEN** the main session of change `c1` generation 1 is opened twice
@@ -195,8 +195,12 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **WHEN** a session is opened with a work brief whose summary is 6000 characters
 - **THEN** the stored session holds the brief with its summary cut to the work brief bound and `truncated: true`
 
+#### Scenario: Caller chooses the id
+- **WHEN** a reviewer session is opened twice with id `s-77`
+- **THEN** both calls return `s-77` and one session is stored
+
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, each with the efforts its model offers, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. For these roles no candidate is eligible while the sandbox check of the `session-sandbox` capability fails; the first launch attempt that meets the failure SHALL add one `warning` activity row with the check's reason, and later attempts of the same session SHALL NOT repeat it. Model and effort SHALL come only from the decider list or its rules fallback, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, each with the efforts its model offers, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the attempt number and tried models the session was opened with (1 and none when absent), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. For these roles no candidate is eligible while the sandbox check of the `session-sandbox` capability fails; the first launch attempt that meets the failure SHALL add one `warning` activity row with the check's reason, and later attempts of the same session SHALL NOT repeat it. The candidates of an implementer's fix round 4 SHALL be those of "Round four candidates". Model and effort SHALL come only from the decider list or its rules fallback, or from a pin as "Pinned launch" defines, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
@@ -269,6 +273,10 @@ Launching a session SHALL ask the global decider list for model and effort with 
 #### Scenario: Host without a sandbox still runs writing roles
 - **WHEN** an implementer session is launched while the sandbox check fails
 - **THEN** the session is created and no warning is added
+
+#### Scenario: Attempt history is sent
+- **WHEN** an implementer session opened with attempt 4 and tried models `[model-a]` is launched
+- **THEN** the session request holds attempt 4 and tried models `[model-a]`
 
 ### Requirement: Session assembly
 Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. The working directory of the request, and the folder the skills are prepared for, SHALL be the working copy of the `session-sandbox` capability for the roles `reviewer` and `verifier`, and the directory the session was opened with for every other role. Until the daemon's origin is known, a launch SHALL wait in `pending`.
@@ -383,7 +391,7 @@ For a main or Shaping session whose model is not flagged `effort-change-breaks-c
 - A milestone Input (trigger kind `phase`, `gate` or `answer`) SHALL be held until no turn of the session runs. The pool SHALL then ask the decider list for an effort once for the milestone together with every undecided non-milestone trigger of the session, send the new effort to the agent session only when it differs from the current one, store it, and only then deliver the milestone Input. When a batch decision of the session is running, the milestone decision SHALL wait for it first.
 - An Input with any other trigger kind SHALL be delivered as any Input, without waiting. A step is one stretch of agent work between two step boundaries; a step boundary is a tool call of the session that completes or fails, or the end of a turn. A trigger whose Input reaches an idle session is decided at the first step boundary of the turn that Input starts. At the next step boundary of the session, the pool SHALL ask the decider list once for all undecided non-milestone triggers of the session, in enqueue order (the trigger order of `decider-system-one`), without delaying the delivery of other Inputs, and send and store the new effort when it differs; on an unflagged model this effort MAY be sent while the turn runs, between steps, without interrupting it. At most one such decision SHALL run per session; triggers that arrive while it runs SHALL wait for the next boundary. A trigger id already decided in the session SHALL be settled with that decision, without a new request.
 
-Every Input without a trigger, every subagent session and every flagged model MUST NOT cause an effort request or change; the triggers of such a session SHALL be settled as kept. When the decision fails, the current effort SHALL be kept and the Input delivered. Each trigger SHALL be stored with its outcome and with the id of its decision record when one was made. Non-milestone triggers still undecided after a restart SHALL be decided at the first step boundary after the resume; an undecided milestone keeps its hold and is decided as above. The fix-loop round-5 level is not a pool trigger: its caller asks the decider list directly, so these rules do not prevent it. After a sent effort change, a turn whose cache read is 0 following a turn whose cache read was above 0 SHALL be reported to the model pools as a cache loss.
+Every Input without a trigger, every subagent session and every flagged model MUST NOT cause an effort request or change; the triggers of such a session SHALL be settled as kept. When the decision fails, the current effort SHALL be kept and the Input delivered. Each trigger SHALL be stored with its outcome and with the id of its decision record when one was made. Non-milestone triggers still undecided after a restart SHALL be decided at the first step boundary after the resume; an undecided milestone keeps its hold and is decided as above. The fix-loop round-5 level is not a pool trigger; it is set by "Fix round effort", also on a subagent session and a flagged model. After a sent effort change, a turn whose cache read is 0 following a turn whose cache read was above 0 SHALL be reported to the model pools as a cache loss.
 
 #### Scenario: Milestone waits for the turn boundary
 - **WHEN** a main session's turn runs on an unflagged model with effort `medium`, a phase milestone is enqueued, the decider answers `high`, and the turn ends
@@ -442,14 +450,18 @@ Every Input without a trigger, every subagent session and every flagged model MU
 - **THEN** the model pools record a cache loss for the session's model
 
 ### Requirement: Usage capture
-Every turn end SHALL record one usage record with the session's project, change or Shaping, session, role, phase kind when known, agent, model, tier, effort, the turn's token usage and its duration.
+Every turn end SHALL record one usage record with the session's project, change or Shaping, unit when it was opened for one, session, role, phase kind when known, agent, model, tier, effort, the turn's token usage and its duration.
 
 #### Scenario: Turn records usage
 - **WHEN** a main session's turn ends with input 100 and cache read 80 after 2 seconds
 - **THEN** one usage record with those tokens, duration 2000 ms, role `main` and the session's model is stored
 
+#### Scenario: Implementer usage names its unit
+- **WHEN** a turn of an implementer session opened for unit `u-1` ends
+- **THEN** its usage record carries unit `u-1`
+
 ### Requirement: Session lifecycle states and events
-A pool session SHALL be in one of the states `pending`, `starting`, `idle`, `running`, `closed` or `failed`. Creating its agent session SHALL publish `session.created` with the role, model and effort. Closing it SHALL publish `session.ended` with reason `closed`, an agent process that ends while the session is not closing SHALL make it `failed` and publish `session.ended` with reason `exited`, and a failed creation SHALL make it `failed` and publish `session.ended` with reason `failed`. The live states are `starting`, `idle` and `running`; leaving a live state MUST revoke the session token and release any slot.
+A pool session SHALL be in one of the states `pending`, `starting`, `idle`, `running`, `resting`, `closed` or `failed`. Creating its agent session SHALL publish `session.created` with the role, model and effort. Closing it SHALL publish `session.ended` with reason `closed`, an agent process that ends while the session is not closing SHALL make it `failed` and publish `session.ended` with reason `exited`, and a failed creation SHALL make it `failed` and publish `session.ended` with reason `failed`. The live states are `starting`, `idle` and `running`; leaving a live state MUST revoke the session token and release any slot.
 
 #### Scenario: Created and failed sessions publish events
 - **WHEN** one session is created and another's launch fails because the agent cannot start
@@ -1036,3 +1048,129 @@ A tool call or a turn end SHALL be recorded before the step boundary it makes is
 #### Scenario: A turn that cannot be stored
 - **WHEN** storing a turn fails during a running session with an undecided `chat` trigger, and a tool call completes
 - **THEN** a warning with the error name is logged, the activity row is stored, and the batch is decided
+
+### Requirement: Round four candidates
+The candidates of an implementer session at fix round 4 that knows its previous tier SHALL be those of the `decider-rules` "Fix round four offer", for the decider list and for the rules fallback alike, each with the efforts that offer allows, or its own efforts when it shares none with the offer. The offer SHALL be made from the eligible models regardless of slots; when every model of the offer is busy, the launch SHALL wait for one of them and MUST NOT take a model outside the offer.
+
+#### Scenario: Decider sees higher tiers only
+- **WHEN** an implementer session at fix round 4 with previous tier `broad` is launched with `basic`, `broad` and `deep` candidates
+- **THEN** the request sent to the decider list holds only the `deep` candidates
+
+#### Scenario: Already at the highest tier
+- **WHEN** the previous tier is `deep`, frontier is off and the candidates are `broad` and `deep`
+- **THEN** the request holds only the `deep` candidates and offers the effort `xhigh` only
+
+#### Scenario: Unusable tier answer stays inside the offer
+- **WHEN** the decider answers tier `broad` for that request
+- **THEN** the rules choose a `deep` candidate
+
+#### Scenario: Busy higher tier is waited for
+- **WHEN** a round-4 launch with previous tier `broad` finds a free `broad` model and the only `deep` model without a free slot, and that slot is then released
+- **THEN** the session stays `pending` until then and is created on the `deep` model
+
+### Requirement: Pinned launch
+A session opened with a pinned model and effort SHALL be launched on that model, with the effort clamped to the efforts it offers, without asking the decider list, when the model is among the eligible models of its role, regardless of slots; when the model is busy, the launch SHALL wait for it. Without a pinned model, or when it is not eligible, the model SHALL be decided as for any session, and the effort SHALL be the pinned one clamped to that model.
+
+#### Scenario: Pin is used
+- **WHEN** a session pinned to `model-b` with effort `high` is launched and `model-b` is eligible
+- **THEN** it is created on `model-b` with `high`, its decision id is empty, and the decider list is not asked
+
+#### Scenario: Busy pinned model is waited for
+- **WHEN** a session is pinned to `model-b`, whose only slot is held while `model-a` is free, and the slot is then released
+- **THEN** the session stays `pending` until then and is created on `model-b`
+
+#### Scenario: Pinned model disabled while waiting
+- **WHEN** a session waits for its busy pinned model and the model is disabled
+- **THEN** the next launch attempt asks the decider list and creates the session on another model
+
+#### Scenario: Pinned model is gone
+- **WHEN** the pinned model was disabled
+- **THEN** the decider list is asked, and the session is created on its model with the pinned effort clamped to it
+
+### Requirement: Dispatch facts survive
+The unit, attempt number, tried models and pin a session was opened with SHALL be stored with the session and be kept by the successor that recovery opens for it.
+
+#### Scenario: Successor keeps the pin
+- **WHEN** a pinned session is `starting` when the pool is disposed and a new pool recovers
+- **THEN** its successor is launched on the pinned model and records usage for the same unit
+
+### Requirement: Resting a session
+Resting an idle session SHALL end its agent process, revoke its token and make it `resting`, keeping its agent session id, model and effort. It MUST NOT publish `session.ended`. A running session MUST be refused with `session-busy`; resting a resting session SHALL do nothing. A resting session SHALL take no slot, receive no Input and not be resumed at app start; stopping it SHALL make it `closed`. Reattaching SHALL resume its agent session as after a restart, with a new token, make it `idle` and deliver its queued Inputs. A failed reattach SHALL make it `failed` and answer `unavailable`.
+
+#### Scenario: Rest and reattach
+- **WHEN** an idle session is rested and later reattached
+- **THEN** its agent process ended at the rest, the agent receives a resume with the same agent session id at the reattach, and the session is `idle` on its earlier model and effort
+
+#### Scenario: Restart leaves it resting
+- **WHEN** a pool recovers on a store with a resting session
+- **THEN** the agent port receives no resume for it and it is still `resting`
+
+#### Scenario: Input waits for the reattach
+- **WHEN** an Input is enqueued for a resting session, which is then reattached
+- **THEN** the agent receives the Input once, after the resume
+
+#### Scenario: Reattach fails
+- **WHEN** the agent refuses the resume
+- **THEN** the result is `unavailable` and the session is `failed`
+
+### Requirement: Fix round effort
+Setting the fix round effort of an idle session SHALL ask the decider list's effort policy with that round, send the level it fixes to the agent and store it, whatever the session's role and its model's `effort-change-breaks-cache` flag. When the decision cannot be recorded, the highest level the model offers SHALL be used. A level equal to the current one SHALL NOT be sent. A refusal by the agent SHALL be logged and answered with `unavailable`, keeping the effort.
+
+#### Scenario: Round five on a flagged model
+- **WHEN** the fix round effort for round 5 is set on an implementer session at `high` whose model is flagged and offers up to `max`
+- **THEN** the agent receives `max`, the session stores it, and one effort decision with entry `rules` is recorded
+
+### Requirement: Turn end listeners
+The pool SHALL call its turn end listeners once for each ended turn of a session, with the session id, after the session is stored `idle` and its usage is recorded, and outside the session's serial chain. A listener that throws SHALL be logged and MUST NOT affect the session or other listeners.
+
+#### Scenario: Listener may use the session
+- **WHEN** a turn ends and the listener enqueues an Input for the same session and awaits it
+- **THEN** the call returns and the Input starts the next turn
+
+### Requirement: Launch blocked listeners
+The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible model for the session's role, regardless of slots, finds eligible models of which none is busy and the decision can use none (for a round-4 session, those of its offer), or finds no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
+
+#### Scenario: No model for the role
+- **WHEN** a reviewer session is launched twice while no model is eligible
+- **THEN** the listener was called once with `no-model` and the session is `pending`
+
+#### Scenario: No model while the pool is busy
+- **WHEN** a session of another role holds a slot and a session is launched whose role has no eligible model
+- **THEN** the listener is called at that attempt with `no-model`
+
+#### Scenario: Eligible models that cannot be used
+- **WHEN** a session is launched whose decision needs a tier that no eligible model has, and none of the eligible models is busy
+- **THEN** the listener is called once with `no-model` and the session is `pending`
+
+#### Scenario: Unusable while another model is busy
+- **WHEN** the same launch is tried while an eligible model is busy
+- **THEN** no listener is called at that attempt
+
+#### Scenario: Full slots are not a block
+- **WHEN** a launch waits because every slot is held
+- **THEN** no listener is called
+
+### Requirement: Recovery is awaitable
+The pool SHALL offer a promise that resolves once its first recovery has ended, also when parts of it failed.
+
+#### Scenario: Waiting for the recovery
+- **WHEN** the promise is taken before the origin is set and the pool then recovers three sessions
+- **THEN** it resolves after the three were handled
+
+### Requirement: Interrupted subagents
+A subagent session closed by the interrupt of its change's main session SHALL store the end reason `interrupted`; its `session.ended` event keeps the reason `closed`.
+
+#### Scenario: Interrupt is told apart from a close
+- **WHEN** one implementer is closed by an interrupt and another by a stop
+- **THEN** their stored end reasons are `interrupted` and `closed`, and both events carry `closed`
+
+### Requirement: Continue after a cut turn
+When recovery resumes an `implementer`, `reviewer` or `verifier` session that was `running`, the pool SHALL enqueue one `signal` telling it that the app restarted and that it should continue its task, unless an Input that wakes it is already queued.
+
+#### Scenario: Cut turn continues
+- **WHEN** the app stopped during an implementer's turn whose Inputs were all read, and a new pool recovers
+- **THEN** the agent is resumed and starts a turn with one Input telling it to continue
+
+#### Scenario: Idle session is left alone
+- **WHEN** a recovered implementer session was `idle`
+- **THEN** it receives no such Input
