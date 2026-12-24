@@ -121,7 +121,7 @@ const project: Project = {
       orchestratorModel: ORCH_MODEL,
       mode: "premium",
       frontier: false,
-      allowTierDown: false,
+      emptyTier: "up",
       planGate: "always",
       dependencyBlock: "start",
       specConcurrency: "lock",

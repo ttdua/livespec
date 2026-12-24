@@ -82,8 +82,8 @@ export function projectSettingsOf(
       logger.warn("project settings unavailable, using defaults", { code: found.error.code });
       return { mode: "standard", frontier: false, allowTierDown: false };
     }
-    const { mode, frontier, allowTierDown } = found.value.settings.value;
-    return { mode, frontier, allowTierDown };
+    const { mode, frontier, emptyTier } = found.value.settings.value;
+    return { mode, frontier, allowTierDown: emptyTier === "down" };
   };
 }
 

@@ -27,10 +27,10 @@ const projectWith = (over: Partial<typeof DEFAULT_PROJECT_SETTINGS>): Project =>
 });
 
 describe("session pool project settings adapter", () => {
-  test("a project stored with allowTierDown reads it as true", async () => {
+  test("a project stored with emptyTier down reads allowTierDown as true", async () => {
     const settings = projectSettingsOf(
       {
-        get: async () => ok(projectWith({ allowTierDown: true, frontier: true, mode: "premium" })),
+        get: async () => ok(projectWith({ emptyTier: "down", frontier: true, mode: "premium" })),
       },
       noopLogger,
     );
