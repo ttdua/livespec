@@ -214,5 +214,13 @@
     "test": "Server refuses a held project",
     "kind": "not-expressible",
     "reason": "Removes the disabled attribute to bypass the UI guard so that the server refuses; no user goal changes markup."
+  },
+  {
+    "file": "tests/e2e/forge-refresh.check.ts",
+    "line": "await screen.evaluate(() => {",
+    "count": 1,
+    "test": "Return from the forge page",
+    "kind": "not-expressible",
+    "reason": "Dispatches the window focus event; no user goal in one page can leave the window and return to it."
   }
 ]

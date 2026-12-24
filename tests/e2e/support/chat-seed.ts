@@ -20,6 +20,7 @@ export type ChatSeedArg = {
     kind: "issue" | "pull-request";
     title: string;
     state: "open" | "closed" | "merged";
+    copy?: "open" | "closed" | "merged";
   }[];
   messages: {
     author: "user" | "orchestrator";
@@ -40,6 +41,19 @@ export type SeededChat = v.InferOutput<typeof seededChatSchema>;
 
 export async function seedChat(screen: WebScreen, chat: ChatSeedArg): Promise<SeededChat> {
   return v.parse(seededChatSchema, await seed(screen, "seedChat", chat));
+}
+
+/** Changes a seeded item on the forge; with `load`, its stored copy follows. */
+export async function chatForgeItem(
+  screen: WebScreen,
+  input: {
+    projectId: string;
+    number: number;
+    state: "open" | "closed" | "merged";
+    load: boolean;
+  },
+): Promise<void> {
+  await seed(screen, "chatForgeItem", input);
 }
 
 /** Posts one more message; returns its id. */
@@ -90,6 +104,7 @@ export type ChatCalls = {
   listMessages: number;
   resolveMany: number;
   forgeLists: number;
+  forgeReads: number;
   related: number;
   versions: number;
 };
@@ -101,6 +116,7 @@ export async function chatCalls(screen: WebScreen): Promise<ChatCalls> {
       listMessages: v.number(),
       resolveMany: v.number(),
       forgeLists: v.number(),
+      forgeReads: v.number(),
       related: v.number(),
       versions: v.number(),
     }),

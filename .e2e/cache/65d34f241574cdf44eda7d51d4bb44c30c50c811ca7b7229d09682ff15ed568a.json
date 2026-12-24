@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T18:47:33.752Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"rate-limit Caps requests. 3 requirement…\"",
+        "target": {
+          "role": "button",
+          "name": "rate-limit Caps requests. 3 requirements Being changed by add-cache"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/forge-refresh.check.ts::Refresh%20carries%20the%20chips",
+      "targetId": "technical",
+      "instructionDigest": "cd599313a47c0b11db0897ef63da1b5c47a68300179423a91f44dc6c586c9bf8",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the rate-limit capability; its details dialog is open.",
+    "startPath": "/projects/01a2a960-e23b-76f3-9f08-2f0a67bb6406/specs",
+    "endPath": "/projects/01a2a960-e23b-76f3-9f08-2f0a67bb6406/specs?d=spec-capability%3A01a2a960-e23b-76f3-9f08-2f0a67bb6406%7E01a2a960-e26d-7042-9a59-a3cb3a625ddf",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "rate-limit"
+      },
+      {
+        "role": "link",
+        "name": "rate-limit"
+      },
+      {
+        "role": "button",
+        "name": "Chat"
+      },
+      {
+        "text": "src/limits/**"
+      },
+      {
+        "role": "heading",
+        "name": "History"
+      },
+      {
+        "text": "Linked work"
+      },
+      {
+        "text": "version 1 by req-linked-work"
+      },
+      {
+        "text": "Per-IP cap"
+      }
+    ],
+    "endWaitMs": 12275,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

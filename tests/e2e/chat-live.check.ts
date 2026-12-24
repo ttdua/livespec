@@ -13,6 +13,7 @@ import {
 import {
   chatAnswerRequest,
   chatCalls,
+  chatForgeItem,
   chatMergeChange,
   chatOpenRequest,
   chatPost,
@@ -281,16 +282,27 @@ test("Live stream stops on disconnect", async ({ launch, screen }) => {
   expect(after).toBe(closed);
 });
 
+const forgeReadsOf = async (screen: WebScreen) => (await chatCalls(screen)).forgeReads;
+
+/** Issue 12 `Rate limit bug`, open, with a fresh copy. */
+const RATE_LIMIT_BUG = {
+  number: 12,
+  kind: "issue",
+  title: "Rate limit bug",
+  state: "open",
+  copy: "open",
+} as const;
+
 test("Change event does not read the forge", async ({ screen }) => {
   const { projectId } = await seedChat(screen, {
     changes: [{ name: "auth-refresh" }],
-    forgeItems: [{ number: 12, kind: "issue", title: "Rate limit bug", state: "open" }],
+    forgeItems: [RATE_LIMIT_BUG],
     messages: [{ author: "orchestrator", text: `see ${chipMarkup("#12", "issue", 12)}` }],
   });
   await openChat(screen, projectId);
   await expect(message(screen, "see").getByRole("link", /Rate limit bug/)).toBeVisible();
-  const forgeLists = async () => (await chatCalls(screen)).forgeLists;
-  const settledForge = await settled(forgeLists);
+  const reads = () => forgeReadsOf(screen);
+  const settledReads = await settled(reads);
   const related = (await chatCalls(screen)).related;
   // Starting the change publishes `change.started`, then the question publishes `request.opened`.
   await chatOpenRequest(screen, { projectId, change: "auth-refresh" });
@@ -298,10 +310,10 @@ test("Change event does not read the forge", async ({ screen }) => {
   await expect(
     chatDialog(screen).getByText("Question about auth-refresh", { exact: false }).first(),
   ).toBeVisible();
-  expect(await settled(forgeLists)).toBe(settledForge);
+  expect(await settled(reads)).toBe(settledReads);
 });
 
-test("New forge chip is resolved once", async ({ screen }) => {
+test("New forge chip is resolved once", async ({ context, screen }) => {
   const { projectId } = await seedChat(screen, {
     forgeItems: [
       { number: 1, kind: "issue", title: "First issue", state: "open" },
@@ -309,9 +321,9 @@ test("New forge chip is resolved once", async ({ screen }) => {
     ],
     messages: [{ author: "orchestrator", text: "first message" }],
   });
-  await openChat(screen, projectId);
-  const forgeLists = async () => (await chatCalls(screen)).forgeLists;
-  const before = await settled(forgeLists);
+  const tracker = await openQuietChat(context, screen, projectId);
+  const reads = () => forgeReadsOf(screen);
+  const before = await settled(reads);
   await chatPost(screen, {
     projectId,
     author: "orchestrator",
@@ -320,7 +332,44 @@ test("New forge chip is resolved once", async ({ screen }) => {
   const arrived = message(screen, "both");
   await expect(arrived.getByRole("link", /First issue/)).toBeVisible();
   await expect(arrived.getByRole("link", /First pull request/)).toBeVisible();
-  expect((await settled(forgeLists)) - before).toBe(1);
+  expect((await settled(reads)) - before).toBe(1);
+  expect(remoteNames(tracker).filter((n) => n === "refreshForgeItems")).toHaveLength(1);
+});
+
+test("Issue card updates live", async ({ screen }) => {
+  const { projectId } = await seedChat(screen, {
+    forgeItems: [RATE_LIMIT_BUG],
+    messages: [{ author: "orchestrator", text: "Look here", widgets: ["ref:issue/12@1"] }],
+  });
+  await openChat(screen, projectId);
+  const card = screen.locator('[data-card="forge"]', { within: chatDialog(screen) });
+  await expect(card).toContainText("Rate limit bug");
+  await expect(card).toContainText("open");
+  await chatForgeItem(screen, { projectId, number: 12, state: "closed", load: true });
+  await expect(card).toContainText("closed");
+});
+
+test("Earlier chip of the same item", async ({ agent, screen }) => {
+  const { projectId } = await seedChat(screen, {
+    forgeItems: [RATE_LIMIT_BUG],
+    messages: [{ author: "orchestrator", text: `earlier ${chipMarkup("#12", "issue", 12)}` }],
+  });
+  await openLoadedChat(screen, projectId);
+  const earlier = message(screen, "earlier").getByRole("link", /Rate limit bug/);
+  await expect(earlier).toContainText("open");
+  // Closed on the forge only: the stored copy still says `open` and is fresh.
+  await chatForgeItem(screen, { projectId, number: 12, state: "closed", load: false });
+  await expect(earlier).toContainText("open");
+  // The `#` picker lists open items of the forge only; the prefix searches the stored copies.
+  await agent.act("Type {text} in the Message box", { params: { text: "@is:rate" } });
+  await expect(screen.getByRole("listbox", "References")).toBeVisible();
+  await agent.act("Choose the issue Rate limit bug in the picker");
+  await expect(screen.getByRole("listbox", "References")).toHaveCount(0);
+  await agent.act("Press Enter in the Message box");
+  const chips = chatMessages(screen).getByRole("link", /Rate limit bug/);
+  await expect(chips).toHaveCount(2);
+  await expect(chips.first()).toContainText("closed");
+  await expect(chips.last()).toContainText("closed");
 });
 
 test("Event during a send is refreshed", async ({ agent, context, screen }) => {

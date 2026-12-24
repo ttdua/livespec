@@ -31,7 +31,7 @@ same wave are independent of each other.
 - **Wave 8** (7): `shaping`, `requests`, `ui-connections-projects`, `ui-specs-view`, `ui-settings-pools`, `ui-usage`, `ui-settings-library`
 - **Wave 9** (6): `units-and-evidence`, `mcp-tools-shaping`, `orchestrator`, `ui-board`, `notifications`, `project-delete`
 - **Wave 10** (3): `review-findings`, `ui-chat`, `ui-timelines`
-- **Wave 11** (4): `mcp-tools-change`, `fix-loop`, `ship-and-merge`, `ui-request-frame`
+- **Wave 11** (5): `mcp-tools-change`, `fix-loop`, `ship-and-merge`, `ui-request-frame`, `references-forge-items`
 - **Wave 12** (6): `fix-without-spec-change`, `spec-init`, `ui-review-shaping-define`, `ui-review-plan-build`, `ui-review-new-dependency`, `ui-review-ship`
 
 ## Changes
@@ -83,6 +83,7 @@ same wave are independent of each other.
 | `forge-accounts` | 5 | gh/tea accounts, token on demand, scope check with fix commands, marker line | `domain-contracts`, `composition-root` |
 | `forge-github` | 6 | GitHub adapter: repos, issues (search, create, label, comment, close), PR, CI checks, squash merge | `forge-accounts` |
 | `forge-gitea` | 6 | Gitea adapter, same surface as GitHub | `forge-accounts` |
+| `references-forge-items` | 11 | Stored copies of referred-to issues and pull requests, refreshed while shown; `getItems` on the forge port; their item source for the reference index | `forge-github`, `forge-gitea`, `references-search`, `requests`, `mcp-server`, `ui-chat` |
 
 ### Module `decider`
 

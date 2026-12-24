@@ -13,6 +13,7 @@ import {
 } from "../../../packages/shapings/tests/server/test-support.ts";
 import { InMemoryForge, ManualClock } from "@livespec/contracts/fakes";
 import {
+  changeForgeItemOn,
   seedChatOn,
   type ChatSeedInput,
   type ChatSeedPorts,
@@ -44,6 +45,11 @@ async function setup() {
   const requestsOpened: unknown[] = [];
   const docs: DocItem[] = [];
   const failed: string[] = [];
+  const loads: { numbers: number[]; mode: string; states: string[]; readsFailed: boolean }[] = [];
+  const statesOf = async (numbers: readonly number[]) => {
+    const read = await forge.getItems(repoRef, numbers);
+    return read.ok ? read.value.map((i) => i.state) : [];
+  };
   const gates = createFixtureGates(async () => c.gates);
   const signals = createFixtureSignals(async () => c.bus, c.deps.ids);
   const ports: ChatSeedPorts = {
@@ -60,7 +66,16 @@ async function setup() {
         return "github:github.com:chat-fixture";
       },
       seedItem: (_ref, _repo, item) => forge.seedItem(repoRef, item),
+      setItemState: (_ref, _repo, number, state) => forge.setItemState(repoRef, number, state),
       failItemReads: (ref) => void failed.push(ref),
+    },
+    items: {
+      load: async (_projectId, items, mode) => {
+        const numbers = items.map((i) => i.number);
+        const states = await statesOf(numbers);
+        loads.push({ numbers, mode, states, readsFailed: failed.length > 0 });
+        return [];
+      },
     },
     steps: { changes: c.service, shapings: sh.service, gates, signals },
     docs: { living: async () => docs },
@@ -82,7 +97,17 @@ async function setup() {
     },
     routing: o.routing,
   };
-  return { ports, forge, connected, projectConnections, requestsOpened, docs, failed };
+  return {
+    ports,
+    forge,
+    connected,
+    projectConnections,
+    requestsOpened,
+    docs,
+    failed,
+    loads,
+    statesOf,
+  };
 }
 
 const SEED: ChatSeedInput = {
@@ -234,5 +259,41 @@ describe("seedChatOn", () => {
     expect(connected).toEqual(["chat"]);
     expect(projectConnections).toEqual(["github:github.com:chat-fixture"]);
     expect(failed).toEqual(["github:github.com:chat-fixture"]);
+  });
+});
+
+describe("seeded copies of forge items", () => {
+  const COPIED: ChatSeedInput = {
+    forge: "read-fails",
+    forgeItems: [
+      { number: 12, kind: "issue", title: "Rate limit bug", state: "closed", copy: "open" },
+      { number: 13, kind: "issue", title: "No copy", state: "open" },
+    ],
+    messages: [],
+  };
+
+  test("an item with a copy is loaded in that state before it gets its forge state", async () => {
+    const { ports, loads, statesOf } = await setup();
+    await seedChatOn(ports, COPIED);
+    expect(loads).toEqual([{ numbers: [12], mode: "now", states: ["open"], readsFailed: false }]);
+    expect(await statesOf([12, 13])).toEqual(["closed", "open"]);
+  });
+
+  test("changing an item changes the forge and loads it only when asked", async () => {
+    const { ports, loads, statesOf } = await setup();
+    const { projectId } = await seedChatOn(ports, {
+      forgeItems: [{ number: 12, kind: "issue", title: "Rate limit bug", state: "open" }],
+      messages: [],
+    });
+    const changes = {
+      forge: ports.forge,
+      items: ports.items,
+      projects: { find: async () => ({ connection: "conn", repo: "chat" }) },
+    };
+    await changeForgeItemOn(changes, { projectId, number: 12, state: "closed", load: false });
+    expect(await statesOf([12])).toEqual(["closed"]);
+    expect(loads).toEqual([]);
+    await changeForgeItemOn(changes, { projectId, number: 12, state: "open", load: true });
+    expect(loads).toEqual([{ numbers: [12], mode: "now", states: ["open"], readsFailed: false }]);
   });
 });

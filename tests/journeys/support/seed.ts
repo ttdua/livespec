@@ -237,6 +237,7 @@ export type ChatSeed = {
     kind: "issue" | "pull-request";
     title: string;
     state: "open" | "closed" | "merged";
+    copy?: "open" | "closed" | "merged";
   }[];
   messages: {
     author: "user" | "orchestrator";
