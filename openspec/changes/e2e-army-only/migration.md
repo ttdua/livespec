@@ -120,3 +120,8 @@ One row per `test(` declaration of the old files.
 | `tests/e2e/reference-chips.e2e.ts` | Disclosure of an unclickable chip | `tests/e2e/reference-chips.check.ts`: Disclosure of an unclickable chip | `aria-expanded` false and tooltip hidden; recorded click: true and visible; still visible after moving away (native); recorded click and move away: false and hidden. Without the second click the last assertions fail. |
 | `tests/e2e/reference-chips.e2e.ts` | Kind with its own related panel | `tests/e2e/reference-chips.check.ts`: Kind with its own related panel | Panel text; no `Work` button (positive control added in the same test: a plain fixture dialog shows it). |
 | `tests/e2e/reference-chips.e2e.ts` | Unresolved forge chip label on focus | `tests/e2e/reference-chips.check.ts`: Unresolved forge chip label on focus | Tooltip hidden; focused by key presses; tooltip `Old ticket`; hidden after clicking the Message box. |
+
+## Notes on the chat and chip checks
+
+- A replayed key press first focuses the element it was recorded on, then presses the key. The keyboard walk of the two chip tooltip tests therefore also counts Tab keydowns and pointerdowns on a chip: at least one Tab, no pointerdown.
+- Some old partial string queries now match the whole text (`You` and the group names in `chat-remote.check.ts`, the listbox names in `chat-picker.check.ts`). They are kept, since they are stricter.
