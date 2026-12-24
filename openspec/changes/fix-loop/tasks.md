@@ -73,10 +73,10 @@ Blocked by: 7
 
 Blocked by: 8
 
-- [ ] 9.1 Dispatching a reviewer with its range and task
-- [ ] 9.2 Dispatching a verifier
-- [ ] 9.3 End, reminder, cancel and stop of a dispatch
-- [ ] 9.4 Continuing dispatches after a restart
+- [x] 9.1 Dispatching a reviewer with its range and task
+- [x] 9.2 Dispatching a verifier
+- [x] 9.3 End, reminder, cancel and stop of a dispatch
+- [x] 9.4 Continuing dispatches after a restart
 
 ## 10. Wiring and documentation
 
