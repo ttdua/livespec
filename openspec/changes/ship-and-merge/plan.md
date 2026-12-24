@@ -400,6 +400,7 @@ Source: `verify.md` of iteration 3 (C1, W1, W2) and the rebase onto the timeline
 - [ ] **Step 5 (review, owner's decision):** `GitStatus.hasSubmodules`; "Unpushed commit in a submodule", "Submodule that is not initialised". Every target is checked before the first removal; clean worktrees are removed without `--force`.
 - [ ] **Step 6 (review, owner's decision):** "Unreadable pull request of another branch", with the branch in the error details. The abandon clean-up does not read a pull request that is stored as merged.
 - [ ] **Step 7 (owner's consent):** "Branch moved after the merge" recorded for GitHub on `ttdua/livespec-forge-sandbox`.
+- [ ] **Step 8 (second review):** the abandon clean-up counts a pull request with an unreadable merged head as merged; a locked worktree is refused with `dirty`; a test holds that an unforced removal calls git without `--force`; "Worktree with a submodule is kept".
 
 ---
 
@@ -655,3 +656,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Unreadable worktree needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Worktree folder deleted by hand → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Replacement refs do not hide a commit → `packages/repo-git/tests/git-cli.contract.test.ts`
+
+**units-and-evidence**
+
+- Worktree with a submodule is kept → `tests/web/composition/units-adapters.test.ts`, `packages/units/tests/server`

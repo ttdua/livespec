@@ -419,7 +419,7 @@ After a change is recorded merged, the application SHALL remove its worktree, it
 - **THEN** both runs succeed
 
 ### Requirement: Clean-up after an abandon
-After a change is abandoned, the application SHALL close its open pull request and, for each open issue linked to it, add a one-line comment naming the abandoned change and remove the label `livespec:<change>`. A pull request already closed or merged on the forge SHALL count as closed. It MUST keep the change's branch and worktrees. A repeated run MUST NOT comment twice. When the project was removed, the clean-up SHALL end without a forge call. A change without a pull request, linked issues or a Shaping SHALL cause no forge call.
+After a change is abandoned, the application SHALL close its open pull request and, for each open issue linked to it, add a one-line comment naming the abandoned change and remove the label `livespec:<change>`. A pull request already closed or merged on the forge SHALL count as closed, also when the forge does not show its merged head. It MUST keep the change's branch and worktrees. A repeated run MUST NOT comment twice. When the project was removed, the clean-up SHALL end without a forge call. A change without a pull request, linked issues or a Shaping SHALL cause no forge call.
 
 #### Scenario: Abandon with a pull request
 - **WHEN** change `per-ip-cap` with open pull request 7 and linked issue 12 is abandoned

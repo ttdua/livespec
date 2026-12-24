@@ -112,3 +112,4 @@ Blocked by: 11
 - [ ] 12.5 A worktree with an initialised submodule is kept, and the status keeps the project's `ignore` settings
 - [ ] 12.6 A merged pull request of another branch that cannot be read does not block a publish
 - [ ] 12.7 The merged head is proven by a recorded GitHub exchange
+- [ ] 12.8 The abandon clean-up ends for a merged pull request without a readable head, and refused removals are `dirty` and logged
