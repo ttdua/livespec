@@ -131,7 +131,7 @@ test("Key form never echoes the key", async () => {
     "sk-SECRET-1",
   );
   expect(!result.ok && result.error).toEqual([
-    { path: ["providerId"], message: "This provider no longer exists." },
+    { path: ["providerId"], message: "This provider no longer exists.", gone: true },
   ]);
   expect(JSON.stringify(result)).not.toContain("sk-SECRET-1");
   const ok1 = await setProviderKey(
