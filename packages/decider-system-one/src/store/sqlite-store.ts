@@ -1,5 +1,5 @@
-import { domainError, err, isRecord, ok } from "@livespec/contracts";
-import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
+import { domainError, err, isRecord, ok, type ProjectMode } from "@livespec/contracts";
+import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from "kysely";
 import { EFFORT_SEED, validateParameters } from "../domain/effort-params.ts";
 import { TIER_SEED, validateTierParameters } from "../domain/tier-params.ts";
 import type { DeciderStrategy } from "../domain/entry.ts";
@@ -53,6 +53,40 @@ async function withTriggers(
     .execute();
   const byDecision = Map.groupBy(triggers, (t) => t.decision_id);
   return rows.map((r) => parseStoredDecision(r, byDecision.get(r.id) ?? []));
+}
+
+/**
+ * The session decisions of `mode` in the tuning window: all those at or after the oldest of the
+ * latest `limit` launches (`limit` at least 1), or all of them when there are fewer launches. A
+ * launch is the latest decision of a session that chose a model; a decision without a session is
+ * its own launch.
+ */
+function tuningWindowSessions(db: Kysely<DecidersTables>, mode: ProjectMode, limit: number) {
+  const windowStart = sql`(
+    select occurred_at, row_id from (
+      select * from (
+        select d.occurred_at as occurred_at, d.rowid as row_id
+        from decider_decisions as d
+        where d.kind = 'session' and d.mode = ${mode} and d.answer is not 'null'
+          and not exists (
+            select 1 from decider_decisions as newer
+            where newer.session_id = d.session_id and newer.kind = 'session'
+              and newer.mode = d.mode and newer.answer is not 'null'
+              and (newer.occurred_at, newer.rowid) > (d.occurred_at, d.rowid)
+          )
+        order by d.occurred_at desc, d.rowid desc
+        limit 1 offset ${limit - 1}
+      )
+      union all select '', 0
+    )
+    order by occurred_at desc
+    limit 1
+  )`;
+  return db
+    .selectFrom("decider_decisions")
+    .where("kind", "=", "session")
+    .where("mode", "=", mode)
+    .where(sql<SqlBool>`(occurred_at, rowid) >= ${windowStart}`);
 }
 
 /** True when the error is a primary-key or unique violation, the duplicate-row case. */
@@ -317,30 +351,18 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
       if (limit <= 0) return [];
       // One snapshot, so the effort set matches the session window; join the caller's transaction.
       const read = async (trx: Kysely<DecidersTables>) => {
-        const latestSessions = () =>
-          trx
-            .selectFrom("decider_decisions")
-            .selectAll()
-            .select(sql<number>`rowid`.as("row_id"))
-            .where("kind", "=", "session")
-            .where("mode", "=", mode)
-            .orderBy("occurred_at", "desc")
-            .orderBy(sql`rowid`, "desc")
-            .limit(limit);
-        const sessions = await latestSessions().execute();
+        const inWindow = () => tuningWindowSessions(trx, mode, limit);
+        const sessions = await inWindow()
+          .selectAll()
+          .select(sql<number>`rowid`.as("row_id"))
+          .execute();
+        const sessionIds = inWindow().select("session_id").where("session_id", "is not", null);
         const efforts = await trx
           .selectFrom("decider_decisions")
           .selectAll()
           .select(sql<number>`rowid`.as("row_id"))
           .where("kind", "=", "effort")
-          .where(
-            "session_id",
-            "in",
-            trx
-              .selectFrom(latestSessions().as("latest"))
-              .select("latest.session_id")
-              .where("latest.session_id", "is not", null),
-          )
+          .where("session_id", "in", sessionIds)
           .execute();
         const ordered = [...sessions, ...efforts].toSorted((a, b) =>
           a.occurred_at === b.occurred_at
@@ -349,16 +371,12 @@ export function sqliteDeciderStore(db: Kysely<DecidersTables>): DeciderStore {
               ? -1
               : 1,
         );
-        const sessionIds = trx
-          .selectFrom(latestSessions().as("latest"))
-          .select("latest.session_id")
-          .where("latest.session_id", "is not", null);
         const scope = trx
           .selectFrom("decider_decisions")
           .select("id")
           .where((eb) =>
             eb.or([
-              eb("id", "in", trx.selectFrom(latestSessions().as("latest")).select("latest.id")),
+              eb("id", "in", inWindow().select("id")),
               eb.and([eb("kind", "=", "effort"), eb("session_id", "in", sessionIds)]),
             ]),
           );

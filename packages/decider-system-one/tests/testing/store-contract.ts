@@ -5,9 +5,11 @@ import { EFFORT_SEED, type EffortParameters } from "../../src/domain/effort-para
 import type { DecisionRecord } from "../../src/domain/records.ts";
 import { TIER_SEED, type TierParameters } from "../../src/domain/tier-params.ts";
 import { POLICY_SEED } from "../../src/domain/tuning/policy.ts";
+import { tierSamples } from "../../src/domain/tuning/samples.ts";
 import type { TargetMix, TuningHistoryEntry, TuningState } from "../../src/domain/tuning/types.ts";
 import type { DeciderStore } from "../../src/server/ports.ts";
 import { defined } from "./defined.ts";
+import { milestoneRecord, sessionRecord, type SessionOptions } from "./tuning-records.ts";
 
 type Setup = () => Promise<{ store: DeciderStore; dispose: () => Promise<void> }>;
 
@@ -685,6 +687,77 @@ export function deciderStoreContract(setup: Setup): void {
         const times = rows.map((r) => r.occurredAt.getTime());
         expect(times).toEqual(times.toSorted((a, b) => a - b));
         expect(await store.listTuningDecisions("premium", 500)).toEqual([]);
+      });
+    });
+
+    describe("tuning window", () => {
+      const add = async (r: DecisionRecord): Promise<DecisionRecord> => {
+        const stored = await store.insertDecision(r);
+        if (!stored.ok) throw new Error(stored.error.message);
+        return r;
+      };
+      const launch = (o: SessionOptions = {}) => add(sessionRecord({ tierScore: 1, ...o }));
+      const refusal = (o: SessionOptions = {}) => launch({ refused: true, ...o });
+      const idsIn = async (limit: number) =>
+        (await store.listTuningDecisions("standard", limit)).map((r) => r.id);
+
+      test("newer refusals of other sessions do not push samples out", async () => {
+        const chosen = [await launch(), await launch()];
+        const refused = [await refusal(), await refusal(), await refusal()];
+        const rows = await store.listTuningDecisions("standard", 2);
+        expect(tierSamples(rows, 2)).toHaveLength(2);
+        expect(rows.map((r) => r.id)).toEqual([...chosen, ...refused].map((r) => r.id));
+      });
+
+      test("a session decided again counts as one launch", async () => {
+        const older = await launch({ sessionId: "older" });
+        const effort = await add(milestoneRecord({ sessionId: "older" }));
+        await launch({ sessionId: "repeated" });
+        await launch({ sessionId: "repeated" });
+        const latest = await launch({ sessionId: "repeated" });
+        const rows = await store.listTuningDecisions("standard", 2);
+        expect(rows.map((r) => r.id)).toContain(older.id);
+        expect(rows.map((r) => r.id)).toContain(effort.id);
+        expect(tierSamples(rows, 2)).toHaveLength(2);
+        expect(await idsIn(1)).toEqual([latest.id]);
+      });
+
+      test("fewer launches than the limit give every session decision of the mode", async () => {
+        const first = await refusal();
+        const chosen = await launch();
+        const last = await refusal();
+        await launch({ mode: "budget" });
+        await refusal({ mode: "budget" });
+        expect(await idsIn(5)).toEqual([first.id, chosen.id, last.id]);
+      });
+
+      test("ties on time keep insertion order at the boundary", async () => {
+        const at = new Date("2026-12-11T10:00:00.000Z");
+        await launch({ at });
+        await refusal({ at });
+        const oldest = await launch({ at });
+        const between = await refusal({ at });
+        const newest = await launch({ at });
+        expect(await idsIn(2)).toEqual([oldest.id, between.id, newest.id]);
+      });
+
+      test("a tie places a repeated session at its latest decision", async () => {
+        const at = new Date("2026-12-11T10:00:00.000Z");
+        await launch({ sessionId: "repeated", at });
+        await launch({ at });
+        const latest = await launch({ sessionId: "repeated", at });
+        expect(await idsIn(1)).toEqual([latest.id]);
+      });
+
+      test("a decision without a session or an answer is its own launch", async () => {
+        const at = (s: number) => `2026-12-11T10:00:0${s}.000Z`;
+        const of = (id: string, over: Partial<DecisionRecord>, s: number) =>
+          add(decisionOf(id, { mode: "standard", ...over }, at(s)));
+        await of("oldest", {}, 0);
+        await of("unanswered", { answer: undefined }, 1);
+        await of("sessionless", {}, 2);
+        await of("refused", { answer: null }, 3);
+        expect(await idsIn(2)).toEqual(["unanswered", "sessionless", "refused"]);
       });
     });
 
