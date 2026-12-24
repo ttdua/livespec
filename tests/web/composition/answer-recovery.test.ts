@@ -138,7 +138,7 @@ describe("units answer recovery", () => {
       const answers = requestAnswersOf(sqliteRequestRepositories(w.app.resolve(StoreToken)));
       const first = await amend();
       const unknown = idOf("request", "gone");
-      expect(await answers.outcomes([first, unknown])).toEqual(new Map());
+      expect(await answers.outcomes([first, unknown])).toEqual({ ended: new Map(), unread: [] });
 
       const view = await w.app.resolve(RequestsToken).get(first);
       if (!view.ok) throw new Error(view.error.code);
@@ -151,16 +151,33 @@ describe("units answer recovery", () => {
       const abandoned = await w.app.resolve(ChangesToken).abandon(changeId, "user");
       expect(abandoned.ok).toBe(true);
 
-      expect(await answers.outcomes([first, second, unknown])).toEqual(
-        new Map([
+      expect(await answers.outcomes([first, second, unknown])).toEqual({
+        ended: new Map([
           [first, { kind: "answered", optionId: "reject" }],
           [second, { kind: "withdrawn" }],
         ]),
-      );
+        unread: [],
+      });
     } finally {
       await w.dispose();
     }
   }, 10_000); // timeout: wires the whole app and drives a change to build
+
+  test("a request that cannot be read is reported beside the others", async () => {
+    const broken = idOf("request", "broken");
+    const error = new Error("corrupt row");
+    const answers = requestAnswersOf({
+      get: async (id) => {
+        if (id === broken) throw error;
+        return undefined;
+      },
+    });
+
+    expect(await answers.outcomes([broken, idOf("request", "gone")])).toEqual({
+      ended: new Map(),
+      unread: [{ requestId: broken, error }],
+    });
+  });
 
   test("Budget restarts before the answer is replayed", async () => {
     const planned = await missedContinue({

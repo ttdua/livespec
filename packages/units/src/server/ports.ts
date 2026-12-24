@@ -158,9 +158,18 @@ export type UnitRequestOpener = {
 export type RequestOutcome =
   { readonly kind: "answered"; readonly optionId: string } | { readonly kind: "withdrawn" };
 
+/** The requests of one `outcomes` call that ended, and those that could not be read. */
+export type RequestOutcomes = {
+  readonly ended: ReadonlyMap<RequestId, RequestOutcome>;
+  readonly unread: readonly { readonly requestId: RequestId; readonly error: unknown }[];
+};
+
 export type RequestAnswers = {
-  /** The outcomes of the requests in `ids`; open and unknown requests are absent. */
-  outcomes(ids: readonly RequestId[]): Promise<ReadonlyMap<RequestId, RequestOutcome>>;
+  /**
+   * The outcomes of the requests in `ids`; open and unknown requests are in neither list. A request
+   * that cannot be read is listed in `unread` and does not reject the call.
+   */
+  outcomes(ids: readonly RequestId[]): Promise<RequestOutcomes>;
 };
 
 export type UnitRequests = {

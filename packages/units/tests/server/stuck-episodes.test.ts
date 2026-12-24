@@ -244,6 +244,28 @@ describe("end of a stuck episode", () => {
       errorName: "Error",
     };
     expect(warnings).toEqual([failed, failed]);
-    expect((await h.effects()).map((e) => e.kind)).toContain("units.resume");
+    expect((await h.effects()).filter((e) => e.kind === "units.resume")).toHaveLength(1);
+  });
+
+  test("a change that cannot be read is logged and retried", async () => {
+    const { form } = await askedForm();
+    findings([form, 0]);
+    const get = h.changeFacts.get.bind(h.changeFacts);
+    h.changeFacts.get = async () => {
+      h.changeFacts.get = get;
+      throw new Error("changes down");
+    };
+
+    await publishReviews();
+
+    const warnings = h.logger.logs.filter((l) => l.level === "warn").map((l) => l.fields);
+    expect(warnings).toEqual([
+      { changeId: CHANGE, code: "episode-check-failed", errorName: "Error" },
+    ]);
+    expect((await h.effects()).filter((e) => e.kind === "units.resume")).toEqual([
+      { kind: "units.resume", state: "pending", consecutive_failures: 0 },
+    ]);
+    await h.runEffects();
+    expect(await requestOf("form")).toBeUndefined();
   });
 });

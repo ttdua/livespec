@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { idOf, type RequestId } from "@livespec/contracts";
+import { idOf, type RequestId, type UnitId } from "@livespec/contracts";
 import { attachUnitsLifecycle } from "../../src/server/lifecycle.ts";
 import { createUnitsService } from "../../src/server/units-service.ts";
 import { CHANGE, changeInfo } from "../testing/builders.ts";
@@ -7,6 +7,7 @@ import {
   answered,
   must,
   planInBuild,
+  reviewsChanged,
   round,
   SESSION,
   setupUnits,
@@ -47,13 +48,34 @@ const pendingResume = {
   consecutive_failures: 0,
 } as const;
 
-/** Makes the next call of `limits.of` throw. */
-function failNextLimits(): void {
+/** Lets `passing` calls of `limits.of` through and makes the one after them throw. */
+function failNextLimits(passing = 0): void {
   const of = h.limits.of.bind(h.limits);
-  h.limits.of = async () => {
+  let left = passing;
+  h.limits.of = async (changeId) => {
+    if (left > 0) {
+      left -= 1;
+      return of(changeId);
+    }
     h.limits.of = of;
     throw new Error("limits down");
   };
+}
+
+/** Sets the open findings of `id` without publishing. */
+const findings = (id: UnitId, open: number) =>
+  h.reviews.set(CHANGE, new Map([[id, { latestClean: open === 0, openFindings: open }]]));
+
+const budgetFromOf = async (id: UnitId) => (await h.repo().unitById(id))?.budgetFrom;
+
+/** `form` is stuck by a finding after its green last round and has its Stuck request. */
+async function askedForm(): Promise<UnitId> {
+  h.limits.set(CHANGE, { fixRounds: 1, maxUnits: 8, maxCapabilities: 3 });
+  const [form] = await planInBuild(h, "form");
+  await round(h, form!, "form", "green");
+  findings(form!, 1);
+  expect(await h.service.start(form!, {})).toMatchObject({ error: { code: "unit-stuck" } });
+  return form!;
 }
 
 describe("resumeAnswers", () => {
@@ -251,7 +273,7 @@ describe("resumeAnswers", () => {
 
   test("One failing answer does not stop the others", async () => {
     await missedContinues("form", "api");
-    failNextLimits();
+    failNextLimits(2);
 
     await h.service.resumeAnswers();
 
@@ -273,6 +295,123 @@ describe("resumeAnswers", () => {
 
     expect(await h.effects()).toEqual([{ ...pendingResume, consecutive_failures: 1 }]);
     const stored = await h.store.db.selectFrom("store_effects").select("last_error").execute();
-    expect(stored).toEqual([{ last_error: "answers not applied: 1" }]);
+    expect(stored).toEqual([{ last_error: "units recovery failed: 2" }]);
+  });
+
+  test("One unreadable request does not stop the others", async () => {
+    await missedContinues("form", "api");
+    h.answers.unreadable.add(stuckRequest(0));
+
+    await h.service.resumeAnswers();
+
+    expect(await statusOf("api")).not.toBe("stuck");
+    expect(await statusOf("form")).toBe("stuck");
+    expect(warnings().map((log) => log.fields)).toEqual([
+      { requestId: stuckRequest(0), code: "answer-unread", errorName: "Error" },
+    ]);
+    expect(await h.effects()).toEqual([pendingResume]);
+    h.answers.unreadable.clear();
+    await h.runEffects();
+    expect(await statusOf("form")).not.toBe("stuck");
+  });
+
+  test("Repeated starts add no effect", async () => {
+    await missedContinues("form");
+    h.answers.unreadable.add(stuckRequest(0));
+
+    await h.service.resumeAnswers();
+    await h.service.resumeAnswers();
+    await h.service.resumeAnswers();
+
+    expect(await h.effects()).toEqual([pendingResume]);
+    await h.store.db.updateTable("store_effects").set({ state: "failed" }).execute();
+    await h.service.resumeAnswers();
+    expect(await h.effects()).toEqual([pendingResume]);
+  });
+
+  test("Failure while the effect runs", async () => {
+    await stuckUnits(h, "form");
+    const outcomes = h.answers.outcomes.bind(h.answers);
+    h.answers.outcomes = async () => {
+      h.answers.outcomes = outcomes;
+      throw new Error("requests down");
+    };
+    await h.service.resumeAnswers();
+    const stop = attachUnitsLifecycle(h.bus, h.service, h.deps);
+    h.answers.outcomes = async (ids) => {
+      h.answers.outcomes = outcomes;
+      const read = await outcomes(ids);
+      h.answers.answer(stuckRequest(0), "continue");
+      failNextLimits();
+      await h.bus.publish([answered(stuckRequest(0), "continue")]);
+      return read;
+    };
+
+    const attempts = await h.runEffects();
+    stop();
+
+    expect(attempts).toBe(2);
+    expect(await statusOf("form")).not.toBe("stuck");
+    expect(await h.effects()).toEqual([{ ...pendingResume, state: "done" }]);
+  });
+
+  test("Missed end of an episode", async () => {
+    const form = await askedForm();
+    const budgetFrom = await budgetFromOf(form);
+    h.answers.answer(stuckRequest(0), "continue");
+    findings(form, 0);
+
+    await h.service.resumeAnswers();
+
+    expect((await unitNamed("form"))?.stuckRequestId).toBeUndefined();
+    expect(await budgetFromOf(form)).toBe(budgetFrom);
+  });
+
+  test("an open request of an ended episode is withdrawn at start", async () => {
+    const form = await askedForm();
+    findings(form, 0);
+
+    await h.service.resumeAnswers();
+
+    expect(h.requests.withdrawn).toEqual([
+      { id: stuckRequest(0), reason: "the unit is no longer stuck" },
+    ]);
+    expect((await unitNamed("form"))?.stuckRequestId).toBeUndefined();
+  });
+
+  test("Answer of an earlier episode", async () => {
+    const form = await askedForm();
+    const budgetFrom = await budgetFromOf(form);
+    h.answers.answer(stuckRequest(0), "continue");
+    const stop = attachUnitsLifecycle(h.bus, h.service, h.deps);
+    findings(form, 0);
+    await h.bus.publish([reviewsChanged()]);
+    stop();
+    findings(form, 1);
+
+    await h.service.resumeAnswers();
+
+    expect(await statusOf("form")).toBe("stuck");
+    expect(await budgetFromOf(form)).toBe(budgetFrom);
+    expect(await h.service.start(form, {})).toMatchObject({ error: { code: "unit-stuck" } });
+    expect(h.requests.stuck).toHaveLength(2);
+  });
+
+  test("Failed check is retried", async () => {
+    const form = await askedForm();
+    const stop = attachUnitsLifecycle(h.bus, h.service, h.deps);
+    failNextLimits();
+    findings(form, 0);
+
+    await h.bus.publish([reviewsChanged()]);
+
+    expect(warnings().map((log) => log.fields)).toEqual([
+      { changeId: CHANGE, unitId: form, code: "episode-check-failed", errorName: "Error" },
+    ]);
+    expect(await h.effects()).toEqual([pendingResume]);
+    await h.runEffects();
+    stop();
+    expect(h.requests.withdrawn.map((w) => w.id)).toEqual([stuckRequest(0)]);
+    expect((await unitNamed("form"))?.stuckRequestId).toBeUndefined();
   });
 });

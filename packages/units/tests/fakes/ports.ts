@@ -296,9 +296,13 @@ export class FakeUnitRequests implements UnitRequests {
   }
 }
 
-/** Every request is open until `answer` or `withdraw` ends it; logs each `outcomes` call. */
+/**
+ * Every request is open until `answer` or `withdraw` ends it; those in `unreadable` are reported
+ * as unread. Logs each `outcomes` call.
+ */
 export class FakeRequestAnswers implements RequestAnswers {
   readonly calls: (readonly RequestId[])[] = [];
+  readonly unreadable = new Set<RequestId>();
   private readonly ended = new Map<RequestId, RequestOutcome>();
   answer(id: RequestId, optionId: string): void {
     this.ended.set(id, { kind: "answered", optionId });
@@ -308,7 +312,13 @@ export class FakeRequestAnswers implements RequestAnswers {
   }
   async outcomes(ids: readonly RequestId[]) {
     this.calls.push(ids);
-    return new Map([...this.ended].filter(([id]) => ids.includes(id)));
+    const unread = ids
+      .filter((id) => this.unreadable.has(id))
+      .map((requestId) => ({ requestId, error: new Error("unreadable") }));
+    const ended = new Map(
+      [...this.ended].filter(([id]) => ids.includes(id) && !this.unreadable.has(id)),
+    );
+    return { ended, unread };
   }
 }
 
