@@ -309,4 +309,34 @@ describe("Fix loop wiring", () => {
     await until(async () => (await sessionStateOf(w.app, sessionId)) === "closed", "closed");
     expect(await issues()).toEqual([]);
   });
+
+  test("Review of an earlier phase is not the base", async () => {
+    const w = await world();
+    await builtForm(w);
+    const reviews = w.app.resolve(ReviewsToken);
+    const earlier = await reviews.openRound({
+      changeId: w.changeId,
+      subject: { kind: "change" },
+      reviewerSession: idOf("session", "s-reviewer"),
+    });
+    if (!earlier.ok) throw new Error(earlier.error.code);
+    const completed = await reviews.completeReview(earlier.value.id, "clean");
+    if (!completed.ok) throw new Error(completed.error.code);
+    const moved = await w.app.resolve(ChangesToken).nextPhase(w.changeId, "user");
+    if (!moved.ok) throw new Error(moved.error.code);
+
+    const dispatched = await w.app
+      .resolve(FixLoopToken)
+      .dispatchReviewer({ changeId: w.changeId, subject: { kind: "change" } });
+    if (!dispatched.ok) throw new Error(dispatched.error.code);
+    const { sessionId } = dispatched.value;
+    await until(() => w.port.delivered(sessionId).length === 1, "review task");
+
+    const { clonePath } = await projectOf(w);
+    const base = await w.git.resolveRef(clonePath, "main");
+    if (!base.ok) throw new Error(base.error.code);
+    const head = earlier.value.headSha;
+    expect(base.value).not.toBe(head);
+    expect(w.port.delivered(sessionId)[0]?.text).toContain(`Diff range: ${base.value}..${head}`);
+  });
 });

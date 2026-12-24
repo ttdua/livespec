@@ -94,6 +94,8 @@ export type LoopFinding = {
 /** A review round with its findings. */
 export type LoopRound = {
   readonly id: ReviewId;
+  /** The phase the round was opened in, the same for every iteration of it. */
+  readonly phaseId: string;
   readonly subject: ReviewSubject;
   readonly persona?: string;
   readonly number: number;

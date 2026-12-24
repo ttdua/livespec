@@ -116,6 +116,7 @@ export const loopFinding = (patch: Partial<LoopFinding> = {}): LoopFinding => ({
 
 export const loopRound = (patch: Partial<LoopRound> = {}): LoopRound => ({
   id: ROUND,
+  phaseId: "review",
   subject: { kind: "change" },
   number: 1,
   reviewerSession: SESSION,

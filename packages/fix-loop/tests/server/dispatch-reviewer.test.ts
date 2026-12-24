@@ -255,6 +255,19 @@ describe("Reviewer task", () => {
     await h.dispose();
   });
 
+  test("Review of an earlier phase is not the base", async () => {
+    const h = await reviewing();
+    h.git.base = "merge-base";
+    const findings = [loopFinding({ open: false, disposition: "fixed" })];
+    h.reviews.add(CHANGE, loopRound({ phaseId: "build", headSha: "abc1", findings }));
+    h.reviews.head = "abc1";
+    must(await dispatchReviewer(h));
+    const text = await taskOfSubagent(h);
+    expect(text).toContain("Diff range: merge-base..abc1");
+    expect(text).not.toContain("Finding f-1");
+    await h.dispose();
+  });
+
   test("Cancelled round is not the base", async () => {
     const h = await reviewing();
     h.reviews.add(CHANGE, loopRound({ headSha: "abc1" }));

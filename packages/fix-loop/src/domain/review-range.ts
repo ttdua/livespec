@@ -11,6 +11,8 @@ export type ReviewRange = {
 export type RangeQuestion = {
   readonly subject: ReviewSubject;
   readonly persona?: string;
+  /** The phase of the new round; only its rounds can be re-reviewed. */
+  readonly phaseId: string;
   /** The change's rounds in opening order. */
   readonly rounds: readonly LoopRound[];
   /** The commit the new round reviews. */
@@ -24,7 +26,11 @@ export type RangeQuestion = {
 /** The diff a new round reviews. Throws for a first review of a unit that was never built. */
 export function reviewRange(i: RangeQuestion): ReviewRange {
   const previous = i.rounds.findLast(
-    (r) => r.state === "completed" && r.persona === i.persona && sameSubject(r.subject, i.subject),
+    (r) =>
+      r.state === "completed" &&
+      r.phaseId === i.phaseId &&
+      r.persona === i.persona &&
+      sameSubject(r.subject, i.subject),
   );
   if (previous !== undefined) return { from: previous.headSha, to: i.head, previous };
   return i.subject.kind === "change" ? { from: i.base, to: i.head } : builtRange(i.subject, i.unit);

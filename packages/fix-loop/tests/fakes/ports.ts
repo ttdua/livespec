@@ -24,12 +24,14 @@ export class FakeLoopChanges implements LoopChanges {
   }
 }
 
-/** In-memory review rounds, numbered per change, subject and persona. */
+/** In-memory review rounds, numbered per change, phase, subject and persona. */
 export class FakeLoopReviews implements LoopReviews {
   readonly faults = new Faults();
   readonly cancelled: { id: ReviewId; reason: string }[] = [];
   /** The commit a new round reviews. */
   head = "head-1";
+  /** The phase a new round is opened in. */
+  phaseId = "review";
   readonly #rounds: { changeId: ChangeId; round: LoopRound }[] = [];
 
   add(changeId: ChangeId, round: LoopRound): void {
@@ -59,12 +61,14 @@ export class FakeLoopReviews implements LoopReviews {
     return this.faults.run("openRound", () => {
       const refused = this.faults.refusal("openRound");
       if (refused) return refused;
-      const key = JSON.stringify([r.changeId, r.subject, r.persona]);
+      const key = JSON.stringify([r.changeId, this.phaseId, r.subject, r.persona]);
       const earlier = this.#rounds.filter(
-        (e) => JSON.stringify([e.changeId, e.round.subject, e.round.persona]) === key,
+        ({ changeId, round: { phaseId, subject, persona } }) =>
+          JSON.stringify([changeId, phaseId, subject, persona]) === key,
       );
       const round: LoopRound = {
         id: idOf("review", `rev-${this.#rounds.length + 1}`),
+        phaseId: this.phaseId,
         subject: r.subject,
         ...(r.persona === undefined ? {} : { persona: r.persona }),
         number: earlier.length + 1,

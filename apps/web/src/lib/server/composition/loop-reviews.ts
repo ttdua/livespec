@@ -25,6 +25,7 @@ const loopFindingOf = (f: FindingView): LoopFinding => ({
 
 const loopRoundOf = (round: Round, findings: readonly FindingView[]): LoopRound => ({
   id: round.id,
+  phaseId: round.phaseId,
   subject: round.subject,
   ...(round.persona === undefined ? {} : { persona: round.persona }),
   number: round.number,

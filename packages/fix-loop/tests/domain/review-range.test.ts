@@ -9,7 +9,15 @@ const unitSubject = { kind: "unit" as const, unitId: UNIT };
 
 describe("reviewRange", () => {
   test("First review range", () => {
-    expect(reviewRange({ subject: change, rounds: [], head: "abc1", base: "base0" })).toEqual({
+    expect(
+      reviewRange({
+        subject: change,
+        phaseId: "review",
+        rounds: [],
+        head: "abc1",
+        base: "base0",
+      }),
+    ).toEqual({
       from: "base0",
       to: "abc1",
     });
@@ -19,7 +27,15 @@ describe("reviewRange", () => {
     const previous = loopRound({
       findings: [loopFinding({ open: false, disposition: "fixed" })],
     });
-    expect(reviewRange({ subject: change, rounds: [previous], head: "abc2", base: "b" })).toEqual({
+    expect(
+      reviewRange({
+        subject: change,
+        phaseId: "review",
+        rounds: [previous],
+        head: "abc2",
+        base: "b",
+      }),
+    ).toEqual({
       from: "abc1",
       to: "abc2",
       previous,
@@ -31,11 +47,25 @@ describe("reviewRange", () => {
     const cancelled = loopRound({ number: 2, headSha: "abc2", state: "cancelled" });
     const range = reviewRange({
       subject: change,
+      phaseId: "review",
       rounds: [first, cancelled],
       head: "abc3",
       base: "b",
     });
     expect(range).toEqual({ from: "abc1", to: "abc3", previous: first });
+  });
+
+  test("a round of an earlier iteration of the same phase is still the base", () => {
+    const earlier = loopRound({ phaseId: "review", headSha: "abc1" });
+    const other = loopRound({ phaseId: "build", headSha: "abc2" });
+    const range = reviewRange({
+      subject: change,
+      phaseId: "review",
+      rounds: [earlier, other],
+      head: "abc3",
+      base: "b",
+    });
+    expect(range).toEqual({ from: "abc1", to: "abc3", previous: earlier });
   });
 
   test("rounds of another subject or persona are not the base", () => {
@@ -44,9 +74,12 @@ describe("reviewRange", () => {
       loopRound({ subject: unitSubject }),
       loopRound({ subject: { kind: "unit", unitId: idOf("unit", "u-2") } }),
     ];
-    expect(reviewRange({ subject: change, rounds, head: "abc9", base: "b" }).from).toBe("b");
+    expect(
+      reviewRange({ subject: change, phaseId: "review", rounds, head: "abc9", base: "b" }).from,
+    ).toBe("b");
     const security = reviewRange({
       subject: change,
+      phaseId: "review",
       persona: "security",
       rounds,
       head: "abc9",
@@ -66,6 +99,7 @@ describe("reviewRange", () => {
     });
     const range = reviewRange({
       subject: unitSubject,
+      phaseId: "review",
       rounds: [],
       head: "h",
       base: "b",
@@ -75,7 +109,14 @@ describe("reviewRange", () => {
   });
 
   test("a first review of a unit that was never built throws", () => {
-    const question = { subject: unitSubject, rounds: [], head: "h", base: "b", unit: loopUnit() };
+    const question = {
+      subject: unitSubject,
+      phaseId: "review",
+      rounds: [],
+      head: "h",
+      base: "b",
+      unit: loopUnit(),
+    };
     expect(() => reviewRange(question)).toThrow(UNIT);
   });
 });

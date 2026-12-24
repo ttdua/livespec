@@ -83,6 +83,7 @@ async function launch(
   const range = reviewRange({
     subject,
     ...(persona ? { persona } : {}),
+    phaseId: round.phaseId,
     rounds: await rt.reviews.ofChange(change.id),
     head: round.headSha,
     base: await rt.git.reviewBase(change.id, round.headSha),

@@ -375,6 +375,7 @@ describe("loopReviewsOf", () => {
     expect(await reviews.ofChange(C)).toEqual([
       {
         id: round.id,
+        phaseId: round.phaseId,
         subject: { kind: "unit", unitId },
         persona: "security",
         number: 1,
