@@ -54,18 +54,27 @@ describe("a step that keeps failing", () => {
     await h.dispose();
   });
 
-  test("a finish whose receipts cannot be read is retried, not halted", async () => {
+  test("a finish whose unit cannot be read halts with internal-error after 4 tries", async () => {
     const h = await setupLoop();
     must(await h.dispatch());
-    h.units.afterFinish = () => h.units.faults.fail("ofChange", 5);
+    h.units.afterFinish = () => h.units.faults.fail("ofChange", 100);
     await h.finishRound();
     await exhaustRetries(h);
-    expect(await h.stateOf()).toBe("finishing@1");
-    expect(h.timers.delays.at(-1)).toBe(30_000);
-    h.timers.runPending();
-    await h.idle();
-    expect(await h.stateOf()).toBe("green@1");
-    expect(h.units.finished).toHaveLength(1);
+    expect(await h.stateOf()).toBe("halted:internal-error@1");
+    expect(h.timers.delays.slice(0, 3)).toEqual([1000, 5000, 30_000]);
+    const [message] = await h.mainInputs();
+    expect(message?.text).toContain("internal-error");
+    await h.dispose();
+  });
+
+  test("a recorded stop wins although the unit of a finish cannot be read", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    h.units.afterFinish = () => h.units.faults.fail("ofChange", 100);
+    await h.finishRound();
+    await storeStop(h);
+    await exhaustRetries(h);
+    expect(await h.stateOf()).toBe("halted:interrupted@1");
     await h.dispose();
   });
 

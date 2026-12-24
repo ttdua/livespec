@@ -78,16 +78,12 @@ async function outcomeAfterFailure(
   return { kind: "halted", reason: stop ?? "internal-error" };
 }
 
-/**
- * Ends an active build whose step kept failing; false when there is none to end, or when the
- * receipts of a finishing build cannot be read and its step has to run again.
- */
+/** Ends an active build whose step kept failing; false when there is none to end. */
 export async function haltFailed(rt: LoopRuntime, key: string): Promise<boolean> {
   const build = await buildOfKey(rt, key);
   const state = build && activeState(build);
   if (build === undefined || state === undefined) return false;
   const unit = await attemptRead(() => unitOf(rt, build));
-  if (state.kind === "finishing" && unit === undefined) return false;
   await rt.tracer.span(
     "fix_loop.halt",
     async (span) => {
