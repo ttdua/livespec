@@ -11,12 +11,12 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add the shared tier walk `reachableTier` to `@livespec/decider`
-- [ ] 2.2 Model choice by rules: the used tier, busy candidates, `tier-up`, the implementer's model
-- [ ] 2.3 Decider path: the used tier, busy tiers, `tier-up`, a busy tier recorded without the rules
-- [ ] 2.4 Tuning windows: one decision per session, the latest that chose a model
-- [ ] 2.5 Session pool and composition: pass `emptyTier` and the busy models to both paths
-- [ ] 2.6 Adapt the launch and launch blocked tests that relied on an empty tier
+- [x] 2.1 Add the shared tier walk `reachableTier` to `@livespec/decider`
+- [x] 2.2 Model choice by rules: the used tier, busy candidates, `tier-up`, the implementer's model
+- [x] 2.3 Decider path: the used tier, busy tiers, `tier-up`, a busy tier recorded without the rules
+- [x] 2.4 Tuning windows: one decision per session, the latest that chose a model
+- [x] 2.5 Session pool and composition: pass `emptyTier` and the busy models to both paths
+- [x] 2.6 Adapt the launch and launch blocked tests that relied on an empty tier
 
 ## 3. Waiting launches
 
