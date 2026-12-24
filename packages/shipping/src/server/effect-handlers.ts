@@ -6,7 +6,7 @@ import { changeLabel, closingOf, linkedChanges } from "../domain/issue-links.ts"
 import type { Shipment } from "../domain/shipment.ts";
 import { abandoned } from "../domain/transitions.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
-import { findPulls } from "./find-pull.ts";
+import { findPulls, unreadableMerge } from "./find-pull.ts";
 import { isGone } from "./is-gone.ts";
 import { issueNumbersOf, mayHaveIssues } from "./issues.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
@@ -182,16 +182,20 @@ async function closePull(target: ForgeTarget, number: number): Promise<void> {
   await goneOr(target, closed, "closePullRequest");
 }
 
+/** Whether pull request `number` is open; one that is gone or has an unreadable merged head is not. */
+async function isOpen(target: ForgeTarget, number: number): Promise<boolean> {
+  const read = await target.forge.getPullRequest(target.repo, number);
+  if (!read.ok && unreadableMerge(read.error) !== undefined) return false;
+  return (await goneOr(target, read, "getPullRequest"))?.state === "open";
+}
+
 /**
  * Closes the stored pull request while it is open, then every other open one of the branch. One
  * stored as merged is not read, since it stays merged.
  */
 async function closePulls(target: ForgeTarget, change: ShipChange, s: Shipment): Promise<void> {
-  const { forge, repo } = target;
-  if (s.pull !== undefined && s.pull.state !== "merged") {
-    const read = await forge.getPullRequest(repo, s.pull.number);
-    const stored = await goneOr(target, read, "getPullRequest");
-    if (stored?.state === "open") await closePull(target, stored.number);
+  if (s.pull !== undefined && s.pull.state !== "merged" && (await isOpen(target, s.pull.number))) {
+    await closePull(target, s.pull.number);
   }
   const others = valueOf(await findPulls(target, changeBranch(change.name)), "findPulls");
   for (const { number } of others) await closePull(target, number);

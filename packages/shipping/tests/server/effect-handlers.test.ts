@@ -417,6 +417,59 @@ describe("clean-up after an abandon", () => {
     expect(await comments(12)).toHaveLength(1);
   });
 
+  /** Answers every read of a pull request with `unavailable` and `details`. */
+  const failEveryRead = (details?: Record<string, unknown>) => {
+    const fail = async () => {
+      h.shipForge.intercept("getPullRequest", fail);
+      return err(domainError("unavailable", "the merged head is not readable", details));
+    };
+    h.shipForge.intercept("getPullRequest", fail);
+  };
+
+  test("a pull request merged unseen whose merged head is unreadable counts as merged", async () => {
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    link(CAP, 12);
+    await h.approve(1);
+    h.forge.mergeOnForge(REPO, pullIn(await h.shipment()).number);
+    await h.abandon();
+    expect(await h.shipment()).toMatchObject({ pull: { state: "open" } });
+    failEveryRead({ head: BRANCH });
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([]);
+    expect(h.shipForge.count("closePullRequest")).toBe(0);
+    expect((await h.issue(12)).labels).toEqual([]);
+    expect(await comments(12)).toHaveLength(1);
+  });
+
+  test("an unavailable read that names no merged head fails the release", async () => {
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    link(CAP, 12);
+    await h.approve(1);
+    await h.abandon();
+    failEveryRead();
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([
+      { kind: "shipping.release", last_error: "getPullRequest failed: unavailable" },
+    ]);
+    expect(await comments(12)).toEqual([]);
+  });
+
+  test("a listed pull request that merges before its read does not hold back the others", async () => {
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    h.forge.setBranchHead(REPO, BRANCH, "c1");
+    const merged = await createPull("main");
+    const open = await createPull("release");
+    await h.abandon();
+    h.shipForge.intercept("getPullRequest", async () => {
+      h.forge.mergeOnForge(REPO, merged);
+      return err(domainError("unavailable", "the merged head is not readable", { head: BRANCH }));
+    });
+    await deliver("shipping.release");
+    expect(argsOf("closePullRequest")).toEqual([open]);
+    expect((await h.pullRequest(open)).state).toBe("closed");
+  });
+
   test("Abandon before any pull request", async () => {
     h.changes.update(CAP, { stage: "not-started" });
     await h.addIssue(12, ["livespec:per-ip-cap"]);

@@ -9,6 +9,19 @@ import { changeBranch } from "../domain/branch.ts";
 import { isGone } from "./is-gone.ts";
 import type { ForgeTarget } from "./ports.ts";
 
+/**
+ * The head branch that the failed read of a merged pull request names when the forge does not show
+ * the merged head; `undefined` for every other failure.
+ */
+export function unreadableMerge({
+  code,
+  details,
+}: DomainError<string>): Readonly<{ head: string; isFork: boolean }> | undefined {
+  const head = details?.["head"];
+  if (code !== "unavailable" || typeof head !== "string" || head === "") return undefined;
+  return { head, isFork: details?.["fromFork"] === true };
+}
+
 /** Whether `pr` is open from the branch `branch` of the repository itself, not of a fork. */
 const isOpenFrom = (pr: PullRequest, branch: string): boolean =>
   pr.state === "open" && pr.head === branch && !pr.fromFork;
@@ -43,8 +56,9 @@ export async function findPull(
 
 /**
  * Every open pull request whose head is `branch`, whatever its base, in number order. One that is
- * gone since the list was read is left out, as is a fork's. A `not-found` of one is that of the
- * whole read when the forge does not list the open items any more, since the access may be lost.
+ * gone or merged since the list was read is left out, as is a fork's. A `not-found` of one is that
+ * of the whole read when the forge does not list the open items any more, since the access may be
+ * lost.
  */
 export async function findPulls(
   { forge, repo }: ForgeTarget,
@@ -58,7 +72,7 @@ export async function findPulls(
     if (kind !== "pull-request") continue;
     const pr = await forge.getPullRequest(repo, number);
     if (pr.ok && isOpenFrom(pr.value, branch)) found.push(pr.value);
-    if (pr.ok) continue;
+    if (pr.ok || unreadableMerge(pr.error) !== undefined) continue;
     if (pr.error.code !== "not-found") return pr;
     isAnyGone = true;
   }
@@ -71,10 +85,9 @@ export async function findPulls(
  * Whether the failed read of a merged pull request says that it is not one of `branch`: its merged
  * head is unreadable, and its details name another branch or a fork.
  */
-function isOfOtherBranch({ code, details }: DomainError<ForgeErrorCode>, branch: string): boolean {
-  const head = details?.["head"];
-  if (code !== "unavailable" || typeof head !== "string" || head === "") return false;
-  return head !== branch || details?.["fromFork"] === true;
+function isOfOtherBranch(error: DomainError<ForgeErrorCode>, branch: string): boolean {
+  const merge = unreadableMerge(error);
+  return merge !== undefined && (merge.head !== branch || merge.isFork);
 }
 
 /**
