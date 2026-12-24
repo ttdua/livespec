@@ -240,6 +240,14 @@ export const answered = (requestId: RequestId, optionId: string): DomainEvent =>
   payload: { requestId, optionId },
 });
 
+export const reviewsChanged = (): DomainEvent => ({
+  id: idOf("event", `reviews-${(events += 1)}`),
+  type: "reviews.changed",
+  occurredAt: new Date(0),
+  projectId: PROJECT,
+  payload: { changeId: CHANGE, version: 1 },
+});
+
 export const withdrawn = (requestId: RequestId): DomainEvent => ({
   id: idOf("event", `withdraw-${(events += 1)}`),
   type: "request.withdrawn",

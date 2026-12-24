@@ -4,6 +4,7 @@ import { readRepo, type UnitsServiceDeps } from "./deps.ts";
 import { errorNameOf } from "./error-name.ts";
 import type { RequestOutcome, UnitRepository } from "./ports.ts";
 import { applyOutcome } from "./request-answers.ts";
+import { endStuckEpisodes } from "./stuck-episodes.ts";
 
 export const RESUME_ANSWERS_EFFECT = "units.resume";
 
@@ -110,6 +111,17 @@ export async function applyOrDefer(
   outcome: RequestOutcome,
 ): Promise<void> {
   if (!(await tryApply(deps, requestId, outcome))) await storeResume(deps);
+}
+
+/**
+ * Ends the stuck episodes of a change that are over; a failure is left to a `units.resume`
+ * effect.
+ */
+export async function checkEpisodesOrDefer(
+  deps: UnitsServiceDeps,
+  changeId: ChangeId,
+): Promise<void> {
+  if ((await endStuckEpisodes(deps, changeId)) > 0) await storeResume(deps);
 }
 
 /**

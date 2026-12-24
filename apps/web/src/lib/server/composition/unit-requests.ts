@@ -10,6 +10,7 @@ import {
 } from "@livespec/contracts";
 import {
   openInUnit,
+  withdrawInUnit,
   type InUnitDeps,
   type NewRequest,
   type Request,
@@ -129,7 +130,7 @@ async function stuckOf(uow: AppUnit, req: StuckRequest): Promise<NewRequest | un
   };
 }
 
-/** Opens amendment and Stuck requests through the transaction of `uow`. */
+/** Opens and withdraws amendment and Stuck requests through the transaction of `uow`. */
 function openerIn(requests: InUnitDeps, uow: AppUnit): UnitRequestOpener {
   return {
     openAmendment: async (req) => {
@@ -151,6 +152,7 @@ function openerIn(requests: InUnitDeps, uow: AppUnit): UnitRequestOpener {
       }
       return opened.value.id;
     },
+    withdrawStuck: (requestId, reason) => withdrawInUnit(requests, uow, requestId, reason),
   };
 }
 

@@ -9,14 +9,15 @@ import { plainDecision, runPlain, type UnitsState } from "./run-command.ts";
 import { latestFinishSeq } from "./unit-statuses.ts";
 
 /** The foreign facts a unit's status is derived from, read outside any unit of work. */
-async function statusFacts(deps: UnitsServiceDeps, changeId: ChangeId) {
+export async function statusFacts(deps: UnitsServiceDeps, changeId: ChangeId) {
   const { fixRounds } = await deps.limits.of(changeId);
   return { budget: fixRounds, reviews: await deps.reviews.ofChange(changeId) };
 }
 
 type StatusFacts = Awaited<ReturnType<typeof statusFacts>>;
 
-const statusIn = (state: UnitsState, facts: StatusFacts, unitId: UnitId) =>
+/** The status of one unit of `state`; undefined for a unit not in it. */
+export const statusIn = (state: UnitsState, facts: StatusFacts, unitId: UnitId) =>
   deriveStatuses(state.units, state.receipts, {
     ...facts,
     locked: state.plan?.lock !== undefined,

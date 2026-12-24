@@ -117,7 +117,7 @@ export type ApplyFacts = {
 
 function applied(f: ApplyFacts, a: Amendment): Unit | undefined {
   const existing = f.units.find((u) => u.name === a.unitName);
-  if (a.op === "drop") return existing && { ...existing, dropped: true };
+  if (a.op === "drop") return existing && { ...withoutStuck(existing), dropped: true };
   if (!a.contract || f.digest === undefined) return undefined;
   const contract = a.contract;
   if (a.op === "edit") {

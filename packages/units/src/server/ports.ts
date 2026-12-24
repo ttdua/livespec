@@ -150,6 +150,8 @@ export type UnitRequestOpener = {
     /** The plan version the transaction is about to write. */
     planVersion: number;
   }): Promise<RequestId>;
+  /** Withdraws an open request with `reason`; does nothing for a closed or unknown one. */
+  withdrawStuck(requestId: RequestId, reason: string): Promise<void>;
 };
 
 /** How a request that no longer waits ended. */
@@ -164,9 +166,9 @@ export type RequestAnswers = {
 export type UnitRequests = {
   /**
    * Runs `work` in one transaction that holds both the units and the requests; `open` writes
-   * through it. `work` must read and write only through `unit`, and must open a request only
-   * after every check has passed: a returned refusal still commits. A throw rolls back both.
-   * The caller publishes the returned events.
+   * through it. `work` must read and write only through `unit`, and must open or withdraw a
+   * request only after every check has passed: a returned refusal still commits. A throw rolls
+   * back both. The caller publishes the returned events.
    */
   transact<T>(
     work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>,

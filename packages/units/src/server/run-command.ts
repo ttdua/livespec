@@ -11,6 +11,7 @@ import { publishAfterCommit, traced } from "@livespec/contracts/app";
 import type { Decided, FollowUp, UnitsDecision, UnitsRefusal } from "../domain/decision.ts";
 import type { ChangeInfo } from "../domain/facts.ts";
 import type { ReviewFacts } from "../domain/status.ts";
+import { detachedRequests } from "../domain/stuck.ts";
 import type { Amendment, Receipt, Unit, UnitPlan, UnitsErrorCode } from "../domain/unit.ts";
 import { readRepo, unitRepo, type UnitsServiceDeps, type UnitsUnit } from "./deps.ts";
 import type { UnitRepository, UnitRequestOpener } from "./ports.ts";
@@ -156,7 +157,7 @@ type Decide<S, V> = (state: S, open: UnitRequestOpener) => Decision<V> | Promise
 
 /**
  * Reloads in one unit, decides when the plan version is still `expected`, opens the Stuck
- * request the decision asks for, and saves.
+ * request the decision asks for, withdraws those its units no longer hold, and saves.
  */
 async function commit<S extends UnitsState, V>(
   deps: UnitsServiceDeps,
@@ -172,6 +173,9 @@ async function commit<S extends UnitsState, V>(
     if (!decision.ok) return { kind: "done", result: decision };
     const { value } = decision.value;
     const change = await withStuckRequest(open, state.units, decision.value.change);
+    for (const { requestId, reason } of detachedRequests(state.units, change.units)) {
+      await open.withdrawStuck(requestId, reason);
+    }
     await writeDecision(deps, repo, uow, state.plan, change);
     const saved = change.plan === undefined ? {} : { plan: change.plan };
     return { kind: "done", result: ok({ value, followUps: change.followUps, ...saved }) };

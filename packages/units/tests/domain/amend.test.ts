@@ -131,6 +131,12 @@ describe("applying an amendment", () => {
     expect(d.units).toEqual([]);
     expect(d.amendments[0]?.state).toBe("rejected");
   });
+  test("approved drop of a stuck unit gives up its request id", () => {
+    const stuck = { ...api, stuckRequestId: req };
+    const d = apply(pending({ unitName: "api", op: "drop" }), "approve", { units: [form, stuck] });
+    expect(d.units[0]).toMatchObject({ id: api.id, dropped: true });
+    expect(d.units[0]?.stuckRequestId).toBeUndefined();
+  });
   test("approved drop marks the unit dropped", () => {
     const d = apply(pending({ unitName: "api", op: "drop" }), "approve");
     expect(d.units[0]).toMatchObject({ id: api.id, dropped: true });
