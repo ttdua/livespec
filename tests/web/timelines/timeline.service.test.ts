@@ -24,7 +24,7 @@ import {
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
 import { itemVersion, type ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import { inputOf, poolSession, setupTimelines, type TimelinesHarness } from "./service-support.ts";
-import { at, receipt, requestOf, roundOf, unitOf } from "./support.ts";
+import { at, receipt, requestOf, roundOf, surveyOf, unitOf, unitSubject } from "./support.ts";
 
 let h: TimelinesHarness | undefined;
 afterEach(async () => {
@@ -133,6 +133,7 @@ describe("reads", () => {
     t.data.sessions = [poolSession("s1")];
     expect(await t.callsOf(() => t.service.item({ kind: "session", id: "s1" }))).toEqual({
       "pool.session": 1,
+      "pool.listSessions": 1,
       "changes.listChanges": 1,
       "units.listUnits": 1,
       "reviews.listFindings": 1,
@@ -298,6 +299,36 @@ describe("change", () => {
     const own = await Promise.all(["scout", "impl", "main"].map((id) => itemOf(t, "session", id)));
     expect(own.map((i) => [i.title, i.body.label])).toEqual(labels.map((l) => [l, l]));
     expect(JSON.stringify([body, own])).not.toContain("task-of-");
+  });
+
+  test("successors of a scout and a reviewer are labelled in both dialogs", async () => {
+    const t = await setup();
+    const change = await started(t.ch, "per-ip-cap");
+    const successor = (id: string, role: SessionView["role"]) => [
+      changeSession(change.id, id, { role, state: "failed" }),
+      changeSession(change.id, `${id}-again`, { role, taskId: `task-of-${id}` }),
+    ];
+    t.data.sessions = [...successor("scout", "scout"), ...successor("rev", "reviewer")];
+    t.data.units = [ownUnit(change.id, "u1", "client-ip")];
+    t.data.rounds = [
+      roundOf("r1", 2, {
+        changeId: change.id,
+        subject: unitSubject("u1"),
+        reviewerSession: idOf("session", "rev"),
+      }),
+    ];
+    t.data.surveys = [
+      { ...surveyOf("scout", "Survey"), subject: { kind: "change", changeId: change.id } },
+    ];
+    const { body } = await itemOf(t, "change", change.id);
+    expect(titles(body.groups, "Sessions")?.toSorted()).toEqual([
+      "reviewer · client-ip",
+      "reviewer · client-ip",
+      "scout · Survey",
+      "scout · Survey",
+    ]);
+    expect((await itemOf(t, "session", "scout-again")).title).toBe("scout · Survey");
+    expect((await itemOf(t, "session", "rev-again")).title).toBe("reviewer · client-ip");
   });
 
   test("a running implementer of the fix loop is named and opened by its attempt", async () => {

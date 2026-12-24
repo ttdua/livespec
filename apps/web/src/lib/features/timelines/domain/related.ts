@@ -124,7 +124,13 @@ export function changeRelated(input: ChangeRelatedInput): readonly RelatedGroup[
     {
       id: "sessions",
       label: "Sessions",
-      items: sessionItems(sessions, units, facts.rounds, surveys, facts.attempts),
+      items: sessionItems({
+        sessions,
+        units,
+        rounds: facts.rounds,
+        surveys,
+        attempts: facts.attempts,
+      }),
     },
     { id: "origin", label: "Origin", items: originItems(input) },
     { id: "dependencies", label: "Dependencies", items: dependencyItems(input) },

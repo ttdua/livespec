@@ -183,18 +183,19 @@ export async function readSessionSurroundings(
     const about = shaping.ok
       ? { title: shaping.value.title, state: shaping.value.status }
       : { title: "Shaping", state: "" };
-    return { surveys, units: [], rounds: [], attempts: [], about };
+    return { surveys, units: [], rounds: [], attempts: [], sessions: [], about };
   }
-  const [surveys, { units }, rounds, attempts, changes] = await Promise.all([
+  const [surveys, { units }, rounds, attempts, sessions, changes] = await Promise.all([
     deps.scouts.listBySubject({ kind: "change", changeId: subject.id }),
     deps.units.listUnits(subject.id),
     deps.reviews.listFindings(subject.id),
     deps.fixLoop.attempts(subject.id),
+    deps.pool.listSessions({ changeId: subject.id }),
     deps.changes.listChanges(projectId),
   ]);
   const change = changes.find((c) => c.id === subject.id);
   const about = { title: change?.name ?? "Change", state: change?.status.status ?? "" };
-  return { surveys, units, rounds, attempts, about };
+  return { surveys, units, rounds, attempts, sessions, about };
 }
 
 const NO_EXTRAS: RowExtras = { inputs: [], delta: [], living: [], names: new Map() };

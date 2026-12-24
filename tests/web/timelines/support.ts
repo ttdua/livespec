@@ -3,6 +3,7 @@ import { idOf, type PhaseKind } from "@livespec/contracts";
 import type { Attempt } from "@livespec/fix-loop";
 import type { RequestRow } from "@livespec/requests";
 import type { RoundView } from "@livespec/reviews";
+import type { Survey } from "@livespec/scouts";
 import type { ShapingDetail, ShapingStep } from "@livespec/shapings";
 import type { Receipt, UnitView, VerifyResult } from "@livespec/units";
 import type {
@@ -262,6 +263,20 @@ export const sessionOf = (id: string, over: Partial<SessionFacts> = {}): Session
   taskId: `task-of-${id}`,
   createdAt: at(1),
   ...over,
+});
+
+/** The survey of the scout session `sessionOf(id)`. */
+export const surveyOf = (id: string, task: string): Survey => ({
+  id: idOf("session", id),
+  taskId: `task-of-${id}`,
+  projectId: idOf("project", "p1"),
+  subject: { kind: "change", changeId: idOf("change", "per-ip-cap") },
+  dispatcher: idOf("session", "m"),
+  task,
+  findings: [],
+  state: { kind: "open" },
+  version: 1,
+  openedAt: at(1),
 });
 
 export const shapingId = idOf("shaping", "sh1");

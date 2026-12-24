@@ -4,6 +4,7 @@ import type { Receipt, UnitView } from "@livespec/units";
 import { isPhaseStep, phaseIndexAt } from "./change-steps.ts";
 import { isReviewSettled } from "./review-row.ts";
 import { reviewKey, unitStepKey } from "./row-keys.ts";
+import { latestOfTask } from "./task-sessions.ts";
 import type { ChangeFacts, UnitLine, UnitStep } from "./types.ts";
 
 /** Which unit steps one timeline row holds. */
@@ -137,7 +138,7 @@ function reviewSteps(facts: ChangeFacts, unit: UnitView): readonly PlacedStep[] 
         ...(round.persona === undefined ? {} : { persona: round.persona }),
         outcome: roundOutcome(round),
         at: round.openedAt.toISOString(),
-        sessionId: round.reviewerSession,
+        sessionId: latestOfTask(round.reviewerSession, facts.sessions),
         final: isReviewSettled(round),
       };
       return { step, time: round.openedAt.getTime(), round };

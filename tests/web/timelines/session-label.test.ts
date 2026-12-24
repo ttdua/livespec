@@ -1,28 +1,23 @@
 import { expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import type { Survey } from "@livespec/scouts";
 import type { SessionView } from "@livespec/session-pool/server";
 import {
   sessionLabel,
   type SessionFacts,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
-import { at, attemptOf, receipt, roundOf, sessionOf, unitOf, unitSubject } from "./support.ts";
+import {
+  at,
+  attemptOf,
+  receipt,
+  roundOf,
+  sessionOf,
+  surveyOf,
+  unitOf,
+  unitSubject,
+} from "./support.ts";
 
 /** Compile-time guard: what the pool lists is what the domain reads. */
 export const fromPool = (view: SessionView): SessionFacts => view;
-
-export const surveyOf = (id: string, task: string): Survey => ({
-  id: idOf("session", id),
-  taskId: "scout-internal",
-  projectId: idOf("project", "p1"),
-  subject: { kind: "change", changeId: idOf("change", "per-ip-cap") },
-  dispatcher: idOf("session", "m"),
-  task,
-  findings: [],
-  state: { kind: "open" },
-  version: 1,
-  openedAt: at(1),
-});
 
 const receipts = [
   receipt("start", 1, 1, { sessionId: idOf("session", "impl") }),
@@ -35,8 +30,13 @@ const rounds = [
 ];
 const surveys = [surveyOf("sc", "\nSurvey the rate limiter\nand its callers")];
 const attempts = [attemptOf("next", 5)];
+const sources = { units, rounds, surveys, attempts, sessions: [] };
+const succeeded = (id: string, role: SessionFacts["role"]) => [
+  sessionOf(id, { role, state: "failed" }),
+  sessionOf(`${id}-again`, { role, taskId: `task-of-${id}`, createdAt: at(6) }),
+];
 const label = (id: string, role: SessionFacts["role"]) =>
-  sessionLabel(sessionOf(id, { role }), units, rounds, surveys, attempts);
+  sessionLabel(sessionOf(id, { role }), sources);
 
 test("Labels of sessions", () => {
   expect(label("m", "main")).toBe("main");
@@ -46,7 +46,23 @@ test("Labels of sessions", () => {
 
 test("the successor of an implementer keeps the unit of their task", () => {
   const successor = sessionOf("after-restart", { role: "implementer", taskId: "task-of-next" });
-  expect(sessionLabel(successor, units, rounds, surveys, attempts)).toBe("implementer · client-ip");
+  expect(sessionLabel(successor, sources)).toBe("implementer · client-ip");
+});
+
+test("the successor of a scout keeps the first line of their task", () => {
+  const sessions = succeeded("sc", "scout");
+  expect(sessions.map((s) => sessionLabel(s, { ...sources, sessions }))).toEqual([
+    "scout · Survey the rate limiter",
+    "scout · Survey the rate limiter",
+  ]);
+});
+
+test("the successor of a reviewer keeps the unit of their round", () => {
+  const sessions = succeeded("rev", "reviewer");
+  expect(sessions.map((s) => sessionLabel(s, { ...sources, sessions }))).toEqual([
+    "reviewer · client-ip",
+    "reviewer · client-ip",
+  ]);
 });
 
 test("an implementer without a receipt is named by the unit it was opened for", () => {
@@ -55,9 +71,15 @@ test("an implementer without a receipt is named by the unit it was opened for", 
 
 test("a chip in a scout's task reads as its label", () => {
   const survey = surveyOf("sc", "Survey @[the limiter](ref:change/c1@3)\nand more");
-  expect(sessionLabel(sessionOf("sc", { role: "scout" }), [], [], [survey], [])).toBe(
-    "scout · Survey the limiter",
-  );
+  expect(
+    sessionLabel(sessionOf("sc", { role: "scout" }), {
+      units: [],
+      rounds: [],
+      surveys: [survey],
+      attempts: [],
+      sessions: [],
+    }),
+  ).toBe("scout · Survey the limiter");
 });
 
 test("a reviewer is labelled with the unit it reviewed, if any", () => {

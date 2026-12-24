@@ -93,8 +93,8 @@ async function sessionItem(
   const read = await readSession(deps, ref.id);
   if (read === undefined) return null;
   const { value: session, version } = read;
-  const { units, rounds, surveys, attempts, about } = await readSessionSurroundings(deps, session);
-  const label = sessionLabel(session, units, rounds, surveys, attempts);
+  const { about, ...sources } = await readSessionSurroundings(deps, session);
+  const label = sessionLabel(session, sources);
   return itemView(ref, label, version, sessionBody(session, label, about));
 }
 

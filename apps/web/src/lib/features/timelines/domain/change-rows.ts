@@ -109,7 +109,7 @@ function nestedRows(
   return [
     ...facts.rounds
       .filter((r) => !isUnitStep(r) && holdsRound(r))
-      .map((r) => ({ openedAt: r.openedAt, row: reviewRow(r) })),
+      .map((r) => ({ openedAt: r.openedAt, row: reviewRow(r, facts.sessions) })),
     ...facts.requests
       .filter(holdsRequest)
       .map((r) => ({ openedAt: r.openedAt, row: requestRow(r) })),

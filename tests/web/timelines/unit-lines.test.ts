@@ -284,6 +284,27 @@ describe("sessions of the fix loop", () => {
     ]);
   });
 
+  test("a review names the successor a restart opened for its reviewer", () => {
+    const task = { role: "reviewer", taskId: "task-of-dead" } as const;
+    const sessions = [
+      sessionOf("dead", { ...task, state: "failed" }),
+      sessionOf("successor", { ...task, createdAt: at(5) }),
+      sessionOf("m", { createdAt: at(6) }),
+    ];
+    const reviewerSession = idOf("session", "dead");
+    const units = [unitOf("u1", "form", { receipts: [receipt("start", 1, 3)] })];
+    const rounds = [
+      roundOf("r1", 4, { subject: unitSubject("u1"), reviewerSession }),
+      roundOf("r2", 5, { reviewerSession }),
+    ];
+    const built = row(
+      changeRows(factsOf(started("build"), build, { units, rounds, sessions })),
+      "Build",
+    );
+    expect(built?.units[0]?.steps.at(-1)).toMatchObject({ name: "review", sessionId: "successor" });
+    expect(built?.children).toMatchObject([{ kind: "review", sessionId: "successor" }]);
+  });
+
   test("a session opened in a later phase iteration is not of the earlier step", () => {
     const steps = stepsOf(enter("build"), back("plan", 2, "split"), enter("build", 2));
     const attempts = [attemptOf("s1", 1.6), attemptOf("s2", 4)];

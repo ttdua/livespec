@@ -122,7 +122,11 @@ export function shapingRelated(input: ShapingRelatedInput): readonly RelatedGrou
       })),
     },
     { id: "findings", label: "Findings", items: findingItems(detail) },
-    { id: "sessions", label: "Sessions", items: sessionItems(sessions, [], [], surveys, []) },
+    {
+      id: "sessions",
+      label: "Sessions",
+      items: sessionItems({ sessions, surveys, units: [], rounds: [], attempts: [] }),
+    },
     { id: "changes", label: "Changes", items: outcomeItems(input) },
   ];
 }

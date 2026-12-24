@@ -1,11 +1,8 @@
 import type { ChangeRow } from "@livespec/changes";
 import type { ChangeId } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
-import type { RoundView } from "@livespec/reviews";
-import type { Survey } from "@livespec/scouts";
-import type { UnitView } from "@livespec/units";
-import { sessionLabel } from "./session-label.ts";
-import type { ChangeFacts, RelatedItem, SessionFacts } from "./types.ts";
+import { sessionLabel, type LabelSources } from "./session-label.ts";
+import type { RelatedItem } from "./types.ts";
 
 /** What a related group shows of another change of the project. */
 export type ListedChange = Pick<ChangeRow, "id" | "name" | "dependsOn" | "status">;
@@ -32,17 +29,12 @@ export function changeItem(
   };
 }
 
-export function sessionItems(
-  sessions: readonly SessionFacts[],
-  units: readonly UnitView[],
-  rounds: readonly RoundView[],
-  surveys: readonly Survey[],
-  attempts: ChangeFacts["attempts"],
-): readonly RelatedItem[] {
-  return newestFirst(sessions, (s) => s.createdAt).map((s) => ({
+/** Every session of `sources` with its label and state, newest first. */
+export function sessionItems(sources: LabelSources): readonly RelatedItem[] {
+  return newestFirst(sources.sessions, (s) => s.createdAt).map((s) => ({
     kind: "dialog",
     ref: { kind: "session", id: s.id },
-    title: sessionLabel(s, units, rounds, surveys, attempts),
+    title: sessionLabel(s, sources),
     state: s.state,
     ...(s.held ? { note: "Waits for your message" } : {}),
   }));

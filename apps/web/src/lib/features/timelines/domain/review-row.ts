@@ -1,7 +1,8 @@
 import type { RoundView } from "@livespec/reviews";
 import { reviewKey } from "./row-keys.ts";
 import { counted, numbered } from "./row-parts.ts";
-import type { TimelineRow } from "./types.ts";
+import { latestOfTask } from "./task-sessions.ts";
+import type { ChangeFacts, TimelineRow } from "./types.ts";
 
 export const reviewTitle = (round: RoundView): string =>
   numbered(round.persona === undefined ? "Review" : `Review · ${round.persona}`, round.number);
@@ -23,7 +24,8 @@ export function reviewResult(round: RoundView): string | undefined {
   return round.findings.length === 0 ? "Clean" : counted(round.findings.length, "finding");
 }
 
-export function reviewRow(round: RoundView): TimelineRow {
+/** `sessions` are those of the change: a restart may have replaced the reviewer the round names. */
+export function reviewRow(round: RoundView, sessions: ChangeFacts["sessions"]): TimelineRow {
   const note = reviewResult(round);
   return {
     key: reviewKey(round.id),
@@ -35,7 +37,7 @@ export function reviewRow(round: RoundView): TimelineRow {
     actor: "agent",
     at: round.openedAt.toISOString(),
     waiting: false,
-    sessionId: round.reviewerSession,
+    sessionId: latestOfTask(round.reviewerSession, sessions),
     final: isReviewSettled(round),
     children: [],
     units: [],
