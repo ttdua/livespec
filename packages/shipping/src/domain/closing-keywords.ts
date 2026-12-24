@@ -10,8 +10,10 @@ const REFERENCE = new RegExp(`${NUMBER}|${QUALIFIED}|${ISSUE_URL}`, "iy");
 const TAG_NAME = /<\/?[a-z][a-z\d-]*(?=[\s/>])/iy;
 const CHARACTER_REFERENCE = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/iy;
 
-const LINK_ADDRESS = String.raw`(?:<[^<>\n]*>|(?=[^\s)])[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)`;
-const LINK_TITLE = String.raw`(?:"[^"]*"|'[^']*'|\([^()]*\))`;
+const ESCAPED = String.raw`\\[^]`;
+const PLAIN_ADDRESS = String.raw`(?:\\\S|\\(?=\s)|[^\s()\\])*`;
+const LINK_ADDRESS = String.raw`(?:<(?:\\[^\n]|[^<>\n\\])*>|(?=[^\s)])${PLAIN_ADDRESS}(?:\(${PLAIN_ADDRESS}\)${PLAIN_ADDRESS})*)`;
+const LINK_TITLE = String.raw`(?:"(?:${ESCAPED}|[^"\\])*"|'(?:${ESCAPED}|[^'\\])*'|\((?:${ESCAPED}|[^()\\])*\))`;
 const LINK_TARGET = new RegExp(String.raw`\]\(\s*${LINK_ADDRESS}(?:\s+${LINK_TITLE})?\s*\)`, "y");
 
 const GLUES_TO_REFS = /^[#\p{L}\p{N}]/u;

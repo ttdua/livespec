@@ -108,6 +108,7 @@ describe("pull request text", () => {
     "Fixes <b #12",
     "Fixes &amp #12",
     '[Fixes](https://x.test "step 1) login") the parser #12',
+    String.raw`[Fixes](https://x.test "a \") b") the parser #12`,
     "Fixes \u{1d49c} #12",
   ])("%p is unchanged", (summary) => {
     expect(text({ summary }).body).toStartWith(`${summary}\n`);
@@ -141,10 +142,37 @@ describe("pull request text", () => {
     ["[Fixes](https://x.test 'step 1) x') #12", "[Refs](https://x.test 'step 1) x') #12"],
     ["[Fixes](<https://x.test/a)b>) #12", "[Refs](<https://x.test/a)b>) #12"],
     ["[Fixes](https://x.test/a_(b)) #12", "[Refs](https://x.test/a_(b)) #12"],
+    [
+      String.raw`[Fixes](https://x.test "a \") b") #12`,
+      String.raw`[Refs](https://x.test "a \") b") #12`,
+    ],
+    [
+      String.raw`[Fixes](https://x.test 'a \') b') #12`,
+      String.raw`[Refs](https://x.test 'a \') b') #12`,
+    ],
+    [
+      String.raw`[Fixes](https://x.test (a \) b)) #12`,
+      String.raw`[Refs](https://x.test (a \) b)) #12`,
+    ],
+    [String.raw`[Fixes](https://x.test/a\)b) #12`, String.raw`[Refs](https://x.test/a\)b) #12`],
+    [String.raw`[Fixes](https://x.test/a\(b) #12`, String.raw`[Refs](https://x.test/a\(b) #12`],
+    [String.raw`[Fixes](https://x.test/(a\)b)) #12`, String.raw`[Refs](https://x.test/(a\)b)) #12`],
+    [
+      String.raw`[Fixes](<https://x.test/a\>)b>) #12`,
+      String.raw`[Refs](<https://x.test/a\>)b>) #12`,
+    ],
+    [
+      String.raw`[Fixes](https://x.test/a\b "c\\") #12`,
+      String.raw`[Refs](https://x.test/a\b "c\\") #12`,
+    ],
     ["Fixes acme/api&#35;7", "Refs acme/api&#35;7"],
     ["Fixes:acme/api&num;7", "Refs acme/api&num;7"],
     ["Fixes \u{1f41b} #12", "Refs \u{1f41b} #12"],
     [`[fix](${"a".repeat(200_000)} "1)") #1`, `[Refs](${"a".repeat(200_000)} "1)") #1`],
+    [
+      `[fix](${"\\)".repeat(100_000)} "${'\\"'.repeat(100_000)}1)") #1`,
+      `[Refs](${"\\)".repeat(100_000)} "${'\\"'.repeat(100_000)}1)") #1`,
+    ],
     [`fix ${"-".repeat(5_000)} #1`, `Refs ${"-".repeat(5_000)} #1`],
     [`fix <!-- ${"word ".repeat(5_000)}--> #1`, `Refs <!-- ${"word ".repeat(5_000)}--> #1`],
   ])("%p is defused over HTML", (summary, written) => {
@@ -168,6 +196,11 @@ describe("pull request text", () => {
     "fix &",
     "fix &#1",
     "fix ./",
+    String.raw`fix ](a\)`,
+    String.raw`fix ](\(`,
+    String.raw`fix ](a "\"`,
+    String.raw`fix ](a (\)`,
+    String.raw`fix ](<\>`,
   ])("200,000 characters of %p are handled in linear time", (repeated) => {
     const open = repeated.repeat(Math.ceil(200_000 / repeated.length));
     const closed = `${open}-->"'>)${" ".repeat(200_000)}`;
