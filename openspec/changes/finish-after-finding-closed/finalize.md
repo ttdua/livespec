@@ -2,7 +2,7 @@
 
 **Change**: `finish-after-finding-closed`
 **Finalized at**: `2026-12-24T13:31:48Z`
-**Outcome**: `pr-updated` (branch pushed; no PR exists yet)
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/finish-after-finding-closed`
 - **Base branch**: `main`
-- **Final state**: `pr-updated` (branch pushed; no PR exists yet)
-- **PR URL**: `N/A`
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/387`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `skipped (no PR)`
+- **PR comment status**: `posted`
 
 ---
 
@@ -44,4 +44,4 @@
 
 ## Next step
 
-Open the PR and wait for its review. After approval, run `/opsx-archive` on this feature branch, push the archive commits to update the PR, then merge the PR.
+Wait for the PR review. After approval, run `/opsx-archive` on this feature branch, push the archive commits to update the PR, then merge the PR.
