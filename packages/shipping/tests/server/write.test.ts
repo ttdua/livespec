@@ -54,6 +54,15 @@ test("only a changed stage or problem is a shipment.changed", async () => {
   expect(events()).toEqual([changed(3)] as never);
 });
 
+test("a waiting approval alone is a shipment.changed", async () => {
+  const s: Shipment = { ...shipmentIn.merging(), stage: "merging", pull: pullOf() };
+  const waiting: Shipment = { ...s, version: 2, approvalWaiting: true };
+  await h.repo().insert(s);
+  await saveShipment(h.deps, s, waiting);
+  await saveShipment(h.deps, waiting, { ...waiting, version: 3 });
+  expect(events()).toEqual([changed(2)] as never);
+});
+
 test("the shipment itself as next writes nothing", async () => {
   const s = shipmentIn.open();
   expect(await saveShipment(h.deps, s, s)).toBe(s);

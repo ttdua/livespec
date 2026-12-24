@@ -71,6 +71,20 @@ export function describeShipmentRepositoryContract(
       expect(await repo.get(full.changeId)).toStrictEqual(full);
     });
 
+    test("a waiting approval is kept over a restart and dropped by the next save", async () => {
+      const waiting: Shipment = {
+        ...shipmentIn.merging(),
+        stage: "merging",
+        pull: pullOf(),
+        approvalWaiting: true,
+      };
+      await repo.insert(waiting);
+      expect(await reopen().get(waiting.changeId)).toStrictEqual(waiting);
+      const ended: Shipment = { ...shipmentIn.open(), version: 2 };
+      expect(await repo.save(ended, 1)).toBe(true);
+      expect(await repo.get(ended.changeId)).toStrictEqual(ended);
+    });
+
     test("an unknown change has no shipment", async () => {
       expect(await repo.get(idOf("change", "nope"))).toBeUndefined();
     });

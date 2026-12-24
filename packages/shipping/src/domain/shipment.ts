@@ -27,7 +27,8 @@ export type Shipment = Readonly<{
 }> &
   (
     | Readonly<{ stage: "publishing"; pull?: ShippedPull }>
-    | Readonly<{ stage: "open" | "merging"; pull: ShippedPull }>
+    | Readonly<{ stage: "open"; pull: ShippedPull }>
+    | Readonly<{ stage: "merging"; pull: ShippedPull; approvalWaiting?: true }>
     | Readonly<{ stage: "landing" | "merged"; pull: ShippedPull; mergeSha: string }>
     | Readonly<{
         stage: "unrecorded";
@@ -37,3 +38,7 @@ export type Shipment = Readonly<{
       }>
     | Readonly<{ stage: "abandoned"; pull?: ShippedPull }>
   );
+
+/** Whether `s` is `merging` and holds an approval newer than its merge. */
+export const isApprovalWaiting = (s: Shipment): boolean =>
+  s.stage === "merging" && s.approvalWaiting === true;

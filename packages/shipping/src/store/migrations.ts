@@ -16,7 +16,8 @@ export const shippingMigrations: ModuleMigrations = {
             stage text not null,
             pull text,
             merge_sha text,
-            problem text
+            problem text,
+            approval_waiting integer
           )
         `.execute(trx);
         await sql`create index shipment_project on shipment (project_id)`.execute(trx);

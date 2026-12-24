@@ -17,13 +17,6 @@ export const approvalOutdated: ShipProblem = {
     "the Ship gate approval does not cover the head of the change branch, a new Ship gate is needed",
 };
 
-/** Marks a `merging` shipment whose stored approval is newer than its merge. */
-export const approvalWaits: ShipProblem = {
-  step: "publish",
-  code: "merge-in-progress",
-  message: "a newer Ship gate approval waits for the outcome of the merge",
-};
-
 export const mainCloneFailed = (code: string): ShipProblem => ({
   step: "main-clone",
   code,

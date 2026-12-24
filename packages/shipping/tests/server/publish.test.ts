@@ -409,13 +409,14 @@ describe("approval after the pull request was merged", () => {
         stage: "merging",
         requestId: gateId(2),
         approvedHead: approved,
-        problem: { step: "publish", code: "merge-in-progress" },
+        approvalWaiting: true,
       });
       expect(pushedHeads()).toEqual(["c1"]);
       await h.restart().sync();
       const s = await h.shipment();
       expect(s).toMatchObject({ stage: "open", approvedHead: approved, pull: { number: 1 } });
       expect(s?.problem).toBeUndefined();
+      expect(s).not.toHaveProperty("approvalWaiting");
       expect(pushedHeads()).toEqual(["c1", approved]);
     },
   );
@@ -465,6 +466,7 @@ describe("approval after the pull request was merged", () => {
     const s = await h.shipment();
     expect(s).toMatchObject({ stage: "merged", requestId: gateId(2), approvedHead: "c1" });
     expect(s?.problem).toBeUndefined();
+    expect(s).not.toHaveProperty("approvalWaiting");
     expect(pushedHeads()).toEqual(["c1"]);
   });
 

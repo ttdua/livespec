@@ -3,7 +3,7 @@ import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import { sameProblem } from "../domain/problems.ts";
 import { checkState, samePull } from "../domain/pull-state.ts";
-import type { ShipProblem, Shipment } from "../domain/shipment.ts";
+import { isApprovalWaiting, type ShipProblem, type Shipment } from "../domain/shipment.ts";
 import { failed } from "../domain/transitions.ts";
 import {
   readRepo,
@@ -27,9 +27,15 @@ const changedEvent = (deps: EventDeps, s: Shipment): DomainEvent => ({
   payload: { changeId: s.changeId, version: s.version },
 });
 
+/** Whether two states of a shipment differ in what its change shows, apart from the pull request. */
+const isShownOtherwise = (before: Shipment, next: Shipment): boolean =>
+  before.stage !== next.stage ||
+  isApprovalWaiting(before) !== isApprovalWaiting(next) ||
+  !sameProblem(before.problem, next.problem);
+
 function eventsOf(deps: EventDeps, before: Shipment | undefined, next: Shipment): DomainEvent[] {
   const events: DomainEvent[] = [];
-  if (before?.stage !== next.stage || !sameProblem(before.problem, next.problem)) {
+  if (before === undefined || isShownOtherwise(before, next)) {
     events.push(changedEvent(deps, next));
   }
   if (before?.pull !== undefined && next.pull !== undefined && !samePull(before.pull, next.pull)) {

@@ -33,6 +33,8 @@ describe("sqlite specifics", () => {
     ["missing merge commit", { merge_sha: null }],
     ["missing problem", { problem: null }],
     ["request id", { request_id: "" }],
+    ["waiting approval value", { stage: "merging", approval_waiting: 2 }],
+    ["waiting approval outside merging", { approval_waiting: 1 }],
   ];
 
   test.each(CORRUPT)("a corrupt %s makes the read throw naming the change", async (_n, patch) => {

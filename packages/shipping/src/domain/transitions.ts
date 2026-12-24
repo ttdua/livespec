@@ -1,6 +1,11 @@
 import type { RequestId } from "@livespec/contracts";
-import { approvalOutdated, approvalWaits, sameProblem } from "./problems.ts";
-import type { ShipProblem, ShippedPull, Shipment } from "./shipment.ts";
+import { approvalOutdated, sameProblem } from "./problems.ts";
+import {
+  isApprovalWaiting,
+  type ShipProblem,
+  type ShippedPull,
+  type Shipment,
+} from "./shipment.ts";
 
 function refuse(transition: string, s: Shipment): never {
   throw new Error(`${transition} from ${s.stage} is not allowed`);
@@ -20,9 +25,6 @@ function next(s: Shipment) {
   };
 }
 
-/** Whether the approval of a `merging` shipment is newer than its merge. */
-const hasWaitingApproval = (s: Shipment): boolean => s.problem?.code === approvalWaits.code;
-
 /**
  * Lands a merged pull request. The approved head is kept only for an approval that was not
  * published yet; a published one is used up by the merge and covers no other pull request.
@@ -32,7 +34,7 @@ function landing(s: Shipment, pull: ShippedPull, mergeSha: string | undefined): 
     throw new Error(`pull request ${pull.number} is merged without a merge commit`);
   }
   const { approvedHead, ...base } = next(s);
-  const isUnpublished = s.stage === "publishing" || hasWaitingApproval(s);
+  const isUnpublished = s.stage === "publishing" || isApprovalWaiting(s);
   return {
     ...base,
     ...(isUnpublished && approvedHead !== undefined ? { approvedHead } : {}),
@@ -127,7 +129,7 @@ export function beginMerge(s: Shipment, pull: ShippedPull): Shipment {
 export function mergeEnded(s: Shipment, pull: ShippedPull, mergeSha?: string): Shipment {
   if (s.stage !== "merging") return refuse("mergeEnded", s);
   if (pull.state === "merged") return landing(s, pull, mergeSha);
-  const stage = hasWaitingApproval(s) ? "publishing" : "open";
+  const stage = isApprovalWaiting(s) ? "publishing" : "open";
   return { ...next(s), stage, pull };
 }
 
@@ -162,8 +164,8 @@ export function abandoned(s: Shipment): Shipment {
 
 /**
  * Stores an approval that is newer than the merge of `s`, and keeps the stage and the pull request.
- * A `merging` shipment is marked with `approvalWaits`; an `unrecorded` one without a head needs a
- * new gate. Every other problem is kept.
+ * A `merging` shipment is marked `approvalWaiting`; an `unrecorded` one without a head needs a new
+ * gate. Every other problem is kept.
  */
 export function approvedAgain(s: Shipment, { requestId, head }: StoredApproval): Shipment {
   if (s.stage !== "merging" && s.stage !== "landing" && s.stage !== "unrecorded") {
@@ -176,7 +178,7 @@ export function approvedAgain(s: Shipment, { requestId, head }: StoredApproval):
     ...(head === undefined ? {} : { approvedHead: head }),
     version: s.version + 1,
   };
-  if (s.stage === "merging") return { ...approved, problem: approvalWaits };
+  if (approved.stage === "merging") return { ...approved, approvalWaiting: true };
   const isOutdated = s.stage === "unrecorded" && head === undefined;
   return isOutdated ? { ...approved, problem: approvalOutdated } : approved;
 }

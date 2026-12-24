@@ -9,6 +9,8 @@ export interface ShipmentTable {
   pull: string | null;
   merge_sha: string | null;
   problem: string | null;
+  /** 1 while a `merging` shipment holds an approval newer than its merge, else null. */
+  approval_waiting: number | null;
 }
 
 export interface ShippingTables {

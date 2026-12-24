@@ -1,4 +1,4 @@
-import { approvalOutdated, approvalWaits } from "../../src/domain/problems.ts";
+import { approvalOutdated } from "../../src/domain/problems.ts";
 import { approvedAgain } from "../../src/domain/transitions.ts";
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
@@ -275,28 +275,36 @@ test("approvedAgain without a head drops the approved head and needs a new gate"
   } as Shipment);
 });
 
-test("approvedAgain of a merging shipment waits, and a merge that ends unmerged is published", () => {
-  const s = approvedAgain(shipmentIn.merging(), approval);
-  expect(s).toEqual({
+const waiting = () => approvedAgain(shipmentIn.merging(), approval);
+const approvedSince = { requestId: NEXT, approvedHead: "head-2" };
+
+test("approvedAgain of a merging shipment marks the waiting approval, not a problem", () => {
+  expect(waiting()).toStrictEqual({
     ...shipmentIn.merging(),
-    requestId: NEXT,
-    approvedHead: "head-2",
-    problem: approvalWaits,
+    ...approvedSince,
+    approvalWaiting: true,
     version: 2,
-  });
-  expect(mergeEnded(s, pullOf())).toEqual({
-    ...shipmentIn.publishing(),
-    requestId: NEXT,
-    approvedHead: "head-2",
-    pull: pullOf(),
-    version: 3,
-  });
-  expect(mergeEnded(s, mergedPull, "merge-1")).toEqual({
+  } as Shipment);
+});
+
+test.each(["open", "closed"] as const)(
+  "a merge with a waiting approval that ends %s publishes it",
+  (state) => {
+    expect(mergeEnded(waiting(), pullOf({ state }))).toStrictEqual({
+      ...shipmentIn.publishing(),
+      ...approvedSince,
+      pull: pullOf({ state }),
+      version: 3,
+    } as Shipment);
+  },
+);
+
+test("a merge with a waiting approval that ends merged lands with its head", () => {
+  expect(mergeEnded(waiting(), mergedPull, "merge-1")).toStrictEqual({
     ...shipmentIn.landing(),
-    requestId: NEXT,
-    approvedHead: "head-2",
+    ...approvedSince,
     version: 3,
-  });
+  } as Shipment);
 });
 
 test("approvedAgain of a landing shipment keeps its problem", () => {

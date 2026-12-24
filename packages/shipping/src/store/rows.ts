@@ -1,6 +1,11 @@
 import { parseStoredJson, storedId } from "@livespec/store";
 import * as v from "valibot";
-import type { ShipProblem, ShippedPull, Shipment } from "../domain/shipment.ts";
+import {
+  isApprovalWaiting,
+  type ShipProblem,
+  type ShippedPull,
+  type Shipment,
+} from "../domain/shipment.ts";
 import type { ShipmentTable } from "./schema.ts";
 
 const Int = v.pipe(v.number(), v.integer());
@@ -40,6 +45,7 @@ export function shipmentToRow(s: Shipment): ShipmentTable {
       pull === undefined ? null : JSON.stringify({ ...pull, pushedAt: pull.pushedAt.getTime() }),
     merge_sha: "mergeSha" in s ? s.mergeSha : null,
     problem: s.problem === undefined ? null : JSON.stringify(s.problem),
+    approval_waiting: isApprovalWaiting(s) ? 1 : null,
   };
 }
 
@@ -52,6 +58,7 @@ type StageData = Readonly<{
   pull: ShippedPull | undefined;
   mergeSha: string | null;
   problem: ShipProblem | undefined;
+  isApprovalWaiting: boolean;
 }>;
 
 type Common = Pick<Shipment, "changeId" | "projectId" | "requestId" | "approvedHead" | "version">;
@@ -59,6 +66,15 @@ type Common = Pick<Shipment, "changeId" | "projectId" | "requestId" | "approvedH
 function required<T>(value: T | null | undefined, name: string, owner: string): T {
   if (value === null || value === undefined) throw new Error(`corrupt ${owner}: missing ${name}`);
   return value;
+}
+
+/** Only a `merging` row can hold the mark, and only as 1. */
+function waitingOf(value: number | null, stage: string, owner: string): boolean {
+  if (value === null) return false;
+  if (value !== 1 || stage !== "merging") {
+    throw new Error(`corrupt ${owner}: invalid waiting approval`);
+  }
+  return true;
 }
 
 function inStage(common: Common, stage: string, data: StageData, owner: string): Shipment {
@@ -71,8 +87,11 @@ function inStage(common: Common, stage: string, data: StageData, owner: string):
     case "abandoned":
       return { ...base, stage, ...optionalPull };
     case "open":
-    case "merging":
       return { ...base, stage, pull: pull() };
+    case "merging": {
+      const merging = { ...base, stage, pull: pull() };
+      return data.isApprovalWaiting ? { ...merging, approvalWaiting: true } : merging;
+    }
     case "landing":
     case "merged":
       return { ...base, stage, pull: pull(), mergeSha: mergeSha() };
@@ -103,6 +122,7 @@ export function rowToShipment(row: ShipmentTable): Shipment {
     pull: row.pull === null ? undefined : pullOf(row.pull, owner),
     mergeSha: row.merge_sha,
     problem: row.problem === null ? undefined : parseStoredJson(ProblemSchema, row.problem, owner),
+    isApprovalWaiting: waitingOf(row.approval_waiting, row.stage, owner),
   };
   return inStage(common, row.stage, data, owner);
 }
