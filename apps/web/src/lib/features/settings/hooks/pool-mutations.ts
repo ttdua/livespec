@@ -42,6 +42,8 @@ export async function submitPoolForm(form: EnhancedForm): Promise<boolean> {
 type PoolForm = { enhance(callback: (form: EnhancedForm) => Promise<void>): unknown };
 
 type Outcomes = {
+  /** Called when the values were taken and before they are sent; `false` sends nothing. */
+  readonly before?: () => boolean;
   readonly saved?: () => void;
   /** Receives the message of a refusal because the entry no longer exists. */
   readonly gone?: (message: string) => void;
@@ -51,8 +53,12 @@ type Outcomes = {
  * Makes `form` submit through `submitPoolForm`, reporting an accepted save or a gone entry, and
  * returns the same instance.
  */
-export function coveredForm<F extends PoolForm>(form: F, { saved, gone }: Outcomes = {}): F {
+export function coveredForm<F extends PoolForm>(
+  form: F,
+  { before, saved, gone }: Outcomes = {},
+): F {
   form.enhance(async (instance) => {
+    if (before?.() === false) return;
     const accepted = await submitPoolForm(instance);
     const message = instance.result?.gone;
     if (accepted) saved?.();

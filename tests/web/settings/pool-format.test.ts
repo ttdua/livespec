@@ -3,6 +3,7 @@ import {
   checkText,
   commandLine,
   effortsText,
+  keyStateText,
   selectValuesOf,
   stillVanished,
   sourcedText,
@@ -73,4 +74,10 @@ test("a removed runtime is reported only while the list no longer holds it", () 
   expect(stillVanished(vanished, [{ id: "pi" }])).toBeNull();
   expect(stillVanished(null, [])).toBeNull();
   expect(stillVanished(vanished, undefined)).toBeNull();
+});
+
+test("a key is shown by its state only", () => {
+  expect(keyStateText("set")).toBe("Key set");
+  expect(keyStateText("not-set")).toBe("Key not set");
+  expect(keyStateText("not-needed")).toBe("No key needed");
 });

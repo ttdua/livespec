@@ -104,3 +104,34 @@ test("a gone entry is not saved: no reset, no saved, and its message is reported
   expect(calls).toEqual(["This model no longer exists."]);
   expect(await submitPoolForm(gone)).toBe(false);
 });
+
+test("before runs ahead of the submission and may stop it", async () => {
+  const calls: string[] = [];
+  const answers = [true, false];
+  let submit = async (): Promise<void> => {};
+  coveredForm(
+    {
+      enhance(callback: (f: Parameters<typeof submitPoolForm>[0]) => Promise<void>) {
+        const { form } = formOf(true);
+        submit = () =>
+          callback({
+            ...form,
+            submit: async () => {
+              calls.push("submit");
+              return true;
+            },
+          });
+      },
+    },
+    {
+      before: () => {
+        calls.push("before");
+        return answers.shift() ?? false;
+      },
+      saved: () => calls.push("saved"),
+    },
+  );
+  await submit();
+  await submit();
+  expect(calls).toEqual(["before", "submit", "saved", "before"]);
+});

@@ -31,3 +31,10 @@ export const REVIEWER_LABEL = "Prefer another model for reviews";
 export const REVIEWER_HINT =
   "On: deciders are told to prefer another model than the implementer's, and the rules use one when it is available. Off: any model may review.";
 export const RULES_FALLBACK = "rules — last fallback";
+export const HEADERS_HINT = "Stored as plain text and shown here. Put the key in its own field.";
+export const KEY_WAS_CLEARED = "The key was cleared. Set it again after saving.";
+
+export const removeProviderPrompt = (id: string): string => `Remove ${id}? Its key is deleted.`;
+
+export const originQuestion = (id: string, origin: string): string =>
+  `The key of ${id} would be sent to ${origin}.`;

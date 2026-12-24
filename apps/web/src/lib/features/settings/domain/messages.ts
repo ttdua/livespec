@@ -44,9 +44,10 @@ const FALLBACK = "Something went wrong.";
 
 const messageOf = (code: string): string => SETTINGS_MESSAGES[code] ?? FALLBACK;
 
-type ListedIssue = { path: string; message: string };
+export type ListedIssue = { path: string; message: string };
 
-function listedIssues(error: DomainError<string>): readonly ListedIssue[] {
+/** The `issues` a refusal carries in its details, each with its dotted field path. */
+export function listedIssues(error: DomainError<string>): readonly ListedIssue[] {
   const issues = error.details?.["issues"];
   if (!Array.isArray(issues)) return [];
   return issues.flatMap((issue: unknown) => {
