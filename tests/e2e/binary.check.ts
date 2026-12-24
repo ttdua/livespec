@@ -1,6 +1,6 @@
-import { test } from "@e2e-dev/web";
+import { test as webTest } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -26,76 +26,93 @@ function freePort(): Promise<number> {
   });
 }
 
-/** Starts the built binary with `env` on a free port, runs `body` with its base URL, then removes it. */
-async function withBinary(env: Record<string, string>, body: (base: string) => Promise<void>) {
-  if (!existsSync(SERVER)) throw new Error("run task build:web first");
-  const dir = await mkdtemp(join(tmpdir(), "livespec-binary-e2e-"));
-  const binary = join(dir, "server");
-  await copyFile(SERVER, binary);
-  const proc = spawn(binary, ["--no-open", "--port", String(await freePort())], {
-    cwd: dir,
-    env: {
-      PATH: process.env.PATH ?? "",
-      TMPDIR: tmpdir(),
-      LIVESPEC_DATA_DIR: join(dir, "data"),
-      ...env,
-    },
-  });
-  const closed = new Promise((done) => proc.once("close", done));
-  try {
-    let out = "";
-    proc.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-    proc.stderr.on("data", (chunk: Buffer) => (out += chunk.toString()));
-    await expect
-      .poll(() => (proc.exitCode === null ? LISTENING.test(out) : `exited:\n${out}`), {
-        message: "binary prints its listening url",
-        timeout: 15_000,
-      })
-      .toBe(true);
-    const [, base] = LISTENING.exec(out) ?? [];
-    await body(base ?? "");
-  } finally {
-    proc.kill("SIGKILL");
-    await closed;
-    await rm(dir, { recursive: true, force: true });
-  }
+interface Binary {
+  url: string;
+  /** Opens `path` of the binary on the test's screen. */
+  open: (path: string) => Promise<void>;
 }
 
-test("built binary has no fixture kind", async ({ screen }) => {
-  await withBinary({}, async (base) => {
-    await screen.navigate(`${base}?d=fixture:a`);
-    const dialog = screen.getByRole("dialog");
-    await expect(dialog.getByText("Not found", { exact: false })).toBeVisible();
-    await expect(screen.locator("p.text-muted-foreground", { within: dialog })).toHaveText(
-      "fixture: a",
-    );
-  });
+interface BinaryFixtures {
+  /** Starts the built binary with `env` on a free port. Call once. */
+  startBinary: (env: Record<string, string>) => Promise<Binary>;
+}
+
+// A body that times out is abandoned, not cancelled: only a fixture teardown is sure to run.
+const test = webTest.extend<BinaryFixtures>({
+  startBinary: async ({ screen }, use) => {
+    if (!existsSync(SERVER)) throw new Error("run task build:web first");
+    const dir = await mkdtemp(join(tmpdir(), "livespec-binary-e2e-"));
+    const running: { proc: ChildProcess; closed: Promise<unknown> }[] = [];
+    try {
+      const binary = join(dir, "server");
+      await copyFile(SERVER, binary);
+      const port = await freePort();
+      await use(async (env) => {
+        const proc = spawn(binary, ["--no-open", "--port", String(port)], {
+          cwd: dir,
+          env: {
+            PATH: process.env.PATH ?? "",
+            TMPDIR: tmpdir(),
+            LIVESPEC_DATA_DIR: join(dir, "data"),
+            ...env,
+          },
+        });
+        running.push({ proc, closed: new Promise((done) => proc.once("close", done)) });
+        let out = "";
+        proc.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+        proc.stderr.on("data", (chunk: Buffer) => (out += chunk.toString()));
+        await expect
+          .poll(() => (proc.exitCode === null ? LISTENING.test(out) : `exited:\n${out}`), {
+            message: "binary prints its listening url",
+            timeout: 15_000,
+          })
+          .toBe(true);
+        const [, url = ""] = LISTENING.exec(out) ?? [];
+        return { url, open: (path) => screen.navigate(new URL(path, url).href) };
+      });
+    } finally {
+      for (const { proc, closed } of running) {
+        proc.kill("SIGKILL");
+        await closed;
+      }
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+});
+
+test("built binary has no fixture kind", async ({ screen, startBinary }) => {
+  const binary = await startBinary({});
+  await binary.open("?d=fixture:a");
+  const dialog = screen.getByRole("dialog");
+  await expect(dialog.getByText("Not found", { exact: false })).toBeVisible();
+  await expect(screen.locator("p.text-muted-foreground", { within: dialog })).toHaveText(
+    "fixture: a",
+  );
 });
 
 test("built binary serves no settings fixture and lists no fixture server", async ({
   request,
   screen,
+  startBinary,
 }) => {
-  await withBinary({}, async (base) => {
-    const seeded = await request.post(
-      new URL(`/_app/remote/${kitHash(FIXTURE_REMOTE)}/seedSettings`, base).href,
-      { json: { payload: "" }, headers: { origin: new URL(base).origin } },
-    );
-    expect(seeded.status).toBe(404);
-    await screen.navigate(new URL("/settings?tab=mcp", base).href);
-    await whenLoaded(screen);
-    await expect(screen.getByText("No servers yet.")).toBeVisible();
-    await expect(screen.getByLabel("docs", { exact: true })).toHaveCount(0);
-  });
+  const binary = await startBinary({});
+  const seeded = await request.post(
+    new URL(`/_app/remote/${kitHash(FIXTURE_REMOTE)}/seedSettings`, binary.url).href,
+    { json: { payload: "" }, headers: { origin: new URL(binary.url).origin } },
+  );
+  expect(seeded.status).toBe(404);
+  await binary.open("/settings?tab=mcp");
+  await whenLoaded(screen);
+  await expect(screen.getByText("No servers yet.")).toBeVisible();
+  await expect(screen.getByLabel("docs", { exact: true })).toHaveCount(0);
 });
 
-test("a value set by the environment is read-only", async ({ screen }) => {
-  await withBinary({ LIVESPEC_LOG_LEVEL: "debug" }, async (base) => {
-    await screen.navigate(new URL("/settings?tab=app", base).href);
-    await whenLoaded(screen);
-    const level = screen.getByLabel("Log level");
-    await expect(level).toBeDisabled();
-    await expect(level).toHaveValue("debug");
-    await expect(screen.getByText("Set by environment", { exact: false })).toBeVisible();
-  });
+test("a value set by the environment is read-only", async ({ screen, startBinary }) => {
+  const binary = await startBinary({ LIVESPEC_LOG_LEVEL: "debug" });
+  await binary.open("/settings?tab=app");
+  await whenLoaded(screen);
+  const level = screen.getByLabel("Log level");
+  await expect(level).toBeDisabled();
+  await expect(level).toHaveValue("debug");
+  await expect(screen.getByText("Set by environment", { exact: false })).toBeVisible();
 });
