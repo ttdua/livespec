@@ -1,0 +1,39 @@
+## 1. Version events in the merge transaction
+
+Blocked by: none
+
+- [ ] 1.1 `recordEvent` on `DocsTx` in `packages/durable-docs/src/ports.ts`, in the SQLite and in-memory repositories, with a contract test
+- [ ] 1.2 `applyOnMerge` in `packages/durable-docs/src/services/apply.ts` records its `doc.version-created` events; tests with an attached projector and with a failing one
+
+## 2. Durable docs item source
+
+Blocked by: 1
+
+- [ ] 2.1 Entry `@livespec/durable-docs/references`: document types, document ids and the requirement of a scenario id
+- [ ] 2.2 `docItemTitle` in the domain of `packages/durable-docs`
+- [ ] 2.3 Pure mapping from an item version to its index operations in `packages/durable-docs/src/server/index-ops.ts`
+- [ ] 2.4 `docItemSource` in the new entry `@livespec/durable-docs/server`; a test per scenario of the reference item requirements
+- [ ] 2.5 Repository test for the entries and dependencies of the package
+
+## 3. Wiring
+
+Blocked by: 2
+
+- [ ] 3.1 Attach `docItemSource` to the references projector in `apps/web/src/lib/server/composition/wire.ts`
+- [ ] 3.2 Composition tests: a merged requirement is found, and it is accepted as request evidence
+
+## 4. Chips and prefill in the web app
+
+Blocked by: 2
+
+- [ ] 4.1 `dialogOf` and `referenceOf` use the shared id formats; a scenario reference opens its requirement
+- [ ] 4.2 `features/specs` uses `docItemTitle` instead of its own title function
+- [ ] 4.3 `ItemView.itemVersion`, set by the spec dialogs and used by the composer's prefilled chip
+
+## 5. Journeys and the full check
+
+Blocked by: 3, 4
+
+- [ ] 5.1 Journeys for the four user-facing scenarios, recorded
+- [ ] 5.2 Both browser test groups replay; recordings made stale by the resolved spec chips are recorded again
+- [ ] 5.3 `task check` passes
