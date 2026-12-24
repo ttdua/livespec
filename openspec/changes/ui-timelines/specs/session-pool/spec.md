@@ -192,11 +192,11 @@ Enqueueing an Input for a pool session SHALL store it through the Input queue an
 - **THEN** the port answers `session-not-found` and the requests service logs it without refusing the answer
 
 #### Scenario: Gate answer reaches the pool as a milestone
-- **WHEN** the user approves a Define gate asked by a main session through the composed requests service
+- **WHEN** the user approves a Define gate asked by a main session through the composed requests service, and the effects run
 - **THEN** the pool stores the trigger `gate` with the `answer` Input
 
 #### Scenario: Stuck answer reaches the pool as a milestone
-- **WHEN** the user answers a Stuck request raised for a change whose main session is a pool session
+- **WHEN** the user answers a Stuck request raised for a change whose main session is a pool session, and the effects run
 - **THEN** the pool stores the trigger `answer` with the `answer` Input
 
 ### Requirement: Secrets stay out of logs
@@ -222,7 +222,7 @@ A pool session SHALL be in one of the states `pending`, `starting`, `idle`, `run
 - **THEN** `session.state-changed` events with `changeId` `c1` and states `pending`, `starting`, `idle`, `running` and `idle` are published in that order
 
 ### Requirement: Interrupt and stop
-Interrupting a main session SHALL cancel its running turn and close every running subagent session of the same change; its unread Inputs MUST stay queued or delivered until "Waiting after an interrupt" lets them through, and an interrupt MUST NOT count as a failed attempt. Interrupting a session with no running turn SHALL do nothing and succeed. Stopping a session SHALL close its agent session if one exists, revoke its token, release its slot and make it `closed`; stopping a closed or failed session SHALL do nothing. Inputs held by the adapter for a turn boundary when the turn is interrupted SHALL be sent with the next turn. Interrupting any session but a main session MUST NOT start a wait.
+Interrupting a main session SHALL cancel its running turn and close every running subagent session of the same change; its unread Inputs MUST stay queued or delivered until "Waiting after an interrupt" lets them through, and an interrupt MUST NOT count as a failed attempt. Interrupting a session with no running turn SHALL do nothing and succeed. Stopping a session SHALL close its agent session if one exists, revoke its token, release its slot and make it `closed`; stopping a closed or failed session SHALL do nothing. Stopping a session whose agent is still starting, or disposing the pool, SHALL end that agent and MUST NOT wait for its answer; the stopped session becomes `closed`, and a disposed pool leaves the stored state as it is. Inputs held by the adapter for a turn boundary when the turn is interrupted SHALL be sent with the next turn. Interrupting any session but a main session MUST NOT start a wait.
 
 #### Scenario: Interrupt stops subagents
 - **WHEN** a change's main session and an implementer session of the same change are running and the main session is interrupted
@@ -244,8 +244,16 @@ Interrupting a main session SHALL cancel its running turn and close every runnin
 - **WHEN** a session is stopped and an Input is then enqueued for it
 - **THEN** the Input stays `queued` and the agent receives nothing
 
+#### Scenario: Stop while the agent is starting
+- **WHEN** a session is stopped while its agent has not answered `session/new`
+- **THEN** the stop finishes without that answer, the agent process is gone, the session is `closed`, and `session.ended` is published once
+
+#### Scenario: Dispose while the agent is starting
+- **WHEN** the pool is disposed while an agent has not answered
+- **THEN** the disposal finishes without that answer and the stored session keeps its state
+
 ### Requirement: Resume after restart
-When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and, unless the session waits after an interrupt, deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and for a `starting` session the pool SHALL first store its successor and then fail it, so a listener of its `session.ended` already finds the successor; when the successor cannot be stored, the session SHALL still be failed. Disposing the pool MUST stop agent processes without closing their sessions.
+When the daemon starts and its MCP origin is known, the pool SHALL resume every stored session that was `idle` or `running`: issue a new token, resume its agent session from the stored agent session id without a preamble, make it `idle`, watch it, requeue its delivered but unread Inputs, and, unless the session waits after an interrupt, deliver its queued Inputs with waking allowed, each Input reaching the agent once. A session whose resume fails SHALL become `failed` and keep its unread Inputs for a replacement. `pending` sessions SHALL wait for slots again, and for a session left `starting` by the previous run the pool SHALL first store its successor and then fail it, so a listener of its `session.ended` already finds the successor; when the successor cannot be stored, the session SHALL still be failed. A session launched since this daemon start MUST NOT be failed, reopened or resumed, as *Scratch sweep at start* of `session-sandbox` says. Disposing the pool MUST stop agent processes without closing their sessions.
 
 #### Scenario: Pending session keeps its pack after a restart
 - **WHEN** a session opened with pack version `v1` phase `build` is still `pending` when the pool is disposed, and a new pool recovers and launches it
