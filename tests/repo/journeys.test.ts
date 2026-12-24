@@ -171,6 +171,8 @@ async function runStubbed(root: string, task: string, env: Record<string, string
   await chmod(stale, 0o555);
   await mkdir(join(root, ".e2e/run/journeys/tmp"), { recursive: true });
   await writeFile(join(root, ".e2e/run/journeys/tmp/leftover"), "x");
+  await mkdir(join(root, ".task/tmp"), { recursive: true });
+  await writeFile(join(root, ".task/tmp/compile-cache"), "x");
   // The stub records whether each run dir is empty when the runner starts.
   await writeExecutable(
     join(root, "stubs/bunx"),
@@ -182,7 +184,7 @@ async function runStubbed(root: string, task: string, env: Record<string, string
   // The web build of the technical tasks; it only prints where it would put temporary files.
   await writeExecutable(
     join(root, "stubs/bun"),
-    'if [ -d "$TMPDIR" ]; then printf "BUILD_TMPDIR=%s\\n" "$TMPDIR"; fi',
+    'if [ -d "$TMPDIR" ]; then printf "BUILD_TMPDIR=%s\\nBUILD_TMP_ENTRIES=%s\\n" "$TMPDIR" "$(ls -A "$TMPDIR" | wc -l | tr -d " ")"; fi',
   );
   const proc = Bun.spawn(["task", task, "--", "one.journey.ts"], {
     cwd: root,
@@ -235,6 +237,7 @@ test("the technical tasks build the web app with temporary files inside the work
     const run = await runStubbed(root, "e2e:technical:replay", { TMPDIR: "/elsewhere" });
     expect({ code: run.code, stderr: run.stderr }).toMatchObject({ code: 0 });
     expect(run.printed("BUILD_TMPDIR")).toBe(join(root, ".task/tmp"));
+    expect(run.printed("BUILD_TMP_ENTRIES")).toBe("0");
     expect(run.printed("TMPDIR")).toBe(join(root, ".e2e/run/technical/tmp"));
   });
 });
@@ -286,6 +289,15 @@ test("checker rejects an unknown scenario title", async () => {
 test("checker rejects a scenario covered twice", async () => {
   const found = await checkJourneys(resolve(FIXTURES, "bad-dup"), scenarios);
   expect(found.some((p) => p.includes("duplicate"))).toBe(true);
+});
+
+test("checker rejects an optional-chained judged agent call", async () => {
+  await inTempRoot(async (dir) => {
+    await writeFile(join(dir, "a.journey.ts"), `await agent?.assert("saved");\n`);
+    expect(await checkJourneys(dir, scenarios)).toEqual([
+      "a.journey.ts: uses agent.assert/waitFor/extract",
+    ]);
+  });
 });
 
 test("checker rejects agent.assert/waitFor/extract", async () => {

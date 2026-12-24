@@ -1,7 +1,7 @@
 import { Glob } from "bun";
 import { resolve } from "node:path";
+import { judgedAgentCalls } from "./native-actions";
 
-const FORBIDDEN_AGENT = /\bagent\s*\.\s*(assert|waitFor|extract)\b/;
 const SEED_ALLOWED = new Set([
   "seedProject",
   "seedProjects",
@@ -87,7 +87,8 @@ export async function checkJourneys(dir: string, scenarios: Set<string>): Promis
   const seen = new Map<string, string>();
   for await (const path of new Glob("**/*.ts").scan({ cwd: dir })) {
     const text = await Bun.file(resolve(dir, path)).text();
-    if (FORBIDDEN_AGENT.test(text)) problems.push(`${path}: uses agent.assert/waitFor/extract`);
+    if (judgedAgentCalls(path, text).length > 0)
+      problems.push(`${path}: uses agent.assert/waitFor/extract`);
     if (path === "support/seed.ts") problems.push(...checkSeed(text));
     if (!path.endsWith(".journey.ts")) continue;
     for (const match of text.matchAll(TITLE)) {

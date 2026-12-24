@@ -11,6 +11,9 @@
  * - Calls written inside `evaluate(...)` run in the page; only the `evaluate` itself counts.
  * - `clear` is not counted on a receiver named `storage` or `…tracker`, or declared in the same file
  *   from `trackRequests(` or `trackRemote(`.
+ * - An entry matches the first line of a call, so a changed body of a multi-line `evaluate` is not
+ *   seen.
+ * - A new caller of a local helper that holds a listed call is not seen.
  */
 import * as v from "valibot";
 import { codeOnly, lineAt } from "./source-tokens";

@@ -100,7 +100,7 @@ describe("parseNativeActions", () => {
   });
 });
 
-const GUARDED = ["tests/journeys/**/*.ts", "tests/e2e/**/*.ts"];
+const GUARDED = ["tests/journeys/**/*.ts", "tests/e2e/**/*.ts", "e2e/**/*.ts"];
 
 async function offences(
   patterns: readonly string[],
@@ -114,6 +114,10 @@ async function offences(
   );
   return found.flat();
 }
+
+test("the native action guard scans the shared e2e support files", async () => {
+  expect(await repoFiles(GUARDED)).toContain("e2e/pending.ts");
+});
 
 test("every native call is listed, and every entry has its call", async () => {
   const listed = parseNativeActions(
