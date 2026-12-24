@@ -149,7 +149,6 @@ export type FixLoopRepository = {
   putAttempt(a: Attempt): Promise<void>;
   review(sessionId: SessionId): Promise<ReviewDispatch | undefined>;
   reviewByTask(taskId: string): Promise<ReviewDispatch | undefined>;
-  reviewByRound(roundId: ReviewId): Promise<ReviewDispatch | undefined>;
   /** Opening order. */
   reviewsOfChange(changeId: ChangeId): Promise<readonly ReviewDispatch[]>;
   /** Opening or running, in opening order. */

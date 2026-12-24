@@ -178,13 +178,6 @@ describe("fix loop store", () => {
     }),
   );
 
-  test("a reviewer is found by its round", () =>
-    withRepo(async (repo) => {
-      await repo.putReview(reviews[1]!);
-      expect(await repo.reviewByRound(ROUND)).toEqual(reviews[1]);
-      expect(await repo.reviewByRound(idOf("review", "rev-2"))).toBeUndefined();
-    }));
-
   test.each([
     ["fixloop_build", "state", "{", "fix loop build u-1"],
     ["fixloop_build", "release", '{"how":"x"}', "fix loop build u-1"],

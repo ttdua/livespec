@@ -98,7 +98,6 @@ function reviewMethods(db: Kysely<FixLoopTables>): ReviewMethods {
   return {
     review: (sessionId) => one(reviews().where("session_id", "=", sessionId)),
     reviewByTask: (taskId) => one(reviews().where("task_id", "=", taskId)),
-    reviewByRound: (roundId) => one(reviews().where("round_id", "=", roundId)),
     reviewsOfChange: (changeId) => inOpeningOrder(reviews().where("change_id", "=", changeId)),
     activeReviews: () =>
       inOpeningOrder(reviews().where("state_kind", "in", ["opening", "running"])),
