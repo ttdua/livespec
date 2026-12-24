@@ -263,7 +263,14 @@ describe("RepoWorkspace", () => {
   test("an unreadable worktree status refuses the cleanup and removes nothing", async () => {
     const { git, ws } = await withUnit();
     git.status = async () => err(domainError("failed", "unreadable"));
-    expect(code(await ws.removeChange(change()))).toBe("failed");
+    expect(await ws.removeChange(change())).toMatchObject({
+      ok: false,
+      error: {
+        code: "dirty",
+        message: expect.stringContaining("unreadable"),
+        details: { statusCode: "failed" },
+      },
+    });
     expect(must(await git.listWorktrees(CLONE)).length).toBe(3);
     expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(true);
   });

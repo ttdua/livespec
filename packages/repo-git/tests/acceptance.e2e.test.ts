@@ -192,6 +192,31 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(branches()).toHaveLength(4);
   });
 
+  test("Damaged index needs force", async () => {
+    const { change, paths } = await withUnit();
+    const gitDir = gitSync(paths.change, env, "rev-parse", "--absolute-git-dir").trim();
+    writeFileSync(join(gitDir, "index"), "damaged");
+    const refused = await ws.removeChange(change);
+    expect(codeOf(refused)).toBe("dirty");
+    expect(!refused.ok && refused.error.message).toContain("index");
+    expect(existsSync(join(paths.change, "README.md"))).toBe(true);
+    expect(existsSync(join(paths.unit, "README.md"))).toBe(true);
+    expect(branches()).toEqual(["livespec/add-login", "livespec/add-login--form", "main"]);
+    must(await ws.removeChange(change, { force: true }));
+    expect(existsSync(paths.change)).toBe(false);
+    expect(branches()).toEqual(["main"]);
+  });
+
+  test("a deleted unit folder beside a damaged index stays registered", async () => {
+    const { change, paths } = await withUnit();
+    const gitDir = gitSync(paths.change, env, "rev-parse", "--absolute-git-dir").trim();
+    writeFileSync(join(gitDir, "index"), "damaged");
+    rmSync(paths.unit, { recursive: true });
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+    expect(must(await git.listWorktrees(clone))).toHaveLength(3);
+    expect(branches()).toHaveLength(3);
+  });
+
   test("application push succeeds despite the guard", async () => {
     const change = must(await ws.openChange({ ...ref, change: "add-login" }, { from: "main" }));
     const sha = commit(change.path, "login.ts", "x\n");

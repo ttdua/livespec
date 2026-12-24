@@ -141,6 +141,24 @@ describe("GitCli", () => {
     expect(await s.readFile(path, "README.md")).not.toBeNull();
   });
 
+  test("a worktree folder with a damaged index is dirty and names the reason", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    await Bun.write(join(clone, ".git", "worktrees", "wt", "index"), "damaged");
+    expect(await s.git.removeWorktree(clone, path)).toMatchObject({
+      ok: false,
+      error: {
+        code: "dirty",
+        message: expect.stringContaining("index"),
+        details: { statusCode: "failed" },
+      },
+    });
+    expect(await s.readFile(path, "README.md")).not.toBeNull();
+  });
+
   test("a worktree path behind a symlink compares equal", async () => {
     const s = cliSubject();
     const clone = join(s.workDir, "clone");

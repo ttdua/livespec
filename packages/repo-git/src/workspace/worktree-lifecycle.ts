@@ -3,6 +3,8 @@ import {
   err,
   ok,
   type Async,
+  type DomainError,
+  type GitErrorCode,
   type GitPort,
   type Logger,
   type MergeOutcome,
@@ -167,20 +169,21 @@ export class WorktreeLifecycle {
   }
 
   /**
-   * Removes the worktrees unless one has uncommitted changes. One without a readable status comes
-   * first and is removed without force, which git refuses with `dirty` while its folder exists.
+   * Removes the worktrees unless one has uncommitted changes or a status that cannot be read. One
+   * that is not found comes first and is removed without force, which git refuses with `dirty` while
+   * its folder exists.
    */
   async #removeClean(clone: string, targets: readonly WorktreeInfo[]): Out<void> {
-    const unreadable: WorktreeInfo[] = [];
+    const notFound: WorktreeInfo[] = [];
     const clean: WorktreeInfo[] = [];
     for (const target of targets) {
       const status = await this.#git.status(target.path);
-      if (!status.ok && status.error.code !== "not-found") return status;
+      if (!status.ok && status.error.code !== "not-found") return err(unreadable(status.error));
       if (status.ok && !status.value.clean)
         return err(domainError("dirty", "worktree has uncommitted changes"));
-      (status.ok ? clean : unreadable).push(target);
+      (status.ok ? clean : notFound).push(target);
     }
-    const removed = await this.#removeWorktrees(clone, unreadable, false);
+    const removed = await this.#removeWorktrees(clone, notFound, false);
     return removed.ok ? this.#removeWorktrees(clone, clean, true) : removed;
   }
 
@@ -221,6 +224,13 @@ export class WorktreeLifecycle {
     }
     return ok(undefined);
   }
+}
+
+/** The refusal to remove a worktree whose status failed with `error`. */
+function unreadable(error: DomainError<GitErrorCode>): DomainError<"dirty"> {
+  const { code, message, details } = error;
+  const reason = `worktree status cannot be read: ${message}`;
+  return domainError("dirty", reason, { ...details, statusCode: code });
 }
 
 function checkUnit(ref: UnitRef) {

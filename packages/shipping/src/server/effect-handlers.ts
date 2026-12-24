@@ -14,11 +14,16 @@ import { saveShipment } from "./write.ts";
 /** One delivery of an effect: its change as it is now, and the key its comments are found by. */
 type Delivery = Readonly<{ kind: ShippingEffectKind; key: string; change: ShipChange }>;
 
+/** What a failed step is reported as; a step whose target is gone did not fail. */
+function failureOf(r: Result<unknown, DomainError<string>>, op: string): string | undefined {
+  return r.ok || r.error.code === "not-found" ? undefined : `${op} failed: ${r.error.code}`;
+}
+
 /** The value of a step, or `undefined` when its target is gone; every other failure throws. */
 function doneOr<T>(r: Result<T, DomainError<string>>, op: string): T | undefined {
-  if (r.ok) return r.value;
-  if (r.error.code === "not-found") return undefined;
-  throw new Error(`${op} failed: ${r.error.code}`);
+  const failure = failureOf(r, op);
+  if (failure !== undefined) throw new Error(failure);
+  return r.ok ? r.value : undefined;
 }
 
 /** The forge of the change's project; `undefined`, logged, when the project was removed. */
@@ -120,19 +125,24 @@ async function closeIssues(deps: ShippingDeps, delivery: Delivery): Promise<void
   });
 }
 
-/** Removes the worktrees and branches of a merged change; local work that was not merged stays. */
+/**
+ * Removes the worktrees and branches of a merged change; local work that was not merged stays.
+ *
+ * @throws every failure of the remote and the local step, once both were tried.
+ */
 async function cleanUp(deps: ShippingDeps, delivery: Delivery): Promise<void> {
   const { change } = delivery;
   const shipment = await readRepo(deps).get(change.id);
   if (shipment?.pull === undefined) return;
   const target = await targetOf(deps, delivery);
   if (target === undefined) return;
-  const local = doneOr(
-    await deps.repo.removeLocal(change.id, shipment.pull.headSha),
-    "removeLocal",
+  const remote = await target.forge.deleteBranch(target.repo, changeBranch(change.name));
+  const local = await deps.repo.removeLocal(change.id, shipment.pull.headSha);
+  const failures = [failureOf(remote, "deleteBranch"), failureOf(local, "removeLocal")].filter(
+    (failure) => failure !== undefined,
   );
-  doneOr(await target.forge.deleteBranch(target.repo, changeBranch(change.name)), "deleteBranch");
-  if (local === "kept") {
+  if (failures.length > 0) throw new Error(failures.join("; "));
+  if (local.ok && local.value === "kept") {
     deps.logger.warn("local work of a merged change kept", { changeId: change.id });
   }
 }

@@ -183,9 +183,9 @@ export class GitCli implements GitPort {
     if (!force && !(await isMissing(target))) {
       const status = await this.status(target);
       if (!status.ok) {
-        return status.error.code === "not-found"
-          ? err(domainError("dirty", `worktree cannot be read: ${path}`))
-          : status;
+        const { code, message, details } = status.error;
+        const reason = `worktree cannot be read: ${path}: ${message}`;
+        return err(domainError("dirty", reason, { ...details, statusCode: code }));
       }
       if (!status.value.clean) return err(domainError("dirty", `worktree has changes: ${path}`));
     }

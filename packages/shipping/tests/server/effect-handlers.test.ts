@@ -260,6 +260,37 @@ describe("clean-up after a merge", () => {
     expect(h.git.removals).toHaveLength(2);
   });
 
+  test("Local removal fails", async () => {
+    await ship();
+    h.git.failNext("removeLocal", "failed");
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([
+      { kind: "shipping.clean-up", last_error: "removeLocal failed: failed" },
+    ]);
+    expect(argsOf("deleteBranch")).toEqual([BRANCH]);
+    expect(h.git.removals).toEqual([]);
+    h.clock.advance(3_600_000);
+    await h.runEffects();
+    expect(h.git.removals).toEqual([{ id: CAP, mergedHead: "c1" }]);
+    expect(await h.openEffects()).toEqual([]);
+  });
+
+  test("a clean-up whose local and remote steps fail names both", async () => {
+    await ship();
+    h.git.failNext("removeLocal", "failed", "secret-token");
+    h.forge.failNext("deleteBranch", "unavailable");
+    await expect(deliver("shipping.clean-up")).rejects.toThrow(
+      new Error("deleteBranch failed: unavailable; removeLocal failed: failed"),
+    );
+  });
+
+  test("a failed remote deletion does not hold back the local removal", async () => {
+    await ship();
+    h.forge.failNext("deleteBranch", "unavailable");
+    await expect(deliver("shipping.clean-up")).rejects.toThrow("deleteBranch failed");
+    expect(h.git.removals).toHaveLength(1);
+  });
+
   test("a failed step throws its operation and code only", async () => {
     await ship();
     h.git.failNext("removeLocal", "git-failed", "secret-token");

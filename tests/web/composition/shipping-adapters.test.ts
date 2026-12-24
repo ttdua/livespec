@@ -733,6 +733,15 @@ describe("removeLocal with real git", () => {
     });
   }
 
+  test("a worktree with a damaged index keeps everything", async () => {
+    const w = await world();
+    const gitDir = w.run(w.paths.change, "rev-parse", "--absolute-git-dir");
+    await writeFile(join(gitDir, "index"), "damaged");
+    expect(await w.remove()).toBe("kept");
+    expect(w.branches()).toEqual(ALL);
+    expect(w.run(w.clone, "worktree", "list").split("\n")).toHaveLength(3);
+  });
+
   test("an unmerged commit of a deleted worktree folder is kept", async () => {
     const w = await world();
     w.run(w.paths.unit, "commit", "-q", "--allow-empty", "-m", "late");
