@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
 import { idOf, type AppEventPayloads } from "@livespec/contracts";
 import { InMemoryEventBus } from "@livespec/contracts/fakes";
-import { createPoolsStamps } from "../../../apps/web/src/lib/features/settings/server/pools-stamps.ts";
+import {
+  createPoolsStamps,
+  poolsVersions,
+} from "../../../apps/web/src/lib/features/settings/server/pools-stamps.ts";
 
 const changed = (bus: InMemoryEventBus, scope: AppEventPayloads["pools.changed"]["scope"]) =>
   bus.publish([
@@ -31,4 +34,17 @@ test("dispose stops counting", async () => {
   stamps.dispose();
   await changed(bus, "worker");
   expect(stamps.stamp("worker")).toBe("e.0");
+});
+
+test("the live versions yield both sides and again after a change", async () => {
+  const bus = new InMemoryEventBus();
+  const stamps = createPoolsStamps(bus, "e");
+  const abort = new AbortController();
+  const versions = poolsVersions(stamps, bus, abort.signal);
+  expect((await versions.next()).value).toEqual({ worker: "e.0", orchestrator: "e.0" });
+  const next = versions.next();
+  await changed(bus, "orchestrator");
+  expect((await next).value).toEqual({ worker: "e.0", orchestrator: "e.1" });
+  abort.abort();
+  expect((await versions.next()).done).toBe(true);
 });

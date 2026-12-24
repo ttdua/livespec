@@ -22,3 +22,7 @@ export const PROJECT_HELD = "The project cannot be deleted while work is in prog
 
 export const deleteProjectPrompt = (name: string, clonePath: string): string =>
   `Delete ${name}? The clone folder ${clonePath} stays on disk.`;
+
+export const NOT_SET = "not set";
+export const ALL_SCORES_BECOME_YOURS =
+  "Changing one score makes you the source of all scores of this model.";

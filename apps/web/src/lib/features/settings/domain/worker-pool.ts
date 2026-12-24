@@ -14,6 +14,9 @@ export const WHOLE_NUMBER_MESSAGE = "Use a whole number of at least 1.";
 export const SCORE_MESSAGE = "Use a number from 0 to 1.";
 export const COMMAND_MESSAGE = "Enter a command.";
 
+/** The runtime choice whose command and settings the user types, instead of a known runtime. */
+export const CUSTOM_RUNTIME_KEY = "custom";
+
 /** Every scored key; a score field of the model form is addressed by its index here. */
 export const SCORED_TAGS: readonly Scored[] = [...CAPABILITY_TAGS, ...OPERATING_TRAITS];
 

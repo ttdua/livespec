@@ -22,6 +22,7 @@ import type { ModelPools } from "@livespec/model-pools/server";
 import { errorName, type KnownRuntime } from "@livespec/session-pool";
 import { modelIssues, runtimeIssues, type FormIssue } from "../domain/messages.ts";
 import {
+  CUSTOM_RUNTIME_KEY,
   modelPatchOf,
   notUsedReason,
   SCORED_TAGS,
@@ -73,7 +74,7 @@ export type WorkerPoolDeps = {
 
 type Done = Promise<Result<void, FormIssue[]>>;
 
-const CUSTOM_CHOICE = { key: "custom", label: "Custom" };
+const CUSTOM_CHOICE = { key: CUSTOM_RUNTIME_KEY, label: "Custom" };
 /** The session limit of a known runtime when it is added. */
 const KNOWN_RUNTIME_SESSION_LIMIT = 1;
 
@@ -144,7 +145,7 @@ async function checkAfterSave(d: WorkerPoolDeps, id: AgentId): Promise<void> {
 type Added = { readonly field: "runtime" | "id"; readonly input: NewAgentInput };
 
 function newRuntime(known: readonly KnownRuntime[], form: RuntimeAddForm): Added | undefined {
-  if (form.runtime === CUSTOM_CHOICE.key) {
+  if (form.runtime === CUSTOM_RUNTIME_KEY) {
     const { id = "", command = "", args, skillDelivery = "", sessionLimit = 0 } = form;
     return { field: "id", input: { id, command, args, skillDelivery, sessionLimit } };
   }
