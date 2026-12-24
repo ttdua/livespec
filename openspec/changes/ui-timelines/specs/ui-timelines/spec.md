@@ -37,7 +37,11 @@ A phase row's outcome SHALL be `current` while the change is in it, `done` when 
 - **THEN** its `Plan` row is `stopped` and the last row is `Abandoned`
 
 ### Requirement: Requests and change reviews on their phase
-Each request and each whole-change review round SHALL be its own row nested under the row of the phase iteration that raised it, with its kind, its state and, when answered, the answer with your own text or the option's label. A request with no recorded phase SHALL nest under the current phase row, or under the last row when there is none.
+Each request and each whole-change review round SHALL be its own row nested under the row of the phase iteration that raised it, with its kind, its state and, when answered, the answer with your own text or the option's label. A request with no recorded phase SHALL nest under the current phase row, or under the last row when there is none. A cancelled review round, of the change or of a unit, SHALL read as cancelled and MUST NOT read as a result.
+
+#### Scenario: Cancelled review round
+- **WHEN** a whole-change review round and a review round of a unit were cancelled without findings, and the timeline is read
+- **THEN** both read as cancelled, and neither as clean
 
 #### Scenario: Gate answer on its phase
 - **WHEN** the user opens the dialog of a change whose Define gate they approved
@@ -59,7 +63,7 @@ Under a phase row the timeline SHALL show one line per unit with steps recorded 
 - **THEN** the first build row holds its first steps and the second build row its later ones
 
 ### Requirement: Unit step names
-A unit step SHALL be named `implement` (the unit's first start), `retry` (a start after a red finish), `fix` (a start after a green finish), `review` (the first review round of a reviewer persona) or `re-review` (a later round of the same persona), with the persona when there is one. A step whose agent session is recorded SHALL offer to open that session's dialog.
+A unit step SHALL be named `implement` (the unit's first start), `retry` (a start after a red finish), `fix` (a start after a green finish), `review` (the first review round of a reviewer persona) or `re-review` (a later round of the same persona), with the persona when there is one. A step whose agent session is recorded, by its receipt, its review round or the fix loop's attempt, SHALL offer to open that session's dialog.
 
 #### Scenario: Two personas review a unit
 - **WHEN** a unit got one review round by the `security` persona and two by the `ui` persona, and the timeline is read
@@ -187,7 +191,7 @@ The web app SHALL register the dialog kind `session`, whose id is the session id
 - **THEN** the session dialog opens on top with its role `main`, state, model and effort
 
 ### Requirement: Session labels
-A session's label SHALL be its role, followed by the unit name when a unit step names the session, or by the first line of its task for a scout. An internal task id MUST NOT be shown. The session dialog's label SHALL be read when the dialog's item is read.
+A session's label SHALL be its role, followed by the unit name when a unit step or an attempt of the fix loop names the session, or by the first line of its task for a scout. An internal task id MUST NOT be shown. The session dialog's label SHALL be read when the dialog's item is read.
 
 #### Scenario: Labels of sessions
 - **WHEN** a change has its main session, an implementer session recorded on the receipts of unit `client-ip` and a scout asked `Survey the rate limiter`, and its related items are read

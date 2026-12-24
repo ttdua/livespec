@@ -58,7 +58,7 @@ The Cost group keeps its own read. Usage is stored just after the turn's end, so
 
 ### D3. New event `session.state-changed`
 
-Payload: `{ sessionId, state, changeId?, shapingId? }`, with `state` one of the six pool states. The pool publishes it when it stores a session and after every stored state change, and with an unchanged state when a wait after an interrupt ends and when the effort changes, because the dialog shows both. No existing event tells that a turn started or ended, and the Interrupt button depends on exactly that. `moveTo`, `resumeOne`, `openSession` and `reopen` are the only writers of the state; `endWait`, `undoWait` and `sendEffort` publish the unchanged one.
+Payload: `{ sessionId, state, changeId?, shapingId? }`, with `state` one of the seven pool states. The pool publishes it when it stores a session and after every stored state change, and with an unchanged state when a wait after an interrupt ends and when the effort changes, because the dialog shows both. No existing event tells that a turn started or ended, and the Interrupt button depends on exactly that. `moveTo`, `resumeOne`, `openSession` and `reopen` are the only writers of the state; `endWait`, `undoWait` and `sendEffort` publish the unchanged one.
 
 It is published inside the session's chain, so a handler MUST NOT wait for that chain. The stamps only count.
 
@@ -104,7 +104,7 @@ The pool subscribes to `input.queued` and calls `scheduleDelivery` without await
 - `unitLines(units, reviews, window)` attaches receipts to the phase row whose time window holds them, and unit reviews by their phase and iteration. Step names: first start `implement`, start after a red finish `retry`, after a green one `fix`; the first round of a persona `review`, its later rounds `re-review`.
 - The current build row also lists units without steps, with their status. Earlier build rows list only units with steps.
 - `expectedPhases(flow, position)` gives the phases after the current one, from `packs.flows([pin.versionId])`.
-- `sessionLabel` builds a session's label from its role and a unit name (found through `Receipt.sessionId` and `Round.reviewerSession`) or a scout's task (`scouts.listBySubject`). `taskId` is internal and never shown.
+- `sessionLabel` builds a session's label from its role and a unit name (found through `Receipt.sessionId`, `Round.reviewerSession` and `FixLoopService.attempts`, one more fixed read, because a unit the fix loop is building has no receipt that names its session) or a scout's task (`scouts.listBySubject`). `taskId` is internal and never shown.
 - `shapingRows` maps every Shaping step to a row. A Shaping has no fixed flow, so it has no expected rows.
 
 Row keys are stable (`s<seq>`, `u~<unitId>~<receipt seq>`, `v~<reviewId>`, `q~<requestId>`), so expanded rows survive a refresh.

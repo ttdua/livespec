@@ -41,7 +41,7 @@
 |---|---|---|---|
 | `FileDiff` | new | `{ readonly path: string; readonly oldText?: string; readonly newText: string }` | yes (`@livespec/contracts`) |
 | `SessionUpdate` `tool-call` | modified | gains `readonly diffs?: readonly FileDiff[]; readonly output?: string` | yes |
-| Event `session.state-changed` | new | `{ readonly sessionId: SessionId; readonly state: "pending" \| "starting" \| "idle" \| "running" \| "closed" \| "failed" } & ({ readonly changeId: ChangeId } \| { readonly shapingId: ShapingId })`, last in the catalog; also published with an unchanged state when a wait ends or the effort changes (deviation, approved by the owner 2026-12-24: the dialog shows both) | yes |
+| Event `session.state-changed` | new | `{ readonly sessionId: SessionId; readonly state: "pending" \| "starting" \| "idle" \| "running" \| "resting" \| "closed" \| "failed" } & ({ readonly changeId: ChangeId } \| { readonly shapingId: ShapingId })`, last in the catalog; also published with an unchanged state when a wait ends or the effort changes (deviation, approved by the owner 2026-12-24: the dialog shows both) | yes |
 | `phaseEntryKey` (`@livespec/changes`) | new export | `(id: ChangeId, phase: Pick<PhasePosition, "phaseId" \| "iteration">) => string`, the idempotency key of a phase entry Input (deviation, approved by the owner 2026-12-24: the timeline had a second copy of the format) | yes |
 | `ShapingStepEvent` | modified | gains `"progress"` | yes |
 | `RequestRow` | modified | gains `origin: RequestOrigin; answer?: { optionId: string; label?: string; ownAnswer?: string; notes: string; at: Date }` | yes (`@livespec/requests`) |
@@ -73,7 +73,7 @@
 | `TimelineRef` | new | `{ kind: "change" \| "shaping"; id: string }` | no |
 | `TimelineRow` | new | `{ key: string; kind: "phase" \| "event" \| "request" \| "review" \| "shaping"; title: string; iteration?: number; outcome?: "current" \| "done" \| "returned" \| "stopped"; note?: string; actor: "you" \| "agent" \| "livespec"; at: string; waiting: boolean; sessionId?: string; reference?: string; final: boolean; children: readonly TimelineRow[]; units: readonly UnitLine[] }` | no (remote payload) |
 | `UnitLine` | new | `{ unitId: string; name: string; status?: UnitStatus \| "dropped"; waitsFor: readonly string[]; steps: readonly UnitStep[] }` (deviation, internal: `status` and a non-empty `waitsFor` only on the current phase row, and `dropped` everywhere, because an earlier row keeps its content) | no |
-| `UnitStep` | new | `{ key: string; name: "implement" \| "retry" \| "fix" \| "review" \| "re-review"; persona?: string; outcome: "running" \| "green" \| "red" \| "clean" \| "findings" \| "stopped"; at: string; sessionId?: string; final: boolean }` (deviation, internal: `stopped` is a start that did not finish in its phase iteration; a late finish is its own step in the later row) | no |
+| `UnitStep` | new | `{ key: string; name: "implement" \| "retry" \| "fix" \| "review" \| "re-review"; persona?: string; outcome: "running" \| "green" \| "red" \| "clean" \| "findings" \| "stopped" \| "cancelled"; at: string; sessionId?: string; final: boolean }` (deviation, internal: `stopped` is a start that did not finish in its phase iteration; a late finish is its own step in the later row) | no |
 | `TimelineView` | new | `{ version: string; rows: readonly TimelineRow[]; expected: readonly { phaseId: string; label: string }[] }` | no |
 | `RowDetail`, `DetailBlock` | new | `{ brief; report; documents }`, each `readonly DetailBlock[]`; block: `{ kind: "text"; text } \| { kind: "output"; text; cut } \| { kind: "list"; items: readonly string[] } \| { kind: "references"; items: readonly { label; ref?; itemKind? }[] } \| { kind: "replaced" }` | no |
 | `changeRows`, `rowDetail`, `shapingRowDetail` | new (deviation, internal) | `changeRows(facts)` without `now`; `rowDetail(key, facts, extras: RowExtras)` with `RowExtras { inputs; delta; living; names }`, `inputs` of every main session of the change; `shapingRowDetail(key, facts)` apart, because its facts differ | no |
@@ -592,6 +592,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Notes of a changes request → `tests/web/timelines/row-detail.test.ts`
 - Earlier define row → `tests/journeys/timeline-change.journey.ts` "Replaced documents / Earlier define row"
 - Open question marks its row → `tests/journeys/timeline-change.journey.ts` "Waiting requests on rows / Open question marks its row"
+- Cancelled review round → `tests/web/timelines/change-rows.test.ts`, `tests/web/timelines/unit-lines.test.ts`
 - New step appears live → `tests/e2e/timelines-live.check.ts`
 - Session state follows live → `tests/e2e/timelines-live.check.ts`
 - Dependency merged while the dialog is open → `tests/e2e/timelines-live.check.ts`
