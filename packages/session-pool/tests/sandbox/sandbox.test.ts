@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
 import { NO_SANDBOX_ACCESS, type SandboxAccess } from "../../src/domain/sandbox-access.ts";
@@ -32,8 +40,12 @@ function fixture(o: { which?: () => string | null } = {}) {
     run: prober(() => ["scratch"]).run,
     gitConfigFiles: async () => [],
   });
-  const wrap = (access: SandboxAccess = NO_SANDBOX_ACCESS) =>
-    sandbox.wrap({ command: "agent", args: ["-x"], path: "" }, confinement, access);
+  const wrap = (access: SandboxAccess = NO_SANDBOX_ACCESS, opened = {}) =>
+    sandbox.wrap(
+      { command: "agent", args: ["-x"], path: "" },
+      { ...confinement, ...opened },
+      access,
+    );
   return { base, home, dataDir, projects, sandbox, confinement, wrap };
 }
 
@@ -79,6 +91,60 @@ describe("wrap", () => {
     const wrapped = await f.wrap();
     await f.sandbox.check();
     expect(existsSync(profileOf(wrapped.args))).toBe(true);
+  });
+
+  test("opens only what is still the folder or file it was at prepare", async () => {
+    const f = fixture();
+    const at = (name: string) => join(f.home, name);
+    for (const name of ["kept", "gone", "linked", "file-now", "parent/below", "elsewhere/below"]) {
+      mkdirSync(at(name), { recursive: true });
+    }
+    for (const name of ["kept.lock", "gone.lock", "linked.lock", "folder.lock", "parent/in.lock"]) {
+      writeFileSync(at(name), "");
+    }
+    writeFileSync(at("elsewhere/in.lock"), "");
+    const opened = {
+      writablePaths: ["kept", "gone", "linked", "file-now", "parent/below"].map(at),
+      writableFiles: ["kept.lock", "gone.lock", "linked.lock", "folder.lock", "parent/in.lock"].map(
+        at,
+      ),
+    };
+    rmSync(at("gone"), { recursive: true });
+    rmSync(at("gone.lock"));
+    rmSync(at("linked"), { recursive: true });
+    symlinkSync(at("elsewhere"), at("linked"));
+    rmSync(at("linked.lock"));
+    symlinkSync(at("elsewhere/in.lock"), at("linked.lock"));
+    rmSync(at("file-now"), { recursive: true });
+    writeFileSync(at("file-now"), "");
+    rmSync(at("folder.lock"));
+    mkdirSync(at("folder.lock"));
+    rmSync(at("parent"), { recursive: true });
+    symlinkSync(at("elsewhere"), at("parent"));
+
+    const text = readFileSync(profileOf((await f.wrap(NO_SANDBOX_ACCESS, opened)).args), "utf8");
+
+    expect(text).toContain(`"${at("kept")}"`);
+    expect(text).toContain(at("kept.lock"));
+    for (const name of ["gone", "linked", "file-now", "parent", "elsewhere", "folder.lock"]) {
+      expect(text).not.toContain(at(name));
+    }
+  });
+
+  test.each<[string, string, "write" | "writeFiles"]>([
+    ["holds a program folder", ".cargo", "write"],
+    ["is a program folder", ".rustup", "write"],
+    ["lies in a program folder", ".bun/bin/state", "write"],
+    ["is a file in a program folder", "go/bin/tool", "writeFiles"],
+  ])("refuses agent state that %s", async (_case, target, part) => {
+    const f = fixture();
+    const path = join(f.home, target);
+    mkdirSync(part === "write" ? path : dirname(path), { recursive: true });
+    if (part === "writeFiles") writeFileSync(path, "");
+    else symlinkSync(path, join(f.home, ".claude"));
+    const state = part === "write" ? "~/.claude" : `~/${target}`;
+    const wrapping = f.wrap({ ...NO_SANDBOX_ACCESS, [part]: [state] });
+    await expect(wrapping).rejects.toThrow("program folder");
   });
 
   test("leaves out what does not exist and a writable file that is a link", async () => {

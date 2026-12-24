@@ -1,5 +1,6 @@
 import { lstat, realpath } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import type { SessionConfinement } from "@livespec/contracts";
 
 /** `path` with a leading `~/` replaced by the home folder. */
 export const expandHome = (path: string, home: string): string =>
@@ -55,3 +56,30 @@ export const existingOwnFiles = (
   paths: readonly string[],
   home: string,
 ): Promise<readonly string[]> => kept(paths, home, ownFileOf);
+
+/** Whether `path`, a real path when it was chosen, still is that folder or that file of its own. */
+async function isStill(path: string, kind: "isFile" | "isDirectory"): Promise<boolean> {
+  const found = await lstat(path).catch(() => undefined);
+  if (found?.[kind]() !== true) return false;
+  return (await realPathOf(path))?.normalize() === path.normalize();
+}
+
+async function stillThere(
+  paths: readonly string[],
+  kind: "isFile" | "isDirectory",
+): Promise<readonly string[]> {
+  const found = await Promise.all(paths.map((path) => isStill(path, kind)));
+  return paths.filter((_path, index) => found[index] === true);
+}
+
+/**
+ * The confinement without the writable folders and files that are gone or have been replaced since
+ * their real paths were chosen.
+ */
+export async function withoutReplaced(c: SessionConfinement): Promise<SessionConfinement> {
+  const [writablePaths, writableFiles] = await Promise.all([
+    stillThere(c.writablePaths, "isDirectory"),
+    stillThere(c.writableFiles, "isFile"),
+  ]);
+  return { ...c, writablePaths, writableFiles };
+}

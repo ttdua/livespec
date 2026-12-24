@@ -45,6 +45,9 @@ export const TOOLCHAIN_CACHES: Readonly<Record<"darwin" | "linux", ToolchainCach
   },
 };
 
+/** The folders of installed programs, which nothing that is opened for writing may reach. */
+export const PROGRAM_FOLDERS: readonly string[] = [".cargo/bin", ".rustup", "go/bin", ".bun/bin"];
+
 /** The folders and files of installed programs and toolchains, which are only read. */
 export const TOOLCHAIN_READS: readonly string[] = [
   "~/.cargo/bin",

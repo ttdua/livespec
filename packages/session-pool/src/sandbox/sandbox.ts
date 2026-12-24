@@ -12,6 +12,7 @@ import {
 } from "./check.ts";
 import { agentAccess } from "./agent-access.ts";
 import { temporaryFolderObjection } from "./confinement.ts";
+import { withoutReplaced } from "./existing-paths.ts";
 import { listGitConfigFiles, hostPaths } from "./host-paths.ts";
 import { profileFiles } from "./profile-files.ts";
 import { nonoProfile } from "./profile.ts";
@@ -84,7 +85,7 @@ export function createAgentSandbox(o: {
     const profile = nonoProfile({
       platform: found.platform,
       home,
-      confinement: c,
+      confinement: await withoutReplaced(c),
       access: present,
       host,
     });

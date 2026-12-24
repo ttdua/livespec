@@ -1,4 +1,5 @@
 export { openableCaches } from "../sandbox/caches.ts";
+export { isWithin, overlapsLockedPath } from "../sandbox/confinement.ts";
 export { createSessionPool } from "./pool.ts";
 export { createMcpOrigin } from "./origin.ts";
 export { systemTimers } from "./timers.ts";

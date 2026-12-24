@@ -9,6 +9,10 @@ import { readablePaths } from "./existing-paths.ts";
 export const isTooWide = (folder: string, home: string, shared: readonly string[]): boolean =>
   isWithin(home, folder) || shared.includes(folder);
 
+/** Whether `path` is, holds or lies in one of the `programs` folders. */
+export const reachesProgramFolder = (path: string, programs: readonly string[]): boolean =>
+  programs.some((folder) => isWithin(path, folder) || isWithin(folder, path));
+
 /** The `folders` of the home folder under every name they have, as written and real. */
 export async function sharedFolders(
   home: string,

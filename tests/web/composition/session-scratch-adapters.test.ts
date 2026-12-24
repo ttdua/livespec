@@ -40,6 +40,12 @@ const settings: Get = async () => ({
   },
 });
 const projects: List = async () => [];
+const settingsAt =
+  (projectsRoot: string): Get =>
+  async () => {
+    const stored = await settings();
+    return { ...stored, value: { ...stored.value, projectsRoot } };
+  };
 
 const owner = {
   id: idOf("session", "0b9f6a52-1111-4222-8333-944445555666"),
@@ -101,14 +107,25 @@ describe("folders opened for a session that builds", () => {
     refused: Awaited<ReturnType<BuildFolders["open"]>>["refused"] = [],
   ): BuildFolders => ({ open: async () => ({ folders, refused }) });
 
-  const open = (buildFolders: BuildFolders, at = home) =>
+  const open = (
+    buildFolders: BuildFolders,
+    at = home,
+    o: { setting?: readonly string[]; locked?: readonly string[]; roots?: readonly string[] } = {},
+  ) =>
     openFoldersOf({
       projects: {
-        get: async () => ok({ settings: { version: 1, value: DEFAULT_PROJECT_SETTINGS } } as never),
+        get: async () => {
+          const value = { ...DEFAULT_PROJECT_SETTINGS, writableFolders: o.setting ?? [] };
+          return ok({ settings: { version: 1, value } } as never);
+        },
       },
       home: at,
       buildFolders,
-    })({ ...owner, role: "reviewer", cwd: checkout }, [projectsRoot, data]);
+    })(
+      { ...owner, role: "reviewer", cwd: checkout },
+      o.locked ?? [projectsRoot, data],
+      o.roots ?? [projectsRoot],
+    );
 
   test("the build folders and the caches that exist are opened", async () => {
     await mkdir(join(home, ".npm"));
@@ -126,7 +143,7 @@ describe("folders opened for a session that builds", () => {
       { folder: "src", reason: "not-ignored" },
       { folder: "gen", reason: "link" },
     ] as const;
-    expect((await open(found([], refused))).warnings).toEqual([
+    expect((await open(found([], refused), home, { setting: ["src", "gen"] })).warnings).toEqual([
       "writable folders not opened: src (not-ignored), gen (link)",
     ]);
   });
@@ -139,6 +156,77 @@ describe("folders opened for a session that builds", () => {
   ])("a cache %s is left out without a warning", async (_case, target) => {
     await symlink(target(), join(home, ".npm"));
     expect(await open(found([]))).toEqual({ paths: [], files: [], warnings: [] });
+  });
+
+  test("a cache that holds a program folder is left out", async () => {
+    await mkdir(join(home, ".bun/install"), { recursive: true });
+    await mkdir(join(home, ".bun/bin"));
+    await symlink(join(home, ".bun"), join(home, ".bun/install/cache"));
+    expect((await open(found([]))).paths).toEqual([]);
+  });
+
+  test.each<[string, string]>([
+    ["is", "program"],
+    ["lies in", "program/below"],
+  ])("a cache that %s a program folder is left out", async (_case, below) => {
+    const target = join(home, below.replace("program", ".rustup"));
+    await mkdir(target, { recursive: true });
+    await symlink(target, join(home, ".npm"));
+    expect((await open(found([]))).paths).toEqual([]);
+  });
+
+  test.each<[string, (at: (name: string) => string) => string]>([
+    ["is", (at) => at("gen")],
+    ["holds", (at) => at("gen/data")],
+  ])("a build folder that %s a locked path is left out", async (_case, lockedAt) => {
+    const at = (name: string) => join(checkout, name);
+    const locked = [projectsRoot, lockedAt(at)];
+    expect(
+      await open(found([at("gen"), at("target")]), home, { locked, setting: ["gen"] }),
+    ).toEqual({
+      paths: [at("target")],
+      files: [],
+      warnings: ["writable folders not opened: gen (locked)"],
+    });
+  });
+
+  test("a build folder that lies in the data directory is left out", async () => {
+    const at = (name: string) => join(checkout, name);
+    const locked = [projectsRoot, checkout];
+    const opened = await open(found([at("target")]), home, { locked, setting: [] });
+    expect(opened).toEqual({ paths: [], files: [], warnings: [] });
+  });
+
+  test("an outer root that holds the checkout closes no build folder", async () => {
+    const inner = join(projectsRoot, "o");
+    const target = join(checkout, "target");
+    const roots = [projectsRoot, inner];
+    const opened = await open(found([target]), home, { locked: [...roots, data], roots });
+    expect(opened.paths).toEqual([target]);
+  });
+
+  test("one warning names refused and locked setting folders in setting order", async () => {
+    const at = (name: string) => join(checkout, name);
+    const refused = [{ folder: "src", reason: "not-ignored" }] as const;
+    const opened = await open(found([at("gen")], refused), home, {
+      locked: [projectsRoot, at("gen/data")],
+      setting: ["gen/sub", "src"],
+    });
+    expect(opened.warnings).toEqual([
+      "writable folders not opened: gen/sub (locked), src (not-ignored)",
+    ]);
+  });
+
+  test("a project that cannot be read is logged with its code", async () => {
+    const logged: unknown[] = [];
+    const logger = { ...silent, warn: (_msg: string, fields?: unknown) => logged.push(fields) };
+    const scratch = sessionScratchOf(data, {
+      ...deps(settingsAt(projectsRoot), projects),
+      home,
+      logger,
+    });
+    await scratch.prepare({ ...owner, role: "reviewer", cwd: checkout });
+    expect(logged).toEqual([expect.objectContaining({ code: "project-not-found" })]);
   });
 
   test("a lock file that is a link is left out", async () => {
@@ -164,8 +252,8 @@ describe("folders opened for a session that builds", () => {
   test("a project that cannot be read rejects", async () => {
     const d = deps(broken, projects);
     const openFolders = openFoldersOf({ ...d, buildFolders: found([]) });
-    await expect(openFolders({ ...owner, cwd: checkout }, [projectsRoot])).rejects.toThrow(
-      "project-not-found",
-    );
+    await expect(
+      openFolders({ ...owner, cwd: checkout }, [projectsRoot], []),
+    ).rejects.toMatchObject({ code: "project-not-found" });
   });
 });

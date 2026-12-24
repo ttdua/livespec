@@ -1,11 +1,13 @@
-import { dirname, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { domainError, err, type Async, type Logger } from "@livespec/contracts";
 import type { AppSettingsService, ProjectService } from "@livespec/projects";
 import { createBuildFolders, type BuildFolders, type RefusedFolder } from "@livespec/repo-git";
 import { toolchainCaches } from "@livespec/session-pool";
 import {
   createSessionScratch,
+  isWithin,
   openableCaches,
+  overlapsLockedPath,
   type ScratchPlace,
   type SessionScratch,
   type SessionScratchDeps,
@@ -34,16 +36,41 @@ function noSessionScratch(): SessionScratch {
   };
 }
 
-const notOpened = (refused: readonly RefusedFolder[]): readonly string[] =>
-  refused.length === 0
+type NotOpened = { readonly folder: string; readonly reason: RefusedFolder["reason"] | "locked" };
+
+const notOpened = (folders: readonly NotOpened[]): readonly string[] =>
+  folders.length === 0
     ? []
     : [
-        `writable folders not opened: ${refused.map((r) => `${r.folder} (${r.reason})`).join(", ")}`,
+        `writable folders not opened: ${folders.map((f) => `${f.folder} (${f.reason})`).join(", ")}`,
       ];
 
 /**
+ * The build folders without those that equal, hold or lie in one of `closed`, and the `setting`
+ * folders that are not opened, in setting order.
+ */
+function apartFrom(
+  closed: readonly string[],
+  built: Awaited<ReturnType<BuildFolders["open"]>>,
+  checkout: string,
+  setting: readonly string[],
+): { readonly folders: readonly string[]; readonly refused: readonly NotOpened[] } {
+  const left = built.folders.filter((folder) => overlapsLockedPath(folder, closed));
+  const refused = setting.flatMap((folder): readonly NotOpened[] => {
+    const known = built.refused.find((r) => r.folder === folder);
+    if (known !== undefined) return [known];
+    const path = join(checkout, folder);
+    const isLeft = left.some((outer) => isWithin(path, outer));
+    return isLeft || overlapsLockedPath(path, closed) ? [{ folder, reason: "locked" }] : [];
+  });
+  return { folders: built.folders.filter((folder) => !left.includes(folder)), refused };
+}
+
+/**
  * What a session that builds may write: the build folders of its checkout, those of the project
- * setting included, and the toolchain caches below `home`. Rejects when the project cannot be read.
+ * setting included, and the toolchain caches below `home`. A build folder that reaches a locked
+ * path other than the roots holding the checkout is left out. Rejects when the project cannot be
+ * read, with its error code as `code`.
  */
 export function openFoldersOf(deps: {
   readonly projects: Pick<ProjectService, "get">;
@@ -51,20 +78,25 @@ export function openFoldersOf(deps: {
   readonly buildFolders: BuildFolders;
 }): SessionScratchDeps["openFolders"] {
   const platform = process.platform === "darwin" ? "darwin" : "linux";
-  return async ({ cwd, projectId }, lockedPaths) => {
+  return async ({ cwd, projectId }, lockedPaths, checkoutRoots) => {
     const project = await deps.projects.get(projectId);
-    if (!project.ok) throw new Error(project.error.code);
+    if (!project.ok) {
+      throw Object.assign(new Error("the project cannot be read"), { code: project.error.code });
+    }
+    const setting = project.value.settings.value.writableFolders;
     const [built, caches] = await Promise.all([
-      deps.buildFolders.open(cwd, project.value.settings.value.writableFolders),
+      deps.buildFolders.open(cwd, setting),
       openableCaches(toolchainCaches(platform), deps.home, lockedPaths),
     ]);
     if (!built.folders.every((folder) => folder.startsWith(`${cwd}${sep}`))) {
       throw new Error("a build folder lies outside its checkout");
     }
+    const closed = lockedPaths.filter((path) => !checkoutRoots.includes(path));
+    const apart = apartFrom(closed, built, cwd, setting);
     return {
-      paths: [...built.folders, ...caches.write],
+      paths: [...apart.folders, ...caches.write],
       files: caches.writeFiles,
-      warnings: notOpened(built.refused),
+      warnings: notOpened(apart.refused),
     };
   };
 }

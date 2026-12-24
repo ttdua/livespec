@@ -1,4 +1,4 @@
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
 import type { Logger, SessionRole } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
@@ -173,7 +173,7 @@ export function sandboxOf(
   home: string,
 ): AgentSandbox {
   if (dataDir === undefined) return noAgentSandbox("no data directory");
-  if (env.HOME === undefined || resolve(env.HOME) !== resolve(home)) {
+  if (env.HOME === undefined || !isAbsolute(env.HOME) || resolve(env.HOME) !== resolve(home)) {
     return noAgentSandbox("HOME does not name the user's home folder");
   }
   return createAgentSandbox({ dataDir, env, home });

@@ -12,6 +12,7 @@ import {
   type SessionRole,
 } from "@livespec/contracts";
 import { errorCode, errorName } from "../error-name.ts";
+import { isWithin } from "../sandbox/confinement.ts";
 import type { SessionRecord } from "../store/index.ts";
 import {
   existingHome,
@@ -70,10 +71,15 @@ export type SessionScratchDeps = {
   dataDir: string;
   /**
    * The folders opened for a `reviewer` or `verifier` whose `cwd` is its real checkout. Nothing
-   * outside the checkout that it answers may equal, hold or lie in one of `lockedPaths`. A
-   * rejection fails `prepare` or `reopen`.
+   * outside the checkout that it answers may equal, hold or lie in one of `lockedPaths`;
+   * `checkoutRoots` are the ones of them that are projects roots holding the checkout. A rejection
+   * fails `prepare` or `reopen`.
    */
-  openFolders(s: ScratchOwner, lockedPaths: readonly string[]): Promise<OpenedFolders>;
+  openFolders(
+    s: ScratchOwner,
+    lockedPaths: readonly string[],
+    checkoutRoots: readonly string[],
+  ): Promise<OpenedFolders>;
   logger: Logger;
 };
 
@@ -152,7 +158,11 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     area: Area,
   ): Promise<ScratchPlace> {
     const opened = BUILDING_ROLES.includes(s.role)
-      ? await d.openFolders({ ...s, cwd: checkout }, area.locked)
+      ? await d.openFolders(
+          { ...s, cwd: checkout },
+          area.locked,
+          area.roots.filter((root) => isWithin(checkout, root)),
+        )
       : NOTHING_OPENED;
     return {
       cwd: s.cwd,

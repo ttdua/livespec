@@ -32,7 +32,7 @@ let root: string;
 let data: string;
 let checkout: string;
 let roots: string[];
-let opened: [ScratchOwner, readonly string[]][];
+let opened: [ScratchOwner, readonly string[], readonly string[]][];
 let logger: ReturnType<typeof recordingLogger>;
 
 const ID = "0b9f6a52-1111-4222-8333-944445555666" as SessionId;
@@ -57,8 +57,8 @@ const scratch = (over: Partial<SessionScratchDeps> = {}) =>
   createSessionScratch({
     roots: async () => roots,
     dataDir: data,
-    openFolders: async (o, lockedPaths) => {
-      opened.push([o, lockedPaths]);
+    openFolders: async (o, lockedPaths, checkoutRoots) => {
+      opened.push([o, lockedPaths, checkoutRoots]);
       return folders();
     },
     logger,
@@ -133,8 +133,16 @@ test.each(["reviewer", "verifier"] as const)("a %s works in the checkout", async
   expect(p.cwd).toBe(checkout);
   expectConfined(p, folders());
   expect(p.warnings).toEqual(folders().warnings);
-  expect(opened).toEqual([[owner(role), [root, data]]]);
+  expect(opened).toEqual([[owner(role), [root, data], [root]]]);
   expect(await readdir(folderOf())).toEqual(["tmp"]);
+});
+
+test("every root that holds the checkout is named, and no other", async () => {
+  const other = join(base, "other");
+  await mkdir(other);
+  roots = [root, join(root, "owner"), other];
+  await place(scratch().prepare(owner("reviewer")));
+  expect(opened[0]?.[2]).toEqual([root, join(root, "owner")]);
 });
 
 test("the folders are opened in the real checkout", async () => {
@@ -192,7 +200,7 @@ test("the folders are opened again at a reopen", async () => {
   opened = [];
   const again = await place(scratch().reopen(owner("reviewer")));
   expect(again).toEqual(first);
-  expect(opened).toEqual([[owner("reviewer"), [root, data]]]);
+  expect(opened).toEqual([[owner("reviewer"), [root, data], [root]]]);
 });
 
 test("Session from before the upgrade", async () => {
@@ -209,7 +217,7 @@ test.each(["reviewer", "verifier"] as const)(
     expect(p.cwd).toBe(checkout);
     expectConfined(p, folders());
     expect(await exists(p.confinement.tmp)).toBe(true);
-    expect(opened).toEqual([[owner(role), [root, data]]]);
+    expect(opened).toEqual([[owner(role), [root, data], [root]]]);
   },
 );
 
