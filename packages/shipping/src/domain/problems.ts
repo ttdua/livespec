@@ -13,7 +13,8 @@ export const publishFailed = (code: string): ShipProblem => ({
 export const approvalOutdated: ShipProblem = {
   step: "publish",
   code: "approval-outdated",
-  message: "the change branch has commits the Ship gate approval does not cover",
+  message:
+    "the Ship gate approval does not cover the head of the change branch, a new Ship gate is needed",
 };
 
 /** Marks a `merging` shipment whose stored approval is newer than its merge. */

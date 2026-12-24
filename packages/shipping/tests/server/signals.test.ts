@@ -34,6 +34,17 @@ test("Problem shown", async () => {
   ]);
 });
 
+test("an outdated approval asks for a new gate, also when the head was only unreadable", async () => {
+  h.git.failNext("head", "git-failed");
+  await h.approve(1);
+  await h.service.sync();
+  expect((await reasons())?.at(-1)).toEqual({
+    code: "system-problem",
+    detail:
+      "the Ship gate approval does not cover the head of the change branch, a new Ship gate is needed",
+  });
+});
+
 test("Returned change", async () => {
   await h.approve(1);
   await h.returnTo("build");
