@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T00:50:42.688Z",
+  "createdAt": "2026-12-24T12:12:02.702Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"change auth-refresh not started\" in \"Orchestrator\"",
+        "summary": "tap button \"scenario Fixture scenario open src/limi…\" in \"Orchestrator\"",
         "target": {
           "role": "button",
-          "name": "change auth-refresh not started",
+          "name": "scenario Fixture scenario open src/limits/burst.test.ts",
           "within": "Orchestrator"
         }
       }
@@ -20,7 +20,7 @@
     "recordedFor": {
       "testId": "tests/e2e/reference-chips.check.ts::Disclosure%20of%20an%20unclickable%20chip",
       "targetId": "technical",
-      "instructionDigest": "f31b1115eaf95aeccd4ee91da50a98db7d0b0d72df4be5b80e08d620b7df1951",
+      "instructionDigest": "64ebbd72d8922048c137dc056c68f9e8b43d6dd5db3c93f1f5024f614cf5a6f2",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
@@ -29,21 +29,23 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the auth-refresh chip once; the tooltip \"auth-refresh\" is now visible.",
-    "startPath": "/?d=chat:01a2a586-f312-745d-8d09-4077db3d6ce9",
-    "endPath": "/?d=chat:01a2a586-f312-745d-8d09-4077db3d6ce9",
+    "summary": "Clicked the Fixture scenario chip once; its tooltip was unpinned and the chip is no longer expanded.",
+    "startPath": "/?d=chat:01a2a7f6-dee6-7763-a85d-24e43279e92c",
+    "endPath": "/?d=chat:01a2a7f6-dee6-7763-a85d-24e43279e92c",
     "endAnchors": [
       {
-        "role": "tooltip",
-        "name": "auth-refresh"
-      },
+        "role": "button",
+        "name": "scenario Fixture scenario open src/limits/burst.test.ts"
+      }
+    ],
+    "goneAnchors": [
       {
         "role": "button",
-        "name": "change auth-refresh not started auth-refresh",
+        "name": "scenario Fixture scenario open src/limits/burst.test.ts",
         "states": ["expanded"]
       }
     ],
-    "endWaitMs": 12134,
+    "endWaitMs": 12218,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
