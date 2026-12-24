@@ -173,7 +173,7 @@ The pull request title SHALL be `<change name>: <first line of the change's summ
 - **THEN** the body contains `No spec change.` and no `Refs` line
 
 ### Requirement: Watching pull requests
-The application SHALL read the pull request and its checks of every `open` shipment, and of every `publishing` shipment that has a pull request, from the forge, every 30 seconds while the answer of "Checks that decide the merge" is `checks-pending` and every 5 minutes otherwise, and SHALL store what it read. When the stored pull request state, head sha or checks changed, it SHALL publish one `pull-request.checks-changed` with the change, the number and the check summary state after commit; when nothing changed it MUST publish nothing. A failed read SHALL keep the stored state and be logged with its code. Watching SHALL start with the application and stop on disposal.
+The application SHALL read the pull request and its checks of every `open` shipment, and of every `publishing` shipment that has a pull request, from the forge, every 30 seconds while the answer of "Checks that decide the merge" is `checks-pending` and every 5 minutes otherwise, and SHALL store what it read. When the stored pull request state, head sha or checks changed, it SHALL publish one `pull-request.checks-changed` with the change, the number and the check summary state after commit; when nothing changed it MUST publish nothing. A failed read SHALL keep the stored state and be logged with its code. A stored pull request that the forge answers with `not-found` SHALL count as closed, in every read of it, but only when the forge still lists the open items of the repository; otherwise the read has failed. Watching SHALL start with the application and stop on disposal.
 
 #### Scenario: Check result is stored and published once
 - **WHEN** a check of an open pull request goes from pending to success and the pull request is read twice
@@ -186,6 +186,14 @@ The application SHALL read the pull request and its checks of every `open` shipm
 #### Scenario: Failed read keeps the state
 - **WHEN** the forge answers `rate-limited` to a read
 - **THEN** the stored state is unchanged, no event is published and a `warn` entry carries the change id and the code
+
+#### Scenario: Pull request deleted on the forge
+- **WHEN** the outcome of a merge is unknown, the pull request is then deleted on the forge, and the synchronisation runs
+- **THEN** the shipment is `open` with a closed pull request, the change can be abandoned, and a new Ship gate opens another pull request
+
+#### Scenario: Repository no longer visible
+- **WHEN** a shipment is `merging` and the forge answers `not-found` to the pull request and to the list of open items
+- **THEN** the shipment stays `merging` with its pull request unchanged
 
 #### Scenario: Stopped watcher reads nothing
 - **WHEN** the application is disposed
@@ -380,7 +388,7 @@ After a change is recorded merged, the application SHALL close every open issue 
 - **THEN** issue 12 is closed
 
 ### Requirement: Clean-up after a merge
-After a change is recorded merged, the application SHALL remove its worktree, its unit worktrees and their local branches, and delete the remote branch `livespec/<change>`. When a worktree has uncommitted changes, the branch head is not the merged head, or a unit branch has a commit the merged head does not contain, it MUST keep the local worktrees and branches, log a `warn` entry and still delete the remote branch. Removing what is already gone SHALL succeed, and when the project was removed the clean-up SHALL end without a forge call.
+After a change is recorded merged, the application SHALL remove its worktree, its unit worktrees and their local branches, and delete the remote branch `livespec/<change>`. When a worktree has uncommitted changes, the branch head is not the merged head, or a unit branch has a commit the merged head does not contain, it MUST keep the local worktrees and branches, log a `warn` entry and still delete the remote branch. A local removal that fails MUST NOT keep the remote branch from being deleted, and SHALL be repeated. Removing what is already gone SHALL succeed, and when the project was removed the clean-up SHALL end without a forge call.
 
 #### Scenario: Branch and worktrees removed
 - **WHEN** a merged change had a worktree and one leftover unit worktree
@@ -389,6 +397,10 @@ After a change is recorded merged, the application SHALL remove its worktree, it
 #### Scenario: Unmerged work is kept
 - **WHEN** the change worktree has a commit made after the merge
 - **THEN** the worktree and local branch still exist, the remote branch is deleted and one `warn` entry names the change
+
+#### Scenario: Local removal fails
+- **WHEN** a change is merged and removing its local worktrees fails with `failed`
+- **THEN** the remote branch is deleted and the local removal is tried again
 
 #### Scenario: Unmerged unit branch is kept
 - **WHEN** a dropped unit has a clean worktree with a commit that was never merged into the change

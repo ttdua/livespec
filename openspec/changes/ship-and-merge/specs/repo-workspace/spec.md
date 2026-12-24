@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Worktree cleanup
-The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. A worktree whose folder exists and whose status cannot be read SHALL count as one with uncommitted changes; one whose folder is gone SHALL be removed without force. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
+The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. A worktree whose folder exists and whose status cannot be read, for whatever reason, SHALL count as one with uncommitted changes; one whose folder is gone SHALL be removed without force. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
 
 #### Scenario: Unit cleanup
 - **WHEN** unit `form` is merged and then removed
@@ -26,6 +26,10 @@ The service SHALL remove a unit worktree together with its branch, and a change 
 #### Scenario: Unreadable worktree needs force
 - **WHEN** the `.git` file of a change worktree is gone, its folder still holds files, and the change is removed without `force`
 - **THEN** the result is an error with code `dirty` and the folder still holds the files
+
+#### Scenario: Damaged index needs force
+- **WHEN** the index of a change worktree is damaged and the change is removed without `force`
+- **THEN** the result is an error with code `dirty`, and the folder and the branch still exist
 
 #### Scenario: Worktree folder deleted by hand
 - **WHEN** the folder of a change worktree was deleted by hand and the change is removed without `force`

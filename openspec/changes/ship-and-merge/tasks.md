@@ -91,3 +91,10 @@ Blocked by: 9
 - [x] 10.7 An approval that meets a merge is stored with the head of that moment and is not lost
 - [x] 10.8 The approved head is read before the queue, and coverage is checked directly before the push
 - [x] 10.9 `approvalWaiting` marks a waiting approval instead of a problem
+
+## 11. Fix iteration 3
+
+Blocked by: 10
+
+- [ ] 11.1 A worktree whose status cannot be read is `dirty`, and a failed local removal does not keep the remote branch
+- [ ] 11.2 A pull request deleted on the forge counts as closed while the repository is readable

@@ -372,6 +372,17 @@ Source: `verify.md` of iteration 1 (C1, W1 to W7). No public contract changes ex
 
 ---
 
+## Task 11: Fix iteration 3 — implements 11
+
+Blocked by: 10
+
+Source: `verify.md` of iteration 2 (W1, W2). No public contract or schema change.
+
+- [ ] **Step 1 (W1):** "Damaged index needs force" on real git, and "Local removal fails". `GitCli.removeWorktree` and the worktree lifecycle answer `dirty` for every failed status of an existing folder; the clean-up effect deletes the remote branch before it reports a failed local removal. The test "an unreadable worktree status refuses the cleanup and removes nothing" follows.
+- [ ] **Step 2 (W2):** "Pull request deleted on the forge" and "Repository no longer visible". `fetchPullState` turns `not-found` into the stored pull request with state `closed` when `listOpenItems` succeeds, because a forge also answers 404 when the token lost its access; a merge that may have happened must not be released then.
+
+---
+
 ## Scenario → test
 
 Every test has the scenario's name as its title. `S` is `packages/shipping/tests`, `W` is `tests/web/composition`. Scenarios of a MODIFIED requirement that did not change keep their existing test in the file named.
@@ -418,6 +429,8 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Check result is stored and published once → `S/server/read-pull.test.ts`
 - Polling slows down when checks are settled → `S/server/sync.test.ts`
 - Failed read keeps the state → `S/server/read-pull.test.ts`
+- Pull request deleted on the forge → `packages/shipping/tests/server/sync.test.ts`
+- Repository no longer visible → `packages/shipping/tests/server/sync.test.ts`
 - Stopped watcher reads nothing → `S/server/watcher.test.ts`
 - Optional failure does not block → `S/domain/merge-checks.test.ts`
 - Required check pending or failed → `S/domain/merge-checks.test.ts`
@@ -462,6 +475,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Abandoned change does not keep an issue open → `S/server/effect-handlers.test.ts`
 - Branch and worktrees removed → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Unmerged work is kept → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
+- Local removal fails → `packages/shipping/tests/server/effect-handlers.test.ts`
 - Unmerged unit branch is kept → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Repeated clean-up → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Abandon with a pull request → `S/server/effect-handlers.test.ts`
@@ -607,6 +621,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **repo-workspace**
 
+- Damaged index needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Unreadable worktree needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Worktree folder deleted by hand → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Replacement refs do not hide a commit → `packages/repo-git/tests/git-cli.contract.test.ts`
