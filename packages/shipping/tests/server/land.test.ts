@@ -223,7 +223,12 @@ describe("merge made on the forge", () => {
     await mergeOnForge();
     expect(await h.shipment()).toMatchObject({
       stage: "unrecorded",
-      problem: { step: "record", code: "head-moved" },
+      problem: {
+        step: "record",
+        code: "head-moved",
+        message:
+          "the merged pull request does not have the head of the change branch, a new Ship gate publishes the other commits",
+      },
     });
     expect(h.changes.recorded).toEqual([]);
   });

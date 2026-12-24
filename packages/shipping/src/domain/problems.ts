@@ -39,7 +39,8 @@ export const landingNotChecked = (code: string): ShipProblem => ({
 const MISFITS = {
   "not-in-ship-phase": "the pull request was merged while the change was not in its ship phase",
   "base-changed": "the pull request was merged into another branch than the integration branch",
-  "head-moved": "the merged pull request does not have the head of the change branch",
+  "head-moved":
+    "the merged pull request does not have the head of the change branch, a new Ship gate publishes the other commits",
   "merge-commit-missing": "the integration branch does not contain the merge commit",
 } as const;
 
