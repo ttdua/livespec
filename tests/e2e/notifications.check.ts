@@ -9,7 +9,6 @@ import {
 } from "./support/notifications-seed.ts";
 import { seedProject } from "./support/projects-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { navigateInApp } from "./support/navigate-in-app.ts";
 import { openSettled } from "./support/settled-page.ts";
 import { remoteNames, trackRemote } from "./support/tracking.ts";
 
@@ -148,13 +147,17 @@ test("Unknown project feed", async ({ screen }) => {
   expect(await newlyWaitingStatus(screen, "bad id")).toBe(404);
 });
 
-test("Leaving the project screen hands back at once", async ({ context, screen }) => {
+test("Leaving the project screen hands back at once", async ({ agent, context, screen }) => {
   await stubNotification(context, "granted");
   const id = await seedProject(screen);
-  await openSettled(screen, `/projects/${id}`);
+  await openSettled(screen, "/");
+  await agent.act("Click the {project} project link", { params: { project: "acme/demo" } });
   await expect(notificationsOn(screen)).toBeVisible();
   await feedReady(screen, id);
-  await navigateInApp(screen, "/settings");
-  await expect(screen).toHaveURL(/\/settings/);
+  await screen.evaluate(() => Reflect.set(window, "stillHere", true));
+  await agent.act("Go back in the browser history");
+  await expect(screen).toHaveURL(/\/$/);
+  // A full page load would close the feed by itself and prove nothing about the hand-back.
+  expect(await screen.evaluate(() => Reflect.get(window, "stillHere"))).toBe(true);
   await expect.poll(() => feedActive(screen, id), { timeout: 3000 }).toBe(false);
 });

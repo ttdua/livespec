@@ -158,9 +158,13 @@ One row per `test(` declaration of the old files.
 | `tests/e2e/notifications.e2e.ts` | No notification support | `tests/e2e/notifications.check.ts`: No notification support | A level 1 heading; none of the three texts (negative: the same query fails the count with a `default`, `denied` or granted stub). |
 | `tests/e2e/notifications.e2e.ts` | No prefix at zero | `tests/e2e/notifications.check.ts`: No prefix at zero | Title `(1) …`, then no prefix (the positive control is the first title). |
 | `tests/e2e/notifications.e2e.ts` | Unknown project feed | `tests/e2e/notifications.check.ts`: Unknown project feed | Status 404. |
-| `tests/e2e/notifications.e2e.ts` | Leaving the project screen hands back at once | `tests/e2e/notifications.check.ts`: Leaving the project screen hands back at once | Feed active, client-side leave to `/settings`, feed inactive within 3 s (negative: without the hand-back in the hook the poll times out). Stays `navigateInApp`: no visible link leaves the project screen. |
+| `tests/e2e/notifications.e2e.ts` | Leaving the project screen hands back at once | `tests/e2e/notifications.check.ts`: Leaving the project screen hands back at once | Feed active, client-side leave, feed inactive within 3 s (negative: without the hand-back in the hook the poll times out). The target changed from `/settings` to `/`: no visible link leaves the project screen, so the check opens `/`, clicks the project link and goes back in the browser history. A window marker that survives (positive: it was set on the project screen) shows that the document did not reload, since a full load would close the stream anyway. |
 
 ## Notes on the chat and chip checks
 
 - A replayed key press first focuses the element it was recorded on, then presses the key. The keyboard walk of the two chip tooltip tests therefore also counts Tab keydowns and pointerdowns on a chip: at least one Tab, no pointerdown.
 - Some old partial string queries now match the whole text (`You` and the group names in `chat-remote.check.ts`, the listbox names in `chat-picker.check.ts`). They are kept, since they are stricter.
+
+## Notes on the token checks
+
+- The token checks do not read streams that are still open (`connectionsVersion`, `cloneProgress`), as the old checks did not. Upgrade trigger: the payload of one of them gains a field taken from an account or the forge.

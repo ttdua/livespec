@@ -193,10 +193,18 @@
   },
   {
     "file": "tests/e2e/notifications.check.ts",
-    "line": "await navigateInApp(screen, \"/settings\");",
+    "line": "await screen.evaluate(() => Reflect.set(window, \"stillHere\", true));",
     "count": 1,
     "test": "Leaving the project screen hands back at once",
-    "kind": "not-expressible",
-    "reason": "The project screen has no visible link that leaves it: every link stays under the project layout. The agent attempt (2026-12-24) failed for that reason, so no user goal can express the client-side leave."
+    "kind": "not-an-action",
+    "reason": "Sets a window marker before leaving; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/notifications.check.ts",
+    "line": "expect(await screen.evaluate(() => Reflect.get(window, \"stillHere\"))).toBe(true);",
+    "count": 1,
+    "test": "Leaving the project screen hands back at once",
+    "kind": "not-an-action",
+    "reason": "Reads the window marker, which proves that leaving did not reload the document."
   }
 ]
