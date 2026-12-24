@@ -173,7 +173,7 @@ The pull request title SHALL be `<change name>: <first line of the change's summ
 - **THEN** the body contains `No spec change.` and no `Refs` line
 
 ### Requirement: Watching pull requests
-The application SHALL read the pull request and its checks of every `open` shipment, and of every `publishing` shipment that has a pull request, from the forge, every 30 seconds while the answer of "Checks that decide the merge" is `checks-pending` and every 5 minutes otherwise, and SHALL store what it read. When the stored pull request state, head sha or checks changed, it SHALL publish one `pull-request.checks-changed` with the change, the number and the check summary state after commit; when nothing changed it MUST publish nothing. A failed read SHALL keep the stored state and be logged with its code. A stored pull request that the forge answers with `not-found` SHALL count as closed, in every read of it, but only when the forge still lists the open items of the repository; otherwise the read has failed. Watching SHALL start with the application and stop on disposal.
+The application SHALL read the pull request and its checks of every `open` shipment, and of every `publishing` shipment that has a pull request, from the forge, every 30 seconds while it is open and the answer of "Checks that decide the merge" is `checks-pending`, and every 5 minutes otherwise, and SHALL store what it read. When the stored pull request state, head sha or checks changed, it SHALL publish one `pull-request.checks-changed` with the change, the number and the check summary state after commit; when nothing changed it MUST publish nothing. A failed read SHALL keep the stored state and be logged with its code. A stored pull request that the forge answers with `not-found` SHALL count as closed, in every read of it, but only when the forge still lists the open items of the repository and the pull request is not stored as merged; otherwise the read has failed. Watching SHALL start with the application and stop on disposal.
 
 #### Scenario: Check result is stored and published once
 - **WHEN** a check of an open pull request goes from pending to success and the pull request is read twice
@@ -388,7 +388,7 @@ After a change is recorded merged, the application SHALL close every open issue 
 - **THEN** issue 12 is closed
 
 ### Requirement: Clean-up after a merge
-After a change is recorded merged, the application SHALL remove its worktree, its unit worktrees and their local branches, and delete the remote branch `livespec/<change>`. When a worktree has uncommitted changes, the branch head is not the merged head, or a unit branch has a commit the merged head does not contain, it MUST keep the local worktrees and branches, log a `warn` entry and still delete the remote branch. A local removal that fails MUST NOT keep the remote branch from being deleted, and SHALL be repeated. Removing what is already gone SHALL succeed, and when the project was removed the clean-up SHALL end without a forge call.
+After a change is recorded merged, the application SHALL remove its worktree, its unit worktrees and their local branches, and delete the remote branch `livespec/<change>`. When a worktree has uncommitted changes, the branch head is not the merged head, or a unit branch has a commit the merged head does not contain, it MUST keep the local worktrees and branches, log a `warn` entry and still delete the remote branch. A local removal that fails, a status that timed out included, MUST NOT keep the remote branch from being deleted, and SHALL be repeated. Removing what is already gone SHALL succeed, and when the project was removed the clean-up SHALL end without a forge call.
 
 #### Scenario: Branch and worktrees removed
 - **WHEN** a merged change had a worktree and one leftover unit worktree
@@ -428,6 +428,10 @@ After a change is abandoned, the application SHALL close its open pull request a
 #### Scenario: Forge unreachable during the abandon
 - **WHEN** the forge answers `unavailable` while a change is abandoned, and is reachable at the retry
 - **THEN** the change is abandoned at once and the pull request and label are handled by the retry
+
+#### Scenario: Access lost during the abandon
+- **WHEN** a change with open pull request 7 is abandoned while the forge answers `not-found` to every call, and the access is back at the retry
+- **THEN** the first attempt fails and the retry closes pull request 7
 
 #### Scenario: Nothing on the forge
 - **WHEN** a change without a shipment, linked issues or a Shaping is abandoned

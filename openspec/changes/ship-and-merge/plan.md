@@ -380,6 +380,7 @@ Source: `verify.md` of iteration 2 (W1, W2). No public contract or schema change
 
 - [ ] **Step 1 (W1):** "Damaged index needs force" on real git, and "Local removal fails". `GitCli.removeWorktree` and the worktree lifecycle answer `dirty` for every failed status of an existing folder; the clean-up effect deletes the remote branch before it reports a failed local removal. The test "an unreadable worktree status refuses the cleanup and removes nothing" follows.
 - [ ] **Step 2 (W2):** "Pull request deleted on the forge" and "Repository no longer visible". `fetchPullState` turns `not-found` into the stored pull request with state `closed` when `listOpenItems` succeeds, because a forge also answers 404 when the token lost its access; a merge that may have happened must not be released then.
+- [ ] **Step 3 (review):** "Access lost during the abandon": `closePulls` fails when the open items cannot be listed. A pull request stored as merged is never turned into a closed one; one stored as closed is not listed again and is read every 5 minutes. A status that timed out fails `removeLocal` instead of answering `kept`. A worktree with an unreadable status is logged as `warn` with its code, and kept work is logged also when the remote deletion failed.
 
 ---
 
@@ -394,7 +395,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Restart keeps the shipment → `S/store/repositories.test.ts`
 - One query for a project → `S/server/read-pull.test.ts`
 - Stale write is refused → `S/store/repositories.test.ts`
-- Project without CI → `S/server/read-pull.test.ts`
+- Project without CI → `S/server/sync.test.ts`
 - Problem reaches the board → `S/server/land.test.ts`
 - Approval opens the pull request → `S/server/publish.test.ts`
 - Second approval updates the same pull request → `S/server/publish.test.ts`
@@ -477,17 +478,18 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Unmerged work is kept → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Local removal fails → `packages/shipping/tests/server/effect-handlers.test.ts`
 - Unmerged unit branch is kept → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
-- Repeated clean-up → `S/server/effect-handlers.test.ts, and on real git W/ship-repo.e2e.test.ts`
+- Repeated clean-up → `S/server/effect-handlers.test.ts`, `W/shipping-adapters.test.ts`
 - Abandon with a pull request → `S/server/effect-handlers.test.ts`
 - Pull request merged unseen → `S/server/effect-handlers.test.ts`
 - Abandon before any pull request → `S/server/effect-handlers.test.ts`
+- Access lost during the abandon → `S/server/effect-handlers.test.ts`
 - Forge unreachable during the abandon → `S/server/effect-handlers.test.ts`
 - Nothing on the forge → `S/server/effect-handlers.test.ts`
 - Issues listed for the Ship gate → `S/server/issues.test.ts`
 - Forge unreachable → `S/server/issues.test.ts`
 - CI running → `S/server/signals.test.ts`
 - Approval waiting for a merge → `S/server/signals.test.ts`
-- Ready and failed checks → `S/server/signals.test.ts`
+- Ready and failed checks → `S/domain/reasons.test.ts`
 - Pull request without checks → `S/server/signals.test.ts`
 - Problem shown → `S/server/signals.test.ts`
 - Returned change → `S/server/signals.test.ts`
@@ -544,8 +546,8 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Head without checks or statuses → `packages/forge/tests/github/forge.test.ts`
 - Pull request comment and close → `packages/forge/tests/github/forge-pulls.test.ts`
 - Update without body keeps the body untouched → `packages/forge/tests/github/forge-pulls.test.ts`
-- Merged state → `packages/forge/tests/github/forge-pulls.test.ts`
-- Pull request from a fork → `packages/forge/tests/github/forge-pulls.test.ts`
+- Merged state → `packages/forge/tests/github/forge.test.ts`
+- Pull request from a fork → `packages/forge/tests/github/mapping.test.ts`
 - Test merge commit is ignored → `packages/forge/tests/github/forge-pulls.test.ts`
 - Duplicate pull request → `packages/forge/tests/github/forge-pulls.test.ts`
 
@@ -563,8 +565,8 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Pending status → `packages/forge/tests/gitea/forge-pulls.test.ts`
 - Pull request body carries the marker → `packages/forge/tests/gitea/forge-pulls.test.ts`
 - Update without body keeps the body untouched → `packages/forge/tests/gitea/forge-pulls.test.ts`
-- Merged state → `packages/forge/tests/gitea/forge-pulls.test.ts`
-- Pull request from a fork → `packages/forge/tests/gitea/forge-pulls.test.ts`
+- Merged state → `packages/forge/tests/gitea/forge-branches.test.ts`
+- Pull request from a fork → `packages/forge/tests/gitea/mapping.test.ts`
 - Duplicate pull request → `packages/forge/tests/gitea/forge-pulls.test.ts`
 
 **change-lifecycle**
