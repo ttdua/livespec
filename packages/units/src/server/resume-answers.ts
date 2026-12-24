@@ -8,7 +8,6 @@ import { endStuckEpisodes } from "./stuck-episodes.ts";
 
 export const RESUME_ANSWERS_EFFECT = "units.resume";
 
-/** One key, so that at most one recovery effect is outstanding. */
 const RESUME_ANSWERS_KEY = "units-resume";
 
 type AwaitedRequests = Awaited<ReturnType<UnitRepository["awaitedRequests"]>>;

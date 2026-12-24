@@ -29,9 +29,9 @@ Blocked by: 2
 
 Blocked by: 1, 3
 
-- [ ] 4.1 Report unread requests beside the outcomes in the port, its fake and the app adapter ("Failed request answers are retried", design D11)
-- [ ] 4.2 Keep one `units.resume` effect outstanding (design D12)
-- [ ] 4.3 Check for ended episodes before applying missed answers ("Missed request answers are applied", design D6)
+- [x] 4.1 Report unread requests beside the outcomes in the port, its fake and the app adapter ("Failed request answers are retried", design D11)
+- [x] 4.2 Keep one `units.resume` effect outstanding (design D12)
+- [x] 4.3 Check for ended episodes before applying missed answers ("Missed request answers are applied", design D6)
 
 ## 5. Fix loop: message of a green last round
 
