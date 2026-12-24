@@ -47,6 +47,10 @@ describe("dialogOf", () => {
       { kind: "unit", id: "u1" },
     ],
     [
+      { kind: "shaping", id: "sh1" },
+      { kind: "shaping", id: "sh1" },
+    ],
+    [
       { kind: "session", id: "s1" },
       { kind: "session", id: "s1" },
     ],

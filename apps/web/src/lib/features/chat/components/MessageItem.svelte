@@ -47,7 +47,11 @@
         trackVersion={false}
       />
     {:else if thread?.kind === "shaping"}
-      <ShapingLabel title={shaping?.title ?? thread.id} status={shaping?.status ?? ""} />
+      <ShapingLabel
+        id={thread.id}
+        title={shaping?.title ?? thread.id}
+        status={shaping?.status ?? ""}
+      />
     {/if}
   </div>
   <p class="text-sm"><RichText {projectId} text={message.text} /></p>

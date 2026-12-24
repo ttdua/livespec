@@ -12,7 +12,7 @@ const view = (reference: Reference, has: (kind: string) => boolean = all) =>
   referenceView("p1", { label: "x", ref: formatReference(reference) }, has);
 
 test("an indexed item is a chip", () => {
-  for (const kind of ["change", "unit", "request"] as const) {
+  for (const kind of ["change", "shaping", "unit", "request"] as const) {
     const reference = { kind, id: "12", version: 1 };
     expect(view(reference)).toEqual({ kind: "chip", reference });
   }

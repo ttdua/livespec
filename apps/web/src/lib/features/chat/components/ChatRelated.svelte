@@ -50,7 +50,7 @@
                 trackVersion={false}
               />
             {:else}
-              <ShapingLabel title={row.title} status={row.status} />
+              <ShapingLabel id={row.id} title={row.title} status={row.status} />
             {/if}
             {#if row.kind === "change" && row.status !== ""}
               <span class="text-xs text-muted-foreground">{row.status}</span>

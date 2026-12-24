@@ -7,6 +7,7 @@ import type { LabelledReference } from "./types.ts";
 /** Kinds of the reference index. */
 const INDEXED: ReadonlySet<ReferenceKind> = new Set([
   "change",
+  "shaping",
   "unit",
   "request",
   "finding",
