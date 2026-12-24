@@ -18,9 +18,10 @@
 
 ## Commits
 
-- **Range**: `10f249ac..68f1c9f1`, followed by the commit of this receipt
+- **Range**: `10f249ac..a217ed94`, followed by the commit of this receipt
 - **Count**: `104`
-- `main` at `7eec0e3a` is merged in (`0e5537d1`, adaptations `e6330eb3`), so the range also holds `main`'s commits.
+- `main` at `7eec0e3a` is merged in (`0d7fae38`, adaptations `5a813455`), so the range also holds `main`'s commits.
+- After the receipt, two `shortcut:` comments were removed (their limits are in #348 and #350), and 23 unpushed commits were rewritten to drop unrelated model text from one recorded cache entry. The code at the head did not change; the hashes here are the new ones.
 
 ---
 
@@ -70,9 +71,9 @@ Internal:
 | 11 | `ui-timelines--task-11` | `948bc9e..6010de4` | clean after 1 fix round | `715cccc7` |
 | 12 | `ui-timelines--task-12` | `e9ed662..932188f` | clean, no fix round | `b23f2672` |
 | 13 | `ui-timelines--task-13` | `948e41c..0842185` | clean after 1 fix round | `3596dab7` |
-| 14 | `ui-timelines--task-14` | `948e41c..339afcb` | clean after 1 fix round | `32271534` |
+| 14 | `ui-timelines--task-14` | `948e41c..7556fe1` | clean after 1 fix round | `6d4fe19b` |
 
-Work after the lanes, on `ui-timelines` itself: merge of `main` (`0e5537d1`, `e6330eb3`) and the fix wave of the final whole-branch review (`8f8b2328..ff65ca22`). The scoped re-review approved both, with two minors left open.
+Work after the lanes, on `ui-timelines` itself: merge of `main` (`0d7fae38`, `5a813455`) and the fix wave of the final whole-branch review (`34338c99..50be16d5`). The scoped re-review approved both, with two minors left open.
 
 ---
 
@@ -80,9 +81,9 @@ Work after the lanes, on `ui-timelines` itself: merge of `main` (`0e5537d1`, `e6
 
 | Command | Commit | Result |
 |---|---|---|
-| `task check` | `68f1c9f1` | exit 0; unit 9310 pass, 4 skip, 0 fail |
-| `task e2e:playwright` | `ff65ca22` | 209 passed; later commits change only `openspec/` and `.e2e/cache` |
-| `task e2e:journeys:replay` | `937eb5a9` | 206 of 206, two runs in a row, no model call |
+| `task check` | `a217ed94` | exit 0; unit 9310 pass, 4 skip, 0 fail |
+| `task e2e:playwright` | `50be16d5` | 209 passed; later commits change only `openspec/`, `.e2e/cache` and two removed code comments |
+| `task e2e:journeys:replay` | `1e822dd7` | 206 of 206, two runs in a row, no model call |
 
 - Before the merge of `main`, journeys timed out under heavy machine load. In alternating runs, the base commit failed too (one of its two usable runs) at a load of 72 to 192; below 60 at the start, both sides passed 3 of 3.
 - One `task check` before the merge failed on `dialog_outside_turn_is_cancelled_and_warned` (`pi-acp`). This change edits no Rust file; the test passed 10 of 10 alone. Its cause is not diagnosed.
