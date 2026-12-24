@@ -44,9 +44,9 @@ Blocked by: 3, 4
 
 Blocked by: 5
 
-- [ ] 6.1 Resolve forge chips from the copies and show their states (`ui-shell-dialogs` › Forge reference chips, References resolve in one batch)
-- [ ] 6.2 Add the `refreshForgeItems` command (`ui-shell-dialogs` › Forge item refresh command, Refused forge item refresh)
-- [ ] 6.3 Refresh shown chips every minute and after a return from the forge (`ui-shell-dialogs` › Forge chips are refreshed while shown, Limits of the forge chip refresh, Forge item read again after its page was opened)
+- [x] 6.1 Resolve forge chips from the copies and show their states (`ui-shell-dialogs` › Forge reference chips, References resolve in one batch)
+- [x] 6.2 Add the `refreshForgeItems` command (`ui-shell-dialogs` › Forge item refresh command, Refused forge item refresh)
+- [x] 6.3 Refresh shown chips every minute and after a return from the forge (`ui-shell-dialogs` › Forge chips are refreshed while shown, Limits of the forge chip refresh, Forge item read again after its page was opened)
 
 ## 7. Chat updates and picker
 
