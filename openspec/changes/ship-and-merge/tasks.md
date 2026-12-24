@@ -15,7 +15,7 @@ Blocked by: none
 - [x] 2.3 GitHub adapter: required checks from protection and rulesets, merge commit, branch deletion
 - [x] 2.4 Gitea adapter: required checks with Gitea's glob, merge commit, branch deletion
 - [x] 2.5 Record the Gitea contract exchanges again with `packages/forge/scripts/record-gitea.ts`
-- [ ] 2.6 Record the GitHub contract exchanges again on the owner's sandbox repository
+- [x] 2.6 Record the GitHub contract exchanges again on the owner's sandbox repository
 
 ## 3. Close a delta inside a caller's transaction
 
@@ -56,10 +56,10 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 In-unit transitions for a merged, abandoned and returned change, with their effects
-- [ ] 7.2 Issue links of a change, `issuesOf` and the `shipping.close-issues` handler
-- [ ] 7.3 `shipping.clean-up` and `shipping.release` handlers
-- [ ] 7.4 Status reasons
+- [x] 7.1 In-unit transitions for a merged, abandoned and returned change, with their effects
+- [x] 7.2 Issue links of a change, `issuesOf` and the `shipping.close-issues` handler
+- [x] 7.3 `shipping.clean-up` and `shipping.release` handlers
+- [x] 7.4 Status reasons
 
 ## 8. Wire shipping into the application
 
