@@ -317,12 +317,11 @@ describe("clean-up after a merge", () => {
     );
   });
 
-  test("kept work is reported once when the remote branch is deleted at the retry", async () => {
+  test("kept work is reported also when the remote deletion fails", async () => {
     await ship();
     h.git.local = "kept";
     h.forge.failNext("deleteBranch", "unavailable");
     await expect(deliver("shipping.clean-up")).rejects.toThrow("deleteBranch failed");
-    await deliver("shipping.clean-up");
     expect(warnings().map((l) => l.fields)).toEqual([{ changeId: CAP }]);
   });
 

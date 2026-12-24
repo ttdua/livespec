@@ -162,13 +162,13 @@ async function cleanUp(deps: ShippingDeps, delivery: Delivery): Promise<void> {
   if (target === undefined) return;
   const remote = await target.forge.deleteBranch(target.repo, changeBranch(change.name));
   const local = await deps.repo.removeLocal(change.id, shipment.pull.headSha);
+  if (local.ok && local.value === "kept") {
+    deps.logger.warn("local work of a merged change kept", { changeId: change.id });
+  }
   const failures = [failureOf(remote, "deleteBranch"), failureOf(local, "removeLocal")].filter(
     (failure) => failure !== undefined,
   );
   if (failures.length > 0) throw new Error(failures.join("; "));
-  if (local.ok && local.value === "kept") {
-    deps.logger.warn("local work of a merged change kept", { changeId: change.id });
-  }
 }
 
 /** The shipment of an abandoned change; one that an interrupted publish left is abandoned now. */

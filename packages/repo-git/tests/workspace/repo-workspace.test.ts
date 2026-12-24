@@ -275,6 +275,30 @@ describe("RepoWorkspace", () => {
     expect((await git.resolveRef(CLONE, "livespec/add-login--form")).ok).toBe(true);
   });
 
+  test("an unreadable worktree status is a warning with its code and no message", async () => {
+    const logger = recordingLogger();
+    const { git, ws } = setup(logger);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    must(await ws.openChange(change(), { from: "main" }));
+    git.status = async () => err(domainError("failed", "unreadable /p/acme/app"));
+    expect(code(await ws.removeChange(change()))).toBe("dirty");
+    const warns = logger.entries.filter((e) => e.level === "warn");
+    expect(warns.map((e) => e.fields)).toEqual([
+      { owner: "acme", repo: "app", change: "add-login", code: "dirty", statusCode: "failed" },
+    ]);
+    expect(JSON.stringify(logger.entries)).not.toContain("unreadable");
+  });
+
+  test("a worktree with uncommitted changes is no warning", async () => {
+    const logger = recordingLogger();
+    const { git, ws } = setup(logger);
+    must(await ws.openProject(REPO, { url: URL_, auth: AUTH }));
+    const wt = must(await ws.openChange(change(), { from: "main" }));
+    await git.writeFile(wt.path, "wip.ts", "w");
+    expect(code(await ws.removeChange(change()))).toBe("dirty");
+    expect(logger.entries.filter((e) => e.level === "warn")).toEqual([]);
+  });
+
   test("unit cleanup deletes a leftover branch", async () => {
     const { git, ws } = await withUnit();
     must(await git.removeWorktree(CLONE, `${CLONE}/.worktrees/add-login--form`));
