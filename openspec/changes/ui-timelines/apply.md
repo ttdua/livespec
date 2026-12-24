@@ -40,8 +40,8 @@ Public:
 - `SessionsTables`: a `type` instead of an `interface`, because Kysely's `$extendTables` needs the implicit index signature. Approved by the owner on 2026-12-23.
 - `session.state-changed`: same payload, also published with an unchanged state when a wait after an interrupt ends and when the effort changes, because the dialog shows both. Approved by the owner on 2026-12-24.
 - `phaseEntryKey` (`@livespec/changes`): new export, because the timeline held a second copy of the key format. Additive. Approved by the owner on 2026-12-24.
-- `session.state-changed`: `state` also takes `resting`, the state `fix-loop` added on `main`. **Not yet confirmed by the owner.**
-- `SessionPoolDeps`: new required field `paths`, because an agent names files under the resolved working directory, so diff paths stayed absolute behind a symlink. The composition root is the only production caller. **Not yet confirmed by the owner.**
+- `session.state-changed`: `state` also takes `resting`, the state `fix-loop` added on `main`. Approved by the owner on 2026-12-24.
+- `SessionPoolDeps`: new required field `paths`, because an agent names files under the resolved working directory, so diff paths stayed absolute behind a symlink. The composition root is the only production caller. Approved by the owner on 2026-12-24.
 - `lineDiff`: same signature, now the fewest removed and added lines; past about 700 changed lines the old, coarser result.
 
 Internal:
@@ -103,7 +103,7 @@ Iteration 2 closed the findings of `verify.md` (iteration 1) on `ui-timelines` i
 
 - **C1:** a scout that replaces another one after a restart keeps its task in the label. Reviewers had the same mistake in their label and their links; both are fixed.
 - **W1, W6:** three browser checks and four stronger tests. **W2 to W4, W7, S1 to S3:** corrected in the texts.
-- **Open, for the owner:** when a restart replaces a main session that was still starting, the change keeps the old session's id. `Interrupt` is then not offered, and the changes service answers ok without stopping the new session. The cause is in `packages/changes` on `main`, which this change does not touch there. An issue is proposed.
+- **Open, for the owner:** when a restart replaces a main session that was still starting, the change keeps the old session's id. `Interrupt` is then not offered, and the changes service answers ok without stopping the new session. The cause is in `packages/changes` on `main`, which this change does not touch there. Decided by the owner on 2026-12-24: tracked in #388, not fixed here.
 
 Two later texts, a scenario's example values and one sentence of `design.md`, are in the commit of this receipt.
 
@@ -117,7 +117,7 @@ Two later texts, a scenario's example values and one sentence of `design.md`, ar
 - **Browser checks:** the Playwright files are gone. Their tests are technical checks with `agent.act`; the review found each as strong as before or stronger.
 - **W2 to W5 of iteration 2:** diff paths behind a symlink, a source without a living spec item, line counts of an edit with several hunks, the dialog opened from `Sources`.
 - **Reviews:** product and checks after the rebase, then the merge with `fix-loop`; one fix round each, approved. The last fix (`redact.ts`, a short form of a secret path) was made by the parent after the final review and has not been reviewed separately.
-- **For the owner:** four entries in `tests/repo/native-actions.json` (one action, `scrollActivityTo`; three that only read or wait) and a new rule in the `test-determinism` delta. **Not yet confirmed.**
+- **For the owner:** four entries in `tests/repo/native-actions.json` (one action, `scrollActivityTo`; three that only read or wait) and a new rule in the `test-determinism` delta. Approved by the owner on 2026-12-24.
 
 Validation of this iteration before the last fix and rebase: `task check` exit 0, 10,145 pass, 4 skip; strict replay of the `timelines-*` checks (37) and `timeline-*` journeys (29). The whole suites on the final head are run by `/opsx-verify`.
 
@@ -180,11 +180,12 @@ The hashes are those of the rebased commits; the runs were made before the rebas
 
 ## Follow-up issues
 
-- `session-pool`: #305, #347, #348, #349, #352
-- `orchestrator`: #350
-- `web-ui`: #351, #353, #355, #356
-- `workflow-core`: #354, #357
-- Tests and dev fixture: #358, #359, #360, #361
+Several of the first issues were merged into others since; these are the open ones.
+
+- `session-pool`: #305, #347, #352
+- `workflow-core`: #354, #388
+- `web-ui`: #351, #353, #360, #389
+- `foundation`: #267, #272; `agents`: #314
 
 ---
 
