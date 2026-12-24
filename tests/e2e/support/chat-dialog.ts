@@ -24,7 +24,7 @@ export const chipMarkup = (label: string, kind: string, id: string | number): st
   `@[${label}](ref:${kind}/${id}@1)`;
 
 /** `untilQuiet` with the shorter interval of the chat checks. */
-export const settled = (read: () => Promise<number>, samples = 3): Promise<number> =>
+export const settled = (read: () => number | Promise<number>, samples = 3): Promise<number> =>
   untilQuiet(read, { samples, intervalMs: 500 });
 
 /** Response headers that describe the encoded upstream body, not the decoded one handed on. */
