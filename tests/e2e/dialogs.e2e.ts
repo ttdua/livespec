@@ -166,14 +166,15 @@ test("Spec item without a living version", async ({ page }) => {
   await page.goto("/");
   const { ids } = await seedTimeline(page, "loop");
   await page.goto(`/?d=change:${ids["per-ip-cap"]}`);
-  const added = top(page)
-    .getByRole("group", { name: "Spec delta" })
+  const delta = top(page).getByRole("group", { name: "Spec delta" });
+  const added = delta
     .locator("[data-slot=collapsible-content] > *")
     .filter({ hasText: "Cap (add)" });
   await expect(added.getByText("requirement", { exact: true })).toBeVisible();
   await expect(added.getByText("Cap (add)", { exact: true })).toBeVisible();
-  await expect(added.getByRole("button")).toHaveCount(0);
-  await expect(added.getByRole("link")).toHaveCount(0);
+  // Asked of the group: a row that is itself the control has none inside it.
+  await expect(delta.getByRole("button", { name: /Cap \(add\)/ })).toHaveCount(0);
+  await expect(delta.getByRole("link", { name: /Cap \(add\)/ })).toHaveCount(0);
 });
 
 test("Row of a kind without a dialog: the shell's own row", async ({ page }) => {
@@ -185,6 +186,7 @@ test("Row of a kind without a dialog: the shell's own row", async ({ page }) => 
   await expect(unregistered.getByText("memo", { exact: true })).toBeVisible();
   await expect(unregistered.getByText("Note no-dialog", { exact: true })).toBeVisible();
   await expect(unregistered.getByText("open", { exact: true })).toBeVisible();
-  await expect(unregistered.getByRole("button")).toHaveCount(0);
-  await expect(unregistered.getByRole("link")).toHaveCount(0);
+  // Asked of the group: a row that is itself the control has none inside it.
+  await expect(origin.getByRole("button", { name: /Note no-dialog/ })).toHaveCount(0);
+  await expect(origin.getByRole("link", { name: /Note no-dialog/ })).toHaveCount(0);
 });
