@@ -207,6 +207,17 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(branches()).toEqual(["main"]);
   });
 
+  test("a locked change worktree is dirty and stays", async () => {
+    const change = { ...ref, change: "add-login" };
+    const { path } = must(await ws.openChange(change, { from: "main" }));
+    gitSync(clone, env, "worktree", "lock", path);
+    expect(must(await git.status(path)).clean).toBe(true);
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+    expect(existsSync(join(path, "README.md"))).toBe(true);
+    expect(must(await git.listWorktrees(clone)).map((w) => w.path)).toEqual([clone, path]);
+    expect(branches()).toEqual(["livespec/add-login", "main"]);
+  });
+
   const LOCAL = ["-c", "protocol.file.allow=always"];
 
   /** Commits the initialised submodule `lib` in `dir`; `ignore` is its setting in `.gitmodules`. */
