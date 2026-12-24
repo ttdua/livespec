@@ -2,6 +2,7 @@ import type { ChangeId, RequestId } from "@livespec/contracts";
 import { approvalUse } from "../domain/approval-use.ts";
 import type { Shipment } from "../domain/shipment.ts";
 import { abandoned, approvedAgain, beginPublish, publishOvertaken } from "../domain/transitions.ts";
+import type { ApprovedHeads, Head } from "./approved-heads.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { land } from "./land.ts";
 import type { ShipChange } from "./ports.ts";
@@ -10,7 +11,6 @@ import { reload, saveOrReload, saveShipment, type Written } from "./write.ts";
 export type Publishing = Extract<Shipment, { stage: "publishing" }>;
 type Unrecorded = Extract<Shipment, { stage: "unrecorded" }>;
 type Approval = Readonly<{ change: ShipChange; requestId: RequestId }>;
-type Head = Awaited<ReturnType<ShippingDeps["repo"]["head"]>>;
 
 /** A stored attempt to publish an approval, before its first forge call. */
 export type Attempt = Readonly<{
@@ -39,6 +39,28 @@ async function approvalOf(deps: ShippingDeps, id: ChangeId): Promise<Approval | 
   return requestId === undefined ? undefined : { change, requestId };
 }
 
+/**
+ * Reads the branch head for the approval of the change when its shipment did not store that
+ * approval yet. Call it before the queue of the change, so that no commit made while the attempt
+ * waits is taken for approved.
+ */
+export async function readApprovedHead(
+  deps: ShippingDeps,
+  heads: ApprovedHeads,
+  changeId: ChangeId,
+): Promise<void> {
+  const approval = await approvalOf(deps, changeId);
+  if (approval === undefined) return;
+  const { requestId } = approval;
+  if ((await readRepo(deps).get(changeId))?.requestId === requestId) {
+    heads.forget(changeId, requestId);
+  } else await heads.of(changeId, requestId);
+}
+
+function logUnreadable(deps: ShippingDeps, changeId: ChangeId, code: string): void {
+  deps.logger.warn("change branch not readable", { changeId, code });
+}
+
 /** Whether the landing of `s` overtook its approval, which still covers every commit after the merge. */
 async function isOvertaken(deps: ShippingDeps, s: Unrecorded): Promise<boolean> {
   const { changeId, approvedHead, pull } = s;
@@ -49,7 +71,7 @@ async function isOvertaken(deps: ShippingDeps, s: Unrecorded): Promise<boolean> 
     ? await deps.repo.hasOtherCommits(changeId, approvedHead)
     : sinceMerge;
   if (others.ok) return !others.value;
-  deps.logger.warn("change branch not readable", { changeId, code: others.error.code });
+  logUnreadable(deps, changeId, others.error.code);
   return false;
 }
 
@@ -85,7 +107,7 @@ async function begin(
   return { saved: true, shipment: stored };
 }
 
-/** Stores an approval that met a merge, with the branch head of this moment when it is readable. */
+/** Stores an approval that met a merge, with its head when that was readable. */
 async function storeApproval(
   deps: ShippingDeps,
   s: Shipment,
@@ -93,21 +115,27 @@ async function storeApproval(
   head: Head,
 ): Promise<Written> {
   if (head.ok) return saveOrReload(deps, s, approvedAgain(s, { requestId, head: head.value }));
-  const { code } = head.error;
-  deps.logger.warn("change branch not readable", { changeId: s.changeId, code });
+  logUnreadable(deps, s.changeId, head.error.code);
   return saveOrReload(deps, s, approvedAgain(s, { requestId }));
 }
 
-/** A merged pull request that could not be recorded: the branch head decides what the approval means. */
+/**
+ * A merged pull request that could not be recorded: the approval is published when it is for other
+ * work than the merged head, and the branch still holds other work. Else it is stored, and the
+ * merge lands again when the branch can be read.
+ */
 async function approveUnrecorded(
   deps: ShippingDeps,
   s: Unrecorded,
   requestId: RequestId,
-  head: Head,
+  heads: Readonly<{ approved: Head; now: Head }>,
 ): Promise<Shipment | "publish"> {
-  if (head.ok && head.value !== s.pull.headSha) return "publish";
-  const written = await storeApproval(deps, s, requestId, head);
-  return written.saved && head.ok ? land(deps, written.shipment) : written.shipment;
+  const isOther = (head: Head) => head.ok && head.value !== s.pull.headSha;
+  if (isOther(heads.approved) && isOther(heads.now)) return "publish";
+  const written = await storeApproval(deps, s, requestId, heads.approved);
+  if (heads.now.ok) return written.saved ? land(deps, written.shipment) : written.shipment;
+  if (heads.approved.ok) logUnreadable(deps, s.changeId, heads.now.error.code);
+  return written.shipment;
 }
 
 /**
@@ -129,7 +157,11 @@ async function withdrawnAt(
  * shipment, and stores the attempt when it is to be published. An approval met during a merge is
  * only stored. Call it inside the queue of the change.
  */
-export async function startAttempt(deps: ShippingDeps, changeId: ChangeId): Promise<Start> {
+export async function startAttempt(
+  deps: ShippingDeps,
+  heads: ApprovedHeads,
+  changeId: ChangeId,
+): Promise<Start> {
   const stored = await readRepo(deps).get(changeId);
   const approval = await approvalOf(deps, changeId);
   if (approval === undefined) return NOTHING;
@@ -137,20 +169,27 @@ export async function startAttempt(deps: ShippingDeps, changeId: ChangeId): Prom
   const use = approvalUse(stored, requestId);
   if (use.kind === "none") return NOTHING;
   if (use.kind === "if-overtaken" && !(await isOvertaken(deps, use.shipment))) return NOTHING;
-  const head = await deps.repo.head(changeId);
   if (use.kind === "store") {
-    await storeApproval(deps, use.shipment, requestId, head);
+    await storeApproval(deps, use.shipment, requestId, await heads.of(changeId, requestId));
     return NOTHING;
   }
+  const isKnownApproval = stored?.requestId === requestId;
+  const approved = isKnownApproval ? undefined : await heads.of(changeId, requestId);
+  const head = approved?.ok === false ? approved : await deps.repo.head(changeId);
   if (use.kind === "compare-head") {
-    const met = await approveUnrecorded(deps, use.shipment, requestId, head);
+    const compared = { approved: await heads.of(changeId, requestId), now: head };
+    const met = await approveUnrecorded(deps, use.shipment, requestId, compared);
     if (met !== "publish") return { kind: "stopped", shipment: met };
   }
-  const { saved, shipment } = await begin(deps, approval, stored, head.ok ? head.value : undefined);
+  const { saved, shipment } = await begin(
+    deps,
+    approval,
+    stored,
+    approved?.ok === true ? approved.value : undefined,
+  );
   if (!saved || shipment.stage !== "publishing") return { kind: "stopped", shipment };
   const withdrawn = await withdrawnAt(deps, shipment, requestId);
   if (withdrawn !== undefined) return { kind: "stopped", shipment: withdrawn };
-  const isKnownApproval = stored?.requestId === requestId;
   const followsUnfinished = stored?.stage === "publishing";
   const attempt = { change, shipment, head, isKnownApproval, followsUnfinished };
   return { kind: "started", attempt };

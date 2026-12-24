@@ -1,5 +1,7 @@
 import type { ChangeId } from "@livespec/contracts";
 import type { Shipment } from "../domain/shipment.ts";
+import { readApprovedHead } from "./approval.ts";
+import type { ApprovedHeads } from "./approved-heads.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { land, landAgain } from "./land.ts";
 import { publish } from "./publish.ts";
@@ -8,16 +10,21 @@ import { createReadSchedule, type ReadSchedule } from "./read-schedule.ts";
 import { settleMerge, type Merging } from "./squash.ts";
 import { announce } from "./write.ts";
 
-/** Runs one step of a change in its queue and span; a throw is logged by its kind only. */
+/**
+ * Runs `beforeQueue`, then one step of a change in its queue, both in one span. A throw is logged by
+ * its kind only.
+ */
 function syncChange(
   deps: ShippingDeps,
   changeId: ChangeId,
   step: () => Promise<Shipment | undefined>,
+  beforeQueue: () => Promise<void> = async () => {},
 ): Promise<Shipment | undefined> {
   return deps.tracer.span(
     "shipping.syncChange",
     async (span) => {
       try {
+        await beforeQueue();
         const s = await deps.queue.run(changeId, step);
         if (s?.problem !== undefined) span.setAttribute("error.code", s.problem.code);
         return s;
@@ -33,24 +40,33 @@ function syncChange(
 }
 
 /** Publishes new and unfinished approvals; answers the changes it tried. */
-async function publishApprovals(deps: ShippingDeps): Promise<ReadonlySet<ChangeId>> {
+async function publishApprovals(
+  deps: ShippingDeps,
+  heads: ApprovedHeads,
+): Promise<ReadonlySet<ChangeId>> {
   const tried = new Set<ChangeId>();
   for (const { id } of await deps.changes.inShip()) {
-    if ((await syncChange(deps, id, () => publish(deps, id))) !== undefined) tried.add(id);
+    const attempt = () => publish(deps, heads, id);
+    const readHead = () => readApprovedHead(deps, heads, id);
+    if ((await syncChange(deps, id, attempt, readHead)) !== undefined) tried.add(id);
   }
   return tried;
 }
 
 /** Ends a merge whose command is gone, and publishes the approval that waited for its end. */
-async function endMerge(deps: ShippingDeps, s: Merging): Promise<Shipment> {
+async function endMerge(deps: ShippingDeps, heads: ApprovedHeads, s: Merging): Promise<Shipment> {
   const ended = await settleMerge(deps, s);
-  return ended.stage === "publishing" ? ((await publish(deps, s.changeId)) ?? ended) : ended;
+  return ended.stage === "publishing" ? ((await publish(deps, heads, s.changeId)) ?? ended) : ended;
 }
 
 /** The next step of a shipment whose merge is not recorded yet. */
-async function continueMerge(deps: ShippingDeps, id: ChangeId): Promise<Shipment | undefined> {
+async function continueMerge(
+  deps: ShippingDeps,
+  heads: ApprovedHeads,
+  id: ChangeId,
+): Promise<Shipment | undefined> {
   const s = await readRepo(deps).get(id);
-  if (s?.stage === "merging") return endMerge(deps, s);
+  if (s?.stage === "merging") return endMerge(deps, heads, s);
   if (s?.stage === "landing") return land(deps, s);
   return s?.stage === "unrecorded" ? landAgain(deps, s) : s;
 }
@@ -73,14 +89,14 @@ async function readDue(
  * due. The due times are kept in memory between calls. A throw for one change is logged and does
  * not stop the others.
  */
-export function createSync(deps: ShippingDeps): () => Promise<void> {
+export function createSync(deps: ShippingDeps, heads: ApprovedHeads): () => Promise<void> {
   const schedule = createReadSchedule();
   return async () => {
-    const tried = await publishApprovals(deps);
+    const tried = await publishApprovals(deps, heads);
     const unfinished = await readRepo(deps).inStages(["merging", "landing", "unrecorded"]);
     for (const { changeId } of unfinished) {
       if (!tried.has(changeId))
-        await syncChange(deps, changeId, () => continueMerge(deps, changeId));
+        await syncChange(deps, changeId, () => continueMerge(deps, heads, changeId));
     }
     const stored = await readRepo(deps).inStages(["publishing", "open"]);
     const watched = stored.filter((s) => s.pull !== undefined);

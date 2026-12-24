@@ -163,10 +163,10 @@ test("a failing change does not stop the others, in any stage of the run", async
   h.addChange(OTHER, "other", "Other", "o1");
   h.gates.approve(CAP, gateId(1));
   h.gates.approve(OTHER, gateId(2));
-  const head = h.git.head.bind(h.git);
-  h.git.head = async (id) => {
+  const approved = h.gates.approved.bind(h.gates);
+  h.gates.approved = async (id, ...phase) => {
     if (id === CAP) throw new Error("token secret-token");
-    return head(id);
+    return approved(id, ...phase);
   };
   await h.service.sync();
   expect((await h.shipment(OTHER))?.stage).toBe("open");

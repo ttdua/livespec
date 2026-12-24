@@ -2,6 +2,8 @@ import type { Async, ChangeId, ProjectId, Span } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { ShipReason } from "../domain/reasons.ts";
 import type { Shipment } from "../domain/shipment.ts";
+import { readApprovedHead } from "./approval.ts";
+import { createApprovedHeads } from "./approved-heads.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { issuesOf, type ChangeIssues } from "./issues.ts";
 import { merge, type MergeRequest, type ShipErrorCode } from "./merge.ts";
@@ -29,13 +31,15 @@ export type ShippingService = {
 
 export function createShippingService(deps: ShippingDeps): ShippingService {
   const { queue, tracer } = deps;
-  const sync = createSync(deps);
+  const heads = createApprovedHeads(deps);
+  const sync = createSync(deps, heads);
   return {
     publishApproved: (changeId) =>
       tracer.span(
         "shipping.publishApproved",
         async (span: Span) => {
-          const s = await queue.run(changeId, () => publish(deps, changeId));
+          await readApprovedHead(deps, heads, changeId);
+          const s = await queue.run(changeId, () => publish(deps, heads, changeId));
           if (s?.problem !== undefined) span.setAttribute("error.code", s.problem.code);
         },
         { "change.id": changeId },

@@ -4,6 +4,7 @@ import { samePull, shippedPull } from "../domain/pull-state.ts";
 import type { ShipProblem, Shipment } from "../domain/shipment.ts";
 import { forgetMerged, foundMerged, published, readPull } from "../domain/transitions.ts";
 import { startAttempt, type Attempt, type Publishing } from "./approval.ts";
+import type { ApprovedHeads } from "./approved-heads.ts";
 import type { ShippingDeps } from "./deps.ts";
 import { findMergedPull } from "./find-pull.ts";
 import { land } from "./land.ts";
@@ -184,13 +185,15 @@ async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Sh
 /**
  * One attempt to publish the approved Ship gate of the change's current phase iteration. Answers
  * the shipment after the attempt, or `undefined` when there was nothing to publish; an approval
- * met during a merge is stored for its end. Call it inside the queue of the change.
+ * met during a merge is stored for its end. Call it inside the queue of the change, after
+ * `readApprovedHead` outside it.
  */
 export async function publish(
   deps: ShippingDeps,
+  heads: ApprovedHeads,
   changeId: ChangeId,
 ): Promise<Shipment | undefined> {
-  const start = await startAttempt(deps, changeId);
+  const start = await startAttempt(deps, heads, changeId);
   if (start.kind === "stopped") return start.shipment;
   const { shipment, head, isKnownApproval } = start.attempt;
   if (head.ok) return publishHead(deps, { ...start.attempt, head: head.value });

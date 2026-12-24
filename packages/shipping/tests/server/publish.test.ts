@@ -657,6 +657,218 @@ describe("only approved work is published", () => {
   });
 });
 
+describe("an approval that waits for other work on its change", () => {
+  /** Resolves once the branch head was read `times` more times. */
+  const headReads = (times = 1) => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const read = h.git.head.bind(h.git);
+    let left = times;
+    h.git.head = async (id) => {
+      const head = await read(id);
+      if (--left === 0) resolve();
+      return head;
+    };
+    return promise;
+  };
+
+  /** Pull request 1 `merging`; `refuse` lets the forge answer that it does not merge. */
+  const heldMerge = async () => {
+    await publishedOnce();
+    h.setChecks(GREEN);
+    const asked = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<void>();
+    h.shipForge.intercept("squashMerge", async () => {
+      asked.resolve();
+      await answer.promise;
+      return err(domainError("conflict", "refused"));
+    });
+    const merging = h.merge();
+    await asked.promise;
+    return {
+      refuse: async () => {
+        answer.resolve();
+        expect(await merging).toMatchObject({ error: { code: "merge-refused" } });
+      },
+    };
+  };
+
+  const expectOutdated = async () => {
+    expect(await h.shipment()).toMatchObject({
+      stage: "publishing",
+      requestId: gateId(2),
+      approvedHead: "c2",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+    expect(pushedHeads()).toEqual(["c1"]);
+  };
+
+  test("Commit while the approval waits for a running merge", async () => {
+    const { refuse } = await heldMerge();
+    h.git.commit(CAP, "c2");
+    const read = headReads();
+    const approving = h.approve(2);
+    await read;
+    h.git.commit(CAP, "c3");
+    await refuse();
+    await approving;
+    await expectOutdated();
+    await h.service.sync();
+    await expectOutdated();
+  });
+
+  test("a commit while a synchronisation waits with the approval is not published", async () => {
+    const { refuse } = await heldMerge();
+    h.git.commit(CAP, "c2");
+    h.gates.approve(CAP, gateId(2));
+    const read = headReads();
+    const syncing = h.service.sync();
+    await read;
+    h.git.commit(CAP, "c3");
+    await refuse();
+    await syncing;
+    await expectOutdated();
+  });
+
+  test("the later of two entries for one approval does not approve a later commit", async () => {
+    const { refuse } = await heldMerge();
+    h.git.commit(CAP, "c2");
+    h.gates.approve(CAP, gateId(2));
+    const read = headReads();
+    const syncing = h.service.sync();
+    await read;
+    h.git.commit(CAP, "c3");
+    const approving = h.service.publishApproved(CAP);
+    await refuse();
+    await Promise.all([syncing, approving]);
+    await expectOutdated();
+  });
+
+  test("a branch that is unreadable after the wait keeps the approved head", async () => {
+    await unrecordedOnce();
+    h.git.commit(CAP, "c2");
+    const read = h.git.head.bind(h.git);
+    h.git.head = async (id) => {
+      h.git.head = read;
+      const head = await read(id);
+      h.git.failNext("head", "git-failed");
+      return head;
+    };
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({
+      stage: "unrecorded",
+      requestId: gateId(2),
+      approvedHead: "c2",
+      pull: { number: 1 },
+    });
+    expect(h.logger.logs.at(-1)).toMatchObject({
+      level: "warn",
+      fields: { changeId: CAP, code: "git-failed" },
+    });
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2, headSha: "c2" } });
+  });
+
+  test("an approval that waited without a later commit is published", async () => {
+    const { refuse } = await heldMerge();
+    h.git.commit(CAP, "c2");
+    const read = headReads();
+    const approving = h.approve(2);
+    await read;
+    await refuse();
+    await approving;
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c2" });
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
+  });
+
+  test("a head that is unreadable before the wait is not read again after it", async () => {
+    const { refuse } = await heldMerge();
+    h.git.failNext("head", "git-failed");
+    const read = headReads();
+    const approving = h.approve(2);
+    await read;
+    h.git.commit(CAP, "c2");
+    await refuse();
+    await approving;
+    await h.service.sync();
+    const s = await h.shipment();
+    expect(s).toMatchObject({ stage: "publishing", problem: { code: "approval-outdated" } });
+    expect(s?.approvedHead).toBeUndefined();
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("a commit while the approval waits for the main clone is not published", async () => {
+    await publishedOnce();
+    h.forge.mergeOnForge(REPO, 1);
+    const asked = Promise.withResolvers<void>();
+    const answer = Promise.withResolvers<void>();
+    const update = h.git.updateMain.bind(h.git);
+    h.git.updateMain = async () => {
+      h.git.updateMain = update;
+      asked.resolve();
+      await answer.promise;
+      return err(domainError("dirty", "arranged"));
+    };
+    const landing = h.service.sync();
+    await asked.promise;
+    h.git.commit(CAP, "c2");
+    const read = headReads();
+    const approving = h.approve(2);
+    await read;
+    h.git.commit(CAP, "c3");
+    answer.resolve();
+    await Promise.all([landing, approving]);
+    expect(await h.shipment()).toMatchObject({ stage: "landing", approvedHead: "c2" });
+    for (let i = 0; i < 2; i++) await h.service.sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "unrecorded",
+      problem: { code: "head-moved" },
+    });
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("a gate approved during the wait is published with its own head", async () => {
+    const { refuse } = await heldMerge();
+    h.git.commit(CAP, "c2");
+    const first = headReads();
+    const approvingFirst = h.approve(2);
+    await first;
+    h.git.commit(CAP, "c3");
+    const second = headReads();
+    const approvingSecond = h.approve(3);
+    await second;
+    await refuse();
+    await Promise.all([approvingFirst, approvingSecond]);
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      requestId: gateId(3),
+      approvedHead: "c3",
+    });
+    expect(pushedHeads()).toEqual(["c1", "c3"]);
+  });
+
+  test("a commit after an approval of the merged head keeps the merged pull request", async () => {
+    await unrecordedOnce();
+    const read = h.git.head.bind(h.git);
+    h.git.head = async (id) => {
+      h.git.head = read;
+      const head = await read(id);
+      h.git.commit(CAP, "c2");
+      return head;
+    };
+    await h.approve(2);
+    for (let i = 0; i < 2; i++) {
+      expect(await h.shipment()).toMatchObject({
+        stage: "unrecorded",
+        approvedHead: "c1",
+        pull: { number: 1 },
+        problem: { code: "head-moved" },
+      });
+      await h.service.sync();
+    }
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+});
+
 describe("publishing survives failures and stops", () => {
   test("Dirty worktree blocks the publish", async () => {
     h.git.setClean(CAP, false);
@@ -905,20 +1117,21 @@ describe("publishing survives failures and stops", () => {
     ] as never);
   });
 
-  /** Runs `move` while the next attempt reads the branch head. */
-  const duringHead = (move: () => Promise<unknown>) => {
-    const head = h.git.head.bind(h.git);
-    h.git.head = async (id) => {
-      h.git.head = head;
-      await move();
-      return head(id);
+  /** Runs `move` once the next attempt, inside the queue, has read the approval. */
+  const afterApprovalRead = (move: () => Promise<unknown>) => {
+    const approved = h.gates.approved.bind(h.gates);
+    let reads = 0;
+    h.gates.approved = async (...of) => {
+      const requestId = await approved(...of);
+      if (++reads === 2) await move();
+      return requestId;
     };
   };
 
   test.each(["readable", "unreadable"])(
     "an abandon before the first shipment is stored publishes nothing (%s head)",
     async (head) => {
-      duringHead(() => h.abandon());
+      afterApprovalRead(() => h.abandon());
       if (head === "unreadable") h.git.failNext("head", "git-failed");
       await h.approve(1);
       expect(h.git.pushes).toEqual([]);
@@ -930,7 +1143,7 @@ describe("publishing survives failures and stops", () => {
   );
 
   test("a return before the first shipment is stored pushes nothing", async () => {
-    duringHead(() => h.returnTo("build"));
+    afterApprovalRead(() => h.returnTo("build"));
     await h.approve(1);
     await h.service.sync();
     expect(h.git.pushes).toEqual([]);
@@ -943,7 +1156,7 @@ describe("publishing survives failures and stops", () => {
   test("a return before a repeated attempt pushes nothing", async () => {
     h.git.failNext("exportAndPush", "push-rejected");
     await h.approve(1);
-    duringHead(() => h.returnTo("build"));
+    afterApprovalRead(() => h.returnTo("build"));
     await h.service.sync();
     expect(h.git.pushes).toEqual([]);
   });
