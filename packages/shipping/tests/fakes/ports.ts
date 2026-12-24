@@ -249,6 +249,6 @@ export class FakeShipIssueLinks implements ShipIssueLinks {
   readonly links = new Map<ChangeId, readonly number[]>();
 
   async linked() {
-    return this.links;
+    return new Map(this.links);
   }
 }

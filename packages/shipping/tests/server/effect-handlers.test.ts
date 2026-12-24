@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { domainError, err, type ChangeId } from "@livespec/contracts";
+import { domainError, err, ok, type ChangeId } from "@livespec/contracts";
 import { shippingEffect, type ShippingEffectKind } from "../../src/domain/effects.ts";
 import { createChangeQueue } from "../../src/server/change-queue.ts";
 import { shippingEffectHandlers } from "../../src/server/effect-handlers.ts";
@@ -42,6 +42,7 @@ const deliver = (kind: ShippingEffectKind, id: ChangeId = CAP, deps = h.deps) =>
 const comments = async (n: number) => (await h.issue(n)).comments.map((c) => c.body);
 const argsOf = (op: string) => h.shipForge.calls.filter((c) => c.op === op).map((c) => c.args[1]);
 const link = (id: ChangeId, ...numbers: number[]) => h.issueLinks.links.set(id, numbers);
+const marker = (id: ChangeId) => `<!-- livespec:change:${id}:close-issues:12 -->`;
 const warnings = () => h.logger.logs.filter((l) => l.level === "warn");
 const createPull = async (base: string) =>
   must(await h.forge.createPullRequest(REPO, { title: "t", body: "", head: BRANCH, base })).number;
@@ -61,7 +62,7 @@ describe("closing issues after a merge", () => {
     const bodies = await comments(12);
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toEndWith(
-      `Merged in #${number}: other, per-ip-cap.\n\n<!-- livespec:change:${OTHER}:close-issues:12 -->`,
+      `Merged in #${number}: other, per-ip-cap.\n\n${marker(OTHER)}\n${marker(CAP)}`,
     );
     expect(await h.openEffects()).toEqual([]);
   });
@@ -149,6 +150,85 @@ describe("closing issues after a merge", () => {
     },
   );
 
+  test("two merged changes with pending effects write one comment", async () => {
+    h.addChange(OTHER, "other", "Other", "o1");
+    await h.addIssue(12);
+    link(CAP, 12);
+    link(OTHER, 12);
+    const number = await ship();
+    await ship(OTHER, "o1");
+    h.forge.failNext("closeIssue", "unavailable");
+    await expect(deliver("shipping.close-issues")).rejects.toThrow("closeIssue failed");
+    await deliver("shipping.close-issues", OTHER);
+    expect((await h.issue(12)).state).toBe("closed");
+    const bodies = await comments(12);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toEndWith(
+      `Merged in #${number}: other, per-ip-cap.\n\n${marker(OTHER)}\n${marker(CAP)}`,
+    );
+  });
+
+  test("a reopened issue gets a new comment from a change merged later", async () => {
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    await h.runEffects();
+    h.addChange(OTHER, "other", "Other", "o1");
+    link(OTHER, 12);
+    await ship(OTHER, "o1");
+    h.shipForge.intercept("getIssue", async () => ok({ ...(await h.issue(12)), state: "open" }));
+    await h.runEffects();
+    const bodies = await comments(12);
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).not.toContain(marker(OTHER));
+    expect(bodies[1]).toContain(marker(OTHER));
+  });
+
+  test("an open change linked while the issue is read keeps it open", async () => {
+    h.addChange(OTHER, "other", "Other", "o1");
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    h.shipForge.intercept("getIssue", async (run) => {
+      link(OTHER, 12);
+      return run();
+    });
+    await h.runEffects();
+    expect(await h.issue(12)).toMatchObject({ state: "open", comments: [] });
+  });
+
+  test("an issue unlinked from the change while it is read is left alone", async () => {
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    h.shipForge.intercept("getIssue", async (run) => {
+      link(CAP);
+      return run();
+    });
+    await h.runEffects();
+    expect(await h.issue(12)).toMatchObject({ state: "open", comments: [] });
+  });
+
+  test.each(["getIssue", "comment", "closeIssue"] as const)(
+    "a failed %s of one issue does not hold back the next, and the first failure is thrown",
+    async (op) => {
+      for (const n of [12, 13, 14]) await h.addIssue(n);
+      link(CAP, 12, 13, 14);
+      await ship();
+      h.forge.failNext(op, "unavailable");
+      h.forge.failNext(op, "rate-limited");
+      await expect(deliver("shipping.close-issues")).rejects.toThrow(
+        new Error(`${op} failed: unavailable`),
+      );
+      expect((await h.issue(14)).state).toBe("closed");
+      await deliver("shipping.close-issues");
+      for (const n of [12, 13, 14]) {
+        expect((await h.issue(n)).state).toBe("closed");
+        expect(await comments(n)).toHaveLength(1);
+      }
+    },
+  );
+
   test("a merged change without issues makes no forge call for them", async () => {
     await ship();
     h.shipForge.failure = "unavailable";
@@ -192,6 +272,15 @@ describe("clean-up after a merge", () => {
     await expect(deliver("shipping.clean-up")).rejects.toThrow(
       new Error("deleteBranch failed: unauthorized"),
     );
+  });
+
+  test("kept work is reported once when the remote branch is deleted at the retry", async () => {
+    await ship();
+    h.git.local = "kept";
+    h.forge.failNext("deleteBranch", "unavailable");
+    await expect(deliver("shipping.clean-up")).rejects.toThrow("deleteBranch failed");
+    await deliver("shipping.clean-up");
+    expect(warnings().map((l) => l.fields)).toEqual([{ changeId: CAP }]);
   });
 
   test("a clone that is gone has nothing to remove", async () => {
@@ -293,6 +382,26 @@ describe("clean-up after an abandon", () => {
     expect((await h.issue(12)).labels).toEqual([]);
     expect(await comments(12)).toHaveLength(1);
   });
+
+  test.each(["getIssue", "comment", "removeLabel"] as const)(
+    "a failed %s of one issue does not hold back the release of the next",
+    async (op) => {
+      for (const n of [12, 13, 14]) await h.addIssue(n, ["livespec:per-ip-cap"]);
+      link(CAP, 12, 13, 14);
+      await h.abandon();
+      h.forge.failNext(op, "unavailable");
+      h.forge.failNext(op, "rate-limited");
+      await expect(deliver("shipping.release")).rejects.toThrow(
+        new Error(`${op} failed: unavailable`),
+      );
+      expect((await h.issue(14)).labels).toEqual([]);
+      await deliver("shipping.release");
+      for (const n of [12, 13, 14]) {
+        expect((await h.issue(n)).labels).toEqual([]);
+        expect(await comments(n)).toHaveLength(1);
+      }
+    },
+  );
 
   test("Nothing on the forge", async () => {
     await h.abandon();

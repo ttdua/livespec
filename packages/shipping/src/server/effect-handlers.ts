@@ -1,13 +1,13 @@
 import type { DomainError, ForgeIssue, ForgePort, RepoRef, Result } from "@livespec/contracts";
 import type { EffectHandler } from "@livespec/store";
 import { changeBranch } from "../domain/branch.ts";
-import { isClosed, type ShippingEffectKind } from "../domain/effects.ts";
+import { isClosed, shippingEffect, type ShippingEffectKind } from "../domain/effects.ts";
 import { changeLabel, closingOf, linkedChanges } from "../domain/issue-links.ts";
 import type { Shipment } from "../domain/shipment.ts";
 import { abandoned } from "../domain/transitions.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { findPulls } from "./find-pull.ts";
-import { mayHaveIssues, openIssuesOf } from "./issues.ts";
+import { issueNumbersOf, mayHaveIssues } from "./issues.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { saveShipment } from "./write.ts";
 
@@ -33,43 +33,91 @@ async function targetOf(
   return target;
 }
 
-/** Adds `line` to `issue` unless this effect already did. */
+const markerOf = (key: string, issue: ForgeIssue): string =>
+  `<!-- livespec:${key}:${issue.number} -->`;
+
+/** Adds `line` with the markers of `keys` to `issue`, unless a comment has the marker of `key`. */
 async function commentOnce(
   { forge, repo }: ForgeTarget,
   key: string,
   issue: ForgeIssue,
   line: string,
+  keys: readonly string[] = [key],
 ): Promise<void> {
-  const marker = `<!-- livespec:${key}:${issue.number} -->`;
-  if (issue.comments.some((c) => c.body.includes(marker))) return;
-  doneOr(await forge.comment(repo, issue.number, `${line}\n\n${marker}`), "comment");
+  const own = markerOf(key, issue);
+  if (issue.comments.some((c) => c.body.includes(own))) return;
+  const markers = keys.map((k) => markerOf(k, issue)).join("\n");
+  doneOr(await forge.comment(repo, issue.number, `${line}\n\n${markers}`), "comment");
 }
 
-async function linksOf(deps: ShippingDeps, change: ShipChange) {
+/**
+ * Runs `step` for every open issue of `change`, also after one failed.
+ *
+ * @throws the first failure, once every issue was tried.
+ */
+async function forEachOpenIssue(
+  target: ForgeTarget,
+  change: ShipChange,
+  linked: readonly number[],
+  step: (issue: ForgeIssue) => Promise<void>,
+): Promise<void> {
+  const numbers = doneOr(await issueNumbersOf(target, change, linked), "listOpenIssues") ?? [];
+  const failures: Error[] = [];
+  for (const number of numbers) {
+    try {
+      const issue = doneOr(await target.forge.getIssue(target.repo, number), "getIssue");
+      if (issue?.state === "open") await step(issue);
+    } catch (error) {
+      failures.push(error instanceof Error ? error : new Error("issue step failed"));
+    }
+  }
+  const [first] = failures;
+  if (first !== undefined) throw first;
+}
+
+const linkedTo = async (deps: ShippingDeps, change: ShipChange): Promise<readonly number[]> =>
+  (await deps.issueLinks.linked(change.projectId)).get(change.id) ?? [];
+
+/**
+ * The merged changes linked to `issue`, by name, when `change` is one of them and no open change
+ * is; else none. Decided on the links and changes as they are now.
+ */
+async function closedBy(
+  deps: ShippingDeps,
+  change: ShipChange,
+  issue: ForgeIssue,
+): Promise<readonly ShipChange[]> {
   const links = await deps.issueLinks.linked(change.projectId);
-  return { links, linked: links.get(change.id) ?? [] };
+  const changes = await deps.changes.ofProject(change.projectId);
+  if (!closingOf(issue, changes, links, change.id).closes) return [];
+  const mergedChanges = linkedChanges(issue, changes, links).filter((c) => c.stage === "merged");
+  return mergedChanges.some((c) => c.id === change.id)
+    ? mergedChanges.toSorted((a, b) => a.name.localeCompare(b.name))
+    : [];
 }
 
-/** Closes the issues of a merged change that no other open change is linked to. */
+/**
+ * Closes the issues of a merged change that no other open change is linked to. The comment carries
+ * the marker of every change it names, so that their own effects do not comment again.
+ */
 async function closeIssues(deps: ShippingDeps, delivery: Delivery): Promise<void> {
   const { change, key } = delivery;
-  const { links, linked } = await linksOf(deps, change);
-  const shipment = await readRepo(deps).get(change.id);
-  if (shipment?.pull === undefined || !mayHaveIssues(change, linked)) return;
+  const linked = await linkedTo(deps, change);
+  const pull = (await readRepo(deps).get(change.id))?.pull;
+  if (pull === undefined || !mayHaveIssues(change, linked)) return;
   const target = await targetOf(deps, delivery);
   if (target === undefined) return;
-  const issues = doneOr(await openIssuesOf(target, change, linked), "openIssues") ?? [];
-  const changes = await deps.changes.ofProject(change.projectId);
-  for (const issue of issues) {
-    if (!closingOf(issue, changes, links, change.id).closes) continue;
-    const names = linkedChanges(issue, changes, links)
-      .filter((c) => c.stage === "merged")
-      .map((c) => c.name)
-      .toSorted();
-    const line = `Merged in #${shipment.pull.number}: ${names.join(", ")}.`;
-    await commentOnce(target, key, issue, line);
+  await forEachOpenIssue(target, change, linked, async (issue) => {
+    const closing = await closedBy(deps, change, issue);
+    if (closing.length === 0) return;
+    const line = `Merged in #${pull.number}: ${closing.map((c) => c.name).join(", ")}.`;
+    const keys = closing.map(
+      ({ id: changeId, projectId }) =>
+        shippingEffect("shipping.close-issues", { projectId, changeId }).idempotencyKey,
+    );
+    await commentOnce(target, key, issue, line, keys);
     doneOr(await target.forge.closeIssue(target.repo, issue.number), "closeIssue");
-  }
+  });
 }
 
 /** Removes the worktrees and branches of a merged change; local work that was not merged stays. */
@@ -83,10 +131,10 @@ async function cleanUp(deps: ShippingDeps, delivery: Delivery): Promise<void> {
     await deps.repo.removeLocal(change.id, shipment.pull.headSha),
     "removeLocal",
   );
+  doneOr(await target.forge.deleteBranch(target.repo, changeBranch(change.name)), "deleteBranch");
   if (local === "kept") {
     deps.logger.warn("local work of a merged change kept", { changeId: change.id });
   }
-  doneOr(await target.forge.deleteBranch(target.repo, changeBranch(change.name)), "deleteBranch");
 }
 
 /** The shipment of an abandoned change; one that an interrupted publish left is abandoned now. */
@@ -120,18 +168,17 @@ async function closePulls(target: ForgeTarget, change: ShipChange, s: Shipment):
 async function release(deps: ShippingDeps, delivery: Delivery): Promise<void> {
   const { change, key } = delivery;
   const shipment = await abandonedShipment(deps, change);
-  const { linked } = await linksOf(deps, change);
+  const linked = await linkedTo(deps, change);
   if (shipment === undefined && !mayHaveIssues(change, linked)) return;
   const target = await targetOf(deps, delivery);
   if (target === undefined) return;
   if (shipment !== undefined) await closePulls(target, change, shipment);
   const label = changeLabel(change.name);
-  const issues = doneOr(await openIssuesOf(target, change, linked), "openIssues") ?? [];
-  for (const issue of issues) {
+  await forEachOpenIssue(target, change, linked, async (issue) => {
     await commentOnce(target, key, issue, `Change ${change.name} was abandoned.`);
-    if (!issue.labels.includes(label)) continue;
+    if (!issue.labels.includes(label)) return;
     doneOr(await target.forge.removeLabel(target.repo, issue.number, label), "removeLabel");
-  }
+  });
 }
 
 /** Runs `step` for the change of an effect; a change that is gone ends the effect. */

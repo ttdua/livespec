@@ -24,15 +24,14 @@ export const mayHaveIssues = (change: ShipChange, linked: readonly number[]): bo
   linked.length > 0 || change.fromShaping;
 
 /**
- * The open issues of a change in ascending order: those `linked` in the store and, for a change
- * created by a Shaping, those with its label. An issue unknown on the forge is left out.
+ * The numbers of the issues of a change in ascending order: those `linked` in the store, open or
+ * not, and for a change created by a Shaping the open ones with its label.
  */
-export async function openIssuesOf(
-  target: ForgeTarget,
+export async function issueNumbersOf(
+  { forge, repo }: ForgeTarget,
   change: ShipChange,
   linked: readonly number[],
-): Async<readonly ForgeIssue[], ForgeErrorCode> {
-  const { forge, repo } = target;
+): Async<readonly number[], ForgeErrorCode> {
   const numbers = new Set(linked);
   if (change.fromShaping) {
     const open = await forge.listOpenIssues(repo);
@@ -40,9 +39,20 @@ export async function openIssuesOf(
     const label = changeLabel(change.name);
     for (const issue of open.value) if (issue.labels.includes(label)) numbers.add(issue.number);
   }
+  return ok([...numbers].toSorted((a, b) => a - b));
+}
+
+/** The open issues of a change in ascending order; an issue unknown on the forge is left out. */
+async function openIssuesOf(
+  target: ForgeTarget,
+  change: ShipChange,
+  linked: readonly number[],
+): Async<readonly ForgeIssue[], ForgeErrorCode> {
+  const numbers = await issueNumbersOf(target, change, linked);
+  if (!numbers.ok) return numbers;
   const issues: ForgeIssue[] = [];
-  for (const number of [...numbers].toSorted((a, b) => a - b)) {
-    const issue = await forge.getIssue(repo, number);
+  for (const number of numbers.value) {
+    const issue = await target.forge.getIssue(target.repo, number);
     if (issue.ok && issue.value.state === "open") issues.push(issue.value);
     if (!issue.ok && issue.error.code !== "not-found") return issue;
   }
