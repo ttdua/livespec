@@ -1,9 +1,11 @@
 # Verification Report
 
 **Change**: `references-doc-items`
-**Verified at**: `2026-12-25 00:15 +07:00`
-**Iteration**: `1`
+**Verified at**: `2026-12-24 20:26 UTC`
+**Iteration**: `2`
 **Verifier**: parent session, with independent evidence collected by `superspec.verifier`
+
+All evidence below was collected on `4c091306` or, where named, on `44948b62`, the last commit with code. The two differ only in `tasks.md` and `apply.md`.
 
 ---
 
@@ -21,7 +23,7 @@ Change 'references-doc-items' is valid   (exit 0)
 
 ## 2. Task Completion (`tasks.md`)
 
-- [x] Every box is ticked: 15 of 15, and the work of each was found in the code
+- [x] Every box is ticked: 18 of 18, and the work of each was found in the code
 
 | Open task | Reason | Blocks archive? |
 |---|---|---|
@@ -39,68 +41,72 @@ Change 'references-doc-items' is valid   (exit 0)
 
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
-| Durable docs reference items | ADDED | Pass | `docs/server/item-source.ts:44-68`, `docs/server/index-ops.ts:28-39,118-137` |
-| Capability and requirement reference items | ADDED | Pass | `docs/server/index-ops.ts:59-68,148-157` |
+| Durable docs reference items | ADDED | Pass | `docs/server/item-source.ts:44-68`, `docs/server/index-ops.ts:28-40,118-139` |
+| Capability and requirement reference items | ADDED | Pass | `docs/server/index-ops.ts:59-67,143-160` |
 | Document reference items | ADDED | Pass | `docs/server/index-ops.ts:84-116` |
-| Scenario reference items | ADDED | Pass | `docs/server/index-ops.ts:41-57,69-80` |
+| Scenario reference items | ADDED | Pass | `docs/server/index-ops.ts:42-57,68-81` |
 | Scenario reference ids | ADDED | Pass | `docs/server/scenario-id.ts:10-13`, `docs/references/index.ts:27-30` |
-| Capability rename updates paths | ADDED | Pass | `docs/server/item-source.ts:25-41,57-60` |
-| Apply on merge | MODIFIED | Pass | `docs/services/apply.ts:120-145`, `docs/store/docs-repository.ts:247-249` |
-| Composition root | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire.ts:366` |
-| Spec items in the composer | ADDED | Pass | `wire.ts:366` feeds the index the picker already reads |
+| Capability rename updates paths | ADDED | Pass | `docs/server/item-source.ts:26-42,59-61` |
+| Apply on merge | MODIFIED | Pass | `docs/services/apply.ts:120-145`, `docs/store/docs-repository.ts:247-265` |
+| Composition root | MODIFIED | Pass | `apps/web/src/lib/server/composition/wire.ts:51,365-373` |
+| Spec items in the composer | ADDED | Pass | `wire.ts:373` feeds the index that `features/chat/server/chat.service.ts:121` searches |
 | Composer prefilled from the dialog below | MODIFIED | Pass | `features/specs/server/spec-item.ts:168`, `features/chat/hooks/use-below-dialog.svelte.ts:25-26`, `features/chat/hooks/use-composer.svelte.ts:134` |
-| Interactive references | MODIFIED | Pass | `features/references/domain/dialog-of.ts:21-34` |
+| Interactive references | MODIFIED | Pass | `features/references/domain/dialog-of.ts:21-43` |
+| Two-panel dialog layout | MODIFIED | Pass | `features/timelines/domain/shaping-related.ts:49-82`, `features/timelines/server/timeline-facts.ts:159-194` |
 
 ---
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test
+- [x] Every scenario maps to a test: 113 of 113
 - [x] The project test commands were run fresh in this step
 
-All runs on `59e72924`, in the worktree.
+| Command | Commit | Exit | Result |
+|---|---|---|---|
+| `LIVESPEC_TEST_WORKERS=3 task check` | `44948b62` | 0 | lint, web build, Rust and Go tests pass; unit tests: 10253 pass, 0 fail, 4 skipped (opt-in real agents) |
+| `task e2e`, first run | `44948b62` | 201 | `APP_UNREACHABLE`: no test ran. See W1 |
+| `task e2e`, second run | `4c091306` | 201 | technical 216 of 216; journeys `APP_UNREACHABLE`, no test ran |
+| `task e2e:journeys:replay`, first run | `4c091306` | 201 | `APP_UNREACHABLE`: no test ran |
+| `task e2e:journeys:replay`, second run | `4c091306` | 0 | journeys 212 of 212 |
 
-| Command | Exit | Result |
-|---|---|---|
-| `task check` | 0 | lint, web build, Rust and Go tests pass; unit tests: 9671 run, 0 fail, 4 skipped (opt-in real agents) |
-| `task e2e`, first run | 201 | technical 167 of 170, 3 failures in `tests/e2e/binary.check.ts`; journeys not reached. See W1 |
-| `task e2e:technical:replay -- tests/e2e/binary.check.ts`, twice | 0, 0 | 3 of 3 each time |
-| `task e2e`, second run, same commit and same binary | 0 | technical 170 of 170, journeys 180 of 180 |
+No test failed in any run. Both browser groups are green on the same commit, but not in one `task e2e` command.
 
 | Scenario | Test |
 |---|---|
-| Second version replaces the first; Removed item leaves the index; Draft is not indexed | `packages/durable-docs/tests/server/item-source.test.ts` |
-| Merged requirement is indexed; Merged capability is indexed | same file |
-| Documents are indexed by type; Superseded decision is closed | same file |
-| Scenario is indexed under its requirement; Renamed scenario leaves its old reference | same file |
-| Requirements follow the new name; Rename and edit in one merge | same file |
-| Scenarios with the same name; Blank scenario name; Long scenario name | `packages/durable-docs/tests/server/index-ops.test.ts` (pure mapping) |
+| Second version replaces the first; Removed item leaves the index; Draft is not indexed; Merged requirement is indexed; Merged capability is indexed; Documents are indexed by type; Superseded decision is closed; Scenario is indexed under its requirement; Renamed scenario leaves its old reference; Requirements follow the new name; Rename and edit in one merge | `packages/durable-docs/tests/server/item-source.test.ts` |
+| Scenarios with the same name; Blank scenario name; Long scenario name | `packages/durable-docs/tests/server/index-ops.test.ts` (pure mapping, as planned) |
 | Version events reach projectors before commit; Failing projector rolls the merge back | `packages/durable-docs/tests/services/merge-events.test.ts` |
 | Empty delta releases locks; Merge produces new versions; Decisions numbered in write order; Rendering after merge equals the preview | `packages/durable-docs/tests/services/apply.test.ts` |
 | Apply publishes after commit; Refused apply publishes nothing | `packages/durable-docs/tests/services/publish.test.ts` |
 | Durable docs item source feeds the index; Living requirement is evidence | `tests/web/composition/doc-items.test.ts` |
-| The 71 unchanged scenarios of Composition root | Existing tests. The delta block equals the main spec except the item source phrase and the two scenarios above. 70 names were found as test names by a search; "Bundled pack is installed and resolvable" is `tests/web/composition/wire.test.ts:403`, "workflow packs: bundled pack, guard and pack skills" |
+| The 71 unchanged scenarios of Composition root | Existing tests under `tests/web/composition/` and `tests/web/dev-fixture/`, matched one by one by name |
 | Choose a requirement; Choose a scenario | `tests/journeys/chat-spec-items.journey.ts` (see S1) |
 | Prefilled spec chip is current; Scenario chip opens its requirement | `tests/journeys/chat-spec-items.journey.ts` |
 | Prefilled chip; Draft is kept; Untouched prefill is replaced | `tests/journeys/chat-open.journey.ts` |
 | Chip in a text; Chip opens the item; Forge chip opens the forge | `tests/journeys/reference-chips.journey.ts` |
 | Markup in text is not rendered | `tests/e2e/reference-chips.check.ts` |
+| Living scenario as a source | `tests/journeys/timeline-shaping.journey.ts`, `tests/web/timelines/timeline.service.test.ts` |
+| Source of a scenario that is gone | `tests/journeys/timeline-shaping.journey.ts`, `tests/web/timelines/related.test.ts` |
+| Related groups in fixed order; Related row content; Row of a kind without a dialog; Spec item without a living version; Living spec item as a source | `tests/e2e/dialogs.check.ts` |
+
+A diff of each MODIFIED requirement against the main spec shows only the intended edits; no scenario was dropped.
 
 ---
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions D1 to D7 of design.md match the code
+- [x] Decisions D1 to D8 of design.md match the code
 - [x] Contracts in plan.md match the code; apply.md records no deviation
 
 | Contract | Result |
 |---|---|
-| `DocsTx.recordEvent`, `InMemoryDocsRepository.recorded`, `DocsDb`, `docsReads` | matched: `ports.ts:27`, `tests/store/in-memory-repository.ts:122`, `store/schema.ts:52`, `store/docs-repository.ts:104` |
-| Entry `/references`: `DOCUMENT_TYPES`, `DocumentType`, `documentReferenceId`, `parseDocumentReferenceId`, `requirementOfScenario` | matched: `references/index.ts:1-30`, `package.json:8` |
-| Entry `/server`: `docItemSource`, `scenarioReferenceId` | matched: `server/index.ts:1-2`, `package.json:9` |
+| `DocsTx.recordEvent`, `InMemoryDocsRepository.recorded`, `DocsDb`, `docsReads` | matched: `ports.ts:26-27`, `tests/store/in-memory-repository.ts:120-125`, `store/schema.ts:52`, `store/docs-repository.ts:104` |
+| Entry `/references`: `DOCUMENT_TYPES`, `DocumentType`, `documentReferenceId`, `parseDocumentReferenceId`, `requirementOfScenario` | matched: `references/index.ts:1-30`, `package.json` |
+| Entry `/server`: `docItemSource`, `scenarioReferenceId` | matched: `server/index.ts:1-2`, `package.json` |
 | `docItemTitle` | matched: `domain/title.ts:5` |
-| `docIndexOps`, `DocIndexInput`, and the table of index items per kind | matched: `server/index-ops.ts:10-21,143`; every row compared |
-| `ItemView.itemVersion`, `BelowDialog`, `referenceOf`, `dialogOf` | matched: `dialogs/domain/item-view.ts:10`, `use-composer.svelte.ts:43`, `references/domain/reference-of.ts`, `references/domain/dialog-of.ts:28-44` |
+| `docIndexOps`, `DocIndexInput`, and the table of index items per kind | matched: `server/index-ops.ts:10-21,59-160` |
+| `ItemView.itemVersion`, `BelowDialog`, `referenceOf`, `dialogOf` | matched: `dialogs/domain/item-view.ts:9-10`, `use-composer.svelte.ts:42-45`, `references/domain/reference-of.ts:16`, `references/domain/dialog-of.ts:21-43` |
+| `ShapingRelatedInput`, `referencesSpecItem` | matched: `timelines/domain/shaping-related.ts:35-40,92-93` |
 
 **Drift warnings** (non-blocking): None
 
@@ -110,7 +116,9 @@ All runs on `59e72924`, in the worktree.
 
 - [x] Working tree is clean before this report
 
-**Commit range**: `668ae7ba..59e72924` (15 commits; this report follows it)
+**Commit range**: `668ae7ba..4c091306` (this report follows it), `origin/main` `7f27f3f9` merged in.
+
+`origin/main` moved to `f244b67b` (#400) during this verify. It shares no file with this branch, a trial merge has no conflict, and the main specs of the five modified requirements are the same. The tests were not run on that merge.
 
 ---
 
@@ -120,30 +128,32 @@ All runs on `59e72924`, in the worktree.
 
 **WARNING**
 
-- **W1. The binary checks failed once.** All 3 tests of `tests/e2e/binary.check.ts` waited 15 s for the started binary to print its URL.
-  - The same binary then started in 1 to 2 s in 3 direct starts, passed the file twice and passed the second full run. The load average was between 88 and 137 in the failing run's surroundings and in the passing runs, so load alone does not explain it.
-  - The cause is not known. Each test starts a fresh copy of a 108 MB binary, and the macOS security services logged their highest activity in those minutes; a slow first scan is possible but not shown.
-  - The change was not shown to be involved: the tests start the server on an empty data directory, and no server start code changed except one more item source in `wire.ts`.
-  - Recommendation: propose it as a part of #307 (browser checks on a busy machine).
-- **W2. The merge with `origin/main` (`7f27f3f9`, #391) needs more than the two conflicts named in apply.md.** Not type-checked yet; read from `origin/main`.
-  - `features/timelines/domain/spec-items.ts:4` of main imports `DOCUMENT_TYPES` from `features/references/domain.ts`, which this change removed. Recommendation: use `documentReferenceId` and `docItemTitle` there, keep the `shaping` kind in `reference-of.ts`, then type-check.
-  - Main's `ui-shell-dialogs`, "Two-panel dialog layout", says a scenario source always shows its kind alone "because living scenarios have no id". This change makes the reason false. Recommendation: after the merge, let `livingSpecItem` find a scenario by its reference id and change that sentence, as a new iteration with a delta for that requirement.
-  - Both browser groups must be replayed after the merge.
+- **W1. The e2e dev server did not come up in 60 s in 3 of 5 group starts** (`APP_UNREACHABLE`).
+  - Other projects were using the machine; the load average was between 196 and 252 when the logs of those starts were read, and 74 and 86 at the starts of the two runs that passed.
+  - Vite was ready in 2 to 3 s and in one case answered `GET /`, so the wait was on the first page, not on the start of the server. No code of the branch was shown to be involved, and none was ruled out by a run on main.
+  - Recommendation: run `task e2e` once on the merged feature branch before the PR is merged. CI runs both groups after the merge to main.
 
 **SUGGESTION**
 
 - **S1.** "Choose a requirement" and "Choose a scenario" would pass if the picker inserted plain text. `insertChip` has unit tests, and the scenario chip journey clicks the sent chip. Assert a chip at the next recording of the file.
-- **S2.** No test opens the chip of a renamed scenario, which says `not found` and still opens its requirement (design D4). The mapping does not depend on the resolution (`use-reference-chip.svelte.ts`). Add a case when that hook changes.
-- **S3.** A review finding located at a spec item cannot be closed `fixed` before the merge. Recorded in #40 with acceptance criteria: https://github.com/ttdua/livespec/issues/40#issuecomment-8039795387
+- **S2.** "Empty delta releases locks" asserts the event type but not that it carries the id of change A (`publish.test.ts:202`, there before this change). Assert the payload when that file changes next.
+- **S3.** An open Shaping dialog does not refresh when living docs change (`timeline-stamps.ts`). It was so on main for the other spec sources, and no production flow changes living docs yet. Proposed for #46.
+- **S4.** The `Sources` group shows a decision as `Use SQLite`, its chip and dialog as `1. Use SQLite`. It was so on main. Proposed for #353.
+- **S5.** `openspec/specs/ui-shell-dialogs/spec.md:63` still says that living scenarios have no id. The delta replaces the sentence; check it after the sync.
+
+**Closed since iteration 1**
+
+- W1 of iteration 1 (binary checks timed out once) did not come back: 3 of 3 passed. Recorded in #307.
+- W2 of iteration 1 (merge with #391) is done: `d5afef30` and Task 6.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 (one unexplained failure of the binary checks, passed since) and W2 (work needed when merging `main`)
+- [x] PASS_WITH_WARNINGS: proceed, noting: W1, every browser test passed on this commit but not in one uninterrupted `task e2e`
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Decide W2, then run `/opsx-continue` in this worktree to create the finalize artifact.
+Run `/opsx-continue` in this worktree to create the finalize artifact.
