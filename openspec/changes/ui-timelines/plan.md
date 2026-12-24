@@ -20,7 +20,7 @@
 - Agent text, output and diffs render as plain text. No `{@html}`.
 - Logs and span attributes hold ids, counts and codes only.
 - A lint suppression in production code needs an owner-approved entry in `lint/exceptions.json`; ask first.
-- Limits: 20 diffs per call; 8192 bytes per diff side (beginning kept) and of output (end kept); secrets shorter than 8 characters are not replaced; activity page 50 (schema maximum 100); thread page 30.
+- Limits: 20 diffs per call; 8192 bytes per diff side (beginning kept) and of output (end kept); secrets shorter than 8 characters are not replaced; activity page 50 (the client gives no limit); thread page 30.
 - Copy: `Pause`, `Resume`, `Interrupt`, `New session`, `Stop`, `Load older`, `Open chat`, `Waiting for you`, `None`, `expected`, `Replaced by a later iteration`, `Waits for your message`, `Cut to fit`.
 - Related groups, in order. Change: `Spec delta`, `Units`, `Requests`, `Review`, `Sessions`, `Origin`, `Dependencies`, then Cost. Shaping: `Sources`, `Related issues`, `Findings`, `Sessions`, `Changes`.
 - Tests wait on events or states, never on a fixed sleep (`tests/repo/test-determinism.test.ts`).
@@ -55,7 +55,7 @@
 | `ToolSummary` | new | `{ files: readonly { path: string; added: number; removed: number }[]; omittedDiffs: number; outputBytes: number; cut: boolean }`; counts come from the uncut text | yes |
 | `toolDetail`, `toolSummary` | new | `(u: { diffs?; output? }, cwd: string) => ToolDetail \| undefined`; `(u, cwd) => ToolSummary \| undefined`; `undefined` when the call has neither | no |
 | `lineDiff` | new | `lineDiff(oldText: string \| undefined, newText: string): readonly { kind: "same" \| "removed" \| "added"; text: string }[]`: the fewest removed and added lines, removed first in each hunk (deviation: the first version marked everything between the first and last change, so counts were too high); past about 700 changed lines only common leading and trailing lines are `same` | yes |
-| `redactSecrets` | new | `redactSecrets(text: string, secrets: readonly string[]): string`: all secrets are matched against the original text and overlapping matches are replaced as one `[redacted]` (deviation, internal: longest first could leave the end of an overlapping secret), skips values under 8 characters | no |
+| `redactSecrets` | new | `redactSecrets(text: string, secrets: readonly string[]): string`: all secrets are matched against the original text and overlapping matches are replaced as one `[redacted]` (deviation, internal: longest first could leave the end of an overlapping secret). `secretForms(secrets, cwds)` drops values under 8 characters and adds the other forms of a secret path; a form under 8 characters is matched up to the end of its name | no |
 | `ActivityRow` | modified | gains `summary?: ToolSummary` | yes |
 | `SessionView` | modified | gains `projectId; subject: SessionSubject; generation: number \| null; taskId: string; phaseKind: PhaseKind \| null; endReason: string \| null; held: boolean` | yes |
 | `SessionPool` | modified | gains `session(id): Promise<SessionView \| undefined>; latestActivity(id, q: { before?: number; limit: number }): Promise<readonly ActivityRow[]>; activityDetail(id, seq: number): Promise<ToolDetail \| undefined>` | yes |
@@ -87,7 +87,7 @@
 | `ActivityDetailView` | new | `{ files: readonly { path: string; cut: boolean; lines: ReturnType<typeof lineDiff> }[]; omittedDiffs: number; output?: { text: string; cut: boolean } }` | no |
 | `InputView` | new | `{ id: string; class: InputClass; firstLine: string; text: string; state: InputState; ackLine?: string; at: string }` | no |
 | `ThreadPage` | new | `{ messages: readonly { id: string; author: "you" \| "orchestrator"; text: string; at: string }[]; next?: string }`, oldest first | no |
-| `createMutationCover` | moved | from `features/chat/domain/mutation-cover.ts` to `lib/shared/domain/mutation-cover.ts`, unchanged; `features/dialogs` exports `dialogMutations = createMutationCover<void>(...)`, keyed `"stack"` | no |
+| `createMutationCover` | moved | from `features/chat/domain/mutation-cover.ts` to `lib/shared/domain/mutation-cover.ts`; takes an optional timer and covers for at most 10 s; `features/dialogs` exports `dialogMutations = createMutationCover<void>(...)`, keyed `"stack"` | no |
 | `useActivity`, `useThread`, `useSessionInputs` | new (deviation, internal) | take `{ version, latest }`: their data carries no live version of its own; `getThread` answers 400 for an invalid cursor; `itemPage` takes any string as id, so a malformed one answers 404 | no |
 | `TimelineService` | new | `item(ref: DialogRef): Promise<ItemView \| null>; version(ref): Promise<string \| null>; timeline(ref: TimelineRef): Async<TimelineView, "not-found">; detail(id: string): Promise<ItemView \| null>; activity(id, before?): Async<ActivityPage, "not-found">; activityDetail(id, seq): Async<ActivityDetailView, "not-found">; inputs(id): Async<readonly InputView[], "not-found">; thread(shapingId, cursor?): Async<ThreadPage, "not-found" \| "invalid-cursor">` | no |
 | `TimelineActions` | new | `run(ref: TimelineRef, action: ActionId): Async<void, "not-found" \| "refused">; stop(sessionId): Async<TimelineRef, "not-found" \| "refused">` | no |
@@ -235,7 +235,7 @@
 - Test: `tests/web/timelines/{change-rows,unit-lines,shaping-rows,row-detail,session-label,related,actions,activity-pages,refresh-gate}.test.ts`
 
 **Interfaces:**
-- Produces: `changeRows(input: ChangeFacts, now: Date): TimelineView["rows"]` with `ChangeFacts = { change; steps; units: UnitsView; rounds: readonly RoundView[]; requests: readonly RequestRow[]; attempts; sessions: readonly SessionFacts[] }` (the last two, deviation, internal: they name the session of a unit the fix loop builds); `unitLines(facts, window): readonly UnitLine[]`; `expectedPhases(flow: PinnedFlow | undefined, change)`; `shapingRows(detail, steps, requests)`; `rowDetail(key, facts, extras): RowDetail | undefined`; `parseRowKey(raw)`; `sessionLabel(view, units, rounds, surveys): string`; `changeActions(change, main: SessionView | undefined): readonly ActionId[]`; `shapingActions(shaping, sessions)`; `canStop(view)`; `mergeActivity(loaded, newest): { rows; reset: boolean }`.
+- Produces: `changeRows(input: ChangeFacts): TimelineView["rows"]` with `ChangeFacts = { change; steps; units: UnitsView; rounds: readonly RoundView[]; requests: readonly RequestRow[]; attempts; sessions: readonly SessionFacts[] }` (the last two, deviation, internal: they name the session of a unit the fix loop builds); `unitLines(facts, window): readonly UnitLine[]`; `expectedPhases(flow: PinnedFlow | undefined, change)`; `shapingRows(detail, steps, requests)`; `rowDetail(key, facts, extras): RowDetail | undefined`; `parseRowKey(raw)`; `sessionLabel(view, units, rounds, surveys): string`; `changeActions(change, main: SessionView | undefined): readonly ActionId[]`; `shapingActions(shaping, sessions)`; `canStop(view)`; `mergeActivity(loaded, newest): { rows; reset: boolean }`.
 
 - [ ] **Step 1:** Move `formatSince` and `phaseLabel` with their tests; board tests stay green.
 - [ ] **Step 2:** `change-rows.test.ts`:
@@ -486,8 +486,8 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - One session is read → `packages/session-pool/tests/server/reads.test.ts`
 - pi usage is read from its metadata → *existing* `packages/session-pool/tests/domain/usage-map.test.ts`
 - Agent process dies → *existing* `packages/session-pool/tests/acp/turns.test.ts`
-- Diff and output are mapped → `packages/session-pool/tests/acp/updates.test.ts`
-- Failed call reports no diff → `packages/session-pool/tests/acp/updates.test.ts`
+- Diff and output are mapped → `packages/session-pool/tests/acp/turns.test.ts`
+- Failed call reports no diff → `packages/session-pool/tests/acp/turns.test.ts`
 - Input reaches a running session at its next step → *existing* `packages/session-pool/tests/server/inputs.test.ts`
 - Trigger is recorded with the Input → *existing* `packages/session-pool/tests/server/inputs.test.ts`
 - Phase entry reaches the pool as a milestone → *existing* `tests/web/composition/milestones.test.ts`
@@ -505,6 +505,8 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Held Input survives an interrupt → *existing* `packages/session-pool/tests/acp/turns.test.ts`
 - Stopping a pending session → *existing* `packages/session-pool/tests/server/lifecycle.test.ts`
 - Stopped session refuses Inputs → *existing* `packages/session-pool/tests/server/lifecycle.test.ts`
+- Stop while the agent is starting → *existing* `packages/session-pool/tests/server/silent-start.test.ts`
+- Dispose while the agent is starting → *existing* `packages/session-pool/tests/server/silent-start.test.ts`
 - Pending session keeps its pack after a restart → *existing* `packages/session-pool/tests/server/recovery.test.ts`
 - Restart delivers unread Inputs once → *existing* `packages/session-pool/tests/server/recovery.test.ts`
 - Failed resume keeps Inputs → *existing* `packages/session-pool/tests/server/recovery.test.ts`
@@ -513,7 +515,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - List does not touch the agent → *existing* `packages/session-pool/tests/server/reads.test.ts`
 - Activity pages by sequence → *existing* `packages/session-pool/tests/server/reads.test.ts`
 - Activity events are coalesced → *existing* `packages/session-pool/tests/server/updates.test.ts`
-- Newest rows first page → `packages/session-pool/tests/server/reads.test.ts`
+- Newest rows first page → `packages/session-pool/tests/testing/repository-contract.ts`
 - Detail is read by row → `packages/session-pool/tests/server/reads.test.ts`
 - Milestone waits for the turn boundary → *existing* `packages/session-pool/tests/server/milestones.test.ts`
 - Flagged model is never changed → *existing* `packages/session-pool/tests/server/milestones.test.ts`
@@ -636,5 +638,5 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Waiting requests are seeded through the fixture → *existing* `tests/repo/journeys.test.ts`
 - Chat is seeded through the fixture → *existing* `tests/repo/journeys.test.ts`
 - Clone progress is held by the fixture → *existing* `tests/journeys/connections-projects.journey.ts`
-- Timelines are seeded through the fixture → `tests/repo/journeys.test.ts`
+- Timelines are seeded through the fixture → `tests/repo/journeys.test.ts`, `tests/web/dev-fixture/timeline-seed.test.ts`, the `timeline-*` journeys
 - Readiness check before hydration is refused → `tests/repo/test-determinism.test.ts`

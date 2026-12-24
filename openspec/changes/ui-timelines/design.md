@@ -123,9 +123,9 @@ An expanded row loads `getItem({ kind: "timeline-step", id: "<change|shaping>~<s
 
 ### D10. Actions
 
-- The commands `pause`, `resume`, `interrupt`, `newSession` and `stopSession` take ids only and act as `user`. An unknown item is 404, a refusal 409 with the service's message.
+- The commands `runTimelineAction` (actions `pause`, `resume`, `interrupt` and `new-session`) and `stopSession` take ids only and act as `user`. An unknown item is 404, a refusal 409 with the service's message.
 - Each command sets `getTimeline(ref)`, refreshes `getItem` of the affected dialog and reconnects the stack's streams named by the client. `features/dialogs` exports `activeWatches()` for that.
-- `newSession` of a change calls `replaceMainSession`, or `ensureMainSession` when none is stored. Of a Shaping it calls `ensure(id, { retry: true })`, which now returns `opened`, `live` or `none`; the last two are refusals.
+- A new session of a change calls `replaceMainSession`, or `ensureMainSession` when none is stored. Of a Shaping it calls `ensure(id, { retry: true })`, which now returns `opened`, `live` or `none`; the last two are refusals.
 - `interrupt` first checks that the main session runs a turn. A turn that ends between the check and the call still records an `Interrupted` row; the user did press the button.
 - `stopSession` refuses the roles `main` and `shaping`.
 - Buttons come from the pure functions `changeActions` and `shapingActions`, and the server decides again on the call.
@@ -160,7 +160,7 @@ The change, Shaping and session kinds bring their own `Related` component over g
 
 ## Migration Plan
 
-One forward migration in the `sessions` module, `202701040002_sessions_detail_and_hold`, adds the three nullable columns. Its name must sort after every migration already shipped (the newest is `202701030000_sessions_turns`): all modules share one ordered list, and an earlier name would stop existing installs from starting. Existing rows need no backfill. Rollback: revert the PR; the extra columns are ignored by the older code.
+One forward migration in the `sessions` module, `202701040002_sessions_detail_and_hold`, adds the three nullable columns. Its name must sort after every migration already shipped (the newest is `202701040001_fixloop_create_tables`): all modules share one ordered list, and an earlier name would stop existing installs from starting. Existing rows need no backfill. Rollback: revert the PR; the extra columns are ignored by the older code.
 
 ## Open Questions
 
