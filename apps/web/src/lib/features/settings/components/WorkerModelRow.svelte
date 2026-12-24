@@ -6,7 +6,7 @@
 
   interface Props {
     model: ModelView;
-    onedit: () => void;
+    onedit: (trigger: HTMLElement) => void;
   }
 
   let { model, onedit }: Props = $props();
@@ -33,7 +33,7 @@
     </dl>
   </details>
   <div>
-    <Button type="button" size="xs" variant="outline" onclick={onedit}>
+    <Button type="button" size="xs" variant="outline" onclick={(e) => onedit(e.currentTarget)}>
       Edit<span class="sr-only"> {name}</span>
     </Button>
   </div>

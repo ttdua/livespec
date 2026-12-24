@@ -63,7 +63,12 @@
       </Button>
       <FieldIssues issues={rootIssues(remove.form.fields.allIssues())} />
     </form>
-    <Button type="button" size="xs" variant="outline" onclick={() => deciders.open(entry)}>
+    <Button
+      type="button"
+      size="xs"
+      variant="outline"
+      onclick={(e) => deciders.open(entry, e.currentTarget)}
+    >
       Edit<span class="sr-only"> {entry.id}</span>
     </Button>
   </div>

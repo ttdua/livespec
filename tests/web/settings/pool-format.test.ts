@@ -3,6 +3,8 @@ import {
   checkText,
   commandLine,
   effortsText,
+  selectValuesOf,
+  stillVanished,
   sourcedText,
   usageText,
 } from "../../../apps/web/src/lib/features/settings/domain/format.ts";
@@ -51,4 +53,24 @@ test("a model is used, or not used with its reason", () => {
   expect(usageText({ used: false, reason: "disabled" })).toBe("Not used: disabled");
   expect(usageText({ used: false, reason: "no-tier" })).toBe("Not used: no tier");
   expect(usageText({ used: false, reason: null })).toBe("Not used");
+});
+
+test("the selects of a model form start at the copied values, unset ones empty", () => {
+  expect(selectValuesOf({ tier: "deep", breaksCache: false })).toEqual({
+    tier: "deep",
+    breaksCache: "false",
+  });
+  expect(selectValuesOf({ tier: null, breaksCache: true })).toEqual({
+    tier: "",
+    breaksCache: "true",
+  });
+  expect(selectValuesOf({ tier: null, breaksCache: null })).toEqual({ tier: "", breaksCache: "" });
+});
+
+test("a removed runtime is reported only while the list no longer holds it", () => {
+  const vanished = { id: "pi", message: "This runtime no longer exists." };
+  expect(stillVanished(vanished, [{ id: "goose" }])).toBe(vanished);
+  expect(stillVanished(vanished, [{ id: "pi" }])).toBeNull();
+  expect(stillVanished(null, [])).toBeNull();
+  expect(stillVanished(vanished, undefined)).toBeNull();
 });

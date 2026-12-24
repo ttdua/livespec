@@ -3,6 +3,7 @@
   import { ALL_SCORES_BECOME_YOURS } from "../domain/copy.ts";
   import type { FormFieldIssue } from "../domain/issues.ts";
   import { SCORED_TAGS, type ModelValues } from "../domain/worker-pool.ts";
+  import { useLatchedOpen } from "../hooks/use-latched-open.svelte.ts";
   import type { ModelSaveHandle } from "../hooks/use-model-form.svelte.ts";
   import SettingsField from "./SettingsField.svelte";
 
@@ -17,9 +18,10 @@
   const of = (index: number): readonly FormFieldIssue[] =>
     issues.filter((issue) => issue.path[1] === index);
   const value = (tag: Scored): number | undefined => values[tag];
+  const shown = useLatchedOpen(() => issues);
 </script>
 
-<details open={issues.length > 0 ? true : undefined}>
+<details bind:open={shown.open}>
   <summary class="cursor-pointer text-sm underline">Scores</summary>
   <p class="text-muted-foreground py-1 text-xs">{ALL_SCORES_BECOME_YOURS}</p>
   <div class="grid grid-cols-2 gap-2">

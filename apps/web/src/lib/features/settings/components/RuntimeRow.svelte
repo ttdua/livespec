@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import { checkText, commandLine, formatTime } from "../domain/format.ts";
   import { rootIssues } from "../domain/issues.ts";
+  import { useRuntimeEditor } from "../hooks/use-runtime-editor.svelte.ts";
   import type { Runtimes } from "../hooks/use-runtimes.svelte.ts";
   import type { WorkerRuntimeView } from "../settings.types.ts";
   import FieldIssues from "./FieldIssues.svelte";
@@ -17,7 +19,10 @@
   const check = $derived(runtimes.check(id));
   const toggle = $derived(runtimes.toggle(id));
   const offered = $derived(runtime.models.filter((model) => model.available).length);
-  let opening = $state<string | null>(null);
+  const editor = useRuntimeEditor(
+    untrack(() => runtimes),
+    () => id,
+  );
 </script>
 
 <li class="flex flex-col gap-2 rounded-lg border p-3" aria-label={id}>
@@ -51,11 +56,13 @@
       <FieldIssues issues={rootIssues(toggle.fields.allIssues())} />
     </form>
   </div>
-  <details ontoggle={(e) => (opening = e.currentTarget.open ? runtimes.opening(id) : null)}>
+  <details {@attach editor.holder} ontoggle={(e) => editor.toggle(e.currentTarget.open)}>
     <summary class="cursor-pointer text-xs underline">Edit {id}</summary>
-    {#if opening !== null}
-      {#key opening}
-        <RuntimeEditForm {runtime} {runtimes} {opening} />
+    {#if editor.opening !== null}
+      {#key editor.opening}
+        <div {@attach editor.restore}>
+          <RuntimeEditForm {runtime} {runtimes} opening={editor.opening} saved={editor.saved} />
+        </div>
       {/key}
     {/if}
   </details>

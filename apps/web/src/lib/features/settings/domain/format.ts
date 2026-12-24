@@ -1,10 +1,10 @@
 import type { UpdateResult } from "@livespec/skills";
 import type { DeniedFor, ServerTransport } from "@livespec/mcp-library";
 import type { SettingView } from "@livespec/config";
-import type { Effort } from "@livespec/contracts";
+import type { Effort, ModelTier } from "@livespec/contracts";
 import type { CheckResult, WorkerAgent } from "@livespec/model-pools";
 import { ALREADY_UP_TO_DATE, ALLOWED, DSN_NOT_SET, DSN_SET, NOT_SET } from "./copy.ts";
-import type { UnusedReason } from "./worker-pool.ts";
+import type { ModelValues, UnusedReason } from "./worker-pool.ts";
 
 const HASH_PREFIX = 12;
 const TIME_LENGTH = 19;
@@ -129,4 +129,24 @@ const UNUSED_REASONS: Readonly<Record<UnusedReason, string>> = {
 export function usageText(model: { used: boolean; reason: UnusedReason | null }): string {
   if (model.used) return "Used";
   return model.reason === null ? "Not used" : `Not used: ${UNUSED_REASONS[model.reason]}`;
+}
+
+/** The values the tier and cache selects of a model form hold; `""` is the unset option. */
+export function selectValuesOf({ tier, breaksCache }: Pick<ModelValues, "tier" | "breaksCache">): {
+  tier: ModelTier | "";
+  breaksCache: "" | "true" | "false";
+} {
+  return {
+    tier: tier ?? "",
+    breaksCache: breaksCache === null ? "" : breaksCache ? "true" : "false",
+  };
+}
+
+/** `vanished` while `rows` is read and no longer holds it, else `null`. */
+export function stillVanished<V extends { readonly id: string }>(
+  vanished: V | null,
+  rows: readonly { readonly id: string }[] | undefined,
+): V | null {
+  if (vanished === null || rows === undefined) return null;
+  return rows.some((row) => row.id === vanished.id) ? null : vanished;
 }

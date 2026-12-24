@@ -5,11 +5,7 @@
 
   const runtimes = useRuntimes();
   const pool = $derived(await runtimes.pool);
-  const vanished = $derived(
-    pool.runtimes.some((runtime) => runtime.id === runtimes.vanished?.id)
-      ? null
-      : runtimes.vanished,
-  );
+  const vanished = $derived(runtimes.vanished);
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby="runtimes-title">

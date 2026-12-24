@@ -16,12 +16,10 @@
 
   let { model, close }: Props = $props();
   const opened = untrack(() => model);
-  const { copy, form } = useModelForm(opened, () => close(opened));
+  const { copy, selects, form } = useModelForm(opened, () => close(opened));
   const fields = form.fields;
   const all = $derived(fields.allIssues());
   const name = `${opened.agentId}/${opened.modelId}`;
-  const tier = copy.tier ?? "";
-  const breaksCache = copy.breaksCache === null ? "" : copy.breaksCache ? "true" : "false";
   const inputClass = "border-input bg-background h-8 rounded-lg border px-2 text-sm";
 </script>
 
@@ -44,7 +42,12 @@
   </label>
   <SettingsField label="Tier" issues={issuesFor(all, "tier")}>
     {#snippet control(aria)}
-      <select {...fields.tier.as("select", tier)} {...aria} defaultValue={tier} class={inputClass}>
+      <select
+        {...fields.tier.as("select", selects.tier)}
+        {...aria}
+        defaultValue={selects.tier}
+        class={inputClass}
+      >
         <option value="">not set</option>
         {#each MODEL_TIERS as option (option)}
           <option value={option}>{option}</option>
@@ -69,9 +72,9 @@
   <SettingsField label="Breaks cache" issues={issuesFor(all, "breaksCache")}>
     {#snippet control(aria)}
       <select
-        {...fields.breaksCache.as("select", breaksCache)}
+        {...fields.breaksCache.as("select", selects.breaksCache)}
         {...aria}
-        defaultValue={breaksCache}
+        defaultValue={selects.breaksCache}
         class={inputClass}
       >
         <option value="">not set</option>

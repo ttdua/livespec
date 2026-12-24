@@ -13,7 +13,9 @@
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby="deciders-title">
-  <h2 id="deciders-title" class="text-lg font-medium">Deciders</h2>
+  <h2 {@attach deciders.heading} id="deciders-title" tabindex="-1" class="text-lg font-medium">
+    Deciders
+  </h2>
   {#if deciders.notice !== undefined}
     <p role="alert" class="text-destructive text-sm">{deciders.notice}</p>
   {/if}
@@ -27,7 +29,7 @@
   </ol>
   {#if editor !== undefined}
     {#key editor.key}
-      <div class="flex flex-col items-start gap-2 rounded-lg border p-3">
+      <div {@attach deciders.reveal} class="flex flex-col items-start gap-2 rounded-lg border p-3">
         <h3 class="text-sm font-medium">Edit {editor.entry.id}</h3>
         <DeciderForm form={editor.form} entry={editor.entry} />
         <Button type="button" size="xs" variant="outline" onclick={deciders.close}>Close</Button>

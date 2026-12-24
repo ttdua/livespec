@@ -10,12 +10,14 @@
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby="worker-models-title">
-  <h2 id="worker-models-title" class="text-lg font-medium">Worker models</h2>
+  <h2 {@attach editor.heading} id="worker-models-title" tabindex="-1" class="text-lg font-medium">
+    Worker models
+  </h2>
   {#each pool.runtimes as runtime (runtime.id)}
     <h3 class="text-sm font-medium">{runtime.id}</h3>
     <ul class="flex flex-col gap-2" aria-label="Models of {runtime.id}">
       {#each runtime.models as model (model.modelId)}
-        <WorkerModelRow {model} onedit={() => editor.open(model)} />
+        <WorkerModelRow {model} onedit={(trigger) => editor.open(model, trigger)} />
       {:else}
         <li class="text-muted-foreground text-sm">No models yet.</li>
       {/each}

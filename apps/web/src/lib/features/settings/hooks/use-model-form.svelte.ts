@@ -1,4 +1,5 @@
 import { saveWorkerModel } from "../remote/worker-pool.remote.ts";
+import { selectValuesOf } from "../domain/format.ts";
 import { modelFormSchema } from "../schemas/worker-pool.schema.ts";
 import type { ModelValues } from "../domain/worker-pool.ts";
 import type { ModelView } from "../settings.types.ts";
@@ -9,6 +10,8 @@ export type ModelSaveHandle = ReturnType<typeof saveWorkerModel.for>;
 export interface ModelFormHook {
   /** The values the form was opened with; they do not follow live data. */
   readonly copy: ModelValues;
+  /** What the tier and cache selects start with. */
+  readonly selects: ReturnType<typeof selectValuesOf>;
   readonly form: ModelSaveHandle;
 }
 
@@ -24,6 +27,7 @@ export function useModelForm(model: ModelView, saved: () => void): ModelFormHook
   const form = coveredForm(saveWorkerModel.for(key).preflight(modelFormSchema), { saved });
   return {
     copy: { enabled, tier, sessionLimit, breaksCache, scores: { ...scores } },
+    selects: selectValuesOf({ tier, breaksCache }),
     form,
   };
 }

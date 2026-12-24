@@ -10,10 +10,11 @@
     runtime: WorkerRuntimeView;
     runtimes: Runtimes;
     opening: string;
+    saved: () => void;
   }
 
-  let { runtime, runtimes, opening }: Props = $props();
-  const form = $derived(runtimes.edit(runtime.id, opening));
+  let { runtime, runtimes, opening, saved }: Props = $props();
+  const form = $derived(runtimes.edit(runtime.id, opening, saved));
   const all = $derived(form.fields.allIssues());
 </script>
 

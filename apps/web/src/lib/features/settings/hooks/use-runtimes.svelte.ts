@@ -5,6 +5,7 @@ import {
   getWorkerPool,
   switchRuntime,
 } from "../remote/worker-pool.remote.ts";
+import { stillVanished } from "../domain/format.ts";
 import { runtimeAddSchema, runtimeEditSchema } from "../schemas/worker-pool.schema.ts";
 import { coveredForm } from "./pool-mutations.ts";
 
@@ -15,13 +16,13 @@ export type RuntimeSwitchHandle = ReturnType<typeof switchRuntime.for>;
 
 export interface Runtimes {
   readonly pool: ReturnType<typeof getWorkerPool>;
-  /** The last runtime a row form found removed, with the refusal; `null` when none was. */
+  /** A runtime a row form found removed and the list no longer holds, with the refusal. */
   readonly vanished: { readonly id: string; readonly message: string } | null;
   readonly add: RuntimeAddHandle;
   /** A new instance key for one opening of the edit form of `agentId`. */
   opening(agentId: string): string;
-  /** The edit form of one opening, so a later opening starts from the stored values. */
-  edit(agentId: string, opening: string): RuntimeEditHandle;
+  /** The edit form of one opening; `saved` is called after an accepted save. */
+  edit(agentId: string, opening: string, saved: () => void): RuntimeEditHandle;
   check(agentId: string): RuntimeCheckHandle;
   toggle(agentId: string): RuntimeSwitchHandle;
 }
@@ -36,7 +37,7 @@ class RuntimesState implements Runtimes {
   }
 
   get vanished() {
-    return this.#vanished;
+    return stillVanished(this.#vanished, this.pool.current?.runtimes);
   }
 
   get add() {
@@ -45,8 +46,11 @@ class RuntimesState implements Runtimes {
 
   opening = (agentId: string): string => `${agentId}#${++openings}`;
 
-  edit = (agentId: string, opening: string): RuntimeEditHandle =>
-    coveredForm(editRuntime.for(opening).preflight(runtimeEditSchema), this.#row(agentId));
+  edit = (agentId: string, opening: string, saved: () => void): RuntimeEditHandle =>
+    coveredForm(editRuntime.for(opening).preflight(runtimeEditSchema), {
+      ...this.#row(agentId),
+      saved,
+    });
 
   check = (agentId: string): RuntimeCheckHandle =>
     coveredForm(checkRuntime.for(agentId), this.#row(agentId));
