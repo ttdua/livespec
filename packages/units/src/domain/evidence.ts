@@ -151,7 +151,7 @@ export function finishStateRefusal(s: UnitState): UnitsRefusal | undefined {
   const refusal = (r: Result<never, UnitsRefusal>) => (r.ok ? undefined : r.error);
   if (status === "stuck") return refusal(refuse("unit-stuck", "the unit used its budget"));
   if (status !== "running") {
-    return refusal(refuse("unit-not-running", "the unit has no start receipt"));
+    return refusal(refuse("unit-not-running", "the unit has no open round"));
   }
   return undefined;
 }

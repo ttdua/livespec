@@ -177,6 +177,13 @@ describe("checkFinish refusals", () => {
     expect(code(checkFinish(facts))).toBe(expected);
   });
 
+  test("unit-not-running names the missing open round", () => {
+    const receipts = [receiptOf(form, { seq: 1 }), merged(form, 2)];
+    expect(checkFinish(finishFacts({ receipts }))).toMatchObject({
+      error: { code: "unit-not-running", message: "the unit has no open round" },
+    });
+  });
+
   test("Missing trailer names the short sha and the expected trailer", () => {
     const r = checkFinish(
       finishFacts({ commits: [commit("aaaaaaa1", OK), commit("9f3e2a1c0ffee")] }),
