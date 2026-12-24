@@ -173,7 +173,13 @@ After the lock, a change in a phase after its plan phase SHALL change its plan o
 - **THEN** the result is `wrong-phase`
 
 ### Requirement: Clean worktree and unit trailer
-`finish(unitId)` SHALL be refused, before any `Verify` run and without counting a round, checked in this order, with the refusals of `start` up to `unit-dropped`, then `unit-stuck`, `unit-not-running` for a unit without a start receipt after its last finish, `dirty-worktree` when the unit worktree or the change worktree has uncommitted changes, `no-commits` when the unit worktree head is still the start sha (allowed when the unit's latest finish receipt merged that head and its run in the change worktree could not run, so only the evidence is missing), and `missing-trailer` when a non-merge commit on the first-parent chain from the start sha to the head lacks the trailer `Livespec-Unit: <change>/<unit>` or names another unit; that refusal SHALL name each such commit by short sha and the expected trailer. Merge commits SHALL be exempt, and commits a merge brings in SHALL NOT be checked or recorded as the unit's commits; a range holding only a merge (as after merging the change branch into the unit worktree to resolve a conflict) is not `no-commits`.
+`finish(unitId)` SHALL be refused, before any `Verify` run and without counting a round, checked in this order, with the refusals of `start` up to `unit-dropped`, then `unit-stuck`, `unit-not-running` for a unit without an open round (see "Derived unit status"), `dirty-worktree` when the unit worktree or the change worktree has uncommitted changes, `no-commits` when the unit worktree head is still the start sha (allowed in the two cases below), and `missing-trailer` when a non-merge commit on the first-parent chain from the start sha to the head lacks the trailer `Livespec-Unit: <change>/<unit>` or names another unit; that refusal SHALL name each such commit by short sha and the expected trailer. Merge commits SHALL be exempt, and commits a merge brings in SHALL NOT be checked or recorded as the unit's commits; a range holding only a merge (as after merging the change branch into the unit worktree to resolve a conflict) is not `no-commits`.
+
+A finish whose unit worktree head is still the start sha SHALL be allowed when:
+- the unit's latest finish receipt merged that head and its run in the change worktree could not run, so only the evidence is missing; or
+- the unit has a green merged finish receipt for its current digest and none of its findings is open, so the round has nothing left to fix.
+
+From there on such a finish SHALL be handled like any other: it runs `Verify`, and its receipt counts as a round.
 
 #### Scenario: Finishing with uncommitted changes is refused
 - **WHEN** unit `form` is running and its worktree has an uncommitted file
@@ -194,6 +200,22 @@ After the lock, a change in a phase after its plan phase SHALL change its plan o
 #### Scenario: Evidence repeated after an environment failure
 - **WHEN** `form`'s latest finish merged its head but `Verify` could not run in the change worktree, `form` is started again without a new commit, and `Verify` now exits 0
 - **THEN** `finish` is not refused and records a green receipt, and `form` is `done`
+
+#### Scenario: Round without a commit after its finding was closed
+- **WHEN** the merged unit `form` is reopened by a finding and started, the finding is closed, no review round of `form` is open, and `finish` is called without a new commit while `Verify` exits 0
+- **THEN** a green receipt without commits is recorded as the next round, and `form` is `done`
+
+#### Scenario: Red round without a commit
+- **WHEN** the same `finish` is called while `Verify` exits 1
+- **THEN** a red receipt is recorded as the next round and `form` is not `done`
+
+#### Scenario: Commit of an earlier red round
+- **WHEN** a fix round of the merged unit `form` finished red with a commit, its finding is closed, no review round of `form` is open, and the next round finishes without a new commit while `Verify` exits 0
+- **THEN** the earlier commit is merged into the change branch, the receipt lists no commits and `form` is `done`
+
+#### Scenario: No commit while a finding is open
+- **WHEN** the merged unit `form` is reopened by a finding and started, and `finish` is called without a new commit while the finding is open
+- **THEN** the result is `no-commits`, `Verify` is not run and no round is counted
 
 ### Requirement: Finish receipt and unit merge
 After the finish checks pass, the service SHALL run `Verify` in the unit worktree. `cannot-run` SHALL be refused with `verify-cannot-run` and SHALL NOT count a round. A `green` unit run SHALL trigger the unit merge: merge the unit branch into the change branch (skipped when the unit head is already an ancestor of the change branch head, as after a merge whose receipt was never recorded; the receipt then records the unit head as its merge commit), run `Verify` in the change worktree, and remove the unit worktree when that run is green. A merge commit stays on the change branch when the change run is red. The service SHALL record one finish receipt with the round number, the unit head sha, the unit's commits oldest first, the unit run (id, outcome, exit code, redacted output tail) and, when attempted, the merge result (merge commit sha, or the conflicting paths) and the change run. The receipt outcome SHALL be `green` only when the unit run, the merge and the change run are all green, and `red` otherwise. Receipts MUST NOT be changed or deleted.
@@ -249,7 +271,7 @@ Each unit SHALL have a budget of fix rounds equal to the pinned pack's `loops.fi
 - **THEN** the result is `unit-stuck` and a warning with ids and a code is logged; a further `start`, with opening working again, raises the request and stores its id
 
 ### Requirement: Derived unit status
-A unit's status SHALL be derived, never set, from its receipts, the lock, its dependencies and its review state read through the `UnitReviews` port, as the first that applies: `done` (its latest finish receipt for the current locked digest is green with a merge commit, its latest review round is clean or none ran, and none of its findings is open), `stuck` (budget used and not done), `running` (a start receipt after its last finish receipt), `reopened` (a green merged finish receipt for the current digest exists but it is not done), `blocked` (plan not locked, or a dependency not done) and `ready`. A status SHALL carry the reasons that produced it.
+A unit's status SHALL be derived, never set, from its receipts, the lock, its dependencies and its review state read through the `UnitReviews` port, as the first that applies: `done` (its latest finish receipt for the current locked digest is green with a merge commit, its latest review round is clean or none ran, none of its findings is open, and it has no open round), `stuck` (budget used and not done), `running` (it has an open round), `reopened` (a green merged finish receipt for the current digest exists but it is not done), `blocked` (plan not locked, or a dependency not done) and `ready`. A unit has an open round when its last receipt is a start receipt for its current digest. Closing a finding MUST NOT end an open round, whatever the disposition. A status SHALL carry the reasons that produced it.
 
 #### Scenario: Done needs a merged green receipt
 - **WHEN** unit `form` has a red receipt only, and unit `api` has a green receipt whose merge commit is on the change branch
@@ -266,6 +288,22 @@ A unit's status SHALL be derived, never set, from its receipts, the lock, its de
 #### Scenario: Reopened unit being fixed is running
 - **WHEN** the reopened `api` is started
 - **THEN** `api` is `running`, and after a red finish it is `reopened` again
+
+#### Scenario: Finding closed while its fix runs
+- **WHEN** the reopened `api` is started, its finding is closed, and `form`, which depends on `api`, is then started
+- **THEN** `api` is `running`, `form` is refused with `unit-blocked`, and `nextPhase` lists `unit-not-done` for `api`
+
+#### Scenario: Dependent unit that already started
+- **WHEN** `form`, which depends on `api`, is `running`, `api` is reopened and started, and the finding of `api` is closed
+- **THEN** `form` is still `running` and its `finish` is not refused for the dependency
+
+#### Scenario: Commit finished after its finding was closed
+- **WHEN** the reopened `api` is started and has a new trailered commit, its finding is closed, no review round of `api` is open, and `finish` is called while `Verify` exits 0
+- **THEN** the commit is merged into the change branch, a green receipt is recorded and `api` is `done`
+
+#### Scenario: Green last round
+- **WHEN** a unit finishes green on the last round of its budget, none of its findings is open and no review round of it is open
+- **THEN** it is `done`, and no Stuck request is raised
 
 ### Requirement: Every unit done before leaving build
 For a phase of kind `build`, `review` or `ship`, the service SHALL report a `unit-not-done` issue for every unit not dropped whose status is not `done`, and a `unit-not-merged` issue for every done unit whose merge commit is not an ancestor of the change branch head. The composition SHALL bind these issues and the plan checks as one `PhaseExitCheck` of `nextPhase`.
@@ -367,7 +405,7 @@ When the unit's digest at the time a finish would be recorded differs from the d
 - **THEN** the finish is refused with `unit-changed`, no receipt is recorded and `form` is not `done`
 
 ### Requirement: Worktree of a unit being fixed
-The cleanup of worktrees left behind by done units MUST NOT remove the worktree or the branch of a unit that has a start receipt after its last finish receipt, whatever its status. Closing the finding a round works on makes the unit `done` while its commits are not merged yet.
+The cleanup of worktrees left behind by done units MUST NOT remove the worktree or the branch of a unit that has a start receipt after its last finish receipt, whatever its status. This includes a `done` unit whose start receipt is for another contract than its current one.
 
 #### Scenario: Finding closed during its fix
 - **WHEN** a merged unit is reopened by a finding, started again and has a new commit, the finding is closed, and another unit of the change is then started
@@ -376,6 +414,10 @@ The cleanup of worktrees left behind by done units MUST NOT remove the worktree 
 #### Scenario: Leftover worktree is still removed
 - **WHEN** a unit is done, its last receipt is its green finish and its worktree still exists, and another unit is started
 - **THEN** that worktree and its branch are removed
+
+#### Scenario: Contract changed back during a round
+- **WHEN** a merged unit's contract is changed, the unit is started, its contract is changed back so that it is `done` again, and another unit of the change is then started
+- **THEN** the unit's worktree and branch still exist
 
 ### Requirement: Cancelled evidence commands
 A start or finish whose caller cancels it before its receipt is stored SHALL be refused with `cancelled`, recording no receipt, counting no round and raising no Stuck request, whichever run was cancelled.
