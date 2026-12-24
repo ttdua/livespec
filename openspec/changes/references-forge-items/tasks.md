@@ -59,7 +59,7 @@ Blocked by: 6
 
 Blocked by: 7
 
-- [ ] 8.1 Seed copies and change forge items in the dev fixture
-- [ ] 8.2 Update and add technical checks, and record them (`ui-shell-dialogs`, `ui-chat`)
-- [ ] 8.3 Add the user journeys and record them (`ui-chat` › Forge items of a sent message, Livespec references in the composer)
-- [ ] 8.4 Update the design documents and the forge README
+- [x] 8.1 Seed copies and change forge items in the dev fixture
+- [x] 8.2 Update and add technical checks, and record them (`ui-shell-dialogs`, `ui-chat`)
+- [x] 8.3 Add the user journeys and record them (`ui-chat` › Forge items of a sent message, Livespec references in the composer)
+- [x] 8.4 Update the design documents and the forge README
