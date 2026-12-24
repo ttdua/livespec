@@ -40,7 +40,7 @@ async function renamedRequirementOps(
   );
 }
 
-/** Reads inside the unit that recorded the event, so every version of the merge is written. */
+/** Index operations for the item version an event names, read from the state the unit has written so far. */
 async function read(db: Kysely<DocsDb>, event: DomainEvent): Promise<readonly IndexOp[]> {
   if (event.type !== "doc.version-created") return [];
   const { projectId, payload } = event;

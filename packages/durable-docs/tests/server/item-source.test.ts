@@ -317,10 +317,16 @@ test("another project's items are untouched", async () => {
     edit(mine.req, requirement(mine.cap, undefined, "The API SHALL cap at 2.")),
   ]);
   expect(await read()).toEqual(before);
+  const mineIds = (await w.search.search(P1, "")).map((r) => r.id);
+  const theirIds = (await w.search.search(P2, "")).map((r) => r.id);
+  expect(mineIds).toHaveLength(3);
+  expect(theirIds).toHaveLength(3);
+  expect(mineIds.filter((id) => theirIds.includes(id))).toEqual([]);
 });
 
-test("adding capabilities reads no living docs", async () => {
-  let statements: string[] = [];
+/** A world that keeps every statement it runs; `livingReads` picks the reads of the living docs. */
+function recordingWorld() {
+  const statements: string[] = [];
   const recorder: KyselyPlugin = {
     transformQuery: (a) => {
       statements.push(JSON.stringify(a.node));
@@ -328,22 +334,36 @@ test("adding capabilities reads no living docs", async () => {
     },
     transformResult: async (a) => a.result,
   };
-  const w = world(store.db.withPlugin(recorder));
+  const livingReads = () => statements.filter((s) => s.includes('"latest"'));
+  return { w: world(store.db.withPlugin(recorder)), statements, livingReads };
+}
+
+test("adding capabilities reads no living docs", async () => {
+  const { w, statements, livingReads } = recordingWorld();
   const totals: number[] = [];
   for (const count of [5, 10, 15]) {
     const c = w.nextChange();
     for (let i = 0; i < count; i += 1) {
       await w.write(c, add("capability", content.capability(`cap-${count}-${i}`)));
     }
-    statements = [];
+    statements.length = 0;
     unwrap(await w.docs.applyOnMerge(P1, c));
-    const livingReads = statements.filter((s) => s.includes('"latest"'));
-    expect(livingReads).toHaveLength(1);
+    expect(livingReads()).toHaveLength(1);
     totals.push(statements.length);
   }
   const [five = 0, ten = 0, fifteen = 0] = totals;
   expect((ten - five) % 5).toBe(0);
   expect(fifteen - ten).toBe(ten - five);
+});
+
+test("a change that keeps the capability's name reads no living docs", async () => {
+  const { w, statements, livingReads } = recordingWorld();
+  const { cap } = await seed(w);
+  const c = w.nextChange();
+  await w.write(c, edit(cap, content.capability("rate-limit", "Caps every request.")));
+  statements.length = 0;
+  unwrap(await w.docs.applyOnMerge(P1, c));
+  expect(livingReads()).toHaveLength(1);
 });
 
 test("a rename keeps the capability's other requirements at their version and update time", async () => {

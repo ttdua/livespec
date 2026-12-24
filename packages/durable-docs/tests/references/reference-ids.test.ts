@@ -20,7 +20,7 @@ test("a document id is cut at its first colon", () => {
   expect(parseDocumentReferenceId("term:a:b")).toEqual({ type: "term", itemId: "a:b" });
 });
 
-test.each(["other:d1", "nocolon", "term:"])("%s names no document", (id) => {
+test.each(["other:d1", "nocolon", "term:", "terms"])("%s names no document", (id) => {
   expect(parseDocumentReferenceId(id)).toBeUndefined();
 });
 
