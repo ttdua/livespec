@@ -39,6 +39,7 @@ import { verifyMigrations } from "@livespec/repo-git";
 import { requestsMigrations } from "@livespec/requests";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
+import { fixLoopMigrations } from "@livespec/fix-loop";
 import { sqliteUnitRepositories, unitsMigrations } from "@livespec/units";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
@@ -86,6 +87,7 @@ export const SESSION_MODULES = [
   unitsMigrations,
   reviewsMigrations,
   scoutsMigrations,
+  fixLoopMigrations,
   orchestratorMigrations,
   // The units exit check reads the Verify runs of a plan phase.
   verifyMigrations,

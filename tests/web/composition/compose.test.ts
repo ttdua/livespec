@@ -28,6 +28,8 @@ import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
 import { unitsMigrations } from "@livespec/units";
+import { reviewsMigrations } from "@livespec/reviews";
+import { scoutsMigrations } from "@livespec/scouts";
 import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -107,6 +109,8 @@ import {
   UserAnswersToken,
   UnitsToken,
   ReviewsToken,
+  FixLoopToken,
+  VerifyRunnerToken,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -1113,6 +1117,78 @@ describe("composeApp", () => {
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("review_round").selectAll().execute();
     expect(rows).toEqual([]);
+  });
+
+  // The sessions columns of the fix loop (202701040000) sort before its tables.
+  test("Data directory from before the fixloop migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+      shapingsMigrations,
+      requestsMigrations,
+      unitsMigrations,
+      reviewsMigrations,
+      scoutsMigrations,
+      orchestratorMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("fixloop_build").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("The fix loop takes commands once the app has started", async () => {
+    app = await compose(config());
+    const dispatched = await app
+      .resolve(FixLoopToken)
+      .dispatchUnit(idOf("change", "c"), idOf("unit", "u"));
+    expect(!dispatched.ok && dispatched.error.code).toBe("change-not-active");
+  });
+
+  test("The fix loop is disposed before everything its steps use", async () => {
+    const scope = await compose(config());
+    app = scope;
+    const order: string[] = [];
+    const record = <K extends string>(
+      name: string,
+      target: { [k in K]: () => Promise<void> },
+      key: K,
+    ) => {
+      const original = target[key].bind(target);
+      target[key] = async () => {
+        order.push(`${name} stops`);
+        await original();
+        order.push(`${name} stopped`);
+      };
+    };
+    record("fix loop", scope.resolve(FixLoopToken), "dispose");
+    record("pool", scope.resolve(SessionPoolToken), "dispose");
+    record("effects", scope.resolve(EffectDispatcherToken), "stop");
+    record("verify", scope.resolve(VerifyRunnerToken), "stop");
+    record("store", scope.resolve(StoreToken), "destroy");
+    await scope.dispose();
+    expect(order).toEqual(
+      ["fix loop", "pool", "effects", "verify", "store"].flatMap((n) => [
+        `${n} stops`,
+        `${n} stopped`,
+      ]),
+    );
   });
 
   test("Data directory from before the requests migrations", async () => {

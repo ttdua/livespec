@@ -1231,11 +1231,13 @@ turns out to need a spec change becomes a change.
 ### Fix loop and escalation (decided)
 
 Applies to a unit's failed `Verify` and to review findings on a unit: one budget
-of **5 rounds** per unit. Re-reviews always run in a **fresh** reviewer session.
+of **5 rounds** per unit. A round is one finish receipt of the unit. Re-reviews
+always run in a **fresh** reviewer session.
 
 | Round | Session | Model | Effort |
 |---|---|---|---|
-| 1–3 | **resume** the original implementer session | unchanged | unchanged |
+| 1 | **new** implementer session | decider | decider |
+| 2–3 | **resume** the implementer session of round 1 | unchanged | unchanged |
 | 4 | **fresh** implementer session | the decider chooses among models **one tier or more above** the implementer's tier only; if the implementer is already at the highest allowed tier (`deep` with frontier off, or `frontier`), the highest allowed tier | decider; at the highest allowed tier: `xhigh` |
 | 5 | resume the round-4 session | unchanged | `max`, set directly, no decider |
 | after 5 | — | — | **Stuck** request to the user |
@@ -1254,7 +1256,7 @@ Cache misses re-bill the whole prompt, so sessions are designed to keep cache:
   one role reuse the provider cache across sessions.
 - **No model switch inside a session** (already decided).
 - **Inputs are appended**, never edited into the system prompt.
-- **Resume instead of recreate:** fix rounds 1–3 resume the implementer; the
+- **Resume instead of recreate:** fix rounds 2–3 resume the implementer; the
   main session of a change lives across phases; after an app restart sessions
   are resumed, not recreated.
 - **Warm while waiting:** pi's `cacheWarming` (`idle`, up to 30 minutes)
