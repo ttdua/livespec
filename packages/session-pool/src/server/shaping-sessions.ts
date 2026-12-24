@@ -45,8 +45,10 @@ type EnsureOutcome = "opened" | "live" | "none";
 export type ShapingSessions = {
   /**
    * Gives the Shaping its session. `opened`: a session was opened or replaced. `live`: one was
-   * already pending, starting, idle or running. `none`: no session was opened and none is live.
-   * `retry` opens one even after the failure cap was reached.
+   * already pending, starting, idle or running. `none`: no session was opened, also while a
+   * replacement waits for its delay or its budget is spent; a pending one may be stored all the
+   * same, when its handoff could not be queued. `retry` opens one at once, whatever the failure
+   * cap, the delay and the budget say.
    */
   ensure(shapingId: ShapingId, opts?: { retry?: boolean }): Promise<EnsureOutcome>;
   close(shapingId: ShapingId): Promise<void>;
