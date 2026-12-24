@@ -12,8 +12,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Write the pure rules: folders a `.gitignore` names plainly, and folders the automatic rule leaves closed
-- [ ] 2.2 Find, create and check the build folders of a worktree with git, setting folders included
+- [x] 2.1 Write the pure rules: folders a `.gitignore` names plainly, and folders the automatic rule leaves closed
+- [x] 2.2 Find, create and check the build folders of a worktree with git, setting folders included
 
 ## 3. Writable folders setting
 
