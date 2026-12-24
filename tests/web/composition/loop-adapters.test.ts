@@ -709,6 +709,7 @@ describe("loopGitOf", () => {
     const { git, merged, head } = await history();
     const loop = loopGitOf({ refs, projects: () => ({ get: async () => ok(PROJECT) }), git });
     expect(await loop.changeWorktree(C)).toBe(changePath(REF));
+    expect(await loop.head(C)).toBe(head);
     expect(await loop.reviewBase(C, head)).toBe(merged);
     expect(await loop.diffStat(C, merged, head)).toEqual({ files: 1, lines: 2 });
   });
@@ -718,6 +719,7 @@ describe("loopGitOf", () => {
     const projects = () => ({ get: async () => ok(PROJECT) });
     const unknown = loopGitOf({ refs: noRefs, projects, git });
     await expect(unknown.changeWorktree(C)).rejects.toThrow("no worktree");
+    await expect(unknown.head(C)).rejects.toThrow("no worktree");
     const loop = loopGitOf({ refs, projects, git });
     await expect(loop.reviewBase(C, "nope")).rejects.toThrow("not-found");
     await expect(loop.diffStat(C, "nope", head)).rejects.toThrow("not-found");

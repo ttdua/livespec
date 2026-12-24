@@ -110,7 +110,10 @@ export function describeReviewRepositoryContract(label: string, setup: Setup): v
         location: { kind: "reference", ref: "doc:spec", version: 2 },
         route: { kind: "reopen-unit", unitId: idOf("unit", "u1") },
         itemVersion: 4,
-        verdicts: [{ verdict: "refuted", reason: "no", sessionId: idOf("session", "s2"), at }],
+        verdicts: [
+          { verdict: "refuted", reason: "no", sessionId: idOf("session", "s2"), at },
+          { verdict: "unclear", reason: "no access", sessionId: idOf("session", "s3"), at },
+        ],
         rebuttals: [{ evidence: "see test", at }],
         decisions: [
           {

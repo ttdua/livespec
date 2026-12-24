@@ -37,6 +37,18 @@ describe("Dispatching a verifier", () => {
     await h.dispose();
   });
 
+  test("the dispatch keeps the head of the change", async () => {
+    const h = await withFindings();
+    h.git.headSha = "head-7";
+    const { sessionId } = must(await dispatchVerifier(h, [F1]));
+    expect((await h.repo.review(sessionId))?.work).toEqual({
+      kind: "verifier",
+      findingIds: [F1],
+      headSha: "head-7",
+    });
+    await h.dispose();
+  });
+
   test("the verifier's work names the model that built the change", async () => {
     const h = await withFindings();
     h.units.patch(UNIT, { buildMode: "inline" });

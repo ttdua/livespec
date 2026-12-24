@@ -1,9 +1,12 @@
+import type { ChangeId, SessionId } from "@livespec/contracts";
 import type { NewEffect } from "@livespec/store";
 import type { LoopRound } from "../domain/facts.ts";
 import { inputKeys } from "../domain/input-keys.ts";
 import type { ReviewDispatch } from "../domain/review-dispatch.ts";
+import { verification, type FindingVerdict } from "../domain/verification.ts";
 import type { FixLoopServiceDeps } from "./deps.ts";
 import { closeReviewEffect, messageEffect } from "./effects.ts";
+import { errorName } from "./error-name.ts";
 import { reviewEndMessage, type ReviewEnd } from "./message-text.ts";
 import { replaceReview } from "./review-store.ts";
 
@@ -38,20 +41,95 @@ export function closeDispatch(
   return replaceReview(deps, d, { ...d, state }, effects);
 }
 
+/** Whether the head of the change is no longer `commit`. Throws when the head cannot be read. */
+export async function hasMovedPast(
+  deps: FixLoopServiceDeps,
+  changeId: ChangeId,
+  commit: string,
+): Promise<boolean> {
+  return (await deps.git.head(changeId)) !== commit;
+}
+
+/** `hasMovedPast`, answering false when the head cannot be read. */
+async function isKnownToHaveMovedPast(
+  deps: FixLoopServiceDeps,
+  changeId: ChangeId,
+  commit: string,
+): Promise<boolean> {
+  try {
+    return await hasMovedPast(deps, changeId, commit);
+  } catch (error) {
+    deps.logger.warn("fix loop change head not read", {
+      changeId,
+      code: "head-unreadable",
+      error: errorName(error),
+    });
+    return false;
+  }
+}
+
 /** Ends the dispatch of a reviewer whose round is completed and tells the main agent. */
 export function endCompleted(
   deps: FixLoopServiceDeps,
   d: ReviewDispatch,
   round: LoopRound,
+  outdated: boolean,
 ): Promise<"written" | "moved"> {
   const state = { kind: "ended", at: deps.clock.now() } as const;
-  const findings = round.findings.length;
-  return closeDispatch(deps, d, state, { kind: "completed", round: round.number, findings });
+  return closeDispatch(deps, d, state, {
+    kind: "completed",
+    round: round.number,
+    findings: round.findings.length,
+    ...(outdated ? { outdated } : {}),
+  });
+}
+
+/** `verification` of the findings of a verifier dispatch, as the stored rounds hold them. */
+export async function verdictsOf(
+  deps: FixLoopServiceDeps,
+  d: ReviewDispatch,
+  sessions: readonly SessionId[],
+): Promise<readonly FindingVerdict[] | undefined> {
+  if (d.work.kind !== "verifier") return undefined;
+  const rounds = await deps.reviews.ofChange(d.changeId);
+  const findings = rounds.flatMap((r) => r.findings);
+  return verification({ findingIds: d.work.findingIds, findings, sessions });
+}
+
+/** Ends the dispatch of a verifier that is done and tells the main agent. */
+export function endVerified(
+  deps: FixLoopServiceDeps,
+  d: ReviewDispatch,
+  verdicts: readonly FindingVerdict[],
+  outdated: boolean,
+): Promise<"written" | "moved"> {
+  const state = { kind: "ended", at: deps.clock.now() } as const;
+  return closeDispatch(deps, d, state, {
+    kind: "verified",
+    verdicts,
+    ...(outdated ? { outdated } : {}),
+  });
+}
+
+/** Ends a verifier dispatch that is done; `undefined` while it is not. */
+async function endIfVerified(
+  deps: FixLoopServiceDeps,
+  d: ReviewDispatch,
+): Promise<"written" | "moved" | undefined> {
+  if (d.work.kind !== "verifier") return undefined;
+  const sessions = await deps.sessions.ofTask(d.changeId, d.taskId);
+  const ids = sessions.map((s) => s.id);
+  const verdicts = await verdictsOf(deps, d, ids);
+  if (verdicts === undefined) return undefined;
+  const { headSha } = d.work;
+  const outdated =
+    headSha !== undefined && (await isKnownToHaveMovedPast(deps, d.changeId, headSha));
+  return endVerified(deps, d, verdicts, outdated);
 }
 
 /**
- * Cancels the open round of the dispatch, then the dispatch; a dispatch whose round is completed
- * ends instead, answered `ended`. `tell` names the message of a cancel. `moved` when the record
+ * Cancels the open round of the dispatch, then the dispatch; a dispatch whose round is completed,
+ * or whose findings all have a verdict or are closed, ends instead, answered `ended`. `tell` names the message of a cancel. `moved` when the record
  * changed meanwhile.
  */
 export async function cancelDispatch(
@@ -66,8 +144,11 @@ export async function cancelDispatch(
     round = await roundOf(deps, d);
   }
   if (round?.state === "completed") {
-    return (await endCompleted(deps, d, round)) === "written" ? "ended" : "moved";
+    const outdated = await isKnownToHaveMovedPast(deps, d.changeId, round.headSha);
+    return (await endCompleted(deps, d, round, outdated)) === "written" ? "ended" : "moved";
   }
+  const verified = await endIfVerified(deps, d);
+  if (verified !== undefined) return verified === "written" ? "ended" : "moved";
   const message: ReviewEnd | undefined =
     tell === "nothing"
       ? undefined

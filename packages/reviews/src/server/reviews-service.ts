@@ -52,7 +52,7 @@ export type ReviewsService = {
     roundId: ReviewId,
     reason: string,
   ): Async<Round, "round-not-found" | "round-not-open">;
-  /** Item: `{ findingId; verdict: "confirmed" | "refuted"; reason }`. */
+  /** Item: `{ findingId; verdict: "confirmed" | "refuted" | "unclear"; reason }`. */
   submitVerdicts(
     sessionId: SessionId,
     items: unknown[],
