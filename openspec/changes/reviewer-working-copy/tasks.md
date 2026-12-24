@@ -34,7 +34,7 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Tell reviewers and verifiers where they work and when to answer `unclear`, in the role prompts, core skills and the reviewer's task; prompt set version 4
+- [x] 5.1 Tell reviewers and verifiers where they work and when to answer `unclear`, in the role prompts, core skills and the reviewer's task; prompt set version 4
 
 ## 6. Work in the worktree instead of a copy
 
