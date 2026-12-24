@@ -19,7 +19,7 @@
 - Forms with a limit, score, command or timeout use `.preflight(<schema>)`.
 - Every form re-sets its page query before it calls `invalidIssues`.
 - A `.svelte` file calls no remote function and drops no call result.
-- Messages, verbatim: `Use a whole number of at least 1.`, `Use a number from 0 to 1.`, `Enter a command.`, `<id> is already added.`, `An entry with this id already exists.`, `This runtime no longer exists.` (`agent-not-found`), `This model no longer exists.` (`model-not-found`), and the existing conflict message.
+- Messages, verbatim: `Use a whole number of at least 1.`, `Use a number from 0 to 1.`, `Enter a command.`, `<id> is already added.`, `An entry with this id already exists.`, `This runtime no longer exists.` (`agent-not-found`), `This model no longer exists.` (`model-not-found`), `This decider no longer exists.` (`not-found`, added in task 1), and the existing conflict message.
 - Each task ends with `task lint` and its tests green, then one commit; task 1 makes two, so the `model-pools` fix stands alone.
 
 ## Review Focus
@@ -44,7 +44,9 @@
 | `modelPatchOf` | new | `(shown: ModelValues, submitted: ModelValues) => Result<ModelPatch, FormIssue[]>`; issue path `["scores", String(i), "value"]` | no |
 | `SCORED_TAGS` | new | `[...CAPABILITY_TAGS, ...OPERATING_TRAITS]`; the index `i` of every score field | no |
 | `originChanged` | new | `(stored: string, typed: string) => boolean`; `false` when `typed` is not a URL | no |
-| `runtimeIssues`, `modelIssues` | new | `(e: DomainError<string>) => FormIssue[]`; `agent-exists` on `id` for Custom and `runtime` for a known one | no |
+| `runtimeIssues`, `modelIssues` | new | `runtimeIssues(e: DomainError<string>, added?: { field: "runtime" \| "id"; id: string }) => FormIssue[]` (changed in task 1: the error holds neither the id nor the field, so the add passes them); `modelIssues(e) => FormIssue[]` | no |
+| `sameCommandLine` | new | `(a, b: Pick<WorkerAgent, "command" \| "args">) => boolean` in `model-pools`, exported from its root (added in task 1: the edit and the check write share it) | no |
+| `schemas/fields.ts` | new | `wholeNumber`, `switchTarget`, `shownVersion`, shared by the new schemas (added in task 1) | no |
 | `deciderIssues` | new | `(e: EntryError) => FormIssue[]`; reads the top-level `issues[].field` | no |
 | `runtimeAddSchema` | new | `{ runtime: string, id?, command?, args: lines, skillDelivery?, sessionLimit? }`; the custom fields are required when `runtime` is `custom` | no |
 | `runtimeEditSchema`, `runtimeSwitchSchema`, `agentIdFormSchema` | new | `{ agentId, command, args: lines, skillDelivery, sessionLimit }`; `{ agentId, enabled: "true" \| "false" → boolean }`; `{ agentId }` | no |
