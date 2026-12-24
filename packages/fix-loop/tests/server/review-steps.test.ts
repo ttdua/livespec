@@ -389,6 +389,47 @@ describe("A change that moved on", () => {
     await h.dispose();
   });
 
+  /** Gives the change a head that is never read and runs every retry of the step. */
+  async function headNeverRead(h: Loop) {
+    h.git.headSha = "head-2";
+    h.git.faults.fail("head", 10);
+    await changed(h);
+    for (let retry = 0; retry < 3; retry++) {
+      h.timers.runPending();
+      await h.idle();
+    }
+  }
+
+  test("a finished verification keeps its verdicts when the head is never read", async () => {
+    const { h, sessionId } = await verifier();
+    patchFinding(h, F1, verdictOf(sessionId));
+    patchFinding(h, F2, verdictOf(sessionId, "refuted"));
+    await headNeverRead(h);
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "ended" });
+    expect(await delivered(h, sessionId)).toEqual({
+      session: "closed",
+      main: [["signal", "Verification is done: f-1 confirmed, f-2 refuted."]],
+    });
+    expect(h.tracer.spans.map((s) => s.attributes["error.code"])).not.toContain("internal-error");
+    await h.dispose();
+  });
+
+  test("an unfinished verification that keeps failing is still cancelled", async () => {
+    const { h, sessionId } = await verifier();
+    patchFinding(h, F1, verdictOf(sessionId));
+    h.sessions.faults.fail("isQuiet", 4);
+    h.sessions.endTurn(sessionId);
+    await headNeverRead(h);
+    expect(await reviewState(h, sessionId)).toMatchObject({
+      kind: "cancelled",
+      reason: "internal-error",
+    });
+    expect((await delivered(h, sessionId)).main).toEqual([
+      ["signal", "Verification was cancelled: internal-error."],
+    ]);
+    await h.dispose();
+  });
+
   async function completedWhileCancelled(arrange: (h: Loop) => void) {
     const { h, sessionId, roundId } = await reviewer();
     const findings = [loopFinding(), loopFinding({ id: F2 })];
@@ -621,6 +662,26 @@ describe("Continuing after a restart", () => {
       session: "closed",
       main: [["signal", "Review round 1 is completed with 0 findings."]],
     });
+    await h.dispose();
+  });
+
+  test("a half-opened verification with every verdict ends and is told as outdated", async () => {
+    const { h, sessionId } = await verifier();
+    const stored = await h.repo.review(sessionId);
+    if (stored === undefined) throw new Error("no dispatch");
+    await h.stop();
+    await h.repo.putReview({ ...stored, state: { kind: "opening" } });
+    patchFinding(h, F1, verdictOf(sessionId));
+    patchFinding(h, F2, verdictOf(sessionId));
+    h.git.headSha = "head-2";
+    await h.boot();
+    expect(await reviewState(h, sessionId)).toMatchObject({ kind: "ended" });
+    expect((await delivered(h, sessionId)).main).toEqual([
+      [
+        "signal",
+        "Verification is done: f-1 confirmed, f-2 confirmed. The change moved on meanwhile, so these verdicts are outdated: verify again.",
+      ],
+    ]);
     await h.dispose();
   });
 
