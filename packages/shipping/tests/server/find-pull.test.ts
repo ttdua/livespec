@@ -56,6 +56,14 @@ test("issues, closed pull requests and other branches are not answers", () =>
     expect(readNumbers(h)).toEqual([3]);
   }));
 
+test("a pull request from a fork is not an answer, even with the expected title", () =>
+  withPulls(async (h, find) => {
+    h.forge.openForkPull(REPO, { title: "wanted", body: "", head: BRANCH, base: "main" });
+    expect(must(await find())).toBeUndefined();
+    await open(h, BRANCH, "edited");
+    expect(must(await find())?.number).toBe(2);
+  }));
+
 test("a pull request closed after the list is not an answer", () =>
   withPulls(async (h, find) => {
     await open(h, BRANCH, "wanted");

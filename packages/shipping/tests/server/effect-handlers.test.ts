@@ -493,6 +493,24 @@ describe("Stop during an abandoned publish", () => {
   });
 });
 
+test("Fork with the same branch name", async () => {
+  const theirs = { title: "per-ip-cap: Cap requests per IP", body: "theirs", head: BRANCH };
+  const fork = h.forge.openForkPull(REPO, { ...theirs, base: "main" });
+  h.shipForge.intercept("createPullRequest", async (run) => {
+    await run();
+    throw new Error("stopped");
+  });
+  await expect(h.approve(1)).rejects.toThrow("stopped");
+  h.forge.failNext("createPullRequest", "conflict");
+  await h.restart().publishApproved(CAP);
+  const own = pullIn(await h.shipment()).number;
+  expect(own).not.toBe(fork);
+  await h.abandon();
+  await h.runEffects();
+  expect((await h.pullRequest(own)).state).toBe("closed");
+  expect(await h.pullRequest(fork)).toMatchObject({ ...theirs, state: "open" });
+});
+
 test("a release started during a publish waits for it and closes its pull request", async () => {
   const service = createShippingService(h.deps);
   const creating = Promise.withResolvers<void>();

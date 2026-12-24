@@ -1,9 +1,13 @@
 import { ok, type Async, type ForgeErrorCode, type PullRequest } from "@livespec/contracts";
 import type { ForgeTarget } from "./ports.ts";
 
+/** Whether `pr` is open from the branch `branch` of the repository itself, not of a fork. */
+const isOpenFrom = (pr: PullRequest, branch: string): boolean =>
+  pr.state === "open" && pr.head === branch && !pr.fromFork;
+
 /**
  * The open pull request whose head is `branch`, one into the integration branch before one into
- * another. Those titled `title` are read first, then the others in number order.
+ * another. Those titled `title` are read first, then the others in number order. A fork's is not one.
  */
 export async function findPull(
   target: ForgeTarget,
@@ -22,7 +26,7 @@ export async function findPull(
   for (const { number } of candidates) {
     const pr = await forge.getPullRequest(repo, number);
     if (!pr.ok) return pr;
-    if (pr.value.head !== branch || pr.value.state !== "open") continue;
+    if (!isOpenFrom(pr.value, branch)) continue;
     if (pr.value.base === base) return pr;
     intoOtherBase ??= pr.value;
   }
@@ -31,7 +35,7 @@ export async function findPull(
 
 /**
  * Every open pull request whose head is `branch`, whatever its base, in number order. One that is
- * gone since the list was read is left out.
+ * gone since the list was read is left out, as is a fork's.
  */
 export async function findPulls(
   { forge, repo }: ForgeTarget,
@@ -43,7 +47,7 @@ export async function findPulls(
   for (const { number, kind } of items.value.toSorted((a, b) => a.number - b.number)) {
     if (kind !== "pull-request") continue;
     const pr = await forge.getPullRequest(repo, number);
-    if (pr.ok && pr.value.head === branch && pr.value.state === "open") found.push(pr.value);
+    if (pr.ok && isOpenFrom(pr.value, branch)) found.push(pr.value);
     if (!pr.ok && pr.error.code !== "not-found") return pr;
   }
   return ok(found);
