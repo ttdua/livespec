@@ -208,17 +208,14 @@ export async function askParent(
   );
 }
 
-/**
- * Ends the wait for an answer and allows one reminder again; false when the build is no longer
- * building in `taskId`.
- */
+/** Ends the wait for an answer; false when the build is no longer building in `taskId`. */
 function clearAsked(rt: LoopRuntime, unitId: UnitId, taskId: string): Promise<boolean> {
   return inUnit(rt, async (repo) => {
     const current = building(await repo.build(unitId), taskId);
     if (current === undefined) return false;
     const { build, state } = current;
     if (state.counters.asked) {
-      const counters = { ...state.counters, asked: false, reminded: false };
+      const counters = { ...state.counters, asked: false };
       await repo.putBuild({ ...build, state: { ...state, counters } });
     }
     return true;

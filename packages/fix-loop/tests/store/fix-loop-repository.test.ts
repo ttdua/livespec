@@ -21,7 +21,7 @@ import {
 
 const OTHER = idOf("unit", "u-2");
 const NEXT = idOf("session", "s-2");
-const counters = { replaced: 1, sentBack: 2, reminded: true, reminders: 1, asked: true };
+const counters = { replaced: 1, sentBack: 2, reminded: true, asked: true };
 
 async function withRepo(
   run: (repo: FixLoopRepository, store: Awaited<ReturnType<typeof setup>>) => Promise<void>,

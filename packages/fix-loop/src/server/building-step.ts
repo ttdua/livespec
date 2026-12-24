@@ -65,11 +65,10 @@ async function afterTurn(
     projectId: build.projectId,
     class: "instruction",
     text: unitReminder(),
-    key: inputKeys.unitReminder({ taskId, run: build.run, round }, counters.reminders),
+    key: inputKeys.unitReminder({ taskId, run: build.run, round }),
   });
   if (!sent.ok) throw new Error(`implementer reminder refused: ${sent.error.code}`);
-  const reminded = { ...counters, reminded: true, reminders: counters.reminders + 1 };
-  await putBuildState(rt, build, { ...state, counters: reminded });
+  await putBuildState(rt, build, { ...state, counters: { ...counters, reminded: true } });
   return "again";
 }
 

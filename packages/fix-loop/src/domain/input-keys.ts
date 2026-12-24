@@ -13,9 +13,7 @@ const ofRound = (kind: string, t: RoundTask): string =>
 /** Idempotency keys of the Inputs the loop enqueues. */
 export const inputKeys = {
   unitTask: (t: RoundTask): string => ofRound("task", t),
-  /** `earlier` counts the round's reminders before this one. */
-  unitReminder: (t: RoundTask, earlier: number): string =>
-    earlier === 0 ? ofRound("remind", t) : `${ofRound("remind", t)}:${earlier}`,
+  unitReminder: (t: RoundTask): string => ofRound("remind", t),
   sentBack: (t: RoundTask, sentBack: number): string => `${ofRound("sent-back", t)}:${sentBack}`,
   reviewTask: (taskId: string): string => `fix-loop:task:${taskId}`,
   reviewReminder: (taskId: string): string => `fix-loop:remind:${taskId}`,

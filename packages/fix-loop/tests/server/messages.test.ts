@@ -171,7 +171,7 @@ describe("a note that does not arrive", () => {
     await h.dispose();
   });
 
-  test("a note that fails after a reminder gives one more reminder, then the halt", async () => {
+  test("a note that fails after a reminder halts with no-report and tells the main agent", async () => {
     const h = await setupLoop();
     must(await h.dispatch());
     await h.endTurn();
@@ -181,14 +181,9 @@ describe("a note that does not arrive", () => {
     h.sessions.faults.fail("enqueue");
     await expect(h.service.sendNote(UNIT, "the email field")).rejects.toThrow("enqueue");
     await h.idle();
-    expect(await h.stateOf()).toBe("building@1");
-    expect(h.sessions.inputsOf(session).map((i) => i.key.split(":")[1])).toEqual([
-      "task",
-      "remind",
-      "remind",
-    ]);
-    await h.endTurn();
     expect(await h.stateOf()).toBe("halted:no-report@1");
+    expect(keyKinds(h, session)).toEqual(["task", "remind"]);
+    expect((await h.mainInputs()).at(-1)?.text).toContain("no-report");
     await h.dispose();
   });
 
