@@ -42,6 +42,7 @@ import {
   staticBuiltinCatalog,
   staticModelUsage,
 } from "@livespec/model-pools/fakes";
+import type { AgentProbe } from "@livespec/model-pools/server";
 import { createModelPools } from "@livespec/model-pools/server";
 import type { WorkerAgent, WorkerModel } from "@livespec/model-pools";
 import type { PreparedSession } from "@livespec/skills";
@@ -167,6 +168,8 @@ export type Shared = {
 
 export type BedOptions = {
   readonly totalSessions?: number;
+  /** Answers agent checks; the default knows no agent. */
+  readonly probe?: AgentProbe;
   readonly agent?: Partial<WorkerAgent>;
   /** Agents to register (default: one `pi-acp` agent); each gets every model. */
   readonly agents?: readonly { id: string; command: string }[];
@@ -244,10 +247,10 @@ export async function createBed(options: BedOptions = {}) {
   const usage = prior?.usage ?? new InMemoryUsage();
 
   const poolsRepo = prior?.poolsRepo ?? new InMemoryPoolsRepository();
-  const limits = { totalSessions: options.totalSessions ?? 4, shapingSessions: 2 };
+  let limits = { totalSessions: options.totalSessions ?? 4, shapingSessions: 2 };
   const pools = createModelPools({
     repo: poolsRepo,
-    probe: new ScriptedAgentProbe({}),
+    probe: options.probe ?? new ScriptedAgentProbe({}),
     registry: new StaticModelRegistry([]),
     limits: async () => limits,
     clock,
@@ -310,8 +313,17 @@ export async function createBed(options: BedOptions = {}) {
   }
   // Holds the next effort decision until released (see `holdEffort`).
   const holds: Promise<void>[] = [];
+  // Holds the next session decision until released (see `holdSession`).
+  const sessionHolds: { reached: () => void; released: Promise<void> }[] = [];
   const gated: DeciderPort = {
-    decideSession: (r) => decider.decideSession(r),
+    async decideSession(r) {
+      const hold = sessionHolds.shift();
+      if (hold !== undefined) {
+        hold.reached();
+        await hold.released;
+      }
+      return decider.decideSession(r);
+    },
     decideBuildMode: (r) => decider.decideBuildMode(r),
     scoreModel: (r) => decider.scoreModel(r),
     async decideEffort(r) {
@@ -366,7 +378,7 @@ export async function createBed(options: BedOptions = {}) {
       return ok({ ...emptyPrepared(req.sessionId), ...skills.prepared });
     },
   };
-  const settings = {
+  let settings = {
     mode: "standard" as ProjectMode,
     frontier: false,
     emptyTier: "up" as EmptyTier,
@@ -454,6 +466,19 @@ export async function createBed(options: BedOptions = {}) {
       let release: () => void = () => undefined;
       holds.push(new Promise<void>((resolve) => (release = resolve)));
       return () => release();
+    },
+    /** Holds the next session decision: `reached` resolves once it is asked, `release` answers it. */
+    holdSession(): { readonly reached: Promise<void>; release(): void } {
+      const reached = Promise.withResolvers<void>();
+      const released = Promise.withResolvers<void>();
+      sessionHolds.push({ reached: () => reached.resolve(), released: released.promise });
+      return { reached: reached.promise, release: () => released.resolve() };
+    },
+    setSettings: (patch: Partial<typeof settings>): void => {
+      settings = { ...settings, ...patch };
+    },
+    setTotalSessions: (totalSessions: number): void => {
+      limits = { ...limits, totalSessions };
     },
     setReviewerIndependence: (v: boolean): void => {
       independence = v;

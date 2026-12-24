@@ -83,10 +83,27 @@ export function createScheduler(
     }
   }
 
+  /**
+   * A pass that throws is retried once per `run` asked for meanwhile, so that request is not lost;
+   * without one the run is cleared and the error goes to the callers.
+   */
+  async function passOrRetry(): Promise<boolean> {
+    try {
+      return await pass();
+    } catch (error) {
+      if (!takeAgain()) {
+        current = undefined;
+        throw error;
+      }
+      log.warn("scheduler pass failed");
+      return true;
+    }
+  }
+
   async function loop(): Promise<void> {
     for (;;) {
       takeAgain();
-      const served = await pass();
+      const served = await passOrRetry();
       if (!served && !takeAgain()) {
         // Cleared in the same turn as the decision, so a later `run` starts a new loop.
         current = undefined;

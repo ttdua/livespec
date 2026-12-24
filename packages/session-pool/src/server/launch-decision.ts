@@ -27,6 +27,7 @@ import { pinnedDecision } from "./pinned-launch.ts";
 import { isReadOnly } from "./read-only.ts";
 import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
 import type { Decided } from "./launch-decisions.ts";
+import { launchInputsOf } from "./launch-inputs.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
 
@@ -114,36 +115,59 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
   }
   const anyBusy = offer.busy.length > 0;
   if (free.length === 0) return { decided: undefined, leftOut, noModel: !anyBusy };
-  const reviewerIndependence = await independenceOf(core);
-  const signals = await sessionRiskSignals(core, r);
-  const work = withRisk(r.work, signals);
-  const decided = await decideAmong(
-    core,
-    r,
-    work,
-    signals,
-    { ...settings, reviewerIndependence },
-    offer,
-  );
+  const decided = await decideUnlessRefused(core, r, settings, offer);
   return { decided, leftOut, noModel: decided === undefined && !anyBusy };
 }
 
+type ProjectSettingsOfLaunch = {
+  readonly mode: ProjectMode;
+  readonly frontier: boolean;
+  readonly emptyTier: EmptyTier;
+};
+
+/**
+ * Asks for a decision, unless the decider list already found no candidate for the same inputs; a new
+ * such refusal is kept. The inputs are taken before the question, so a change during it asks again.
+ */
+async function decideUnlessRefused(
+  core: PoolCore,
+  r: SessionRecord,
+  settings: ProjectSettingsOfLaunch,
+  offer: Pick<Offer, "free" | "busy">,
+): Promise<Decided | undefined> {
+  const reviewerIndependence = await independenceOf(core);
+  const signals = await sessionRiskSignals(core, r);
+  const inputs = launchInputsOf({
+    free: offer.free,
+    busy: offer.busy,
+    mode: settings.mode,
+    frontier: settings.frontier,
+    emptyTier: settings.emptyTier,
+    reviewerIndependence,
+    priority: r.priority,
+    signals,
+    cutPoints: core.decisions.cutPoints(),
+  });
+  if (core.decisions.isRefused(r.id, inputs)) return undefined;
+  const asked = { ...settings, reviewerIndependence };
+  const decided = await decideAmong(core, r, signals, asked, offer);
+  if (decided !== "no-candidate") return decided;
+  core.decisions.keepRefusal(r.id, inputs);
+  return undefined;
+}
+
+/** `no-candidate` is the refusal of the decider list; other failures are `undefined`. */
 async function decideAmong(
   core: PoolCore,
   r: SessionRecord,
-  work: Work,
   signals: readonly RiskSignal[],
-  settings: {
-    mode: ProjectMode;
-    frontier: boolean;
-    emptyTier: EmptyTier;
-    reviewerIndependence: boolean;
-  },
+  settings: ProjectSettingsOfLaunch & { readonly reviewerIndependence: boolean },
   offer: Pick<Offer, "free" | "busy">,
-): Promise<Decided | undefined> {
+): Promise<Decided | "no-candidate" | undefined> {
   const { deps } = core;
   const { emptyTier, reviewerIndependence } = settings;
   const { free: candidates, busy } = offer;
+  const work = withRisk(r.work, signals);
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
       work,
@@ -176,7 +200,7 @@ async function decideAmong(
   if (decided.ok) {
     return clamped(core, r, candidates, decided.value.value, decisionIdOf(decided.value.recordId));
   }
-  if (decided.error.code === "no-candidate") return undefined;
+  if (decided.error.code === "no-candidate") return "no-candidate";
   const fallback = rules();
   return fallback.ok ? clamped(core, r, candidates, fallback.value, null) : undefined;
 }

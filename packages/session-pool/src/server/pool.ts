@@ -6,6 +6,7 @@ import { subscribeChangeEvents } from "./change-events.ts";
 import { createActivityPublisher, createSessionEvents } from "./events.ts";
 import { createLaunchDecisions } from "./launch-decisions.ts";
 import { serveLaunch } from "./launch.ts";
+import { subscribeLaunchTriggers } from "./launch-triggers.ts";
 import { interruptSession } from "./interrupt.ts";
 import { stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
@@ -71,7 +72,11 @@ function createCore(deps: SessionPoolDeps): PoolCore {
 export function createSessionPool(deps: SessionPoolDeps): SessionPool {
   const core = createCore(deps);
   deps.origin.onSet(() => core.kick());
-  const subscriptions = [subscribeChangeEvents(core), subscribeQueuedInputs(core)];
+  const subscriptions = [
+    subscribeChangeEvents(core),
+    subscribeQueuedInputs(core),
+    subscribeLaunchTriggers(core),
+  ];
   const firstRecovery = Promise.withResolvers<void>();
   return {
     open: (r) =>
