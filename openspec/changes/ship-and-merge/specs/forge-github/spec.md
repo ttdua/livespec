@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: GitHub required checks
-The adapter SHALL read the checks required for the pull request's base branch from the branch's `protection.required_status_checks.contexts` and from the `required_status_checks` rules that apply to the branch, and SHALL mark every check run and commit status whose name equals one of them. A required name without a check run or status SHALL be listed once as `pending` and required. A 404, or a 403 that is not a rate limit, to either read, or a branch answer without `protection`, MUST count as no required check from that source; any other failure, a rate limit included, MUST fail the call.
+The adapter SHALL read the checks required for the pull request's base branch from the branch's `protection.required_status_checks.contexts` and from the `required_status_checks` rules that apply to the branch, and SHALL mark every check run and commit status whose name equals one of them. A required name without a check run or status SHALL be listed once as `pending` and required. A 404, or a 403 that is not a rate limit, to either read (here a 403 whose message names a rate limit is one too, also without the headers of "GitHub rate limits"), or a branch answer without `protection`, MUST count as no required check from that source; any other failure, a rate limit included, MUST fail the call.
 
 #### Scenario: Branch protection marks its checks
 - **WHEN** the base branch requires `build` and `e2e`, and the head has successful runs `build` and `lint`
@@ -17,6 +17,10 @@ The adapter SHALL read the checks required for the pull request's base branch fr
 
 #### Scenario: Rate limit does not hide a required check
 - **WHEN** the rules read answers 403 with `x-ratelimit-remaining: 0` and a reset 15 minutes later
+- **THEN** the call fails with `rate-limited`
+
+#### Scenario: Secondary rate limit does not hide a required check
+- **WHEN** a branch read answers 403 with the message `You have exceeded a secondary rate limit` and without `retry-after`
 - **THEN** the call fails with `rate-limited`
 
 #### Scenario: Rules read fails

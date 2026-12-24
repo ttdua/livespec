@@ -27,11 +27,15 @@ The package SHALL store at most one shipment per change, through the migration s
 - **THEN** the save reports a conflict and the stored shipment is unchanged
 
 ### Requirement: Shipment events
-Every write that changes a shipment's stage or problem SHALL publish one `shipment.changed` with the change id and the shipment's version after commit, so that an open board shows it.
+Every write that changes a shipment's stage or problem SHALL publish one `shipment.changed` with the change id and the shipment's version after commit, so that an open board shows it. When the answer of "Checks that decide the merge" changes by time alone, the next read of the pull request SHALL publish one `shipment.changed` too, with the stored version.
 
 #### Scenario: Problem reaches the board
 - **WHEN** the fast-forward of the main clone fails for a landing change and fails again at the next synchronisation
 - **THEN** one `shipment.changed` is published for the first failure and none for the second
+
+#### Scenario: Project without CI
+- **WHEN** a pull request without any check is read before and twice after the 2 minutes that follow the push
+- **THEN** one `shipment.changed` is published, and the change's reason is `PR #7 has no checks`
 
 ### Requirement: Publishing on Ship gate approval
 When the current phase iteration of a started, open change in a phase of kind `ship` has an approved Ship gate, and the shipment was not published for that request, the application SHALL export the change's `specs/`, push its branch and open a pull request from `livespec/<change>` to the project's integration branch. When the shipment has an open pull request, it SHALL update that pull request's title and body instead of opening one; when that pull request is closed, it SHALL open a new one. Afterwards the shipment SHALL be `open` with the pull request the forge returned. Shipping always needs an approved Ship gate, also when the pack does not require that gate to leave the phase.
@@ -114,7 +118,7 @@ A failed publish SHALL keep the shipment `publishing` with the problem's step an
 - **THEN** the pull request is found by its head branch and closed
 
 ### Requirement: Pull request text
-The pull request title SHALL be `<change name>: <first line of the change's summary>`, at most 120 characters. Its body SHALL hold the summary, one line per spec item the change adds, changes or removes (or `No spec change.`), and one line `Refs #<n>` per linked issue in ascending order. No title, body or squash commit message written by the application MUST contain a closing keyword (`close`, `fix`, `resolve` and their forms, in any case) followed by an issue reference (`#n`, `GH-n`, `owner/repo#n` or an issue URL), also when only spaces, punctuation or Markdown markup stand between them; such a keyword and a colon after it SHALL be replaced by `Refs`, and the markup SHALL stay.
+The pull request title SHALL be `<change name>: <first line of the change's summary>`, at most 120 characters. Its body SHALL hold the summary, one line per spec item the change adds, changes or removes (or `No spec change.`), and one line `Refs #<n>` per linked issue in ascending order. No title, body or squash commit message written by the application MUST contain a closing keyword (`close`, `fix`, `resolve` and their forms, in any case) followed by an issue reference (`#n`, `GH-n`, `owner/repo#n` or an issue URL), also when only spaces, punctuation or Markdown markup stand between them; such a keyword and a colon after it SHALL be replaced by `Refs`, and the markup SHALL stay. The pull request's own number at the end of the squash title is no issue reference.
 
 #### Scenario: Standard description
 - **WHEN** change `per-ip-cap` with summary `Cap requests per IP`, one added requirement `Per-IP cap` and linked issues 20 and 12 is published
@@ -171,7 +175,7 @@ Whether checks allow a merge SHALL be decided from the pull request's checks: wh
 - **THEN** the answers are `checks-pending` and `no-checks`
 
 ### Requirement: Merge command
-Merging SHALL take the change, the actor, the head sha the user saw, `confirmed` and optionally `withoutChecks`. It MUST be refused, checked in this order and before any merge request, with `actor-not-allowed` unless the actor is `user`; `confirmation-required` unless `confirmed` is true; `not-published` without a shipment, or while it is `publishing` or `abandoned`; `not-in-ship-phase` unless the change is in a phase of kind `ship`; `phase-incomplete` listing every issue that blocks the merge of the change; `worktree-dirty` when the change worktree has uncommitted changes; `pull-request-closed`; `base-changed` when the pull request's base is not the project's integration branch; `head-moved` when the forge's pull request head differs from the change branch head or from the head the user saw; and `checks-failed`, `checks-pending` or, unless `withoutChecks` is true, `no-checks`. The pull request and its checks SHALL be read from the forge for this decision, not from the store. A pull request found merged on the forge SHALL land instead of being refused. A refused merge MUST leave the shipment `open`.
+Merging SHALL take the change, the actor, the head sha the user saw, `confirmed` and optionally `withoutChecks`. It MUST be refused, checked in this order and before any merge request, with `actor-not-allowed` unless the actor is `user`; `confirmation-required` unless `confirmed` is true; `not-published` without a shipment, or while it is `publishing` or `abandoned`; `not-in-ship-phase` unless the change is in a phase of kind `ship`; `phase-incomplete` listing every issue that blocks the merge of the change; `worktree-dirty` when the change worktree has uncommitted changes; `pull-request-closed`; `base-changed` when the pull request's base is not the project's integration branch; `head-moved` when the forge's pull request head differs from the change branch head or from the head the user saw, or when the branch holds, after the head of the approval, a commit that is not the application's `specs/` export; and `checks-failed`, `checks-pending` or, unless `withoutChecks` is true, `no-checks`. The pull request and its checks SHALL be read from the forge for this decision, not from the store. A pull request found merged on the forge SHALL land instead of being refused. A refused merge MUST leave the shipment `open`.
 
 #### Scenario: Merge refused while a required check is pending or failing
 - **WHEN** the user confirms the merge while a required check is pending, and again while it is failing
@@ -197,6 +201,10 @@ Merging SHALL take the change, the actor, the head sha the user saw, `confirmed`
 - **WHEN** the change branch has a commit that was not pushed and the user confirms the merge
 - **THEN** the result is `head-moved` and no merge request is sent
 
+#### Scenario: Commit pushed outside the application
+- **WHEN** a commit was made after the approval and pushed by hand, so that the pull request, the branch and the user's view have the same head, and the user confirms the merge
+- **THEN** the result is `head-moved` and no merge request is sent, and after a new Ship gate is approved the merge is allowed
+
 #### Scenario: Pull request retargeted on the forge
 - **WHEN** the base of the pull request was changed to `release` on the forge and the user confirms the merge
 - **THEN** the result is `base-changed` and no merge request is sent
@@ -217,7 +225,7 @@ Storing a shipment as `merging` MUST be refused with `other-merge-in-progress`, 
 - **THEN** the result is `change-moved` and no merge request is sent
 
 ### Requirement: Squash merge
-An allowed merge SHALL store the shipment as `merging`, then squash-merge the pull request guarded by its head sha with the title of "Pull request text" followed by ` (#<number>)` and a message that holds only the `Refs` lines, and store the merge commit with stage `landing`. When the forge refuses, the shipment SHALL return to `open` with result `merge-refused`. When the outcome is unknown, the application MUST only read the pull request: a merged one SHALL continue as `landing`, an open or closed one SHALL return to `open` with that state, and an unreadable one SHALL stay `merging` until a later synchronisation can read it. A synchronisation MUST NOT act on a shipment whose merge command is still running. Repeating a confirmed command of the user for a shipment that is `merging`, `landing`, `unrecorded` or `merged` SHALL return the shipment without any further check or merge request.
+An allowed merge SHALL store the shipment as `merging`, then squash-merge the pull request guarded by its head sha with the title of "Pull request text" followed by ` (#<number>)` and a message that holds only the `Refs` lines, or `No linked issue.` when there is none, so that the forge puts no text of its own there, and store the merge commit with stage `landing`. When the forge refuses, the shipment SHALL return to `open` with result `merge-refused`. When the outcome is unknown, the application MUST only read the pull request: a merged one SHALL continue as `landing`, an open or closed one SHALL return to `open` with that state, and an unreadable one SHALL stay `merging` until a later synchronisation can read it. A synchronisation MUST NOT act on a shipment whose merge command is still running. Repeating a confirmed command of the user for a shipment that is `merging`, `landing`, `unrecorded` or `merged` SHALL return the shipment without any further check or merge request.
 
 #### Scenario: Merge is a squash
 - **WHEN** the user confirms the merge of pull request 7 of change `per-ip-cap`, whose title was edited on the forge to `Fixes #12`, with every check green

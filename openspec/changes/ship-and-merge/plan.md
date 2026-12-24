@@ -363,6 +363,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Restart keeps the shipment → `S/store/repositories.test.ts`
 - One query for a project → `S/server/read-pull.test.ts`
 - Stale write is refused → `S/store/repositories.test.ts`
+- Project without CI → `S/server/read-pull.test.ts`
 - Problem reaches the board → `S/server/land.test.ts`
 - Approval opens the pull request → `S/server/publish.test.ts`
 - Second approval updates the same pull request → `S/server/publish.test.ts`
@@ -399,6 +400,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Merge needs confirmation → `S/server/merge.test.ts`
 - No CI needs an acknowledgement → `S/server/merge.test.ts`
 - Commit after the approval → `S/server/merge.test.ts`
+- Commit pushed outside the application → `S/server/merge.test.ts`
 - Pull request retargeted on the forge → `S/server/merge.test.ts`
 - Unmet exit condition → `S/server/merge.test.ts`
 - Another change is landing → `S/server/merge.test.ts`
@@ -485,6 +487,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Ruleset adds a required check → `packages/forge/tests/github/forge-branches.test.ts`
 - Rules are not readable → `packages/forge/tests/github/forge-branches.test.ts`
 - Rate limit does not hide a required check → `packages/forge/tests/github/forge-branches.test.ts`
+- Secondary rate limit does not hide a required check → `packages/forge/tests/github/forge-branches.test.ts`
 - Rules read fails → `packages/forge/tests/github/forge-branches.test.ts`
 - Branch deleted → `packages/forge/tests/github/forge-branches.test.ts`
 - Branch already gone → `packages/forge/tests/github/forge-branches.test.ts`
