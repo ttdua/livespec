@@ -8,7 +8,7 @@ import {
 import type { Attempt } from "../domain/attempt.ts";
 import { isEscalated } from "../domain/choose-session.ts";
 import type { LoopFinding, LoopUnit } from "../domain/facts.ts";
-import { latestFailure } from "../domain/finish-result.ts";
+import { isBuiltForContract, latestFailure } from "../domain/finish-result.ts";
 import type { ReviewRange } from "../domain/review-range.ts";
 import { findingText, oneLine } from "./data-text.ts";
 
@@ -32,6 +32,8 @@ export type ImplementerTask = {
   readonly round: number;
   /** The unit's open findings. */
   readonly findings: readonly LoopFinding[];
+  /** Whether an open finding keeps the unit from done, whether or not it is to be fixed. */
+  readonly keepsOpen: boolean;
   /**
    * The attempts before the one being started, oldest first; given to a new session of a later
    * round or of a restarted budget.
@@ -104,6 +106,14 @@ function implementerFacts(i: ImplementerTask, conflicted: boolean): Fact[] {
   if (i.findings.length > 0) {
     facts.push(
       fact("Open findings", "Fix them. Verify may already pass while a finding is still open."),
+    );
+  }
+  if (!i.keepsOpen && isBuiltForContract(unit)) {
+    facts.push(
+      fact(
+        "Nothing left to fix",
+        "No finding of this unit is open any more. If no change is needed, report without a new commit.",
+      ),
     );
   }
   return facts;

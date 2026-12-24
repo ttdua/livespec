@@ -21,7 +21,13 @@ describe("@livespec/fix-loop entries", () => {
     const { implementerTask } = await import("../../packages/fix-loop/src/server/task-text.ts");
     const { loopUnit } = await import("@livespec/fix-loop/testing");
     const unit = loopUnit({ name: "form" });
-    const text = implementerTask({ changeName: "login", unit, round: 1, findings: [] });
+    const text = implementerTask({
+      changeName: "login",
+      unit,
+      round: 1,
+      findings: [],
+      keepsOpen: false,
+    });
     expect(text).toContain(expectedTrailer("login", "form"));
   });
   test("runtime dependencies are the six allowed", async () => {
