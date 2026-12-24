@@ -2,6 +2,7 @@ import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { PhaseExitCheck } from "@livespec/changes";
 import { testAppConfig } from "@livespec/config/testing";
 import type { Scope } from "@livespec/di";
 import { InMemoryKeychain } from "@livespec/mcp-library/fakes";
@@ -116,6 +117,32 @@ describe("shipping in the wired app", () => {
     must(await w.docs.writeDelta({ ...target, kind: "glossary-term", content }));
     await w.publish(id);
     expect(must(await w.changes.mergeIssues(id)).map((i) => i.code)).toEqual(["invalid-docs"]);
+  });
+
+  test("exit checks report in spec order: units, reviews, shipping, passed", async () => {
+    const issuing = (code: string): PhaseExitCheck => ({
+      issues: async ({ phase }) =>
+        phase.kind === "ship" ? [{ source: "check", code, message: code }] : [],
+    });
+    const w = await world({
+      exitChecks: {
+        unitsExitCheck: issuing("units"),
+        reviewsExitCheck: issuing("reviews"),
+        phaseExitChecks: [issuing("passed")],
+      },
+    });
+    const id = await w.shipReady();
+    const target = { projectId: w.projectId, changeId: id, op: "add" } as const;
+    const content = { term: "Cap", definition: "" };
+    must(await w.docs.writeDelta({ ...target, kind: "glossary-term", content }));
+    const issuesNow = async () => must(await w.changes.mergeIssues(id)).map((i) => i.code);
+    expect(await issuesNow()).toEqual([
+      "gate-not-approved",
+      "units",
+      "reviews",
+      "invalid-docs",
+      "passed",
+    ]);
   });
 
   test("Abandoned change in the wired app", async () => {

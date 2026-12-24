@@ -410,7 +410,6 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
-    // Spec order: the units exit check, the reviews one, the shipping one, then the passed ones.
     exitChecks: [
       a.unitsExitCheck ?? unitsExitCheck(r),
       a.reviewsExitCheck ?? reviewsExitCheck(r),

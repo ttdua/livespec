@@ -34,6 +34,7 @@ import {
 import { sqliteChangeRepositories } from "@livespec/changes";
 import { startRequests } from "../../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { startShipping } from "../../../../apps/web/src/lib/server/composition/wire-shipping.ts";
+import type { AppAdapters } from "../../../../apps/web/src/lib/server/composition/wire.ts";
 import { MODULES, REPO, setup } from "./app-setup.ts";
 
 const CLONE_URL = "https://github.com/acme/api.git";
@@ -164,6 +165,7 @@ export async function shippingWorld(
     scheduler?: ManualScheduler;
     before?: (app: Scope) => unknown;
     started?: boolean;
+    exitChecks?: Pick<AppAdapters, "unitsExitCheck" | "reviewsExitCheck" | "phaseExitChecks">;
   } = {},
 ) {
   const { before, started = true, ...rest } = opts;

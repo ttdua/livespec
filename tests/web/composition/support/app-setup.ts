@@ -53,7 +53,7 @@ import {
   type AppDatabase,
   type Store,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { wireApp } from "../../../../apps/web/src/lib/server/composition/wire.ts";
+import { wireApp, type AppAdapters } from "../../../../apps/web/src/lib/server/composition/wire.ts";
 
 export const MODULES = [
   forgeMigrations,
@@ -115,6 +115,8 @@ export const setup = async (
     wrapForge?: (forge: InMemoryForge) => ForgePort;
     /** Default: `FakeMainSessions`. */
     mainSessions?: MainSessions;
+    /** Exit checks passed to the wiring. */
+    exitChecks?: Pick<AppAdapters, "unitsExitCheck" | "reviewsExitCheck" | "phaseExitChecks">;
     /** The project already stored in `ts`. */
     existing?: boolean;
   } = {},
@@ -156,6 +158,7 @@ export const setup = async (
         : { projectForge: wrap(fakeProjectForge({ "project-1": { forge: appForge, repo: REPO } })) }),
     ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
     ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
+    ...opts.exitChecks,
   });
   if (opts.existing === true) {
     const [only] = await app.resolve(ProjectsToken).list();
