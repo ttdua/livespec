@@ -12,10 +12,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Add `server/pools-stamps.ts` and bind it as an app singleton
-- [ ] 2.2 Add `server/worker-pool.service.ts`: the view and the runtime and model edits
-- [ ] 2.3 Add `server/deciders.service.ts`: the view, entry edits, move and strategy
-- [ ] 2.4 Give `OrchestratorProvidersView` its version
+- [x] 2.1 Add `server/pools-stamps.ts` and bind it as an app singleton
+- [x] 2.2 Add `server/worker-pool.service.ts`: the view and the runtime and model edits
+- [x] 2.3 Add `server/deciders.service.ts`: the view, entry edits, move and strategy
+- [x] 2.4 Give `OrchestratorProvidersView` its version
 
 ## 3. Settings routes and project Models section
 
