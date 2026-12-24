@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:42:51.483Z",
+  "createdAt": "2026-12-24T16:06:15.277Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Pressed Control+J while the Per-IP cap details were open; the shortcut returned to the chat, which is now displayed.",
-    "startPath": "/projects/01a2a3c8-55c4-72ba-9864-707f6083f8b7?d=chat%3A01a2a3c8-55c4-72ba-9864-707f6083f8b7&d=spec-requirement%3A01a2a3c8-55c4-72ba-9864-707f6083f8b7%7E01a2a3c8-55c5-727d-9f33-c79095b969a4",
-    "endPath": "/projects/01a2a3c8-55c4-72ba-9864-707f6083f8b7?d=chat:01a2a3c8-55c4-72ba-9864-707f6083f8b7",
+    "summary": "Pressed Control+J and the Chat dialog reopened, returning to the conversation with the Per-IP cap requirement citation visible.",
+    "startPath": "/projects/01a2a8cd-5b34-7151-b9b0-93eab0494a91?d=chat%3A01a2a8cd-5b34-7151-b9b0-93eab0494a91&d=spec-requirement%3A01a2a8cd-5b34-7151-b9b0-93eab0494a91%7E01a2a8cd-5b35-776e-94bc-ef1a552c8014",
+    "endPath": "/projects/01a2a8cd-5b34-7151-b9b0-93eab0494a91?d=chat:01a2a8cd-5b34-7151-b9b0-93eab0494a91",
     "endAnchors": [
       {
         "text": "livespec"
@@ -44,7 +44,14 @@
         "text": "Orchestrator"
       },
       {
-        "text": "not found"
+        "text": "requirement"
+      },
+      {
+        "text": "living"
+      },
+      {
+        "role": "tooltip",
+        "name": "rate-limit"
       },
       {
         "role": "textbox",
@@ -53,14 +60,6 @@
       {
         "role": "button",
         "name": "Send"
-      },
-      {
-        "role": "button",
-        "name": "Waiting for you",
-        "states": ["expanded"]
-      },
-      {
-        "text": "None"
       }
     ],
     "goneAnchors": [
@@ -92,7 +91,7 @@
         "text": "THEN"
       }
     ],
-    "endWaitMs": 12364,
+    "endWaitMs": 13792,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

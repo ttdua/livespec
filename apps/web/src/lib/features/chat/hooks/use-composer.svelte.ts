@@ -38,7 +38,7 @@ type HitsQuery =
 export type Thread = { readonly kind: "change" | "shaping"; readonly id: string };
 export type ReplyTarget = { readonly messageId: string; readonly thread: Thread };
 
-/** The dialog below the chat: its ref and title once loaded, `"loading"` before, `undefined` when none. */
+/** The dialog below the chat: its ref, title and item version (if its kind has one) once loaded, `"loading"` before, `undefined` when none. */
 export type BelowDialog =
   | { readonly ref: DialogRef; readonly title: string; readonly itemVersion?: number }
   | "loading"
