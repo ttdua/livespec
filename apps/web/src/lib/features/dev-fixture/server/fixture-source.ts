@@ -21,10 +21,20 @@ export type CostTarget = { projectId: string; changeId: string };
 
 const PARAGRAPHS = 60;
 
+/** The item whose `origin` group also lists a row of a kind that has no dialog. */
+const NO_DIALOG_ID = "no-dialog";
+
 const row = (id: string, title: string): RelatedRow => ({
   ref: { kind: "fixture", id },
   kind: "fixture",
   title,
+  state: "open",
+});
+
+const unregisteredRow = (id: string): RelatedRow => ({
+  ref: { kind: "memo", id },
+  kind: "memo",
+  title: `Note ${id}`,
   state: "open",
 });
 
@@ -66,7 +76,10 @@ export function createFixtureSource(): FixtureSource {
           work: Array.from({ length: related.get(id) ?? 0 }, (_, n) =>
             row(`${id}-rel${n + 1}`, `Work ${id} ${n + 1}`),
           ),
-          origin: [row(`${id}-origin`, `Origin ${id}`)],
+          origin: [
+            row(`${id}-origin`, `Origin ${id}`),
+            ...(id === NO_DIALOG_ID ? [unregisteredRow(id)] : []),
+          ],
         },
         body: {
           paragraphs: PARAGRAPHS,

@@ -175,3 +175,16 @@ test("Spec item without a living version", async ({ page }) => {
   await expect(added.getByRole("button")).toHaveCount(0);
   await expect(added.getByRole("link")).toHaveCount(0);
 });
+
+test("Row of a kind without a dialog: the shell's own row", async ({ page }) => {
+  await page.goto("/?d=fixture:no-dialog");
+  const origin = top(page).locator("[data-slot=collapsible]").nth(2);
+  const unregistered = origin
+    .locator("[data-slot=collapsible-content] > *")
+    .filter({ hasText: "Note no-dialog" });
+  await expect(unregistered.getByText("memo", { exact: true })).toBeVisible();
+  await expect(unregistered.getByText("Note no-dialog", { exact: true })).toBeVisible();
+  await expect(unregistered.getByText("open", { exact: true })).toBeVisible();
+  await expect(unregistered.getByRole("button")).toHaveCount(0);
+  await expect(unregistered.getByRole("link")).toHaveCount(0);
+});
