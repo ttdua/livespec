@@ -142,5 +142,13 @@
     "test": "New messages control",
     "kind": "not-replayable",
     "reason": "Recording the goal \"Scroll the message list of the chat all the way up to the message filler 1\" ended in write: no-change, so strict replay could not repeat it."
+  },
+  {
+    "file": "tests/e2e/reference-chips.check.ts",
+    "line": "await screen.mouse.move(0, 0);",
+    "count": 1,
+    "test": "Disclosure of an unclickable chip",
+    "kind": "not-replayable",
+    "reason": "Recording the goal \"Move the pointer off the chip by hovering over the Send button, without clicking\" while the tooltip is pinned saved nothing (the step changed nothing a replay could check)."
   }
 ]
