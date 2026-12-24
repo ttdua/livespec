@@ -21,3 +21,10 @@ test.each(["https://gw.example.com/v2", "https://gw.example.com/v1/", "https://G
 test("a value that is not a URL asks nothing", () => {
   expect(originChanged(STORED, "gw.example.com")).toBe(false);
 });
+
+test.each(["localhost:11434/v1", "gw.example.com:443/v1"])(
+  "a host and port without a scheme asks nothing: %s",
+  (typed) => {
+    expect(originChanged(STORED, typed)).toBe(false);
+  },
+);

@@ -7,8 +7,7 @@ import {
   SCORED_TAGS,
   WHOLE_NUMBER_MESSAGE,
 } from "../domain/worker-pool.ts";
-import { switchTarget, wholeNumber } from "./fields.ts";
-import { lineList } from "./server.schema.ts";
+import { lineList, switchTarget, wholeNumber } from "./fields.ts";
 
 const DELIVERIES = ["flag", "project-dir", "inline"] as const satisfies readonly SkillDelivery[];
 

@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import type { DeciderStrategy } from "@livespec/decider-system-one";
+import { SKILL_DELIVERIES } from "@livespec/model-pools";
 import * as v from "valibot";
 import {
   deciderEntrySchema,
@@ -64,6 +66,11 @@ describe("runtime schemas", () => {
     ]);
   });
 
+  test.each(SKILL_DELIVERIES)("the delivery method %s of the pool is accepted", (skillDelivery) => {
+    expect(issuesOf(runtimeEditSchema, { ...edit, skillDelivery })).toEqual([]);
+    expect(issuesOf(runtimeAddSchema, { ...custom, skillDelivery, sessionLimit: 1 })).toEqual([]);
+  });
+
   test("the switch posts a boolean as text", () => {
     expect(v.parse(runtimeSwitchSchema, { agentId: "pi", enabled: "false" }).enabled).toBe(false);
   });
@@ -123,6 +130,10 @@ const entry = {
   timeoutMs: 1500,
 };
 
+/** Does not type-check once the decider list has a strategy the form cannot post. */
+const postable = (strategy: DeciderStrategy): v.InferOutput<typeof strategySchema>["strategy"] =>
+  strategy;
+
 describe("decider and settings schemas", () => {
   test.each([0, 1.5, undefined])("a timeout of %p is refused", (timeoutMs) => {
     expect(issuesOf(deciderEntrySchema, { ...entry, timeoutMs })).toEqual([
@@ -134,7 +145,8 @@ describe("decider and settings schemas", () => {
     expect(v.parse(deciderEntrySchema, entry)).toEqual(entry);
     expect(v.parse(deciderMoveSchema, { id: "b", direction: "up" }).direction).toBe("up");
     expect(v.parse(deciderSwitchSchema, { id: "b", enabled: "true" }).enabled).toBe(true);
-    expect(v.parse(strategySchema, { strategy: "round-robin" }).strategy).toBe("round-robin");
+    const strategy = postable("round-robin");
+    expect(v.parse(strategySchema, { strategy }).strategy).toBe(strategy);
   });
 
   test("an unchecked box of the project models and reviewer forms is false", () => {

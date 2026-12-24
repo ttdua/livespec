@@ -1,13 +1,5 @@
 import * as v from "valibot";
-
-const lines = (text: string): string[] =>
-  text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-
-/** A text area as its trimmed, non-empty lines. */
-export const lineList = v.pipe(v.optional(v.string(), ""), v.transform(lines));
+import { lineList, lines } from "./fields.ts";
 
 /** `Name: value` per line into a record; a line without a colon is an issue on `headers`. */
 const headerList = v.pipe(
