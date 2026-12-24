@@ -31,7 +31,7 @@ Rejected: checking only on a refused `start`, because at that moment the unit is
 
 **D3. The commit withdraws what a decision detaches.** The shared commit of `run-command.ts` compares the units before and after a decision. A Stuck request id that a unit held and no longer holds is withdrawn through the opener in the same transaction. The end of an episode, an applied edit or drop, a unit left out of a rewritten plan and `continue` all follow this one rule, so no command can forget it. After `continue` the request is already answered, and withdrawing a closed request does nothing (`requests` › `withdrawInUnit`).
 
-For this, a dropped unit gives up its request id. A unit that is restored later and still has no budget left starts a new episode.
+For this, a dropped unit gives up its request id, and so does every edited unit, also one that is no longer stuck. Otherwise an edit approved between the closing of the finding and the check of D1 would carry an answered request into the episode its new contract starts, and the user would not be asked. A unit that is restored later and still has no budget left starts a new episode.
 
 **D4. The request key uses the plan version.** The key becomes `stuck:<unit id>:v<plan version>`, with the version the transaction writes. It is new for every raise, and the raise and the stored id commit together, so the key no longer has to find an earlier request. The `v` keeps new keys apart from stored ones, which end in a receipt number.
 
@@ -66,10 +66,10 @@ A rearmed effect is reported to commit listeners as newly added, so the dispatch
 - [The check fails, and the unit is stuck again before the retry] → the old request stays attached. If it is open, its answer still fits the unit. If it was answered `stop`, the user is not asked again. If it was answered `continue` and D5 failed too, the retry restarts the budget. A crash alone does not cause this, because the app start checks before any session continues.
 - [A finding opens between the read of the reviews and the commit of a finish] → the round is recorded as before this change. The window is one store read instead of a whole `Verify` run.
 - [A request row that cannot be read blocks the end of its episode, an amendment that edits or drops that unit, and a plan rewrite that leaves it out] → the warning names the request, `units.resume` is retried and then listed as failed. Detaching without the withdrawal would leave an open question behind.
-- [After a finding opens during a finish without a commit, the implementer gets `no-commits` without the text of the finding] → the refusal says that a finding is open; after three refusals the build halts and the main agent, which knows the finding, is told.
+- [After a finding opens during a finish without a commit, the implementer gets `no-commits` without the text of the finding] → the refusal says that a finding is open; it is sent back at most three times in a round, the next refusal halts the build, and the main agent, which knows the finding, is told.
 - [`units.resume` effects stored before the update keep their own keys] → each still runs and ends; no new ones are added.
 - [Every review change now makes `units` read the units of that change] → one indexed read when no unit holds a request.
 
 ## Migration Plan
 
-None. Ids stored before the update are checked at the first app start. A dropped unit that still holds an id is checked at the next change of its units or reviews. Reverting the change leaves valid data: detached units get a request on the next refused `start`.
+None. Ids stored before the update are checked at the first app start. A dropped unit that still holds an id is checked at the next change of its units or reviews, and `units.resume` retries a failed check of it only when the change has another awaited request. Only ids stored before the update can be on a dropped unit. Reverting the change leaves valid data: detached units get a request on the next refused `start`.

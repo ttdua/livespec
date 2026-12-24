@@ -24,7 +24,7 @@ A stuck unit can lose its way back to the user. When it is no longer stuck and l
 
 **Findings opened during a finish (#386)**
 - From: the finish is recorded from the findings read before `Verify`
-- To: it is recorded from the findings read after it; a finish that added nothing to the change branch is refused with `no-commits`
+- To: it is recorded from the findings read after it; a finish without a new commit that merges nothing, while something is left to fix, is refused with `no-commits`, unless only the run in the change worktree was missing
 - Reason: such a round is used up although nothing was fixed
 - Impact: non-breaking
 
@@ -55,5 +55,5 @@ None.
 
 - Code: `packages/units`, `packages/store` (outbox), `packages/fix-loop` (message text) and the units request adapter in `apps/web/src/lib/server/composition/unit-requests.ts`.
 - Tests: the three packages and `tests/web/composition/`. No user journey is added, because no screen or user action changes.
-- Docs: `docs/design/workbench/30-platform.md` §7.
+- Docs: `docs/design/workbench/30-platform.md` §7, the round tables in `01-workflow.md` and `20-agents.md`, and `packages/store/README.md`.
 - No database migration and no new dependency.
