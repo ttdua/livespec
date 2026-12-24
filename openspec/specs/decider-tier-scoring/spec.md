@@ -5,7 +5,7 @@
 Defines how `@livespec/decider-system-one` turns a decider's session answer into a model tier, a model and an effort:
 - the offered tiers, the tier score from the tier probabilities, and the tier from per-mode cut points stored and seeded in the `deciders` module;
 - the model inside the tier by the highest model probability, and an answer without a tier decided by its answered model;
-- the project setting `allowTierDown` for an empty tier (nearest lower tier, or the rules), never upward and never silent;
+- the project setting `emptyTier` for a tier without an eligible model (nearest tier in that direction, then the other), never to `frontier` and never silent;
 - the effort at creation from the effort cut points shared with the re-decision, without the lowering margin;
 - the session decision record that keeps the data for tuning, and the `no-candidate` result.
 
