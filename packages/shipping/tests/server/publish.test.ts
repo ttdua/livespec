@@ -81,6 +81,7 @@ describe("publishing on Ship gate approval", () => {
     h.changes.update(CAP, { fromShaping: true });
     h.issueLinks.links.set(CAP, [30]);
     h.forge.failNext("listOpenIssues", "not-found");
+    h.forge.failNext("listOpenIssues", "not-found");
     await h.approve(1);
     expect((await h.pullRequest()).body).toEndWith("Refs #30");
   });

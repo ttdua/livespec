@@ -97,10 +97,20 @@ describe("issues a merge will close", () => {
     h.changes.update(CAP, { fromShaping: true });
     h.issueLinks.links.set(CAP, [12]);
     h.forge.failNext("listOpenIssues", "not-found");
+    h.forge.failNext("listOpenIssues", "not-found");
     expect(await issuesOf()).toEqual({
       issues: [{ number: 12, closes: true, keptOpenBy: [] }],
       complete: true,
     });
+  });
+
+  test("a failed second read of the issue list is a failed read", async () => {
+    await h.addIssue(12);
+    h.changes.update(CAP, { fromShaping: true });
+    h.issueLinks.links.set(CAP, [12]);
+    h.forge.failNext("listOpenIssues", "not-found");
+    h.forge.failNext("listOpenIssues", "unavailable");
+    expect((await issuesOf()).complete).toBe(false);
   });
 
   test("an unknown change is refused, in its span", async () => {

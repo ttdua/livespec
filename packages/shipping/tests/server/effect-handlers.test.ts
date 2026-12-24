@@ -87,6 +87,24 @@ describe("closing issues after a merge", () => {
     expect(await h.issue(13)).toMatchObject({ state: "open", comments: [] });
   });
 
+  test("one not-found of the issue list does not drop the labelled issues", async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    h.forge.failNext("listOpenIssues", "not-found");
+    await h.approve(1);
+    const { number } = pullIn(await h.shipment());
+    expect((await h.pullRequest(number)).body).toEndWith("Refs #12");
+    h.setChecks(GREEN, number);
+    h.forge.failNext("listOpenIssues", "not-found");
+    must(await h.merge({ headSha: "c1" }));
+    expect(h.shipForge.calls.find((c) => c.op === "squashMerge")?.args[2]).toMatchObject({
+      message: "Refs #12",
+    });
+    h.forge.failNext("listOpenIssues", "not-found");
+    await h.runEffects();
+    expect((await h.issue(12)).state).toBe("closed");
+  });
+
   test("Repeat after the comment", async () => {
     await h.addIssue(12);
     link(CAP, 12);
@@ -516,6 +534,7 @@ describe("clean-up after an abandon", () => {
     await h.addIssue(12, ["livespec:per-ip-cap"]);
     link(CAP, 12);
     await h.abandon();
+    h.forge.failNext("listOpenIssues", "not-found");
     h.forge.failNext("listOpenIssues", "not-found");
     await h.runEffects();
     expect(await h.openEffects()).toEqual([]);

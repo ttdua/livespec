@@ -6,6 +6,7 @@ import {
   type ChangeId,
   type ForgeErrorCode,
   type ForgeIssue,
+  type ForgeIssueSummary,
 } from "@livespec/contracts";
 import {
   changeLabel,
@@ -25,6 +26,19 @@ export const mayHaveIssues = (change: ShipChange, linked: readonly number[]): bo
   linked.length > 0 || change.fromShaping;
 
 /**
+ * The open issues of the repository, none when its issues are gone. A first `not-found` is read
+ * again, since a forge also answers it for a moment when an access is lost.
+ */
+async function openOfRepository(
+  target: ForgeTarget,
+): Async<readonly ForgeIssueSummary[], ForgeErrorCode> {
+  const open = await target.forge.listOpenIssues(target.repo);
+  if (open.ok || !(await isGone(target, open))) return open;
+  const again = await target.forge.listOpenIssues(target.repo);
+  return again.ok || again.error.code !== "not-found" ? again : ok([]);
+}
+
+/**
  * The numbers of the issues of a change in ascending order: those `linked` in the store, open or
  * not, and for a change created by a Shaping the open ones with its label. A repository whose issues
  * are gone, while the forge still lists its open items, has only the linked ones.
@@ -36,11 +50,10 @@ export async function issueNumbersOf(
 ): Async<readonly number[], ForgeErrorCode> {
   const numbers = new Set(linked);
   if (change.fromShaping) {
-    const open = await target.forge.listOpenIssues(target.repo);
-    if (!open.ok && !(await isGone(target, open))) return open;
+    const open = await openOfRepository(target);
+    if (!open.ok) return open;
     const label = changeLabel(change.name);
-    for (const issue of open.ok ? open.value : [])
-      if (issue.labels.includes(label)) numbers.add(issue.number);
+    for (const issue of open.value) if (issue.labels.includes(label)) numbers.add(issue.number);
   }
   return ok([...numbers].toSorted((a, b) => a - b));
 }
