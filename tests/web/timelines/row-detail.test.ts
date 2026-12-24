@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, OUTPUT_TAIL_BYTES } from "@livespec/contracts";
+import { phaseEntryKey } from "@livespec/changes";
 import type { DeltaOp, DocItem } from "@livespec/durable-docs";
 import type { Input } from "@livespec/inputs";
 import { formatReference } from "@livespec/references";
@@ -11,7 +12,6 @@ import {
   type DetailBlock,
   type RowExtras,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
-import { phaseEntryKey } from "../../../packages/changes/src/server/phase-entry.ts";
 import {
   at,
   back,
@@ -273,10 +273,11 @@ describe("phase rows", () => {
       input("i2", "s1", key("define", 1), "first"),
       input("i3", "s2", key("define", 2), "second"),
     ];
-    const briefOf = (row: string) => rowDetail(row, facts, { ...extras, inputs })?.brief;
-    expect(briefOf("s1")).toEqual([{ kind: "text", text: "first" }]);
-    expect(briefOf("s3")).toEqual([{ kind: "text", text: "second" }]);
-    expect(briefOf("s2")).toEqual([]);
+    const briefOf = (row: string, entryKey: string) =>
+      rowDetail(row, facts, { ...extras, inputs, entryKey })?.brief;
+    expect(briefOf("s1", key("define", 1))).toEqual([{ kind: "text", text: "first" }]);
+    expect(briefOf("s3", key("define", 2))).toEqual([{ kind: "text", text: "second" }]);
+    expect(briefOf("s2", key("plan", 1))).toEqual([]);
   });
 });
 

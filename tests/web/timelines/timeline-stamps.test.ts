@@ -34,6 +34,8 @@ const stampsOf = (stamps: TimelineStamps, projectId = P) => ({
   otherShaping: stamps.shaping(idOf("shaping", "sh2"), projectId),
   session: stamps.session(X, projectId),
   otherSession: stamps.session(idOf("session", "x2"), projectId),
+  activity: stamps.activity(X),
+  otherActivity: stamps.activity(idOf("session", "x2")),
 });
 type Counter = keyof ReturnType<typeof stampsOf>;
 
@@ -52,7 +54,8 @@ function bumpedBy(type: EventType): readonly Counter[] {
   if (type === "units.changed" || type === "reviews.changed") return ["change", ...SESSIONS];
   if (type === "doc.delta-changed") return ["change"];
   if (type === "scouts.changed") return EVERY;
-  const ownSession = ["session.activity", "input.queued", "input.state-changed"];
+  if (type === "session.activity") return ["activity"];
+  const ownSession = ["input.queued", "input.state-changed"];
   return ownSession.includes(type) ? ["session"] : [];
 }
 
@@ -62,7 +65,9 @@ describe("timeline stamps", () => {
       const bus = new InMemoryEventBus();
       const stamps = createTimelineStamps(bus, "e");
       await publish(bus, type, PAYLOAD);
-      const bumped = Object.entries(stampsOf(stamps)).filter(([, stamp]) => stamp !== "e.0");
+      const bumped = Object.entries(stampsOf(stamps)).filter(
+        ([, stamp]) => stamp !== "e.0" && stamp !== 0,
+      );
       expect(bumped.map(([name]) => name).toSorted()).toEqual([...bumpedBy(type)].toSorted());
     });
   }
@@ -126,14 +131,14 @@ describe("watch", () => {
     const stamps = createTimelineStamps(bus, "e");
     const abort = new AbortController();
     const stream = liveValue(
-      async () => stamps.session(X, P),
+      async () => String(stamps.activity(X)),
       (onSignal) => stamps.watch({ kind: "session", id: X }, onSignal),
       abort.signal,
     );
-    expect((await stream.next()).value).toBe("e.0");
+    expect((await stream.next()).value).toBe("0");
     const next = stream.next();
     await publish(bus, "session.activity", { sessionId: X });
-    expect((await next).value).toBe("e.1");
+    expect((await next).value).toBe("1");
     abort.abort();
     expect((await stream.next()).done).toBe(true);
   });

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type ChangeId } from "@livespec/contracts";
+import { idOf, type ChangeId, type DomainEvent } from "@livespec/contracts";
 import type { SessionView } from "@livespec/session-pool/server";
 import {
   create,
   moveTo,
+  P1,
   must,
   started,
 } from "../../../packages/changes/tests/server/test-support.ts";
@@ -15,7 +16,7 @@ import {
   type SessionBody,
   type ShapingBody,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
-import type { ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import { itemVersion, type ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import { inputOf, poolSession, setupTimelines, type TimelinesHarness } from "./service-support.ts";
 import { at, receipt, requestOf, roundOf, unitOf } from "./support.ts";
 
@@ -334,6 +335,20 @@ describe("change", () => {
     expect(item?.body).toMatchObject({ brief: [{ kind: "text", text: "Define the change" }] });
   });
 
+  test("a phase entered again gives the entry of its own iteration", async () => {
+    const t = await setup();
+    const change = await started(t.ch, "per-ip-cap");
+    await moveTo(t.ch, change.id, "build");
+    must(await t.ch.service.returnToPhase(change.id, { phaseId: "define", reason: "r" }, "agent"));
+    const again = (await t.ch.service.timeline(change.id)).findLast((s) => s.phaseId === "define");
+    t.data.sessions = [changeSession(change.id, "main")];
+    t.data.inputs = [1, 2].map((n) =>
+      inputOf(idOf("session", "main"), `change:${change.id}:phase:define:${n}`, `entry ${n}`),
+    );
+    const id = timelineStepId({ kind: "change", id: change.id }, `s${again?.seq}`);
+    expect((await t.service.detail(id))?.body).toMatchObject({ brief: [{ text: "entry 2" }] });
+  });
+
   test("a request row's detail reads the timeline's modules only", async () => {
     const t = await setup();
     const change = await started(t.ch, "per-ip-cap");
@@ -349,6 +364,59 @@ describe("change", () => {
       "reviews.listFindings",
       "units.listUnits",
     ]);
+  });
+});
+
+describe("a busy session", () => {
+  const sessionId = idOf("session", "busy");
+  const eventOf = (over: Pick<DomainEvent, "type" | "payload">) =>
+    // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- the pair of type and payload is the caller's
+    ({ id: idOf("event", over.type), occurredAt: at(1), projectId: P1, ...over }) as DomainEvent;
+
+  /** An open session dialog; `after` reads what its panels read once `event` was published. */
+  async function openSession() {
+    const t = await setup();
+    const change = await started(t.ch, "per-ip-cap");
+    t.data.sessions = [changeSession(change.id, "busy", { state: "running" })];
+    const ref = { kind: "session", id: sessionId } as const;
+    let shown = await t.service.version(ref);
+    return {
+      after: (event: DomainEvent) =>
+        t.callsOf(async () => {
+          await t.ch.bus.publish([event]);
+          const latest = await t.service.version(ref);
+          if (latest !== shown) await t.service.activity(sessionId);
+          if (itemVersion(latest) !== itemVersion(shown)) {
+            await t.service.item(ref);
+            await t.service.inputs(sessionId);
+          }
+          shown = latest;
+        }),
+    };
+  }
+
+  test("an activity token reads the newest activity page and nothing else", async () => {
+    const dialog = await openSession();
+    const event = eventOf({ type: "session.activity", payload: { sessionId, version: 1 } });
+    // One read of the session for the version, one with the page.
+    const reads = { "pool.session": 2, "pool.latestActivity": 1 };
+    expect(await dialog.after(event)).toEqual(reads);
+    expect(await dialog.after(event)).toEqual(reads);
+  });
+
+  test("a change of its state or Inputs reads the item and the Inputs again", async () => {
+    const dialog = await openSession();
+    const inputId = idOf("input", "i1");
+    for (const event of [
+      eventOf({ type: "input.queued", payload: { sessionId, inputId } }),
+      eventOf({ type: "input.state-changed", payload: { sessionId, inputId, state: "read" } }),
+      eventOf({
+        type: "session.state-changed",
+        payload: { sessionId, state: "idle", changeId: idOf("change", "c1") },
+      }),
+    ]) {
+      expect(await dialog.after(event)).toMatchObject({ "inputs.list": 1, "units.listUnits": 1 });
+    }
   });
 });
 

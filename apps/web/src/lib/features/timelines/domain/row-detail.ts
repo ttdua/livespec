@@ -13,13 +13,8 @@ import { specItems } from "./spec-items.ts";
 import type { ChangeFacts, DetailBlock, RowDetail, RowExtras } from "./types.ts";
 import { stepFinish } from "./unit-lines.ts";
 
-function phaseBrief(
-  facts: ChangeFacts,
-  step: PhaseStep,
-  inputs: RowExtras["inputs"],
-): readonly DetailBlock[] {
-  const key = `change:${facts.change.id}:phase:${step.phaseId}:${step.iteration ?? 1}`;
-  const entry = inputs.find((i) => i.idempotencyKey === key);
+function phaseBrief({ inputs, entryKey }: RowExtras): readonly DetailBlock[] {
+  const entry = inputs.find((i) => i.idempotencyKey === entryKey);
   return entry === undefined ? [] : [textBlock(entry.text)];
 }
 
@@ -70,7 +65,7 @@ function dependencyReport(step: TimelineStep, names: RowExtras["names"]): readon
 function stepDetail(facts: ChangeFacts, step: TimelineStep, extras: RowExtras): RowDetail {
   if (isPhaseStep(step)) {
     return {
-      brief: phaseBrief(facts, step, extras.inputs),
+      brief: phaseBrief(extras),
       report: [],
       documents: phaseDocuments(facts, step, extras),
     };

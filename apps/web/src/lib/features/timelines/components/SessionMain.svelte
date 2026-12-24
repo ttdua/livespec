@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as v from "valibot";
+  import { itemVersion } from "#lib/features/dialogs/domain.ts";
   import type { MainPanelProps } from "#lib/features/dialogs/index.ts";
   import { useActivity } from "../hooks/use-activity.svelte.ts";
   import { useFirstReads } from "../hooks/use-first-reads.svelte.ts";
@@ -12,8 +13,12 @@
   let { item, latest }: MainPanelProps = $props();
   const body = $derived(v.parse(sessionBodySchema, item.body));
   const live = { version: () => item.version, latest: () => latest };
+  const liveItem = {
+    version: () => itemVersion(item.version),
+    latest: () => itemVersion(latest),
+  };
   const activity = useActivity(() => item.ref.id, live);
-  const inputs = useSessionInputs(() => item.ref.id, live);
+  const inputs = useSessionInputs(() => item.ref.id, liveItem);
   const reads = useFirstReads(() => item.ref);
 </script>
 

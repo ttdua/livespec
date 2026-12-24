@@ -9,11 +9,16 @@ import {
 } from "@livespec/contracts";
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 
-/** Live versions of the timeline dialogs: `<epoch>.<count>` of the events that can change them. */
+/**
+ * Live versions of the timeline dialogs: `<epoch>.<count>` of the events that can change their
+ * item or Inputs. New activity of a session is counted apart.
+ */
 export type TimelineStamps = {
   change(id: ChangeId, projectId: ProjectId): string;
   shaping(id: ShapingId, projectId: ProjectId): string;
   session(id: SessionId, projectId: ProjectId): string;
+  /** The number of activity events of the session. */
+  activity(id: SessionId): number;
   /**
    * Calls `onChange` after each event that can change the item, once its stamp is bumped; returns
    * the release. An event of another project may signal too: the item's stamp is then unchanged.
@@ -39,6 +44,7 @@ function createCounters() {
   const counts = new Map<string, number>();
   const watchers = new Set<Readonly<{ ref: DialogRef; onChange: () => void }>>();
   const itemKey = (kind: Kind, id: string): string => `item:${kind}:${id}`;
+  const activityKey = (id: string): string => `activity:${id}`;
   const projectKey = (kind: Kind, projectId: ProjectId): string => `project:${kind}:${projectId}`;
 
   function bump(key: string, concerns: (ref: DialogRef) => boolean): void {
@@ -50,10 +56,13 @@ function createCounters() {
     watchers,
     bumpItem: (kind: Kind, id: string): void =>
       bump(itemKey(kind, id), (ref) => ref.kind === kind && ref.id === id),
+    bumpActivity: (id: string): void =>
+      bump(activityKey(id), (ref) => ref.kind === "session" && ref.id === id),
     bumpProject: (kind: Kind, projectId: ProjectId): void =>
       bump(projectKey(kind, projectId), (ref) => ref.kind === kind),
     count: (kind: Kind, id: string, projectId: ProjectId): number =>
       (counts.get(itemKey(kind, id)) ?? 0) + (counts.get(projectKey(kind, projectId)) ?? 0),
+    activity: (id: string): number => counts.get(activityKey(id)) ?? 0,
   };
 }
 
@@ -63,7 +72,7 @@ function createCounters() {
  * client still holds. Handlers only count, so they are safe inside a session's serial chain.
  */
 export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStamps {
-  const { watchers, bumpItem, bumpProject, count } = createCounters();
+  const { watchers, bumpItem, bumpActivity, bumpProject, count, activity } = createCounters();
   const offs = [
     ...PROJECT_WORK.map((type) =>
       bus.subscribe(type, ({ projectId }) => {
@@ -90,7 +99,8 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
         bumpProject("session", projectId);
       }),
     ),
-    ...(["session.activity", "input.queued", "input.state-changed"] as const).map((type) =>
+    bus.subscribe("session.activity", (e) => bumpActivity(e.payload.sessionId)),
+    ...(["input.queued", "input.state-changed"] as const).map((type) =>
       bus.subscribe(type, (e) => bumpItem("session", e.payload.sessionId)),
     ),
     bus.subscribe("session.state-changed", ({ payload }) => {
@@ -105,6 +115,7 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
     change: (id, projectId) => stamp("change", id, projectId),
     shaping: (id, projectId) => stamp("shaping", id, projectId),
     session: (id, projectId) => stamp("session", id, projectId),
+    activity,
     watch(ref, onChange) {
       const watcher = { ref, onChange };
       watchers.add(watcher);

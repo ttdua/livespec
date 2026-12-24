@@ -200,6 +200,8 @@ export type ShapingFacts = Readonly<{
 
 /** What the details of a change's rows need beyond its timeline. */
 export type RowExtras = Readonly<{
+  /** Idempotency key of the row's phase entry; absent for a row without a phase. */
+  entryKey?: string;
   /** Inputs of every main session the change had. */
   inputs: readonly Input[];
   delta: readonly DeltaOp[];

@@ -1,4 +1,4 @@
-import type { ChangesService } from "@livespec/changes";
+import { phaseEntryKey, type ChangesService } from "@livespec/changes";
 import { parseId, type ProjectId } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
 import type { InputQueue } from "@livespec/inputs";
@@ -8,6 +8,7 @@ import type { ScoutsService } from "@livespec/scouts";
 import type { SessionPool, SessionView } from "@livespec/session-pool/server";
 import type { ShapingDetail, ShapingsService } from "@livespec/shapings";
 import type { UnitsService } from "@livespec/units";
+import { withPanelVersion } from "#lib/features/dialogs/domain.ts";
 import { parseRowKey, type ChangeFacts, type RowExtras, type ShapingFacts } from "../domain.ts";
 import type { TimelineStamps } from "./timeline-stamps.ts";
 
@@ -21,7 +22,7 @@ export type TimelineFactsDeps = {
   pool: Pick<SessionPool, "session" | "listSessions">;
   scouts: Pick<ScoutsService, "listBySubject">;
   inputs: Pick<InputQueue, "list">;
-  stamps: Pick<TimelineStamps, "change" | "shaping" | "session" | "watch">;
+  stamps: Pick<TimelineStamps, "change" | "shaping" | "session" | "activity" | "watch">;
 };
 
 /** `value` with the live version of its item, which is never newer than the value. */
@@ -88,7 +89,8 @@ export function readSession(deps: TimelineFactsDeps, raw: string) {
     deps.stamps,
     { kind: "session", id: raw },
     () => deps.pool.session(id.value),
-    (session) => deps.stamps.session(session.id, session.projectId),
+    ({ id: sessionId, projectId }) =>
+      withPanelVersion(deps.stamps.session(sessionId, projectId), deps.stamps.activity(sessionId)),
   );
 }
 
@@ -220,9 +222,11 @@ export async function readRowExtras(
     return { ...NO_EXTRAS, names: new Map(changes.map((c) => [c.id, c.name])) };
   }
   if (step?.phaseId === undefined) return NO_EXTRAS;
+  const { phaseId, iteration = 1 } = step;
   const [inputs, docs] = await Promise.all([
     readMainInputs(deps, change.id),
     step.phaseKind === "specify" ? readSpecDocs(deps, change) : undefined,
   ]);
-  return { ...NO_EXTRAS, inputs, ...docs };
+  const entryKey = phaseEntryKey(change.id, { phaseId, iteration });
+  return { ...NO_EXTRAS, entryKey, inputs, ...docs };
 }

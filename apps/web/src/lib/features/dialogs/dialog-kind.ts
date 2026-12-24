@@ -5,7 +5,10 @@ export type MainPanelProps = {
   item: ItemView;
   stale: boolean;
   dialogKey: string;
-  /** The item's live version, for panels that follow it to refresh their own queries. */
+  /**
+   * The item's live version, for panels that follow it to refresh their own queries;
+   * `itemVersion` leaves out the part that changes without the item.
+   */
   latest: string | null | undefined;
 };
 

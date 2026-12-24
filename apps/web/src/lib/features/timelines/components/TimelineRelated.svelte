@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as v from "valibot";
+  import { itemVersion } from "#lib/features/dialogs/domain.ts";
   import type { MainPanelProps } from "#lib/features/dialogs/index.ts";
   import { CostGroup } from "#lib/features/usage/index.ts";
   import * as Collapsible from "#lib/shared/components/ui/collapsible/index.ts";
@@ -10,7 +11,7 @@
 
   let { item, latest }: MainPanelProps = $props();
   const body = $derived(v.parse(relatedBodySchema, item.body));
-  const live = { version: () => item.version, latest: () => latest };
+  const live = { version: () => itemVersion(item.version), latest: () => itemVersion(latest) };
   const reads = useFirstReads(() => item.ref);
 </script>
 

@@ -1,4 +1,4 @@
-import { isStale, type DialogRef, type ItemView } from "../domain.ts";
+import { isStale, itemVersion, type DialogRef, type ItemView } from "../domain.ts";
 import { retryDelay } from "#lib/shared/domain/retry-delay.ts";
 import { liveStep, type LiveAttempt } from "../domain/live-item.ts";
 import { getItem } from "../remote/item.remote.ts";
@@ -60,11 +60,11 @@ class DialogItemState implements DialogItem {
   #follow(): void {
     // `covered` is not reactive, nor is `#tried`: a release or a passed delay re-runs through this.
     void this.#wakes;
-    const latest = this.#latest();
+    const latest = itemVersion(this.#latest());
     if (latest !== undefined && latest !== this.#tried?.value) this.#forget();
     const step = liveStep({
       live: this.#live(),
-      rendered: this.#query.current?.version,
+      rendered: itemVersion(this.#query.current?.version) ?? undefined,
       latest,
       tried: this.#tried,
       busy: this.#reloading || this.#query.loading || dialogMutations.covered("stack"),
