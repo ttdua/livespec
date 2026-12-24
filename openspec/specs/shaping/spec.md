@@ -382,11 +382,11 @@ Each command and read of the shapings service, `recordProgress` included, and ea
 - **THEN** the span `shapings.recordProgress` has `shaping.id` and `error.code` `shaping-queued`
 
 ### Requirement: Shaping progress
-`recordProgress(id, text, actor)` SHALL append a `progress` timeline row recording the actor as given (any of `user`, `agent` and `application`) with the trimmed text as its detail, and bump the Shapings version, in one transaction, on an active Shaping, also while its brief is in review. It SHALL publish no event; screens follow the Shapings version.
+`recordProgress(id, text, actor)` SHALL append a `progress` timeline row recording the actor as given (any of `user`, `agent` and `application`) with the trimmed text as its detail, and bump the Shapings version, in one transaction, on an active Shaping, also while its brief is in review. It SHALL publish `shaping.step-recorded` with step `progress` after commit, so open screens show it.
 
 #### Scenario: Progress during review
 - **WHEN** an agent records progress `surveyed the rate limiter` on a Shaping whose brief is in review
-- **THEN** its timeline ends with a `progress` row, actor `agent`, holding that text, the Shapings version rose by 1, and no event was published
+- **THEN** its timeline ends with a `progress` row, actor `agent`, holding that text, the Shapings version rose by 1, and one `shaping.step-recorded` event with step `progress` was published
 
 ### Requirement: Shaping progress refusals
 Recording progress MUST be refused, checked in this order: `shaping-not-found` for an unknown id; `shaping-queued` on a queued Shaping and `shaping-closed` on an approved or declined one; then `invalid-shaping` with an issue at `text` unless the text is 1 to 200 characters on one line after trimming. A refusal MUST store nothing.

@@ -95,13 +95,6 @@ A row SHALL show the time since its last update: `just now` under 1 minute, else
 - **WHEN** a change's latest timeline row is 59 minutes old when the Changes view opens, and the view stays open for 1 more minute
 - **THEN** its row first shows `59m`, then `1h`, and no remote request is made for the clock
 
-### Requirement: Board row links
-A row SHALL link to its page: `/projects/<id>/changes/<change id>` for a change and `/projects/<id>/shapings/<shaping id>` for a Shaping. Until those pages exist, they SHALL show a placeholder.
-
-#### Scenario: Row opens the change page
-- **WHEN** the user clicks the row of change `auth-refresh`
-- **THEN** the URL becomes `/projects/<id>/changes/<id of auth-refresh>`
-
 ### Requirement: Board row order
 Within every group, rows whose status is `waiting-for-you` SHALL come first, then rows by most recent update first, then by name.
 
@@ -193,3 +186,14 @@ The project board SHALL offer a `Chat` action that opens the project chat as the
 #### Scenario: Board offers Chat
 - **WHEN** the user opens the project board
 - **THEN** a `Chat` action is shown, and activating it opens the chat dialog over the board
+
+### Requirement: Board rows open dialogs
+A row SHALL open its item's dialog over the board: `change:<change id>` over the Changes view and `shaping:<shaping id>` over the Shapings view. It SHALL be a link to that view with the dialog in the URL, so it can be opened in a new tab.
+
+#### Scenario: Row opens the change dialog
+- **WHEN** the user clicks the row of change `auth-refresh`
+- **THEN** its dialog opens over the board and the URL has `d=change:<id of auth-refresh>`
+
+#### Scenario: Row opens the Shaping dialog
+- **WHEN** the user clicks the row of Shaping `Rate limits` in the Shapings view
+- **THEN** its dialog opens over the Shapings view and the URL has `d=shaping:<id of Rate limits>`
