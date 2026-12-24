@@ -526,6 +526,40 @@ describe("Shaping", () => {
     expect(titles(body.groups, "Sessions")).toEqual(["shaping"]);
   });
 
+  test("Living spec item as a source", async () => {
+    const t = await setup();
+    t.data.living = [
+      {
+        id: idOf("doc", "r1"),
+        kind: "requirement",
+        version: 1,
+        content: {
+          capabilityId: idOf("doc", "c1"),
+          name: "Cap per IP",
+          text: "",
+          position: 1,
+          scenarios: [],
+        },
+      },
+    ];
+    const source = (ref: string) => ({ kind: "reference", ref, version: "1" });
+    const shaping = await open(t.sh, {
+      sources: [source("requirement/r1"), source("document/term:gone")],
+    });
+    const calls = await t.callsOf(async () => {
+      const { body } = await itemOf(t, "shaping", shaping.id);
+      expect(titles(body.groups, "Sources")).toEqual(["Cap per IP", "Document"]);
+    });
+    expect(calls["docs.living"]).toBe(1);
+  });
+
+  test("a Shaping without a spec source reads no docs", async () => {
+    const t = await setup();
+    const shaping = await open(t.sh);
+    const calls = await t.callsOf(() => itemOf(t, "shaping", shaping.id));
+    expect(Object.keys(calls).filter((call) => call.startsWith("docs."))).toEqual([]);
+  });
+
   test("Outcome links the changes", async () => {
     const t = await setup();
     const shaping = await inReview(t.sh, brief());

@@ -9,7 +9,13 @@ import type { SessionPool, SessionView } from "@livespec/session-pool/server";
 import type { ShapingDetail, ShapingsService } from "@livespec/shapings";
 import type { UnitsService } from "@livespec/units";
 import { withPanelVersion } from "#lib/features/dialogs/domain.ts";
-import { parseRowKey, type ChangeFacts, type RowExtras, type ShapingFacts } from "../domain.ts";
+import {
+  parseRowKey,
+  referencesSpecItem,
+  type ChangeFacts,
+  type RowExtras,
+  type ShapingFacts,
+} from "../domain.ts";
 import type { TimelineStamps } from "./timeline-stamps.ts";
 
 export type TimelineFactsDeps = {
@@ -150,14 +156,15 @@ export async function readChangeSurroundings(deps: TimelineFactsDeps, facts: Cha
 /** What the related groups of a Shaping need beyond the Shaping. */
 export async function readShapingSurroundings(
   deps: TimelineFactsDeps,
-  { id, projectId }: Pick<ShapingDetail, "id" | "projectId">,
+  { id, projectId, sources }: Pick<ShapingDetail, "id" | "projectId" | "sources">,
 ) {
-  const [sessions, surveys, changes] = await Promise.all([
+  const [sessions, surveys, changes, living] = await Promise.all([
     deps.pool.listSessions({ shapingId: id }),
     deps.scouts.listBySubject({ kind: "shaping", shapingId: id }),
     deps.changes.listChanges(projectId),
+    referencesSpecItem(sources) ? deps.docs.living(projectId) : [],
   ]);
-  return { sessions, surveys, changes };
+  return { sessions, surveys, changes, living };
 }
 
 /** What names a session (its unit or scout task) and the change or Shaping it works for. */

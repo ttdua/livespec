@@ -23,11 +23,18 @@ import {
   stepsOf,
   unitOf,
 } from "./support.ts";
+import type { DocItem } from "@livespec/durable-docs";
 
 const itemsOf = (groups: readonly RelatedGroup[], label: string) =>
   (groups.find((g) => g.label === label)?.items ?? []).map((i) =>
     i.kind === "dialog" ? [i.title, i.state, i.note] : [i.label, i.note],
   );
+const livingRequirement = (id: string, name: string): DocItem => ({
+  id: idOf("doc", id),
+  kind: "requirement",
+  version: 3,
+  content: { capabilityId: idOf("doc", "c1"), name, text: "", position: 1, scenarios: [] },
+});
 const issue = (n: number) => formatReference({ kind: "issue", id: String(n), version: 1 });
 const listed = (id: string, dependsOn: readonly string[] = []) => ({
   id: idOf("change", id),
@@ -111,7 +118,13 @@ test("empty groups are kept", () => {
     issues: [],
     changes: [],
   });
-  const shaping = shapingRelated({ detail: shapingOf(), sessions: [], surveys: [], changes: [] });
+  const shaping = shapingRelated({
+    detail: shapingOf(),
+    sessions: [],
+    surveys: [],
+    changes: [],
+    living: [],
+  });
   expect(change.map((g) => [g.label, g.items.length])).toEqual(CHANGE_GROUPS.map((l) => [l, 0]));
   expect(shaping.map((g) => [g.label, g.items.length])).toEqual(SHAPING_GROUPS.map((l) => [l, 0]));
 });
@@ -150,13 +163,14 @@ test("the related items of a Shaping", () => {
     sessions: [sessionOf("s1", { role: "shaping", state: "running" })],
     surveys: [],
     changes: [listed("per-ip-cap")],
+    living: [livingRequirement("d1", "Cap per IP")],
   });
   expect(itemsOf(groups, "Sources")).toEqual([
     ["#12 Cap requests", undefined],
     ["Chat message", "", undefined],
     ["per-ip-cap", undefined],
     ["Change", undefined],
-    ["Requirement", undefined],
+    ["Cap per IP", undefined],
     ["#30", undefined],
     ["Requirement", undefined],
     ["notes on limits", "", undefined],
@@ -167,6 +181,71 @@ test("the related items of a Shaping", () => {
   expect(itemsOf(groups, "Changes")).toEqual([
     ["login-hardening", "running", "Created"],
     ["old", "", "Adjusted"],
+  ]);
+});
+
+const referenceSource = (ref: string) => ({ kind: "reference", ref, version: "1" }) as const;
+
+test("a source that is a living spec item has its title and kind, a decision also its status", () => {
+  const living: readonly DocItem[] = [
+    livingRequirement("r1", "Cap per IP"),
+    {
+      id: idOf("doc", "c1"),
+      kind: "capability",
+      version: 1,
+      content: { name: "rate-limit", purpose: "", paths: [] },
+    },
+    {
+      id: idOf("doc", "t1"),
+      kind: "glossary-term",
+      version: 1,
+      content: { term: "Cap", definition: "" },
+    },
+    {
+      id: idOf("doc", "a1"),
+      kind: "decision",
+      version: 2,
+      content: {
+        number: 1,
+        title: "Use SQLite",
+        body: "",
+        status: "superseded",
+        supersededBy: null,
+      },
+    },
+    { id: idOf("doc", "p1"), kind: "product", version: 1, content: { text: "" } },
+    { id: idOf("doc", "k1"), kind: "constraints", version: 1, content: { text: "" } },
+  ];
+  const refs = [
+    "requirement/r1",
+    "capability/c1",
+    "document/term:t1",
+    "document/decision:a1",
+    "document/product:p1",
+    "document/constraints:k1",
+    "scenario/r1",
+    "document/term:gone",
+    "document/term:a1",
+  ];
+  const [sources] = shapingRelated({
+    detail: shapingOf({ sources: refs.map(referenceSource) }),
+    sessions: [],
+    surveys: [],
+    changes: [],
+    living,
+  });
+  expect(
+    sources?.items.map((i) => (i.kind === "reference" ? [i.itemKind, i.label, i.note] : i)),
+  ).toEqual([
+    ["requirement", "Cap per IP", undefined],
+    ["capability", "rate-limit", undefined],
+    ["glossary term", "Cap", undefined],
+    ["decision", "Use SQLite", "superseded"],
+    ["product", "Product", undefined],
+    ["constraints", "Constraints", undefined],
+    [undefined, "Scenario", undefined],
+    [undefined, "Document", undefined],
+    [undefined, "Document", undefined],
   ]);
 });
 

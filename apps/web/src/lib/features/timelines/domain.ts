@@ -9,7 +9,11 @@ export { shapingRowDetail } from "./domain/shaping-row-detail.ts";
 export { sessionLabel } from "./domain/session-label.ts";
 export type { ListedChange } from "./domain/related-items.ts";
 export { changeRelated, sessionRelated, type ChangeRelatedInput } from "./domain/related.ts";
-export { shapingRelated, type ShapingRelatedInput } from "./domain/shaping-related.ts";
+export {
+  referencesSpecItem,
+  shapingRelated,
+  type ShapingRelatedInput,
+} from "./domain/shaping-related.ts";
 export {
   TIMELINE_STEP_KIND,
   timelineStepId,

@@ -1,8 +1,10 @@
 import { formatReference, parseReference, type Reference } from "@livespec/references";
+import type { DocItem } from "@livespec/durable-docs";
 import type { Survey } from "@livespec/scouts";
 import type { ShapingDetail, ShapingSource } from "@livespec/shapings";
 import { evidenceText } from "./evidence.ts";
 import { changeItem, issueReference, sessionItems, type ListedChange } from "./related-items.ts";
+import { livingSpecItem } from "./spec-items.ts";
 import type { RelatedGroup, RelatedItem, SessionFacts } from "./types.ts";
 
 const sourceKey = (s: ShapingSource): string =>
@@ -20,6 +22,20 @@ function referenceOf({ ref, version }: Extract<ShapingSource, { kind: "reference
 
 const capitalised = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
+const SPEC_KINDS: ReadonlySet<Reference["kind"]> = new Set([
+  "capability",
+  "requirement",
+  "document",
+]);
+
+/** Whether a source names a spec item, whose title only the living docs tell. */
+export const referencesSpecItem = (sources: readonly ShapingSource[]): boolean =>
+  sources.some((source) => {
+    if (source.kind !== "reference") return false;
+    const parsed = referenceOf(source);
+    return parsed.ok && SPEC_KINDS.has(parsed.value.kind);
+  });
+
 /** The item's name as far as it is known here, else its kind: `Requirement`. */
 function referenceLabel({ kind, id }: Reference, changes: readonly ListedChange[]): string {
   if (kind === "issue" || kind === "pull-request") return `#${id}`;
@@ -27,7 +43,7 @@ function referenceLabel({ kind, id }: Reference, changes: readonly ListedChange[
   return name ?? capitalised(kind);
 }
 
-function sourceItem(source: ShapingSource, changes: readonly ListedChange[]): RelatedItem {
+function sourceItem(source: ShapingSource, { changes, living }: ShapingRelatedInput): RelatedItem {
   if (source.kind === "issue") {
     const label = `#${source.number} ${source.title}`;
     return { kind: "reference", ref: issueReference(source.number), label };
@@ -45,8 +61,10 @@ function sourceItem(source: ShapingSource, changes: readonly ListedChange[]): Re
       state: "",
     };
   }
-  const label = referenceLabel(parsed.value, changes);
-  return { kind: "reference", ref: formatReference(parsed.value), label };
+  const ref = formatReference(parsed.value);
+  const spec = livingSpecItem(parsed.value, living);
+  if (spec !== undefined) return { kind: "reference", ref, ...spec };
+  return { kind: "reference", ref, label: referenceLabel(parsed.value, changes) };
 }
 
 export type ShapingRelatedInput = Readonly<{
@@ -55,6 +73,8 @@ export type ShapingRelatedInput = Readonly<{
   surveys: readonly Survey[];
   /** Every change of the project. */
   changes: readonly ListedChange[];
+  /** The living docs; needed only when `referencesSpecItem` holds for the sources. */
+  living: readonly DocItem[];
 }>;
 
 const findingItems = (detail: ShapingDetail): readonly RelatedItem[] =>
@@ -77,13 +97,13 @@ function outcomeItems({ detail, changes }: ShapingRelatedInput): readonly Relate
 
 /** The related groups of a Shaping in display order, empty ones kept; a source in its last version. */
 export function shapingRelated(input: ShapingRelatedInput): readonly RelatedGroup[] {
-  const { detail, sessions, surveys, changes } = input;
+  const { detail, sessions, surveys } = input;
   const sources = new Map(detail.sources.map((s) => [sourceKey(s), s]));
   return [
     {
       id: "sources",
       label: "Sources",
-      items: [...sources.values()].map((s) => sourceItem(s, changes)),
+      items: [...sources.values()].map((s) => sourceItem(s, input)),
     },
     {
       id: "related-issues",
