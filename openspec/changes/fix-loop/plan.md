@@ -36,7 +36,7 @@
 | Name | new / modified | Shape | public |
 |---|---|---|---|
 | `FixLoopStep` | modified | `{ kind: "new-implementer" } \| { kind: "resume-implementer" } \| { kind: "fresh-implementer" } \| { kind: "resume-round-four"; effort: "max" }`; `fixLoopStep(round)` still throws `RangeError` below 1 or for a non-integer | yes |
-| `roundFourShortlist` (`@livespec/decider`) | new (added during apply: one rule for the pool and the rules fallback) | `(candidates: readonly RuleCandidate[], implementerTier: ModelTier, frontierAllowed: boolean) => { candidates: readonly RuleCandidate[] }` and the offer's efforts, as declared in `rules/fix-loop.ts` | yes |
+| `roundFourShortlist` (`@livespec/decider`) | new (added during apply: one rule for the pool and the rules fallback) | `(candidates: readonly RuleCandidate[], implementerTier: ModelTier, frontierAllowed: boolean) => RoundFourOffer`; each candidate keeps the efforts it shares with the offer, else its own | yes |
 | `ReviewerPersona` (decider); `WorkFacts.persona`, `WorkBrief` reviewer `persona` (contracts) | modified | `"security" \| "performance" \| "ui"` | yes |
 | `GitPort.mergeBase` | new | `(dir: string, a: string, b: string) => G<string>`; no common ancestor → `not-found` | yes |
 | `GitPort.diffStat` | new | `(dir: string, from: string, to: string) => G<{ readonly files: number; readonly lines: number }>` | yes |
