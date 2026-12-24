@@ -103,6 +103,7 @@ describe("shapings guard: only the composition root decides a review", () => {
     const files: SourceFile[] = [];
     for (const path of await repoFiles([
       "packages/*/src/**/*.ts",
+      "packages/*/tests/**/*.ts",
       "apps/web/src/**/*.{ts,svelte}",
     ])) {
       files.push({ path, text: await Bun.file(resolve(ROOT, path)).text() });
@@ -117,6 +118,10 @@ describe("shapings guard: only the composition root decides a review", () => {
       'export * from "@livespec/shapings/review";',
       'import { approveInUnit } from "../../shapings/src/review/decisions.ts";',
     ].map((text, i) => ({ path: `packages/mcp/src/x${i}.ts`, text }));
+    files.push({
+      path: "packages/mcp/tests/x.ts",
+      text: 'import { approveInUnit } from "@livespec/shapings/review";',
+    });
     expect(findReviewEntryImports(files)).toEqual(files.map((f) => f.path));
   });
 
