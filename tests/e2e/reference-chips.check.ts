@@ -205,7 +205,7 @@ test("Forge unreachable", async ({ screen }) => {
 
 type Agent = WebContext["agent"];
 
-/** Keeps, from page load on, how often Tab was pressed and how often a chip was pressed down. */
+/** Keeps, from page load on, the count of plain Tab presses and of pointer presses on a chip. */
 async function countChipInput(context: WebContext): Promise<void> {
   await context.addInitScript(() => {
     const counts = { tabs: 0, chipPresses: 0 };
@@ -213,7 +213,8 @@ async function countChipInput(context: WebContext): Promise<void> {
     addEventListener(
       "keydown",
       (event) => {
-        if (Reflect.get(event, "key") === "Tab") counts.tabs += 1;
+        const plainTab = Reflect.get(event, "key") === "Tab" && !Reflect.get(event, "shiftKey");
+        if (plainTab) counts.tabs += 1;
       },
       true,
     );
