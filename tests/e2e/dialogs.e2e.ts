@@ -161,3 +161,17 @@ test("Row of a kind without a dialog", async ({ page }) => {
   await expect(findings.getByRole("button")).toHaveText(["Findings"]);
   await expect(findings.getByRole("link")).toHaveCount(0);
 });
+
+test("Spec item without a living version", async ({ page }) => {
+  await page.goto("/");
+  const { ids } = await seedTimeline(page, "loop");
+  await page.goto(`/?d=change:${ids["per-ip-cap"]}`);
+  const added = top(page)
+    .getByRole("group", { name: "Spec delta" })
+    .locator("[data-slot=collapsible-content] > *")
+    .filter({ hasText: "Cap (add)" });
+  await expect(added.getByText("requirement", { exact: true })).toBeVisible();
+  await expect(added.getByText("Cap (add)", { exact: true })).toBeVisible();
+  await expect(added.getByRole("button")).toHaveCount(0);
+  await expect(added.getByRole("link")).toHaveCount(0);
+});

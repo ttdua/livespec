@@ -65,8 +65,11 @@ export type TimelineView = Readonly<{
   expected: readonly ExpectedPhase[];
 }>;
 
-/** `ref` is absent for an item that does not exist yet, such as one a spec delta adds. */
-export type LabelledReference = Readonly<{ label: string; ref?: string }>;
+/**
+ * `ref` is absent for an item that does not exist yet, such as one a spec delta adds. `itemKind`
+ * is the kind in words, given for an item whose kind the label and `ref` do not tell.
+ */
+export type LabelledReference = Readonly<{ label: string; ref?: string; itemKind?: string }>;
 
 export type DetailBlock = Readonly<
   | { kind: "text"; text: string }
@@ -85,7 +88,7 @@ export type RowDetail = Readonly<{
 
 export type RelatedItem = Readonly<
   | { kind: "dialog"; ref: DialogRef; title: string; state: string; note?: string }
-  | { kind: "reference"; ref?: string; label: string; note?: string }
+  | ({ kind: "reference"; note?: string } & LabelledReference)
 >;
 
 export type RelatedGroup = Readonly<{

@@ -49,3 +49,20 @@ test("a related row names its kind in words", () => {
   expect(relatedKindLabel("shaping-finding")).toBe("finding");
   expect(relatedKindLabel("session")).toBe("session");
 });
+
+test("the kind an item carries is the wording of both the button and the text", () => {
+  const ref = formatReference({ kind: "document", id: "term:d1", version: 2 });
+  const item = { label: "Cap (change)", ref, itemKind: "glossary term" };
+  expect(referenceView("p1", item, all)).toMatchObject({
+    kind: "dialog",
+    itemKind: "glossary term",
+  });
+  expect(referenceView("p1", item, () => false)).toEqual({
+    kind: "text",
+    itemKind: "glossary term",
+  });
+  expect(referenceView("p1", { label: "Cap (add)", itemKind: "requirement" }, all)).toEqual({
+    kind: "text",
+    itemKind: "requirement",
+  });
+});

@@ -17,29 +17,32 @@ const FORGE: ReadonlySet<ReferenceKind> = new Set(["issue", "pull-request"]);
 
 export type ReferenceView = Readonly<
   | { kind: "chip" | "forge-chip"; reference: Reference }
-  | { kind: "dialog"; itemKind: ReferenceKind; ref: DialogRef }
-  | { kind: "text" }
+  | { kind: "dialog"; itemKind: string; ref: DialogRef }
+  | { kind: "text"; itemKind?: string }
 >;
-
-const TEXT: ReferenceView = { kind: "text" };
 
 /**
  * How a labelled item is shown: a resolved chip, a button that opens the dialog of an item the
- * index does not hold (living spec items), or its label alone. `has` tells the registered kinds.
+ * index does not hold (living spec items), or its label as text. A button and a text name the
+ * item's `itemKind`; a button of an item without one names the kind of its reference. `has` tells
+ * the registered kinds.
  */
 export function referenceView(
   projectId: string,
-  { ref }: LabelledReference,
+  { ref, itemKind }: LabelledReference,
   has: (kind: string) => boolean,
 ): ReferenceView {
+  const text: ReferenceView = { kind: "text", ...(itemKind === undefined ? {} : { itemKind }) };
   const parsed = parseReference(ref ?? "");
-  if (!parsed.ok) return TEXT;
+  if (!parsed.ok) return text;
   const reference = parsed.value;
   if (FORGE.has(reference.kind)) return { kind: "forge-chip", reference };
   if (INDEXED.has(reference.kind)) return { kind: "chip", reference };
   const project = parseId("project", projectId);
   const dialog = project.ok ? dialogOf(reference, project.value, has) : undefined;
-  return dialog === undefined ? TEXT : { kind: "dialog", itemKind: reference.kind, ref: dialog };
+  return dialog === undefined
+    ? text
+    : { kind: "dialog", itemKind: itemKind ?? reference.kind, ref: dialog };
 }
 
 /** The kind of a related item in words. */

@@ -235,9 +235,10 @@ describe("phase rows", () => {
       {
         kind: "references",
         items: [
-          { label: "Cap per IP (add)" },
+          { label: "Cap per IP (add)", itemKind: "requirement" },
           {
             label: "Burst (remove)",
+            itemKind: "glossary term",
             ref: formatReference({ kind: "document", id: "term:d2", version: 4 }),
           },
         ],

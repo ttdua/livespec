@@ -1,7 +1,11 @@
 import { EFFORTS, SESSION_ROLES } from "@livespec/contracts";
 import * as v from "valibot";
 
-const labelledReference = v.object({ label: v.string(), ref: v.exactOptional(v.string()) });
+const labelledReference = v.object({
+  label: v.string(),
+  ref: v.exactOptional(v.string()),
+  itemKind: v.exactOptional(v.string()),
+});
 
 const relatedItem = v.variant("kind", [
   v.object({
@@ -13,8 +17,7 @@ const relatedItem = v.variant("kind", [
   }),
   v.object({
     kind: v.literal("reference"),
-    ref: v.exactOptional(v.string()),
-    label: v.string(),
+    ...labelledReference.entries,
     note: v.exactOptional(v.string()),
   }),
 ]);

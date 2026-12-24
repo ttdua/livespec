@@ -39,6 +39,7 @@ import {
   walkTo,
   type TimelineContext,
 } from "./timeline-seed-steps.ts";
+import { requirement } from "./specs-seed.ts";
 
 export type SeededTimeline = SeededBoard;
 
@@ -211,16 +212,16 @@ async function seedRunning(ctx: TimelineContext): Promise<Ids> {
   };
 }
 
-/** Writes the capability and the term the change adds. */
+/** Writes the capability and the requirement the change adds. */
 async function writeSpec({ ports, projectId }: TimelineContext, changeId: ChangeId) {
   const add = async (kind: string, content: Record<string, unknown>) =>
     unwrap(await ports.docs.writeDelta({ projectId, changeId, op: "add", kind, content }));
-  await add("capability", {
+  const { itemId } = await add("capability", {
     name: "rate-limit",
     purpose: "Caps requests.",
     paths: ["src/limits/**"],
   });
-  await add("glossary-term", { term: "Cap", definition: "The most requests allowed." });
+  await add("requirement", requirement(itemId, "Cap", "Each IP SHALL be capped."));
 }
 
 async function seedLoop(ctx: TimelineContext): Promise<Ids> {

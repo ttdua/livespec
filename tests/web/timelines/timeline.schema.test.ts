@@ -127,6 +127,7 @@ describe("bodies", () => {
         items: [
           { kind: "dialog", ref: { kind: "session", id: "s1" }, title: "main", state: "idle" },
           { kind: "reference", ref: "ref:issue/12", label: "#12", note: "source" },
+          { kind: "reference", label: "Cap (add)", itemKind: "requirement" },
         ],
       },
     ],

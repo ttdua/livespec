@@ -34,6 +34,11 @@
     <span class="text-xs text-muted-foreground">{view.itemKind}</span>
     <span class="truncate">{label}</span>
   </button>
-{:else}
-  <span class="text-sm break-words">{label}</span>
+{:else if view.kind === "text"}
+  <span class="inline-flex max-w-full items-center gap-1 text-sm">
+    {#if view.itemKind !== undefined}
+      <span class="text-xs text-muted-foreground">{view.itemKind}</span>
+    {/if}
+    <span class="break-words">{label}</span>
+  </span>
 {/if}
