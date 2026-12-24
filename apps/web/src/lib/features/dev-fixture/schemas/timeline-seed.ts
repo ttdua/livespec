@@ -23,6 +23,7 @@ export const TIMELINE_SCENARIOS = [
   "idle",
   "activity",
   "shaping",
+  "shaping-spec-source",
   "shaping-rounds",
   "shaping-approved",
   "shaping-failed",

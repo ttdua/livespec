@@ -59,7 +59,7 @@ export type TimelineSeedPorts = Pick<
   shapings: ShapingsService;
   requests: RequestsService;
   answers: Pick<UserAnswers, "answer" | "requestChanges">;
-  docs: Pick<DurableDocs, "writeDelta">;
+  docs: Pick<DurableDocs, "writeDelta" | "applyOnMerge">;
   orchestrator: Pick<OrchestratorService, "postUserMessage" | "postOrchestratorMessage">;
   scouts: Pick<ScoutsService, "open">;
   usage: Pick<UsagePort, "record">;

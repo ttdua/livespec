@@ -1,4 +1,4 @@
-import type { ChangeId, SessionId, ShapingId } from "@livespec/contracts";
+import type { ChangeId, DocId, SessionId, ShapingId } from "@livespec/contracts";
 import type { SeededBoard } from "./board-seed.ts";
 import {
   FINDINGS,
@@ -59,9 +59,13 @@ const IMPLEMENTER = {
   fixRound: 0,
 } as const;
 
-/** Opens the Shaping `Rate limits` of issue 12 and waits for its automatic session. */
-async function openRateLimits(ctx: TimelineContext, title = SHAPING): Promise<ShapingId> {
-  const id = await openShaping(ctx, title, [issueSource(12)]);
+/** Opens a Shaping, of issue 12 unless `sources` are given, and waits for its automatic session. */
+async function openRateLimits(
+  ctx: TimelineContext,
+  title = SHAPING,
+  sources: readonly unknown[] = [issueSource(12)],
+): Promise<ShapingId> {
+  const id = await openShaping(ctx, title, sources);
   await ctx.ports.shapingSessions.ensure(id);
   return id;
 }
@@ -220,8 +224,12 @@ async function seedRunning(ctx: TimelineContext): Promise<Ids> {
   };
 }
 
-/** Writes the capability and the requirement the change adds. */
-async function writeSpec({ ports, projectId }: TimelineContext, changeId: ChangeId) {
+/** Writes the capability and the requirement `name` the change adds; returns the requirement's id. */
+async function writeSpec(
+  { ports, projectId }: TimelineContext,
+  changeId: ChangeId,
+  name: string,
+): Promise<DocId> {
   const add = async (kind: string, content: Record<string, unknown>) =>
     unwrap(await ports.docs.writeDelta({ projectId, changeId, op: "add", kind, content }));
   const { itemId } = await add("capability", {
@@ -229,7 +237,8 @@ async function writeSpec({ ports, projectId }: TimelineContext, changeId: Change
     purpose: "Caps requests.",
     paths: ["src/limits/**"],
   });
-  await add("requirement", requirement(itemId, "Cap", "Each IP SHALL be capped."));
+  const added = await add("requirement", requirement(itemId, name, "Each IP SHALL be capped."));
+  return added.itemId;
 }
 
 async function seedLoop(ctx: TimelineContext): Promise<Ids> {
@@ -239,7 +248,7 @@ async function seedLoop(ctx: TimelineContext): Promise<Ids> {
   await ports.tick();
   const back = { phaseId: "define", reason: "U3 needs a requirement change" };
   unwrap(await ports.changes.returnToPhase(change, back, "agent"));
-  await writeSpec(ctx, change);
+  await writeSpec(ctx, change, "Cap");
   await walkTo(ctx, change, "plan");
   return { [CHANGE]: change, main: await runMainSession(ctx, change) };
 }
@@ -379,6 +388,20 @@ async function seedShaping(ctx: TimelineContext): Promise<Ids> {
   return { [SHAPING]: id, session };
 }
 
+const LIVING_REQUIREMENT = "Cap per IP";
+
+/** A Shaping whose only source is a living requirement. */
+async function seedShapingSpecSource(ctx: TimelineContext): Promise<Ids> {
+  const { ports, projectId } = ctx;
+  const change = await createChange(ctx, CHANGE);
+  const requirementId = await writeSpec(ctx, change, LIVING_REQUIREMENT);
+  unwrap(await ports.docs.applyOnMerge(projectId, change));
+  const source = { kind: "reference", ref: `requirement/${requirementId}`, version: "1" };
+  const id = await openRateLimits(ctx, SHAPING, [source]);
+  const session = await runShapingSession(ctx, id);
+  return { [SHAPING]: id, [LIVING_REQUIREMENT]: requirementId, session };
+}
+
 async function seedShapingRounds(ctx: TimelineContext): Promise<Ids> {
   const { shapings } = ctx.ports;
   const id = await openRateLimits(ctx);
@@ -470,6 +493,7 @@ const SEEDS: Record<TimelineScenario, Seed> = {
   idle: seedIdle,
   activity: seedActivity,
   shaping: seedShaping,
+  "shaping-spec-source": seedShapingSpecSource,
   "shaping-rounds": seedShapingRounds,
   "shaping-approved": seedShapingApproved,
   "shaping-failed": seedShapingFailed,

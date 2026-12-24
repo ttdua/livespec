@@ -387,6 +387,19 @@ describe("seedTimeline", () => {
     ]);
   });
 
+  test("shaping-spec-source", async () => {
+    const seeded = await seed("shaping-spec-source");
+    const { groups } = await bodyOf("shaping", idIn(seeded, "Rate limits"));
+    expect(groups.find((g) => g.label === "Sources")?.items).toEqual([
+      {
+        kind: "reference",
+        ref: `ref:requirement/${idIn(seeded, "Cap per IP")}@1`,
+        label: "Cap per IP",
+        itemKind: "requirement",
+      },
+    ]);
+  });
+
   test("shaping-rounds", async () => {
     const seeded = await seed("shaping-rounds");
     const { rows } = await viewOf({ kind: "shaping", id: idIn(seeded, "Rate limits") });
