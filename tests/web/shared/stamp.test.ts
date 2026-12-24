@@ -1,16 +1,16 @@
 import { describe, expect, test } from "bun:test";
-import { isStale } from "../../../apps/web/src/lib/features/board/domain/stale.ts";
+import { isStale } from "../../../apps/web/src/lib/shared/domain/stamp.ts";
 
 describe("isStale", () => {
-  test("a board older than the token is stale", () => {
+  test("a view older than the live stamp is stale", () => {
     expect(isStale("e.10", "e.11")).toBe(true);
   });
 
-  test("a board at the token is not stale", () => {
+  test("a view at the live stamp is not stale", () => {
     expect(isStale("e.11", "e.11")).toBe(false);
   });
 
-  test("a board newer than the token is not stale", () => {
+  test("a view newer than the live stamp is not stale", () => {
     expect(isStale("e.11", "e.10")).toBe(false);
   });
 
@@ -19,7 +19,7 @@ describe("isStale", () => {
     expect(isStale("e.10", "e.9")).toBe(false);
   });
 
-  test("a board from another epoch is stale, whatever its count", () => {
+  test("a view from another epoch is stale, whatever its count", () => {
     expect(isStale("a.5", "b.1")).toBe(true);
     expect(isStale("a.1", "b.1")).toBe(true);
     expect(isStale("a.1", "b.5")).toBe(true);

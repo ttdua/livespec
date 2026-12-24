@@ -6,7 +6,8 @@ const lines = (text: string): string[] =>
     .map((line) => line.trim())
     .filter((line) => line !== "");
 
-const lineList = v.pipe(v.optional(v.string(), ""), v.transform(lines));
+/** A text area as its trimmed, non-empty lines. */
+export const lineList = v.pipe(v.optional(v.string(), ""), v.transform(lines));
 
 /** `Name: value` per line into a record; a line without a colon is an issue on `headers`. */
 const headerList = v.pipe(

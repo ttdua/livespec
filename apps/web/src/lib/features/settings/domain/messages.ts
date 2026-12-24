@@ -1,4 +1,11 @@
 import { isRecord, type DomainError } from "@livespec/contracts";
+import type { EntryError } from "@livespec/decider-system-one";
+import {
+  COMMAND_MESSAGE,
+  SCORE_MESSAGE,
+  SCORED_TAGS,
+  WHOLE_NUMBER_MESSAGE,
+} from "./worker-pool.ts";
 
 /** An issue of a form: `path` names the field (`[]` is form-level). */
 export type FormIssue = { readonly path: readonly string[]; readonly message: string };
@@ -30,9 +37,9 @@ const FALLBACK = "Something went wrong.";
 
 const messageOf = (code: string): string => SETTINGS_MESSAGES[code] ?? FALLBACK;
 
-type SkillIssue = { path: string; message: string };
+type ListedIssue = { path: string; message: string };
 
-function skillIssues(error: DomainError<string>): readonly SkillIssue[] {
+function listedIssues(error: DomainError<string>): readonly ListedIssue[] {
   const issues = error.details?.["issues"];
   if (!Array.isArray(issues)) return [];
   return issues.flatMap((issue: unknown) => {
@@ -53,7 +60,7 @@ export function skillSourceIssues(error: DomainError<string>): FormIssue[] {
       : [{ path: [], message: messageOf("invalid-source") }];
   }
   if (error.code === "invalid-skill") {
-    const lines = skillIssues(error).map((i) => `${i.path}: ${i.message}`);
+    const lines = listedIssues(error).map((i) => `${i.path}: ${i.message}`);
     return [{ path: [], message: ["A skill is not valid.", ...lines].join("\n") }];
   }
   return [{ path: [], message: messageOf(error.code) }];
@@ -96,7 +103,7 @@ export function providerIssues(
 ): FormIssue[] {
   switch (error.code) {
     case "invalid-provider": {
-      const issues = skillIssues(error);
+      const issues = listedIssues(error);
       if (issues.length === 0) return [{ path: [], message: "This provider is not valid." }];
       return issues.map((i) => ({
         path: i.path === "" ? [] : i.path.split("."),
@@ -128,4 +135,53 @@ export function providerIssues(
     default:
       return [{ path: [], message: messageOf(error.code) }];
   }
+}
+
+/** The fixed copy of a pool field; other fields keep the domain's text. */
+const POOL_FIELD_MESSAGES: Readonly<Record<string, string>> = {
+  command: COMMAND_MESSAGE,
+  sessionLimit: WHOLE_NUMBER_MESSAGE,
+};
+
+function poolFieldIssue({ path, message }: ListedIssue): FormIssue {
+  const [field = "", key] = path.split(".");
+  const index = SCORED_TAGS.findIndex((tag) => tag === key);
+  if (field === "scores" && index >= 0) {
+    return { path: ["scores", String(index), "value"], message: SCORE_MESSAGE };
+  }
+  return { path: path.split("."), message: POOL_FIELD_MESSAGES[path] ?? message };
+}
+
+const formLevel = (message: string): FormIssue[] => [{ path: [], message }];
+
+/**
+ * Issues of a refused runtime command. `added` names the runtime being added and the field that
+ * chose it (`runtime` for a known one, `id` for a custom one), where a taken id is refused.
+ */
+export function runtimeIssues(
+  error: DomainError<string>,
+  added?: { readonly field: "runtime" | "id"; readonly id: string },
+): FormIssue[] {
+  if (error.code === "invalid-agent") return listedIssues(error).map(poolFieldIssue);
+  if (error.code === "agent-exists" && added !== undefined) {
+    return at(added.field, `${added.id} is already added.`);
+  }
+  if (error.code === "agent-not-found") return formLevel("This runtime no longer exists.");
+  return formLevel(messageOf(error.code));
+}
+
+/** Issues of a refused worker model edit; a score shows on its indexed field. */
+export function modelIssues(error: DomainError<string>): FormIssue[] {
+  if (error.code === "invalid-model") return listedIssues(error).map(poolFieldIssue);
+  if (error.code === "model-not-found") return formLevel("This model no longer exists.");
+  return formLevel(messageOf(error.code));
+}
+
+/** Issues of a refused decider command. */
+export function deciderIssues(error: EntryError): FormIssue[] {
+  if (error.code === "invalid-entry") {
+    return error.issues.map(({ field, message }) => ({ path: [field], message }));
+  }
+  if (error.code === "entry-exists") return at("id", "An entry with this id already exists.");
+  return formLevel("This decider no longer exists.");
 }
