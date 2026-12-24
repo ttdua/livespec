@@ -141,7 +141,15 @@
     "count": 1,
     "test": "New messages control",
     "kind": "not-replayable",
-    "reason": "Recording the goal \"Scroll the message list of the chat all the way up to the message filler 1\" ended in write: no-change, so strict replay could not repeat it."
+    "reason": "Recording the goal \"Scroll the message list of the chat all the way up to the top\" passed, but the report entry of the step reads cache mode missed, reason no-entry, write no-change (3 model calls, 2026-12-24), so strict replay could not repeat it."
+  },
+  {
+    "file": "tests/e2e/reference-chips.check.ts",
+    "line": "screen.evaluate(",
+    "count": 1,
+    "test": "tabTo",
+    "kind": "not-an-action",
+    "reason": "Reads the Tab keydown and chip pointerdown counts an init script keeps, which proves the focus came from the keyboard."
   },
   {
     "file": "tests/e2e/reference-chips.check.ts",

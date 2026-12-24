@@ -62,7 +62,7 @@ async function measured(
   try {
     const tracker = await trackRemote(session);
     await open(session);
-    await untilQuiet(() => tracker.count);
+    await untilQuiet(() => tracker.count, { samples: 6 });
     const after = await chatCalls(setup);
     const names = remoteNames(tracker);
     const count = (name: string) => names.filter((n) => n === name).length;
@@ -205,11 +205,48 @@ test("Forge unreachable", async ({ screen }) => {
 
 type Agent = WebContext["agent"];
 
+/** Keeps, from page load on, how often Tab was pressed and how often a chip was pressed down. */
+async function countChipInput(context: WebContext): Promise<void> {
+  await context.addInitScript(() => {
+    const counts = { tabs: 0, chipPresses: 0 };
+    Reflect.set(window, "__chipInput", counts);
+    addEventListener(
+      "keydown",
+      (event) => {
+        if (Reflect.get(event, "key") === "Tab") counts.tabs += 1;
+      },
+      true,
+    );
+    addEventListener(
+      "pointerdown",
+      (event) => {
+        const chip = ':is(button, a):has([role="tooltip"])';
+        if (event.target instanceof Element && event.target.closest(chip) !== null) {
+          counts.chipPresses += 1;
+        }
+      },
+      true,
+    );
+  });
+}
+
+const chipInput = (screen: WebScreen) =>
+  screen.evaluate(
+    () => Reflect.get(window, "__chipInput") as { tabs: number; chipPresses: number },
+  );
+
 /**
  * Reaches the chip with real key presses and no reliance on focus wrap: move onto it from the
  * Message box, step one element back with Shift+Tab, then step forward with Tab onto it.
+ * The page must have `countChipInput`: a chip that was clicked into focus fails here.
  */
-async function tabTo(agent: Agent, target: Locator, name: string): Promise<void> {
+async function tabTo(
+  screen: WebScreen,
+  agent: Agent,
+  target: Locator,
+  name: string,
+): Promise<void> {
+  const before = await chipInput(screen);
   await agent.act(
     `Click the Message box, then press Shift+Tab repeatedly until the ${name} chip has focus`,
   );
@@ -222,13 +259,17 @@ async function tabTo(agent: Agent, target: Locator, name: string): Promise<void>
     `Press the Tab key exactly once on the keyboard, sent to whatever has focus now: choose no element for the key press. The focus is expected to return to the ${name} chip`,
   );
   await expect(target).toBeFocused();
+  const after = await chipInput(screen);
+  expect(after.tabs).toBeGreaterThan(before.tabs);
+  expect(after.chipPresses).toBe(0);
 }
 
 /** Ends a hover; the Send button is a neutral place in the chat. */
 const MOVE_AWAY =
   "Move the pointer off the chip by hovering over the Send button, without clicking";
 
-test("Chip path tooltip on hover and keyboard focus", async ({ agent, screen }) => {
+test("Chip path tooltip on hover and keyboard focus", async ({ agent, context, screen }) => {
+  await countChipInput(context);
   const { projectId } = await seedChat(screen, {
     changes: [{ name: INDEX_FIXTURES_CHANGE }],
     messages: [
@@ -254,7 +295,7 @@ test("Chip path tooltip on hover and keyboard focus", async ({ agent, screen }) 
     await expect(tip).toHaveText(path);
     await agent.act(MOVE_AWAY);
     await expect(tip).toBeHidden();
-    await tabTo(agent, chip, name);
+    await tabTo(screen, agent, chip, name);
     await expect(tip).toBeVisible();
     await expect(tip).toHaveText(path);
     await agent.act("Click the Message box");
@@ -300,7 +341,8 @@ test("Kind with its own related panel", async ({ screen }) => {
   await expect(work).toBeVisible();
 });
 
-test("Unresolved forge chip label on focus", async ({ agent, screen }) => {
+test("Unresolved forge chip label on focus", async ({ agent, context, screen }) => {
+  await countChipInput(context);
   const { projectId } = await seedChat(screen, {
     messages: [
       { author: "orchestrator", text: `see ${chipMarkup("Old ticket", "issue", "legacy")}` },
@@ -310,7 +352,7 @@ test("Unresolved forge chip label on focus", async ({ agent, screen }) => {
   const chip = message(screen, "see").getByRole("button", /legacy/);
   const tip = chip.getByRole("tooltip");
   await expect(tip).toBeHidden();
-  await tabTo(agent, chip, "legacy");
+  await tabTo(screen, agent, chip, "legacy");
   await expect(tip).toBeVisible();
   await expect(tip).toHaveText("Old ticket");
   await agent.act("Click the Message box");
