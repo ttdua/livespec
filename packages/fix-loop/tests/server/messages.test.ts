@@ -162,6 +162,28 @@ describe("closing the sessions of a review", () => {
     expect([h.sessions.stateOf(session), h.sessions.stateOf(next)]).toEqual(["closed", "closed"]);
     await h.dispose();
   });
+
+  test("a session that stays open after two closes fails the effect", async () => {
+    const h = await setupLoop();
+    must(await h.dispatch());
+    const session = await h.sessionOf();
+    const taskId = await h.taskOf();
+    let closes = 0;
+    h.sessions.close = async () => {
+      closes += 1;
+      if (closes > 5) throw new Error("unbounded");
+    };
+    const run = h.runEffect({
+      id: 1,
+      kind: "fixloop.close-review",
+      idempotencyKey: "fixloop.close-review:x",
+      payload: { changeId: CHANGE, taskId },
+    });
+    await expect(run).rejects.toThrow("still open");
+    expect(closes).toBe(2);
+    expect(h.sessions.stateOf(session)).toBe("running");
+    await h.dispose();
+  });
 });
 
 const askedOf = async (h: Loop) => {

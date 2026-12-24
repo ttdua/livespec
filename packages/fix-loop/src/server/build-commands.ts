@@ -223,8 +223,9 @@ function clearAsked(rt: LoopRuntime, unitId: UnitId, taskId: string): Promise<bo
 }
 
 /**
- * Clears the wait before enqueuing the note, so that a note which never arrives leaves the build
- * to the reminder. No turn end is answered while the note is on its way.
+ * Clears the wait before enqueuing the note, so that a note which never arrives leads to the
+ * reminder, or to the halt when the round was already reminded. No turn end is answered while the
+ * note is on its way.
  */
 async function deliverNote(
   rt: LoopRuntime,

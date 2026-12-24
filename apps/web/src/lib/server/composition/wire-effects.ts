@@ -8,6 +8,7 @@ import {
   type FailedEffectRow,
 } from "@livespec/store";
 import { errorName } from "@livespec/session-pool";
+import { fixLoopEffectContribution } from "./wire-fix-loop.ts";
 import { orchestratorEffectContribution } from "./wire-orchestrator.ts";
 import { requestsEffectContribution } from "./wire-requests.ts";
 import { reviewsEffectContribution } from "./wire-reviews.ts";
@@ -70,9 +71,9 @@ export interface FailedEffects {
  * Binds the app-wide effects dispatcher (woken by a commit listener after every unit that
  * enqueued effects), the failed effects service and the outbox retention. `@livespec/di` disposes
  * in instantiation order, newest first: the commit listener is detached before the dispatcher
- * stops, and the dispatcher is instantiated by `startEffects`, so services resolved after it are
- * disposed before it. A `requests.input` effect running at disposal can then fail; it is retried
- * at the next start.
+ * stops, and the dispatcher is instantiated before the fix loop and the session pool, so they and
+ * the services resolved after them are disposed before it. A `requests.input` effect running at
+ * disposal can then fail; it is retried at the next start.
  */
 export function bindEffects(registry: Registry, a: AppAdapters): Registry {
   const detachers = new WeakMap<object, () => void>();
@@ -92,6 +93,7 @@ export function bindEffects(registry: Registry, a: AppAdapters): Registry {
               orchestratorEffectContribution,
               requestsEffectContribution,
               unitsEffectContribution,
+              fixLoopEffectContribution,
               ...(a.effectHandlers ?? []),
             ]),
             clock: r.resolve(ClockToken),

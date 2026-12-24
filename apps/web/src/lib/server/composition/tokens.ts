@@ -65,6 +65,7 @@ import type { RequestsService, RequestsTables } from "@livespec/requests";
 import type { UnitsService, UnitsTables } from "@livespec/units";
 import type { ReviewsService, ReviewsTables } from "@livespec/reviews";
 import type { ScoutsService, ScoutsTables } from "@livespec/scouts";
+import type { FixLoopService, FixLoopTables } from "@livespec/fix-loop";
 import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
@@ -104,6 +105,7 @@ export type AppDatabase = OutboxTables &
   UnitsTables &
   ReviewsTables &
   ScoutsTables &
+  FixLoopTables &
   OrchestratorTables;
 
 /** The app database handle, as returned by `openStore`. */
@@ -178,6 +180,7 @@ export const ReviewsToken = token<ReviewsService>("Reviews");
 /** Request-event subscriptions of the reviews service; disposal unsubscribes. */
 export const ReviewsLifecycleToken = token<{ stop(): void }>("ReviewsLifecycle");
 export const ScoutsToken = token<ScoutsService>("Scouts");
+export const FixLoopToken = token<FixLoopService>("FixLoop");
 export const ConfigSettingsToken = token<ConfigSettings>("ConfigSettings");
 export const SpecInitToken = token<SpecInit>("SpecInit");
 export const TuningServiceToken = token<TuningService>("TuningService");

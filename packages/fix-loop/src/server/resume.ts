@@ -60,6 +60,6 @@ export async function resume(rt: LoopRuntime, r: Resume): Promise<void> {
   if (rt.signal.aborted) return;
   r.driver.open();
   r.reviews.open();
-  await attempt(rt, "requests-failed", () => requestBuilds(rt, r.driver));
-  await attempt(rt, "requests-failed", () => requestReviews(rt, r.reviews));
+  await attempt(rt, "build-requests-failed", () => requestBuilds(rt, r.driver));
+  await attempt(rt, "review-requests-failed", () => requestReviews(rt, r.reviews));
 }
