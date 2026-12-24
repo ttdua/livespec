@@ -126,4 +126,19 @@ describe("Dispatching a verifier", () => {
     expect(await h.mainInputs()).toEqual([]);
     await h.dispose();
   });
+
+  test("a verification that was never opened is not reported as done", async () => {
+    const h = await withFindings();
+    h.sessions.faults.refuse("open", "unavailable");
+    const release = h.sessions.holdChain("open");
+    const dispatching = dispatchVerifier(h, [F1, F2]);
+    await h.turns();
+    patchFinding(h, F1, { open: false });
+    patchFinding(h, F2, { open: false });
+    release();
+    expect(codeOf(await dispatching)).toBe("session-unavailable");
+    expect((await h.repo.reviewsOfChange(CHANGE)).map((d) => d.state.kind)).toEqual(["cancelled"]);
+    expect(await h.mainInputs()).toEqual([]);
+    await h.dispose();
+  });
 });
