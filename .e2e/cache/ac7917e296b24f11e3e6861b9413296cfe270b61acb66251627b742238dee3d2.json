@@ -1,0 +1,96 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T12:00:31.671Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Enter\" on button \"Interrupt\" in \"Pause\"",
+        "target": {
+          "role": "button",
+          "name": "Interrupt",
+          "within": "Pause"
+        },
+        "key": "Enter"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/timelines-render.check.ts::Interrupt%20stops%20the%20turn%3A%20focus%20stays%20when%20the%20button%20goes",
+      "targetId": "technical",
+      "instructionDigest": "2b4be5255dd29818a1694ff44c8438c28e37f971fc239cbcada22c13b452ee34",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Enter on the focused Interrupt button. The Interrupt action completed, the button disappeared, sessions closed/returned to idle, and an Interrupted timeline entry appeared.",
+    "startPath": "/?d=change:01a2a7ec-8a7d-71bf-83cd-3996e3d50808",
+    "endPath": "/?d=change:01a2a7ec-8a7d-71bf-83cd-3996e3d50808",
+    "endAnchors": [
+      {
+        "role": "button",
+        "name": "Interrupted"
+      },
+      {
+        "text": "closed"
+      },
+      {
+        "text": "idle"
+      },
+      {
+        "text": "Waits for your message"
+      },
+      {
+        "role": "listitem",
+        "name": "Interrupted you · just now"
+      },
+      {
+        "role": "button",
+        "name": "session implementer · client-ip closed"
+      },
+      {
+        "role": "button",
+        "name": "session scout · Survey the rate limiter closed"
+      },
+      {
+        "role": "button",
+        "name": "session main idle Waits for your message"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Interrupt"
+      },
+      {
+        "role": "button",
+        "name": "session implementer · client-ip running"
+      },
+      {
+        "role": "button",
+        "name": "session scout · Survey the rate limiter running"
+      },
+      {
+        "role": "button",
+        "name": "session main running"
+      }
+    ],
+    "endWaitMs": 12678,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

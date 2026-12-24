@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { ViewPlaceholder } from "#lib/features/shell/index.ts";
-</script>
+  import { page } from "$app/state";
+  import { useItemPage } from "#lib/features/timelines/index.ts";
 
-<ViewPlaceholder view="Change" />
+  const link = useItemPage(() => ({
+    projectId: page.params.project ?? "",
+    kind: "change",
+    id: page.params.change ?? "",
+  }));
+  await link.opened();
+</script>

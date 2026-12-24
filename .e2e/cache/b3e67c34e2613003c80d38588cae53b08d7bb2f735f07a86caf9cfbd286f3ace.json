@@ -1,0 +1,114 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T10:30:33.525Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"change login-hardening not started\" in \"change\"",
+        "target": {
+          "role": "button",
+          "name": "change login-hardening not started",
+          "within": "change"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/timeline-shaping.journey.ts::an%20approved%20Shaping::Shaping%20dialog%20%2F%20Outcome%20links%20the%20changes",
+      "targetId": "journeys",
+      "instructionDigest": "419f7afda6b64efb56b80654b25ea84bb25fd666e848e2804b51672c013ca909",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Outcome link for change login-hardening; its detail dialog is open and shows the change as ready.",
+    "startPath": "/?d=shaping:01a2a79a-223a-7666-aff9-dde49ca9d116",
+    "endPath": "/?d=shaping%3A01a2a79a-223a-7666-aff9-dde49ca9d116&d=change%3A01a2a79a-23d8-721e-a4c5-a6c31b3e8a56",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "login-hardening"
+      },
+      {
+        "role": "link",
+        "name": "login-hardening"
+      },
+      {
+        "role": "button",
+        "name": "Created"
+      },
+      {
+        "role": "button",
+        "name": "Spec delta",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Units",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Requests",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Review",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Origin",
+        "states": ["expanded"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Login review"
+      },
+      {
+        "role": "heading",
+        "name": "Outcome"
+      },
+      {
+        "text": "Approved"
+      },
+      {
+        "text": "change"
+      },
+      {
+        "text": "login-hardening"
+      },
+      {
+        "text": "not started"
+      },
+      {
+        "role": "button",
+        "name": "Opened"
+      },
+      {
+        "text": "agent · just now"
+      }
+    ],
+    "endWaitMs": 12749,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

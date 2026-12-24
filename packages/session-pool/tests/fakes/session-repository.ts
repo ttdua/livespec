@@ -2,6 +2,7 @@ import { isMilestoneKind, type InputId, type SessionId } from "@livespec/contrac
 import { isLive } from "../../src/domain/session.ts";
 import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import type { ActivityRow } from "../../src/domain/values.ts";
+import type { ToolDetail } from "../../src/domain/tool-detail.ts";
 import type {
   NewSession,
   SessionRecord,
@@ -13,6 +14,7 @@ import type {
 export function inMemorySessionRepository(): SessionRepository {
   const sessions = new Map<SessionId, SessionRecord>();
   const activity = new Map<SessionId, ActivityRow[]>();
+  const details = new Map<string, ToolDetail>();
   const triggers = new Map<InputId, StoredTrigger>();
   const turns = new Map<SessionId, TurnRecord[]>();
 
@@ -54,6 +56,7 @@ export function inMemorySessionRepository(): SessionRepository {
     activityVersion: 0,
     endedAt: null,
     endReason: null,
+    holdAfter: null,
   });
 
   const findByKey: SessionRepository["findByKey"] = async (subject, role, generation) =>
@@ -97,6 +100,12 @@ export function inMemorySessionRepository(): SessionRepository {
     async setEffort(id, effort) {
       update(id, { effort });
     },
+    async setHold(id, after) {
+      update(id, { holdAfter: after });
+    },
+    async restoreHold(id, written, previous) {
+      if (sessions.get(id)?.holdAfter === written) update(id, { holdAfter: previous });
+    },
     async setSubjectPriority(subject, priority) {
       for (const s of all()) if (sameSubject(s, subject)) update(s.id, { priority });
     },
@@ -110,7 +119,10 @@ export function inMemorySessionRepository(): SessionRepository {
     },
     listLive: async () => ordered(all().filter((s) => isLive(s.state))),
     listByStates: async (states) => ordered(all().filter((s) => states.includes(s.state))),
-    async appendActivity(id, row) {
+    async appendActivity(id, row, detail) {
+      const key = `${id}/${row.seq}`;
+      if (detail === undefined) details.delete(key);
+      else details.set(key, detail);
       const rows = activity.get(id) ?? [];
       const at = rows.findIndex((r) => r.seq === row.seq);
       if (at >= 0) rows[at] = { ...row, at: rows[at]?.at ?? row.at };
@@ -129,6 +141,13 @@ export function inMemorySessionRepository(): SessionRepository {
         .toSorted((a, b) => a.seq - b.seq)
         .slice(0, limit);
     },
+    async latestActivity(id, q) {
+      return (activity.get(id) ?? [])
+        .filter((r) => q.before === undefined || r.seq < q.before)
+        .toSorted((a, b) => a.seq - b.seq)
+        .slice(-q.limit);
+    },
+    activityDetail: async (id, seq) => details.get(`${id}/${seq}`),
     async saveTurn(id, turn) {
       if (turn.state === "running") interruptRunning(id);
       turns.set(id, [...turnsOf(id).filter((t) => t.seq !== turn.seq), turn]);

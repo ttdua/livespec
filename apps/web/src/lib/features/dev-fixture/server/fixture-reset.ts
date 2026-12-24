@@ -12,6 +12,7 @@ import {
 } from "#lib/server/composition/tokens.ts";
 import { resetFixtureEffects } from "./fixture-effects.ts";
 import type { Handles } from "./handles.ts";
+import { clearTimelineData } from "./timeline-cleanup.ts";
 
 /** The projects root of a reset fixture; the in-memory git needs no real folder. */
 export const FIXTURE_PROJECTS_ROOT = "/home/u/ls_projects";
@@ -25,9 +26,8 @@ async function stopWork(scope: Scope, handles: Handles): Promise<void> {
 
 /**
  * Dev-only deletes through the store: changes and Shapings rows (children first), recorded change
- * issues, their board and version rows and the Shaping effects. Request and input rows of deleted
- * changes, and the review requests of deleted Shapings, have no foreign key and stay; no board
- * read joins them.
+ * issues, their board and version rows and the Shaping effects. What hangs on a change without a
+ * foreign key (sessions, Inputs, units, reviews, requests) goes with `clearTimelineData`.
  */
 export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<void> {
   for (const table of [
@@ -72,6 +72,7 @@ async function deleteEffectsOfRemovedLinks(db: Pick<Store, "deleteFrom">): Promi
 }
 
 async function clearStoredData(scope: Scope, handles: Handles): Promise<void> {
+  await clearTimelineData(scope, handles);
   await clearBoardData(scope.resolve(StoreToken));
   await resetFixtureEffects(scope.resolve(StoreToken));
   await clearChatData(scope.resolve(StoreToken));
@@ -111,4 +112,5 @@ export async function resetFixtureState(scope: Scope, handles: Handles): Promise
   await restoreProjectsRoot(scope);
   handles.counters.reset();
   handles.chat.reset();
+  handles.timeline.reset();
 }

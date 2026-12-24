@@ -23,6 +23,10 @@ let activeWatchArgs: (() => readonly WatchArgs[]) | undefined;
 /** The streams the page watches now; the dev fixture's e2e helpers ask them to reconnect. */
 export const currentWatchArgs = (): readonly WatchArgs[] => activeWatchArgs?.() ?? [];
 
+/** The page's open streams, for a command's `.updates(...)` to reconnect. */
+export const activeWatches = (): readonly ReturnType<typeof watchItems>[] =>
+  currentWatchArgs().map((args) => watchItems({ ...args, refs: [...args.refs] }));
+
 class StackVersionsState implements StackVersions {
   // Per instance: module state would be shared by every request during SSR.
   #generation = 0;

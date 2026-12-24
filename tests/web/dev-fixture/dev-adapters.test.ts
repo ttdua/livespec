@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import {
   devFixtureAdapters,
   fixtureFolders,
+  fixtureHandles,
 } from "../../../apps/web/src/lib/features/dev-fixture/server/handles.ts";
 
 describe("dev adapters", () => {
@@ -58,5 +59,32 @@ describe("dev adapters, board seams", () => {
     expect(off.shapingSignals).toBeUndefined();
     expect(off.gateStatus).toBeUndefined();
     expect(off.decorateBoardService).toBeUndefined();
+  });
+});
+
+describe("dev adapters, live dialog kind", () => {
+  test("fixture-live reads its version without loading and follows the fixture edits", async () => {
+    const live = devFixtureAdapters({}).dialogItemSources.get("fixture-live");
+    const { source } = fixtureHandles();
+    source.reset();
+    let changes = 0;
+    const off = live?.watch("a", () => changes++);
+
+    expect(await live?.version?.("a")).toBe("0");
+    source.bump("a");
+    expect(await live?.version?.("a")).toBe("1");
+    expect(source.loads()).toBe(0);
+    expect(changes).toBe(1);
+    expect(await live?.load("a")).toMatchObject({
+      ref: { kind: "fixture-live", id: "a" },
+      version: "1",
+      body: { value: "1" },
+    });
+
+    source.remove("a");
+    expect(await live?.version?.("a")).toBeNull();
+    expect(await live?.load("a")).toBeNull();
+    off?.();
+    source.reset();
   });
 });

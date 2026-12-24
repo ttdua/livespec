@@ -77,6 +77,41 @@ describe("Delivery stops at a held Input", () => {
   });
 });
 
+describe("Delivery can be stopped between Inputs", () => {
+  test("Check stops the batch", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    const a = await enqueue(t, s, "signal");
+    const b = await enqueue(t, s, "signal");
+    const asked: string[] = [];
+    const report = must(
+      await t.delivery.deliver(s, {
+        wake: true,
+        proceed: async (input) => asked.push(input.id) === 1,
+      }),
+    );
+    expect(report.delivered.map((d) => d.inputId)).toEqual([a]);
+    expect(asked).toEqual([a, b]);
+    expect(received(t, s)).toEqual([a]);
+    expect([await stateOf(t, a), await stateOf(t, b)]).toEqual(["delivered", "queued"]);
+  });
+
+  test("a check that throws is store-failed and hands nothing", async () => {
+    const t = await setup();
+    const s = await t.openSession("s-1", "running");
+    const a = await enqueue(t, s, "signal");
+    const result = await t.delivery.deliver(s, {
+      wake: true,
+      proceed: async () => {
+        throw new Error("scripted check failure");
+      },
+    });
+    expect(result).toMatchObject({ ok: false, error: { code: "store-failed" } });
+    expect(received(t, s)).toEqual([]);
+    expect(await stateOf(t, a)).toBe("queued");
+  });
+});
+
 describe("deliver", () => {
   test("Running session is steered", async () => {
     const t = await setup();

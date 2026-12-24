@@ -28,7 +28,7 @@ import {
 import type { ServeOutcome } from "./scheduler.ts";
 import { moveTo } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
-import { watchSession } from "./watch.ts";
+import { watchSession, workingDirectoryOf } from "./watch.ts";
 
 type Outcome = ServeOutcome | { readonly failed: string };
 
@@ -130,6 +130,7 @@ async function createAgent(
   );
   if (!assembled.ok) return { failed: assembled.error.code };
   const { request, warnings } = assembled.value;
+  const cwd = await workingDirectoryOf(core, starting.id, request.cwd);
   const handle = await openAgent(core, starting.id, () => deps.port.create(request));
   if (handle === "called-off") return "served";
   if (!handle.ok) return { failed: "unavailable" };
@@ -150,7 +151,7 @@ async function createAgent(
     decisionId: decided.decisionId,
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
-  watchSession(core, starting.id);
+  watchSession(core, starting.id, request, cwd);
   for (const message of warnings) {
     await appendUpdate(core, launched, { kind: "warning", message });
   }

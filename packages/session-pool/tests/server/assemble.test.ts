@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ok } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
-import { mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
+import { mainRequest, openOk, scoutRequest, stateOf, tokenOf, until } from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -173,15 +173,16 @@ describe("assembly", () => {
   });
 
   test("Secret variable is not logged", async () => {
+    const [variable, header] = ["s3cret-variable", "h3ader-value"];
     bed = await createBed({ tier: "deep" });
     bed.mcp.plan = {
       mcpServers: [
-        { transport: "stdio", name: "docs", command: "docs", args: [], env: { TOKEN: "s3cret" } },
+        { transport: "stdio", name: "docs", command: "docs", args: [], env: { TOKEN: variable } },
         {
           transport: "http",
           name: "sentry",
           url: "https://s.example.com",
-          headers: { Authorization: "h3ader" },
+          headers: { Authorization: header },
         },
       ],
       tools: [],
@@ -190,17 +191,23 @@ describe("assembly", () => {
     };
     const id = await openOk(bed, mainRequest());
     await launched(id);
-    const livespec = bed.port.requestOf(id)?.mcpServers.find((s) => s.name === "livespec");
-    const token =
-      livespec?.transport === "http"
-        ? (livespec.headers?.["Authorization"]?.replace("Bearer ", "") ?? "")
-        : "";
-    expect(token.length).toBeGreaterThan(10);
-    const seen = JSON.stringify([
-      bed.logger.logs,
-      bed.tracer.spans,
-      await bed.pool.activity(id, { after: 0, limit: 100 }),
-    ]);
-    for (const secret of ["s3cret", "h3ader", token]) expect(seen).not.toContain(secret);
+    const secrets = [variable, header, tokenOf(bed, id)];
+    for (const secret of secrets) expect(secret.length).toBeGreaterThanOrEqual(8);
+    const text = secrets.join(" ");
+    bed.port.emit(id, {
+      kind: "tool-call",
+      name: `echo ${text}`,
+      status: "completed",
+      output: text,
+      diffs: [{ path: "a.ts", oldText: text, newText: `${text}\n` }],
+    });
+    await until(async () => (await bed.repo.find(id))?.activityVersion === 1);
+    const rows = await bed.pool.activity(id, { after: 0, limit: 100 });
+    const hidden = "[redacted] [redacted] [redacted]";
+    expect(rows.map((r) => r.text)).toEqual([`echo ${hidden} completed`]);
+    const detail = await bed.pool.activityDetail(id, 1);
+    expect(detail?.output?.text).toBe(hidden);
+    const seen = JSON.stringify([bed.logger.logs, bed.tracer.spans, rows, detail]);
+    for (const secret of secrets) expect(seen).not.toContain(secret);
   });
 });

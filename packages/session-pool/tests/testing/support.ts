@@ -123,3 +123,25 @@ export function tokenOf(bed: Bed, id: SessionId): string {
   if (server?.transport !== "http") throw new Error("no livespec server on the session");
   return server.headers?.["Authorization"]?.replace("Bearer ", "") ?? "";
 }
+
+/** Resolves after a scheduler pass that started now, so a wake requested before it has been served. */
+export async function schedulerPass(bed: Bed): Promise<void> {
+  await bed.bus.publish([
+    {
+      id: bed.ids.next("event"),
+      type: "change.resumed",
+      occurredAt: bed.clock.now(),
+      projectId: PROJECT,
+      payload: { changeId: idOf("change", "unrelated") },
+    },
+  ]);
+}
+
+/** A promise with its resolver, for tests that hold a call open. */
+export function gate(): { readonly opened: Promise<void>; open(): void } {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  return { opened: promise, open: () => resolve() };
+}
+
+export const texts = (bed: Bed, id: SessionId): readonly string[] =>
+  bed.port.delivered(id).map((d) => d.text);

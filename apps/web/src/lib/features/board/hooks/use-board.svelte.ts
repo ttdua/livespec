@@ -1,9 +1,8 @@
+import { useNow } from "#lib/shared/hooks/use-now.svelte.ts";
 import { getBoard, pauseChange, startChange, watchBoard } from "../remote/board.remote.ts";
 import { isStale } from "../domain/stale.ts";
 import { markPending } from "../domain/pending.ts";
 import type { Board, BoardAction } from "../domain/types.ts";
-
-const TICK_MS = 60_000;
 
 export interface BoardHook {
   /** Resolves with the board; rejects with the 404 of an unknown project. */
@@ -23,7 +22,7 @@ class BoardState implements BoardHook {
   /** Commands running now: their single-flight response refreshes the board itself. */
   #running = 0;
   #latest: { id: string; token: string } | undefined;
-  #now = $state(Date.now());
+  readonly #clock = useNow();
   #errors = $state<Readonly<Record<string, string>>>({});
 
   constructor(id: () => string) {
@@ -36,16 +35,10 @@ class BoardState implements BoardHook {
       this.#latest = { id: id(), token };
       if (this.#running === 0) void this.#check(token);
     });
-    $effect(() => {
-      const timer = setInterval(() => {
-        this.#now = Date.now();
-      }, TICK_MS);
-      return () => clearInterval(timer);
-    });
   }
 
   get now(): number {
-    return this.#now;
+    return this.#clock.now;
   }
 
   loaded = (): Promise<Board> => this.#view;

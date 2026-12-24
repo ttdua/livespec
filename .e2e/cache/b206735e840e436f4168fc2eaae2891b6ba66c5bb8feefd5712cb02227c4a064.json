@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T12:00:26.342Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Enter\" on button \"Load older\" in \"Activity\"",
+        "target": {
+          "role": "button",
+          "name": "Load older",
+          "within": "Activity"
+        },
+        "key": "Enter"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/timelines-render.check.ts::Older%20activity%20loads%20on%20request%3A%20focus%20stays%20when%20the%20button%20goes",
+      "targetId": "technical",
+      "instructionDigest": "e9d9852a3d1d2b1468ff08167176f57a11e100b4ad7d235c7b5f769d6631c9bc",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Enter once on the focused Load older button; older activity loaded and focus moved to the Activity heading as shown.",
+    "startPath": "/?d=session:01a2a7ec-5a36-72d0-9ecd-fb144c0be3a8",
+    "endPath": "/?d=session:01a2a7ec-5a36-72d0-9ecd-fb144c0be3a8",
+    "endAnchors": [
+      {
+        "text": "Step 1"
+      },
+      {
+        "text": "Step 2"
+      },
+      {
+        "text": "Step 3"
+      },
+      {
+        "text": "Step 4"
+      },
+      {
+        "text": "Step 5"
+      },
+      {
+        "text": "Step 6"
+      },
+      {
+        "text": "Step 7"
+      },
+      {
+        "text": "Step 8"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "button",
+        "name": "Load older"
+      }
+    ],
+    "endWaitMs": 13065,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,8 +1,8 @@
 import type { SessionId } from "@livespec/contracts";
 import type { PoolCore } from "./context.ts";
-import { deliverNow } from "./delivery.ts";
+import { deliverNow, scheduleDelivery } from "./delivery.ts";
 import type { ServeOutcome } from "./scheduler.ts";
-import { wakingInputs } from "./queued.ts";
+import { endWait, wakingInputs } from "./queued.ts";
 
 /** Serves one waiting wake: needs a slot (`user-wake` for an instruction or an answer), then delivers. */
 export function serveWake(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
@@ -11,8 +11,9 @@ export function serveWake(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
     if (core.flags.disposed) return "dropped";
     const rec = await deps.repo.find(s);
     if (rec?.state !== "idle" || rec.model === null) return "dropped";
-    const waking = await wakingInputs(core, s);
+    const waking = await wakingInputs(core, rec);
     if (waking.length === 0) return "dropped";
+    await endWait(core, rec);
     const purpose = waking.some((i) => i.class === "instruction" || i.class === "answer")
       ? "user-wake"
       : "work";
@@ -29,6 +30,8 @@ export function serveWake(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
     } finally {
       if (delivered === 0) deps.pools.slots.release(s);
     }
+    // A wake hands over one Input; with none taken, trying again at once would loop.
+    if (delivered > 0) void scheduleDelivery(core, s);
     return "served";
   });
 }

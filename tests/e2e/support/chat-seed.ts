@@ -42,10 +42,10 @@ export async function seedChat(screen: WebScreen, chat: ChatSeedArg): Promise<Se
   return v.parse(seededChatSchema, await seed(screen, "seedChat", chat));
 }
 
-/** Posts one more message; returns its id. */
+/** Posts one more message, into the thread of the Shaping `thread` if given; returns its id. */
 export async function chatPost(
   screen: WebScreen,
-  input: { projectId: string; author: "user" | "orchestrator"; text: string },
+  input: { projectId: string; author: "user" | "orchestrator"; text: string; thread?: string },
 ): Promise<string> {
   return v.parse(v.string(), await seed(screen, "chatPost", input));
 }

@@ -33,6 +33,7 @@ test("The migration is named for the sessions module", () => {
     "202612250000_sessions_effort_triggers",
     "202701030000_sessions_turns",
     "202701040000_sessions_dispatch_facts",
+    "202701040002_sessions_detail_and_hold",
   ]);
 });
 
@@ -71,16 +72,39 @@ test("A milestone row becomes an effort trigger row", async () => {
   }
 });
 
+/** The module as it was before `name` shipped. */
+const before = (name: string) => ({
+  module: sessionsMigrations.module,
+  migrations: Object.fromEntries(
+    Object.entries(sessionsMigrations.migrations).filter(([n]) => n < name),
+  ),
+});
+
+test("Older rows have no detail", async () => {
+  const store = await createTestStore<OutboxTables & SessionsTables>({
+    modules: [before("202701040002")],
+  });
+  try {
+    await sql`
+      insert into session_activity (session_id, seq, kind, text, at)
+      values ('s-1', 1, 'tool-call', 'Edit a.ts completed', '2026-12-01T00:00:00.000Z')
+    `.execute(store.db);
+    await migrateToLatest(store.db, [storeMigrations, sessionsMigrations]);
+    const repo = sqliteSessionRepository(store.db);
+    const id = idOf("session", "s-1");
+    expect(await repo.activity(id, 0, 10)).toStrictEqual([
+      { seq: 1, kind: "tool-call", text: "Edit a.ts completed", at: new Date("2026-12-01") },
+    ]);
+    expect(await repo.activityDetail(id, 1)).toBeUndefined();
+  } finally {
+    await store.dispose();
+  }
+});
+
 test("A session stored before the dispatch facts reads with their defaults", async () => {
-  const previous = {
-    module: sessionsMigrations.module,
-    migrations: Object.fromEntries(
-      Object.entries(sessionsMigrations.migrations).filter(
-        ([name]) => name < "202701040000_sessions_dispatch_facts",
-      ),
-    ),
-  };
-  const store = await createTestStore<OutboxTables & SessionsTables>({ modules: [previous] });
+  const store = await createTestStore<OutboxTables & SessionsTables>({
+    modules: [before("202701040000")],
+  });
   try {
     await sql`
       insert into sessions

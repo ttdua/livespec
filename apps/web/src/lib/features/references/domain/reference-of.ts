@@ -7,7 +7,7 @@ import { DIALOG_DOCUMENT_TYPES } from "./dialog-document-types.ts";
 /** The version of kinds without a dialog version, and of a spec dialog that shows none. */
 const FIRST_VERSION = 1;
 
-const DIRECT_KINDS = ["request", "change", "unit"] as const;
+const DIRECT_KINDS = ["request", "change", "shaping", "unit"] as const;
 
 /**
  * The reference of the item a dialog shows; `undefined` for a kind without one. `version` is the

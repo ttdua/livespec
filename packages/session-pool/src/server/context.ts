@@ -13,6 +13,10 @@ export type PoolCore = {
   readonly deps: SessionPoolDeps;
   readonly live: LiveSessions;
   readonly serial: SessionSerial;
+  /** Interrupts of one session, one after the other; apart from `serial`, which an agent can hold. */
+  readonly interrupts: SessionSerial;
+  /** Subagent stops an interrupt left running; `dispose` waits for them. None of them rejects. */
+  readonly stops: Set<Promise<void>>;
   readonly scheduler: Scheduler;
   readonly decisions: LaunchDecisions;
   readonly activity: ActivityPublisher;

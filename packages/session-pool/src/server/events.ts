@@ -1,5 +1,6 @@
 import type { Effort, ModelRef, ProjectId, SessionId, SessionRole } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
+import type { PoolSessionState, SessionSubject } from "../domain/values.ts";
 import type { SessionPoolDeps } from "./deps.ts";
 
 type EventDeps = Pick<SessionPoolDeps, "bus" | "ids" | "clock" | "logger" | "timers">;
@@ -8,6 +9,15 @@ type Target = { readonly id: SessionId; readonly projectId: ProjectId };
 export const ACTIVITY_INTERVAL_MS = 250;
 
 export type SessionEvents = {
+  /**
+   * Published after the state was stored, and with an unchanged state after the effort changed or
+   * a wait ended: readers show those beside it. Mostly published on the session's chain, so a
+   * handler must not wait for that chain.
+   */
+  stateChanged(
+    s: Target & { readonly subject: SessionSubject },
+    state: PoolSessionState,
+  ): Promise<void>;
   created(s: Target, p: { role: SessionRole; model: ModelRef; effort: Effort }): Promise<void>;
   ended(s: Target, reason: "closed" | "exited" | "failed"): Promise<void>;
 };
@@ -15,6 +25,25 @@ export type SessionEvents = {
 export function createSessionEvents(deps: EventDeps): SessionEvents {
   const base = () => ({ id: deps.ids.next("event"), occurredAt: deps.clock.now() });
   return {
+    stateChanged: (s, state) =>
+      publishAfterCommit(
+        deps.bus,
+        [
+          {
+            ...base(),
+            type: "session.state-changed",
+            projectId: s.projectId,
+            payload: {
+              sessionId: s.id,
+              state,
+              ...(s.subject.kind === "change"
+                ? { changeId: s.subject.id }
+                : { shapingId: s.subject.id }),
+            },
+          },
+        ],
+        deps.logger,
+      ),
     created: (s, p) =>
       publishAfterCommit(
         deps.bus,

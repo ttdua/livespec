@@ -106,7 +106,7 @@ export function riskFilesOf(units: Pick<UnitRepository, "units">): SessionPoolDe
 
 function poolOf(
   r: Resolver,
-  a: Pick<AppAdapters, "skills" | "dataDir" | "sessionScratch">,
+  a: Pick<AppAdapters, "skills" | "knownSecrets" | "dataDir" | "sessionScratch">,
   sandbox: AgentSandbox,
 ): SessionPool {
   const settings = r.resolve(AppSettingsToken);
@@ -127,6 +127,8 @@ function poolOf(
       changes: sqliteChangeRepositories(r.resolve(StoreToken)),
       facts: createFactRepository(r.resolve(StoreToken)),
     }),
+    knownSecrets: a.knownSecrets,
+    paths: nodePathResolver,
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),
@@ -170,6 +172,7 @@ export function bindSessions(
     | "agentSessions"
     | "agentTelemetryEnv"
     | "env"
+    | "knownSecrets"
     | "skills"
     | "dataDir"
     | "agentSandbox"

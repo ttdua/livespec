@@ -19,6 +19,7 @@ import {
   type SessionSubject,
 } from "../domain/values.ts";
 import type { SessionRecord, StoredTrigger } from "./records.ts";
+import type { ToolDetail, ToolSummary } from "../domain/tool-detail.ts";
 import type { Selectable } from "kysely";
 import type {
   SessionActivityTable,
@@ -123,6 +124,21 @@ const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [
   }),
 ]);
 
+const toolSummarySchema: v.GenericSchema<unknown, ToolSummary> = v.object({
+  files: v.array(v.object({ path: v.string(), added: v.number(), removed: v.number() })),
+  omittedDiffs: v.number(),
+  outputBytes: v.number(),
+  cut: v.boolean(),
+});
+
+const toolDetailSchema: v.GenericSchema<unknown, ToolDetail> = v.object({
+  diffs: v.array(
+    v.object({ path: v.string(), oldText: optionalText, newText: v.string(), cut: v.boolean() }),
+  ),
+  omittedDiffs: v.number(),
+  output: v.exactOptional(v.object({ text: v.string(), cut: v.boolean() })),
+});
+
 const iso = (d: Date): string => d.toISOString();
 const date = (owner: string, text: string): Date => {
   const d = new Date(text);
@@ -181,17 +197,25 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     createdAt: date(owner, r.created_at),
     endedAt: r.ended_at === null ? null : date(owner, r.ended_at),
     endReason: r.end_reason,
+    holdAfter: r.hold_after,
   };
 }
 
-export function rowToActivity(r: SessionActivityTable): ActivityRow {
+export function rowToActivity(r: Omit<SessionActivityTable, "detail">): ActivityRow {
   const owner = `activity ${r.session_id}/${r.seq}`;
   return {
     seq: r.seq,
     kind: pick(ACTIVITY_KINDS, owner, "kind", r.kind),
     text: r.text,
     at: date(owner, r.at),
+    ...(r.summary === null
+      ? {}
+      : { summary: parseStoredJson(toolSummarySchema, r.summary, `${owner} summary`) }),
   };
+}
+
+export function detailOf(owner: string, json: string): ToolDetail {
+  return parseStoredJson(toolDetailSchema, json, `${owner} detail`);
 }
 
 export function rowToTurn(r: SessionTurnsTable): TurnRecord {

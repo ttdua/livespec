@@ -35,6 +35,8 @@ export interface SessionsTable {
   created_at: string;
   ended_at: string | null;
   end_reason: string | null;
+  /** Highest Input position at an interrupt; set while the session waits after one. */
+  hold_after: number | null;
 }
 
 export interface SessionEffortTriggersTable {
@@ -53,6 +55,10 @@ export interface SessionActivityTable {
   kind: string;
   text: string;
   at: string;
+  /** JSON of a `ToolSummary`. */
+  summary: string | null;
+  /** JSON of a `ToolDetail`; never read with a page. */
+  detail: string | null;
 }
 
 /** One turn of a session. */
@@ -65,9 +71,10 @@ export interface SessionTurnsTable {
   at: string;
 }
 
-export interface SessionsTables {
+/** A type, not an interface: `$extendTables` needs its implicit index signature. */
+export type SessionsTables = {
   sessions: SessionsTable;
   session_effort_triggers: SessionEffortTriggersTable;
   session_activity: SessionActivityTable;
   session_turns: SessionTurnsTable;
-}
+};

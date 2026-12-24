@@ -96,6 +96,7 @@ async function apply(
     case "turn-started":
       if (live !== undefined) {
         live.turn += 1;
+        live.openMessage = undefined;
         live.turnStartedAt = core.deps.clock.now();
       }
       await moveTo(core, rec, "turn-start");
@@ -126,6 +127,8 @@ async function apply(
  */
 export function updateListener(core: PoolCore, id: SessionRecord["id"]) {
   return (u: SessionUpdate): void => {
+    const live = core.live.get(id);
+    if (u.kind === "turn-ended" && live !== undefined) live.turnEnds += 1;
     let turnEnded = false;
     void core.serial
       .run(id, async () => {

@@ -30,6 +30,8 @@ import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import { createChatItemSource } from "#lib/features/chat/server/chat-item-source.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
+import { createTimelineSources } from "#lib/features/timelines/server/item-sources.ts";
+import type { TimelineService } from "#lib/features/timelines/server/timeline.service.ts";
 import {
   type Clock,
   type EventBus,
@@ -177,6 +179,8 @@ import {
   ScopeCheckToken,
   BoardStampsToken,
   BoardToken,
+  TimelineStampsToken,
+  TimelinesToken,
   ChangeIssuesToken,
   SpecsServiceToken,
   SessionPoolToken,
@@ -215,6 +219,7 @@ import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-review
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 import { modelGuardOf, modelUsageOf } from "./wire-orchestrator-providers.ts";
 import { bindChat } from "./wire-chat.ts";
+import { bindTimelines } from "./wire-timelines.ts";
 import { bindEffects, type EffectHandlerContribution } from "./wire-effects.ts";
 
 export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
@@ -330,6 +335,8 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   decorateChatService?: (service: ChatService) => ChatService;
   /** Dev seam wrapping the chat version counters (stream-read counter); absent → the plain counters. */
   decorateChatVersions?: (counters: ChatVersionCounters) => ChatVersionCounters;
+  /** Dev seam wrapping the timelines service (call counters); absent (and absent in the binary) → the plain service. */
+  decorateTimelineService?: (service: TimelineService) => TimelineService;
   /** Dev seam wrapping the reference search (call counters); absent (and absent in the binary) → the plain search. */
   decorateReferenceSearch?: (search: ReferenceSearch) => ReferenceSearch;
   /** Process environment that decider entries read their keys from; absent → empty. */
@@ -857,34 +864,41 @@ export function wireApp(a: AppAdapters): Scope {
             ...(a.dialogItemSources ?? []),
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
             ["chat", createChatItemSource(r.resolve(ProjectsToken), r.resolve(EventBusToken))],
+            ...createTimelineSources(r.resolve(TimelinesToken), r.resolve(TimelineStampsToken)),
           ]),
       ),
     );
   const services = bindFixLoop(registry, a);
   return bindEffects(
-    bindChat(
-      bindOrchestrator(
-        bindReviews(
-          bindUnits(
-            bindNotifications(
-              bindShapings(
-                bindRequests(
-                  bindScouts(
-                    bindShapingSessions(bindSessions(bindSettings(services, a), a, inputsDeps), a),
+    bindTimelines(
+      bindChat(
+        bindOrchestrator(
+          bindReviews(
+            bindUnits(
+              bindNotifications(
+                bindShapings(
+                  bindRequests(
+                    bindScouts(
+                      bindShapingSessions(
+                        bindSessions(bindSettings(services, a), a, inputsDeps),
+                        a,
+                      ),
+                    ),
+                    a,
                   ),
                   a,
+                  changesDepsOf,
                 ),
                 a,
-                changesDepsOf,
               ),
               a,
             ),
-            a,
           ),
+          a,
+          changesDepsOf,
+          inputsDeps,
         ),
         a,
-        changesDepsOf,
-        inputsDeps,
       ),
       a,
     ),

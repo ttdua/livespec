@@ -1,6 +1,5 @@
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
 import { isLive, isOver } from "../domain/session.ts";
-import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { endSession, type Ending } from "./ending.ts";
 import { closeOpening } from "./opening.ts";
@@ -48,28 +47,5 @@ async function closeStored(
     reason: "closed",
     ...(storedReason === undefined ? {} : { storedReason }),
   });
-  return ok(undefined);
-}
-
-async function stopRunningSubagents(core: PoolCore, main: SessionRecord): Promise<void> {
-  const siblings = await core.deps.repo.listBySubject(main.subject);
-  for (const sib of siblings) {
-    if (sib.role === "main" || sib.role === "shaping") continue;
-    if (sib.state === "running") await stopSession(core, sib.id, "interrupted");
-  }
-}
-
-/** Cancels the running turn; a main session also stops the running subagents of its change. */
-export async function interruptSession(
-  core: PoolCore,
-  s: SessionId,
-): Async<void, "session-not-found" | "unavailable"> {
-  const { deps } = core;
-  const rec = await deps.repo.find(s);
-  if (rec === undefined) return err(domainError("session-not-found", `no session ${s}`));
-  if (rec.state !== "running") return ok(undefined);
-  const cancelled = await deps.port.interrupt(s);
-  if (!cancelled.ok) return err(domainError("unavailable", "the agent could not be interrupted"));
-  if (rec.role === "main") await stopRunningSubagents(core, rec);
   return ok(undefined);
 }

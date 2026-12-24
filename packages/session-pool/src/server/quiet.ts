@@ -18,7 +18,8 @@ export async function isBusy(core: PoolCore, rec: SessionRecord): Promise<boolea
 export function isQuiet(core: PoolCore, s: SessionId): Promise<boolean> {
   return core.serial.run(s, async () => {
     const rec = await core.deps.repo.find(s);
-    if (rec !== undefined && (await isBusy(core, rec))) return false;
-    return (await wakingInputs(core, s)).length === 0;
+    if (rec === undefined) return true;
+    if (await isBusy(core, rec)) return false;
+    return (await wakingInputs(core, rec)).length === 0;
   });
 }

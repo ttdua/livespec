@@ -163,7 +163,7 @@ describe("a change in build, a merged change and an open Shaping", () => {
     await expect(running.getByRole("button", /per-ip-cap/)).toBeVisible();
     // The status line of a started change with nothing pending.
     await expect(running).toContainText("in progress");
-    await expect(running.getByText("Rate limits")).toBeVisible();
+    await expect(running.getByRole("button", /Rate limits/)).toBeVisible();
     await expect(running.getByText("old-cache")).toHaveCount(0);
   });
 });

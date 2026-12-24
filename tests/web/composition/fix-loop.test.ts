@@ -8,6 +8,7 @@ import {
   RequestsToken,
   ReviewsToken,
   SessionPoolToken,
+  TimelinesToken,
   UnitsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { MODEL_ID, until } from "../support/sessions.ts";
@@ -178,6 +179,42 @@ describe("Fix loop wiring", () => {
     expect(signals).toHaveLength(1);
     expect(signals[0]).toContain("form");
     await until(() => w.port.delivered(w.main).some((d) => d.text === signals[0]), "main woken");
+  });
+
+  test("The change dialog follows a unit the loop builds", async () => {
+    const w = await world();
+    const ref = { kind: "change", id: w.changeId } as const;
+    const timelines = w.app.resolve(TimelinesToken);
+    const steps = async () => {
+      const view = await timelines.timeline(ref);
+      if (!view.ok) throw new Error(view.error.code);
+      return view.value.rows.flatMap((r) => r.units.flatMap((u) => u.steps));
+    };
+    const before = await timelines.version(ref);
+    await dispatchForm(w);
+    const { sessionId: implementer } = await taskOfRound(w, 1);
+    expect(await timelines.version(ref)).not.toBe(before);
+    expect(await steps()).toMatchObject([
+      { name: "implement", outcome: "running", sessionId: implementer },
+    ]);
+    const session = { kind: "session", id: implementer } as const;
+    expect((await timelines.item(session))?.title).toBe("implementer · form");
+    const building = await timelines.version(ref);
+    w.verify.outcome = "green";
+    await reportRound(w, 1);
+    await until(
+      async () => (await sessionStateOf(w.app, implementer)) === "resting",
+      "implementer resting",
+    );
+    expect(await timelines.version(ref)).not.toBe(building);
+    expect(await steps()).toMatchObject([
+      { name: "implement", outcome: "green", sessionId: implementer },
+    ]);
+    expect((await timelines.item(session))?.body).toMatchObject({
+      state: "resting",
+      canStop: false,
+      held: false,
+    });
   });
 
   test("Five rounds through the app", async () => {

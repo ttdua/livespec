@@ -37,6 +37,13 @@ describe("referenceOf", () => {
   test("a kind without a dialog version stays at version 1", () => {
     expect(referenceOf({ kind: "change", id: "c1" }, 3)?.version).toBe(1);
   });
+  test("a Shaping dialog gives the Shaping", () => {
+    expect(referenceOf({ kind: "shaping", id: "sh1" })).toEqual({
+      kind: "shaping",
+      id: "sh1",
+      version: 1,
+    });
+  });
   test("an unknown kind or a malformed spec id gives undefined", () => {
     expect(referenceOf({ kind: "chat", id: "p1" })).toBeUndefined();
     expect(referenceOf({ kind: "spec-requirement", id: "nope" })).toBeUndefined();

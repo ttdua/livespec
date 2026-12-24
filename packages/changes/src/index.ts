@@ -20,6 +20,7 @@ export {
   type ReturnOutcome,
   type ReturnRequest,
 } from "./server/changes-service.ts";
+export { phaseEntryKey } from "./server/phase-entry.ts";
 export { changeItemSource } from "./server/item-source.ts";
 export type { ChangesServiceDeps } from "./server/deps.ts";
 export {

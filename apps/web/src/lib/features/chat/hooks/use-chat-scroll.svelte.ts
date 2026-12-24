@@ -1,5 +1,6 @@
 import { untrack } from "svelte";
-import { atBottom, followsArrival, restoreTarget, showNewMessages } from "../domain/scroll.ts";
+import { atBottom } from "#lib/shared/domain/scroll-end.ts";
+import { followsArrival, restoreTarget, showNewMessages } from "../domain/scroll.ts";
 import { rememberAnchor, scrollAnchor } from "./chat-memory.svelte.ts";
 
 export interface ChatScroll {

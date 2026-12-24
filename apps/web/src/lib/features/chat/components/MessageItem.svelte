@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ReferenceChip, RichText, ShapingLabel } from "#lib/features/references/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
+  import { messageTime } from "#lib/shared/domain/message-time.ts";
   import { cardKind, widgetReferences } from "../domain/cards.ts";
   import type { RedirectChoice } from "../domain/redirect.ts";
-  import { messageTime } from "../domain/time.ts";
   import type { ChatEntryView, RelatedView } from "../domain/views.ts";
   import type { ReplyTarget } from "../hooks/use-composer.svelte.ts";
   import RoutingLine from "./RoutingLine.svelte";
@@ -47,7 +47,11 @@
         trackVersion={false}
       />
     {:else if thread?.kind === "shaping"}
-      <ShapingLabel title={shaping?.title ?? thread.id} status={shaping?.status ?? ""} />
+      <ShapingLabel
+        id={thread.id}
+        title={shaping?.title ?? thread.id}
+        status={shaping?.status ?? ""}
+      />
     {/if}
   </div>
   <p class="text-sm"><RichText {projectId} text={message.text} /></p>

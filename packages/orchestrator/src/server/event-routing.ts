@@ -111,6 +111,7 @@ export function routeEvent(event: DomainEvent): EventRoute {
     case "session.created":
     case "session.ended":
     case "session.activity":
+    case "session.state-changed":
     case "chat.message-posted":
     case "units.changed":
     case "reviews.changed":

@@ -5,7 +5,7 @@ import { formatSpecDialogId } from "#lib/features/specs/domain/spec-dialog-id.ts
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 import { DIALOG_DOCUMENT_TYPES } from "./dialog-document-types.ts";
 
-const SAME_NAME = ["request", "change", "unit"];
+const SAME_NAME = ["request", "change", "shaping", "unit", "session"];
 
 function specDialog(kind: string, projectId: ProjectId, docId: string): DialogRef {
   return { kind, id: formatSpecDialogId(projectId, idOf("doc", docId)) };

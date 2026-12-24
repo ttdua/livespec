@@ -43,6 +43,7 @@ import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/va
 import type { TriggerRef } from "../domain/trigger-ref.ts";
 import type { AgentSandbox } from "../sandbox/sandbox.ts";
 import type { SessionScratch } from "../scratch/session-scratch.ts";
+import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 import type { SessionPin } from "../store/records.ts";
 
@@ -94,13 +95,22 @@ export type OpenSessionRequest = {
 
 export type SessionView = {
   readonly id: SessionId;
+  readonly projectId: ProjectId;
+  readonly subject: SessionSubject;
   readonly role: SessionRole;
+  /** Set for main and Shaping sessions only. */
+  readonly generation: number | null;
+  readonly taskId: string;
+  readonly phaseKind: PhaseKind | null;
   readonly state: PoolSessionState;
   readonly model: ModelRef | null;
   readonly effort: Effort | null;
   readonly createdAt: Date;
   readonly endedAt: Date | null;
+  readonly endReason: string | null;
   readonly activityVersion: number;
+  /** Whether the session waits after an interrupt; `false` unless it is starting, idle or running. */
+  readonly held: boolean;
 };
 
 export type { ActivityRow, TriggerRef };
@@ -128,7 +138,16 @@ export type SessionPool = {
   listSessions(
     q: { changeId: ChangeId } | { shapingId: ShapingId },
   ): Promise<readonly SessionView[]>;
+  /** One pool session, read from the store only; `undefined` for an unknown id. */
+  session(s: SessionId): Promise<SessionView | undefined>;
   activity(s: SessionId, q: { after: number; limit: number }): Promise<readonly ActivityRow[]>;
+  /** The newest rows, those before `before` when given, ascending. */
+  latestActivity(
+    s: SessionId,
+    q: { before?: number; limit: number },
+  ): Promise<readonly ActivityRow[]>;
+  /** The diffs and output of one tool call row; `undefined` when it has none. */
+  activityDetail(s: SessionId, seq: number): Promise<ToolDetail | undefined>;
   /**
    * Ends the agent process of an idle session, revokes its token and makes it `resting`; no
    * `session.ended` is published. A resting or ended session is left as it is. A pending, starting
@@ -221,6 +240,10 @@ export type SessionPoolDeps = {
   ) => Result<RulesSessionDecision, DomainError<"no-candidate">>;
   /** Files of a change's units, read at each decision of its main session; may reject. */
   readonly riskFiles: (subject: SessionSubject) => Promise<readonly string[]>;
+  /** The app's secrets, removed from activity rows; read for each row. */
+  readonly knownSecrets: () => readonly string[];
+  /** Resolves symbolic links in a working directory, as the agent adapter does before a start. */
+  readonly paths: { realpathOfDeepestExisting(path: string): Promise<string> };
   /** The change's phase and outcomes for effort requests. */
   readonly progress: ChangeProgress;
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;

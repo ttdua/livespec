@@ -5,6 +5,8 @@ export interface FixtureSource extends DialogItemSource {
   bump(id: string): void;
   remove(id: string): void;
   reset(): void;
+  /** The item's version without a load; `null` once removed. */
+  current(id: string): string | null;
   /** Makes `load` return `count` related work rows for the id. */
   setRelated(id: string, count: number): void;
   /** Makes the item with the id (or the work row with that id) carry a change's cost. */
@@ -19,10 +21,20 @@ export type CostTarget = { projectId: string; changeId: string };
 
 const PARAGRAPHS = 60;
 
+/** The item whose `origin` group also lists a row of a kind that has no dialog. */
+const NO_DIALOG_ID = "no-dialog";
+
 const row = (id: string, title: string): RelatedRow => ({
   ref: { kind: "fixture", id },
   kind: "fixture",
   title,
+  state: "open",
+});
+
+const unregisteredRow = (id: string): RelatedRow => ({
+  ref: { kind: "memo", id },
+  kind: "memo",
+  title: `Note ${id}`,
   state: "open",
 });
 
@@ -39,8 +51,12 @@ export function createFixtureSource(): FixtureSource {
     for (const onChange of watchers.get(id) ?? []) onChange();
   };
 
+  const current = (id: string): string | null =>
+    removed.has(id) ? null : String(versions.get(id) ?? 0);
+
   return {
     kind: "fixture",
+    current,
     async load(id): Promise<ItemView | null> {
       loadCalls++;
       if (removed.has(id)) return null;
@@ -60,7 +76,10 @@ export function createFixtureSource(): FixtureSource {
           work: Array.from({ length: related.get(id) ?? 0 }, (_, n) =>
             row(`${id}-rel${n + 1}`, `Work ${id} ${n + 1}`),
           ),
-          origin: [row(`${id}-origin`, `Origin ${id}`)],
+          origin: [
+            row(`${id}-origin`, `Origin ${id}`),
+            ...(id === NO_DIALOG_ID ? [unregisteredRow(id)] : []),
+          ],
         },
         body: {
           paragraphs: PARAGRAPHS,

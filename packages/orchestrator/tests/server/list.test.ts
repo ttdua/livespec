@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 
 let current: OrchestratorTestbed | undefined;
@@ -65,6 +66,36 @@ describe("chat list", () => {
     expect(code(await s.service.listMessages(P1, { limit: 0 }))).toBe("invalid-page");
   });
 
+  test("Messages of one thread", async () => {
+    const s = await setup();
+    const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
+    const other = { kind: "shaping", id: idOf("shaping", "sh-2") } as const;
+    const threads = [thread, other, undefined, thread, other, undefined, thread];
+    for (const [i, t] of [...threads, undefined, undefined].entries()) {
+      await s.chat.insert({
+        projectId: P1,
+        author: "user",
+        text: `m${i + 1}`,
+        references: [],
+        widgets: [],
+        ...(t === undefined ? {} : { thread: t }),
+        key: `k${i + 1}`,
+        at: new Date(1000),
+      });
+    }
+    const first = must(await s.service.listMessages(P1, { thread, limit: 2 }));
+    expect(first.entries.map((e) => e.message.text)).toEqual(["m7", "m4"]);
+    const second = must(
+      await s.service.listMessages(P1, {
+        thread,
+        limit: 2,
+        ...(first.next === undefined ? {} : { cursor: first.next }),
+      }),
+    );
+    expect(second.entries.map((e) => e.message.text)).toEqual(["m1"]);
+    expect(second.next).toBeUndefined();
+  });
+
   test("Fixed number of queries", async () => {
     const s = await setup();
     await fill(s, 20);
@@ -79,10 +110,31 @@ describe("chat list", () => {
         key: "o1",
       }),
     );
+    const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
+    for (const key of ["t1", "t2"]) {
+      const { message } = await s.chat.insert({
+        projectId: P1,
+        author: "user",
+        text: key,
+        references: [],
+        widgets: [{ kind: "change", id: "c1", version: 1 }],
+        thread,
+        key,
+        at: new Date(1000),
+      });
+      must(await s.service.routeFallback(P1, message.id, "r"));
+    }
     for (const limit of [1, 20]) {
       s.storeQueries.reset();
       must(await s.service.listMessages(P1, { limit }));
       expect(s.storeQueries.count).toBeLessThanOrEqual(4);
+      s.storeQueries.reset();
+      const { entries } = must(await s.service.listMessages(P1, { limit, thread }));
+      expect(s.storeQueries.count).toBeLessThanOrEqual(4);
+      expect(entries).toHaveLength(Math.min(limit, 2));
+      expect(entries.every((e) => e.routing !== undefined && e.message.widgets.length === 1)).toBe(
+        true,
+      );
     }
     expect(s.tracer.spans.some((x) => x.name === "orchestrator.list-messages")).toBe(true);
   });

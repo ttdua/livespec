@@ -4,9 +4,10 @@ import type {
   SessionModeState,
   SessionConfigOption,
   SessionUpdate,
+  ToolCallContent,
   ToolCallUpdate,
 } from "@agentclientprotocol/sdk";
-import type { McpServerSpec } from "@livespec/contracts";
+import type { FileDiff, McpServerSpec } from "@livespec/contracts";
 import * as v from "valibot";
 import type {
   AgentInfo,
@@ -69,18 +70,37 @@ export function modesOf(state: SessionModeState | null | undefined): SessionMode
   return { current: state.currentModeId, available: state.availableModes.map((m) => m.id) };
 }
 
+function diffsOf(content: readonly ToolCallContent[]): FileDiff[] {
+  return content.flatMap((c) => {
+    if (c.type !== "diff") return [];
+    const oldText = c.oldText ?? undefined;
+    return [{ path: c.path, ...(oldText === undefined ? {} : { oldText }), newText: c.newText }];
+  });
+}
+
+function outputOf(content: readonly ToolCallContent[]): string | undefined {
+  const texts = content.flatMap((c) =>
+    c.type === "content" && c.content.type === "text" ? [c.content.text] : [],
+  );
+  const joined = texts.join("\n");
+  return joined === "" ? undefined : joined;
+}
+
 /** Maps a `session/update`; updates the adapter does not report are `undefined`. */
 export function agentUpdateOf(u: SessionUpdate): AgentUpdate | undefined {
   if (u.sessionUpdate === "agent_message_chunk") {
     return u.content.type === "text" ? { kind: "message", text: u.content.text } : undefined;
   }
-  if (u.sessionUpdate === "tool_call") {
-    return { kind: "tool-call", id: u.toolCallId, title: u.title, status: u.status };
-  }
-  if (u.sessionUpdate === "tool_call_update") {
-    const title = u.title ?? undefined;
-    const status = u.status ?? undefined;
-    return { kind: "tool-call", id: u.toolCallId, title, status };
+  if (u.sessionUpdate === "tool_call" || u.sessionUpdate === "tool_call_update") {
+    const content = u.content ?? [];
+    return {
+      kind: "tool-call",
+      id: u.toolCallId,
+      title: u.title ?? undefined,
+      status: u.status ?? undefined,
+      diffs: diffsOf(content),
+      output: outputOf(content),
+    };
   }
   return undefined;
 }
