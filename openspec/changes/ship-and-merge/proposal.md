@@ -36,6 +36,7 @@ A change can be shaped, built and reviewed in the workbench, but approving its S
 - `forge-github`: "GitHub check summary" and "GitHub pull requests" change accordingly; required checks and branch deletion are added.
 - `forge-gitea`: "Gitea check summary" and "Gitea pull requests" change the same way.
 - `change-lifecycle`: "Merge recorded", "Abandon" and "Return to an earlier phase" change as described above; "Change iterations cap" names the port that now raises the Stuck request; a read of what blocks a merge is added.
+- `ui-connections-projects`: git 2.38 is the minimum.
 - `units-and-evidence`: a unit worktree that cannot be removed safely is kept and logged.
 - `repo-workspace`: "Worktree cleanup" says what a worktree without a readable status or folder means, and "Git CLI adapter" reads the stored history only. A worktree with an initialised submodule is kept.
 - `durable-docs`: applying and discarding a delta inside a caller's transaction is added.

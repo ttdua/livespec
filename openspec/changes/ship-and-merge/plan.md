@@ -41,6 +41,7 @@
 | `ForgePort.deleteBranch` | new | `(repo: RepoRef, branch: string) => F<void>`; a missing branch succeeds | yes |
 | `GitStatus` | modified | `+ readonly hasSubmodules?: true` (a submodule is initialised in the worktree; added in iteration 4, decided by the owner on 2026-12-25, because removing the worktree deletes unpushed submodule commits) | yes |
 | `ForgePort.getPullRequest`, `updatePullRequest` failure | modified | `unavailable` for an unreadable merged head has `details: { head: string; fromFork?: true }` (added in iteration 4, decided by the owner on 2026-12-25, so that an unrelated pull request can be skipped) | yes |
+| `GitPort.containsWork` | new | `(dir: string, commit: string, head: string) => G<boolean>`; needs git 2.38, the new minimum of `@livespec/repo-git` (added in iteration 5, decided by the owner on 2026-12-25, because a forge can name a head its merge does not hold) | yes |
 | `GitPort.changedPaths` | new | `(dir: string, ref: string) => G<readonly string[]>`; against the first parent, sorted by code point (added after apply, decided by the owner on 2026-12-24, because a commit message can be copied) | yes |
 | `InMemoryForge` hooks | new | `setRequiredChecks(repo, base: string, names: string[])`, `mergeOnForge(repo, n): string` (returns the merge sha), `retarget(repo, n, base: string)`, `openForkPull(repo, pr: NewPullRequest): number` (added with `fromFork`); `setBranchHead` also moves the head of open pull requests from that branch | test entry |
 | `applyDeltaInUnit` | new | `(deps: DocsInUnitDeps, unit: DocsUnit, p: ProjectId, c: ChangeId) => Async<ApplyResult, "spec-conflict" \| "invalid-docs">` | yes (`@livespec/durable-docs`) |
@@ -128,6 +129,8 @@ type ShipRepo = {
   clean(id: ChangeId): Async<boolean, string>;
   /** Whether the branch holds a commit after `since` that is not our export commit. */
   hasOtherCommits(id: ChangeId, since: string): Async<boolean, string>;
+  /** Whether the merge commit `mergeSha` holds the work of `head`, after a fetch; `not-found` when the clone does not know one of them. */
+  holdsWork(id: ChangeId, mergeSha: string, head: string): Async<boolean, string>;
   exportAndPush(id: ChangeId): Async<void, string>;
   /** Fast-forwards the main clone, then tells whether it contains `sha`; a commit the clone does not have is `contains: false`. */
   updateMain(id: ChangeId, sha: string): Async<{ contains: boolean }, string>;
@@ -404,6 +407,18 @@ Source: `verify.md` of iteration 3 (C1, W1, W2) and the rebase onto the timeline
 
 ---
 
+## Task 13: Fix iteration 5 — implements 13
+
+Blocked by: 12
+
+Source: `verify.md` of iteration 4 (V1, and the test gaps of S11). New public: `GitPort.containsWork`, `ShipRepo.holdsWork`; git 2.38.
+
+- [ ] **Step 1:** `GitPort.containsWork` in the port, the fake, `describeGitContract` ("Work of a merged head") and the CLI adapter; minimum git 2.38 in `packages/repo-git`, its README and the environment check ("Git below the minimum").
+- [ ] **Step 2:** `ShipRepo.holdsWork` and one place that corrects the head of a merged pull request, used by every read of a stored one, by the answer of an update and by the search for a lost one. "Merged on the forge during a push" in the service and through the Gitea adapter with real git.
+- [ ] **Step 3:** The missing assertions of S11: the answer of the return in "Living docs changed by another merge" and "Pull request closed after a lost answer", an open request in "Unapproved gate publishes nothing".
+
+---
+
 ## Scenario → test
 
 Every test has the scenario's name as its title. `S` is `packages/shipping/tests`, `W` is `tests/web/composition`. Scenarios of a MODIFIED requirement that did not change keep their existing test in the file named.
@@ -452,6 +467,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Check result is stored and published once → `S/server/read-pull.test.ts`
 - Polling slows down when checks are settled → `S/server/sync.test.ts`
 - Failed read keeps the state → `S/server/read-pull.test.ts`
+- Merged on the forge during a push → `S/server/publish.test.ts`, `W/shipping-gitea.test.ts`
 - Pull request deleted on the forge → `packages/shipping/tests/server/sync.test.ts`
 - Repository no longer visible → `packages/shipping/tests/server/sync.test.ts`
 - Stopped watcher reads nothing → `S/server/watcher.test.ts`
@@ -522,6 +538,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **domain-contracts**
 
+- Work of a merged head → `packages/repo-git/tests/git-cli.contract.test.ts`
 - Status with an initialised submodule → `packages/repo-git/tests/git-cli.contract.test.ts`
 - Branch moved after the merge → `packages/contracts/tests/testing/forge.ts`
 - Pull request lifecycle → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
@@ -567,12 +584,12 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Branch deleted → `packages/forge/tests/github/forge-branches.test.ts`
 - Branch already gone → `packages/forge/tests/github/forge-branches.test.ts`
 - Protected branch → `packages/forge/tests/github/forge-branches.test.ts`
-- Head without checks or statuses → `packages/forge/tests/github/forge.test.ts`
-- Pull request comment and close → `packages/forge/tests/github/forge-pulls.test.ts`
+- Head without checks or statuses → `packages/forge/tests/github/forge-pulls.test.ts`
+- Pull request comment and close → `packages/forge/tests/github/forge-pulls.test.ts`, `forge-writes.test.ts`
 - Update without body keeps the body untouched → `packages/forge/tests/github/forge-pulls.test.ts`
 - Merged state → `packages/forge/tests/github/forge.test.ts`
 - Pull request from a fork → `packages/forge/tests/github/mapping.test.ts`
-- Test merge commit is ignored → `packages/forge/tests/github/forge-pulls.test.ts`
+- Test merge commit is ignored → `packages/forge/tests/github/forge.test.ts`
 - Duplicate pull request → `packages/forge/tests/github/forge-pulls.test.ts`
 
 **forge-gitea**
@@ -660,3 +677,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 **units-and-evidence**
 
 - Worktree with a submodule is kept → `tests/web/composition/units-adapters.test.ts`, `packages/units/tests/server/evidence-commands.test.ts`
+
+**ui-connections-projects**
+
+- No agent probes, Git below the minimum → `tests/web/environment/environment.test.ts`

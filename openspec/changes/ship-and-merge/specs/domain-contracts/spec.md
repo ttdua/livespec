@@ -119,7 +119,7 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 - **THEN** it has `changeId` and `version` and type-checks as a `DomainEvent`
 
 ### Requirement: GitPort commits and history
-`GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths, and a mark when a submodule is initialised in it), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), list the paths a commit changed against its first parent (every path of a commit without a parent; a renamed file as both its old and its new path), resolve a ref to a sha, test whether one commit is an ancestor of another, give the best common ancestor of two commits (`not-found` when they have none), and give the size of the diff between two commits: the number of changed files, a rename counting as two, and the number of added plus deleted lines, a binary file counting no line.
+`GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths, and a mark when a submodule is initialised in it), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), list the paths a commit changed against its first parent (every path of a commit without a parent; a renamed file as both its old and its new path), resolve a ref to a sha, test whether one commit is an ancestor of another, test whether a merge commit holds the work of a head however it was merged (merge commit, squash, rebase or fast-forward; `not-found` when one of the two is unknown), give the best common ancestor of two commits (`not-found` when they have none), and give the size of the diff between two commits: the number of changed files, a rename counting as two, and the number of added plus deleted lines, a binary file counting no line.
 
 #### Scenario: Commit records message and trailers
 - **WHEN** a file is written in a worktree and committed with message `M` and trailer `Livespec-Unit: c/u`
@@ -148,6 +148,10 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 #### Scenario: Diff of a commit with itself
 - **WHEN** the diff from a commit to itself is measured
 - **THEN** it has 0 files and 0 lines
+
+#### Scenario: Work of a merged head
+- **WHEN** a branch with commits `c1` and `c2` is merged into `main` by a merge commit, a squash, a rebase and a fast-forward, `main` having moved on before all but the last, and `c3` is then committed to the branch
+- **THEN** each merge commit holds the work of `c2` and does not hold that of `c3`
 
 #### Scenario: Status with an initialised submodule
 - **WHEN** the status of a clean worktree is read before and after its submodule is initialised
