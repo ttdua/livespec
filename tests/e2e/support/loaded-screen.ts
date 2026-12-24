@@ -61,7 +61,8 @@ async function expectBatchResolved(name: string, answer: PageResponse): Promise<
   );
 }
 
-async function remoteRequestsOf(
+/** `LoadedScreen.remoteRequestsOf` for a page the test reached by its own steps. */
+export async function remoteRequestsOf(
   context: WebContext,
   act: () => Promise<unknown>,
   shown: () => Promise<void>,

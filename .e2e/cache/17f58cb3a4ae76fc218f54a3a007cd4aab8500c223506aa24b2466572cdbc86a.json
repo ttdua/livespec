@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T21:02:53.264Z",
+  "createdAt": "2026-12-24T20:25:48.061Z",
   "payload": {
     "actions": [
       {
@@ -39,7 +39,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Checked Clear DSN and clicked the Configuration Save button. The form now shows “Not set” and confirms “Saved. Restart livespec to apply.”.",
+    "summary": "Clear DSN is checked and the Configuration form shows “Saved. Restart livespec to apply.” The save took effect; DSN is shown as Not set.",
     "startPath": "/settings",
     "endPath": "/settings",
     "endAnchors": [
@@ -49,42 +49,14 @@
       },
       {
         "text": "Not set"
-      },
-      {
-        "role": "option",
-        "name": "debug",
-        "states": ["selected"]
-      },
-      {
-        "role": "option",
-        "name": "info"
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "debug"
       }
     ],
     "goneAnchors": [
       {
         "text": "Set"
-      },
-      {
-        "role": "option",
-        "name": "debug"
-      },
-      {
-        "role": "option",
-        "name": "info",
-        "states": ["selected"]
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "info"
       }
     ],
-    "endWaitMs": 12457,
+    "endWaitMs": 10089,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

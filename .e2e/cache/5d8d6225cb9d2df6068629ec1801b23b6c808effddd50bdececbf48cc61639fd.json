@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:04:04.950Z",
+  "createdAt": "2026-12-24T18:05:45.773Z",
   "payload": {
     "actions": [
       {
@@ -30,9 +30,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Check for the wiki server; the result identifies the missing variable as WIKI_TOKEN.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Clicked Check for the wiki MCP server. The result shows a missing-variable check with “missing variables: WIKI_TOKEN” and status “WIKI_TOKEN: missing”.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "listitem",
@@ -42,7 +42,7 @@
         "name": "Last check"
       }
     ],
-    "endWaitMs": 12754,
+    "endWaitMs": 12617,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

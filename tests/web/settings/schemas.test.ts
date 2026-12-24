@@ -10,7 +10,6 @@ import {
   skillSettingFormSchema,
 } from "../../../apps/web/src/lib/features/settings/schemas/project-settings.schema.ts";
 import { serverFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/server.schema.ts";
-import { settingsTabSchema } from "../../../apps/web/src/lib/features/settings/schemas/settings-tab.schema.ts";
 import { sourceFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/source.schema.ts";
 
 function parsed<T extends v.GenericSchema>(schema: T, input: unknown): v.InferOutput<T> {
@@ -71,12 +70,10 @@ test("denialFormSchema maps role all to null", () => {
   expect(parsed(denialFormSchema, { ...base, role: "reviewer" }).role).toBe("reviewer");
 });
 
-test("source and tab schemas", () => {
+test("source schema", () => {
   expect(passes(sourceFormSchema, { kind: "folder", path: "/a" })).toBe(true);
   expect(passes(sourceFormSchema, { kind: "git", url: "https://a", ref: "main" })).toBe(true);
   expect(passes(sourceFormSchema, { kind: "folder", url: "x" })).toBe(false);
-  expect(passes(settingsTabSchema, "mcp")).toBe(true);
-  expect(passes(settingsTabSchema, "pools")).toBe(false);
 });
 
 test("deleteProjectFormSchema needs a project id", () => {

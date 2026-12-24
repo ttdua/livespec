@@ -10,6 +10,7 @@ import {
 } from "#lib/server/composition/tokens.ts";
 import { invalidFromDomain } from "#lib/server/remote/domain-error.ts";
 import { projectIdSchema } from "../schemas/project-id.schema.ts";
+import { projectModelsSchema } from "../schemas/project-models.schema.ts";
 import {
   deleteProjectFormSchema,
   denialFormSchema,
@@ -57,6 +58,15 @@ export const switchPack = form(
     const id = projectOf(projectId);
     const projects = scope().resolve(ProjectsToken);
     await edit(projectId, projects.changeSettings(id, expectedVersion, { workflowPack: packId }));
+  },
+);
+
+export const saveProjectModels = form(
+  projectModelsSchema,
+  async ({ projectId, expectedVersion, mode, frontier }) => {
+    const id = projectOf(projectId);
+    const projects = scope().resolve(ProjectsToken);
+    await edit(projectId, projects.changeSettings(id, expectedVersion, { mode, frontier }));
   },
 );
 

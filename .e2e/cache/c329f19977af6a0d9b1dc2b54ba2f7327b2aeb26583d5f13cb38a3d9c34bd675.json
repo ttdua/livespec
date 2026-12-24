@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:04.518Z",
+  "createdAt": "2026-12-24T18:03:00.294Z",
   "payload": {
     "actions": [
       {
@@ -66,9 +66,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Opened Add a server, kept stdio transport, entered notes, /usr/local/bin/notes-mcp, and NOTES_TOKEN, then clicked Add server. The notes server appears in the MCP list with a Saved notes confirmation.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Opened Add a server, entered notes with stdio transport, command /usr/local/bin/notes-mcp, and variable NOTES_TOKEN. The notes server was added and the screen shows “Saved notes.”.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "status",
@@ -100,7 +100,7 @@
         "name": "http"
       }
     ],
-    "endWaitMs": 13744,
+    "endWaitMs": 13068,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

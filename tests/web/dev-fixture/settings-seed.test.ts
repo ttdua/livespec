@@ -323,6 +323,24 @@ describe("resetSettingsScenario", () => {
     await t.dispose();
   });
 
+  test("removes the servers the checks and journeys add", async () => {
+    const t = await setup();
+    const mcp = t.app.resolve(McpLibraryToken);
+    for (const name of ["remote", "kept", "notes"]) {
+      const added = await mcp.addServer({
+        name,
+        transport: { kind: "stdio", command: `/usr/local/bin/${name}-mcp`, args: [] },
+        variables: [],
+      });
+      expect(added.ok).toBe(true);
+    }
+
+    await t.reset();
+
+    expect(await mcp.listServers()).toEqual([]);
+    await t.dispose();
+  });
+
   test("seeding after a reset works again", async () => {
     const t = await setup();
     await t.seed({ variant: "skills-imported" });

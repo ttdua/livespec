@@ -1,5 +1,6 @@
 import { OUTBOX_RETENTION_CHOICES } from "@livespec/projects/retention";
 import * as v from "valibot";
+import { shownVersion } from "./fields.ts";
 
 /**
  * Types only: ranges and the shaping ≤ total rule are refused by the app settings service. The
@@ -7,7 +8,7 @@ import * as v from "valibot";
  * turned into a number; other ranges are refused by the service.
  */
 export const appSettingsFormSchema = v.object({
-  expectedVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  expectedVersion: shownVersion,
   projectsRoot: v.string(),
   totalSessions: v.number(),
   shapingSessions: v.number(),

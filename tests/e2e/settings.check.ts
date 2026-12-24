@@ -1,7 +1,7 @@
-import { beforeEach, test, type WebFixtures, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, test, type WebContext, type WebFixtures, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { openPage, whenLoaded } from "../../e2e/pending.ts";
-import { openLoaded } from "./support/loaded-screen.ts";
+import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { seedSettings } from "./support/settings-seed.ts";
 import { keptRequests, remoteName, untilQuiet } from "./support/tracking.ts";
@@ -32,7 +32,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
   const page = session.screen;
   const tracker = await session.trackRequests(/^https?:\/\/[^/]+\/(_app\/remote\/|settings(\?|$))/);
 
-  await openPage(page, "/settings?tab=app");
+  await openPage(page, "/settings");
   const config = page.locator("form").filter({ has: page.getByLabel("Telemetry DSN") });
   await expect(config.getByText("Set", { exact: true })).toBeVisible();
   await session.agent.act(
@@ -74,7 +74,7 @@ test("The DSN never reaches the browser", async ({ launch, screen }) => {
 /** A session of its own on the App tab, so two of them share no storage. */
 async function openTab(launch: WebFixtures["launch"], name: string) {
   const session = await launch({ name });
-  await openPage(session.screen, "/settings?tab=app");
+  await openPage(session.screen, "/settings");
   await expect(total(session.screen)).toBeVisible();
   return session;
 }
@@ -108,7 +108,7 @@ test("Stale app settings save is refused", async ({ launch }) => {
 
 test("An http MCP server is added and listed with transport http", async ({ agent, screen }) => {
   await seedSettings(screen);
-  await openPage(screen, "/settings?tab=mcp");
+  await openPage(screen, "/settings/mcp");
   await expect(screen.getByText("Add a server", { exact: true })).toBeVisible();
   await agent.act("Click Add a server to open the form");
   const form = screen.getByRole("form", "Add a server");
@@ -230,4 +230,202 @@ test("Already deleted project", async ({ agent, context, launch, screen }) => {
   // The list comes with the form response, as on a successful delete.
   expect(requests.filter((r) => remoteName(r.url) === "getProjects")).toEqual([]);
   expect(requests.flatMap((r) => r.response?.status ?? []).filter((s) => s >= 500)).toEqual([]);
+});
+
+interface PageFixtures {
+  agent: WebContext["agent"];
+  context: WebContext;
+  screen: WebScreen;
+}
+
+const SAVE_MODE = "Choose {mode} in the Mode list of the Models section and click its Save button";
+const SAVE_FRONTIER = "Check Allow frontier models and click the Save button of the Models section";
+
+/**
+ * Saves a mode, then only the frontier switch, on the project settings page shown on `screen`. The
+ * values are read after each save has finished: its button is enabled again once the form was reset.
+ */
+async function saveModeThenFrontier({ agent, context, screen }: PageFixtures, projectId: string) {
+  const section = screen.getByRole("region", "Models");
+  const mode = section.getByLabel("Mode");
+  const frontier = section.getByLabel("Allow frontier models");
+  const save = section.getByRole("button", "Save");
+  const finished = () => expect(save).toBeEnabled();
+  await expect(mode).toHaveValue("standard");
+
+  const first = await remoteRequestsOf(
+    context,
+    () => agent.act(SAVE_MODE, { params: { mode: "premium" } }),
+    finished,
+  );
+  expect(first).toEqual(["saveProjectModels"]);
+  await expect(mode).toHaveValue("premium");
+
+  const second = await remoteRequestsOf(context, () => agent.act(SAVE_FRONTIER), finished);
+  expect(second).toEqual(["saveProjectModels"]);
+  await openPage(screen, `/projects/${projectId}/settings`);
+  await expect(mode).toHaveValue("premium");
+  await expect(frontier).toBeChecked();
+}
+
+test("A saved mode stays in the form after a direct load", async ({ agent, context, screen }) => {
+  const seeded = await seedSettings(screen);
+  await openPage(screen, `/projects/${seeded.projectId}/settings`);
+  await saveModeThenFrontier({ agent, context, screen }, seeded.projectId);
+});
+
+test("A saved mode stays in the form after a client-side navigation", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  const seeded = await seedSettings(screen);
+  await openPage(screen, `/projects/${seeded.projectId}`);
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await agent.act("Click the Settings link in the project header");
+  await expect(screen).toHaveURL(`/projects/${seeded.projectId}/settings`);
+  await saveModeThenFrontier({ agent, context, screen }, seeded.projectId);
+});
+
+/**
+ * Saves only the total sessions on the App page shown on `screen`: the stored retention of 30 days,
+ * which is not the first option, has to stay selected.
+ */
+async function saveTotalKeepsRetention({ agent, context, screen }: PageFixtures) {
+  const retention = screen.getByLabel("Outbox retention");
+  await expect(retention).toHaveValue("30");
+  const saved = context.waitForResponse((r) => remoteName(r.url) === "saveAppSettings");
+  const requests = await remoteRequestsOf(
+    context,
+    () => agent.act(SAVE_TOTAL, { params: { total: "10" } }),
+    async () => void (await saved),
+  );
+  expect(requests).toContain("saveAppSettings");
+  await expect(total(screen)).toHaveValue("10");
+  await expect(retention).toHaveValue("30");
+}
+
+test("A save keeps the retention after a direct load", async ({ agent, context, screen }) => {
+  await openPage(screen, "/settings");
+  await saveTotalKeepsRetention({ agent, context, screen });
+});
+
+test("A save keeps the retention after a client-side navigation", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await openPage(screen, "/");
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await agent.act("Click the Settings link");
+  await expect(screen).toHaveURL("/settings");
+  await saveTotalKeepsRetention({ agent, context, screen });
+});
+
+test("A failed settings page does not stay on the next page", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await context.route(/\/_app\/remote\/[^/]+\/getMcpLibrary(?![A-Za-z])/, (route) => route.abort());
+  await openPage(screen, "/settings");
+  const sections = screen.getByRole("navigation", "Settings sections");
+  await expect(sections.getByRole("link", "MCP servers")).toBeVisible();
+  await agent.act("Click MCP servers in the settings navigation");
+  await expect(screen.getByRole("alert")).toHaveText("Settings could not be loaded.");
+
+  await agent.act("Click Skills in the settings navigation");
+  await expect(screen).toHaveURL("/settings/skills");
+  await expect(screen.getByRole("heading", "Sources")).toBeVisible();
+  await expect(screen.getByText("Settings could not be loaded.")).toHaveCount(0);
+});
+
+/** The Configuration form of the App page, and a wait for one of its saves to finish. */
+function configForm({ agent, context, screen }: PageFixtures) {
+  const form = screen.locator("form").filter({ has: screen.getByLabel("Telemetry DSN") });
+  const save = async (instruction: string, params: Record<string, string>) => {
+    const requests = await remoteRequestsOf(
+      context,
+      () => agent.act(instruction, { params }),
+      () => expect(form.getByRole("button", "Save")).toBeEnabled(),
+    );
+    expect(requests).toContain("saveAppConfig");
+  };
+  return { form, save };
+}
+
+const SAVE_ENVIRONMENT =
+  "Set the Environment field to {environment} and click the Save button of the Configuration form";
+
+test("A saved log level stays in the config form", async ({ agent, context, screen }) => {
+  await openPage(screen, "/settings");
+  const { form, save } = configForm({ agent, context, screen });
+  const level = form.getByLabel("Log level");
+  await expect(level).toHaveValue("info");
+
+  await save("Choose {level} in the Log level list and click the Save button of its form", {
+    level: "warn",
+  });
+  await expect(level).toHaveValue("warn");
+
+  await save(SAVE_ENVIRONMENT, { environment: "level-check" });
+  await openPage(screen, "/settings");
+  await expect(form.getByLabel("Environment")).toHaveValue("level-check");
+  await expect(level).toHaveValue("warn");
+});
+
+test("A saved log switch stays in the config form", async ({ agent, context, screen }) => {
+  await openPage(screen, "/settings");
+  const { form, save } = configForm({ agent, context, screen });
+  const logs = form.getByLabel("Send logs");
+  await expect(logs).toHaveValue("true");
+
+  await save("Choose {logs} in the Send logs list and click the Save button of its form", {
+    logs: "false",
+  });
+  await expect(logs).toHaveValue("false");
+
+  await save(SAVE_ENVIRONMENT, { environment: "logs-check" });
+  await openPage(screen, "/settings");
+  await expect(form.getByLabel("Environment")).toHaveValue("logs-check");
+  await expect(logs).toHaveValue("false");
+});
+
+test("A saved http MCP server keeps its transport in the edit form", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await seedSettings(screen);
+  await openPage(screen, "/settings/mcp");
+  await expect(screen.getByText("Add a server", { exact: true })).toBeVisible();
+  await agent.act("Click Add a server to open the form");
+  const add = screen.getByRole("form", "Add a server");
+  await expect(add.getByLabel("Command", { exact: false })).toBeVisible();
+  await agent.act(
+    "In the Add a server form, type {name} into Name and choose {transport} in the Transport list",
+    { params: { name: "kept", transport: "http" } },
+  );
+  await expect(add.getByLabel("URL")).toBeVisible();
+  await agent.act("In the Add a server form, type {url} into URL, then click Add server", {
+    params: { url: "https://mcp.example.com/mcp" },
+  });
+  await expect(screen.getByRole("listitem", "kept")).toBeVisible();
+
+  await agent.act("Click Edit kept to open its form");
+  const edit = screen.getByRole("form", "Edit kept");
+  const transport = edit.getByLabel("Transport");
+  await expect(transport).toHaveValue("http");
+  const requests = await remoteRequestsOf(
+    context,
+    () =>
+      agent.act("In the Edit kept form, type {variables} into Variables, then click Save", {
+        params: { variables: "KEPT_TOKEN" },
+      }),
+    () => expect(edit.getByText("Saved kept.")).toBeVisible(),
+  );
+  expect(requests).toContain("saveMcpServer");
+  await expect(screen.getByRole("listitem", "kept")).toContainText("KEPT_TOKEN");
+  await expect(transport).toHaveValue("http");
+  await expect(edit.getByLabel("URL")).toHaveValue("https://mcp.example.com/mcp");
 });

@@ -73,6 +73,8 @@ const VIEW: ProjectSettingsView = {
     settingsVersion: 1,
     workflowPack: "superpowers",
     clonePath: "/home/u/api",
+    mode: "standard",
+    frontier: false,
   },
   packs: { packs: [], holders: [] },
   skills: [],

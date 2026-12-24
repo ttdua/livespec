@@ -1,5 +1,6 @@
 import { PHASE_KINDS, SESSION_ROLES } from "@livespec/contracts";
 import * as v from "valibot";
+import { shownVersion } from "./fields.ts";
 import { projectIdSchema } from "./project-id.schema.ts";
 
 /** An empty selection means no limit: `null`, never `[]` (the services refuse an empty list). */
@@ -44,7 +45,7 @@ export const denialFormSchema = v.object({
 
 export const packSwitchFormSchema = v.object({
   projectId: projectIdSchema,
-  expectedVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  expectedVersion: shownVersion,
   packId: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),
 });
 
