@@ -48,6 +48,7 @@
 | `NewSession` | modified | the same four fields, all optional (absent: null, 1, `[]`, null) | yes |
 | `PoolSessionStateName` (scouts) | modified | adds `"resting"`; a scout never rests | yes |
 | Migration `202701040000_sessions_dispatch_facts` | new | (renamed during apply from `202701030000_…`: #228 merged `202701030000_sessions_turns`, which must sort first; same for the fixloop migration) nullable columns on `sessions`: `unit_id text`, `attempt integer`, `tried_models text` (JSON), `pin text` (JSON); null reads as null, 1, `[]`, null | no |
+| `ModelPools.eligibleModels` (`@livespec/model-pools`) | new (added during apply; user's decision 2026-12-24: `candidates` hides busy models, so round 4 and pins launched on the wrong model) | `(q: { role: SessionRole; frontierAllowed: boolean }) => Promise<readonly ModelCandidate[]>`; `candidates` is this list with the free-slot condition; `SessionPoolDeps.pools` picks it too | yes |
 | `PoolSessionState` | modified | adds `"resting"`; `isLive` and `isOver` are both false for it | yes |
 | `SessionEvent` | modified | adds `"rest"` (idle → resting) and `"reattach"` (resting → idle); `resting` also takes `stop` → closed and `agent-exited` → failed | yes |
 | `SessionPool` | modified | adds `rest(s): Async<void, "session-not-found" \| "session-busy">`; `reattach(s): Async<void, "session-not-found" \| "unavailable">`; `setFixRoundEffort(s: SessionId, fixRound: number): Async<void, "session-not-found" \| "session-busy" \| "unavailable">`; `onTurnEnded(f: (s: SessionId) => void): () => void`; `onLaunchBlocked(f: (s: SessionId, reason: "no-model" \| "no-sandbox") => void): () => void`; `isQuiet(s): Promise<boolean>` (decided on the session's chain: not pending, starting or running, and no queued Input that wakes); `recovered(): Promise<void>` | yes |
@@ -155,7 +156,7 @@
 
 ## Task 6: Session lifecycle for the fix loop — implements 6
 
-**Covers:** 6.1, 6.2, 6.3, 6.4
+**Covers:** 6.1, 6.2, 6.3, 6.4, 6.5
 **Difficulty:** Hard
 **Blocked by:** Task 5
 
@@ -171,6 +172,7 @@
 - [ ] **Step 6:** Tests: `isQuiet` is false from the moment an Input is queued until its turn has ended, checked while the wake is being served; `recovered()` resolves after the first recovery, also when one session's recovery throws.
 - [ ] **Step 7:** Test "Interrupt is told apart from a close": `Ending` gains `storedReason?: "interrupted"`.
 - [ ] **Step 8:** Tests of "Continue after a cut turn", also for a reviewer, and not for a main session. Enqueue with key `session:<id>:continue:<n>`, `n` counting the earlier ones of the session, after the requeue and before the delivery is scheduled.
+- [ ] **Step 8b (added during apply):** `eligibleModels` in `packages/model-pools/src/server/pools/candidates.ts` with the two scenarios of `specs/model-pools`; then the new scenarios of "Round four candidates", "Pinned launch" and "Launch blocked listeners". The offer and the pin are taken from `eligibleModels`; among the offer the decider sees the free models; none free → the launch waits. A pinned decision is not kept between attempts, so a model disabled meanwhile is noticed.
 - [ ] **Step 9:** Commit `feat(session-pool): rest, reattach and turn signals for subagents (#43)`.
 
 ## Task 7: Fix loop package: rules and store — implements 7
@@ -296,6 +298,10 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 
 - **Fix round words** → `packages/decider-system-one/tests/domain/wire.test.ts`: Words by round
 
+### model-pools
+
+- **Eligible models regardless of slots** → `packages/model-pools/tests/server/model-pools.test.ts`: Busy model is still eligible · Disabled model is in neither list
+
 ### domain-contracts
 
 - **GitPort commits and history** → `packages/contracts/tests/testing/git.ts`: Merge base after a merge · Diff size · Diff of a commit with itself · Commit records message and trailers *(existing)* · Nothing to commit *(existing)* · Dirty status lists changed paths *(existing)* · Ancestry is reported *(existing)*
@@ -316,13 +322,13 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 
 ### session-pool
 
-- **Round four candidates** → `packages/session-pool/tests/server/launch.test.ts`: Decider sees higher tiers only · Already at the highest tier · Unusable tier answer stays inside the offer
-- **Pinned launch** → `packages/session-pool/tests/server/launch.test.ts`: Pin is used · Pinned model is gone
+- **Round four candidates** → `packages/session-pool/tests/server/launch.test.ts`: Decider sees higher tiers only · Already at the highest tier · Unusable tier answer stays inside the offer · Busy higher tier is waited for
+- **Pinned launch** → `packages/session-pool/tests/server/launch.test.ts`: Pin is used · Busy pinned model is waited for · Pinned model disabled while waiting · Pinned model is gone
 - **Dispatch facts survive** → `packages/session-pool/tests/server/recovery.test.ts`: Successor keeps the pin
 - **Resting a session** → `packages/session-pool/tests/server/resting.test.ts`: Rest and reattach · Restart leaves it resting · Input waits for the reattach · Reattach fails
 - **Fix round effort** → `packages/session-pool/tests/server/fix-round-effort.test.ts`: Round five on a flagged model
 - **Turn end listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: Listener may use the session
-- **Launch blocked listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: No model for the role · Full slots are not a block
+- **Launch blocked listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: No model for the role · No model while the pool is busy · Full slots are not a block
 - **Recovery is awaitable** → `packages/session-pool/tests/server/recovery.test.ts`: Waiting for the recovery
 - **Interrupted subagents** → `packages/session-pool/tests/server/lifecycle.test.ts`: Interrupt is told apart from a close
 - **Continue after a cut turn** → `packages/session-pool/tests/server/cut-turn.test.ts`: Cut turn continues · Idle session is left alone
