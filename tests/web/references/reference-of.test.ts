@@ -30,6 +30,13 @@ describe("referenceOf", () => {
       version: 1,
     });
   });
+  test("a spec dialog references the version it shows", () => {
+    expect(referenceOf(spec("spec-requirement", "d1"), 3)?.version).toBe(3);
+    expect(referenceOf(spec("spec-term", "d4"), 3)?.version).toBe(3);
+  });
+  test("a kind without a dialog version stays at version 1", () => {
+    expect(referenceOf({ kind: "change", id: "c1" }, 3)?.version).toBe(1);
+  });
   test("an unknown kind or a malformed spec id gives undefined", () => {
     expect(referenceOf({ kind: "chat", id: "p1" })).toBeUndefined();
     expect(referenceOf({ kind: "spec-requirement", id: "nope" })).toBeUndefined();
