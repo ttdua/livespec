@@ -27,7 +27,7 @@ import { canonicalPath, isMissing } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
 import { commonGitDir, repositoryRoot } from "./repo.ts";
-import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseLsFiles } from "./working-files.ts";
+import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseNulPaths } from "./working-files.ts";
 import type { CommandRunner } from "./runner.ts";
 
 export type GitCliOptions = {
@@ -267,6 +267,17 @@ export class GitCli implements GitPort {
     return err(domainError("not-found", `unknown ref: ${ref}`));
   }
 
+  async changedPaths(dir: string, ref: string): G<readonly string[]> {
+    const sha = await this.resolveRef(dir, ref);
+    if (!sha.ok) return sha;
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const listed = await this.#exec.run([...CHANGED_PATHS_ARGS, sha.value, "--"], {
+      cwd: cwd.value,
+    });
+    return listed.ok ? ok(parseNulPaths(listed.value.stdout)) : listed;
+  }
+
   async isAncestor(dir: string, ancestor: string, descendant: string): G<boolean> {
     const plain = plainArgs(ancestor, descendant);
     if (!plain.ok) return plain;
@@ -366,7 +377,7 @@ export class GitCli implements GitPort {
     if (!listed.ok) return listed;
     try {
       const present = await Promise.all(
-        parseLsFiles(listed.value.stdout).map(async (p) =>
+        parseNulPaths(listed.value.stdout).map(async (p) =>
           (await isFileOrLink(root.value, p)) ? p : null,
         ),
       );
@@ -457,3 +468,19 @@ export class GitCli implements GitPort {
 }
 
 const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"];
+/**
+ * Plumbing `diff-tree` on the stored objects: no `diff.*` setting, submodule setting or replacement
+ * ref changes which paths are listed.
+ */
+const CHANGED_PATHS_ARGS = [
+  "--no-replace-objects",
+  "diff-tree",
+  "-r",
+  "-z",
+  "--root",
+  "--no-commit-id",
+  "--name-only",
+  "--no-renames",
+  "--ignore-submodules=none",
+  "--diff-merges=first-parent",
+];

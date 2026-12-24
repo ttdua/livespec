@@ -84,6 +84,12 @@ export interface GitPort {
   ): G<CommitInfo>;
   readCommit(dir: string, ref: string): G<CommitInfo>;
   resolveRef(dir: string, ref: string): G<string>;
+  /**
+   * Paths that differ between the commit at `ref` and its first parent; every
+   * path of a commit without a parent. A rename lists both paths. Sorted by
+   * code point. An unknown ref is `not-found`.
+   */
+  changedPaths(dir: string, ref: string): G<readonly string[]>;
   isAncestor(dir: string, ancestor: string, descendant: string): G<boolean>;
   /** Best common ancestor of commits `a` and `b`; `not-found` when they have none or one is unknown. */
   mergeBase(dir: string, a: string, b: string): G<string>;

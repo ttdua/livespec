@@ -425,6 +425,56 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(must(await s.git.listFiles(wt, "specs/"))).toContain("specs/x.md");
     });
 
+    test("Paths of a commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(wt, "a.txt", "a");
+      await s.writeFile(wt, "b.txt", "b");
+      await s.writeFile(wt, "c.txt", "a line that stays the same\n");
+      must(await s.git.commitAll(wt, { message: "seed" }));
+      await s.writeFile(wt, "a.txt", "changed");
+      must(await s.git.removeFiles(wt, ["b.txt", "c.txt"]));
+      await s.writeFile(wt, "specs/c.txt", "a line that stays the same\n");
+      const made = must(await s.git.commitAll(wt, { message: "change" }));
+      const expected = ["a.txt", "b.txt", "c.txt", "specs/c.txt"];
+      expect(must(await s.git.changedPaths(wt, made.sha))).toEqual(expected);
+      expect(must(await s.git.changedPaths(clone, "livespec/x"))).toEqual(expected);
+    });
+
+    test("paths of a commit are sorted by code point", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(wt, "é.txt", "e");
+      await s.writeFile(wt, "a.txt", "a");
+      await commitFile(s, wt, "B.txt", "b");
+      expect(must(await s.git.changedPaths(wt, "HEAD"))).toEqual(["B.txt", "a.txt", "é.txt"]);
+    });
+
+    test("paths of a commit without a parent are all its paths", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(must(await s.git.changedPaths(clone, "main"))).toEqual(["README.md"]);
+    });
+
+    test("paths of a merge commit are those against its first parent", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const side = await branchOff(s, clone, "y", "livespec/y");
+      await commitFile(s, side, "theirs.txt", "t");
+      await commitFile(s, wt, "ours.txt", "o");
+      const merged = must(await s.git.merge(wt, "livespec/y", { message: "merge" }));
+      expect(must(await s.git.changedPaths(wt, merged.sha))).toEqual(["theirs.txt"]);
+    });
+
+    test("paths of an unknown ref are not-found", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.changedPaths(clone, "nope"))).toBe("not-found");
+    });
+
     test("removed file leaves the next commit", async () => {
       const s = await setup();
       const clone = await cloneFresh(s, "clone");

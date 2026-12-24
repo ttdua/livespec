@@ -278,6 +278,18 @@ export class InMemoryGit implements GitPort {
       : ok(infoOfCommit(sha.value, commit));
   }
 
+  async changedPaths(dir: string, ref: string): Promise<R<readonly string[]>> {
+    const sha = await this.resolveRef(dir, ref);
+    if (!sha.ok) return sha;
+    const { repo } = this.#mustLocate(dir);
+    const after = this.#tree(repo, sha.value);
+    const parent = repo.graph.get(sha.value)?.parents[0];
+    const before = parent === undefined ? EMPTY : this.#tree(repo, parent);
+    const paths = new Set([...before.keys(), ...after.keys()]);
+    const changed = [...paths].filter((path) => before.get(path) !== after.get(path));
+    return ok(changed.toSorted(compareCodePoints));
+  }
+
   async resolveRef(dir: string, ref: string): Promise<R<string>> {
     const at = this.#locate(dir);
     return at.ok ? resolve(at.value.repo, at.value.wt, ref) : at;
