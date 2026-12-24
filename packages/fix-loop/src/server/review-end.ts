@@ -112,20 +112,20 @@ export function endVerified(
 }
 
 /**
- * Ends a verifier dispatch that is done; `undefined` while it is not, and, with `needsVerdict`,
- * when every finding was closed without a verdict.
+ * Ends a verifier dispatch that is done; `undefined` while it is not. One that is still being
+ * opened is done only when a verdict was given.
  */
 async function endIfVerified(
   deps: FixLoopServiceDeps,
   d: ReviewDispatch,
-  needsVerdict: boolean,
 ): Promise<"written" | "moved" | undefined> {
   if (d.work.kind !== "verifier") return undefined;
   const sessions = await deps.sessions.ofTask(d.changeId, d.taskId);
   const ids = sessions.map((s) => s.id);
   const verdicts = await verdictsOf(deps, d, ids);
   if (verdicts === undefined) return undefined;
-  if (needsVerdict && verdicts.every((v) => v.verdict === undefined)) return undefined;
+  const unopened = d.state.kind === "opening" && verdicts.every((v) => v.verdict === undefined);
+  if (unopened) return undefined;
   const { headSha } = d.work;
   const outdated =
     headSha !== undefined && (await isKnownToHaveMovedPast(deps, d.changeId, headSha));
@@ -134,9 +134,9 @@ async function endIfVerified(
 
 /**
  * Cancels the open round of the dispatch, then the dispatch; a dispatch whose round is completed,
- * or whose findings all have a verdict or are closed, ends instead, answered `ended`. `tell` names
- * the message of a cancel; `nothing` is for a dispatch that is still being opened, which is
- * cancelled when no verdict was given at all. `moved` when the record changed meanwhile.
+ * or whose findings all have a verdict or are closed, ends instead, answered `ended`. A verifier
+ * dispatch that is still being opened and has no verdict at all is cancelled. `tell` names the
+ * message of a cancel. `moved` when the record changed meanwhile.
  */
 export async function cancelDispatch(
   deps: FixLoopServiceDeps,
@@ -153,7 +153,7 @@ export async function cancelDispatch(
     const outdated = await isKnownToHaveMovedPast(deps, d.changeId, round.headSha);
     return (await endCompleted(deps, d, round, outdated)) === "written" ? "ended" : "moved";
   }
-  const verified = await endIfVerified(deps, d, tell === "nothing");
+  const verified = await endIfVerified(deps, d);
   if (verified !== undefined) return verified === "written" ? "ended" : "moved";
   const message: ReviewEnd | undefined =
     tell === "nothing"

@@ -8,12 +8,13 @@ import {
   PIN,
   dispatchVerifier,
   patchFinding,
+  reviewState,
   subagents,
   taskOfSubagent,
   withFindings,
   withPack,
 } from "./review-support.ts";
-import { codeOf, modelOf, must } from "./test-support.ts";
+import { codeOf, modelOf, must, type Loop } from "./test-support.ts";
 
 describe("Dispatching a verifier", () => {
   test("Verifier for a finding", async () => {
@@ -141,4 +142,33 @@ describe("Dispatching a verifier", () => {
     expect(await h.mainInputs()).toEqual([]);
     await h.dispose();
   });
+
+  test("an unopened verification that keeps failing is cancelled, not done", async () => {
+    const h = await withFindings();
+    h.sessions.faults.refuse("open", "unavailable");
+    h.sessions.faults.fail("ofTask", 5);
+    const { sessionId } = await dispatchRefused(h);
+    patchFinding(h, F1, { open: false });
+    patchFinding(h, F2, { open: false });
+    expect(await reviewState(h, sessionId)).toEqual({ kind: "opening" });
+    for (let retry = 0; retry < 3; retry++) {
+      h.timers.runPending();
+      await h.idle();
+    }
+    expect(await reviewState(h, sessionId)).toMatchObject({
+      kind: "cancelled",
+      reason: "internal-error",
+    });
+    expect((await h.mainInputs()).map((i) => i.text)).toEqual([
+      "Verification was cancelled: internal-error.",
+    ]);
+    await h.dispose();
+  });
 });
+
+async function dispatchRefused(h: Loop) {
+  expect(codeOf(await dispatchVerifier(h, [F1, F2]))).toBe("session-unavailable");
+  const [dispatch] = await h.repo.reviewsOfChange(CHANGE);
+  if (dispatch === undefined) throw new Error("no dispatch");
+  return dispatch;
+}
