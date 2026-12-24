@@ -149,21 +149,36 @@ export async function finishedBodies(
   };
 }
 
-/** Resolves once `count()` has not changed over several samples in a row. */
-export async function untilQuiet(count: () => number): Promise<void> {
-  let seen = -1;
+interface QuietWindow {
+  /** Unchanged samples in a row that count as quiet. */
+  samples?: number;
+  intervalMs?: number;
+}
+
+/**
+ * Resolves with the last value once `sample()` has returned it over several samples in a row,
+ * compared as JSON.
+ */
+export async function untilQuiet<T>(
+  sample: () => T | Promise<T>,
+  { samples = QUIET_SAMPLES, intervalMs = QUIET_MS }: QuietWindow = {},
+): Promise<T> {
+  let last: { value: T; json: string } | undefined;
   let stable = 0;
   await expect
     .poll(
-      () => {
-        const now = count();
-        stable = now === seen ? stable + 1 : 0;
-        seen = now;
+      async () => {
+        const value = await sample();
+        const json = JSON.stringify(value);
+        stable = json === last?.json ? stable + 1 : 0;
+        last = { value, json };
         return stable;
       },
-      { intervals: [QUIET_MS], timeout: QUIET_TIMEOUT_MS },
+      { intervals: [intervalMs], timeout: QUIET_TIMEOUT_MS },
     )
-    .toBeGreaterThanOrEqual(QUIET_SAMPLES);
+    .toBeGreaterThanOrEqual(samples);
+  if (last === undefined) throw new Error("the quiet window took no sample");
+  return last.value;
 }
 
 interface Measure {

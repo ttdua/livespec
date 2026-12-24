@@ -1,6 +1,7 @@
 import type { WebContext, WebScreen } from "@e2e-dev/web";
 import { expect, type Locator } from "e2e";
 import { whenHydrated } from "../../../e2e/pending.ts";
+import { untilQuiet } from "./tracking.ts";
 
 /** The topmost dialog, which is the chat once `openChat` returned. */
 export const chatDialog = (screen: WebScreen): Locator => screen.getByRole("dialog").last();
@@ -22,23 +23,9 @@ export async function openChat(screen: WebScreen, projectId: string): Promise<Lo
 export const chipMarkup = (label: string, kind: string, id: string | number): string =>
   `@[${label}](ref:${kind}/${id}@1)`;
 
-/** Resolves with the last value once `read` returned it over three samples in a row. */
-export async function settled(read: () => Promise<number>, samples = 3): Promise<number> {
-  let last = -1;
-  let stable = 0;
-  await expect
-    .poll(
-      async () => {
-        const now = await read();
-        stable = now === last ? stable + 1 : 0;
-        last = now;
-        return stable;
-      },
-      { intervals: [500], timeout: 30_000 },
-    )
-    .toBeGreaterThanOrEqual(samples);
-  return last;
-}
+/** `untilQuiet` with the shorter interval of the chat checks. */
+export const settled = (read: () => Promise<number>, samples = 3): Promise<number> =>
+  untilQuiet(read, { samples, intervalMs: 500 });
 
 /** Response headers that describe the encoded upstream body, not the decoded one handed on. */
 const ENCODING_HEADERS = new Set(["content-encoding", "content-length"]);

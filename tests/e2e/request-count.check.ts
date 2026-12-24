@@ -52,9 +52,10 @@ test("Waiting requests do not add calls", async ({ launch, screen }) => {
     await expect(probe.screen).toHaveTitle(new RegExp(`^\\(${count}\\) `));
     await expect(probe.screen.getByText("Notifications on", { exact: false })).toBeVisible();
     await untilQuiet(() => tracker.count);
-    const names = remoteNames(tracker);
+    const feed = remoteNames(tracker).filter((n) => n.includes("newlyWaiting")).length;
+    const total = tracker.count;
     await probe.dispose();
-    return { total: names.length, feed: names.filter((n) => n.includes("newlyWaiting")).length };
+    return { total, feed };
   };
   const one = await measure(1);
   const ten = await measure(10);

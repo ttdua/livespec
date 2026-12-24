@@ -1,6 +1,5 @@
 import { test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenHydrated } from "../../e2e/pending.ts";
 import {
   addBoardChange,
   boardCalls,
@@ -12,30 +11,12 @@ import { openLoaded } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { openSettled } from "./support/settled-page.ts";
+import { trackRemote, untilQuiet } from "./support/tracking.ts";
 
 const rowOf = (screen: WebScreen, name: string) =>
   screen.getByRole("listitem").filter({ hasText: name });
 const waiting = (screen: WebScreen, name: string) =>
   rowOf(screen, name).getByRole("img", "Waiting for you", { exact: false });
-
-/** Waits until the board service calls have not changed over several samples in a row. */
-async function settledCalls(screen: WebScreen): Promise<{ reads: number; versions: number }> {
-  let calls = await boardCalls(screen);
-  let stable = 0;
-  await expect
-    .poll(
-      async () => {
-        const now = await boardCalls(screen);
-        const same = now.reads === calls.reads && now.versions === calls.versions;
-        stable = same ? stable + 1 : 0;
-        calls = now;
-        return stable;
-      },
-      { intervals: [1000], timeout: 30_000 },
-    )
-    .toBeGreaterThanOrEqual(3);
-  return calls;
-}
 
 test("Board updates live / New waiting reason appears live", async ({ screen }) => {
   await resetFixture(screen);
@@ -78,7 +59,7 @@ test("Board live stream / Other project ignored", async ({ screen }) => {
   const { projectId, ids } = await seedBoard(screen, "flow-order");
   await openSettled(screen, `/projects/${projectId}`);
   await expect(rowOf(screen, "per-ip-cap")).toBeVisible();
-  const before = await settledCalls(screen);
+  const before = await untilQuiet(() => boardCalls(screen));
   await setBoardSignal(screen, {
     projectId: other.projectId,
     changeId: other.ids["search-index"] ?? "",
@@ -100,11 +81,10 @@ test("Board live stream / Disconnect releases the subscription", async ({ launch
   await resetFixture(screen);
   const { projectId, ids } = await seedBoard(screen, "flow-order");
   const viewer = await launch({ name: "viewer" });
-  await viewer.screen.navigate(`/projects/${projectId}`);
+  await openLoaded(viewer, viewer.screen, `/projects/${projectId}`, ["watchBoard"]);
   await expect(rowOf(viewer.screen, "per-ip-cap")).toBeVisible();
-  await whenHydrated(viewer.screen);
   await viewer.dispose();
-  const settled = await settledCalls(screen);
+  const settled = await untilQuiet(() => boardCalls(screen));
   await setBoardSignal(screen, {
     projectId,
     changeId: ids["auth-refresh"] ?? "",
@@ -125,6 +105,10 @@ test("Board actions / Single-flight refresh", async ({ agent, context, screen })
   const pause = row.getByRole("button", "Pause search-index", { exact: false });
   await expect(row).toBeVisible();
   await expect(pause).toBeVisible();
+  // A late read of the page load must not be counted as caused by the click.
+  const settling = await trackRemote(context);
+  await untilQuiet(() => settling.count);
+  await settling.stop();
   const names = await loaded.remoteRequestsOf(
     () => agent.act("Click the Pause button of the search-index change"),
     async () => {
