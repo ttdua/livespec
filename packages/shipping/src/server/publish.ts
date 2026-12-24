@@ -1,105 +1,23 @@
-import type { ChangeId, PullRequest, RequestId } from "@livespec/contracts";
+import type { ChangeId, PullRequest } from "@livespec/contracts";
 import { approvalOutdated, publishFailed } from "../domain/problems.ts";
 import { samePull, shippedPull } from "../domain/pull-state.ts";
 import type { ShipProblem, Shipment } from "../domain/shipment.ts";
-import {
-  abandoned,
-  approvedAgain,
-  beginPublish,
-  forgetMerged,
-  foundMerged,
-  publishOvertaken,
-  published,
-  readPull,
-} from "../domain/transitions.ts";
-import { readRepo, type ShippingDeps } from "./deps.ts";
+import { forgetMerged, foundMerged, published, readPull } from "../domain/transitions.ts";
+import { startAttempt, type Attempt, type Publishing } from "./approval.ts";
+import type { ShippingDeps } from "./deps.ts";
 import { findMergedPull } from "./find-pull.ts";
 import { land } from "./land.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { putPull } from "./put-pull.ts";
 import { fetchPullState, type PullRead } from "./read-pull.ts";
 import { textOf } from "./text.ts";
-import { reload, saveOrReload, saveProblem, saveShipment, type Written } from "./write.ts";
+import { saveOrReload, saveProblem, type Written } from "./write.ts";
 
-type Publishing = Extract<Shipment, { stage: "publishing" }>;
-type Unrecorded = Extract<Shipment, { stage: "unrecorded" }>;
-type Approval = Readonly<{ change: ShipChange; requestId: RequestId }>;
-
-/** An attempt whose branch had the head `head` before the export; `isResumed` when one before it did not end. */
-type Attempt = Readonly<{ change: ShipChange; head: string; isResumed: boolean }>;
-
-type Head = Awaited<ReturnType<ShippingDeps["repo"]["head"]>>;
+/** An attempt whose branch has the head `head`. */
+type HeadAttempt = Omit<Attempt, "head"> & Readonly<{ head: string }>;
 
 /** How often the final write is repeated on a shipment that a return moved. */
 const STORE_ATTEMPTS = 3;
-
-/** The approved Ship gate of the current phase iteration of a started change. */
-async function approvalOf(deps: ShippingDeps, id: ChangeId): Promise<Approval | undefined> {
-  const change = await deps.changes.get(id);
-  if (change?.stage !== "started" || change.phase?.kind !== "ship") return undefined;
-  const requestId = await deps.gates.approved(id, change.phase.id, change.phase.iteration);
-  return requestId === undefined ? undefined : { change, requestId };
-}
-
-/** Whether the landing of `s` overtook its approval, which still covers every commit after the merge. */
-async function isOvertaken(deps: ShippingDeps, s: Unrecorded): Promise<boolean> {
-  const { changeId, approvedHead, pull } = s;
-  if (approvedHead === undefined) return false;
-  const sinceMerge = await deps.repo.hasOtherCommits(changeId, pull.headSha);
-  if (sinceMerge.ok && !sinceMerge.value) return false;
-  const others = sinceMerge.ok
-    ? await deps.repo.hasOtherCommits(changeId, approvedHead)
-    : sinceMerge;
-  if (others.ok) return !others.value;
-  deps.logger.warn("change branch not readable", { changeId, code: others.error.code });
-  return false;
-}
-
-/** What `stored` lets an approval do now; one met during a merge is only stored. */
-async function useOf(
-  deps: ShippingDeps,
-  stored: Shipment | undefined,
-  requestId: RequestId,
-): Promise<"publish" | "store" | "none"> {
-  if (stored === undefined || stored.stage === "publishing") return "publish";
-  if (stored.requestId === requestId) {
-    return stored.stage === "unrecorded" && (await isOvertaken(deps, stored)) ? "publish" : "none";
-  }
-  if (stored.stage === "open" || stored.stage === "unrecorded") return "publish";
-  return stored.stage === "merging" || stored.stage === "landing" ? "store" : "none";
-}
-
-/**
- * Stores the attempt before any forge call: `publishing`, with the branch head when it is known. A
- * repeated attempt keeps what the first one stored.
- */
-async function begin(
-  deps: ShippingDeps,
-  { change, requestId }: Approval,
-  stored: Shipment | undefined,
-  head: string | undefined,
-): Promise<Written> {
-  if (stored === undefined) {
-    const first: Shipment = {
-      changeId: change.id,
-      projectId: change.projectId,
-      requestId,
-      ...(head === undefined ? {} : { approvedHead: head }),
-      version: 1,
-      stage: "publishing",
-    };
-    const saved = await saveShipment(deps, undefined, first);
-    return saved === "stale"
-      ? { saved: false, shipment: await reload(deps, change.id) }
-      : { saved: true, shipment: saved };
-  }
-  if (stored.requestId !== requestId) {
-    const approval = head === undefined ? { requestId } : { requestId, head };
-    return saveOrReload(deps, stored, beginPublish(stored, approval));
-  }
-  if (stored.stage === "unrecorded") return saveOrReload(deps, stored, publishOvertaken(stored));
-  return { saved: true, shipment: stored };
-}
 
 /** Closes the pull request of a change that was abandoned while it was being published. */
 async function closeAbandoned(
@@ -208,11 +126,11 @@ async function pushAndOpen(
  */
 async function openCovered(
   deps: ShippingDeps,
-  { change, head, isResumed }: Attempt,
+  { change, head, followsUnfinished }: HeadAttempt,
   target: ForgeTarget,
   s: Publishing,
 ): Promise<Shipment> {
-  if (!isResumed || s.pull?.state === "open") return pushAndOpen(deps, change, target, s);
+  if (!followsUnfinished || s.pull?.state === "open") return pushAndOpen(deps, change, target, s);
   const lost = await findMergedPull(target, change.name, head);
   if (!lost.ok) return saveProblem(deps, s, publishFailed(lost.error.code));
   return lost.value === undefined
@@ -236,8 +154,9 @@ async function meetMerged(
   return written.saved ? { saved: true, shipment: await land(deps, written.shipment) } : written;
 }
 
-/** Publishes the approved head of `s`. */
-async function publishHead(deps: ShippingDeps, attempt: Attempt, s: Publishing): Promise<Shipment> {
+/** Publishes the approved head of the shipment of `attempt`. */
+async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Shipment> {
+  const s = attempt.shipment;
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return saveProblem(deps, s, repeatFailed(s, target.error.code));
   const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
@@ -262,45 +181,6 @@ async function publishHead(deps: ShippingDeps, attempt: Attempt, s: Publishing):
   return goesOn ? open(seen.shipment) : seen.shipment;
 }
 
-/** Stores an approval that met a merge, with the branch head of this moment when it is readable. */
-async function storeApproval(
-  deps: ShippingDeps,
-  s: Shipment,
-  requestId: RequestId,
-  head: Head,
-): Promise<Written> {
-  if (head.ok) return saveOrReload(deps, s, approvedAgain(s, { requestId, head: head.value }));
-  const { code } = head.error;
-  deps.logger.warn("change branch not readable", { changeId: s.changeId, code });
-  return saveOrReload(deps, s, approvedAgain(s, { requestId }));
-}
-
-/** A merged pull request that could not be recorded: the branch head decides what the approval means. */
-async function approveUnrecorded(
-  deps: ShippingDeps,
-  s: Unrecorded,
-  requestId: RequestId,
-  head: Head,
-): Promise<Shipment | "publish"> {
-  if (head.ok && head.value !== s.pull.headSha) return "publish";
-  const written = await storeApproval(deps, s, requestId, head);
-  return written.saved && head.ok ? land(deps, written.shipment) : written.shipment;
-}
-
-/**
- * The shipment to stop at when the approval no longer holds once the attempt is stored. Before
- * that, an abandon or a return had no shipment to move; an abandoned change gets its here.
- */
-async function withdrawnAt(
-  deps: ShippingDeps,
-  s: Publishing,
-  requestId: RequestId,
-): Promise<Shipment | undefined> {
-  if ((await approvalOf(deps, s.changeId))?.requestId === requestId) return undefined;
-  const isAbandoned = (await deps.changes.get(s.changeId))?.stage === "abandoned";
-  return isAbandoned ? (await saveOrReload(deps, s, abandoned(s))).shipment : s;
-}
-
 /**
  * One attempt to publish the approved Ship gate of the change's current phase iteration. Answers
  * the shipment after the attempt, or `undefined` when there was nothing to publish; an approval
@@ -310,31 +190,11 @@ export async function publish(
   deps: ShippingDeps,
   changeId: ChangeId,
 ): Promise<Shipment | undefined> {
-  const stored = await readRepo(deps).get(changeId);
-  const approval = await approvalOf(deps, changeId);
-  if (approval === undefined) return undefined;
-  const use = await useOf(deps, stored, approval.requestId);
-  if (use === "none") return undefined;
-  const head = await deps.repo.head(changeId);
-  if (use === "store" && stored !== undefined) {
-    await storeApproval(deps, stored, approval.requestId, head);
-    return undefined;
-  }
-  if (stored?.stage === "unrecorded" && stored.requestId !== approval.requestId) {
-    const landed = await approveUnrecorded(deps, stored, approval.requestId, head);
-    if (landed !== "publish") return landed;
-  }
-  const begun = await begin(deps, approval, stored, head.ok ? head.value : undefined);
-  if (!begun.saved || begun.shipment.stage !== "publishing") return begun.shipment;
-  const withdrawn = await withdrawnAt(deps, begun.shipment, approval.requestId);
-  if (withdrawn !== undefined) return withdrawn;
-  const isRepeated = stored?.requestId === approval.requestId;
-  if (!head.ok) {
-    const { code } = head.error;
-    const problem = isRepeated ? repeatFailed(begun.shipment, code) : publishFailed(code);
-    return saveProblem(deps, begun.shipment, problem);
-  }
-  const isResumed = stored?.stage === "publishing";
-  const attempt: Attempt = { change: approval.change, head: head.value, isResumed };
-  return publishHead(deps, attempt, begun.shipment);
+  const start = await startAttempt(deps, changeId);
+  if (start.kind === "stopped") return start.shipment;
+  const { shipment, head, isKnownApproval } = start.attempt;
+  if (head.ok) return publishHead(deps, { ...start.attempt, head: head.value });
+  const { code } = head.error;
+  const problem = isKnownApproval ? repeatFailed(shipment, code) : publishFailed(code);
+  return saveProblem(deps, shipment, problem);
 }
