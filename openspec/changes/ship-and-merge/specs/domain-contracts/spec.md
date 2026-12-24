@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: ForgePort pull requests
-`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); squash-merge it only when its head is the expected head sha, returning the merge commit sha; and delete a branch of the repository, where deleting a branch that does not exist SHALL succeed. A merged pull request SHALL read with its merge commit sha, and any other MUST read without one. The head of a merged pull request SHALL be the branch name and the head sha it was merged with, also after the branch moved or was deleted. A pull request whose head branch is not in the repository itself, a deleted fork included, SHALL read with `fromFork: true`, and any other MUST read without that mark. Each check SHALL have its name, its state, optionally its URL, and `required: true` when the forge requires it to merge into the pull request's base branch. A required check that has not reported SHALL be listed as `pending` and MUST count in the summary's state. When the forge does not show which checks are required, no check MUST be marked.
+`ForgePort` SHALL create, update, get (with its comments) and close a pull request; get the check summary of its head (`none`, `pending`, `success` or `failure`, with each check); squash-merge it only when its head is the expected head sha, returning the merge commit sha; and delete a branch of the repository, where deleting a branch that does not exist SHALL succeed. A merged pull request SHALL read with its merge commit sha, and any other MUST read without one. The head of a merged pull request SHALL be the branch name and the head sha it was merged with, also after the branch moved or was deleted. When the forge does not show the merged head, the read MUST fail with `unavailable`, and the error's details SHALL hold the branch name as `head`, and `fromFork: true` for a fork. A pull request whose head branch is not in the repository itself, a deleted fork included, SHALL read with `fromFork: true`, and any other MUST read without that mark. Each check SHALL have its name, its state, optionally its URL, and `required: true` when the forge requires it to merge into the pull request's base branch. A required check that has not reported SHALL be listed as `pending` and MUST count in the summary's state. When the forge does not show which checks are required, no check MUST be marked.
 
 #### Scenario: Pull request lifecycle
 - **WHEN** a pull request is created from the fixture head branch to the base branch, its title is updated, and it is read
@@ -119,7 +119,7 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 - **THEN** it has `changeId` and `version` and type-checks as a `DomainEvent`
 
 ### Requirement: GitPort commits and history
-`GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), list the paths a commit changed against its first parent (every path of a commit without a parent; a renamed file as both its old and its new path), resolve a ref to a sha, test whether one commit is an ancestor of another, give the best common ancestor of two commits (`not-found` when they have none), and give the size of the diff between two commits: the number of changed files, a rename counting as two, and the number of added plus deleted lines, a binary file counting no line.
+`GitPort` SHALL report the status of a working directory (branch, head sha, clean or not, changed paths, and a mark when a submodule is initialised in it), commit every change with a message and trailers, read a commit (sha, message, trailers, parents), list the paths a commit changed against its first parent (every path of a commit without a parent; a renamed file as both its old and its new path), resolve a ref to a sha, test whether one commit is an ancestor of another, give the best common ancestor of two commits (`not-found` when they have none), and give the size of the diff between two commits: the number of changed files, a rename counting as two, and the number of added plus deleted lines, a binary file counting no line.
 
 #### Scenario: Commit records message and trailers
 - **WHEN** a file is written in a worktree and committed with message `M` and trailer `Livespec-Unit: c/u`
@@ -148,6 +148,10 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 #### Scenario: Diff of a commit with itself
 - **WHEN** the diff from a commit to itself is measured
 - **THEN** it has 0 files and 0 lines
+
+#### Scenario: Status with an initialised submodule
+- **WHEN** the status of a clean worktree is read before and after its submodule is initialised
+- **THEN** only the second has `hasSubmodules: true`
 
 #### Scenario: Paths of a commit
 - **WHEN** a commit changes `a.txt`, removes `b.txt` and renames `c.txt` to `specs/c.txt`

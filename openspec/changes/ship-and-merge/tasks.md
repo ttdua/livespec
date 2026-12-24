@@ -109,3 +109,6 @@ Blocked by: 11
 - [ ] 12.2 Commits made after a merge are never recorded as merged or deleted
 - [ ] 12.3 Unsaved work in an ignored submodule keeps the worktree
 - [ ] 12.4 An open change dialog follows the shipment of its change
+- [ ] 12.5 A worktree with an initialised submodule is kept, and the status keeps the project's `ignore` settings
+- [ ] 12.6 A merged pull request of another branch that cannot be read does not block a publish
+- [ ] 12.7 The merged head is proven by a recorded GitHub exchange

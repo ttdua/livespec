@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Worktree cleanup
-The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. A worktree whose folder exists and whose status cannot be read, for whatever reason, SHALL count as one with uncommitted changes; one whose folder is gone SHALL be removed without force. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
+The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. A worktree whose folder exists and whose status cannot be read, for whatever reason, SHALL count as one with uncommitted changes; one whose folder is gone SHALL be removed without force. A worktree with an initialised submodule SHALL count as one with uncommitted changes too, because its removal deletes the submodule's repository with every commit that was not pushed. Without `force`, git itself MUST be asked to remove without force, and its refusal SHALL be `dirty`. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
 
 #### Scenario: Unit cleanup
 - **WHEN** unit `form` is merged and then removed
@@ -35,12 +35,20 @@ The service SHALL remove a unit worktree together with its branch, and a change 
 - **WHEN** a submodule of a change worktree has `ignore = all` in `.gitmodules` and holds a new file, and the change is removed without `force`
 - **THEN** the result is an error with code `dirty` and the file still exists
 
+#### Scenario: Unpushed commit in a submodule
+- **WHEN** a unit worktree has a clean status and an initialised submodule with a commit that was never pushed, and the unit, or its change with a clean worktree of its own, is removed without `force`
+- **THEN** the result is an error with code `dirty`, no worktree or branch is removed, and the commit can still be read
+
+#### Scenario: Submodule that is not initialised
+- **WHEN** a clean worktree lists a submodule that was never initialised there, and it is removed without `force`
+- **THEN** the result is success
+
 #### Scenario: Worktree folder deleted by hand
 - **WHEN** the folder of a change worktree was deleted by hand and the change is removed without `force`
 - **THEN** the result is success and the branch does not resolve
 
 ### Requirement: Git CLI adapter
-The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file. The status SHALL report a changed submodule whatever its `ignore` setting is. Every command SHALL read the stored history: replacement refs, grafts and the commit-graph file MUST NOT change the parents or content of a commit it reads.
+The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file. Every command SHALL read the stored history: replacement refs, grafts and the commit-graph file MUST NOT change the parents or content of a commit it reads.
 
 #### Scenario: Adapter passes the contract suite
 - **WHEN** `describeGitContract` runs against the git CLI adapter with a local bare remote

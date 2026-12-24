@@ -137,6 +137,10 @@ A failed publish SHALL keep the shipment `publishing` with the problem's step an
 - **WHEN** the pull request was created on the forge, the application stopped before storing it, the pull request was merged on the forge, and the application starts again
 - **THEN** the change is recorded merged with that pull request and no second one exists
 
+#### Scenario: Unreadable pull request of another branch
+- **WHEN** publishing is repeated without a stored pull request, and the forge finds a merged pull request of another branch whose merged head it does not show
+- **THEN** that pull request is skipped and the shipment is published; one of the change's own branch keeps the shipment `publishing` with code `unavailable`
+
 #### Scenario: Fork with the same branch name
 - **WHEN** an open pull request comes from branch `livespec/per-ip-cap` of a fork, and change `per-ip-cap` is published after a stop, and later abandoned
 - **THEN** the application uses and closes only its own pull request, and the one from the fork is open with its text unchanged

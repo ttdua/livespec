@@ -39,6 +39,8 @@
 | `CheckRun` | modified | `+ readonly required?: true` | yes |
 | `PullRequest` | modified | `+ readonly mergeSha?: string` (only when `merged`); `+ readonly fromFork?: true` (head branch not in the repository; added during apply, decided by the owner on 2026-12-24, because a fork can use the branch name of a change); `head` and `headSha` of a merged one are those it was merged with (clarified in iteration 4, decided by the owner on 2026-12-24, because Gitea answers the live head) | yes |
 | `ForgePort.deleteBranch` | new | `(repo: RepoRef, branch: string) => F<void>`; a missing branch succeeds | yes |
+| `GitStatus` | modified | `+ readonly hasSubmodules?: true` (a submodule is initialised in the worktree; added in iteration 4, decided by the owner on 2026-12-25, because removing the worktree deletes unpushed submodule commits) | yes |
+| `ForgePort.getPullRequest`, `updatePullRequest` failure | modified | `unavailable` for an unreadable merged head has `details: { head: string; fromFork?: true }` (added in iteration 4, decided by the owner on 2026-12-25, so that an unrelated pull request can be skipped) | yes |
 | `GitPort.changedPaths` | new | `(dir: string, ref: string) => G<readonly string[]>`; against the first parent, sorted by code point (added after apply, decided by the owner on 2026-12-24, because a commit message can be copied) | yes |
 | `InMemoryForge` hooks | new | `setRequiredChecks(repo, base: string, names: string[])`, `mergeOnForge(repo, n): string` (returns the merge sha), `retarget(repo, n, base: string)`, `openForkPull(repo, pr: NewPullRequest): number` (added with `fromFork`); `setBranchHead` also moves the head of open pull requests from that branch | test entry |
 | `applyDeltaInUnit` | new | `(deps: DocsInUnitDeps, unit: DocsUnit, p: ProjectId, c: ChangeId) => Async<ApplyResult, "spec-conflict" \| "invalid-docs">` | yes (`@livespec/durable-docs`) |
@@ -389,12 +391,15 @@ Source: `verify.md` of iteration 2 (W1, W2). No public contract or schema change
 
 Blocked by: 11
 
-Source: `verify.md` of iteration 3 (C1, W1, W2) and the rebase onto the timeline dialogs. The shape of no contract changes; the meaning of `PullRequest.head` and `headSha` is stated.
+Source: `verify.md` of iteration 3 (C1, W1, W2) and the rebase onto the timeline dialogs. The meaning of `PullRequest.head` and `headSha` is stated; steps 5 and 6 add two optional fields, see Contracts.
 
 - [ ] **Step 1 (C1, W1):** Doc comments of `PullRequest`; the contract scenario "Branch moved after the merge" in `describeForgeContract`, with an optional setup hook that pushes a commit to the branch, so that a forge without a recording of it is skipped by name. The Gitea adapter reads the merged head from the ref and the branch from `head.label` in every operation that answers a pull request. Record the Gitea exchange with the documented script.
 - [ ] **Step 2 (C1 in the service):** the scenario "Second pull request fails once" and a merge between the read and the push, through the Gitea adapter or an equivalent of its answers, record nothing merged that is not in the merged head.
-- [ ] **Step 3 (W2):** "Unsaved work in an ignored submodule" on real git; `--ignore-submodules=none` in the status.
-- [ ] **Step 4 (rebase):** an open change dialog follows `shipment.changed` and `pull-request.checks-changed`, because it shows the status reasons of the change ("Timelines update live" in `ui-timelines`).
+- [ ] **Step 3 (W2):** "Unsaved work in an ignored submodule" on real git. The flag `--ignore-submodules=none` added to the status is taken out again by step 5.
+- [ ] **Step 4 (rebase):** an open change dialog follows `shipment.changed` and `pull-request.checks-changed`, because it shows the status reasons of the change ("Timelines update live" in `ui-timelines`). The dialogs of dependent changes and of sessions show it too.
+- [ ] **Step 5 (review, owner's decision):** `GitStatus.hasSubmodules`; "Unpushed commit in a submodule", "Submodule that is not initialised". Every target is checked before the first removal; clean worktrees are removed without `--force`.
+- [ ] **Step 6 (review, owner's decision):** "Unreadable pull request of another branch", with the branch in the error details. The abandon clean-up does not read a pull request that is stored as merged.
+- [ ] **Step 7 (owner's consent):** "Branch moved after the merge" recorded for GitHub on `ttdua/livespec-forge-sandbox`.
 
 ---
 
@@ -432,6 +437,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Approval missed before a stop → `S/server/sync.test.ts`
 - Dirty worktree blocks the publish → `S/server/publish.test.ts`
 - Pull request created before a stop is found again → `S/server/publish.test.ts`
+- Unreadable pull request of another branch → `S/server/publish.test.ts`
 - Pull request merged before it was stored → `S/server/publish.test.ts`
 - Fork with the same branch name → `S/server/effect-handlers.test.ts and S/server/publish.test.ts`
 - Abandoned during the publish → `S/server/publish.test.ts`
@@ -515,6 +521,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **domain-contracts**
 
+- Status with an initialised submodule → `packages/repo-git/tests/git-cli.contract.test.ts`
 - Branch moved after the merge → `packages/contracts/tests/testing/forge.ts`
 - Pull request lifecycle → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
 - Pull request without checks → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
@@ -642,6 +649,8 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 **repo-workspace**
 
 - Damaged index needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
+- Unpushed commit in a submodule → `packages/repo-git/tests/acceptance.e2e.test.ts`
+- Submodule that is not initialised → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Unsaved work in an ignored submodule → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Unreadable worktree needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
 - Worktree folder deleted by hand → `packages/repo-git/tests/acceptance.e2e.test.ts`

@@ -66,6 +66,8 @@ Alternative: fields on `Change`. Rejected in `brainstorm.md`.
 
 **D12b. The head of a merged pull request is the merged head.** Landing, the search for a lost pull request and the clean-up compare it with the branch to tell merged work from later commits. A forge that answers the live head would make later commits look merged, and the clean-up would delete them. The port therefore promises the merged head, each adapter has to provide it, and the contract suite moves and deletes the branch after a merge.
 
+**D12c. Submodules.** The repository of a submodule lies in the git directory of the worktree, so removing the worktree deletes its commits, also those that the change branch points to. `git status` cannot tell which were pushed. A worktree with an initialised submodule is therefore kept after a merge, with a warning, and the user removes it. The status itself keeps the project's `ignore` settings: a build that writes into a vendored submodule must not block a publish or a merge.
+
 **D13. Text written to the forge.** Title: `<change name>: <first line of the summary>`, at most 120 characters. Body: the summary, one line per spec item changed, then one `Refs #n` per issue of D14. A closing keyword before an issue reference (`Fixes #12`) becomes `Refs`, because the forge would otherwise close an issue that still has an open change. The squash title is composed again, not read from the forge, where it can be edited; the squash message holds only the `Refs` lines, or `No linked issue.`
 
 **D14. Issues of a change** come from the merged read of #215. For a change created by a Shaping, open issues with the label `livespec:<change>` are added. A change with neither makes no forge call for issues.

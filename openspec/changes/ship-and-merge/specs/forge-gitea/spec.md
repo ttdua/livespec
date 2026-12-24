@@ -68,7 +68,7 @@ The adapter SHALL create, update, read (with all its comments) and close a pull 
 
 #### Scenario: Head of a merged pull request is not readable
 - **WHEN** a merged pull request is read and the read of its ref answers 404
-- **THEN** the call fails with `unavailable`
+- **THEN** the call fails with `unavailable`, and its details name the branch
 
 #### Scenario: Merged state
 - **WHEN** a pull request is read whose answer is `closed` with `merged` true and `merge_commit_sha` `def`
