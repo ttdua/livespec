@@ -2,10 +2,10 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `EMPTY_TIERS` and `EmptyTier` to `@livespec/contracts`
-- [ ] 1.2 Replace `allowTierDown` by `emptyTier` (default `up`) in the project settings and their validation
-- [ ] 1.3 Read older stored settings: `allowTierDown` `true` as `down`, `false` or missing as `up`
-- [ ] 1.4 Keep the launch settings of `apps/web` compiling until group 2 replaces them
+- [x] 1.1 Add `EMPTY_TIERS` and `EmptyTier` to `@livespec/contracts`
+- [x] 1.2 Replace `allowTierDown` by `emptyTier` (default `up`) in the project settings and their validation
+- [x] 1.3 Read older stored settings: `allowTierDown` `true` as `down`, `false` or missing as `up`
+- [x] 1.4 Keep the launch settings of `apps/web` compiling until group 2 replaces them
 
 ## 2. Tier choice in both directions
 
