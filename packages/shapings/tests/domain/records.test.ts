@@ -6,7 +6,7 @@ import { active, approved, declined, facts, inReview, queued } from "./testkit.t
 const code = (d: Decision): string => (d.ok ? "ok" : d.error.code);
 
 describe("decideRecordProgress", () => {
-  test("an active Shaping gets one progress step and no event", () => {
+  test("an active Shaping gets one progress step and one progress event", () => {
     const d = decideRecordProgress(active(), "  surveyed the rate limiter ", facts("agent"));
     expect(d.ok && d.value.steps).toEqual([
       expect.objectContaining({
@@ -15,7 +15,12 @@ describe("decideRecordProgress", () => {
         actor: "agent",
       }),
     ]);
-    expect(d.ok && d.value.events).toEqual([]);
+    expect(d.ok && d.value.events).toEqual([
+      expect.objectContaining({
+        type: "shaping.step-recorded",
+        payload: { shapingId: active().id, step: "progress" },
+      }),
+    ]);
     expect(d.ok && d.value.shaping.version).toBe(2);
   });
 

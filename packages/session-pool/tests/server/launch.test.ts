@@ -275,6 +275,11 @@ describe("launch", () => {
 
   test("Created and failed sessions publish events", async () => {
     bed = await createBed({ models: [{ id: "model-a" }] });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "fits",
+    });
     const first = await openOk(bed, scoutRequest());
     await until(idle(first));
     const created = bed.bus.published.filter((e) => e.type === "session.created");
@@ -283,6 +288,7 @@ describe("launch", () => {
       sessionId: first,
       role: "scout",
       model: modelRef("model-a"),
+      effort: "medium",
     });
     bed.port.create = async () => err(domainError("unavailable", "cannot start"));
     const second = await openOk(bed, scoutRequest({ taskId: "task-2" }));

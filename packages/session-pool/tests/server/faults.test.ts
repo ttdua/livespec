@@ -187,7 +187,8 @@ describe("throwing wake", () => {
     const id = await openIdle(bed, mainRequest());
     await enqueueOk(bed, id, "instruction", "one");
     await enqueueOk(bed, id, "instruction", "two");
-    await until(() => bed.port.delivered(id).length >= 1);
+    // A wake hands over one Input; the second is steered once the turn it started is stored.
+    await until(() => bed.port.delivered(id).length === 2);
     await until(async () => (await stateOf(bed, id)) === "running");
     expect(bed.deps.pools.slots.held().filter((h) => h.sessionId === id)).toHaveLength(1);
     bed.port.finishTurn(id);

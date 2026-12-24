@@ -8,6 +8,7 @@ import type {
   Result,
   SessionId,
 } from "@livespec/contracts";
+import type { Input } from "../domain/values.ts";
 import type { InputsDeps } from "./deps.ts";
 import { deliverQueued } from "./deliver.ts";
 import { watchReads } from "./read-tracking.ts";
@@ -25,10 +26,14 @@ export type InputDeliveryDeps = InputsDeps & { readonly port: AgentSessionPort }
 
 /** Port side of the queue: hands Inputs to agent sessions and records what they read. */
 export type InputDelivery = {
-  /** With `holdAt`, hands only the queued Inputs before that Input; an Input not queued for `s` is ignored. */
+  /**
+   * With `holdAt`, hands only the queued Inputs before that Input; an Input not queued for `s` is
+   * ignored. `proceed` is asked before each Input is handed: `false` ends the delivery without an
+   * error, leaving that Input and every later one `queued`.
+   */
   deliver(
     s: SessionId,
-    opts: { wake: boolean; holdAt?: InputId },
+    opts: { wake: boolean; holdAt?: InputId; proceed?: (input: Input) => Promise<boolean> },
   ): Promise<Result<DeliveryReport, DeliveryError>>;
   /** Records reads from the session's updates until the returned function is called. */
   watch(s: SessionId): () => void;

@@ -4,11 +4,13 @@ import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { migrateToLatest, openStore, storeMigrations, type OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
+import type { Input } from "../../src/domain/values.ts";
 import { setupInputs } from "../testing.ts";
 import {
   inputsMigrations,
   sqliteInputsRepositories,
+  type InputsDb,
   type InputsTables,
 } from "../../src/store/index.ts";
 
@@ -94,6 +96,37 @@ describe("enqueue", () => {
     expect(s.tracer.spans.find((x) => x.name === "inputs.enqueue")?.attributes["error.code"]).toBe(
       "invalid-input",
     );
+  });
+});
+
+describe("Writes stored with an Input", () => {
+  test("Caller's write commits with the Input", async () => {
+    const s = await setup();
+    await sql`create table caller_writes (input_id text not null)`.execute(s.db);
+    const written = async () =>
+      (await sql<{ input_id: string }>`select input_id from caller_writes`.execute(s.db)).rows.map(
+        (r) => r.input_id,
+      );
+    const publishedAtWrite: number[] = [];
+    const inUnit = async (trx: Kysely<InputsDb>, input: Input) => {
+      publishedAtWrite.push(s.bus.published.length);
+      await sql`insert into caller_writes values (${input.id})`.execute(trx);
+    };
+    const { input } = must(await s.queue.enqueue(raw(), { inUnit }));
+    expect(must(await s.queue.enqueue(raw(), { inUnit })).added).toBe(false);
+    expect(await written()).toEqual([input.id]);
+    expect(publishedAtWrite).toEqual([0]);
+
+    const failing = s.queue.enqueue(raw({ idempotencyKey: "chat:m-2" }), {
+      inUnit: async (trx, added) => {
+        await inUnit(trx, added);
+        throw new Error("scripted write failure");
+      },
+    });
+    await expect(failing).rejects.toThrow("scripted write failure");
+    expect((await s.queue.list({ sessionId: S1 })).map((i) => i.id)).toEqual([input.id]);
+    expect(await written()).toEqual([input.id]);
+    expect(s.bus.published).toHaveLength(1);
   });
 });
 

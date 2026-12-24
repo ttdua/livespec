@@ -167,7 +167,7 @@ spec delta and moves through the same phases. Shapings have their own list.
 Row: a dot when something waits for the user, change name, linked issues, one
 status line (every pending item: what waits for the user, running workers, unit
 progress, external waits), time since the last change. A click opens the change
-page. Inside a group, rows waiting for the user come first, then the most
+dialog over the board. Inside a group, rows waiting for the user come first, then the most
 recently updated.
 
 ## Review screens: shared rules
@@ -445,9 +445,11 @@ change has a draft delta for it.
 
 ## Watching workers
 
-- **Change page, Activity:** one row per worker session: role, unit or task,
-  agent and model, run time, state. Opening a row shows the live activity stream:
-  agent messages, tool calls, edited files with diffs, command output.
+- **Change dialog, Sessions:** one row per session of the change with its label
+  and state. Opening a row opens the session dialog: agent and model, run time,
+  and the live activity: agent messages, tool calls, edited files with diffs,
+  command output. The activity is live over the dialog stack's one stream, not a
+  stream of its own.
 - **Chat:** the Worker widget shows a short version of the same.
 - **Stop:** the user can stop a worker. A stop does not count as a failed
   attempt; the task goes back to the queue and the orchestrator dispatches it
@@ -629,8 +631,9 @@ Related groups per kind (first proposal):
 | Item | Related groups |
 |---|---|
 | Request | Spec (requirements, scenarios it concerns) · Work (units, attempts, sessions) · Code (files and lines) · Review (findings) · Origin (Shaping, issues, the user's messages) · History (earlier rounds) |
-| Change | Spec delta · Units · Requests (open first) · Review · Sessions · Origin · Dependencies (depends on, depended on by) |
-| Shaping | Sources · Related issues · Findings · Proposed or created changes |
+| Change | Spec delta · Units · Requests (open first) · Review · Sessions · Origin · Dependencies (depends on, depended on by) · Cost |
+| Shaping | Sources · Related issues · Findings · Sessions · Changes |
+| Session | Change or Shaping it works for |
 | Unit | Covers (requirements, scenarios) · Depends · Attempts and receipts · Files · Findings · Requests |
 | Requirement | Capability · Scenarios · Units covering it · Changes that touched it · Open deltas or locks |
 | Finding | Location (file, unit) · Verifier verdict · Rebuttal · Resulting request or reopened unit |

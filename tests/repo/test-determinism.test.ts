@@ -3,6 +3,7 @@ import {
   bareNavigations,
   bareWaits,
   droppedPollEffects,
+  earlyReadyChecks,
   freedPortCalls,
   hardcodedOrigins,
   injectedDeadlines,
@@ -429,6 +430,73 @@ describe("hardcodedOrigins", () => {
   });
 });
 
+describe("earlyReadyChecks", () => {
+  const scan = (...lines: string[]) => earlyReadyChecks("a.ts", lines.join("\n"));
+  test("flags a caller's check right after a navigation", () => {
+    const checks = ["await ready(screen);", "await opts.ready(screen);"];
+    expect(scan("await screen.navigate(path, { waitUntil: 'load' });", ...checks)).toEqual([2, 3]);
+    expect(scan("await screen.reload();", ...checks)).toEqual([2, 3]);
+  });
+  test.each(["whenHydrated(screen)", "openAnswered(context, screen, path, reads)"])(
+    "accepts a check after %s",
+    (wait) => {
+      const source = [`await screen.navigate("/");`, `await ${wait};`, `await ready(screen);`];
+      expect(scan(...source)).toEqual([]);
+    },
+  );
+  test("ignores a navigation of another function", () => {
+    const source = [
+      `beforeEach(async ({ screen }) => {`,
+      `  await screen.navigate("/");`,
+      `});`,
+      `async function shown(screen) {`,
+      `  await ready(screen);`,
+      `}`,
+    ];
+    expect(scan(...source)).toEqual([]);
+  });
+  test("ignores a navigation of an arrow function without braces", () => {
+    const arrows = [
+      `const go = (s) => s.navigate("/");`,
+      `const go = (s) =>\n  s.navigate("/", { waitUntil: "load" });`,
+      `const steps = [(s) => s.navigate("/"), (s) => s.reload()];`,
+      `const on = { open: (s) => s.navigate("/"), again: (s) => s.reload() };`,
+    ];
+    const later = [`async function shown(s) {`, `  await ready(s);`, `}`];
+    for (const arrow of arrows) expect(scan(arrow, ...later)).toEqual([]);
+  });
+  test("an arrow function between the navigation and the check hides neither", () => {
+    const named = `const named = rows.filter((r) => r.name === "a");`;
+    expect(scan(`await screen.navigate("/");`, named, `await ready(screen);`)).toEqual([3]);
+    const curried = [`const open = (path) => async (s) => {`, `  await s.navigate(path);`];
+    expect(scan(...curried, `  await ready(s);`, `};`)).toEqual([3]);
+  });
+  test("flags a check in a block inside the function of the navigation", () => {
+    const source = [
+      `async function open() {`,
+      `  await screen.navigate(path);`,
+      `  try {`,
+      `    await ready(screen);`,
+      `  } finally {}`,
+      `}`,
+    ];
+    expect(scan(...source)).toEqual([4]);
+  });
+  test("known miss: a navigation in a closed block and a returned check", () => {
+    const inBlock = [`if (fresh) {`, `  await screen.navigate("/");`, `}`, `await ready(screen);`];
+    expect(scan(...inBlock)).toEqual([]);
+    expect(scan(`await screen.navigate("/");`, `return ready(screen);`)).toEqual([]);
+  });
+  test("ignores comments and other calls", () => {
+    const source = [
+      `await screen.navigate(path);`,
+      `// await ready(screen)`,
+      `await shown(screen);`,
+    ];
+    expect(scan(...source)).toEqual([]);
+  });
+});
+
 describe("droppedPollEffects", () => {
   test("flags a poll that drops a control line when nothing is in flight", () => {
     const source = `setInterval(() => {\n  for (const line of read()) {\n    state.inflight?.finish(line);\n  }\n}, 5);`;
@@ -581,6 +649,11 @@ describe("repository rules", () => {
   test("R12: browser tests take the app origin from the runner", async () => {
     const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts"]);
     expect(offences(sources, hardcodedOrigins)).toEqual([]);
+  });
+
+  test("R13: a caller's readiness check starts from a hydrated page", async () => {
+    const sources = await load(["tests/e2e/**/*.ts", "tests/journeys/**/*.ts", "e2e/**/*.ts"]);
+    expect(offences(sources, earlyReadyChecks)).toEqual([]);
   });
 
   test("R11: journeys open a page through openPage", async () => {

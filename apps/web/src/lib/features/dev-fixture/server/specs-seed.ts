@@ -81,7 +81,8 @@ function scenario(name: string): Content {
   return built;
 }
 
-const requirement = (capabilityId: DocId, name: string, text: string): Content => ({
+/** The content of a requirement with one scenario. */
+export const requirement = (capabilityId: DocId, name: string, text: string): Content => ({
   capabilityId,
   name,
   text,

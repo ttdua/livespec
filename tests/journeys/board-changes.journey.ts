@@ -79,12 +79,16 @@ test("Change row details / Issue attached from the chat", async ({ screen }) => 
   await expect(screen.getByRole("link", /per-ip-cap/)).toContainText("#12");
 });
 
-test("Board row links / Row opens the change page", async ({ agent, screen }) => {
+test("Board rows open dialogs / Row opens the change dialog", async ({ agent, screen }) => {
   const board = await seedBoard(screen, "reasons");
   await openPage(screen, `/projects/${board.projectId}`);
+  await expect(screen.getByRole("link", /auth-refresh/)).toBeVisible();
   await agent.act("Click the row of change auth-refresh");
   const id = board.ids["auth-refresh"];
-  await expect(screen).toHaveURL(new RegExp(`/projects/${board.projectId}/changes/${id}$`));
+  await expect(screen).toHaveURL(new RegExp(`[?&]d=change(:|%3A)${id}$`));
+  await expect(
+    screen.getByRole("dialog").getByRole("heading", "auth-refresh").first(),
+  ).toBeVisible();
 });
 
 test("Board row order / Waiting rows come first", async ({ screen }) => {

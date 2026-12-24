@@ -539,7 +539,12 @@ describe("progress", () => {
       detail: "surveyed the rate limiter",
     });
     expect(await hh.service.shapingsVersion(P1)).toBe(v + 1);
-    expect(hh.eventTypes(mark)).toEqual([]);
+    expect(hh.bus.published.slice(mark)).toEqual([
+      expect.objectContaining({
+        type: "shaping.step-recorded",
+        payload: { shapingId: s.id, step: "progress" },
+      }),
+    ]);
   });
 
   test("progress on a queued or closed Shaping", async () => {

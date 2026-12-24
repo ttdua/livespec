@@ -304,17 +304,23 @@ test("Chip path tooltip on hover and keyboard focus", async ({ agent, context, s
 });
 
 test("Disclosure of an unclickable chip", async ({ agent, screen }) => {
+  // A scenario has no dialog, so its chip only discloses its path.
   const { projectId } = await seedChat(screen, {
-    changes: [{ name: "auth-refresh" }],
-    messages: [{ author: "orchestrator", text: "see {change:auth-refresh}" }],
+    changes: [{ name: INDEX_FIXTURES_CHANGE }],
+    messages: [
+      {
+        author: "orchestrator",
+        text: `see ${chipMarkup("Fixture scenario", "scenario", FIXTURE_SCENARIO.id)}`,
+      },
+    ],
   });
   await openLoadedChat(screen, projectId);
-  const chip = message(screen, "see").getByRole("button", /auth-refresh/);
+  const chip = message(screen, "see").getByRole("button", /Fixture scenario/);
   const tip = chip.getByRole("tooltip");
   await expect(chip).toHaveAttribute("aria-expanded", "false");
   await expect(tip).toBeHidden();
   await agent.act(
-    "Click the auth-refresh chip in the message once. It is expected to show a tooltip",
+    "Click the Fixture scenario chip in the message once. It is expected to show a tooltip",
   );
   await expect(chip).toHaveAttribute("aria-expanded", "true");
   await expect(tip).toBeVisible();
@@ -322,12 +328,29 @@ test("Disclosure of an unclickable chip", async ({ agent, screen }) => {
   await screen.mouse.move(0, 0);
   await expect(tip).toBeVisible();
   await agent.act(
-    "Click the auth-refresh chip in the message once, to unpin the tooltip that it shows now",
+    "Click the Fixture scenario chip in the message once, to unpin the tooltip that it shows now",
   );
   await expect(chip).toHaveAttribute("aria-expanded", "false");
   await agent.act(MOVE_AWAY);
   await expect(chip).toHaveAttribute("aria-expanded", "false");
   await expect(tip).toBeHidden();
+});
+
+test("Shaping label opens the Shaping dialog", async ({ agent, screen }) => {
+  const title = "Rate limits";
+  const { projectId } = await seedChat(screen, {
+    shapings: [{ title }],
+    messages: [{ author: "orchestrator", text: "the survey is done", thread: `shaping:${title}` }],
+  });
+  await openLoadedChat(screen, projectId);
+  const label = message(screen, "the survey is done").getByRole("button", /^shaping Rate limits/);
+  await expect(label).toBeVisible();
+  await agent.act(
+    "In the conversation, click the shaping Rate limits label above the message the survey is done",
+  );
+  await expect(screen.getByRole("dialog")).toHaveCount(2);
+  const dialog = screen.getByRole("dialog", { name: title, exact: true });
+  await expect(dialog.getByRole("list", "Timeline")).toBeVisible();
 });
 
 test("Kind with its own related panel", async ({ screen }) => {

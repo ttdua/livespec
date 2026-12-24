@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T00:58:22.099Z",
+  "createdAt": "2026-12-24T12:13:20.765Z",
   "payload": {
     "actions": [
       {
@@ -29,20 +29,20 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Hovered over the Send button without clicking; the auth-refresh tooltip disappeared as the pointer moved off the chip.",
-    "startPath": "/?d=chat:01a2a58e-34cf-73fb-b9f7-96950ba5410e",
-    "endPath": "/?d=chat:01a2a58e-34cf-73fb-b9f7-96950ba5410e",
+    "summary": "Moved the pointer off the chip by hovering over Send without clicking. The chip tooltip is no longer visible.",
+    "startPath": "/?d=chat:01a2a7f8-46cf-7096-a665-4e8694382b02",
+    "endPath": "/?d=chat:01a2a7f8-46cf-7096-a665-4e8694382b02",
     "goneAnchors": [
       {
         "role": "tooltip",
-        "name": "auth-refresh"
+        "name": "src/limits/burst.test.ts"
       },
       {
         "role": "button",
-        "name": "change auth-refresh not started auth-refresh"
+        "name": "scenario Fixture scenario open src/limits/burst.test.ts"
       }
     ],
-    "endWaitMs": 12728,
+    "endWaitMs": 12114,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

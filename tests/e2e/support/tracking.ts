@@ -6,6 +6,7 @@ import type {
   WebScreen,
 } from "@e2e-dev/web";
 import { expect } from "e2e";
+import { whenHydrated } from "../../../e2e/pending.ts";
 
 const REMOTE_REQUEST = /\/_app\/remote\//;
 const QUIET_MS = 1000;
@@ -207,6 +208,7 @@ export async function measureRequests(
   try {
     const tracker = await trackRemote(session);
     await session.screen.navigate(opts.path, { waitUntil: "load" });
+    await whenHydrated(session.screen);
     await opts.ready(session.screen);
     await untilQuiet(() => tracker.count);
     return { requests: tracker.count, serviceCalls: (await opts.serviceCalls(setup)) - before };

@@ -44,6 +44,20 @@ const sentRequest = () => bed.decider.requests[1] as EffortDecisionRequest;
 const sentTurns = () => (sentRequest().timeline?.events ?? []).filter((e) => e.type === "turn");
 
 describe("effort batch", () => {
+  test("a changed effort is published with the session's state", async () => {
+    const id = await running();
+    const seen: unknown[] = [];
+    bed.bus.subscribe("session.state-changed", async (e) => {
+      seen.push([e.payload.state, (await bed.pool.session(id))?.effort]);
+    });
+    answer("high");
+    await chat(id, "harder now", "chat:a");
+    boundary(id);
+    await until(async () => (await bed.pool.session(id))?.effort === "high");
+    await until(() => seen.length > 0);
+    expect(seen).toEqual([["running", "high"]]);
+  });
+
   test("Repeated tool failures reach the next re-decision", async () => {
     const id = await running();
     for (let i = 0; i < 5; i++) boundary(id, "failed");
@@ -104,6 +118,8 @@ describe("effort batch", () => {
       kind: "tool-call",
       name: "curl -H 'X-Key: abc' https://example.com",
       status: "failed",
+      output: "tool-output-marker",
+      diffs: [{ path: "/w/diff-path-marker", oldText: "old-marker", newText: "new-marker" }],
     });
     await until(() => asked() === 1);
     expect(sentTurns()).toEqual([expect.objectContaining({ toolCalls: 1, failedToolCalls: 1 })]);
@@ -119,6 +135,7 @@ describe("effort batch", () => {
     expect(sent).not.toContain("curl");
     expect(sent).not.toContain("disk almost full");
     expect(sent).not.toContain("rm -rf build");
+    expect(sent).not.toMatch(/tool-output-marker|diff-path-marker|old-marker|new-marker/);
   });
 
   test("Chat trigger is delivered at once and decided at the step boundary", async () => {

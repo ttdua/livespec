@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T11:54:19.269Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Pause\"",
+        "target": {
+          "role": "button",
+          "name": "Pause"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/timelines-remote.check.ts::Change%20closed%20meanwhile",
+      "targetId": "technical",
+      "instructionDigest": "c520a8dcd7f018131a1985057417d0712205694452d0259b11beabc8dbfec7eb",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Pause once. The change closed, the alert says “the change is closed,” and its session is now closed.",
+    "startPath": "/?d=change:01a2a7e6-cc1f-735a-a835-57a22d4b2dbe",
+    "endPath": "/?d=change:01a2a7e6-cc1f-735a-a835-57a22d4b2dbe",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "the change is closed"
+      },
+      {
+        "text": "done"
+      },
+      {
+        "role": "button",
+        "name": "Plan"
+      },
+      {
+        "role": "button",
+        "name": "Build"
+      },
+      {
+        "role": "button",
+        "name": "Review"
+      },
+      {
+        "role": "button",
+        "name": "Ship"
+      },
+      {
+        "role": "button",
+        "name": "Merged"
+      },
+      {
+        "text": "fixture"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "running · in progress"
+      },
+      {
+        "role": "button",
+        "name": "Pause"
+      },
+      {
+        "role": "button",
+        "name": "New session"
+      },
+      {
+        "text": "current"
+      },
+      {
+        "text": "Plan"
+      },
+      {
+        "text": "expected"
+      },
+      {
+        "text": "Build"
+      },
+      {
+        "text": "Review"
+      }
+    ],
+    "endWaitMs": 12784,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

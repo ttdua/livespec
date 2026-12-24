@@ -56,6 +56,21 @@ describe("input delivery", () => {
     expect(stored?.outcome).toBeNull();
   });
 
+  test("A repeated enqueue stores a trigger the first one lacked", async () => {
+    const id = await runningFlagged();
+    const input = {
+      projectId: PROJECT,
+      class: "answer",
+      text: "yes",
+      idempotencyKey: "a",
+    } as const;
+    const first = await bed.queue.enqueue({ ...input, sessionId: id });
+    if (!first.ok) throw new Error(first.error.code);
+    const trigger = { kind: "answer", id: "a-1" } as const;
+    expect((await bed.pool.enqueue(id, input, trigger)).ok).toBe(true);
+    expect((await bed.repo.triggerOf(first.value.input.id))?.trigger).toEqual(trigger);
+  });
+
   test("An Input for an unknown session is refused", async () => {
     bed = await createBed();
     const r = await bed.pool.enqueue("session-nope" as never, {

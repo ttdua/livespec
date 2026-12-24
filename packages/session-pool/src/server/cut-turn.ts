@@ -15,7 +15,7 @@ const TEXT = "The app restarted while you were working. Continue your task.";
 export async function continueCutTurn(core: PoolCore, rec: SessionRecord): Promise<void> {
   const { queue, logger } = core.deps;
   if (rec.state !== "running" || !CONTINUED_ROLES.includes(rec.role)) return;
-  if ((await wakingInputs(core, rec.id)).length > 0) return;
+  if ((await wakingInputs(core, rec)).length > 0) return;
   const prefix = `session:${rec.id}:continue:`;
   const held = await queue.list({ sessionId: rec.id });
   const earlier = held.filter((i) => i.idempotencyKey.startsWith(prefix)).length;

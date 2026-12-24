@@ -120,6 +120,8 @@ describe("interrupt and stop", () => {
     await startTurn(stopped);
     await bed.pool.close(stopped);
     await bed.pool.interrupt(main);
+    // The stop goes on after the interrupt has answered.
+    await until(() => endedReasons(bed, interrupted).length > 0);
     expect((await bed.repo.find(interrupted))?.endReason).toBe("interrupted");
     expect((await bed.repo.find(stopped))?.endReason).toBe("closed");
     expect(endedReasons(bed, interrupted)).toEqual(["closed"]);

@@ -47,9 +47,9 @@ Status: **approved design reference** (2026-12-06); superseded rules are kept fo
   restarts (ACP `session/resume`; pi keeps its session file).
 - The user can open a **new session** for the change: the old session writes a
   handoff summary, the new session starts from it plus the change's records.
-  Sessions are listed on the change page; one is active.
-- The change page shows the main session's live progress (messages, tool calls,
-  subagent dispatches) next to the timeline.
+  Sessions are listed in the change dialog; one is active.
+- The session dialog, opened from the change dialog, shows a session's live
+  progress (messages, tool calls, subagent dispatches).
 
 ### Isolation note (to settle in worker-pool)
 
@@ -377,12 +377,12 @@ acknowledgement line under the user's message.
 
 ### Interrupt
 
-The change page has an **Interrupt** action, separate from Pause:
+The change dialog has an **Interrupt** action, separate from Pause:
 
 | Action | Effect |
 |---|---|
 | Pause | no new work is dispatched; running turns and subagents finish their current step; Resume continues |
-| Interrupt | cancels the main session's current turn at once, including a running tool call (as Esc in pi), and stops its subagents; the session then waits for the user's next message. Inputs not yet read stay queued. Not a failed attempt |
+| Interrupt | cancels the main session's current turn at once, including a running tool call (as Esc in pi); when a turn was cancelled, the change's running subagents are then stopped in the background, after the interrupt has answered; the session then waits for a new `instruction` or `answer`; a `signal` or `notice` does not restart it. Inputs not yet read stay queued. Not a failed attempt |
 
 Interrupt is a user action only; no agent or rule triggers it.
 

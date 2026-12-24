@@ -1,4 +1,4 @@
-import type { SessionUpdate } from "@livespec/contracts";
+import type { FileDiff, SessionUpdate } from "@livespec/contracts";
 import type { AgentUpdate } from "./protocol.ts";
 
 /** Updates kept for the first subscriber; the oldest are dropped beyond this bound. */
@@ -39,20 +39,47 @@ export class UpdateHub {
   }
 }
 
-/** Maps agent updates to port updates, remembering tool titles across tool-call updates. */
-export class ToolTitles {
-  readonly #titles = new Map<string, string>();
+type ToolCall = {
+  readonly name: string;
+  readonly diffs: readonly FileDiff[];
+  readonly output: string | undefined;
+};
+
+/**
+ * Maps agent updates to port updates, remembering per running call its title and the latest
+ * non-empty diffs and output: some agents send the content first and none with the end.
+ */
+export class ToolCalls {
+  readonly #calls = new Map<string, ToolCall>();
 
   map(u: AgentUpdate): SessionUpdate | undefined {
     if (u.kind === "message") return u;
-    const known = this.#titles.get(u.id);
-    const name = u.title ?? known ?? u.id;
-    this.#titles.set(u.id, name);
+    const known = this.#calls.get(u.id);
+    const call: ToolCall = {
+      name: u.title ?? known?.name ?? u.id,
+      diffs: u.diffs.length > 0 ? u.diffs : (known?.diffs ?? []),
+      output: u.output ?? known?.output,
+    };
     if (u.status === "completed" || u.status === "failed") {
-      this.#titles.delete(u.id);
-      return { kind: "tool-call", name, status: u.status };
+      this.#calls.delete(u.id);
+      return ended(call, u.status);
     }
+    this.#calls.set(u.id, call);
     // The first sight of a call is its start; later progress updates are not reported.
-    return known === undefined ? { kind: "tool-call", name, status: "started" } : undefined;
+    return known === undefined
+      ? { kind: "tool-call", name: call.name, status: "started" }
+      : undefined;
   }
+}
+
+/** A failed call reports no diff: its edit was not applied. */
+function ended(call: ToolCall, status: "completed" | "failed"): SessionUpdate {
+  const diffs = status === "completed" && call.diffs.length > 0 ? call.diffs : undefined;
+  return {
+    kind: "tool-call",
+    name: call.name,
+    status,
+    ...(diffs === undefined ? {} : { diffs }),
+    ...(call.output === undefined ? {} : { output: call.output }),
+  };
 }

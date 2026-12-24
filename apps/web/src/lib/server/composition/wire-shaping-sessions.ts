@@ -52,7 +52,7 @@ export function bindShapingSessions(
           clock: r.resolve(ClockToken),
           timers: a.shapingSessionTimers ?? systemTimers,
         });
-        const start = (shapingId: ShapingId, run: () => Promise<void>): void => {
+        const start = (shapingId: ShapingId, run: () => Promise<unknown>): void => {
           run().catch((error: unknown) => {
             logger.error("shaping session handler failed", { shapingId, error: errorName(error) });
           });

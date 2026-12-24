@@ -30,7 +30,8 @@ export type ShapingStepEvent =
   | "related-issues-recorded"
   | "findings-recorded"
   | "brief-submitted"
-  | "changes-requested";
+  | "changes-requested"
+  | "progress";
 
 export type RoutedDecision = "reply" | "command" | "attach" | "shape";
 
@@ -170,6 +171,10 @@ export type EventPayloads = {
   "chat.message-posted": { readonly messageId: string; readonly author: "user" | "orchestrator" };
   "reviews.changed": { readonly changeId: ChangeId; readonly version: number };
   "scouts.changed": { readonly surveyId: SessionId; readonly version: number };
+  "session.state-changed": {
+    readonly sessionId: SessionId;
+    readonly state: "pending" | "starting" | "idle" | "running" | "resting" | "closed" | "failed";
+  } & (ChangeSubject | { readonly shapingId: ShapingId });
 };
 
 export type EventType = keyof EventPayloads;
@@ -234,6 +239,7 @@ const EVENT_TYPE_KEYS = {
   "chat.message-posted": true,
   "reviews.changed": true,
   "scouts.changed": true,
+  "session.state-changed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

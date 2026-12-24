@@ -13,8 +13,22 @@ export type EffortBatch = {
   applied: boolean;
 };
 
+/**
+ * A working directory as requested and, when it differs, with symbolic links resolved. An agent
+ * names files in either form.
+ */
+export type WorkingDirectory = readonly [requested: string, resolved?: string];
+
+/** What a session's activity rows need of its launch. */
+export type LaunchFacts = {
+  /** Removed from the session's activity rows; kept in memory only. */
+  readonly secrets: readonly string[];
+  /** Where the agent works; the working copy for a role that has one. */
+  readonly cwd: WorkingDirectory;
+};
+
 /** What the pool remembers about one watched session between its updates. */
-export type LiveSession = {
+export type LiveSession = LaunchFacts & {
   /** Ends the port subscription and the read watch. */
   readonly unsubscribe: () => void;
   /** The latest turn started since the session was watched. */
@@ -24,8 +38,13 @@ export type LiveSession = {
   /** Number of turns started since the session was watched. */
   turn: number;
   turnStartedAt: Date | undefined;
-  /** The turn of the last activity row. */
-  lastRowTurn: number | undefined;
+  /** Turn ends the agent reported, counted as they arrive and not when the chain applies them. */
+  turnEnds: number;
+  /**
+   * The unredacted text and the turn of the last activity row while it is a message that the
+   * next chunk may join; kept in memory only.
+   */
+  openMessage: { readonly turn: number; readonly text: string } | undefined;
   lastCacheRead: number | undefined;
   /** An effort change was sent and the next turn has not ended yet. */
   effortChanged: boolean;
@@ -35,7 +54,7 @@ export type LiveSession = {
 
 /** The only owner of the in-memory map of watched sessions. */
 export type LiveSessions = {
-  track(s: SessionId, unsubscribe: () => void): LiveSession;
+  track(s: SessionId, unsubscribe: () => void, launch: LaunchFacts): LiveSession;
   get(s: SessionId): LiveSession | undefined;
   /** Ends the subscriptions and forgets the session. */
   untrack(s: SessionId): void;
@@ -45,15 +64,17 @@ export type LiveSessions = {
 export function createLiveSessions(): LiveSessions {
   const sessions = new Map<SessionId, LiveSession>();
   return {
-    track(s, unsubscribe) {
+    track(s, unsubscribe, launch) {
       sessions.get(s)?.unsubscribe();
       const live: LiveSession = {
+        ...launch,
         unsubscribe,
         openTurn: undefined,
         closing: false,
         turn: 0,
         turnStartedAt: undefined,
-        lastRowTurn: undefined,
+        turnEnds: 0,
+        openMessage: undefined,
         lastCacheRead: undefined,
         effortChanged: false,
         effortBatch: undefined,

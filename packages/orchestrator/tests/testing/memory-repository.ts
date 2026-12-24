@@ -80,10 +80,14 @@ export function inMemoryChatStore(): ChatStore {
     async get(p, id) {
       return find(p, id)?.message;
     },
-    async page(p, { beforeSeq, limit }) {
+    async page(p, { beforeSeq, limit, thread }) {
       return of(p)
         .map((s) => s.message)
         .filter((m) => beforeSeq === undefined || m.seq < beforeSeq)
+        .filter(
+          (m) =>
+            thread === undefined || (m.thread?.kind === thread.kind && m.thread.id === thread.id),
+        )
         .toReversed()
         .slice(0, limit);
     },

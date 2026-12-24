@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T11:48:39.947Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"shaping Rate limits approved\" in \"Origin\"",
+        "target": {
+          "role": "button",
+          "name": "shaping Rate limits approved",
+          "within": "Origin"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/timelines-live.check.ts::No%20stream%20per%20dialog",
+      "targetId": "technical",
+      "instructionDigest": "3657d6916acc6ccd5b193be466ec96f22c1ed0d0e27156cfdcd28ce2a6b7dbdc",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Shaping “Rate limits” item in the Origin group; its Rate limits details dialog is open.",
+    "startPath": "/?d=change:01a2a7e1-738c-77b9-be5f-f600d3e82c6b",
+    "endPath": "/?d=change%3A01a2a7e1-738c-77b9-be5f-f600d3e82c6b&d=shaping%3A01a2a7e1-734c-7407-b53b-fd2d22bf310e",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Rate limits"
+      },
+      {
+        "role": "link",
+        "name": "Rate limits"
+      },
+      {
+        "role": "heading",
+        "name": "Outcome"
+      },
+      {
+        "text": "Approved"
+      },
+      {
+        "text": "per-ip-cap"
+      },
+      {
+        "text": "phase build"
+      },
+      {
+        "role": "button",
+        "name": "Opened"
+      },
+      {
+        "role": "button",
+        "name": "Activated"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "per-ip-cap"
+      },
+      {
+        "text": "waiting-for-you · Which address counts?"
+      },
+      {
+        "role": "button",
+        "name": "Pause"
+      },
+      {
+        "role": "button",
+        "name": "Interrupt"
+      },
+      {
+        "role": "button",
+        "name": "New session"
+      },
+      {
+        "role": "button",
+        "name": "Created"
+      },
+      {
+        "role": "button",
+        "name": "Started"
+      },
+      {
+        "role": "button",
+        "name": "Define"
+      }
+    ],
+    "endWaitMs": 14329,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

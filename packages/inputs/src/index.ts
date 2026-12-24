@@ -9,6 +9,7 @@ export {
 } from "./domain/issue-links.ts";
 export * from "./store/index.ts";
 export type { InputsDeps } from "./server/deps.ts";
+export type { EnqueueOptions } from "./server/enqueue.ts";
 export * from "./server/input-queue.ts";
 export * from "./server/input-delivery.ts";
 export * from "./server/routing-log.ts";

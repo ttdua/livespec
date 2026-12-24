@@ -37,7 +37,12 @@ async function restart(first: Bed, fresh: boolean): Promise<Bed> {
 }
 
 async function started(): Promise<{ bed: Bed; id: SessionId }> {
-  const bed = await createBed({ tier: "deep" });
+  const bed = await createBed({
+    models: [
+      { id: "model-a", tier: "deep" },
+      { id: "model-b", tier: "basic" },
+    ],
+  });
   beds.push(bed);
   const id = await openIdle(bed, mainRequest());
   return { bed, id };
@@ -274,6 +279,23 @@ describe("recovery", () => {
     expect(next.tokens.resolve(tokenOf(next, id))?.sessionId).toBe(id);
     await Bun.sleep(30);
     expect(next.port.delivered(id)).toHaveLength(2);
+  });
+
+  test("a resumed session and a reopened one publish their state", async () => {
+    const { bed, id } = await started();
+    const scout = await openIdle(bed, scoutRequest({ taskId: "t-1" }));
+    await bed.repo.setState(scout, "starting");
+    const next = await restart(bed, true);
+    const from = next.bus.published.length;
+    await next.pool.recover(ORIGIN);
+    const states = () =>
+      next.bus.published
+        .slice(from)
+        .flatMap((e) => (e.type === "session.state-changed" ? [e.payload] : []));
+    await until(() => states().some((s) => s.sessionId === scout && s.state === "failed"));
+    expect(states().find((s) => s.sessionId === id)?.state).toBe("idle");
+    const successor = states().find((s) => s.sessionId !== id && s.sessionId !== scout);
+    expect(successor?.state).toBe("pending");
   });
 
   test("A restart resumes on the stored decision without asking the decider", async () => {

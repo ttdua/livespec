@@ -1,4 +1,4 @@
-import type { McpServerSpec } from "@livespec/contracts";
+import type { FileDiff, McpServerSpec } from "@livespec/contracts";
 
 /** What `initialize` told us about the agent; version-neutral. */
 export type AgentInfo = {
@@ -63,6 +63,9 @@ export type AgentUpdate =
       readonly id: string;
       readonly title: string | undefined;
       readonly status: ToolStatus | undefined;
+      /** The diffs and the joined text of this update's content; empty and `undefined` without. */
+      readonly diffs: readonly FileDiff[];
+      readonly output: string | undefined;
     };
 
 export type PermissionAsk = {

@@ -6,7 +6,8 @@ import { subscribeChangeEvents } from "./change-events.ts";
 import { createActivityPublisher, createSessionEvents } from "./events.ts";
 import { createLaunchDecisions } from "./launch-decisions.ts";
 import { serveLaunch } from "./launch.ts";
-import { interruptSession, stopSession } from "./lifecycle.ts";
+import { interruptSession } from "./interrupt.ts";
+import { stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
 import { setFixRoundEffort } from "./fix-round-effort.ts";
@@ -14,7 +15,14 @@ import { createPoolListeners } from "./pool-listeners.ts";
 import { isQuiet } from "./quiet.ts";
 import { reattachSession, restSession } from "./resting.ts";
 import { closeOpening } from "./opening.ts";
-import { listSessions, readActivity } from "./reads.ts";
+import { subscribeQueuedInputs } from "./queued-events.ts";
+import {
+  listSessions,
+  readActivity,
+  readActivityDetail,
+  readLatestActivity,
+  readSession,
+} from "./reads.ts";
 import { recoverSessions } from "./recovery.ts";
 import { createRemovals } from "./removals.ts";
 import { replaceSession } from "./replace.ts";
@@ -29,6 +37,8 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     deps,
     live: createLiveSessions(),
     serial: createSessionSerial(),
+    interrupts: createSessionSerial(),
+    stops: new Set(),
     scheduler: createScheduler(
       deps.clock,
       deps.logger,
@@ -61,7 +71,7 @@ function createCore(deps: SessionPoolDeps): PoolCore {
 export function createSessionPool(deps: SessionPoolDeps): SessionPool {
   const core = createCore(deps);
   deps.origin.onSet(() => core.kick());
-  const unsubscribe = subscribeChangeEvents(core);
+  const subscriptions = [subscribeChangeEvents(core), subscribeQueuedInputs(core)];
   const firstRecovery = Promise.withResolvers<void>();
   return {
     open: (r) =>
@@ -91,7 +101,10 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
         replaceSession(core, s, generation),
       ),
     listSessions: (q) => listSessions(deps.repo, q),
+    session: (s) => readSession(deps.repo, s),
     activity: (s, q) => readActivity(deps.repo, s, q),
+    latestActivity: (s, q) => readLatestActivity(deps.repo, s, q),
+    activityDetail: (s, seq) => readActivityDetail(deps.repo, s, seq),
     recover: (origin) => recoverSessions(core, origin).finally(() => firstRecovery.resolve()),
     recovered: () => firstRecovery.promise,
     rest: (s) =>
@@ -110,14 +123,21 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
     isQuiet: (s) => isQuiet(core, s),
     async dispose() {
       core.flags.disposed = true;
-      unsubscribe();
-      for (const id of core.live.ids()) core.live.untrack(id);
+      for (const unsubscribe of subscriptions) unsubscribe();
       core.activity.dispose();
       core.scheduler.clear();
-      await Promise.all([...core.opening].map((s) => closeOpening(core, s)));
-      await core.serial.idle();
-      await core.scheduler.idle();
-      await core.removals.idle();
+      try {
+        await Promise.all([...core.opening].map((s) => closeOpening(core, s)));
+        await core.interrupts.idle();
+        // After the interrupts, which start them; before the chains, which they add work to.
+        await Promise.all(core.stops);
+        await core.serial.idle();
+        await core.scheduler.idle();
+        await core.removals.idle();
+      } finally {
+        // Only now: a row still being written needs its session's secrets.
+        for (const id of core.live.ids()) core.live.untrack(id);
+      }
     },
   };
 }

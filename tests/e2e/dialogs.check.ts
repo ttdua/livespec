@@ -4,6 +4,13 @@ import { removeFixture } from "./support/dialogs-seed.ts";
 import { navigateInApp } from "./support/navigate-in-app.ts";
 import { openPage, whenHydrated } from "../../e2e/pending.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
+import {
+  dialogGroup,
+  openDialog,
+  openLoadedDialog,
+  statusLine,
+} from "./support/timelines-dialog.ts";
+import { driveChange, idOf, seedTimeline } from "./support/timelines-seed.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -165,4 +172,67 @@ test("closing the top restores the one below", async ({ agent, screen }) => {
 test("dialog is named after its item", async ({ screen }) => {
   await screen.navigate("/?d=fixture:d9");
   await expect(screen.getByRole("dialog", "Fixture d9")).toBeVisible();
+});
+
+/** The rows of a group, without the control that folds it. */
+const rowsOf = (screen: WebScreen, group: ReturnType<typeof top>) =>
+  screen.locator("[data-slot=collapsible-content] > *", { within: group });
+
+test("Live kind reloads by itself", async ({ screen }) => {
+  const changeId = idOf(await seedTimeline(screen, "idle"), "per-ip-cap");
+  await openDialog(screen, "change", changeId);
+  await expect(statusLine(screen)).toBeVisible();
+  await expect(statusLine(screen)).not.toContainText("done");
+  await driveChange(screen, changeId, "merge");
+  await expect(statusLine(screen)).toContainText("done");
+  await expect(top(screen).getByText("Content changed", { exact: false })).toHaveCount(0);
+});
+
+test("Row of a kind without a dialog", async ({ screen }) => {
+  await openDialog(screen, "shaping", idOf(await seedTimeline(screen, "shaping"), "Rate limits"));
+  const findings = dialogGroup(screen, "Findings");
+  await expect(findings).toContainText("finding");
+  await expect(findings).toContainText("The limit is checked per request");
+  await expect(findings).toContainText("confirmed");
+  // The group's own trigger is the only control: the row cannot be activated.
+  await expect(findings.getByRole("button")).toHaveText(["Findings"]);
+  await expect(findings.getByRole("link")).toHaveCount(0);
+});
+
+test("Row of a kind without a dialog: the shell's own row", async ({ screen }) => {
+  await openStack(screen, "/?d=fixture:no-dialog", "Fixture no-dialog");
+  const origin = screen.locator("[data-slot=collapsible]", { within: top(screen) }).nth(2);
+  const unregistered = rowsOf(screen, origin).filter({ hasText: "Note no-dialog" });
+  await expect(unregistered.getByText("memo")).toBeVisible();
+  await expect(unregistered.getByText("Note no-dialog")).toBeVisible();
+  await expect(unregistered.getByText("open")).toBeVisible();
+  // Asked of the group: a row that is itself the control has none inside it.
+  await expect(origin.getByRole("button", /Note no-dialog/)).toHaveCount(0);
+  await expect(origin.getByRole("link", /Note no-dialog/)).toHaveCount(0);
+});
+
+test("Spec item without a living version", async ({ screen }) => {
+  await openDialog(screen, "change", idOf(await seedTimeline(screen, "loop"), "per-ip-cap"));
+  const delta = dialogGroup(screen, "Spec delta");
+  const added = rowsOf(screen, delta).filter({ hasText: "Cap (add)" });
+  await expect(added.getByText("requirement")).toBeVisible();
+  await expect(added.getByText("Cap (add)")).toBeVisible();
+  // Asked of the group: a row that is itself the control has none inside it.
+  await expect(delta.getByRole("button", /Cap \(add\)/)).toHaveCount(0);
+  await expect(delta.getByRole("link", /Cap \(add\)/)).toHaveCount(0);
+});
+
+test("Living spec item as a source", async ({ agent, screen }) => {
+  const seeded = await seedTimeline(screen, "shaping-spec-source");
+  await openLoadedDialog(screen, "shaping", idOf(seeded, "Rate limits"));
+  const source = dialogGroup(screen, "Sources").getByRole("button", /Cap per IP/);
+  await expect(source).toHaveText(/^requirement\s*Cap per IP$/);
+  await agent.act("Click the requirement Cap per IP in the Sources group");
+  await expect(dialogs(screen)).toHaveCount(2);
+  await expect(heading(screen, top(screen), "Cap per IP")).toBeVisible();
+  await expect(top(screen)).toContainText("Each IP SHALL be capped.");
+  const requirement = `${seeded.projectId}~${idOf(seeded, "Cap per IP")}`;
+  expect(new URL(await screen.url()).searchParams.getAll("d").at(-1)).toBe(
+    `spec-requirement:${requirement}`,
+  );
 });
