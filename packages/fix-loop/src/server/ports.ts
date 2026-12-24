@@ -85,6 +85,8 @@ export type LoopInput = {
 /**
  * The agent sessions of the pool. `taskOf` and `ofTask` read stored facts and must not wait for
  * the session's serial chain: the handler of `session.ended` awaits them from inside it.
+ * `isQuiet`, `rest`, `reattach` and `setFixRoundEffort` must end, by resolving or rejecting, once
+ * the loop is disposed, even while the session's chain is held: disposing waits for them.
  */
 export type LoopSessions = {
   /** Oldest first. */
