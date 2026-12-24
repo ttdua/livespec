@@ -53,7 +53,9 @@ function bumpedBy(type: EventType): readonly Counter[] {
   if (type === "chat.message-posted") return SHAPINGS;
   if (type === "units.changed" || type === "reviews.changed") return ["change", ...SESSIONS];
   if (type === "doc.delta-changed") return ["change"];
-  if (type === "shipment.changed" || type === "pull-request.checks-changed") return ["change"];
+  if (type === "shipment.changed" || type === "pull-request.checks-changed") {
+    return [...CHANGES, ...SESSIONS];
+  }
   if (type === "scouts.changed") return EVERY;
   if (type === "session.activity") return ["activity"];
   const ownSession = ["input.queued", "input.state-changed"];
@@ -116,16 +118,16 @@ describe("watch", () => {
   });
 
   test.each(["shipment.changed", "pull-request.checks-changed"] as const)(
-    "an open change dialog follows %s of its change only",
+    "open change and session dialogs follow %s of every change of their project",
     async (type) => {
       const bus = new InMemoryEventBus();
       const stamps = createTimelineStamps(bus, "e");
       const seen: string[] = [];
       stamps.watch({ kind: "change", id: C }, () => seen.push(stamps.change(C, P)));
+      stamps.watch({ kind: "session", id: X }, () => seen.push(stamps.session(X, P)));
+      stamps.watch({ kind: "shaping", id: S }, () => seen.push(stamps.shaping(S, P)));
       await publish(bus, type, { changeId: "c2" });
-      expect(seen).toEqual([]);
-      await publish(bus, type, { changeId: C });
-      expect(seen).toEqual(["e.1"]);
+      expect(seen).toEqual(["e.1", "e.1"]);
     },
   );
 
