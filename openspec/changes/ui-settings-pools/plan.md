@@ -296,6 +296,7 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Orchestrator providers / Adding a custom provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Invalid provider is refused | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Invalid model row is named | `invalid-issues.test.ts`, `orchestrator-providers.service.test.ts` |
+| Orchestrator providers / Repeated header is refused | `orchestrator-providers.service.test.ts` |
 | Orchestrator providers / Removing a provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Provider in use is not removed | journey `settings-providers.journey.ts` |
 | Provider keys in the settings / Setting a provider key | journey `settings-providers.journey.ts` |
@@ -304,6 +305,7 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Provider keys in the settings / Clearing the key before the host changes | journey `settings-providers.journey.ts` |
 | Provider keys in the settings / Weaker scheme asks too | `provider-origin.test.ts` |
 | Provider keys in the settings / Same origin asks nothing | `provider-origin.test.ts` |
+| Hidden provider keys / Hidden key is not sent to a new origin | `provider-key-origin.test.ts` |
 | Orchestrator pool models / Adding a pool model | journey `settings-providers.journey.ts` |
 | Orchestrator pool models / Unknown pool model is refused | journey `settings-providers.journey.ts` |
 | Orchestrator pool models / Removing a pool model | journey `settings-providers.journey.ts` |

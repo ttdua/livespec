@@ -47,8 +47,8 @@ Blocked by: 2, 3, 4
 
 Blocked by: 5
 
-- [ ] 6.1 Build providers, keys with the origin question, discovery and pool models on the existing remote functions
-- [ ] 6.2 Remove the side import from `hooks.server.ts`
+- [x] 6.1 Build providers, keys with the origin question, discovery and pool models on the existing remote functions
+- [x] 6.2 Remove the side import from `hooks.server.ts`
 
 ## 7. Deciders section
 

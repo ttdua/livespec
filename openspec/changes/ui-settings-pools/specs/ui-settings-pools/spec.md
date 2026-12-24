@@ -161,7 +161,7 @@ A score MUST be a number from 0 to 1 and a model limit a whole number of at leas
 - **THEN** the limit field shows "Use a whole number of at least 1." and the stored limit is unchanged
 
 ### Requirement: Orchestrator providers
-The `Orchestrator models` section SHALL list every provider with its kind, name, base URL when custom, key state and pool models, and let the user add a built-in provider from the available ones or a custom one, edit it and remove it after a confirmation. A refusal MUST show on its field, or above the form when it names none.
+The `Orchestrator models` section SHALL list every provider with its kind, name, base URL when custom, key state and pool models, and let the user add a built-in provider from the available ones or a custom one, edit it and remove it after a confirmation. A refusal MUST show on its field, or above the form when it names none. A header name given twice, in any case, MUST be refused on the repeated row.
 
 #### Scenario: Adding a built-in provider
 - **WHEN** the user adds the built-in provider `anthropic`
@@ -178,6 +178,10 @@ The `Orchestrator models` section SHALL list every provider with its kind, name,
 #### Scenario: Invalid model row is named
 - **WHEN** a custom provider with two model rows is refused because the second row has no name
 - **THEN** the issue is on the name field of the second row
+
+#### Scenario: Repeated header is refused
+- **WHEN** a custom provider is saved with the headers `X-Team` and `x-team`
+- **THEN** the name field of the second header shows the refusal and no provider is stored
 
 #### Scenario: Removing a provider
 - **WHEN** the user removes a provider without pool models and confirms
@@ -213,6 +217,13 @@ The user SHALL set, replace and clear a provider's key. A key MUST never be show
 #### Scenario: Same origin asks nothing
 - **WHEN** the base URL of a provider with a set key changes only in its path
 - **THEN** the save is sent without a question
+
+### Requirement: Hidden provider keys
+A provider with authentication `none` can still hold an earlier key that no row shows. An edit that moves such a provider to another origin MUST clear that key before it saves.
+
+#### Scenario: Hidden key is not sent to a new origin
+- **WHEN** a provider with a stored key was switched to authentication `none`, and is then saved with another origin and authentication `api-key`
+- **THEN** the provider shows "Key not set"
 
 ### Requirement: Orchestrator pool models
 The user SHALL add a model of a listed provider to the pool by its `provider/id` with optional notes, and remove it. `Discover models` SHALL list what a provider offers: a model of a built-in provider can be added from that list, and one of a custom provider can be declared, which opens the provider form with its values filled in. A refusal MUST show with the model or the project it names.
