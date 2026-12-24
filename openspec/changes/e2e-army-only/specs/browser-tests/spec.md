@@ -22,7 +22,7 @@ Technical checks SHALL cover behaviour that is not a user scenario, such as requ
 Journeys and technical checks SHALL perform every user action with `agent.act`. A native action MUST be used only when the agent step cannot be replayed because it changes no visible control or route, as shown by a recording attempt, or when no user goal can express the action, such as an action at an exact moment inside a race, an exact scroll offset or a swallowed browser event.
 
 #### Scenario: Unlisted native action is refused
-- **WHEN** a file under `tests/e2e/` or `tests/journeys/` makes a counted native call that the native action list does not name
+- **WHEN** a file under `tests/e2e/`, `tests/journeys/` or `e2e/` makes a counted native call that the native action list does not name
 - **THEN** `task test:unit` fails and names the file and the line
 
 #### Scenario: Browser back is counted
