@@ -24,6 +24,7 @@ import type { SessionBinding } from "../../src/domain/binding.ts";
 import {
   unavailableProjectForge,
   unavailableStatusReader,
+  type ReferenceReader,
   type StatusReader,
   type SubjectStatus,
 } from "../../src/ports.ts";
@@ -121,11 +122,12 @@ async function setup() {
   const build = (
     projectForge = fakeProjectForge({ p1: { forge, repo } }),
     st: StatusReader = statuses,
+    references: ReferenceReader = createReferenceSearch({ db: ts.db, tracer: noopTracer }),
   ) => {
     const registry = createToolRegistry();
     for (const t of createSharedReadTools({
       status: st,
-      references: createReferenceSearch({ db: ts.db, tracer: noopTracer }),
+      references,
       projectForge,
     }))
       registry.register(t);
@@ -199,6 +201,19 @@ describe("shared read tools", () => {
       data: { status: "changed", referencedVersion: 2, item: { version: 3 } },
     });
     expect(r).toMatchObject({ data: { item: { updatedAt: new Date(0).toISOString() } } });
+  });
+
+  test("Forge down without a copy", async () => {
+    const s = await setup();
+    const forgeDown: ReferenceReader = {
+      search: async () => [],
+      resolve: async () => ({ status: "unavailable", referencedVersion: 1 }),
+    };
+    const { calls } = s.build(undefined, undefined, forgeDown);
+    expect(await calls.call(bind(), "read_item", { reference: "ref:issue/12@1" })).toEqual({
+      outcome: "ok",
+      data: { status: "unavailable", referencedVersion: 1 },
+    });
   });
 
   test("Malformed reference", async () => {

@@ -1,22 +1,34 @@
 import { domainError, err, ok } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import { gateFindingsRefusal, gateReviewQuery } from "../domain/findings.ts";
+import { distinctReferences } from "../domain/request.ts";
 import type { NewRequestValid } from "../domain/validate-request.ts";
 import type { RequestsServiceDeps } from "./deps.ts";
 import type { RequestResult } from "./run-command.ts";
 
-/** Every evidence reference resolves (a changed item counts); one resolver call. */
+/**
+ * Loads the evidence and claim references, then requires every evidence reference to resolve (a
+ * changed item counts). Missing references are reported before those that could not be checked.
+ */
 async function evidenceResolves(
   deps: RequestsServiceDeps,
   valid: NewRequestValid,
 ): Promise<RequestResult<undefined>> {
-  const resolutions = await deps.evidence.resolveMany(valid.projectId, valid.content.evidence);
-  const missing = resolutions.filter((r) => r.status === "missing");
+  const { projectId, content } = valid;
+  const notLoaded = await deps.evidence.load(projectId, distinctReferences(content));
+  const unchecked = new Set(notLoaded.map(formatReference));
+  const resolutions = await deps.evidence.resolveMany(projectId, content.evidence);
+  const missing = resolutions
+    .filter((r) => r.status === "missing")
+    .map((r) => formatReference(r.reference));
   if (missing.length === 0) return ok(undefined);
+  const unresolved = missing.filter((ref) => !unchecked.has(ref));
   return err(
-    domainError("unresolved-evidence", "evidence does not resolve", {
-      references: missing.map((r) => formatReference(r.reference)),
-    }),
+    unresolved.length > 0
+      ? domainError("unresolved-evidence", "evidence does not resolve", { references: unresolved })
+      : domainError("evidence-unavailable", "evidence could not be checked", {
+          references: missing,
+        }),
   );
 }
 

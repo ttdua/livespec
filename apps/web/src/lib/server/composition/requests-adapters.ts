@@ -63,6 +63,7 @@ export function evidenceResolverOf(
   search: Pick<ReferenceSearch, "resolveMany">,
 ): EvidenceResolver {
   return {
+    load: async () => [],
     resolveMany: async (projectId, refs) => {
       const changeRefs = refs.filter((r) => r.kind === "change");
       const otherRefs = refs.filter((r) => r.kind !== "change");

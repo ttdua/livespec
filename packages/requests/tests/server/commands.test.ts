@@ -234,6 +234,71 @@ describe("revise", () => {
   });
 });
 
+describe("evidence the forge cannot confirm", () => {
+  const issue = { kind: "issue", id: "12", version: 1 } as const;
+  const missingUnit = { kind: "unit", id: "U9", version: 1 } as const;
+  const detailsOf = (r: Awaited<ReturnType<typeof h.service.open>>) => !r.ok && r.error.details;
+
+  test("Forge down while opening", async () => {
+    h.evidence.setUnavailable(issue);
+    const r = await h.service.open(question({}, { evidence: [doc(), issue] }));
+    expect(codeOf(r)).toBe("evidence-unavailable");
+    expect(detailsOf(r)).toEqual({ references: ["ref:issue/12@1"] });
+    expect(await allOpen()).toEqual([]);
+    expect(h.bus.published).toEqual([]);
+    expect(h.tracer.spans[0]?.attributes["error.code"]).toBe("evidence-unavailable");
+  });
+
+  test("Missing evidence is reported first", async () => {
+    h.evidence.set(missingUnit, "missing");
+    h.evidence.setUnavailable(issue);
+    const r = await h.service.open(question({}, { evidence: [issue, missingUnit] }));
+    expect(codeOf(r)).toBe("unresolved-evidence");
+    expect(detailsOf(r)).toEqual({ references: ["ref:unit/U9@1"] });
+  });
+
+  test("Claim that could not be checked", async () => {
+    h.evidence.setUnavailable(issue);
+    const briefing = [{ text: "The issue says so", evidence: [issue] }];
+    const r = must(await h.service.open(question({}, { briefing })));
+    expect(r.state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(must(await h.service.get(r.id)).claims.map((c) => c.support)).toEqual(["unsupported"]);
+  });
+
+  test("a reference that resolves is accepted although it could not be checked", async () => {
+    h.evidence.setUnavailable(issue);
+    h.evidence.set(issue, "current");
+    expect((await h.service.open(question({}, { evidence: [issue] }))).ok).toBe(true);
+  });
+
+  test("Forge down while revising", async () => {
+    const r = must(await h.service.open(question()));
+    h.evidence.setUnavailable(issue);
+    const res = await h.service.revise(
+      r.id,
+      { ...r.content, evidence: [issue] },
+      { sessionId: S1 },
+    );
+    expect(codeOf(res)).toBe("evidence-unavailable");
+    expect(await stored(r.id)).toEqual(r);
+  });
+
+  test("Repeated key while the forge is down", async () => {
+    const raw = question({ key: "k1" }, { evidence: [issue] });
+    const first = must(await h.service.open(raw));
+    h.evidence.setUnavailable(issue);
+    h.evidence.loads.length = 0;
+    expect(must(await h.service.open(raw))).toEqual(first);
+    expect(h.evidence.loads).toEqual([]);
+  });
+
+  test("evidence and claim references are loaded once each", async () => {
+    const briefing = [{ text: "Both", evidence: [doc(), issue] }];
+    must(await h.service.open(question({}, { evidence: [doc(), missingUnit], briefing })));
+    expect(h.evidence.loads).toEqual([{ projectId: P1, refs: [doc(), missingUnit, issue] }]);
+  });
+});
+
 describe("reply", () => {
   test("the asker's reply is stored in the thread without changing the request", async () => {
     const r = must(await h.service.open(question()));
@@ -261,6 +326,10 @@ test("a resolver that queries the same store does not deadlock (ports outside th
     async resolveMany(projectId, refs): Promise<readonly EvidenceResolution[]> {
       await h.store.db.selectFrom("request").select("id").execute();
       return real.resolveMany(projectId, refs);
+    },
+    async load(projectId, refs) {
+      await h.store.db.selectFrom("request").select("id").execute();
+      return real.load(projectId, refs);
     },
   };
   const service = createRequestsService({
