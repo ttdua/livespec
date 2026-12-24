@@ -2,7 +2,17 @@ import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { domainError, err, idOf } from "@livespec/contracts";
 import { sqliteShipmentRepositories } from "../../src/store/index.ts";
 import { shipmentIn } from "../testing/builders.ts";
-import { CAP, GREEN, OTHER, P1, REPO, must, setupShipping, type Harness } from "./test-support.ts";
+import {
+  CAP,
+  GREEN,
+  OTHER,
+  P1,
+  REPO,
+  gateId,
+  must,
+  setupShipping,
+  type Harness,
+} from "./test-support.ts";
 
 let h: Harness;
 beforeEach(async () => {
@@ -43,7 +53,11 @@ test("Approval waiting for a merge", async () => {
   h.shipForge.intercept("getPullRequest", unavailable);
   await h.merge();
   await h.approve(2);
-  expect((await h.shipment())?.stage).toBe("merging");
+  expect(await h.shipment()).toMatchObject({
+    stage: "merging",
+    requestId: gateId(2),
+    approvalWaiting: true,
+  });
   expect(await reasons()).toEqual([waits("Merging PR #1")]);
 });
 
