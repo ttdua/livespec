@@ -87,4 +87,4 @@ Blocked by: 2, 3, 4, 6, 9
 - [x] 10.2 Binding, migrations, effect handlers, start steps and disposal
 - [x] 10.3 App tests: green unit, five rounds, restarts, review
 - [x] 10.4 Round table of `docs/design/workbench/01-workflow.md` and `20-agents.md`
-- [ ] 10.5 `task check` passes
+- [x] 10.5 `task check` passes
