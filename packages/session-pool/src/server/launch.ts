@@ -20,6 +20,7 @@ import { decideLaunch } from "./launch-decision.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
   discardPlace,
+  objectionTo,
   preparePlace,
   warnFolderNotReady,
   warnNoSandbox,
@@ -104,6 +105,9 @@ async function startAgent(
   if (!place.ok) {
     await warnFolderNotReady(core, starting, place.error.message);
     return { failed: place.error.code };
+  }
+  if ((await objectionTo(core, starting, place.value)) !== undefined) {
+    return { failed: "no-sandbox" };
   }
   return createAgent(core, { starting, decided, agent, place: place.value }, origin, progress);
 }

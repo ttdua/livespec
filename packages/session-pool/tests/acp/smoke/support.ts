@@ -1,5 +1,4 @@
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { SessionConfinement, SessionUpdate } from "@livespec/contracts";
 
@@ -52,9 +51,13 @@ export type TempProject = {
   remove(): Promise<void>;
 };
 
-/** A fresh `<temp>/projects/o/r` with one commit and `<temp>/projects/.livespec/i/s`, all real paths. */
+/** Ignored by git and outside the temporary folders, which the sandbox leaves writable. */
+const SMOKE_BASE = join(import.meta.dir, "../../../../../.task/smoke");
+
+/** A fresh `<repository>/.task/smoke/<name>/projects/o/r` with one commit and `…/projects/.livespec/i/s`, all real paths. */
 export async function tempProject(): Promise<TempProject> {
-  const temp = await realpath(await mkdtemp(join(tmpdir(), "livespec-smoke-")));
+  await mkdir(SMOKE_BASE, { recursive: true });
+  const temp = await realpath(await mkdtemp(join(SMOKE_BASE, "p-")));
   const root = join(temp, "projects");
   const repo = join(root, "o", "r");
   const scratch = join(root, ".livespec", "i", "s");
@@ -68,7 +71,7 @@ export async function tempProject(): Promise<TempProject> {
   return {
     root,
     repo,
-    confinement: { lockedPaths: [root], scratch, tmp },
+    confinement: { lockedPaths: [root], scratch, tmp, writablePaths: [], writableFiles: [] },
     remove: () => rm(temp, { recursive: true, force: true }),
   };
 }

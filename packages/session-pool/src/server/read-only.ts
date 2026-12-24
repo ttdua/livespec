@@ -48,3 +48,18 @@ export const warnFolderNotReady = (
   message: string,
 ): Promise<void> =>
   appendUpdate(core, rec, { kind: "warning", message: `session folder not ready: ${message}` });
+
+/**
+ * Why the sandbox cannot lock this place, which then gets a warning row holding the reason;
+ * `undefined` when it can.
+ * Call only under the session's serial chain.
+ */
+export async function objectionTo(
+  core: PoolCore,
+  rec: SessionRecord,
+  { confinement }: SessionPlace,
+): Promise<string | undefined> {
+  const reason = confinement === undefined ? undefined : core.deps.sandbox.objection(confinement);
+  if (reason !== undefined) await warnNoSandbox(core, rec, reason);
+  return reason;
+}

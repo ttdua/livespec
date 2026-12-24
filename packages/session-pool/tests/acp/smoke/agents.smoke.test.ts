@@ -40,6 +40,7 @@ const STUB_SERVER = resolve(
 
 function adapter(
   agent: { command: string; args: string[] },
+  dataDir: string,
   env: Record<string, string | undefined> = process.env,
 ): AcpAgentSessions {
   const worker: WorkerAgent = {
@@ -58,7 +59,7 @@ function adapter(
     paths: nodePathResolver,
     logger: silent,
     profiles: { forAgent: (a) => profileFor(a) },
-    sandbox: createAgentSandbox(),
+    sandbox: createAgentSandbox({ dataDir }),
   });
 }
 
@@ -156,7 +157,8 @@ describe("real ACP agents (opt-in)", () => {
         const pig = name === "PIG" ? pigSetup(agent, stubLog) : undefined;
         const runAgent = pig?.agent ?? agent;
         const env = pig?.env ?? process.env;
-        const first = adapter(runAgent, env);
+        const dataDir = join(project.root, "..", "data");
+        const first = adapter(runAgent, dataDir, env);
         try {
           const req = request(
             "smoke-1",
@@ -177,7 +179,7 @@ describe("real ACP agents (opt-in)", () => {
           if (pig !== undefined) expect(readFileSync(stubLog, "utf8")).toContain("tools/call");
           await first.disposeAll();
 
-          const second = adapter(runAgent, env);
+          const second = adapter(runAgent, dataDir, env);
           try {
             const resumed = await second.resume({
               ...req,

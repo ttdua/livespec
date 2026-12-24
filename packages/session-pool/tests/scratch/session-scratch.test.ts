@@ -83,6 +83,8 @@ const expectConfined = (p: ScratchPlace) => {
     lockedPaths: [root, data],
     scratch: folderOf(),
     tmp: join(folderOf(), "tmp"),
+    writablePaths: [],
+    writableFiles: [],
   });
 };
 

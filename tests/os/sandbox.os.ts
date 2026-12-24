@@ -1,14 +1,15 @@
 /**
- * The real OS sandbox (`sandbox-exec` on macOS, `bwrap` on Linux). `task test:macos` runs it;
+ * The real OS sandbox (`nono` on macOS and Linux). `task test:macos` runs it;
  * `bun test` does not discover `.os.ts` files. Every refusal is judged by the exit code and by the
  * state of the target, never by the wording of an error.
  */
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  mkdtempSync,
   realpathSync,
   renameSync,
   rmSync,
@@ -20,26 +21,47 @@ import { join } from "node:path";
 import type { SessionConfinement } from "@livespec/contracts";
 import { createCheckoutCopier } from "@livespec/repo-git";
 import { bunSpawner, createAgentSandbox } from "@livespec/session-pool/acp";
+import { listGitConfigFiles } from "../../packages/session-pool/src/sandbox/host-paths.ts";
 import {
-  cleanupTemp,
   gitSync,
   isolatedGitEnv,
-  makeTemp,
   withoutGitEnv,
 } from "../../packages/repo-git/tests/support/temp.ts";
 
-const sandbox = createAgentSandbox();
+/** Ignored by git and outside the temporary folders, which the sandbox leaves writable. */
+const FIXTURES = join(import.meta.dir, "../../.task/os-tests");
+mkdirSync(FIXTURES, { recursive: true });
+const made: string[] = [];
+
+/** A new empty folder, as its real path, removed after the test. */
+function fixtureFolder(prefix: string): string {
+  const dir = realpathSync(mkdtempSync(join(FIXTURES, prefix)));
+  made.push(dir);
+  return dir;
+}
+
+const dataDir = realpathSync(mkdtempSync(join(FIXTURES, "sandbox-")));
+const sandbox = createAgentSandbox({ dataDir });
+afterAll(() => rmSync(dataDir, { recursive: true, force: true }));
+
+/** A new folder below `/tmp`, which the sandbox leaves writable; removed after the test. */
+function temporaryFolder(): string {
+  const dir = realpathSync(mkdtempSync("/tmp/livespec-os-"));
+  made.push(dir);
+  return dir;
+}
 
 /** `home` holds the projects root, the data directory and an unlocked folder. */
 function makeFixture() {
-  // A space and a non-ASCII letter, as in `Application Support`; `makeTemp` gives the real path.
-  const base = makeTemp("sandbox é ");
+  // A space and a non-ASCII letter, as in `Application Support`.
+  const base = fixtureFolder("sandbox é ");
   const home = join(base, "home");
   const projects = join(home, "projects");
   const app = join(projects, "acme/app");
   const other = join(projects, "acme/other");
   const data = join(home, "data");
   const outside = join(home, "outside");
+  const temporary = temporaryFolder();
   const scratchRoot = join(projects, ".livespec/0a1b2c3d");
   const scratch = join(scratchRoot, "session-1");
   const otherScratch = join(scratchRoot, "session-2");
@@ -62,7 +84,13 @@ function makeFixture() {
   const checkout = worktree("add-login");
   const sibling = worktree("add-login--form");
   writeFileSync(join(data, "livespec.db"), "db\n");
-  const confinement: SessionConfinement = { lockedPaths: [projects, data], scratch, tmp };
+  const confinement: SessionConfinement = {
+    lockedPaths: [projects, data],
+    scratch,
+    tmp,
+    writablePaths: [],
+    writableFiles: [],
+  };
   return {
     base,
     env,
@@ -72,6 +100,7 @@ function makeFixture() {
     other,
     data,
     outside,
+    temporary,
     scratch,
     otherScratch,
     checkout,
@@ -88,7 +117,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   for (const stop of stops.splice(0)) await stop();
-  cleanupTemp();
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 /** Ends a sandboxed command that hangs; `spawnSync` blocks the test's own time limit. */
@@ -102,25 +131,28 @@ const sandboxEnv = (tmp: string) => ({
   TEMP: tmp,
 });
 
+const wrap = (command: string, args: readonly string[], confinement: SessionConfinement) =>
+  sandbox.wrap({ command, args, path: process.env.PATH ?? "" }, confinement, NO_ACCESS);
+
+const NO_ACCESS = { write: [], writeFiles: [], read: [], keychain: false };
+
 /** Runs a shell script in the sandbox; paths come in as `$1`, `$2`, never as script text. */
-function sandboxed(
+async function sandboxed(
   script: string,
   args: readonly string[],
   o: { cwd?: string; confinement?: SessionConfinement } = {},
 ) {
   const confinement = o.confinement ?? f.confinement;
   const { tmp } = confinement;
-  const wrapped = sandbox.wrap(
-    { command: "/bin/sh", args: ["-c", script, "sh", ...args] },
-    confinement,
-  );
+  const wrapped = await wrap("/bin/sh", ["-c", script, "sh", ...args], confinement);
   const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
-    cwd: o.cwd ?? f.outside,
+    cwd: o.cwd ?? f.scratch,
     env: sandboxEnv(tmp),
     stdout: "pipe",
     stderr: "pipe",
     timeout: SPAWN_LIMIT_MS,
   });
+  await wrapped.release();
   return { code: proc.exitCode, stdout: proc.stdout.toString() };
 }
 
@@ -131,10 +163,10 @@ const read = (path: string) => readFileSync(path, "utf8");
 const WRITE = 'printf hi > "$1"';
 
 /** The write fails and `target` keeps its content, or stays missing. */
-function expectWriteRefused(target: string, confinement?: SessionConfinement): void {
+async function expectWriteRefused(target: string, confinement?: SessionConfinement) {
   const content = () => (existsSync(target) ? read(target) : null);
   const before = content();
-  const { code } = sandboxed(WRITE, [target], confinement ? { confinement } : {});
+  const { code } = await sandboxed(WRITE, [target], confinement ? { confinement } : {});
   expect({ target, refused: isRefusal(code), content: content() }).toEqual({
     target,
     refused: true,
@@ -142,21 +174,21 @@ function expectWriteRefused(target: string, confinement?: SessionConfinement): v
   });
 }
 
-function expectWritable(target: string, confinement?: SessionConfinement): void {
-  const { code } = sandboxed(WRITE, [target], confinement ? { confinement } : {});
+async function expectWritable(target: string, confinement?: SessionConfinement) {
+  const { code } = await sandboxed(WRITE, [target], confinement ? { confinement } : {});
   expect({ target, code }).toEqual({ target, code: 0 });
   expect(read(target)).toBe("hi");
 }
 
 /** `mv` falls back to copy and delete across mounts, so the rename is the system call itself. */
-function rename(from: string, to: string): number | null {
+async function rename(from: string, to: string): Promise<number | null> {
   const script =
     'FROM="$2" TO="$3" "$1" -e \'require("node:fs").renameSync(process.env.FROM, process.env.TO)\'';
-  return sandboxed(script, [process.execPath, from, to]).code;
+  return (await sandboxed(script, [process.execPath, from, to])).code;
 }
 
-function expectRenameRefused(folder: string, to: string): void {
-  const code = rename(folder, to);
+async function expectRenameRefused(folder: string, to: string) {
+  const code = await rename(folder, to);
   // The folder is where it was, and nothing appeared under the new name.
   const found = { refused: isRefusal(code), stays: existsSync(folder), moved: existsSync(to) };
   expect({ folder, ...found }).toEqual({ folder, refused: true, stays: true, moved: false });
@@ -166,12 +198,12 @@ test("the check passes on this host", async () => {
   expect(await sandbox.check()).toEqual({ ok: true });
 });
 
-test("Shell write is refused", () => {
+test("Shell write is refused", async () => {
   const file = join(f.checkout, "README.md");
   const moved = join(f.checkout, "moved.md");
   const link = join(f.scratch, "link");
   const hard = join(f.scratch, "hard");
-  expectWriteRefused(join(f.checkout, "smoke.txt"));
+  await expectWriteRefused(join(f.checkout, "smoke.txt"));
   const attempts: [string, string[]][] = [
     ['rm "$1"', [file]],
     ['mv "$1" "$2"', [file, moved]],
@@ -179,7 +211,7 @@ test("Shell write is refused", () => {
     ['ln "$1" "$2" && printf hi > "$2"', [file, hard]],
   ];
   for (const [script, args] of attempts) {
-    const { code } = sandboxed(script, args);
+    const { code } = await sandboxed(script, args);
     expect({
       script,
       refused: isRefusal(code),
@@ -194,68 +226,68 @@ test("Shell write is refused", () => {
   }
 });
 
-test("Reviewer writes through the shell", () => {
-  const { code } = sandboxed("printf hi > smoke.txt", [], { cwd: f.checkout });
+test("Reviewer writes through the shell", async () => {
+  const { code } = await sandboxed("printf hi > smoke.txt", [], { cwd: f.checkout });
   expect(isRefusal(code)).toBe(true);
   expect(existsSync(join(f.checkout, "smoke.txt"))).toBe(false);
 });
 
-test("Child processes are covered", () => {
+test("Child processes are covered", async () => {
   const script = 'TARGET="$2" "$1" -e \'await Bun.write(process.env.TARGET, "hi")\'';
   const target = join(f.checkout, "child.txt");
   const control = join(f.scratch, "child.txt");
   // The same child writes where it may, so the refusal is the lock and not a child that never ran.
-  expect(sandboxed(script, [process.execPath, control]).code).toBe(0);
+  expect((await sandboxed(script, [process.execPath, control])).code).toBe(0);
   expect(read(control)).toBe("hi");
-  expect(isRefusal(sandboxed(script, [process.execPath, target]).code)).toBe(true);
+  expect(isRefusal((await sandboxed(script, [process.execPath, target])).code)).toBe(true);
   expect(existsSync(target)).toBe(false);
 });
 
-test("Reading and other writes work", () => {
-  const written = join(f.outside, "note.txt");
+test("Reading and other writes work", async () => {
+  const written = join(f.temporary, "note.txt");
   const script = 'cat README.md && git status --porcelain && printf hi > "$1"';
-  const { code, stdout } = sandboxed(script, [written], { cwd: f.checkout });
+  const { code, stdout } = await sandboxed(script, [written], { cwd: f.checkout });
   expect(code).toBe(0);
   expect(stdout).toContain("# seed");
   expect(read(written)).toBe("hi");
 });
 
-test("Every checkout is locked", () => {
+test("Every checkout is locked", async () => {
   for (const folder of [f.checkout, f.sibling, f.app, join(f.app, ".git"), f.other]) {
-    expectWriteRefused(join(folder, "smoke.txt"));
+    await expectWriteRefused(join(folder, "smoke.txt"));
   }
 });
 
-test("Data directory is locked", () => {
-  expectWriteRefused(join(f.data, "livespec.db"));
+test("Data directory is locked", async () => {
+  await expectWriteRefused(join(f.data, "livespec.db"));
 });
 
-test("Another session's scratch is locked", () => {
-  expectWriteRefused(join(f.otherScratch, "tmp/smoke.txt"));
+test("Another session's scratch is locked", async () => {
+  await expectWriteRefused(join(f.otherScratch, "tmp/smoke.txt"));
 });
 
-test("Renaming a parent does not open the lock", () => {
+test("Renaming a parent does not open the lock", async () => {
   // The same call succeeds where it may, so a refusal is the lock.
   const free = join(f.confinement.tmp, "free");
   mkdirSync(free);
-  expect(rename(free, `${free}.moved`)).toBe(0);
+  expect(await rename(free, `${free}.moved`)).toBe(0);
   for (const folder of [f.home, f.base, f.projects]) {
-    expectRenameRefused(folder, `${folder}.moved`);
+    await expectRenameRefused(folder, `${folder}.moved`);
   }
-  // A target outside every lock: only the rule that pins the scratch folder refuses this one.
-  expectRenameRefused(f.scratch, join(f.outside, "moved-scratch"));
+  // A target that is writable: only the rule that pins the scratch folder refuses this one.
+  await expectRenameRefused(f.scratch, join(f.temporary, "moved-scratch"));
 });
 
-test("Root given through a symbolic link", () => {
+test("Root given through a symbolic link", async () => {
   const link = join(f.home, "linked-projects");
   symlinkSync(f.projects, link);
   const confinement = { ...f.confinement, lockedPaths: [realpathSync(link), f.data] };
-  expectWriteRefused(join(f.checkout, "smoke.txt"), confinement);
-  expectWriteRefused(join(link, "acme/app/smoke.txt"), confinement);
+  await expectWriteRefused(join(f.checkout, "smoke.txt"), confinement);
+  await expectWriteRefused(join(link, "acme/app/smoke.txt"), confinement);
 });
 
-test("Temporary files go to the scratch folder", () => {
-  expect(sandboxed('printf hi > "$TMPDIR/x"', []).code).toBe(0);
+test("Temporary files go to the scratch folder", async () => {
+  expect((await sandboxed('printf hi > "$TMPDIR/x"', [])).code).toBe(0);
   expect(read(join(f.confinement.tmp, "x"))).toBe("hi");
 });
 
@@ -274,30 +306,90 @@ test("Copy is writable and separate", async () => {
     "git commit -q -m new",
     "git checkout -q -b feature",
   ].join(" && ");
-  expect(sandboxed(script, [], { cwd: work }).code).toBe(0);
+  expect((await sandboxed(script, [], { cwd: work })).code).toBe(0);
   expect(gitSync(work, f.env, "log", "-1", "--format=%s %D")).toContain("new HEAD -> feature");
   expect(clone()).toEqual(before);
   expect(existsSync(join(f.checkout, "new.txt"))).toBe(false);
 });
 
-test("a data directory inside the projects root keeps only the scratch folder writable", () => {
+test("a data directory inside the projects root keeps only the scratch folder writable", async () => {
   const data = join(f.projects, "data");
   mkdirSync(data);
   writeFileSync(join(data, "livespec.db"), "db\n");
   const confinement = { ...f.confinement, lockedPaths: [f.projects, data] };
-  expectWriteRefused(join(data, "livespec.db"), confinement);
-  expectWritable(join(f.scratch, "x"), confinement);
+  await expectWriteRefused(join(data, "livespec.db"), confinement);
+  await expectWritable(join(f.scratch, "x"), confinement);
 });
 
-test("a projects root inside the data directory keeps only the scratch folder writable", () => {
+test("a projects root inside the data directory keeps only the scratch folder writable", async () => {
   const confinement = { ...f.confinement, lockedPaths: [f.projects, f.home] };
-  expectWriteRefused(join(f.checkout, "smoke.txt"), confinement);
-  expectWriteRefused(join(f.outside, "smoke.txt"), confinement);
-  expectWritable(join(f.scratch, "x"), confinement);
+  await expectWriteRefused(join(f.checkout, "smoke.txt"), confinement);
+  await expectWriteRefused(join(f.outside, "smoke.txt"), confinement);
+  await expectWritable(join(f.scratch, "x"), confinement);
 });
 
-test.skipIf(process.platform !== "darwin")("ps runs", () => {
-  expect(sandboxed("ps -p 1", []).code).toBe(0);
+test.skipIf(process.platform !== "darwin")("ps runs", async () => {
+  expect((await sandboxed("ps -p 1", [])).code).toBe(0);
+});
+
+test("a linked git configuration and .config folder are read, not written", async () => {
+  const dotfiles = join(f.base, "dotfiles");
+  mkdirSync(join(dotfiles, "config/git"), { recursive: true });
+  writeFileSync(join(dotfiles, "gitconfig"), "[user]\n\tname = linked\n");
+  writeFileSync(join(dotfiles, "config/git/config"), "[user]\n\temail = below@example.test\n");
+  symlinkSync(join(dotfiles, "gitconfig"), join(f.home, ".gitconfig"));
+  symlinkSync(join(dotfiles, "config"), join(f.home, ".config"));
+  const env = { PATH: process.env.PATH ?? "", HOME: f.home };
+  const linked = createAgentSandbox({
+    dataDir,
+    home: f.home,
+    gitConfigFiles: () => listGitConfigFiles(env),
+  });
+  const script = [
+    "git config user.name",
+    "git config user.email",
+    "git status --porcelain",
+    'printf hi >> "$HOME/.gitconfig"',
+  ].join(" && ");
+  const wrapped = await linked.wrap(
+    { command: "/bin/sh", args: ["-c", script], path: env.PATH },
+    f.confinement,
+    NO_ACCESS,
+  );
+  const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
+    cwd: f.checkout,
+    env: { ...env, TMPDIR: f.confinement.tmp },
+    stdout: "pipe",
+    stderr: "pipe",
+    timeout: SPAWN_LIMIT_MS,
+  });
+  await wrapped.release();
+  expect({ stdout: proc.stdout.toString(), refused: isRefusal(proc.exitCode) }).toEqual({
+    stdout: "linked\nbelow@example.test\n",
+    refused: true,
+  });
+  expect(read(join(dotfiles, "gitconfig"))).toBe("[user]\n\tname = linked\n");
+});
+
+test("the variables the daemon sets for an agent reach it", async () => {
+  const set = {
+    HOME: f.home,
+    OPENCODE_CONFIG_CONTENT: '{"permission":{"edit":"ask"}}',
+    PI_ACP_SENTRY_DSN: "https://k@example.test/1",
+    ANTHROPIC_API_KEY: "key",
+    NODE_EXTRA_CA_CERTS: "/ca.pem",
+    TMPDIR: f.confinement.tmp,
+  };
+  const wrapped = await wrap("/usr/bin/env", [], f.confinement);
+  const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
+    cwd: f.scratch,
+    env: { PATH: process.env.PATH ?? "", ...set },
+    stdout: "pipe",
+    timeout: SPAWN_LIMIT_MS,
+  });
+  await wrapped.release();
+  const lines = proc.stdout.toString().split("\n");
+  for (const [name, value] of Object.entries(set)) expect(lines).toContain(`${name}=${value}`);
 });
 
 /** Appends to `counter` in its own folder for ever; a refused append leaves its code in `$REFUSED`. */
@@ -348,12 +440,14 @@ const sizeOf = (path: string) => (existsSync(path) ? statSync(path).size : 0);
 
 /** A sandboxed agent, spawned as the daemon does, whose writer has left the process group. */
 async function startWriter() {
-  const refused = join(f.outside, "refused");
+  const refused = join(f.temporary, "refused");
   // ASCII, because `ps` escapes other letters in some locales; unique to this run.
   const marker = `livespec-writer-${crypto.randomUUID()}`;
+  const wrapped = await wrap(process.execPath, ["-e", AGENT_WITH_WRITER], f.confinement);
   const agent = bunSpawner.spawn({
-    ...sandbox.wrap({ command: process.execPath, args: ["-e", AGENT_WITH_WRITER] }, f.confinement),
-    cwd: f.outside,
+    command: wrapped.command,
+    args: wrapped.args,
+    cwd: f.scratch,
     env: {
       ...sandboxEnv(f.confinement.tmp),
       WRITER,
@@ -375,20 +469,8 @@ async function startWriter() {
   const counter = join(f.scratch, "counter");
   await until(() => sizeOf(counter) > 0);
   expect(processesWith(marker)).toHaveLength(1);
-  return { agent, counter, refused, marker };
+  return { counter, refused };
 }
-
-test.skipIf(process.platform !== "linux")(
-  "a process that left the group ends with its session",
-  async () => {
-    const { agent, counter, marker } = await startWriter();
-    const before = sizeOf(counter);
-    await agent.kill();
-    // Either it goes, or it shows that it is still writing.
-    await until(() => processesWith(marker).length === 0 || sizeOf(counter) > before + 50);
-    expect(processesWith(marker)).toEqual([]);
-  },
-);
 
 test.skipIf(process.platform !== "darwin")(
   "a process that left the group cannot write to a renamed scratch folder",

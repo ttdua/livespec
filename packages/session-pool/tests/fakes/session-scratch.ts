@@ -30,6 +30,8 @@ export function recordingScratch(): RecordingScratch {
         lockedPaths: ["/projects", "/data"],
         scratch: SCRATCH,
         tmp: `${SCRATCH}/tmp`,
+        writablePaths: [],
+        writableFiles: [],
       },
     });
   };

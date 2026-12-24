@@ -5,6 +5,7 @@ import { profileFor } from "../../src/domain/profiles.ts";
 import { bunSpawner } from "../../src/acp/process.ts";
 import type { AgentProcess, AgentSpawner } from "../../src/acp/protocol.ts";
 import { rig, until, type Rig } from "./test-support.ts";
+import { passThroughSandbox } from "../fakes/agent-sandbox.ts";
 
 const rigs: Rig[] = [];
 afterEach(async () => {
@@ -635,17 +636,100 @@ describe("ACP adapter: sandbox", () => {
     expect(r.spawned).toEqual([]);
   });
 
-  test("Resumed session is sandboxed", async () => {
-    const r = await open({ configOptions: MODEL_OPTIONS, capabilities: { resume: true } });
-    const request = r.request("s1", { role: "scout" });
-    const resumed = await r.sessions.resume({ ...request, agentSessionId: "stored-1" });
-    expect(resumed.ok).toBe(true);
-    expect(r.sandbox.wrapped).toEqual([request.confinement!]);
+  /** What `claude-agent-acp` needs in the sandbox. */
+  const CLAUDE_ACCESS = profileFor({ command: "claude-agent-acp", args: [] }).sandboxAccess("a/x");
+
+  test.each(["create", "resume"] as const)("Resumed session is sandboxed (%s)", async (how) => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS, capabilities: { resume: true } },
+      { command: "claude-agent-acp" },
+    );
+    const base = r.request("s1", { role: "reviewer" });
+    const request = {
+      ...base,
+      confinement: {
+        ...base.confinement!,
+        writablePaths: [`${r.dir}/target`],
+        writableFiles: [`${r.dir}/lock`],
+      },
+    };
+    const opened =
+      how === "create"
+        ? await r.sessions.create(request)
+        : await r.sessions.resume({ ...request, agentSessionId: "stored-1" });
+    expect(opened.ok).toBe(true);
+    expect(r.sandbox.wrapped).toEqual([
+      { confinement: request.confinement, access: CLAUDE_ACCESS },
+    ]);
+  });
+
+  test("the profile is released when the agent exits", async () => {
+    const r = await open({ configOptions: MODEL_OPTIONS });
+    await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(r.sandbox.releases).toBe(0);
+    await r.sessions.close(S1);
+    expect(await until(() => r.sandbox.releases === 1)).toBe(true);
+  });
+
+  test("the profile is released when the setup fails", async () => {
+    const { spawner } = wrappedSpawner((p) => ({
+      ...p,
+      get stdin(): WritableStream<Uint8Array> {
+        throw new Error("no stdin");
+      },
+    }));
+    const r = await open({}, { spawner });
+    await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(await until(() => r.sandbox.releases === 1)).toBe(true);
+  });
+
+  test("the profile is released when the process does not start", async () => {
+    const spawner: AgentSpawner = {
+      spawn() {
+        throw new Error("no such program");
+      },
+    };
+    const r = await open({}, { spawner });
+    const created = await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(!created.ok && created.error.code).toBe("unavailable");
+    expect(r.sandbox.releases).toBe(1);
+  });
+
+  test("a close while the command is being wrapped spawns nothing", async () => {
+    const inner = passThroughSandbox();
+    const gate = Promise.withResolvers<void>();
+    let asked = false;
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      {
+        sandbox: {
+          async wrap(a, c, access) {
+            asked = true;
+            await gate.promise;
+            return inner.wrap(a, c, access);
+          },
+        },
+      },
+    );
+    const creating = r.sessions.create(r.request("s1", { role: "scout" }));
+    await until(() => asked);
+    await r.sessions.close(S1);
+    gate.resolve();
+    const created = await creating;
+    expect(!created.ok && created.error.code).toBe("closed");
+    expect(r.spawned).toEqual([]);
+    expect(inner.releases).toBe(1);
   });
 
   test("Writing roles are not sandboxed", async () => {
     const r = await open({ configOptions: MODEL_OPTIONS }, { env: { TMPDIR: "/x" } });
-    const confinement = { lockedPaths: [r.dir], scratch: "/s", tmp: "/s/tmp" };
+    const confinement = {
+      lockedPaths: [r.dir],
+      scratch: "/s",
+      tmp: "/s/tmp",
+      writablePaths: [],
+      writableFiles: [],
+    };
     await r.sessions.create(r.request("s1", { role: "implementer", confinement }));
     expect(r.sandbox.wrapped).toEqual([]);
     expect(r.spawned[0]?.env.TMPDIR).toBe("/x");
@@ -660,10 +744,28 @@ describe("ACP adapter: sandbox", () => {
     expect(r.spawned[0]?.env).toMatchObject({ TMPDIR: tmp, TMP: tmp, TEMP: tmp });
   });
 
+  test("a confined agent gets the daemon's environment without nono's settings", async () => {
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      { env: { NONO_ALLOW: "/x", NODE_OPTIONS: "--no-warnings", HOME: "/h" } },
+    );
+    await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(r.spawned[0]?.env).toMatchObject({ NODE_OPTIONS: "--no-warnings", HOME: "/h" });
+    expect(r.spawned[0]?.env).not.toHaveProperty("NONO_ALLOW");
+  });
+
   test("an agent command that does not exist fails although the wrapper starts", async () => {
     const r = await open(
       { configOptions: MODEL_OPTIONS },
-      { sandbox: { wrap: () => ({ command: "/usr/bin/env", args: ["livespec-no-such-agent"] }) } },
+      {
+        sandbox: {
+          wrap: async () => ({
+            command: "/usr/bin/env",
+            args: ["livespec-no-such-agent"],
+            release: async () => {},
+          }),
+        },
+      },
     );
     const created = await r.sessions.create(r.request("s1", { role: "scout" }));
     expect(!created.ok && created.error.code).toBe("failed");

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { idOf, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
+import { profileFor } from "@livespec/session-pool";
 import { passThroughSandbox, type PassThroughSandbox } from "@livespec/session-pool/fakes";
 import { fakeAcpAgentCommand, linkFakeAgent } from "@livespec/session-pool/testing";
 import {
@@ -157,8 +158,11 @@ describe("read-only sessions in the app", () => {
       const { args } = fakeAcpAgentCommand(scenario);
       const command = await linkFakeAgent(agentDir, "pi-acp");
       const { projectsRoot, dataDir } = await openScout({ sandbox, agent: { command, args } });
+      expect(sandbox.wrapped[0]?.access).toEqual(
+        profileFor({ command, args }).sandboxAccess(MODEL_ID),
+      );
       expect(sandbox.checks).toBeGreaterThan(0);
-      expect(sandbox.wrapped.map((c) => c.lockedPaths.toSorted())).toEqual([
+      expect(sandbox.wrapped.map((w) => w.confinement.lockedPaths.toSorted())).toEqual([
         [dataDir, projectsRoot].toSorted(),
       ]);
     } finally {
