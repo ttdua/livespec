@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T00:35:02.991Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"hello from the composer\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "hello from the composer"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Send\" in \"Chat\"",
+        "target": {
+          "role": "button",
+          "name": "Send",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-remote.check.ts::Send%20refreshes%20in%20the%20same%20request",
+      "targetId": "technical",
+      "instructionDigest": "7d38179644b80bd3950f0ee1fb55fa361b39828ce8a8deb8b37e0cbf1e5f5591",
+      "paramsDigest": "5c3d749778420254dddc72d9a8cf3a400ea97efc3033c51ca8330e8dab881c4b",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “hello from the composer” in the Message box and clicked Send. The chat shows the message as sent; the orchestrator reports its provider has no credential.",
+    "startPath": "/?d=chat:01a2a578-e40f-72cb-86fc-1625e8d2eb74",
+    "endPath": "/?d=chat:01a2a578-e40f-72cb-86fc-1625e8d2eb74",
+    "endAnchors": [
+      {
+        "text": "You"
+      },
+      {
+        "text": "hello from the composer"
+      },
+      {
+        "text": "routing…"
+      },
+      {
+        "text": "The orchestrator is unavailable: its model provider has no credential. Your messages are kept and handled once it is available."
+      }
+    ],
+    "endWaitMs": 12441,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
