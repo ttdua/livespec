@@ -237,7 +237,7 @@
     "count": 1,
     "test": "scrollActivityTo",
     "kind": "not-replayable",
-    "reason": "Recording the goals \"Scroll the activity list of the dialog up to its top\" (2 model calls) and \"Scroll the activity list of the dialog up by about one screen\" (5 model calls) passed, but the report entries of both steps read cache mode missed, reason no-entry, write no-change (2026-12-24), so strict replay could not repeat them."
+    "reason": "A scroll leaves nothing a replay can check. In two recordings (2026-12-24) the goal \"Scroll the activity list of the dialog up by about one screen\" saved nothing (write no-change). \"Scroll the activity list of the dialog up to its top\" saved nothing once; once it saved an entry only because the step took over a minute and the run time on the page changed, and three strict replays of it failed with end-mismatch."
   },
   {
     "file": "tests/e2e/timelines-render.check.ts",
