@@ -28,8 +28,8 @@ Blocked by: 1, 2
 
 Blocked by: none
 
-- [ ] 4.1 Let `ReferenceReader` answer `unavailable` (`mcp-server` › Item reading tool)
-- [ ] 4.2 Load evidence on open and revise, and refuse with `evidence-unavailable` (`requests` › Evidence must resolve)
+- [x] 4.1 Let `ReferenceReader` answer `unavailable` (`mcp-server` › Item reading tool)
+- [x] 4.2 Load evidence on open and revise, and refuse with `evidence-unavailable` (`requests` › Evidence must resolve)
 
 ## 5. Wiring
 
