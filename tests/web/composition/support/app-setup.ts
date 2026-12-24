@@ -11,7 +11,7 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { ok, type ProjectId, type ShapingId } from "@livespec/contracts";
+import { ok, type IdGenerator, type ProjectId, type ShapingId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { docsMigrations } from "@livespec/durable-docs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
@@ -109,6 +109,8 @@ export const setup = async (
     /** Wraps the fake project forge. */
     wrapProjectForge?: (inner: ProjectForge) => ProjectForge;
     clock?: ManualClock;
+    /** Default: a new `SequentialIdGenerator`; a restarted app goes on with the first one's. */
+    ids?: IdGenerator;
     /** Default: an empty `InMemoryGit`. */
     git?: InMemoryGit;
     /** What the app sees as its forge; default: the in-memory forge itself. */
@@ -136,7 +138,7 @@ export const setup = async (
     bus,
     store: opts.store ?? ts.db,
     clock,
-    ids: new SequentialIdGenerator(),
+    ids: opts.ids ?? new SequentialIdGenerator(),
     logger: opts.logger ?? noopLogger,
     tracer: noopTracer,
     forge: adapters,
@@ -160,6 +162,10 @@ export const setup = async (
     ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
     ...opts.exitChecks,
   });
+  if (opts.defaultForge === true) {
+    adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
+    adapters.gh.setToken("github.com", "octo", "tok-octo");
+  }
   if (opts.existing === true) {
     const [only] = await app.resolve(ProjectsToken).list();
     if (only === undefined) throw new Error("no stored project");
@@ -168,8 +174,6 @@ export const setup = async (
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
   if (opts.defaultForge === true) {
-    adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
-    adapters.gh.setToken("github.com", "octo", "tok-octo");
     const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
     if (!connected.ok) throw new Error(connected.error.code);
   }

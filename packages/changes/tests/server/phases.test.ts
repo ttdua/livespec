@@ -346,6 +346,36 @@ describe("Change iterations cap", () => {
     expect(h.stuck.raised).toHaveLength(1);
   });
 
+  test("Failed row leaves no Stuck request", async () => {
+    const h = await setup({
+      repos: (db) => {
+        const repo = sqliteChangeRepositories(db);
+        return {
+          ...repo,
+          appendSteps: async (steps) => {
+            if (steps.some((s) => s.kind === "stuck-raised")) throw new Error("disk full");
+            return repo.appendSteps(steps);
+          },
+        };
+      },
+    });
+    const change = await capped(h);
+    const rows = await h.service.timeline(change.id);
+    const published = h.bus.published.length;
+    const raisedInUnit: string[] = [];
+    const raise = h.stuck.raise.bind(h.stuck);
+    h.stuck.raise = async (req) => {
+      const id = await raise(req);
+      raisedInUnit.push(id);
+      return id;
+    };
+    await expect(returnTo(h, change.id, "define")).rejects.toThrow("disk full");
+    expect(raisedInUnit).toHaveLength(1);
+    expect(h.stuck.raised).toEqual([]);
+    expect(await h.service.timeline(change.id)).toEqual(rows);
+    expect(h.bus.published).toHaveLength(published);
+  });
+
   test("Failed Stuck request leaves no row", async () => {
     const h = await setup();
     const change = await capped(h);

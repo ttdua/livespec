@@ -8,12 +8,18 @@ import {
   type Logger,
   type RequestId,
 } from "@livespec/contracts";
-import { InMemoryGit, noopLogger, type InMemoryForge } from "@livespec/contracts/fakes";
+import {
+  InMemoryGit,
+  SequentialIdGenerator,
+  noopLogger,
+  type InMemoryForge,
+} from "@livespec/contracts/fakes";
 import type { Scope } from "@livespec/di";
 import { changePath, verifyMigrations } from "@livespec/repo-git";
 import { sessionsMigrations } from "@livespec/session-pool";
 import type { Shipment } from "@livespec/shipping";
 import { file, skillMd } from "@livespec/skills/testing";
+import { openStore } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import type { ManualScheduler } from "@livespec/usage/testing";
 import { mainSessionRequest } from "../../../../apps/web/src/lib/server/composition/main-session-request.ts";
@@ -175,11 +181,10 @@ export async function shippingWorld(
   const forgeSide = new ForgeSide(git);
   const ts = await testStore();
   const mainSessions = new WorktreeMainSessions(ts);
+  const ids = new SequentialIdGenerator();
+  const shared = { ts, git, mainSessions, ids, defaultForge: true } as const;
   const { app, bus, forge, clock, projectId } = await setup({
-    ts,
-    git,
-    mainSessions,
-    defaultForge: true,
+    ...shared,
     wrapForge: (inner) => forgeSide.wrap(inner),
     ...rest,
   });
@@ -214,12 +219,15 @@ export async function shippingWorld(
     (await shipping.shipments(projectId)).find((s) => s.changeId === id);
 
   /** Resolves when the shipment of `id` is stored in `stage`; subscribe before the cause. */
-  function reached(id: ChangeId, stage: Shipment["stage"]): Promise<Shipment> {
+  const reached = (id: ChangeId, stage: Shipment["stage"]) => stored(id, (s) => s.stage === stage);
+
+  /** Resolves when the shipment of `id` is stored as `matches` wants; subscribe before the cause. */
+  function stored(id: ChangeId, matches: (s: Shipment) => boolean): Promise<Shipment> {
     return new Promise((resolve) => {
       const stop = bus.subscribe("shipment.changed", async ({ payload }) => {
         if (payload.changeId !== id) return;
         const shipment = await shipmentOf(id);
-        if (shipment?.stage !== stage) return;
+        if (shipment === undefined || !matches(shipment)) return;
         stop();
         resolve(shipment);
       });
@@ -266,10 +274,38 @@ export async function shippingWorld(
 
   const worktreeOf = (name: string) => changePath({ ...ref, change: name });
 
-  async function commit(name: string, path: string): Promise<string> {
+  async function commit(name: string, path: string, message = `add ${path}`): Promise<string> {
     await git.writeFile(worktreeOf(name), path, path);
-    return must(await git.commitAll(worktreeOf(name), { message: `add ${path}` })).sha;
+    return must(await git.commitAll(worktreeOf(name), { message })).sha;
   }
+
+  /** Pushes `branch` from `dir` to the forge as someone with git would. */
+  async function pushByHand(dir: string, branch: string): Promise<void> {
+    must(await git.push(dir, { url: CLONE_URL, branch, auth: AUTH }));
+    forge.setBranchHead(REPO, branch, must(await git.resolveRef(dir, branch)));
+  }
+
+  /** The head of a branch in the forge's own repository. */
+  async function remoteHead(branch: string): Promise<string> {
+    must(await git.fetch(FORGE_CLONE, AUTH));
+    return must(await git.resolveRef(FORGE_CLONE, `origin/${branch}`));
+  }
+
+  /** Stops the application and wires a new one on the same data, clone and forge. */
+  async function restart(): Promise<Scope> {
+    await app.dispose();
+    const next = await setup({
+      ...shared,
+      store: openStore<AppDatabase>(ts.path),
+      clock,
+      wrapForge: () => forge,
+      existing: true,
+    });
+    mainSessions.app = next.app;
+    restarted = next.app;
+    return next.app;
+  }
+  let restarted: Scope | undefined;
 
   /** A started change in `ship` with a commit in its worktree and, on request, a delta and issues. */
   async function shipReady(
@@ -378,6 +414,9 @@ export async function shippingWorld(
     shipping,
     create,
     commit,
+    pushByHand,
+    remoteHead,
+    restart,
     worktreeOf,
     clonePath: project.clonePath,
     shipReady,
@@ -388,6 +427,7 @@ export async function shippingWorld(
     merge,
     shipmentOf,
     reached,
+    stored,
     rowOf: async (id: ChangeId) =>
       (await changes.listChanges(projectId)).find((row) => row.id === id)?.status,
     async runEffects(): Promise<readonly string[]> {
@@ -405,7 +445,7 @@ export async function shippingWorld(
       must(await app.resolve(ForgeConnectionsToken).connect(CONNECTION));
     },
     async dispose() {
-      await app.dispose();
+      await (restarted ?? app).dispose();
       await ts.dispose();
     },
   };

@@ -20,6 +20,7 @@ import {
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
   ChangesToken,
+  DurableDocsToken,
   EffectDispatcherToken,
   ProjectsToken,
   ShippingToken,
@@ -173,6 +174,105 @@ describe("shipping in the wired app", () => {
 
     const contains = await w.git.isAncestor(w.worktreeOf("second"), merged.mergeSha, "HEAD");
     expect(must(contains)).toBe(true);
+  });
+
+  test("Main clone cannot be fast-forwarded", async () => {
+    const w = await world();
+    const a = await w.shipReady({ name: "first" });
+    const b = await w.create("second", [a]);
+    await w.publish(a);
+    await w.git.writeFile(w.clonePath, "local.ts", "local");
+    must(await w.git.commitAll(w.clonePath, { message: "local work" }));
+
+    const landing = await w.merge(a);
+
+    const problem = { step: "main-clone", code: "not-fast-forward" };
+    expect(landing).toMatchObject({ stage: "landing", problem });
+    expect(must(await w.changes.get(a)).state.stage).toBe("started");
+    expect((await w.rowOf(b))?.reasons).toEqual([{ code: "dependency-not-merged", changeId: a }]);
+    expect((await w.rowOf(b))?.status).not.toBe("ready");
+    expect((await w.changes.start(b, "user")).ok).toBe(false);
+
+    must(await w.git.fetch(w.clonePath, { username: "octo", token: TOKEN }));
+    must(await w.git.merge(w.clonePath, "origin/main", { message: "keep the local work" }));
+    await w.pushByHand(w.clonePath, "main");
+    await w.shipping.sync();
+
+    expect(await w.shipmentOf(a)).toMatchObject({ stage: "merged" });
+    expect(await w.rowOf(a)).toEqual({ status: "done", reasons: [] });
+    expect((await w.rowOf(b))?.status).toBe("ready");
+  });
+
+  test("Stop between the merge and the record", async () => {
+    const w = await world();
+    const id = await w.shipReady({ delta: true });
+    await w.publish(id);
+    w.forgeSide.afterMerge = async () => {
+      throw new Error("stopped");
+    };
+    await expect(w.merge(id)).rejects.toThrow("stopped");
+    expect((await w.shipmentOf(id))?.stage).toBe("merging");
+    expect(await w.docs.living(w.projectId)).toEqual([]);
+
+    const app = await w.restart();
+    const shipping = app.resolve(ShippingToken);
+    await shipping.sync();
+    await shipping.sync();
+
+    const [shipment] = await shipping.shipments(w.projectId);
+    expect(shipment?.stage).toBe("merged");
+    expect(must(await app.resolve(ChangesToken).get(id)).state).toMatchObject({
+      stage: "closed",
+      outcome: { kind: "merged" },
+    });
+    const docs = app.resolve(DurableDocsToken);
+    const living = await docs.living(w.projectId);
+    expect(living.map((i) => i.kind)).toEqual(["capability", "requirement"]);
+    for (const item of living) {
+      const history = must(await docs.history(w.projectId, item.id));
+      expect(history.map((v) => v.version)).toEqual([1]);
+    }
+  });
+
+  test("Code under the export message", async () => {
+    const w = await world();
+    const branch = "livespec/per-ip-cap";
+    const exportMessage = "docs(specs): export per-ip-cap";
+    const id = await w.shipReady();
+    const failedOnce = w.stored(id, (s) => s.problem?.code === "unavailable");
+    w.forge.failNext("createPullRequest", "unavailable");
+    await w.approveShipGate(id);
+    await failedOnce;
+    const approved = await w.remoteHead(branch);
+
+    await w.commit("per-ip-cap", "src/a.ts", exportMessage);
+    await w.shipping.sync();
+
+    expect(await w.shipmentOf(id)).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+    expect(await w.remoteHead(branch)).toBe(approved);
+
+    const { number } = await w.publish(id);
+    const main = await w.remoteHead("main");
+    const headSha = await w.commit("per-ip-cap", "src/a.ts.bak", exportMessage);
+    await w.pushByHand(w.worktreeOf("per-ip-cap"), branch);
+    w.forge.setChecks(REPO, number, [{ name: "ci", state: "success" }]);
+    const refused = await w.shipping.merge({
+      changeId: id,
+      actor: "user",
+      headSha,
+      confirmed: true,
+    });
+
+    expect(refused.ok ? "ok" : refused.error.code).toBe("head-moved");
+    expect(must(await w.forge.getPullRequest(REPO, number))).toMatchObject({
+      state: "open",
+      headSha,
+    });
+    expect(await w.remoteHead("main")).toBe(main);
+    expect((await w.shipmentOf(id))?.stage).toBe("open");
   });
 
   test("Issue with another open change stays open", async () => {

@@ -38,9 +38,16 @@ describe("landing a merged pull request", () => {
 
   test("Problem reaches the board", async () => {
     for (let i = 0; i < 2; i++) h.git.failNext("updateMain", "dirty");
-    must(await h.merge());
     const count = () => h.eventTypes().filter((t) => t === "shipment.changed").length;
+    const updateMain = h.git.updateMain.bind(h.git);
+    let beforeFailure = 0;
+    h.git.updateMain = (id, sha) => {
+      beforeFailure = count();
+      return updateMain(id, sha);
+    };
+    must(await h.merge());
     const after = count();
+    expect(after - beforeFailure).toBe(1);
     const problems = h.bus.published.filter((e) => e.type === "shipment.changed").at(-1);
     expect(problems?.payload).toEqual({
       changeId: CAP,
