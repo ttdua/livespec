@@ -132,7 +132,7 @@ An expanded row loads `getItem({ kind: "timeline-step", id: "<change|shaping>~<s
 
 ### D11. Related panels
 
-The change, Shaping and session kinds bring their own `Related` component over groups in the item body. A row opens a dialog when its kind is registered and is plain text otherwise. Issues use `ReferenceChip`. A living spec item is a button with its kind and title that opens its dialog, because the reference index holds no durable docs yet (#233) and a chip would say "not found"; an item the delta adds is plain text. Every stored prose text goes through `RichText`; inside a button only the chip's label is shown. The change panel ends with `CostGroup`. `dialogOf` maps `session` references to the new dialog.
+The change, Shaping and session kinds bring their own `Related` component over groups in the item body. A row opens a dialog when its kind is registered and is plain text otherwise. Issues use `ReferenceChip`. A living spec item is a button with its kind and title that opens its dialog, because the reference index holds no durable docs yet (#233) and a chip would say "not found"; an item the delta adds is plain text with its kind and title. Both show the operation of the delta in place of a state. Every stored prose text goes through `RichText`; inside a button only the chip's label is shown. The change panel ends with `CostGroup`. `dialogOf` maps `session` references to the new dialog.
 
 ### D12. Entry points
 

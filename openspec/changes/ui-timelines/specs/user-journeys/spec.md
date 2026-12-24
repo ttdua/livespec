@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Seeding outside the agent
-A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `browser.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `seedTimeline`, `seedClone`, `resetFixture`); the hook MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions through the seed helper, in a `beforeEach` hook or in its body before its first user action, and seeding MUST NOT simulate user actions. The `browser.evaluate` calls of a journey SHALL be limited to seeding and resetting, with the fixture functions the repository's journey check allows; seeding MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project
@@ -9,7 +9,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Usage is seeded through the fixture
 - **WHEN** a journey needs usage records
-- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `seedTimeline`, `seedClone`, `releaseClone` and `resetFixture`
+- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the repository's journey check refuses a seed helper that calls a fixture function it does not allow
 
 #### Scenario: Settings data is seeded through the fixture
 - **WHEN** a journey needs a second workflow pack, a pack holder, a skill source folder, an MCP server or a runtime report

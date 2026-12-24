@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Two-panel dialog layout
-Every item SHALL open in a dialog with the same layout: a breadcrumb at the top, the main panel on the left showing the item in its kind's layout, and the related panel on the right listing the items linked to it, grouped by relation. The groups of a kind are fixed and shown in the kind's order even when empty (an empty group reads "None"). Each related row SHALL show the item kind, title and current state, and SHALL be clickable only when its kind has a registered dialog.
+Every item SHALL open in a dialog with the same layout: a breadcrumb at the top, the main panel on the left showing the item in its kind's layout, and the related panel on the right listing the items linked to it, grouped by relation. The groups of a kind are fixed and shown in the kind's order even when empty (an empty group reads "None"). Each related row SHALL show the item kind, title and current state, and SHALL be clickable only when its kind has a registered dialog. An item of a spec delta SHALL show its operation (`add`, `modify`, `remove`) in place of a state, and an item that has no state, such as a chat message, SHALL show none.
 
 #### Scenario: Related groups in fixed order
 - **WHEN** a dialog of a kind with groups `Spec`, `Work`, `Origin` opens for an item with no `Work` items
@@ -14,6 +14,10 @@ Every item SHALL open in a dialog with the same layout: a breadcrumb at the top,
 #### Scenario: Row of a kind without a dialog
 - **WHEN** a related item of a kind with no registry entry is listed
 - **THEN** its row shows its kind, title and state as text and cannot be activated
+
+#### Scenario: Spec item without a living version
+- **WHEN** a change whose spec delta adds the requirement `Cap` is opened
+- **THEN** the row of `Cap` in `Spec delta` shows the kind `requirement`, the title and the operation `add`, and cannot be activated
 
 ### Requirement: Dialog kinds are registered
 Each item kind SHALL provide its dialog through a registry entry with the kind name, its related groups and its main panel, and its server data through an `ItemSource` bound in the composition root. A registry entry MAY also provide its own related panel, which the dialog then shows instead of the related groups (a kind whose related items depend on what its main panel shows, such as the chat). A registry entry MAY declare that its kind follows live data: its dialog then reloads its item by itself when the item changes, and its panels are told each new live version. An `ItemSource` MAY give an item's version without loading the item, and the dialog stack's live stream SHALL then use it. The shell MUST NOT need a change to support a new kind. A dialog for a kind with no registry entry, or an item its source does not find, SHALL show a "Not found" dialog naming the kind and id, which can be closed like any dialog.

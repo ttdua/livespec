@@ -299,7 +299,7 @@ A refused action SHALL show its reason in the dialog, keep the dialog's state an
 The feature SHALL read a timeline through one `query` `getTimeline(ref)`, row details through the shell's `getItem`, activity through a paged `query` `getActivity` and one row's detail through `getActivityDetail`, Inputs through `getSessionInputs` and a thread through `getThread`. It MUST NOT add a `query.live`, and every argument MUST have a Valibot schema.
 
 #### Scenario: Malformed argument
-- **WHEN** `getActivity` is called with a limit of 1000 or a malformed session id
+- **WHEN** `getActivity` is called with an argument it does not take, such as a limit, or with a malformed session id
 - **THEN** the call is refused and no session is read
 
 ### Requirement: Timeline action functions

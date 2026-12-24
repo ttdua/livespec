@@ -54,7 +54,7 @@
 | `ToolSummary` | new | `{ files: readonly { path: string; added: number; removed: number }[]; omittedDiffs: number; outputBytes: number; cut: boolean }`; counts come from the uncut text | yes |
 | `toolDetail`, `toolSummary` | new | `(u: { diffs?; output? }, cwd: string) => ToolDetail \| undefined`; `(u, cwd) => ToolSummary \| undefined`; `undefined` when the call has neither | no |
 | `lineDiff` | new | `lineDiff(oldText: string \| undefined, newText: string): readonly { kind: "same" \| "removed" \| "added"; text: string }[]`: common leading and trailing lines are `same`, the middle is all removed then all added | yes |
-| `redactSecrets` | new | `redactSecrets(text: string, secrets: readonly string[]): string`: longest first, `[redacted]`, skips values under 8 characters | no |
+| `redactSecrets` | new | `redactSecrets(text: string, secrets: readonly string[]): string`: all secrets are matched against the original text and overlapping matches are replaced as one `[redacted]` (deviation, internal: longest first could leave the end of an overlapping secret), skips values under 8 characters | no |
 | `ActivityRow` | modified | gains `summary?: ToolSummary` | yes |
 | `SessionView` | modified | gains `projectId; subject: SessionSubject; generation: number \| null; taskId: string; phaseKind: PhaseKind \| null; endReason: string \| null; held: boolean` | yes |
 | `SessionPool` | modified | gains `session(id): Promise<SessionView \| undefined>; latestActivity(id, q: { before?: number; limit: number }): Promise<readonly ActivityRow[]>; activityDetail(id, seq: number): Promise<ToolDetail \| undefined>` | yes |
@@ -74,14 +74,14 @@
 | `UnitLine` | new | `{ unitId: string; name: string; status?: UnitStatus \| "dropped"; waitsFor: readonly string[]; steps: readonly UnitStep[] }` (deviation, internal: `status` and a non-empty `waitsFor` only on the current phase row, and `dropped` everywhere, because an earlier row keeps its content) | no |
 | `UnitStep` | new | `{ key: string; name: "implement" \| "retry" \| "fix" \| "review" \| "re-review"; persona?: string; outcome: "running" \| "green" \| "red" \| "clean" \| "findings" \| "stopped"; at: string; sessionId?: string; final: boolean }` (deviation, internal: `stopped` is a start that did not finish in its phase iteration; a late finish is its own step in the later row) | no |
 | `TimelineView` | new | `{ version: string; rows: readonly TimelineRow[]; expected: readonly { phaseId: string; label: string }[] }` | no |
-| `RowDetail`, `DetailBlock` | new | `{ brief; report; documents }`, each `readonly DetailBlock[]`; block: `{ kind: "text"; text } \| { kind: "output"; text; cut } \| { kind: "list"; items: readonly string[] } \| { kind: "references"; items: readonly { label; ref }[] } \| { kind: "replaced" }` | no |
+| `RowDetail`, `DetailBlock` | new | `{ brief; report; documents }`, each `readonly DetailBlock[]`; block: `{ kind: "text"; text } \| { kind: "output"; text; cut } \| { kind: "list"; items: readonly string[] } \| { kind: "references"; items: readonly { label; ref?; itemKind? }[] } \| { kind: "replaced" }` | no |
 | `changeRows`, `rowDetail`, `shapingRowDetail` | new (deviation, internal) | `changeRows(facts)` without `now`; `rowDetail(key, facts, extras: RowExtras)` with `RowExtras { inputs; delta; living; names }`, `inputs` of every main session of the change; `shapingRowDetail(key, facts)` apart, because its facts differ | no |
 | `retryDelay` | moved (deviation, internal) | `reloadRetryDelay` of `features/dialogs/domain/live-item.ts` moves to `lib/shared/domain/retry-delay.ts`; `createRefreshGate(run, after)` uses it, `after(ms, f): () => void` being the caller's timer | no |
-| `ChangeBody`, `ShapingBody`, `SessionBody` | new | `{ projectId; status; reasons: readonly string[]; actions: readonly ActionId[]; groups: readonly RelatedGroup[] }`; Shaping adds `findings: { claim; status; evidence: readonly string[] }[]` and `outcome?: { kind: "approved"; changes: readonly { label; ref }[]; noChangeReason? } \| { kind: "declined"; reason }` (shapes settled in Task 8); session has `{ projectId; label; role; state; agent?; model?; effort?; startedAt; endedAt?; held; canStop; groups }`. Valibot schemas in `schemas/`, as `spec-body.schema.ts` | no |
+| `ChangeBody`, `ShapingBody`, `SessionBody` | new | `{ projectId; status; reasons: readonly string[]; actions: readonly ActionId[]; groups: readonly RelatedGroup[] }`; Shaping adds `findings: { seq; claim; status; evidence: readonly string[] }[]` and `outcome?: { kind: "approved"; changes: readonly { label; ref }[]; noChangeReason? } \| { kind: "declined"; reason }` (shapes settled in Task 8); session has `{ projectId; label; role; state; agent?; model?; effort?; startedAt; endedAt?; held; canStop; groups }`. Valibot schemas in `schemas/`, as `spec-body.schema.ts` | no |
 | `timelineStepId`, `parseTimelineStepId` | new (deviation, internal) | build and parse the `timeline-step` dialog item id `<change\|shaping>~<subject id>~<row key>` | no |
-| `RelatedGroup` | new | `{ id: string; label: string; items: readonly ({ kind: "dialog"; ref: DialogRef; title; state; note? } \| { kind: "reference"; ref?: string; label; note? })[] }` (deviation, internal: no `ref` for a spec item the delta adds, which no index knows yet; it shows as text) | no |
+| `RelatedGroup` | new | `{ id: string; label: string; items: readonly ({ kind: "dialog"; ref: DialogRef; title; state; note? } \| { kind: "reference"; ref?: string; label; itemKind?: string; note? })[] }` (deviation, internal: no `ref` for a spec item the delta adds, which no index knows yet; it shows as text; `itemKind` is the kind of a spec item in words) | no |
 | `ActionId` | new | `"pause" \| "resume" \| "interrupt" \| "new-session"` | no |
-| `TimelineStamps` | new | `{ change(id, projectId): string; shaping(id, projectId): string; session(id, projectId): string; watch(ref: DialogRef, onChange): () => void; dispose(): void }` by `createTimelineStamps(bus, epoch)` | no |
+| `TimelineStamps` | new | `{ change(id, projectId): string; shaping(id, projectId): string; session(id, projectId): string; activity(id: SessionId): number; watch(ref: DialogRef, onChange): () => void; dispose(): void }` by `createTimelineStamps(bus, epoch)` | no |
 | `ActivityPage` | new | `{ version: number; rows: readonly { seq: number; kind: ActivityRow["kind"]; text: string; at: string; summary?: ToolSummary }[]; hasOlder: boolean }`, ascending | no |
 | `ActivityDetailView` | new | `{ files: readonly { path: string; cut: boolean; lines: ReturnType<typeof lineDiff> }[]; omittedDiffs: number; output?: { text: string; cut: boolean } }` | no |
 | `InputView` | new | `{ id: string; class: InputClass; firstLine: string; text: string; state: InputState; ackLine?: string; at: string }` | no |
@@ -92,9 +92,9 @@
 | `TimelineActions` | new | `run(ref: TimelineRef, action: ActionId): Async<void, "not-found" \| "refused">; stop(sessionId): Async<TimelineRef, "not-found" \| "refused">` | no |
 | Remote functions | new | `getTimeline(ref)`, `getActivity({ sessionId, before? })`, `getActivityDetail({ sessionId, seq })`, `getSessionInputs(sessionId)`, `getThread({ shapingId, cursor? })`, `itemPage({ projectId, kind, id })` as `query`; `runTimelineAction({ kind, id, action })`, `stopSession({ sessionId })` as `command` | no |
 | `TimelinesToken`, `TimelineActionsToken`, `TimelineStampsToken` | new | DI tokens | no |
-| `UiAdapters` | modified | gains `agentSessions?: AcpAgentSessions; decorateTimelineService?: (s: TimelineService) => TimelineService` | no |
+| `UiAdapters` | modified | gains `agentSessions?: AcpAgentSessions; decorateTimelineService?: (s: TimelineService) => TimelineService; agentSandbox?: AgentSandbox; sessionScratch?: SessionScratch` (deviation, internal: the last two let the dev fixture replace `main`'s read-only locks) | no |
 | Fixture `seedTimeline` | new | `seedTimeline({ scenario }) → { projectId: string; ids: Record<string, string> }`; scenarios in Task 12 | no (dev only) |
-| Fixture `driveSession`, `driveChange`, `driveShaping`, `timelineCalls` | new | `driveSession({ sessionId, updates })` with kinds `message`, `tool-call`, `start-turn`, `finish-turn`; `driveChange({ changeId, to: "next-phase" \| "merge" })`; `driveShaping({ shapingId, progress: string })`; `timelineCalls() → { reads: number; versions: number }` | no (dev only) |
+| Fixture `driveSession`, `driveChange`, `driveShaping`, `timelineCalls` | new | `driveSession({ sessionId, updates })` with kinds `message`, `tool-call`, `start-turn`, `finish-turn`, `acknowledge`; `driveChange({ changeId, to: "next-phase" \| "merge" })`; `driveShaping({ shapingId, progress: string })`; `timelineCalls() → { reads: number; versions: number }` | no (dev only) |
 
 ---
 
@@ -554,6 +554,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Related groups in fixed order → *existing* `tests/e2e/dialogs.e2e.ts`
 - Related row content → *existing* `tests/e2e/dialogs.e2e.ts`
 - Row of a kind without a dialog → `tests/e2e/dialogs.e2e.ts`
+- Spec item without a living version → `tests/e2e/dialogs.e2e.ts`
 - Unknown kind → *existing* `tests/e2e/dialogs.e2e.ts`
 - Missing item → *existing* `tests/e2e/dialogs.e2e.ts`
 - Development fixture kind → *existing* `tests/e2e/binary.e2e.ts`
