@@ -28,6 +28,7 @@ The spike did not run livespec itself. That is the first task.
 - Each service sets `LIVESPEC_DATA_DIR` in its own `env`, which wins over an inherited value. A developer's exported variable can never point a test at real data.
 - Both targets pin the identity `http://127.0.0.1:4410/` and the environment `test`.
 - Each dev server gets `--bypass-lock`, because Vite's lock is per project and would refuse the second one; port and data directory are already separate. Limit: both servers share Vite's dependency cache (`node_modules/.vite`), so one that re-optimizes dependencies can disturb the other.
+- `e2e/chrome-headless.ts` starts every browser with `--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4`. Chrome takes `@media (hover: hover)` from the input devices of the machine, and a CI runner has no mouse, so hover styles would not apply there.
 - *Two config files* were rejected: they duplicate the model, cache and browser settings.
 
 ### D2. One run directory per group
