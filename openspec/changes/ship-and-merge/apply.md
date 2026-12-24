@@ -18,9 +18,10 @@
 
 ## Commits
 
-- **Range**: `1c86ac1a..88f63685` (the commit of this receipt follows)
-- **Count**: `91`
-- **Iteration 1**: `1c86ac1a..69b45c98`; **iteration 2**: `be63063a..88f63685`, 31 commits
+- **Range**: `f9b62b9c..6dad1993` (the commit of this receipt follows)
+- **Count**: `84`
+- **Iteration 1**: `f9b62b9c..09207ef0`; **iteration 2**: `dfe7ad38..ddd60728`; after it: what the rebase needed
+- **Rebase**: on 2026-12-24 both branches were rebased onto `main` `1dc161e6`. The rulings, gaps and lanes below, and `verify.md` of iteration 1, name the commits before the rebase; the local branches `backup/ship-and-merge-before-rebase` and `backup/change-ship-and-merge-before-rebase` keep them.
 
 ---
 
@@ -34,7 +35,7 @@
 ## Contract deviations
 
 - `PullRequest.fromFork?: true` (public, new) and the test hook `InMemoryForge.openForkPull`: a fork can open a pull request from a branch with a change's name, and the application would have adopted or closed it. Decided by the owner on 2026-12-24.
-- `Shipment.approvalWaiting?: true` on the stage `merging` (public) and the column `shipment.approval_waiting` (schema, in the unreleased migration `202701030000_shipping_create_shipments`): an approval that waits for a running merge is no problem, and the board showed it as blocked. Decided by the owner on 2026-12-24.
+- `Shipment.approvalWaiting?: true` on the stage `merging` (public) and the column `shipment.approval_waiting` (schema, in the unreleased migration `202701050000_shipping_create_shipments`): an approval that waits for a running merge is no problem, and the board showed it as blocked. Decided by the owner on 2026-12-24.
 - `GitPort.changedPaths(dir, ref)` (public, new): the paths a commit changed, because the message of the `specs/` export can be copied. Decided by the owner on 2026-12-24.
 
 ---
@@ -62,7 +63,7 @@ Source: `verify.md` of iteration 1 (C1, W1 to W7). The owner chose to fix all of
 | W1 | `Refs` lines came from the stored links only | They use the same issue set as closing |
 | W2 | A RegExp with a gap limit | A linear scanner over markup, HTML and character references |
 | W3 | Only open pull requests were searched | One merged into the integration branch at the branch head is found and landed |
-| W4 to W6 | Missing or weak tests | A Playwright check and full assertions |
+| W4 to W6 | Missing or weak tests | A technical check (e2e Army) and full assertions |
 | W7 | D12 and the behaviour of `packages/repo-git` not written down | D12 corrected; delta spec `repo-workspace` added |
 
 Spec changes: "Shipment record", "Shipment events", "Only approved work is published", "Approval after the pull request was merged", "Publishing survives failures and stops", "Squash merge", "Pull request text", "Shipping status reasons"; new delta `repo-workspace`.
@@ -98,18 +99,24 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - `ShippingService.merge` has no caller in the application until #55.
 - A stop of the application before an approval is stored: the next start reads the head again and can take a later commit (accepted in D4).
 - A commit that joins during the push itself can reach the remote branch; the application does not merge it (R8).
-- Not tracked yet: the search for a lost pull request sees at most 50 hits and depends on the forge's search index, and it runs at every synchronisation while such a publish keeps failing; `listOpenIssues` stops after 10 pages, so a labelled issue beyond them gets no `Refs` line; `[Fixes][a\]b] #12` and an address with two levels of parentheses plus a `)` in the title keep their keyword; `tests/e2e/board-live.e2e.ts` "Other project ignored" waits on a value that never changes.
-- `tests/e2e/live.e2e.ts:180` ("superseded stack streams are released") failed once in an earlier full run on `ea8619de` and passed alone and in the four full runs since. The change does not touch that code; the cause is not known.
-- A development database that ran this branch before `c259ddf3` lacks the new column and has to be deleted.
+- Not tracked yet: the search for a lost pull request sees at most 50 hits and depends on the forge's search index, and it runs at every synchronisation while such a publish keeps failing; `listOpenIssues` stops after 10 pages, so a labelled issue beyond them gets no `Refs` line; `[Fixes][a\]b] #12` and an address with two levels of parentheses plus a `)` in the title keep their keyword.
+- A development database that ran this branch before the rebase has to be deleted: the migration was renamed from `202701030000` to `202701050000`, because `main` now has `202701040001`.
 
 ---
 
-## Validation on 88f63685
+## Rebase onto main
 
-- `task check`: exit 0 (unit: 9639 pass, 4 skip, 0 fail).
-- `task test:os`: exit 0 (16 pass, 1 skip).
-- `task e2e:playwright`: exit 0 (174 pass).
-- `task e2e:journeys:replay`: exit 0 (176 pass, 220 replayed).
+- Conflicts were in the composition root (the fix loop is wired there too), its tests, `git-cli.ts`, `fixture-reset.ts` and `30-platform.md`; both sides are kept.
+- `main` removed Playwright. "Shipping problem appears live" is now a technical check in `tests/e2e/board-live.check.ts`; it needs no cache entry and fails when `shipment.changed` is removed from the board tokens. The commit that changed only the Playwright version is dropped.
+- The delta of "GitPort commits and history" starts from the requirement as `main` has it now.
+- The conflict resolutions were not reviewed by a second reader.
+
+---
+
+## Validation
+
+- `task check` on `6dad1993`: exit 0 (unit: 10417 pass, 4 skip, 0 fail).
+- On `cd66a6a6`, which differs only in one expected migration name in a unit test: `task e2e:technical:replay` exit 0 (171 pass), `task e2e:journeys:replay` exit 0 (176 pass, 220 replayed), `task test:os` exit 0 (16 pass, 1 skip).
 
 ---
 
