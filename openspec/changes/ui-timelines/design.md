@@ -35,7 +35,7 @@ Two pool facts were confirmed with a throwaway test on the pool testbed (2026-12
 
 - `stackVersions` calls `version(id)` when the source has one, else `load(id)` as today. Every signal re-reads all refs of the stream, so a session's activity must not reload the change dialog below it.
 - For a live kind the frame never shows the banner. When the live version differs from the loaded one it reloads the item, one reload at a time and at most one successful reload per live value, so an item newer than a lagging stream does not reload in a loop. A failed reload is tried again up to 3 times (after 1, 2 and 4 seconds): the failed value may be the item's last one, and a live dialog has no Reload button. A version of `null` reloads into the "Not found" dialog.
-- While one of the page's own commands runs, its response brings the new data, so live reloads wait and compare versions afterwards. The chat's `createMutationCover` moves to `lib/shared/domain` for this.
+- While one of the page's own commands runs, its response brings the new data, so live reloads wait and compare versions afterwards, for at most 10 s: a command that hangs longer keeps running, but no longer holds the reloads back. The chat's `createMutationCover` moves to `lib/shared/domain` for this.
 - `MainPanelProps` gains `latest`, the live version, which the panel's hooks follow to refresh their own queries.
 
 *Alternative:* one `query.live` per panel, as the issue text says. Rejected: six HTTP/1.1 connections per host, four already held (approved in the brainstorm).
@@ -48,7 +48,7 @@ Two pool facts were confirmed with a throwaway test on the pool testbed (2026-12
 |---|---|
 | `change:<id>` | `units.changed`, `reviews.changed`, `doc.delta-changed`, `session.state-changed` with that `changeId`; every `change.*`, `request.*`, `scouts.changed` and `project.settings-changed` of the project |
 | `shaping:<id>` | `shaping.*`, `session.state-changed` with that `shapingId`; every `change.*`, `request.*`, `scouts.changed` and `chat.message-posted` of the project |
-| `session:<id>` | `session.state-changed`, `session.activity`, `input.queued`, `input.state-changed` with that `sessionId`; every `change.*`, `request.*`, `shaping.*`, `units.changed`, `reviews.changed`, `scouts.changed` and `project.settings-changed` of the project (its label, and the status of the change or Shaping it works for) |
+| `session:<id>` | `session.activity` bumps a counter of its own, which only the newest activity page follows; the rest of the dialog follows `session.state-changed`, `input.queued`, `input.state-changed` with that `sessionId`; every `change.*`, `request.*`, `shaping.*`, `units.changed`, `reviews.changed`, `scouts.changed` and `project.settings-changed` of the project (its label, and the status of the change or Shaping it works for) |
 
 A change's status and its `Dependencies` depend on other changes and on `dependencyBlock`, and `request.answered` and `chat.message-posted` carry no subject, so those events bump the whole project. The cost is one extra read of an open dialog. `shapings.recordProgress` gains the event it did not publish: a long investigation shows nothing else.
 
@@ -58,7 +58,7 @@ The Cost group keeps its own read. Usage is stored just after the turn's end, so
 
 ### D3. New event `session.state-changed`
 
-Payload: `{ sessionId, state, changeId?, shapingId? }`, with `state` one of the six pool states. The pool publishes it when it stores a session and after every stored state change. No existing event tells that a turn started or ended, and the Interrupt button depends on exactly that. `moveTo`, `resumeOne`, `openSession` and `reopen` are the only writers of the state, so they are the only publishers.
+Payload: `{ sessionId, state, changeId?, shapingId? }`, with `state` one of the six pool states. The pool publishes it when it stores a session and after every stored state change, and with an unchanged state when a wait after an interrupt ends and when the effort changes, because the dialog shows both. No existing event tells that a turn started or ended, and the Interrupt button depends on exactly that. `moveTo`, `resumeOne`, `openSession` and `reopen` are the only writers of the state; `endWait`, `undoWait` and `sendEffort` publish the unchanged one.
 
 It is published inside the session's chain, so a handler MUST NOT wait for that chain. The stamps only count.
 
@@ -144,7 +144,7 @@ The change, Shaping and session kinds bring their own `Related` component over g
 
 - UI logic is tested as pure functions; rendered behaviour in Playwright and journeys. The repository has no component harness.
 - `seedTimeline(scenario)` creates changes and Shapings through their services, and units, receipts, review rounds and sessions through their repositories, because the services would run git and Verify.
-- The dev server binds a scripted agent port. The fixture's main sessions open real pool sessions while a timeline scenario is seeded, and fake ids otherwise, as today. The seed stores them `idle` with an agent, then calls `SessionPool.recover` once (a second seed without a reset is refused, because `recover` would resume sessions that are already open), so Interrupt, Stop and delivery run the real pool. The seeded agent has no enabled model, so a new session stays `pending`.
+- The dev server binds a scripted agent port. The fixture's main sessions open real pool sessions while a timeline scenario is seeded, and fake ids otherwise, as today. The seed stores them `idle` with an agent, then calls `SessionPool.recover` once (a second seed without a reset is refused, because `recover` would resume sessions that are already open; so is a seed over live sessions of another agent), so Interrupt, Stop and delivery run the real pool. The seeded agent has no enabled model, so a new session stays `pending`.
 - `recover` handles every stored open session, so `resetFixture` closes the pool's sessions and deletes their rows and Inputs first.
 - `driveSession` (Playwright only) emits agent updates.
 
@@ -155,7 +155,7 @@ The change, Shaping and session kinds bring their own `Related` component over g
 - [An application `instruction` also releases the wait] → Phase entries and review hand-offs come from the user's answers. Accepted; a stricter rule needs an origin on Inputs.
 - [Activity rows grow by up to about 330 KiB per call] → Only edits reach that size, and pages do not carry it. Activity has no retention today; a retention change is proposed as a follow-up.
 - [Secrets printed from files are stored in the local database] → Same exposure as the agent's own history. Known secrets are removed.
-- [A busy session refreshes its dialog up to four times a second] → Two small local reads per refresh, coalesced to one in flight.
+- [A busy session refreshes its dialog up to four times a second] → An activity event reads the session row twice and the newest activity page once, coalesced to one in flight.
 - [Unit and review rows stay empty in production until #40 and #43] → Seeded journeys prove the rendering.
 
 ## Migration Plan
