@@ -1,5 +1,5 @@
 import type { RequestId } from "@livespec/contracts";
-import { approvalOutdated, sameProblem } from "./problems.ts";
+import { approvalOutdated, approvalWaits, sameProblem } from "./problems.ts";
 import type { ShipProblem, ShippedPull, Shipment } from "./shipment.ts";
 
 function refuse(transition: string, s: Shipment): never {
@@ -95,14 +95,16 @@ export function beginMerge(s: Shipment, pull: ShippedPull): Shipment {
 }
 
 /**
- * Ends a merge with the pull request as the forge has it: `landing` when merged, else `open`.
+ * Ends a merge with the pull request as the forge has it: `landing` when merged, else `open`, or
+ * `publishing` when an approval was stored during the merge.
  *
  * @throws when `pull` is merged and `mergeSha` is absent.
  */
 export function mergeEnded(s: Shipment, pull: ShippedPull, mergeSha?: string): Shipment {
   if (s.stage !== "merging") return refuse("mergeEnded", s);
   if (pull.state === "merged") return landing(s, pull, mergeSha);
-  return { ...next(s), stage: "open", pull };
+  const stage = s.problem?.code === approvalWaits.code ? "publishing" : "open";
+  return { ...next(s), stage, pull };
 }
 
 /** The change is recorded merged. */
@@ -135,14 +137,22 @@ export function abandoned(s: Shipment): Shipment {
 }
 
 /**
- * Stores a new approval of an `unrecorded` shipment and keeps its merged pull request. Without a
- * head the problem becomes `approval-outdated`; otherwise it is kept.
+ * Stores an approval that is newer than the merge of `s`, and keeps the stage and the pull request.
+ * A `merging` shipment is marked with `approvalWaits`; an `unrecorded` one without a head needs a
+ * new gate. Every other problem is kept.
  */
 export function approvedAgain(s: Shipment, { requestId, head }: StoredApproval): Shipment {
-  if (s.stage !== "unrecorded") return refuse("approvedAgain", s);
+  if (s.stage !== "merging" && s.stage !== "landing" && s.stage !== "unrecorded") {
+    return refuse("approvedAgain", s);
+  }
   const { approvedHead: _previous, ...kept } = s;
-  const approved = { ...kept, requestId, version: s.version + 1 };
-  return head === undefined
-    ? { ...approved, problem: approvalOutdated }
-    : { ...approved, approvedHead: head };
+  const approved = {
+    ...kept,
+    requestId,
+    ...(head === undefined ? {} : { approvedHead: head }),
+    version: s.version + 1,
+  };
+  if (s.stage === "merging") return { ...approved, problem: approvalWaits };
+  const isOutdated = s.stage === "unrecorded" && head === undefined;
+  return isOutdated ? { ...approved, problem: approvalOutdated } : approved;
 }

@@ -1,4 +1,4 @@
-import { approvalOutdated } from "../../src/domain/problems.ts";
+import { approvalOutdated, approvalWaits } from "../../src/domain/problems.ts";
 import { approvedAgain } from "../../src/domain/transitions.ts";
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
@@ -264,7 +264,42 @@ test("approvedAgain without a head drops the approved head and needs a new gate"
   } as Shipment);
 });
 
-test.each(["publishing", "open", "merging", "landing", "merged", "abandoned"] as const)(
+test("approvedAgain of a merging shipment waits, and a merge that ends unmerged is published", () => {
+  const s = approvedAgain(shipmentIn.merging(), approval);
+  expect(s).toEqual({
+    ...shipmentIn.merging(),
+    requestId: NEXT,
+    approvedHead: "head-2",
+    problem: approvalWaits,
+    version: 2,
+  });
+  expect(mergeEnded(s, pullOf())).toEqual({
+    ...shipmentIn.publishing(),
+    requestId: NEXT,
+    approvedHead: "head-2",
+    pull: pullOf(),
+    version: 3,
+  });
+  expect(mergeEnded(s, mergedPull, "merge-1")).toEqual({
+    ...shipmentIn.landing(),
+    requestId: NEXT,
+    approvedHead: "head-2",
+    version: 3,
+  });
+});
+
+test("approvedAgain of a landing shipment keeps its problem", () => {
+  const s = failed(shipmentIn.landing(), problemOf({ step: "main-clone" }));
+  expect(approvedAgain(s, approval)).toEqual({
+    ...s,
+    requestId: NEXT,
+    approvedHead: "head-2",
+    version: 3,
+  });
+  expect(approvedAgain(s, { requestId: NEXT })).not.toHaveProperty("approvedHead");
+});
+
+test.each(["publishing", "open", "merged", "abandoned"] as const)(
   "approvedAgain from %s throws",
   (stage) => {
     expect(() => approvedAgain(shipmentIn[stage](), approval)).toThrow(

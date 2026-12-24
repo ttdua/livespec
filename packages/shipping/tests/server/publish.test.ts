@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
 import { approvalOutdated } from "../../src/domain/problems.ts";
 import type { Shipment } from "../../src/domain/shipment.ts";
-import { CAP, REPO, gateId, pullIn, setupShipping, type Harness } from "./test-support.ts";
+import { CAP, GREEN, REPO, gateId, pullIn, setupShipping, type Harness } from "./test-support.ts";
 
 let h: Harness;
 beforeEach(async () => {
@@ -229,6 +229,119 @@ describe("approval after the pull request was merged", () => {
     expect(await h.shipment()).toMatchObject({ stage: "merged", pull: { number: 1 } });
   });
 
+  test("Commit after an approval during the landing", async () => {
+    await publishedOnce();
+    h.forge.mergeOnForge(REPO, 1);
+    h.git.failNext("updateMain", "dirty");
+    await h.service.sync();
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({
+      stage: "landing",
+      requestId: gateId(2),
+      approvedHead: "c2",
+      problem: { step: "main-clone", code: "dirty" },
+    });
+    h.git.commit(CAP, "c3");
+    for (let i = 0; i < 2; i++) {
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({
+        stage: "unrecorded",
+        problem: { step: "record", code: "head-moved" },
+      });
+      expect(pushedHeads()).toEqual(["c1"]);
+    }
+    await h.approve(3);
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      approvedHead: "c3",
+      pull: { number: 2, headSha: "c3" },
+    });
+  });
+
+  /** Pull request 1 `merging`, its merge request and the read of its outcome unanswered. */
+  const mergingUnknown = async () => {
+    await publishedOnce();
+    h.setChecks(GREEN);
+    const unavailable = async () => err(domainError("unavailable", "no answer"));
+    h.shipForge.intercept("squashMerge", unavailable);
+    h.shipForge.intercept("getPullRequest", (run) => run());
+    h.shipForge.intercept("getPullRequest", unavailable);
+    expect(await h.merge()).toMatchObject({ error: { code: "forge-unavailable" } });
+    expect((await h.shipment())?.stage).toBe("merging");
+  };
+
+  test.each(["c1", "c2"])(
+    "an approval of %s during a merge that ends open is published",
+    async (approved) => {
+      await mergingUnknown();
+      if (approved === "c2") h.git.commit(CAP, "c2");
+      h.forge.failNext("getPullRequest", "unavailable");
+      await h.approve(2);
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({
+        stage: "merging",
+        requestId: gateId(2),
+        approvedHead: approved,
+        problem: { step: "publish", code: "merge-in-progress" },
+      });
+      expect(pushedHeads()).toEqual(["c1"]);
+      await h.restart().sync();
+      const s = await h.shipment();
+      expect(s).toMatchObject({ stage: "open", approvedHead: approved, pull: { number: 1 } });
+      expect(s?.problem).toBeUndefined();
+      expect(pushedHeads()).toEqual(["c1", approved]);
+    },
+  );
+
+  test("a commit after an approval during a merge that ends open needs a new gate", async () => {
+    await mergingUnknown();
+    await h.approve(2);
+    h.git.commit(CAP, "c2");
+    for (let i = 0; i < 2; i++) {
+      await h.service.sync();
+      expect(await h.shipment()).toMatchObject({
+        stage: "publishing",
+        approvedHead: "c1",
+        problem: { step: "publish", code: "approval-outdated" },
+      });
+    }
+    expect(pushedHeads()).toEqual(["c1"]);
+    expect(await h.merge({ headSha: "c2" })).toMatchObject({ error: { code: "not-published" } });
+    await h.approve(3);
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c2" });
+  });
+
+  test("an approval during a merge whose branch head cannot be read covers nothing", async () => {
+    await mergingUnknown();
+    h.git.failNext("head", "git-failed");
+    await h.approve(2);
+    await h.service.sync();
+    const s = await h.shipment();
+    expect(s).toMatchObject({ stage: "publishing", problem: { code: "approval-outdated" } });
+    expect(s?.approvedHead).toBeUndefined();
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("an approval during a merge that closed the pull request opens another one", async () => {
+    await mergingUnknown();
+    await h.approve(2);
+    await h.forge.closePullRequest(REPO, 1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
+  });
+
+  test("a merge that ends merged lands with the approval stored during it", async () => {
+    await mergingUnknown();
+    await h.approve(2);
+    h.forge.mergeOnForge(REPO, 1);
+    await h.service.sync();
+    const s = await h.shipment();
+    expect(s).toMatchObject({ stage: "merged", requestId: gateId(2), approvedHead: "c1" });
+    expect(s?.problem).toBeUndefined();
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
   test.each(["merging", "landing"] as const)("a %s shipment is not published", async (stage) => {
     await publishedOnce();
     const s = (await h.shipment())!;
@@ -240,7 +353,12 @@ describe("approval after the pull request was merged", () => {
     await h.repo().save(next, s.version);
     h.git.commit(CAP, "c2");
     await h.approve(2);
-    expect(await h.shipment()).toEqual(next);
+    expect(await h.shipment()).toMatchObject({
+      stage,
+      pull,
+      requestId: gateId(2),
+      approvedHead: "c2",
+    });
     expect(pushedHeads()).toEqual(["c1"]);
   });
 });

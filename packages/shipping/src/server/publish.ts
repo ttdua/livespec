@@ -39,11 +39,12 @@ async function approvalOf(deps: ShippingDeps, id: ChangeId): Promise<Approval | 
   return requestId === undefined ? undefined : { change, requestId };
 }
 
-/** Whether the approval still has to be published over `stored`. */
-function isPublishable(stored: Shipment | undefined, requestId: RequestId): boolean {
-  if (stored === undefined || stored.stage === "publishing") return true;
-  const replaceable = stored.stage === "open" || stored.stage === "unrecorded";
-  return replaceable && stored.requestId !== requestId;
+/** What `stored` lets an approval do now; one met during a merge is only stored. */
+function useOf(stored: Shipment | undefined, requestId: RequestId): "publish" | "store" | "none" {
+  if (stored === undefined || stored.stage === "publishing") return "publish";
+  if (stored.requestId === requestId) return "none";
+  if (stored.stage === "open" || stored.stage === "unrecorded") return "publish";
+  return stored.stage === "merging" || stored.stage === "landing" ? "store" : "none";
 }
 
 /**
@@ -233,24 +234,29 @@ async function publishHead(deps: ShippingDeps, attempt: Attempt, s: Publishing):
   return goesOn ? open(seen.shipment) : seen.shipment;
 }
 
-/**
- * A merged pull request that could not be recorded: the branch head decides what the approval
- * means. An approval whose head cannot be read is stored as outdated.
- */
+/** Stores an approval that met a merge, with the branch head of this moment when it is readable. */
+async function storeApproval(
+  deps: ShippingDeps,
+  s: Shipment,
+  requestId: RequestId,
+  head: Head,
+): Promise<Written> {
+  if (head.ok) return saveOrReload(deps, s, approvedAgain(s, { requestId, head: head.value }));
+  const { code } = head.error;
+  deps.logger.warn("change branch not readable", { changeId: s.changeId, code });
+  return saveOrReload(deps, s, approvedAgain(s, { requestId }));
+}
+
+/** A merged pull request that could not be recorded: the branch head decides what the approval means. */
 async function approveUnrecorded(
   deps: ShippingDeps,
   s: Extract<Shipment, { stage: "unrecorded" }>,
   requestId: RequestId,
   head: Head,
 ): Promise<Shipment | "publish"> {
-  if (!head.ok) {
-    const { code } = head.error;
-    deps.logger.warn("change branch not readable", { changeId: s.changeId, code });
-    return (await saveOrReload(deps, s, approvedAgain(s, { requestId }))).shipment;
-  }
-  if (head.value !== s.pull.headSha) return "publish";
-  const written = await saveOrReload(deps, s, approvedAgain(s, { requestId, head: head.value }));
-  return written.saved ? land(deps, written.shipment) : written.shipment;
+  if (head.ok && head.value !== s.pull.headSha) return "publish";
+  const written = await storeApproval(deps, s, requestId, head);
+  return written.saved && head.ok ? land(deps, written.shipment) : written.shipment;
 }
 
 /**
@@ -269,8 +275,8 @@ async function withdrawnAt(
 
 /**
  * One attempt to publish the approved Ship gate of the change's current phase iteration. Answers
- * the shipment after the attempt, or `undefined` when there was nothing to publish. Call it
- * inside the queue of the change.
+ * the shipment after the attempt, or `undefined` when there was nothing to publish; an approval
+ * met during a merge is stored for its end. Call it inside the queue of the change.
  */
 export async function publish(
   deps: ShippingDeps,
@@ -278,8 +284,14 @@ export async function publish(
 ): Promise<Shipment | undefined> {
   const stored = await readRepo(deps).get(changeId);
   const approval = await approvalOf(deps, changeId);
-  if (approval === undefined || !isPublishable(stored, approval.requestId)) return undefined;
+  if (approval === undefined) return undefined;
+  const use = useOf(stored, approval.requestId);
+  if (use === "none") return undefined;
   const head = await deps.repo.head(changeId);
+  if (use === "store" && stored !== undefined) {
+    await storeApproval(deps, stored, approval.requestId, head);
+    return undefined;
+  }
   if (stored?.stage === "unrecorded") {
     const landed = await approveUnrecorded(deps, stored, approval.requestId, head);
     if (landed !== "publish") return landed;

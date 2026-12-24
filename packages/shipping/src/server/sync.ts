@@ -5,7 +5,7 @@ import { land, landAgain } from "./land.ts";
 import { publish } from "./publish.ts";
 import { readPull } from "./read-pull.ts";
 import { createReadSchedule, type ReadSchedule } from "./read-schedule.ts";
-import { settleMerge } from "./squash.ts";
+import { settleMerge, type Merging } from "./squash.ts";
 import { announce } from "./write.ts";
 
 /** Runs one step of a change in its queue and span; a throw is logged by its kind only. */
@@ -41,10 +41,16 @@ async function publishApprovals(deps: ShippingDeps): Promise<ReadonlySet<ChangeI
   return tried;
 }
 
+/** Ends a merge whose command is gone, and publishes the approval that waited for its end. */
+async function endMerge(deps: ShippingDeps, s: Merging): Promise<Shipment> {
+  const ended = await settleMerge(deps, s);
+  return ended.stage === "publishing" ? ((await publish(deps, s.changeId)) ?? ended) : ended;
+}
+
 /** The next step of a shipment whose merge is not recorded yet. */
 async function continueMerge(deps: ShippingDeps, id: ChangeId): Promise<Shipment | undefined> {
   const s = await readRepo(deps).get(id);
-  if (s?.stage === "merging") return settleMerge(deps, s);
+  if (s?.stage === "merging") return endMerge(deps, s);
   if (s?.stage === "landing") return land(deps, s);
   return s?.stage === "unrecorded" ? landAgain(deps, s) : s;
 }
