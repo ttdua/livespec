@@ -180,7 +180,8 @@ One row per `test(` declaration of the old files.
 ## Notes on the chat and chip checks
 
 - A replayed key press first focuses the element it was recorded on, then presses the key. The keyboard walk of the two chip tooltip tests therefore also counts Tab keydowns and pointerdowns on a chip: at least one Tab, no pointerdown.
-- Some old partial string queries now match the whole text (`You` and the group names in `chat-remote.check.ts`, the listbox names in `chat-picker.check.ts`). They are kept, since they are stricter.
+- Some old partial string queries in positive assertions now match the whole text: the group names in `chat-remote.check.ts`, the listbox names in `chat-picker.check.ts`, and the button, label, form, list item and message queries of `settings.check.ts`, `settings-request-count.check.ts` and `binary.check.ts`. They are kept, since they are stricter.
+- A query under a negative assertion matches a part of the text, as before (`Command` and `Confirm delete` in `settings.check.ts`, `You` in `chat-remote.check.ts`, the `Projects` list in `projects.check.ts`).
 
 ## Notes on the token checks
 
