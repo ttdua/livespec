@@ -1,4 +1,10 @@
-## ADDED Requirements
+# browser-tests Specification
+
+## Purpose
+
+Defines how livespec tests its web app in a real browser: e2e Army as the only runner, user journeys and technical checks as two groups that run side by side, user actions through `agent.act` with a reviewed list of native exceptions, and run data that stays inside the worktree.
+
+## Requirements
 
 ### Requirement: One browser test runner
 Every browser test SHALL run with e2e Army, in one of two groups: journeys in `tests/journeys/**/*.journey.ts` (target `journeys`) and technical checks in `tests/e2e/**/*.check.ts` (target `technical`). A `package.json` MUST NOT declare `playwright` or `@playwright/test`, and no repository code MUST import `@playwright/test`.
