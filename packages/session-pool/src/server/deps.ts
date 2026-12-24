@@ -200,6 +200,8 @@ export type SessionPoolDeps = {
   readonly riskFiles: (subject: SessionSubject) => Promise<readonly string[]>;
   /** The app's secrets, removed from activity rows; read for each row. */
   readonly knownSecrets: () => readonly string[];
+  /** Resolves symbolic links in a working directory, as the agent adapter does before a start. */
+  readonly paths: { realpathOfDeepestExisting(path: string): Promise<string> };
   /** The change's phase and outcomes for effort requests. */
   readonly progress: ChangeProgress;
   readonly queue: Pick<InputQueue, "enqueue" | "get" | "list">;

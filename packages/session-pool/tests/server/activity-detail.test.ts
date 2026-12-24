@@ -55,8 +55,12 @@ describe("tool call detail", () => {
     bed = await createBed({ sqlite: true, tier: "broad" });
     const work = { kind: "reviewer", persona: "security" } as const;
     const id = await openIdle(bed, scoutRequest({ role: "reviewer", cwd: "/w", work }));
-    await record(id, [completed({ diffs: [{ path: "/w/.copy/src/a.ts", newText: "two" }] })]);
-    expect((await bed.pool.activityDetail(id, 1))?.diffs[0]?.path).toBe("src/a.ts");
+    const diffs = ["/w/.copy/src/a.ts", "/w/src/b.ts"].map((path) => ({ path, newText: "two" }));
+    await record(id, [completed({ diffs })]);
+    const shown = ["src/a.ts", "/w/src/b.ts"];
+    expect((await bed.pool.activityDetail(id, 1))?.diffs.map((d) => d.path)).toEqual(shown);
+    const [row] = await bed.pool.activity(id, { after: 0, limit: 5 });
+    expect(row?.summary?.files.map((f) => f.path)).toEqual(shown);
   });
 
   test("Long output keeps its end", async () => {
@@ -138,6 +142,47 @@ describe("secrets in activity", () => {
     expect((await bed.pool.activityDetail(id, 1))?.diffs[0]?.path).toBe("src/a.ts");
     const [row] = await bed.pool.activity(id, { after: 0, limit: 5 });
     expect(row?.summary?.files[0]?.path).toBe("src/a.ts");
+  });
+
+  describe("a working directory behind a symbolic link", () => {
+    const paths = {
+      realpathOfDeepestExisting: async (path: string) => path.replace("/link/repo", "/real/repo"),
+    };
+    const forms = ["/link/repo", "/real/repo"];
+
+    test.each(forms)("a secret path given in %s is removed in both forms", async (form) => {
+      bed = await createBed({ sqlite: true, paths, knownSecrets: () => [`${form}/keys/k1.pem`] });
+      const id = await openIdle(bed, scoutRequest({ cwd: "/link/repo" }));
+      const both = forms.map((dir) => `${dir}/keys/k1.pem`);
+      const diffs = [...both, "keys/k1.pem", "/real/repo/src/a.ts"].map((path) => ({
+        path,
+        newText: both.join(" "),
+      }));
+      await record(id, [
+        completed({ diffs, output: both.join(" ") }, `cat ${both.join(" ")}`),
+        { kind: "message", text: both.join(" ") },
+      ]);
+      const detail = await bed.pool.activityDetail(id, 1);
+      const clean = ["[redacted]", "[redacted]", "[redacted]", "src/a.ts"];
+      expect(detail?.diffs.map((d) => d.path)).toEqual(clean);
+      expect(detail?.output?.text).toBe("[redacted] [redacted]");
+      expect(await everything(id)).not.toContain("k1.pem");
+    });
+
+    test("a directory that cannot be resolved keeps its given form", async () => {
+      const broken = {
+        realpathOfDeepestExisting: () => Promise.reject(new Error("too many symbolic links")),
+      };
+      bed = await createBed({ sqlite: true, paths: broken });
+      const id = await openIdle(bed, scoutRequest({ cwd: "/link/repo" }));
+      await record(id, [completed({ diffs: [{ path: "/link/repo/a.ts", newText: "n" }] })]);
+      expect((await bed.pool.activityDetail(id, 1))?.diffs[0]?.path).toBe("a.ts");
+      expect(bed.logger.logs).toContainEqual({
+        level: "warn",
+        msg: "working directory not resolved",
+        fields: { sessionId: id, error: "Error" },
+      });
+    });
   });
 
   test("an update queued behind a failed ending is still redacted", async () => {

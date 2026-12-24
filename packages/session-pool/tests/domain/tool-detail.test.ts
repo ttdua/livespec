@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { toolDetail, toolSummary } from "../../src/domain/tool-detail.ts";
+import { pathInAny, toolDetail, toolSummary } from "../../src/domain/tool-detail.ts";
 
 const diff = (path: string, newText = "two", oldText = "one") => ({ path, oldText, newText });
 
@@ -73,6 +73,15 @@ describe("toolDetail", () => {
     expect(toolDetail({}, "/w")).toBeUndefined();
     expect(toolDetail({ diffs: [], output: "" }, "/w")).toBeUndefined();
     expect(toolSummary({}, "/w")).toBeUndefined();
+  });
+});
+
+describe("pathInAny", () => {
+  test("a path is relative to the innermost form of the working directory it is in", () => {
+    const paths = ["/w/a.ts", "/w/link/a.ts", "/w/link/../b.ts", "/other/a.ts"];
+    const shown = ["a.ts", "a.ts", "/w/link/../b.ts", "/other/a.ts"];
+    expect(paths.map((p) => pathInAny(["/w/link", "/w"], p))).toEqual(shown);
+    expect(paths.map((p) => pathInAny(["/w", "/w/link"], p))).toEqual(shown);
   });
 });
 

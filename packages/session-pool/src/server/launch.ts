@@ -150,7 +150,7 @@ async function createAgent(
     decisionId: decided.decisionId,
   });
   const launched = { ...starting, model: decided.model, effort: decided.effort, agentId: agent.id };
-  watchSession(core, starting.id, request);
+  await watchSession(core, starting.id, request);
   for (const message of warnings) {
     await appendUpdate(core, launched, { kind: "warning", message });
   }

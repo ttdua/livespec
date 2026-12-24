@@ -13,12 +13,18 @@ export type EffortBatch = {
   applied: boolean;
 };
 
+/**
+ * A working directory as requested and, when it differs, with symbolic links resolved. An agent
+ * names files in either form.
+ */
+export type WorkingDirectory = readonly [requested: string, resolved?: string];
+
 /** What a session's activity rows need of its launch. */
 export type LaunchFacts = {
   /** Removed from the session's activity rows; kept in memory only. */
   readonly secrets: readonly string[];
   /** Where the agent works; the working copy for a role that has one. */
-  readonly cwd: string;
+  readonly cwd: WorkingDirectory;
 };
 
 /** What the pool remembers about one watched session between its updates. */

@@ -39,17 +39,43 @@ export function redactSecrets(text: string, secrets: readonly string[]): string 
   );
 }
 
+const folderOf = (cwd: string): string => (cwd.endsWith("/") ? cwd : `${cwd}/`);
+
+/** The part of a secret path inside each of the folders that hold it. */
+const restsIn = (secret: string, folders: readonly string[]): readonly string[] =>
+  folders
+    .filter((folder) => secret.startsWith(folder) && secret.length > folder.length)
+    .map((folder) => secret.slice(folder.length));
+
 /**
- * `redactSecrets` for a path that may be relative to `cwd`: a secret that is a path inside `cwd`
- * is also matched without `cwd`, only at the start and up to a path boundary, so a short rest does
- * not hit other names.
+ * The secrets, with one that is a path inside a form of the working directory given in every form
+ * of `cwds`.
  */
-export function redactPath(path: string, cwd: string, secrets: readonly string[]): string {
-  const base = cwd.endsWith("/") ? cwd : `${cwd}/`;
+export function secretForms(
+  secrets: readonly string[],
+  cwds: readonly string[],
+): readonly string[] {
+  const folders = cwds.map(folderOf);
+  return secrets.flatMap((secret) => {
+    const forms = restsIn(secret, folders).flatMap((rest) => folders.map((f) => `${f}${rest}`));
+    return [...new Set([secret, ...forms])];
+  });
+}
+
+/**
+ * `redactSecrets` for a path that may be relative to one of `cwds`, the forms of the working
+ * directory: a secret that is a path inside one is also matched without it, only at the start and
+ * up to a path boundary, so a short rest does not hit other names.
+ */
+export function redactPath(
+  path: string,
+  cwds: readonly string[],
+  secrets: readonly string[],
+): string {
+  const folders = cwds.map(folderOf);
   const known = longEnough(secrets);
   const relative = known
-    .filter((secret) => secret.startsWith(base) && secret.length > base.length)
-    .map((secret) => secret.slice(base.length))
+    .flatMap((secret) => restsIn(secret, folders))
     .filter((rest) => path === rest || path.startsWith(rest.endsWith("/") ? rest : `${rest}/`))
     .map((rest): Range => ({ start: 0, end: rest.length }));
   return replaceRanges(path, [

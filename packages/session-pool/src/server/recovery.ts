@@ -87,7 +87,7 @@ export async function resumeOne(
   }
   await resumed(core, rec);
   await interruptLeftTurns(core, rec.id);
-  watchSession(core, rec.id, request);
+  await watchSession(core, rec.id, request);
   await deps.delivery.requeue(rec.id);
   await continueCutTurn(core, rec);
   if (rec.state === "resting") await moveTo(core, rec, "reattach");

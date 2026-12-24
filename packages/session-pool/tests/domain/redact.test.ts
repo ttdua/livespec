@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { redactPath, redactSecrets } from "../../src/domain/redact.ts";
+import { redactPath, redactSecrets, secretForms } from "../../src/domain/redact.ts";
 
 describe("redactSecrets", () => {
   test("the longer of two overlapping secrets wins", () => {
@@ -30,11 +30,22 @@ describe("redactSecrets", () => {
   });
 });
 
+describe("secretForms", () => {
+  test("a secret inside one form of the working directory is known in every form", () => {
+    expect(secretForms(["/link/k.pem", "token-value", "/linked/x"], ["/link", "/real/"])).toEqual([
+      "/link/k.pem",
+      "/real/k.pem",
+      "token-value",
+      "/linked/x",
+    ]);
+  });
+});
+
 describe("redactPath", () => {
   test("a secret inside cwd is matched without cwd up to a path boundary", () => {
     const secrets = ["/long/cwd/a", "/long/cwd/keys/"];
     const paths = ["apps/x.ts", "a", "a/x.ts", "keys/a.ts"];
-    expect(paths.map((path) => redactPath(path, "/long/cwd", secrets))).toEqual([
+    expect(paths.map((path) => redactPath(path, ["/long/cwd"], secrets))).toEqual([
       "apps/x.ts",
       "[redacted]",
       "[redacted]/x.ts",

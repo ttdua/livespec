@@ -1,7 +1,7 @@
 import type { SessionId, SessionUpdate } from "@livespec/contracts";
 import { appendActivity } from "../domain/activity.ts";
-import { redactPath, redactSecrets } from "../domain/redact.ts";
-import { pathIn, toolDetail, toolSummary, type ToolContent } from "../domain/tool-detail.ts";
+import { redactPath, redactSecrets, secretForms } from "../domain/redact.ts";
+import { pathInAny, toolDetail, toolSummary, type ToolContent } from "../domain/tool-detail.ts";
 import type { ActivityRow } from "../domain/values.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
@@ -9,14 +9,18 @@ import type { PoolCore } from "./context.ts";
 type Target = Pick<SessionRecord, "id" | "projectId" | "cwd">;
 
 /** Paths become relative first: a secret holding the working directory would break that. */
-function redactContent(c: ToolContent, cwd: string, secrets: readonly string[]): ToolContent {
+function redactContent(
+  c: ToolContent,
+  cwds: readonly string[],
+  secrets: readonly string[],
+): ToolContent {
   const redact = (text: string): string => redactSecrets(text, secrets);
   return {
     ...(c.diffs === undefined
       ? {}
       : {
           diffs: c.diffs.map((d) => ({
-            path: redactPath(pathIn(cwd, d.path), cwd, secrets),
+            path: redactPath(pathInAny(cwds, d.path), cwds, secrets),
             ...(d.oldText === undefined ? {} : { oldText: redact(d.oldText) }),
             newText: redact(d.newText),
           })),
@@ -36,9 +40,10 @@ async function store(
   content: ToolContent = {},
 ): Promise<void> {
   const live = core.live.get(s.id);
-  const secrets = [...(live?.secrets ?? []), ...core.deps.knownSecrets()];
-  const cwd = live?.cwd ?? s.cwd;
-  const clean = redactContent(content, cwd, secrets);
+  const [cwd, resolved = cwd] = live?.cwd ?? [s.cwd];
+  const cwds = [cwd, resolved];
+  const secrets = secretForms([...(live?.secrets ?? []), ...core.deps.knownSecrets()], cwds);
+  const clean = redactContent(content, cwds, secrets);
   const summary = toolSummary(clean, cwd);
   const version = await core.deps.repo.appendActivity(
     s.id,

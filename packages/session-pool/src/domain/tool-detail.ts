@@ -41,6 +41,12 @@ export function pathIn(cwd: string, path: string): string {
   return plain ? inside : path;
 }
 
+/** `pathIn` for a directory known in several forms: relative to the innermost one that holds `path`. */
+export function pathInAny(cwds: readonly string[], path: string): string {
+  const innermostFirst = cwds.toSorted((a, b) => b.length - a.length);
+  return innermostFirst.map((cwd) => pathIn(cwd, path)).find((inside) => inside !== path) ?? path;
+}
+
 /** The first `maxBytes` of UTF-8, ending before a character that does not fit. */
 function head(text: string, maxBytes: number): string {
   const encoded = new TextEncoder().encode(text);

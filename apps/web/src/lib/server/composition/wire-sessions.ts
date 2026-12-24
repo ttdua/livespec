@@ -128,6 +128,7 @@ function poolOf(
       facts: createFactRepository(r.resolve(StoreToken)),
     }),
     knownSecrets: a.knownSecrets,
+    paths: nodePathResolver,
     queue: r.resolve(InputQueueToken),
     delivery: r.resolve(InputDeliveryToken),
     mcp: r.resolve(McpLibraryToken),

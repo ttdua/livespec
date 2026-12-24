@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, symlink, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { isRecord, type InputId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import {
@@ -17,6 +17,7 @@ import {
   StoreToken,
 } from "../../apps/web/src/lib/server/composition/tokens.ts";
 import {
+  changeWorktreeOf,
   createWorld,
   mainSessionOf,
   MODEL_ID,
@@ -155,6 +156,36 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       "signal read",
       2000,
     );
+  }, 20_000);
+
+  test("diff paths are relative in a working directory behind a symbolic link", async () => {
+    world = await createWorld();
+    const link = changeWorktreeOf(world);
+    const real = join(world.dir, "real-worktree");
+    await mkdir(real);
+    await mkdir(dirname(link), { recursive: true });
+    await symlink(real, link);
+    const record = join(world.dir, "record.jsonl");
+    const content = [`${real}/src/a.ts`, `${link}/src/b.ts`, `${world.dir}/c.ts`].map((path) => ({
+      type: "diff" as const,
+      path,
+      oldText: "one",
+      newText: "two",
+    }));
+    const scenario = await writeScenario(world, record, {
+      turns: [{ tools: [{ id: "t1", title: "Edit", status: "completed", content }] }],
+    });
+    const { app, session } = await startOnFake(world, scenario);
+    const pool = app.resolve(SessionPoolToken);
+    const edit = async () =>
+      (await pool.activity(session, { after: 0, limit: 50 })).find((r) => r.summary !== undefined);
+    await until(async () => (await edit()) !== undefined, "edit", 2000);
+    expect(received(record, "session/new")[0]?.params).toMatchObject({ cwd: real });
+    const paths = ["src/a.ts", "src/b.ts", `${world.dir}/c.ts`];
+    const row = await edit();
+    expect(row?.summary?.files.map((f) => f.path)).toEqual(paths);
+    const detail = await pool.activityDetail(session, row?.seq ?? 0);
+    expect(detail?.diffs.map((d) => d.path)).toEqual(paths);
   }, 20_000);
 
   test("Restart delivers unread Inputs once", async () => {
