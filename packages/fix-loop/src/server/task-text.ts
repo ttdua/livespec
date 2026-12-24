@@ -171,7 +171,10 @@ export function reviewerTask(i: ReviewerTask): string {
       fact("Persona", i.persona ?? "whole-change"),
       fact("Reviewed commit", i.commit),
       fact("Diff range", `${range.from}..${range.to}`),
-      fact("Checkout", "Check out the reviewed commit in your disposable copy before reviewing."),
+      fact(
+        "Checkout",
+        "You work in the change's worktree. It is locked and may move past the reviewed commit, so read the range with git (`git diff`, `git show`).",
+      ),
       ...(range.previous === undefined
         ? []
         : [
@@ -193,7 +196,7 @@ export function verifierTask(i: {
   readonly findings: readonly LoopFinding[];
 }): string {
   return packet(i.phase, {
-    goal: "Confirm or refute each finding with evidence.",
+    goal: "Confirm or refute each finding with evidence, or mark it unclear when it could not be checked.",
     facts: [fact("Change", i.changeName), fact("Findings", `${i.findings.length}`)],
     doneWhen: "Every finding has a verdict.",
     data: i.findings.map((f) => block("finding", findingText(f))),

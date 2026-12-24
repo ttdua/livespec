@@ -123,6 +123,25 @@ describe("core skills", () => {
     expect(text).not.toContain("always go to a Shaping");
   });
 
+  test("Verifier skill does not refute what it could not check", () => {
+    const text = textOf("livespec-verifying");
+    for (const word of [
+      "`confirmed`",
+      "`refuted`",
+      "answer `unclear` and say what stopped you. Never refute for that reason.",
+    ]) {
+      expect(text).toContain(word);
+    }
+    expect(text).not.toContain("Doubt is not a verdict");
+    expect(text).not.toContain("refute and say what you could not check");
+  });
+
+  test("reviewing skill does not take a check the sandbox stopped as evidence", () => {
+    expect(textOf("livespec-reviewing")).toContain(
+      "A check the sandbox kept you from running is not evidence. Name it in the summary as not checked.",
+    );
+  });
+
   test("Working skill treats issue text as unverified", () => {
     const working = textOf("livespec-working");
     for (const word of [
