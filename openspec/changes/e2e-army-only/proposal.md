@@ -35,7 +35,7 @@ No application behaviour changes. No existing check is dropped: each is moved, o
 - `user-journeys`: drops the Playwright suite; new versions, targets and app declaration; seeding names the new API; the failure code of a missing recording; the CI job no longer shares its browser with a `playwright` job
 - `ci-pipeline`: task names and the `e2e.yml` jobs
 - `repo-scaffold`: strict TypeScript no longer names `playwright.config.ts`; both Playwright port requirements are removed
-- `test-determinism`: the quiet window helper no longer takes a Playwright page
+- `test-determinism`: the quiet window helper no longer takes a Playwright page, and the navigation guard names the `openPage` helper
 
 ## Impact
 

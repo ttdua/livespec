@@ -16,7 +16,7 @@ Business-logic user journeys SHALL live in `tests/journeys/**/*.journey.ts` and 
 - **THEN** every user action is an `agent.act` followed by an `expect` on the screen, or a listed native action, and no `agent.assert`, `agent.waitFor` or `agent.extract` is used
 
 ### Requirement: Seeding outside the agent
-A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `screen.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `seedClone`, `resetFixture`); the hook MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions from a `beforeEach` hook, and MUST NOT simulate user actions in the hook. The `screen.evaluate` calls of the hook SHALL be limited to seeding and resetting (`seedProject`, `seedProjects`, `seedSpecs`, `seedUsage`, `seedSettings`, `seedFailedEffect`, `seedBoard`, `seedWaitingRequest`, `seedChat`, `resetFixture`, `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `releaseClone`, `seedOrchestratorModel`, `seedEnvironment`); the hook MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project
@@ -24,7 +24,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Usage is seeded through the fixture
 - **WHEN** a journey needs usage records
-- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedUsage`, `seedSettings`, `seedWaitingRequest`, `seedChat`, `seedClone`, `releaseClone` and `resetFixture`
+- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedProjects`, `seedSpecs`, `seedUsage`, `seedSettings`, `seedFailedEffect`, `seedBoard`, `seedWaitingRequest`, `seedChat`, `resetFixture`, `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `releaseClone`, `seedOrchestratorModel` and `seedEnvironment`
 
 #### Scenario: Settings data is seeded through the fixture
 - **WHEN** a journey needs a second workflow pack, a pack holder, a skill source folder, an MCP server or a runtime report

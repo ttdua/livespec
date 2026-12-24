@@ -52,7 +52,7 @@ The guard SHALL count these native calls: locator actions, `keyboard`, `mouse`, 
 - **THEN** `task test:unit` fails and names the file and the line
 
 ### Requirement: Native action list
-`tests/repo/native-actions.json` SHALL list each counted call with its `file`, `line` text, `count`, `test` (the test title, or the helper name in a support file), `kind` (`not-replayable`, `not-expressible` or `not-an-action`) and a non-empty `reason`. An `evaluate` call that only reads the page or calls the dev fixture SHALL be listed as `not-an-action`. A stale entry MUST fail `task test:unit`.
+`tests/repo/native-actions.json` SHALL list each counted call with its `file`, `line` text, `count`, `test` (the test title, or the name of the helper that holds the call, in a support file or in the check file), `kind` (`not-replayable`, `not-expressible` or `not-an-action`) and a non-empty `reason`. An `evaluate` call that only reads the page or calls the dev fixture SHALL be listed as `not-an-action`. A stale entry MUST fail `task test:unit`.
 
 #### Scenario: Stale entry is refused
 - **WHEN** a listed native call is removed from its file and its entry stays

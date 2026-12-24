@@ -90,6 +90,26 @@ test("AGENTS.md describes one runner", async () => {
   expect(removed).toEqual([]);
 });
 
+test("documents the technical check rule", () => {
+  const rule = agents.split("\n").find((line) => line.startsWith("- Technical checks:")) ?? "";
+  for (const text of [
+    "tests/e2e/<name>.check.ts",
+    "openPage",
+    "tests/e2e/support",
+    "agent.act",
+    "expect",
+    "agent.assert",
+    "waitFor",
+    "extract",
+    "tests/repo/native-actions.json",
+    "task e2e:technical:record -- tests/e2e/<name>.check.ts",
+    "bun fmt --no-script .e2e/cache",
+    "same PR",
+  ]) {
+    expect(rule).toContain(text);
+  }
+});
+
 test("documents release recovery", () => {
   expect(agents).toContain("pi-acp-v");
   expect(agents).toContain(
