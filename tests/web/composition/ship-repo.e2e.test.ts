@@ -194,6 +194,27 @@ describe("publishing the change branch", () => {
     }
   });
 
+  test.each(["replacement ref", "graft"])(
+    "a commit hidden by a local %s still counts",
+    async (rewrite) => {
+      const approved = w.commit(w.dir, "cap.ts");
+      w.commit(w.dir, "sneaky.ts");
+      w.run(w.dir, "revert", "--no-edit", "HEAD");
+      w.run(w.dir, "commit", "--allow-empty", "-m", `docs(specs): export ${CHANGE}`);
+      const top = w.run(w.dir, "rev-parse", "HEAD");
+      if (rewrite === "graft") {
+        mkdirSync(join(w.clone, ".git", "info"), { recursive: true });
+        writeFileSync(join(w.clone, ".git", "info", "grafts"), `${top} ${approved}\n`);
+      } else {
+        const tree = `${top}^{tree}`;
+        const message = `docs(specs): export ${CHANGE}`;
+        const fake = w.run(w.dir, "commit-tree", tree, "-p", approved, "-m", message);
+        w.run(w.dir, "replace", top, fake);
+      }
+      expect(must(await w.repo.hasOtherCommits(C, approved))).toBe(true);
+    },
+  );
+
   test("Token stays out of logs", async () => {
     const accepted = [await w.repo.exportAndPush(C), await w.repo.updateMain(C, "main")];
     w.state.token = WRONG_TOKEN;

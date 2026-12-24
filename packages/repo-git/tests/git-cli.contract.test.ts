@@ -1,6 +1,10 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import type { GitPort } from "@livespec/contracts";
 import { describeGitContract } from "@livespec/contracts/testing";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { cliSubject } from "./support/subject.ts";
+import { GitCli } from "../src/index.ts";
 import { cleanupTemp, gitSync, isolatedGitEnv } from "./support/temp.ts";
 
 afterAll(cleanupTemp);
@@ -74,5 +78,56 @@ describe("GitCli changedPaths", () => {
     const w = await world();
     const read = await w.git.changedPaths(w.dir, "--output=x");
     expect(read.ok ? "ok" : read.error.code).toBe("failed");
+  });
+});
+
+describe("GitCli reads the stored history", () => {
+  /** base → code → top, where a local rewrite makes `top` look like a child of `base`. */
+  async function world() {
+    const s = cliSubject();
+    const dir = `${s.workDir}/clone`;
+    const cloned = await s.git.clone(s.remoteUrl, dir);
+    if (!cloned.ok) throw new Error(cloned.error.message);
+    const env = isolatedGitEnv(s.workDir);
+    const run = (...args: string[]) => gitSync(dir, env, ...args).trim();
+    const commit = (message: string) => {
+      run("commit", "--allow-empty", "-m", message);
+      return run("rev-parse", "HEAD");
+    };
+    const base = run("rev-parse", "HEAD");
+    const code = commit("code");
+    const top = commit("top");
+    const read = async (git: GitPort) => {
+      const found = await git.readCommit(dir, top);
+      const ancestor = await git.isAncestor(dir, code, top);
+      if (!found.ok || !ancestor.ok) throw new Error("unreadable history");
+      return { parents: found.value.parents, ancestor: ancestor.value };
+    };
+    const graft = () => {
+      const file = join(dir, ".git", "info", "grafts");
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${top} ${base}\n`);
+      return file;
+    };
+    return { git: s.git, env, run, base, code, top, read, graft };
+  }
+
+  test("a replacement ref is ignored", async () => {
+    const w = await world();
+    const fake = w.run("commit-tree", `${w.top}^{tree}`, "-p", w.base, "-m", "top");
+    w.run("replace", w.top, fake);
+    expect(await w.read(w.git)).toEqual({ parents: [w.code], ancestor: true });
+  });
+
+  test("a graft is ignored", async () => {
+    const w = await world();
+    w.graft();
+    expect(await w.read(w.git)).toEqual({ parents: [w.code], ancestor: true });
+  });
+
+  test("the caller's environment cannot switch a rewrite on", async () => {
+    const w = await world();
+    const env = { ...w.env, GIT_GRAFT_FILE: w.graft() };
+    expect(await w.read(new GitCli({ env }))).toEqual({ parents: [w.code], ancestor: true });
   });
 });

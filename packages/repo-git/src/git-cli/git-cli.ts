@@ -468,12 +468,8 @@ export class GitCli implements GitPort {
 }
 
 const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"];
-/**
- * Plumbing `diff-tree` on the stored objects: no `diff.*` setting, submodule setting or replacement
- * ref changes which paths are listed.
- */
+/** Plumbing `diff-tree`, so that no `diff.*` or submodule setting changes which paths are listed. */
 const CHANGED_PATHS_ARGS = [
-  "--no-replace-objects",
   "diff-tree",
   "-r",
   "-z",
