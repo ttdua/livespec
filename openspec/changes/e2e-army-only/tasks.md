@@ -57,9 +57,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 7.1 Move `settings` (10) and `settings-request-count` (4)
-- [ ] 7.2 Move `binary` (3)
-- [ ] 7.3 Record, replay, and list the native actions that remain
+- [x] 7.1 Move `settings` (10) and `settings-request-count` (4)
+- [x] 7.2 Move `binary` (3)
+- [x] 7.3 Record, replay, and list the native actions that remain
 
 ## 8. Remove Playwright
 
