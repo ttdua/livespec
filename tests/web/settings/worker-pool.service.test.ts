@@ -355,7 +355,7 @@ describe("runtimes", () => {
     const c = setup();
     const refused = await addRuntime(c.deps, known("ghost"));
     expect(!refused.ok && refused.error).toEqual([
-      { path: [], message: "This runtime no longer exists." },
+      { path: [], message: "This runtime no longer exists.", gone: true },
     ]);
     expect(await c.pools.listAgents()).toEqual([]);
   });
@@ -423,7 +423,7 @@ describe("runtimes", () => {
 
   test.each(["ghost", "not an id"])("an unknown runtime %p is a form-level issue", async (id) => {
     const c = setup();
-    const gone = [{ path: [], message: "This runtime no longer exists." }];
+    const gone = [{ path: [], message: "This runtime no longer exists.", gone: true as const }];
     for (const result of [
       await editRuntime(c.deps, edit({ agentId: id })),
       await switchRuntime(c.deps, { agentId: id, enabled: true }),
@@ -518,7 +518,7 @@ describe("saveModel", () => {
     const agentId = modelId === "ghost" ? "pi" : "not an id";
     const refused = await saveModel(c.deps, formOf(shown, { agentId, modelId }));
     expect(!refused.ok && refused.error).toEqual([
-      { path: [], message: "This model no longer exists." },
+      { path: [], message: "This model no longer exists.", gone: true },
     ]);
   });
 });

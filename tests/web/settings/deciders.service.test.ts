@@ -56,7 +56,7 @@ async function abc(list: List): Promise<void> {
   for (const id of ["a", "b", "c"]) expect((await saveDecider(list, form(id))).ok).toBe(true);
 }
 
-const GONE = [{ path: [], message: "This decider no longer exists." }];
+const GONE = [{ path: [], message: "This decider no longer exists.", gone: true as const }];
 
 describe("deciders service", () => {
   test("adds an entry that is on, after the others", async () => {
