@@ -158,5 +158,21 @@
     "test": "Disclosure of an unclickable chip",
     "kind": "not-replayable",
     "reason": "Recording the goal \"Move the pointer off the chip by hovering over the Send button, without clicking\" while the tooltip is pinned saved nothing (the step changed nothing a replay could check)."
+  },
+  {
+    "file": "tests/e2e/connections.check.ts",
+    "line": "await other.evaluate(() => {",
+    "count": 1,
+    "test": "Another tab checks again",
+    "kind": "not-an-action",
+    "reason": "Sets a window marker in the other tab; it operates no UI."
+  },
+  {
+    "file": "tests/e2e/connections.check.ts",
+    "line": "expect(await other.evaluate(() => Reflect.get(window, \"stillHere\"))).toBe(true);",
+    "count": 1,
+    "test": "Another tab checks again",
+    "kind": "not-an-action",
+    "reason": "Reads the window marker, which proves the other tab did not reload."
   }
 ]
