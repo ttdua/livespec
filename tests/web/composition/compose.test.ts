@@ -30,7 +30,6 @@ import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
-import { fixLoopMigrations } from "@livespec/fix-loop";
 import { sqliteShipmentRepositories } from "@livespec/shipping";
 import { shipmentIn } from "@livespec/shipping/testing";
 import { unitsMigrations } from "@livespec/units";
