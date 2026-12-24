@@ -16,6 +16,8 @@ export const packageJson = v.object({
   license: v.optional(v.string()),
   dependencies: v.optional(stringRecord),
   devDependencies: v.optional(stringRecord),
+  peerDependencies: v.optional(stringRecord),
+  optionalDependencies: v.optional(stringRecord),
 });
 export type PackageJson = v.InferOutput<typeof packageJson>;
 

@@ -12,6 +12,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import * as v from "valibot";
 import { isRecord } from "@livespec/contracts";
 import { ROOT, readJson, packageJson, repoFiles, workspaceManifests } from "./helpers";
 import { appIdentity, appOptions } from "../../e2e/app.ts";
@@ -23,6 +24,7 @@ import {
   parseScenarios,
   placeholderTexts,
 } from "./journeys-check";
+import { importsPlaywrightTest, playwrightDependencies } from "./playwright-check";
 
 const PINNED = {
   e2e: "0.27.0-beta.0",
@@ -39,12 +41,34 @@ test("e2e Army dependencies are exact-pinned dev dependencies", async () => {
 });
 
 test("no manifest declares Playwright", async () => {
-  const declared = (await workspaceManifests()).flatMap(({ path, json }) =>
-    Object.keys({ ...json.dependencies, ...json.devDependencies })
-      .filter((name) => name === "playwright" || name === "@playwright/test")
-      .map((name) => `${path}: ${name}`),
-  );
+  const declared = playwrightDependencies(await workspaceManifests());
   expect(declared).toEqual([]);
+});
+
+test.each(["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"])(
+  "a Playwright package in %s is reported",
+  (field) => {
+    const json = v.parse(packageJson, { [field]: { "@playwright/test": "1.0.0", other: "1.0.0" } });
+    expect(playwrightDependencies([{ path: "p/package.json", json }])).toEqual([
+      "p/package.json: @playwright/test",
+    ]);
+  },
+);
+
+// Interpolated, so that the repository scan below does not match these sources.
+const RUNNER = "@playwright/test";
+
+test.each([
+  `import { test } from "${RUNNER}";`,
+  `import type { Reporter } from '${RUNNER}/reporter';`,
+  `await import("${RUNNER}/reporter");`,
+  `require("${RUNNER}/package.json");`,
+])("an import of the Playwright runner is found: %s", (source) => {
+  expect(importsPlaywrightTest(source)).toBe(true);
+});
+
+test("a package that only starts with the runner's name is not the runner", () => {
+  expect(importsPlaywrightTest(`import x from "${RUNNER}-utils";`)).toBe(false);
 });
 
 test("there is no Playwright config", async () => {
@@ -61,10 +85,9 @@ test("no repository code imports @playwright/test", async () => {
     "tests/**/*.ts",
     "e2e/**/*.ts",
   ]);
-  const importing = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["']@playwright\/test["']/;
   const hits: string[] = [];
   for (const file of files) {
-    if (importing.test(await Bun.file(resolve(ROOT, file)).text())) hits.push(file);
+    if (importsPlaywrightTest(await Bun.file(resolve(ROOT, file)).text())) hits.push(file);
   }
   expect(hits).toEqual([]);
 });

@@ -1240,8 +1240,12 @@ export const briefs: Record<string, Brief> = {
       '"Delete project" in the project maintenance section of the project settings (`ui-settings-library`), next to "Init specs", with a confirmation that names the repository.',
       "Removes the project, its settings and history through `ProjectService.remove` (added by `ui-connections-projects`) and publishes the change so the project list updates.",
       "Remote functions (`30-platform.md` §1b): delete is a `form` that refreshes `getProjects()` in the same request and redirects to the project list.",
+      "User journeys (`user-journeys` #120): one e2e Army journey in `tests/journeys/` per spec scenario whose actor is the user (`WHEN the user …`), driven by `agent.act` and checked with `expect`; the recorded `.e2e/cache/` entries are committed in the same PR. Technical checks (live transport, request counts, validation limits) are e2e Army technical checks in `tests/e2e/` or `bun test`.",
     ],
-    accept: ["A deleted project disappears from the project list."],
+    accept: [
+      "A deleted project disappears from the project list.",
+      "`bun run test:journeys:replay` passes with a replayed journey for every new user scenario, and the change lists the scenario ↔ journey matrix.",
+    ],
     open: [
       "The clone folder and change worktrees on disk: remove them, keep them, or ask.",
       "Changes, Shapings and sessions in progress: refuse the delete (listing the holders), or stop them first.",
