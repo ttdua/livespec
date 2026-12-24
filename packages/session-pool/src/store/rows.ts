@@ -218,6 +218,17 @@ export function detailOf(owner: string, json: string): ToolDetail {
   return parseStoredJson(toolDetailSchema, json, `${owner} detail`);
 }
 
+export function rowToTurn(r: SessionTurnsTable): TurnRecord {
+  const owner = `turn ${r.session_id}/${r.seq}`;
+  return {
+    seq: r.seq,
+    state: pick(TURN_STATES, owner, "state", r.state),
+    toolCalls: r.tool_calls,
+    failedToolCalls: r.failed_tool_calls,
+    at: date(owner, r.at),
+  };
+}
+
 const OUTCOMES = ["changed", "kept", "failed"] as const;
 
 export function rowToTrigger(r: SessionEffortTriggersTable): StoredTrigger {

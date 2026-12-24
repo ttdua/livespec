@@ -30,6 +30,7 @@ import {
   mainSessionOf,
   openDefineGate,
   recordUsage,
+  requestReviewChanges,
   storeFinish,
   storeFixedFinding,
   storePlan,
@@ -93,6 +94,15 @@ async function runMainSession(ctx: TimelineContext, id: ChangeId): Promise<Sessi
 const untilClosed = ({ ports }: TimelineContext, id: SessionId): Promise<void> =>
   until(`session ${id} closed`, async () => (await ports.pool.session(id))?.state === "closed");
 
+/** Approves the brief in review as the user; returns the one change it creates. */
+async function approveBrief({ ports }: TimelineContext, id: ShapingId): Promise<ChangeId> {
+  await ports.approveReview(id);
+  const { state } = unwrap(await ports.shapings.get(id));
+  const created = state.stage === "approved" ? state.outcome.created[0] : undefined;
+  if (created === undefined) throw new Error("seed: the Shaping created no change");
+  return created.id;
+}
+
 /** Shapes `per-ip-cap`, which depends on a merged change; returns both and the Shaping. */
 async function shapeChange(ctx: TimelineContext) {
   const { ports } = ctx;
@@ -101,11 +111,9 @@ async function shapeChange(ctx: TimelineContext) {
   const shaping = await openRateLimits(ctx);
   const proposed = { ...proposedChange(CHANGE, [12]), dependsOn: [{ change: dependency }] };
   unwrap(await ports.shapings.submitBrief(shaping, { changes: [proposed] }, "agent"));
-  const { state } = unwrap(await ports.shapings.approve(shaping, "user"));
+  const change = await approveBrief(ctx, shaping);
   await untilClosed(ctx, await shapingSessionOf(ctx, shaping));
-  const created = state.stage === "approved" ? state.outcome.created[0] : undefined;
-  if (created === undefined) throw new Error("seed: the Shaping created no change");
-  return { dependency, shaping, change: created.id };
+  return { dependency, shaping, change };
 }
 
 /** Walks the change to `build` with an answered question and an approved Define gate behind it. */
@@ -378,7 +386,8 @@ async function seedShapingRounds(ctx: TimelineContext): Promise<Ids> {
   await ctx.ports.tick();
   unwrap(await shapings.submitBrief(id, { changes: [proposedChange(CHANGE, [12])] }, "agent"));
   await ctx.ports.tick();
-  unwrap(await shapings.requestChanges(id, "split the cap", "user"));
+  await requestReviewChanges(ctx, id, "split the cap");
+  await readInputs(ctx.ports, session);
   await ctx.ports.tick();
   const split = [proposedChange(CHANGE, [12]), proposedChange("burst-cap", [])];
   unwrap(await shapings.submitBrief(id, { changes: split }, "agent"));
@@ -393,11 +402,9 @@ async function seedShapingApproved(ctx: TimelineContext): Promise<Ids> {
   const brief = { changes: [proposedChange("login-hardening", [12])] };
   unwrap(await shapings.submitBrief(id, brief, "agent"));
   await tick();
-  const { state } = unwrap(await shapings.approve(id, "user"));
+  const change = await approveBrief(ctx, id);
   await untilClosed(ctx, session);
-  const created = state.stage === "approved" ? state.outcome.created[0] : undefined;
-  if (created === undefined) throw new Error("seed: the Shaping created no change");
-  return { "Login review": id, "login-hardening": created.id, session };
+  return { "Login review": id, "login-hardening": change, session };
 }
 
 const FAILED_SESSIONS = 3;

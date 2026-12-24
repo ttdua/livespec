@@ -32,7 +32,8 @@ test("The migration is named for the sessions module", () => {
     "202612200000_sessions_create_tables",
     "202612240000_sessions_brief",
     "202612250000_sessions_effort_triggers",
-    "202701020000_sessions_detail_and_hold",
+    "202701030000_sessions_turns",
+    "202701030001_sessions_detail_and_hold",
   ]);
 });
 
@@ -81,7 +82,7 @@ const before = (name: string) => ({
 
 test("Older rows have no detail", async () => {
   const store = await createTestStore<OutboxTables & SessionsTables>({
-    modules: [before("202701020000")],
+    modules: [before("202701030001")],
   });
   try {
     await sql`

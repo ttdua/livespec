@@ -148,6 +148,20 @@ export function inMemorySessionRepository(): SessionRepository {
         .slice(-q.limit);
     },
     activityDetail: async (id, seq) => details.get(`${id}/${seq}`),
+    async saveTurn(id, turn) {
+      if (turn.state === "running") interruptRunning(id);
+      turns.set(id, [...turnsOf(id).filter((t) => t.seq !== turn.seq), turn]);
+    },
+    lastTurn: async (id) => turnsOf(id).at(-1),
+    async latestTurns(id, limit) {
+      return turnsOf(id)
+        .filter((t) => t.toolCalls > 0)
+        .slice(-limit);
+    },
+    async interruptRunningTurns(id) {
+      interruptRunning(id);
+    },
+
     async saveTrigger(t) {
       if (triggers.has(t.inputId)) return;
       triggers.set(t.inputId, { ...t, outcome: null, decidedAt: null, decisionId: null });

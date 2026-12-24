@@ -27,6 +27,7 @@ export async function endSession(core: PoolCore, rec: SessionRecord, e: Ending):
   });
   // After the write: while the state is still live, later updates need the session's secrets.
   core.live.untrack(rec.id);
+  if (moved !== undefined || isOver(rec.state)) discardPlace(core, rec);
   if (moved === undefined) return;
   await core.events.ended(rec, e.reason);
   core.kick();

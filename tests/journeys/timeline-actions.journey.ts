@@ -6,16 +6,17 @@ import {
   type SeededTimeline,
   type TimelineScenario,
 } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 const changeOpened = (scenario: TimelineScenario): void => {
-  beforeEach(async ({ app, browser, screen }) => {
-    const seeded = await seedTimeline(browser, scenario);
-    await app.open(`/?d=change:${seeded.ids["per-ip-cap"]}`);
+  beforeEach(async ({ screen }) => {
+    const seeded = await seedTimeline(screen, scenario);
+    await openPage(screen, `/?d=change:${seeded.ids["per-ip-cap"]}`);
     await expect(screen.getByRole("list", "Timeline")).toBeVisible();
   });
 };
@@ -78,9 +79,9 @@ describe("a change whose main and implementer sessions run", () => {
 });
 
 describe("a running scout beside the main session", () => {
-  beforeEach(async ({ app, browser, screen }) => {
-    const { ids } = await seedTimeline(browser, "running");
-    await app.open(`/?d=change:${ids["per-ip-cap"]}&d=session:${ids["scout"]}`);
+  beforeEach(async ({ screen }) => {
+    const { ids } = await seedTimeline(screen, "running");
+    await openPage(screen, `/?d=change:${ids["per-ip-cap"]}&d=session:${ids["scout"]}`);
     await expect(screen.getByRole("list", "Inputs")).toBeVisible();
   });
 
@@ -99,18 +100,14 @@ describe("a running scout beside the main session", () => {
 describe("an existing change", () => {
   let seeded: SeededTimeline;
 
-  beforeEach(async ({ browser }) => {
-    seeded = await seedTimeline(browser, "idle");
+  beforeEach(async ({ screen }) => {
+    seeded = await seedTimeline(screen, "idle");
   });
 
-  test("Timeline page links / Old change link opens the dialog", async ({
-    app,
-    browser,
-    screen,
-  }) => {
+  test("Timeline page links / Old change link opens the dialog", async ({ screen }) => {
     const id = seeded.ids["per-ip-cap"];
-    await app.open(`/projects/${seeded.projectId}/changes/${id}`);
-    await expect(browser).toHaveURL(
+    await openPage(screen, `/projects/${seeded.projectId}/changes/${id}`);
+    await expect(screen).toHaveURL(
       new RegExp(`/projects/${seeded.projectId}\\?d=change(:|%3A)${id}$`),
     );
     await expect(screen.getByRole("heading", "per-ip-cap").first()).toBeVisible();

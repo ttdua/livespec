@@ -8,7 +8,13 @@ import {
   must,
   started,
 } from "../../../packages/changes/tests/server/test-support.ts";
-import { brief, inReview, open } from "../../../packages/shapings/tests/server/test-support.ts";
+import {
+  approveReview,
+  brief,
+  inReview,
+  open,
+  requestReviewChanges,
+} from "../../../packages/shapings/tests/server/test-support.ts";
 import {
   timelineStepId,
   type ChangeBody,
@@ -563,7 +569,7 @@ describe("Shaping", () => {
   test("Outcome links the changes", async () => {
     const t = await setup();
     const shaping = await inReview(t.sh, brief());
-    const approved = must(await t.sh.service.approve(shaping.id, "user"));
+    const approved = must(await approveReview(t.sh.deps, shaping.id));
     if (approved.state.stage !== "approved") throw new Error("not approved");
     const [created] = approved.state.outcome.created;
     const { body } = await itemOf(t, "shaping", shaping.id);
@@ -588,7 +594,7 @@ describe("Shaping", () => {
   test("Request-changes round is a new row and its detail opens", async () => {
     const t = await setup();
     const shaping = await inReview(t.sh);
-    must(await t.sh.service.requestChanges(shaping.id, "split the cap", "user"));
+    must(await requestReviewChanges(t.sh.deps, shaping.id, "split the cap"));
     must(await t.sh.service.submitBrief(shaping.id, brief(), "agent"));
     const ref = { kind: "shaping", id: shaping.id } as const;
     const view = must(await t.service.timeline(ref));

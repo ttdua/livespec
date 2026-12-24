@@ -5,7 +5,7 @@ import { isLive } from "../domain/session.ts";
 import type { TurnRecord } from "../domain/turn-record.ts";
 import { POOL_SESSION_STATES, type PoolSessionState } from "../domain/values.ts";
 import type { SessionRepository } from "./records.ts";
-import { detailOf, rowToActivity, rowToTrigger, rowToSession, toIso } from "./rows.ts";
+import { detailOf, rowToActivity, rowToTrigger, rowToSession, rowToTurn, toIso } from "./rows.ts";
 import type { SessionsTables } from "./schema.ts";
 
 export type SessionsDb = OutboxTables & SessionsTables;
@@ -14,6 +14,37 @@ const LIVE_STATES = POOL_SESSION_STATES.filter(isLive);
 
 /** Rows are read without `detail`, which can be large. */
 const ACTIVITY_COLUMNS = ["session_id", "seq", "kind", "text", "at", "summary"] as const;
+
+/** Joins the caller's transaction when there is one. */
+function inTransaction<T>(
+  db: Kysely<SessionsDb>,
+  write: (trx: Kysely<SessionsDb>) => Promise<T>,
+): Promise<T> {
+  return db.isTransaction ? write(db) : db.transaction().execute(write);
+}
+
+async function interruptRunning(db: Kysely<SessionsDb>, id: SessionId): Promise<void> {
+  await db
+    .updateTable("session_turns")
+    .set({ state: "interrupted" })
+    .where("session_id", "=", id)
+    .where("state", "=", "running")
+    .execute();
+}
+
+async function upsertTurn(db: Kysely<SessionsDb>, id: SessionId, turn: TurnRecord): Promise<void> {
+  const values = {
+    state: turn.state,
+    tool_calls: turn.toolCalls,
+    failed_tool_calls: turn.failedToolCalls,
+    at: toIso(turn.at),
+  };
+  await db
+    .insertInto("session_turns")
+    .values({ session_id: id, seq: turn.seq, ...values })
+    .onConflict((oc) => oc.columns(["session_id", "seq"]).doUpdateSet(values))
+    .execute();
+}
 
 export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionRepository {
   const find: SessionRepository["find"] = async (id) => {
@@ -242,6 +273,37 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
       const json = r?.detail ?? null;
       return json === null ? undefined : detailOf(`activity ${id}/${seq}`, json);
     },
+
+    saveTurn: (id, turn) =>
+      inTransaction(db, async (trx) => {
+        if (turn.state === "running") await interruptRunning(trx, id);
+        await upsertTurn(trx, id, turn);
+      }),
+
+    async lastTurn(id) {
+      const r = await db
+        .selectFrom("session_turns")
+        .selectAll()
+        .where("session_id", "=", id)
+        .orderBy("seq", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      return r === undefined ? undefined : rowToTurn(r);
+    },
+
+    async latestTurns(id, limit) {
+      const rows = await db
+        .selectFrom("session_turns")
+        .selectAll()
+        .where("session_id", "=", id)
+        .where("tool_calls", ">", 0)
+        .orderBy("seq", "desc")
+        .limit(limit)
+        .execute();
+      return rows.toReversed().map(rowToTurn);
+    },
+
+    interruptRunningTurns: (id) => interruptRunning(db, id),
 
     async saveTrigger(t, trx) {
       const target: Kysely<SessionsTables> = trx ?? db;

@@ -104,7 +104,12 @@ export function riskFilesOf(units: Pick<UnitRepository, "units">): SessionPoolDe
   };
 }
 
-function poolOf(r: Resolver, a: Pick<AppAdapters, "skills" | "knownSecrets">): SessionPool {
+function poolOf(
+  r: Resolver,
+  a: Pick<AppAdapters, "skills" | "knownSecrets" | "dataDir" | "sessionScratch">,
+  sandbox: AgentSandbox,
+): SessionPool {
+  const settings = r.resolve(AppSettingsToken);
   const projects = r.resolve(ProjectsToken);
   const logger = r.resolve(LoggerToken);
   return createSessionPool({
@@ -161,7 +166,17 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
  */
 export function bindSessions(
   registry: Registry,
-  a: Pick<AppAdapters, "agentSessions" | "agentTelemetryEnv" | "env" | "knownSecrets" | "skills">,
+  a: Pick<
+    AppAdapters,
+    | "agentSessions"
+    | "agentTelemetryEnv"
+    | "env"
+    | "knownSecrets"
+    | "skills"
+    | "dataDir"
+    | "agentSandbox"
+    | "sessionScratch"
+  >,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
   const sandbox = a.agentSandbox ?? createAgentSandbox();

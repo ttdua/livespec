@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:55:12.482Z",
+  "createdAt": "2026-12-24T10:35:08.801Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"client-ip\"",
+        "summary": "tap button \"implement\"",
         "target": {
           "role": "button",
-          "name": "client-ip"
+          "name": "implement"
         }
       }
     ],
@@ -18,8 +18,8 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/timeline-change.journey.ts::a%20change%20in%20build%20with%20units::Row%20detail%20content%20%2F%20Red%20unit%20step%20shows%20its%20output",
-      "targetId": "web",
-      "instructionDigest": "7403d16ba2a2e759928e90500629c98782aba850f599d5058f9d0abe598d56fe",
+      "targetId": "journeys",
+      "instructionDigest": "065327e08a21b47d1fd98427a969d467c0aea7a57008b143853b7389c5ba27c7",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
@@ -28,59 +28,54 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Expanded the client-ip unit under Build; its Steps of client-ip list is visible with implement, retry, review, fix, and re-review entries.",
-    "startPath": "/?d=change:01a2a32e-f9e9-778b-ba60-5f6d8b9c297b",
-    "endPath": "/?d=change:01a2a32e-f9e9-778b-ba60-5f6d8b9c297b",
+    "summary": "Expanded the implement step of client-ip. The row now shows its Brief, Report, and Documents details, including the failed verification output: expected 10.0.0.1, received 127.0.0.1.",
+    "startPath": "/?d=change:01a2a79e-4910-7432-bc58-554a85797e87",
+    "endPath": "/?d=change:01a2a79e-4910-7432-bc58-554a85797e87",
     "endAnchors": [
       {
         "role": "button",
-        "name": "client-ip",
+        "name": "implement",
         "states": ["expanded"]
       },
       {
-        "role": "button",
-        "name": "implement"
+        "text": "Brief"
       },
       {
-        "text": "red"
+        "text": "Verify: bun test src/net/client-ip.ts"
       },
       {
-        "role": "button",
-        "name": "Open session"
+        "text": "src/net/client-ip.ts"
       },
       {
-        "text": "just now"
+        "text": "Report"
       },
       {
-        "role": "button",
-        "name": "retry"
+        "text": "Verify of the unit failed with exit code 1"
       },
       {
-        "text": "green"
+        "text": "expected 10.0.0.1, received 127.0.0.1 1 fail"
       },
       {
-        "role": "button",
-        "name": "review"
+        "text": "Documents"
       }
     ],
     "goneAnchors": [
       {
         "role": "button",
-        "name": "client-ip"
+        "name": "implement"
       },
       {
         "role": "listitem",
-        "name": "client-ip implement → retry → review → fix → re-review clean · done"
+        "name": "implement red Open session just now"
       }
     ],
-    "endWaitMs": 13181,
+    "endWaitMs": 13183,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

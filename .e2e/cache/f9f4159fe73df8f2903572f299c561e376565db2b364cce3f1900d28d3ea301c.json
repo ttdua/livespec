@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:53:21.932Z",
+  "createdAt": "2026-12-24T10:32:06.306Z",
   "payload": {
     "actions": [
       {
@@ -19,7 +19,7 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/timeline-actions.journey.ts::a%20change%20whose%20main%20and%20implementer%20sessions%20run::Interrupt%20a%20change%20%2F%20Interrupt%20stops%20the%20turn",
-      "targetId": "web",
+      "targetId": "journeys",
       "instructionDigest": "b5d2d35d29a237ec05e6c7ed9ce697ebd4d2f2dc012ef17dcddfe98c07dc8455",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Interrupt. The timeline now shows “Interrupted,” implementer and scout sessions are closed, and the main session is idle waiting for your message.",
-    "startPath": "/?d=change:01a2a32d-70ad-772c-8411-5c94dbd464a1",
-    "endPath": "/?d=change:01a2a32d-70ad-772c-8411-5c94dbd464a1",
+    "summary": "Clicked Interrupt; the timeline now shows an Interrupted event, implementer and scout sessions are closed, and the main session is idle waiting for your message.",
+    "startPath": "/?d=change:01a2a79b-8dc4-71ad-bfb3-5d6e7314c108",
+    "endPath": "/?d=change:01a2a79b-8dc4-71ad-bfb3-5d6e7314c108",
     "endAnchors": [
       {
         "role": "button",
@@ -81,14 +81,13 @@
         "name": "session main running"
       }
     ],
-    "endWaitMs": 12715,
+    "endWaitMs": 12461,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

@@ -77,7 +77,10 @@ export async function resumeOne(
     return "failed";
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
-  const handle = await deps.port.resume({ ...request, agentSessionId });
+  const handle = await openAgent(core, rec.id, () =>
+    deps.port.resume({ ...request, agentSessionId }),
+  );
+  if (handle === "called-off") return;
   if (!handle.ok) {
     await failResume(core, rec, handle.error.code);
     return;

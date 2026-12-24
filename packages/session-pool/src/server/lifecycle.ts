@@ -1,5 +1,5 @@
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
-import { isLive } from "../domain/session.ts";
+import { isLive, isOver } from "../domain/session.ts";
 import type { PoolCore } from "./context.ts";
 import { endSession, type Ending } from "./ending.ts";
 import { closeOpening } from "./opening.ts";

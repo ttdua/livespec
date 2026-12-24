@@ -41,6 +41,8 @@ import type { Kysely } from "kysely";
 import type { AgentProfile } from "../domain/profiles.ts";
 import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
 import type { TriggerRef } from "../domain/trigger-ref.ts";
+import type { AgentSandbox } from "../sandbox/sandbox.ts";
+import type { SessionScratch } from "../scratch/session-scratch.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRepository, SessionsTables } from "../store/index.ts";
 import type { SessionPin } from "../store/records.ts";

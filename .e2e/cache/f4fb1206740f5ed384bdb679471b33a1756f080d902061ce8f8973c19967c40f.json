@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:54:42.203Z",
+  "createdAt": "2026-12-24T10:31:01.179Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Open session\" in \"implement\"",
+        "summary": "tap button \"session main idle\" in \"Sessions\"",
         "target": {
           "role": "button",
-          "name": "Open session",
-          "within": "implement"
+          "name": "session main idle",
+          "within": "Sessions"
         }
       }
     ],
@@ -18,9 +18,9 @@
       "version": "2"
     },
     "recordedFor": {
-      "testId": "tests/journeys/timeline-change.journey.ts::a%20change%20in%20build%20with%20units::Unit%20step%20names%20%2F%20Step%20opens%20its%20session",
-      "targetId": "web",
-      "instructionDigest": "7e386ddb09afb83b00462e8f17613a4baf19287dade404eb96593e117de77a1d",
+      "testId": "tests/journeys/timeline-session.journey.ts::a%20running%20change%20with%20a%20main%20session::Session%20dialog%20%2F%20Session%20opens%20from%20the%20change",
+      "targetId": "journeys",
+      "instructionDigest": "9dd0bb15f00081b3e795310486b7243393a4cb71f7362ece0947caffc79458b4",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
@@ -29,23 +29,20 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Open session for the implement step of client-ip; the implementer · client-ip session dialog opened and is displayed.",
-    "startPath": "/?d=change:01a2a32e-9e03-70a4-8f33-be8f8bad072c",
-    "endPath": "/?d=change%3A01a2a32e-9e03-70a4-8f33-be8f8bad072c&d=session%3A01a2a32e-9e22-7033-876f-91aa6e47510e",
+    "summary": "Clicked the main session in the Sessions group. The session dialog opened and shows session “main” with state “idle”.",
+    "startPath": "/?d=change:01a2a79a-90d1-739e-890e-f2867934e45c",
+    "endPath": "/?d=change%3A01a2a79a-90d1-739e-890e-f2867934e45c&d=session%3A01a2a79a-90e8-738b-ba1f-0b4ce9dcda83",
     "endAnchors": [
       {
         "role": "heading",
-        "name": "implementer · client-ip"
+        "name": "main"
       },
       {
         "role": "link",
-        "name": "implementer · client-ip"
+        "name": "main"
       },
       {
         "text": "Role"
-      },
-      {
-        "text": "implementer"
       },
       {
         "text": "State"
@@ -58,6 +55,9 @@
       },
       {
         "text": "Model"
+      },
+      {
+        "text": "fixture-a/m1"
       }
     ],
     "goneAnchors": [
@@ -92,14 +92,13 @@
         "name": "Started"
       }
     ],
-    "endWaitMs": 12768,
+    "endWaitMs": 13890,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

@@ -142,11 +142,11 @@ The change, Shaping and session kinds bring their own `Related` component over g
 
 ### D13. Tests and fixture
 
-- UI logic is tested as pure functions; rendered behaviour in Playwright and journeys. The repository has no component harness.
+- UI logic is tested as pure functions; rendered behaviour in the e2e Army technical checks and journeys (Playwright until `main` dropped it, #374). The repository has no component harness.
 - `seedTimeline(scenario)` creates changes and Shapings through their services, and units, receipts, review rounds and sessions through their repositories, because the services would run git and Verify.
 - The dev server binds a scripted agent port. The fixture's main sessions open real pool sessions while a timeline scenario is seeded, and fake ids otherwise, as today. The seed stores them `idle` with an agent, then calls `SessionPool.recover` once (a second seed without a reset is refused, because `recover` would resume sessions that are already open; so is a seed over live sessions of another agent), so Interrupt, Stop and delivery run the real pool. The seeded agent has no enabled model, so a new session stays `pending`.
 - `recover` handles every stored open session, so `resetFixture` closes the pool's sessions and deletes their rows and Inputs first.
-- `driveSession` (Playwright only) emits agent updates.
+- `driveSession` (technical checks only) emits agent updates.
 
 ## Risks / Trade-offs
 
@@ -160,7 +160,7 @@ The change, Shaping and session kinds bring their own `Related` component over g
 
 ## Migration Plan
 
-One forward migration in the `sessions` module, `202701020000_sessions_detail_and_hold`, adds the three nullable columns. Its name must sort after every migration already shipped (`202701010000_orchestrator_routed_attempt`): all modules share one ordered list, and an earlier name would stop existing installs from starting. Existing rows need no backfill. Rollback: revert the PR; the extra columns are ignored by the older code.
+One forward migration in the `sessions` module, `202701030001_sessions_detail_and_hold`, adds the three nullable columns. Its name must sort after every migration already shipped (the newest is `202701030000_sessions_turns`): all modules share one ordered list, and an earlier name would stop existing installs from starting. Existing rows need no backfill. Rollback: revert the PR; the extra columns are ignored by the older code.
 
 ## Open Questions
 

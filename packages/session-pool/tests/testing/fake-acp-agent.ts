@@ -274,6 +274,9 @@ async function playTools(client: AgentContext, sessionId: string, turn: Turn) {
       sessionUpdate: "tool_call_update",
       toolCallId,
       status,
+      rawInput: { argument: "tool-data-marker" },
+      rawOutput: { output: "tool-data-marker" },
+      locations: [{ path: "/tool-data-marker" }],
       ...(result === undefined ? {} : { content: result }),
     });
   }

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:52:37.467Z",
+  "createdAt": "2026-12-24T10:29:59.472Z",
   "payload": {
     "actions": [
       {
@@ -19,7 +19,7 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/board-shapings.journey.ts::Board%20rows%20open%20dialogs%20%2F%20Row%20opens%20the%20Shaping%20dialog",
-      "targetId": "web",
+      "targetId": "journeys",
       "instructionDigest": "0cb4cd7f27c76f41823ad2273a8ba196e5fb8109754254c3b9fba75b761f8fa3",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Rate limits row; the Shaping dialog titled “Rate limits” opened.",
-    "startPath": "/projects/01a2a32c-c76e-77be-8602-40577ff27f0a/shapings",
-    "endPath": "/projects/01a2a32c-c76e-77be-8602-40577ff27f0a/shapings?d=shaping%3A01a2a32c-c770-7535-87f4-afe8c125d392",
+    "summary": "Clicked the Rate limits row; the Shaping dialog titled “Rate limits” is open and displays its details.",
+    "startPath": "/projects/01a2a799-9dde-74cc-b2b5-a379577949f0/shapings",
+    "endPath": "/projects/01a2a799-9dde-74cc-b2b5-a379577949f0/shapings?d=shaping%3A01a2a799-9de9-7699-b219-25a2bcc46470",
     "endAnchors": [
       {
         "role": "heading",
@@ -64,14 +64,13 @@
         "text": "None"
       }
     ],
-    "endWaitMs": 12509,
+    "endWaitMs": 14269,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

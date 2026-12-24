@@ -10,6 +10,7 @@ import { interruptSession } from "./interrupt.ts";
 import { stopSession } from "./lifecycle.ts";
 import { createLiveSessions } from "./live-sessions.ts";
 import { openSession } from "./open.ts";
+import { closeOpening } from "./opening.ts";
 import { subscribeQueuedInputs } from "./queued-events.ts";
 import {
   listSessions,
@@ -106,11 +107,13 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       core.activity.dispose();
       core.scheduler.clear();
       try {
+        await Promise.all([...core.opening].map((s) => closeOpening(core, s)));
         await core.interrupts.idle();
         // After the interrupts, which start them; before the chains, which they add work to.
         await Promise.all(core.stops);
         await core.serial.idle();
         await core.scheduler.idle();
+        await core.removals.idle();
       } finally {
         // Only now: a row still being written needs its session's secrets.
         for (const id of core.live.ids()) core.live.untrack(id);

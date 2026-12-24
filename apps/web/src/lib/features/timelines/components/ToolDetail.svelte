@@ -30,7 +30,9 @@
         <div class="rounded-md bg-muted p-2 font-mono text-xs">
           {#each file.lines as line, n (n)}
             <div class={["flex gap-2", MARKERS[line.kind].tone]}>
-              <span aria-hidden="true" class="w-2 shrink-0 whitespace-pre">{MARKERS[line.kind].marker}</span>
+              <span aria-hidden="true" class="w-2 shrink-0 whitespace-pre"
+                >{MARKERS[line.kind].marker}</span
+              >
               <span class="sr-only">{MARKERS[line.kind].spoken}</span>
               <span class="min-w-0 break-words whitespace-pre-wrap">{line.text}</span>
             </div>

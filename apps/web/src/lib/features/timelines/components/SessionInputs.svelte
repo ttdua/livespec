@@ -11,7 +11,10 @@
   const uid = $props.id();
 </script>
 
-<section aria-labelledby={uid} class="max-h-1/3 shrink-0 overflow-y-auto border-t px-4 py-3 text-sm">
+<section
+  aria-labelledby={uid}
+  class="max-h-1/3 shrink-0 overflow-y-auto border-t px-4 py-3 text-sm"
+>
   <h3 id={uid} class="font-medium">Inputs</h3>
   {#if read.inputs !== undefined}
     {#if read.inputs.length === 0}

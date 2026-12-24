@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:52:58.300Z",
+  "createdAt": "2026-12-24T10:31:52.383Z",
   "payload": {
     "actions": [
       {
@@ -28,7 +28,7 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/timeline-actions.journey.ts::a%20running%20change::New%20session%20of%20a%20change%20%2F%20Main%20session%20is%20replaced",
-      "targetId": "web",
+      "targetId": "journeys",
       "instructionDigest": "93b9c75e38e28577b1254494732a33bec8d6c3a9a9c45edc7771d2a9540926d6",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -38,9 +38,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked New session, confirmed the prompt, and verified the timeline shows a new session while the previous main session is closed and the new main session is pending.",
-    "startPath": "/?d=change:01a2a32d-0d16-737e-a05b-dd4ddb078ed6",
-    "endPath": "/?d=change:01a2a32d-0d16-737e-a05b-dd4ddb078ed6",
+    "summary": "Clicked New session, confirmed the prompt, and verified the timeline shows a new main session pending while the previous main session is closed.",
+    "startPath": "/?d=change:01a2a79b-4cea-768b-b42f-ecc04262f468",
+    "endPath": "/?d=change:01a2a79b-4cea-768b-b42f-ecc04262f468",
     "endAnchors": [
       {
         "text": "pending"
@@ -70,14 +70,13 @@
         "name": "session main idle"
       }
     ],
-    "endWaitMs": 13835,
+    "endWaitMs": 15251,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

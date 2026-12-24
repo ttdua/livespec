@@ -189,7 +189,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     return run;
   }
 
-  const ensure = (id: ShapingId, retry: boolean): Promise<void> =>
+  const ensure = (id: ShapingId, retry: boolean): Promise<EnsureOutcome> =>
     serial(id, () => doEnsure(id, retry));
 
   function ensureLater(id: ShapingId): void {
@@ -208,7 +208,9 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       logger.error("shaping session failure cap reached", { shapingId: id, count: run });
       return "none";
     }
-    if (!retry && !admitReplacement(deps, delayed, id, rows, () => ensureLater(id))) return;
+    if (!retry && !admitReplacement(deps, delayed, id, rows, () => ensureLater(id))) {
+      return "none";
+    }
     const latest = rows.at(-1);
     const generation = Math.max(0, ...rows.map((r) => r.generation ?? 0)) + 1;
     const answer = await source.read(id, generation);
@@ -221,7 +223,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       logger.warn("shaping session not opened", { shapingId: id, error: opened.error.code });
       return "none";
     }
-    await enqueueContext(id, opened.value, answer);
+    await deliverSources(deps, id, opened.value, answer);
     return "opened";
   }
 
@@ -233,7 +235,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     const live = rows.findLast(isLive);
     if (live === undefined) return openNext(id, rows, retry);
     const answer = await source.read(id, live.generation ?? 1);
-    if (answer !== undefined) await enqueueContext(id, live.id, answer);
+    if (answer !== undefined) await deliverSources(deps, id, live.id, answer);
     return "live";
   }
 

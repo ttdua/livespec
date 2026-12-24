@@ -344,9 +344,12 @@ test("Timelines are seeded through the fixture: the checker accepts a seed helpe
   expect(await checkJourneys(resolve(FIXTURES, "good-seed-timeline"), scenarios)).toEqual([]);
 });
 
-test("journeys ask for a free port and never reuse a running server", () => {
-  expect(new URL(journeyApp.url).port).toBe("0");
-  expect(journeyApp.command.args).toEqual([
+test("the journey app service takes the picked port and keeps its data in the run dir", () => {
+  const options = appOptions("journeys");
+  expect("port" in options).toBe(false);
+  expect("reuseExisting" in options).toBe(false);
+  expect(options.autoStart).toBe(false);
+  expect(options.args({ port: 5123 })).toEqual([
     "run",
     "--cwd",
     "apps/web",

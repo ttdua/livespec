@@ -988,10 +988,13 @@ describe("composeApp", () => {
     ),
   };
 
+  // Only the detail migration is missing: a filter by date could drop one that already shipped.
   const sessionsBeforeDetail = {
     ...sessionsMigrations,
     migrations: Object.fromEntries(
-      Object.entries(sessionsMigrations.migrations).filter(([name]) => name < "202701020000"),
+      Object.entries(sessionsMigrations.migrations).filter(
+        ([name]) => name !== "202701030001_sessions_detail_and_hold",
+      ),
     ),
   };
 
@@ -1145,7 +1148,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsBeforeDetail,
+      sessionsBeforeTurns,
       shapingsBeforeSourceContent,
       requestsMigrations,
     ]);
@@ -1174,7 +1177,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsBeforeDetail,
+      sessionsBeforeTurns,
       shapingsBeforeChangeIssues,
       requestsMigrations,
       unitsMigrations,

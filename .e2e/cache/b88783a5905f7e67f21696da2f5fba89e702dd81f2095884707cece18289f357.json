@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:51:50.756Z",
+  "createdAt": "2026-12-24T10:29:09.059Z",
   "payload": {
     "actions": [
       {
@@ -19,7 +19,7 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/board-changes.journey.ts::Board%20rows%20open%20dialogs%20%2F%20Row%20opens%20the%20change%20dialog",
-      "targetId": "web",
+      "targetId": "journeys",
       "instructionDigest": "61f83cb0892bcd8a9563120afa2c936d4cb61b2fc044ad84265ee6917695ee6d",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the auth-refresh row; the auth-refresh change details dialog is open and visible.",
-    "startPath": "/projects/01a2a32c-067e-7451-b513-1ab81718c67d",
-    "endPath": "/projects/01a2a32c-067e-7451-b513-1ab81718c67d?d=change%3A01a2a32c-067e-7453-8929-8b2167851d52",
+    "summary": "Clicked the auth-refresh board row. The auth-refresh change details dialog is open and visible.",
+    "startPath": "/projects/01a2a798-d6f8-7022-8622-f187d399cc7c",
+    "endPath": "/projects/01a2a798-d6f8-7022-8622-f187d399cc7c?d=change%3A01a2a798-d6f8-7024-a87a-10a56a969431",
     "endAnchors": [
       {
         "role": "heading",
@@ -65,7 +65,7 @@
         "name": "Context amended"
       }
     ],
-    "endWaitMs": 14397,
+    "endWaitMs": 14056,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

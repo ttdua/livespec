@@ -56,6 +56,33 @@ test("a review nests under its brief and a question under the row before it", ()
   expect(rows.map((r) => r.waiting)).toEqual([false, true, false]);
 });
 
+test("each round shows its review once, on the row of its brief", () => {
+  const subject = { kind: "shaping", shapingId } as const;
+  const steps = shapingSteps(
+    ["brief-submitted", { detail: "rq1" }],
+    ["changes-requested", { actor: "user", detail: "split the cap" }],
+    ["brief-submitted", { round: 2, detail: "rq2" }],
+  );
+  const rows = shapingRows(shapingOf({ round: 2 }), steps, [
+    requestOf("rq1", 1, { kind: "shaping-review", subject, state: "changes-requested" }),
+    requestOf("rq2", 3, { kind: "shaping-review", subject }),
+  ]);
+  expect(rows.map((r) => [r.title, r.waiting, r.children.map((c) => c.key)])).toEqual([
+    ["Brief submitted", false, ["q~rq1"]],
+    ["Changes requested", false, []],
+    ["Brief submitted (2)", true, ["q~rq2"]],
+  ]);
+  expect(rows[0]?.children[0]).toMatchObject({
+    title: "Shaping review",
+    outcome: "returned",
+    note: "Changes requested",
+    actor: "livespec",
+    at: at(1).toISOString(),
+    waiting: false,
+    final: true,
+  });
+});
+
 test("a closed Shaping has only final rows", () => {
   const steps = shapingSteps(["brief-submitted", { detail: "rq1" }], ["declined"]);
   const closed = shapingOf({ state: { stage: "declined", closedAt: at(3), reason: "no" } });

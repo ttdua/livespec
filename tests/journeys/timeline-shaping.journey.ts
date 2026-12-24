@@ -6,18 +6,19 @@ import {
   type SeededTimeline,
   type TimelineScenario,
 } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 const shapingLink = (seeded: SeededTimeline, title = "Rate limits"): string =>
   `/?d=shaping:${seeded.ids[title]}`;
 
 const opened = (scenario: TimelineScenario, title?: string): void => {
-  beforeEach(async ({ app, browser, screen }) => {
-    await app.open(shapingLink(await seedTimeline(browser, scenario), title));
+  beforeEach(async ({ screen }) => {
+    await openPage(screen, shapingLink(await seedTimeline(screen, scenario), title));
     await expect(screen.getByRole("list", "Timeline")).toBeVisible();
   });
 };
@@ -76,7 +77,9 @@ describe("a Shaping with a changes request and a second brief", () => {
       /Brief submitted \(2\)$/,
     ]);
     await expect(
-      timeline.getByRole("listitem").filter({ hasText: "Changes requested" }),
+      timeline
+        .getByRole("listitem")
+        .filter({ has: screen.getByRole("button", "Changes requested", { exact: true }) }),
     ).toContainText("split the cap");
   });
 });

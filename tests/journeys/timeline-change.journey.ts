@@ -1,10 +1,11 @@
-import { beforeEach, describe, test } from "@e2e-dev/web";
-import { expect, type App, type Screen } from "e2e";
+import { beforeEach, describe, test, type WebScreen } from "@e2e-dev/web";
+import { expect, type Screen } from "e2e";
 import { resetFixture, seedTimeline, type SeededTimeline } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 const changeLink = (seeded: SeededTimeline): string => `/?d=change:${seeded.ids["per-ip-cap"]}`;
@@ -12,8 +13,8 @@ const changeLink = (seeded: SeededTimeline): string => `/?d=change:${seeded.ids[
 const timeline = (screen: Screen) => screen.getByRole("list", "Timeline");
 
 /** Opens the change dialog and waits for its timeline, so a step starts on the loaded screen. */
-async function openChange(app: App, screen: Screen, seeded: SeededTimeline): Promise<void> {
-  await app.open(changeLink(seeded));
+async function openChange(screen: WebScreen, seeded: SeededTimeline): Promise<void> {
+  await openPage(screen, changeLink(seeded));
   await expect(timeline(screen)).toBeVisible();
 }
 
@@ -26,9 +27,9 @@ const row = (screen: Screen, title: string) =>
 describe("a running change with a history", () => {
   let seeded: SeededTimeline;
 
-  beforeEach(async ({ app, browser, screen }) => {
-    seeded = await seedTimeline(browser, "running");
-    await openChange(app, screen, seeded);
+  beforeEach(async ({ screen }) => {
+    seeded = await seedTimeline(screen, "running");
+    await openChange(screen, seeded);
   });
 
   test("Change dialog / Change dialog opens", async ({ screen }) => {
@@ -101,8 +102,8 @@ describe("a running change with a history", () => {
 });
 
 describe("a change that went back from build to define", () => {
-  beforeEach(async ({ app, browser, screen }) => {
-    await openChange(app, screen, await seedTimeline(browser, "loop"));
+  beforeEach(async ({ screen }) => {
+    await openChange(screen, await seedTimeline(screen, "loop"));
   });
 
   test("Change timeline rows / Loop shows as new rows", async ({ screen }) => {
@@ -126,8 +127,8 @@ describe("a change that went back from build to define", () => {
 });
 
 describe("a change in build with units", () => {
-  beforeEach(async ({ app, browser, screen }) => {
-    await openChange(app, screen, await seedTimeline(browser, "units"));
+  beforeEach(async ({ screen }) => {
+    await openChange(screen, await seedTimeline(screen, "units"));
   });
 
   test("Unit steps / Unit line expands to its steps", async ({ agent, screen }) => {
@@ -175,8 +176,8 @@ describe("a change in build with units", () => {
 });
 
 describe("a paused change", () => {
-  beforeEach(async ({ app, browser, screen }) => {
-    await openChange(app, screen, await seedTimeline(browser, "paused"));
+  beforeEach(async ({ screen }) => {
+    await openChange(screen, await seedTimeline(screen, "paused"));
   });
 
   test("Row details / Row without data", async ({ agent, screen }) => {
@@ -188,8 +189,8 @@ describe("a paused change", () => {
 });
 
 describe("a running change in define", () => {
-  beforeEach(async ({ app, browser, screen }) => {
-    await openChange(app, screen, await seedTimeline(browser, "idle"));
+  beforeEach(async ({ screen }) => {
+    await openChange(screen, await seedTimeline(screen, "idle"));
   });
 
   test("Row details / Expanded rows stay expanded", async ({ agent, screen }) => {
@@ -202,8 +203,8 @@ describe("a running change in define", () => {
   });
 });
 
-test("Change dialog / Unknown change", async ({ app, screen }) => {
-  await app.open("/?d=change:no-such-change");
+test("Change dialog / Unknown change", async ({ screen }) => {
+  await openPage(screen, "/?d=change:no-such-change");
   const dialog = screen.getByRole("dialog");
   await expect(dialog.getByText("Not found")).toBeVisible();
   await expect(dialog).toContainText(/change:\s*no-such-change/);

@@ -278,8 +278,8 @@ export type TimelineScenario =
  * `ids` maps names to ids. Call `resetFixture` before seeding another one.
  */
 export async function seedTimeline(
-  browser: Browser,
+  screen: WebScreen,
   scenario: TimelineScenario,
 ): Promise<SeededTimeline> {
-  return v.parse(seededTimelineSchema, await callFixture(browser, "seedTimeline", { scenario }));
+  return v.parse(seededTimelineSchema, await callFixture(screen, "seedTimeline", { scenario }));
 }

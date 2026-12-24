@@ -1,16 +1,17 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 import { resetFixture, seedTimeline, type TimelineScenario } from "./support/seed.ts";
+import { openPage } from "../../e2e/pending.ts";
 
-beforeEach(async ({ app, browser }) => {
-  await app.open("/");
-  await resetFixture(browser);
+beforeEach(async ({ screen }) => {
+  await openPage(screen, "/");
+  await resetFixture(screen);
 });
 
 const mainSessionOpened = (scenario: TimelineScenario): void => {
-  beforeEach(async ({ app, browser, screen }) => {
-    const seeded = await seedTimeline(browser, scenario);
-    await app.open(`/?d=session:${seeded.ids["main"]}`);
+  beforeEach(async ({ screen }) => {
+    const seeded = await seedTimeline(screen, scenario);
+    await openPage(screen, `/?d=session:${seeded.ids["main"]}`);
     await expect(screen.getByRole("list", "Inputs")).toBeVisible();
   });
 };
@@ -18,9 +19,9 @@ const mainSessionOpened = (scenario: TimelineScenario): void => {
 const activity = (screen: Screen) => screen.getByRole("list", "Activity").getByRole("listitem");
 
 describe("a running change with a main session", () => {
-  beforeEach(async ({ app, browser, screen }) => {
-    const seeded = await seedTimeline(browser, "idle");
-    await app.open(`/?d=change:${seeded.ids["per-ip-cap"]}`);
+  beforeEach(async ({ screen }) => {
+    const seeded = await seedTimeline(screen, "idle");
+    await openPage(screen, `/?d=change:${seeded.ids["per-ip-cap"]}`);
     await expect(screen.getByRole("list", "Timeline")).toBeVisible();
   });
 

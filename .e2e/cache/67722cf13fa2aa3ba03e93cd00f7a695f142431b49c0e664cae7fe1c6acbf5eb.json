@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:53:11.737Z",
+  "createdAt": "2026-12-24T10:31:58.489Z",
   "payload": {
     "actions": [
       {
@@ -18,7 +18,7 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/timeline-actions.journey.ts::a%20paused%20change::Pause%20and%20resume%20a%20change%20%2F%20Resume%20from%20the%20dialog",
-      "targetId": "web",
+      "targetId": "journeys",
       "instructionDigest": "b24c7c09af61bf7d527a33bd81338128abd228c5d2cebe75c878b44b2be764e7",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Resume; the change status now shows “running · in progress,” the action changed to Pause, and a “Resumed” timeline event was added.",
-    "startPath": "/?d=change:01a2a32d-4062-767f-8676-6b6392ff8791",
-    "endPath": "/?d=change:01a2a32d-4062-767f-8676-6b6392ff8791",
+    "summary": "Clicked Resume; the change status now shows “running · in progress,” the action button changed to Pause, and a “Resumed” timeline entry appeared.",
+    "startPath": "/?d=change:01a2a79b-7542-70b1-9bde-8752cc6ce14d",
+    "endPath": "/?d=change:01a2a79b-7542-70b1-9bde-8752cc6ce14d",
     "endAnchors": [
       {
         "text": "running · in progress"
@@ -57,14 +57,13 @@
         "name": "Resume"
       }
     ],
-    "endWaitMs": 12832,
+    "endWaitMs": 12600,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

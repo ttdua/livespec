@@ -32,6 +32,15 @@ export async function enqueueInput(
         },
   );
   if (!queued.ok) return queued;
-  await scheduleDelivery(core, s);
-  return ok(queued.value.input);
+  const { input: stored, added } = queued.value;
+  // A replay can find an Input whose trigger was never stored; an existing trigger stays.
+  if (trigger !== undefined && !added) {
+    await deps.repo.saveTrigger({ inputId: stored.id, sessionId: s, trigger });
+  }
+  const background = options?.delivery === "background";
+  // The `input.queued` event of a new Input has already scheduled its delivery.
+  if (background && added) return ok(stored);
+  const delivering = scheduleDelivery(core, s);
+  if (!background) await delivering;
+  return ok(stored);
 }

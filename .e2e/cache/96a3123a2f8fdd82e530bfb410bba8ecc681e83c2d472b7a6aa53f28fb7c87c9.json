@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:52:46.681Z",
+  "createdAt": "2026-12-24T10:35:27.074Z",
   "payload": {
     "actions": [
       {
@@ -17,8 +17,8 @@
       "version": "2"
     },
     "recordedFor": {
-      "testId": "tests/journeys/timeline-actions.journey.ts::a%20running%20change::Pause%20and%20resume%20a%20change%20%2F%20Pause%20from%20the%20dialog",
-      "targetId": "web",
+      "testId": "tests/journeys/timeline-change.journey.ts::a%20running%20change%20in%20define::Row%20details%20%2F%20Expanded%20rows%20stay%20expanded",
+      "targetId": "journeys",
       "instructionDigest": "d3522cd057043e4dd0e4381cf65e8fb1e45665f22692561d14d77e048870ef2c",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Pause; the change now shows paused and the action button changed to Resume.",
-    "startPath": "/?d=change:01a2a32c-ec92-76a5-8e85-57e9db65f128",
-    "endPath": "/?d=change:01a2a32c-ec92-76a5-8e85-57e9db65f128",
+    "summary": "Clicked Pause; the change status is now paused, the action button reads Resume, and the Define row remains expanded with Brief, Report, and Documents visible.",
+    "startPath": "/?d=change:01a2a79e-8b4f-7141-a230-a87a2cbe7da0",
+    "endPath": "/?d=change:01a2a79e-8b4f-7141-a230-a87a2cbe7da0",
     "endAnchors": [
       {
         "text": "paused"
@@ -57,14 +57,13 @@
         "name": "Pause"
       }
     ],
-    "endWaitMs": 12787,
+    "endWaitMs": 12785,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

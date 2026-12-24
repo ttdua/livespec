@@ -25,7 +25,9 @@
             <Badge variant="secondary">{finding.status}</Badge>
           </div>
           {#each keyed(finding.evidence, (text) => text) as evidence (evidence.key)}
-            <p class="font-mono text-xs break-all text-muted-foreground"><RichText {projectId} text={evidence.item} /></p>
+            <p class="font-mono text-xs break-all text-muted-foreground">
+              <RichText {projectId} text={evidence.item} />
+            </p>
           {/each}
         </li>
       {/each}

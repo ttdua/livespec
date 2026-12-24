@@ -180,6 +180,7 @@ import {
   BoardToken,
   TimelineStampsToken,
   TimelinesToken,
+  ChangeIssuesToken,
   SpecsServiceToken,
   SessionPoolToken,
   SkillLibraryToken,
@@ -876,7 +877,10 @@ export function wireApp(a: AppAdapters): Scope {
                 bindShapings(
                   bindRequests(
                     bindScouts(
-                      bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps)),
+                      bindShapingSessions(
+                        bindSessions(bindSettings(registry, a), a, inputsDeps),
+                        a,
+                      ),
                     ),
                     a,
                   ),

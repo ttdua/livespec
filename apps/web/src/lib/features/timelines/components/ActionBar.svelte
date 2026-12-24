@@ -21,7 +21,13 @@
 </script>
 
 {#if buttons.length > 0}
-  <div bind:this={group} tabindex="-1" role="group" aria-label="Actions" class="flex flex-wrap items-center gap-2">
+  <div
+    bind:this={group}
+    tabindex="-1"
+    role="group"
+    aria-label="Actions"
+    class="flex flex-wrap items-center gap-2"
+  >
     {#each buttons as button (button.slot)}
       {#if button.question !== undefined}
         <ConfirmButton

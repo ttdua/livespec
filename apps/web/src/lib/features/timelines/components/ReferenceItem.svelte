@@ -16,9 +16,7 @@
   let { projectId, item, live }: Props = $props();
   const dialogs = getDialogStack();
   const label = $derived(plainText(item.label));
-  const view = $derived(
-    referenceView(projectId, item, (kind) => dialogKind(kind) !== undefined),
-  );
+  const view = $derived(referenceView(projectId, item, (kind) => dialogKind(kind) !== undefined));
 </script>
 
 {#if view.kind === "chip"}

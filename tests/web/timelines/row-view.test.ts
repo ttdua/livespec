@@ -51,6 +51,9 @@ describe("outcomeLabel", () => {
     expect(
       outcomeLabel(rowOf({ kind: "request", outcome: "stopped", note: "Withdrawn" })),
     ).toBeUndefined();
+    expect(
+      outcomeLabel(rowOf({ kind: "request", outcome: "returned", note: "Changes requested" })),
+    ).toBeUndefined();
   });
 
   test("a review runs until its note gives the result", () => {

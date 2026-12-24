@@ -16,7 +16,12 @@ const TITLES: Readonly<Record<RequestKind, string>> = {
   "scope-decision": "Scope decision",
 };
 
-const OUTCOMES = { open: "current", answered: "done", withdrawn: "stopped" } as const;
+const OUTCOMES = {
+  open: "current",
+  answered: "done",
+  withdrawn: "stopped",
+  "changes-requested": "returned",
+} as const satisfies Readonly<Record<RequestRow["state"], TimelineRow["outcome"]>>;
 
 /** Kinds livespec raises by itself, unless a session asked for them. */
 const RAISED_BY_LIVESPEC: ReadonlySet<RequestKind> = new Set([
@@ -37,7 +42,8 @@ export const answerText = (answer: NonNullable<RequestRow["answer"]>): string =>
 function noteOf(request: RequestRow): string {
   if (request.answer !== undefined) return answerText(request.answer);
   if (request.state === "withdrawn") return "Withdrawn";
-  return request.awaitingRevision ? "Changes requested" : request.ask;
+  const returned = request.state === "changes-requested" || request.awaitingRevision;
+  return returned ? "Changes requested" : request.ask;
 }
 
 export function requestRow(request: RequestRow): TimelineRow {

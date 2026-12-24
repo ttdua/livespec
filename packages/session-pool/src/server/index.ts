@@ -25,6 +25,7 @@ export type {
 } from "./deps.ts";
 export type { ActivityRow } from "../domain/values.ts";
 export type { ToolDetail, ToolSummary } from "../domain/tool-detail.ts";
+export type { TurnRecord } from "../domain/turn-record.ts";
 export type { TriggerRef } from "../domain/trigger-ref.ts";
 export {
   createSessionScratch,

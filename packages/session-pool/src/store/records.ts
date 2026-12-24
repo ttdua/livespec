@@ -16,6 +16,7 @@ import type { Work } from "@livespec/decider";
 import type { ActivityRow, PoolSessionState, SessionSubject } from "../domain/values.ts";
 import type { TriggerRef } from "../domain/trigger-ref.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
+import type { TurnRecord } from "../domain/turn-record.ts";
 import type { SessionsTables } from "./schema.ts";
 
 export type SessionPack = { readonly versionId: string; readonly phaseId: string };
@@ -152,6 +153,17 @@ export type SessionRepository = {
   ): Promise<readonly ActivityRow[]>;
   /** The detail stored with the row `seq`. */
   activityDetail(id: SessionId, seq: number): Promise<ToolDetail | undefined>;
+  /**
+   * Inserts the turn, or replaces the turn with the same `seq`. Saving a running turn also makes
+   * every other running turn of the session `interrupted`, in the same transaction.
+   */
+  saveTurn(id: SessionId, turn: TurnRecord): Promise<void>;
+  /** The turn with the highest `seq`. */
+  lastTurn(id: SessionId): Promise<TurnRecord | undefined>;
+  /** The latest `limit` turns that have a finished tool call, ascending `seq`. */
+  latestTurns(id: SessionId, limit: number): Promise<readonly TurnRecord[]>;
+  /** Makes the running turns of the session `interrupted`; their `at` stays. */
+  interruptRunningTurns(id: SessionId): Promise<void>;
   /** With `trx`, written in the caller's transaction. */
   saveTrigger(
     t: { inputId: InputId; sessionId: SessionId; trigger: TriggerRef },

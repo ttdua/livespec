@@ -46,7 +46,7 @@ Blocked by: none
 - [x] 6.1 `DialogItemSource.version` used by `stackVersions`
 - [x] 6.2 `DialogKind.live`, `MainPanelProps.latest`, self-reloading `useDialogItem` that waits for the page's own commands, no banner for live kinds
 - [x] 6.3 `RelatedRow` is plain text when its kind has no dialog; export `activeWatches`
-- [x] 6.4 Fixture kind `fixture-live` for the Playwright checks
+- [x] 6.4 Fixture kind `fixture-live` for the technical checks
 
 ## 7. Timeline domain (`ui-timelines`)
 
@@ -97,9 +97,9 @@ Blocked by: 8
 - [x] 12.1 Scripted agent port and pool-backed main sessions for seeded timelines
 - [x] 12.2 `seedTimeline` scenarios
 - [x] 12.3 `resetFixture` closes and clears sessions, Inputs, units, reviews and requests of the seeds
-- [x] 12.4 `driveSession`, `driveChange`, `driveShaping` and `timelineCalls` for Playwright; `seedTimeline` in the journey allowlist
+- [x] 12.4 `driveSession`, `driveChange`, `driveShaping` and `timelineCalls` for the technical checks; `seedTimeline` in the journey allowlist
 
-## 13. Playwright technical checks
+## 13. Technical checks
 
 Blocked by: 11, 12
 
@@ -117,4 +117,4 @@ Blocked by: 11, 12
 - [x] 14.3 Action and link journeys; replace `Row opens the change page` in `board-changes.journey.ts`
 - [x] 14.4 Record with `--workers 1`, commit `.e2e/cache/`, replay strictly
 - [x] 14.5 Update the design docs where this change settled something else
-- [x] 14.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:playwright`, `task e2e:journeys:replay`
+- [x] 14.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:technical:replay`, `task e2e:journeys:replay`

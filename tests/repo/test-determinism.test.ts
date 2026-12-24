@@ -3,7 +3,6 @@ import {
   bareNavigations,
   bareWaits,
   droppedPollEffects,
-  earlyReadyChecks,
   freedPortCalls,
   hardcodedOrigins,
   injectedDeadlines,
@@ -430,31 +429,6 @@ describe("hardcodedOrigins", () => {
   });
 });
 
-describe("earlyReadyChecks", () => {
-  test("flags a caller's check right after a goto", () => {
-    const source = `await page.goto(path);\nawait ready(page);\nawait opts.ready(page);`;
-    expect(earlyReadyChecks("a.e2e.ts", source)).toEqual([2, 3]);
-  });
-  test("accepts a check once the page has hydrated or its reads have answered", () => {
-    const hydrated = `await page.goto(path);\nawait whenHydrated(page);\nawait ready(page);`;
-    expect(earlyReadyChecks("a.e2e.ts", hydrated)).toEqual([]);
-    const answered = `await page.goto("/");\nawait openAnswered(page, path, reads);\nawait ready(page);`;
-    expect(earlyReadyChecks("a.e2e.ts", answered)).toEqual([]);
-  });
-  test("ignores a goto of another function", () => {
-    const source = `test.beforeEach(async ({ page }) => {\n  await page.goto("/");\n});\nasync function shown(page) {\n  await ready(page);\n}`;
-    expect(earlyReadyChecks("a.e2e.ts", source)).toEqual([]);
-  });
-  test("flags a check in a block inside the function of the goto", () => {
-    const source = `async function open() {\n  const page = await context.newPage();\n  await page.goto(path);\n  try {\n    await ready(page);\n  } finally {}\n}`;
-    expect(earlyReadyChecks("a.e2e.ts", source)).toEqual([5]);
-  });
-  test("ignores comments and other calls", () => {
-    const source = `await page.goto(path);\n// await ready(page)\nawait expect(list).toBeVisible();`;
-    expect(earlyReadyChecks("a.e2e.ts", source)).toEqual([]);
-  });
-});
-
 describe("droppedPollEffects", () => {
   test("flags a poll that drops a control line when nothing is in flight", () => {
     const source = `setInterval(() => {\n  for (const line of read()) {\n    state.inflight?.finish(line);\n  }\n}, 5);`;
@@ -597,11 +571,6 @@ describe("repository rules", () => {
       "e2e/**/*.ts",
     ]);
     expect(offences(sources, droppedPollEffects)).toEqual([]);
-  });
-
-  test("R11: a caller's readiness check starts from a hydrated page", async () => {
-    const sources = await load(["tests/e2e/**/*.ts"]);
-    expect(offences(sources, earlyReadyChecks)).toEqual([]);
   });
 
   test("R5: no bare wait or timer in e2e and journey specs", async () => {

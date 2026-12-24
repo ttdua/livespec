@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T13:58:12.933Z",
+  "createdAt": "2026-12-24T10:31:16.701Z",
   "payload": {
     "actions": [
       {
@@ -19,7 +19,7 @@
     },
     "recordedFor": {
       "testId": "tests/journeys/timeline-session.journey.ts::a%20session%20with%20120%20activity%20rows::Activity%20pages%20%2F%20Older%20activity%20loads%20on%20request",
-      "targetId": "web",
+      "targetId": "journeys",
       "instructionDigest": "95adbc80e97c3e676fe099b1d145cfa55354173e378e74196f452e0349244e71",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked “Load older”; the Activity list expanded and older entries (Steps 11–35) are now visible above the previously displayed rows.",
-    "startPath": "/?d=session:01a2a331-d88b-7039-93c0-63484556c02c",
-    "endPath": "/?d=session:01a2a331-d88b-7039-93c0-63484556c02c",
+    "summary": "Clicked Load older; the Activity list expanded to show older entries, including Steps 11–35 before the previously visible Step 36 onward.",
+    "startPath": "/?d=session:01a2a79a-cad6-73bb-8db5-2b288e59076d",
+    "endPath": "/?d=session:01a2a79a-cad6-73bb-8db5-2b288e59076d",
     "endAnchors": [
       {
         "text": "Step 11"
@@ -58,14 +58,13 @@
         "text": "Step 18"
       }
     ],
-    "endWaitMs": 13159,
+    "endWaitMs": 14460,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
       "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
       "platform": "web",
       "engineName": "web",
-      "engineSpiVersion": 1,
       "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
       "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     }

@@ -28,17 +28,12 @@ test("Board row content / Shaping row", async ({ screen }) => {
   await expect(row).toContainText("investigating");
 });
 
-test("Board rows open dialogs / Row opens the Shaping dialog", async ({
-  app,
-  agent,
-  browser,
-  screen,
-}) => {
-  await app.open(`/projects/${board.projectId}/shapings`);
+test("Board rows open dialogs / Row opens the Shaping dialog", async ({ agent, screen }) => {
+  await openPage(screen, `/projects/${board.projectId}/shapings`);
   await expect(screen.getByRole("link", /Rate limits/)).toBeVisible();
   await agent.act("Click the row of Shaping Rate limits");
   const id = board.ids["Rate limits"];
-  await expect(browser).toHaveURL(new RegExp(`/shapings\\?d=shaping(:|%3A)${id}$`));
+  await expect(screen).toHaveURL(new RegExp(`/shapings\\?d=shaping(:|%3A)${id}$`));
   await expect(
     screen.getByRole("dialog").getByRole("heading", "Rate limits").first(),
   ).toBeVisible();

@@ -7,12 +7,13 @@
 
 **Architecture:** Package work comes first and stays additive: tool call detail, the wait after an interrupt, queue-driven delivery and a few read fields. In `apps/web` the dialog shell learns "live" kinds that share its one stream. A new `features/timelines` builds its view models with pure functions over one service, exposed through thin remote functions.
 
-**Tech Stack:** Bun, TypeScript, Kysely/SQLite, ACP v1, SvelteKit 3 remote functions, Svelte 5, Valibot, `bun test`, Playwright, e2e Army.
+**Tech Stack:** Bun, TypeScript, Kysely/SQLite, ACP v1, SvelteKit 3 remote functions, Svelte 5, Valibot, `bun test`, e2e Army.
 
 ## Global Constraints
 
 - Bun only; no new dependency. Skills: `coding-standards`, `ddd-standards`, `svelte-coding-standards`; `test-from-spec`, `e2e-army-testing` for journeys. TDD.
-- Tests never live under `src/`: package tests in `packages/<name>/tests/`, web tests in `tests/web/<feature>/`, Playwright in `tests/e2e/`, journeys in `tests/journeys/`.
+- Browser tests run with e2e Army only (`browser-tests`): every user action is an `agent.act` followed by an `expect`; a native call needs an entry in `tests/repo/native-actions.json`.
+- Tests never live under `src/`: package tests in `packages/<name>/tests/`, web tests in `tests/web/<feature>/`, technical checks in `tests/e2e/*.check.ts`, journeys in `tests/journeys/`.
 - `domain/` modules are pure: time, ids and secrets reach them as values.
 - `*.remote.ts` exports only remote functions, every argument has a Valibot schema, and this change adds no `query.live`.
 - No read per row. A list read makes a fixed number of module calls.
@@ -63,7 +64,7 @@
 | `SessionsTables` | modified (deviation, public, approved by the owner 2026-12-23) | same shape, a `type` instead of an `interface`: `$extendTables` needs its implicit index signature | yes |
 | `heldInputs` | new | `heldInputs(holdAfter: number \| null, queued: readonly Pick<Input, "class" \| "position">[]): boolean` | no |
 | `ShapingSessions.ensure` | modified | returns `Promise<"opened" \| "live" \| "none">` | yes |
-| Migration `202701020000_sessions_detail_and_hold` | new | `session_activity.summary text null`, `session_activity.detail text null`, `sessions.hold_after integer null` | no |
+| Migration `202701030001_sessions_detail_and_hold` | new | `session_activity.summary text null`, `session_activity.detail text null`, `sessions.hold_after integer null` | no |
 | `DialogItemSource.version` | new (optional) | `version?(id: string): Promise<string \| null>` | no |
 | `DialogKind.live` | new (optional) | `readonly live?: true` | no |
 | `MainPanelProps` | modified | gains `latest: string \| null \| undefined` | no |
@@ -149,7 +150,7 @@
   - `lineDiff("a\nb\nc", "a\nx\ny\nc")` → same `a`, removed `b`, added `x`, `y`, same `c`; no old text → all added; equal texts → all same.
   - `redactSecrets`: the longer of two overlapping secrets wins; `true` is not replaced.
 - [ ] **Step 3:** Implement the three modules. Run `bun test packages/session-pool/tests/domain`. Expect PASS.
-- [ ] **Step 4:** Extend the repository contract suite: a row stored with summary and detail pages with its summary only; `activityDetail` returns the detail, `undefined` for a row without one; `latestActivity` returns `4, 5` then `2, 3` (`"Newest rows first page"`). Add the migration test `"Older rows have no detail"`. Add `"a database with every shipped migration takes the new one"` to `tests/web/composition/compose.test.ts`: migrate with every module `composeApp` uses (the orchestrator's included) minus the new entry, then with it; this fails for a name that sorts too early. The upgrade tests "before the units migrations" and "before the reviews migrations" there now apply the sessions migrations without the new entry. Implement the migration `202701020000_sessions_detail_and_hold` and both repositories. Pages and `lastActivity` select named columns, never `detail`.
+- [ ] **Step 4:** Extend the repository contract suite: a row stored with summary and detail pages with its summary only; `activityDetail` returns the detail, `undefined` for a row without one; `latestActivity` returns `4, 5` then `2, 3` (`"Newest rows first page"`). Add the migration test `"Older rows have no detail"`. Add `"a database with every shipped migration takes the new one"` to `tests/web/composition/compose.test.ts`: migrate with every module `composeApp` uses (the orchestrator's included) minus the new entry, then with it; this fails for a name that sorts too early. The upgrade tests "before the units migrations" and "before the reviews migrations" there now apply the sessions migrations without the new entry. Implement the migration `202701030001_sessions_detail_and_hold` and both repositories. Pages and `lastActivity` select named columns, never `detail`.
 - [ ] **Step 5:** Pool tests in `activity-detail.test.ts`: `"Edited file is stored with its diff"`, `"Long output keeps its end"`, `"Many diffs are bounded"`, `"Secret in a command's output"`, `"Secret in a message and a permission title"`, `"Secret known after the launch"`, `"Short values are left alone"`; `"Detail is read by row"` in `reads.test.ts`. The testbed gains `knownSecrets`.
 - [ ] **Step 6:** `sessionSecrets(request: CreateSessionRequest): readonly string[]` collects stdio `env` values and HTTP header values with and without `Bearer `. Launch and resume hand them to `watchSession`, which keeps them in `LiveSession`. `appendUpdate` joins them with `deps.knownSecrets()`, read for each row, redacts first, then builds summary and detail; for a merged message it redacts the joined text. Warnings written during a launch use the same path.
 - [ ] **Step 7:** `poolOf` passes `knownSecrets: a.knownSecrets`; composition test `"Forge token is redacted"`. Run `bun test packages/session-pool tests/web/composition` and `task lint:types`. Expect PASS. Commit `feat(session-pool): store bounded, redacted tool call detail`.
@@ -337,7 +338,7 @@
 
 **Files:**
 - Create: `apps/web/src/lib/features/dev-fixture/server/{fixture-agent.ts,timeline-seed.ts,timeline-seed-ports.ts,timeline-counter.ts}`, `apps/web/src/lib/features/dev-fixture/schemas/timeline-seed.ts`
-- Modify: `apps/web/src/lib/features/dev-fixture/server/{handles.ts,fixture-sessions.ts,fixture-reset.ts}`, `apps/web/src/lib/features/dev-fixture/remote/fixture.remote.ts`, `tests/journeys/support/seed.ts`, `tests/e2e/support/fixture.ts`, `tests/repo/{journeys-check.ts,journeys.test.ts}`; create `tests/repo/fixtures/journeys/good-seed-timeline/`
+- Modify: `apps/web/src/lib/features/dev-fixture/server/{handles.ts,fixture-sessions.ts,fixture-reset.ts}`, `apps/web/src/lib/features/dev-fixture/remote/fixture.remote.ts`, `tests/journeys/support/seed.ts`, the seed helpers in `tests/e2e/support`, `tests/repo/{journeys-check.ts,journeys.test.ts}`; create `tests/repo/fixtures/journeys/good-seed-timeline/`
 - Test: `tests/web/dev-fixture/{timeline-seed,fixture-agent}.test.ts`
 
 - [ ] **Step 1:** `createFixtureAgent()` wraps `ScriptedAgentSession` of `@livespec/contracts/fakes` with `disposeAll`; `UiAdapters.agentSessions` gets it only with `LIVESPEC_DEV_FIXTURE=1`.
@@ -364,21 +365,21 @@
 
 ---
 
-## Task 13: Playwright technical checks — implements 13
+## Task 13: Technical checks — implements 13
 
 **Covers:** 13.1, 13.2, 13.3, 13.4
 **Difficulty:** Normal
 **Blocked by:** Task 11, Task 12
 
 **Files:**
-- Create: `tests/e2e/{timelines-live,timelines-request-count,timelines-remote,timelines-render}.e2e.ts`
-- Modify: `tests/e2e/{dialogs,reference-chips}.e2e.ts`, `tests/e2e/support/fixture.ts`
+- Create: `tests/e2e/{timelines-live,timelines-request-count,timelines-remote,timelines-render}.check.ts`
+- Modify: `tests/e2e/{dialogs,reference-chips}.check.ts`, the seed helpers in `tests/e2e/support`
 
 - [ ] **Step 1:** `timelines-live`: "New step appears live", "Session state follows live", "Dependency merged while the dialog is open", "Shaping progress appears live", "Activity arrives live", "No stream per dialog" (count open `watchItems` requests with one and with three dialogs).
 - [ ] **Step 2:** `timelines-request-count` (also a Shaping with an outcome, a waiting request and thread chips: at most one reference batch): "Small and large timeline" with `measureRequests` and `timelineCalls` for `running`, then `resetFixture`, then `large`; expanding a row makes one more request plus at most two batches.
 - [ ] **Step 3:** `timelines-remote`: "Action updates in the same request" (leave out `getItem` of `timeline-step`: an expanded, unfinished row reads its own detail again), the 307 of a known page link, a failed older page and its retry, "Malformed argument", "Unknown item", "Change closed meanwhile" (merge through the fixture, then click), a double click on `Pause` sends one command, "Item of another project" (status 404).
-- [ ] **Step 4:** `timelines-render`: "Markup in agent output"; the activity list keeps the reader's place on `Load older`, follows at the end, and does not follow when scrolled up; keyboard focus stays in the dialog when `Load older`, `Interrupt` and `Stop` disappear; a failed live reload is retried; in `dialogs.e2e.ts` "Live kind reloads by itself" and "Row of a kind without a dialog"; "Disclosure of an unclickable chip" uses a `scenario` chip, because change chips open a dialog now.
-- [ ] **Step 5:** Run `task e2e:playwright`. Expect PASS. Commit `test(e2e): timelines technical checks`.
+- [ ] **Step 4:** `timelines-render`: "Markup in agent output"; the activity list keeps the reader's place on `Load older`, follows at the end, and does not follow when scrolled up; keyboard focus stays in the dialog when `Load older`, `Interrupt` and `Stop` disappear; a failed live reload is retried; in `dialogs.check.ts` "Live kind reloads by itself" and "Row of a kind without a dialog"; "Disclosure of an unclickable chip" uses a `scenario` chip, because change chips open a dialog now.
+- [ ] **Step 5:** Run `task e2e:technical:replay`. Expect PASS. Commit `test(e2e): timelines technical checks`.
 
 ---
 
@@ -396,7 +397,7 @@
 - [ ] **Step 2:** Replace the board journey with `Board rows open dialogs / Row opens the change dialog` and add the Shaping one.
 - [ ] **Step 3:** Record with `task e2e:journeys:record -- --workers 1` (`E2E_MODEL_*` and `CHROME_HEADLESS_SHELL_PATH` in the shell; if the model variables are missing, stop and ask). Then `task e2e:journeys:replay` twice. Expect PASS with no model call.
 - [ ] **Step 4:** Docs: the live activity uses the dialog stack's stream; an interrupted session waits for a new instruction or answer; a board click opens the dialog; the change dialog's related groups.
-- [ ] **Step 5:** Write the scenario ↔ journey matrix for `apply.md`. Run `task check`, `task e2e:playwright`, `task e2e:journeys:replay`. Commit `test(journeys): timelines and sessions`.
+- [ ] **Step 5:** Write the scenario ↔ journey matrix for `apply.md`. Run `task check`, `task e2e:technical:replay`, `task e2e:journeys:replay`. Commit `test(journeys): timelines and sessions`.
 
 ---
 
@@ -551,20 +552,20 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 
 ### ui-shell-dialogs
 
-- Related groups in fixed order → *existing* `tests/e2e/dialogs.e2e.ts`
-- Related row content → *existing* `tests/e2e/dialogs.e2e.ts`
-- Row of a kind without a dialog → `tests/e2e/dialogs.e2e.ts`
-- Spec item without a living version → `tests/e2e/dialogs.e2e.ts`
+- Related groups in fixed order → *existing* `tests/e2e/dialogs.check.ts`
+- Related row content → *existing* `tests/e2e/dialogs.check.ts`
+- Row of a kind without a dialog → `tests/e2e/dialogs.check.ts`
+- Spec item without a living version → `tests/e2e/dialogs.check.ts`
 - Living spec item as a source → `tests/web/timelines/related.test.ts`, `tests/web/timelines/timeline.service.test.ts`
-- Unknown kind → *existing* `tests/e2e/dialogs.e2e.ts`
-- Missing item → *existing* `tests/e2e/dialogs.e2e.ts`
-- Development fixture kind → *existing* `tests/e2e/binary.e2e.ts`
-- Kind with its own related panel → *existing* `tests/e2e/reference-chips.e2e.ts`
-- Live kind reloads by itself → `tests/e2e/dialogs.e2e.ts`
+- Unknown kind → *existing* `tests/e2e/dialogs.check.ts`
+- Missing item → *existing* `tests/e2e/dialogs.check.ts`
+- Development fixture kind → *existing* `tests/e2e/binary.check.ts`
+- Kind with its own related panel → *existing* `tests/e2e/reference-chips.check.ts`
+- Live kind reloads by itself → `tests/e2e/dialogs.check.ts`
 - Version read without loading → `tests/web/dialogs/item.service.test.ts`
-- Banner on change → *existing* `tests/e2e/live.e2e.ts`
-- Item removed while open → *existing* `tests/e2e/live.e2e.ts`
-- Reload clears the banner → *existing* `tests/e2e/live.e2e.ts`
+- Banner on change → *existing* `tests/e2e/live.check.ts`
+- Item removed while open → *existing* `tests/e2e/live.check.ts`
+- Reload clears the banner → *existing* `tests/e2e/live.check.ts`
 
 ### ui-timelines
 
@@ -590,11 +591,11 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Review row shows its findings → `tests/web/timelines/row-detail.test.ts`
 - Earlier define row → `tests/journeys/timeline-change.journey.ts` "Replaced documents / Earlier define row"
 - Open question marks its row → `tests/journeys/timeline-change.journey.ts` "Waiting requests on rows / Open question marks its row"
-- New step appears live → `tests/e2e/timelines-live.e2e.ts`
-- Session state follows live → `tests/e2e/timelines-live.e2e.ts`
-- Dependency merged while the dialog is open → `tests/e2e/timelines-live.e2e.ts`
-- Shaping progress appears live → `tests/e2e/timelines-live.e2e.ts`
-- No stream per dialog → `tests/e2e/timelines-live.e2e.ts`
+- New step appears live → `tests/e2e/timelines-live.check.ts`
+- Session state follows live → `tests/e2e/timelines-live.check.ts`
+- Dependency merged while the dialog is open → `tests/e2e/timelines-live.check.ts`
+- Shaping progress appears live → `tests/e2e/timelines-live.check.ts`
+- No stream per dialog → `tests/e2e/timelines-live.check.ts`
 - Shaping dialog opens → `tests/journeys/timeline-shaping.journey.ts` "Shaping dialog / Shaping dialog opens"
 - Outcome links the changes → `tests/journeys/timeline-shaping.journey.ts` "Shaping dialog / Outcome links the changes"
 - Request-changes round is a new row → `tests/journeys/timeline-shaping.journey.ts` "Shaping timeline / Request-changes round is a new row"
@@ -602,8 +603,8 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Session opens from the change → `tests/journeys/timeline-session.journey.ts` "Session dialog / Session opens from the change"
 - Labels of sessions → `tests/web/timelines/session-label.test.ts`
 - Diff of an edited file → `tests/journeys/timeline-session.journey.ts` "Session activity / Diff of an edited file"
-- Activity arrives live → `tests/e2e/timelines-live.e2e.ts`
-- Markup in agent output → `tests/e2e/timelines-render.e2e.ts`
+- Activity arrives live → `tests/e2e/timelines-live.check.ts`
+- Markup in agent output → `tests/e2e/timelines-render.check.ts`
 - Older activity loads on request → `tests/journeys/timeline-session.journey.ts` "Activity pages / Older activity loads on request"
 - Burst larger than a page → `tests/web/timelines/activity-pages.test.ts`
 - Input states → `tests/journeys/timeline-session.journey.ts` "Session Inputs / Input states"
@@ -617,13 +618,13 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Shaping with a live session → `tests/web/timelines/timeline-actions.test.ts`
 - Stop closes the subagent → `tests/journeys/timeline-actions.journey.ts` "Stop a subagent / Stop closes the subagent"
 - Main session cannot be stopped → `tests/web/timelines/timeline-actions.test.ts`
-- Change closed meanwhile → `tests/e2e/timelines-remote.e2e.ts`
+- Change closed meanwhile → `tests/e2e/timelines-remote.check.ts`
 - Old change link opens the dialog → `tests/journeys/timeline-actions.journey.ts` "Timeline page links / Old change link opens the dialog"
-- Item of another project → `tests/e2e/timelines-remote.e2e.ts`
-- Malformed argument → `tests/e2e/timelines-remote.e2e.ts`
-- Action updates in the same request → `tests/e2e/timelines-remote.e2e.ts`
-- Unknown item → `tests/e2e/timelines-remote.e2e.ts`
-- Small and large timeline → `tests/e2e/timelines-request-count.e2e.ts`
+- Item of another project → `tests/e2e/timelines-remote.check.ts`
+- Malformed argument → `tests/e2e/timelines-remote.check.ts`
+- Action updates in the same request → `tests/e2e/timelines-remote.check.ts`
+- Unknown item → `tests/e2e/timelines-remote.check.ts`
+- Small and large timeline → `tests/e2e/timelines-request-count.check.ts`
 
 ### user-journeys
 

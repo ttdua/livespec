@@ -4,6 +4,7 @@ import type {
   RequestId,
   ReviewId,
   SessionId,
+  ShapingId,
   UnitId,
 } from "@livespec/contracts";
 import type { Finding, Round } from "@livespec/reviews";
@@ -72,6 +73,22 @@ export async function answerRequest(
   await ports.tick();
   const { contentVersion } = unwrap(await ports.requests.get(id));
   unwrap(await ports.answers.answer(id, { optionId, contentVersion }));
+  await ports.runEffects();
+}
+
+/** Requests changes on the Shaping's open review as the user; its Input is stored when this returns. */
+export async function requestReviewChanges(
+  { ports }: TimelineContext,
+  id: ShapingId,
+  notes: string,
+): Promise<void> {
+  const { state } = unwrap(await ports.shapings.get(id));
+  if (state.stage !== "active" || state.review === undefined) {
+    throw new Error(`seed: shaping ${id} is not in review`);
+  }
+  const { requestId } = state.review;
+  const { contentVersion } = unwrap(await ports.requests.get(requestId));
+  unwrap(await ports.answers.requestChanges(requestId, { notes, contentVersion }));
   await ports.runEffects();
 }
 

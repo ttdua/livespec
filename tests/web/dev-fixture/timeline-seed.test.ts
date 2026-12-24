@@ -395,6 +395,34 @@ describe("seedTimeline", () => {
       ["Changes requested", "split the cap"],
       ["Brief submitted (2)", undefined],
     ]);
+    const reviews = rows.slice(-3).map((r) => r.children.map((c) => [c.title, c.note, c.waiting]));
+    expect(reviews).toEqual([
+      [["Shaping review", "Changes requested", false]],
+      [],
+      [["Shaping review", 'Approve the brief of Shaping "Rate limits"?', true]],
+    ]);
+    const inputs = await timelines().inputs(idIn(seeded, "session"));
+    if (!inputs.ok) throw new Error(inputs.error.message);
+    expect(inputs.value.at(-1)).toMatchObject({
+      text: "Changes requested: split the cap",
+      state: "read",
+    });
+  });
+
+  test("the review of a Shaping moves its live version, also when a decline withdraws it", async () => {
+    const seeded = await seed("shaping-rounds");
+    const id = idOf("shaping", idIn(seeded, "Rate limits"));
+    const ref = { kind: "shaping", id } as const;
+    const before = await timelines().version(ref);
+    const declined = await ports().shapings.decline(id, "not needed", "user");
+    expect(declined.ok).toBe(true);
+    expect(await timelines().version(ref)).not.toBe(before);
+    const { rows } = await viewOf(ref);
+    expect(rows.at(-1)).toMatchObject({ title: "Declined", note: "not needed" });
+    expect(rowOf(rows, "Brief submitted (2)")).toMatchObject({
+      waiting: false,
+      children: [{ title: "Shaping review", note: "Withdrawn" }],
+    });
   });
 
   test("shaping-approved", async () => {

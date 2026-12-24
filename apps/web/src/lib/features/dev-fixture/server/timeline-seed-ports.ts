@@ -51,11 +51,14 @@ import { restoreFixturePricing } from "./usage-seed.ts";
 const AGENT_SESSION_LIMIT = 20;
 
 /** What the timeline seeds and drives run over. */
-export type TimelineSeedPorts = Pick<BoardSeedPorts, "projects" | "gates" | "signals" | "tick"> & {
+export type TimelineSeedPorts = Pick<
+  BoardSeedPorts,
+  "projects" | "gates" | "signals" | "tick" | "approveReview"
+> & {
   changes: ChangesService;
   shapings: ShapingsService;
   requests: RequestsService;
-  answers: Pick<UserAnswers, "answer">;
+  answers: Pick<UserAnswers, "answer" | "requestChanges">;
   docs: Pick<DurableDocs, "writeDelta">;
   orchestrator: Pick<OrchestratorService, "postUserMessage" | "postOrchestratorMessage">;
   scouts: Pick<ScoutsService, "open">;
@@ -120,6 +123,7 @@ export function timelineSeedPorts(
     gates: board.gates,
     signals: board.signals,
     tick: () => board.tick(),
+    approveReview: (id) => board.approveReview(id),
     changes: scope.resolve(ChangesToken),
     shapings: scope.resolve(ShapingsToken),
     requests: scope.resolve(RequestsToken),
