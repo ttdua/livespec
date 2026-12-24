@@ -111,7 +111,10 @@ export function endVerified(
   });
 }
 
-/** Ends a verifier dispatch that is done; `undefined` while it is not. */
+/**
+ * Ends a verifier dispatch that is done; `undefined` while it is not. One that is still being
+ * opened is done only when a verdict was given.
+ */
 async function endIfVerified(
   deps: FixLoopServiceDeps,
   d: ReviewDispatch,
@@ -121,6 +124,8 @@ async function endIfVerified(
   const ids = sessions.map((s) => s.id);
   const verdicts = await verdictsOf(deps, d, ids);
   if (verdicts === undefined) return undefined;
+  const unopened = d.state.kind === "opening" && verdicts.every((v) => v.verdict === undefined);
+  if (unopened) return undefined;
   const { headSha } = d.work;
   const outdated =
     headSha !== undefined && (await isKnownToHaveMovedPast(deps, d.changeId, headSha));
@@ -129,8 +134,9 @@ async function endIfVerified(
 
 /**
  * Cancels the open round of the dispatch, then the dispatch; a dispatch whose round is completed,
- * or whose findings all have a verdict or are closed, ends instead, answered `ended`. `tell` names the message of a cancel. `moved` when the record
- * changed meanwhile.
+ * or whose findings all have a verdict or are closed, ends instead, answered `ended`. A verifier
+ * dispatch that is still being opened and has no verdict at all is cancelled. `tell` names the
+ * message of a cancel. `moved` when the record changed meanwhile.
  */
 export async function cancelDispatch(
   deps: FixLoopServiceDeps,

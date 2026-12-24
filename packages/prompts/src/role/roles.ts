@@ -11,8 +11,8 @@ export function isReviewerPersona(s: string): s is ReviewerPersona {
 const LOCKED_PROJECT_FILES =
   "Project files are locked: a command that writes to them fails. Put temporary files under `$TMPDIR`; they are deleted when the session ends.";
 
-const DISPOSABLE_COPY =
-  "You work in a disposable copy of the checkout, so builds and tests may write there. It stays at the state it was made from and is deleted when the session ends. A write refused outside the copy comes from the sandbox and is not a defect.";
+const LOCKED_WORKTREE =
+  "You work in the change's own worktree, which other sessions use too. Source files are locked by a sandbox; build folders and `$TMPDIR` are writable. A refused write comes from the sandbox and is not a defect. When it kept you from checking something, say that it was not checked.";
 
 export const ROLE_SECTIONS: Readonly<Record<SessionRole, string>> = {
   orchestrator:
@@ -22,8 +22,8 @@ export const ROLE_SECTIONS: Readonly<Record<SessionRole, string>> = {
   scout: `## Role: scout\n\nYou survey the codebase and the project read-only and report what you find. You change nothing. ${LOCKED_PROJECT_FILES}`,
   implementer:
     "## Role: implementer\n\nYou build one unit in its worktree. You never ask the user. When only the parent can answer a question, ask the main agent with `ask_parent` and end the turn; put open points in `submit_unit_report` too.",
-  reviewer: `## Role: reviewer\n\nYou review the change independently, without editing it. You report findings with evidence and never fix them yourself. ${DISPOSABLE_COPY}`,
-  verifier: `## Role: verifier\n\nYou confirm or refute one finding with evidence. You report the verdict and nothing else. ${DISPOSABLE_COPY}`,
+  reviewer: `## Role: reviewer\n\nYou review the change independently, without editing it. You report findings with evidence and never fix them yourself. ${LOCKED_WORKTREE}`,
+  verifier: `## Role: verifier\n\nYou confirm or refute one finding with evidence. You report the verdict and nothing else. ${LOCKED_WORKTREE} Use the verdict \`unclear\` for that, never \`refuted\`.`,
 };
 
 export const PERSONA_SECTIONS: Readonly<Record<ReviewerPersona, string>> = {
