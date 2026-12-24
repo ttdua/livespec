@@ -21,7 +21,8 @@ const STOP_GRACE_MS = 5_000;
  * Reports a mouse that hovers (hover type 2) and points precisely (pointer type 4). Chrome otherwise
  * derives `@media (hover: hover)` from the input devices of the machine, and a CI runner has none,
  * so every `hover:` style would stay off there. `@e2e-dev/web` passes the same flag to the browsers
- * it launches itself.
+ * it launches itself. It goes after the caller's arguments, because Chrome takes the last value of a
+ * repeated switch.
  */
 const MOUSE_FLAG =
   "--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4";
@@ -44,8 +45,8 @@ export function chromeHeadless(
         `--user-data-dir=${profile}`,
         "--no-first-run",
         "--no-default-browser-check",
-        MOUSE_FLAG,
         ...(options.args ?? []),
+        MOUSE_FLAG,
         "about:blank",
       ];
       const child = spawn(binary, args, {
