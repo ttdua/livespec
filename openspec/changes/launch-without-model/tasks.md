@@ -31,7 +31,7 @@ Blocked by: 2
 
 Blocked by: 3
 
-- [ ] 4.1 Describe `emptyTier` in `docs/design/workbench/01-workflow.md`
-- [ ] 4.2 Name `emptyTier` in the Purpose of the living spec `decider-tier-scoring`, which a delta cannot change
-- [ ] 4.3 Check that `allowTierDown` remains only where older settings are read or refused
-- [ ] 4.4 Run `task check`, `task test:os` and the strict replay of both browser test groups
+- [x] 4.1 Describe `emptyTier` in `docs/design/workbench/01-workflow.md`
+- [x] 4.2 Name `emptyTier` in the Purpose of the living spec `decider-tier-scoring`, which a delta cannot change
+- [x] 4.3 Check that `allowTierDown` remains only where older settings are read or refused
+- [x] 4.4 Run `task check`, `task test:os` and the strict replay of both browser test groups
