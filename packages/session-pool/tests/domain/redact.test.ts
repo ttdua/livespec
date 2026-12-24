@@ -63,17 +63,9 @@ describe("secrets and the forms of the working directory", () => {
     expect(secretForms(["/private/w/"], cwds)).toEqual(["/private/w/", "/w/"]);
   });
 
-  test("a short form is matched as a whole path, not inside other names", () => {
+  test("a short form is matched up to the end of its name", () => {
     const secret = "/private/w/a";
-    for (const other of [
-      "/w/api.ts",
-      "/w/a.ts",
-      "/w/a-b",
-      "/w/a_b",
-      "/w/a\u00e9",
-      "src/w/a",
-      "~/w/a",
-    ]) {
+    for (const other of ["/w/api.ts", "/w/a.ts", "/w/a-b", "/w/a_b", "/w/a\u00e9"]) {
       expect(redacted(other, secret)).toBe(other);
     }
     for (const [text, clean] of [
@@ -81,6 +73,10 @@ describe("secrets and the forms of the working directory", () => {
       ["/w/a/key and /w/a.", "[redacted]/key and [redacted]."],
       ["file:///w/a:3", "file://[redacted]:3"],
       ["P=/w/a,/w/api", "P=[redacted],/w/api"],
+      ["http://localhost:3000/w/a", "http://localhost:3000[redacted]"],
+      ["\u001b[32m/w/a\u001b[0m", "\u001b[32m[redacted]\u001b[0m"],
+      ["-I/w/a", "-I[redacted]"],
+      [String.raw`x\n/w/a`, String.raw`x\n[redacted]`],
     ] as const) {
       expect(redacted(text, secret)).toBe(clean);
     }
@@ -90,7 +86,6 @@ describe("secrets and the forms of the working directory", () => {
     expect(redacted("src/widgets /web /w /w/src", "/private/w")).toBe(
       "src/widgets /web [redacted] [redacted]/src",
     );
-    expect(redacted("src/w/x /w/src", "/private/w/")).toBe("src/w/x [redacted]src");
     expect(redactPath("src/widgets/a.ts", cwds, secretForms(["/private/w"], cwds))).toBe(
       "src/widgets/a.ts",
     );
