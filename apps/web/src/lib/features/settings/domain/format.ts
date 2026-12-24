@@ -2,7 +2,7 @@ import type { UpdateResult } from "@livespec/skills";
 import type { DeniedFor, ServerTransport } from "@livespec/mcp-library";
 import type { SettingView } from "@livespec/config";
 import type { Effort, ModelTier } from "@livespec/contracts";
-import type { CheckResult, WorkerAgent } from "@livespec/model-pools";
+import type { CheckResult, KeyState, WorkerAgent } from "@livespec/model-pools";
 import { ALREADY_UP_TO_DATE, ALLOWED, DSN_NOT_SET, DSN_SET, NOT_SET } from "./copy.ts";
 import type { ModelValues, UnusedReason } from "./worker-pool.ts";
 
@@ -130,6 +130,14 @@ export function usageText(model: { used: boolean; reason: UnusedReason | null })
   if (model.used) return "Used";
   return model.reason === null ? "Not used" : `Not used: ${UNUSED_REASONS[model.reason]}`;
 }
+
+const KEY_STATES: Readonly<Record<KeyState, string>> = {
+  set: "Key set",
+  "not-set": "Key not set",
+  "not-needed": "No key needed",
+};
+
+export const keyStateText = (state: KeyState): string => KEY_STATES[state];
 
 /** The values the tier and cache selects of a model form hold; `""` is the unset option. */
 export function selectValuesOf({ tier, breaksCache }: Pick<ModelValues, "tier" | "breaksCache">): {

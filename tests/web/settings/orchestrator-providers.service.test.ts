@@ -23,6 +23,13 @@ const form: ProviderForm = {
   models: [],
 };
 
+/** What a save reads besides its command: no stored provider, no built-in one. */
+const reads = {
+  findProvider: async () => undefined,
+  clearProviderKey: async () => ok(undefined),
+  builtinProviderChoices: () => [],
+};
+
 const stamps = { stamp: (scope: string) => `${scope}.0` };
 
 const customView = {
@@ -67,6 +74,7 @@ test("the view carries the orchestrator stamp read before listProviders", async 
 test("Saving a provider registers it with headers as a record, then the view lists it", async () => {
   const stored: unknown[] = [];
   const pools = {
+    ...reads,
     registerProvider: async (input: unknown) => {
       stored.push(input);
       return ok(input as never);
@@ -86,6 +94,7 @@ test("Saving a provider registers it with headers as a record, then the view lis
 test("originalId edits; a rename is refused at id", async () => {
   let edited = 0;
   const pools = {
+    ...reads,
     registerProvider: async () => err(domainError("provider-exists", "x")),
     editProvider: async (i: unknown) => {
       edited++;
@@ -101,6 +110,7 @@ test("originalId edits; a rename is refused at id", async () => {
 test("validation issues land at their paths; provider-exists at id", async () => {
   const invalid = await saveProvider(
     {
+      ...reads,
       registerProvider: async () =>
         err(
           domainError("invalid-provider", "bad", {
@@ -116,6 +126,7 @@ test("validation issues land at their paths; provider-exists at id", async () =>
   ]);
   const exists = await saveProvider(
     {
+      ...reads,
       registerProvider: async () => err(domainError("provider-exists", "x")),
       editProvider: async () => err(domainError("provider-not-found", "x")),
     },
@@ -197,4 +208,61 @@ test("Discovery returns candidates and never mutates; refusals are form-level", 
     );
     expect(!refused.ok && refused.error[0]?.path).toEqual([]);
   }
+});
+
+const refusing = (issues: { path: string; message: string }[]) => ({
+  ...reads,
+  registerProvider: async () => err(domainError("invalid-provider", "bad", { issues })),
+  editProvider: async () => err(domainError("provider-not-found", "x")),
+});
+
+const model = { id: "m-1", name: "M 1", contextWindow: 10, maxTokens: 5, reasoning: false };
+
+test("a removed model row is not stored and issues keep the index the form sent", async () => {
+  const stored: unknown[] = [];
+  const rows = {
+    ...form,
+    models: [undefined, model, undefined, { ...model, id: "m-2" }],
+  };
+  await saveProvider(
+    {
+      ...reads,
+      registerProvider: async (input: unknown) => {
+        stored.push(input);
+        return ok(input as never);
+      },
+      editProvider: async () => err(domainError("provider-not-found", "x")),
+    },
+    rows,
+  );
+  expect(stored[0]).toMatchObject({ models: [{ id: "m-1" }, { id: "m-2" }] });
+  const refused = await saveProvider(
+    refusing([{ path: "models.1.name", message: "must be a non-empty string" }]),
+    rows,
+  );
+  expect(!refused.ok && refused.error).toEqual([
+    { path: ["models", "3", "name"], message: "must be a non-empty string" },
+  ]);
+});
+
+test("a header issue lands on the row that holds the header", async () => {
+  const headers = [undefined, { name: "X-Org", value: "a" }, { name: "x.api key", value: "b" }];
+  const refused = await saveProvider(
+    refusing([{ path: "headers.x.api key", message: "must be an HTTP token" }]),
+    { ...form, headers },
+  );
+  expect(!refused.ok && refused.error).toEqual([
+    { path: ["headers", "2", "name"], message: "must be an HTTP token" },
+  ]);
+});
+
+test("a header given twice is refused on its second row, in any case", async () => {
+  const headers = [
+    { name: "X-Org", value: "a" },
+    { name: "x-org", value: "b" },
+  ];
+  const refused = await saveProvider(refusing([]), { ...form, headers });
+  expect(!refused.ok && refused.error).toEqual([
+    { path: ["headers", "1", "name"], message: "is declared twice" },
+  ]);
 });

@@ -1,4 +1,5 @@
 import { untrack } from "svelte";
+import { getOrchestratorProviders } from "../remote/orchestrator-providers.remote.ts";
 import { getPoolsVersions, getWorkerPool } from "../remote/worker-pool.remote.ts";
 import { onPoolsReleased, refreshBehind } from "./pool-mutations.ts";
 
@@ -18,6 +19,9 @@ export function usePoolsLive(): void {
     void releases;
     const current = live.current;
     if (current === undefined) return;
-    untrack(() => void refreshBehind(getWorkerPool(), current.worker));
+    untrack(() => {
+      void refreshBehind(getWorkerPool(), current.worker);
+      void refreshBehind(getOrchestratorProviders(), current.orchestrator);
+    });
   });
 }

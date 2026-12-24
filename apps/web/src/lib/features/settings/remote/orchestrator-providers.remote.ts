@@ -1,6 +1,8 @@
 import { error } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query } from "$app/server";
+import type { Result } from "@livespec/contracts";
 import { ModelPoolsToken, PoolsStampsToken } from "#lib/server/composition/tokens.ts";
+import type { FormIssue } from "../domain/messages.ts";
 import {
   discoverArgumentSchema,
   poolModelAddFormSchema,
@@ -20,7 +22,7 @@ import {
   saveProvider,
   setProviderKey,
 } from "../server/orchestrator-providers.service.ts";
-import { invalidIssues } from "./invalid-issues.ts";
+import { refuseUnlessGone } from "./invalid-issues.ts";
 
 const pools = () => getRequestEvent().locals.scope.resolve(ModelPoolsToken);
 
@@ -29,60 +31,46 @@ const view = () =>
 
 export const getOrchestratorProviders = query(async () => view());
 
-/** Re-sets the page query so every mutation shows in the list. */
-async function refreshed(): Promise<void> {
+/** What a provider form answers: the saved id, or why the provider is gone. */
+type Answer = { readonly saved?: string; readonly gone?: string };
+
+/** Re-sets the page query, then answers a refusal as `refuseUnlessGone` does. */
+async function refreshed(done: Result<unknown, FormIssue[]>): Promise<Answer | undefined> {
   getOrchestratorProviders().set(await view());
+  return done.ok ? undefined : refuseUnlessGone(done.error);
 }
 
 /** Registers a provider, or edits it when `originalId` is sent. */
-export const saveOrchestratorProvider = form(providerFormSchema, async (data) => {
-  const saved = await saveProvider(pools(), data);
-  await refreshed();
-  if (!saved.ok) invalidIssues(saved.error);
-  return { saved: saved.value.id };
+export const saveOrchestratorProvider = form(providerFormSchema, async (data): Promise<Answer> => {
+  return (await refreshed(await saveProvider(pools(), data))) ?? { saved: data.id };
 });
 
 export const removeOrchestratorProvider = form(providerIdFormSchema, async ({ id }) => {
-  const removed = await removeProvider(pools(), id);
-  await refreshed();
-  if (!removed.ok) invalidIssues(removed.error);
+  return refreshed(await removeProvider(pools(), id));
 });
 
 /** `_key` is never returned or echoed; the form result carries no field value. */
 export const setOrchestratorProviderKey = form(
   providerKeyFormSchema,
-  async ({ providerId, _key }) => {
-    const set = await setProviderKey(pools(), providerId, _key);
-    await refreshed();
-    if (!set.ok) invalidIssues(set.error);
-  },
+  async ({ providerId, _key }) => refreshed(await setProviderKey(pools(), providerId, _key)),
 );
 
 export const clearOrchestratorProviderKey = form(
   providerClearKeyFormSchema,
-  async ({ providerId }) => {
-    const cleared = await clearProviderKey(pools(), providerId);
-    await refreshed();
-    if (!cleared.ok) invalidIssues(cleared.error);
-  },
+  async ({ providerId }) => refreshed(await clearProviderKey(pools(), providerId)),
 );
 
 export const addOrchestratorPoolModel = form(poolModelAddFormSchema, async ({ modelId, notes }) => {
-  const added = await addPoolModel(pools(), modelId, notes);
-  await refreshed();
-  if (!added.ok) invalidIssues(added.error);
+  return refreshed(await addPoolModel(pools(), modelId, notes));
 });
 
 export const removeOrchestratorPoolModel = form(poolModelRemoveFormSchema, async ({ modelId }) => {
-  const removed = await removePoolModel(pools(), modelId);
-  await refreshed();
-  if (!removed.ok) invalidIssues(removed.error);
+  return refreshed(await removePoolModel(pools(), modelId));
 });
 
 /** Lists candidate models of a provider; changes nothing. A refusal is a 400 with its message. */
 export const discoverOrchestratorModels = command(discoverArgumentSchema, async (providerId) => {
   const found = await discoverModels(pools(), providerId);
-  // `invalid()` is for forms; a command refusal carries its message as a 400.
   if (!found.ok) error(400, found.error.map((i) => i.message).join(" "));
   return [...found.value];
 });

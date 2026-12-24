@@ -99,6 +99,26 @@ test("orchestrator provider schemas", () => {
   expect(passes(s.discoverArgumentSchema, "")).toBe(false);
 });
 
+test("a provider form keeps the index of its rows and words its numbers", () => {
+  const row = { id: "m-1", name: "M 1", contextWindow: 10, maxTokens: 5 };
+  const base = { kind: "custom", id: "cc", name: "CC" };
+  const gaps: unknown[] = [];
+  gaps[1] = row;
+  const { models } = parsed(orchestratorProviderSchema.providerFormSchema, {
+    ...base,
+    models: gaps,
+  });
+  expect(models).toEqual([undefined, { ...row, reasoning: false }]);
+  const refused = v.safeParse(orchestratorProviderSchema.providerFormSchema, {
+    ...base,
+    models: [row, { ...row, maxTokens: undefined }],
+  });
+  expect(refused.issues?.map((issue) => issue.message)).toEqual([
+    "Use a whole number of at least 1.",
+  ]);
+  expect(refused.issues?.[0]?.path?.map((item) => item.key)).toEqual(["models", 1, "maxTokens"]);
+});
+
 test("outboxRetentionDays arrives as a string and becomes a number", () => {
   const base = { expectedVersion: 1, projectsRoot: "/p", totalSessions: 8, shapingSessions: 2 };
   expect(parsed(appSettingsFormSchema, { ...base, outboxRetentionDays: "7" })).toMatchObject({

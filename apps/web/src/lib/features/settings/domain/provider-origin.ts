@@ -10,3 +10,18 @@ export function originChanged(stored: string, typed: string): boolean {
   const next = new URL(typed);
   return WEB_PROTOCOLS.has(next.protocol) && next.origin !== new URL(stored).origin;
 }
+
+/**
+ * The origin the key of a stored provider would newly be sent to by saving the base URL `typed`, or
+ * `null` when there is nothing to ask: no stored custom provider, no key, the same origin, or one
+ * the user already `kept` the key for.
+ */
+export function originToConfirm(
+  stored: { readonly baseUrl: string; readonly hasKey: boolean } | undefined,
+  typed: string,
+  kept: string | null,
+): string | null {
+  if (stored === undefined || !stored.hasKey || !originChanged(stored.baseUrl, typed)) return null;
+  const { origin } = new URL(typed);
+  return origin === kept ? null : origin;
+}
