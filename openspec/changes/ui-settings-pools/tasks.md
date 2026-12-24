@@ -62,7 +62,7 @@ Blocked by: 2, 3, 4
 
 Blocked by: 5, 6, 7
 
-- [ ] 8.1 Add `tests/e2e/settings-pools.check.ts` and record it
+- [x] 8.1 Add `tests/e2e/settings-pools.check.ts` and record it
 
 ## 9. User journeys
 
