@@ -61,6 +61,13 @@ describe("a Shaping whose sources are a living requirement and its scenario", ()
       screen.getByRole("dialog").last().getByRole("heading", "Cap per IP").first(),
     ).toBeVisible();
   });
+
+  test("Two-panel dialog layout / Source of a scenario that is gone", async ({ screen }) => {
+    const sources = screen.getByRole("group", "Sources");
+    await expect(sources.getByText("Scenario", { exact: true })).toBeVisible();
+    await expect(sources.getByRole("button", /Scenario/)).toHaveCount(0);
+    await expect(sources.getByRole("link", /Scenario/)).toHaveCount(0);
+  });
 });
 
 describe("an approved Shaping", () => {

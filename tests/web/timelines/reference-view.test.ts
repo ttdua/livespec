@@ -25,7 +25,7 @@ test("a forge item is a chip of its own, which livespec events do not refresh", 
   }
 });
 
-test("a living spec item opens its dialog, as the index does not hold it", () => {
+test("a living spec item is a button that opens its dialog, not a chip", () => {
   const id = formatSpecDialogId(idOf("project", "p1"), idOf("doc", "d1"));
   expect(view({ kind: "requirement", id: "d1", version: 2 })).toEqual({
     kind: "dialog",

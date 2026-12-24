@@ -410,6 +410,7 @@ describe("seedTimeline", () => {
         label: "The limit holds",
         itemKind: "scenario",
       },
+      { kind: "reference", label: "Scenario" },
     ]);
   });
 

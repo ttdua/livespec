@@ -397,19 +397,24 @@ async function seedShaping(ctx: TimelineContext): Promise<Ids> {
 const LIVING_REQUIREMENT = "Cap per IP";
 const SCENARIO_SUBJECT = "The limit";
 const LIVING_SCENARIO = `${SCENARIO_SUBJECT} holds`;
+const GONE_SCENARIO = `${SCENARIO_SUBJECT} resets`;
 
-/** A Shaping whose sources are a living requirement and that requirement's scenario. */
+/**
+ * A Shaping whose sources are a living requirement, that requirement's scenario and a scenario it
+ * does not have.
+ */
 async function seedShapingSpecSource(ctx: TimelineContext): Promise<Ids> {
   const { ports, projectId } = ctx;
   const change = await createChange(ctx, CHANGE);
   const requirementId = await writeSpec(ctx, change, LIVING_REQUIREMENT, SCENARIO_SUBJECT);
   unwrap(await ports.docs.applyOnMerge(projectId, change));
   const scenarioId = scenarioReferenceId(requirementId, LIVING_SCENARIO);
-  const sources = [`requirement/${requirementId}`, `scenario/${scenarioId}`].map((ref) => ({
-    kind: "reference",
-    ref,
-    version: "1",
-  }));
+  const goneId = scenarioReferenceId(requirementId, GONE_SCENARIO);
+  const sources = [
+    `requirement/${requirementId}`,
+    `scenario/${scenarioId}`,
+    `scenario/${goneId}`,
+  ].map((ref) => ({ kind: "reference", ref, version: "1" }));
   const id = await openRateLimits(ctx, SHAPING, sources);
   const session = await runShapingSession(ctx, id);
   return {
