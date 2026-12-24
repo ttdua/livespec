@@ -19,16 +19,16 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Attach `docItemSource` to the references projector in `apps/web/src/lib/server/composition/wire.ts`
-- [ ] 3.2 Composition tests: a merged requirement is found, and it is accepted as request evidence
+- [x] 3.1 Attach `docItemSource` to the references projector in `apps/web/src/lib/server/composition/wire.ts`
+- [x] 3.2 Composition tests: a merged requirement is found, and it is accepted as request evidence
 
 ## 4. Chips and prefill in the web app
 
 Blocked by: 2
 
-- [ ] 4.1 `dialogOf` and `referenceOf` use the shared id formats; a scenario reference opens its requirement
-- [ ] 4.2 `features/specs` uses `docItemTitle` instead of its own title function
-- [ ] 4.3 `ItemView.itemVersion`, set by the spec dialogs and used by the composer's prefilled chip
+- [x] 4.1 `dialogOf` and `referenceOf` use the shared id formats; a scenario reference opens its requirement
+- [x] 4.2 `features/specs` uses `docItemTitle` instead of its own title function
+- [x] 4.3 `ItemView.itemVersion`, set by the spec dialogs and used by the composer's prefilled chip
 
 ## 5. Journeys and the full check
 
