@@ -79,7 +79,7 @@ All runs on `59e72924`, in the worktree.
 | Empty delta releases locks; Merge produces new versions; Decisions numbered in write order; Rendering after merge equals the preview | `packages/durable-docs/tests/services/apply.test.ts` |
 | Apply publishes after commit; Refused apply publishes nothing | `packages/durable-docs/tests/services/publish.test.ts` |
 | Durable docs item source feeds the index; Living requirement is evidence | `tests/web/composition/doc-items.test.ts` |
-| The 71 unchanged scenarios of Composition root | Existing tests. The delta block equals the main spec except the item source phrase and the two scenarios above. 70 names were found as test names by a search; "Bundled pack is installed and resolvable" is `compose.test.ts`, "workflow packs: bundled pack, guard and pack skills" |
+| The 71 unchanged scenarios of Composition root | Existing tests. The delta block equals the main spec except the item source phrase and the two scenarios above. 70 names were found as test names by a search; "Bundled pack is installed and resolvable" is `tests/web/composition/wire.test.ts:403`, "workflow packs: bundled pack, guard and pack skills" |
 | Choose a requirement; Choose a scenario | `tests/journeys/chat-spec-items.journey.ts` (see S1) |
 | Prefilled spec chip is current; Scenario chip opens its requirement | `tests/journeys/chat-spec-items.journey.ts` |
 | Prefilled chip; Draft is kept; Untouched prefill is replaced | `tests/journeys/chat-open.journey.ts` |
