@@ -346,6 +346,15 @@ describe("build folders of a worktree", () => {
     },
   );
 
+  test("leaves out a folder whose name holds a control character", async () => {
+    const c = checkout(
+      { ".gitignore": "target/\nodd*/\n" },
+      { "odd\nname/o": "", "odd\u007f/o": "", "target/o": "" },
+    );
+
+    expect((await open(c)).folders).toEqual(["target"]);
+  });
+
   test("opens nothing without a .gitignore", async () => {
     const c = checkout({ "src/a.ts": "" });
 

@@ -63,6 +63,10 @@ function leavesCheckout(folder: string): boolean {
   return folder.split("/").some((name) => name === "" || name === "." || name === "..");
 }
 
+function hasControlCharacter(folder: string): boolean {
+  return /\p{Cc}/u.test(folder);
+}
+
 async function gitRefusal(checkout: Checkout, folder: string): Promise<Reason | undefined> {
   const { exec, root } = checkout;
   const ignored = await exec.raw(["check-ignore", "--no-index", "-q", "--", `./${folder}/`], {
@@ -80,7 +84,7 @@ async function gitRefusal(checkout: Checkout, folder: string): Promise<Reason | 
 /** Why `folder` must stay locked, decided before anything is created. */
 async function refusal(checkout: Checkout, folder: string): Promise<Reason | undefined> {
   if (namesGitData(folder)) return "git-data";
-  if (leavesCheckout(folder)) return "failed";
+  if (leavesCheckout(folder) || hasControlCharacter(folder)) return "failed";
   const obstacle = await folderObstacle(checkout.root, folder);
   if (obstacle !== undefined) return obstacle;
   const path = join(checkout.root, folder);

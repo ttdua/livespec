@@ -780,6 +780,77 @@ test("Build folder cannot be replaced by a link", async () => {
   await expectRenameRefused(join(f.checkout, "apps"), join(f.temporary, "apps"), { confinement });
 });
 
+/** The folders of a reviewer: a build folder of the checkout and a cache outside the projects. */
+async function buildFolderAndCache() {
+  ignore({ ".": "target/\n" });
+  const { writablePaths } = await building();
+  const cache = join(f.home, ".cargo/registry");
+  mkdirSync(cache, { recursive: true });
+  const confinement = { ...f.confinement, writablePaths: [...writablePaths, cache] };
+  return { target: join(f.checkout, "target"), cache, confinement };
+}
+
+test("opened folders are read, changed and run from", async () => {
+  const { target, cache, confinement } = await buildFolderAndCache();
+  const script = [
+    'cd "$1"',
+    "mkdir -p a/b",
+    "printf '#!/bin/sh\\necho ran\\n' > a/tool",
+    "chmod 755 a/tool",
+    "mv a/tool a/b/tool",
+    "cat a/b/tool",
+    "ls a",
+    "./a/b/tool",
+    "rm -r a",
+  ].join(" && ");
+  for (const folder of [target, cache]) {
+    const ran = await sandboxed(script, [folder], { atHome: true, confinement });
+    expect({ folder, ...ran }).toEqual({
+      folder,
+      code: 0,
+      stdout: "#!/bin/sh\necho ran\nb\nran\n",
+    });
+    expect(readdirSync(folder)).toEqual([]);
+  }
+});
+
+// Only macOS grants these folders by rule; on Linux `nono` resolves them when it starts.
+test.skipIf(process.platform !== "darwin")(
+  "a folder that became a link before the sandbox started opens nothing",
+  async () => {
+    const { target, cache, confinement } = await buildFolderAndCache();
+    const source = join(f.checkout, "src");
+    mkdirSync(source);
+    for (const folder of [target, cache]) {
+      const file = join(source, "new.rs");
+      const wrapped = await wrap(
+        "/bin/sh",
+        [
+          "-c",
+          `${WRITE}; printf hi > "$2"; printf hi > "$3"`,
+          "sh",
+          file,
+          join(folder, "o"),
+          join(f.scratch, "ran"),
+        ],
+        confinement,
+      );
+      // After the last look at the folder and before `nono` reads the profile.
+      rmSync(folder, { recursive: true });
+      symlinkSync(source, folder);
+      Bun.spawnSync([wrapped.command, ...wrapped.args], {
+        cwd: f.scratch,
+        env: sandboxEnv(f.confinement.tmp),
+        timeout: SPAWN_LIMIT_MS,
+      });
+      await wrapped.release();
+      expect(read(join(f.scratch, "ran"))).toBe("hi");
+      rmSync(join(f.scratch, "ran"));
+      expect({ folder, written: readdirSync(source) }).toEqual({ folder, written: [] });
+    }
+  },
+);
+
 test("Installed programs stay locked", async () => {
   const registry = join(f.home, ".cargo/registry");
   const bin = join(f.home, ".cargo/bin");

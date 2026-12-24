@@ -30,7 +30,8 @@ export type AgentSandbox = {
   /**
    * The command inside the sandbox, run by the program that passed `check`, or by the one found
    * now before any pass. `path` is the `PATH` the command gets. Rejects when this host has no
-   * sandbox program; with a `SandboxRefusal` when `access` is too wide or would open a locked path.
+   * sandbox program; with a `SandboxRefusal` when `access` is too wide or would open a locked path
+   * or a program folder, or when a path holds a control character.
    */
   wrap(
     a: AgentCommand & { readonly path: string },
