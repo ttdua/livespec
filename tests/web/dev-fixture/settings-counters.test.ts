@@ -9,6 +9,8 @@ import { ManualClock, noopLogger, noopTracer } from "@livespec/contracts/fakes";
 import type { SkillLibrary } from "@livespec/skills/server";
 import type { PacksService } from "@livespec/packs";
 import type { ProjectService } from "@livespec/projects";
+import type { DeciderList } from "@livespec/decider-system-one/server";
+import type { ModelPools } from "@livespec/model-pools/server";
 
 const PROJECT = idOf("project", "p1");
 
@@ -83,6 +85,34 @@ describe("settingsCounters", () => {
     await projects?.list();
     expect(counter.calls("packs.list")).toBe(1);
     expect(counter.calls("projects.list")).toBe(1);
+  });
+
+  test("counts the pool and decider reads", async () => {
+    const counter = settingsCounters();
+    const pools = counter.decorators.pools?.({
+      listAgents: async () => [],
+      listModels: async () => [],
+      eligibleModels: async () => [],
+      listProviders: async () => [],
+    } as unknown as ModelPools);
+    const deciders = counter.decorators.deciders?.({
+      listDeciders: async () => ({ entries: [], strategy: "ordered" }),
+    } as unknown as DeciderList);
+    await pools?.listAgents();
+    await pools?.listModels();
+    await pools?.eligibleModels({ role: "main", frontierAllowed: true });
+    await pools?.listProviders();
+    expect(await deciders?.listDeciders()).toEqual({ entries: [], strategy: "ordered" });
+    for (const key of [
+      "pools.listAgents",
+      "pools.listModels",
+      "pools.eligibleModels",
+      "pools.listProviders",
+      "deciders.listDeciders",
+    ]) {
+      expect(counter.calls(key)).toBe(1);
+    }
+    expect(counter.calls()).toBe(5);
   });
 
   test("reset zeroes every count", async () => {

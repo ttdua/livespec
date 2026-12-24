@@ -3,6 +3,7 @@ import type { ForgeErrorCode } from "@livespec/contracts";
 // Journeys operate the UI through `agent.act` and assert through `expect`.
 import type { WebScreen } from "@e2e-dev/web";
 import * as v from "valibot";
+import type { PoolsSeed } from "../../../apps/web/src/lib/features/dev-fixture/schemas/pools-seed.ts";
 
 /** The repository `seedSpecs` uses; `seedChat({ repo })` with it puts a chat on the same project. */
 export const SPECS_REPO = "specs-demo";
@@ -127,6 +128,11 @@ export async function seedOrchestratorModel(screen: WebScreen, modelId: string):
 
 export async function seedEnvironment(screen: WebScreen, gitVersion: string | null): Promise<void> {
   await callFixture(screen, "seedEnvironment", { gitVersion });
+}
+
+/** Stores runtimes, worker models, providers and deciders; runtimes are checked by a scripted probe. */
+export async function seedPools(screen: WebScreen, pools: PoolsSeed): Promise<void> {
+  await callFixture(screen, "seedPools", { ...pools });
 }
 
 const seededUsageSchema = v.object({

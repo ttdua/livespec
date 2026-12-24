@@ -1,4 +1,6 @@
+import type { DeciderList } from "@livespec/decider-system-one/server";
 import type { McpLibrary } from "@livespec/mcp-library";
+import type { ModelPools } from "@livespec/model-pools/server";
 import type { PacksService } from "@livespec/packs";
 import type { ProjectService } from "@livespec/projects";
 import type { SkillLibrary } from "@livespec/skills/server";
@@ -21,6 +23,17 @@ export function settingsCounters(): SettingsCounter {
     return call();
   };
   const decorators: SettingsDecorators = {
+    pools: (s): ModelPools => ({
+      ...s,
+      listAgents: () => counted("pools.listAgents", () => s.listAgents()),
+      listModels: (agentId) => counted("pools.listModels", () => s.listModels(agentId)),
+      eligibleModels: (filter) => counted("pools.eligibleModels", () => s.eligibleModels(filter)),
+      listProviders: () => counted("pools.listProviders", () => s.listProviders()),
+    }),
+    deciders: (s): DeciderList => ({
+      ...s,
+      listDeciders: () => counted("deciders.listDeciders", () => s.listDeciders()),
+    }),
     skills: (s): SkillLibrary => ({
       ...s,
       listSources: () => counted("skills.listSources", () => s.listSources()),
