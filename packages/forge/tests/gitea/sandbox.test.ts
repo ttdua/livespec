@@ -37,7 +37,7 @@ describe("giteaFixtureMode", () => {
 const stubHttp = (record: (r: GiteaRequest) => void): GiteaHttp => ({
   request: async (r, schema) => {
     record(r);
-    const body = v.parse(schema, {});
+    const body = v.parse(schema, { commit: { sha: "c1" } });
     return ok({ kind: "ok", status: 201, headers: new Headers(), body });
   },
   all: async () => err({ code: "unavailable", message: "unused" }),
@@ -75,6 +75,15 @@ describe("createGiteaSandbox", () => {
       },
     });
     expect(calls[1]?.path).toBe("/repos/livespec/sandbox/contents/fixtures/r1-2.txt");
+  });
+
+  test("pushes one more commit to a branch", async () => {
+    const calls: GiteaRequest[] = [];
+    const sb = make(calls);
+    const branch = await sb.nextHeadBranch();
+    expect(await sb.pushTo(branch)).toBe("c1");
+    expect(calls[1]?.path).toBe("/repos/livespec/sandbox/contents/fixtures/r1-2.txt");
+    expect(calls[1]?.body).toEqual({ branch, message: "fixture r1-2", content: "Mg==" });
   });
 
   test("a failed request throws", async () => {

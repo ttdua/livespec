@@ -37,14 +37,24 @@ describe("InMemoryForge permissions", () => {
   });
 });
 
-describeForgeContract("InMemoryForge", () => ({
-  forge: newForge(),
-  repo: REPO,
-  marker: MARKER,
-  headBranch: "livespec/x",
-  baseBranch: "main",
-  settleMs: 0,
-}));
+describeForgeContract(
+  "InMemoryForge",
+  () => ({
+    forge: newForge(),
+    repo: REPO,
+    marker: MARKER,
+    headBranch: "livespec/x",
+    baseBranch: "main",
+    settleMs: 0,
+  }),
+  {
+    pushToHeadBranch: ({ forge, repo, headBranch }) => {
+      if (!(forge instanceof InMemoryForge)) throw new Error("not the forge of this suite");
+      forge.setBranchHead(repo, headBranch, "sha-2");
+      return "sha-2";
+    },
+  },
+);
 
 const PR = { title: "T", body: "B", head: "livespec/x", base: "main" };
 

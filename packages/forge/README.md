@@ -33,6 +33,7 @@ LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_
 
 - The run writes to the sandbox: issues, pull requests, branches and squash merges. It waits 8 s after each write because GitHub listings lag.
 - On a red run, delete `contract.json.tmp` and keep the committed cassette.
+- "Branch moved after the merge" is skipped for GitHub until its exchange is recorded: pass `pushToHeadBranch` to `describeForgeContract` first.
 - Review the cassette for personal data (emails, logins, IDs you do not want public) before committing. Tokens are scrubbed by the recorder.
 
 ## Gitea adapter
@@ -41,6 +42,7 @@ LIVESPEC_GITHUB_RECORD=1 LIVESPEC_GITHUB_SANDBOX=<owner>/<repo> LIVESPEC_GITHUB_
 - Requests send `Authorization: token <token>`; every written body starts with the livespec marker line.
 - Labels are resolved to ids by name and created with colour `#ededed` when missing.
 - After merging, the merge commit sha is read back from the pull request.
+- Gitea answers the current head of the branch as `head.sha`, also for a merged pull request, and `refs/pull/<n>/head` as `head.ref` once the branch is deleted. A merged pull request therefore reads its head sha from the ref `refs/pull/<n>/head` (one more call) and its branch name from `head.label`.
 - `getChecks` is built from commit statuses; `warning` counts as a failure.
 - Required checks: the base branch's `status_check_contexts`, when `enable_status_check` is true, are globs over the whole status name (`*` also crosses `/`); a pattern that cannot be read matches only itself, and one without a report is listed as `pending`. A branch the connection is not shown (403 or 404) marks nothing; a rate limit or any other failure fails the call.
 - `deleteBranch` deletes the branch; a branch that does not exist succeeds.

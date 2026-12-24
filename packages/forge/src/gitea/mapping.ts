@@ -53,12 +53,25 @@ export const GtPullSchema = v.object({
   body: v.nullable(v.string()),
   state: v.string(),
   merged: v.boolean(),
-  head: v.object({ ref: v.string(), sha: v.string(), repo: v.nullable(GtPullRepoSchema) }),
+  head: v.object({
+    label: v.string(),
+    ref: v.string(),
+    sha: v.string(),
+    repo: v.nullable(GtPullRepoSchema),
+  }),
   base: v.object({ ref: v.string(), repo: GtPullRepoSchema }),
   html_url: v.string(),
   merge_commit_sha: v.optional(v.nullable(v.string())),
 });
 export type GtPull = v.InferOutput<typeof GtPullSchema>;
+
+/** The refs whose names start with the requested one. */
+export const GtRefsSchema = v.array(
+  v.object({
+    ref: v.string(),
+    object: v.object({ sha: v.pipe(v.string(), v.nonEmpty()) }),
+  }),
+);
 
 export const GtStatusSchema = v.object({
   context: v.string(),
@@ -125,15 +138,23 @@ export function isPullRequestItem(json: { readonly pull_request?: unknown }): bo
   return json.pull_request !== undefined && json.pull_request !== null;
 }
 
-export function toPullRequest(json: GtPull, comments: readonly GtComment[]): PullRequest {
+/**
+ * `headSha` is the head of the pull request; `json.head.sha` is that of its branch now, which can
+ * be another one once it is merged.
+ */
+export function toPullRequest(
+  json: GtPull,
+  headSha: string,
+  comments: readonly GtComment[],
+): PullRequest {
   const state = json.merged ? "merged" : json.state === "open" ? "open" : "closed";
   const pull: PullRequest = {
     number: json.number,
     title: json.title,
     body: json.body ?? "",
-    head: json.head.ref,
+    head: json.head.label === "" ? json.head.ref : json.head.label,
     base: json.base.ref,
-    headSha: json.head.sha,
+    headSha,
     state,
     comments: comments.map(toComment),
     url: json.html_url,

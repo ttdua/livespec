@@ -10,11 +10,12 @@ const pull = (extra: object = {}) => ({
   body: "b",
   state: "open",
   merged: false,
-  head: { ref: "feat", sha: "abc", repo: { id: 1 } },
+  head: { label: "feat", ref: "feat", sha: "abc", repo: { id: 1 } },
   base: { ref: "main", repo: { id: 1 } },
   html_url: "u",
   ...extra,
 });
+const ref = (name: string, sha: string) => ({ ref: name, object: { type: "commit", sha } });
 const status = (context: string, s: string) => ({ context, status: s, target_url: null });
 const checks = (...s: ReturnType<typeof status>[]) => ({ state: "x", statuses: s });
 
@@ -63,13 +64,84 @@ describe("Gitea pull requests", () => {
     expect(json(nth(b.requests, 0).body)).toEqual({ body: withMarker(MARKER, "Q") });
   });
 
-  test("getPullRequest reads merged and closePullRequest patches", async () => {
-    const t = setup([
-      { status: 200, body: pull({ state: "closed", merged: true }) },
-      { status: 200, body: [] },
-    ]);
-    const r = await t.forge.getPullRequest(REPO, 9);
-    expect(r.ok && r.value.state).toBe("merged");
+  const movedPull = {
+    number: 7,
+    state: "closed",
+    merged: true,
+    merge_commit_sha: "def",
+    head: { label: "livespec/x", ref: "refs/pull/7/head", sha: "c2", repo: { id: 1 } },
+  };
+  const readOf = {
+    getPullRequest: (t: ReturnType<typeof setup>) => t.forge.getPullRequest(REPO, 7),
+    updatePullRequest: (t: ReturnType<typeof setup>) =>
+      t.forge.updatePullRequest(REPO, 7, { title: "T" }),
+  };
+
+  describe.each(["getPullRequest", "updatePullRequest"] as const)("%s", (op) => {
+    test("Head of a merged pull request", async () => {
+      const t = setup([
+        { status: 200, body: pull(movedPull) },
+        { status: 200, body: [ref("refs/pull/7/head-old", "c0"), ref("refs/pull/7/head", "c1")] },
+        { status: 200, body: [] },
+      ]);
+      const r = await readOf[op](t);
+      expect(r).toMatchObject({
+        ok: true,
+        value: { state: "merged", head: "livespec/x", headSha: "c1", mergeSha: "def" },
+      });
+      expect(nth(t.requests, 1).method).toBe("GET");
+      expect(urlOf(nth(t.requests, 1).url).pathname).toBe(
+        "/api/v1/repos/acme/app/git/refs/pull/7/head",
+      );
+    });
+
+    test("Head of a merged pull request is not readable", async () => {
+      const t = setup([
+        { status: 200, body: pull(movedPull) },
+        { status: 404, body: { message: "not found" } },
+      ]);
+      const r = await readOf[op](t);
+      expect(r.ok ? "ok" : r.error.code).toBe("unavailable");
+    });
+
+    test.each([
+      ["a list without the ref", [ref("refs/pull/7/head-old", "c0")]],
+      ["an empty list", []],
+      ["a single object", ref("refs/pull/7/head", "c1")],
+      ["an empty sha", [ref("refs/pull/7/head", "")]],
+    ])("%s is no merged head", async (_name, body) => {
+      const t = setup([
+        { status: 200, body: pull(movedPull) },
+        { status: 200, body },
+      ]);
+      const r = await readOf[op](t);
+      expect(r.ok ? "ok" : r.error.code).toBe("unavailable");
+    });
+
+    test("another failure of the ref keeps its code", async () => {
+      const t = setup([
+        { status: 200, body: pull(movedPull) },
+        { status: 429, headers: { "retry-after": "900" } },
+      ]);
+      const r = await readOf[op](t);
+      expect(r.ok ? "ok" : r.error.code).toBe("rate-limited");
+    });
+
+    test.each(["open", "closed"])(
+      "an unmerged %s pull request makes no ref call",
+      async (state) => {
+        const t = setup([
+          { status: 200, body: pull({ state }) },
+          { status: 200, body: [] },
+        ]);
+        const r = await readOf[op](t);
+        expect(r).toMatchObject({ ok: true, value: { state, head: "feat", headSha: "abc" } });
+        expect(t.requests).toHaveLength(2);
+      },
+    );
+  });
+
+  test("closePullRequest patches the state", async () => {
     const c = setup([{ status: 201, body: pull() }]);
     expect((await c.forge.closePullRequest(REPO, 9)).ok).toBe(true);
     expect(nth(c.requests, 0).method).toBe("PATCH");

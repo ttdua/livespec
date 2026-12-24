@@ -58,8 +58,13 @@ export type PullRequest = {
   readonly number: number;
   readonly title: string;
   readonly body: string;
+  /** The head branch. A merged pull request keeps its name, also after the branch was deleted. */
   readonly head: string;
   readonly base: string;
+  /**
+   * The head commit. That of a merged pull request is the one it was merged with, also after the
+   * branch moved or was deleted.
+   */
   readonly headSha: string;
   readonly state: "open" | "closed" | "merged";
   readonly comments: readonly ForgeComment[];

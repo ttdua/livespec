@@ -9,7 +9,7 @@ const pullJson = (fields: object = {}) => ({
   body: "B",
   state: "open",
   merged: false,
-  head: { ref: "feature", sha: "abc", repo: { id: 1 } },
+  head: { label: "feature", ref: "feature", sha: "abc", repo: { id: 1 } },
   base: { ref: "main", repo: { id: 1 } },
   html_url: "https://git.example:3000/acme/app/pulls/9",
   ...fields,
@@ -199,18 +199,18 @@ describe("Gitea branch deletion", () => {
 });
 
 describe("Gitea merge commit", () => {
-  const read = async (fields: object) => {
-    const t = setup([
-      { status: 200, body: pullJson(fields) },
-      { status: 200, body: [] },
-    ]);
+  const read = async (fields: object, ...refs: ScriptedAnswer[]) => {
+    const t = setup([{ status: 200, body: pullJson(fields) }, ...refs, { status: 200, body: [] }]);
     const r = await t.forge.getPullRequest(REPO, 9);
     if (!r.ok) throw new Error(r.error.code);
     return r.value;
   };
 
   test("Merged state", async () => {
-    const pr = await read({ state: "closed", merged: true, merge_commit_sha: "def" });
+    const pr = await read(
+      { state: "closed", merged: true, merge_commit_sha: "def" },
+      { status: 200, body: [{ ref: "refs/pull/9/head", object: { sha: "abc" } }] },
+    );
     expect([pr.state, pr.mergeSha]).toEqual(["merged", "def"]);
   });
 
