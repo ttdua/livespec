@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ship-and-merge`
-**Iteration**: `2`
-**Applied at**: `2026-12-24 20:07`
+**Iteration**: `3`
+**Applied at**: `2026-12-24 22:37`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviewer `superspec.task-reviewer`)
 
 ---
@@ -18,16 +18,16 @@
 
 ## Commits
 
-- **Range**: `f9b62b9c..6dad1993` (the commit of this receipt follows)
-- **Count**: `84`
-- **Iteration 1**: `f9b62b9c..09207ef0`; **iteration 2**: `dfe7ad38..ddd60728`; after it: what the rebase needed
-- **Rebase**: on 2026-12-24 both branches were rebased onto `main` `1dc161e6`. The rulings, gaps and lanes below, and `verify.md` of iteration 1, name the commits before the rebase; the local branches `backup/ship-and-merge-before-rebase` and `backup/change-ship-and-merge-before-rebase` keep them.
+- **Range**: `893f184b..10bbd6c4` (the commit of this receipt follows)
+- **Count**: `105`
+- **Iteration 1**: `893f184b..07d1a19d`; **iteration 2**: `42f75dd2..6bfa8654`; **iteration 3**: `e0bdc478..10bbd6c4`
+- **Rebase**: on 2026-12-24 both branches were rebased onto `main` twice, to `1dc161e6` and then, without a conflict, to `b16474c6`. The rulings, gaps and lanes of iterations 1 and 2, and the older `verify.md` reports, name the commits before; the local branches `backup/ship-and-merge-before-rebase` and `backup/change-ship-and-merge-before-rebase` keep those from before the first rebase.
 
 ---
 
 ## Tasks
 
-- **Completed**: `44 of 44` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `48 of 48` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 ---
@@ -70,6 +70,20 @@ Spec changes: "Shipment record", "Shipment events", "Only approved work is publi
 
 ---
 
+## Fix iteration 3
+
+Source: `verify.md` of iteration 2 (W1, W2). The owner chose to fix both. No contract or schema change.
+
+| Item | Root cause | Fix |
+|---|---|---|
+| W1 | Only `not-found` counted as an unreadable status; the clean-up stopped before the remote deletion | Every failed status of an existing folder is `dirty`; both clean-up steps are tried and every failure is reported; a status that timed out fails the step, so it is repeated |
+| W2 | `not-found` for a stored pull request was a failed read for ever | It counts as closed while the forge lists the open items of the repository; one stored as merged is kept until a new approval leaves it behind |
+| Found in review | A lost access was taken for "gone": the abandon clean-up ended as done with the pull request open | One rule for "gone" (`is-gone.ts`) in every step |
+
+Spec changes: "Watching pull requests", "Approval after the pull request was merged", "Clean-up after a merge", "Clean-up after an abandon", and "Worktree cleanup" in `repo-workspace`; design D12a.
+
+---
+
 ## Rulings by the controller
 
 | Ruling | Decision | Cost if wrong |
@@ -100,6 +114,8 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - A stop of the application before an approval is stored: the next start reads the head again and can take a later commit (accepted in D4).
 - A commit that joins during the push itself can reach the remote branch; the application does not merge it (R8).
 - Not tracked yet: the search for a lost pull request sees at most 50 hits and depends on the forge's search index, and it runs at every synchronisation while such a publish keeps failing; `listOpenIssues` stops after 10 pages, so a labelled issue beyond them gets no `Refs` line; `[Fixes][a\]b] #12` and an address with two levels of parentheses plus a `)` in the title keep their keyword.
+- Not tracked yet, all after a 404 that does not mean "gone": Gitea answers 404 to pull requests, and still lists issues, when the pull request unit cannot be read (seen in its source), so such a pull request looks closed; a single 404 followed by a readable list does the same for a pull request or an issue; `findMergedPull` skips a candidate that answers `not-found`; `deleteBranch` of both adapters answers success on 404.
+- Not tracked yet: a pull request whose head was moved on the forge ("Update branch") and merged, and which is gone or whose approval still covers the branch, is replaced by a second one with the same work; the user still confirms its merge.
 - A development database that ran this branch before the rebase has to be deleted: the migration was renamed from `202701030000` to `202701050000`, because `main` now has `202701040001`.
 
 ---
@@ -109,14 +125,14 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - Conflicts were in the composition root (the fix loop is wired there too), its tests, `git-cli.ts`, `fixture-reset.ts` and `30-platform.md`; both sides are kept.
 - `main` removed Playwright. "Shipping problem appears live" is now a technical check in `tests/e2e/board-live.check.ts`; it needs no cache entry and fails when `shipment.changed` is removed from the board tokens. The commit that changed only the Playwright version is dropped.
 - The delta of "GitPort commits and history" starts from the requirement as `main` has it now.
-- The conflict resolutions were not reviewed by a second reader.
+- The verifier of iteration 2 compared the conflict resolutions with both sides and found nothing lost.
 
 ---
 
-## Validation
+## Validation on 10bbd6c4
 
-- `task check` on `6dad1993`: exit 0 (unit: 10417 pass, 4 skip, 0 fail).
-- On `cd66a6a6`, which differs only in one expected migration name in a unit test: `task e2e:technical:replay` exit 0 (171 pass), `task e2e:journeys:replay` exit 0 (176 pass, 220 replayed), `task test:os` exit 0 (16 pass, 1 skip).
+- `task check`: exit 0 (unit: 10504 pass, 4 skip, 0 fail). The run before it ended with exit 201: two tests of `crates/pi-acp/tests/steering.rs` timed out on a busy machine (#314). They passed three times alone; this branch changes no Rust file.
+- `task e2e:technical:replay`: exit 0 (171 pass). `task e2e:journeys:replay`: exit 0 (176 pass, 220 replayed). `task test:os`: exit 0 (16 pass, 1 skip).
 
 ---
 
@@ -137,6 +153,8 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 | Export commit gap | sequential | `7ad85b8d..69b45c98` | approved after 1 fix round | - |
 | 10 (iteration 2) | sequential | `185a9bad..c259ddf3` | approved after 2 fix rounds | - |
 | 10, minor findings | sequential | `065c7702..88f63685` | read by the parent only | - |
+| 11 (iteration 3) | sequential | `5089737f..3dc97b82` | approved after 2 fix rounds | - |
+| 11, minor findings | sequential | `a81663d3..10bbd6c4` | read by the parent only | - |
 
 The whole-branch review of `1c86ac1a..e7edbc75` found 0 Critical and 3 Important; the final wave fixed all three.
 
