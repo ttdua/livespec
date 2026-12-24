@@ -114,7 +114,7 @@ if (result.enqueuedEffects.length > 0) await dispatcher.wake();
 
 An effect may run more than once, for example when the process stops after the external call and before the row is marked `done`. Pass `idempotencyKey` to the external system so it can deduplicate, and validate `payload` (typed `unknown`) before use.
 
-After three failures in a row an effect becomes `failed`, is reported through `onFailed`, and is not retried until `dispatcher.retryFailed(id)`.
+After three failures in a row an effect becomes `failed`, is reported through `onFailed`, and is not retried until `dispatcher.retryFailed(id)`. Inside a unit, `uow.rearmEffect` makes a stored effect that is not pending, `failed` or `done` included, pending and due now under the same `idempotencyKey`.
 
 ## Test
 
