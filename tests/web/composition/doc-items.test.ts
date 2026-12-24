@@ -20,16 +20,14 @@ async function startedChange(w: World): Promise<ChangeId> {
   return created.value.id;
 }
 
-/** Merges requirement `Per-IP cap` of capability `rate-limit`, written by `changeId`. */
-async function mergeRequirement(w: World, changeId: ChangeId) {
-  const id = await writeRequirement(w, changeId);
+/** Merges the delta of `changeId` into the living docs. */
+async function applyChange(w: World, changeId: ChangeId): Promise<void> {
   const applied = await w.app.resolve(DurableDocsToken).applyOnMerge(w.projectId, changeId);
   if (!applied.ok) throw new Error(applied.error.code);
-  return id;
 }
 
-/** Opens a blocking question about the started change `changeId` citing requirement `evidenceId`. */
-async function askCiting(w: World, changeId: ChangeId, evidenceId: string) {
+/** Opens a blocking question about the started change `changeId` citing requirement `evidenceId`, under `key`. */
+async function askCiting(w: World, changeId: ChangeId, evidenceId: string, key: string) {
   const change = await w.app.resolve(ChangesToken).get(changeId);
   if (!change.ok) throw new Error(change.error.code);
   if (change.value.state.stage !== "started") throw new Error("change is closed");
@@ -49,7 +47,7 @@ async function askCiting(w: World, changeId: ChangeId, evidenceId: string) {
       ],
       ifNotAnswered: { blocking: true, onLater: "The change waits" },
     },
-    key: "doc-items:question",
+    key,
   });
 }
 
@@ -57,7 +55,9 @@ describe("durable docs references through the composition", () => {
   test("Durable docs item source feeds the index", async () => {
     const w = await setup();
     try {
-      await mergeRequirement(w, await startedChange(w));
+      const changeId = await startedChange(w);
+      await writeRequirement(w, changeId);
+      await applyChange(w, changeId);
 
       const found = await w.app.resolve(ReferenceSearchToken).search(w.projectId, "req:per-ip");
 
@@ -73,10 +73,11 @@ describe("durable docs references through the composition", () => {
     const w = await setup();
     try {
       const changeId = await startedChange(w);
-      const requirementId = await mergeRequirement(w, changeId);
+      const requirementId = await writeRequirement(w, changeId);
 
-      const refused = await askCiting(w, changeId, "doc-gone");
-      const opened = await askCiting(w, changeId, requirementId);
+      const refused = await askCiting(w, changeId, requirementId, "doc-items:before-merge");
+      await applyChange(w, changeId);
+      const opened = await askCiting(w, changeId, requirementId, "doc-items:after-merge");
 
       expect(refused).toMatchObject({ ok: false, error: { code: "unresolved-evidence" } });
       expect(opened).toMatchObject({ ok: true });
