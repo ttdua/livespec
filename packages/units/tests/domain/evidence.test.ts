@@ -312,6 +312,53 @@ describe("finishOutcome", () => {
 });
 
 describe("decideFinish", () => {
+  const fixRound = [
+    receiptOf(form, { seq: 1, sha: "s0" }),
+    merged(form, 2, { sha: "h1" }),
+    receiptOf(form, { seq: 3, sha: "h1" }),
+  ];
+  const withoutCommit = (patch = {}, openFindings = 1) =>
+    decideFinish(
+      {
+        ...state({ receipts: fixRound }),
+        review: { latestClean: openFindings === 0, openFindings },
+        ...results({ commits: [], merge: { sha: "h1", skipped: true }, ...patch }),
+      },
+      ctx,
+    );
+
+  test("a round that adds nothing is refused while a finding is open", () => {
+    expect(withoutCommit()).toMatchObject({
+      ok: false,
+      error: {
+        code: "no-commits",
+        message: "the unit has no new commit and a finding of it is open",
+      },
+    });
+  });
+  test("a red round that adds nothing is refused while a finding is open", () => {
+    const r = withoutCommit({
+      unitRun: verifyRun("red"),
+      merge: undefined,
+      changeRun: undefined,
+    });
+    expect(code(r)).toBe("no-commits");
+  });
+  test("a unit run that could not run is refused before the missing commit", () => {
+    const r = withoutCommit({
+      unitRun: verifyRun("cannot-run", { reason: "not-found" }),
+      merge: undefined,
+      changeRun: undefined,
+    });
+    expect(code(r)).toBe("verify-cannot-run");
+  });
+  test("a round that merged something is recorded", () => {
+    expect(withoutCommit({ merge: { sha: "m" } }).ok).toBe(true);
+  });
+  test("a round that adds nothing is recorded when no finding is open", () => {
+    expect(withoutCommit({}, 0).ok).toBe(true);
+  });
+
   const results = (patch = {}) => ({
     head: "h1",
     commits: ["aaaaaaa1"],

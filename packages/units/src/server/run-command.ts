@@ -64,14 +64,19 @@ export type PlainCommand<F, V> = {
   decide(state: UnitsState, facts: F, open: UnitRequestOpener): Decision<V> | Promise<Decision<V>>;
 };
 
-export type EffectCommand<P, E, V> = {
+export type EffectCommand<P, E, F, V> = {
   readonly name: string;
   /** Refuses before any effect runs. */
   pre(state: EffectState, facts: EffectFacts): Result<P, UnitsRefusal>;
   /** Runs once, outside any unit of work. */
   effects(p: P, signal?: AbortSignal): Promise<E>;
-  /** Pure decision on the state reloaded inside the unit, with the effect results. */
-  record(state: EffectState, p: P, e: E): Decision<V>;
+  /**
+   * Port facts `record` needs as they are after the effects, read outside any unit of work and
+   * again for every attempt to record.
+   */
+  recordFacts(p: P, e: E): Promise<F>;
+  /** Pure decision on the state reloaded inside the unit, with the effect results and facts. */
+  record(state: EffectState, p: P, e: E, facts: F): Decision<V>;
 };
 
 /** Wraps a domain decision whose value the caller does not need. */
@@ -263,11 +268,11 @@ function mutexOf(deps: UnitsServiceDeps): UnitMutex {
   return created;
 }
 
-async function runEffectLocked<P, E, V>(
+async function runEffectLocked<P, E, F, V>(
   deps: UnitsServiceDeps,
   span: Span,
   unitId: UnitId,
-  cmd: EffectCommand<P, E, V>,
+  cmd: EffectCommand<P, E, F, V>,
   signal: AbortSignal | undefined,
 ): Promise<Result<Committed<V>, UnitsRefusal>> {
   const state = await loadEffectState(readRepo(deps), unitId);
@@ -281,10 +286,11 @@ async function runEffectLocked<P, E, V>(
   return commitWithRetries(
     deps,
     1 + MAX_RECORD_REDECIDES,
-    async () => ({
-      expected: versionOf(await readRepo(deps).plan(changeId)),
-      decide: (s: EffectState) => cmd.record(s, pre.value, effects),
-    }),
+    async () => {
+      const expected = versionOf(await readRepo(deps).plan(changeId));
+      const facts = await cmd.recordFacts(pre.value, effects);
+      return { expected, decide: (s: EffectState) => cmd.record(s, pre.value, effects, facts) };
+    },
     load,
     `units of change ${changeId}`,
   );
@@ -294,10 +300,10 @@ async function runEffectLocked<P, E, V>(
  * Runs an effect command under the unit's in-process mutex: pre-decide on stored state, run the
  * effects once outside any unit, then record in one unit, re-decided on a lost plan version.
  */
-export function runEffect<P, E, V>(
+export function runEffect<P, E, F, V>(
   deps: UnitsServiceDeps,
   unitId: UnitId,
-  cmd: EffectCommand<P, E, V>,
+  cmd: EffectCommand<P, E, F, V>,
   signal?: AbortSignal,
 ): Async<Committed<V>, UnitsErrorCode> {
   return traced(deps.tracer, `units.${cmd.name}`, { "unit.id": unitId }, (span) =>
