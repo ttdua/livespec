@@ -25,6 +25,11 @@ export type GitStatus = {
   readonly head: string;
   readonly clean: boolean;
   readonly changed: readonly string[];
+  /**
+   * A submodule is initialised in this worktree, or was and its repository is still there. Removing
+   * the worktree deletes that repository with every commit that was not pushed.
+   */
+  readonly hasSubmodules?: true;
 };
 
 export type Trailer = { readonly key: string; readonly value: string };
@@ -74,9 +79,14 @@ export interface GitPort {
     opts: { readonly path: string; readonly branch: string; readonly from: string },
   ): G<WorktreeInfo>;
   listWorktrees(repoDir: string): G<readonly WorktreeInfo[]>;
+  /**
+   * Without `force`, a worktree with uncommitted changes, an initialised submodule or a status that
+   * cannot be read is refused with `dirty`.
+   */
   removeWorktree(repoDir: string, path: string, opts?: { readonly force?: boolean }): G<void>;
   /** Force-delete a local branch; refuses a branch checked out in a worktree. */
   deleteBranch(repoDir: string, branch: string): G<void>;
+  /** Submodule changes count as the project's `ignore` settings say. */
   status(dir: string): G<GitStatus>;
   commitAll(
     dir: string,

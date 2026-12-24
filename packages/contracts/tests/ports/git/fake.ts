@@ -109,6 +109,18 @@ export class InMemoryGit implements GitPort {
     return this.#mustLocate(dir).wt.files.get(path) ?? null;
   }
 
+  /** Commits a submodule at `path` that is not initialised in `dir`. */
+  async addSubmodule(dir: string, path: string): Promise<void> {
+    await this.writeFile(dir, ".gitmodules", `[submodule "${path}"]\n\tpath = ${path}\n`);
+    const made = await this.commitAll(dir, { message: `add ${path}` });
+    if (!made.ok) throw new Error(made.error.message);
+  }
+
+  /** Marks a submodule of the worktree `dir` as initialised there. */
+  async initSubmodule(dir: string): Promise<void> {
+    this.#mustLocate(dir).wt.hasSubmodules = true;
+  }
+
   // --- repositories and worktrees ---
 
   async clone(url: string, dir: string, auth?: GitAuth, opts?: CloneOptions): Promise<R<void>> {
@@ -213,8 +225,8 @@ export class InMemoryGit implements GitPort {
     const wt = repo.worktrees.get(path);
     if (wt === undefined) return fail("not-found", `no worktree at ${path}`);
     if (path === repo.mainDir) return fail("failed", "cannot remove the main worktree");
-    if (opts?.force !== true && this.#changed(repo, wt).length > 0) {
-      return fail("dirty", `${path} has uncommitted changes`);
+    if (opts?.force !== true && (wt.hasSubmodules || this.#changed(repo, wt).length > 0)) {
+      return fail("dirty", `${path} has uncommitted changes or an initialised submodule`);
     }
     repo.worktrees.delete(path);
     this.#dirs.delete(path);
@@ -240,7 +252,13 @@ export class InMemoryGit implements GitPort {
     if (!at.ok) return at;
     const { repo, wt } = at.value;
     const changed = this.#changed(repo, wt);
-    return ok({ branch: wt.branch, head: wt.head, clean: changed.length === 0, changed });
+    return ok({
+      branch: wt.branch,
+      head: wt.head,
+      clean: changed.length === 0,
+      changed,
+      ...(wt.hasSubmodules ? { hasSubmodules: true } : {}),
+    });
   }
 
   async commitAll(

@@ -6,7 +6,7 @@ import { domainError, err, type GitErrorCode, type Result } from "@livespec/cont
 import type { DomainError } from "@livespec/contracts";
 import { noopLogger, noopTracer } from "@livespec/contracts/fakes";
 import { GitCli, RepoWorkspace, type RepoWorkspaceErrorCode } from "../src/index.ts";
-import type { CommandRunner } from "../src/index.ts";
+import { bunCommandRunner, type CommandRunner } from "../src/git-cli/runner.ts";
 import { recordingCommandRunner } from "./testing.ts";
 import { cliSubject, nonCommentLines } from "./support/subject.ts";
 import { cleanupTemp, makeTemp } from "./support/temp.ts";
@@ -54,6 +54,18 @@ describe("GitCli", () => {
     expect(!conflict.ok && conflict.error.code).toBe("conflict");
     must(await s.git.merge(b, "c", { message: "merge c" }));
     expect(await s.readFile(b, "c.txt")).toBe("c");
+  });
+
+  test("a submodule mark that cannot be determined fails the status", async () => {
+    const runner: CommandRunner = async (args, opts) =>
+      args[0] === "ls-files"
+        ? { code: 128, stdout: "", stderr: "fatal: unreadable index", timedOut: false }
+        : bunCommandRunner(args, opts);
+    const s = cliSubject({ runner });
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const status = await s.git.status(clone);
+    expect(!status.ok && status.error.code).toBe("failed");
   });
 
   test("merge and fast-forward refuse a dirty worktree", async () => {

@@ -21,6 +21,10 @@ export type GitSubject = {
   readFile(dir: string, path: string): Promise<string | null>;
   /** Non-empty, non-comment lines of the exclude file of the repository at `repoDir`. */
   readExcludes(repoDir: string): Promise<readonly string[]>;
+  /** Commits a submodule at `path` in the worktree `dir`, not initialised there. */
+  addSubmodule(dir: string, path: string): Promise<void>;
+  /** Initialises the submodule at `path` in the worktree `dir`. */
+  initSubmodule(dir: string, path: string): Promise<void>;
 };
 
 type R<T> = Result<T, DomainError<GitErrorCode>>;
@@ -247,6 +251,32 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const status = must(await s.git.status(wt));
       expect(status.clean).toBe(false);
       expect(status.changed).toContain("a.txt");
+    });
+
+    test("Status with an initialised submodule", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.addSubmodule(wt, "lib");
+      const before = must(await s.git.status(wt));
+      expect(before.clean).toBe(true);
+      expect("hasSubmodules" in before).toBe(false);
+      await s.initSubmodule(wt, "lib");
+      expect(must(await s.git.status(wt))).toEqual({ ...before, hasSubmodules: true });
+    });
+
+    test("a worktree with an initialised submodule is removed only with force", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.addSubmodule(wt, "lib");
+      const other = await branchOff(s, clone, "y", "livespec/y", "livespec/x");
+      must(await s.git.removeWorktree(clone, other));
+      await s.initSubmodule(wt, "lib");
+      expect(codeOf(await s.git.removeWorktree(clone, wt))).toBe("dirty");
+      expect(must(await s.git.status(wt)).hasSubmodules).toBe(true);
+      must(await s.git.removeWorktree(clone, wt, { force: true }));
+      expect(codeOf(await s.git.status(wt))).toBe("not-found");
     });
 
     test("ancestry is reported", async () => {

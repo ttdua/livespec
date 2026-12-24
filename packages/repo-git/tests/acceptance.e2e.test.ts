@@ -207,16 +207,108 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(branches()).toEqual(["main"]);
   });
 
-  test("Unsaved work in an ignored submodule", async () => {
-    const { change, paths } = await withUnit();
+  const LOCAL = ["-c", "protocol.file.allow=always"];
+
+  /** Commits the initialised submodule `lib` in `dir`; `ignore` is its setting in `.gitmodules`. */
+  async function addLib(dir: string, ignore?: "all" | "dirty"): Promise<string> {
     const library = join(base, "srv", "acme", `lib${counter}.git`);
     await server.seed(`acme/lib${counter}`, { "lib.ts": "l\n" });
-    const local = ["-c", "protocol.file.allow=always"];
-    gitSync(paths.change, env, ...local, "submodule", "add", library, "lib");
-    gitSync(paths.change, env, "config", "-f", ".gitmodules", "submodule.lib.ignore", "all");
-    gitSync(paths.change, env, "add", "-A");
-    gitSync(paths.change, env, "commit", "-m", "add lib");
-    expect(must(await git.status(paths.change)).clean).toBe(true);
+    gitSync(dir, env, ...LOCAL, "submodule", "add", library, "lib");
+    if (ignore !== undefined) {
+      gitSync(dir, env, "config", "-f", ".gitmodules", "submodule.lib.ignore", ignore);
+    }
+    gitSync(dir, env, "add", "-A");
+    gitSync(dir, env, "commit", "-m", "add lib");
+    return join(dir, "lib");
+  }
+
+  /** A change with a clean worktree and a clean unit whose submodule has a commit never pushed. */
+  async function withUnpushedSubmodule() {
+    const opened = await withUnit();
+    const lib = await addLib(opened.paths.unit);
+    const sha = commit(lib, "lib.ts", "changed\n");
+    gitSync(opened.paths.unit, env, "commit", "-am", "bump lib");
+    expect(must(await git.status(opened.paths.unit))).toMatchObject({
+      clean: true,
+      hasSubmodules: true,
+    });
+    return { ...opened, lib, sha };
+  }
+
+  test("Unpushed commit in a submodule", async () => {
+    const { change, unit, paths, lib, sha } = await withUnpushedSubmodule();
+    for (const refused of [await ws.removeUnit(unit), await ws.removeChange(change)]) {
+      expect(codeOf(refused)).toBe("dirty");
+      expect(must(await git.listWorktrees(clone))).toHaveLength(3);
+      expect(existsSync(paths.change)).toBe(true);
+      expect(branches()).toHaveLength(3);
+      expect(gitSync(lib, env, "cat-file", "-t", sha).trim()).toBe("commit");
+    }
+  });
+
+  test("a clean unit is kept when the change worktree has an initialised submodule", async () => {
+    const { change, paths } = await withUnit();
+    await addLib(paths.change);
+    expect(codeOf(await ws.removeChange(change))).toBe("dirty");
+    expect(existsSync(paths.unit)).toBe(true);
+    expect(branches()).toHaveLength(3);
+  });
+
+  test("a submodule whose repository lies in its own folder keeps the worktree", async () => {
+    const { unit, paths } = await withUnit();
+    const lib = join(paths.unit, "lib");
+    mkdirSync(lib);
+    gitSync(lib, env, "init", "--initial-branch=main");
+    const sha = commit(lib, "lib.ts", "l\n");
+    gitSync(paths.unit, env, "add", "lib");
+    gitSync(paths.unit, env, "commit", "-m", "embed lib");
+    expect(must(await git.status(paths.unit))).toMatchObject({ clean: true, hasSubmodules: true });
+    expect(codeOf(await ws.removeUnit(unit))).toBe("dirty");
+    expect(gitSync(lib, env, "cat-file", "-t", sha).trim()).toBe("commit");
+  });
+
+  test("a submodule that was deinitialised still keeps the worktree", async () => {
+    const { unit, paths } = await withUnit();
+    await addLib(paths.unit);
+    gitSync(paths.unit, env, "submodule", "deinit", "-f", "lib");
+    expect(must(await git.status(paths.unit))).toMatchObject({ clean: true, hasSubmodules: true });
+    expect(codeOf(await ws.removeUnit(unit))).toBe("dirty");
+    expect(existsSync(paths.unit)).toBe(true);
+  });
+
+  test("Submodule that is not initialised", async () => {
+    const { change, unit, paths } = await withUnit();
+    await addLib(paths.unit);
+    must(await ws.mergeUnit(unit));
+    must(await ws.removeUnit(unit, { force: true }));
+    expect(must(await git.status(paths.change)).hasSubmodules).toBeUndefined();
+    must(await ws.removeChange(change));
+    expect(branches()).toEqual(["main"]);
+  });
+
+  test("a build output in a submodule with ignore = dirty blocks no step", async () => {
+    const { change, unit, paths } = await withUnit();
+    await addLib(paths.unit, "dirty");
+    must(await ws.mergeUnit(unit));
+    gitSync(paths.change, env, ...LOCAL, "submodule", "update", "--init");
+    for (const dir of [paths.unit, paths.change]) {
+      writeFileSync(join(dir, "lib", "out.js"), "built\n");
+      writeFileSync(join(dir, "lib", "lib.ts"), "generated\n");
+      expect(must(await git.status(dir)).clean).toBe(true);
+    }
+    commit(paths.unit, "form.ts", "f\n");
+    must(await ws.mergeUnit(unit));
+    const files = [{ path: "specs/a.md", content: "a\n" }];
+    must(await ws.commitDirectory(change, { dir: "specs", files, message: "export" }));
+    must(await ws.push(ref, { branch: "livespec/add-login", auth }));
+    expect(await server.branchHead(`acme/${ref.repo}`, "livespec/add-login")).toBe(
+      head(paths.change),
+    );
+  });
+
+  test("Unsaved work in an ignored submodule", async () => {
+    const { change, paths } = await withUnit();
+    await addLib(paths.change, "all");
     const wip = join(paths.change, "lib", "wip.ts");
     writeFileSync(wip, "w\n");
     expect(status(paths.change)).toBe("");
@@ -226,8 +318,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(existsSync(wip)).toBe(true);
     expect(existsSync(paths.unit)).toBe(true);
     expect(branches()).toHaveLength(3);
-    rmSync(wip);
-    must(await ws.removeChange(change));
+    must(await ws.removeChange(change, { force: true }));
     expect(branches()).toEqual(["main"]);
   });
 

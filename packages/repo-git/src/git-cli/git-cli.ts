@@ -1,5 +1,5 @@
 import { mkdir, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   domainError,
   err,
@@ -27,6 +27,7 @@ import { canonicalPath, isMissing } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
 import { commonGitDir, repositoryRoot } from "./repo.ts";
+import { hasInitialisedSubmodule } from "./submodules.ts";
 import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseNulPaths } from "./working-files.ts";
 import type { CommandRunner } from "./runner.ts";
 
@@ -188,6 +189,8 @@ export class GitCli implements GitPort {
         return err(domainError("dirty", reason, { ...details, statusCode: code }));
       }
       if (!status.value.clean) return err(domainError("dirty", `worktree has changes: ${path}`));
+      if (status.value.hasSubmodules === true)
+        return err(domainError("dirty", `worktree has an initialised submodule: ${path}`));
     }
     const args = force ? ["worktree", "remove", "--force", target] : ["worktree", "remove", target];
     return this.#discard(await this.#exec.run(args, { cwd: cwd.value }));
@@ -217,12 +220,20 @@ export class GitCli implements GitPort {
   async status(dir: string): G<GitStatus> {
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
-    const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
-    if (!head.ok) return head;
-    const state = await this.#exec.run(STATUS_ARGS, { cwd: cwd.value });
+    const read = await this.#exec.run(["rev-parse", "HEAD", "--git-path", "modules"], {
+      cwd: cwd.value,
+    });
+    if (!read.ok) return read;
+    const [head = "", ...modulesDir] = read.value.stdout.replace(/\n$/, "").split("\n");
+    const [state, submodules] = await Promise.all([
+      this.#exec.run(STATUS_ARGS, { cwd: cwd.value }),
+      hasInitialisedSubmodule(this.#exec, cwd.value, resolve(cwd.value, modulesDir.join("\n"))),
+    ]);
     if (!state.ok) return state;
+    if (!submodules.ok) return submodules;
     const { branch, changed } = parseStatus(state.value.stdout);
-    return ok({ branch, head: head.value.stdout.trim(), clean: changed.length === 0, changed });
+    const mark: Pick<GitStatus, "hasSubmodules"> = submodules.value ? { hasSubmodules: true } : {};
+    return ok({ branch, head, clean: changed.length === 0, changed, ...mark });
   }
 
   async commitAll(
@@ -467,14 +478,7 @@ export class GitCli implements GitPort {
   }
 }
 
-const STATUS_ARGS = [
-  "status",
-  "--porcelain=v1",
-  "-z",
-  "--branch",
-  "--untracked-files=all",
-  "--ignore-submodules=none",
-];
+const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"];
 /** Plumbing `diff-tree`, so that no `diff.*` or submodule setting changes which paths are listed. */
 const CHANGED_PATHS_ARGS = [
   "diff-tree",

@@ -299,6 +299,18 @@ describe("RepoWorkspace", () => {
     expect(logger.entries.filter((e) => e.level === "warn")).toEqual([]);
   });
 
+  test("clean worktrees are removed without force", async () => {
+    const { git, ws } = await withUnit();
+    const forced: unknown[] = [];
+    const remove = git.removeWorktree.bind(git);
+    git.removeWorktree = (repo, path, opts) => {
+      forced.push(opts?.force);
+      return remove(repo, path, opts);
+    };
+    must(await ws.removeChange(change()));
+    expect(forced).toEqual([false, false]);
+  });
+
   test("unit cleanup deletes a leftover branch", async () => {
     const { git, ws } = await withUnit();
     must(await git.removeWorktree(CLONE, `${CLONE}/.worktrees/add-login--form`));

@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { readFile as readText } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import type { GitSubject } from "@livespec/contracts/testing";
@@ -37,6 +37,19 @@ export function cliSubject(opts: Omit<GitCliOptions, "env"> = {}): GitSubject {
       } catch {
         return [];
       }
+    },
+    async addSubmodule(dir, path) {
+      const head = gitSync(remote, env, "rev-parse", "main").trim();
+      const entry = `[submodule "${path}"]\n\tpath = ${path}\n\turl = file://${remote}\n`;
+      writeFileSync(join(dir, ".gitmodules"), entry);
+      mkdirSync(join(dir, path));
+      gitSync(dir, env, "add", ".gitmodules");
+      gitSync(dir, env, "update-index", "--add", "--cacheinfo", `160000,${head},${path}`);
+      gitSync(dir, env, "commit", "-m", `add ${path}`);
+    },
+    async initSubmodule(dir, path) {
+      const local = ["-c", "protocol.file.allow=always"];
+      gitSync(dir, env, ...local, "submodule", "update", "--init", "--", path);
     },
   };
 }

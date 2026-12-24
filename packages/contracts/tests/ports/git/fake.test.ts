@@ -22,6 +22,8 @@ describeGitContract("InMemoryGit", () => {
     writeFile: (dir, path, content) => git.writeFile(dir, path, content),
     readFile: (dir, path) => git.readFile(dir, path),
     readExcludes: (dir) => git.readExcludes(dir),
+    addSubmodule: (dir, path) => git.addSubmodule(dir, path),
+    initSubmodule: (dir) => git.initSubmodule(dir),
   };
 });
 

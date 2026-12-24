@@ -169,9 +169,9 @@ export class WorktreeLifecycle {
   }
 
   /**
-   * Removes the worktrees unless one has uncommitted changes or a status that cannot be read. One
-   * that is not found comes first and is removed without force, which git refuses with `dirty` while
-   * its folder exists.
+   * Removes the worktrees without force, unless one has uncommitted changes, an initialised
+   * submodule or a status that cannot be read. One that is not found comes first, because git refuses
+   * it with `dirty` while its folder exists.
    */
   async #removeClean(clone: string, targets: readonly WorktreeInfo[]): Out<void> {
     const notFound: WorktreeInfo[] = [];
@@ -181,10 +181,11 @@ export class WorktreeLifecycle {
       if (!status.ok && status.error.code !== "not-found") return err(unreadable(status.error));
       if (status.ok && !status.value.clean)
         return err(domainError("dirty", "worktree has uncommitted changes"));
+      if (status.ok && status.value.hasSubmodules === true)
+        return err(domainError("dirty", "worktree has an initialised submodule"));
       (status.ok ? clean : notFound).push(target);
     }
-    const removed = await this.#removeWorktrees(clone, notFound, false);
-    return removed.ok ? this.#removeWorktrees(clone, clean, true) : removed;
+    return this.#removeWorktrees(clone, [...notFound, ...clean], false);
   }
 
   async #removeWorktrees(

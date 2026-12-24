@@ -14,6 +14,8 @@ const table: [string, GitErrorCode][] = [
   [" ! [rejected] x -> x (non-fast-forward)", "rejected"],
   ["remote: Repository not found.", "not-found"],
   ["The requested URL returned error: 404", "not-found"],
+  ["fatal: working trees containing submodules cannot be moved or removed", "dirty"],
+  ["fatal: 'x' contains modified or untracked files, use --force to delete it", "dirty"],
   ["fatal: something odd", "failed"],
 ];
 

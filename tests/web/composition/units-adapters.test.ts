@@ -432,8 +432,12 @@ describe("UnitWorkspace", () => {
       const merged = await ws.merge(C1, "form");
       expect(!merged.ok && merged.error.code).toBe("workspace-failed");
     }
-    await ws.remove(C1, "form");
+    let refusal: unknown;
+    await ws.remove(C1, "form").catch((error: unknown) => {
+      refusal = error;
+    });
     expect(calls[1]).toEqual(["remove", { ...ref, unit: "form" }]);
+    expect(refusal instanceof Error && refusal.message).toBe("removeUnit failed: dirty");
     const head = await ws.changeHead(C1);
     expect(!head.ok && head.error.code).toBe("workspace-failed");
   });

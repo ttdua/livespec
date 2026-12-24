@@ -38,6 +38,9 @@ every returned error message has the token replaced by `***`.
 
 ## Known limitations
 
+- Without `force`, a worktree with an initialised submodule is never removed (`dirty`): the
+  submodule's repository lies in the worktree's git directory and may hold commits that were not
+  pushed. A submodule that was only deinitialised counts too, as it does for git.
 - `removeChange` does not delete unit branches that no longer have a worktree (needs a
   branch-listing port method).
 - The host of `origin` is not pinned: credentialed calls re-check the URL scheme and refuse
