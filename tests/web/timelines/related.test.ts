@@ -5,6 +5,7 @@ import {
   changeRelated,
   keyedItems,
   keyedReferences,
+  referenceView,
   sessionRelated,
   shapingRelated,
   type RelatedGroup,
@@ -249,6 +250,41 @@ test("a source that is a living spec item has its title and kind, a decision als
   ]);
   // The reference its button opens the requirement's dialog from.
   expect(sources?.items[0]).toMatchObject({ ref: "ref:requirement/r1@1" });
+});
+
+test("a source that names no living spec item shows its kind once and opens nothing", () => {
+  const viewsOf = (refs: readonly string[]) => {
+    const [sources] = shapingRelated({
+      detail: shapingOf({ sources: refs.map(referenceSource) }),
+      sessions: [],
+      surveys: [],
+      changes: [],
+      living: [],
+    });
+    return (sources?.items ?? []).map((item) => {
+      if (item.kind !== "reference") throw new Error("not a reference");
+      return { label: item.label, view: referenceView("p1", item, () => true) };
+    });
+  };
+  expect(
+    viewsOf(["requirement/gone", "capability/gone", "document/term:gone", "scenario/gone"]),
+  ).toEqual([
+    { label: "Requirement", view: { kind: "text" } },
+    { label: "Capability", view: { kind: "text" } },
+    { label: "Document", view: { kind: "text" } },
+    { label: "Scenario", view: { kind: "text" } },
+  ]);
+  const chips = ["change", "shaping", "session", "unit", "request", "finding"] as const;
+  const forge = ["issue", "pull-request"] as const;
+  expect(
+    viewsOf([...chips, ...forge].map((kind) => `${kind}/7`)).map((shown) => shown.view),
+  ).toEqual([
+    ...chips.map((kind) => ({ kind: "chip" as const, reference: { kind, id: "7", version: 1 } })),
+    ...forge.map((kind) => ({
+      kind: "forge-chip" as const,
+      reference: { kind, id: "7", version: 1 },
+    })),
+  ]);
 });
 
 test("a session names the item it works for", () => {

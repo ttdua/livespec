@@ -28,6 +28,9 @@ const SPEC_KINDS: ReadonlySet<Reference["kind"]> = new Set([
   "document",
 ]);
 
+/** Whether a reference is to a spec item; a scenario is one, though it has no id to be found by. */
+const namesSpecItem = ({ kind }: Reference): boolean => kind === "scenario" || SPEC_KINDS.has(kind);
+
 /** Whether a source names a spec item, whose title only the living docs tell. */
 export const referencesSpecItem = (sources: readonly ShapingSource[]): boolean =>
   sources.some((source) => {
@@ -64,6 +67,9 @@ function sourceItem(source: ShapingSource, { changes, living }: ShapingRelatedIn
   const ref = formatReference(parsed.value);
   const spec = livingSpecItem(parsed.value, living);
   if (spec !== undefined) return { kind: "reference", ref, ...spec };
+  if (namesSpecItem(parsed.value)) {
+    return { kind: "reference", label: capitalised(parsed.value.kind) };
+  }
   return { kind: "reference", ref, label: referenceLabel(parsed.value, changes) };
 }
 
