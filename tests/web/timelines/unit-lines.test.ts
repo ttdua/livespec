@@ -15,6 +15,7 @@ import {
   fixed,
   receipt,
   roundOf,
+  sessionOf,
   started,
   stepsOf,
   unitOf,
@@ -234,9 +235,14 @@ describe("sessions of the fix loop", () => {
     receipts: readonly ReturnType<typeof receipt>[],
     attempts: readonly ReturnType<typeof attemptOf>[],
     steps = build,
+    sessions = attempts.map((a) => sessionOf(a.sessionId, { role: "implementer" })),
   ) =>
     changeRows(
-      factsOf(started("build"), steps, { units: [unitOf("u1", "form", { receipts })], attempts }),
+      factsOf(started("build"), steps, {
+        units: [unitOf("u1", "form", { receipts })],
+        attempts,
+        sessions,
+      }),
     ).map((r) => r.units.flatMap((u) => u.steps.map((s) => [s.name, s.sessionId])));
 
   test("a step names the session on its finish when its start has none", () => {
@@ -252,6 +258,30 @@ describe("sessions of the fix loop", () => {
       ["retry", "s3"],
     ]);
     expect(sessionsOf([receipt("start", 1, 3)], [])[1]).toEqual([["implement", undefined]]);
+  });
+
+  test("a session that was reserved but never opened is not named", () => {
+    const attempts = [attemptOf("reserved", 4)];
+    const other = [sessionOf("m")];
+    expect(sessionsOf([receipt("start", 1, 3)], attempts, build, other)[1]).toEqual([
+      ["implement", undefined],
+    ]);
+  });
+
+  test("a step names the successor a restart opened for the task", () => {
+    const task = { role: "implementer", taskId: "task-of-dead" } as const;
+    const sessions = [
+      sessionOf("dead", { ...task, state: "failed" }),
+      sessionOf("successor", { ...task, createdAt: at(5) }),
+      sessionOf("m", { createdAt: at(6) }),
+    ];
+    const start = receipt("start", 1, 3);
+    const attempts = [attemptOf("dead", 4)];
+    expect(sessionsOf([start], attempts, build, sessions)[1]).toEqual([["implement", "successor"]]);
+    const finish = receipt("finish", 2, 7, { sessionId: idOf("session", "dead") });
+    expect(sessionsOf([start, finish], attempts, build, sessions)[1]).toEqual([
+      ["implement", "dead"],
+    ]);
   });
 
   test("a session opened in a later phase iteration is not of the earlier step", () => {

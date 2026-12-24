@@ -59,22 +59,28 @@ function isRunning(facts: ChangeFacts, unit: UnitView, start: Receipt): boolean 
 }
 
 /**
- * The session that did the work of `start`: the one a receipt names, else the latest one the fix
- * loop opened for it, as its start receipts name none.
+ * The latest stored session of the task the fix loop last gave out for `start`. An attempt only
+ * reserves its session: it may never be opened, and a restart can replace it under the same task.
  */
-function workSession(facts: ChangeFacts, unit: UnitView, start: Receipt): SessionId | undefined {
-  if (start.sessionId !== undefined) return start.sessionId;
+function attemptSession(facts: ChangeFacts, unit: UnitView, start: Receipt): SessionId | undefined {
   const next = unit.receipts.find((r) => r.seq > start.seq);
-  const finished = stepFinish(facts, unit, start)?.sessionId;
+  const attempt = facts.attempts.findLast(
+    ({ unitId, openedAt }) =>
+      unitId === unit.id &&
+      openedAt.getTime() >= start.at.getTime() &&
+      (next === undefined || openedAt.getTime() < next.at.getTime()) &&
+      phaseIndexAt(facts, openedAt) === phaseIndexAt(facts, start.at),
+  );
+  if (attempt === undefined) return undefined;
+  return facts.sessions.findLast((s) => s.taskId === attempt.taskId)?.id;
+}
+
+/** The session that did the work of `start`: the one a receipt names, else that of its attempt. */
+function workSession(facts: ChangeFacts, unit: UnitView, start: Receipt): SessionId | undefined {
   return (
-    finished ??
-    facts.attempts.findLast(
-      ({ unitId, openedAt }) =>
-        unitId === unit.id &&
-        openedAt.getTime() >= start.at.getTime() &&
-        (next === undefined || openedAt.getTime() < next.at.getTime()) &&
-        phaseIndexAt(facts, openedAt) === phaseIndexAt(facts, start.at),
-    )?.sessionId
+    start.sessionId ??
+    stepFinish(facts, unit, start)?.sessionId ??
+    attemptSession(facts, unit, start)
   );
 }
 

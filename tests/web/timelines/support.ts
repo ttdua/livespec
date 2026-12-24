@@ -100,6 +100,7 @@ export const factsOf = (
     rounds: readonly RoundView[];
     requests: readonly RequestRow[];
     attempts: ChangeFacts["attempts"];
+    sessions: ChangeFacts["sessions"];
   }> = {},
 ): ChangeFacts => ({
   change: changeOf(state, over.change),
@@ -108,6 +109,7 @@ export const factsOf = (
   rounds: over.rounds ?? [],
   requests: over.requests ?? [],
   attempts: over.attempts ?? [],
+  sessions: over.sessions ?? [],
 });
 
 /** A session the fix loop used for unit `u1`. */

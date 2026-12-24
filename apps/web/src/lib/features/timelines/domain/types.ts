@@ -195,6 +195,8 @@ export type ChangeFacts = Readonly<{
   requests: readonly RequestRow[];
   /** The sessions the fix loop used for the units, in order. */
   attempts: readonly Pick<Attempt, "unitId" | "sessionId" | "taskId" | "openedAt">[];
+  /** Every session of the change, oldest first. */
+  sessions: readonly SessionFacts[];
 }>;
 
 /** What the details of a Shaping's rows are built from. */

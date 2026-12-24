@@ -109,14 +109,15 @@ export async function readChangeFacts(
   const read = await readChange(deps, raw);
   if (read === undefined) return undefined;
   const { value: change, version } = read;
-  const [steps, units, rounds, requests, attempts] = await Promise.all([
+  const [steps, units, rounds, requests, attempts, sessions] = await Promise.all([
     deps.changes.timeline(change.id),
     deps.units.listUnits(change.id),
     deps.reviews.listFindings(change.id),
     deps.requests.listByItem(change.projectId, { kind: "change", changeId: change.id }),
     deps.fixLoop.attempts(change.id),
+    deps.pool.listSessions({ changeId: change.id }),
   ]);
-  return { value: { change, steps, units, rounds, requests, attempts }, version };
+  return { value: { change, steps, units, rounds, requests, attempts, sessions }, version };
 }
 
 export async function readShapingFacts(
@@ -136,8 +137,7 @@ export async function readShapingFacts(
 /** What the related groups of a change need beyond its timeline. */
 export async function readChangeSurroundings(deps: TimelineFactsDeps, facts: ChangeFacts) {
   const { id, projectId, shapingId } = facts.change;
-  const [sessions, surveys, delta, living, issues, shapings, changes] = await Promise.all([
-    deps.pool.listSessions({ changeId: id }),
+  const [surveys, delta, living, issues, shapings, changes] = await Promise.all([
     deps.scouts.listBySubject({ kind: "change", changeId: id }),
     deps.docs.delta(id),
     deps.docs.living(projectId),
@@ -146,7 +146,7 @@ export async function readChangeSurroundings(deps: TimelineFactsDeps, facts: Cha
     deps.changes.listChanges(projectId),
   ]);
   return {
-    sessions,
+    sessions: facts.sessions,
     surveys,
     delta,
     living,
@@ -202,9 +202,8 @@ const NO_EXTRAS: RowExtras = { inputs: [], delta: [], living: [], names: new Map
 /** One read per main session the change had: a phase entry stays with the session that got it. */
 async function readMainInputs(
   deps: TimelineFactsDeps,
-  changeId: ChangeFacts["change"]["id"],
+  sessions: ChangeFacts["sessions"],
 ): Promise<RowExtras["inputs"]> {
-  const sessions = await deps.pool.listSessions({ changeId });
   const mains = sessions.filter((s) => s.role === "main");
   return (await Promise.all(mains.map((s) => deps.inputs.list({ sessionId: s.id })))).flat();
 }
@@ -223,7 +222,7 @@ async function readSpecDocs(
 /** What the detail of one row needs beyond the timeline; only what that row shows is read. */
 export async function readRowExtras(
   deps: TimelineFactsDeps,
-  { change, steps }: ChangeFacts,
+  { change, steps, sessions }: ChangeFacts,
   rawKey: string,
 ): Promise<RowExtras> {
   const key = parseRowKey(rawKey);
@@ -235,7 +234,7 @@ export async function readRowExtras(
   if (step?.phaseId === undefined) return NO_EXTRAS;
   const { phaseId, iteration = 1 } = step;
   const [inputs, docs] = await Promise.all([
-    readMainInputs(deps, change.id),
+    readMainInputs(deps, sessions),
     step.phaseKind === "specify" ? readSpecDocs(deps, change) : undefined,
   ]);
   const entryKey = phaseEntryKey(change.id, { phaseId, iteration });

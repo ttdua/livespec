@@ -84,6 +84,7 @@ describe("reads", () => {
     "reviews.listFindings": 1,
     "fixLoop.attempts": 1,
     "requests.listByItem": 1,
+    "pool.listSessions": 1,
     "packs.flows": 1,
   };
 
@@ -329,6 +330,12 @@ describe("change", () => {
     expect(steps.map((s) => [s.name, s.outcome, s.sessionId])).toEqual([
       ["implement", "running", "impl"],
     ]);
+    t.data.sessions = [];
+    const reserved = must(await t.service.timeline({ kind: "change", id: change.id }));
+    expect(reserved.rows.flatMap((r) => r.units.flatMap((u) => u.steps))).toMatchObject([
+      { name: "implement", outcome: "running" },
+    ]);
+    expect(JSON.stringify(reserved)).not.toContain("sessionId");
   });
 
   test("the timeline shows the rows and the phases still expected", async () => {
@@ -374,6 +381,7 @@ describe("change", () => {
     expect(item?.ref).toEqual({ kind: "timeline-step", id });
     expect(item?.version).toBe((await t.service.version({ kind: "change", id: change.id })) ?? "");
     expect(item?.body).toMatchObject({ brief: [{ kind: "text", text: "Define the change" }] });
+    expect(await t.callsOf(() => t.service.detail(id))).toMatchObject({ "pool.listSessions": 1 });
   });
 
   test("a phase entered again gives the entry of its own iteration", async () => {
@@ -402,6 +410,7 @@ describe("change", () => {
       "changes.get",
       "changes.timeline",
       "fixLoop.attempts",
+      "pool.listSessions",
       "requests.listByItem",
       "reviews.listFindings",
       "units.listUnits",
