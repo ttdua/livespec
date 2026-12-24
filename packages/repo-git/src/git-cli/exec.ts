@@ -37,8 +37,8 @@ export type ExecConfig = {
   readonly networkTimeoutMs?: number;
 };
 
-const MIN_VERSION = [2, 32] as const;
-const TOO_OLD: GitFailure = domainError("failed", "git 2.32 or later is required");
+const MIN_VERSION = [2, 38] as const;
+const TOO_OLD: GitFailure = domainError("failed", "git 2.38 or later is required");
 const cancelled = (): GitFailure =>
   domainError("failed", "git command cancelled", { cancelled: true });
 const BASE_ENV = { GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" };

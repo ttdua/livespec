@@ -225,12 +225,12 @@ describe("environment and version", () => {
       return { code: 0, stdout: "", stderr: "", timedOut: false };
     };
 
-  test("git older than 2.32 is refused", async () => {
+  test("git older than 2.38 is refused", async () => {
     const seen = { env: [] };
-    const git = new GitCli({ runner: spawnLike("git version 2.31.0\n", seen) });
+    const git = new GitCli({ runner: spawnLike("git version 2.37.9\n", seen) });
     const result = await git.getConfig(makeTemp(), "a.b");
     expect(!result.ok && result.error).toEqual(
-      domainError("failed", "git 2.32 or later is required"),
+      domainError("failed", "git 2.38 or later is required"),
     );
   });
 
@@ -294,6 +294,8 @@ describe("hardening", () => {
       git.resolveRef(dir, bad),
       git.isAncestor(dir, bad, "main"),
       git.isAncestor(dir, "main", bad),
+      git.containsWork(dir, bad, "main"),
+      git.containsWork(dir, "main", bad),
       git.mergeBase(dir, bad, "main"),
       git.mergeBase(dir, "main", bad),
       git.diffStat(dir, bad, "main"),
@@ -336,7 +338,7 @@ describe("hardening", () => {
     const git = new GitCli({ runner });
     const first = await git.getConfig(makeTemp(), "a.b");
     expect(!first.ok && first.error.message).toContain("timed out");
-    expect(!first.ok && first.error.message).not.toContain("2.32 or later");
+    expect(!first.ok && first.error.message).not.toContain("or later is required");
     await git.getConfig(makeTemp(), "a.b");
     expect(calls).toBe(2);
   });
@@ -351,7 +353,7 @@ describe("hardening", () => {
     let calls = 0;
     const runner = stub(() => {
       calls++;
-      return { code: 0, stdout: "git version 2.31.0\n" };
+      return { code: 0, stdout: "git version 2.37.9\n" };
     });
     const git = new GitCli({ runner });
     await git.getConfig(makeTemp(), "a.b");

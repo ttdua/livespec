@@ -23,6 +23,7 @@ import { discardClone, targetState, type TargetState } from "./clone-cleanup.ts"
 import { CloneReporter } from "./clone-reporter.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { GitExec, type GitResult } from "./exec.ts";
+import { holdsMergedWork, unconfiguredEnv } from "./merged-work.ts";
 import { canonicalPath, isMissing } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
@@ -45,9 +46,12 @@ type G<T> = Async<T, GitErrorCode>;
 /** `GitPort` over the system `git` binary. */
 export class GitCli implements GitPort {
   readonly #exec: GitExec;
+  /** Runs git without the configuration of the user, the system or the caller. */
+  readonly #unconfigured: GitExec;
 
   constructor(opts: GitCliOptions = {}) {
     this.#exec = new GitExec(opts);
+    this.#unconfigured = new GitExec({ ...opts, env: unconfiguredEnv(opts.env) });
   }
 
   async clone(url: string, dir: string, auth?: GitAuth, opts: CloneOptions = {}): G<void> {
@@ -301,6 +305,29 @@ export class GitCli implements GitPort {
     if (result.value.code === 0) return ok(true);
     if (result.value.code === 1) return ok(false);
     return err(this.#exec.failure(["merge-base"], result.value, { fallback: "not-found" }));
+  }
+
+  async containsWork(dir: string, commit: string, head: string): G<boolean> {
+    const plain = plainArgs(commit, head);
+    if (!plain.ok) return plain;
+    const merged = await this.resolveRef(dir, commit);
+    if (!merged.ok) return merged;
+    const theirs = await this.resolveRef(dir, head);
+    if (!theirs.ok) return theirs;
+    const isMerged = await this.isAncestor(dir, theirs.value, merged.value);
+    if (!isMerged.ok || isMerged.value) return isMerged;
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const args = ["rev-parse", "--show-object-format", "--git-path", "objects"];
+    const read = await this.#exec.run(args, { cwd: cwd.value });
+    if (!read.ok) return read;
+    const [objectFormat = "", ...path] = read.value.stdout.replace(/\n$/, "").split("\n");
+    return holdsMergedWork(this.#unconfigured, {
+      objectsDir: resolve(cwd.value, path.join("\n")),
+      objectFormat,
+      commit: merged.value,
+      head: theirs.value,
+    });
   }
 
   async mergeBase(dir: string, a: string, b: string): G<string> {

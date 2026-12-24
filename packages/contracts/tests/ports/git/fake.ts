@@ -2,6 +2,7 @@ import { domainError, type DomainError } from "../../../src/kernel/errors.ts";
 import { err, ok, type Result } from "../../../src/kernel/result.ts";
 import { CommitGraph, type Commit, type Tree } from "./parts/commit-graph.ts";
 import { mergeTrees } from "./parts/merge-trees.ts";
+import { containsWork } from "./parts/merged-work.ts";
 import { RemoteRegistry } from "./parts/remotes.ts";
 import {
   compareCodePoints,
@@ -319,6 +320,14 @@ export class InMemoryGit implements GitPort {
     const d = await this.resolveRef(dir, descendant);
     if (!d.ok) return d;
     return ok(this.#mustLocate(dir).repo.graph.isAncestor(a.value, d.value));
+  }
+
+  async containsWork(dir: string, commit: string, head: string): Promise<R<boolean>> {
+    const merged = await this.resolveRef(dir, commit);
+    if (!merged.ok) return merged;
+    const theirs = await this.resolveRef(dir, head);
+    if (!theirs.ok) return theirs;
+    return ok(containsWork(this.#mustLocate(dir).repo.graph, merged.value, theirs.value));
   }
 
   async mergeBase(dir: string, a: string, b: string): Promise<R<string>> {

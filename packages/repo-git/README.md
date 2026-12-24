@@ -3,7 +3,7 @@
 Git adapter for livespec. Provides `GitCli`, a `GitPort` implementation that runs the system `git`
 binary, and the `CommandRunner` seam it spawns processes through.
 
-Requires `git` 2.32 or later on `PATH`; older versions make every call fail with `failed`.
+Requires `git` 2.38 or later on `PATH`; older versions make every call fail with `failed`.
 
 ## API
 

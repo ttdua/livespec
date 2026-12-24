@@ -289,6 +289,65 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(must(await s.git.isAncestor(wt, next, previous))).toBe(false);
     });
 
+    test("Work of a merged head", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const x = await branchOff(s, clone, "x", "x");
+      await commitFile(s, x, "one.txt", "1");
+      const c2 = (await commitFile(s, x, "two.txt", "2")).sha;
+      const ahead = await branchOff(s, clone, "ahead", "ahead");
+      must(await s.git.fastForward(ahead, "x"));
+      const landed: Record<string, string> = { "fast-forward": c2 };
+      const moved = async (kind: string) => {
+        const main = await branchOff(s, clone, kind, kind);
+        await commitFile(s, main, "main.txt", "moved on");
+        return main;
+      };
+      const merged = await moved("merge");
+      landed["merge commit"] = must(await s.git.merge(merged, "x", { message: "merge x" })).sha;
+      const squashed = await moved("squash");
+      await s.writeFile(squashed, "one.txt", "1");
+      landed["squash"] = (await commitFile(s, squashed, "two.txt", "2")).sha;
+      const rebased = await moved("rebase");
+      await commitFile(s, rebased, "one.txt", "1");
+      landed["rebase"] = (await commitFile(s, rebased, "two.txt", "2")).sha;
+      const c3 = (await commitFile(s, x, "three.txt", "3")).sha;
+      for (const [kind, commit] of Object.entries(landed)) {
+        const holds = async (head: string) => must(await s.git.containsWork(clone, commit, head));
+        expect([kind, await holds(c2), await holds(c3)]).toEqual([kind, true, false]);
+      }
+    });
+
+    test("work of a commit without a parent is all its files", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const root = must(await s.git.resolveRef(clone, "main"));
+      const x = await branchOff(s, clone, "x", "x");
+      await commitFile(s, x, "one.txt", "1");
+      expect(must(await s.git.containsWork(clone, root, "x"))).toBe(false);
+      must(await s.git.removeFiles(x, ["one.txt"]));
+      must(await s.git.commitAll(x, { message: "back to the first files" }));
+      expect(must(await s.git.containsWork(clone, root, "x"))).toBe(true);
+    });
+
+    test("work that conflicts with the merge is not in it", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const x = await branchOff(s, clone, "x", "x");
+      const main = await branchOff(s, clone, "ahead", "ahead");
+      await commitFile(s, main, "same.txt", "main");
+      const commit = (await commitFile(s, main, "other.txt", "o")).sha;
+      const head = (await commitFile(s, x, "same.txt", "x")).sha;
+      expect(must(await s.git.containsWork(clone, commit, head))).toBe(false);
+    });
+
+    test("work of an unknown commit is not-found", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.containsWork(clone, "main", "nope"))).toBe("not-found");
+      expect(codeOf(await s.git.containsWork(clone, "nope", "main"))).toBe("not-found");
+    });
+
     test("merge base after a merge", async () => {
       const s = await setup();
       const clone = await cloneFresh(s, "clone");

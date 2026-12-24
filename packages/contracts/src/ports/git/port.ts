@@ -102,6 +102,15 @@ export interface GitPort {
    */
   changedPaths(dir: string, ref: string): G<readonly string[]>;
   isAncestor(dir: string, ancestor: string, descendant: string): G<boolean>;
+  /**
+   * Whether `commit`, the last commit of a merge, holds the work of `head`, however it was merged:
+   * merge commit, squash, rebase or fast-forward. It does when `head` is an ancestor of it, or when
+   * merging `head` again where `commit` was merged gives its files; a conflict is `false`. A commit
+   * without a parent holds the work of a head with the same files. After a rebase over a renamed
+   * file, a later commit of `head` that only deletes a file the branch had added is not seen.
+   * `not-found` when one of the two is unknown.
+   */
+  containsWork(dir: string, commit: string, head: string): G<boolean>;
   /** Best common ancestor of commits `a` and `b`; `not-found` when they have none or one is unknown. */
   mergeBase(dir: string, a: string, b: string): G<string>;
   /**
