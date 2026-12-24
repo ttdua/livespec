@@ -305,7 +305,14 @@ describe("approval after the pull request was merged", () => {
       h.forge.mergeOnForge(REPO, 1);
       return run();
     });
-    await syncTwice();
+    await h.service.sync();
+    await expectNothingPublished();
+    expect(await h.shipment()).toMatchObject({
+      requestId: gateId(2),
+      approvedHead: "c2",
+      problem: { step: "record", code: "head-moved" },
+    });
+    await h.service.sync();
     expect(await h.shipment()).toMatchObject({ stage: "open", pull: { number: 2 } });
     expect(pushedHeads()).toEqual(["c1", "c2"]);
   });
@@ -335,7 +342,9 @@ describe("approval after the pull request was merged", () => {
     await landingDirty();
     h.git.commit(CAP, "c2");
     await h.approve(2);
-    h.changes.update(CAP, { phase: { id: "build", kind: "build", iteration: 2 } });
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "unrecorded", approvedHead: "c2" });
+    expect(await h.returnTo("build")).toBe("done");
     await syncTwice();
     await expectNothingPublished();
     h.backToShip();
