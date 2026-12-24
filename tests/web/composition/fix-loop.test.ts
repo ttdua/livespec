@@ -239,7 +239,7 @@ describe("Fix loop wiring", () => {
       { findingId: finding!.id, disposition: "rejected", kind: "rejected", reason: "as designed" },
     ]);
     if (!closed.ok) throw new Error(closed.error.code);
-    expect((await formOf(w)).status).toBe("done");
+    expect((await formOf(w)).status).toBe("running");
 
     // Any command of the change runs the cleanup, a refused start as well.
     await w.app.resolve(UnitsToken).start(w.unitId, {});

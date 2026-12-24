@@ -42,7 +42,8 @@ export function mergeShaOf(unit: Unit, receipts: readonly Receipt[]): string | u
   return last.merge && "sha" in last.merge ? last.merge.sha : undefined;
 }
 
-const hasMergedFinish = (unit: Unit, receipts: readonly Receipt[]): boolean =>
+/** Whether any finish receipt for the current digest is green and merged. */
+export const hasMergedFinish = (unit: Unit, receipts: readonly Receipt[]): boolean =>
   finishes(receipts).some((r) => r.digest === unit.digest && isMerged(r));
 
 function isRunning(unit: Unit, receipts: readonly Receipt[]): boolean {
@@ -57,7 +58,10 @@ function reviewReasons(review: ReviewFacts | undefined): UnitStatusView["reasons
   ];
 }
 
-/** First that applies: done, stuck, running, reopened, blocked, ready. */
+/**
+ * First that applies: done, stuck, running, reopened, blocked, ready. A unit with an open round is
+ * never `done`.
+ */
 export function deriveStatus(
   unit: Unit,
   receipts: readonly Receipt[],
@@ -70,7 +74,7 @@ export function deriveStatus(
   ): UnitStatusView => ({ status, reasons, round: used, budget: f.budget });
   const open = reviewReasons(f.review);
   const mergedLatest = mergeShaOf(unit, receipts) !== undefined;
-  if (mergedLatest && open.length === 0) return view("done");
+  if (mergedLatest && open.length === 0 && !isRunning(unit, receipts)) return view("done");
   if (used >= f.budget) return view("stuck", ["budget-used"]);
   if (isRunning(unit, receipts)) return view("running");
   if (hasMergedFinish(unit, receipts)) return view("reopened", open);
