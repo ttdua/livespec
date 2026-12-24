@@ -26,3 +26,8 @@ export const deleteProjectPrompt = (name: string, clonePath: string): string =>
 export const NOT_SET = "not set";
 export const ALL_SCORES_BECOME_YOURS =
   "Changing one score makes you the source of all scores of this model.";
+export const KEY_VARIABLE_HINT = "The name of the environment variable, not the key.";
+export const REVIEWER_LABEL = "Prefer another model for reviews";
+export const REVIEWER_HINT =
+  "On: deciders are told to prefer another model than the implementer's, and the rules use one when it is available. Off: any model may review.";
+export const RULES_FALLBACK = "rules — last fallback";

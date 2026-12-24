@@ -54,9 +54,9 @@ Blocked by: 5
 
 Blocked by: 2, 3, 4
 
-- [ ] 7.1 Add `remote/deciders.remote.ts` and `saveReviewerIndependence`
-- [ ] 7.2 Make `useAppSettingsLive` re-read only when its data is behind
-- [ ] 7.3 Build the entries, strategy and reviewer independence controls
+- [x] 7.1 Add `remote/deciders.remote.ts` and `saveReviewerIndependence`
+- [x] 7.2 Make `useAppSettingsLive` re-read only when its data is behind
+- [x] 7.3 Build the entries, strategy and reviewer independence controls
 
 ## 8. Technical checks
 

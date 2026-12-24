@@ -1,8 +1,5 @@
-import {
-  getAppSettings,
-  getAppSettingsVersion,
-  saveAppSettings,
-} from "../remote/app-settings.remote.ts";
+import { getAppSettings, saveAppSettings } from "../remote/app-settings.remote.ts";
+import { useAppSettingsFollow } from "./use-app-settings-follow.svelte.ts";
 
 export interface AppSettingsLive {
   readonly settings: ReturnType<typeof getAppSettings>;
@@ -16,16 +13,9 @@ class AppSettingsHook implements AppSettingsLive {
   readonly fields = saveAppSettings.fields;
   /** Pinned at load and after an own save: a change from elsewhere shows live but is not overwritten. */
   #loadedAt = $state<number>();
-  #seen: number | undefined;
+  readonly #follow = useAppSettingsFollow();
 
   constructor() {
-    const version = getAppSettingsVersion();
-    $effect(() => {
-      const current = version.current;
-      if (current === undefined) return;
-      if (this.#seen !== undefined && this.#seen !== current) void getAppSettings().refresh();
-      this.#seen = current;
-    });
     $effect(() => {
       this.#loadedAt ??= getAppSettings().current?.version;
     });
@@ -41,7 +31,7 @@ class AppSettingsHook implements AppSettingsLive {
 
   get form() {
     return saveAppSettings.enhance(async (form) => {
-      if (!(await form.submit())) return;
+      if (!(await this.#follow.save(() => form.submit()))) return;
       form.element.reset();
       this.#loadedAt = getAppSettings().current?.version;
     });
