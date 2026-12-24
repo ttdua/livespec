@@ -13,7 +13,6 @@ import {
   merged,
   published,
   readPull,
-  recordHead,
   unrecorded,
 } from "../../src/domain/transitions.ts";
 import { problemOf, pullOf, shipmentIn } from "../testing/builders.ts";
@@ -155,13 +154,15 @@ describe("publishing", () => {
     expect(() => foundMerged(shipmentIn.open(), mergedPull)).toThrow("foundMerged from open");
   });
 
-  test("recordHead sets the head of a publishing shipment that has none", () => {
+  test.each([
+    ["published", (s: Shipment) => published(s, pullOf())],
+    ["readPull", (s: Shipment) => readPull(s, pullOf())],
+    ["foundMerged", (s: Shipment) => foundMerged(s, mergedPull)],
+    ["forgetMerged", forgetMerged],
+    ["failed", (s: Shipment) => failed(s, problemOf())],
+  ] as const)("%s leaves an absent approved head absent", (_name, move) => {
     const s = beginPublish(shipmentIn.open(), { requestId: NEXT });
-    expect(recordHead(s, "head-3")).toEqual({ ...s, approvedHead: "head-3", version: 3 });
-  });
-
-  test("recordHead throws when the head is already stored", () => {
-    expect(() => recordHead(shipmentIn.publishing(), "head-3")).toThrow("recordHead");
+    expect(move(s)).not.toHaveProperty("approvedHead");
   });
 
   test("forgetMerged drops the pull request and the problem only", () => {
@@ -219,11 +220,6 @@ describe("failed", () => {
 const ALL = Object.keys(shipmentIn) as Shipment["stage"][];
 const TRANSITIONS: [string, Shipment["stage"][], (s: Shipment) => Shipment][] = [
   ["beginPublish", ["publishing", "open", "unrecorded"], (s) => beginPublish(s, approval)],
-  [
-    "recordHead",
-    ["publishing"],
-    (s) => recordHead({ ...s, approvedHead: undefined } as never, "h"),
-  ],
   ["forgetMerged", ["publishing"], forgetMerged],
   ["published", ["publishing"], (s) => published(s, pullOf())],
   ["readPull", ["publishing", "open"], (s) => readPull(s, pullOf())],

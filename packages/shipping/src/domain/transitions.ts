@@ -26,6 +26,7 @@ function landing(s: Shipment, pull: ShippedPull, mergeSha: string | undefined): 
 
 /**
  * Starts publishing the approval `requestId`, with the branch head when it could be read.
+ * Without a head the approval covers nothing: no later attempt of the request stores one.
  * A pull request is kept, except that of an `unrecorded` shipment, which is merged.
  *
  * @throws for the stored request, and from `unrecorded` unless `head` differs from the merged head.
@@ -53,12 +54,6 @@ export function beginPublish(
     stage: "publishing",
     ...(pull === undefined ? {} : { pull }),
   };
-}
-
-/** Stores the branch head of a `publishing` shipment that has none. */
-export function recordHead(s: Shipment, head: string): Shipment {
-  if (s.stage !== "publishing" || s.approvedHead !== undefined) return refuse("recordHead", s);
-  return { ...s, approvedHead: head, version: s.version + 1 };
 }
 
 /** Drops the merged pull request of a `publishing` shipment, and its problem. */

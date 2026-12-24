@@ -10,7 +10,6 @@ import {
   foundMerged,
   published,
   readPull,
-  recordHead,
 } from "../domain/transitions.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { land } from "./land.ts";
@@ -42,7 +41,10 @@ function isPublishable(stored: Shipment | undefined, requestId: RequestId): bool
   return replaceable && stored.requestId !== requestId;
 }
 
-/** Stores the attempt before any forge call: `publishing`, with the branch head when it is known. */
+/**
+ * Stores the attempt before any forge call: `publishing`, with the branch head when it is known. A
+ * repeated attempt keeps what the first one stored.
+ */
 async function begin(
   deps: ShippingDeps,
   { change, requestId }: Approval,
@@ -67,9 +69,7 @@ async function begin(
     const approval = head === undefined ? { requestId } : { requestId, head };
     return saveOrReload(deps, stored, beginPublish(stored, approval));
   }
-  return stored.approvedHead === undefined && head !== undefined
-    ? saveOrReload(deps, stored, recordHead(stored, head))
-    : { saved: true, shipment: stored };
+  return { saved: true, shipment: stored };
 }
 
 /** Closes the pull request of a change that was abandoned while it was being published. */
@@ -133,12 +133,16 @@ async function meetEnded(deps: ShippingDeps, s: Publishing, pr: PullRequest): Pr
   return written.saved ? land(deps, written.shipment) : written.shipment;
 }
 
-/** Why the branch cannot be published under the approval of `approvedHead`. */
+/** Why a repeated attempt of `s` stopped; an approval without a head stays outdated whatever failed. */
+const repeatFailed = (s: Publishing, code: string): ShipProblem =>
+  s.approvedHead === undefined ? approvalOutdated : publishFailed(code);
+
+/** Why the branch cannot be published under the approval of `s`; without a head it covers nothing. */
 async function coverageProblem(
   deps: ShippingDeps,
-  changeId: ChangeId,
-  approvedHead: string,
+  { changeId, approvedHead }: Publishing,
 ): Promise<ShipProblem | undefined> {
+  if (approvedHead === undefined) return approvalOutdated;
   const others = await deps.repo.hasOtherCommits(changeId, approvedHead);
   if (!others.ok) return publishFailed(others.error.code);
   return others.value ? approvalOutdated : undefined;
@@ -150,11 +154,10 @@ async function pushAndOpen(
   change: ShipChange,
   target: ForgeTarget,
   s: Publishing,
-  approvedHead: string,
 ): Promise<Shipment> {
   const pushed = await deps.repo.exportAndPush(change.id);
   if (!pushed.ok) return saveProblem(deps, s, publishFailed(pushed.error.code));
-  const uncovered = await coverageProblem(deps, change.id, approvedHead);
+  const uncovered = await coverageProblem(deps, s);
   if (uncovered !== undefined) return saveProblem(deps, s, uncovered);
   const pr = await putPull(target, change.name, await textOf(deps, change), s.pull);
   if (!pr.ok) return saveProblem(deps, s, publishFailed(pr.error.code));
@@ -187,12 +190,11 @@ async function publishHead(
   head: string,
 ): Promise<Shipment> {
   const target = await deps.forge.forProject(s.projectId);
-  if (!target.ok) return saveProblem(deps, s, publishFailed(target.error.code));
+  if (!target.ok) return saveProblem(deps, s, repeatFailed(s, target.error.code));
   const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
-  if (read?.ok === false) return saveProblem(deps, s, publishFailed(read.error.code));
-  const approvedHead = s.approvedHead ?? head;
-  const open = (from: Publishing) => pushAndOpen(deps, change, target.value, from, approvedHead);
-  const uncovered = await coverageProblem(deps, change.id, approvedHead);
+  if (read?.ok === false) return saveProblem(deps, s, repeatFailed(s, read.error.code));
+  const open = (from: Publishing) => pushAndOpen(deps, change, target.value, from);
+  const uncovered = await coverageProblem(deps, s);
   const outdated = uncovered === approvalOutdated;
   if (uncovered !== undefined && !outdated) return saveProblem(deps, s, uncovered);
   if (read === undefined) return outdated ? saveProblem(deps, s, approvalOutdated) : open(s);
@@ -261,6 +263,11 @@ export async function publish(
   if (!begun.saved || begun.shipment.stage !== "publishing") return begun.shipment;
   const withdrawn = await withdrawnAt(deps, begun.shipment, approval.requestId);
   if (withdrawn !== undefined) return withdrawn;
-  if (!head.ok) return saveProblem(deps, begun.shipment, publishFailed(head.error.code));
+  if (!head.ok) {
+    const { code } = head.error;
+    const isRepeated = stored?.requestId === approval.requestId;
+    const problem = isRepeated ? repeatFailed(begun.shipment, code) : publishFailed(code);
+    return saveProblem(deps, begun.shipment, problem);
+  }
   return publishHead(deps, approval.change, begun.shipment, head.value);
 }

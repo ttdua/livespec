@@ -260,15 +260,65 @@ describe("only approved work is published", () => {
     expect(h.git.pushes).toEqual([]);
   });
 
-  test("a head that cannot be read is stored by the next attempt", async () => {
+  test("Branch head unreadable at the approval", async () => {
     h.git.failNext("head", "git-failed");
     await h.approve(1);
     const s = await h.shipment();
     expect(s).toMatchObject({ stage: "publishing", problem: { code: "git-failed" } });
     expect(s?.approvedHead).toBeUndefined();
     expect(h.shipForge.calls).toEqual([]);
+    h.git.commit(CAP, "c2");
     await h.service.sync();
-    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c1" });
+    const outdated = await h.shipment();
+    expect(outdated).toMatchObject({
+      stage: "publishing",
+      problem: { step: "publish", code: "approval-outdated" },
+    });
+    expect(outdated?.approvedHead).toBeUndefined();
+    expect(h.git.pushes).toEqual([]);
+    expect(await openPulls()).toEqual([]);
+    expect(await h.merge({ headSha: "c2" })).toMatchObject({ error: { code: "not-published" } });
+    await h.approve(2);
+    expect(pushedHeads()).toEqual(["c2"]);
+    expect(await h.shipment()).toMatchObject({ stage: "open", approvedHead: "c2" });
+  });
+
+  test("an approval whose head was never read stays outdated without a commit and after a restart", async () => {
+    h.git.failNext("head", "git-failed");
+    await h.approve(1);
+    for (const service of [h.service, h.restart()]) {
+      await service.sync();
+      expect(await h.shipment()).toMatchObject({ problem: { code: "approval-outdated" } });
+    }
+    const outdated = await h.shipment();
+    h.git.failNext("head", "git-failed");
+    await h.service.sync();
+    expect(await h.shipment()).toEqual(outdated);
+    expect(h.git.pushes).toEqual([]);
+  });
+
+  test("a pull request merged under an approval whose head was never read lands", async () => {
+    await publishedOnce();
+    h.git.failNext("head", "git-failed");
+    await h.approve(2);
+    h.forge.mergeOnForge(REPO, 1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+  });
+
+  test("other work merged under an approval whose head was never read is unrecorded", async () => {
+    await publishedOnce();
+    h.git.commit(CAP, "c2");
+    h.git.failNext("head", "git-failed");
+    await h.approve(2);
+    h.forge.mergeOnForge(REPO, 1);
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({
+      stage: "unrecorded",
+      pull: { number: 1 },
+      problem: { code: "head-moved" },
+    });
+    expect(pushedHeads()).toEqual(["c1"]);
   });
 
   test("the approved head is stored before the forge is called", async () => {

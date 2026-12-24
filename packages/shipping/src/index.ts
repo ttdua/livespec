@@ -10,7 +10,6 @@ export {
   merged,
   published,
   readPull,
-  recordHead,
   unrecorded,
 } from "./domain/transitions.ts";
 export { checksVerdict, NO_CHECKS_AFTER_MS, type ChecksVerdict } from "./domain/merge-checks.ts";
