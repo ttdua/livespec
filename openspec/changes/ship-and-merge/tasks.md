@@ -86,7 +86,7 @@ Blocked by: 9
 - [x] 10.2 `Refs` lines include the issues known by their label
 - [x] 10.3 Closing keywords are replaced through HTML and any distance
 - [x] 10.4 A pull request merged before it was stored is found and landed
-- [x] 10.5 Playwright check: a shipping problem appears live on the board
+- [x] 10.5 Technical check: a shipping problem appears live on the board
 - [x] 10.6 Tests that prove the whole THEN, and "Failed row leaves no Stuck request"
 - [x] 10.7 An approval that meets a merge is stored with the head of that moment and is not lost
 - [x] 10.8 The approved head is read before the queue, and coverage is checked directly before the push
