@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 `recordEvent` on `DocsTx` in `packages/durable-docs/src/ports.ts`, in the SQLite and in-memory repositories, with a contract test
-- [ ] 1.2 `applyOnMerge` in `packages/durable-docs/src/services/apply.ts` records its `doc.version-created` events; tests with an attached projector and with a failing one
+- [x] 1.1 `recordEvent` on `DocsTx` in `packages/durable-docs/src/ports.ts`, in the SQLite and in-memory repositories, with a contract test
+- [x] 1.2 `applyOnMerge` in `packages/durable-docs/src/services/apply.ts` records its `doc.version-created` events; tests with an attached projector and with a failing one
 
 ## 2. Durable docs item source
 
