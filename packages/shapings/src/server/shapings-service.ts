@@ -9,7 +9,6 @@ import type {
 import { traced } from "@livespec/contracts/app";
 import type { Actor, Shaping, ShapingErrorCode, ShapingStep } from "../domain/shaping.ts";
 import type { ShapingsDb } from "../store/schema.ts";
-import { approve } from "./approve.ts";
 import * as commands from "./commands.ts";
 import type { ShapingsServiceDeps } from "./deps.ts";
 import type { StoredSource } from "./ports.ts";
@@ -17,6 +16,7 @@ import * as reads from "./reads.ts";
 
 export type { ListedSource, ShapingDetail, ShapingRow } from "./reads.ts";
 
+/** Every Shaping command but the user's review decisions, which live in `@livespec/shapings/review`. */
 export type ShapingsService = {
   open(input: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
   addSources(id: ShapingId, sources: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
@@ -28,8 +28,6 @@ export type ShapingsService = {
   recordFindings(id: ShapingId, findings: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
   submitBrief(id: ShapingId, brief: unknown, actor: Actor): Async<Shaping, ShapingErrorCode>;
   recordProgress(id: ShapingId, text: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
-  requestChanges(id: ShapingId, note: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
-  approve(id: ShapingId, actor: Actor): Async<Shaping, ShapingErrorCode>;
   decline(id: ShapingId, reason: string, actor: Actor): Async<Shaping, ShapingErrorCode>;
   activateQueued(): Promise<readonly ShapingId[]>;
   get(id: ShapingId): Async<reads.ShapingDetail, "shaping-not-found">;
@@ -67,9 +65,6 @@ export function createShapingsService<DB extends ShapingsDb>(
       command("recordProgress", id, (s) => commands.recordProgress(deps, s, id, text, actor)),
     submitBrief: (id, brief, actor) =>
       command("submitBrief", id, (s) => commands.submitBrief(deps, s, id, brief, actor)),
-    requestChanges: (id, note, actor) =>
-      command("requestChanges", id, (s) => commands.requestChanges(deps, s, id, note, actor)),
-    approve: (id, actor) => command("approve", id, (s) => approve(deps, s, id, actor)),
     decline: (id, reason, actor) =>
       command("decline", id, (s) => commands.decline(deps, s, id, reason, actor)),
     activateQueued: () => read("activateQueued", {}, () => commands.activateQueued(deps)),

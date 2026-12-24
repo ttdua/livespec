@@ -174,7 +174,7 @@ The module SHALL aggregate records in a half-open time window, optionally filter
 - **THEN** no row carries sub-rows
 
 ### Requirement: Workflow facts
-The module SHALL keep, in the transaction that records the event, a fact with the event's id and instant for: change created, phase entered, merged and abandoned; request opened and answered; `review.finished`; `unit.attempt-finished`; `decider.decided`. The same event twice MUST keep one fact; an answer to a request never seen opened SHALL be ignored. Metrics SHALL select facts by instant, requests by their opening instant.
+The module SHALL keep, in the transaction that records the event, a fact with the event's id and instant for: change created, phase entered, merged and abandoned; request opened and the end of its waiting; `review.finished`; `unit.attempt-finished`; `decider.decided`. The same event twice MUST keep one fact; a request's waiting SHALL end at the first of its answer, its withdrawal and, for a `shaping-review` request, its Request changes, which closes it; Request changes on any other request MUST NOT end its waiting. The end of a request never seen opened SHALL be ignored. Metrics SHALL select facts by instant, requests by their opening instant.
 
 #### Scenario: Fact commits with its event
 - **WHEN** a unit of work records `change.merged` and then throws
@@ -187,6 +187,10 @@ The module SHALL keep, in the transaction that records the event, a fact with th
 #### Scenario: Answer closes the request fact
 - **WHEN** `request.opened` at 10:00 and `request.answered` at 10:20 are recorded for one request
 - **THEN** that request's fact has a waiting time of 20 minutes
+
+#### Scenario: Closed review and withdrawal end the waiting
+- **WHEN** a `shaping-review`, a `define-gate` and a `question` are opened at 10:00, changes are requested on the first two at 10:20, and the question is withdrawn at 10:30
+- **THEN** the review waited 20 minutes, the question 30 minutes, and the Define gate is still open
 
 ### Requirement: Cost per change, phase and merged change
 Workflow metrics SHALL report, for a window and an optional project or change, the cost of the window's records per change and per phase kind, and the cost per merged change: over the changes with a merged fact in the window, the cost of all their retained records, including records outside the window, divided by their number and rounded to the nanodollar, halves up, reported as none when no change merged. The records of all merged changes SHALL be read in one `UsagePort.list` call naming the changes.
@@ -271,7 +275,7 @@ Workflow metrics SHALL report the share of sessions per tier, taking each sessio
 - **THEN** the mix is `{ basic: 0, broad: 75, deep: 25, frontier: 0 }` reported next to the target
 
 ### Requirement: Time per phase and waiting
-Workflow metrics SHALL report the time spent per phase kind, from a phase entry to the next phase entry, the merge or the abandonment of the change, or the current instant when still open, and the time waiting for the user, from each request opened to its answer, with the number and age of requests still open.
+Workflow metrics SHALL report the time spent per phase kind, from a phase entry to the next phase entry, the merge or the abandonment of the change, or the current instant when still open, and the time waiting for the user, from each request opened to the end of its waiting (see "Workflow facts"), with the number and age of requests still open.
 
 #### Scenario: Time per phase
 - **WHEN** a change enters `plan` at 10:00, `build` at 11:00 and merges at 14:00

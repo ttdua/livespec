@@ -5,12 +5,11 @@ import {
   createRequestsService,
   INPUT_EFFECT,
   requestEffectHandlers,
-  sqliteRequestRepositories,
-  type InUnitDeps,
   type RequestQueries,
   type RequestsServiceDeps,
 } from "@livespec/requests";
-import { createUserAnswers } from "@livespec/requests/user";
+import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import {
   answerDraftsOf,
   evidenceResolverOf,
@@ -20,11 +19,12 @@ import {
   requestInputsOf,
   stuckRequestsOf,
 } from "./requests-adapters.ts";
+import { requestUnitDepsOf } from "./request-unit-deps.ts";
+import { reviewedShapingsOf, shapingSessionOf } from "./reviewed-shapings.ts";
 import {
   ClockToken,
   DialogDraftsToken,
   EventBusToken,
-  IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
   ReferenceSearchToken,
@@ -32,32 +32,20 @@ import {
   RequestsToken,
   SessionPoolToken,
   StoreToken,
-  TracerToken,
   UserAnswersToken,
 } from "./tokens.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 import { reviewFindingsOf } from "./wire-reviews.ts";
+import { ShapingsDepsToken } from "./wire-shapings.ts";
 
 /** The requests deps, built once and shared by the service and the user answers. */
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
 
 /**
- * Deps to open a request inside another package's transaction; does not resolve the requests
- * service.
- */
-export function requestUnitDepsOf(r: Resolver): InUnitDeps {
-  return {
-    repos: sqliteRequestRepositories,
-    clock: r.resolve(ClockToken),
-    ids: r.resolve(IdGeneratorToken),
-    tracer: r.resolve(TracerToken),
-  };
-}
-
-/**
  * Deps of the requests service. Change facts come from the changes repository on the store, never
- * from the changes service: only the changes service depends on requests, so there is no cycle.
+ * from the changes service, and the session of a Shaping from the session repository: changes and
+ * Shapings depend on requests, never the other way, so there is no cycle.
  */
 function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): RequestsServiceDeps {
   const store = r.resolve(StoreToken);
@@ -68,10 +56,25 @@ function requestsDeps(r: Resolver, a: Pick<AppAdapters, "reviewFindings">): Requ
     evidence: evidenceResolverOf(changes, r.resolve(ReferenceSearchToken)),
     findings: a.reviewFindings ?? reviewFindingsOf(r),
     inputs: requestInputsOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
-    mainSessions: mainSessionOf(changes),
+    mainSessions: {
+      ...mainSessionOf(changes),
+      ...shapingSessionOf(sqliteSessionRepository(store)),
+    },
     drafts: answerDraftsOf(r.resolve(DialogDraftsToken)),
     bus: r.resolve(EventBusToken),
     logger: r.resolve(LoggerToken),
+  };
+}
+
+/** Only the user answers decide a Shaping, so only they take the Shapings deps. */
+function userAnswersDeps(r: Resolver): UserAnswersDeps {
+  return {
+    ...r.resolve(RequestsDepsToken),
+    reviewedShapings: reviewedShapingsOf({
+      store: r.resolve(StoreToken),
+      clock: r.resolve(ClockToken),
+      shapings: r.resolve(ShapingsDepsToken),
+    }),
   };
 }
 
@@ -88,7 +91,7 @@ export function bindRequests(registry: Registry, a: Pick<AppAdapters, "reviewFin
     )
     .bind(
       UserAnswersToken,
-      singleton((r) => createUserAnswers(r.resolve(RequestsDepsToken))),
+      singleton((r) => createUserAnswers(userAnswersDeps(r))),
     )
     .bind(
       RequestLifecycleToken,

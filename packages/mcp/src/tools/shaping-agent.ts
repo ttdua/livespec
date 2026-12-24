@@ -113,8 +113,8 @@ function submitBriefTool(ports: ShapingAgentPorts): AnyTool {
     name: "submit_shaping_brief",
     description:
       "Submit the Shaping brief for review: decisions, proposed changes, amendments to " +
-      "existing changes, or a reason when no change is needed. The returned review request id " +
-      "is not a stored request yet (tracked by ttdua/livespec#195).",
+      "existing changes, or a reason when no change is needed. " +
+      "The user answers the returned review request.",
     roles: ROLES,
     args: briefArgs,
     check: stateCheck(ports.states, false),

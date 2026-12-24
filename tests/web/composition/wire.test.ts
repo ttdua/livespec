@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { verifyFakes } from "./verify-fakes.ts";
 import {
+  answerReview,
   approvable,
   BRIEF,
   issueSource,
   REPO as SHAPING_REPO,
+  reviewOf,
   setup as setupApp,
 } from "./support/app-setup.ts";
 import {
@@ -1536,7 +1538,7 @@ describe("wireApp shapings", () => {
     const { ts, app, forge, projectId } = await setupApp();
     await using _ts = ts;
     const id = await approvable(app, projectId);
-    const approved = await app.resolve(ShapingsToken).approve(id, "user");
+    const approved = await answerReview(app, id, "approve");
     if (!approved.ok) throw new Error(approved.error.code);
     const listed = await app.resolve(ChangesToken).listChanges(projectId);
     expect(listed).toHaveLength(1);
@@ -1553,7 +1555,7 @@ describe("wireApp shapings", () => {
     const { ts, app, forge, projectId } = await setupApp({ defaultForge: true });
     await using _ts = ts;
     const id = await approvable(app, projectId);
-    const approved = await app.resolve(ShapingsToken).approve(id, "user");
+    const approved = await answerReview(app, id, "approve");
     if (!approved.ok) throw new Error(approved.error.code);
     const listed = await app.resolve(ChangesToken).listChanges(projectId);
     await app.resolve(EffectDispatcherToken).runDue();
@@ -1617,7 +1619,7 @@ describe("wireApp shapings", () => {
     const clock = new ManualClock(new Date(0));
     const first = await setupApp({ ts, clock, withForge: false });
     const id = await approvable(first.app, first.projectId);
-    const approved = await first.app.resolve(ShapingsToken).approve(id, "user");
+    const approved = await answerReview(first.app, id, "approve");
     if (!approved.ok) throw new Error(approved.error.code);
     const dispatcher = first.app.resolve(EffectDispatcherToken);
     for (const wait of [0, 1000, 2000]) {
@@ -1699,7 +1701,7 @@ describe("wireApp shapings", () => {
     const before = await changes.boardVersion(projectId);
     const published = bus.published.length;
     armed = true;
-    await expect(app.resolve(ShapingsToken).approve(id, "user")).rejects.toThrow(
+    await expect(answerReview(app, id, "approve")).rejects.toThrow(
       "injected failure on shaping_board",
     );
     // Both changes were inserted in the unit before its last write failed.
@@ -1708,6 +1710,7 @@ describe("wireApp shapings", () => {
     expect(await changes.boardVersion(projectId)).toBe(before);
     expect(await ts.db.selectFrom("store_effects").selectAll().execute()).toEqual([]);
     expect(bus.published.slice(published).some((e) => e.type === "change.created")).toBe(false);
+    expect((await reviewOf(app, id)).state.stage).toBe("open");
     armed = false;
     const declined = await app.resolve(ShapingsToken).decline(id, "no", "user");
     expect(declined.ok).toBe(true);

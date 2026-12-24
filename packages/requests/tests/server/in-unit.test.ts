@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { idOf, type RequestId } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
 import { transact } from "@livespec/store";
 import type { NewRequest } from "../../src/domain/validate-request.ts";
 import type { RequestUnit } from "../../src/server/deps.ts";
-import { openInUnit, raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
+import { openInUnit, raiseIterationStuckInUnit, withdrawInUnit } from "../../src/server/in-unit.ts";
 import type { IterationStuck } from "../../src/server/requests-service.ts";
 import { validateNewRequest } from "../../src/validate/validate-request.ts";
 import {
   C1,
   P1,
+  answerStored,
   codeOf,
   gate,
   must,
@@ -16,6 +18,7 @@ import {
   question,
   raiseStuckStored,
   setupRequests,
+  shapingReview,
   type Harness,
 } from "./test-support.ts";
 
@@ -100,6 +103,17 @@ describe("openInUnit", () => {
     expect(await stored()).toEqual([]);
   });
 
+  test("Shaping review opens inside a unit", async () => {
+    const { value, events } = await open(must(validateNewRequest(shapingReview())));
+    const opened = must(value);
+    expect(opened.round).toBe(1);
+    expect(opened.state).toEqual({ stage: "open", awaitingRevision: false });
+    expect(opened.content.options.map((o) => o.id)).toEqual(["approve"]);
+    expect(events.map((e) => e.type)).toEqual(["request.opened"]);
+    expect(events[0]?.payload).toMatchObject({ shapingId: idOf("shaping", "s-1") });
+    expect(await h.repo().get(opened.id)).toEqual(opened);
+  });
+
   test("No resolver call inside a transaction", async () => {
     h.evidence.resolveMany = async () => {
       throw new Error("resolver called");
@@ -171,5 +185,40 @@ describe("raiseIterationStuckInUnit", () => {
   test("A refused iterations cap request throws", async () => {
     await expect(raise(cap({ reason: "" }))).rejects.toThrow("incomplete-request");
     expect(await stored()).toEqual([]);
+  });
+});
+
+describe("withdrawInUnit", () => {
+  const withdraw = (id: RequestId) =>
+    inUnit((unit) => withdrawInUnit(h.deps, unit, id, "not needed"));
+
+  test("Withdrawal commits with the caller", async () => {
+    const review = must(await h.service.open(shapingReview()));
+    const asked = must(await h.service.open(question()));
+
+    const { events } = await withdraw(review.id);
+    const rolledBack = inUnit(async (unit) => {
+      await withdrawInUnit(h.deps, unit, asked.id, "not needed");
+      throw new Error("boom");
+    });
+    await expect(rolledBack).rejects.toThrow("boom");
+
+    const gone = present(await h.repo().get(review.id), "review");
+    expect(gone.state).toEqual({ stage: "withdrawn", reason: "not needed", at: h.clock.now() });
+    expect((await h.repo().rounds(review.id)).map((r) => r.outcome)).toEqual(["withdrawn"]);
+    expect(events.map((e) => e.type)).toEqual(["request.withdrawn"]);
+    expect(await h.repo().get(asked.id)).toEqual(asked);
+    expect(h.tracer.spans.map((s) => s.name)).toContain("requests.withdrawInUnit");
+  });
+
+  test("Closed or unknown request", async () => {
+    const asked = must(await h.service.open(question()));
+    const answered = await answerStored(h, asked.id, "a");
+
+    const closed = await withdraw(asked.id);
+    const unknown = await withdraw(idOf("request", "nope"));
+
+    expect([...closed.events, ...unknown.events]).toEqual([]);
+    expect(await h.repo().get(asked.id)).toEqual(answered);
   });
 });

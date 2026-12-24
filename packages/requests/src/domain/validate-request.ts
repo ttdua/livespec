@@ -77,11 +77,27 @@ function subjectProblem(
 /** Reserved for an own answer; no real option may use it. */
 const OWN_OPTION_ID = "own";
 
-function contentMissing(kind: RequestKind, c: RequestContent, supplied: number): string[] {
+/** A Shaping review cites exactly its Shaping; a gate cites more than its change and session. */
+function evidenceMissing(kind: RequestKind, subject: RequestSubject, c: RequestContent): boolean {
+  if (kind === "shaping-review") {
+    const [only, ...others] = c.evidence;
+    const citesSubject =
+      only?.kind === "shaping" && subject.kind === "shaping" && only.id === subject.shapingId;
+    return !citesSubject || others.length > 0;
+  }
+  if (!isGateKind(kind)) return c.evidence.length === 0;
+  return c.evidence.every((r) => r.kind === "change" || r.kind === "session");
+}
+
+function contentMissing(
+  kind: RequestKind,
+  subject: RequestSubject,
+  c: RequestContent,
+  supplied: number,
+): string[] {
   const missing: string[] = [];
   const gate = isGateKind(kind);
-  const evidenceKinds = c.evidence.filter((r) => r.kind !== "change" && r.kind !== "session");
-  if (c.evidence.length === 0 || (gate && evidenceKinds.length === 0)) missing.push("evidence");
+  if (evidenceMissing(kind, subject, c)) missing.push("evidence");
   if (!gate && supplied === 0) missing.push("options");
   if (c.allowOwnAnswer && kind !== "question") missing.push("allowOwnAnswer");
   const seen = new Set<string>();
@@ -103,7 +119,7 @@ export function checkNewRequest(input: NewRequestValid): Result<NewRequestValid,
     ...input.content,
     options: isGateKind(kind) ? gateOptions(kind) : input.content.options,
   };
-  const missing = contentMissing(kind, content, supplied);
+  const missing = contentMissing(kind, subject, content, supplied);
   if (missing.length > 0) {
     return err(domainError("incomplete-request", "request is incomplete", { missing }));
   }

@@ -1,12 +1,5 @@
-import type {
-  Clock,
-  DomainEvent,
-  EventBus,
-  IdGenerator,
-  Logger,
-  Tracer,
-} from "@livespec/contracts";
-import type { OutboxTables, UnitOfWork } from "@livespec/store";
+import type { Clock, EventBus, IdGenerator, Logger, Tracer } from "@livespec/contracts";
+import type { OutboxTables } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { Facts } from "../domain/decision.ts";
 import type { RequestsTables } from "../store/schema.ts";
@@ -17,8 +10,12 @@ import type {
   RequestInputs,
   RequestRepository,
   RequestRepositoryFactory,
+  RequestUnit,
+  ReviewedShapings,
   ReviewFindings,
 } from "./ports.ts";
+
+export type { RequestUnit } from "./ports.ts";
 
 export type RequestsServiceDeps = {
   readonly db: Kysely<OutboxTables & RequestsTables>;
@@ -35,10 +32,11 @@ export type RequestsServiceDeps = {
   readonly tracer: Tracer;
 };
 
+/** What the user's answers need; only they decide a Shaping. */
+export type UserAnswersDeps = RequestsServiceDeps & { readonly reviewedShapings: ReviewedShapings };
+
 /** What opening a request inside a caller's unit needs. */
 export type InUnitDeps = Pick<RequestsServiceDeps, "repos" | "clock" | "ids" | "tracer">;
-
-export type RequestUnit = UnitOfWork<OutboxTables & RequestsTables, DomainEvent>;
 
 /** Repository on the outer store; never call it inside a unit (single connection). */
 export const readRepo = (deps: RequestsServiceDeps): RequestRepository => deps.repos(deps.db);
