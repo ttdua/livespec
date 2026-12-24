@@ -195,3 +195,13 @@ D5 names two scanned folders; the guard also scans `e2e/`, as the spec now says.
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**: run `/opsx-continue` in the worktree to create the finalize artifact, then `/opsx-archive`.
+
+---
+
+## Follow-up after this report
+
+Both edits were made after the runs above, on the owner's decision of 2026-12-24. They change labels and one documentation line, no check and no behaviour.
+
+- W2: fixed, the five `test` values name the helper that holds the call.
+- W3: `apply.md:12` uses `~`. The older commits remain, so the squash merge is still needed.
+- W1 is unchanged and tracked in #331.

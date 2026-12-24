@@ -9,7 +9,7 @@
 
 ## Workspace
 
-- **Worktree path**: `/Users/naicoi/Projects/oss/livespec.e2e-army-only`
+- **Worktree path**: `~/Projects/oss/livespec.e2e-army-only`
 - **Worktree branch**: `e2e-army-only`
 - **Feature branch**: `issue-326`
 - **Base branch**: `main`
