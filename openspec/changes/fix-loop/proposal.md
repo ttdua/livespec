@@ -19,7 +19,7 @@ Units, receipts, review rounds and agent sessions exist, but nothing runs a suba
 - From: only the rules fallback is limited to higher tiers.
 - To: the decider list is limited to the same candidates.
 - Reason: D25 limits the choice itself, not only its fallback.
-- Impact: non-breaking.
+- Impact: non-breaking. Round 4 and replaced sessions wait for a busy model instead of taking another one.
 
 **Review round states**
 - From: a round is open or completed.
@@ -41,6 +41,7 @@ Units, receipts, review rounds and agent sessions exist, but nothing runs a suba
 ### Modified Capabilities
 - `decider-rules`: the round number in work profiles, effort, build mode, fix loop steps and the work brief; the performance persona.
 - `decider-system-one`: the words a round is sent as.
+- `model-pools`: a list of the eligible models regardless of free slots.
 - `session-pool`: opening with an id, unit, attempt history and a pinned model; round 4 candidates; resting and reattaching; the direct effort of round 5; turn end and launch blocked listeners; the end reason of interrupted subagents; continuing a turn cut by a restart; the unit on usage records.
 - `review-findings`: cancelled review rounds.
 - `units-and-evidence`: a finish records nothing when the contract changed while it ran or when it was cancelled; it can repeat without a commit after an environment failure.
@@ -50,7 +51,7 @@ Units, receipts, review rounds and agent sessions exist, but nothing runs a suba
 ## Impact
 
 - **New package** `@livespec/fix-loop` (migration module `fixloop`). No new third-party dependency.
-- **Code:** `packages/{contracts,decider,decider-system-one,repo-git,reviews,session-pool,units}`, `apps/web/src/lib/server/composition`.
+- **Code:** `packages/{contracts,decider,decider-system-one,model-pools,repo-git,reviews,session-pool,units}`, `apps/web/src/lib/server/composition`.
 - **Database:** new tables `fixloop_*`; new nullable columns on `sessions`.
 - **Unblocks:** `mcp-tools-change` #40, whose tools call this service, and the attempts shown by #54.
 - **Out of scope:** the MCP tools (#40); scouts; advisory reviewers in define and plan (proposed to #40); a Stuck request after a green last round (#333); any screen. No scenario here has the user as its actor, so there is no user journey.

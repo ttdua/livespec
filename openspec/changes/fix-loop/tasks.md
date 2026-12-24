@@ -47,36 +47,37 @@ Blocked by: 5
 - [ ] 6.2 `setFixRoundEffort`
 - [ ] 6.3 `onTurnEnded`, `onLaunchBlocked`, `isQuiet` and `recovered`
 - [ ] 6.4 End reason `interrupted`; continuing a turn cut by a restart
+- [ ] 6.5 `eligibleModels` in the model pools; round 4, pins and the `no-model` report use it and wait for busy models
 
 ## 7. Fix loop package: rules and store
 
 Blocked by: 1
 
-- [ ] 7.1 Package `@livespec/fix-loop` with entries, guard and entry tests
-- [ ] 7.2 Domain: build states, session choice, finish decision, stops, report validation, review range
-- [ ] 7.3 Store: migration, rows, repository
-- [ ] 7.4 Ports and their fakes
-- [ ] 7.5 Task and message texts
+- [x] 7.1 Package `@livespec/fix-loop` with entries, guard and entry tests
+- [x] 7.2 Domain: build states, session choice, finish decision, stops, report validation, review range
+- [x] 7.3 Store: migration, rows, repository
+- [x] 7.4 Ports and their fakes
+- [x] 7.5 Task and message texts
 
 ## 8. Building units
 
 Blocked by: 7
 
-- [ ] 8.1 Driver: one step at a time per key, retries, gate at start
-- [ ] 8.2 Starting a round and choosing its session
-- [ ] 8.3 Reports, questions, notes and reminders
-- [ ] 8.4 Finishing a round and continuing
-- [ ] 8.5 Stops, halts and messages to the main agent
-- [ ] 8.6 Continuing builds after a restart; attempts read; tracing
+- [x] 8.1 Driver: one step at a time per key, retries, gate at start
+- [x] 8.2 Starting a round and choosing its session
+- [x] 8.3 Reports, questions, notes and reminders
+- [x] 8.4 Finishing a round and continuing
+- [x] 8.5 Stops, halts and messages to the main agent
+- [x] 8.6 Continuing builds after a restart; attempts read; tracing
 
 ## 9. Dispatching reviews
 
 Blocked by: 8
 
-- [ ] 9.1 Dispatching a reviewer with its range and task
-- [ ] 9.2 Dispatching a verifier
-- [ ] 9.3 End, reminder, cancel and stop of a dispatch
-- [ ] 9.4 Continuing dispatches after a restart
+- [x] 9.1 Dispatching a reviewer with its range and task
+- [x] 9.2 Dispatching a verifier
+- [x] 9.3 End, reminder, cancel and stop of a dispatch
+- [x] 9.4 Continuing dispatches after a restart
 
 ## 10. Wiring and documentation
 

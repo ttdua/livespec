@@ -1,0 +1,19 @@
+{
+  "name": "@livespec/fix-loop",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE.md",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fakes": "./tests/fakes/index.ts",
+    "./testing": "./tests/testing/index.ts"
+  },
+  "dependencies": {
+    "@livespec/contracts": "workspace:*",
+    "@livespec/decider": "workspace:*",
+    "@livespec/prompts": "workspace:*",
+    "@livespec/store": "workspace:*",
+    "kysely": "0.29.9",
+    "valibot": "1.6.0"
+  }
+}

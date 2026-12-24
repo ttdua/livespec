@@ -48,6 +48,7 @@
 | `NewSession` | modified | the same four fields, all optional (absent: null, 1, `[]`, null) | yes |
 | `PoolSessionStateName` (scouts) | modified | adds `"resting"`; a scout never rests | yes |
 | Migration `202701040000_sessions_dispatch_facts` | new | (renamed during apply from `202701030000_…`: #228 merged `202701030000_sessions_turns`, which must sort first; same for the fixloop migration) nullable columns on `sessions`: `unit_id text`, `attempt integer`, `tried_models text` (JSON), `pin text` (JSON); null reads as null, 1, `[]`, null | no |
+| `ModelPools.eligibleModels` (`@livespec/model-pools`) | new (added during apply; user's decision 2026-12-24: `candidates` hides busy models, so round 4 and pins launched on the wrong model) | `(q: { role: SessionRole; frontierAllowed: boolean }) => Promise<readonly ModelCandidate[]>`; `candidates` is this list with the free-slot condition; `SessionPoolDeps.pools` picks it too | yes |
 | `PoolSessionState` | modified | adds `"resting"`; `isLive` and `isOver` are both false for it | yes |
 | `SessionEvent` | modified | adds `"rest"` (idle → resting) and `"reattach"` (resting → idle); `resting` also takes `stop` → closed and `agent-exited` → failed | yes |
 | `SessionPool` | modified | adds `rest(s): Async<void, "session-not-found" \| "session-busy">`; `reattach(s): Async<void, "session-not-found" \| "unavailable">`; `setFixRoundEffort(s: SessionId, fixRound: number): Async<void, "session-not-found" \| "session-busy" \| "unavailable">`; `onTurnEnded(f: (s: SessionId) => void): () => void`; `onLaunchBlocked(f: (s: SessionId, reason: "no-model" \| "no-sandbox") => void): () => void`; `isQuiet(s): Promise<boolean>` (decided on the session's chain: not pending, starting or running, and no queued Input that wakes); `recovered(): Promise<void>` | yes |
@@ -155,7 +156,7 @@
 
 ## Task 6: Session lifecycle for the fix loop — implements 6
 
-**Covers:** 6.1, 6.2, 6.3, 6.4
+**Covers:** 6.1, 6.2, 6.3, 6.4, 6.5
 **Difficulty:** Hard
 **Blocked by:** Task 5
 
@@ -171,6 +172,7 @@
 - [ ] **Step 6:** Tests: `isQuiet` is false from the moment an Input is queued until its turn has ended, checked while the wake is being served; `recovered()` resolves after the first recovery, also when one session's recovery throws.
 - [ ] **Step 7:** Test "Interrupt is told apart from a close": `Ending` gains `storedReason?: "interrupted"`.
 - [ ] **Step 8:** Tests of "Continue after a cut turn", also for a reviewer, and not for a main session. Enqueue with key `session:<id>:continue:<n>`, `n` counting the earlier ones of the session, after the requeue and before the delivery is scheduled.
+- [ ] **Step 8b (added during apply):** `eligibleModels` in `packages/model-pools/src/server/pools/candidates.ts` with the two scenarios of `specs/model-pools`; then the new scenarios of "Round four candidates", "Pinned launch" and "Launch blocked listeners". The offer and the pin are taken from `eligibleModels`; among the offer the decider sees the free models; none free → the launch waits. A pinned decision is not kept between attempts, so a model disabled meanwhile is noticed.
 - [ ] **Step 9:** Commit `feat(session-pool): rest, reattach and turn signals for subagents (#43)`.
 
 ## Task 7: Fix loop package: rules and store — implements 7
@@ -187,7 +189,7 @@
 - `refusedFinish(i: { code: string; unitClean: boolean; sentBack: number }): "send-back" | "wait" | "keep" | { stop: "unit-changed" } | { halt: HaltReason }`
 - `stopFor(i: { build: Build; change: LoopChange | undefined; unit: LoopUnit | undefined }): StopReason | undefined`
 - `evidenceOnly(unit: LoopUnit): boolean`
-- `reviewRange(i: { subject; rounds: readonly LoopRound[]; head: string; base: string; unit?: LoopUnit }): { from: string; to: string; previous?: LoopRound }`
+- (changed during apply, internal: `persona?` added, because a review subject includes its persona) `reviewRange(i: { subject; persona?: string; rounds: readonly LoopRound[]; head: string; base: string; unit?: LoopUnit }): { from: string; to: string; previous?: LoopRound }`
 - `builderModel(...)`: the model with most built units, the first in plan order on a tie.
 
 - [ ] **Step 1:** Package skeleton with runtime dependencies `@livespec/contracts`, `@livespec/decider`, `@livespec/prompts`, `@livespec/store`, `kysely` `0.29.9`, `valibot` `1.6.0`; the entry and guard tests fail, then pass.
@@ -210,13 +212,13 @@
 **Interfaces:**
 - `createDriver(d: { step(key: string): Promise<"again" | "wait">; failed(key: string): Promise<void>; timers: Timers; logger: Logger }): { open(): void; request(key: string): void; idle(): Promise<void>; dispose(): Promise<void> }`. Requests before `open()` are kept. A thrown step is retried after 1000, 5000 and 30000 ms, then `failed` runs. Task 9 uses a second instance.
 - `putBuildState(deps, before: Build, next: BuildState, effects?: readonly NewEffect[]): Promise<Build | "moved">`: writes only when the stored build is still `before`; on `moved` the step ends with `again`.
-- `recordStops(deps, changeId: ChangeId): Promise<readonly UnitId[]>`: in one transaction, stores `stop` on each active build of the change that has none and for which `stopFor` holds, and returns every unsettled unit of the change.
+- (Changed during apply, internal: `recordStops` takes an optional `leftBuildAt`, so a change that is back in `build` when the event is read is still stopped; `replaceBuild` writes a build with its attempt and effects in one transaction; the driver gains `runNow` and `retryLater`; `release` applies to every open implementer session of the unit.) `recordStops(deps, changeId: ChangeId): Promise<readonly UnitId[]>`: in one transaction, stores `stop` on each active build of the change that has none and for which `stopFor` holds, and returns every unsettled unit of the change.
 - `recordSessionStop(deps, taskId: string, reason: "interrupted" | "session-closed" | "no-model" | "no-sandbox"): Promise<UnitId | undefined>`: the same for the one active build that uses this task. Neither touches the pool.
 
 - [ ] **Step 1:** Driver tests with `ManualTimers`: one step at a time per key; a request during a step runs one more; keys do not wait for each other; the retry times; `failed` after the fourth throw; nothing runs before `open`; `dispose` waits for the running step and starts none.
 - [ ] **Step 2:** `dispatchUnit`: the scenarios of "Dispatching a unit" and "Round number", and two dispatches at once → one `build-active`. The checks read `LoopChange` and `LoopUnit`; the write is one unit that re-reads the build.
 - [ ] **Step 3:** Start step: the scenarios of "Starting a round", "Session, model and effort per round", "Lost implementer session" and "Implementer launch facts". Order inside the step: pending `release`, stop, paused check, start receipt, paused check again, `evidenceOnly` → finishing, choose the session, store the attempt with the reserved id and `building` (a stop recorded during the start receipt makes this write `moved`), then open or reattach, effort, enqueue the task. A step that finds `building` with its session not opened or its task not enqueued performs what is missing.
-- [ ] **Step 4:** Reports, questions and notes: the scenarios of "Unit report", "Turn without a report" and "Questions and notes". On a turn end the step acts only when `isQuiet`: reported → finishing with the start receipt's `seq`; asked → wait; not reminded → reminder; else halt. Enqueue the reminder before storing `reminded`, and a note before clearing `asked`, then request the key: until the Input is read the session is not quiet, so no step can act in between.
+- [ ] **Step 4:** Reports, questions and notes: the scenarios of "Unit report", "Turn without a report" and "Questions and notes". On a turn end the step acts only when `isQuiet`: reported → finishing with the start receipt's `seq`; asked → wait; not reminded → reminder; else halt. Enqueue the reminder before storing `reminded`, then request the key: until the Input is read the session is not quiet, so no step can act in between. (Changed during apply, internal: a note clears `asked` first and is enqueued after, guarded in memory; the planned order left a build waiting forever when the app stopped in between.)
 - [ ] **Step 5:** Finish step: the scenarios of "Finishing a round". Skip the finish when a finish receipt with `seq` above `startSeq` exists. Queue finishes per change with `keyed-serial`; inside the slot, re-read the build just before `units.finish` and take the stop path when `stop` is set, also for a finish continued after a restart. After the result, re-read the build: a stored `stop` wins unless the receipt is green. A `unit-changed` refusal takes the stop path, so the session is closed, not rested.
 - [ ] **Step 6:** Stops and messages: the scenarios of "Stopping builds", "Messages to the main agent" and "No model for a subagent". Change and unit events call `recordStops`; `session.ended` with reason `closed` and `launchBlocks` find the task with `taskOf` and call `recordSessionStop` (the stored end reason tells `interrupted` from `session-closed`). Then they request the returned keys. They never await the pool: test with an event published while the fake session's chain is held. The end state, `release` and the message effect are written in one transaction. `session-release.ts` performs `release` as part of the step; `busy` waits for the next turn end; a session that was never launched is closed, whatever `release` says, so `no-model` and `no-sandbox` leave nothing pending. The `building` step also reads the latest session of its task: `closed` → stop, `failed` → replacement, so a missed event changes nothing. On an ended or halted build whose change is closed, or whose unit is dropped or has another digest, the step closes every open session of the unit's attempts and sets `settled`. A dispatch keeps a pending `close` and drops a pending `rest`. Test: dispatch again before a pending rest ran → the session is not rested.
 - [ ] **Step 7:** `resume()`: from the store alone, `recordStops` for every change with an unsettled build and cancel `opening` reviews (Task 9); then let commands through; then await `sessions.recovered()`, open the drivers and request every unsettled key. Test that a command answers while `recovered()` is pending and that `dispose` returns when it never resolves. The scenarios of "Continuing after a restart", each built by disposing the service at the named point (a throwing port call simulates the stop) and creating a new one on the same store and fakes.
@@ -296,6 +298,10 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 
 - **Fix round words** → `packages/decider-system-one/tests/domain/wire.test.ts`: Words by round
 
+### model-pools
+
+- **Eligible models regardless of slots** → `packages/model-pools/tests/server/model-pools.test.ts`: Busy model is still eligible · Disabled model is in neither list
+
 ### domain-contracts
 
 - **GitPort commits and history** → `packages/contracts/tests/testing/git.ts`: Merge base after a merge · Diff size · Diff of a commit with itself · Commit records message and trailers *(existing)* · Nothing to commit *(existing)* · Dirty status lists changed paths *(existing)* · Ancestry is reported *(existing)*
@@ -316,13 +322,13 @@ Test titles are the scenario names. *(existing)* marks a scenario of the main sp
 
 ### session-pool
 
-- **Round four candidates** → `packages/session-pool/tests/server/launch.test.ts`: Decider sees higher tiers only · Already at the highest tier · Unusable tier answer stays inside the offer
-- **Pinned launch** → `packages/session-pool/tests/server/launch.test.ts`: Pin is used · Pinned model is gone
+- **Round four candidates** → `packages/session-pool/tests/server/launch.test.ts`: Decider sees higher tiers only · Already at the highest tier · Unusable tier answer stays inside the offer · Busy higher tier is waited for
+- **Pinned launch** → `packages/session-pool/tests/server/launch.test.ts`: Pin is used · Busy pinned model is waited for · Pinned model disabled while waiting · Pinned model is gone
 - **Dispatch facts survive** → `packages/session-pool/tests/server/recovery.test.ts`: Successor keeps the pin
 - **Resting a session** → `packages/session-pool/tests/server/resting.test.ts`: Rest and reattach · Restart leaves it resting · Input waits for the reattach · Reattach fails
 - **Fix round effort** → `packages/session-pool/tests/server/fix-round-effort.test.ts`: Round five on a flagged model
 - **Turn end listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: Listener may use the session
-- **Launch blocked listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: No model for the role · Full slots are not a block
+- **Launch blocked listeners** → `packages/session-pool/tests/server/pool-listeners.test.ts`: No model for the role · No model while the pool is busy · Full slots are not a block
 - **Recovery is awaitable** → `packages/session-pool/tests/server/recovery.test.ts`: Waiting for the recovery
 - **Interrupted subagents** → `packages/session-pool/tests/server/lifecycle.test.ts`: Interrupt is told apart from a close
 - **Continue after a cut turn** → `packages/session-pool/tests/server/cut-turn.test.ts`: Cut turn continues · Idle session is left alone

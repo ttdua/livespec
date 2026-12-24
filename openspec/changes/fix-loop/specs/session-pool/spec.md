@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Round four candidates
-The candidates of an implementer session at fix round 4 that knows its previous tier SHALL be those of the `decider-rules` "Fix round four offer", for the decider list and for the rules fallback alike, each with the efforts that offer allows, or its own efforts when it shares none with the offer.
+The candidates of an implementer session at fix round 4 that knows its previous tier SHALL be those of the `decider-rules` "Fix round four offer", for the decider list and for the rules fallback alike, each with the efforts that offer allows, or its own efforts when it shares none with the offer. The offer SHALL be made from the eligible models regardless of slots; when every model of the offer is busy, the launch SHALL wait for one of them and MUST NOT take a model outside the offer.
 
 #### Scenario: Decider sees higher tiers only
 - **WHEN** an implementer session at fix round 4 with previous tier `broad` is launched with `basic`, `broad` and `deep` candidates
@@ -15,12 +15,24 @@ The candidates of an implementer session at fix round 4 that knows its previous 
 - **WHEN** the decider answers tier `broad` for that request
 - **THEN** the rules choose a `deep` candidate
 
+#### Scenario: Busy higher tier is waited for
+- **WHEN** a round-4 launch with previous tier `broad` finds a free `broad` model and the only `deep` model without a free slot, and that slot is then released
+- **THEN** the session stays `pending` until then and is created on the `deep` model
+
 ### Requirement: Pinned launch
-A session opened with a pinned model and effort SHALL be launched on that model, with the effort clamped to the efforts it offers, without asking the decider list, when the model is among the eligible candidates of its role. Without a pinned model, or when it is not eligible, the model SHALL be decided as for any session, and the effort SHALL be the pinned one clamped to that model.
+A session opened with a pinned model and effort SHALL be launched on that model, with the effort clamped to the efforts it offers, without asking the decider list, when the model is among the eligible models of its role, regardless of slots; when the model is busy, the launch SHALL wait for it. Without a pinned model, or when it is not eligible, the model SHALL be decided as for any session, and the effort SHALL be the pinned one clamped to that model.
 
 #### Scenario: Pin is used
 - **WHEN** a session pinned to `model-b` with effort `high` is launched and `model-b` is eligible
 - **THEN** it is created on `model-b` with `high`, its decision id is empty, and the decider list is not asked
+
+#### Scenario: Busy pinned model is waited for
+- **WHEN** a session is pinned to `model-b`, whose only slot is held while `model-a` is free, and the slot is then released
+- **THEN** the session stays `pending` until then and is created on `model-b`
+
+#### Scenario: Pinned model disabled while waiting
+- **WHEN** a session waits for its busy pinned model and the model is disabled
+- **THEN** the next launch attempt asks the decider list and creates the session on another model
 
 #### Scenario: Pinned model is gone
 - **WHEN** the pinned model was disabled
@@ -67,11 +79,15 @@ The pool SHALL call its turn end listeners once for each ended turn of a session
 - **THEN** the call returns and the Input starts the next turn
 
 ### Requirement: Launch blocked listeners
-The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible candidate or no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
+The pool SHALL call its launch blocked listeners once per session when a launch attempt finds no eligible model for the session's role, regardless of slots, or no working sandbox, with the session id and the reason `no-model` or `no-sandbox`, outside the session's serial chain. Waiting for a slot, the origin or a resume of the change MUST NOT call them. The session SHALL stay `pending`.
 
 #### Scenario: No model for the role
 - **WHEN** a reviewer session is launched twice while no model is eligible
 - **THEN** the listener was called once with `no-model` and the session is `pending`
+
+#### Scenario: No model while the pool is busy
+- **WHEN** a session of another role holds a slot and a session is launched whose role has no eligible model
+- **THEN** the listener is called at that attempt with `no-model`
 
 #### Scenario: Full slots are not a block
 - **WHEN** a launch waits because every slot is held
