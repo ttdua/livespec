@@ -22,10 +22,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Try the waiting launches after changes of worker models, settings and tier cut points
-- [ ] 3.2 Keep a `no-candidate` with the fingerprint of its inputs and ask again only when it changed
-- [ ] 3.3 Check a kept decision against the session's offer before it is used
-- [ ] 3.4 Let the scheduler run again after a failed run
+- [x] 3.1 Try the waiting launches after changes of worker models, settings and tier cut points
+- [x] 3.2 Keep a `no-candidate` with the fingerprint of its inputs and ask again only when it changed
+- [x] 3.3 Check a kept decision against the session's offer before it is used
+- [x] 3.4 Let the scheduler run again after a failed run
 
 ## 4. Documentation and full check
 
