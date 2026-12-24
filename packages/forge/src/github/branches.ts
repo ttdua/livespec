@@ -58,7 +58,7 @@ export async function readRequiredChecks(
   if (!protection.ok) return protection;
   const rules = await http.all(
     { op: "getChecks", method: "GET", path: `${repoPath(repo)}/rules/branches/${branch}` },
-    { atCap: "fail", emptyOn: NOT_SHOWN.statuses, schema: v.array(RuleSchema) },
+    { atCap: "fail", emptyOn: NOT_SHOWN, schema: v.array(RuleSchema) },
   );
   if (!rules.ok) return rules;
   const contexts =

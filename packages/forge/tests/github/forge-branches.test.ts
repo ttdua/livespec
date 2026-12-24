@@ -106,6 +106,24 @@ describe("GitHub required checks", () => {
     }
   });
 
+  test("Secondary rate limit does not hide a required check", async () => {
+    const limited = {
+      status: 403,
+      body: { message: "You have exceeded a secondary rate limit" },
+    };
+    for (const reads of [[limited], [unprotected, limited]]) {
+      const r = await checksOf(["ci"], ...reads).result;
+      expect(!r.ok && r.error.code).toBe("rate-limited");
+    }
+  });
+
+  test("a secondary rate limit on a later page of the rules is one too", async () => {
+    const limited = { status: 403, body: { message: "You have exceeded a secondary rate limit" } };
+    const first = { ...rules("a"), headers: next(2) };
+    const r = await checksOf(["ci"], unprotected, first, limited).result;
+    expect(!r.ok && r.error.code).toBe("rate-limited");
+  });
+
   const unauthorized = { status: 401, body: { message: "Bad credentials" } };
 
   test("a repeated 401 on either required-check read fails the call", async () => {

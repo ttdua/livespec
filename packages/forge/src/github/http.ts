@@ -47,8 +47,8 @@ export type GithubAnswer<T, E = never> = RestAnswer<T, E>;
 /** What `all` reads from every page: the schema turns a page body into its items. */
 export type GithubPage<T> = {
   readonly atCap: "truncate" | "fail";
-  /** Statuses of the first page that answer an empty list; on a later page they fail. */
-  readonly emptyOn?: readonly number[];
+  /** Answers of the first page that mean an empty list; on a later page they fail. */
+  readonly emptyOn?: Expected<unknown>;
   readonly schema: v.GenericSchema<unknown, readonly T[]>;
 };
 
@@ -161,9 +161,7 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
     let url = buildUrl(base, request);
     for (let n = 1; ; n++) {
       const empty =
-        n === 1 && page.emptyOn !== undefined
-          ? { statuses: page.emptyOn, schema: v.unknown() }
-          : undefined;
+        n === 1 || page.emptyOn === undefined ? page.emptyOn : { ...page.emptyOn, statuses: [] };
       const res = await answer(request, url, page.schema, empty);
       if (!res.ok) return res;
       if (res.value.kind === "expected") return ok([]);

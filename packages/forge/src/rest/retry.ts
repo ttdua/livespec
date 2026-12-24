@@ -13,7 +13,13 @@ import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
 import { redactTokens } from "../domain/redact.ts";
 import type { TokenSource } from "../services/token-source.ts";
-import { isRateLimited, rateLimitWaitMs, SHORT_WAIT_MS, statusCode } from "./failures.ts";
+import {
+  isRateLimited,
+  namesRateLimit,
+  rateLimitWaitMs,
+  SHORT_WAIT_MS,
+  statusCode,
+} from "./failures.ts";
 import { parseJson } from "../parse-json.ts";
 import { messageOf } from "./json.ts";
 
@@ -42,6 +48,8 @@ export type RestRequest = {
 export type Expected<E> = {
   readonly statuses: readonly number[];
   readonly schema: v.GenericSchema<unknown, E>;
+  /** A 403 whose message names a rate limit is then rate-limited, not an answer. */
+  readonly limitInMessage?: boolean;
 };
 
 /**
@@ -59,14 +67,26 @@ export type RestAnswer<T, E = never> =
 
 const isSuccess = (status: number): boolean => status >= 200 && status < 300;
 
-/** Retry policy: one token refresh on 401 and one short rate-limit wait. */
-export function decide(raw: Raw, expect: readonly number[], state: RetryState, now: Date): Verdict {
-  const expected = expect.includes(raw.status) && !isRateLimited(raw.status, raw.headers);
+/**
+ * Retry policy: one token refresh on 401 and one short rate-limit wait. With `limitInMessage`, the
+ * message of a 403 can name a rate limit too.
+ */
+export function decide(
+  raw: Raw,
+  expect: readonly number[],
+  state: RetryState,
+  now: Date,
+  limitInMessage = false,
+): Verdict {
+  const limited =
+    isRateLimited(raw.status, raw.headers) ||
+    (limitInMessage && namesRateLimit(raw.status, messageOf(raw.text)));
+  const expected = expect.includes(raw.status) && !limited;
   if (isSuccess(raw.status) || expected) return { kind: "done" };
   if (raw.status === 401) {
     return state.refreshed ? { kind: "fail", code: "unauthorized" } : { kind: "refresh" };
   }
-  const code = statusCode(raw.status, raw.headers);
+  const code = limited ? "rate-limited" : statusCode(raw.status, raw.headers);
   if (code !== "rate-limited") return { kind: "fail", code };
   const ms = rateLimitWaitMs(raw.headers, now);
   if (ms <= SHORT_WAIT_MS && !state.waited) return { kind: "wait", ms };
@@ -119,8 +139,9 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
   async function exchange(
     r: R,
     url: string,
-    expect: readonly number[],
+    expected: Expected<unknown> | undefined,
   ): Async<Raw, ForgeErrorCode> {
+    const statuses = expected?.statuses ?? [];
     const first = await deps.tokens.token(deps.connection);
     if (!first.ok) return err(first.error);
     let token = first.value;
@@ -133,7 +154,8 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
       }
       const raw = sent.raw;
       logger.debug(logName, { ...logFields(r, attempt), status: raw.status });
-      const verdict = decide(raw, expect, state, deps.clock.now());
+      const now = deps.clock.now();
+      const verdict = decide(raw, statuses, state, now, expected?.limitInMessage);
       if (verdict.kind === "done") return ok(raw);
       if (verdict.kind === "fail") {
         const hint = verdict.hint === undefined ? "" : ` (${verdict.hint})`;
@@ -160,7 +182,7 @@ export function createExchange<R extends RestRequest>(deps: ExchangeDeps<R>): Ex
     schema: v.GenericSchema<unknown, T>,
     expected?: Expected<E>,
   ): Async<RestAnswer<T, E>, ForgeErrorCode> {
-    const raw = await exchange(r, url, expected?.statuses ?? []);
+    const raw = await exchange(r, url, expected);
     if (!raw.ok) return raw;
     const { status, headers } = raw.value;
     const json = parseJson(raw.value.text);
