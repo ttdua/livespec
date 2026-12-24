@@ -243,13 +243,13 @@ shipmentReturnedInUnit(deps: ShipInUnitDeps, unit: ShipmentUnit, r: Closed): Pro
 - Create: `packages/shipping/tests/domain/{transitions,merge-checks,pull-text,schedule}.test.ts`, `packages/shipping/tests/store/repositories.test.ts`, `packages/shipping/tests/fakes/index.ts`, `packages/shipping/tests/testing/{index,repository-contract}.ts`, `tests/repo/shipping-entries.test.ts`, `tests/repo/shipping-guard.test.ts`
 - Modify: `package.json`, `bun.lock`
 
-**Interfaces:** Produces `Shipment` and its types; the transitions `beginPublish`, `recordHead`, `forgetMerged`, `published`, `readPull`, `beginMerge`, `mergeEnded`, `merged`, `unrecorded`, `failed`, each `(s: Shipment, …) => Shipment` with the version raised by 1; `checksVerdict(pull: ShippedPull, now: Date): "ready" | "checks-failed" | "checks-pending" | "no-checks"`; `pullText(input: { name: string; summary: string; deltaLines: readonly string[]; issues: readonly number[] }): { title: string; body: string; refs: string }`; `nextReadAt(verdict, now: Date): Date`; `ShipmentRepository`, `sqliteShipmentRepositories`, `shippingMigrations`, `ShippingTables`.
+**Interfaces:** Produces `Shipment` and its types; the transitions `beginPublish`, `forgetMerged`, `published`, `readPull`, `beginMerge`, `mergeEnded`, `merged`, `unrecorded`, `failed`, each `(s: Shipment, …) => Shipment` with the version raised by 1; `checksVerdict(pull: ShippedPull, now: Date): "ready" | "checks-failed" | "checks-pending" | "no-checks"`; `pullText(input: { name: string; summary: string; deltaLines: readonly string[]; issues: readonly number[] }): { title: string; body: string; refs: string }`; `nextReadAt(verdict, now: Date): Date`; `ShipmentRepository`, `sqliteShipmentRepositories`, `shippingMigrations`, `ShippingTables`.
 
 - [ ] **Step 1 (scaffold):** Copy `packages/sample`, name it `@livespec/shipping` with the entries `.`, `./fakes`, `./testing` and the four dependencies. Write both repo tests after `reviews-entries.test.ts` and `reviews-guard.test.ts`; the guard also forbids every other `@livespec/*` package but `contracts` and `store`. Add the workspace dependency at the root and run `bun install`.
 - [ ] **Step 2 (transitions):** One test per row of the stage table in `design.md` D1, and:
   - `beginPublish` from `unrecorded` with another head has no `pull`, `mergeSha` or `problem`; from `open` it keeps the pull;
   - `forgetMerged` on `publishing` drops the pull request and keeps the request, the approved head and the stage;
-  - `beginPublish` without a head (it could not be read) leaves `approvedHead` absent; `recordHead(s, head)` sets it on `publishing` without one, and throws in every other case;
+  - `beginPublish` without a head (it could not be read) leaves `approvedHead` absent, and no later transition sets it for the same request (`recordHead` was removed in iteration 2);
   - `beginPublish` with the stored request id throws, because the service must not publish an approval twice;
   - a transition from a stage that does not allow it throws with both names;
   - `failed` with the same step, code and message returns the same object, so nothing is written.
@@ -275,7 +275,7 @@ shipmentReturnedInUnit(deps: ShipInUnitDeps, unit: ShipmentUnit, r: Closed): Pro
 **Interfaces:** Consumes Task 5. Produces `createShippingService(deps: ShippingDeps): ShippingService`; `createShippingWatcher(deps: { service: Pick<ShippingService, "sync">; scheduler?: Scheduler; logger: Logger }): { start(): void; stop(): Promise<void> }`. `ShippingDeps` holds `db`, `repos`, the six ports, `queue: ChangeQueue`, `clock`, `ids`, `bus`, `logger`, `tracer`. An absent `scheduler` means a local `setTimeout` default, as in `packages/usage/src/server/retention-sweep.ts`.
 
 - [ ] **Step 1 (foundation):** Fakes of the six ports: the repo fake has a head, a clean flag, commits and arranged failures; the forge fake is `InMemoryForge` behind `ShipForge`, and its branch head follows the repo fake's push; `recordMerge` of the changes fake moves the stored shipment through a callback. `setupShipping()` creates change `per-ip-cap` in `ship` iteration 1 on a real test store. `change-queue.ts` exports `createChangeQueue(): ChangeQueue` with `run<T>(changeId, work): Promise<T>`, first in first out per change, freed on a throw. One queue is created per application and passed in `ShippingDeps`, so the service and the effect handlers share it. Only entry points take it: `publishApproved`, `merge`, each change step of `sync`, and the `release` handler (Task 7). `land`, `publish` and `readPull` are called inside it and never take it, because a nested `run` for the same change would wait for itself. `write.ts` saves with the expected version in one unit, records `shipment.changed` when the stage or problem changed, publishes after commit and answers `"stale"` on a lost race.
-- [ ] **Step 2 (publish):** The scenarios of "Publishing on Ship gate approval", "Approval after the pull request was merged", "Only approved work is published", "Publishing survives failures and stops" (without "Stop during an abandoned publish", Task 7) and "Problem reaches the board". The order of one attempt: gate and phase check → read `head` → store `publishing` with it as `approvedHead`, before any forge call → when a pull request is stored, read it → `hasOtherCommits` → a merged pull request with the same head, or with an outdated approval, lands (the second gives `unrecorded` with `head-moved`); merged with another head and a valid approval → `forgetMerged`; not merged and outdated → the problem `approval-outdated` → `exportAndPush` → create, update or find the pull request → store `open`. From `unrecorded` the pull request is known to be merged, so the head comparison comes first and `publishing` is stored only when the heads differ. When `head` cannot be read, an `unrecorded` shipment stays as it is and the next synchronisation tries again; in every other case `publishing` is stored with the problem and without a head, and the next attempt that can read it stores it with `recordHead`. Add a test: the head of an `unrecorded` change cannot be read once after a new approval → the pull request and merge commit are kept, and the next sync lands them. A lost final write reloads the shipment: `abandoned` → close the pull request; otherwise (the change returned) → store the result again on the reloaded shipment. Add tests: "Forge down at the second approval" (the forge fails, the agent commits, the next sync → `approval-outdated`, nothing pushed) and "Return while the pull request is created" (the shipment is `open` with the new pull request).
+- [ ] **Step 2 (publish):** The scenarios of "Publishing on Ship gate approval", "Approval after the pull request was merged", "Only approved work is published", "Publishing survives failures and stops" (without "Stop during an abandoned publish", Task 7) and "Problem reaches the board". The order of one attempt: gate and phase check → read `head` → store `publishing` with it as `approvedHead`, before any forge call → when a pull request is stored, read it → `hasOtherCommits` → a merged pull request with the same head, or with an outdated approval, lands (the second gives `unrecorded` with `head-moved`); merged with another head and a valid approval → `forgetMerged`; not merged and outdated → the problem `approval-outdated` → `exportAndPush` → create, update or find the pull request → store `open`. From `unrecorded` the pull request is known to be merged, so the head comparison comes first and `publishing` is stored only when the heads differ. When `head` cannot be read, an `unrecorded` shipment stays as it is and the next synchronisation tries again; in every other case `publishing` is stored with the problem and without a head, and every later attempt under that request ends with `approval-outdated` (changed in iteration 2: storing the head found later would approve unseen commits). Add a test: the head of an `unrecorded` change cannot be read once after a new approval → the pull request and merge commit are kept, and the next sync lands them. A lost final write reloads the shipment: `abandoned` → close the pull request; otherwise (the change returned) → store the result again on the reloaded shipment. Add tests: "Forge down at the second approval" (the forge fails, the agent commits, the next sync → `approval-outdated`, nothing pushed) and "Return while the pull request is created" (the shipment is `open` with the new pull request).
 - [ ] **Step 3 (find):** `find-pull.ts` answers the open pull request whose head is the branch: list the open items, read the pull requests with the expected title first, then the others in number order.
 - [ ] **Step 4 (read):** The scenarios of "Watching pull requests" and "One query for a project". Compare number, state, head and checks by value. A merged pull request goes to landing after the write.
 - [ ] **Step 5 (land):** The scenarios of "Landing a merged pull request" that need no real git, "Merge that cannot be recorded" and "Merge made on the forge"; "Merged while a second publish fails" runs through `sync()`, because the publish retry comes before the read there. The order: phase of kind `ship`, else `not-in-ship-phase` → stored `base` → head equal to the branch head, where a branch that is gone counts as `head-moved` → `updateMain` → `contains` → `recordMerge`. The forge is not read again: number, base, head and merge commit are stored. An `updateMain` failure, or a `head` failure other than `not-found`, keeps `landing` with step `main-clone` and its code; for an `unrecorded` shipment it keeps `unrecorded` and its problem. Add a test: the change worktree was deleted by hand and the branch is left → the change is recorded merged. Fixed messages, for example `the main clone could not be fast-forwarded (not-fast-forward)`.
@@ -353,6 +353,21 @@ shipmentReturnedInUnit(deps: ShipInUnitDeps, unit: ShipmentUnit, r: Closed): Pro
 
 ---
 
+## Task 10: Fix iteration 2 — implements 10
+
+Blocked by: 9
+
+Source: `verify.md` of iteration 1 (C1, W1 to W7). No public contract changes; `recordHead` and the signatures of `textOf` and `putPull` are internal to `@livespec/shipping`. Every step starts with a failing test.
+
+- [ ] **Step 1 (C1):** "Branch head unreadable at the approval". Remove `recordHead` and the fallback `s.approvedHead ?? head`; an absent approved head counts as outdated in `publishHead`. Replace the test "a head that cannot be read is stored by the next attempt".
+- [ ] **Step 2 (W1):** "Issue known by its label". `textOf` takes its issues from `issueNumbersOf`, for the body and the squash message; a failed forge read fails the publish with a problem, and refuses the merge as other failed forge reads do. A change with neither links nor a Shaping makes no issue call.
+- [ ] **Step 3 (W2):** "Closing keyword in HTML", without a length limit and in linear time: a 200,000 character text of repeated keywords and unclosed `<` or `<!--` must not take quadratic time.
+- [ ] **Step 4 (W3):** "Pull request merged before it was stored". Only an attempt that finds a stored `publishing` shipment without a pull request searches: `searchItems` with the change name, then the merged pull requests whose head branch is the change branch, whose `headSha` is the branch head, and that are not from a fork. The search comes after the approval is found to cover the head and before the push, so that a branch the forge deleted is not pushed again. The found one goes through the existing path of a pull request that ended.
+- [ ] **Step 5 (W4):** "Shipping problem appears live" as a Playwright check that reaches the row through `shipment.changed`.
+- [ ] **Step 6 (W5, W6):** Assert the whole THEN of "Main clone cannot be fast-forwarded", "Stop between the merge and the record", "Problem reaches the board" and "Code under the export message"; add "Failed row leaves no Stuck request".
+
+---
+
 ## Scenario → test
 
 Every test has the scenario's name as its title. `S` is `packages/shipping/tests`, `W` is `tests/web/composition`. Scenarios of a MODIFIED requirement that did not change keep their existing test in the file named.
@@ -375,18 +390,22 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Second pull request fails once → `S/server/publish.test.ts`
 - Approval after the docs were repaired → `S/server/publish.test.ts`
 - Commit after a failed publish → `S/server/publish.test.ts`
+- Branch head unreadable at the approval → `S/server/publish.test.ts`
 - Export commit does not outdate the approval → `S/server/publish.test.ts`
 - Code under the export message → `W/shipping-adapters.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Return during a failing publish → `S/server/publish.test.ts`
 - Approval missed before a stop → `S/server/sync.test.ts`
 - Dirty worktree blocks the publish → `S/server/publish.test.ts`
 - Pull request created before a stop is found again → `S/server/publish.test.ts`
+- Pull request merged before it was stored → `S/server/publish.test.ts`
 - Fork with the same branch name → `S/server/effect-handlers.test.ts and S/server/publish.test.ts`
 - Abandoned during the publish → `S/server/publish.test.ts`
 - Stop during an abandoned publish → `S/server/effect-handlers.test.ts`
 - Standard description → `S/domain/pull-text.test.ts`
 - Closing keyword is defused → `S/domain/pull-text.test.ts`
 - Closing keyword in markup → `S/domain/pull-text.test.ts`
+- Issue known by its label → `packages/shipping/tests/server/publish.test.ts`, `merge.test.ts`
+- Closing keyword in HTML → `S/domain/pull-text.test.ts`
 - Change without a delta or issues → `S/domain/pull-text.test.ts`
 - Check result is stored and published once → `S/server/read-pull.test.ts`
 - Polling slows down when checks are settled → `S/server/sync.test.ts`
@@ -575,4 +594,10 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - New waiting reason appears live → `existing Playwright and board tests`
 - Created change appears live → `existing Playwright and board tests`
 - Linked issue appears live → `existing Playwright and board tests`
-- Shipping problem appears live → `tests/web/board/board-tokens.test.ts`
+- Shipping problem appears live → `tests/e2e/board-live.e2e.ts`
+
+**repo-workspace**
+
+- Unreadable worktree needs force → `packages/repo-git/tests/acceptance.e2e.test.ts`
+- Worktree folder deleted by hand → `packages/repo-git/tests/acceptance.e2e.test.ts`
+- Replacement refs do not hide a commit → `packages/repo-git/tests/git-cli.contract.test.ts`

@@ -77,3 +77,14 @@ Blocked by: 8
 - [x] 9.1 The repository adapter on real git: publish, fast-forward, next worktree, clean-up
 - [x] 9.2 `docs/design/workbench/01-workflow.md` and `30-platform.md`
 - [x] 9.3 `task check`, `task test:os` and `task e2e:journeys:replay` pass
+
+## 10. Fix iteration 2
+
+Blocked by: 9
+
+- [ ] 10.1 An approval whose branch head could not be read needs a new Ship gate
+- [ ] 10.2 `Refs` lines include the issues known by their label
+- [ ] 10.3 Closing keywords are replaced through HTML and any distance
+- [ ] 10.4 A pull request merged before it was stored is found and landed
+- [ ] 10.5 Playwright check: a shipping problem appears live on the board
+- [ ] 10.6 Tests that prove the whole THEN, and "Failed row leaves no Stuck request"

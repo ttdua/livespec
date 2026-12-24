@@ -76,10 +76,14 @@ While a shipment is `merging` or `landing`, a new approval MUST NOT be published
 - **THEN** the change is recorded merged with the merge commit of its pull request and no pull request is opened
 
 ### Requirement: Only approved work is published
-The shipment SHALL store the change branch head at the first attempt to publish an approval. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
+The shipment SHALL store the change branch head at the first attempt to publish an approval. When that attempt cannot read the head, a later one MUST NOT take over the head it finds: the problem SHALL have code `approval-outdated` until a new Ship gate is approved. A later attempt MUST NOT push when the branch holds, after that head, any commit that is not the application's `specs/` export; the problem SHALL then have code `approval-outdated` until a new Ship gate is approved. A commit SHALL count as that export only when it has one parent, the export's message, and changes no path outside `specs/`. An attempt MUST NOT start when the change is not in the phase iteration of the approval.
 
 #### Scenario: Commit after a failed publish
 - **WHEN** publishing failed because the forge was unreachable, the agent commits to the change branch, and publishing is repeated
+- **THEN** nothing is pushed and the problem has code `approval-outdated`, and approving a new Ship gate publishes the new head
+
+#### Scenario: Branch head unreadable at the approval
+- **WHEN** the branch head cannot be read when the Ship gate is approved, the agent commits, and publishing is repeated
 - **THEN** nothing is pushed and the problem has code `approval-outdated`, and approving a new Ship gate publishes the new head
 
 #### Scenario: Export commit does not outdate the approval
@@ -95,7 +99,7 @@ The shipment SHALL store the change branch head at the first attempt to publish 
 - **THEN** later synchronisations push nothing
 
 ### Requirement: Publishing survives failures and stops
-A failed publish SHALL keep the shipment `publishing` with the problem's step and code, and SHALL be repeated by a later synchronisation, which clears the problem on success. An approval whose event was missed SHALL be published by the synchronisation at start. When the forge answers that a pull request for the branch already exists, the application SHALL use that pull request. A pull request from a fork MUST NOT be used, changed or closed, whatever its branch is called. When the change is abandoned while it is being published, its open pull request SHALL be closed, also when the application stops before the forge answered.
+A failed publish SHALL keep the shipment `publishing` with the problem's step and code, and SHALL be repeated by a later synchronisation, which clears the problem on success. An approval whose event was missed SHALL be published by the synchronisation at start. When the forge answers that a pull request for the branch already exists, the application SHALL use that pull request. When publishing is repeated without a stored pull request, one of the branch that was merged on the forge with the branch head as its head SHALL be used too, instead of opening a second one. A pull request from a fork MUST NOT be used, changed or closed, whatever its branch is called. When the change is abandoned while it is being published, its open pull request SHALL be closed, also when the application stops before the forge answered.
 
 #### Scenario: Approval missed before a stop
 - **WHEN** a Ship gate was approved, the application stopped before publishing and it starts again
@@ -108,6 +112,10 @@ A failed publish SHALL keep the shipment `publishing` with the problem's step an
 #### Scenario: Pull request created before a stop is found again
 - **WHEN** the pull request was created on the forge, the application stopped before storing it, and publishing is repeated
 - **THEN** the shipment is `open` with that pull request and no second one exists
+
+#### Scenario: Pull request merged before it was stored
+- **WHEN** the pull request was created on the forge, the application stopped before storing it, the pull request was merged on the forge, and the application starts again
+- **THEN** the change is recorded merged with that pull request and no second one exists
 
 #### Scenario: Fork with the same branch name
 - **WHEN** an open pull request comes from branch `livespec/per-ip-cap` of a fork, and change `per-ip-cap` is published after a stop, and later abandoned
@@ -122,7 +130,7 @@ A failed publish SHALL keep the shipment `publishing` with the problem's step an
 - **THEN** the pull request is found by its head branch and closed
 
 ### Requirement: Pull request text
-The pull request title SHALL be `<change name>: <first line of the change's summary>`, at most 120 characters. Its body SHALL hold the summary, one line per spec item the change adds, changes or removes (or `No spec change.`), and one line `Refs #<n>` per linked issue in ascending order. No title, body or squash commit message written by the application MUST contain a closing keyword (`close`, `fix`, `resolve` and their forms, in any case) followed by an issue reference (`#n`, `GH-n`, `owner/repo#n` or an issue URL), also when only spaces, punctuation or Markdown markup stand between them; such a keyword and a colon after it SHALL be replaced by `Refs`, and the markup SHALL stay. The pull request's own number at the end of the squash title is no issue reference.
+The pull request title SHALL be `<change name>: <first line of the change's summary>`, at most 120 characters. Its body SHALL hold the summary, one line per spec item the change adds, changes or removes (or `No spec change.`), and one line `Refs #<n>` per linked issue in ascending order; for a change created by a Shaping, the open issues that carry its label are linked issues. No title, body or squash commit message written by the application MUST contain a closing keyword (`close`, `fix`, `resolve` and their forms, in any case) followed by an issue reference (`#n`, `GH-n`, `owner/repo#n` or an issue URL), also when only spaces, punctuation, Markdown markup, HTML tags, HTML comments or character references stand between them, however long; such a keyword and a colon after it SHALL be replaced by `Refs`, and the markup SHALL stay. The pull request's own number at the end of the squash title is no issue reference.
 
 #### Scenario: Standard description
 - **WHEN** change `per-ip-cap` with summary `Cap requests per IP`, one added requirement `Per-IP cap` and linked issues 20 and 12 is published
@@ -135,6 +143,14 @@ The pull request title SHALL be `<change name>: <first line of the change's summ
 #### Scenario: Closing keyword in markup
 - **WHEN** the summary contains `**Fixes** #12`, `Fixes GH-9` and `closes <https://github.com/acme/api/issues/7>`
 - **THEN** the body contains `**Refs** #12`, `Refs GH-9` and `Refs <https://github.com/acme/api/issues/7>`
+
+#### Scenario: Closing keyword in HTML
+- **WHEN** the summary contains `<b>Fixes</b> #12`, `closes <!-- see --> #7` and `Resolves&nbsp;#9`
+- **THEN** the body contains `<b>Refs</b> #12`, `Refs <!-- see --> #7` and `Refs&nbsp;#9`
+
+#### Scenario: Issue known by its label
+- **WHEN** a change `per-ip-cap` created by a Shaping has no stored issue link, open issue 12 carries the label `livespec:per-ip-cap`, and the change is published and merged
+- **THEN** the pull request body and the squash message contain `Refs #12`
 
 #### Scenario: Change without a delta or issues
 - **WHEN** a change without a spec delta and without linked issues is published

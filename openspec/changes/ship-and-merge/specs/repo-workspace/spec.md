@@ -1,0 +1,59 @@
+## MODIFIED Requirements
+
+### Requirement: Worktree cleanup
+The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. A worktree whose folder exists and whose status cannot be read SHALL count as one with uncommitted changes; one whose folder is gone SHALL be removed without force. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
+
+#### Scenario: Unit cleanup
+- **WHEN** unit `form` is merged and then removed
+- **THEN** no worktree is listed at `<clone>/.worktrees/add-login--form` and branch `livespec/add-login--form` does not resolve
+
+#### Scenario: Change cleanup removes its units
+- **WHEN** change `add-login` with an open unit `form` is removed with `force`
+- **THEN** neither worktree is listed, and neither `livespec/add-login` nor `livespec/add-login--form` resolves
+
+#### Scenario: Dirty cleanup needs force
+- **WHEN** a unit worktree with uncommitted changes is removed without `force`
+- **THEN** the result is an error with code `dirty` and the worktree and branch still exist
+
+#### Scenario: Dirty unit blocks change cleanup
+- **WHEN** change `add-login` has a clean change worktree and a dirty unit `form`, and the change is removed without `force`
+- **THEN** the result is an error with code `dirty` and both worktrees and branches still exist
+
+#### Scenario: Cleanup is repeatable
+- **WHEN** a unit that was already removed is removed again
+- **THEN** the result is success
+
+#### Scenario: Unreadable worktree needs force
+- **WHEN** the `.git` file of a change worktree is gone, its folder still holds files, and the change is removed without `force`
+- **THEN** the result is an error with code `dirty` and the folder still holds the files
+
+#### Scenario: Worktree folder deleted by hand
+- **WHEN** the folder of a change worktree was deleted by hand and the change is removed without `force`
+- **THEN** the result is success and the branch does not resolve
+
+### Requirement: Git CLI adapter
+The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file. Every command SHALL read the stored history: replacement refs, grafts and the commit-graph file MUST NOT change the parents or content of a commit it reads.
+
+#### Scenario: Adapter passes the contract suite
+- **WHEN** `describeGitContract` runs against the git CLI adapter with a local bare remote
+- **THEN** every contract test passes
+
+#### Scenario: Token is not in the process arguments
+- **WHEN** the adapter clones with a token through a recording command runner
+- **THEN** no recorded argument of any git command contains the token
+
+#### Scenario: Planted hook does not see the token
+- **WHEN** a `pre-push` hook and a `core.hooksPath` pointing to it that write their environment to a file are added to a clone, and the adapter pushes with a token
+- **THEN** the push succeeds and the hook did not run
+
+#### Scenario: No prompt without credentials
+- **WHEN** the adapter fetches from the authenticated test server without credentials
+- **THEN** it returns an error with code `unauthorized` instead of waiting for input
+
+#### Scenario: Fsmonitor of the user configuration does not run
+- **WHEN** `~/.gitconfig` names a `core.fsmonitor` program and the adapter reads the status of a clone
+- **THEN** the program did not run
+
+#### Scenario: Replacement refs do not hide a commit
+- **WHEN** `git replace` or a graft gives a commit another parent or content in a clone, and the adapter reads that commit
+- **THEN** it returns the stored parents and changed paths
