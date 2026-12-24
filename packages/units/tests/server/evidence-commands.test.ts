@@ -569,7 +569,11 @@ describe("cancelled evidence commands", () => {
     expect(await finishReceipts()).toEqual([]);
     expect(attempts()).toEqual([]);
     h.workspace.setAncestor("h1", true);
-    expect(must(await h.service.finish(form!, {}))).toMatchObject({ round: 1, outcome: "green" });
+    expect(must(await h.service.finish(form!, {}))).toMatchObject({
+      round: 1,
+      outcome: "green",
+      merge: { sha: "h1", skipped: true },
+    });
     expect(await finishReceipts()).toHaveLength(1);
   });
 

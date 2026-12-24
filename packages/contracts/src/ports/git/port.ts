@@ -90,6 +90,7 @@ export interface GitPort {
   /**
    * Size of the diff from commit `from` to commit `to`: changed files, a rename
    * counting as two, and added plus deleted lines, a binary file counting none.
+   * `not-found` when a commit is unknown.
    */
   diffStat(
     dir: string,

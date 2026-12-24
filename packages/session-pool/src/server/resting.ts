@@ -3,6 +3,7 @@ import { isLive, isOver } from "../domain/session.ts";
 import { errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
+import { isCalledOff } from "./opening.ts";
 import { isBusy } from "./quiet.ts";
 import { failBroken, resumeOne } from "./recovery.ts";
 import { moveTo } from "./state.ts";
@@ -47,6 +48,18 @@ export function restSession(
   });
 }
 
+/** Leaves the session as stored, for the stop that was requested; ends the agent already resumed. */
+async function abandonResume(core: PoolCore, rec: SessionRecord): Promise<void> {
+  try {
+    await endAgent(core, rec);
+  } catch (error) {
+    core.deps.logger.warn("agent session close failed", {
+      sessionId: rec.id,
+      error: errorName(error),
+    });
+  }
+}
+
 async function resumeResting(
   core: PoolCore,
   rec: SessionRecord,
@@ -60,7 +73,8 @@ async function resumeResting(
       sessionId: rec.id,
       error: errorName(error),
     });
-    await failBroken(core, rec.id, (state) => !isOver(state));
+    if (isCalledOff(core, rec.id)) await abandonResume(core, rec);
+    else await failBroken(core, rec.id, (state) => !isOver(state));
   }
   return unavailable("the agent session could not be resumed");
 }

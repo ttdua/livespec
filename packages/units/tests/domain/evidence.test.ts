@@ -245,9 +245,9 @@ describe("checkFinish without a new commit", () => {
     ["another head", { sha: "h0" }],
   ];
   test.each(rows)("%s is no-commits", (_name, patch) => {
-    const { changeRun: _changeRun, merge: _merge, ...base } = envFailure();
-    const unmerged = "run" in patch ? base : envFailure();
-    expect(code(repeated({ ...unmerged, ...patch }))).toBe("no-commits");
+    const { changeRun: _changeRun, merge: _merge, ...unitRunOnly } = envFailure();
+    const last = "run" in patch ? unitRunOnly : envFailure();
+    expect(code(repeated({ ...last, ...patch }))).toBe("no-commits");
   });
 });
 

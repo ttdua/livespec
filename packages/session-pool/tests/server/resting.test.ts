@@ -146,6 +146,23 @@ describe("resting a session", () => {
     expect(endedReasons(bed, id)).toEqual(["closed"]);
   });
 
+  test("A reattach that throws while a stop is requested leaves the session to the stop", async () => {
+    const { bed, id } = await idleSession();
+    await restOk(bed, id);
+    let closing: Promise<unknown> | undefined;
+    const setState = bed.repo.setState.bind(bed.repo);
+    bed.repo.setState = async (s, state, patch) => {
+      if (state !== "idle") return setState(s, state, patch);
+      closing = bed.pool.close(id);
+      throw new Error("store down");
+    };
+    expect(codeOf(await bed.pool.reattach(id))).toBe("unavailable");
+    await closing;
+    expect(await stateOf(bed, id)).toBe("closed");
+    expect(endedReasons(bed, id)).toEqual(["closed"]);
+    expect(await bed.port.state(id)).toEqual({ ok: true, value: "closed" });
+  });
+
   test("Stopping a resting session publishes one session.ended", async () => {
     const { bed, id } = await idleSession();
     await restOk(bed, id);

@@ -61,16 +61,28 @@ async function sendMessage(deps: FixLoopServiceDeps, effect: EffectToRun): Promi
   if (!sent.ok) throw new Error(`fix loop message refused: ${sent.error.code}`);
 }
 
-/** Closes until no session of the task is open: recovery may add a successor meanwhile. */
+/** Closes the sessions of the task; answers whether one is open afterwards. */
+async function closePass(
+  deps: FixLoopServiceDeps,
+  changeId: ChangeId,
+  taskId: string,
+): Promise<boolean> {
+  for (const session of await deps.sessions.ofTask(changeId, taskId)) {
+    if (session.state !== "closed") await deps.sessions.close(session.id);
+  }
+  return (await deps.sessions.ofTask(changeId, taskId)).some(isOpen);
+}
+
+/**
+ * Closes the sessions of the task twice at most, as recovery may add a successor meanwhile;
+ * throws when one is still open, so that the outbox tries again later.
+ */
 async function closeReview(deps: FixLoopServiceDeps, effect: EffectToRun): Promise<void> {
   const { changeId, taskId } = payloadOf(CloseReviewPayload, effect);
-  let sessions = await deps.sessions.ofTask(changeId, taskId);
-  do {
-    for (const session of sessions) {
-      if (session.state !== "closed") await deps.sessions.close(session.id);
-    }
-    sessions = await deps.sessions.ofTask(changeId, taskId);
-  } while (sessions.some(isOpen));
+  if (!(await closePass(deps, changeId, taskId))) return;
+  if (await closePass(deps, changeId, taskId)) {
+    throw new Error("a session of the review is still open");
+  }
 }
 
 export function fixLoopEffectHandlers(
