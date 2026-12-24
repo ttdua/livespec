@@ -160,7 +160,7 @@ The change, Shaping and session kinds bring their own `Related` component over g
 
 ## Migration Plan
 
-One forward migration in the `sessions` module, `202701030001_sessions_detail_and_hold`, adds the three nullable columns. Its name must sort after every migration already shipped (the newest is `202701030000_sessions_turns`): all modules share one ordered list, and an earlier name would stop existing installs from starting. Existing rows need no backfill. Rollback: revert the PR; the extra columns are ignored by the older code.
+One forward migration in the `sessions` module, `202701040002_sessions_detail_and_hold`, adds the three nullable columns. Its name must sort after every migration already shipped (the newest is `202701030000_sessions_turns`): all modules share one ordered list, and an earlier name would stop existing installs from starting. Existing rows need no backfill. Rollback: revert the PR; the extra columns are ignored by the older code.
 
 ## Open Questions
 

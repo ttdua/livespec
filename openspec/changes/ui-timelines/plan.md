@@ -64,7 +64,7 @@
 | `SessionsTables` | modified (deviation, public, approved by the owner 2026-12-23) | same shape, a `type` instead of an `interface`: `$extendTables` needs its implicit index signature | yes |
 | `heldInputs` | new | `heldInputs(holdAfter: number \| null, queued: readonly Pick<Input, "class" \| "position">[]): boolean` | no |
 | `ShapingSessions.ensure` | modified | returns `Promise<"opened" \| "live" \| "none">` | yes |
-| Migration `202701030001_sessions_detail_and_hold` | new | `session_activity.summary text null`, `session_activity.detail text null`, `sessions.hold_after integer null` | no |
+| Migration `202701040002_sessions_detail_and_hold` | new | `session_activity.summary text null`, `session_activity.detail text null`, `sessions.hold_after integer null` | no |
 | `DialogItemSource.version` | new (optional) | `version?(id: string): Promise<string \| null>` | no |
 | `DialogKind.live` | new (optional) | `readonly live?: true` | no |
 | `MainPanelProps` | modified | gains `latest: string \| null \| undefined` | no |
@@ -150,7 +150,7 @@
   - `lineDiff("a\nb\nc", "a\nx\ny\nc")` → same `a`, removed `b`, added `x`, `y`, same `c`; no old text → all added; equal texts → all same.
   - `redactSecrets`: the longer of two overlapping secrets wins; `true` is not replaced.
 - [ ] **Step 3:** Implement the three modules. Run `bun test packages/session-pool/tests/domain`. Expect PASS.
-- [ ] **Step 4:** Extend the repository contract suite: a row stored with summary and detail pages with its summary only; `activityDetail` returns the detail, `undefined` for a row without one; `latestActivity` returns `4, 5` then `2, 3` (`"Newest rows first page"`). Add the migration test `"Older rows have no detail"`. Add `"a database with every shipped migration takes the new one"` to `tests/web/composition/compose.test.ts`: migrate with every module `composeApp` uses (the orchestrator's included) minus the new entry, then with it; this fails for a name that sorts too early. The upgrade tests "before the units migrations" and "before the reviews migrations" there now apply the sessions migrations without the new entry. Implement the migration `202701030001_sessions_detail_and_hold` and both repositories. Pages and `lastActivity` select named columns, never `detail`.
+- [ ] **Step 4:** Extend the repository contract suite: a row stored with summary and detail pages with its summary only; `activityDetail` returns the detail, `undefined` for a row without one; `latestActivity` returns `4, 5` then `2, 3` (`"Newest rows first page"`). Add the migration test `"Older rows have no detail"`. Add `"a database with every shipped migration takes the new one"` to `tests/web/composition/compose.test.ts`: migrate with every module `composeApp` uses (the orchestrator's included) minus the new entry, then with it; this fails for a name that sorts too early. The upgrade tests "before the units migrations" and "before the reviews migrations" there now apply the sessions migrations without the new entry. Implement the migration `202701040002_sessions_detail_and_hold` and both repositories. Pages and `lastActivity` select named columns, never `detail`.
 - [ ] **Step 5:** Pool tests in `activity-detail.test.ts`: `"Edited file is stored with its diff"`, `"Long output keeps its end"`, `"Many diffs are bounded"`, `"Secret in a command's output"`, `"Secret in a message and a permission title"`, `"Secret known after the launch"`, `"Short values are left alone"`; `"Detail is read by row"` in `reads.test.ts`. The testbed gains `knownSecrets`.
 - [ ] **Step 6:** `sessionSecrets(request: CreateSessionRequest): readonly string[]` collects stdio `env` values and HTTP header values with and without `Bearer `. Launch and resume hand them to `watchSession`, which keeps them in `LiveSession`. `appendUpdate` joins them with `deps.knownSecrets()`, read for each row, redacts first, then builds summary and detail; for a merged message it redacts the joined text. Warnings written during a launch use the same path.
 - [ ] **Step 7:** `poolOf` passes `knownSecrets: a.knownSecrets`; composition test `"Forge token is redacted"`. Run `bun test packages/session-pool tests/web/composition` and `task lint:types`. Expect PASS. Commit `feat(session-pool): store bounded, redacted tool call detail`.
@@ -556,7 +556,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Related row content → *existing* `tests/e2e/dialogs.check.ts`
 - Row of a kind without a dialog → `tests/e2e/dialogs.check.ts`
 - Spec item without a living version → `tests/e2e/dialogs.check.ts`
-- Living spec item as a source → `tests/web/timelines/related.test.ts`, `tests/web/timelines/timeline.service.test.ts`
+- Living spec item as a source → `tests/web/timelines/related.test.ts`, `tests/web/timelines/timeline.service.test.ts`, `tests/e2e/dialogs.check.ts`
 - Unknown kind → *existing* `tests/e2e/dialogs.check.ts`
 - Missing item → *existing* `tests/e2e/dialogs.check.ts`
 - Development fixture kind → *existing* `tests/e2e/binary.check.ts`
@@ -612,13 +612,13 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Pause from the dialog → `tests/journeys/timeline-actions.journey.ts` "Pause and resume a change / Pause from the dialog"
 - Resume from the dialog → `tests/journeys/timeline-actions.journey.ts` "Pause and resume a change / Resume from the dialog"
 - Interrupt stops the turn → `tests/journeys/timeline-actions.journey.ts` "Interrupt a change / Interrupt stops the turn"
-- Interrupt without a running turn → `tests/web/timelines/timeline-actions.test.ts`
+- Interrupt without a running turn → `tests/web/timelines/timeline-actions.test.ts`, `tests/e2e/timelines-remote.check.ts`
 - Main session is replaced → `tests/journeys/timeline-actions.journey.ts` "New session of a change / Main session is replaced"
 - Missing main session is opened → `tests/web/timelines/timeline-actions.test.ts`
 - Shaping session after repeated failures → `tests/journeys/timeline-shaping.journey.ts` "New session of a Shaping / Shaping session after repeated failures"
-- Shaping with a live session → `tests/web/timelines/timeline-actions.test.ts`
+- Shaping with a live session → `tests/web/timelines/timeline-actions.test.ts`, `tests/e2e/timelines-remote.check.ts`
 - Stop closes the subagent → `tests/journeys/timeline-actions.journey.ts` "Stop a subagent / Stop closes the subagent"
-- Main session cannot be stopped → `tests/web/timelines/timeline-actions.test.ts`
+- Main session cannot be stopped → `tests/web/timelines/timeline-actions.test.ts`, `tests/e2e/timelines-remote.check.ts`
 - Change closed meanwhile → `tests/e2e/timelines-remote.check.ts`
 - Old change link opens the dialog → `tests/journeys/timeline-actions.journey.ts` "Timeline page links / Old change link opens the dialog"
 - Item of another project → `tests/e2e/timelines-remote.check.ts`
@@ -636,3 +636,4 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Chat is seeded through the fixture → *existing* `tests/repo/journeys.test.ts`
 - Clone progress is held by the fixture → *existing* `tests/journeys/connections-projects.journey.ts`
 - Timelines are seeded through the fixture → `tests/repo/journeys.test.ts`
+- Readiness check before hydration is refused → `tests/repo/test-determinism.test.ts`
