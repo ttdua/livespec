@@ -42,6 +42,6 @@ Blocked by: 3, 4
 
 Blocked by: 5
 
-- [ ] 6.1 `readShapingSurroundings` names the living scenarios by reference id; the `Sources` group shows them and opens the requirement
-- [ ] 6.2 The fixture `shaping-spec-source` has a scenario source; a journey for "Living scenario as a source", recorded
-- [ ] 6.3 `task check` and both browser test groups pass on the merged code
+- [x] 6.1 `readShapingSurroundings` names the living scenarios by reference id; the `Sources` group shows them and opens the requirement
+- [x] 6.2 The fixture `shaping-spec-source` has a scenario source; a journey for "Living scenario as a source", recorded
+- [x] 6.3 `task check` and both browser test groups pass on the merged code
