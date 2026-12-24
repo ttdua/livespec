@@ -23,7 +23,7 @@ const kindInWords = (kind: DocKind): string => kind.replace("-", " ");
 /**
  * The living item `reference` names, with its title, its kind in words and, for a decision, its
  * status as `note`; `undefined` when no living item is referenced, as always for a scenario,
- * which has no id of its own.
+ * which is part of its requirement and not an item of its own here.
  */
 export function livingSpecItem(
   reference: Reference,

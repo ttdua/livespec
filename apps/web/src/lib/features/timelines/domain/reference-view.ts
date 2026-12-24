@@ -23,8 +23,8 @@ export type ReferenceView = Readonly<
 >;
 
 /**
- * How a labelled item is shown: a resolved chip, a button that opens the dialog of an item the
- * index does not hold (living spec items), or its label as text. A button and a text name the
+ * How a labelled item is shown: a resolved chip, a button that opens the dialog of a living spec
+ * item under the label given here, or its label as text. A button and a text name the
  * item's `itemKind`; a button of an item without one names the kind of its reference. `has` tells
  * the registered kinds.
  */

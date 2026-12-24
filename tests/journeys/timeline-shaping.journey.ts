@@ -49,6 +49,20 @@ describe("a Shaping with a finding, a thread and a running session", () => {
   });
 });
 
+describe("a Shaping whose sources are a living requirement and its scenario", () => {
+  opened("shaping-spec-source");
+
+  test("Two-panel dialog layout / Living scenario as a source", async ({ agent, screen }) => {
+    const source = screen.getByRole("group", "Sources").getByRole("button", /The limit holds/);
+    await expect(source).toHaveText(/^scenario\s*The limit holds$/);
+    await agent.act("Click the scenario The limit holds in the Sources group");
+    await expect(screen.getByRole("dialog")).toHaveCount(2);
+    await expect(
+      screen.getByRole("dialog").last().getByRole("heading", "Cap per IP").first(),
+    ).toBeVisible();
+  });
+});
+
 describe("an approved Shaping", () => {
   opened("shaping-approved", "Login review");
 
