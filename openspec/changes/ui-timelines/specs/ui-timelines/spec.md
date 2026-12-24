@@ -99,7 +99,7 @@ Every recorded row and unit step SHALL expand in place to its brief (what the ac
 - **THEN** a `Paused` row appears and `Define` stays expanded
 
 ### Requirement: Row detail content
-A phase row SHALL give its phase entry text as brief; a unit step its unit contract as brief and its receipt or review findings as report; a review row the reviewed commit as brief and its summary and findings, each with its severity and how it was closed, as report; a request row its ask and why now as brief and its answer with notes, or the notes of a changes request, as report. A red step's report SHALL show the part that failed: the unit's run, the merge conflict with its paths, or the run on the change branch.
+A phase row SHALL give its phase entry text as brief; a unit step its unit contract as brief and its receipt or review findings as report; a review row the reviewed commit as brief and its summary and findings as report; a request row its ask and why now as brief and its answer or changes request, with notes, as report. A red step's report SHALL show the part that failed: the unit's run, the merge conflict with its paths, or the run on the change branch.
 
 #### Scenario: Red unit step shows its output
 - **WHEN** the user expands a unit's `implement` step whose Verify finished red
@@ -112,6 +112,10 @@ A phase row SHALL give its phase entry text as brief; a unit step its unit contr
 #### Scenario: Review row shows its findings
 - **WHEN** a whole-change review round recorded a `major` finding later closed as `fixed`, and the details of its row are read
 - **THEN** its brief names the reviewed commit and its report lists the finding as `major` and `fixed`
+
+#### Scenario: Notes of a changes request
+- **WHEN** the user requested changes on a Shaping review with notes `split the cap`, and the details of that review's row are read
+- **THEN** its report shows `split the cap`
 
 ### Requirement: Replaced documents
 The spec delta, the plan and the Shaping brief are stored in their latest version only. They SHALL be shown on the latest row of the phase kind or Shaping round that produced them; an earlier such row SHALL say that its document was replaced by a later iteration and MUST NOT show the current document as its own.

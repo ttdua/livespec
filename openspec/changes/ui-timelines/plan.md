@@ -54,12 +54,12 @@
 | `ToolDetail` | new | `{ diffs: readonly (FileDiff & { cut: boolean })[]; omittedDiffs: number; output?: { text: string; cut: boolean } }` | yes (`@livespec/session-pool`) |
 | `ToolSummary` | new | `{ files: readonly { path: string; added: number; removed: number }[]; omittedDiffs: number; outputBytes: number; cut: boolean }`; counts come from the uncut text | yes |
 | `toolDetail`, `toolSummary` | new | `(u: { diffs?; output? }, cwd: string) => ToolDetail \| undefined`; `(u, cwd) => ToolSummary \| undefined`; `undefined` when the call has neither | no |
-| `lineDiff` | new | `lineDiff(oldText: string \| undefined, newText: string): readonly { kind: "same" \| "removed" \| "added"; text: string }[]`: common leading and trailing lines are `same`, the middle is all removed then all added | yes |
+| `lineDiff` | new | `lineDiff(oldText: string \| undefined, newText: string): readonly { kind: "same" \| "removed" \| "added"; text: string }[]`: the fewest removed and added lines, removed first in each hunk (deviation: the first version marked everything between the first and last change, so counts were too high); past about 700 changed lines only common leading and trailing lines are `same` | yes |
 | `redactSecrets` | new | `redactSecrets(text: string, secrets: readonly string[]): string`: all secrets are matched against the original text and overlapping matches are replaced as one `[redacted]` (deviation, internal: longest first could leave the end of an overlapping secret), skips values under 8 characters | no |
 | `ActivityRow` | modified | gains `summary?: ToolSummary` | yes |
 | `SessionView` | modified | gains `projectId; subject: SessionSubject; generation: number \| null; taskId: string; phaseKind: PhaseKind \| null; endReason: string \| null; held: boolean` | yes |
 | `SessionPool` | modified | gains `session(id): Promise<SessionView \| undefined>; latestActivity(id, q: { before?: number; limit: number }): Promise<readonly ActivityRow[]>; activityDetail(id, seq: number): Promise<ToolDetail \| undefined>` | yes |
-| `SessionPoolDeps` | modified | gains `knownSecrets: () => readonly string[]` | yes |
+| `SessionPoolDeps` | modified | gains `knownSecrets: () => readonly string[]` and `paths: { realpathOfDeepestExisting(path: string): Promise<string> }` (deviation, not yet confirmed by the owner: an agent names files under the resolved working directory, so diff paths stayed absolute behind a symlink) | yes |
 | `SessionRecord` | modified | gains `holdAfter: number \| null` (deviation, public, approved by the owner 2026-12-23: `StatePatch` does not gain it, because a hold written with the state could overwrite a concurrent interrupt's); `SessionRepository` gains `setHold(id, after: number \| null)`, `restoreHold(id, written: number, previous: number \| null)`, `latestActivity`, `activityDetail`; `appendActivity(id, row, detail?: ToolDetail)` | yes |
 | `SessionsTables` | modified (deviation, public, approved by the owner 2026-12-23) | same shape, a `type` instead of an `interface`: `$extendTables` needs its implicit index signature | yes |
 | `heldInputs` | new | `heldInputs(holdAfter: number \| null, queued: readonly Pick<Input, "class" \| "position">[]): boolean` | no |
@@ -589,6 +589,7 @@ Scenarios marked *existing* are unchanged text inside a MODIFIED block; their cu
 - Red unit step shows its output → `tests/journeys/timeline-change.journey.ts` "Row detail content / Red unit step shows its output"
 - Merge conflict is the reason → `tests/web/timelines/row-detail.test.ts`
 - Review row shows its findings → `tests/web/timelines/row-detail.test.ts`
+- Notes of a changes request → `tests/web/timelines/row-detail.test.ts`
 - Earlier define row → `tests/journeys/timeline-change.journey.ts` "Replaced documents / Earlier define row"
 - Open question marks its row → `tests/journeys/timeline-change.journey.ts` "Waiting requests on rows / Open question marks its row"
 - New step appears live → `tests/e2e/timelines-live.check.ts`
