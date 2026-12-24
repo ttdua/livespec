@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { forgeItemOf } from "../../src/domain/forge-item.ts";
+import { forgeItemOf, MAX_FORGE_ITEM_NUMBER } from "../../src/index.ts";
 import type { Reference } from "../../src/domain/reference.ts";
 
 const ref = (kind: Reference["kind"], id: string): Reference => ({ kind, id, version: 1 });
@@ -25,4 +25,9 @@ test.each([
   ["change", "12"],
 ] as const)("Other ids name no item: %s/%s", (kind, id) => {
   expect(forgeItemOf(ref(kind, id))).toBeUndefined();
+});
+
+test("the largest item number is the last one that names an item", () => {
+  expect(forgeItemOf(ref("issue", String(MAX_FORGE_ITEM_NUMBER)))?.number).toBe(999_999_999);
+  expect(forgeItemOf(ref("issue", String(MAX_FORGE_ITEM_NUMBER + 1)))).toBeUndefined();
 });

@@ -127,6 +127,35 @@ describe("GitHub getItems", () => {
     expect(await codeOfRead(failed({}))).toBe("unavailable");
   });
 
+  test("the failure names the error type and never GitHub's message", async () => {
+    const messageOf = async (error: Record<string, unknown>) => {
+      const { forge } = setup([failed({ message: "private repo acme/secret", ...error })]);
+      const read = await forge.getItems(REPO, [12]);
+      return read.ok ? "ok" : read.error.message;
+    };
+    expect(await messageOf({ type: "FORBIDDEN" })).toBe(
+      "GitHub getItems answered a GraphQL error of type FORBIDDEN",
+    );
+    expect(await messageOf({})).toBe("GitHub getItems answered a GraphQL error");
+  });
+
+  test("an unknown number next to a forbidden one is unauthorized", async () => {
+    const { forge } = setup([
+      {
+        status: 200,
+        body: {
+          data: { repository: { n12: null, n999: null } },
+          errors: [
+            { type: "NOT_FOUND", path: ["repository", "n999"] },
+            { type: "FORBIDDEN", path: ["repository", "n12"] },
+          ],
+        },
+      },
+    ]);
+    const read = await forge.getItems(REPO, [999, 12]);
+    expect(!read.ok && read.error.code).toBe("unauthorized");
+  });
+
   test("an answer without a repository and without an error is unavailable", async () => {
     expect(await codeOfRead({ status: 200, body: { data: null, errors: [] } })).toBe("unavailable");
   });

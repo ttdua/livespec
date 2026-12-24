@@ -31,9 +31,8 @@ export type StoredForgeItems = Readonly<{
 }>;
 
 /**
- * Storage of copies and misses over the outer store or a unit's transaction. Inside a unit,
- * build it on the unit's transaction: the store has one connection, so the outer store would
- * deadlock.
+ * Storage of copies and misses over the outer store or a unit's transaction. Inside a unit it
+ * must be built on the unit's transaction; a call through the outer store there deadlocks.
  */
 export interface ForgeItemRepository {
   /** One query per table whatever the number of numbers; none for no numbers. */

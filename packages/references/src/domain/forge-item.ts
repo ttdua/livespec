@@ -4,10 +4,14 @@ import type { Reference } from "./reference.ts";
 
 export type ForgeItemRef = Readonly<{ kind: "issue" | "pull-request"; number: number }>;
 
-const ITEM_NUMBER = /^[1-9]\d{0,8}$/;
+/** The largest number an issue or pull request reference can name. */
+export const MAX_FORGE_ITEM_NUMBER = 999_999_999;
+
+const ITEM_NUMBER = /^[1-9]\d*$/;
 
 /** The issue or pull request the reference names; undefined when it names none. */
 export function forgeItemOf({ kind, id }: Reference): ForgeItemRef | undefined {
   if (!isOneOf(FORGE_ITEM_KINDS, kind) || !ITEM_NUMBER.test(id)) return undefined;
-  return { kind, number: Number(id) };
+  const number = Number(id);
+  return number > MAX_FORGE_ITEM_NUMBER ? undefined : { kind, number };
 }

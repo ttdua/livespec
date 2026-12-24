@@ -3,10 +3,12 @@ import {
   type Async,
   type ForgeErrorCode,
   type ForgePort,
+  type Logger,
   type ProjectId,
 } from "@livespec/contracts";
 import type { ProjectForge } from "@livespec/mcp";
 import type { ForgeItemRef } from "@livespec/references";
+import { errorName } from "@livespec/session-pool";
 
 type Written = (item: ForgeItemRef) => void;
 
@@ -35,7 +37,7 @@ async function onCreated<T extends { readonly number: number }>(
 const issue = (number: number): ForgeItemRef => ({ kind: "issue", number });
 const pullRequest = (number: number): ForgeItemRef => ({ kind: "pull-request", number });
 
-/** Every method is named, so a new port method does not compile until it is classified here. */
+/** `port` whose creates, edits, closes and merges report their item; other calls pass through. */
 function watchedForge(port: ForgePort, written: Written): ForgePort {
   return {
     listRepositories: () => port.listRepositories(),
@@ -67,14 +69,18 @@ function watchedForge(port: ForgePort, written: Written): ForgePort {
 /**
  * The project forge whose writes of issues and pull requests are reported to `written`: after a
  * successful create, edit, close or merge, and after a call on a known number that failed with
- * `unavailable`. Every call answers what `inner` answers; what `written` throws is dropped.
+ * `unavailable`. Every call answers what `inner` answers; when `written` throws, `logger` gets a
+ * warning with the project id and the error name.
  */
 export function watchedProjectForge(
   inner: ProjectForge,
   written: (projectId: ProjectId, item: ForgeItemRef) => void,
+  logger: Pick<Logger, "warn">,
 ): ProjectForge {
   const report = (projectId: ProjectId, item: ForgeItemRef) => {
-    Promise.try(written, projectId, item).catch(() => undefined);
+    Promise.try(written, projectId, item).catch((error: unknown) => {
+      logger.warn("forge item write report failed", { projectId, errorName: errorName(error) });
+    });
   };
   return {
     async forProject(projectId) {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { domainError, err, idOf, ok, type ForgePort } from "@livespec/contracts";
 import { InMemoryForge, ManualClock } from "@livespec/contracts/fakes";
+import { recordingLogger } from "@livespec/forge/testing";
 import { fakeProjectForge } from "@livespec/mcp/testing";
 import type { ForgeItemRef } from "@livespec/references";
 import { watchedProjectForge } from "../../../apps/web/src/lib/server/composition/watched-project-forge.ts";
@@ -12,6 +13,7 @@ const MERGE = { expectedHeadSha: "seed-sha-30", title: "t", message: "m" };
 type Report = { projectId: string; item: ForgeItemRef };
 
 async function setup(written?: () => void) {
+  const { logger, records } = recordingLogger();
   const forge = new InMemoryForge({ marker: "<!-- m -->", clock: new ManualClock(new Date(0)) });
   forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
   forge.seedItem(REPO, { number: 12, kind: "issue", title: "Cap", state: "open" });
@@ -24,10 +26,11 @@ async function setup(written?: () => void) {
       reports.push({ projectId, item });
       written?.();
     },
+    logger,
   );
   const found = await watched.forProject(P1);
   if (!found.ok) throw new Error(found.error.code);
-  return { watched, forge, port: found.value.forge, repo: found.value.repo, reports };
+  return { watched, forge, port: found.value.forge, repo: found.value.repo, reports, records };
 }
 
 const issue = (number: number): Report => ({ projectId: P1, item: { kind: "issue", number } });
@@ -141,6 +144,22 @@ test("the answer is the inner one, also when the callback throws", async () => {
   t.forge.closeIssue = async () => failure;
   expect(await t.port.closeIssue(REPO, 12)).toBe(failure);
   expect(t.reports).toEqual([pull(30), issue(12)]);
+});
+
+test("a throwing callback is logged with the project and the error name only", async () => {
+  const t = await setup(() => {
+    throw new TypeError("secret title");
+  });
+  expect((await t.port.closeIssue(REPO, 12)).ok).toBe(true);
+  await new Promise((done) => setImmediate(done));
+  expect(t.records).toEqual([
+    expect.objectContaining({
+      level: "warn",
+      msg: "forge item write report failed",
+      fields: { projectId: P1, errorName: "TypeError" },
+    }),
+  ]);
+  expect(JSON.stringify(t.records)).not.toContain("secret title");
 });
 
 test("a project without a forge is answered as the inner forge answers it", async () => {

@@ -26,7 +26,7 @@ export type ForgeReader = {
 
 type Unit = UnitOfWork<ForgeItemsDb, DomainEvent>;
 
-/** Repository on the unit's transaction; the store's one connection forbids any other handle. */
+/** The repository on the unit's transaction. */
 function unitRepository(uow: Unit): ForgeItemRepository {
   const trx: Kysely<ForgeItemsDb> = uow.trx;
   return sqliteForgeItemRepository(trx);

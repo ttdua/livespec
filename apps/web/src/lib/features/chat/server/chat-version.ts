@@ -28,8 +28,9 @@ const sameVersions = (a: ChatVersions, b: ChatVersions): boolean =>
 
 /**
  * Per-project counters bumped by events: a message posted raises `latest`, a routing `routing`,
- * change, request, Shaping and unit events `items`, and a changed forge copy `forge`. Create it before any stream subscribes:
- * bus delivery follows subscription order, so a stream re-reading after an event sees the bump.
+ * change, request, Shaping and unit events `items`, and a changed forge copy `forge`. Create it
+ * before any stream subscribes: bus delivery follows subscription order, so a stream re-reading
+ * after an event sees the bump.
  */
 export function createChatVersionCounters(bus: EventBus): ChatVersionCounters {
   const counts = new Map<ProjectId, ChatVersions>();

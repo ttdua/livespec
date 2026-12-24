@@ -1,3 +1,5 @@
+import type { ForgeItemRef } from "@livespec/references";
+
 /** A livespec reference resolved for display; serialisable (remote payload). */
 export type RefView =
   | {
@@ -31,4 +33,4 @@ export type ForgeItemView =
       due: boolean;
     };
 
-export type ForgeItemKind = "issue" | "pull-request";
+export type ForgeItemKind = ForgeItemRef["kind"];

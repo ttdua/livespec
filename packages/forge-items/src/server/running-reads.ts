@@ -5,7 +5,10 @@ export type ReadOutcome = "stored" | "failed";
 export type ReadWatch = {
   /** Resolves when no read is registered for any watched key, or the watch is stopped. */
   readonly settled: Promise<void>;
-  /** The outcome of the last read that owned the key; none while a read of the key runs. */
+  /**
+   * The outcome of the last read that owned the key; none while a read of the key runs, and none
+   * for a key whose read was still running when the watch ended.
+   */
   outcome(key: string): ReadOutcome | undefined;
   /** Ends the watch; it keeps the outcomes it has and takes no more. */
   stop(): void;

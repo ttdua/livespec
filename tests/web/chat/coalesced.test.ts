@@ -47,3 +47,16 @@ test("a rejected run does not stop the following one", async () => {
   await settled();
   expect(started).toHaveLength(2);
 });
+
+test("a run that throws synchronously does not stop later runs", async () => {
+  let runs = 0;
+  const call = coalesced(() => {
+    runs += 1;
+    if (runs === 1) throw new Error("refresh failed");
+    return Promise.resolve();
+  });
+  call();
+  await settled();
+  call();
+  expect(runs).toBe(2);
+});

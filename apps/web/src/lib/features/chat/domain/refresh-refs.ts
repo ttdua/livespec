@@ -1,4 +1,6 @@
+import { isOneOf } from "@livespec/contracts";
 import {
+  FORGE_ITEM_KINDS,
   forgeItemOf,
   formatReference,
   type ForgeItemRef,
@@ -7,7 +9,7 @@ import {
 import { referencedItems } from "./related.ts";
 import type { ChatEntryView } from "./views.ts";
 
-const isForge = (ref: Reference): boolean => ref.kind === "issue" || ref.kind === "pull-request";
+const isForge = (ref: Reference): boolean => isOneOf(FORGE_ITEM_KINDS, ref.kind);
 
 /**
  * The livespec references to re-resolve when items change: each reference of the loaded messages

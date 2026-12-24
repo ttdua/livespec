@@ -23,13 +23,16 @@ function codeOf({ type, path }: GraphqlError): ForgeErrorCode {
   return "unavailable";
 }
 
-/** The failure the errors of an answer stand for; unknown item numbers are not a failure. */
+/**
+ * The failure the errors of an answer stand for; unknown item numbers are not a failure. The
+ * message names the error's type when it has one.
+ */
 export function graphqlFailure(
   op: string,
   errors: readonly GraphqlError[],
 ): DomainError<ForgeErrorCode> | undefined {
   const error = errors.find((e) => !isUnknownItem(e));
-  return error === undefined
-    ? undefined
-    : domainError(codeOf(error), `GitHub ${op} answered a GraphQL error`);
+  if (error === undefined) return undefined;
+  const ofType = error.type === undefined ? "" : ` of type ${error.type}`;
+  return domainError(codeOf(error), `GitHub ${op} answered a GraphQL error${ofType}`);
 }

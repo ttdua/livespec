@@ -50,8 +50,10 @@ function bindProjectForge(registry: Registry, a: Pick<AppAdapters, "projectForge
       ProjectForgeToken,
       singleton((r) => {
         const triggers = r.resolve(ForgeItemTriggersToken);
-        return watchedProjectForge(r.resolve(PlainProjectForgeToken), (projectId, item) =>
-          triggers.read(projectId, [item], "after-write"),
+        return watchedProjectForge(
+          r.resolve(PlainProjectForgeToken),
+          (projectId, item) => triggers.read(projectId, [item], "after-write"),
+          r.resolve(LoggerToken),
         );
       }),
     );
