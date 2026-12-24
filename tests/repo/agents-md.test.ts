@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { ROOT } from "./helpers";
+import { ROOT, repoFiles } from "./helpers";
 
 const agents = await Bun.file(resolve(ROOT, "AGENTS.md")).text();
 const readme = await Bun.file(resolve(ROOT, "README.md")).text();
@@ -70,9 +70,24 @@ test("Test location rule", () => {
   }
 });
 
-test("documents the test server ports", () => {
-  expect(agents).toContain("LIVESPEC_E2E_PORT");
-  expect(agents).toContain("free port");
+test("AGENTS.md describes one runner", async () => {
+  for (const text of [
+    "task e2e:journeys:replay",
+    "task e2e:journeys:record",
+    "task e2e:technical:replay",
+    "task e2e:technical:record",
+    "tests/repo/native-actions.json",
+    "free port",
+  ]) {
+    expect(agents).toContain(text);
+  }
+  const docs = ["AGENTS.md", ...(await repoFiles(["docs/design/workbench/**/*.md"]))];
+  const removed: string[] = [];
+  for (const file of docs) {
+    const text = await Bun.file(resolve(ROOT, file)).text();
+    if (/playwright|LIVESPEC_E2E_PORT/i.test(text)) removed.push(file);
+  }
+  expect(removed).toEqual([]);
 });
 
 test("documents release recovery", () => {

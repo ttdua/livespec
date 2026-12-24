@@ -27,11 +27,10 @@
  * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
  *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
  *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
- * - R9 (`lateRequestListeners`) sees only a literal `.goto(` then `.on("request"`, or a literal
- *   `.navigate(` or `.reload(` then `trackRequests(` or `trackRemote(`, in one test case; a
- *   navigation or a listener inside a helper is not seen, nor is a request missing from the names
- *   given to `openLoaded`. A tracker is taken to see every screen, so a navigation of another
- *   client before it is reported too.
+ * - R9 (`lateRequestListeners`) sees only a literal `.navigate(` or `.reload(` then
+ *   `trackRequests(` or `trackRemote(`, in one test case; a navigation or a tracker inside a helper
+ *   is not seen, nor is a request missing from the names given to `openLoaded`. A tracker is taken
+ *   to see every screen, so a navigation of another client before it is reported too.
  * - R10 (`droppedPollEffects`) sees only an optional call written inside the `setInterval(...)` call;
  *   a drop behind an `if`, in a named callback or in a method the poll calls is not seen.
  * - R11 (`bareNavigations`) sees only a member call written as `.navigate(` or `.reload(`;
@@ -258,7 +257,7 @@ export function timeoutOverrides(_file: string, source: string): { line: number;
   return found;
 }
 
-const QUIET_HELPERS = new Set(["tests/e2e/support/quiet.ts", "tests/e2e/support/quiet-window.ts"]);
+const QUIET_HELPER = "tests/e2e/support/quiet-window.ts";
 
 /**
  * R5: in an e2e or journey spec, a direct `waitForTimeout`, `setTimeout(` or `Bun.sleep(`;
@@ -266,17 +265,14 @@ const QUIET_HELPERS = new Set(["tests/e2e/support/quiet.ts", "tests/e2e/support/
  * are R1's: only `waitForTimeout` is flagged there, and `quietFor` itself is exempt.
  */
 export function bareWaits(file: string, source: string): number[] {
-  if (QUIET_HELPERS.has(file)) return [];
+  if (file === QUIET_HELPER) return [];
   const code = codeOnly(source);
   if (file.includes("/support/")) return matchLines(source, code, /\bwaitForTimeout\s*\(/g);
   return matchLines(source, code, /\b(?:waitForTimeout|setTimeout|Bun\.sleep)\s*\(/g);
 }
 
-const PLAYWRIGHT_PORT_HELPER = "tests/e2e/support/port.ts";
-
 /** R12: a fixed loopback origin; every run serves the app on a port it picks itself. */
-export function hardcodedOrigins(file: string, source: string): number[] {
-  if (file === PLAYWRIGHT_PORT_HELPER) return [];
+export function hardcodedOrigins(_file: string, source: string): number[] {
   return matchLines(source, source, /127\.0\.0\.1:\d+/g);
 }
 
@@ -414,7 +410,8 @@ export function ownWebBuilds(_file: string, source: string): number[] {
   return lines;
 }
 
-const WEB_BUILDING_TASK = /"(?:test|test:unit|check|build|build:web|e2e|e2e:playwright)"/;
+const WEB_BUILDING_TASK =
+  /"(?:test|test:unit|check|build|build:web|e2e|e2e:technical:replay|e2e:technical:record)"/;
 
 /**
  * R7: a spawn of a task that depends on `build:web`. With a stale checksum the nested task
@@ -464,38 +461,20 @@ export function gitEnvLeaks(_file: string, source: string): number[] {
   return lines;
 }
 
-/** Lines of trackers started after a plain `.navigate(` or `.reload(` of the same test case. */
-function lateTrackers(source: string, code: string, starts: readonly number[]): number[] {
+/**
+ * R9: a test case starts a request tracker after a plain navigation. A live query opened in an
+ * effect can send its request after `data-hydrated`, so a page load request may be counted as caused
+ * by the action; `openLoaded` waits for those requests by name.
+ */
+export function lateRequestListeners(_file: string, source: string): number[] {
+  const code = codeOnly(source);
+  const starts = [...code.matchAll(TEST_CASE_START)].map((m) => m.index);
   const events = /\bopenLoaded\s*\(|\.\s*(?:navigate|reload)\s*\(/g;
   return [...code.matchAll(/(?<![\w$])(?:trackRequests|trackRemote)\s*\(/g)].flatMap((m) => {
     const start = starts.findLast((at) => at < m.index) ?? 0;
     const last = [...code.slice(start, m.index).matchAll(events)].at(-1)?.[0];
     return last === undefined || last.startsWith("openLoaded") ? [] : [lineAt(source, m.index)];
   });
-}
-
-/**
- * R9: a test case attaches a `request` listener or starts a request tracker after a plain
- * navigation. A live query opened in an effect can send its request after `data-hydrated`, so a page
- * load request may be counted as caused by the action; `openLoaded` waits for those requests by name.
- */
-export function lateRequestListeners(_file: string, source: string): number[] {
-  const code = codeOnly(source);
-  const starts = [...code.matchAll(TEST_CASE_START)].map((m) => m.index);
-  const lines = lateTrackers(source, code, starts);
-  for (const m of code.matchAll(/(?<![\w$.])([\w$]+)\.on\s*\(/g)) {
-    if (!/^[\w$]+\.on\s*\(\s*["']request["']/.test(source.slice(m.index))) continue;
-    const page = escapeRegExp(m[1] ?? "");
-    const start = starts.findLast((at) => at < m.index) ?? 0;
-    // What last happened to this page variable: declared, opened through the helper, or a plain goto.
-    const events = new RegExp(
-      `\\bconst\\s+${page}\\s*=|\\bopenLoaded\\s*\\(\\s*${page}\\b|(?<![\\w$.])${page}\\.goto\\s*\\(`,
-      "g",
-    );
-    const last = [...code.slice(start, m.index).matchAll(events)].at(-1)?.[0];
-    if (last?.startsWith(`${m[1]}.goto`) === true) lines.push(lineAt(source, m.index));
-  }
-  return lines;
 }
 
 /**

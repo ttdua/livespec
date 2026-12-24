@@ -12,13 +12,16 @@ Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install 
   3. `task build:web`: web app build
 - `task fmt`: write formatting (`bun fmt`, `cargo fmt`, `gofmt`)
 - `task dev:web`: start the web app dev server
-- `task e2e:journeys:record -- --workers 1`: run the user journeys (e2e Army) and record missing cache entries; record with `--workers 1` because journeys share the dev fixture store. Journeys start their own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so parallel worktrees need no setup; export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
-- `task e2e:journeys:replay`: replay the committed cache strictly (`CI=1`); needs no model
+- `task e2e`: replay both browser test groups, technical checks first. e2e Army is the only browser test runner
+- `task e2e:journeys:record -- --workers 1`: run the user journeys (e2e Army) and record missing cache entries; record with `--workers 1` because journeys share the dev fixture store
+- `task e2e:journeys:replay`: replay the committed journey cache strictly (`CI=1`); needs no model
+- `task e2e:technical:record -- --workers 1`: build the web app, run the technical checks and record missing cache entries
+- `task e2e:technical:replay`: build the web app and replay the technical checks strictly; needs no model
+- Both groups: `CHROME_HEADLESS_SHELL_PATH` points at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary. Each run starts its own dev server on a free port, with the cache keyed by the pinned identity in `e2e/app.ts`, so both groups and parallel worktrees need no setup; app data and temporary files stay in `.e2e/run/<group>/`. To record, export `E2E_MODEL_BASE_URL`, `E2E_MODEL_ID` and `E2E_MODEL_API_KEY` in the shell (no `.env`)
 - `task test:os`: the OS-specific tests of the current OS (today `task test:macos`, the real-sandbox suite `tests/os/sandbox.os.ts`; `bun test` does not discover `*.os.ts`). The session-pool README has the command that runs the suite on Linux
 - `task test:smoke`: real-agent ACP smoke tests (`packages/session-pool/README.md`); set `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` for `PI`, `PIG`, `OPENCODE` or `CLAUDE`, unset ones are skipped
-- `task e2e:playwright`: Playwright technical checks. This and both `e2e:journeys:*` tasks need `CHROME_HEADLESS_SHELL_PATH` pointing at the Chrome for Testing `chrome-headless-shell` 159.0.8154.59 binary (one browser for both runners); it serves on `127.0.0.1:4399`, and `LIVESPEC_E2E_PORT=<port>` runs it beside another worktree
 
-Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. The pull request workflow (`.github/workflows/ci.yml`) runs only the macOS tests: `changes` (`task ci:macos-paths`), `test-macos` when a covered path changed, and `ci-ok`. Fmt, lint, unit tests and build are not rerun remotely, so a bypassed hook goes unchecked until `e2e` (Playwright and journeys) runs after merge to `main`.
+Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. The pull request workflow (`.github/workflows/ci.yml`) runs only the macOS tests: `changes` (`task ci:macos-paths`), `test-macos` when a covered path changed, and `ci-ok`. Fmt, lint, unit tests and build are not rerun remotely, so a bypassed hook goes unchecked until `e2e` (technical checks and journeys) runs after merge to `main`.
 
 ## Layout
 
@@ -27,8 +30,8 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - `tests/repo`: repository invariant tests (manifests, CI, license, conventions)
 - `tests/os`: tests that need the real operating system (`*.os.ts`), run by `task test:os`
 - `tests/journeys`: user journeys (`*.journey.ts`, e2e Army); `e2e/`: e2e Army support files
-- `.e2e/cache/`: recorded journey cache, committed; the rest of `.e2e/` is ignored output
-- `tests/e2e`: Playwright technical checks, not journeys
+- `.e2e/cache/`: recorded cache of both browser test groups, committed; the rest of `.e2e/` is ignored output
+- `tests/e2e`: technical checks (`*.check.ts`, e2e Army), not journeys
 - `scripts/design`: design helper scripts, type-checked by their own tsconfig
 - `scripts/lint`: lint JS plugin with `bun:test` rules `bun lint` lacks, plus the repository's own rules such as `livespec/no-test-code-in-src`
 
@@ -49,6 +52,7 @@ Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt
 - Flaky tests: an issue names its class (time, readiness or shared resource) and the fix names the guard in `tests/repo/test-determinism.test.ts` that stops the class, or adds one; no retries or timeout raises as a fix.
 - User journeys: a change with user-facing scenarios adds one journey per scenario and commits the recorded cache `.e2e/cache/` in the same PR. Title is `<Requirement> / <Scenario>`; actions go through `agent.act`, checks through `expect`; seed data only through `tests/journeys/support/seed.ts`. See the `e2e-army-testing` and `e2e-army-browser` skills.
 - Component scripts: a `.svelte` script may not drop the result of a call (`livespec/no-dropped-call-in-component`), because lint cannot see there whether it is a promise. Await it, or move the logic to a `use-*.svelte.ts` hook.
+- Agent first: journeys and technical checks perform every user action with `agent.act`. A native action needs a reviewed entry in `tests/repo/native-actions.json` (`file`, `line`, `count`, `test`, `kind`, `reason`): only when the step cannot be replayed (a recording attempt shows it) or no user goal can express it; speed or cost is no reason. Journeys open a page with `openPage`.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
 - `bun lint` reads `.oxlintrc.json` and `bun fmt` reads `[fmt]` in `bunfig.toml`; always pass `--no-script`. Exclusions live only in these two root files and need the owner's approval; `packages/adapter-bun` is exempt from both checks. Editors show no inline lint findings yet, so run `task lint:ts`.

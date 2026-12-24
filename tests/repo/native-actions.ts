@@ -59,11 +59,6 @@ const ACTIONS = new Set(
   ).split(" "),
 );
 const INPUT_DEVICES = new Set(["keyboard", "mouse"]);
-const PLAYWRIGHT_SUPPORT = new Set(
-  ["fixture", "chat", "loaded-page", "notification-stub", "quiet", "request-count", "port"].map(
-    (name) => `tests/e2e/support/${name}.ts`,
-  ),
-);
 const MEMBER_NAME = /(?:([\w$]+)\s*\??)?\.\s*([\w$]+)(?=\s*[<(])/g;
 const HELPER_CALL = /(?<![\w$])(?<!\bfunction\s+)navigateInApp(?![\w$])/g;
 const TRACKER = /\b(?:const|let)\s+([\w$]+)\s*=\s*await\s+[\w$.]*\btrack(?:Requests|Remote)\s*\(/g;
@@ -99,14 +94,6 @@ function callParen(code: string, from: number): number | undefined {
     at = skipSpace(end);
   }
   return code[at] === "(" ? at : undefined;
-}
-
-/**
- * The files of `files` whose native calls must be listed: all but the old Playwright specs and
- * their support files, named one by one so that a new file is never left out.
- */
-export function guardedFiles(files: readonly string[]): string[] {
-  return files.filter((file) => !file.endsWith(".e2e.ts") && !PLAYWRIGHT_SUPPORT.has(file));
 }
 
 /** The 1-based line of each native call in `source`, one item per call. */

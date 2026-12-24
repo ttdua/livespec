@@ -64,7 +64,6 @@ const CONTRACT = [
   "test:rust",
   "test:go",
   "test:macos",
-  "e2e:playwright",
   "e2e:journeys:replay",
   "e2e:journeys:record",
   "e2e:technical:replay",
@@ -170,7 +169,10 @@ test("umbrellas fan out to their leaves", () => {
     "lint:go",
   ]);
   expect(depNames(taskOf("test"))).toEqual(["test:unit", "test:rust", "test:go"]);
-  expect(taskOf("e2e").cmds).toEqual([{ task: "e2e:playwright" }, { task: "e2e:journeys:replay" }]);
+  expect(taskOf("e2e").cmds).toEqual([
+    { task: "e2e:technical:replay" },
+    { task: "e2e:journeys:replay" },
+  ]);
   expect(depNames(taskOf("build"))).toEqual(["build:web", "build:pi-acp"]);
 });
 
@@ -287,7 +289,6 @@ test("skippable leaves declare complete sources", () => {
       "tests/**",
       "e2e/**",
       "e2e.config.ts",
-      "playwright.config.ts",
       "apps/web/package.json",
       "apps/web/*.ts",
       "packages/adapter-bun/*.d.ts",

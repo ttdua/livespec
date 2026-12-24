@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { reconcile, trimmedLine, type Keyed } from "./determinism-scan";
 import { ROOT, repoFiles } from "./helpers";
-import { guardedFiles, judgedAgentCalls, nativeCalls, parseNativeActions } from "./native-actions";
+import { judgedAgentCalls, nativeCalls, parseNativeActions } from "./native-actions";
 
 const calls = (source: string) => nativeCalls("a.check.ts", source);
 
@@ -102,51 +102,24 @@ describe("parseNativeActions", () => {
 
 const GUARDED = ["tests/journeys/**/*.ts", "tests/e2e/**/*.ts"];
 
-describe("guardedFiles", () => {
-  test("keeps every new file under tests/e2e, whatever its folder or suffix", () => {
-    const files = [
-      "tests/e2e/a.check.ts",
-      "tests/e2e/helper.ts",
-      "tests/e2e/support/new-helper.ts",
-      "tests/e2e/support/deep/quiet.ts",
-      "tests/e2e/support/quiet-window.ts",
-      "tests/journeys/support/seed.ts",
-    ];
-    expect(guardedFiles(files)).toEqual(files);
-  });
-  test("leaves out only the old Playwright files", () => {
-    const old = ["fixture", "chat", "loaded-page", "notification-stub", "quiet", "request-count"];
-    const files = [
-      "tests/e2e/a.e2e.ts",
-      "tests/e2e/support/port.ts",
-      ...old.map((name) => `tests/e2e/support/${name}.ts`),
-    ];
-    expect(guardedFiles(files)).toEqual([]);
-  });
-});
-
-async function sources(patterns: readonly string[], select: (files: string[]) => string[]) {
-  const files = select(await repoFiles(patterns));
-  return Promise.all(
-    files.map(async (file) => ({ file, text: await Bun.file(`${ROOT}/${file}`).text() })),
-  );
-}
-
 async function offences(
   patterns: readonly string[],
   scan: (file: string, source: string) => number[],
-  select: (files: string[]) => string[] = (files) => files,
 ): Promise<Keyed[]> {
-  return (await sources(patterns, select)).flatMap(({ file, text }) =>
-    scan(file, text).map((line) => ({ file, line: trimmedLine(text, line) })),
+  const found = await Promise.all(
+    (await repoFiles(patterns)).map(async (file) => {
+      const text = await Bun.file(`${ROOT}/${file}`).text();
+      return scan(file, text).map((line) => ({ file, line: trimmedLine(text, line) }));
+    }),
   );
+  return found.flat();
 }
 
 test("every native call is listed, and every entry has its call", async () => {
   const listed = parseNativeActions(
     await Bun.file(`${ROOT}/tests/repo/native-actions.json`).json(),
   );
-  const found = await offences(GUARDED, nativeCalls, guardedFiles);
+  const found = await offences(GUARDED, nativeCalls);
   const { unlisted, stale } = reconcile(found, listed);
   expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
 });

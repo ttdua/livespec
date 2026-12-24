@@ -189,22 +189,24 @@ describe("timeoutOverrides gaps", () => {
 
 describe("bareWaits", () => {
   test("flags a direct waitForTimeout", () => {
-    expect(bareWaits("tests/e2e/a.e2e.ts", `await page.waitForTimeout(1500);`)).toEqual([1]);
+    expect(bareWaits("tests/e2e/a.check.ts", `await screen.waitForTimeout(1500);`)).toEqual([1]);
   });
   test("accepts the quietFor helper itself", () => {
+    expect(bareWaits("tests/e2e/support/quiet-window.ts", `setTimeout(done, ms)`)).toEqual([]);
+  });
+  test("exempts no other support file from waitForTimeout", () => {
     const source = `page.waitForTimeout(ms)`;
-    expect(bareWaits("tests/e2e/support/quiet.ts", source)).toEqual([]);
-    expect(bareWaits("tests/e2e/support/quiet-window.ts", source)).toEqual([]);
+    expect(bareWaits("tests/e2e/support/quiet.ts", source)).toEqual([1]);
   });
   test("ignores a mention in a comment", () => {
-    expect(bareWaits("tests/e2e/a.e2e.ts", `// no waitForTimeout(1) here`)).toEqual([]);
+    expect(bareWaits("tests/e2e/a.check.ts", `// no waitForTimeout(1) here`)).toEqual([]);
   });
   test("flags setTimeout and Bun.sleep in an e2e spec", () => {
     const source = `await new Promise((r) => setTimeout(r, 50));\nawait Bun.sleep(5);`;
-    expect(bareWaits("tests/e2e/a.e2e.ts", source)).toEqual([1, 2]);
+    expect(bareWaits("tests/e2e/a.check.ts", source)).toEqual([1, 2]);
   });
   test("leaves timers in support helpers to R1", () => {
-    expect(bareWaits("tests/e2e/support/port.ts", `setTimeout(a, 1);`)).toEqual([]);
+    expect(bareWaits("tests/e2e/support/a.ts", `setTimeout(a, 1);`)).toEqual([]);
   });
 });
 
@@ -344,6 +346,12 @@ describe("nestedWebBuilds", () => {
       nestedWebBuilds("a.test.ts", `Bun.spawnSync(["task", "test:unit", "--", "x"]);`),
     ).toEqual([1]);
   });
+  test.each(["e2e", "e2e:technical:replay", "e2e:technical:record"])(
+    "flags the task %s, which builds the web app",
+    (task) => {
+      expect(nestedWebBuilds("a.test.ts", `Bun.spawn(["task", "${task}"]);`)).toEqual([1]);
+    },
+  );
   test("accepts a file that checks the prepared build first", () => {
     const source = `requirePreparedWebBuild();\nBun.spawnSync(["task", "test:unit"]);`;
     expect(nestedWebBuilds("a.test.ts", source)).toEqual([]);
@@ -370,43 +378,6 @@ describe("gitEnvLeaks", () => {
 });
 
 describe("lateRequestListeners", () => {
-  test("flags a request listener attached after a plain goto", () => {
-    const source = `test("a", async () => {\n  await page.goto("/");\n  await whenHydrated(page);\n  page.on("request", add);\n});`;
-    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([4]);
-  });
-  test("accepts a listener attached before the goto", () => {
-    const source = `test("a", async () => {\n  page.on("request", add);\n  await page.goto("/");\n});`;
-    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
-  });
-  test("accepts a listener after openLoaded, also when a goto came before it", () => {
-    const source = `test("a", async () => {\n  await page.goto("/");\n  await openLoaded(page, "/x", ["watchX"]);\n  page.on("request", add);\n});`;
-    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
-  });
-  test("follows the page variable the listener is attached to", () => {
-    const source = [
-      `test("a", async () => {`,
-      `  await page.goto("/");`,
-      `  const probe = await context.newPage();`,
-      `  probe.on("request", add);`,
-      `});`,
-    ].join("\n");
-    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
-  });
-  test("does not carry a goto into the next test, and ignores other events", () => {
-    const source = [
-      `test("a", async () => {`,
-      `  await page.goto("/");`,
-      `  page.on("response", add);`,
-      `});`,
-      `test("b", async () => {`,
-      `  page.on("request", add);`,
-      `});`,
-    ].join("\n");
-    expect(lateRequestListeners("a.e2e.ts", source)).toEqual([]);
-  });
-});
-
-describe("lateRequestListeners on trackers", () => {
   const scan = (...body: string[]) =>
     lateRequestListeners("a.check.ts", [`test("a", async () => {`, ...body, `});`].join("\n"));
 
@@ -453,8 +424,8 @@ describe("hardcodedOrigins", () => {
     const source = "const url = `http://127.0.0.1:${port}/`;";
     expect(hardcodedOrigins("tests/e2e/a.check.ts", source)).toEqual([]);
   });
-  test("skips the Playwright port helper", () => {
-    expect(hardcodedOrigins("tests/e2e/support/port.ts", `"127.0.0.1:4399"`)).toEqual([]);
+  test("skips no support file", () => {
+    expect(hardcodedOrigins("tests/e2e/support/port.ts", `"127.0.0.1:4399"`)).toEqual([1]);
   });
 });
 
@@ -588,7 +559,7 @@ describe("repository rules", () => {
   });
 
   test("R9: requests are counted from a loaded page", async () => {
-    const sources = await load(["tests/e2e/**/*.e2e.ts", "tests/e2e/**/*.check.ts"]);
+    const sources = await load(["tests/e2e/**/*.check.ts"]);
     expect(offences(sources, lateRequestListeners)).toEqual([]);
   });
 

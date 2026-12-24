@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { isRecord } from "@livespec/contracts";
-import { ROOT, readJson, packageJson, repoFiles } from "./helpers";
+import { ROOT, readJson, packageJson, repoFiles, workspaceManifests } from "./helpers";
 import { appIdentity, appOptions } from "../../e2e/app.ts";
 import { PENDING } from "../../e2e/pending";
 import {
@@ -38,10 +38,35 @@ test("e2e Army dependencies are exact-pinned dev dependencies", async () => {
   }
 });
 
-test("playwright is not added as a dependency", async () => {
-  const pkg = await readJson("package.json", packageJson);
-  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  expect(deps.playwright).toBeUndefined();
+test("no manifest declares Playwright", async () => {
+  const declared = (await workspaceManifests()).flatMap(({ path, json }) =>
+    Object.keys({ ...json.dependencies, ...json.devDependencies })
+      .filter((name) => name === "playwright" || name === "@playwright/test")
+      .map((name) => `${path}: ${name}`),
+  );
+  expect(declared).toEqual([]);
+});
+
+test("there is no Playwright config", async () => {
+  expect(await Bun.file(resolve(ROOT, "playwright.config.ts")).exists()).toBe(false);
+});
+
+// Bundled agent skills are not repository code; none of these folders holds them.
+test("no repository code imports @playwright/test", async () => {
+  const files = await repoFiles([
+    "apps/**/*.ts",
+    "packages/*/src/**/*.ts",
+    "packages/*/tests/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "e2e/**/*.ts",
+  ]);
+  const importing = /(?:\bfrom|\bimport\s*\(?|\brequire\s*\()\s*["']@playwright\/test["']/;
+  const hits: string[] = [];
+  for (const file of files) {
+    if (importing.test(await Bun.file(resolve(ROOT, file)).text())) hits.push(file);
+  }
+  expect(hits).toEqual([]);
 });
 
 async function loadTask(name: string): Promise<Record<string, unknown>> {
@@ -115,7 +140,6 @@ async function runStubbed(root: string, task: string, env: Record<string, string
   await mkdir(join(root, "node_modules/.bin"), { recursive: true });
   await mkdir(join(root, "stubs"), { recursive: true });
   await writeExecutable(join(root, "node_modules/.bin/e2e"), "exit 0");
-  await writeExecutable(join(root, "node_modules/.bin/playwright"), "exit 0");
   // Stale leftovers of a previous run, read-only where a real run leaves them.
   const stale = join(root, ".e2e/run/journeys/data/skills/v/h1");
   await mkdir(stale, { recursive: true });
