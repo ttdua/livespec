@@ -120,6 +120,8 @@ describe("a failed run", () => {
     await Promise.all([first, second]);
     await scheduler.idle();
     expect(served).toEqual([A]);
-    expect(logger.logs).toEqual([{ level: "warn", msg: "scheduler pass failed" }]);
+    expect(logger.logs).toEqual([
+      { level: "warn", msg: "scheduler pass failed", fields: { error: "Error" } },
+    ]);
   });
 });

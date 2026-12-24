@@ -1,4 +1,5 @@
 import type { Clock, Logger, SessionId } from "@livespec/contracts";
+import { errorName } from "../error-name.ts";
 import { nextToServe, type SlotOrder, type Waiting } from "../domain/schedule.ts";
 
 /** `waiting` keeps the request; anything else removes it. */
@@ -84,8 +85,8 @@ export function createScheduler(
   }
 
   /**
-   * A pass that throws is retried once per `run` asked for meanwhile, so that request is not lost;
-   * without one the run is cleared and the error goes to the callers.
+   * A pass that throws is retried once when `run` was asked for meanwhile, however often, so that no
+   * such request is lost; otherwise the run is cleared and the error goes to the callers.
    */
   async function passOrRetry(): Promise<boolean> {
     try {
@@ -95,7 +96,7 @@ export function createScheduler(
         current = undefined;
         throw error;
       }
-      log.warn("scheduler pass failed");
+      log.warn("scheduler pass failed", { error: errorName(error) });
       return true;
     }
   }

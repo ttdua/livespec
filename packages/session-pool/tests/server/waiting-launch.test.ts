@@ -21,6 +21,7 @@ import {
 import {
   CHANGE,
   gate,
+  implementerRequest,
   openOk,
   schedulerPass,
   scoutRequest,
@@ -350,6 +351,16 @@ async function offerOnly(modelId: string, thinkingLevels: readonly string[]): Pr
   await bed.poolsRepo.saveModels([{ ...model, thinkingLevels }]);
 }
 
+/** Adds a ready agent of the default profile with a copy of the first model. */
+async function addAgentWithoutReadOnly(name: string): Promise<void> {
+  const [agent] = await bed.poolsRepo.listAgents();
+  const [model] = await bed.poolsRepo.listModels();
+  if (agent === undefined || model === undefined) throw new Error("no agent or model");
+  const id = idOf("agent", name);
+  await bed.poolsRepo.insertAgent({ ...agent, id, command: name });
+  await bed.poolsRepo.saveModels([{ ...model, ref: modelRef(model.ref.modelId, id) }]);
+}
+
 describe("waiting launch checks its model", () => {
   test("Decided model disabled while waiting", async () => {
     const id = await decidedAndWaiting();
@@ -373,6 +384,89 @@ describe("waiting launch checks its model", () => {
     await passes(1);
     await until(idle(id));
     expect(bed.decider.requests).toHaveLength(2);
+  });
+
+  test("A decided model that got busy is waited for", async () => {
+    bed = await createBed({ models: [{ id: "model-a", sessionLimit: 1 }, { id: "model-b" }] });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "medium",
+      reason: "fits",
+    });
+    const slot = refuseFirstSlot();
+    const id = await openOk(bed, scoutRequest());
+    await until(slot.refused);
+    const other = idOf("session", "other");
+    const held = await bed.pools.slots.acquire({
+      sessionId: other,
+      model: modelRef("model-a"),
+      role: "implementer",
+      purpose: "work",
+    });
+    expect(held.ok).toBe(true);
+    await passes(1);
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(bed.decider.requests).toHaveLength(1);
+    bed.pools.slots.release(other);
+    await passes(1);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a"));
+    expect(bed.decider.requests).toHaveLength(1);
+  });
+
+  test("A decided model that left the round four offer is decided again", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic" },
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    await disable("model-deep");
+    const slot = refuseFirstSlot();
+    const id = await openOk(
+      bed,
+      implementerRequest({
+        work: {
+          kind: "implementer",
+          difficulty: "medium",
+          tags: [],
+          files: [],
+          fixRound: 4,
+          previousTier: "broad",
+        },
+      }),
+    );
+    await until(slot.refused);
+    await enable("model-deep");
+    await until(idle(id));
+    expect(bed.decider.requests).toHaveLength(2);
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
+  });
+
+  test("An agent left out while the launch waits is warned about once", async () => {
+    bed = await createBed({ agents: [{ id: "claude-1", command: "claude-agent-acp" }] });
+    let refusals = 0;
+    bed.deps.pools.slots.acquire = async () => {
+      refusals += 1;
+      return err(domainError("no-free-slot" as const, "no free slot"));
+    };
+    const id = await openOk(
+      bed,
+      scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } }),
+    );
+    await until(() => refusals > 0);
+    const warnings = async () =>
+      (await bed.pool.activity(id, { after: 0, limit: 50 })).filter((r) => r.kind === "warning");
+    expect(await warnings()).toHaveLength(0);
+    await addAgentWithoutReadOnly("goose");
+    await passes(1);
+    const rows = await warnings();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.text).toContain("goose");
+    await passes(1);
+    expect(await warnings()).toHaveLength(1);
+    expect(bed.decider.requests).toHaveLength(1);
   });
 
   test("A model without an effort list keeps the decided effort", async () => {

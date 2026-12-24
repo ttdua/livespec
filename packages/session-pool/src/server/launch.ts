@@ -73,7 +73,7 @@ async function warnBlocked(core: PoolCore, rec: SessionRecord, reason: string): 
 
 /**
  * Whether the session may still be offered the decided model, free or busy, and the model still
- * offers the decided effort or lists none.
+ * offers the decided effort or lists none. Warns once per session about agents left out of the offer.
  */
 async function stillOffered(
   core: PoolCore,
@@ -81,7 +81,8 @@ async function stillOffered(
   decided: Decided,
 ): Promise<boolean> {
   const settings = await core.deps.projects.settings(rec.projectId);
-  const { free, busy } = await offerFor(core, rec, settings);
+  const { free, busy, leftOut } = await offerFor(core, rec, settings);
+  await warnLeftOut(core, rec, leftOut);
   if (![...free, ...busy].some((c) => sameModel(c.model, decided.model))) return false;
   const efforts = await core.deps.pools.offeredEfforts(decided.model);
   return efforts.length === 0 || efforts.includes(decided.effort);
