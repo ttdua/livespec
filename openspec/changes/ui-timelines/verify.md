@@ -1,8 +1,8 @@
 # Verification Report
 
 **Change**: `ui-timelines`
-**Verified at**: `2026-12-24 11:22`
-**Iteration**: `2`
+**Verified at**: `2026-12-24 21:12`
+**Iteration**: `3`
 **Verifier**: parent session (commands, adjudication) with two read-only `superspec.verifier` agents (code and test evidence)
 
 ---
@@ -13,7 +13,7 @@
 
 ```text
 $ openspec validate ui-timelines
-Change 'ui-timelines' is valid   (exit 0)
+exit 0, one warning: "Row detail content" is longer than 500 characters (S3)
 ```
 
 ---
@@ -26,335 +26,351 @@ Change 'ui-timelines' is valid   (exit 0)
 
 ## 3. Requirement Evidence
 
-- [x] ADDED / MODIFIED: all have implementation evidence
+- [ ] ADDED / MODIFIED: one fails, `Session labels` (C1); the others have implementation evidence
 - [x] REMOVED: `Board row links` is gone
 - RENAMED: not applicable
 
-65 requirements. Status comes from reading the code. A W or S number names an issue below. Two passes carry a doubt that is judged a warning: W2 (`Tool call detail`) and W3 (`Two-panel dialog layout`).
+66 requirements. Status comes from reading the code. A C, W or S number names an issue below. The verifiers compared every MODIFIED block with the living spec: nothing is lost by accident.
 
-Paths: `T/` = `apps/web/src/lib/features/timelines/`, `D/` = `apps/web/src/lib/features/dialogs/`, `C/` = `apps/web/src/lib/server/composition/`, `sp/` = `packages/session-pool/src/`. In the packages table, other paths are relative to `packages/`. A bare file name lies in the folder named before it.
+Paths: `T/` = `apps/web/src/lib/features/timelines/`, `D/` = `apps/web/src/lib/features/dialogs/`, `C/` = `apps/web/src/lib/server/composition/`. In the packages table, `server/`, `domain/`, `acp/` and `store/` are in `packages/session-pool/src/`, other paths are under `packages/`. A bare file name lies in the folder named before it.
 
 ### UI
 
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
-| Change dialog | ADDED | Pass | `T/kinds.ts:9`; `T/components/ChangeMain.svelte:20-27`; `T/domain/related.ts:112-132`; `TimelineRelated.svelte:20-36` |
-| Change related items | ADDED | Pass | `related.ts:42-51,71-109`; `related-items.ts:35-48` |
-| Change timeline rows | ADDED | Pass | `change-rows.ts:47-75,138-167`; `TimelineRow.svelte:25-43` |
-| Phase row outcome | ADDED | Pass | `change-rows.ts:40-45` |
-| Requests and change reviews on their phase | ADDED | Pass | `change-rows.ts:83-119`; `request-row.ts:34-58`; `review-row.ts:19-36` |
-| Unit steps | ADDED | Pass | `unit-lines.ts:135-160`; `UnitLine.svelte:23-49` |
-| Unit step names | ADDED | Pass | `unit-lines.ts:43-47,98-117`; `UnitStep.svelte:30-32` |
-| Units without steps | ADDED | Pass | `unit-lines.ts:119-133,149-150`; `change-rows.ts:163` |
-| Expected steps | ADDED | Pass | `expected.ts:10-19`; `timeline.service.ts:102-114`; `Timeline.svelte:20-26` |
-| Row details | ADDED | Pass | `RowDetail.svelte:21-31`; `DetailBlocks.svelte:40-47`; `use-timeline-panel.svelte.ts:50-54` |
-| Row detail content | ADDED | Pass | `row-detail.ts:16-19,82-136`; `receipt-report.ts:17-48` |
-| Replaced documents | ADDED | Pass | `row-detail.ts:21-39`; `change-steps.ts:15-16`; `shaping-row-detail.ts:44-48` |
-| Waiting requests on rows | ADDED | Pass | `request-row.ts:52,61-65`; `TimelineRow.svelte:36,46-51` |
-| Timelines update live | ADDED | Pass | `timeline-stamps.ts:74-126`; `use-live-refresh.svelte.ts:40-61`; `timelines.remote.ts` adds no `query.live` |
-| Shaping dialog | ADDED | Pass | `ShapingMain.svelte:25-37`; `shaping-related.ts:99-122`; `kinds.ts:10` |
-| Shaping timeline | ADDED | Pass | `shaping-rows.ts:45-100`; `timeline.service.ts:136` |
-| Shaping thread | ADDED | Pass | `ShapingThread.svelte:22-72`; `session-reads.ts:99-121` |
-| Session dialog | ADDED | Pass | `SessionHeader.svelte:23-32`; `session-view.ts:20-33`; `related.ts:137-142`; `dialog-of.ts:7` |
-| Session labels | ADDED | Pass | `session-label.ts:10-40`; `timeline.service.ts:97-98` |
-| Session activity | ADDED | Pass | `ActivityRow.svelte:25-47`; `ToolDetail.svelte:26-55`; no `{@html}` under `apps/web/src/lib` |
-| Activity pages | ADDED | Pass | `session-reads.ts:20,70-85`; `activity-log.ts:8-22` |
-| Session Inputs | ADDED | Pass | `session-reads.ts:93-97`; `input-view.ts:5-13`; `InputItem.svelte:18-36` |
-| Pause and resume a change | ADDED | Pass | `actions.ts:11-22` |
-| Interrupt a change | ADDED | Pass | `actions.ts:19`; `timeline-actions.ts:57-67`; `packages/session-pool/src/server/interrupt.ts` |
-| New session of a change | ADDED | Pass | `action-view.ts:19-37`; `timeline-actions.ts:80-84` |
-| New session of a Shaping | ADDED | Pass | `actions.ts:29-35`; `timeline-actions.ts:91-114` |
-| Stop a subagent | ADDED | Pass | `actions.ts:37-44`; `SessionHeader.svelte:33-47`; `timeline-actions.ts:129-140` |
-| Refused actions | ADDED | Pass | `refusal.ts`; `ActionBar.svelte:53-55`; `use-timeline-actions.svelte.ts:36-47` |
-| Timeline page links | ADDED | Pass | `item-page.ts:29-35`; `item-link.ts:4-5`; both `routes/projects/[project]/{changes,shapings}/.../+page.svelte:10` |
-| Timeline remote functions | ADDED | Pass | `timelines.remote.ts:33-67`; `schemas/timeline.schema.ts:4-24` |
-| Timeline action functions | ADDED | Pass | `timelines.remote.ts:70-88`; `schemas/timeline.schema.ts:26-32` |
-| Timeline request budget | ADDED | Pass | `timeline-facts.ts:103-194`; `use-row-detail.svelte.ts:30` |
-| Two-panel dialog layout | MODIFIED | Pass (W3, S5, S6) | Shell: `DialogFrame.svelte:26-54`, `RelatedPanel.svelte:15-28`, `RelatedRow.svelte:10-28`. Change, Shaping and session: `TimelineRelated.svelte:20-33`, `RelatedItem.svelte:41-56`, `ReferenceItem.svelte:22-42`. Delta operation: `spec-items.ts:47-61`. No state: `shaping-related.ts:51-54`, `RelatedItem.svelte:28`. Scenario and living sources: `spec-items.ts:29-41`, `shaping-related.ts:55-68` |
-| Dialog kinds are registered | MODIFIED | Pass | `dialog-kind.ts:16-27`; `C/wire.ts:856-863`; `item.service.ts:31-35`; `DialogFrame.svelte:18-59` |
-| Content changed banner | MODIFIED | Pass | `use-dialog-item.svelte.ts:51-58`; `DialogFrame.svelte:32-38` |
-| Board rows open dialogs | ADDED | Pass | `BoardRow.svelte:12-24`; `board/domain/link-click.ts` |
-| Board row links | REMOVED | Pass | `BoardRow.svelte:12` builds `?d=` links; the old routes only redirect; no `ViewPlaceholder` reference remains in `apps/web/src` |
-| Seeding outside the agent | MODIFIED | Pass (W6) | `tests/repo/journeys-check.ts:5-24,95-108`; `tests/journeys/support/seed.ts:18-45,281-286`; no seed call after a user action found in `tests/journeys`; no environment branches; `releaseClone` only at `connections-projects.journey.ts:422` |
-| Timelines wiring | ADDED | Pass | `C/wire-timelines.ts:30-78`; `C/compose.ts:390`; `C/wire.ts:863` |
-| Session pool secrets and agent seam | ADDED | Pass | `C/wire-sessions.ts:130,188`; `dev-fixture/server/handles.ts:220`; `apps/web/vite.config.ts:9-26` |
+| Change dialog | ADDED | Pass | `T/kinds.ts:9`; `T/domain/related.ts:112`; `T/components/ChangeMain.svelte:21`; `TimelineRelated.svelte:29,35` |
+| Change related items | ADDED | Pass | `T/domain/related.ts:42,71,94`; `related-items.ts:35` |
+| Change timeline rows | ADDED | Pass | `T/domain/change-rows.ts:13,63,138` |
+| Phase row outcome | ADDED | Pass | `change-rows.ts:40` |
+| Requests and change reviews on their phase | ADDED | Pass | `change-rows.ts:83,101`; `request-row.ts:39,49`; `review-row.ts:20` |
+| Unit steps | ADDED | Pass | `unit-lines.ts:169`; `T/components/UnitLine.svelte` |
+| Unit step names | ADDED | Pass | `unit-lines.ts:44,79,126`; `T/components/UnitStep.svelte` |
+| Units without steps | ADDED | Pass | `unit-lines.ts:177`; `presentState` in the same file |
+| Expected steps | ADDED | Pass | `T/domain/expected.ts:10`; `Timeline.svelte:20` |
+| Row details | ADDED | Pass | `TimelineRow.svelte:27`; `DetailBlocks.svelte:45`; expected rows have no button |
+| Row detail content | ADDED | Pass | `row-detail.ts:96,108,128`; `receipt-report.ts:27`; `shaping-row-detail.ts:58` (see S1) |
+| Replaced documents | ADDED | Pass | `row-detail.ts:21`; `shaping-row-detail.ts:44` |
+| Waiting requests on rows | ADDED | Pass | `request-row.ts:49,67`; `TimelineRow.svelte:46` |
+| Timelines update live | ADDED | Pass | `timeline-stamps.ts:37,74`; `T/server/item-sources.ts`; `T/hooks/use-live-refresh.svelte.ts` |
+| Shaping dialog | ADDED | Pass | `T/domain/shaping-related.ts:105`; `ShapingMain.svelte:33`; `bodies.ts:45` |
+| Shaping timeline | ADDED | Pass | `shaping-rows.ts:53,86` |
+| Shaping thread | ADDED | Pass | `T/server/session-reads.ts:99`; `ShapingThread.svelte:30,43` |
+| Session dialog | ADDED | Pass | `T/domain/session-view.ts:20`; `SessionHeader.svelte:32`; `dialog-of.ts:7` |
+| Session labels | ADDED | **Fail** | `session-label.ts:40` (C1) |
+| Session activity | ADDED | Pass | `ActivityRow.svelte:33,40`; `ToolDetail.svelte:29` |
+| Activity pages | ADDED | Pass | `session-reads.ts:20`; `activity-pages.ts:8`; `activity-log.ts` |
+| Session Inputs | ADDED | Pass | `input-view.ts`; `InputItem.svelte:21`; `SessionInputs.svelte` |
+| Pause and resume a change | ADDED | Pass | `actions.ts:13`; `timeline-actions.ts:69` |
+| Interrupt a change | ADDED | Pass | `actions.ts:13`; `timeline-actions.ts:57` |
+| New session of a change | ADDED | Pass | `timeline-actions.ts:69`; `action-view.ts:19` |
+| New session of a Shaping | ADDED | Pass | `actions.ts:31`; `timeline-actions.ts:102` |
+| Stop a subagent | ADDED | Pass | `actions.ts:46`; `timeline-actions.ts:129`; `SessionHeader.svelte:41` |
+| Refused actions | ADDED | Pass | `T/domain/refusal.ts`; `use-timeline-actions.svelte.ts:37`; `timeline-actions.ts:144` |
+| Timeline page links | ADDED | Pass | `T/server/item-page.ts:29`; `routes/projects/[project]/{changes/[change],shapings/[shaping]}/+page.svelte` |
+| Timeline remote functions | ADDED | Pass | `timelines.remote.ts:33`; `T/schemas/timeline.schema.ts:14` |
+| Timeline action functions | ADDED | Pass | `timelines.remote.ts:70,77` |
+| Timeline request budget | ADDED | Pass | `timeline.service.ts:67,118,178`; `timeline-facts.ts:44,203` (per-main-session reads happen only on row expansion) |
+| Two-panel dialog layout | MODIFIED | Pass | `D/components/RelatedRow.svelte:16`; `RelatedPanel.svelte:15,24`; `T/components/RelatedItem.svelte:46`; `spec-items.ts:47`; `shaping-related.ts:49` |
+| Dialog kinds are registered | MODIFIED | Pass | `D/dialog-kind.ts:22,26`; `D/server/item-source.ts:8`; `DialogFrame.svelte:48,57` |
+| Content changed banner | MODIFIED | Pass | `use-dialog-item.svelte.ts:52`; `DialogFrame.svelte:32` |
+| Board rows open dialogs | ADDED | Pass | `BoardRow.svelte:12,23`; `board/domain/link-click.ts:10` |
+| Board row links | REMOVED | Pass | Baseline behaviour is gone (see Evidence) |
+| Seeding outside the agent | MODIFIED | Pass | `tests/repo/journeys-check.ts:5,15`; `tests/journeys/support/seed.ts` |
+| Timelines wiring | ADDED | Pass | `C/wire-timelines.ts`; `C/wire.ts:865,871`; `C/compose.ts:394` |
+| Session pool secrets and agent seam | ADDED | Pass | `C/compose.ts:290`; `C/wire-sessions.ts:130,189`; `src/dev/adapters-none.server.ts` |
+| Test determinism guards | MODIFIED | Pass | `tests/repo/determinism-scan.ts:538`; `test-determinism.test.ts:567-662` (see W3) |
 
 ### Packages
 
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
-| Tool call detail | ADDED (session-pool) | Pass (W2) | `sp/domain/tool-detail.ts:36-78`; `sp/store/session-repository.ts:203,268`; `migrations.ts:100` |
-| Secrets are removed from activity | ADDED | Pass | `sp/server/activity-log.ts:12-72`; `sp/domain/redact.ts:2-64`; `sp/server/session-secrets.ts:9` |
-| Waiting after an interrupt | ADDED | Pass | `sp/domain/hold.ts:11`; `sp/server/queued.ts:7-39`; `delivery.ts:13-25,64`; `interrupt.ts:114-137` |
-| Scope of the wait | ADDED | Pass | `sp/server/interrupt.ts:51-137`; `sp/store/migrations.ts:100`; `reopen.ts:16` (no hold on successor) |
-| Interrupt does not wait for the agent | ADDED | Pass | `sp/server/interrupt.ts:155-170`; `sp/acp/turns.ts:75-124` and `#run` |
-| Subagents stop in the background | ADDED | Pass | `sp/server/interrupt.ts:17-45,139-145` |
-| Inputs stored through the queue are delivered | ADDED | Pass | `sp/server/queued-events.ts:8`; `pool.ts:69`; `delivery.ts:56-80` |
-| Shaping session ensure result | ADDED | Pass (S3) | `sp/server/shaping-sessions.ts:201-239` |
-| Session read | ADDED | Pass | `sp/server/reads.ts:18-43`; `deps.ts:81-99` |
-| Agent session updates over ACP | MODIFIED | Pass | `sp/acp/v1/decode.ts:73-110`; `acp/updates.ts:52-85`; `domain/stop-reason.ts`; `domain/usage-map.ts:19`; `acp/turns.ts` `#run`; `session-runtime.ts` `#onExit` |
-| Input delivery through the pool | MODIFIED | Pass | `sp/server/enqueue.ts:9-44`; `apps/web/src/lib/server/composition/changes-adapters.ts:55`, `requests-adapters.ts:92` |
-| Secrets stay out of logs | MODIFIED | Pass | `sp/server/activity-log.ts:32-56`; new log calls carry codes or error names (`interrupt.ts:22-44`, `delivery.ts:46,74`) |
-| Session lifecycle states and events | MODIFIED | Pass | `sp/server/events.ts:28-72`; `state.ts:6-22`; `ending.ts:17-31`; `queued.ts:27`; `effort-apply.ts:42` |
-| Interrupt and stop | MODIFIED | Pass | `sp/server/interrupt.ts:155-170`; `lifecycle.ts:11-38`; `opening.ts:42` |
-| Resume after restart | MODIFIED | Pass | `sp/server/recovery.ts:39-130`; `queued.ts:34` |
-| Session list reads | MODIFIED | Pass (W4) | `sp/server/reads.ts:8-70`; `sp/store/session-repository.ts:203-276`; `domain/activity.ts:26`; `server/events.ts:84-125` |
-| Effort changes at milestones | MODIFIED | Pass | `sp/server/milestones.ts:15-90`; `effort-batch.ts:89-110`; `effort-apply.ts:8-60`; `effort-ask.ts:84`; `updates.ts:49-105` |
-| Turns and steering | MODIFIED | Pass | `sp/acp/turns.ts:69-135`; `acp/v1/connection.ts:35,129-139`; `decode.ts:23-50`; `session-runtime.ts` `#newTurns` |
-| Agent session updates | MODIFIED (domain-contracts) | Pass | `contracts/src/ports/agent-session/port.ts:69-95` |
-| Domain event catalog | MODIFIED | Pass | `contracts/src/events/catalog.ts:34,174,242`; `reviews/src/server/rounds.ts:298`; `units/src/domain/evidence.ts:224`; `decider-system-one/src/server/decision-events.ts:73` |
-| Delivery can be stopped between Inputs | ADDED (inputs) | Pass | `inputs/src/server/deliver.ts:66-70` |
-| Writes stored with an Input | ADDED | Pass | `inputs/src/server/enqueue.ts:36-49` |
-| Chat list read | MODIFIED (orchestrator) | Pass | `orchestrator/src/server/list.ts:12-45`; `store/chat-repository.ts:200-210`; `domain/cursor.ts` |
-| Lists for the UI | MODIFIED (requests) | Pass | `requests/src/server/reads.ts:105-178`; `store/` `listWaiting`/`listByItem` at repository lines 104-121 |
-| Shaping progress | MODIFIED (shaping) | Pass | `shapings/src/domain/records.ts:110-142`; `server/commands.ts:151`; `server/run-command.ts:132-138` |
+| Tool call detail | ADDED | Pass | `domain/tool-detail.ts:4-5,36-83`; `server/activity-log.ts:47-56`; `store/session-repository.ts:201-275` |
+| Secrets are removed from activity | ADDED | Pass (see W5) | `server/activity-log.ts:12-70`; `server/session-secrets.ts`; `domain/redact.ts:17-103` |
+| Waiting after an interrupt | ADDED | Pass | `server/interrupt.ts:79-137`; `domain/hold.ts:11-16`; `server/queued.ts:7-37`; `server/delivery.ts:13-25,62-70` |
+| Scope of the wait | ADDED | Pass | `server/interrupt.ts:51-77,99-136,154-169`; `store/migrations.ts`; `server/reopen.ts:16-34` |
+| Interrupt does not wait for the agent | ADDED | Pass | `server/interrupt.ts:154-165`; `acp/turns.ts:75-96,107-123,159-190` |
+| Subagents stop in the background | ADDED | Pass | `server/interrupt.ts:17-44,139-145` |
+| Inputs stored through the queue are delivered | ADDED | Pass | `server/queued-events.ts`; `server/pool.ts:74` |
+| Shaping session ensure result | ADDED | Pass | `server/shaping-sessions.ts:201-240` |
+| Session read | ADDED | Pass | `server/reads.ts:8-44`; `server/deps.ts:96-113` |
+| Agent session updates over ACP | MODIFIED | Pass | `acp/v1/decode.ts` (`diffsOf`, `outputOf`); `acp/updates.ts:52-85`; `acp/turns.ts:178` |
+| Input delivery through the pool | MODIFIED | Pass | `server/enqueue.ts:9-45`; `apps/web/.../changes-adapters.ts:56-70`; `requests-adapters.ts:95-110` |
+| Secrets stay out of logs | MODIFIED | Pass (see W6) | `server/activity-log.ts:45-53`; new logs in `server/interrupt.ts:17-44` and `server/watch.ts` carry ids, codes and error names |
+| Session lifecycle states and events | MODIFIED | Pass | `server/state.ts`; `server/events.ts:28-46`; `open.ts`, `reopen.ts`, `queued.ts:24-28`, `interrupt.ts:99-108`, `effort-apply.ts:42` |
+| Interrupt and stop | MODIFIED | Pass | `server/interrupt.ts:154-169`; `server/lifecycle.ts`; `acp/turns.ts:146-150` |
+| Resume after restart | MODIFIED | Pass | `server/recovery.ts:50-97,134-137,187-198`; `server/queued.ts:34-38` |
+| Session list reads | MODIFIED | Pass | `server/reads.ts:46-68`; `store/session-repository.ts:254-275`; `server/events.ts:77-104`; `domain/activity.ts:34` |
+| Effort changes at milestones | MODIFIED | Pass | `server/delivery.ts:28-47,56-74`; `server/milestones.ts:15,67`; `server/effort-batch.ts:89`; `server/effort-apply.ts` |
+| Turns and steering | MODIFIED | Pass | `acp/turns.ts:107-143,159-190`; `acp/v1/connection.ts:129-139` |
+| Agent session updates (domain-contracts) | MODIFIED | Pass | `contracts/src/ports/agent-session/port.ts:69-86` |
+| Domain event catalog | MODIFIED | Pass | `contracts/src/events/catalog.ts:28-34,174-177,242` |
+| Delivery can be stopped between Inputs | ADDED | Pass | `inputs/src/server/deliver.ts:65-70` |
+| Writes stored with an Input | ADDED | Pass | `inputs/src/server/enqueue.ts:28-55` |
+| Chat list read | MODIFIED | Pass | `orchestrator/src/server/list.ts:15-44`; `store/chat-repository.ts:200-208` |
+| Lists for the UI | MODIFIED | Pass | `requests/src/server/reads.ts:134-177` |
+| Shaping progress | MODIFIED | Pass | `shapings/src/domain/records.ts:130-141`; `shapings/src/server/commands.ts:154-163` |
 
 ---
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 200 of 200. Rows marked weak prove less than the scenario says.
+- [x] Every scenario maps to a test: 220 of 220. Rows marked weak or partial prove less than the scenario says.
 - [x] The project test command was run fresh in this step
 
-All runs on `a9721e29`, in the worktree:
+All runs on `3a9f2863`, in the worktree. The next commit, `1bb88684`, changes only `apply.md` and `plan.md`; it landed while the technical checks ran.
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | lint, Rust, Go and web build green; unit 9314 pass, 4 skip, 0 fail |
-| `task e2e:playwright` | 0 | 214 passed |
-| `task e2e:journeys:replay` | 0 | 206 passed, no model call |
+| `task check` | 0 | lint, Rust, Go and web build green; unit 10,179 pass, 4 skip, 0 fail |
+| `task e2e:technical:replay` | 0 | 213 passed |
+| `task e2e:journeys:replay` | 0 | 206 passed |
 
-- A first Playwright call ended with exit 201 before any test ran: the journeys were running at the same time, and Vite refuses a second dev server in one worktree. The run above was made alone.
 - The 4 skipped tests are the opt-in smoke tests with real agents. `task test:os` was not run.
 
 ### UI
 
-`tc`, `ts`, `tse`, `ta` = `tests/journeys/timeline-{change,shaping,session,actions}.journey.ts`, `e2e/x` = `tests/e2e/x.e2e.ts`, `web/x` = `tests/web/timelines/x.test.ts`.
+`JC`, `JS`, `JN`, `JA` = `tests/journeys/timeline-{change,shaping,session,actions}.journey.ts`; `EL`, `ER`, `EX`, `EQ`, `ED` = `tests/e2e/{timelines-live,timelines-remote,timelines-render,timelines-request-count,dialogs}.check.ts`; `W/` = `tests/web/timelines/`; `TD` = `tests/repo/test-determinism.test.ts`.
 
 | Scenario | Test |
 |---|---|
-| Change dialog opens | tc "Change dialog / Change dialog opens": proves |
-| Cost of the change | tc "Change dialog / Cost of the change": proves |
-| Unknown change | tc "Change dialog / Unknown change": proves |
-| Related items are grouped | tc "Change related items / Related items are grouped": proves |
-| Loop shows as new rows | tc "Change timeline rows / Loop shows as new rows": proves |
-| Abandoned change | web/change-rows "Abandoned change": proves |
-| Gate answer on its phase | tc "…/ Gate answer on its phase": proves |
-| Own answer is shown | web/change-rows "Own answer is shown": proves |
-| Unit line expands to its steps | tc "Unit steps / …": proves |
-| Steps stay with their build iteration | web/unit-lines, same name: proves |
-| Two personas review a unit | web/unit-lines, same name: proves |
-| Step opens its session | tc "Unit step names / Step opens its session": proves |
-| Blocked unit is listed | web/unit-lines "Blocked unit is listed": proves |
-| Remaining phases are muted | tc "Expected steps / …": proves presence, not styling |
-| No expected steps outside a running flow | web/change-rows, same name: proves at function level |
-| Row without data | tc "Row details / Row without data": proves |
-| Expanded rows stay expanded | tc "Row details / Expanded rows stay expanded": proves |
-| Red unit step shows its output | tc "Row detail content / …": proves |
-| Merge conflict is the reason | web/row-detail, same name: proves |
-| Review row shows its findings | web/row-detail, same name: proves |
-| Earlier define row | tc "Replaced documents / Earlier define row": proves |
-| Open question marks its row | tc "Waiting requests on rows / …": proves |
-| New step appears live | e2e/timelines-live, same name: proves |
-| Session state follows live | e2e/timelines-live, same name: proves |
-| Dependency merged while the dialog is open | e2e/timelines-live, same name: proves |
-| Shaping progress appears live | e2e/timelines-live, same name: proves |
-| No stream per dialog | e2e/timelines-live, same name: proves |
-| Shaping dialog opens | ts "Shaping dialog / Shaping dialog opens": proves |
-| Outcome links the changes | ts "Shaping dialog / Outcome links the changes": proves |
-| Request-changes round is a new row | ts "Shaping timeline / …": proves |
-| Thread is read in the dialog | ts "Shaping thread / …": proves |
-| Session opens from the change | tse "Session dialog / …": proves |
-| Labels of sessions | web/session-label; web/timeline.service:257: prove |
-| Diff of an edited file | tse "Session activity / Diff of an edited file": proves |
-| Activity arrives live | e2e/timelines-live, same name: proves |
-| Markup in agent output | e2e/timelines-render, same name: proves |
-| Older activity loads on request | tse "Activity pages / …": proves |
-| Burst larger than a page | web/activity-pages and web/activity-log, same name: prove |
-| Input states | tse "Session Inputs / Input states": proves |
-| Pause from the dialog | ta "Pause and resume a change / Pause from the dialog": proves |
-| Resume from the dialog | ta "…/ Resume from the dialog": proves |
-| Interrupt stops the turn | ta "Interrupt a change / …": proves |
-| Interrupt without a running turn | web/timeline-actions; e2e/timelines-remote (409, no row): prove |
-| Main session is replaced | ta "New session of a change / …": proves |
-| Missing main session is opened | web/timeline-actions, same name: proves |
-| Shaping session after repeated failures | ts "New session of a Shaping / …": proves |
-| Shaping with a live session | web/timeline-actions; e2e/timelines-remote (409): prove |
-| Stop closes the subagent | ta "Stop a subagent / …": proves |
-| Main session cannot be stopped | web/timeline-actions; e2e/timelines-remote (409): prove |
-| Change closed meanwhile | e2e/timelines-remote, same name: proves |
-| Old change link opens the dialog | ta "Timeline page links / …": proves |
-| Item of another project | e2e/timelines-remote, same name: proves |
-| Malformed argument | e2e/timelines-remote, same name: proves |
-| Action updates in the same request | e2e/timelines-remote, same name: proves |
-| Unknown item | e2e/timelines-remote; web/timeline-actions: prove |
-| Small and large timeline | e2e/timelines-request-count, same name: proves |
-| Related groups in fixed order | e2e/dialogs "related groups in fixed order": proves |
-| Related row content | e2e/dialogs "related row content": proves |
-| Row of a kind without a dialog | e2e/dialogs:152 and :180: prove |
-| Spec item without a living version | e2e/dialogs:165: proves |
-| Living spec item as a source | web/related:189, web/timeline.service:529: **weak** (W5) |
-| Unknown kind | e2e/dialogs "unknown kind": proves |
-| Missing item | e2e/dialogs "missing item": proves |
-| Development fixture kind | e2e/dialogs "fixture kind on the dev server"; e2e/binary "built binary has no fixture kind": prove |
-| Kind with its own related panel | e2e/reference-chips:277: proves |
-| Live kind reloads by itself | e2e/dialogs:141: proves |
-| Version read without loading | `tests/web/dialogs/item.service.test.ts:86`: proves |
-| Banner on change | e2e/live "banner on change": proves |
-| Item removed while open | e2e/live "item removed while open": proves |
-| Reload clears the banner | e2e/live "reload clears the banner": proves |
-| Row opens the change dialog | `board-changes.journey.ts:92`: proves |
-| Row opens the Shaping dialog | `board-shapings.journey.ts:30`: proves |
-| Seed does not operate the UI | `tests/repo/journeys.test.ts:127`: **weak** (W6) |
-| Usage is seeded through the fixture | `journeys.test.ts:161,169`: proves the refusal; the recording is covered only by journeys |
-| Settings data is seeded through the fixture | `journeys.test.ts:165`: **weak** (W6) |
-| Waiting requests are seeded through the fixture | `journeys.test.ts:179`: **weak** (W6) |
-| Chat is seeded through the fixture | `journeys.test.ts:183`: **weak** (W6) |
-| Clone progress is held by the fixture | `connections-projects.journey.ts` "Clone progress and Cancel / Progress is shown": proves |
-| Timelines are seeded through the fixture | `journeys.test.ts:187`: **weak** alone (W6); `timeline-seed.test.ts` and the journeys add coverage |
-| Timelines resolve | `tests/web/composition/timelines.test.ts` "Timelines resolve": proves |
-| Forge token is redacted | `tests/web/composition/sessions.test.ts:184`: proves |
+| Change dialog opens | `JC` same name. Proven |
+| Cost of the change | `JC`. Proven |
+| Unknown change | `JC`. Proven |
+| Related items are grouped | `JC`. Proven |
+| Loop shows as new rows | `JC`; `W/change-rows`. Proven |
+| Abandoned change | `W/change-rows`. Proven |
+| Cancelled review round | `W/change-rows` "change reviews nest…"; `W/unit-lines` "a cancelled review of a unit is no result". Proven |
+| Gate answer on its phase | `JC`. Proven |
+| Own answer is shown | `W/change-rows`. Proven |
+| Unit line expands to its steps | `JC`; `W/unit-lines`. Proven |
+| Steps stay with their build iteration | `W/unit-lines`. Proven |
+| Two personas review a unit | `W/unit-lines`. Proven |
+| Step opens its session | `JC`. Proven |
+| Blocked unit is listed | `W/unit-lines`. Proven |
+| Remaining phases are muted | `JC`. Proven for order and `expected`; styling not asserted |
+| No expected steps outside a running flow | `W/change-rows`. Proven |
+| Row without data | `JC`. Proven |
+| Expanded rows stay expanded | `JC`. Proven |
+| Red unit step shows its output | `JC`; `W/row-detail`. Proven |
+| Merge conflict is the reason | `W/row-detail`. Proven |
+| Review row shows its findings | `W/row-detail`. Proven |
+| Notes of a changes request | `W/row-detail` "a review reports the notes of the changes request that closed it". Proven |
+| Earlier define row | `JC`; `W/row-detail`. Proven |
+| Open question marks its row | `JC`; `W/change-rows`. Proven |
+| New step appears live | `EL`. Proven |
+| Session state follows live | `EL`. Proven |
+| Dependency merged while the dialog is open | `EL`. Proven (`done` is the merged status) |
+| Shaping progress appears live | `EL`. Proven |
+| No stream per dialog | `EL`. Proven |
+| Shaping dialog opens | `JS`. Proven |
+| Outcome links the changes | `JS`. Proven |
+| Request-changes round is a new row | `JS`. Proven |
+| Thread is read in the dialog | `JS`. Proven |
+| Session opens from the change | `JN`. Proven |
+| Labels of sessions | `W/session-label`; `W/timeline.service`. Proven for first sessions; successor scout untested (C1) |
+| Diff of an edited file | `JN`. Proven |
+| Activity arrives live | `EL`. Proven |
+| Markup in agent output | `EX`. Proven |
+| Older activity loads on request | `JN`. Proven |
+| Burst larger than a page | `W/activity-pages`, `W/activity-log`. Proven |
+| Input states | `JN`. Proven |
+| Pause from the dialog | `JA`. Proven |
+| Resume from the dialog | `JA`. Proven |
+| Interrupt stops the turn | `JA`. Proven |
+| Interrupt without a running turn | `W/timeline-actions`; `ER`. Proven |
+| Main session is replaced | `JA`. Proven |
+| Missing main session is opened | `W/timeline-actions`. Proven |
+| Shaping session after repeated failures | `JS`. Proven |
+| Shaping with a live session | `W/timeline-actions`; `ER`. Proven |
+| Stop closes the subagent | `JA`. Proven |
+| Main session cannot be stopped | `W/timeline-actions`; `ER`. Proven |
+| Change closed meanwhile | `ER`. Proven |
+| Old change link opens the dialog | `JA`; `ER`. Proven |
+| Item of another project | `ER`. Proven |
+| Malformed argument | `ER`. Proven |
+| Action updates in the same request | `ER`. Proven |
+| Unknown item | `ER`; `W/timeline-actions`. Proven |
+| Small and large timeline | `EQ`; `W/timeline.service` (module reads). Proven |
+| Related groups in fixed order | `ED` "related groups in fixed order". Proven |
+| Related row content | `ED` "related row content". Proven |
+| Row of a kind without a dialog | `ED`, same name plus "…the shell's own row". Proven |
+| Spec item without a living version | `ED`. Proven |
+| Living spec item as a source | `ED`; `W/related`. Proven |
+| Unknown kind | `ED` "unknown kind". Proven |
+| Missing item | `ED` "missing item". Proven |
+| Development fixture kind | `ED` "fixture kind on the dev server"; `tests/e2e/binary.check.ts` "built binary has no fixture kind". Proven |
+| Kind with its own related panel | `tests/e2e/reference-chips.check.ts`, same name. Proven |
+| Live kind reloads by itself | `ED`. Proven |
+| Version read without loading | `tests/web/dialogs/item.service.test.ts`, same name. Proven |
+| Banner on change | `tests/e2e/live.check.ts` "banner on change". Proven |
+| Item removed while open | `live.check.ts` "item removed while open". Proven |
+| Reload clears the banner | `live.check.ts` "reload clears the banner". Proven |
+| Row opens the change dialog | `tests/journeys/board-changes.journey.ts`. Proven |
+| Row opens the Shaping dialog | `tests/journeys/board-shapings.journey.ts`. Proven |
+| Seed does not operate the UI | `tests/repo/journeys.test.ts` "journeys name living scenarios once…". Weak (W2) |
+| Usage is seeded through the fixture | `journeys.test.ts` "checker accepts… seedUsage" and "rejects… other fixture functions". Proves the allowlist |
+| Settings data is seeded through the fixture | `journeys.test.ts` "checker accepts… seedSettings". Proves the allowlist only |
+| Waiting requests are seeded through the fixture | `journeys.test.ts` "checker accepts… seedWaitingRequest". Proves the allowlist only |
+| Chat is seeded through the fixture | `journeys.test.ts`, same name prefix. Proves the allowlist only |
+| Clone progress is held by the fixture | `tests/journeys/connections-projects.journey.ts` (`releaseClone`, lines 411-416). Proven |
+| Timelines are seeded through the fixture | `journeys.test.ts:343`. Weak (W2) |
+| New meaning-carrying timer is refused | `TD` "flags a fake that ends a turn with setTimeout"; R1. Proven |
+| Navigation outside openPage is refused | `TD` `bareNavigations`; R11. Proven |
+| Write then exec is refused | `TD` `writeThenExec`; R3. Proven |
+| Own web build in a test is refused | `TD` `ownWebBuilds`; R7. Proven |
+| Freed port is refused | `TD` `freedPortCalls`; R2. Proven |
+| Unexplained timeout raise is refused | `TD` `timeoutOverrides`; R4. Proven |
+| Stale baseline entry is refused | `TD` "names a stale entry"; R4. Proven |
+| Fixture modes run at the default timeout | `TD` R4. Proven |
+| Wall-clock deadline in a timeout test is refused | `TD` "flags a numeric deadline with a timeout assertion"; R6. Proven |
+| Injected deadline is accepted | `TD` "accepts an injected ManualTimers". Proven |
+| Deadline through a helper is refused | `TD` "flags the deadline whatever outcome the test asserts". Proven |
+| Deadline through a helper is accepted with manual timers | `TD` "accepts a test case that injects ManualTimers". Proven |
+| Timeout-only test is allowed with a reason | `TD` `reconcile` tests; R6. Proven |
+| Nested task that may rebuild is refused | `TD` `nestedWebBuilds`; R7. Proven |
+| Stale build stops the nested task | `tests/repo/prepared-build.test.ts` "a stale build is refused without running the task". Proven |
+| Timer in a test helper outside the usual folders is refused | `TD` R1 (loads `packages/*/tests/**`) with `meaningTimers`. Proven |
+| Guard pattern without files is refused | `tests/repo/helpers.test.ts` "rejects when one pattern matches nothing". Proven |
+| Readiness check before hydration is refused | `TD` `earlyReadyChecks`; R13. Proven (see W3) |
+| Timelines resolve | `tests/web/composition/timelines.test.ts`, same name. Proven (read by the parent) |
+| Forge token is redacted | `tests/web/composition/sessions.test.ts`, same name. Proven for the wiring of the pool; the line in `compose.ts` that supplies the app's secrets is not covered (read by the parent) |
 
 ### Packages
 
-`T/` = `packages/session-pool/tests/`; `contracts/`, `inputs/`, `orchestrator/`, `requests/` and `shapings/` are under `packages/`.
+`SP` = `packages/session-pool/tests`, `C` = `packages/contracts/tests`, `W` = `tests/web`.
 
 | Scenario | Test |
 |---|---|
-| Edited file is stored with its diff | `T/server/activity-detail.test.ts:43` |
-| Long output keeps its end | `T/server/activity-detail.test.ts:62` |
-| Many diffs are bounded | `T/server/activity-detail.test.ts:71` |
-| Older rows have no detail | `T/store/migrations.test.ts:82` |
-| Secret in a command's output | `T/server/activity-detail.test.ts:89` |
-| Secret known after the launch | `T/server/activity-detail.test.ts:211` |
-| Secret in a message and a permission title | `T/server/activity-detail.test.ts:219` |
-| Short values are left alone | `T/server/activity-detail.test.ts:240` |
-| Queued signal does not restart the session | `T/server/interrupt.test.ts:110` |
-| Milestone queued before the interrupt waits | `T/server/interrupt.test.ts:123` |
-| Instruction during the ending turn | `T/server/interrupt.test.ts:137`; `T/acp/turns.test.ts:687` |
-| New instruction ends the wait | `T/server/interrupt.test.ts:184` |
-| Wait survives a restart | `T/server/interrupt.test.ts:206` |
-| Replacement does not wait | `T/server/interrupt.test.ts:230` |
-| Interrupt of an idle session starts no wait | `T/server/interrupt.test.ts:240` |
-| Earlier wait is kept | `T/server/interrupt.test.ts:248` |
-| Turn ended just before the interrupt | `T/server/interrupt.test.ts:259` |
-| Unanswered steering request | `T/server/interrupt.test.ts:415` |
-| Second Input of a wake hangs | `T/server/interrupt.test.ts:425` |
-| Agent finishes as the cancel arrives | `T/acp/turns.test.ts:611` |
-| Late steering answer | `T/acp/turns.test.ts:625` |
-| Late injected answer | `T/acp/turns.test.ts:676` |
-| Hung subagent does not hold the interrupt | `T/server/interrupt.test.ts:504` |
-| Queue-only instruction wakes an idle session | `T/server/queued-events.test.ts:40` |
-| Queue-only instruction reaches a running session | `T/server/queued-events.test.ts:47` |
-| Milestone still waits for its decision | `T/server/queued-events.test.ts:59` |
-| Input of an unknown session | `T/server/queued-events.test.ts:86` |
-| Ensure reports what it did | `T/server/shaping-sessions.test.ts:43` |
-| One session is read | `T/server/reads.test.ts:53` |
-| pi usage is read from its metadata | `T/domain/usage-map.test.ts:5` |
-| Agent process dies | `T/acp/turns.test.ts:308` |
-| Diff and output are mapped | `T/acp/turns.test.ts:799` (S1) |
-| Failed call reports no diff | `T/acp/turns.test.ts:812` (S1) |
-| Input reaches a running session at its next step | `tests/web/session-pool-acceptance.test.ts:123` (repo root); `T/server/inputs.test.ts:33` |
-| Trigger is recorded with the Input | `T/server/inputs.test.ts:50` |
-| Phase entry reaches the pool as a milestone | `tests/web/composition/milestones.test.ts:201` (weak, W7) |
-| Repeated phase entry asks once | `tests/web/composition/milestones.test.ts:263` |
-| Input without a trigger keeps the queue path | `tests/web/composition/milestones.test.ts:285` (weak, S2) |
-| Pool refusal is the port's failure | `tests/web/composition/milestones.test.ts:394`; `requests/tests/server/input-effect.test.ts` "Missing session ends the effect" |
-| Gate answer reaches the pool as a milestone | `tests/web/composition/milestones.test.ts:292` |
-| Stuck answer reaches the pool as a milestone | `tests/web/composition/milestones.test.ts:328` |
-| Secret variable is not logged | `T/server/assemble.test.ts:168` |
-| Created and failed sessions publish events | `T/server/launch.test.ts:245` |
-| Agent exits | `T/server/updates.test.ts:90` |
-| Turn start and end publish the state | `T/server/updates.test.ts:31` |
-| Interrupt stops subagents | `T/server/lifecycle.test.ts:83` (S2) |
-| Token is refused after close | `tests/web/mcp-route.test.ts:205`; `T/server/lifecycle.test.ts:107` |
-| Held Input survives an interrupt | `T/acp/turns.test.ts:290` |
-| Stopping a pending session | `T/server/lifecycle.test.ts:128` |
-| Stopped session refuses Inputs | `T/server/lifecycle.test.ts:117` |
-| Stop while the agent is starting | `T/server/silent-start.test.ts:82` "Stop ends the session as closed" (weak, W7) |
-| Dispose while the agent is starting | `T/server/silent-start.test.ts:141` "Dispose settles and keeps the session starting" |
-| Pending session keeps its pack after a restart | `T/server/recovery.test.ts:311` |
-| Restart delivers unread Inputs once | `T/server/recovery.test.ts:254`; `tests/web/session-pool-acceptance.test.ts:160` |
-| Failed resume keeps Inputs | `T/server/recovery.test.ts:322` |
-| Successor stored before the starting session fails | `T/server/recovery.test.ts:366` |
-| Starting session fails without a successor | `T/server/recovery.test.ts:396` |
-| List does not touch the agent | `T/server/reads.test.ts:36` |
-| Activity pages by sequence | `T/server/reads.test.ts:111` |
-| Activity events are coalesced | `T/server/updates.test.ts:110` |
-| Newest rows first page | `T/testing/repository-contract.ts:295` |
-| Detail is read by row | `T/server/reads.test.ts:93` |
-| Milestone waits for the turn boundary | `T/server/milestones.test.ts:68` (weak, W7) |
-| Flagged model is never changed | `T/server/milestones.test.ts:105` |
-| Chat message never asks | `T/server/effort-batch.test.ts:186` |
-| Chat trigger is delivered at once and decided at the step boundary | `T/server/effort-batch.test.ts:141` |
-| Triggers of one step make one request | `T/server/effort-batch.test.ts:154` |
-| Triggers during a running decision wait for the next boundary | `T/server/effort-batch.test.ts:166` |
-| Milestone absorbs pending triggers | `T/server/milestones.test.ts:184` |
-| Idle session decides at the first boundary of its turn | `T/server/effort-batch.test.ts:265` |
-| Failed batch keeps the effort | `T/server/effort-batch.test.ts:281` |
-| Subagent triggers are settled as kept | `T/server/effort-batch.test.ts:293` |
-| Repeated trigger id makes no request | `T/server/effort-batch.test.ts:312` |
-| Undecided trigger after a restart | `T/server/recovery.test.ts:476` |
-| Same effort sends nothing | `T/server/effort-batch.test.ts:380`; `T/server/milestones.test.ts:128` |
-| Cache loss is measured | `T/server/milestones.test.ts:146` |
-| Steering agent takes the Input at its next step | `T/acp/turns.test.ts:34` |
-| Steering stays on after an injected answer | `T/acp/turns.test.ts:110` |
-| Idle answer starts a turn with the Input | `T/acp/turns.test.ts:459` "a prompt-required answer starts a turn with the Input" |
-| Idle answer during a running prompt holds the Input | `T/acp/turns.test.ts:549` (weak, W7) |
-| Agent-started turn is not prompted again | `T/acp/turns.test.ts:131` |
-| Agent-started turn on an idle session is delivered once | `T/acp/turns.test.ts:532` (weak, W7) |
-| Unknown steering answer holds Inputs | `T/acp/turns.test.ts:151` |
-| Steering error answer holds Inputs | `T/acp/turns.test.ts:211` |
-| Agent without steering gets the Input at the turn boundary | `T/acp/turns.test.ts:171` |
-| Recorded pi-acp exchange decodes | `T/acp/fixtures.test.ts:107` |
-| Recorded exchange matches pi-acp | `crates/pi-acp/tests/steering.rs:450` `recorded_exchange_matches_pi_acp` |
-| Turn end carries usage | `contracts/tests/testing/agent-session.ts:80` "delivery to a running session steers without a second turn" |
-| Permission update | `contracts/tests/ports/agent-session/fake.test.ts:123` |
-| Tool call update carries its diff | `contracts/tests/ports/agent-session/fake.test.ts:140` |
-| Catalog is closed and complete | `contracts/tests/events/catalog.test.ts:176` |
-| Payloads carry their subjects | `contracts/tests/events/catalog.test.ts` typed `samples` and `:441` (mostly typecheck-level) |
-| Session activity event | `contracts/tests/events/catalog.test.ts:374` |
-| Handlers switch exhaustively | `contracts/tests/events/catalog.test.ts` `describeType`, `:503` (proved by typecheck) |
-| Workflow outcome events | `contracts/tests/events/catalog.test.ts:419` |
-| Input and routing events | `contracts/tests/events/catalog.test.ts:328` |
-| Change lifecycle events | `contracts/tests/events/catalog.test.ts:289` |
-| Request round events | `contracts/tests/events/catalog.test.ts:259` |
-| Docs live signals | `contracts/tests/events/catalog.test.ts:386` |
-| Shaping lifecycle events | `contracts/tests/events/catalog.test.ts:232` |
-| Decider event with a tier move | `contracts/tests/events/catalog.test.ts:408` |
-| Project removed event | `contracts/tests/events/catalog.test.ts:441` and the `project.removed` sample |
-| Units changed event | `contracts/tests/events/catalog.test.ts:446` |
-| Chat message event | `contracts/tests/events/catalog.test.ts:368` |
-| Reviews changed event | `contracts/tests/events/catalog.test.ts:456` |
-| Scouts changed event | `contracts/tests/events/catalog.test.ts:464` |
-| Session state event | `contracts/tests/events/catalog.test.ts:475` |
-| Check stops the batch | `inputs/tests/server/input-delivery.test.ts:81` |
-| Caller's write commits with the Input | `inputs/tests/server/input-queue.test.ts:103` |
-| Two pages | `orchestrator/tests/server/list.test.ts:22` |
-| Routing in the list equals the routing log | `orchestrator/tests/server/list.test.ts:49` |
-| Bad cursor and limit | `orchestrator/tests/server/list.test.ts:63` |
-| Messages of one thread | `orchestrator/tests/server/list.test.ts:69` |
-| Waiting list in one query | `requests/tests/server/reads.test.ts:87` |
-| Requests of a change | `requests/tests/server/reads.test.ts:115` |
-| One read for the dialog | `requests/tests/server/reads.test.ts:31` |
-| Rows carry origin and answer | `requests/tests/server/reads.test.ts:142` |
-| Own answer in a row | `requests/tests/server/reads.test.ts:160` |
-| Progress during review | `shapings/tests/server/commands.test.ts:457` |
+| Edited file is stored with its diff | `SP/server/activity-detail.test.ts`: same name |
+| Long output keeps its end | `SP/server/activity-detail.test.ts`: same name |
+| Many diffs are bounded | `SP/server/activity-detail.test.ts`: same name |
+| Older rows have no detail | `SP/store/migrations.test.ts`: same name |
+| Secret in a command's output | `SP/server/activity-detail.test.ts`: same name |
+| Secret known after the launch | `SP/server/activity-detail.test.ts`: same name |
+| Secret in a message and a permission title | `SP/server/activity-detail.test.ts`: same name |
+| Short values are left alone | `SP/server/activity-detail.test.ts`: same name |
+| Queued signal does not restart the session | `SP/server/interrupt.test.ts`: same name |
+| Milestone queued before the interrupt waits | `SP/server/interrupt.test.ts`: same name |
+| Instruction during the ending turn | `SP/server/interrupt.test.ts` and `SP/acp/turns.test.ts`: same name |
+| New instruction ends the wait | `SP/server/interrupt.test.ts`: same name |
+| Wait survives a restart | `SP/server/interrupt.test.ts`: same name |
+| Replacement does not wait | `SP/server/interrupt.test.ts`: same name |
+| Interrupt of an idle session starts no wait | `SP/server/interrupt.test.ts`: same name |
+| Earlier wait is kept | `SP/server/interrupt.test.ts`: same name |
+| Turn ended just before the interrupt | `SP/server/interrupt.test.ts`: same name |
+| Unanswered steering request | `SP/server/interrupt.test.ts`: same name |
+| Second Input of a wake hangs | `SP/server/interrupt.test.ts`: same name |
+| Agent finishes as the cancel arrives | `SP/acp/turns.test.ts`: same name |
+| Late steering answer | `SP/acp/turns.test.ts`: same name |
+| Late injected answer | `SP/acp/turns.test.ts`: same name |
+| Hung subagent does not hold the interrupt | `SP/server/interrupt.test.ts`: same name |
+| Queue-only instruction wakes an idle session | `SP/server/queued-events.test.ts`: same name |
+| Queue-only instruction reaches a running session | `SP/server/queued-events.test.ts`: same name |
+| Milestone still waits for its decision | `SP/server/queued-events.test.ts`: same name |
+| Input of an unknown session | `SP/server/queued-events.test.ts`: same name |
+| Ensure reports what it did | `SP/server/shaping-sessions.test.ts`: same name |
+| One session is read | `SP/server/reads.test.ts`: same name |
+| pi usage is read from its metadata | `SP/acp/turns.test.ts`: same name; `SP/domain/usage-map.test.ts` |
+| Agent process dies | `SP/acp/turns.test.ts`: same name |
+| Diff and output are mapped | `SP/acp/turns.test.ts`: same name |
+| Failed call reports no diff | `SP/acp/turns.test.ts`: same name |
+| Input reaches a running session at its next step | `SP/server/inputs.test.ts`: same name |
+| Trigger is recorded with the Input | `SP/server/inputs.test.ts`: same name |
+| Phase entry reaches the pool as a milestone | `W/composition/milestones.test.ts`: same name (partial, W6) |
+| Repeated phase entry asks once | `W/composition/milestones.test.ts`: same name |
+| Input without a trigger keeps the queue path | `W/composition/milestones.test.ts`: same name (partial, W6) |
+| Pool refusal is the port's failure | `W/composition/milestones.test.ts`: same name; log in `packages/requests/tests/server/input-effect.test.ts` |
+| Gate answer reaches the pool as a milestone | `W/composition/milestones.test.ts`: same name |
+| Stuck answer reaches the pool as a milestone | `W/composition/milestones.test.ts`: same name |
+| Secret variable is not logged | `SP/server/assemble.test.ts`: same name (weak, W6) |
+| Created and failed sessions publish events | `SP/server/launch.test.ts`: same name (partial, W6) |
+| Agent exits | `SP/server/updates.test.ts`: same name |
+| Turn start and end publish the state | `SP/server/updates.test.ts`: same name |
+| Interrupt stops subagents | `SP/server/lifecycle.test.ts`: same name |
+| Token is refused after close | `W/mcp-route.test.ts` (asserts 401) and `SP/server/lifecycle.test.ts`: same name |
+| Held Input survives an interrupt | `SP/acp/turns.test.ts`: same name |
+| Stopping a pending session | `SP/server/lifecycle.test.ts`: same name |
+| Stopped session refuses Inputs | `SP/server/lifecycle.test.ts`: same name |
+| Stop while the agent is starting | `SP/server/silent-start.test.ts`: "Stop ends the session as closed" (created) |
+| Dispose while the agent is starting | `SP/server/silent-start.test.ts`: "Dispose settles and keeps the session starting" |
+| Pending session keeps its pack after a restart | `SP/server/recovery.test.ts`: same name |
+| Restart delivers unread Inputs once | `SP/server/recovery.test.ts`: same name |
+| Failed resume keeps Inputs | `SP/server/recovery.test.ts`: same name |
+| Successor stored before the starting session fails | `SP/server/recovery.test.ts`: same name |
+| Starting session fails without a successor | `SP/server/recovery.test.ts`: same name |
+| List does not touch the agent | `SP/server/reads.test.ts`: same name |
+| Activity pages by sequence | `SP/server/reads.test.ts`: same name |
+| Activity events are coalesced | `SP/server/updates.test.ts`: same name |
+| Newest rows first page | `SP/testing/repository-contract.ts`: same name |
+| Detail is read by row | `SP/server/reads.test.ts`: same name |
+| Milestone waits for the turn boundary | `SP/server/milestones.test.ts`: same name |
+| Flagged model is never changed | `SP/server/milestones.test.ts`: same name |
+| Chat message never asks | `SP/server/effort-batch.test.ts`, `milestones.test.ts`: same name |
+| Chat trigger is delivered at once and decided at the step boundary | `SP/server/effort-batch.test.ts`: same name |
+| Triggers of one step make one request | `SP/server/effort-batch.test.ts`: same name |
+| Triggers during a running decision wait for the next boundary | `SP/server/effort-batch.test.ts`: same name |
+| Milestone absorbs pending triggers | `SP/server/milestones.test.ts`: same name |
+| Idle session decides at the first boundary of its turn | `SP/server/effort-batch.test.ts`: same name |
+| Failed batch keeps the effort | `SP/server/effort-batch.test.ts`: same name |
+| Subagent triggers are settled as kept | `SP/server/effort-batch.test.ts`: same name |
+| Repeated trigger id makes no request | `SP/server/effort-batch.test.ts`: same name |
+| Undecided trigger after a restart | `SP/server/recovery.test.ts`: same name |
+| Same effort sends nothing | `SP/server/effort-batch.test.ts`, `milestones.test.ts`: same name |
+| Cache loss is measured | `SP/server/milestones.test.ts`: same name |
+| Steering agent takes the Input at its next step | `SP/acp/turns.test.ts`: same name |
+| Steering stays on after an injected answer | `SP/acp/turns.test.ts`: same name |
+| Idle answer starts a turn with the Input | `SP/acp/turns.test.ts`: "a prompt-required answer starts a turn with the Input" |
+| Idle answer during a running prompt holds the Input | `SP/acp/turns.test.ts`: "a prompt-required answer during a running prompt holds the Input"; "steering stays on after a … answer" |
+| Agent-started turn is not prompted again | `SP/acp/turns.test.ts`: same name |
+| Agent-started turn on an idle session is delivered once | `SP/acp/turns.test.ts`: "a started-new-turn answer after the prompt returned warns and starts no turn"; "steering stays on after a … answer" |
+| Unknown steering answer holds Inputs | `SP/acp/turns.test.ts`: same name |
+| Steering error answer holds Inputs | `SP/acp/turns.test.ts`: same name |
+| Agent without steering gets the Input at the turn boundary | `SP/acp/turns.test.ts`: same name |
+| Recorded pi-acp exchange decodes | `SP/acp/fixtures.test.ts`: same name |
+| Recorded exchange matches pi-acp | `crates/pi-acp/tests/steering.rs`: `recorded_exchange_matches_pi_acp` |
+| Turn end carries usage | `C/testing/agent-session.ts`: "delivery to a running session steers without a second turn" |
+| Permission update | `C/ports/agent-session/fake.test.ts`: same name |
+| Tool call update carries its diff | `C/ports/agent-session/fake.test.ts`: same name |
+| Catalog is closed and complete | `C/events/catalog.test.ts`: same name |
+| Payloads carry their subjects | `C/events/catalog.test.ts`: typed `samples`, "one payload sample per type builds an event of that type" (type-level) |
+| Session activity event | `C/events/catalog.test.ts`: same name |
+| Handlers switch exhaustively | `C/events/catalog.test.ts`: "switch handles listed types" with `assertNever` (lint/typecheck) |
+| Workflow outcome events | `C/events/catalog.test.ts`: "workflow outcome events" |
+| Input and routing events | `C/events/catalog.test.ts`: same name |
+| Change lifecycle events | `C/events/catalog.test.ts`: same name |
+| Request round events | `C/events/catalog.test.ts`: same name |
+| Docs live signals | `C/events/catalog.test.ts`: same name |
+| Shaping lifecycle events | `C/events/catalog.test.ts`: same name |
+| Decider event with a tier move | `C/events/catalog.test.ts`: "decider.decided carries an optional tier" |
+| Project removed event | `C/events/catalog.test.ts`: `project.removed` sample, "one payload sample per type…" (type-level) |
+| Units changed event | `C/events/catalog.test.ts`: same name |
+| Chat message event | `C/events/catalog.test.ts`: same name |
+| Reviews changed event | `C/events/catalog.test.ts`: "reviews.changed carries changeId and version" |
+| Scouts changed event | `C/events/catalog.test.ts`: same name |
+| Session state event | `C/events/catalog.test.ts`: same name |
+| Check stops the batch | `packages/inputs/tests/server/input-delivery.test.ts`: same name |
+| Caller's write commits with the Input | `packages/inputs/tests/server/input-queue.test.ts`: same name |
+| Two pages | `packages/orchestrator/tests/server/list.test.ts`: same name |
+| Routing in the list equals the routing log | `packages/orchestrator/tests/server/list.test.ts`: same name |
+| Bad cursor and limit | `packages/orchestrator/tests/server/list.test.ts`: same name |
+| Messages of one thread | `packages/orchestrator/tests/server/list.test.ts`: same name |
+| Waiting list in one query | `packages/requests/tests/server/reads.test.ts`: "listWaiting returns the open requests oldest first in one read" |
+| Requests of a change | same file: "listByItem lists a change with its units, or a unit alone, in one read each" |
+| One read for the dialog | same file: "one resolver call over the distinct references, claims with support" |
+| Rows carry origin and answer | same file: same name |
+| Own answer in a row | same file: same name |
+| Progress during review | `packages/shapings/tests/server/commands.test.ts`: "progress during review" |
 
 ---
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [x] Decisions D1 to D13 match the code. D13 was read, not observed.
-- [x] Contracts in `plan.md`, with the deviations in `apply.md`, match the code; small gaps in the documents are S1 and S4.
+- [x] Decisions D1 to D13 match the code, except the scout label of D7 (C1) and the command names of D10 (W4). Of D13, the session cleanup and "no enabled model" were not read.
+- [ ] Contracts match, except `redactSecrets` (W7) and old texts in `plan.md` (S2)
 
-Compared and matched:
+Compared and matched: the contracts of `contracts`, `changes`, `requests`, `orchestrator`, `inputs` and `session-pool`, the web contracts, and the deviations in `apply.md`. The bodies of the fixture functions were not read. `202701040002_sessions_detail_and_hold` sorts after every other migration.
 
-- **`@livespec/contracts`:** `FileDiff`, `SessionUpdate` `tool-call`, `session.state-changed`, `ShapingStepEvent`
-- **`changes`, `requests`, `orchestrator`, `inputs`:** `phaseEntryKey`, `RequestRow`, `listMessages`, `ChatStore.page`, `deliver`, `enqueue`
-- **`session-pool`:** `saveTrigger`, the tool detail types and functions, `lineDiff`, `redactSecrets`, `heldInputs`, `ActivityRow`, `SessionView`, `SessionPool`, `SessionPoolDeps`, `SessionRecord`, `StatePatch`, `SessionsTables`, `ensure`
-- **`apps/web`:** the dialog shell, view and body types, `TimelineStamps`, the services, remote functions, tokens, `UiAdapters` and fixture commands
-- **Migration:** `202701030001_sessions_detail_and_hold` sorts after every other migration, also with `main` at `ba9328f9`
+Two public deviations wait for the owner: `resting` in `session.state-changed`, and `SessionPoolDeps.paths`.
 
 ---
 
@@ -362,7 +378,7 @@ Compared and matched:
 
 - [x] Working tree was clean before this report was written
 
-**Commit range**: `10f249ac..a9721e29` (122 commits, `main` at `7eec0e3a` included)
+**Commit range**: `9c0ff98b..1bb88684` (127 commits, linear on `origin/main` `b16474c6`)
 
 ---
 
@@ -370,35 +386,38 @@ Compared and matched:
 
 ### CRITICAL
 
-None. C1 and C2 of iteration 1 are closed.
+- **C1. A scout that replaces another one after a restart is labelled only `scout`.** `Session labels` says a scout's role is followed by the first line of its task.
+  - `T/domain/session-label.ts` finds the survey by the session's id. The successor has a new id and the same `taskId` (`packages/session-pool/src/server/reopen.ts`); the survey keeps the first id.
+  - Reproduced by calling `sessionLabel` for both sessions of one task: `scout · Survey the rate limiter` and `scout`.
+  - **Fix:** find the survey by `taskId`, with a test for the successor.
 
 ### WARNING
 
-- **W1. `main` has moved.** `ba9328f9` (#362) is not merged and conflicts in `apps/web/src/lib/features/dev-fixture/server/fixture-reset.ts`. No requirement this change modifies was changed there. The results above do not cover the merged code. Merge `main`, update the delta, and run the whole gate again before finalize.
-- **W2. Diff paths can stay absolute when the working directory goes through a symlink.** The agent is started in the resolved directory (`packages/session-pool/src/acp/session-runtime.ts:102`), but paths are made relative to the unresolved one (`server/watch.ts:20`, `domain/tool-detail.ts:36`). Confirmed by reading, not reproduced. Keep the resolved directory with the live session, and add a test with a symlinked directory.
-- **W3. A Shaping source whose spec item is gone names its kind twice** (`requirement Requirement`) and is a button that opens "Not found", while the delta says it shows its kind alone (`T/domain/shaping-related.ts`, last return of `sourceItem`). Show it as plain text with the kind once.
-- **W4. Added and removed counts are too high for an edit with several separate hunks:** `packages/session-pool/src/domain/line-diff.ts` treats everything between the first and the last changed line as changed. The plan's contract describes this, the spec does not. Use a real line diff, or state the approximation in the spec.
-- **W5. No test opens the requirement dialog from a row in `Sources`.** Add one Playwright case.
-- **W6. Seeding scenarios are proved only by the list of allowed function names** (`tests/repo/journeys.test.ts`), not by what the functions do, for example that `seedWaitingRequest` publishes `request.opened`. The gap is older than this change.
-- **W7. Some `session-pool` tests prove less than their scenario:** later steering after a held Input (`tests/acp/turns.test.ts:532,549`), the order of effort request and delivery (`tests/web/composition/milestones.test.ts:201`, `tests/server/milestones.test.ts:68`), and that the starting agent is gone after a stop (`tests/server/silent-start.test.ts:82`).
+- **W1. Three sentences have no browser test:** `Waits for your message` in the session dialog, an Input unfolding to its full text, and the path and line counts of a folded tool call. Add one assertion each.
+- **W2. The seeding scenarios are proved mostly by the list of allowed functions** (`tests/repo/journeys.test.ts`). For `seedTimeline`, name `timeline-seed.test.ts` and the journeys in `plan.md`. The rest is older than this change and needs an issue.
+- **W3. The guard R13 misses a navigation inside a closed block**, which its requirement covers by its wording. Name the limit in the spec.
+- **W4. D10 names commands that do not exist.** The code has one `runTimelineAction`, as the contracts say. Correct D10.
+- **W5. A secret split over two message rows stays readable** when another row, such as a permission, comes between its parts. Each row is checked as a whole, so the requirement is met. Add it to #347.
+- **W6. Weak assertions in `session-pool` tests:** "Secret variable is not logged" uses values under 8 characters and reads no activity row; "Phase entry reaches the pool as a milestone", "Input without a trigger keeps the queue path" and "Created and failed sessions publish events" each leave one part of their THEN out.
+- **W7. The contract of `redactSecrets` in `plan.md` is out of date:** the 8 character rule is in `secretForms`. Correct it.
 
 ### SUGGESTION
 
-- **S1.** Correct `plan.md`: two ACP scenarios are in `acp/turns.test.ts`, two scenarios from `main` are not listed, and `item-link.ts` replaced `row-href.ts`.
-- **S2.** Assert that `SessionPool.enqueue` is not called for an Input without a trigger, and the `interrupted` turn end in "Interrupt stops subagents".
-- **S3.** Name in the spec that `ensure` answers `none` when a successor was stored but its handoff could not be queued.
-- **S4.** Record the internal `redactPath` in `apply.md`.
-- **S5.** The shell's `RelatedRow.svelte` shows an empty badge for an empty state. No current source has one.
-- **S6.** A living requirement in `Sources` shows no state, because it has none in the docs. Say so in the spec.
+- **S1.** Say in "Row detail content" that an amended unit contract reads as replaced.
+- **S2.** Correct old texts in `plan.md` and `design.md`: the signature of `changeRows`, the timer of `createMutationCover`, the activity maximum of 100, the newest migration, and the mapping of five scenarios.
+- **S3.** Split "Row detail content", so the strict validation passes.
+- **S4.** Paths with `.` or empty segments are not matched with a secret path; tracked in #347.
+- **S5.** A Shaping review closed by a changes request shows `livespec` as its actor, although the user acted.
+- **S6.** Unfinished tool calls keep their diffs in memory until the session ends.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 (merge `main` first) and W2 to W7
-- [ ] FAIL
+- [ ] PASS_WITH_WARNINGS
+- [x] FAIL: C1 is open
 
-**Outcome**: `PASS_WITH_WARNINGS`
+**Outcome**: `FAIL`
 
-**Next step**: merge `main` and run the gate again (W1), then `/opsx-continue` in the worktree to create the finalize artifact, then `/opsx-archive`.
+**Next step**: `/opsx-apply` (iteration 4) for C1, W1, W3, W4, W6, W7 and S1 to S3, then `/opsx-verify` again.
