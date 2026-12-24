@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { domainError, err } from "@livespec/contracts";
+import { domainError, err, ok } from "@livespec/contracts";
 import {
   CAP,
   GREEN,
@@ -125,6 +125,27 @@ test("a retried publish that pushes a new head is read at once, not at the old t
     stage: "open",
     pull: { headSha: "c2", checks: [{ name: "ci-ok", state: "pending" }] },
   });
+});
+
+test("a reopened pull request is read at once, not at the turn of the closed one", async () => {
+  await h.approve(1);
+  h.git.commit(CAP, "c2");
+  await h.approve(2);
+  must(await h.forge.closePullRequest(REPO, 1));
+  h.git.failNext("exportAndPush", "push-rejected");
+  await h.approve(3);
+  h.git.failNext("exportAndPush", "push-rejected");
+  await h.service.sync();
+  expect(await h.shipment()).toMatchObject({ stage: "publishing", pull: { state: "closed" } });
+  h.shipForge.intercept("getPullRequest", async () =>
+    ok({ ...(await h.pullRequest()), state: "open" }),
+  );
+  h.shipForge.intercept("getPullRequest", async () =>
+    ok({ ...(await h.pullRequest()), state: "open" }),
+  );
+  h.git.failNext("exportAndPush", "push-rejected");
+  expect(await readsAfter(0)).toBe(2);
+  expect(await h.shipment()).toMatchObject({ stage: "publishing", pull: { state: "open" } });
 });
 
 test("Stop during the merge", async () => {

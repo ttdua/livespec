@@ -27,7 +27,7 @@ function doneOr<T>(r: Result<T, DomainError<string>>, op: string): T | undefined
   return r.ok ? r.value : undefined;
 }
 
-/** The value of a step that has no target to be gone, as a list: every failure throws. */
+/** The value of a step; every failure throws, also `not-found`. */
 function valueOf<T>(r: Result<T, DomainError<string>>, op: string): T {
   if (!r.ok) throw new Error(`${op} failed: ${r.error.code}`);
   return r.value;

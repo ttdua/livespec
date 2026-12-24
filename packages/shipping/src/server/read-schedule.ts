@@ -5,12 +5,15 @@ import type { Shipment } from "../domain/shipment.ts";
 
 /** When each watched pull request is read next and what its checks last answered; in memory only. */
 export type ReadSchedule = {
-  /** A shipment never read, or with another stage, approval, pull request or head since, is due. */
+  /**
+   * A shipment never read, or with another stage, approval, pull request, pull request state or head
+   * since, is due.
+   */
   isDue(s: Shipment, now: Date): boolean;
   /**
    * `s` is the shipment as stored after the read; a failed read and a pull request that is not open
-   * wait as long as one with settled checks. True when its checks answer otherwise than at the last read of the same stage,
-   * approval, pull request and head.
+   * wait as long as one with settled checks. True when its checks answer otherwise than at the last
+   * read of the same stage, approval, pull request, pull request state and head.
    */
   wasRead(s: Shipment, read: boolean, now: Date): boolean;
   /** Forgets every change that is not in `watched`. */
@@ -18,7 +21,7 @@ export type ReadSchedule = {
 };
 
 const watchedState = (s: Shipment): string =>
-  JSON.stringify([s.stage, s.requestId, s.pull?.number, s.pull?.headSha]);
+  JSON.stringify([s.stage, s.requestId, s.pull?.number, s.pull?.state, s.pull?.headSha]);
 
 type Turn = Readonly<{ state: string; at: Date; answer?: ChecksVerdict }>;
 

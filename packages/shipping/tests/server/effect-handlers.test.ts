@@ -241,6 +241,21 @@ describe("closing issues after a merge", () => {
     expect(await comments(12)).toHaveLength(1);
   });
 
+  test("a lost access at the closeIssue fails the effect, and the retry comments once", async () => {
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    h.shipForge.intercept("closeIssue", async (run) => {
+      h.shipForge.isHidden = true;
+      return run();
+    });
+    await expect(deliver("shipping.close-issues")).rejects.toThrow("closeIssue failed: not-found");
+    h.shipForge.isHidden = false;
+    await deliver("shipping.close-issues");
+    expect((await h.issue(12)).state).toBe("closed");
+    expect(await comments(12)).toHaveLength(1);
+  });
+
   test("a merged change without issues makes no forge call for them", async () => {
     await ship();
     h.shipForge.failure = "unavailable";
@@ -457,6 +472,26 @@ describe("clean-up after an abandon", () => {
     h.shipForge.isHidden = false;
     await deliver("shipping.release");
     expect((await h.pullRequest(number)).state).toBe("closed");
+  });
+
+  test("a lost access at the closePullRequest of a found one fails the release", async () => {
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    link(CAP, 12);
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    h.forge.setBranchHead(REPO, BRANCH, "c1");
+    const number = await createPull("main");
+    await h.abandon();
+    expect((await h.shipment())?.pull).toBeUndefined();
+    h.shipForge.intercept("closePullRequest", async (run) => {
+      h.shipForge.isHidden = true;
+      return run();
+    });
+    await expect(deliver("shipping.release")).rejects.toThrow("closePullRequest failed: not-found");
+    h.shipForge.isHidden = false;
+    await deliver("shipping.release");
+    expect((await h.pullRequest(number)).state).toBe("closed");
+    expect(await comments(12)).toHaveLength(1);
   });
 
   test("a lost access is no deleted issue", async () => {
