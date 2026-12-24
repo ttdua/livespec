@@ -6,7 +6,13 @@ import {
   INDEX_FIXTURES_CHANGE,
 } from "../../apps/web/src/lib/features/dev-fixture/server/fixture-reference-source.ts";
 import { whenLoaded } from "../../e2e/pending.ts";
-import { chatDialog, chatMessages, chipMarkup, openChat } from "./support/chat-dialog.ts";
+import {
+  chatDialog,
+  chatMessages,
+  chipMarkup,
+  openChat,
+  openLoadedChat,
+} from "./support/chat-dialog.ts";
 import { chatCalls, chatPost, seedChat, type ChatSeedArg } from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { openSettled } from "./support/settled-page.ts";
@@ -232,8 +238,7 @@ test("Chip path tooltip on hover and keyboard focus", async ({ agent, screen }) 
       },
     ],
   });
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
+  await openLoadedChat(screen, projectId);
   const line = message(screen, "caps");
   // A capability has a dialog (clickable chip); a scenario has none (disclosure chip).
   for (const [name, path, kind] of [
@@ -262,8 +267,7 @@ test("Disclosure of an unclickable chip", async ({ agent, screen }) => {
     changes: [{ name: "auth-refresh" }],
     messages: [{ author: "orchestrator", text: "see {change:auth-refresh}" }],
   });
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
+  await openLoadedChat(screen, projectId);
   const chip = message(screen, "see").getByRole("button", /auth-refresh/);
   const tip = chip.getByRole("tooltip");
   await expect(chip).toHaveAttribute("aria-expanded", "false");
@@ -302,8 +306,7 @@ test("Unresolved forge chip label on focus", async ({ agent, screen }) => {
       { author: "orchestrator", text: `see ${chipMarkup("Old ticket", "issue", "legacy")}` },
     ],
   });
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
+  await openLoadedChat(screen, projectId);
   const chip = message(screen, "see").getByRole("button", /legacy/);
   const tip = chip.getByRole("tooltip");
   await expect(tip).toBeHidden();

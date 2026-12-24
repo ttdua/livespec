@@ -1,12 +1,13 @@
-import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
 import {
   chatDialog,
   chatMessages,
   chipMarkup,
   holdRoute,
   openChat,
+  openLoadedChat,
+  openQuietChat,
   settled,
 } from "./support/chat-dialog.ts";
 import {
@@ -19,9 +20,8 @@ import {
   chatRoute,
   seedChat,
 } from "./support/chat-seed.ts";
-import { openLoaded } from "./support/loaded-screen.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { remoteNames, trackRemote } from "./support/tracking.ts";
+import { remoteNames } from "./support/tracking.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -59,8 +59,7 @@ const scrollChatToTop = (screen: WebScreen) =>
 
 test("New messages control", async ({ agent, screen }) => {
   const { projectId } = await seedChat(screen, { messages: longMessages() });
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
+  await openLoadedChat(screen, projectId);
   await expect(message(screen, "filler 25")).toBeInViewport();
   await scrollChatToTop(screen);
   await expect(message(screen, "filler 25")).not.toBeInViewport();
@@ -141,8 +140,7 @@ test("Project removed while the chat is open", async ({ agent, screen }) => {
   const { projectId } = await seedChat(screen, {
     messages: [{ author: "orchestrator", text: "first message" }],
   });
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
+  await openLoadedChat(screen, projectId);
   await expect(message(screen, "first message")).toBeVisible();
   await chatRemoveProject(screen, { projectId });
   const gone = chatDialog(screen);
@@ -202,8 +200,7 @@ test("Refused redirect", async ({ agent, context, screen }) => {
     changes: [{ name: "auth-refresh", start: true }],
     messages: [{ author: "user", text: "route me somewhere", routing: { decision: "reply" } }],
   });
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
+  await openLoadedChat(screen, projectId);
   const line = message(screen, "route me somewhere");
   await expect(line).toContainText("→ answered");
   await agent.act(
@@ -325,17 +322,6 @@ test("New forge chip is resolved once", async ({ screen }) => {
   await expect(arrived.getByRole("link", /First pull request/)).toBeVisible();
   expect((await settled(forgeLists)) - before).toBe(1);
 });
-
-/** Opens the chat, waits until the page sends nothing more, then tracks its remote requests. */
-async function openQuietChat(context: WebContext, screen: WebScreen, projectId: string) {
-  await openLoaded(context, screen, `/?d=chat:${projectId}`, ["watchChat"]);
-  await expect(chatDialog(screen).getByRole("textbox", "Message")).toBeVisible();
-  await whenLoaded(screen);
-  const settling = await context.trackRequests(undefined, { captureBodies: false });
-  await settled(() => settling.count);
-  await settling.stop();
-  return trackRemote(context);
-}
 
 test("Event during a send is refreshed", async ({ agent, context, screen }) => {
   const { projectId } = await seedChat(screen, {

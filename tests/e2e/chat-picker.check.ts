@@ -1,20 +1,12 @@
-import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
-import { openChat } from "./support/chat-dialog.ts";
+import { openLoadedChat } from "./support/chat-dialog.ts";
 import { seedChat } from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
 });
-
-/** Opens the chat and waits for the page to settle, so an agent step records only its own effect. */
-async function openLoadedChat(screen: WebScreen, projectId: string) {
-  const dialog = await openChat(screen, projectId);
-  await whenLoaded(screen);
-  return dialog;
-}
 
 test("Forge read fails", async ({ agent, screen }) => {
   const { projectId } = await seedChat(screen, { forge: "read-fails", messages: [] });

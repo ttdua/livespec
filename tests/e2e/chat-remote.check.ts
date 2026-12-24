@@ -1,12 +1,19 @@
-import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenHydrated, whenLoaded } from "../../e2e/pending.ts";
-import { chatDialog, chatMessages, holdRoute, openChat, settled } from "./support/chat-dialog.ts";
+import { whenHydrated } from "../../e2e/pending.ts";
+import {
+  chatDialog,
+  chatMessages,
+  holdRoute,
+  openChat,
+  openLoadedChat,
+  openQuietChat,
+  settled,
+} from "./support/chat-dialog.ts";
 import { chatCalls, seedChat } from "./support/chat-seed.ts";
-import { openLoaded } from "./support/loaded-screen.ts";
 import { statusOf } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { remoteNames, trackRemote } from "./support/tracking.ts";
+import { remoteNames } from "./support/tracking.ts";
 
 const CHAT_REMOTE = "/src/lib/features/chat/remote/chat.remote.ts";
 const SEND_REQUEST = /\/_app\/remote\/[^/]+\/sendMessage(?![A-Za-z])/;
@@ -19,23 +26,6 @@ const stored = (screen: WebScreen, text: string) =>
   chatMessages(screen)
     .filter({ hasText: text })
     .filter({ has: screen.getByText("You") });
-
-/** Opens the chat and waits for the page to settle, so an agent step records only its own effect. */
-async function openLoadedChat(screen: WebScreen, projectId: string): Promise<void> {
-  await openChat(screen, projectId);
-  await whenLoaded(screen);
-}
-
-/** Opens the chat, waits until the page sends nothing more, then tracks its remote requests. */
-async function openQuietChat(context: WebContext, screen: WebScreen, projectId: string) {
-  await openLoaded(context, screen, `/?d=chat:${projectId}`, ["watchChat"]);
-  await expect(chatDialog(screen).getByRole("textbox", "Message")).toBeVisible();
-  await whenLoaded(screen);
-  const settling = await context.trackRequests(undefined, { captureBodies: false });
-  await settled(() => settling.count);
-  await settling.stop();
-  return trackRemote(context);
-}
 
 test("Send refreshes in the same request", async ({ agent, context, screen }) => {
   const { projectId } = await seedChat(screen, {

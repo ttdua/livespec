@@ -1,7 +1,8 @@
-import type { WebContext, WebScreen } from "@e2e-dev/web";
+import type { RequestTracker, WebContext, WebScreen } from "@e2e-dev/web";
 import { expect, type Locator } from "e2e";
-import { whenHydrated } from "../../../e2e/pending.ts";
-import { untilQuiet } from "./tracking.ts";
+import { whenHydrated, whenLoaded } from "../../../e2e/pending.ts";
+import { openLoaded } from "./loaded-screen.ts";
+import { trackRemote, untilQuiet } from "./tracking.ts";
 
 /** The topmost dialog, which is the chat once `openChat` returned. */
 export const chatDialog = (screen: WebScreen): Locator => screen.getByRole("dialog").last();
@@ -17,6 +18,31 @@ export async function openChat(screen: WebScreen, projectId: string): Promise<Lo
   const dialog = chatDialog(screen);
   await expect(dialog.getByRole("textbox", { name: "Message" })).toBeVisible();
   return dialog;
+}
+
+/** `openChat`, then waits for the page to settle, so an agent step records only its own effect. */
+export async function openLoadedChat(screen: WebScreen, projectId: string): Promise<Locator> {
+  const dialog = await openChat(screen, projectId);
+  await whenLoaded(screen);
+  return dialog;
+}
+
+/**
+ * Opens the chat, waits until the page sends nothing more, then returns a tracker of the remote
+ * requests from now on. `context` must hold only `screen`.
+ */
+export async function openQuietChat(
+  context: WebContext,
+  screen: WebScreen,
+  projectId: string,
+): Promise<RequestTracker> {
+  await openLoaded(context, screen, `/?d=chat:${projectId}`, ["watchChat"]);
+  await expect(chatDialog(screen).getByRole("textbox", "Message")).toBeVisible();
+  await whenLoaded(screen);
+  const settling = await context.trackRequests(undefined, { captureBodies: false });
+  await settled(() => settling.count);
+  await settling.stop();
+  return trackRemote(context);
 }
 
 /** `@[label](ref:kind/id@1)`: the stored markup of a chip. */
