@@ -74,6 +74,12 @@ describe("GitCli changedPaths", () => {
     expect(await w.paths(real)).toEqual(["src/a.ts"]);
   });
 
+  test("a leading byte order mark stays part of the name", async () => {
+    const w = await world();
+    await w.writeFile(w.dir, "\uFEFFspecs/a.ts", "code");
+    expect(await w.paths(await w.commit("mark"))).toEqual(["\uFEFFspecs/a.ts"]);
+  });
+
   test("a ref that looks like an option is refused", async () => {
     const w = await world();
     const read = await w.git.changedPaths(w.dir, "--output=x");
