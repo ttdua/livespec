@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Add `getItems` to `ForgePort`, the in-memory forge, the contract suite and the fixture forge (`domain-contracts` › ForgePort issues)
-- [ ] 2.2 Read GitHub items with GraphQL (`forge-github` › GitHub items by number, GitHub items answer with errors)
-- [ ] 2.3 Read Gitea items with bounded REST requests (`forge-gitea` › Gitea items by number)
-- [ ] 2.4 Record both contract cassettes again
+- [x] 2.1 Add `getItems` to `ForgePort`, the in-memory forge, the contract suite and the fixture forge (`domain-contracts` › ForgePort issues)
+- [x] 2.2 Read GitHub items with GraphQL (`forge-github` › GitHub items by number, GitHub items answer with errors)
+- [x] 2.3 Read Gitea items with bounded REST requests (`forge-gitea` › Gitea items by number)
+- [x] 2.4 Record both contract cassettes again
 
 ## 3. The forge items package
 
