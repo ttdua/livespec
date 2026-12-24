@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { command, form, getRequestEvent, query } from "$app/server";
-import { ModelPoolsToken } from "#lib/server/composition/tokens.ts";
+import { ModelPoolsToken, PoolsStampsToken } from "#lib/server/composition/tokens.ts";
 import {
   discoverArgumentSchema,
   poolModelAddFormSchema,
@@ -24,11 +24,14 @@ import { invalidIssues } from "./invalid-issues.ts";
 
 const pools = () => getRequestEvent().locals.scope.resolve(ModelPoolsToken);
 
-export const getOrchestratorProviders = query(async () => orchestratorProvidersView(pools()));
+const view = () =>
+  orchestratorProvidersView(pools(), getRequestEvent().locals.scope.resolve(PoolsStampsToken));
+
+export const getOrchestratorProviders = query(async () => view());
 
 /** Re-sets the page query so every mutation shows in the list. */
 async function refreshed(): Promise<void> {
-  getOrchestratorProviders().set(await orchestratorProvidersView(pools()));
+  getOrchestratorProviders().set(await view());
 }
 
 /** Registers a provider, or edits it when `originalId` is sent. */

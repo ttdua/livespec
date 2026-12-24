@@ -8,8 +8,10 @@ import type {
 import type { ModelPools } from "@livespec/model-pools/server";
 import { providerIssues, type FormIssue } from "../domain/messages.ts";
 import type { ProviderForm } from "../schemas/orchestrator-provider.schema.ts";
+import type { PoolsStamps } from "./pools-stamps.ts";
 
 export type OrchestratorProvidersView = {
+  version: string;
   providers: readonly ProviderView[];
   builtin: readonly { id: string; name: string }[];
 };
@@ -28,11 +30,20 @@ type Pools = Pick<
   | "removeOrchestratorModel"
 >;
 
-/** One `listProviders` call whatever the number of providers. */
+/**
+ * One `listProviders` call whatever the number of providers. `version` is the orchestrator stamp
+ * from before that call.
+ */
 export async function orchestratorProvidersView(
   pools: Pick<Pools, "listProviders" | "builtinProviderChoices">,
+  stamps: Pick<PoolsStamps, "stamp">,
 ): Promise<OrchestratorProvidersView> {
-  return { providers: await pools.listProviders(), builtin: pools.builtinProviderChoices() };
+  const version = stamps.stamp("orchestrator");
+  return {
+    version,
+    providers: await pools.listProviders(),
+    builtin: pools.builtinProviderChoices(),
+  };
 }
 
 async function refused<T>(
