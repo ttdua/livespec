@@ -400,7 +400,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Commit after an approval during the landing → `S/server/publish.test.ts`
 - Approval during the landing is not lost → `S/server/publish.test.ts`
 - Export commit does not outdate the approval → `S/server/publish.test.ts`
-- Code under the export message → `W/shipping-adapters.test.ts, and on real git W/ship-repo.e2e.test.ts`
+- Code under the export message → `W/shipping-adapters.test.ts, W/shipping.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Return during a failing publish → `S/server/publish.test.ts`
 - Approval missed before a stop → `S/server/sync.test.ts`
 - Dirty worktree blocks the publish → `S/server/publish.test.ts`
@@ -442,9 +442,9 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Forge refuses the merge → `S/server/merge.test.ts`
 - Repeated merge command → `S/server/merge.test.ts`
 - Next worktree starts from the merged code → `W/shipping.test.ts, and on real git W/ship-repo.e2e.test.ts`
-- Main clone cannot be fast-forwarded → `S/server/land.test.ts`
+- Main clone cannot be fast-forwarded → `S/server/land.test.ts`, `W/shipping.test.ts`
 - Abandon while the forge merges → `S/server/in-unit.test.ts`
-- Stop between the merge and the record → `S/server/land.test.ts`
+- Stop between the merge and the record → `S/server/land.test.ts`, `W/shipping.test.ts`
 - Living docs changed by another merge → `S/server/land.test.ts`
 - Abandon after a refused record → `S/server/land.test.ts`
 - New commits are not recorded as merged → `S/server/land.test.ts`

@@ -82,12 +82,12 @@ Blocked by: 8
 
 Blocked by: 9
 
-- [ ] 10.1 An approval whose branch head could not be read needs a new Ship gate
-- [ ] 10.2 `Refs` lines include the issues known by their label
-- [ ] 10.3 Closing keywords are replaced through HTML and any distance
-- [ ] 10.4 A pull request merged before it was stored is found and landed
-- [ ] 10.5 Playwright check: a shipping problem appears live on the board
-- [ ] 10.6 Tests that prove the whole THEN, and "Failed row leaves no Stuck request"
-- [ ] 10.7 An approval that meets a merge is stored with the head of that moment and is not lost
-- [ ] 10.8 The approved head is read before the queue, and coverage is checked directly before the push
-- [ ] 10.9 `approvalWaiting` marks a waiting approval instead of a problem
+- [x] 10.1 An approval whose branch head could not be read needs a new Ship gate
+- [x] 10.2 `Refs` lines include the issues known by their label
+- [x] 10.3 Closing keywords are replaced through HTML and any distance
+- [x] 10.4 A pull request merged before it was stored is found and landed
+- [x] 10.5 Playwright check: a shipping problem appears live on the board
+- [x] 10.6 Tests that prove the whole THEN, and "Failed row leaves no Stuck request"
+- [x] 10.7 An approval that meets a merge is stored with the head of that moment and is not lost
+- [x] 10.8 The approved head is read before the queue, and coverage is checked directly before the push
+- [x] 10.9 `approvalWaiting` marks a waiting approval instead of a problem

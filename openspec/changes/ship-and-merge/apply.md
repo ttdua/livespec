@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ship-and-merge`
-**Iteration**: `1`
-**Applied at**: `2026-12-24 13:31`
+**Iteration**: `2`
+**Applied at**: `2026-12-24 20:07`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviewer `superspec.task-reviewer`)
 
 ---
@@ -18,14 +18,15 @@
 
 ## Commits
 
-- **Range**: `1c86ac1a..69b45c98` (the commit of this receipt follows)
-- **Count**: `56`
+- **Range**: `1c86ac1a..88f63685` (the commit of this receipt follows)
+- **Count**: `91`
+- **Iteration 1**: `1c86ac1a..69b45c98`; **iteration 2**: `be63063a..88f63685`, 31 commits
 
 ---
 
 ## Tasks
 
-- **Completed**: `35 of 35` checkboxes in tasks.md flipped to `- [x]`
+- **Completed**: `44 of 44` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: none
 
 ---
@@ -33,6 +34,7 @@
 ## Contract deviations
 
 - `PullRequest.fromFork?: true` (public, new) and the test hook `InMemoryForge.openForkPull`: a fork can open a pull request from a branch with a change's name, and the application would have adopted or closed it. Decided by the owner on 2026-12-24.
+- `Shipment.approvalWaiting?: true` on the stage `merging` (public) and the column `shipment.approval_waiting` (schema, in the unreleased migration `202701030000_shipping_create_shipments`): an approval that waits for a running merge is no problem, and the board showed it as blocked. Decided by the owner on 2026-12-24.
 - `GitPort.changedPaths(dir, ref)` (public, new): the paths a commit changed, because the message of the `specs/` export can be copied. Decided by the owner on 2026-12-24.
 
 ---
@@ -49,13 +51,31 @@
 
 ---
 
+## Fix iteration 2
+
+Source: `verify.md` of iteration 1 (C1, W1 to W7). The owner chose to fix all of them.
+
+| Item | Root cause | Fix |
+|---|---|---|
+| C1 | A later attempt stored whatever branch head it found | An approval without a known head covers nothing and needs a new Ship gate |
+| C1, found in review | The same through an `unrecorded` shipment, an approval during a merge or landing, a head read only after waiting in the queue, and a commit made during a forge search | The head is read once per approval, before the queue; coverage is checked directly before the push |
+| W1 | `Refs` lines came from the stored links only | They use the same issue set as closing |
+| W2 | A RegExp with a gap limit | A linear scanner over markup, HTML and character references |
+| W3 | Only open pull requests were searched | One merged into the integration branch at the branch head is found and landed |
+| W4 to W6 | Missing or weak tests | A Playwright check and full assertions |
+| W7 | D12 and the behaviour of `packages/repo-git` not written down | D12 corrected; delta spec `repo-workspace` added |
+
+Spec changes: "Shipment record", "Shipment events", "Only approved work is published", "Approval after the pull request was merged", "Publishing survives failures and stops", "Squash merge", "Pull request text", "Shipping status reasons"; new delta `repo-workspace`.
+
+---
+
 ## Rulings by the controller
 
 | Ruling | Decision | Cost if wrong |
 |---|---|---|
 | R2 | Required-check reads and deletes decide on HTTP 403/404, not on error codes | small rework in `packages/forge` |
 | R3 | Gitea's glob uses a bounded matcher, not a RegExp | about 40 lines more than needed |
-| R5, R6 | A closing keyword is defused up to 200 non-alphanumeric characters before a reference | a harmless `Refs` |
+| R5, R6 | Replaced in iteration 2: no distance limit | a harmless `Refs` |
 | R7 | A returned change raises the shipment version without `shipment.changed` | one extra event |
 | R8 | A commit that slips in during a push is not kept from being pushed; it cannot be merged | it is visible on the pull request |
 | R9 | Wait detail of a pull request closed on the forge: `PR #7 needs a new Ship gate` | one text |
@@ -64,6 +84,7 @@
 | R13 | A head the approval does not cover answers `head-moved` | a less precise code for the UI |
 | R14 | A squash without linked issues sends `No linked issue.` | one needless line |
 | R15, R16 | Every git command reads the stored history: replacement refs, grafts and the commit-graph file are ignored | slower history reads in very large repositories |
+| R17 | An `unrecorded` shipment publishes its stored approval by itself when only the export follows the approved head | the user would approve the same commit once more |
 
 R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespec-forge-sandbox` with the owner's consent.
 
@@ -75,14 +96,20 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - Minor, tracked: repeated error log of a main clone that cannot be updated (#364); stopping waits for the running synchronisation (#365); only the first 100 GitHub commit statuses are read (#366); unused members and copied constants (#367); a commit made between the clean-up's check and the removal (#238). Not tracked: a git list entry can be pruned before another folder is refused.
 - An export can still take in a file written while it runs; that commit then does not count as the export and needs a new Ship gate.
 - `ShippingService.merge` has no caller in the application until #55.
+- A stop of the application before an approval is stored: the next start reads the head again and can take a later commit (accepted in D4).
+- A commit that joins during the push itself can reach the remote branch; the application does not merge it (R8).
+- Not tracked yet: the search for a lost pull request sees at most 50 hits and depends on the forge's search index, and it runs at every synchronisation while such a publish keeps failing; `listOpenIssues` stops after 10 pages, so a labelled issue beyond them gets no `Refs` line; `[Fixes][a\]b] #12` and an address with two levels of parentheses plus a `)` in the title keep their keyword; `tests/e2e/board-live.e2e.ts` "Other project ignored" waits on a value that never changes.
+- `tests/e2e/live.e2e.ts:180` ("superseded stack streams are released") failed once in an earlier full run on `ea8619de` and passed alone and in the four full runs since. The change does not touch that code; the cause is not known.
+- A development database that ran this branch before `c259ddf3` lacks the new column and has to be deleted.
 
 ---
 
-## Validation on 69b45c98
+## Validation on 88f63685
 
-- `task check`: exit 0 (unit: 9487 pass, 4 skip, 0 fail). An earlier run on e7edbc75 had one timeout in `tests/web/session-pool-acceptance.test.ts` under heavy load; it did not repeat.
-- `task test:os`: exit 0. `task e2e:journeys:replay`: exit 0 (176 pass, 220 replayed).
-- Playwright checks (`task e2e:playwright`) were not run.
+- `task check`: exit 0 (unit: 9639 pass, 4 skip, 0 fail).
+- `task test:os`: exit 0 (16 pass, 1 skip).
+- `task e2e:playwright`: exit 0 (174 pass).
+- `task e2e:journeys:replay`: exit 0 (176 pass, 220 replayed).
 
 ---
 
@@ -101,6 +128,8 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 | 9 | `ship-and-merge--task-9` | `d97c5394..c4a3d217` | approved after 1 fix round | `78793269` |
 | Final wave | sequential | `07673d30..c534ea81` | approved | - |
 | Export commit gap | sequential | `7ad85b8d..69b45c98` | approved after 1 fix round | - |
+| 10 (iteration 2) | sequential | `185a9bad..c259ddf3` | approved after 2 fix rounds | - |
+| 10, minor findings | sequential | `065c7702..88f63685` | read by the parent only | - |
 
 The whole-branch review of `1c86ac1a..e7edbc75` found 0 Critical and 3 Important; the final wave fixed all three.
 
