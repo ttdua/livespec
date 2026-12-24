@@ -22,6 +22,7 @@ export const SETTINGS: ProjectSettings = {
   dependencyBlock: "build",
   specConcurrency: "detect",
   workflowPack: "superpowers",
+  writableFolders: ["node_modules/.cache"],
 };
 
 export function projectOf(

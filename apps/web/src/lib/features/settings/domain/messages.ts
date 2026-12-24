@@ -30,9 +30,11 @@ const FALLBACK = "Something went wrong.";
 
 const messageOf = (code: string): string => SETTINGS_MESSAGES[code] ?? FALLBACK;
 
-type SkillIssue = { path: string; message: string };
+/** An issue of a domain error; `path` is dotted. */
+export type SettingsIssue = { readonly path: string; readonly message: string };
 
-function skillIssues(error: DomainError<string>): readonly SkillIssue[] {
+/** The issues a domain error carries in its details; none when it has no such list. */
+export function detailIssues(error: DomainError<string>): readonly SettingsIssue[] {
   const issues = error.details?.["issues"];
   if (!Array.isArray(issues)) return [];
   return issues.flatMap((issue: unknown) => {
@@ -53,7 +55,7 @@ export function skillSourceIssues(error: DomainError<string>): FormIssue[] {
       : [{ path: [], message: messageOf("invalid-source") }];
   }
   if (error.code === "invalid-skill") {
-    const lines = skillIssues(error).map((i) => `${i.path}: ${i.message}`);
+    const lines = detailIssues(error).map((i) => `${i.path}: ${i.message}`);
     return [{ path: [], message: ["A skill is not valid.", ...lines].join("\n") }];
   }
   return [{ path: [], message: messageOf(error.code) }];
@@ -96,7 +98,7 @@ export function providerIssues(
 ): FormIssue[] {
   switch (error.code) {
     case "invalid-provider": {
-      const issues = skillIssues(error);
+      const issues = detailIssues(error);
       if (issues.length === 0) return [{ path: [], message: "This provider is not valid." }];
       return issues.map((i) => ({
         path: i.path === "" ? [] : i.path.split("."),

@@ -60,6 +60,15 @@ describe("sqlite specifics", () => {
     ).toBe(false);
   });
 
+  test("Settings from before the field: writableFolders reads as empty", async () => {
+    const repos = await seed();
+    const { writableFolders: _omit, ...legacy } = SETTINGS;
+    await overwrite(JSON.stringify(legacy));
+    expect(
+      (await repos.projects.findById(idOf("project", "p1")))?.settings.value.writableFolders,
+    ).toEqual([]);
+  });
+
   test("a stored forge outside the known kinds makes the read throw naming the project", async () => {
     const repos = await seed();
     await store.db.updateTable("projects").set({ forge: "svn" }).where("id", "=", "p1").execute();

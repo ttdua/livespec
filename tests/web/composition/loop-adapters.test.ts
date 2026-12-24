@@ -672,6 +672,7 @@ const PROJECT: Project = {
       dependencyBlock: "start",
       specConcurrency: "lock",
       workflowPack: "agent-skills",
+      writableFolders: [],
     },
   },
 };

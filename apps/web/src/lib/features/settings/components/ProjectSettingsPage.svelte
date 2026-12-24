@@ -5,6 +5,7 @@
   import ProjectMcpSection from "./ProjectMcpSection.svelte";
   import ProjectSkillsSection from "./ProjectSkillsSection.svelte";
   import RuntimeToolsSection from "./RuntimeToolsSection.svelte";
+  import WritableFoldersSection from "./WritableFoldersSection.svelte";
 
   interface Props {
     projectId: string;
@@ -21,5 +22,6 @@
   <ProjectSkillsSection {view} />
   <ProjectMcpSection {view} />
   <RuntimeToolsSection {view} />
+  <WritableFoldersSection {view} />
   <MaintenanceSection {view} />
 </div>

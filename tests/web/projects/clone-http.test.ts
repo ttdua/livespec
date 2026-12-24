@@ -73,6 +73,7 @@ test("Token stays on the server", async () => {
         dependencyBlock: "start",
         specConcurrency: "lock",
         workflowPack: "agent-skills",
+        writableFolders: [],
       },
     },
   };

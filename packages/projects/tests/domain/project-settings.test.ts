@@ -39,6 +39,16 @@ describe("changeProjectSettings", () => {
   test("new projects default allowTierDown to false", () => {
     expect(base.settings.value.allowTierDown).toBe(false);
   });
+  test("Defaults match the workflow settings table: no writable folders", () => {
+    expect(base.settings.value.writableFolders).toEqual([]);
+  });
+  test("Folders are saved: the event names writableFolders", () => {
+    const writableFolders = ["node_modules/.cache", "apps/web/gen"];
+    const r = changeProjectSettings(base, 1, { writableFolders }, ctx);
+    if (!r.ok || r.value.change.kind !== "changed") throw new Error("expected change");
+    expect(r.value.change.next.value.writableFolders).toEqual(writableFolders);
+    expect(r.value.event?.payload).toEqual({ version: 2, changed: ["writableFolders"] });
+  });
   test("allowTierDown change is recorded as a changed path", () => {
     const r = changeProjectSettings(base, 1, { allowTierDown: true }, ctx);
     if (!r.ok || r.value.change.kind !== "changed") throw new Error("expected change");

@@ -74,6 +74,39 @@ describe("validateProjectSettingsPatch", () => {
   });
 });
 
+describe("writableFolders", () => {
+  const folderPaths = (writableFolders: unknown) => projectPaths({ writableFolders });
+
+  test("Folders are saved", () => {
+    const writableFolders = ["node_modules/.cache", "apps/web/gen"];
+    const r = validateProjectSettingsPatch({ writableFolders });
+    expect(r.ok && r.value).toEqual({ writableFolders });
+  });
+  test("Unsafe folders are refused", () => {
+    expect(folderPaths(["/etc", "../x", "a//b", ".Git/hooks", "ok", "ok"])).toEqual(
+      [0, 1, 2, 3, 5].map((i) => `settings.writableFolders.${i}`),
+    );
+  });
+  test.each([
+    ["an empty entry", ""],
+    ["a non-string entry", 1],
+    ["a backslash", "a\\b"],
+    ["a control character", "a\u0001b"],
+    ["a trailing slash", "a/"],
+    ["a dot segment", "."],
+  ])("%s is refused", (_name, entry) => {
+    expect(folderPaths([entry])).toEqual(["settings.writableFolders.0"]);
+  });
+  test("a value that is no array is refused", () => {
+    expect(folderPaths("gen")).toEqual(["settings.writableFolders"]);
+  });
+  test("50 entries pass and 51 are refused", () => {
+    const folders = Array.from({ length: 51 }, (_, i) => `f${i}`);
+    expect(validateProjectSettingsPatch({ writableFolders: folders.slice(1) }).ok).toBe(true);
+    expect(folderPaths(folders)).toEqual(["settings.writableFolders"]);
+  });
+});
+
 describe("validateAppSettingsPatch", () => {
   test("valid patch", () => {
     const r = validateAppSettingsPatch({ limits: { totalSessions: 12 } }, current);
@@ -135,6 +168,7 @@ describe("validateProjectSettings", () => {
     dependencyBlock: "build",
     specConcurrency: "detect",
     workflowPack: "superpowers",
+    writableFolders: ["gen"],
   };
   const paths = (v: unknown): string[] => {
     const r = validateProjectSettings(v);
@@ -170,6 +204,15 @@ describe("validateProjectSettings", () => {
   });
   test("a non-boolean allowTierDown is still refused", () => {
     expect(paths({ ...full, allowTierDown: "yes" })).toEqual(["settings.allowTierDown"]);
+  });
+  test("Settings from before the field", () => {
+    const { writableFolders: _omit, ...legacy } = full;
+    const r = validateProjectSettings(legacy);
+    expect(r.ok && r.value.writableFolders).toEqual([]);
+  });
+  test("stored folders are read in order", () => {
+    const r = validateProjectSettings({ ...full, writableFolders: ["b", "a"] });
+    expect(r.ok && r.value.writableFolders).toEqual(["b", "a"]);
   });
   test("a missing key other than allowTierDown is still required", () => {
     const { workflowPack: _omit, ...partial } = full;
