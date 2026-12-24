@@ -275,7 +275,7 @@
 - Writable file that became a link → `sandbox/existing-paths.test.ts` (Task 1) and `tests/os/sandbox.os.ts` (Task 7)
 - Data directory below the temporary folder → `sandbox/check.test.ts` (Task 1)
 - Keychain only where it is needed → `domain/sandbox-access.test.ts` and `sandbox/profile.test.ts` (Task 1)
-- Ignored folders are opened; Missing folder is created; Names that may be files are not created; Folder that would stay locked is not created; Folder with ignored files only; Git cannot list the folders; Setting cannot open the hooks folder; Folder with a tracked file stays locked; Linked build folder stays locked → `repo-git/tests/build-folders/build-folders.test.ts` (Task 2)
+- Ignored folders are opened; Missing folder is created; Names that may be files are not created; Folder that would stay locked is not created; Folder with ignored files only; Folder inside a refused one; Git cannot list the folders; Setting cannot open the hooks folder; Folder with a tracked file stays locked; Linked build folder stays locked → `repo-git/tests/build-folders/build-folders.test.ts` (Task 2)
 - Setting opens a folder the rule leaves out → the same file (Task 2) and `server/launch.test.ts` for the warning (Task 6)
 - Projects root below the temporary folder → `server/launch.test.ts` and `sandbox/confinement.test.ts` (Task 1)
 - Outliving process swaps folders during a resume → `tests/os/sandbox.os.ts` (Task 7)

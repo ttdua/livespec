@@ -30,7 +30,7 @@ A read-only session SHALL be able to write in its scratch folder, in `/tmp` and 
 ### Requirement: Build folders
 The build folders of a checkout SHALL be: the folders git ignores in it; the missing folders that a tracked `.gitignore` names plainly and that may be opened, which SHALL be created first; and the folders of the project setting `writableFolders`, created when missing. A pattern names a folder plainly when it is a path below the folder of its `.gitignore`, has no wildcard and no negation and ends in `/`, or is `target`, `dist`, `build`, `out` or `coverage`. It names one path, relative to the folder of its `.gitignore`; no folder is created deeper where the pattern would match too. `.dockerignore` MUST NOT be read.
 
-A folder MUST NOT be opened when it is not ignored by git, holds a tracked file, is or is reached through a symbolic link, lies outside the checkout or in `.git`, holds a git repository, or is, holds or lies in the hooks folder of the clone. A folder that the project setting does not name MUST NOT be opened either when a segment of its path is `node_modules`, `.venv`, `venv` or `vendor`, or when a segment starts with a dot and is not a known build folder. Single ignored files MUST stay locked. Folders of the project setting that are not opened SHALL be named with their reasons in one `warning` activity row per start of the agent, and the session SHALL start without them. When git cannot list the folders of a checkout, no folder of it SHALL be opened, the session SHALL start, and every folder of the project setting SHALL be named in the warning.
+A folder MUST NOT be opened when it is not ignored by git, holds a tracked file, is or is reached through a symbolic link, lies outside the checkout or in `.git`, holds a git repository, or is, holds or lies in the hooks folder of the clone. A folder that the project setting does not name MUST NOT be opened either when a segment of its path is `node_modules`, `.venv`, `venv` or `vendor`, or when a segment starts with a dot and is not a known build folder. A folder inside one that is refused because it holds git data or could not be checked MUST NOT be opened either. Single ignored files MUST stay locked. Folders of the project setting that are not opened SHALL be named with their reasons in one `warning` activity row per start of the agent, and the session SHALL start without them. When git cannot list the folders of a checkout, no folder of it SHALL be opened, the session SHALL start, and every folder of the project setting SHALL be named in the warning.
 
 #### Scenario: Ignored folders are opened
 - **WHEN** a checkout ignores `target/`, `.svelte-kit/`, `node_modules/`, `.env` and `.husky/_/`, all of them present
@@ -55,6 +55,10 @@ A folder MUST NOT be opened when it is not ignored by git, holds a tracked file,
 #### Scenario: Git cannot list the folders
 - **WHEN** git fails while the build folders of a checkout are searched, and the project setting names `gen`
 - **THEN** no folder of the checkout is opened, one warning names `gen`, and the session starts
+
+#### Scenario: Folder inside a refused one
+- **WHEN** `target` is ignored and holds `other/.git`, and the project setting names `target/sub`
+- **THEN** neither `target` nor `target/sub` is opened, and the warning names `target/sub`
 
 #### Scenario: Setting cannot open the hooks folder
 - **WHEN** the project setting names `.husky/_`, which git ignores and the clone uses as its hooks folder
