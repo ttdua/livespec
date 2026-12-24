@@ -29,10 +29,10 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 4.1 Add the `agentProbe` and `providerCatalog` seams to `UiAdapters` and the scripted probe and catalog
-- [ ] 4.2 Add the `pools` and `deciders` read counters to `SettingsDecorators`
-- [ ] 4.3 Add `seedPools` and `scorePoolModel`, the two-step pool reset and the full app settings restore
-- [ ] 4.4 Add the seed helpers for journeys and checks, and allow `seedPools` in `journeys-check.ts`
+- [x] 4.1 Add the `agentProbe` and `providerCatalog` seams to `UiAdapters` and the scripted probe and catalog
+- [x] 4.2 Add the `pools` and `deciders` read counters to `SettingsDecorators`
+- [x] 4.3 Add `seedPools` and `scorePoolModel`, the two-step pool reset and the full app settings restore
+- [x] 4.4 Add the seed helpers for journeys and checks, and allow `seedPools` in `journeys-check.ts`
 
 ## 5. Agent runtimes and worker models
 

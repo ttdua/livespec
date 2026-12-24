@@ -72,6 +72,7 @@
 | `SettingsDecorators` | modified | `+ pools?: (s: ModelPools) => ModelPools; deciders?: (s: DeciderList) => DeciderList` | no |
 | `seedPools` | new, dev only | `{ knownModels?: string[]; providers?: { id; baseUrl?: string; models?: string[]; key?: boolean }[]; runtimes?: { id; command; checks?: 0..3; off?: boolean; extraModels?: 0..50 }[]; models?: { agentId; modelId; enabled?: boolean; scoring?: { tier: ModelTier; backend?: number } }[]; catalog?: { id; name; contextWindow? }[]; deciders?: { id; url; model; keyEnv; timeoutMs }[]; strategy? }`; `scoring` goes through `applyScoring`, other scores `0.5`; a provider without `baseUrl` is the built-in one; `key` stores `fixture-key` | no |
 | `scorePoolModel` | new, dev only | `{ agentId, modelId, tier, backend? }` | no |
+| `resetStoredFixture` | new, dev only | `(scope, handles) => Promise<void>`; the one entry for both reset steps, which stay private; it also deletes `runtime_tool_reports` and publishes one `pools.changed` per scope (added in task 4) | no |
 
 ---
 
