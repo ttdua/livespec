@@ -217,7 +217,7 @@ import { bindFixLoop } from "./wire-fix-loop.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
-import { bindShipping, shippingExitCheck, shippingSignals } from "./wire-shipping.ts";
+import { bindShipping, shippingExitCheck } from "./wire-shipping.ts";
 import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-reviews.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 import { modelGuardOf, modelUsageOf } from "./wire-orchestrator-providers.ts";
@@ -409,7 +409,7 @@ export function wireApp(a: AppAdapters): Scope {
     flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
-    ...requestAdaptersOf(r, a, shippingSignals(late)),
+    ...requestAdaptersOf(r, a),
     // Spec order: the units exit check, the reviews one, the shipping one, then the passed ones.
     exitChecks: [
       a.unitsExitCheck ?? unitsExitCheck(r),

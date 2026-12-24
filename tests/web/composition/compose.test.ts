@@ -28,9 +28,12 @@ import { changesMigrations } from "@livespec/changes";
 import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
-import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
+import { fixLoopMigrations } from "@livespec/fix-loop";
+import { sqliteShipmentRepositories } from "@livespec/shipping";
+import { shipmentIn } from "@livespec/shipping/testing";
+import { unitsMigrations } from "@livespec/units";
 import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -396,6 +399,7 @@ describe("composeApp", () => {
     expect(applied).toContain("202612270000_units_create_tables");
     expect(applied).toContain("202612290000_reviews_create_tables");
     expect(applied).toContain("202612300000_scouts_create_tables");
+    expect(applied).toContain("202701030000_shipping_create_shipments");
     expect(
       await app.resolve(SessionPoolToken).listSessions({ changeId: idOf("change", "c") }),
     ).toEqual([]);
@@ -1369,6 +1373,52 @@ describe("composeApp", () => {
         `${n} stopped`,
       ]),
     );
+  });
+
+  test("Data directory from before the shipping migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+      shapingsMigrations,
+      requestsMigrations,
+      unitsMigrations,
+      reviewsMigrations,
+      scoutsMigrations,
+      fixLoopMigrations,
+      orchestratorMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("shipment").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("composeApp starts the shipping synchronisations", async () => {
+    app = await compose(config());
+    const shipment = { ...shipmentIn.merging(), projectId: P };
+    await sqliteShipmentRepositories(app.resolve(StoreToken)).insert(shipment);
+    await app.dispose();
+    app = await compose(config());
+    // Disposal waits for the synchronisation that runs at start.
+    await app.dispose();
+    const log = await Bun.file(join(dir, "logs", "livespec.log")).text();
+    expect(log).toContain("pull request read failed");
   });
 
   test("Data directory from before the requests migrations", async () => {

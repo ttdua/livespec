@@ -203,8 +203,8 @@ export const shippingEffectContribution: EffectHandlerContribution = {
 };
 
 /** The shipping status signals of the changes service, resolving shipping on first use. */
-export function shippingSignals(late: Resolver): StatusSignalSource {
-  return { signals: (projectId) => late.resolve(ShippingToken).signals(projectId) };
+export function shippingSignals(r: Resolver): StatusSignalSource {
+  return { signals: (projectId) => r.resolve(ShippingToken).signals(projectId) };
 }
 
 /** The durable docs check of the ship phase of the changes service. */

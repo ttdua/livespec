@@ -41,6 +41,7 @@ import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 import { reviewFindingsOf } from "./wire-reviews.ts";
 import { ShapingsDepsToken } from "./wire-shapings.ts";
+import { shippingSignals } from "./wire-shipping.ts";
 
 /** The requests deps, built once and shared by the service and the user answers. */
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
@@ -128,16 +129,15 @@ export function startRequests(r: Resolver): void {
   r.resolve(RequestLifecycleToken);
 }
 
-/** The changes service's adapters over the requests queries; `shipping` follows `open-request`. */
+/** The changes service's adapters over the requests queries. */
 export function requestAdaptersOf(
   r: Resolver,
   a: Pick<AppAdapters, "gateStatus" | "changeUnits" | "stuckRequests" | "statusSignals">,
-  shipping: StatusSignalSource,
 ) {
   const queries: RequestQueries = r.resolve(RequestsToken);
   const signals: StatusSignalSource[] = [
     openRequestSignalsOf(queries),
-    shipping,
+    shippingSignals(r),
     ...(a.statusSignals ?? []),
   ];
   return {

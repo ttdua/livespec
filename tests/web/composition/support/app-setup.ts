@@ -1,4 +1,5 @@
-import type { Logger } from "@livespec/contracts";
+import type { MainSessions } from "@livespec/changes";
+import type { ForgePort, Logger } from "@livespec/contracts";
 import type { EffectHandlerContribution } from "../../../../apps/web/src/lib/server/composition/wire-effects.ts";
 import { verifyFakes } from "../verify-fakes.ts";
 import {
@@ -108,6 +109,12 @@ export const setup = async (
     /** Wraps the fake project forge. */
     wrapProjectForge?: (inner: ProjectForge) => ProjectForge;
     clock?: ManualClock;
+    /** Default: an empty `InMemoryGit`. */
+    git?: InMemoryGit;
+    /** What the app sees as its forge; default: the in-memory forge itself. */
+    wrapForge?: (forge: InMemoryForge) => ForgePort;
+    /** Default: `FakeMainSessions`. */
+    mainSessions?: MainSessions;
     /** The project already stored in `ts`. */
     existing?: boolean;
   } = {},
@@ -118,6 +125,7 @@ export const setup = async (
   forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
   const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
   if (!created.ok) throw new Error("fixture issue");
+  const appForge = opts.wrapForge?.(forge) ?? forge;
   const bus = new InMemoryEventBus();
   const wrap = opts.wrapProjectForge ?? ((inner: ProjectForge) => inner);
   const adapters = fakeForgeAdapters();
@@ -130,22 +138,22 @@ export const setup = async (
     logger: opts.logger ?? noopLogger,
     tracer: noopTracer,
     forge: adapters,
-    git: new InMemoryGit(),
+    git: opts.git ?? new InMemoryGit(),
     ...verifyFakes(),
     skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     agentProbe: new ScriptedAgentProbe({}),
     modelRegistry: new StaticModelRegistry([]),
-    mainSessions: new FakeMainSessions(),
+    mainSessions: opts.mainSessions ?? new FakeMainSessions(),
     ...(opts.defaultForge === true
       ? {
           forgeFactories: {
-            github: { forConnection: () => ok(forge) },
-            gitea: { forConnection: () => ok(forge) },
+            github: { forConnection: () => ok(appForge) },
+            gitea: { forConnection: () => ok(appForge) },
           },
         }
       : opts.withForge === false
         ? {}
-        : { projectForge: wrap(fakeProjectForge({ "project-1": { forge, repo: REPO } })) }),
+        : { projectForge: wrap(fakeProjectForge({ "project-1": { forge: appForge, repo: REPO } })) }),
     ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
     ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
   });
@@ -158,6 +166,7 @@ export const setup = async (
   await installBundledPacks(app.resolve(PacksToken));
   if (opts.defaultForge === true) {
     adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
+    adapters.gh.setToken("github.com", "octo", "tok-octo");
     const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
     if (!connected.ok) throw new Error(connected.error.code);
   }
