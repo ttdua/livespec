@@ -199,6 +199,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { lateResolver } from "./late-resolver.ts";
 import { guardedProjectUnitsOf, holderSourcesOf } from "./guarded-projects.ts";
 import { phaseEntriesOf } from "./phase-entries.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
@@ -216,6 +217,7 @@ import { bindFixLoop } from "./wire-fix-loop.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
+import { bindShipping, shippingExitCheck, shippingSignals } from "./wire-shipping.ts";
 import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-reviews.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 import { modelGuardOf, modelUsageOf } from "./wire-orchestrator-providers.ts";
@@ -399,6 +401,7 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
+  const late = lateResolver();
   let unsubscribeClones: () => void = () => {};
   const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
     db: r.resolve(StoreToken),
@@ -406,11 +409,12 @@ export function wireApp(a: AppAdapters): Scope {
     flows: packFlowsOf(r.resolve(PacksToken), packsRepo),
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
-    ...requestAdaptersOf(r, a),
-    // Spec order: the units exit check, then the reviews one, then the passed ones.
+    ...requestAdaptersOf(r, a, shippingSignals(late)),
+    // Spec order: the units exit check, the reviews one, the shipping one, then the passed ones.
     exitChecks: [
       a.unitsExitCheck ?? unitsExitCheck(r),
       a.reviewsExitCheck ?? reviewsExitCheck(r),
+      shippingExitCheck(r),
       ...(a.phaseExitChecks ?? []),
     ],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
@@ -858,30 +862,34 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     );
   const services = bindFixLoop(registry, a);
-  return bindEffects(
+  const scope = bindEffects(
     bindTimelines(
       bindChat(
         bindOrchestrator(
-          bindReviews(
-            bindUnits(
-              bindNotifications(
-                bindShapings(
-                  bindRequests(
-                    bindScouts(
-                      bindShapingSessions(
-                        bindSessions(bindSettings(services, a), a, inputsDeps),
-                        a,
+          bindShipping(
+            bindReviews(
+              bindUnits(
+                bindNotifications(
+                  bindShapings(
+                    bindRequests(
+                      bindScouts(
+                        bindShapingSessions(
+                          bindSessions(bindSettings(services, a), a, inputsDeps),
+                          a,
+                        ),
                       ),
+                      a,
                     ),
                     a,
+                    changesDepsOf,
                   ),
                   a,
-                  changesDepsOf,
                 ),
                 a,
               ),
-              a,
             ),
+            a,
+            late,
           ),
           a,
           changesDepsOf,
@@ -893,6 +901,8 @@ export function wireApp(a: AppAdapters): Scope {
     ),
     a,
   ).build();
+  late.attach(scope);
+  return scope;
 }
 
 /**

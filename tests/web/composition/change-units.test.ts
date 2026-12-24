@@ -30,6 +30,8 @@ import {
   type SpecConcurrency,
 } from "@livespec/durable-docs";
 import { sqliteRequestRepositories } from "@livespec/requests";
+import { sqliteShipmentRepositories, type Shipment } from "@livespec/shipping";
+import { shipmentIn } from "@livespec/shipping/testing";
 import { attachProjectors } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { changeUnitsOf } from "../../../apps/web/src/lib/server/composition/change-units.ts";
@@ -94,7 +96,10 @@ async function setup() {
   const flows = new FakePackFlows();
   flows.setFlow("v-1", {
     changeIterations: 3,
-    phases: [{ id: "ship", kind: "ship", gate: "human", checks: [] }],
+    phases: [
+      { id: "build", kind: "build", gate: "self", checks: [] },
+      { id: "ship", kind: "ship", gate: "human", checks: [] },
+    ],
   });
   const projects = new FakeProjectRules();
   projects.set(P, { dependencyBlock: "build", planGate: "on-escalation" });
@@ -290,5 +295,97 @@ describe("changeUnitsOf", () => {
     expect(value).toBe("done");
     expect(events).toEqual([]);
     expect(await h.docs.delta(A)).toHaveLength(1);
+  });
+
+  type World = Awaited<ReturnType<typeof setup>>;
+  const ship = async (h: World, stage: Shipment["stage"]) => {
+    const shipment: Shipment = { ...shipmentIn[stage](), changeId: A, projectId: P };
+    await sqliteShipmentRepositories(h.db).insert(shipment);
+    return shipment;
+  };
+  const shipped = (h: World) => sqliteShipmentRepositories(h.db).get(A);
+  const effects = async (h: World) =>
+    (await h.db.selectFrom("store_effects").select("idempotency_key").execute())
+      .map((e) => e.idempotency_key)
+      .toSorted();
+  const refusal = (r: Res<unknown>) => (r.ok ? "accepted" : r.error.code);
+
+  test("a merge moves the shipment and stores the work after it", async () => {
+    const h = await setup();
+    await h.addTerm("Unit", A);
+    await ship(h, "landing");
+    must(await h.changes.recordMerge(A, "merge-1"));
+    expect(await shipped(h)).toMatchObject({ stage: "merged", version: 2 });
+    expect(await effects(h)).toEqual(["change:a:clean-up", "change:a:close-issues"]);
+    expect(h.bus.published.map((e) => e.type)).toContain("shipment.changed");
+  });
+
+  test("a refused delta leaves the shipment and stores no work", async () => {
+    const h = await setup();
+    const term = await h.livingTerm("Unit");
+    h.detectConflicts();
+    must(await h.changeTerm(term, A, "Mine"));
+    must(await h.changeTerm(term, B, "Theirs"));
+    must(await h.changes.recordMerge(B, "b-sha"));
+    const landing = await ship(h, "landing");
+    expect(refusal(await h.changes.recordMerge(A, "merge-1"))).toBe("phase-incomplete");
+    expect(await shipped(h)).toEqual(landing);
+    expect(await effects(h)).toEqual([]);
+  });
+
+  test("a merge that shipping did not start rolls back", async () => {
+    const h = await setup();
+    await h.addTerm("Unit", A);
+    const open = await ship(h, "open");
+    await expect(h.changes.recordMerge(A, "elsewhere")).rejects.toThrow();
+    expect(await shipped(h)).toEqual(open);
+    expect(await h.docs.delta(A)).toHaveLength(1);
+    expect(must(await h.changes.get(A))).toEqual(inShip(A));
+  });
+
+  test("a merge and an abandon without a shipment", async () => {
+    const h = await setup();
+    must(await h.changes.recordMerge(A, "fixture-sha"));
+    expect(await effects(h)).toEqual([]);
+    must(await h.changes.abandon(B, "user"));
+    expect(await effects(h)).toEqual(["change:b:release"]);
+  });
+
+  test("an abandon moves the shipment and stores its release", async () => {
+    const h = await setup();
+    await ship(h, "open");
+    must(await h.changes.abandon(A, "user"));
+    expect(await shipped(h)).toMatchObject({ stage: "abandoned" });
+    expect(await effects(h)).toEqual(["change:a:release"]);
+  });
+
+  test("Abandon during a merge", async () => {
+    const h = await setup();
+    await h.addTerm("Unit", A);
+    const landing = await ship(h, "landing");
+    const before = h.bus.published.length;
+    expect(refusal(await h.changes.abandon(A, "user"))).toBe("merge-in-progress");
+    expect(must(await h.changes.get(A))).toEqual(inShip(A));
+    expect(await shipped(h)).toEqual(landing);
+    expect(await h.docs.delta(A)).toHaveLength(1);
+    expect(await h.docs.locks(P)).toHaveLength(1);
+    expect(await effects(h)).toEqual([]);
+    expect(h.typesSince(before)).toEqual([]);
+  });
+
+  test("Return during a merge", async () => {
+    const h = await setup();
+    const back = () => h.changes.returnToPhase(A, { phaseId: "build", reason: "more" }, "user");
+    await ship(h, "landing");
+    expect(refusal(await back())).toBe("merge-in-progress");
+    expect(must(await h.changes.get(A))).toEqual(inShip(A));
+  });
+
+  test("a return moves the version of the shipment on", async () => {
+    const h = await setup();
+    const open = await ship(h, "open");
+    const back = { phaseId: "build", reason: "more" };
+    must(await h.changes.returnToPhase(A, back, "user"));
+    expect(await shipped(h)).toEqual({ ...open, version: open.version + 1 });
   });
 });

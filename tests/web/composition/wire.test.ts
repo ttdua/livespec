@@ -47,6 +47,7 @@ import { RepoWorkspace, SpecsExport, verifyMigrations } from "@livespec/repo-git
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { changesMigrations } from "@livespec/changes";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import { failOn } from "@livespec/shapings/testing";
 import { openStore } from "@livespec/store";
@@ -176,6 +177,7 @@ const MODULES = [
   reviewsMigrations,
   scoutsMigrations,
   fixLoopMigrations,
+  shippingMigrations,
 ];
 
 describe("wireApp", () => {

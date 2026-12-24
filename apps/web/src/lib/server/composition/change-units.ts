@@ -2,10 +2,18 @@ import type { Change, ChangeClosing, ChangeUnits, ExitIssue, StuckRaiser } from 
 import type { Clock, DomainError, IdGenerator } from "@livespec/contracts";
 import { applyDeltaInUnit, discardDeltaInUnit, type DocsInUnitDeps } from "@livespec/durable-docs";
 import { raiseIterationStuckInUnit, type InUnitDeps, type RequestOrigin } from "@livespec/requests";
+import {
+  shipmentAbandonedInUnit,
+  shipmentMergedInUnit,
+  shipmentReturnedInUnit,
+  sqliteShipmentRepositories,
+  type ShipInUnitDeps,
+} from "@livespec/shipping";
 import { transact } from "@livespec/store";
 import * as v from "valibot";
 import { changeIn } from "./requests-adapters.ts";
 import type { AppUnit } from "./shapings-adapters.ts";
+import { conflictIssue, invalidDocsIssue } from "./shipping-adapters.ts";
 import type { Store } from "./tokens.ts";
 
 /** The current phase of a started change as the request origin; empty otherwise. */
@@ -48,36 +56,39 @@ function deltaIssues({
   code,
   details,
 }: DomainError<"spec-conflict" | "invalid-docs">): readonly ExitIssue[] {
-  const source = "durable-docs";
-  if (code === "invalid-docs") {
-    return v
-      .parse(InvalidDetails, details)
-      .issues.map(({ itemId, message }) => ({ source, code, message, subject: itemId }));
-  }
-  return v.parse(ConflictDetails, details).conflicts.map((conflict) => ({
-    source,
-    code,
-    message: `the delta is based on version ${conflict.baseVersion} of ${conflict.itemId}, now at version ${conflict.currentVersion}`,
-    subject: conflict.itemId,
-  }));
+  return code === "invalid-docs"
+    ? v.parse(InvalidDetails, details).issues.map(invalidDocsIssue)
+    : v.parse(ConflictDetails, details).conflicts.map(conflictIssue);
 }
 
-/** The parts of closing a change that belong to other packages, written through `unit`. */
-function closingIn(docs: DocsInUnitDeps, unit: AppUnit): ChangeClosing {
+/**
+ * The parts of closing a change that belong to other packages, written through `unit`. A step
+ * that can refuse comes before the first write.
+ */
+function closingIn(deps: DocsInUnitDeps, unit: AppUnit): ChangeClosing {
+  const shipping: ShipInUnitDeps = {
+    repos: sqliteShipmentRepositories,
+    clock: deps.clock,
+    ids: deps.ids,
+  };
   return {
     merged: async ({ projectId, changeId }) => {
-      const applied = await applyDeltaInUnit(docs, unit, projectId, changeId);
-      return applied.ok ? [] : deltaIssues(applied.error);
+      const applied = await applyDeltaInUnit(deps, unit, projectId, changeId);
+      if (!applied.ok) return deltaIssues(applied.error);
+      await shipmentMergedInUnit(shipping, unit, { projectId, changeId });
+      return [];
     },
     abandoned: async ({ projectId, changeId }) => {
-      await discardDeltaInUnit(docs, unit, projectId, changeId);
-      return "done";
+      const answer = await shipmentAbandonedInUnit(shipping, unit, { projectId, changeId });
+      if (answer === "done") await discardDeltaInUnit(deps, unit, projectId, changeId);
+      return answer;
     },
-    returned: async () => "done",
+    returned: ({ projectId, changeId }) =>
+      shipmentReturnedInUnit(shipping, unit, { projectId, changeId }),
   };
 }
 
-/** Changes, their docs and their Stuck requests in one transaction of the app database. */
+/** Changes, their docs, shipments and Stuck requests in one transaction of the app database. */
 export function changeUnitsOf(deps: {
   store: Store;
   clock: Clock;

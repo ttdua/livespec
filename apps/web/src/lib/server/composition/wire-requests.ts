@@ -128,13 +128,18 @@ export function startRequests(r: Resolver): void {
   r.resolve(RequestLifecycleToken);
 }
 
-/** The changes service's adapters over the requests queries. */
+/** The changes service's adapters over the requests queries; `shipping` follows `open-request`. */
 export function requestAdaptersOf(
   r: Resolver,
   a: Pick<AppAdapters, "gateStatus" | "changeUnits" | "stuckRequests" | "statusSignals">,
+  shipping: StatusSignalSource,
 ) {
   const queries: RequestQueries = r.resolve(RequestsToken);
-  const signals: StatusSignalSource[] = [openRequestSignalsOf(queries), ...(a.statusSignals ?? [])];
+  const signals: StatusSignalSource[] = [
+    openRequestSignalsOf(queries),
+    shipping,
+    ...(a.statusSignals ?? []),
+  ];
   return {
     gates: a.gateStatus ?? gateStatusOf(queries),
     units:

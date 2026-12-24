@@ -25,6 +25,7 @@ import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/f
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { changesMigrations } from "@livespec/changes";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import type { ProjectForge } from "@livespec/mcp";
 import { fakeProjectForge } from "@livespec/mcp/testing";
@@ -75,6 +76,7 @@ export const MODULES = [
   reviewsMigrations,
   scoutsMigrations,
   fixLoopMigrations,
+  shippingMigrations,
 ];
 
 export const REPO = { host: "github.com", owner: "acme", name: "api" };
