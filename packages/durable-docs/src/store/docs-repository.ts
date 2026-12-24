@@ -1,4 +1,4 @@
-import type { Kysely, Selectable, Transaction } from "kysely";
+import type { Kysely, Selectable } from "kysely";
 import {
   idOf,
   isOneOf,
@@ -23,8 +23,6 @@ import {
 import type { DocsRepository, DocsTx } from "../ports.ts";
 import { canonicalJson, decodeBases, decodeContent, decodeVersionContent } from "./codec.ts";
 import type { DocsDb, DocsDeltaOpsTable, DocsLocksTable, DocsVersionsTable } from "./schema.ts";
-
-type Trx = Transaction<DocsDb>;
 
 type VersionRow = Selectable<DocsVersionsTable> & { kind: string };
 
@@ -86,8 +84,8 @@ const toLock = (r: Selectable<DocsLocksTable>): SpecLock => ({
   changeId: idOf("change", r.change_id),
 });
 
-function versionRows(trx: Trx, p: ProjectId) {
-  return trx
+function versionRows(db: Kysely<DocsDb>, p: ProjectId) {
+  return db
     .selectFrom("docs_versions")
     .innerJoin("docs_items", "docs_items.id", "docs_versions.item_id")
     .where("docs_items.project_id", "=", p)
@@ -102,11 +100,11 @@ function versionRows(trx: Trx, p: ProjectId) {
     ]);
 }
 
-function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
-  const { trx } = uow;
+/** The version reads of `DocsTx` through `db`; inside a unit, pass its transaction. */
+export function docsReads(db: Kysely<DocsDb>): Pick<DocsTx, "living" | "history" | "histories"> {
   return {
     async living(p) {
-      const rows = await versionRows(trx, p)
+      const rows = await versionRows(db, p)
         .where((eb) =>
           eb(
             "docs_versions.version",
@@ -123,7 +121,7 @@ function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
       return rows.map((r) => toDocItem(toVersion(r)));
     },
     async history(p, itemId) {
-      const rows = await versionRows(trx, p)
+      const rows = await versionRows(db, p)
         .where("docs_versions.item_id", "=", itemId)
         .orderBy("docs_versions.version")
         .execute();
@@ -131,13 +129,20 @@ function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
     },
     async histories(p, itemIds) {
       if (itemIds.length === 0) return [];
-      const rows = await versionRows(trx, p)
+      const rows = await versionRows(db, p)
         .where("docs_versions.item_id", "in", itemIds)
         .orderBy("docs_versions.item_id")
         .orderBy("docs_versions.version")
         .execute();
       return rows.map(toVersion);
     },
+  };
+}
+
+function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
+  const { trx } = uow;
+  return {
+    ...docsReads(trx),
     async ops(c) {
       const rows = await trx
         .selectFrom("docs_delta_ops")
