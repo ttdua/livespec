@@ -293,7 +293,10 @@ describe("build folders of a worktree", () => {
     const result = await open(c, ["target/sub"]);
 
     expect(result.folders).toEqual([]);
-    expect(result.refused).toEqual([{ folder: "target/sub", reason: "git-data" }]);
+    expect(result.refused).toEqual([
+      { folder: "target/sub", reason: "git-data" },
+      { folder: "target", reason: "git-data" },
+    ]);
     expect(existsSync(join(c.root, "target/sub"))).toBe(false);
   });
 
@@ -305,7 +308,10 @@ describe("build folders of a worktree", () => {
       const result = await open(c, ["target/sub"]);
 
       expect(result.folders).toEqual([]);
-      expect(result.refused).toEqual([{ folder: "target/sub", reason: "failed" }]);
+      expect(result.refused).toEqual([
+        { folder: "target/sub", reason: "failed" },
+        { folder: "target", reason: "failed" },
+      ]);
     } finally {
       chmodSync(join(c.root, "target/x"), 0o755);
     }
@@ -352,7 +358,57 @@ describe("build folders of a worktree", () => {
       { "odd\nname/o": "", "odd\u007f/o": "", "target/o": "" },
     );
 
-    expect((await open(c)).folders).toEqual(["target"]);
+    const result = await open(c);
+
+    expect(result.folders).toEqual(["target"]);
+    expect(result.refused.toSorted((a, b) => a.folder.localeCompare(b.folder))).toEqual([
+      { folder: "odd\u007f", reason: "failed" },
+      { folder: "odd\nname", reason: "failed" },
+    ]);
+  });
+
+  test("names a found folder that holds a git repository, after those of the setting", async () => {
+    const c = checkout(
+      { ".gitignore": "target/\ntarget/gen/\n", "src/a.ts": "" },
+      { "target/tmp/repo/o": "" },
+    );
+    gitSync(join(c.root, "target/tmp/repo"), c.env, "init", "-q");
+
+    const result = await open(c, ["src"]);
+
+    expect(result.folders).toEqual([]);
+    expect(result.refused).toEqual([
+      { folder: "src", reason: "not-ignored" },
+      { folder: "target", reason: "git-data" },
+    ]);
+  });
+
+  test("names a found folder whose check fails", async () => {
+    const c = checkout({ ".gitignore": "target/\n" }, { "target/x/o": "" });
+    chmodSync(join(c.root, "target/x"), 0o000);
+
+    try {
+      expect((await open(c)).refused).toEqual([{ folder: "target", reason: "failed" }]);
+    } finally {
+      chmodSync(join(c.root, "target/x"), 0o755);
+    }
+  });
+
+  test("is silent about found folders that stay closed in the ordinary way", async () => {
+    const c = checkout(
+      { ".gitignore": "build/\ndist\nout\n*.log\n", "build/keep.txt": "" },
+      { dist: "", "logs/a.log": "" },
+    );
+    symlinkSync(outsideFolder(c), join(c.root, "out"));
+
+    expect(await open(c)).toEqual({ folders: [], absolute: [], refused: [] });
+  });
+
+  test("is silent about a found folder that touches the hooks folder", async () => {
+    const c = checkout({ ".gitignore": "out/\nout/hooks/sub/\n" }, { "out/hooks/pre-commit": "" });
+    c.git("config", "core.hooksPath", "out/hooks");
+
+    expect(await open(c)).toEqual({ folders: [], absolute: [], refused: [] });
   });
 
   test("opens nothing without a .gitignore", async () => {

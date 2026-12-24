@@ -38,16 +38,17 @@ function noSessionScratch(): SessionScratch {
 
 type NotOpened = { readonly folder: string; readonly reason: RefusedFolder["reason"] | "locked" };
 
-const notOpened = (folders: readonly NotOpened[]): readonly string[] =>
-  folders.length === 0
-    ? []
-    : [
-        `writable folders not opened: ${folders.map((f) => `${f.folder} (${f.reason})`).join(", ")}`,
-      ];
+const printable = (folder: string) => folder.replaceAll(/\p{Cc}/gu, "?");
+
+const notOpened = (folders: readonly NotOpened[]): readonly string[] => {
+  if (folders.length === 0) return [];
+  const named = folders.map((f) => `${printable(f.folder)} (${f.reason})`);
+  return [`writable folders not opened: ${named.join(", ")}`];
+};
 
 /**
- * The build folders without those that equal, hold or lie in one of `closed`, and the `setting`
- * folders that are not opened, in setting order.
+ * The build folders without those that equal, hold or lie in one of `closed`, and what is not
+ * opened: the `setting` folders in setting order, then the found folders that were refused.
  */
 function apartFrom(
   closed: readonly string[],
@@ -56,14 +57,18 @@ function apartFrom(
   setting: readonly string[],
 ): { readonly folders: readonly string[]; readonly refused: readonly NotOpened[] } {
   const left = built.folders.filter((folder) => overlapsLockedPath(folder, closed));
-  const refused = setting.flatMap((folder): readonly NotOpened[] => {
+  const refusedSetting = setting.flatMap((folder): readonly NotOpened[] => {
     const known = built.refused.find((r) => r.folder === folder);
     if (known !== undefined) return [known];
     const path = join(checkout, folder);
     const isLeft = left.some((outer) => isWithin(path, outer));
     return isLeft || overlapsLockedPath(path, closed) ? [{ folder, reason: "locked" }] : [];
   });
-  return { folders: built.folders.filter((folder) => !left.includes(folder)), refused };
+  const refusedFound = built.refused.filter((r) => !setting.includes(r.folder));
+  return {
+    folders: built.folders.filter((folder) => !left.includes(folder)),
+    refused: [...refusedSetting, ...refusedFound],
+  };
 }
 
 /**

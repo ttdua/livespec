@@ -6,6 +6,12 @@ import { domainError, err, idOf, ok } from "@livespec/contracts";
 import { DEFAULT_PROJECT_SETTINGS } from "@livespec/projects";
 import type { BuildFolders } from "@livespec/repo-git";
 import {
+  cleanupTemp,
+  gitSync,
+  isolatedGitEnv,
+  makeTemp,
+} from "../../../packages/repo-git/tests/support/temp.ts";
+import {
   openFoldersOf,
   projectsRootsOf,
   sessionScratchOf,
@@ -215,6 +221,38 @@ describe("folders opened for a session that builds", () => {
     expect(opened.warnings).toEqual([
       "writable folders not opened: gen/sub (locked), src (not-ignored)",
     ]);
+  });
+
+  test("one warning names setting folders, then found ones, without control characters", async () => {
+    const refused = [
+      { folder: "src", reason: "not-ignored" },
+      { folder: "target", reason: "git-data" },
+      { folder: "odd\nname", reason: "failed" },
+    ] as const;
+    expect((await open(found([], refused), home, { setting: ["src"] })).warnings).toEqual([
+      "writable folders not opened: src (not-ignored), target (git-data), odd?name (failed)",
+    ]);
+  });
+
+  test("a found folder that holds a git repository is named in the session's warning", async () => {
+    const env = isolatedGitEnv(makeTemp());
+    try {
+      gitSync(checkout, env, "init", "-q");
+      await writeFile(join(checkout, ".gitignore"), "target/\n");
+      await mkdir(join(checkout, "target/tmp/repo"), { recursive: true });
+      gitSync(join(checkout, "target/tmp/repo"), env, "init", "-q");
+      const d = deps(settingsAt(projectsRoot), projects);
+      const value = { ...DEFAULT_PROJECT_SETTINGS, writableFolders: [] };
+      const get = async () => ok({ settings: { version: 1, value } } as never);
+      const scratch = sessionScratchOf(data, { ...d, projects: { ...d.projects, get }, home });
+      const prepared = await scratch.prepare({ ...owner, role: "reviewer", cwd: checkout });
+      expect(prepared).toMatchObject({
+        ok: true,
+        value: { warnings: ["writable folders not opened: target (git-data)"] },
+      });
+    } finally {
+      cleanupTemp();
+    }
   });
 
   test("a project that cannot be read is logged with its code", async () => {

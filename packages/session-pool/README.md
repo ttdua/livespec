@@ -64,7 +64,7 @@ A writable file that is a symbolic link is not opened. A `~/.claude.json` that i
 For `reviewer` and `verifier` these folders of the checkout are writable: the folders git ignores; the missing folders a tracked `.gitignore` names plainly (created first); and the folders of the project setting **Writable folders** (project settings, one path per line, relative to the worktree, created when missing).
 
 - Never opened: a folder that git does not ignore, holds a tracked file or a git repository, is reached through a link, or touches the clone's hooks folder. `node_modules`, `.venv`, `venv`, `vendor` and unknown dot folders are opened only when the setting names them.
-- A folder of the setting that is not opened is named with its reason in a warning of the session. Any other folder whose check fails stays closed without a warning.
+- One warning of the session names, with the reason, every folder of the setting that is not opened, and every other folder that stays closed because it holds a git repository (`git-data`) or could not be checked (`failed`). Remove the repository, for example one a test left in `target/tmp`, and the next session opens the folder. Other folders stay closed without a warning.
 - Build folders and caches are shared with every other use of the worktree and the host. A session can leave a changed program or a link there, which a later `Verify`, an implementer or your own build, running outside the sandbox, executes or writes through. The lock protects the source against the mistakes of a model, not against an agent that prepares an attack.
 - An ignored folder that holds data (a local database, uploads) is writable for these roles.
 
