@@ -203,8 +203,8 @@ Enqueueing an Input for a pool session SHALL store it through the Input queue an
 The pool and the adapter MUST NOT write a resolved MCP environment value, header value or session token to any log entry, span attribute or activity row; they SHALL name servers only. In text an agent sends, they are removed as "Secrets are removed from activity" defines, which leaves values shorter than 8 characters alone.
 
 #### Scenario: Secret variable is not logged
-- **WHEN** a session is launched with a stdio server whose variable `TOKEN` resolves to `s3cret` and an HTTP server whose header resolves to `h3ader`, under a recording logger at level `debug` and a recording tracer
-- **THEN** no log entry, span attribute or activity row contains `s3cret`, `h3ader` or the session token
+- **WHEN** a session is launched with a stdio server whose variable `TOKEN` resolves to `s3cret-variable` and an HTTP server whose header resolves to `h3ader-value`, and a tool call outputs both and the session token, under a recording logger at level `debug` and a recording tracer
+- **THEN** no log entry, span attribute or activity row contains `s3cret-variable`, `h3ader-value` or the session token
 
 ### Requirement: Session lifecycle states and events
 A pool session SHALL be in one of the states `pending`, `starting`, `idle`, `running`, `resting`, `closed` or `failed`. Creating its agent session SHALL publish `session.created` with the role, model and effort. Closing it SHALL publish `session.ended` with reason `closed`, an agent process that ends while the session is not closing SHALL make it `failed` and publish `session.ended` with reason `exited`, and a failed creation SHALL make it `failed` and publish `session.ended` with reason `failed`. Storing a session and every stored state change SHALL publish `session.state-changed` with the new state and the session's change or Shaping; the end of a wait after an interrupt and a changed effort SHALL publish it with the unchanged state. The live states are `starting`, `idle` and `running`; leaving a live state MUST revoke the session token and release any slot.

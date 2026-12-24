@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-timelines`
-**Iteration**: `3`
-**Applied at**: `2026-12-24 20:51`
+**Iteration**: `4`
+**Applied at**: `2026-12-24 21:38`
 **Executor**: `subagent-driven-development`
 
 ---
@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `9c0ff98b..3a9f2863`, followed by the commit of this receipt
-- **Count**: `126`
+- **Range**: `9c0ff98b..d79248c5`, followed by the commit of this receipt
+- **Count**: `135`
 - The branch was rebased three times onto `origin/main`, last at `b16474c6`. It is linear: the lane merges and the earlier merge of `main` no longer exist, and every hash here is the new one.
 - Intermediate commits were not tested one by one after the rebases; the head was.
 
@@ -61,6 +61,7 @@ Internal:
 - `redactSecrets`: replaces overlapping matches as one instead of longest first, which could leave the end of a secret.
 - `ChangeFacts`: gains `attempts` and `sessions`; `SessionFacts` gains `taskId`; `TimelineFactsDeps` gains `fixLoop`. A unit the fix loop is building has no receipt that names its session.
 - `UnitStep.outcome`: also `cancelled`.
+- `sessionLabel` and `sessionItems`: take one object with units, rounds, surveys, attempts and sessions; `reviewRow` also takes the sessions. The session dialog of a change makes one more fixed read.
 - `redactPath`: new, takes every form of the working directory; `secretForms` is new.
 - `TimelineSeedPorts` (dev fixture): gains `approveReview` and `answers.requestChanges`.
 - Migration name: `202701040002_sessions_detail_and_hold`, after `main`'s `202701040001_fixloop_create_tables`. A local database that ran an earlier name of it must be recreated.
@@ -93,6 +94,18 @@ Iteration 2 closed the findings of `verify.md` (iteration 1) on `ui-timelines` i
 - C1: every spec item shows its kind, a source that is a living spec item its title. The delta says what stands for a state.
 - C2: the delta describes the seed rule the repository checks.
 - W1 to W3: tests for the status 409, the last step of `ensure`, and rows without a dialog. W4: the deviations above.
+
+---
+
+## Iteration 4
+
+`79f299fc..d79248c5`. Closed the findings of `verify.md` (iteration 3): one implementer, review approved without a fix round.
+
+- **C1:** a scout that replaces another one after a restart keeps its task in the label. Reviewers had the same mistake in their label and their links; both are fixed.
+- **W1, W6:** three browser checks and four stronger tests. **W2 to W4, W7, S1 to S3:** corrected in the texts.
+- **Open, for the owner:** when a restart replaces a main session that was still starting, the change keeps the old session's id. `Interrupt` is then not offered, and the changes service answers ok without stopping the new session. The cause is in `packages/changes` on `main`, which this change does not touch there. An issue is proposed.
+
+Two later texts, a scenario's example values and one sentence of `design.md`, are in the commit of this receipt.
 
 ---
 
