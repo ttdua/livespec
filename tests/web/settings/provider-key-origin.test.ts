@@ -126,6 +126,38 @@ test("a refused clear refuses the save", async () => {
   expect((await pools.listProviders())[0]).toMatchObject({ baseUrl: A, auth: "none" });
 });
 
+const CLEARED = { path: [], message: "Any stored key for this provider was cleared." };
+const model = { id: "m-1", name: "M 1", contextWindow: 10, maxTokens: 5, reasoning: false };
+
+test("a save refused after the clear says that a stored key was cleared", async () => {
+  const pools = await keyed();
+  await saved(pools, { auth: "none", models: [model] });
+  expect((await pools.addOrchestratorModel("gw/m-1")).ok).toBe(true);
+  const inUse = { path: ["id"], message: "Pool models still use this provider: gw/m-1." };
+  const sameOrigin = await edit(pools, { auth: "none" });
+  expect(!sameOrigin.ok && sameOrigin.error).toEqual([inUse]);
+  const moved = await edit(pools, { baseUrl: B });
+  expect(!moved.ok && moved.error).toEqual([inUse, CLEARED]);
+  await saved(pools, { models: [model] });
+  expect(await keyState(pools)).toBe("not-set");
+});
+
+test("a provider removed after the clear is answered as gone only", async () => {
+  const pools = await hidden();
+  const removing: ModelPools = {
+    ...pools,
+    clearProviderKey: async (id) => {
+      const cleared = await pools.clearProviderKey(id);
+      await pools.removeProvider(id);
+      return cleared;
+    },
+  };
+  const result = await edit(removing, { baseUrl: B });
+  expect(!result.ok && result.error).toEqual([
+    { path: ["id"], message: "This provider no longer exists.", gone: true },
+  ]);
+});
+
 test("blank header names show the validator's issue on each row, not a repetition", async () => {
   const blank = { name: "", value: "a" };
   const result = await edit(await keyed(), { headers: [blank, undefined, blank] });

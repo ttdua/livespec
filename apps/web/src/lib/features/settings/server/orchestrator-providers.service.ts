@@ -114,6 +114,7 @@ function repeatedHeaders({ headers }: ProviderForm): FormIssue[] {
   });
 }
 
+const KEY_CLEARED_MESSAGE = "Any stored key for this provider was cleared.";
 const RENAME_MESSAGE = "Renaming a provider is not supported; remove it and add a new one.";
 
 type SavePools = Pick<
@@ -157,7 +158,7 @@ async function movesHiddenKey(
 /**
  * Registers the provider, or edits it when `originalId` is given. An edit that moves a provider with
  * authentication `none` to another origin first clears the key it may still have; a refused clear
- * refuses the edit.
+ * refuses the edit, and an edit refused after the clear says so unless the provider is gone.
  */
 export async function saveProvider(
   pools: SavePools,
@@ -167,12 +168,16 @@ export async function saveProvider(
   const issues = formIssues(pools, form, input);
   if (issues.length > 0) return err(issues);
   const editing = form.originalId !== undefined;
-  if (editing && (await movesHiddenKey(pools, form))) {
+  const clears = editing && (await movesHiddenKey(pools, form));
+  if (clears) {
     const cleared = await refused(pools.clearProviderKey(form.id));
     if (!cleared.ok) return cleared;
   }
   const saved = await (editing ? pools.editProvider(input) : pools.registerProvider(input));
-  return saved.ok ? saved : err(providerIssues(onFormRows(saved.error, form)));
+  if (saved.ok) return saved;
+  const refusal = providerIssues(onFormRows(saved.error, form));
+  const tellsOfClear = clears && !refusal.some((issue) => issue.gone);
+  return err(tellsOfClear ? [...refusal, { path: [], message: KEY_CLEARED_MESSAGE }] : refusal);
 }
 
 export const removeProvider = (pools: Pick<Pools, "removeProvider">, id: string) =>
