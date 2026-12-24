@@ -21,6 +21,14 @@ const INCLUDE_KEY = /^include(?:if\..*)?\.path$/s;
 /** Below the home folder: never opened as a whole, although programs are installed in them. */
 const SHARED_FOLDERS = [".local", ".cargo", "go"];
 
+/** Where compilers keep their own programs and the C headers, which `nono` leaves closed on Linux. */
+const LINUX_COMPILER_FOLDERS = ["/usr/libexec", "/usr/include"];
+
+/** The system folders to read besides the ones `nono` opens itself, as far as they exist. */
+export async function systemReads(platform: "darwin" | "linux"): Promise<readonly string[]> {
+  return platform === "linux" ? readablePaths(LINUX_COMPILER_FOLDERS, "") : [];
+}
+
 /** The files named by the NUL-separated `origin`, `key\nvalue` pairs of `git config`. */
 function filesOf(listing: string, home: string): string[] {
   const records = listing.split("\0");

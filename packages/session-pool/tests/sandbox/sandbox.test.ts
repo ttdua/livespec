@@ -86,6 +86,35 @@ describe("wrap", () => {
     await wrapped.release();
   });
 
+  test.each([
+    ["linux", true],
+    ["darwin", false],
+  ] as const)("on %s the system's compiler folders are read: %p", async (platform, opened) => {
+    const f = fixture();
+    const sandbox = createAgentSandbox({
+      dataDir: f.dataDir,
+      home: f.home,
+      platform,
+      env: { HOME: f.home },
+      which: FOUND,
+      gitConfigFiles: async () => [],
+    });
+    const wrapped = await sandbox.wrap(
+      { command: "agent", args: [], path: "" },
+      f.confinement,
+      NO_SANDBOX_ACCESS,
+    );
+    const { filesystem } = JSON.parse(readFileSync(profileOf(wrapped.args), "utf8"));
+    // Only the folders this host has are named.
+    for (const folder of ["/usr/libexec", "/usr/include"]) {
+      expect({ folder, read: filesystem.read.includes(folder) }).toEqual({
+        folder,
+        read: opened && existsSync(folder),
+      });
+    }
+    expect(filesystem.allow).not.toContain("/usr/libexec");
+  });
+
   test("a check after a wrap keeps that profile file", async () => {
     const f = fixture();
     const wrapped = await f.wrap();

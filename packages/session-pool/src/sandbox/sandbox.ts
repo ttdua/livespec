@@ -13,7 +13,7 @@ import {
 import { agentAccess } from "./agent-access.ts";
 import { temporaryFolderObjection } from "./confinement.ts";
 import { withoutReplaced } from "./existing-paths.ts";
-import { listGitConfigFiles, hostPaths } from "./host-paths.ts";
+import { listGitConfigFiles, hostPaths, systemReads } from "./host-paths.ts";
 import { profileFiles } from "./profile-files.ts";
 import { nonoProfile } from "./profile.ts";
 
@@ -82,12 +82,13 @@ export function createAgentSandbox(o: {
     const home = await realpath(o.home ?? homedir());
     const present = await agentAccess(access, home, c.lockedPaths);
     const host = await hostPaths({ home, path: a.path, command: a.command, gitConfigFiles });
+    const system = await systemReads(found.platform);
     const profile = nonoProfile({
       platform: found.platform,
       home,
       confinement: await withoutReplaced(c),
       access: present,
-      host,
+      host: { ...host, read: [...new Set([...host.read, ...system])] },
     });
     const file = await files.write(profile);
     return {
