@@ -1,13 +1,18 @@
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const KEYWORD = /(?<![\p{L}\p{N}])(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)(?![\p{L}\p{N}]):?/giu;
 
-const NUMBER = String.raw`(?:#|&(?:num|#0*35|#x0*23);|GH-)\d`;
-const QUALIFIED = String.raw`[\w.-]{1,100}\/[\w.-]{1,100}#\d`;
+const HASH = "(?:#|&(?:num|#0*35|#x0*23);)";
+const NUMBER = String.raw`(?:${HASH}|GH-)\d`;
+const QUALIFIED = String.raw`[\w.-]{1,100}\/[\w.-]{1,100}${HASH}\d`;
 const ISSUE_URL = String.raw`https?:\/\/\S{1,500}?\/(?:issues|pulls?)\/\d`;
 const REFERENCE = new RegExp(`${NUMBER}|${QUALIFIED}|${ISSUE_URL}`, "iy");
 
 const TAG_NAME = /<\/?[a-z][a-z\d-]*(?=[\s/>])/iy;
 const CHARACTER_REFERENCE = /&(?:#\d+|#x[\da-f]+|[a-z][a-z\d]*);/iy;
+
+const LINK_ADDRESS = String.raw`(?:<[^<>\n]*>|(?=[^\s)])[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)`;
+const LINK_TITLE = String.raw`(?:"[^"]*"|'[^']*'|\([^()]*\))`;
+const LINK_TARGET = new RegExp(String.raw`\]\(\s*${LINK_ADDRESS}(?:\s+${LINK_TITLE})?\s*\)`, "y");
 
 const GLUES_TO_REFS = /^[#\p{L}\p{N}]/u;
 
@@ -33,8 +38,8 @@ function tagEndsOf(text: string): Uint32Array {
   return ends;
 }
 
-/** For every `]` before a link target, `(…)` or `[…]`, the end of that target; else 0. */
-function linkTargetEndsOf(text: string): Uint32Array {
+/** For every `]` before a balanced `(…)` or a `[…]`, the end of that group; else 0. */
+function groupEndsOf(text: string): Uint32Array {
   const ends = new Uint32Array(text.length + 1);
   const closed: number[] = [];
   let group = 0;
@@ -59,13 +64,15 @@ function linkTargetEndsOf(text: string): Uint32Array {
 function referencesAhead(text: string): Uint8Array {
   const ahead = new Uint8Array(text.length + 1);
   const tagEnds = tagEndsOf(text);
-  const linkTargetEnds = linkTargetEndsOf(text);
+  const groupEnds = groupEndsOf(text);
   let commentEnd = 0;
 
   const markupEnd = (at: number): number => {
     if (text.startsWith("<!--", at)) return commentEnd;
     const nameEnd = matchEnd(TAG_NAME, text, at);
-    return (nameEnd === 0 ? linkTargetEnds[at] : tagEnds[nameEnd]) ?? 0;
+    if (nameEnd > 0) return tagEnds[nameEnd] ?? 0;
+    const targetEnd = matchEnd(LINK_TARGET, text, at);
+    return targetEnd > 0 ? targetEnd : (groupEnds[at] ?? 0);
   };
   const isAhead = (at: number): boolean => {
     if (matchEnd(REFERENCE, text, at) > 0) return true;
@@ -93,6 +100,6 @@ export function defused(text: string): string {
   return text.replace(KEYWORD, (keyword: string, at: number) => {
     const end = at + keyword.length;
     if (ahead[end] !== 1) return keyword;
-    return GLUES_TO_REFS.test(text.slice(end, end + 2)) ? "Refs " : "Refs";
+    return GLUES_TO_REFS.test(text.slice(end, end + 1)) ? "Refs " : "Refs";
   });
 }
