@@ -65,11 +65,11 @@ Blocked by: 2
 
 Blocked by: 3, 4, 5, 6, 7
 
-- [ ] 8.1 Check that `migration.md` has a passing replacement for each of the 172 declarations
-- [ ] 8.2 Update the repository tests for one runner; see them fail
-- [ ] 8.3 Delete the dependency, config, task, port helper, old checks and old helpers
-- [ ] 8.4 Replace the `playwright` CI job with `technical`
-- [ ] 8.5 Update `AGENTS.md`, `30-platform.md`, `scripts/design/briefs.ts` and the generated briefs
+- [x] 8.1 Check that `migration.md` has a passing replacement for each of the 172 declarations
+- [x] 8.2 Update the repository tests for one runner; see them fail
+- [x] 8.3 Delete the dependency, config, task, port helper, old checks and old helpers
+- [x] 8.4 Replace the `playwright` CI job with `technical`
+- [x] 8.5 Update `AGENTS.md`, `30-platform.md`, `scripts/design/briefs.ts` and the generated briefs
 
 ## 9. Verify the whole change
 
