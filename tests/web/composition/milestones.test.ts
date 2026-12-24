@@ -98,6 +98,8 @@ async function setup(
   o: {
     loop?: boolean;
     breaksCache?: boolean;
+    /** Runs before the change is started, so it sees every call of the start. */
+    wired?: (app: Scope) => void;
     fetch?: (url: string, init: RequestInit) => Promise<Response>;
   } = {},
 ) {
@@ -120,6 +122,7 @@ async function setup(
     },
   });
   apps.push(app);
+  o.wired?.(app);
   const { projectId } = await seedProject(world, app, {
     command: "agent-a",
     ...(o.breaksCache === undefined ? {} : { breaksCache: o.breaksCache }),
@@ -199,16 +202,28 @@ const decisionsFor = async (app: Scope, triggerId: string) =>
 
 describe("milestones through the session pool", () => {
   test("Phase entry reaches the pool as a milestone", async () => {
-    const { app, changeId, session, calls } = await setup();
+    const order: string[] = [];
+    const { app, port, changeId, session } = await setup({
+      fetch: async () => {
+        order.push("effort request");
+        return systemOneAnswer({ model: "unused", effortProbabilities: [0.15, 0.85, 0], risk: 0 });
+      },
+    });
     const before = await triggersOf(app, session);
     expect(before).toEqual([]);
+    const deliver = port.deliver.bind(port);
+    port.deliver = (s, input) => {
+      order.push(`delivery to ${s}`);
+      return deliver(s, input);
+    };
     const moved = await app.resolve(ChangesToken).nextPhase(changeId, "user");
     if (!moved.ok) throw new Error(moved.error.code);
     expect(await triggersOf(app, session)).toEqual([
       { kind: "phase", trigger_id: `change:${changeId}:phase:plan:1` },
     ]);
-    await until(() => calls.count > 0, "decider call");
     await until(() => settled(app, `change:${changeId}:phase:plan:1`), "trigger settled");
+    await until(() => order.includes(`delivery to ${session}`), "phase entry delivered");
+    expect(order).toEqual(["effort request", `delivery to ${session}`]);
     expect(await decisionsFor(app, `change:${changeId}:phase:plan:1`)).toBe(1);
   }, 20_000);
 
@@ -283,10 +298,24 @@ describe("milestones through the session pool", () => {
   }, 20_000);
 
   test("Input without a trigger keeps the queue path", async () => {
-    const { app, changeId, session } = await setup();
+    const enqueued: (string | undefined)[] = [];
+    const { app, changeId, session } = await setup({
+      wired: (scope) => {
+        const pool = scope.resolve(SessionPoolToken);
+        const enqueue = pool.enqueue.bind(pool);
+        pool.enqueue = (s, input, trigger, options) => {
+          enqueued.push(input.idempotencyKey);
+          return enqueue(s, input, trigger, options);
+        };
+      },
+    });
     const inputs = await app.resolve(InputQueueToken).list({ sessionId: session });
     expect(inputs.map((i) => i.idempotencyKey)).toContain(`change:${changeId}:context`);
     expect(await triggersOf(app, session)).toEqual([]);
+    expect(enqueued).toEqual([]);
+    const moved = await app.resolve(ChangesToken).nextPhase(changeId, "user");
+    if (!moved.ok) throw new Error(moved.error.code);
+    expect(enqueued).toEqual([`change:${changeId}:phase:plan:1`]);
   }, 20_000);
 
   test("Gate answer reaches the pool as a milestone", async () => {
