@@ -89,7 +89,7 @@ The conversation SHALL list the project's messages oldest at the top and newest 
 - **WHEN** the chat of a project with no messages is open and a message is posted
 - **THEN** the view shows the new message and no `New messages` control appears
 ### Requirement: Threads
-A message in the thread of a change SHALL show the change as a reference chip; a message in the thread of a Shaping SHALL show a Shaping label with its title and status, not clickable until Shapings are referenceable. Each orchestrator message in a thread SHALL offer `Reply`; replying SHALL show the thread above the composer with a control to cancel it, and the sent message SHALL be posted as a reply to that message.
+A message in the thread of a change SHALL show the change as a reference chip; a message in the thread of a Shaping SHALL show a Shaping label with its title and status, not clickable while no dialog is registered for Shapings. Each orchestrator message in a thread SHALL offer `Reply`; replying SHALL show the thread above the composer with a control to cancel it, and the sent message SHALL be posted as a reply to that message.
 
 #### Scenario: Reply goes to the thread
 - **WHEN** the user clicks `Reply` on an orchestrator message in the thread of change `per-ip-cap` and sends `use 429`
@@ -181,7 +181,7 @@ A widget of a change SHALL render as a Change card (name and state; for a change
 - **WHEN** the user opens the chat holding a widget of change `per-ip-cap`, started in `build` with one request waiting
 - **THEN** the card shows `per-ip-cap`, `phase build` and `1 waiting`
 ### Requirement: Routing line
-Under each user message the chat SHALL show where the message went, from its current routing: `→ <change>` (a chip of the change) for `attach`, `→ Shaping` for `shape` (the Shaping's title is not known from the routing record until Shapings are referenceable), `→ answered` for `reply`, `→ command` for `command`, and `routing…` while it has no routing record. When the message was redirected, the line SHALL say `redirected` and list the earlier routings in its tooltip.
+Under each user message the chat SHALL show where the message went, from its current routing: `→ <change>` (a chip of the change) for `attach`, `→ Shaping` for `shape` (the routing record does not hold the Shaping's title), `→ answered` for `reply`, `→ command` for `command`, and `routing…` while it has no routing record. When the message was redirected, the line SHALL say `redirected` and list the earlier routings in its tooltip.
 
 #### Scenario: Attached message
 - **WHEN** the user opens the chat holding a message routed `attach` to change `per-ip-cap`

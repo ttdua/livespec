@@ -19,7 +19,10 @@ export type ChangesInput = Readonly<{
   contentVersion: string;
 }>;
 
-/** Refusal order: invalid-answer, request-closed, awaiting-revision, no-asker, stale. */
+/**
+ * Refusal order: invalid-answer, request-closed, awaiting-revision, no-asker, stale.
+ * A Shaping review needs no asker and is closed by it; every other request awaits a revision.
+ */
 export function decideRequestChanges(
   r: Request,
   input: ChangesInput,
@@ -32,12 +35,19 @@ export function decideRequestChanges(
   if (open.value.awaitingRevision) {
     return refuse("awaiting-revision", "the request awaits a revision");
   }
-  if (r.asker === undefined) return refuse("no-asker", "no asking session can revise it");
+  const closes = r.kind === "shaping-review";
+  if (!closes && r.asker === undefined) {
+    return refuse("no-asker", "no asking session can revise it");
+  }
   if (input.contentVersion !== ctx.contentVersion) {
     return refuse("stale", "the request changed since it was read");
   }
   const comments = input.comments ?? [];
-  const request = advance(r, { state: { stage: "open", awaitingRevision: true } });
+  const request = advance(r, {
+    state: closes
+      ? { stage: "changes-requested", at: f.now }
+      : { stage: "open", awaitingRevision: true },
+  });
   const lines = comments.map((c) => `${c.target}: ${c.text}`);
   return ok({
     request,

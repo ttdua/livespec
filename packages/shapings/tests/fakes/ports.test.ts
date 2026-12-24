@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { transact } from "@livespec/store";
-import { P1, setupShapings, type Harness } from "../server/test-support.ts";
+import { P1, must, setupShapings, type Harness } from "../server/test-support.ts";
 import type { FakeUnit } from "./ports.ts";
 
 let h: Harness | undefined;
@@ -18,6 +18,14 @@ const req = (key = "shaping:s-1:1:0", base = "rate-limit") => ({
   dependsOn: [],
   shapingId,
   context: { summary: "s", references: [] },
+  key,
+});
+const reviewReq = (key = "shaping:s-1:review:1") => ({
+  projectId: P1,
+  shapingId,
+  version: 2,
+  round: 1,
+  content: { ask: "Approve?", whyNow: "Round 1", briefing: ["Decision: d"] },
   key,
 });
 
@@ -60,11 +68,28 @@ describe("fakes", () => {
     h = await setupShapings();
     const harness = h;
     const { value } = await transact(harness.store.db, harness.deps.clock, async (u: FakeUnit) => {
-      const r = { projectId: P1, shapingId, round: 1, key: "shaping:s-1:review:1" };
+      const r = reviewReq();
       return [await harness.reviews.open(u, r), await harness.reviews.open(u, r)];
     });
     expect(value[0]).toEqual(value[1]);
-    expect(await harness.reviews.opened(harness.store.db)).toHaveLength(1);
+    const { content } = reviewReq();
+    expect(await harness.reviews.opened(harness.store.db)).toMatchObject([
+      { version: 2, content, state: "open", reason: null },
+    ]);
+  });
+
+  test("Withdrawing twice changes nothing", async () => {
+    h = await setupShapings();
+    const harness = h;
+    await transact(harness.store.db, harness.deps.clock, async (u: FakeUnit) => {
+      const id = must(await harness.reviews.open(u, reviewReq()));
+      await harness.reviews.withdraw(u, id, "first");
+      await harness.reviews.withdraw(u, id, "second");
+      await harness.reviews.withdraw(u, idOf("request", "unknown"), "third");
+    });
+    expect(await harness.reviews.opened(harness.store.db)).toMatchObject([
+      { state: "withdrawn", reason: "first" },
+    ]);
   });
 
   test("in-unit writes roll back with the Shaping", async () => {
@@ -73,7 +98,7 @@ describe("fakes", () => {
     await expect(
       transact(harness.store.db, harness.deps.clock, async (u: FakeUnit) => {
         await harness.changes.create(u, req());
-        await harness.reviews.open(u, { projectId: P1, shapingId, round: 1, key: "k" });
+        await harness.reviews.open(u, reviewReq("k"));
         throw new Error("boom");
       }),
     ).rejects.toThrow("boom");

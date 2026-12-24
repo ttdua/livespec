@@ -77,14 +77,14 @@ function id(ids: Ids, name: string): ChangeId {
   return idOf("change", found);
 }
 
-/** `approve` refuses amending a started change, so the Shaping is approved before the start. */
+/** Approving a review refuses amending a started change, so the Shaping is approved before the start. */
 async function reasons(ctx: SeedContext): Promise<Ids> {
   const service = ctx.ports.shapings;
   const auth = await createChange(ctx, "auth-refresh");
   const shaping = await openShaping(ctx, "Auth", [issueSource(15)]);
   const brief = { amendments: [{ changeId: auth, note: "Cover token refresh", covers: [15] }] };
   unwrap(await service.submitBrief(shaping, brief, "agent"));
-  unwrap(await service.approve(shaping, "user"));
+  await ctx.ports.approveReview(shaping);
   await startChange(ctx, auth);
   unwrap(await ctx.ports.changes.pause(auth, "user"));
   await signalChange(ctx, auth, [

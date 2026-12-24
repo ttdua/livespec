@@ -1,12 +1,19 @@
 import {
   err,
   domainError,
+  idOf,
   ok,
   type ChangeId,
+  type Clock,
+  type DomainEvent,
   type ProjectId,
+  type RequestId,
   type SessionId,
+  type ShapingId,
 } from "@livespec/contracts";
 import { formatReference, type Reference } from "@livespec/references";
+import { transact, type OutboxTables, type TransactResult } from "@livespec/store";
+import type { Kysely } from "kysely";
 import type {
   EvidenceResolution,
   FindingsReport,
@@ -17,8 +24,12 @@ import type {
   EvidenceResolver,
   MainSessionOf,
   RequestInputs,
+  RequestUnit,
+  ReviewedShaping,
+  ReviewedShapings,
   ReviewFindings,
 } from "../../src/server/ports.ts";
+import type { RequestsTables } from "../../src/store/schema.ts";
 
 /** Unknown references resolve `current` at their own version unless set otherwise. */
 export class FakeEvidenceResolver implements EvidenceResolver {
@@ -92,12 +103,97 @@ export class RecordingRequestInputs implements RequestInputs {
 
 export class FakeMainSessionOf implements MainSessionOf {
   private readonly sessions = new Map<ChangeId, SessionId>();
+  private readonly shapingSessions = new Map<ShapingId, SessionId>();
   set(changeId: ChangeId, sessionId: SessionId | undefined): void {
     if (sessionId === undefined) this.sessions.delete(changeId);
     else this.sessions.set(changeId, sessionId);
   }
   async of(changeId: ChangeId) {
     return this.sessions.get(changeId);
+  }
+  setShaping(shapingId: ShapingId, sessionId: SessionId | undefined): void {
+    if (sessionId === undefined) this.shapingSessions.delete(shapingId);
+    else this.shapingSessions.set(shapingId, sessionId);
+  }
+  async ofShaping(shapingId: ShapingId) {
+    return this.shapingSessions.get(shapingId);
+  }
+}
+
+export type FakeReviewDecision = {
+  kind: "approve" | "request-changes";
+  shapingId: ShapingId;
+  requestId: RequestId;
+  note?: string;
+};
+
+type Refusal = { code: string; message: string; details?: Record<string, unknown> };
+
+/**
+ * Runs a real transaction on `db`. A Shaping not set has version 1. Each decision is recorded in
+ * `decisions` and as one event on the unit; `decisions` is restored when the work throws.
+ */
+export class FakeReviewedShapings implements ReviewedShapings {
+  readonly versions = new Map<ShapingId, number>();
+  readonly decisions: FakeReviewDecision[] = [];
+  private refusal: Refusal | undefined;
+  private events = 0;
+
+  constructor(
+    private readonly db: Kysely<OutboxTables & RequestsTables>,
+    private readonly clock: Clock,
+  ) {}
+
+  /** The next decision is refused after it was recorded, once. */
+  refuse(code: string, message: string, details?: Record<string, unknown>): void {
+    this.refusal = { code, message, ...(details === undefined ? {} : { details }) };
+  }
+
+  transact<T>(
+    work: (unit: RequestUnit, shaping: ReviewedShaping) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>> {
+    return transact(this.db, this.clock, async (unit: RequestUnit) => {
+      const before = this.decisions.length;
+      try {
+        return await work(unit, this.boundTo(unit));
+      } catch (error) {
+        this.decisions.length = before;
+        throw error;
+      }
+    });
+  }
+
+  private boundTo(unit: RequestUnit): ReviewedShaping {
+    return {
+      version: async (id) => this.versions.get(id) ?? 1,
+      approve: async (req) => this.decide(unit, { kind: "approve", ...req }),
+      requestChanges: async (req) => this.decide(unit, { kind: "request-changes", ...req }),
+    };
+  }
+
+  private decide(unit: RequestUnit, decision: FakeReviewDecision) {
+    const { kind, shapingId } = decision;
+    this.decisions.push(decision);
+    this.events += 1;
+    const event = {
+      id: idOf("event", `shaping-event-${this.events}`),
+      occurredAt: this.clock.now(),
+      projectId: idOf("project", "p1"),
+    };
+    unit.recordEvent(
+      kind === "approve"
+        ? { ...event, type: "shaping.approved", payload: { shapingId, changeIds: [] } }
+        : {
+            ...event,
+            type: "shaping.step-recorded",
+            payload: { shapingId, step: "changes-requested" },
+          },
+    );
+    const refusal = this.refusal;
+    this.refusal = undefined;
+    return refusal === undefined
+      ? ok(undefined)
+      : err(domainError(refusal.code, refusal.message, refusal.details));
   }
 }
 

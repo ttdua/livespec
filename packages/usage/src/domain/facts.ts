@@ -26,6 +26,7 @@ export type RequestFact = {
   changeId?: ChangeId;
   kind: RequestKind;
   openedAt: Date;
+  /** When the waiting ended: answered, withdrawn, or a Shaping review with changes requested. */
   answeredAt?: Date;
 };
 

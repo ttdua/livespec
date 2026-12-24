@@ -14,6 +14,7 @@ import {
   question,
   raiseStuckStored,
   setupRequests,
+  shapingReview,
   type Harness,
 } from "./test-support.ts";
 
@@ -51,6 +52,9 @@ async function raised(): Promise<Request> {
   return present(await h.repo().get(id), "request");
 }
 
+/** A stored Shaping review, so it has no asker. */
+const review = async (): Promise<Request> => must(await h.service.open(shapingReview()));
+
 test("the input goes to the asker with its trigger", async () => {
   const trigger = { kind: "gate", id: "request:x:round:1" } as const;
   await run(asked, { ...answerInput, trigger });
@@ -63,6 +67,21 @@ test("without an asker the change's main session receives the input", async () =
   h.mainSessions.set(C1, idOf("session", "s-9"));
   await run(await raised());
   expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([idOf("session", "s-9")]);
+});
+
+test("without an asker the Shaping's session receives the input", async () => {
+  h.mainSessions.setShaping(idOf("shaping", "s-1"), idOf("session", "sh-1"));
+  await run(await review());
+  expect(h.inputs.inputs.map((i) => i.sessionId)).toEqual([idOf("session", "sh-1")]);
+});
+
+test("a Shaping review without a session ends the effect", async () => {
+  const request = await review();
+  await run(request);
+  expect(h.inputs.inputs).toEqual([]);
+  expect(h.logger.logs.map((l) => l.fields)).toEqual([
+    { requestId: request.id, projectId: P1, code: "no-session" },
+  ]);
 });
 
 test("Repeated effect adds no second Input", async () => {
@@ -119,7 +138,13 @@ test.each([
     source: "the main session lookup",
     code: "of-failed",
     request: raised,
-    deps: () => ({ ...h.deps, mainSessions: { of: boom } }),
+    deps: () => ({ ...h.deps, mainSessions: { of: boom, ofShaping: boom } }),
+  },
+  {
+    source: "the Shaping session lookup",
+    code: "of-failed",
+    request: review,
+    deps: () => ({ ...h.deps, mainSessions: { of: boom, ofShaping: boom } }),
   },
   {
     source: "the request read",

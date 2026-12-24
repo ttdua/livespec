@@ -216,32 +216,6 @@ describe("answer", () => {
     ]);
   });
 
-  test("Shaping review answer carries gate", async () => {
-    const shaper = idOf("session", "sh-1");
-    const g = must(
-      await h.service.open(
-        question(
-          {
-            kind: "shaping-review",
-            subject: { kind: "shaping", shapingId: idOf("shaping", "shp1") },
-            origin: undefined,
-            asker: shaper,
-          },
-          { options: [], ask: "review the shaping" },
-        ),
-      ),
-    );
-    must(await user.answer(g.id, { optionId: "approve", contentVersion: await versionOf(g.id) }));
-    await h.runInputs();
-    expect(h.inputs.inputs).toEqual([
-      expect.objectContaining({
-        sessionId: shaper,
-        class: "answer",
-        trigger: { kind: "gate", id: `request:${g.id}:round:1` },
-      }),
-    ]);
-  });
-
   test("no session: the answer commits, no input, a warning with ids only", async () => {
     const id = await raiseStuckStored(h, {
       projectId: P1,

@@ -7,6 +7,7 @@ import { FakeShapingForge } from "../fakes/index.ts";
 import { shapingEffectHandlers } from "../../src/server/effect-handlers.ts";
 import {
   P1,
+  approveReview,
   brief,
   inReview,
   must,
@@ -132,7 +133,7 @@ describe("a change without a related issue gets exactly one new issue", () => {
     const s = await inReview(hh, b, {
       sources: [{ kind: "issue", number: n, version: "v1", title: "t" }],
     });
-    must(await hh.service.approve(s.id, "user"));
+    must(await approveReview(hh.deps, s.id));
     expect((await hh.effects()).map((e) => e.kind).toSorted()).toEqual([
       "shaping.change-issue",
       "shaping.issue-comment",

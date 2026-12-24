@@ -24,6 +24,7 @@ import {
   FakeEvidenceResolver,
   FakeMainSessionOf,
   FakeReviewFindings,
+  FakeReviewedShapings,
   RecordingAnswerDrafts,
   RecordingRequestInputs,
 } from "../fakes/ports.ts";
@@ -32,7 +33,7 @@ import {
   sqliteRequestRepositories,
   type RequestsTables,
 } from "../../src/store/index.ts";
-import type { RequestUnit, RequestsServiceDeps } from "../../src/server/deps.ts";
+import type { RequestUnit, UserAnswersDeps } from "../../src/server/deps.ts";
 import { raiseIterationStuckInUnit } from "../../src/server/in-unit.ts";
 import { INPUT_EFFECT, requestEffectHandlers } from "../../src/server/input-effect.ts";
 import type { RequestRepositoryFactory } from "../../src/server/ports.ts";
@@ -109,19 +110,20 @@ export function countingRepos(): { repos: RequestRepositoryFactory; requestReads
 /** A migrated store, the service over every fake, and helpers. */
 export async function setupRequests(options: { repos?: RequestRepositoryFactory } = {}) {
   const store = await createTestStore<Db>({ modules: [requestsMigrations] });
+  const clock = new ManualClock(new Date("2026-12-21T10:00:00Z"));
   const fakes = {
     evidence: new FakeEvidenceResolver(),
     findings: new FakeReviewFindings(),
     inputs: new RecordingRequestInputs(),
     mainSessions: new FakeMainSessionOf(),
     drafts: new RecordingAnswerDrafts(),
+    reviewedShapings: new FakeReviewedShapings(store.db, clock),
   };
-  const clock = new ManualClock(new Date("2026-12-21T10:00:00Z"));
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
   const logger = recordingLogger();
   const repos = options.repos ?? sqliteRequestRepositories;
-  const deps: RequestsServiceDeps = {
+  const deps: UserAnswersDeps = {
     db: store.db,
     repos,
     ...fakes,
@@ -227,6 +229,30 @@ export function gate(
     { kind, origin: { ...GATE_ORIGINS[kind], iteration }, ...over },
     { options: [], ask: `${kind} of c1` },
   );
+}
+
+/**
+ * Raw input of the review of Shaping `s-1`, with no asker. A second review in one test overrides
+ * the key, the subject and the evidence.
+ */
+export function shapingReview(
+  over: Record<string, unknown> = {},
+  content: Record<string, unknown> = {},
+) {
+  return {
+    projectId: P1,
+    kind: "shaping-review",
+    subject: { kind: "shaping", shapingId: "s-1" },
+    content: {
+      ask: "Review the shaping",
+      whyNow: "The brief is submitted",
+      evidence: [{ kind: "shaping", id: "s-1", version: 1 }],
+      ifNotAnswered: { blocking: true, onLater: "The shaping waits" },
+      ...content,
+    },
+    key: "shaping:s-1:review:1",
+    ...over,
+  };
 }
 
 /** Stores an answer directly; the user entry (Task 6) is not part of the service. */

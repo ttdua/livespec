@@ -43,6 +43,7 @@ import {
   wireSessions,
   type SessionWorld,
 } from "../support/sessions.ts";
+import { answerReview } from "./support/app-setup.ts";
 
 const ORIGIN = "http://127.0.0.1:4321";
 const briefFor = (issue: number) => ({
@@ -390,7 +391,7 @@ describe("Shaping sessions composition", () => {
     const brief = await shapings.submitBrief(approved, briefFor(2), "agent");
     if (!brief.ok) throw new Error(brief.error.code);
     await decliner(app, declined);
-    const done = await shapings.approve(approved, "user");
+    const done = await answerReview(app, approved, "approve");
     if (!done.ok) throw new Error(done.error.code);
     for (const id of [declined, approved])
       await until(
@@ -423,7 +424,7 @@ describe("Shaping sessions composition", () => {
     const shapings = s.app.resolve(ShapingsToken);
     const brief = await shapings.submitBrief(s.id, briefFor(12), "agent");
     if (!brief.ok) throw new Error(brief.error.code);
-    const done = await shapings.approve(s.id, "user");
+    const done = await answerReview(s.app, s.id, "approve");
     if (!done.ok) throw new Error(done.error.code);
     await expectCancelled(s, logs);
   });

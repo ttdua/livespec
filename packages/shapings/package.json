@@ -5,11 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./review": "./src/review/index.ts",
     "./fakes": "./tests/fakes/index.ts",
     "./testing": "./tests/testing/index.ts"
   },
   "dependencies": {
     "@livespec/contracts": "workspace:*",
+    "@livespec/references": "workspace:*",
     "@livespec/store": "workspace:*",
     "kysely": "0.29.9"
   },

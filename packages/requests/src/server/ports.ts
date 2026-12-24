@@ -1,6 +1,7 @@
 import type {
   Async,
   ChangeId,
+  DomainEvent,
   ProjectId,
   RequestId,
   RequestKind,
@@ -9,6 +10,7 @@ import type {
   UnitId,
 } from "@livespec/contracts";
 import type { Reference } from "@livespec/references";
+import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { RequestTrigger } from "../domain/decision.ts";
 import type {
@@ -19,6 +21,9 @@ import type {
   ThreadMessage,
 } from "../domain/request.ts";
 import type { RequestsTables } from "../store/schema.ts";
+
+/** A unit of work over the requests tables, also when a caller of another package opened it. */
+export type RequestUnit = UnitOfWork<OutboxTables & RequestsTables, DomainEvent>;
 
 export type ItemRef =
   | Readonly<{ kind: "change"; changeId: ChangeId }>
@@ -87,6 +92,38 @@ export type RequestInputs = {
   }): Async<void, "invalid-input" | "session-not-found">;
 };
 
-export type MainSessionOf = { of(changeId: ChangeId): Promise<SessionId | undefined> };
+export type MainSessionOf = {
+  /** The main session the change has now. */
+  of(changeId: ChangeId): Promise<SessionId | undefined>;
+  /** The newest session of the Shaping, also a failed one; `undefined` when it has none or it is closed. */
+  ofShaping(shapingId: ShapingId): Promise<SessionId | undefined>;
+};
+
+/**
+ * The Shapings bound to one open transaction. A decision acts as the user and records its events
+ * on the transaction's unit. A refused decision may already have written.
+ */
+export type ReviewedShaping = {
+  /** The current reference version; `undefined` for an unknown Shaping. */
+  version(id: ShapingId): Promise<number | undefined>;
+  approve(req: { shapingId: ShapingId; requestId: RequestId }): Async<void, string>;
+  requestChanges(req: {
+    shapingId: ShapingId;
+    requestId: RequestId;
+    note: string;
+  }): Async<void, string>;
+};
+
+/** Decides a Shaping in the transaction that stores the answer to its review. */
+export type ReviewedShapings = {
+  /**
+   * Opens one transaction and runs `work` in it. `work` must throw to roll back a refused
+   * decision: returning normally commits whatever was written. It may read and write only through
+   * `unit` and `shaping`. The caller publishes the returned events.
+   */
+  transact<T>(
+    work: (unit: RequestUnit, shaping: ReviewedShaping) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>>;
+};
 
 export type AnswerDrafts = { clear(key: string): Promise<void> };

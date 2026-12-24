@@ -6,6 +6,14 @@ import type { UsageTables } from "./schema.ts";
 
 type Db = Transaction<UsageTables>;
 
+/** Sets the end of a request's waiting unless it already has one. */
+const endWaiting = (db: Db, requestId: string, at: number) =>
+  db
+    .updateTable("usage_requests")
+    .set({ answered_at: at })
+    .where("request_id", "=", requestId)
+    .where("answered_at", "is", null);
+
 async function apply(db: Db, event: DomainEvent): Promise<void> {
   const at = event.occurredAt.getTime();
   const project_id = event.projectId;
@@ -53,11 +61,12 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
         .execute();
       return;
     case "request.answered":
-      await db
-        .updateTable("usage_requests")
-        .set({ answered_at: at })
-        .where("request_id", "=", event.payload.requestId)
-        .where("answered_at", "is", null)
+    case "request.withdrawn":
+      await endWaiting(db, event.payload.requestId, at).execute();
+      return;
+    case "request.changes-requested":
+      await endWaiting(db, event.payload.requestId, at)
+        .where("kind", "=", "shaping-review")
         .execute();
       return;
     case "review.finished":
@@ -119,8 +128,6 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "doc.locks-changed":
     case "doc.version-created":
     case "request.revised":
-    case "request.changes-requested":
-    case "request.withdrawn":
     case "input.queued":
     case "input.state-changed":
     case "message.routed":

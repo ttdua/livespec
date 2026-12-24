@@ -27,7 +27,7 @@ export {
 export type * from "./server/ports.ts";
 export type { InUnitDeps, RequestsServiceDeps, RequestUnit } from "./server/deps.ts";
 export { INPUT_EFFECT, requestEffectHandlers } from "./server/input-effect.ts";
-export { openInUnit, raiseIterationStuckInUnit } from "./server/in-unit.ts";
+export { openInUnit, raiseIterationStuckInUnit, withdrawInUnit } from "./server/in-unit.ts";
 export {
   createRequestsService,
   type IterationStuck,

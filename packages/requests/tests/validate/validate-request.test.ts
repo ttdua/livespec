@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { validateNewRequest } from "../../src/validate/validate-request.ts";
+import { shapingReview } from "../server/test-support.ts";
 
 const doc = { kind: "document", id: "d1", version: 1 };
 const chg = { kind: "change", id: "c1", version: 1 };
@@ -87,7 +88,19 @@ describe("validateNewRequest", () => {
   });
 
   test("shaping review with a change subject is invalid-subject", () => {
-    expect(code({ ...base, kind: "shaping-review" })).toBe("invalid-subject");
+    const subject = { kind: "change", changeId: "c1" };
+    expect(code(shapingReview({ subject }))).toBe("invalid-subject");
+  });
+
+  test("Shaping review cites only its Shaping", () => {
+    const own = { kind: "shaping", id: "s-1", version: 1 };
+    const other = { kind: "shaping", id: "s-2", version: 1 };
+    expect(code(shapingReview())).toBe("ok");
+    for (const evidence of [[other], [own, doc], [doc]]) {
+      const raw = shapingReview({}, { evidence });
+      expect(code(raw)).toBe("incomplete-request");
+      expect(missing(raw)).toEqual(["evidence"]);
+    }
   });
 
   test("a question about a shaping needs no origin", () => {

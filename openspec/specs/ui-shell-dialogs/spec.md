@@ -283,7 +283,7 @@ The dialog header SHALL show the actions registered for dialogs, after the bread
 - **THEN** its header shows the `Chat` action
 
 ### Requirement: Interactive references
-Every dialog SHALL show each stored reference (text, widget, evidence, source, routing target) as a reference chip, never as raw reference text or chip syntax; an item without a reference kind (a Shaping, for now) shows its title and status. A chip of a kind with a registered dialog SHALL open it on top, an issue or pull request chip the forge in a new tab, other chips nothing; chips are reachable with `Tab` and open with `Enter`. Text around chips SHALL be plain text, never HTML.
+Every dialog SHALL show each stored reference (text, widget, evidence, source, routing target) as a reference chip, never as raw reference text or chip syntax; an item stored by its id without a reference (the Shaping of a thread) shows its title and status. A chip of a kind with a registered dialog SHALL open it on top, an issue or pull request chip the forge in a new tab, other chips nothing; chips are reachable with `Tab` and open with `Enter`. Text around chips SHALL be plain text, never HTML.
 
 #### Scenario: Chip in a text
 - **WHEN** the user opens a requirement dialog whose text holds the chip `@[cap](ref:change/c1@3)`

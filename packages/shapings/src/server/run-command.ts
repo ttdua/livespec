@@ -42,6 +42,13 @@ export type UnitCtx<DB extends ShapingsDb> = Readonly<{
   limit: number;
 }>;
 
+export const unitCtxOf = <DB extends ShapingsDb>(
+  deps: ShapingsServiceDeps<DB>,
+  uow: UnitOfWork<DB, DomainEvent>,
+  actor: Actor,
+  limit: number,
+): UnitCtx<DB> => ({ deps, uow, repo: unitRepo(deps, uow), f: factsOf(deps, actor), limit });
+
 export const notFound = (id: ShapingId): Result<never, DomainError<"shaping-not-found">> =>
   err(domainError("shaping-not-found", `shaping ${id} not found`, { shapingId: id }));
 
@@ -133,8 +140,7 @@ export async function runUnit<DB extends ShapingsDb, V>(
     const { value, events } = await transact(
       deps.db,
       deps.clock,
-      async (uow: UnitOfWork<DB, DomainEvent>) =>
-        work({ deps, uow, repo: unitRepo(deps, uow), f: factsOf(deps, actor), limit }),
+      async (uow: UnitOfWork<DB, DomainEvent>) => work(unitCtxOf(deps, uow, actor, limit)),
     );
     await publishAfterCommit(deps.bus, events, deps.logger);
     return value;
@@ -145,24 +151,43 @@ export async function runUnit<DB extends ShapingsDb, V>(
   }
 }
 
-/** One command over one Shaping: load in the unit, prepare, commit; re-run when stale. */
+type Prepare<DB extends ShapingsDb> = (
+  ctx: UnitCtx<DB>,
+  before: Shaping,
+) => Promise<ShapingResult<Prepared>>;
+
+/**
+ * One command over one Shaping inside the unit of `ctx`: load, prepare, commit.
+ * Throws `Rollback` when `prepare` refuses, because it may already have written.
+ */
+export async function commandInUnit<DB extends ShapingsDb>(
+  ctx: UnitCtx<DB>,
+  span: Span,
+  id: ShapingId,
+  prepare: Prepare<DB>,
+): Promise<ShapingResult<Shaping>> {
+  const before = await ctx.repo.get(id);
+  if (before === undefined) return notFound(id);
+  span.setAttribute("project.id", before.projectId);
+  const prepared = await prepare(ctx, before);
+  if (!prepared.ok) throw new Rollback(prepared.error);
+  await commit(ctx, before, prepared.value);
+  return ok(prepared.value.outcome.shaping);
+}
+
+/** One command over one Shaping in its own unit; re-run when stale. */
 export async function runCommand<DB extends ShapingsDb>(
   deps: ShapingsServiceDeps<DB>,
   span: Span,
   id: ShapingId,
   actor: Actor,
-  prepare: (ctx: UnitCtx<DB>, before: Shaping) => Promise<ShapingResult<Prepared>>,
+  prepare: Prepare<DB>,
 ): Promise<ShapingResult<Shaping>> {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const ran = await runUnit<DB, Shaping>(deps, actor, async (ctx) => {
-      const before = await ctx.repo.get(id);
-      if (before === undefined) return { kind: "done", result: notFound(id) };
-      span.setAttribute("project.id", before.projectId);
-      const prepared = await prepare(ctx, before);
-      if (!prepared.ok) throw new Rollback(prepared.error);
-      await commit(ctx, before, prepared.value);
-      return { kind: "done", result: ok(prepared.value.outcome.shaping) };
-    });
+    const ran = await runUnit<DB, Shaping>(deps, actor, async (ctx) => ({
+      kind: "done",
+      result: await commandInUnit(ctx, span, id, prepare),
+    }));
     if (ran.kind === "done") return ran.result;
   }
   throw new Error(`shaping ${id} kept changing`);

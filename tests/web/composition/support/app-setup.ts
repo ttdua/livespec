@@ -10,7 +10,8 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { ok, type ProjectId } from "@livespec/contracts";
+import { ok, type ProjectId, type ShapingId } from "@livespec/contracts";
+import type { Scope } from "@livespec/di";
 import { docsMigrations } from "@livespec/durable-docs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
@@ -42,6 +43,8 @@ import {
   ForgeConnectionsToken,
   PacksToken,
   ProjectsToken,
+  RequestsToken,
+  UserAnswersToken,
   type AppDatabase,
   type Store,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
@@ -170,3 +173,27 @@ export const approvable = async (
   if (!submitted.ok) throw new Error(submitted.error.code);
   return opened.value.id;
 };
+
+/** The stored review request of a Shaping in review, as the user reads it. */
+export async function reviewOf(app: Scope, shapingId: ShapingId) {
+  const shaping = await app.resolve(ShapingsToken).get(shapingId);
+  if (!shaping.ok) throw new Error(shaping.error.code);
+  const { state } = shaping.value;
+  if (state.stage !== "active" || state.review === undefined) throw new Error("not in review");
+  const request = await app.resolve(RequestsToken).get(state.review.requestId);
+  if (!request.ok) throw new Error(request.error.code);
+  return request.value;
+}
+
+/** Reads the review request of the Shaping and answers it as the user. */
+export async function answerReview(
+  app: Scope,
+  shapingId: ShapingId,
+  answer: "approve" | { notes: string },
+) {
+  const { id, contentVersion } = await reviewOf(app, shapingId);
+  const answers = app.resolve(UserAnswersToken);
+  return answer === "approve"
+    ? answers.answer(id, { optionId: "approve", contentVersion })
+    : answers.requestChanges(id, { notes: answer.notes, contentVersion });
+}

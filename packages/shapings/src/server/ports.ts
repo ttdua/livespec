@@ -12,6 +12,7 @@ import type {
 import type { UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ShapingsDb } from "../store/schema.ts";
+import type { ReviewContent } from "../domain/review-content.ts";
 import type {
   Finding,
   RelatedIssue,
@@ -80,12 +81,22 @@ export type PackPins = {
 /** The app-wide limit of active Shapings (`limits.shapingSessions`). */
 export type ShapingLimit = { max(): Promise<number> };
 
-/** In-unit: opens the review request of a brief; its write commits or rolls back with `unit`. */
+/** In-unit: the review request of a brief; its writes commit or roll back with `unit`. */
 export type ShapingReviews<U> = {
+  /** Idempotent per `key`; `version` is the Shaping's reference version. */
   open(
     unit: U,
-    req: { projectId: ProjectId; shapingId: ShapingId; round: number; key: string },
+    req: {
+      projectId: ProjectId;
+      shapingId: ShapingId;
+      version: number;
+      round: number;
+      content: ReviewContent;
+      key: string;
+    },
   ): Async<RequestId, "unavailable">;
+  /** Does nothing for a request that is closed or not stored. */
+  withdraw(unit: U, requestId: RequestId, reason: string): Promise<void>;
 };
 
 /** Shapings with a pending question or request. */

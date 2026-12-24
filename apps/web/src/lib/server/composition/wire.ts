@@ -113,7 +113,7 @@ import {
   fsSkillLinks,
   gitLinkExcludes,
 } from "@livespec/skills/server";
-import { sqliteShapingRepositories } from "@livespec/shapings";
+import { shapingItemSource, sqliteShapingRepositories } from "@livespec/shapings";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
@@ -360,6 +360,7 @@ export function wireApp(a: AppAdapters): Scope {
         findingItemSource,
         scoutSurveyItemSource,
         changeItemSource,
+        shapingItemSource,
         ...(a.referenceSources ?? []),
       ],
       (index) => index,
