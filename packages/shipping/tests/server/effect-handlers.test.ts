@@ -229,6 +229,18 @@ describe("closing issues after a merge", () => {
     },
   );
 
+  test("a lost access does not end the closing of issues", async () => {
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    h.shipForge.isHidden = true;
+    await expect(deliver("shipping.close-issues")).rejects.toThrow("getIssue failed: not-found");
+    h.shipForge.isHidden = false;
+    await deliver("shipping.close-issues");
+    expect((await h.issue(12)).state).toBe("closed");
+    expect(await comments(12)).toHaveLength(1);
+  });
+
   test("a merged change without issues makes no forge call for them", async () => {
     await ship();
     h.shipForge.failure = "unavailable";
@@ -402,6 +414,86 @@ describe("clean-up after an abandon", () => {
     expect((await h.issue(12)).labels).toEqual([]);
     expect(await h.openEffects()).toEqual([]);
   });
+
+  /** Delivers the due effects without access to the repository, then again with it. */
+  const failsThenEnds = async (lastError: string) => {
+    h.shipForge.isHidden = true;
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([{ kind: "shipping.release", last_error: lastError }]);
+    h.shipForge.isHidden = false;
+    h.clock.advance(60_000);
+    await h.runEffects();
+    expect(await h.openEffects()).toEqual([]);
+  };
+
+  test("Access lost during the abandon", async () => {
+    await h.approve(1);
+    const { number } = pullIn(await h.shipment());
+    await h.abandon();
+    await failsThenEnds("getPullRequest failed: not-found");
+    expect((await h.pullRequest(number)).state).toBe("closed");
+  });
+
+  test("a lost access is no empty list of pull requests", async () => {
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    h.forge.setBranchHead(REPO, BRANCH, "c1");
+    const number = await createPull("main");
+    await h.abandon();
+    await failsThenEnds("findPulls failed: not-found");
+    expect((await h.pullRequest(number)).state).toBe("closed");
+  });
+
+  test("a lost access between the list and the read of a pull request fails the release", async () => {
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(1);
+    h.forge.setBranchHead(REPO, BRANCH, "c1");
+    const number = await createPull("main");
+    await h.abandon();
+    h.shipForge.intercept("getPullRequest", async (run) => {
+      h.shipForge.isHidden = true;
+      return run();
+    });
+    await expect(deliver("shipping.release")).rejects.toThrow("findPulls failed: not-found");
+    h.shipForge.isHidden = false;
+    await deliver("shipping.release");
+    expect((await h.pullRequest(number)).state).toBe("closed");
+  });
+
+  test("a lost access is no deleted issue", async () => {
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    link(CAP, 12);
+    await h.abandon();
+    await failsThenEnds("getIssue failed: not-found");
+    expect((await h.issue(12)).labels).toEqual([]);
+    expect(await comments(12)).toHaveLength(1);
+  });
+
+  test("a lost access is no empty list of the issues of a Shaping", async () => {
+    h.changes.update(CAP, { fromShaping: true });
+    await h.addIssue(12, ["livespec:per-ip-cap"]);
+    await h.abandon();
+    await failsThenEnds("listOpenIssues failed: not-found");
+    expect((await h.issue(12)).labels).toEqual([]);
+  });
+
+  test.each(["comment", "removeLabel"] as const)(
+    "a lost access at the %s fails the release, and the retry comments once",
+    async (op) => {
+      await h.addIssue(12, ["livespec:per-ip-cap"]);
+      link(CAP, 12);
+      await h.abandon();
+      h.shipForge.intercept(op, async (run) => {
+        h.shipForge.isHidden = true;
+        return run();
+      });
+      await expect(deliver("shipping.release")).rejects.toThrow(`${op} failed: not-found`);
+      h.shipForge.isHidden = false;
+      await deliver("shipping.release");
+      expect((await h.issue(12)).labels).toEqual([]);
+      expect(await comments(12)).toHaveLength(1);
+    },
+  );
 
   test("a retry after the comment removes the label without a second comment", async () => {
     await h.addIssue(12, ["livespec:per-ip-cap"]);

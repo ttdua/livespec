@@ -1,4 +1,4 @@
-import type { DomainError, ForgeIssue, ForgePort, RepoRef, Result } from "@livespec/contracts";
+import type { DomainError, ForgeIssue, Result } from "@livespec/contracts";
 import type { EffectHandler } from "@livespec/store";
 import { changeBranch } from "../domain/branch.ts";
 import { isClosed, shippingEffect, type ShippingEffectKind } from "../domain/effects.ts";
@@ -26,6 +26,28 @@ function doneOr<T>(r: Result<T, DomainError<string>>, op: string): T | undefined
   return r.ok ? r.value : undefined;
 }
 
+/** The value of a step that has no target to be gone, as a list: every failure throws. */
+function valueOf<T>(r: Result<T, DomainError<string>>, op: string): T {
+  if (!r.ok) throw new Error(`${op} failed: ${r.error.code}`);
+  return r.value;
+}
+
+/**
+ * The value of a step on one forge object, or `undefined` when that object is gone. A forge also
+ * answers `not-found` after a lost access, so it is gone only while the forge lists the open items
+ * of the repository; otherwise the step failed.
+ */
+async function goneOr<T>(
+  { forge, repo }: ForgeTarget,
+  r: Result<T, DomainError<string>>,
+  op: string,
+): Promise<T | undefined> {
+  if (!r.ok && r.error.code === "not-found" && !(await forge.listOpenItems(repo)).ok) {
+    throw new Error(`${op} failed: ${r.error.code}`);
+  }
+  return doneOr(r, op);
+}
+
 /** The forge of the change's project; `undefined`, logged, when the project was removed. */
 async function targetOf(
   deps: ShippingDeps,
@@ -43,16 +65,17 @@ const markerOf = (key: string, issue: ForgeIssue): string =>
 
 /** Adds `line` with the markers of `keys` to `issue`, unless a comment has the marker of `key`. */
 async function commentOnce(
-  { forge, repo }: ForgeTarget,
+  target: ForgeTarget,
   key: string,
   issue: ForgeIssue,
   line: string,
   keys: readonly string[] = [key],
 ): Promise<void> {
+  const { forge, repo } = target;
   const own = markerOf(key, issue);
   if (issue.comments.some((c) => c.body.includes(own))) return;
   const markers = keys.map((k) => markerOf(k, issue)).join("\n");
-  doneOr(await forge.comment(repo, issue.number, `${line}\n\n${markers}`), "comment");
+  await goneOr(target, await forge.comment(repo, issue.number, `${line}\n\n${markers}`), "comment");
 }
 
 /**
@@ -66,11 +89,12 @@ async function forEachOpenIssue(
   linked: readonly number[],
   step: (issue: ForgeIssue) => Promise<void>,
 ): Promise<void> {
-  const numbers = doneOr(await issueNumbersOf(target, change, linked), "listOpenIssues") ?? [];
+  const numbers = valueOf(await issueNumbersOf(target, change, linked), "listOpenIssues");
   const failures: Error[] = [];
   for (const number of numbers) {
     try {
-      const issue = doneOr(await target.forge.getIssue(target.repo, number), "getIssue");
+      const read = await target.forge.getIssue(target.repo, number);
+      const issue = await goneOr(target, read, "getIssue");
       if (issue?.state === "open") await step(issue);
     } catch (error) {
       failures.push(error instanceof Error ? error : new Error("issue step failed"));
@@ -121,7 +145,7 @@ async function closeIssues(deps: ShippingDeps, delivery: Delivery): Promise<void
         shippingEffect("shipping.close-issues", { projectId, changeId }).idempotencyKey,
     );
     await commentOnce(target, key, issue, line, keys);
-    doneOr(await target.forge.closeIssue(target.repo, issue.number), "closeIssue");
+    await goneOr(target, await target.forge.closeIssue(target.repo, issue.number), "closeIssue");
   });
 }
 
@@ -159,19 +183,21 @@ async function abandonedShipment(
   return saved;
 }
 
-async function closePull(forge: ForgePort, repo: RepoRef, number: number): Promise<void> {
-  doneOr(await forge.closePullRequest(repo, number), "closePullRequest");
+async function closePull(target: ForgeTarget, number: number): Promise<void> {
+  const closed = await target.forge.closePullRequest(target.repo, number);
+  await goneOr(target, closed, "closePullRequest");
 }
 
 /** Closes the stored pull request while it is open, then every other open one of the branch. */
 async function closePulls(target: ForgeTarget, change: ShipChange, s: Shipment): Promise<void> {
   const { forge, repo } = target;
   if (s.pull !== undefined) {
-    const stored = doneOr(await forge.getPullRequest(repo, s.pull.number), "getPullRequest");
-    if (stored?.state === "open") await closePull(forge, repo, stored.number);
+    const read = await forge.getPullRequest(repo, s.pull.number);
+    const stored = await goneOr(target, read, "getPullRequest");
+    if (stored?.state === "open") await closePull(target, stored.number);
   }
-  const others = doneOr(await findPulls(target, changeBranch(change.name)), "findPulls") ?? [];
-  for (const { number } of others) await closePull(forge, repo, number);
+  const others = valueOf(await findPulls(target, changeBranch(change.name)), "findPulls");
+  for (const { number } of others) await closePull(target, number);
 }
 
 /** Closes the pull requests of an abandoned change and takes it off its open issues. */
@@ -187,7 +213,8 @@ async function release(deps: ShippingDeps, delivery: Delivery): Promise<void> {
   await forEachOpenIssue(target, change, linked, async (issue) => {
     await commentOnce(target, key, issue, `Change ${change.name} was abandoned.`);
     if (!issue.labels.includes(label)) return;
-    doneOr(await target.forge.removeLabel(target.repo, issue.number, label), "removeLabel");
+    const removed = await target.forge.removeLabel(target.repo, issue.number, label);
+    await goneOr(target, removed, "removeLabel");
   });
 }
 

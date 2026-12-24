@@ -36,7 +36,8 @@ export async function findPull(
 
 /**
  * Every open pull request whose head is `branch`, whatever its base, in number order. One that is
- * gone since the list was read is left out, as is a fork's.
+ * gone since the list was read is left out, as is a fork's. A `not-found` of one is that of the
+ * whole read when the forge does not list the open items any more, since the access may be lost.
  */
 export async function findPulls(
   { forge, repo }: ForgeTarget,
@@ -45,13 +46,18 @@ export async function findPulls(
   const items = await forge.listOpenItems(repo);
   if (!items.ok) return items;
   const found: PullRequest[] = [];
+  let isAnyGone = false;
   for (const { number, kind } of items.value.toSorted((a, b) => a.number - b.number)) {
     if (kind !== "pull-request") continue;
     const pr = await forge.getPullRequest(repo, number);
     if (pr.ok && isOpenFrom(pr.value, branch)) found.push(pr.value);
-    if (!pr.ok && pr.error.code !== "not-found") return pr;
+    if (pr.ok) continue;
+    if (pr.error.code !== "not-found") return pr;
+    isAnyGone = true;
   }
-  return ok(found);
+  if (!isAnyGone) return ok(found);
+  const listed = await forge.listOpenItems(repo);
+  return listed.ok ? ok(found) : listed;
 }
 
 /**
