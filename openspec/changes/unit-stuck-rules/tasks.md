@@ -2,18 +2,18 @@
 
 Blocked by: none
 
-- [ ] 1.1 Rearm an effect by its key inside a unit ("Rearming an effect", design D12)
-- [ ] 1.2 Let a run change only an effect that is still running ("Rearming a running effect")
-- [ ] 1.3 Report rearmed effects to the transaction result and the commit listeners ("Transaction helper with event collection", "Commit listeners")
+- [x] 1.1 Rearm an effect by its key inside a unit ("Rearming an effect", design D12)
+- [x] 1.2 Let a run change only an effect that is still running ("Rearming a running effect")
+- [x] 1.3 Report rearmed effects to the transaction result and the commit listeners ("Transaction helper with event collection", "Commit listeners")
 
 ## 2. Units: starts and finishes follow the current facts
 
 Blocked by: none
 
-- [ ] 2.1 Refuse a start whose contract changed while `Verify` ran ("Start of a changed contract", design D10)
-- [ ] 2.2 Record a finish from review facts read after its effects ("Finding opened during a finish", design D8)
-- [ ] 2.3 Refuse at the record a finish that added nothing while something is left to fix (design D9)
-- [ ] 2.4 Raise Stuck in a finish only after a red last round ("Fix-loop budget", design D7)
+- [x] 2.1 Refuse a start whose contract changed while `Verify` ran ("Start of a changed contract", design D10)
+- [x] 2.2 Record a finish from review facts read after its effects ("Finding opened during a finish", design D8)
+- [x] 2.3 Refuse at the record a finish that added nothing while something is left to fix (design D9)
+- [x] 2.4 Raise Stuck in a finish only after a red last round ("Fix-loop budget", design D7)
 
 ## 3. Units: a Stuck request ends with its episode
 
@@ -37,7 +37,7 @@ Blocked by: 1, 3
 
 Blocked by: none
 
-- [ ] 5.1 Drop the Stuck request from the `green` message ("Messages to the main agent")
+- [x] 5.1 Drop the Stuck request from the `green` message ("Messages to the main agent")
 
 ## 6. Whole flow through the app
 
