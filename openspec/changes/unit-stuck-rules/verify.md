@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `unit-stuck-rules`
-**Verified at**: `2026-12-24T19:23:25Z`
+**Verified at**: `2026-12-24T19:42:58Z`
 **Iteration**: `1`
-**Verifier**: `superspec.verifier` (evidence for checks 3 to 5); the parent ran checks 1, 2 and 6 and the full gate, and checked by script that every scenario is listed and every cited line is a test
+**Verifier**: `superspec.verifier` (evidence for checks 3 to 5); the parent ran checks 1, 2 and 6 and the full gate, and checked by script that every scenario is listed and every cited line is a test. After the first verification the spec text was corrected (`6f56de46`, documents only); `superspec.spec-reviewer` compared the correction with the code, and checks 1, 2, 4 and 6 were run again
 
 ---
 
@@ -36,11 +36,11 @@ Change 'unit-stuck-rules' is valid
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
 | End of a stuck episode | ADDED | Pass | `U/domain/stuck.ts:13`, `U/domain/stuck.ts:27`, `U/server/run-command.ts:176`, `U/domain/plan.ts:85` |
-| Check for ended stuck episodes | ADDED | Pass, see W2 | `U/server/lifecycle.ts:40`, `U/server/stuck-episodes.ts:48`, `U/server/resume-answers.ts:144` |
-| New stuck episode | ADDED | Pass, see W1 | `U/domain/stuck.ts:6`, `U/domain/stuck.ts:58`, `U/server/stuck-requests.ts:31` |
+| Check for ended stuck episodes | ADDED | Pass | `U/server/lifecycle.ts:40`, `U/server/stuck-episodes.ts:48`, `U/server/resume-answers.ts:144` |
+| New stuck episode | ADDED | Pass | `U/domain/stuck.ts:6`, `U/domain/stuck.ts:58`, `U/server/stuck-requests.ts:31` |
 | Start of a changed contract | ADDED | Pass | `U/server/evidence-commands.ts:92` |
 | Finding opened during a finish | ADDED | Pass | `U/server/evidence-commands.ts:119`, `U/domain/evidence.ts:238` |
-| Unit amendments | MODIFIED | Pass, see W1 | `U/domain/amend.ts:120`, `U/domain/amend.ts:126` |
+| Unit amendments | MODIFIED | Pass | `U/domain/amend.ts:120`, `U/domain/amend.ts:126` |
 | Clean worktree and unit trailer | MODIFIED | Pass | `U/domain/evidence.ts:177`, `U/server/finish-effects.ts` (`checkWorktrees`) |
 | Fix-loop budget | MODIFIED | Pass | `U/domain/evidence.ts:278`, `U/server/evidence-commands.ts:138` |
 | Units changed event | MODIFIED | Pass | `U/server/run-command.ts:126` |
@@ -60,13 +60,20 @@ Change 'unit-stuck-rules' is valid
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 98 of 98, three of them asserted only in part
+- [x] Every scenario maps to a test: 99 of 99, three of them asserted only in part
 - [x] The project test command was run fresh in this step
 
-**Test command**: `task check` (lint, unit, Rust and Go tests, web build) on `cc26089e`
-**Result**: exit 0 in the only run; 10243 unit tests pass, 4 skipped (opt-in smoke tests with real agents), 0 fail; Rust 268 pass, 3 ignored, 0 fail; lint and types pass. The load average was about 155 to 180 on this machine.
+**Test command**: `task check` (lint, unit, Rust and Go tests, web build)
 
-Two parts of that run came from a cache: the Go test (`(cached)`) and the web build, which was up to date. The web build was therefore repeated with `task build:web --force`: exit 0. The change touches no Go file.
+| Run | Commit | Exit | Result |
+|---|---|---|---|
+| 1 | `cc26089e` | 0 | 10243 unit tests pass, 4 skipped, 0 fail; Rust 268 pass, 3 ignored, 0 fail |
+| 2 | `6f56de46` | 201 | 10242 unit tests pass, 4 skipped, 1 fail; Rust 0 fail; the gate stopped before the web build |
+| 3 | `6f56de46` | 0 | 10243 unit tests pass, 4 skipped, 0 fail; Rust 268 pass, 3 ignored, 0 fail |
+
+The skipped tests are opt-in smoke tests with real agents. The failure of run 2 is `plain hooks of the clone run` (`packages/repo-git/tests/project-hooks.test.ts:123`), which hit its 30 s limit. Between runs 1 and 2 only documents of this change were edited, and the change edits nothing in `packages/repo-git`. The file then passed 5 of 5 times alone (2.4 to 3.6 s for this test) and in run 3. The load average was about 265 on 10 cores at the start of run 2. CPU starvation is the likely cause; it was not proven.
+
+The Go test came from the cache; the change touches no Go file. The web build was up to date in these runs, so it was built once with `task build:web --force`: exit 0. No source file changed after it.
 
 The verifier also ran the 24 test files the scenarios map to, one at a time: 449 pass, 0 fail.
 
@@ -137,6 +144,7 @@ Test files: `AR` = `tests/web/composition/answer-recovery.test.ts`, `CF` = `test
 | Failed amendment request stores nothing | AM:84 | all |
 | Refused on the reloaded plan | AM:146 | all |
 | Applied amendment ends the stuck episode | SE:167 | all |
+| Edit approved before the end of the episode was recorded | SE:191 | all |
 | Finishing with uncommitted changes is refused | EC:225 | all |
 | Missing trailer | EC:240 | all |
 | Merged-in commits are not the unit's | EC:256 | all |
@@ -194,7 +202,7 @@ Test files: `AR` = `tests/web/composition/answer-recovery.test.ts`, `CF` = `test
 | `BuildEnd` | matched | `FL/message-text.ts:8` |
 | `UnitsErrorCode` unchanged | matched | `U/domain/unit.ts` is not in the diff |
 
-**Drift warnings** (non-blocking): W1 and W2 below.
+**Drift warnings** (non-blocking): none left. The two found first are corrected, see below.
 
 ---
 
@@ -202,7 +210,7 @@ Test files: `AR` = `tests/web/composition/answer-recovery.test.ts`, `CF` = `test
 
 - [x] Working tree is clean (before this report was written)
 
-**Commit range**: `66989bed..cc26089e` (implementation up to `c6ec901f`, then the apply receipt)
+**Commit range**: `66989bed..6f56de46` (implementation up to `c6ec901f`, then documents only)
 
 ---
 
@@ -214,23 +222,26 @@ None.
 
 ### WARNING
 
-- **W1. The spec does not say that every applied edit gives up the Stuck request.** Since the fix of the final review, `U/domain/amend.ts:126` detaches the request also when the unit is no longer stuck. "Unit amendments" names only stuck units, and "New stuck episode" says a unit keeps its request when the end of its episode was not recorded. The code is right: otherwise the user is not asked again. It is tested in `stuck-episodes.test.ts:191`. **Recommendation:** before the archive, add the rule and a scenario to the delta spec, and the case to design D3.
-- **W2. A failed check of a dropped unit is logged but not retried.** `units.resume` reads only units that are not dropped, while "Check for ended stuck episodes" says a failed check is retried. Only request ids stored before this change can be on a dropped unit. **Recommendation:** name this limit in the requirement.
+None open. Two were found and corrected in `6f56de46`:
+
+- **W1.** The spec did not say that every applied edit gives up the Stuck request, also of a unit that is no longer stuck. "Unit amendments", "New stuck episode" and design D3 now do, with the scenario "Edit approved before the end of the episode was recorded".
+- **W2.** The spec did not say that the failed check of a dropped unit need not be retried by `units.resume`. "Check for ended stuck episodes" and the Migration Plan now do.
 
 ### SUGGESTION
 
 - **S1.** Three scenarios are asserted only in part (table above). For "Amendment approved during a start", let the next start run green and expect `green-at-start`. The other two are cosmetic.
 - **S2.** A round without a new commit can merge the commit of an earlier red round and then lose its receipt. If a finding is open by the time it is repeated, it is refused with `no-commits` and that merge has no receipt until a round with a commit finishes. Found by reading, not reproduced. For a finding opened before the repeat this is the rule from before this change. **Recommendation:** no change here; record it if it is ever seen.
-- **S3.** Wording: `proposal.md` leaves out that the `no-commits` refusal needs something left to fix, and lists only one of the changed docs; the Risks of `design.md` say the build halts after three refusals, while it halts at the fourth. **Recommendation:** correct them with W1.
+- **S3.** Corrected in `6f56de46`: three imprecise statements in `proposal.md` and `design.md`.
+- **S4.** `plain hooks of the clone run` can reach its 30 s limit on a busy machine. **Recommendation:** add it to #272, which tracks unit tests that fail under CPU contention.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 and W2 are gaps in the text of the delta spec, not in the code
+- [x] PASS_WITH_WARNINGS: proceed, noting: S1, S2 and S4 stay open, and one unrelated test timed out in one of three gate runs
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Correct the delta spec for W1 and W2, and the wording of S3, with the user's approval, because `/opsx-archive` copies the delta spec into the main specs. Then run `/opsx-continue` in this worktree for the finalize artifact.
+Run `/opsx-continue` in this worktree for the finalize artifact, then `/opsx-archive`.
