@@ -174,6 +174,7 @@ export type BedOptions = {
     levels?: readonly string[];
     breaksCache?: boolean;
     tier?: ModelTier;
+    sessionLimit?: number;
   }[];
   /** Tier of models without their own `tier`. `basic` is the cut tier of scout work, `deep` of main work. */
   readonly tier?: ModelTier;
@@ -282,6 +283,7 @@ export async function createBed(options: BedOptions = {}) {
           scores: POOL_SCORES,
           cost: { input: 1, output: 4 },
           ...(m.breaksCache === undefined ? {} : { breaksCache: m.breaksCache }),
+          ...(m.sessionLimit === undefined ? {} : { sessionLimit: m.sessionLimit }),
         })),
       ),
     );

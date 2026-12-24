@@ -17,6 +17,7 @@
     "@livespec/decider-system-one": "workspace:*",
     "@livespec/di": "workspace:*",
     "@livespec/durable-docs": "workspace:*",
+    "@livespec/fix-loop": "workspace:*",
     "@livespec/forge": "workspace:*",
     "@livespec/inputs": "workspace:*",
     "@livespec/logging": "workspace:*",

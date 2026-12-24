@@ -28,6 +28,10 @@ export const latestFinish = (receipts: readonly Receipt[]): Receipt | undefined 
 
 export const lastSeq = (receipts: readonly Receipt[]): number => receipts.at(-1)?.seq ?? 0;
 
+/** Whether the unit has a start receipt after its last finish receipt. */
+export const hasOpenStart = (receipts: readonly Receipt[]): boolean =>
+  receipts.at(-1)?.kind === "start";
+
 const isMerged = (r: Receipt): boolean =>
   r.outcome === "green" && r.merge !== undefined && "sha" in r.merge;
 
@@ -42,8 +46,7 @@ const hasMergedFinish = (unit: Unit, receipts: readonly Receipt[]): boolean =>
   finishes(receipts).some((r) => r.digest === unit.digest && isMerged(r));
 
 function isRunning(unit: Unit, receipts: readonly Receipt[]): boolean {
-  const last = receipts.at(-1);
-  return last?.kind === "start" && last.digest === unit.digest;
+  return hasOpenStart(receipts) && receipts.at(-1)?.digest === unit.digest;
 }
 
 function reviewReasons(review: ReviewFacts | undefined): UnitStatusView["reasons"] {

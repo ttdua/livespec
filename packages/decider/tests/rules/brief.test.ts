@@ -44,7 +44,7 @@ describe("workBrief", () => {
   });
 
   test("Last failure only on a fix round", () => {
-    expect("lastFailure" in workBrief(implementer(0))).toBe(false);
+    expect("lastFailure" in workBrief(implementer(1))).toBe(false);
     expect(workBrief(implementer(2))).toMatchObject({ lastFailure: "boom" });
   });
 
@@ -160,7 +160,7 @@ describe("workBrief", () => {
           description: "d",
           acceptance: ["a"],
           files: ["f"],
-          fixRound: 1,
+          fixRound: 2,
           lastFailure: "boom",
         },
         ["title", "description", "lastFailure", "acceptance", "files"],

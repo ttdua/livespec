@@ -26,6 +26,35 @@ describe("decideOpen", () => {
     const prior = [roundOf("r1")];
     expect(decideOpen(input({ prior }))).toMatchObject({ kind: "refuse", code: "round-open" });
   });
+  test("Cancelled round lets the next one open", () => {
+    const prior = [done(1, { state: "cancelled" })];
+    expect(decideOpen(input({ prior }))).toMatchObject({ kind: "open", number: 2 });
+  });
+  test("Findings of a cancelled round still block", () => {
+    const r1 = done(1, { state: "cancelled" });
+    const out = decideOpen(input({ prior: [r1], priorFindings: [findingOf("f1", r1)] }));
+    expect(out).toMatchObject({
+      kind: "refuse",
+      code: "previous-round-open-findings",
+      details: { findingIds: ["f1"] },
+    });
+  });
+  test("Cancelled round is not counted", () => {
+    const prior = [done(1), done(2), done(3, { state: "cancelled" })];
+    expect(decideOpen(input({ prior }))).toEqual({ kind: "open", number: 4, budget });
+  });
+  test("a cancelled round is left out of the count since the budget start", () => {
+    const prior = [...three, done(4, { state: "cancelled" }), done(5), done(6)];
+    const restarted = { budgetFrom: 4, attempt: 1 };
+    expect(decideOpen(input({ prior, budget: restarted }))).toMatchObject({
+      kind: "open",
+      number: 7,
+    });
+    expect(decideOpen(input({ prior: [...prior, done(7)], budget: restarted }))).toMatchObject({
+      kind: "raise-stuck",
+      rounds: 3,
+    });
+  });
   test("open findings of the previous round are listed", () => {
     const r1 = done(1);
     const nit = findingOf("n1", r1, { severity: "nit" });

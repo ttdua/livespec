@@ -55,26 +55,26 @@ describe("workProfile", () => {
     expect(workProfile(work)).toEqual(expected);
   });
 
-  test("implementer profile from the unit", () => {
+  test("Implementer profile from the unit", () => {
     expect(
       workProfile({
         kind: "implementer",
         difficulty: "medium",
         tags: ["backend"],
         files: ["src/app.svelte", "db/migrations/001.sql"],
-        fixRound: 0,
+        fixRound: 1,
       }),
     ).toEqual([core("backend"), core("frontend"), core("data"), core("testing")]);
   });
 
-  test("retry adds debugging", () => {
+  test("Retry adds debugging", () => {
     expect(
       workProfile({
         kind: "implementer",
         difficulty: "medium",
         tags: ["backend"],
         files: ["src/app.ts"],
-        fixRound: 1,
+        fixRound: 2,
       }),
     ).toEqual([core("backend"), core("testing"), core("debugging")]);
   });
@@ -102,6 +102,12 @@ describe("workProfile", () => {
     expect(workProfile({ kind: "reviewer", persona: "ui" })).toEqual([
       core("code-review"),
       core("ui-design"),
+    ]);
+  });
+
+  test("Performance reviewer", () => {
+    expect(workProfile({ kind: "reviewer", persona: "performance" })).toEqual([
+      core("code-review"),
     ]);
   });
 

@@ -67,6 +67,7 @@ import { skillsMigrations } from "@livespec/skills/server";
 import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
+import { fixLoopMigrations } from "@livespec/fix-loop";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -105,6 +106,7 @@ import { startShapingSessions } from "./wire-shaping-sessions.ts";
 import { startUnits } from "./wire-units.ts";
 import { startReviews } from "./wire-reviews.ts";
 import { bindScoutEvents, startScouts } from "./wire-scouts.ts";
+import { bindFixLoopEvents, startFixLoop } from "./wire-fix-loop.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 import { startChat } from "./wire-chat.ts";
 
@@ -243,6 +245,7 @@ export async function composeApp(
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
+      fixLoopMigrations,
       orchestratorMigrations,
     ]);
     const knownTokens = createKnownTokens();
@@ -365,6 +368,7 @@ export async function composeApp(
       await startReviews(scope);
       await startUnits(scope);
       bindScoutEvents(scope);
+      bindFixLoopEvents(scope);
       await startEffects(scope);
       await startScouts(scope);
       await scope.resolve(ShapingsToken).activateQueued();
@@ -372,6 +376,7 @@ export async function composeApp(
       startChat(scope);
       await startOrchestrator(scope);
       startSessions(scope);
+      startFixLoop(scope);
       await startShapingSessions(scope);
       startRequests(scope);
       await startNotifications(scope);

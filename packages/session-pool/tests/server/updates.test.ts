@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { idOf } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
@@ -8,6 +9,7 @@ import {
   stateOf,
   tokenOf,
   until,
+  USAGE,
 } from "../testing/support.ts";
 
 let bed: Bed;
@@ -37,6 +39,24 @@ describe("updates", () => {
     expect((await bed.repo.find(id))?.warmUntil).toEqual(
       new Date(bed.clock.now().getTime() + 30 * 60_000),
     );
+  });
+
+  test("Implementer usage names its unit", async () => {
+    bed = await createBed({ tier: "broad" });
+    const unitId = idOf("unit", "u-1");
+    const id = await openIdle(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 1 },
+        unitId,
+      }),
+    );
+    await enqueueOk(bed, id, "instruction", "go");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    bed.port.finishTurn(id, USAGE);
+    await until(async () => (await bed.usage.list({})).length === 1);
+    expect((await bed.usage.list({}))[0]?.unitId).toBe(unitId);
   });
 
   test("Agent exits", async () => {

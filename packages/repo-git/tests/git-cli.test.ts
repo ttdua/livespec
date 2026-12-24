@@ -66,6 +66,16 @@ describe("GitCli", () => {
     expect(!forwarded.ok && forwarded.error.code).toBe("dirty");
   });
 
+  test("commits with no common ancestor have no merge base", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    await Bun.$`git -C ${clone} checkout --quiet --orphan lone`.quiet();
+    must(await s.git.commitAll(clone, { message: "lone" }));
+    const result = await s.git.mergeBase(clone, "main", "lone");
+    expect(!result.ok && result.error.code).toBe("not-found");
+  });
+
   test("failed clone leaves no directory", async () => {
     const s = cliSubject();
     const dir = join(s.workDir, "gone");
@@ -212,6 +222,10 @@ describe("hardening", () => {
       git.resolveRef(dir, bad),
       git.isAncestor(dir, bad, "main"),
       git.isAncestor(dir, "main", bad),
+      git.mergeBase(dir, bad, "main"),
+      git.mergeBase(dir, "main", bad),
+      git.diffStat(dir, bad, "main"),
+      git.diffStat(dir, "main", bad),
       git.merge(dir, bad, { message: "m" }),
       git.fastForward(dir, bad),
       git.readCommit(dir, bad),

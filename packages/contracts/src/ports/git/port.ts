@@ -85,6 +85,18 @@ export interface GitPort {
   readCommit(dir: string, ref: string): G<CommitInfo>;
   resolveRef(dir: string, ref: string): G<string>;
   isAncestor(dir: string, ancestor: string, descendant: string): G<boolean>;
+  /** Best common ancestor of commits `a` and `b`; `not-found` when they have none or one is unknown. */
+  mergeBase(dir: string, a: string, b: string): G<string>;
+  /**
+   * Size of the diff from commit `from` to commit `to`: changed files, a rename
+   * counting as two, and added plus deleted lines, a binary file counting none.
+   * `not-found` when a commit is unknown.
+   */
+  diffStat(
+    dir: string,
+    from: string,
+    to: string,
+  ): G<{ readonly files: number; readonly lines: number }>;
   /**
    * Merge commit of `ref` into the current branch. Callers merge in a clean
    * worktree; a dirty worktree is refused with `dirty`. On conflict nothing

@@ -5,12 +5,25 @@ import {
   idOf,
   type Effort,
   type ModelRef,
+  type ModelTier,
   type SessionDecisionRequest,
+  type SessionId,
 } from "@livespec/contracts";
 import { decideSessionByRules, type SessionRulesInput } from "@livespec/decider";
 import { decodeDeciderContext } from "@livespec/decider-system-one";
+import type { OpenSessionRequest } from "../../src/server/deps.ts";
 import { createBed, modelRef, ORIGIN, type Bed } from "../testing/index.ts";
-import { CHANGE, mainRequest, openOk, scoutRequest, stateOf, until } from "../testing/support.ts";
+import {
+  CHANGE,
+  enqueueOk,
+  mainRequest,
+  openIdle,
+  openOk,
+  scoutRequest,
+  settled,
+  stateOf,
+  until,
+} from "../testing/support.ts";
 
 let bed: Bed;
 afterEach(async () => {
@@ -57,6 +70,24 @@ describe("launch", () => {
     expect(bed.decider.requests[0]).toMatchObject({
       brief,
       facts: { difficulty: "medium", files: ["a.ts", "b.ts"], fixRound: 1, priority: "high" },
+    });
+  });
+
+  test("Attempt history is sent", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }], tier: "broad" });
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "implementer",
+        work: { kind: "implementer", difficulty: "medium", tags: [], files: [], fixRound: 4 },
+        attempt: 4,
+        triedModels: [modelRef("model-a")],
+      }),
+    );
+    await until(idle(id));
+    expect(bed.decider.requests[0]).toMatchObject({
+      attempt: 4,
+      triedModels: [modelRef("model-a")],
     });
   });
 
@@ -652,5 +683,299 @@ describe("reviewer independence setting", () => {
     await until(idle(id));
     expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
     expect(seen.map((i) => i.reviewerIndependence)).toEqual([true]);
+  });
+});
+
+const implementerRequest = (
+  fixRound: number,
+  previousTier: ModelTier | undefined,
+  over: Partial<OpenSessionRequest> = {},
+) =>
+  scoutRequest({
+    role: "implementer",
+    work: {
+      kind: "implementer",
+      difficulty: "medium",
+      tags: [],
+      files: [],
+      fixRound,
+      ...(previousTier === undefined ? {} : { previousTier }),
+    },
+    ...over,
+  });
+
+describe("round four candidates", () => {
+  const sent = () => (bed.decider.requests as readonly SessionDecisionRequest[])[0];
+  const sentModels = () => sent()?.candidates.map((c) => c.model.modelId);
+
+  test("Decider sees higher tiers only", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic" },
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    const id = await openOk(bed, implementerRequest(4, "broad"));
+    await until(idle(id));
+    expect(sentModels()).toEqual(["model-deep"]);
+    expect(sent()?.offeredEfforts).toEqual(["low", "medium", "high", "xhigh"]);
+  });
+
+  test("Without a previous tier every candidate is kept", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic" },
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    const id = await openOk(bed, implementerRequest(4, undefined));
+    await until(idle(id));
+    expect(sentModels()).toEqual(["model-basic", "model-broad", "model-deep"]);
+  });
+
+  test("Already at the highest tier", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    const id = await openOk(bed, implementerRequest(4, "deep"));
+    await until(idle(id));
+    expect(sentModels()).toEqual(["model-deep"]);
+    expect(sent()?.offeredEfforts).toEqual(["xhigh"]);
+    expect(sent()?.candidates.map((c) => c.efforts)).toEqual([["xhigh"]]);
+  });
+
+  test("Unusable tier answer stays inside the offer", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-deep"),
+      effort: "medium",
+      reason: "broad",
+      tier: "broad",
+      tierProbabilities: { basic: 0, broad: 0.7, deep: 0.3 },
+      modelProbabilities: [1],
+    });
+    const id = await openOk(bed, implementerRequest(4, "broad"));
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
+    const recorded = (await bed.deciderStore.listDecisions(CHANGE)).find(
+      (d) => d.kind === "session",
+    );
+    expect(recorded?.tier?.requested).toBe("broad");
+    expect(recorded?.tier?.rule).toBe("fix-round-four");
+    expect(recorded?.failedEntries).toEqual([]);
+  });
+
+  test("A decided effort stays inside the chosen model's offer", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-a", tier: "deep" },
+        { id: "model-b", tier: "deep", levels: ["low", "high"] },
+      ],
+    });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "low",
+      reason: "fits",
+    });
+    const id = await openOk(bed, implementerRequest(4, "deep"));
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a"));
+    expect(bed.port.requestOf(id)?.effort).toBe("xhigh");
+  });
+
+  test("A model sharing no offered effort keeps its own", async () => {
+    bed = await createBed({ models: [{ id: "model-a", tier: "deep", levels: ["low", "high"] }] });
+    const id = await openOk(bed, implementerRequest(4, "deep"));
+    await until(idle(id));
+    expect(sent()?.candidates.map((c) => c.efforts)).toEqual([["low", "high"]]);
+  });
+});
+
+describe("pinned launch", () => {
+  const MODELS = [
+    { id: "model-a", tier: "broad" },
+    { id: "model-b", tier: "broad" },
+  ] as const;
+  const pinnedTo = (modelId: string, effort: Effort) =>
+    implementerRequest(1, undefined, { pin: { model: modelRef(modelId), effort } });
+
+  test("Pin is used", async () => {
+    bed = await createBed({ models: MODELS });
+    const id = await openOk(bed, pinnedTo("model-b", "high"));
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
+    expect(bed.port.requestOf(id)?.effort).toBe("high");
+    expect((await bed.repo.find(id))?.decisionId).toBeNull();
+    expect(bed.decider.requests).toHaveLength(0);
+  });
+
+  test("A pinned effort is clamped to the pinned model", async () => {
+    bed = await createBed({ models: MODELS });
+    const id = await openOk(bed, pinnedTo("model-b", "max"));
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-b"));
+    expect(bed.port.requestOf(id)?.effort).toBe("xhigh");
+  });
+
+  test("A reviewer pinned to an agent that cannot run read-only is not launched on it", async () => {
+    bed = await createBed({
+      agents: [
+        { id: "goose", command: "goose" },
+        { id: "claude-1", command: "claude-agent-acp" },
+      ],
+      tier: "broad",
+    });
+    const id = await openOk(
+      bed,
+      scoutRequest({
+        role: "reviewer",
+        work: { kind: "reviewer", persona: "security" },
+        pin: { model: modelRef("model-a", idOf("agent", "goose")), effort: "high" },
+      }),
+    );
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a", idOf("agent", "claude-1")));
+    expect(bed.port.requestOf(id)?.effort).toBe("high");
+  });
+
+  test("Pinned model is gone", async () => {
+    bed = await createBed({ models: MODELS });
+    await bed.poolsRepo.saveModels([
+      {
+        ref: modelRef("model-b"),
+        enabled: false,
+        available: true,
+        thinkingLevels: ["low", "max"],
+        tier: "broad",
+        scores: { backend: 0.9 },
+        cost: { input: 1 },
+      },
+    ]);
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "low",
+      reason: "fits",
+    });
+    const id = await openOk(bed, pinnedTo("model-b", "max"));
+    await until(idle(id));
+    expect(bed.decider.requests).toHaveLength(1);
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-a"));
+    expect(bed.port.requestOf(id)?.effort).toBe("xhigh");
+  });
+
+  test("A pin without a model leaves the model to the decider", async () => {
+    bed = await createBed({
+      models: [{ id: "model-a", tier: "deep", levels: ["low", "medium", "high", "xhigh", "max"] }],
+    });
+    bed.decider.answerNext("session", {
+      model: modelRef("model-a"),
+      effort: "low",
+      reason: "fits",
+    });
+    const request = implementerRequest(4, "deep", { pin: { effort: "max" } });
+    const id = await openOk(bed, request);
+    await until(idle(id));
+    expect(bed.decider.requests).toHaveLength(1);
+    expect(bed.port.requestOf(id)?.effort).toBe("max");
+  });
+
+  test("A pinned effort also applies to the rules fallback", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }], tier: "broad" });
+    bed.decider.stallNext("session");
+    const id = await openOk(bed, implementerRequest(1, undefined, { pin: { effort: "low" } }));
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.effort).toBe("low");
+  });
+});
+
+/** A running turn that holds the only slot of `modelId`. */
+async function busyOn(modelId: string): Promise<SessionId> {
+  const request = implementerRequest(1, undefined, {
+    pin: { model: modelRef(modelId), effort: "high" },
+    taskId: "task-busy",
+  });
+  const id = await openIdle(bed, request);
+  await enqueueOk(bed, id, "instruction", "go");
+  await until(async () => (await stateOf(bed, id)) === "running");
+  return id;
+}
+
+/** Opens `request` and waits until a launch attempt of it has read the eligible models. */
+async function openAttempted(request: OpenSessionRequest): Promise<SessionId> {
+  const eligibleModels = bed.pools.eligibleModels.bind(bed.pools);
+  let reads = 0;
+  bed.deps.pools.eligibleModels = async (q) => {
+    reads += 1;
+    return eligibleModels(q);
+  };
+  const id = await openOk(bed, request);
+  await until(() => reads > 0);
+  await settled();
+  return id;
+}
+
+describe("busy model of the right tier", () => {
+  const MODELS = [
+    { id: "model-broad", tier: "broad" },
+    { id: "model-deep", tier: "deep", sessionLimit: 1 },
+  ] as const;
+
+  test("Busy higher tier is waited for", async () => {
+    bed = await createBed({ models: MODELS });
+    const busy = await busyOn("model-deep");
+    const id = await openAttempted(implementerRequest(4, "broad"));
+    expect(await stateOf(bed, id)).toBe("pending");
+    expect(bed.decider.requests).toHaveLength(0);
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
+  });
+
+  test("The decider sees the free models of the offer", async () => {
+    bed = await createBed({
+      models: [...MODELS, { id: "model-deep-2", tier: "deep" }],
+    });
+    await busyOn("model-deep");
+    const id = await openOk(bed, implementerRequest(4, "broad"));
+    await until(idle(id));
+    const request = bed.decider.requests[0] as SessionDecisionRequest;
+    expect(request.candidates.map((c) => c.model.modelId)).toEqual(["model-deep-2"]);
+  });
+
+  test("Busy pinned model is waited for", async () => {
+    bed = await createBed({ models: MODELS });
+    const busy = await busyOn("model-deep");
+    const pin = { model: modelRef("model-deep"), effort: "high" } as const;
+    const id = await openAttempted(implementerRequest(1, undefined, { pin }));
+    expect(await stateOf(bed, id)).toBe("pending");
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
+    expect(bed.decider.requests).toHaveLength(0);
+  });
+
+  test("Pinned model disabled while waiting", async () => {
+    bed = await createBed({ models: MODELS, tier: "broad" });
+    const busy = await busyOn("model-deep");
+    const pin = { model: modelRef("model-deep"), effort: "high" } as const;
+    const id = await openAttempted(implementerRequest(1, undefined, { pin }));
+    expect(await stateOf(bed, id)).toBe("pending");
+    const disabled = await bed.pools.editModel(modelRef("model-deep"), { enabled: false });
+    expect(disabled.ok).toBe(true);
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.decider.requests).toHaveLength(1);
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-broad"));
+    expect(bed.port.requestOf(id)?.effort).toBe("high");
   });
 });

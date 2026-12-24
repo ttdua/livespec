@@ -9,10 +9,12 @@ export {
   type ShapingSessionSource,
 } from "./shaping-sessions.ts";
 export type { SessionRepository } from "../store/index.ts";
+export type { SessionPin } from "../store/records.ts";
 export type {
   ChangeProgress,
   CoreSkillPaths,
   EnqueueOptions,
+  LaunchBlockReason,
   McpOrigin,
   OpenSessionRequest,
   PoolTimers,

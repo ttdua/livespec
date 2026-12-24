@@ -132,6 +132,13 @@ describe("assembly", () => {
     expect(bed.port.requestOf(id)?.tools).toEqual([]);
   });
 
+  test("a reviewer without a persona gets the whole-change role prompt", async () => {
+    bed = await createBed({ tier: "broad" });
+    const id = await openOk(bed, scoutRequest({ role: "reviewer", work: { kind: "reviewer" } }));
+    await launched(id);
+    expect(bed.port.requestOf(id)?.preamble).toContain("## Focus: whole-change");
+  });
+
   test("Reviewer works in its copy", async () => {
     bed = await createBed({ agent: { command: "opencode" }, tier: "broad" });
     const cwd = "/p/acme/app/.worktrees/add-login";

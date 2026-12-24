@@ -54,6 +54,7 @@ import { requestsMigrations } from "@livespec/requests";
 import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
+import { fixLoopMigrations } from "@livespec/fix-loop";
 import { FakeMainSessions } from "@livespec/changes/fakes";
 import { installBundledPacks, packsMigrations } from "@livespec/packs";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
@@ -173,6 +174,7 @@ const MODULES = [
   unitsMigrations,
   reviewsMigrations,
   scoutsMigrations,
+  fixLoopMigrations,
 ];
 
 describe("wireApp", () => {

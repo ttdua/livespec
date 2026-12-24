@@ -206,6 +206,7 @@ import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindScouts } from "./wire-scouts.ts";
+import { bindFixLoop } from "./wire-fix-loop.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
@@ -857,6 +858,7 @@ export function wireApp(a: AppAdapters): Scope {
           ]),
       ),
     );
+  const services = bindFixLoop(registry, a);
   return bindEffects(
     bindChat(
       bindOrchestrator(
@@ -866,7 +868,7 @@ export function wireApp(a: AppAdapters): Scope {
               bindShapings(
                 bindRequests(
                   bindScouts(
-                    bindShapingSessions(bindSessions(bindSettings(registry, a), a, inputsDeps), a),
+                    bindShapingSessions(bindSessions(bindSettings(services, a), a, inputsDeps), a),
                   ),
                   a,
                 ),

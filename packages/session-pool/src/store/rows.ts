@@ -5,6 +5,7 @@ import {
   PRIORITIES,
   SESSION_ROLES,
   isOneOf,
+  type ModelRef,
   type WorkBrief,
 } from "@livespec/contracts";
 import type { Work } from "@livespec/decider";
@@ -36,11 +37,44 @@ const workSchema = v.custom<Work>(
 
 const packSchema = v.object({ versionId: v.string(), phaseId: v.string() });
 
+const modelSchema = v.object({ agentId: v.string(), modelId: v.string() });
+const triedModelsSchema = v.array(modelSchema);
+const pinSchema = v.object({ model: v.exactOptional(modelSchema), effort: v.picklist(EFFORTS) });
+
+const modelOf = (owner: string, m: v.InferOutput<typeof modelSchema>): ModelRef => ({
+  agentId: storedId("agent", owner, m.agentId),
+  modelId: m.modelId,
+});
+
+/** The columns a row written before they existed holds as null. */
+function dispatchFactsOf(
+  owner: string,
+  r: Selectable<SessionsTable>,
+): Pick<SessionRecord, "unitId" | "attempt" | "triedModels" | "pin"> {
+  const tried =
+    r.tried_models === null
+      ? []
+      : parseStoredJson(triedModelsSchema, r.tried_models, `${owner} tried models`);
+  const pin = r.pin === null ? null : parseStoredJson(pinSchema, r.pin, `${owner} pin`);
+  return {
+    unitId: r.unit_id === null ? null : storedId("unit", owner, r.unit_id),
+    attempt: r.attempt ?? 1,
+    triedModels: tried.map((m) => modelOf(owner, m)),
+    pin:
+      pin === null
+        ? null
+        : {
+            effort: pin.effort,
+            ...(pin.model === undefined ? {} : { model: modelOf(owner, pin.model) }),
+          },
+  };
+}
+
 const textList = v.array(v.string());
 const optionalText = v.exactOptional(v.string());
 const optionalList = v.exactOptional(textList);
 const size = v.picklist(["small", "medium", "large"]);
-const persona = v.picklist(["security", "ui"]);
+const persona = v.picklist(["security", "performance", "ui"]);
 
 /** Unknown keys are dropped: a brief written by a newer version must still read after a rollback. */
 const workBriefSchema: v.GenericSchema<unknown, WorkBrief> = v.variant("kind", [
@@ -133,6 +167,7 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     ...(r.brief === null
       ? {}
       : { brief: parseStoredJson(workBriefSchema, r.brief, `${owner} brief`) }),
+    ...dispatchFactsOf(owner, r),
     decisionId: r.decision_id,
     priority: pick(PRIORITIES, owner, "priority", r.priority),
     paused: r.paused !== 0,

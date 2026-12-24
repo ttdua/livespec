@@ -8,6 +8,7 @@ import {
   type UnitId,
   type VerifyOutcome,
   type VerifyPort,
+  type VerifyRequest,
 } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -25,6 +26,7 @@ import { sessionsMigrations } from "@livespec/session-pool";
 import { file, skillMd } from "@livespec/skills/testing";
 import { openStore, type ModuleMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
+import type { UnitsService } from "@livespec/units";
 import {
   AppSettingsToken,
   ChangesToken,
@@ -46,14 +48,20 @@ import { verifyFakes } from "../verify-fakes.ts";
 const REMOTE = "https://example.test/acme/api.git";
 export const VERIFY = "bun test src/form.test.ts";
 
+type PackOptions = {
+  readonly loops?: Readonly<Record<string, number>>;
+  /** Checks of the review phase; none by default. */
+  readonly reviewChecks?: readonly string[];
+};
+
 /** Self-gated define, plan (only the red-on-base check), build and review phases. */
-const unitsManifest = (loops: Readonly<Record<string, number>>) => `name: units
+const unitsManifest = ({ loops = {}, reviewChecks = [] }: PackOptions) => `name: units
 phases:
 ${[
   ["define", "specify", "[]"],
   ["plan", "plan", "[verify-red-on-base]"],
   ["build", "build", "[]"],
-  ["review", "review", "[]"],
+  ["review", "review", `[${reviewChecks.join(", ")}]`],
 ]
   .map(
     ([id, kind, checks]) => `  - id: ${id}
@@ -75,12 +83,12 @@ limits: {}
 /** A Verify port that answers every command with the current outcome, wherever it runs. */
 export class SwitchableVerify implements VerifyPort {
   outcome: "red" | "green" = "red";
-  /** Runs while the next command is still running, then is dropped. */
-  duringNextRun: (() => Promise<void>) | undefined;
-  async run(): Promise<VerifyOutcome> {
+  /** Runs while the next command is still running, with the signal that cancels it, then is dropped. */
+  duringNextRun: ((signal?: AbortSignal) => Promise<void>) | undefined;
+  async run(req?: VerifyRequest): Promise<VerifyOutcome> {
     const during = this.duringNextRun;
     this.duringNextRun = undefined;
-    await during?.();
+    await during?.(req?.signal);
     return this.outcome === "green"
       ? { kind: "green", exitCode: 0, durationMs: 1, outputTail: "" }
       : { kind: "red", exitCode: 1, signal: null, durationMs: 1, outputTail: "1 failing" };
@@ -123,6 +131,26 @@ function wire(store: Store, { git, verify, ids, ...opts }: Parts) {
   return { app, bus };
 }
 
+/** Installs the pack `units`. */
+export async function installUnitsPack(app: Scope, options: PackOptions = {}): Promise<void> {
+  const files = [
+    file("manifest.yaml", unitsManifest(options)),
+    file("skills/a/SKILL.md", skillMd("a")),
+  ];
+  const installed = await app.resolve(PacksToken).install({
+    source: { kind: "git", url: "https://example.test/units.git", ref: "main" },
+    snapshot: { revision: "r1", files },
+  });
+  if (!installed.ok) throw new Error(installed.error.code);
+}
+
+/** Switches a new project to the pack `units`. */
+export async function useUnitsPack(app: Scope, projectId: ProjectId): Promise<void> {
+  const projects = app.resolve(ProjectsToken);
+  const switched = await projects.changeSettings(projectId, 1, { workflowPack: "units" });
+  if (!switched.ok) throw new Error(switched.error.code);
+}
+
 export async function setup({
   loops = {},
   modules = [],
@@ -145,14 +173,7 @@ export async function setup({
   await startUnits(app);
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
-  const installed = await app.resolve(PacksToken).install({
-    source: { kind: "git", url: "https://example.test/units.git", ref: "main" },
-    snapshot: {
-      revision: "r1",
-      files: [file("manifest.yaml", unitsManifest(loops)), file("skills/a/SKILL.md", skillMd("a"))],
-    },
-  });
-  if (!installed.ok) throw new Error(installed.error.code);
+  await installUnitsPack(app, { loops });
   const projects = app.resolve(ProjectsToken);
   const added = await projects.add({
     repo: { forge: "github", host: "github.com", owner: "acme", name: "api" },
@@ -161,8 +182,7 @@ export async function setup({
     orchestratorModel: { agentId: idOf("agent", "agent-1"), modelId: "m-1" },
   });
   if (!added.ok) throw new Error(added.error.code);
-  const switched = await projects.changeSettings(added.value.id, 1, { workflowPack: "units" });
-  if (!switched.ok) throw new Error(switched.error.code);
+  await useUnitsPack(app, added.value.id);
   const cloned = await git.clone(REMOTE, added.value.clonePath);
   if (!cloned.ok) throw new Error(cloned.error.code);
   return {
@@ -204,9 +224,18 @@ export type Planned = { w: World; changeId: ChangeId; requirementId: DocId; unit
 
 /** A change in `build` whose locked plan holds unit `form`, with every lock event published. */
 export async function buildWorld(options: Parameters<typeof setup>[0]): Promise<Planned> {
-  const w = await setup(options);
+  return formInBuild(await setup(options));
+}
+
+/** Brings a new change of `w` to `build` with the locked plan of unit `form`. */
+export async function formInBuild(
+  w: World,
+  classified: Parameters<UnitsService["classify"]>[2] = {},
+): Promise<Planned> {
   const { changeId, requirementId } = await changeInPlan(w);
   await writeForm(w, changeId, requirementId);
+  const patched = await w.app.resolve(UnitsToken).classify(changeId, "form", classified);
+  if (!patched.ok) throw new Error(patched.error.code);
   const moved = await w.app.resolve(ChangesToken).nextPhase(changeId, "user");
   if (!moved.ok) throw new Error(moved.error.code);
   const units = w.app.resolve(UnitsToken);
@@ -226,8 +255,13 @@ export async function buildWorld(options: Parameters<typeof setup>[0]): Promise<
 export async function startAndCommit({ w, unitId }: Planned): Promise<void> {
   const started = await w.app.resolve(UnitsToken).start(unitId, {});
   if (!started.ok) throw new Error(started.error.code);
+  await commitForm(w, "export const cap = 1;\n");
+}
+
+/** Commits `content` in the worktree of `form` with the unit trailer. */
+export async function commitForm(w: Pick<World, "app" | "git" | "projectId">, content: string) {
   const dir = unitPath({ ...(await changeRefOf(w)), unit: "form" });
-  await w.git.writeFile(dir, "src/form.ts", "export const cap = 1;\n");
+  await w.git.writeFile(dir, "src/form.ts", content);
   const committed = await w.git.commitAll(dir, {
     message: "add the cap",
     trailers: [{ key: "Livespec-Unit", value: "per-ip-cap/form" }],
@@ -283,7 +317,7 @@ export async function writeRequirement(w: World, changeId: ChangeId): Promise<Do
 }
 
 /** The repository coordinates of the change `changeInPlan` creates. */
-export async function changeRefOf(w: World): Promise<ChangeRef> {
+export async function changeRefOf(w: Pick<World, "app" | "projectId">): Promise<ChangeRef> {
   const project = await w.app.resolve(ProjectsToken).get(w.projectId);
   if (!project.ok) throw new Error(project.error.code);
   const clone = project.value.clonePath;

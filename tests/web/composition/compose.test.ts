@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { loadAppConfig, ConfigError, type AppConfig, type ProcessInput } from "@livespec/config";
 import { testAppConfig, type DeepPartial } from "@livespec/config/testing";
 import { idOf, isRecord } from "@livespec/contracts";
-import { noopTracer } from "@livespec/contracts/system";
+import { noopTracer, systemClock } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { fakeSentryBunModule } from "@livespec/telemetry/testing";
 import { defined } from "../support/helpers.ts";
@@ -28,6 +28,8 @@ import { packsMigrations } from "@livespec/packs";
 import { requestsMigrations } from "@livespec/requests";
 import { shapingsMigrations } from "@livespec/shapings";
 import { unitsMigrations } from "@livespec/units";
+import { reviewsMigrations } from "@livespec/reviews";
+import { scoutsMigrations } from "@livespec/scouts";
 import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { InMemoryHolderSource } from "@livespec/packs/fakes";
 import { file, skillMd } from "@livespec/skills/testing";
@@ -39,7 +41,15 @@ import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { sessionsMigrations } from "@livespec/session-pool";
 import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
-import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import {
+  migrateToLatest,
+  openStore,
+  storeMigrations,
+  transact,
+  type OutboxTables,
+} from "@livespec/store";
+import { sqliteFixLoopRepository, type FixLoopDb } from "@livespec/fix-loop";
+import type { EffectHandlerContribution } from "../../../apps/web/src/lib/server/composition/wire-effects.ts";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
 import { noSystemProblems } from "../../../apps/web/src/lib/features/notifications/server/system-problems.ts";
@@ -107,6 +117,8 @@ import {
   UserAnswersToken,
   UnitsToken,
   ReviewsToken,
+  FixLoopToken,
+  VerifyRunnerToken,
   type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -1113,6 +1125,127 @@ describe("composeApp", () => {
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("review_round").selectAll().execute();
     expect(rows).toEqual([]);
+  });
+
+  // The sessions columns of the fix loop (202701040000) sort before its tables.
+  test("Data directory from before the fixloop migrations", async () => {
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsMigrations,
+      shapingsMigrations,
+      requestsMigrations,
+      unitsMigrations,
+      reviewsMigrations,
+      scoutsMigrations,
+      orchestratorMigrations,
+    ]);
+    await store.destroy();
+    app = await compose(config());
+    const rows = await app.resolve(StoreToken).selectFrom("fixloop_build").selectAll().execute();
+    expect(rows).toEqual([]);
+  });
+
+  test("The fix loop takes commands once the app has started", async () => {
+    app = await compose(config());
+    const dispatched = await app
+      .resolve(FixLoopToken)
+      .dispatchUnit(idOf("change", "c"), idOf("unit", "u"));
+    expect(!dispatched.ok && dispatched.error.code).toBe("change-not-active");
+  });
+
+  test("The fix loop is attached to its events before the effects run", async () => {
+    await (await compose(config())).dispose();
+    const changeId = idOf("change", "gone");
+    const unitId = idOf("unit", "u");
+    const projectId = idOf("project", "p");
+    const store = openStore<FixLoopDb & OutboxTables>(join(dir, "livespec.db"));
+    await sqliteFixLoopRepository(store).putBuild({
+      unitId,
+      changeId,
+      projectId,
+      run: 1,
+      budgetFrom: 0,
+      digest: "d",
+      dispatchedAt: new Date(0),
+      state: {
+        kind: "starting",
+        round: 1,
+        counters: { replaced: 0, sentBack: 0, reminded: false, asked: false },
+      },
+      settled: false,
+    });
+    await transact(store, systemClock, (uow) =>
+      uow.enqueueEffect({ kind: "test.publish", idempotencyKey: "test.publish:1", payload: {} }),
+    );
+    await store.destroy();
+    let seen: unknown;
+    // Publishes while the dispatcher starts; the loop records the stop before `publish` resolves.
+    const publishing: EffectHandlerContribution = {
+      module: "test",
+      handlers: (r) => ({
+        "test.publish": async () => {
+          await r.resolve(EventBusToken).publish([
+            {
+              id: idOf("event", "e"),
+              type: "units.changed",
+              occurredAt: new Date(),
+              projectId,
+              payload: { changeId, version: 2 },
+            },
+          ]);
+          const build = await sqliteFixLoopRepository(r.resolve(StoreToken)).build(unitId);
+          seen = build?.state;
+        },
+      }),
+    };
+    app = await compose(config(), { ui: { effectHandlers: [publishing] } });
+    expect(seen).toMatchObject({ kind: "starting", stop: "change-closed" });
+  });
+
+  test("The fix loop is disposed before everything its steps use", async () => {
+    const scope = await compose(config());
+    app = scope;
+    const order: string[] = [];
+    const record = <K extends string>(
+      name: string,
+      target: { [k in K]: () => Promise<void> },
+      key: K,
+    ) => {
+      const original = target[key].bind(target);
+      target[key] = async () => {
+        order.push(`${name} stops`);
+        await original();
+        order.push(`${name} stopped`);
+      };
+    };
+    record("fix loop", scope.resolve(FixLoopToken), "dispose");
+    record("pool", scope.resolve(SessionPoolToken), "dispose");
+    record("effects", scope.resolve(EffectDispatcherToken), "stop");
+    record("verify", scope.resolve(VerifyRunnerToken), "stop");
+    record("store", scope.resolve(StoreToken), "destroy");
+    await scope.dispose();
+    expect(order).toEqual(
+      ["fix loop", "pool", "effects", "verify", "store"].flatMap((n) => [
+        `${n} stops`,
+        `${n} stopped`,
+      ]),
+    );
   });
 
   test("Data directory from before the requests migrations", async () => {

@@ -32,6 +32,7 @@ async function recordUsage(
     ...(rec.subject.kind === "change"
       ? { changeId: rec.subject.id }
       : { shapingId: rec.subject.id }),
+    ...(rec.unitId === null ? {} : { unitId: rec.unitId }),
     sessionId: rec.id,
     role: rec.role,
     ...(rec.phaseKind === null ? {} : { phaseKind: rec.phaseKind }),
@@ -60,6 +61,7 @@ async function onTurnEnded(
   core: PoolCore,
   rec: SessionRecord,
   usage: TokenUsage,
+  onStored: () => void,
 ): Promise<boolean> {
   const { deps } = core;
   const live = core.live.get(rec.id);
@@ -68,6 +70,7 @@ async function onTurnEnded(
   const moved = await moveTo(core, rec, "turn-end", { warmUntil: warmUntilOf(now) });
   deps.pools.slots.release(rec.id);
   if (moved === undefined) return false;
+  onStored();
   await recordUsage(
     core,
     rec,
@@ -81,7 +84,12 @@ async function onTurnEnded(
   return true;
 }
 
-async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Promise<void> {
+async function apply(
+  core: PoolCore,
+  rec: SessionRecord,
+  u: SessionUpdate,
+  turnStored: () => void,
+): Promise<void> {
   await recordTurn(core, rec.id, u);
   const live = core.live.get(rec.id);
   switch (u.kind) {
@@ -93,7 +101,9 @@ async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Prom
       await moveTo(core, rec, "turn-start");
       return;
     case "turn-ended":
-      if (await onTurnEnded(core, rec, u.usage)) await onStepBoundary(core, rec.id, true);
+      if (await onTurnEnded(core, rec, u.usage, turnStored)) {
+        await onStepBoundary(core, rec.id, true);
+      }
       return;
     case "exited":
       if (live?.closing === true) return;
@@ -110,18 +120,27 @@ async function apply(core: PoolCore, rec: SessionRecord, u: SessionUpdate): Prom
   }
 }
 
-/** The listener of one watched session: each update runs on the session's chain against its stored state. */
+/**
+ * The listener of one watched session: each update runs on the session's chain against its stored
+ * state. The turn end listeners are told once the chain is left.
+ */
 export function updateListener(core: PoolCore, id: SessionRecord["id"]) {
   return (u: SessionUpdate): void => {
+    let turnEnded = false;
     void core.serial
       .run(id, async () => {
         if (core.flags.disposed) return;
         const rec = await core.deps.repo.find(id);
         if (rec === undefined || !isLive(rec.state)) return;
-        await apply(core, rec, u);
+        await apply(core, rec, u, () => {
+          turnEnded = true;
+        });
       })
       .catch((error: unknown) => {
         core.deps.logger.warn("session update failed", { sessionId: id, error: errorName(error) });
+      })
+      .finally(() => {
+        if (turnEnded) core.listeners.turnEnded(id);
       });
   };
 }

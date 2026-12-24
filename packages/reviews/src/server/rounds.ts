@@ -263,33 +263,71 @@ export function openRound(deps: ReviewsServiceDeps, input: unknown): Async<Round
   });
 }
 
-/** Completes an open round and publishes `review.finished`. */
-export function completeReview(
+type EndRefusal = "round-not-found" | "round-not-open";
+
+type RoundEnd = {
+  command: "completeReview" | "cancelRound";
+  state: Exclude<Round["state"], "open">;
+  summary: string | undefined;
+  events?: (repo: ReviewRepository, ended: Round) => Promise<DomainEvent[]>;
+};
+
+/** Moves an open round to a final state in one unit, with the trimmed summary and the time. */
+function endRound(
   deps: ReviewsServiceDeps,
   roundId: Round["id"],
-  summary?: string,
-): Async<Round, "round-not-found" | "round-not-open"> {
-  return traced(deps.tracer, "reviews.completeReview", { "review.id": roundId }, (span) =>
+  end: RoundEnd,
+): Async<Round, EndRefusal> {
+  const name = `reviews.${end.command}`;
+  return traced(deps.tracer, name, { "review.id": roundId }, (span) =>
     runWrite(deps, `review round ${roundId}`, async () =>
       ok(async (repo) => {
         const round = await repo.getRound(roundId);
         if (round === undefined) return err(domainError("round-not-found", "unknown round"));
         span.setAttribute("change.id", round.changeId);
-        if (round.state !== "open") return err(domainError("round-not-open", "round is completed"));
-        const findings = await repo.findingsOfRounds([round.id]);
-        const line = summary?.trim();
-        const done: Round = {
+        if (round.state !== "open") {
+          return err(domainError("round-not-open", `round is ${round.state}`));
+        }
+        const line = end.summary?.trim();
+        const ended: Round = {
           ...round,
-          state: "completed",
+          state: end.state,
           ...(line === undefined || line === "" ? {} : { summary: line }),
           completedAt: deps.clock.now(),
         };
-        await repo.updateRound(done);
+        await repo.updateRound(ended);
+        const events = (await end.events?.(repo, ended)) ?? [];
         const touched = [{ changeId: round.changeId, projectId: round.projectId }];
-        return ok({ value: done, touched, events: [finished(deps, done, findings.length)] });
+        return ok({ value: ended, touched, events });
       }),
     ),
   );
+}
+
+/** Completes an open round and publishes `review.finished`. */
+export function completeReview(
+  deps: ReviewsServiceDeps,
+  roundId: Round["id"],
+  summary?: string,
+): Async<Round, EndRefusal> {
+  return endRound(deps, roundId, {
+    command: "completeReview",
+    state: "completed",
+    summary,
+    events: async (repo, ended) => {
+      const findings = await repo.findingsOfRounds([ended.id]);
+      return [finished(deps, ended, findings.length)];
+    },
+  });
+}
+
+/** Cancels an open round with `reason` as its summary; its findings stay open. */
+export function cancelRound(
+  deps: ReviewsServiceDeps,
+  roundId: Round["id"],
+  reason: string,
+): Async<Round, EndRefusal> {
+  return endRound(deps, roundId, { command: "cancelRound", state: "cancelled", summary: reason });
 }
 
 function finished(deps: ReviewsServiceDeps, round: Round, findings: number): DomainEvent {

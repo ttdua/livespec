@@ -67,6 +67,10 @@ export function describeSessionRepositoryContract(
         const { session, added } = await repo.insert(s);
         expect(added).toBe(true);
         expect(session).toEqual({
+          unitId: null,
+          attempt: 1,
+          triedModels: [],
+          pin: null,
           ...s,
           decisionId: null,
           agentId: null,
@@ -106,6 +110,30 @@ export function describeSessionRepositoryContract(
         expect(await repo.find(b.session.id)).not.toHaveProperty("brief");
       }));
 
+    test("a performance reviewer brief is stored with the session", () =>
+      withRepo(async (repo) => {
+        const brief = { kind: "reviewer", persona: "performance" } as const;
+        const { session } = await repo.insert(newSession({ role: "reviewer", brief }));
+        expect((await repo.find(session.id))?.brief).toEqual(brief);
+      }));
+
+    test("Dispatch facts survive", () =>
+      withRepo(async (repo) => {
+        const model = { agentId: idOf("agent", "a1"), modelId: "m/x" };
+        const facts = {
+          unitId: idOf("unit", "u-1"),
+          attempt: 4,
+          triedModels: [model],
+          pin: { model, effort: "high" },
+        } as const;
+        const { session } = await repo.insert(newSession(facts));
+        expect(session).toMatchObject(facts);
+        expect(await repo.find(session.id)).toMatchObject(facts);
+        const pin = { effort: "max" } as const;
+        const unmodelled = await repo.insert(newSession({ generation: 2, pin }));
+        expect((await repo.find(unmodelled.session.id))?.pin).toStrictEqual(pin);
+      }));
+
     test("priority and paused are stored per subject and set for the whole subject", () =>
       withRepo(async (repo) => {
         const a = await repo.insert(newSession({ priority: "high" }));
@@ -142,12 +170,14 @@ export function describeSessionRepositoryContract(
         expect(await repo.findByKey(change("c1"), "main", 2)).toBeUndefined();
       }));
 
-    test("an id collision surfaces as an error instead of a silent no-op", () =>
+    test("a stored id returns the stored session", () =>
       withRepo(async (repo) => {
-        const first = await repo.insert(newSession());
-        const clash = newSession({ id: first.session.id, subject: change("c2") });
-        await expect(repo.insert(clash)).rejects.toThrow();
-        expect(await repo.listBySubject(change("c2"))).toHaveLength(0);
+        const first = await repo.insert(newSession({ role: "reviewer", generation: null }));
+        const again = await repo.insert(
+          newSession({ id: first.session.id, role: "scout", generation: null }),
+        );
+        expect(again).toStrictEqual({ session: first.session, added: false });
+        expect(await repo.listBySubject(change("c1"))).toHaveLength(1);
       }));
 
     test("sessions without a generation are never merged", () =>

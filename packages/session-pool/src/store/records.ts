@@ -7,6 +7,7 @@ import type {
   ProjectId,
   SessionId,
   SessionRole,
+  UnitId,
   WorkBrief,
   InputId,
 } from "@livespec/contracts";
@@ -16,6 +17,9 @@ import type { TriggerRef } from "../domain/trigger-ref.ts";
 import type { TurnRecord } from "../domain/turn-record.ts";
 
 export type SessionPack = { readonly versionId: string; readonly phaseId: string };
+
+/** The effort a session must launch with, and the model when that is fixed too. */
+export type SessionPin = { readonly model?: ModelRef; readonly effort: Effort };
 
 export type SessionRecord = {
   readonly id: SessionId;
@@ -32,6 +36,13 @@ export type SessionRecord = {
   readonly pack: SessionPack | null;
   /** The bounded work brief the session was opened with; absent for older sessions. */
   readonly brief?: WorkBrief;
+  /** The unit the session works on. */
+  readonly unitId: UnitId | null;
+  /** 1 for the first attempt. */
+  readonly attempt: number;
+  /** Models earlier attempts ran on. */
+  readonly triedModels: readonly ModelRef[];
+  readonly pin: SessionPin | null;
   /** Record id of the decision that chose model and effort. */
   readonly decisionId: string | null;
   /** The subject's priority; every session of a change carries the same one. */
@@ -67,7 +78,8 @@ export type NewSession = Pick<
   | "priority"
   | "paused"
   | "createdAt"
->;
+> &
+  Partial<Pick<SessionRecord, "unitId" | "attempt" | "triedModels" | "pin">>;
 
 export type LaunchFacts = {
   readonly agentId: AgentId;
@@ -96,7 +108,10 @@ export type StoredTrigger = {
 };
 
 export type SessionRepository = {
-  /** A repeated `(subject, role, generation)` key with a generation returns the stored row, `added` false. */
+  /**
+   * A stored id, or a repeated `(subject, role, generation)` key with a generation, returns the
+   * stored row, `added` false.
+   */
   insert(s: NewSession): Promise<{ session: SessionRecord; added: boolean }>;
   findByKey(
     subject: SessionSubject,

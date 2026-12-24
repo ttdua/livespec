@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { idOf, type ModelRef, type ModelTier } from "@livespec/contracts";
 import type { RuleCandidate } from "../../src/rules/candidate.ts";
-import { fixLoopStep, roundFourOffer, type FixLoopStep } from "../../src/rules/fix-loop.ts";
+import {
+  fixLoopStep,
+  roundFourOffer,
+  roundFourShortlist,
+  type FixLoopStep,
+} from "../../src/rules/fix-loop.ts";
 
 const model = (name: string): ModelRef => ({ agentId: idOf("agent", "test"), modelId: name });
 
@@ -13,16 +18,17 @@ const candidate = (name: string, tier: ModelTier): RuleCandidate => ({
 
 describe("fixLoopStep", () => {
   test.each<[number, FixLoopStep]>([
-    [1, { kind: "resume-implementer" }],
+    [1, { kind: "new-implementer" }],
+    [2, { kind: "resume-implementer" }],
     [3, { kind: "resume-implementer" }],
     [4, { kind: "fresh-implementer" }],
     [5, { kind: "resume-round-four", effort: "max" }],
-    [6, { kind: "stuck" }],
-  ])("steps by round %p", (round, step) => {
+    [6, { kind: "resume-round-four", effort: "max" }],
+  ])("Steps by round %p", (round, step) => {
     expect(fixLoopStep(round)).toEqual(step);
   });
 
-  test("invalid round throws RangeError", () => {
+  test("Invalid round", () => {
     expect(() => fixLoopStep(0)).toThrow(RangeError);
     expect(() => fixLoopStep(1.5)).toThrow(RangeError);
   });
@@ -58,5 +64,16 @@ describe("roundFourOffer", () => {
 
   test("empty candidates", () => {
     expect(roundFourOffer([], "basic", true)).toEqual({ candidates: [], efforts: ["xhigh"] });
+  });
+});
+
+describe("roundFourShortlist", () => {
+  test("each candidate lists the efforts shared with the offer, else its own", () => {
+    const shared = { ...candidate("shared", "deep"), efforts: ["high", "xhigh"] as const };
+    const own = { ...candidate("own", "deep"), efforts: ["low", "high"] as const };
+    const unlisted = candidate("unlisted", "deep");
+    const shortlist = roundFourShortlist([shared, own, unlisted], "deep", false);
+    expect(shortlist.candidates).toEqual([{ ...shared, efforts: ["xhigh"] }, own, unlisted]);
+    expect(shortlist.efforts).toEqual(["xhigh"]);
   });
 });

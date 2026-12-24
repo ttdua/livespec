@@ -2,11 +2,13 @@ import {
   EFFORTS,
   type AgentId,
   offeredTiersFor,
+  sameModel,
   type Effort,
   type ModelCandidate,
   type ModelRef,
   type ProjectMode,
   type SessionDecisionRequest,
+  type SessionRole,
 } from "@livespec/contracts";
 import {
   decideSessionByRules,
@@ -21,8 +23,10 @@ import { errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { pinnedDecision } from "./pinned-launch.ts";
 import { isReadOnly } from "./read-only.ts";
 import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
+import { roundFourCandidates } from "./round-four.ts";
 import type { Decided } from "./launch-decisions.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
@@ -67,8 +71,8 @@ function request(
     needs: workProfile(work),
     mode: settings.mode,
     frontierAllowed: settings.frontier,
-    attempt: 1,
-    triedModels: [],
+    attempt: r.attempt,
+    triedModels: r.triedModels,
     ...(implementerModel === undefined ? {} : { implementerModel }),
     candidates,
     offeredEfforts: [...new Set(candidates.flatMap((c) => c.efforts ?? []))],
@@ -79,12 +83,19 @@ function request(
 }
 
 export type Launch = {
-  /** `undefined`: no eligible candidate or no sandbox, the session stays pending. */
+  /** `undefined`: no eligible or free candidate, or no sandbox; the session stays pending. */
   readonly decided: Decided | undefined;
+  /** The decision is the session's pin, to be made again at every attempt. */
+  readonly pinned?: boolean;
   /** Agents dropped because their profile cannot enforce read-only roles. */
   readonly leftOut: readonly AgentId[];
   /** Why no read-only session can run on this host. */
   readonly blocked?: string;
+  /**
+   * No model can serve the session: none is eligible, whatever slots are held, or no eligible one is
+   * busy and none can be chosen.
+   */
+  readonly noModel?: boolean;
 };
 
 /** Read-only roles only run on agents whose profile enforces it. */
@@ -116,6 +127,32 @@ async function independenceOf(core: PoolCore): Promise<boolean> {
   }
 }
 
+type SlotQuery = { readonly role: SessionRole; readonly frontierAllowed: boolean };
+
+type Offer = {
+  /** The offered models that have a free slot: those to decide among. */
+  readonly free: readonly RuleCandidate[];
+  /** An offered model has no free slot. */
+  readonly anyBusy: boolean;
+};
+
+/**
+ * The session's offer. It is made from every eligible model, so a busy one is waited for rather than
+ * replaced by a model outside it.
+ */
+async function offerOf(
+  core: PoolCore,
+  work: Work,
+  eligibleOnes: readonly ModelCandidate[],
+  query: SlotQuery,
+): Promise<Offer> {
+  const rated = await withEfforts(core, eligibleOnes);
+  const offered = roundFourCandidates(work, rated, query.frontierAllowed);
+  const available = await core.deps.pools.candidates(query);
+  const free = offered.filter((c) => available.some((a) => sameModel(a.model, c.model)));
+  return { free, anyBusy: free.length < offered.length };
+}
+
 export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
   const { deps } = core;
   if (isReadOnly(r)) {
@@ -123,10 +160,18 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     if (!sandbox.ok) return { decided: undefined, leftOut: [], blocked: sandbox.reason };
   }
   const settings = await deps.projects.settings(r.projectId);
-  const all = await deps.pools.candidates({ role: r.role, frontierAllowed: settings.frontier });
-  const { kept: raw, leftOut } = await eligible(core, r, all);
+  const query = { role: r.role, frontierAllowed: settings.frontier };
+  const { kept, leftOut } = await eligible(core, r, await deps.pools.eligibleModels(query));
+  if (kept.length === 0) return { decided: undefined, leftOut, noModel: true };
+  const pin = pinnedDecision(r, kept);
+  if (pin !== undefined) {
+    const decided = await clamped(core, r, kept, pin, pin.decisionId);
+    return { decided, leftOut, pinned: true };
+  }
+  const { free, anyBusy } = await offerOf(core, r.work, kept, query);
+  if (free.length === 0) return { decided: undefined, leftOut, noModel: !anyBusy };
   const reviewerIndependence = await independenceOf(core);
-  const signals = raw.length === 0 ? [] : await sessionRiskSignals(core, r);
+  const signals = await sessionRiskSignals(core, r);
   const work = withRisk(r.work, signals);
   const decided = await decideAmong(
     core,
@@ -134,9 +179,9 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     work,
     signals,
     { ...settings, reviewerIndependence },
-    raw,
+    free,
   );
-  return { decided, leftOut };
+  return { decided, leftOut, noModel: decided === undefined && !anyBusy };
 }
 
 async function decideAmong(
@@ -150,11 +195,9 @@ async function decideAmong(
     allowTierDown: boolean;
     reviewerIndependence: boolean;
   },
-  raw: readonly ModelCandidate[],
+  candidates: readonly RuleCandidate[],
 ): Promise<Decided | undefined> {
   const { deps } = core;
-  if (raw.length === 0) return undefined;
-  const candidates = await withEfforts(core, raw);
   const { allowTierDown, reviewerIndependence } = settings;
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
@@ -183,17 +226,30 @@ async function decideAmong(
     reviewerIndependence,
   };
   const decided = await deps.deciders.decideSession(req, ctx, rules);
-  if (decided.ok) return clamped(core, decided.value.value, decisionIdOf(decided.value.recordId));
+  if (decided.ok) {
+    return clamped(core, r, candidates, decided.value.value, decisionIdOf(decided.value.recordId));
+  }
   if (decided.error.code === "no-candidate") return undefined;
   const fallback = rules();
-  return fallback.ok ? clamped(core, fallback.value, null) : undefined;
+  return fallback.ok ? clamped(core, r, candidates, fallback.value, null) : undefined;
 }
 
+/**
+ * A pinned effort replaces the chosen one and is clamped to what the model offers; a chosen one is
+ * clamped to the efforts its candidate was offered with.
+ */
 async function clamped(
   core: PoolCore,
+  r: SessionRecord,
+  candidates: readonly RuleCandidate[],
   chosen: { model: ModelRef; effort: Effort },
   decisionId: Decided["decisionId"],
 ): Promise<Decided> {
-  const offered = await core.deps.pools.offeredEfforts(chosen.model);
-  return { model: chosen.model, effort: clampEffort(chosen.effort, offered), decisionId };
+  const listed = candidates.find((c) => sameModel(c.model, chosen.model))?.efforts;
+  const offered =
+    r.pin === null && listed !== undefined
+      ? listed
+      : await core.deps.pools.offeredEfforts(chosen.model);
+  const effort = clampEffort(r.pin?.effort ?? chosen.effort, offered);
+  return { model: chosen.model, effort, decisionId };
 }

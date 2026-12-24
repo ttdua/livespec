@@ -23,6 +23,8 @@ Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install 
 
 Git hooks (`lefthook.yml`, installed by `task setup`): pre-commit runs `task fmt` (restaging the whole files it fixed) then `task lint`; pre-push runs `task test` and `task test:os`. The pull request workflow (`.github/workflows/ci.yml`) runs only the macOS tests: `changes` (`task ci:macos-paths`), `test-macos` when a covered path changed, and `ci-ok`. Fmt, lint, unit tests and build are not rerun remotely, so a bypassed hook goes unchecked until `e2e` (technical checks and journeys) runs after merge to `main`.
 
+When GitHub gives `test-macos` no runner (quota or capacity: the job ends with 0 steps and "not acquired by Runner"), `task test:os` on a Mac replaces it. Run it on the PR's head commit with a clean tree, comment the commit and the result on the PR, and go on without waiting for `ci-ok`. A `test-macos` job that started and failed is a real failure and is never replaced.
+
 ## Layout
 
 - `apps/web`: SvelteKit 3 web app (`@livespec/web`)

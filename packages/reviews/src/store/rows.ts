@@ -18,6 +18,7 @@ const Int = v.pipe(v.number(), v.integer());
 const OPTIONS = ["fix-here", "new-change", "shaping", "skip"] as const;
 
 const SEVERITIES = ["critical", "major", "minor", "nit"] as const;
+const ROUND_STATES = ["open", "completed", "cancelled"] as const;
 const CATEGORIES = ["defect", "decision", "out-of-scope", "lowered-standards"] as const;
 
 const LocationSchema = v.variant("kind", [
@@ -87,9 +88,8 @@ export function rowToRound(row: ReviewRoundTable): Round {
   const owner = `review round ${row.id}`;
   const phaseKind = PHASE_KINDS.find((k) => k === row.phase_kind);
   if (phaseKind === undefined) throw new Error(`corrupt ${owner}: invalid phase kind`);
-  if (row.state !== "open" && row.state !== "completed") {
-    throw new Error(`corrupt ${owner}: invalid state`);
-  }
+  const state = ROUND_STATES.find((x) => x === row.state);
+  if (state === undefined) throw new Error(`corrupt ${owner}: invalid state`);
   if (!Number.isInteger(row.iteration)) throw new Error(`corrupt ${owner}: invalid iteration`);
   if (!Number.isInteger(row.number)) throw new Error(`corrupt ${owner}: invalid number`);
   return {
@@ -108,7 +108,7 @@ export function rowToRound(row: ReviewRoundTable): Round {
     reviewerSession: storedId("session", owner, row.reviewer_session),
     advisory: row.advisory !== 0,
     headSha: row.head_sha,
-    state: row.state,
+    state,
     ...(row.summary === null ? {} : { summary: row.summary }),
     openedAt: new Date(row.opened_at),
     ...(row.completed_at === null ? {} : { completedAt: new Date(row.completed_at) }),

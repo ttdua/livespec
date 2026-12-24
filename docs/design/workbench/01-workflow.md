@@ -152,11 +152,13 @@ approving.
 ### Fix loop (per unit, 5 rounds)
 
 One budget covers a failed `Verify` and review findings on the unit.
+A round is one finish receipt of the unit.
 Re-reviews always run in a fresh reviewer session.
 
 | Round | Session | Model | Effort |
 |---|---|---|---|
-| 1–3 | resume the original implementer | unchanged | unchanged |
+| 1 | new implementer | decider | decider |
+| 2–3 | resume the implementer of round 1 | unchanged | unchanged |
 | 4 | fresh implementer | the decider picks among models of a **higher tier** only; if already at the highest allowed tier, the highest allowed tier | decider; at the highest tier `xhigh` |
 | 5 | resume round 4 | unchanged | `max`, set directly |
 | after 5 | **Stuck** request to the user | | |

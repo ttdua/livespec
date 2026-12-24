@@ -110,7 +110,7 @@ export function submitFindings(
       return ok(async (repo: ReviewRepository) => {
         const current = await repo.getRound(roundId);
         if (current?.state !== "open")
-          return err(domainError("round-not-open", "round is completed"));
+          return err(domainError("round-not-open", "round is not open"));
         const accepted = resolved.ready.map((i) => newFinding(deps, current, i.value, units));
         await repo.insertFindings(accepted);
         const touched = accepted.length === 0 ? [] : [touchOf(current)];

@@ -1,6 +1,9 @@
+import type { SessionId } from "@livespec/contracts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
+  endedReasons,
+  implementerRequest,
   enqueueOk,
   mainRequest,
   openIdle,
@@ -95,6 +98,32 @@ describe("interrupt and stop", () => {
     expect(done.ok).toBe(true);
     await until(async () => (await stateOf(bed, sub)) === "closed");
     await until(async () => (await stateOf(bed, main)) === "idle");
+  });
+
+  const startTurn = async (id: SessionId) => {
+    await enqueueOk(bed, id, "instruction", "go");
+    await until(async () => (await stateOf(bed, id)) === "running");
+  };
+
+  test("Interrupt is told apart from a close", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    const main = await openIdle(bed, mainRequest());
+    const interrupted = await openIdle(bed, implementerRequest({ taskId: "t-1" }));
+    const stopped = await openIdle(bed, implementerRequest({ taskId: "t-2" }));
+    await startTurn(main);
+    await startTurn(interrupted);
+    await startTurn(stopped);
+    await bed.pool.close(stopped);
+    await bed.pool.interrupt(main);
+    expect((await bed.repo.find(interrupted))?.endReason).toBe("interrupted");
+    expect((await bed.repo.find(stopped))?.endReason).toBe("closed");
+    expect(endedReasons(bed, interrupted)).toEqual(["closed"]);
+    expect(endedReasons(bed, stopped)).toEqual(["closed"]);
   });
 
   test("Interrupt of an idle session does nothing", async () => {

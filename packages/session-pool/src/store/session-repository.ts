@@ -59,6 +59,18 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
     return rows.map(rowToSession);
   };
 
+  const findByKey: SessionRepository["findByKey"] = async (subject, role, generation) => {
+    const r = await db
+      .selectFrom("sessions")
+      .selectAll()
+      .where("subject_kind", "=", subject.kind)
+      .where("subject_id", "=", subject.id)
+      .where("role", "=", role)
+      .where("generation", "=", generation)
+      .executeTakeFirst();
+    return r === undefined ? undefined : rowToSession(r);
+  };
+
   return {
     async insert(s) {
       const inserted = await db
@@ -80,11 +92,12 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
           paused: s.paused ? 1 : 0,
           state: "pending",
           created_at: toIso(s.createdAt),
+          unit_id: s.unitId ?? null,
+          attempt: s.attempt ?? null,
+          tried_models: s.triedModels === undefined ? null : JSON.stringify(s.triedModels),
+          pin: s.pin === undefined || s.pin === null ? null : JSON.stringify(s.pin),
         })
-        // Only the subject key dedupes; an id collision must surface as an error.
-        .onConflict((oc) =>
-          oc.columns(["subject_kind", "subject_id", "role", "generation"]).doNothing(),
-        )
+        .onConflict((oc) => oc.doNothing())
         .returning("id")
         .executeTakeFirst();
       if (inserted !== undefined) {
@@ -92,29 +105,14 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
         if (session === undefined) throw new Error(`session ${s.id} vanished after insert`);
         return { session, added: true };
       }
-      if (s.generation === null) throw new Error(`session ${s.id} is already stored`);
-      const existing = await db
-        .selectFrom("sessions")
-        .selectAll()
-        .where("subject_kind", "=", s.subject.kind)
-        .where("subject_id", "=", s.subject.id)
-        .where("role", "=", s.role)
-        .where("generation", "=", s.generation)
-        .executeTakeFirstOrThrow();
-      return { session: rowToSession(existing), added: false };
+      const existing =
+        (await find(s.id)) ??
+        (s.generation === null ? undefined : await findByKey(s.subject, s.role, s.generation));
+      if (existing === undefined) throw new Error(`session ${s.id} was not stored`);
+      return { session: existing, added: false };
     },
 
-    async findByKey(subject, role, generation) {
-      const r = await db
-        .selectFrom("sessions")
-        .selectAll()
-        .where("subject_kind", "=", subject.kind)
-        .where("subject_id", "=", subject.id)
-        .where("role", "=", role)
-        .where("generation", "=", generation)
-        .executeTakeFirst();
-      return r === undefined ? undefined : rowToSession(r);
-    },
+    findByKey,
 
     find,
 

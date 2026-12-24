@@ -1,6 +1,6 @@
 import { type Difficulty, EFFORTS, type Effort, type PhaseKind } from "@livespec/contracts";
 import type { ModelRule } from "./candidate.ts";
-import type { Work } from "./work.ts";
+import { RETRY_FROM_ROUND, type Work } from "./work.ts";
 
 /** Which step of the effort rules last changed the effort. */
 export type EffortRule = "work" | "risk-floor" | "fallback-move" | "clamp";
@@ -34,7 +34,7 @@ const rank = (effort: Effort): number => EFFORTS.indexOf(effort);
 export function workEffort(work: Work): Effort {
   if (work.kind === "main") return PHASE_EFFORT[work.phase];
   if (work.kind === "implementer") {
-    return work.fixRound >= 1 ? "xhigh" : DIFFICULTY_EFFORT[work.difficulty];
+    return work.fixRound >= RETRY_FROM_ROUND ? "xhigh" : DIFFICULTY_EFFORT[work.difficulty];
   }
   return FIXED_EFFORT[work.kind];
 }

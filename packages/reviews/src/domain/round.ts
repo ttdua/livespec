@@ -23,9 +23,11 @@ export type Round = {
   reviewerSession: SessionId;
   advisory: boolean;
   headSha: string;
-  state: "open" | "completed";
+  state: "open" | "completed" | "cancelled";
+  /** The reviewer's summary of a completed round, or the reason of a cancelled one. */
   summary?: string;
   openedAt: Date;
+  /** When the round left `open`, completed or cancelled. */
   completedAt?: Date;
 };
 

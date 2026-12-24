@@ -2,7 +2,7 @@ import type { ProjectId, SessionId } from "@livespec/contracts";
 import type { ScoutFinding, Survey, SurveySubject } from "../domain/survey.ts";
 
 export type PoolSessionStateName =
-  "pending" | "starting" | "idle" | "running" | "closed" | "failed" | "exited";
+  "pending" | "starting" | "idle" | "running" | "resting" | "closed" | "failed" | "exited";
 
 /** The pool sessions of a scout task, and closing them. */
 export interface ScoutTaskSessions {

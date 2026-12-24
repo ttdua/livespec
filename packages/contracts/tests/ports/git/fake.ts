@@ -291,6 +291,28 @@ export class InMemoryGit implements GitPort {
     return ok(this.#mustLocate(dir).repo.graph.isAncestor(a.value, d.value));
   }
 
+  async mergeBase(dir: string, a: string, b: string): Promise<R<string>> {
+    const first = await this.resolveRef(dir, a);
+    if (!first.ok) return first;
+    const second = await this.resolveRef(dir, b);
+    if (!second.ok) return second;
+    const base = this.#mustLocate(dir).repo.graph.mergeBase(first.value, second.value);
+    return base === undefined ? fail("not-found", `no common ancestor of ${a} and ${b}`) : ok(base);
+  }
+
+  async diffStat(
+    dir: string,
+    from: string,
+    to: string,
+  ): Promise<R<{ readonly files: number; readonly lines: number }>> {
+    const before = await this.resolveRef(dir, from);
+    if (!before.ok) return before;
+    const after = await this.resolveRef(dir, to);
+    if (!after.ok) return after;
+    const { repo } = this.#mustLocate(dir);
+    return ok(diffTrees(this.#tree(repo, before.value), this.#tree(repo, after.value)));
+  }
+
   // --- merges and pushes ---
 
   /** Always a merge commit (`--no-ff`); already merged → current head, no commit. */
@@ -416,6 +438,43 @@ export class InMemoryGit implements GitPort {
   #changed(repo: Repo, wt: WorkingTree): string[] {
     return wt.status(this.#tree(repo, wt.head), repo.excludes);
   }
+}
+
+function diffTrees(before: Tree, after: Tree): { files: number; lines: number } {
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
+    (path) => before.get(path) !== after.get(path),
+  );
+  const lines = changed.reduce(
+    (sum, path) => sum + changedLines(before.get(path) ?? "", after.get(path) ?? ""),
+    0,
+  );
+  return { files: changed.length, lines };
+}
+
+/** Lines only one side has, outside a longest common subsequence; 0 for binary content. */
+function changedLines(before: string, after: string): number {
+  if (before.includes("\0") || after.includes("\0")) return 0;
+  const a = linesOf(before);
+  const b = linesOf(after);
+  return a.length + b.length - 2 * commonLines(a, b);
+}
+
+/** Lines with their terminator, so adding a final newline changes the last line. */
+function linesOf(text: string): string[] {
+  return text.match(/[^\n]*\n|[^\n]+$/g) ?? [];
+}
+
+/** Length of the longest common subsequence. */
+function commonLines(a: readonly string[], b: readonly string[]): number {
+  let row = Array.from({ length: b.length + 1 }, () => 0);
+  for (const line of a) {
+    const next = [0];
+    for (const [j, other] of b.entries()) {
+      next.push(line === other ? (row[j] ?? 0) + 1 : Math.max(next[j] ?? 0, row[j + 1] ?? 0));
+    }
+    row = next;
+  }
+  return row[b.length] ?? 0;
 }
 
 /** Copy every remote branch's history and set `origin/<b>`. */

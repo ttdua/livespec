@@ -1,5 +1,6 @@
 import type { BuildMode, Difficulty } from "@livespec/contracts";
 import { FIT_THRESHOLD } from "./fit.ts";
+import { RETRY_FROM_ROUND } from "./work.ts";
 
 export const BUILD_MODE_SETTINGS = ["auto", "inline", "subagent"] as const;
 export type BuildModeSetting = (typeof BUILD_MODE_SETTINGS)[number];
@@ -35,7 +36,7 @@ export function decideBuildMode(input: BuildModeInput): {
   if (input.setting !== "auto") {
     return { buildMode: input.setting, rule: "change-setting" };
   }
-  if (input.fixRound >= 1) return { buildMode: "subagent", rule: "retry" };
+  if (input.fixRound >= RETRY_FROM_ROUND) return { buildMode: "subagent", rule: "retry" };
   if (input.unitCount >= 3) return { buildMode: "subagent", rule: "unit-count" };
   if (input.difficulty !== "low") return { buildMode: "subagent", rule: "difficulty" };
   if (input.mainContextUsage >= 0.6) return { buildMode: "subagent", rule: "context" };
