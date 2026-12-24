@@ -1,6 +1,12 @@
 import type { Kysely, Selectable, Transaction } from "kysely";
-import { idOf, isOneOf, type ChangeId, type ProjectId } from "@livespec/contracts";
-import type { Clock, OutboxTables } from "@livespec/store";
+import {
+  idOf,
+  isOneOf,
+  type ChangeId,
+  type DomainEvent,
+  type ProjectId,
+} from "@livespec/contracts";
+import type { Clock, UnitOfWork } from "@livespec/store";
 import { transact } from "@livespec/store";
 import { toDocItem, withoutContent } from "../domain/content.ts";
 import {
@@ -16,10 +22,9 @@ import {
 } from "../domain/records.ts";
 import type { DocsRepository, DocsTx } from "../ports.ts";
 import { canonicalJson, decodeBases, decodeContent, decodeVersionContent } from "./codec.ts";
-import type { DocsDeltaOpsTable, DocsLocksTable, DocsTables, DocsVersionsTable } from "./schema.ts";
+import type { DocsDb, DocsDeltaOpsTable, DocsLocksTable, DocsVersionsTable } from "./schema.ts";
 
-type Db = Kysely<DocsTables & OutboxTables>;
-type Trx = Transaction<DocsTables & OutboxTables>;
+type Trx = Transaction<DocsDb>;
 
 type VersionRow = Selectable<DocsVersionsTable> & { kind: string };
 
@@ -97,7 +102,8 @@ function versionRows(trx: Trx, p: ProjectId) {
     ]);
 }
 
-function createTx(trx: Trx): DocsTx {
+function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
+  const { trx } = uow;
   return {
     async living(p) {
       const rows = await versionRows(trx, p)
@@ -233,6 +239,9 @@ function createTx(trx: Trx): DocsTx {
         })
         .execute();
     },
+    recordEvent(event) {
+      uow.recordEvent(event);
+    },
     async clearChange(c: ChangeId) {
       await trx.deleteFrom("docs_delta_ops").where("change_id", "=", c).execute();
       await trx.deleteFrom("docs_locks").where("change_id", "=", c).execute();
@@ -244,11 +253,11 @@ function createTx(trx: Trx): DocsTx {
  * SQLite `DocsRepository`. `clock` is part of the contract but unused: every
  * timestamp comes from the values passed in.
  */
-export function createDocsRepository(db: Db, clock: Clock): DocsRepository {
+export function createDocsRepository(db: Kysely<DocsDb>, clock: Clock): DocsRepository {
   return {
     async transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T> {
-      const { value } = await transact<DocsTables & OutboxTables, never, T>(db, clock, (uow) =>
-        work(createTx(uow.trx)),
+      const { value } = await transact<DocsDb, DomainEvent, T>(db, clock, (uow) =>
+        work(createTx(uow)),
       );
       return value;
     },

@@ -1,4 +1,4 @@
-import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
+import type { ChangeId, DocId, DomainEvent, ProjectId } from "@livespec/contracts";
 import type { DeltaOp, DocItem, ItemVersion, SpecConcurrency, SpecLock } from "./domain/records.ts";
 
 /** Operations available inside one repository transaction. */
@@ -23,6 +23,8 @@ export interface DocsTx {
   insertVersion(p: ProjectId, v: ItemVersion): Promise<void>;
   /** Removes the ops and locks of a change. */
   clearChange(c: ChangeId): Promise<void>;
+  /** Records a domain event of this transaction; projectors see it before the commit. */
+  recordEvent(event: DomainEvent): void;
 }
 
 export interface DocsRepository {

@@ -4,12 +4,14 @@ import { sql, type KyselyPlugin } from "kysely";
 import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { docsRepositoryContract } from "../repository-contract.ts";
+import { recordingProjector } from "../services/harness.ts";
 import { createDocsRepository } from "../../src/store/docs-repository.ts";
 import { docsMigrations, type DocsTables } from "../../src/store/schema.ts";
 
 describe("Kysely DocsRepository", () => {
   docsRepositoryContract(async () => {
     const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const received = recordingProjector(store.db);
     return {
       repo: createDocsRepository(store.db, { now: () => new Date(0) }),
       failVersionInsertFor: async (itemId) => {
@@ -19,6 +21,7 @@ describe("Kysely DocsRepository", () => {
           begin select raise(abort, 'injected'); end
         `.execute(store.db);
       },
+      recorded: () => received,
       [Symbol.asyncDispose]: () => store.dispose(),
     };
   });

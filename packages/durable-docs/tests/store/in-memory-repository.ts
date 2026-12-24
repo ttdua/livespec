@@ -1,4 +1,4 @@
-import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
+import type { ChangeId, DocId, DomainEvent, ProjectId } from "@livespec/contracts";
 import type { DeltaOp, DocItem, ItemVersion, SpecLock } from "../../src/domain/records.ts";
 import { toDocItem } from "../../src/domain/content.ts";
 import { compareCodePoints } from "../../src/domain/text.ts";
@@ -17,6 +17,7 @@ class InMemoryTx implements DocsTx {
   constructor(
     private readonly state: State,
     private readonly failFor: ReadonlySet<DocId>,
+    private readonly events: DomainEvent[],
   ) {}
 
   async living(p: ProjectId): Promise<readonly DocItem[]> {
@@ -101,6 +102,10 @@ class InMemoryTx implements DocsTx {
     this.state.versions.push(structuredClone(v));
   }
 
+  recordEvent(event: DomainEvent): void {
+    this.events.push(structuredClone(event));
+  }
+
   async clearChange(c: ChangeId): Promise<void> {
     this.state.ops = this.state.ops.filter((o) => o.changeId !== c);
     this.state.locks = this.state.locks.filter((l) => l.changeId !== c);
@@ -112,6 +117,12 @@ export class InMemoryDocsRepository implements DocsRepository {
   #state = emptyState();
   #failFor = new Set<DocId>();
   #chain: Promise<unknown> = Promise.resolve();
+  #recorded: DomainEvent[] = [];
+
+  /** Events of committed transactions, in order. */
+  get recorded(): readonly DomainEvent[] {
+    return this.#recorded;
+  }
 
   /** Makes `insertVersion` for this item throw. */
   failVersionInsertFor(itemId: DocId): void {
@@ -121,8 +132,10 @@ export class InMemoryDocsRepository implements DocsRepository {
   transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T> {
     const run = async (): Promise<T> => {
       const copy = structuredClone(this.#state);
-      const value = await work(new InMemoryTx(copy, this.#failFor));
+      const events: DomainEvent[] = [];
+      const value = await work(new InMemoryTx(copy, this.#failFor, events));
       this.#state = copy;
+      this.#recorded.push(...events);
       return value;
     };
     const result = this.#chain.then(run, run);

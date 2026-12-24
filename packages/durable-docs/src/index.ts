@@ -12,7 +12,7 @@ export {
   type DocsTx,
   type SpecConcurrencySource,
 } from "./ports.ts";
-export { docsMigrations, type DocsTables } from "./store/schema.ts";
+export { docsMigrations, type DocsDb, type DocsTables } from "./store/schema.ts";
 export { createDocsRepository } from "./store/docs-repository.ts";
 export { validate, type ValidationCode, type ValidationIssue } from "./domain/validate.ts";
 export {
