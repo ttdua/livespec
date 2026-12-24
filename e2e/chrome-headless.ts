@@ -136,7 +136,8 @@ function stop({ child, profile }: Running): Promise<void> {
   });
 }
 
-function freePort(): Promise<number> {
+/** A loopback port that was free when asked. */
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createServer();
     probe.once("error", reject);

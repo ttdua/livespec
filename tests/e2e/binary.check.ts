@@ -3,28 +3,15 @@ import { expect } from "e2e";
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdtemp, rm } from "node:fs/promises";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { kitHash } from "../../apps/web/remote-files-plugin.ts";
+import { freePort } from "../../e2e/chrome-headless.ts";
 import { whenLoaded } from "../../e2e/pending.ts";
 
 const SERVER = resolve(import.meta.dirname, "../../apps/web/build/server");
 const FIXTURE_REMOTE = "src/lib/features/dev-fixture/remote/fixture.remote.ts";
 const LISTENING = /Listening on (http:\/\/127\.0\.0\.1:\d+\/)/;
-
-function freePort(): Promise<number> {
-  return new Promise((done, fail) => {
-    const probe = createServer().listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      probe.close(() =>
-        typeof address === "object" && address !== null
-          ? done(address.port)
-          : fail(new Error("probe server has no TCP address")),
-      );
-    });
-  });
-}
 
 interface Binary {
   url: string;
