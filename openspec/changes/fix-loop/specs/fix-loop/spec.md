@@ -217,11 +217,15 @@ When an implementer's turn ends without a report, while no Input waits for the s
 - **THEN** it received one reminder after the first, and after the second the build is halted with `no-report` and the main agent is told
 
 ### Requirement: Questions and notes
-Asking the parent SHALL take the implementer's task id and a question of 1 to 4000 characters, send it to the main session as a `signal` with the question as data, and mark the build as waiting for an answer. Sending a note SHALL take a unit and a text of 1 to 4000 characters, enqueue it to the unit's implementer as an `instruction`, and clear that mark. Both MUST be refused with `round-not-open` when the build is not building.
+Asking the parent SHALL take the implementer's task id and a question of 1 to 4000 characters, send it to the main session as a `signal` with the question as data, and mark the build as waiting for an answer. On a change without a main session nobody can answer: the build SHALL NOT be marked, so a turn without a report is handled as usual. Sending a note SHALL take a unit and a text of 1 to 4000 characters, enqueue it to the unit's implementer as an `instruction`, and clear that mark. Both MUST be refused with `round-not-open` when the build is not building.
 
 #### Scenario: Waiting for an answer is not silence
 - **WHEN** the implementer asks a question and ends its turn
 - **THEN** no reminder is sent, and the main session holds one `signal` with the question
+
+#### Scenario: Question without a main session
+- **WHEN** the implementer asks a question on a change without a main session and ends its turn
+- **THEN** the implementer is reminded once, and the build is halted with `no-report` after the next turn without a report
 
 #### Scenario: Answer clears the wait
 - **WHEN** the main agent then sends a note, and the implementer's next turn ends without a report
@@ -309,7 +313,7 @@ Dispatching a reviewer SHALL take a change, a subject (the whole change or one u
 
 ### Requirement: Reviewer task
 A reviewer SHALL always be a new session. Its task SHALL name the reviewed commit, the diff range and the persona, and list the pack skills of the matching reviewer policy. The range SHALL end at the round's reviewed commit and start:
-- for a re-review, at the commit reviewed by the subject's latest completed round;
+- for a re-review, at the commit reviewed by the latest completed round of the same subject and persona in the same phase, in any iteration; rounds of another phase do not count, so the first review in a phase sees the whole diff;
 - for a first whole-change review, at the merge base of the change branch and the integration branch;
 - for a first unit review, at the unit's first start receipt, ending at the unit's latest finish.
 
@@ -326,6 +330,10 @@ The task of a re-review SHALL hold that round's findings with their dispositions
 #### Scenario: Cancelled round is not the base
 - **WHEN** round 1 reviewed `abc1`, round 2 at `abc2` was cancelled, and round 3 is opened at `abc3`
 - **THEN** its range is `abc1..abc3`
+
+#### Scenario: Review of an earlier phase is not the base
+- **WHEN** a whole-change round was completed at `abc1` in the `build` phase, the change enters `review` with the head still `abc1`, and a whole-change reviewer is dispatched
+- **THEN** its range starts at the merge base and ends at `abc1`, and its task holds no findings of the earlier round
 
 ### Requirement: Dispatching a verifier
 Dispatching a verifier SHALL take a change and 1 to 20 findings and open one new verifier session whose task holds each finding as data. It MUST be refused with `change-not-active`, `change-paused`, `wrong-phase` (the phase is not of kind `build` or `review`), `invalid-findings` (none, more than 20, or repeated ids) or `finding-not-open` naming every finding that is not an open finding of the change.

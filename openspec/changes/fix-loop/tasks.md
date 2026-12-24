@@ -88,3 +88,11 @@ Blocked by: 2, 3, 4, 6, 9
 - [x] 10.3 App tests: green unit, five rounds, restarts, review
 - [x] 10.4 Round table of `docs/design/workbench/01-workflow.md` and `20-agents.md`
 - [x] 10.5 `task check` passes
+
+## 11. Corrections after the first verification
+
+Blocked by: 10
+
+- [ ] 11.1 Review ranges stay inside one phase
+- [ ] 11.2 Tests of the question without a main session, the whole-change prompt and the highest offered effort
+- [ ] 11.3 Remove the unused `reviewByRound`

@@ -67,7 +67,7 @@ Handlers only record a stop in the store and schedule the driver: `session.ended
 
 **D13. A cancelled round keeps its number and findings.** It is excluded where rounds are judged (cap, clean, stale, latest) and included where findings are (previous-round check, exit check, gate).
 
-**D14. Review ranges.** `GitPort` gains `mergeBase` and `diffStat`. The first whole-change review starts at the merge base with the integration branch, so commits merged in from it are not reviewed. A first unit review covers the unit's own branch from its first start receipt to its latest finish. A re-review starts at the previous round's reviewed commit.
+**D14. Review ranges.** `GitPort` gains `mergeBase` and `diffStat`. The first whole-change review starts at the merge base with the integration branch, so commits merged in from it are not reviewed. A first unit review covers the unit's own branch from its first start receipt to its latest finish. A re-review starts at the previous round's reviewed commit. Only rounds of the same phase count, as in the subject key of `review-findings`: otherwise a review done in `build` would leave the first review in `review` with an empty range, which could still satisfy `review-clean`.
 
 **D15. Pack skills reach a subagent in its task packet.** The pack's reviewer skills are listed on its subagent policies, which the pool does not read. The adapter picks the policy of the persona (`tags:security`, `tags:perf`, `tags:ui`, else the first without a tag condition), materialises its skills and names them in the packet.
 
