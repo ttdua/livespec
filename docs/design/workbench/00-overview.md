@@ -83,7 +83,7 @@ attention" principle from DeepSeek's dsh-superagent.
 | D22 | Every interaction is a two-panel dialog (main + related); related items open their own dialogs on top; the chat is a dialog too. | Never lose the request being answered. |
 | D23 | Requests must carry their context (ask, why now, origin, evidence, consequences); the application refuses incomplete ones. | The user never searches for information. |
 | D24 | Models are chosen per session creation by a global **decider list** (Jev and compatible deciders, then rules as fallback only); tier rates models, effort rates work (ceiling `xhigh`); mode is a per-project target tier mix; frontier is a per-project switch. | Cost control without hard-coding models. |
-| D25 | Fix loop of 5 rounds per unit: resume 1–3, fresh session on a higher tier at 4, `max` effort at 5, then Stuck. | Superpowers' fix loop with escalation. |
+| D25 | Fix loop of 5 rounds per unit: a new session in round 1, resumed in 2–3, a fresh session on a higher tier at 4, `max` effort at 5, then Stuck. | Superpowers' fix loop with escalation. |
 | D26 | One worktree per change and one per implemented unit, merged back and removed when done. | Isolation without lanes. |
 | D27 | Sessions keep the prompt cache: stable prefix, appended Inputs, resume over recreate, effort changes only on models not flagged as losing it. | Cache misses dominate cost. |
 | D28 | Initialising or regenerating durable docs is a `spec-init` change; fixes that change no durable doc have no size limit. | One flow for everything. |
