@@ -40,10 +40,10 @@ Blocked by: 4
 
 Blocked by: 1, 2, 3
 
-- [ ] 6.1 Give reviewers and verifiers the checkout as working directory, with build folders and caches opened, at launch and on resume
-- [ ] 6.2 Show skipped setting folders and refused places as warnings
-- [ ] 6.3 Remove the checkout copy and the checks of a reused copy
-- [ ] 6.4 Wire the build folders and the setting in the app
+- [x] 6.1 Give reviewers and verifiers the checkout as working directory, with build folders and caches opened, at launch and on resume
+- [x] 6.2 Show skipped setting folders and refused places as warnings
+- [x] 6.3 Remove the checkout copy and the checks of a reused copy
+- [x] 6.4 Wire the build folders and the setting in the app
 
 ## 7. Real sandbox tests and documentation
 
