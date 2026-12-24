@@ -40,6 +40,10 @@ const row = (projectId: string, requestId: string) => ({
 const stack = async (screen: WebScreen): Promise<string[]> =>
   new URL(await screen.url()).searchParams.getAll("d");
 
+/** A request seeded before the feed has taken its baseline is never notified. */
+const feedReady = (screen: WebScreen, projectId: string) =>
+  expect.poll(() => feedActive(screen, projectId)).toBe(true);
+
 const notificationsOn = (screen: WebScreen) => screen.getByText("Notifications on");
 
 test("Granted permission shows the notification", async ({ context, screen }) => {
@@ -47,6 +51,7 @@ test("Granted permission shows the notification", async ({ context, screen }) =>
   const id = await seedProject(screen);
   await openSettled(screen, `/projects/${id}`);
   await expect(notificationsOn(screen)).toBeVisible();
+  await feedReady(screen, id);
   await seedWaitingRequest(screen, row(id, "r1"));
   await expect
     .poll(() => notes(screen))
@@ -58,6 +63,7 @@ test("Clicking a browser notification opens the dialog", async ({ context, scree
   const id = await seedProject(screen);
   await openSettled(screen, `/projects/${id}`);
   await expect(notificationsOn(screen)).toBeVisible();
+  await feedReady(screen, id);
   await seedWaitingRequest(screen, row(id, "r2"));
   await expect.poll(async () => (await notes(screen)).length).toBe(1);
   const before = (await stack(screen)).length;
@@ -79,6 +85,7 @@ test("Asking for permission", async ({ agent, context, screen }) => {
   await expect(screen.getByRole("button", "Turn on notifications")).toBeVisible();
   await agent.act("Click the Turn on notifications button");
   await expect(notificationsOn(screen)).toBeVisible();
+  await feedReady(screen, id);
   await seedWaitingRequest(screen, row(id, "r3"));
   await expect.poll(async () => (await notes(screen)).map((n) => n.tag)).toEqual(["request:r3:1"]);
 });
@@ -146,7 +153,7 @@ test("Leaving the project screen hands back at once", async ({ context, screen }
   const id = await seedProject(screen);
   await openSettled(screen, `/projects/${id}`);
   await expect(notificationsOn(screen)).toBeVisible();
-  await expect.poll(() => feedActive(screen, id)).toBe(true);
+  await feedReady(screen, id);
   await navigateInApp(screen, "/settings");
   await expect(screen).toHaveURL(/\/settings/);
   await expect.poll(() => feedActive(screen, id), { timeout: 3000 }).toBe(false);
