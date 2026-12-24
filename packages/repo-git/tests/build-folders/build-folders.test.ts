@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -11,9 +12,10 @@ import {
 import { dirname, join } from "node:path";
 import {
   ensureFolderWithin,
-  entriesIfPresent,
+  holdsGitData,
   makeFolderIn,
 } from "../../src/build-folders/real-folders.ts";
+import type { runProcess } from "../../src/git-cli/runner.ts";
 import {
   bunCommandRunner,
   createBuildFolders,
@@ -284,6 +286,66 @@ describe("build folders of a worktree", () => {
     ]);
   });
 
+  test("Folder inside a refused one", async () => {
+    const c = checkout({ ".gitignore": "target/\n" }, { "target/other/o": "" });
+    gitSync(join(c.root, "target/other"), c.env, "init", "-q");
+
+    const result = await open(c, ["target/sub"]);
+
+    expect(result.folders).toEqual([]);
+    expect(result.refused).toEqual([{ folder: "target/sub", reason: "git-data" }]);
+    expect(existsSync(join(c.root, "target/sub"))).toBe(false);
+  });
+
+  test("Folder inside a refused one: the search of the outer folder fails", async () => {
+    const c = checkout({ ".gitignore": "target/\ntarget/gen/\n" }, { "target/x/o": "" });
+    chmodSync(join(c.root, "target/x"), 0o000);
+
+    try {
+      const result = await open(c, ["target/sub"]);
+
+      expect(result.folders).toEqual([]);
+      expect(result.refused).toEqual([{ folder: "target/sub", reason: "failed" }]);
+    } finally {
+      chmodSync(join(c.root, "target/x"), 0o755);
+    }
+  });
+
+  test("opens a folder inside one that git does not ignore", async () => {
+    const c = checkout({ ".gitignore": "gen/\n", "src/a.ts": "" }, { "src/gen/o": "" });
+
+    const result = await open(c, ["src"]);
+
+    expect(result.folders).toEqual(["gen", "src/gen"]);
+    expect(result.refused).toEqual([{ folder: "src", reason: "not-ignored" }]);
+  });
+
+  test("opens a folder inside one that holds a tracked file", async () => {
+    const c = checkout({ ".gitignore": "build/\n", "build/keep.txt": "" });
+
+    const result = await open(c, ["build/sub"]);
+
+    expect(result.folders).toEqual(["build/sub"]);
+  });
+
+  test("finds an ignored folder inside an untracked folder that holds nothing else", async () => {
+    const c = checkout({ ".gitignore": "cache/\n" }, { "tmp/cache/o": "", "a/b/cache/o": "" });
+
+    expect((await open(c)).folders).toEqual(["a/b/cache", "cache", "tmp/cache"]);
+  });
+
+  test.skipIf(process.platform !== "darwin")(
+    "refuses a setting folder spelled in another case than on disk",
+    async () => {
+      const c = checkout({ ".gitignore": "gen/\n" }, { "gen/o": "" });
+
+      const result = await open(c, ["GEN"]);
+
+      expect(result.folders).toEqual(["gen"]);
+      expect(result.refused).toEqual([{ folder: "GEN", reason: "failed" }]);
+    },
+  );
+
   test("opens nothing without a .gitignore", async () => {
     const c = checkout({ "src/a.ts": "" });
 
@@ -318,6 +380,15 @@ describe("build folders of a worktree", () => {
   });
 });
 
+function fakeRun(end: { code: number | null; timedOut: boolean }) {
+  const timeouts: number[] = [];
+  const runner: typeof runProcess = async (_command, options) => {
+    timeouts.push(options.timeoutMs);
+    return { stdout: "", stderr: "", ...end };
+  };
+  return { runner, timeouts };
+}
+
 describe("real folders", () => {
   test("creates the missing segments of a path", async () => {
     const root = makeTemp();
@@ -325,8 +396,34 @@ describe("real folders", () => {
     expect(await ensureFolderWithin(root, "-a/b é")).toBe(join(root, "-a/b é"));
   });
 
-  test("reads a folder that a running build removed as empty", async () => {
-    expect(await entriesIfPresent(join(makeTemp(), "gone"))).toEqual([]);
+  test("finds no git data in a folder that a running build removed", async () => {
+    expect(await holdsGitData(join(makeTemp(), "gone"))).toBe(false);
+  });
+
+  test("finds git data below a folder, but not behind a link", async () => {
+    const repository = makeTemp();
+    mkdirSync(join(repository, ".GIT"));
+    const root = makeTemp();
+    symlinkSync(repository, join(root, "link"));
+
+    expect(await holdsGitData(repository)).toBe(true);
+    expect(await holdsGitData(root)).toBe(false);
+    expect(await holdsGitData(join(root, "link"))).toBe(false);
+  });
+
+  test("gives up on a git data search that runs into its timeout", async () => {
+    const run = fakeRun({ code: null, timedOut: true });
+
+    await expect(holdsGitData(makeTemp(), run.runner)).rejects.toThrow("search");
+    expect(run.timeouts).toEqual([expect.any(Number)]);
+  });
+
+  test("bounds the creation of a folder by a timeout", async () => {
+    const run = fakeRun({ code: null, timedOut: true });
+
+    await makeFolderIn(makeTemp(), "new", run.runner);
+
+    expect(run.timeouts).toEqual([expect.any(Number)]);
   });
 
   test("creates nothing when the parent is a link at the moment of creation", async () => {

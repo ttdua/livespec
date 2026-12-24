@@ -17,7 +17,8 @@ export type BuildFolders = {
   /**
    * The git-ignored folders of `worktree` a build may write to, `extra` (paths relative to the
    * worktree) included, creating the missing ones. `folders` are absolute and real, none inside
-   * another; `refused` names the folders of `extra` that are not opened. Never rejects.
+   * another; `refused` names the folders of `extra` that are not opened. Nothing is opened inside
+   * a folder refused with `git-data` or `failed`. Never rejects.
    */
   open(
     worktree: string,
@@ -43,6 +44,15 @@ const MAX_PARALLEL_CHECKS = 8;
 function isWithin(path: string, folder: string): boolean {
   const [inner, outer] = [path, folder].map((value) => value.normalize().toLowerCase());
   return `${inner}${sep}`.startsWith(`${outer}${sep}`);
+}
+
+/** Whether `path` lies below `folder`, compared like `isWithin`. */
+function isInside(path: string, folder: string): boolean {
+  return isWithin(path, folder) && !isWithin(folder, path);
+}
+
+function depth(folder: string): number {
+  return folder.split("/").length;
 }
 
 function namesGitData(folder: string): boolean {
@@ -103,6 +113,12 @@ async function judgeAll(
   return verdicts;
 }
 
+/** Whether the refusal of this folder also keeps every folder inside it closed. */
+function closesContents({ folder, reason }: Verdict): boolean {
+  if (reason !== "git-data" && reason !== "failed") return false;
+  return !namesGitData(folder) && !leavesCheckout(folder);
+}
+
 /** Creates an accepted folder; the answer is its path, or why it cannot be used after all. */
 async function create(
   root: string,
@@ -115,6 +131,31 @@ async function create(
   } catch {
     return { reason: "failed" };
   }
+}
+
+type Created = Awaited<ReturnType<typeof create>>;
+
+/**
+ * Creates the accepted folders, outer ones first. A folder inside one refused in a way that closes
+ * its contents gets that reason instead. The answer is keyed by folder.
+ */
+async function createAccepted(
+  root: string,
+  verdicts: readonly Verdict[],
+): Promise<ReadonlyMap<string, Created>> {
+  const closing = verdicts.filter(closesContents);
+  const results = new Map<string, Created>();
+  for (const verdict of verdicts.toSorted((a, b) => depth(a.folder) - depth(b.folder))) {
+    const { folder } = verdict;
+    const reason =
+      verdict.reason ?? closing.find((outer) => isInside(folder, outer.folder))?.reason;
+    const result = reason === undefined ? await create(root, folder) : { reason };
+    if ("reason" in result && closesContents({ folder, reason: result.reason })) {
+      closing.push({ folder, reason: result.reason });
+    }
+    results.set(folder, result);
+  }
+  return results;
 }
 
 function outermost(paths: readonly string[]): readonly string[] {
@@ -140,12 +181,14 @@ async function openFolders(
   const verdicts = await judgeAll(checkout, [...new Set([...extra, ...found])]);
   const opened: string[] = [];
   const refused: RefusedFolder[] = [];
-  for (const { folder, reason } of verdicts) {
-    const result = reason === undefined ? await create(checkout.root, folder) : { reason };
+  for (const [folder, result] of await createAccepted(checkout.root, verdicts)) {
     if ("path" in result) opened.push(result.path);
     else if (extra.includes(folder)) refused.push({ folder, reason: result.reason });
   }
-  return { folders: outermost(opened), refused };
+  const inSettingOrder = refused.toSorted(
+    (a, b) => extra.indexOf(a.folder) - extra.indexOf(b.folder),
+  );
+  return { folders: outermost(opened), refused: inSettingOrder };
 }
 
 /** Finds build folders with the system `git`; `exec` configures how it runs. */

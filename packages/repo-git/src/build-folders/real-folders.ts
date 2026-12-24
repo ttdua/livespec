@@ -1,11 +1,14 @@
-import { lstat, readdir, readlink, realpath } from "node:fs/promises";
+import { lstat, readlink, realpath } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { errnoCode } from "../git-cli/fs-errors.ts";
+import { runProcess } from "../git-cli/runner.ts";
 
 export type FolderObstacle = "link" | "not-a-folder" | "git-data";
 
 /** Shell script that makes the folder `$2` in `$1` only when `$1` is its own physical path. */
 const MKDIR_IN_REAL_PARENT = 'cd "$1" && [ "$(/bin/pwd -P)" = "$1" ] && exec /bin/mkdir "./$2"';
+const MKDIR_TIMEOUT_MS = 10_000;
+const SEARCH_TIMEOUT_MS = 60_000;
 const MAX_LINK_HOPS = 40;
 
 async function statIfPresent(path: string) {
@@ -19,16 +22,17 @@ async function statIfPresent(path: string) {
 
 /**
  * Creates the folder `name` in `parent`, a real path, unless `parent` is reached through a link by
- * then. A failure is silent; the caller looks up the result.
+ * then. A failure or a timeout is silent; the caller looks up the result.
  */
-export async function makeFolderIn(parent: string, name: string): Promise<void> {
-  const child = Bun.spawn(["/bin/sh", "-c", MKDIR_IN_REAL_PARENT, "sh", parent, name], {
+export async function makeFolderIn(
+  parent: string,
+  name: string,
+  run: typeof runProcess = runProcess,
+): Promise<void> {
+  await run(["/bin/sh", "-c", MKDIR_IN_REAL_PARENT, "sh", parent, name], {
     env: {},
-    stdin: "ignore",
-    stdout: "ignore",
-    stderr: "ignore",
+    timeoutMs: MKDIR_TIMEOUT_MS,
   });
-  await child.exited;
 }
 
 /**
@@ -68,26 +72,23 @@ export async function ensureFolderWithin(root: string, path: string): Promise<st
   return real.normalize() === current.normalize() ? current : undefined;
 }
 
-/** The entries of the folder `path`; none when it is no folder any more. */
-export async function entriesIfPresent(path: string) {
-  try {
-    return await readdir(path, { withFileTypes: true });
-  } catch (error) {
-    const code = errnoCode(error);
-    if (code === "ENOENT" || code === "ENOTDIR") return [];
-    throw error;
-  }
-}
-
-/** Whether a `.git` entry lies anywhere below the folder `path`; links are not followed. */
-export async function holdsGitData(path: string): Promise<boolean> {
-  const pending = [path];
-  for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
-    for (const entry of await entriesIfPresent(folder)) {
-      if (entry.name.toLowerCase() === ".git") return true;
-      if (entry.isDirectory()) pending.push(join(folder, entry.name));
-    }
-  }
+/**
+ * Whether a `.git` entry, in any case, lies at or below the absolute folder `path`; no link is
+ * followed, `path` included, and a missing `path` holds none. Rejects when the search fails or
+ * times out before it finds one.
+ */
+export async function holdsGitData(
+  path: string,
+  run: typeof runProcess = runProcess,
+): Promise<boolean> {
+  if ((await statIfPresent(path)) === undefined) return false;
+  const search = ["-ignore_readdir_race", "-iname", ".git", "-print", "-quit"];
+  const result = await run(["/usr/bin/find", path, ...search], {
+    env: {},
+    timeoutMs: SEARCH_TIMEOUT_MS,
+  });
+  if (result.stdout !== "") return true;
+  if (result.code !== 0) throw new Error("the search for git data failed");
   return false;
 }
 
