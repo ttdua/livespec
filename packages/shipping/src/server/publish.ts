@@ -23,8 +23,8 @@ import { reload, saveOrReload, saveProblem, saveShipment, type Written } from ".
 type Publishing = Extract<Shipment, { stage: "publishing" }>;
 type Approval = Readonly<{ change: ShipChange; requestId: RequestId }>;
 
-/** An attempt whose branch had the head `head` before the export; a repeated one follows a failure or a stop. */
-type Attempt = Readonly<{ change: ShipChange; head: string; isRepeated: boolean }>;
+/** An attempt whose branch had the head `head` before the export; `isResumed` when one before it did not end. */
+type Attempt = Readonly<{ change: ShipChange; head: string; isResumed: boolean }>;
 
 type Head = Awaited<ReturnType<ShippingDeps["repo"]["head"]>>;
 
@@ -174,16 +174,16 @@ async function pushAndOpen(
 }
 
 /**
- * Publishes a shipment without a pull request. An attempt before this one may have created one that
- * was merged since; it is met instead of pushing its branch again.
+ * Publishes a covered head. Without an open pull request, an attempt that did not end may have
+ * created one that was merged since; it is met instead of pushing its branch again.
  */
-async function openFirst(
+async function openCovered(
   deps: ShippingDeps,
-  { change, head, isRepeated }: Attempt,
+  { change, head, isResumed }: Attempt,
   target: ForgeTarget,
   s: Publishing,
 ): Promise<Shipment> {
-  if (!isRepeated) return pushAndOpen(deps, change, target, s);
+  if (!isResumed || s.pull?.state === "open") return pushAndOpen(deps, change, target, s);
   const lost = await findMergedPull(target, change.name, head);
   if (!lost.ok) return saveProblem(deps, s, publishFailed(lost.error.code));
   return lost.value === undefined
@@ -209,23 +209,20 @@ async function meetMerged(
 
 /** Publishes the approved head of `s`. */
 async function publishHead(deps: ShippingDeps, attempt: Attempt, s: Publishing): Promise<Shipment> {
-  const { change, head } = attempt;
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return saveProblem(deps, s, repeatFailed(s, target.error.code));
   const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
   if (read?.ok === false) return saveProblem(deps, s, repeatFailed(s, read.error.code));
-  const open = (from: Publishing) => pushAndOpen(deps, change, target.value, from);
+  const open = (from: Publishing) => openCovered(deps, attempt, target.value, from);
   const uncovered = await coverageProblem(deps, s);
   const outdated = uncovered === approvalOutdated;
   if (uncovered !== undefined && !outdated) return saveProblem(deps, s, uncovered);
   if (read === undefined) {
-    return outdated
-      ? saveProblem(deps, s, approvalOutdated)
-      : openFirst(deps, attempt, target.value, s);
+    return outdated ? saveProblem(deps, s, approvalOutdated) : open(s);
   }
   const { pull, mergeSha } = read.value;
   if (mergeSha !== undefined) {
-    const met = await meetMerged(deps, s, { pull, mergeSha }, { head, outdated });
+    const met = await meetMerged(deps, s, { pull, mergeSha }, { head: attempt.head, outdated });
     const goesOn = met.saved && met.shipment.stage === "publishing";
     return goesOn ? open(met.shipment) : met.shipment;
   }
@@ -297,9 +294,7 @@ export async function publish(
     const problem = isRepeated ? repeatFailed(begun.shipment, code) : publishFailed(code);
     return saveProblem(deps, begun.shipment, problem);
   }
-  return publishHead(
-    deps,
-    { change: approval.change, head: head.value, isRepeated },
-    begun.shipment,
-  );
+  const isResumed = stored?.stage === "publishing";
+  const attempt: Attempt = { change: approval.change, head: head.value, isResumed };
+  return publishHead(deps, attempt, begun.shipment);
 }

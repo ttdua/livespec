@@ -451,15 +451,50 @@ describe("publishing survives failures and stops", () => {
     ]);
   });
 
-  test("a merged pull request is not searched for by the first attempt of an approval", async () => {
+  test("a merged pull request is searched for by every attempt after an unfinished one", async () => {
     h.forge.failNext("createPullRequest", "unavailable");
     await h.approve(1);
+    expect(h.shipForge.count("searchItems")).toBe(0);
     h.forge.failNext("createPullRequest", "unavailable");
     await h.approve(2);
-    expect(h.shipForge.count("searchItems")).toBe(0);
-    await h.service.sync();
     expect(h.shipForge.count("searchItems")).toBe(1);
+    await h.service.sync();
+    expect(h.shipForge.count("searchItems")).toBe(2);
+    await h.approve(3);
+    expect(h.shipForge.count("searchItems")).toBe(2);
   });
+
+  test("a new approval of the same head lands a merged pull request that was never stored", async () => {
+    await mergedBeforeStored();
+    h.forge.failNext("searchItems", "unavailable");
+    await h.service.sync();
+    expect(await h.shipment()).toMatchObject({ problem: { code: "unavailable" } });
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "merged", pull: { number: 1 } });
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+    expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test.each(["the same", "a new"])(
+    "a replacement merged before it was stored lands under %s approval",
+    async (which) => {
+      await publishedOnce();
+      await h.forge.closePullRequest(REPO, 1);
+      h.git.commit(CAP, "c2");
+      h.shipForge.intercept("createPullRequest", async (run) => {
+        await run();
+        h.forge.mergeOnForge(REPO, 2);
+        throw new Error("stopped");
+      });
+      await expect(h.approve(2)).rejects.toThrow("stopped");
+      expect(h.shipForge.count("searchItems")).toBe(0);
+      expect((await h.shipment())?.pull).toMatchObject({ number: 1, state: "closed" });
+      await (which === "a new" ? h.approve(3) : h.service.sync());
+      expect(await h.shipment()).toMatchObject({ stage: "merged", pull: { number: 2 } });
+      expect(h.shipForge.count("createPullRequest")).toBe(2);
+      expect(pushedHeads()).toEqual(["c1", "c2"]);
+    },
+  );
 
   test("a merged pull request is not searched for under an outdated approval", async () => {
     await mergedBeforeStored();
