@@ -13,6 +13,7 @@ import { until } from "./bounded-wait.ts";
 import { openQuestion } from "./chat-seed.ts";
 import type { TimelineScenario } from "../schemas/timeline-seed.ts";
 import { fixtureWorktree } from "./fixture-sessions.ts";
+import { FIXTURE_AGENT_ID } from "./timeline-cleanup.ts";
 import { emitUpdate, finishTurn } from "./timeline-drive.ts";
 import type { TimelineSeedPorts } from "./timeline-seed-ports.ts";
 import {
@@ -467,15 +468,29 @@ const SEEDS: Record<TimelineScenario, Seed> = {
   large: seedLarge,
 };
 
+/** Recovering the pool would fail these: their agents are not the scripted one. */
+async function refuseForeignSessions({
+  sessions,
+}: Pick<TimelineSeedPorts, "sessions">): Promise<void> {
+  const live = await sessions.listLive();
+  const foreign = live.filter((session) => session.agentId !== FIXTURE_AGENT_ID);
+  if (foreign.length === 0) return;
+  throw new Error(
+    `seedTimeline: the database holds ${foreign.length} open sessions the fixture did not create, which a seed would fail; use another LIVESPEC_DATA_DIR`,
+  );
+}
+
 /**
  * Seeds one timeline scenario into the project `acme/timeline-<scenario>`, its sessions running in
  * the session pool on the scripted agent; returns the ids by name. Refused while a timeline is
- * seeded: recovering the pool again would resume sessions that are open.
+ * seeded: recovering the pool again would resume sessions that are open. Also refused, before
+ * anything is stored, while the database holds a live session of another agent.
  */
 export async function seedTimelineScenario(
   ports: TimelineSeedPorts,
   scenario: TimelineScenario,
 ): Promise<SeededTimeline> {
+  await refuseForeignSessions(ports);
   if (!(await ports.addAgent())) {
     throw new Error("seedTimeline: a timeline is already seeded, call resetFixture first");
   }

@@ -188,6 +188,38 @@ describe("seedTimeline", () => {
     expect(refusal).toContain("resetFixture");
   });
 
+  test.each(["starting", "idle", "running"] as const)(
+    "a stored %s session of someone else refuses the seed and stays as it is",
+    async (state) => {
+      const { sessions } = ports();
+      const id = idOf("session", "foreign");
+      await sessions.insert({
+        id,
+        projectId: idOf("project", "p-own"),
+        subject: { kind: "change", id: idOf("change", "c-own") },
+        role: "main",
+        generation: 1,
+        taskId: "own",
+        cwd: "/own",
+        work: { kind: "main", phase: "build", areas: [], ui: false },
+        phaseKind: "build",
+        pack: null,
+        priority: "normal",
+        paused: false,
+        createdAt: new Date(0),
+      });
+      await sessions.setState(id, state);
+      const refusal = await seed("idle").then(
+        () => "",
+        (error: unknown) => String(error),
+      );
+      expect(refusal).toContain("sessions the fixture did not create");
+      expect((await sessions.find(id))?.state).toBe(state);
+      const agents = await app.resolve(StoreToken).selectFrom("pool_agents").selectAll().execute();
+      expect(agents).toEqual([]);
+    },
+  );
+
   test("running", async () => {
     const seeded = await seed("running");
     const change = await bodyOf("change", idIn(seeded, "per-ip-cap"));
