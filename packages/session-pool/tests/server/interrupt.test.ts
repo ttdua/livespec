@@ -665,6 +665,37 @@ describe("a delivery under way", () => {
   });
 });
 
+describe("the shown wait", () => {
+  /** What a reader finds each time the session's state is published. */
+  function shownWaits(bed: Bed, id: SessionId): (boolean | undefined)[] {
+    const seen: (boolean | undefined)[] = [];
+    bed.bus.subscribe("session.state-changed", async (e) => {
+      if (e.payload.sessionId === id) seen.push((await bed.pool.session(id))?.held);
+    });
+    return seen;
+  }
+
+  test("its end is published while no slot is free", async () => {
+    const { bed, id } = await waitingMain();
+    bed.deps.pools.slots.acquire = async () => err(domainError("no-free-slot", "scripted: full"));
+    const seen = shownWaits(bed, id);
+    await enqueueOk(bed, id, "answer", "yes");
+    await until(async () => (await holdOf(bed, id)) === null);
+    await schedulerPass(bed);
+    expect(await stateOf(bed, id)).toBe("idle");
+    expect(seen).toEqual([false]);
+  });
+
+  test("one put back after a failed interrupt is published", async () => {
+    const { bed, id } = await runningMain();
+    const seen = shownWaits(bed, id);
+    bed.port.interrupt = async () => err(domainError("failed", "scripted"));
+    expect((await bed.pool.interrupt(id)).ok).toBe(false);
+    await until(() => seen.length > 0);
+    expect(seen).toEqual([false]);
+  });
+});
+
 describe("one Input per wake", () => {
   test("a notice before an answer wakes the session", async () => {
     const { bed, id } = await idleMain();

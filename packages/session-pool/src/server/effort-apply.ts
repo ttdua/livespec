@@ -39,6 +39,7 @@ export async function sendEffort(
   const live = core.live.get(rec.id);
   if (live !== undefined) live.effortChanged = true;
   await appendEffort(core, rec, { from, to });
+  await core.events.stateChanged(rec, rec.state);
   return true;
 }
 

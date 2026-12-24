@@ -17,9 +17,14 @@ async function waits(
   return agent.ok && agent.value === "running";
 }
 
-/** Clears the wait read with `rec`; the wait of an interrupt that arrived since then stays. */
+/**
+ * Clears the wait read with `rec` and publishes that; the wait of an interrupt that arrived since
+ * then stays.
+ */
 async function endWait(core: PoolCore, rec: SessionRecord): Promise<void> {
-  if (rec.holdAfter !== null) await core.deps.repo.restoreHold(rec.id, rec.holdAfter, null);
+  if (rec.holdAfter === null) return;
+  await core.deps.repo.restoreHold(rec.id, rec.holdAfter, null);
+  await core.events.stateChanged(rec, rec.state);
 }
 
 /**

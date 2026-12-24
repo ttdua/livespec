@@ -95,6 +95,18 @@ async function startWait(
   }
 }
 
+/** Puts the earlier wait back; a reader may have seen the one written meanwhile. */
+async function undoWait(
+  core: PoolCore,
+  s: SessionId,
+  { written, previous }: { written: number; previous: number | null },
+): Promise<void> {
+  const { repo } = core.deps;
+  await repo.restoreHold(s, written, previous);
+  const rec = await repo.find(s);
+  if (previous === null && rec !== undefined) await core.events.stateChanged(rec, rec.state);
+}
+
 /**
  * Stores the wait, then cancels: the end of the turn already finds it. Without a cancelled turn
  * the earlier wait is put back, and a delivery is scheduled for those skipped meanwhile.
@@ -118,7 +130,7 @@ async function cancelAndWait(core: PoolCore, s: SessionId): Promise<Cancelled> {
     }
   } finally {
     if (!waiting) {
-      await repo.restoreHold(s, wait.written, wait.previous);
+      await undoWait(core, s, wait);
       void scheduleDelivery(core, s);
     }
   }

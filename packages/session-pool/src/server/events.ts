@@ -10,8 +10,9 @@ export const ACTIVITY_INTERVAL_MS = 250;
 
 export type SessionEvents = {
   /**
-   * Published by the writers of the state only, on the session's chain: a handler must not wait
-   * for that chain.
+   * Published after the state was stored, and with an unchanged state after the effort changed or
+   * a wait ended: readers show those beside it. Mostly published on the session's chain, so a
+   * handler must not wait for that chain.
    */
   stateChanged(
     s: Target & { readonly subject: SessionSubject },
