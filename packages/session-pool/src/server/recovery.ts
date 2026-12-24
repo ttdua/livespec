@@ -20,7 +20,7 @@ import { reopen } from "./reopen.ts";
 import { resumed } from "./state.ts";
 import { tracedCommand } from "./traced.ts";
 import { interruptLeftTurns } from "./turn-log.ts";
-import { watchSession } from "./watch.ts";
+import { watchSession, workingDirectoryOf } from "./watch.ts";
 
 /** Where the session resumes; a read-only one that cannot be locked in there gets a warning row. */
 async function resumePlace(
@@ -77,6 +77,7 @@ export async function resumeOne(
     return "failed";
   }
   const { preamble: _preamble, ...request } = assembled.value.request;
+  const cwd = await workingDirectoryOf(core, rec.id, request.cwd);
   const handle = await openAgent(core, rec.id, () =>
     deps.port.resume({ ...request, agentSessionId }),
   );
@@ -87,7 +88,7 @@ export async function resumeOne(
   }
   await resumed(core, rec);
   await interruptLeftTurns(core, rec.id);
-  await watchSession(core, rec.id, request);
+  watchSession(core, rec.id, request, cwd);
   await deps.delivery.requeue(rec.id);
   await continueCutTurn(core, rec);
   if (rec.state === "resting") await moveTo(core, rec, "reattach");

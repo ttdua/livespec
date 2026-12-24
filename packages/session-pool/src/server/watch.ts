@@ -6,8 +6,11 @@ import type { WorkingDirectory } from "./live-sessions.ts";
 import { sessionSecrets } from "./session-secrets.ts";
 import { updateListener } from "./updates.ts";
 
-/** Only the requested form when the directory cannot be resolved. */
-async function workingDirectoryOf(
+/**
+ * The forms of a session's directory; only the requested one when it cannot be resolved. Call it
+ * before the agent starts: what an agent reports before it is watched can be lost.
+ */
+export async function workingDirectoryOf(
   { deps }: PoolCore,
   sessionId: SessionRecord["id"],
   cwd: string,
@@ -22,13 +25,13 @@ async function workingDirectoryOf(
 }
 
 /** Subscribes to the session's updates and records its reads; the only place a session becomes watched. */
-export async function watchSession(
+export function watchSession(
   core: PoolCore,
   id: SessionRecord["id"],
   request: CreateSessionRequest,
-): Promise<void> {
+  cwd: WorkingDirectory,
+): void {
   const { deps } = core;
-  const cwd = await workingDirectoryOf(core, id, request.cwd);
   const stopUpdates = deps.port.subscribe(id, updateListener(core, id));
   const stopReads = deps.delivery.watch(id);
   const unsubscribe = () => {

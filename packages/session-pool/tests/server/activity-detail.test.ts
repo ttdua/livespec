@@ -169,6 +169,39 @@ describe("secrets in activity", () => {
       expect(await everything(id)).not.toContain("k1.pem");
     });
 
+    test("the directory is resolved before the agent starts, so none of its updates is missed", async () => {
+      const calls: string[] = [];
+      const recorded = {
+        realpathOfDeepestExisting: async (path: string) => {
+          calls.push("resolve");
+          return paths.realpathOfDeepestExisting(path);
+        },
+      };
+      const recordStarts = ({ port }: Bed) => {
+        const create = port.create.bind(port);
+        const resume = port.resume.bind(port);
+        Object.assign(port, {
+          create: (req: Parameters<typeof create>[0]) => {
+            calls.push("create");
+            return create(req);
+          },
+          resume: (req: Parameters<typeof resume>[0]) => {
+            calls.push("resume");
+            return resume(req);
+          },
+        });
+      };
+      const first = await createBed({ sqlite: true, paths: recorded });
+      recordStarts(first);
+      await openIdle(first, scoutRequest({ cwd: "/link/repo" }));
+      expect(calls).toEqual(["resolve", "create"]);
+      await first.pool.dispose();
+      bed = await createBed({ paths: recorded, continueFrom: first.shared });
+      await bed.pool.recover(ORIGIN);
+      expect(calls).toEqual(["resolve", "create", "resolve", "resume"]);
+      await first.dispose();
+    });
+
     test("a directory that cannot be resolved keeps its given form", async () => {
       const broken = {
         realpathOfDeepestExisting: () => Promise.reject(new Error("too many symbolic links")),
