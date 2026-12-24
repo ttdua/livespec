@@ -159,9 +159,9 @@ export type SessionPool = {
    */
   onTurnEnded(f: (s: SessionId) => void): () => void;
   /**
-   * Calls `f` once per session when a launch attempt finds no eligible model or no working
-   * sandbox, outside the session's serial chain. What `f` throws is logged. Returns the
-   * unsubscribe function.
+   * Calls `f` once per session when a launch attempt finds no working sandbox, no eligible model,
+   * or no eligible model busy and none that can be chosen, outside the session's serial chain.
+   * What `f` throws is logged. Returns the unsubscribe function.
    */
   onLaunchBlocked(f: (s: SessionId, reason: LaunchBlockReason) => void): () => void;
   /**

@@ -91,7 +91,10 @@ export type Launch = {
   readonly leftOut: readonly AgentId[];
   /** Why no read-only session can run on this host. */
   readonly blocked?: string;
-  /** No model is eligible for the session, whatever slots are held. */
+  /**
+   * No model can serve the session: none is eligible, whatever slots are held, or no eligible one is
+   * busy and none can be chosen.
+   */
   readonly noModel?: boolean;
 };
 
@@ -126,20 +129,28 @@ async function independenceOf(core: PoolCore): Promise<boolean> {
 
 type SlotQuery = { readonly role: SessionRole; readonly frontierAllowed: boolean };
 
+type Offer = {
+  /** The offered models that have a free slot: those to decide among. */
+  readonly free: readonly RuleCandidate[];
+  /** An offered model has no free slot. */
+  readonly anyBusy: boolean;
+};
+
 /**
- * The models to decide among: those of the session's offer that have a free slot. The offer is made
- * from every eligible model, so a busy one is waited for rather than replaced by a model outside it.
+ * The session's offer. It is made from every eligible model, so a busy one is waited for rather than
+ * replaced by a model outside it.
  */
-async function freeOfOffer(
+async function offerOf(
   core: PoolCore,
   work: Work,
   eligibleOnes: readonly ModelCandidate[],
   query: SlotQuery,
-): Promise<readonly RuleCandidate[]> {
+): Promise<Offer> {
   const rated = await withEfforts(core, eligibleOnes);
-  const offer = roundFourCandidates(work, rated, query.frontierAllowed);
-  const free = await core.deps.pools.candidates(query);
-  return offer.filter((c) => free.some((f) => sameModel(f.model, c.model)));
+  const offered = roundFourCandidates(work, rated, query.frontierAllowed);
+  const available = await core.deps.pools.candidates(query);
+  const free = offered.filter((c) => available.some((a) => sameModel(a.model, c.model)));
+  return { free, anyBusy: free.length < offered.length };
 }
 
 export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
@@ -157,8 +168,8 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     const decided = await clamped(core, r, kept, pin, pin.decisionId);
     return { decided, leftOut, pinned: true };
   }
-  const candidates = await freeOfOffer(core, r.work, kept, query);
-  if (candidates.length === 0) return { decided: undefined, leftOut };
+  const { free, anyBusy } = await offerOf(core, r.work, kept, query);
+  if (free.length === 0) return { decided: undefined, leftOut, noModel: !anyBusy };
   const reviewerIndependence = await independenceOf(core);
   const signals = await sessionRiskSignals(core, r);
   const work = withRisk(r.work, signals);
@@ -168,9 +179,9 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     work,
     signals,
     { ...settings, reviewerIndependence },
-    candidates,
+    free,
   );
-  return { decided, leftOut };
+  return { decided, leftOut, noModel: decided === undefined && !anyBusy };
 }
 
 async function decideAmong(

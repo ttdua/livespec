@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, type SessionId } from "@livespec/contracts";
+import { domainError, err, idOf, type SessionId } from "@livespec/contracts";
 import { createBed, modelRef, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
@@ -122,6 +122,15 @@ function candidateReads(): { count: number } {
   return reads;
 }
 
+/** A running turn that holds the only slot of `modelId`. */
+async function busyOn(modelId: string): Promise<SessionId> {
+  const pin = { model: modelRef(modelId), effort: "high" } as const;
+  const id = await openIdle(bed, implementerRequest({ pin, taskId: "task-busy" }));
+  await enqueueOk(bed, id, "instruction", "go");
+  await until(async () => (await stateOf(bed, id)) === "running");
+  return id;
+}
+
 describe("launch blocked listeners", () => {
   test("No model for the role", async () => {
     bed = await createBed({ agents: [{ id: "goose", command: "goose" }], tier: "broad" });
@@ -144,6 +153,60 @@ describe("launch blocked listeners", () => {
     await until(() => calls.length > 0);
     expect(calls).toEqual([[id, "no-sandbox"]]);
     expect(await stateOf(bed, id)).toBe("pending");
+  });
+
+  test("Eligible models that cannot be used", async () => {
+    bed = await createBed();
+    const reads = candidateReads();
+    const calls = blockedCalls();
+    const id = await openOk(bed, implementerRequest());
+    await until(() => calls.length > 0);
+    await openOk(bed, implementerRequest({ taskId: "task-2" }));
+    await until(() => reads.count >= 3);
+    await settled();
+    expect(calls.filter(([s]) => s === id)).toEqual([[id, "no-model"]]);
+    expect(await stateOf(bed, id)).toBe("pending");
+  });
+
+  test("Unusable while another model is busy", async () => {
+    bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b", sessionLimit: 1 }] });
+    const reads = candidateReads();
+    const calls = blockedCalls();
+    const busy = await busyOn("model-b");
+    const before = reads.count;
+    const id = await openOk(bed, implementerRequest());
+    await until(() => reads.count > before);
+    await settled();
+    expect(calls).toEqual([]);
+    expect(await stateOf(bed, id)).toBe("pending");
+    bed.port.finishTurn(busy);
+    await until(() => calls.length > 0);
+    expect(calls).toEqual([[id, "no-model"]]);
+    expect(await stateOf(bed, id)).toBe("pending");
+  });
+
+  test("A busy model outside the round four offer does not hold the report back", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-broad", tier: "broad", sessionLimit: 1 },
+        { id: "model-deep", tier: "deep" },
+      ],
+      sessionRules: () => err(domainError("no-candidate", "none")),
+    });
+    const calls = blockedCalls();
+    await busyOn("model-broad");
+    bed.decider.stallNext("session");
+    const work = {
+      kind: "implementer",
+      difficulty: "medium",
+      tags: [],
+      files: [],
+      fixRound: 4,
+      previousTier: "broad",
+    } as const;
+    const id = await openOk(bed, implementerRequest({ work }));
+    await until(() => calls.length > 0);
+    expect(calls).toEqual([[id, "no-model"]]);
   });
 
   test("Full slots are not a block", async () => {
