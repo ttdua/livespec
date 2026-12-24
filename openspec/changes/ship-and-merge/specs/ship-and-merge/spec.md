@@ -79,6 +79,10 @@ While a shipment is `merging` or `landing`, a new approval MUST NOT be published
 - **WHEN** a shipment is `landing` because the main clone is dirty, the agent commits, a new Ship gate is approved, nothing more is committed, and the main clone is repaired
 - **THEN** a new pull request is opened with the approved commit without another Ship gate
 
+#### Scenario: Merged pull request deleted on the forge
+- **WHEN** pull request 7 is stored as merged without its merge commit, it is deleted on the forge, the agent commits, and a new Ship gate is approved
+- **THEN** a new pull request is opened with the approved commit, and without the commit and the gate no second pull request is opened
+
 #### Scenario: Approval after the docs were repaired
 - **WHEN** a merged change could not be recorded because of `invalid-docs`, returned to `define`, repaired its delta without a new commit, and its new Ship gate is approved
 - **THEN** the change is recorded merged with the merge commit of its pull request and no pull request is opened

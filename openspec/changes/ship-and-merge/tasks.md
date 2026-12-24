@@ -99,3 +99,4 @@ Blocked by: 10
 - [ ] 11.1 A worktree whose status cannot be read is `dirty`, and a failed local removal does not keep the remote branch
 - [ ] 11.2 A pull request deleted on the forge counts as closed while the repository is readable
 - [ ] 11.3 A lost access is never taken for a finished clean-up, and unreadable worktrees are logged
+- [ ] 11.4 A merged pull request that is gone does not block a new Ship gate, and one rule decides what is gone

@@ -381,6 +381,7 @@ Source: `verify.md` of iteration 2 (W1, W2). No public contract or schema change
 - [ ] **Step 1 (W1):** "Damaged index needs force" on real git, and "Local removal fails". `GitCli.removeWorktree` and the worktree lifecycle answer `dirty` for every failed status of an existing folder; the clean-up effect deletes the remote branch before it reports a failed local removal. The test "an unreadable worktree status refuses the cleanup and removes nothing" follows.
 - [ ] **Step 2 (W2):** "Pull request deleted on the forge" and "Repository no longer visible". `fetchPullState` turns `not-found` into the stored pull request with state `closed` when `listOpenItems` succeeds, because a forge also answers 404 when the token lost its access; a merge that may have happened must not be released then.
 - [ ] **Step 3 (review):** "Access lost during the abandon": `closePulls` fails when the open items cannot be listed. A pull request stored as merged is never turned into a closed one; one stored as closed is not listed again and is read every 5 minutes. A status that timed out fails `removeLocal` instead of answering `kept`. A worktree with an unreadable status is logged as `warn` with its code, and kept work is logged also when the remote deletion failed.
+- [ ] **Step 4 (second and third review):** "Merged pull request deleted on the forge"; `issuesOf`, the issue steps and the closing of pull requests share one rule for "gone"; a single `not-found` of the issue list does not drop the labelled issues.
 
 ---
 
@@ -411,6 +412,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Branch head unreadable after a merge → `S/server/publish.test.ts`
 - Commit after an approval during the landing → `S/server/publish.test.ts`
 - Approval during the landing is not lost → `S/server/publish.test.ts`
+- Merged pull request deleted on the forge → `S/server/publish.test.ts`
 - Export commit does not outdate the approval → `S/server/publish.test.ts`
 - Code under the export message → `W/shipping-adapters.test.ts, W/shipping.test.ts, and on real git W/ship-repo.e2e.test.ts`
 - Return during a failing publish → `S/server/publish.test.ts`
