@@ -8,7 +8,14 @@ const settle = () => new Promise<void>((done) => setImmediate(done));
 
 /** A follower of data at version "1", read again by hand-driven refreshes. */
 function setup(options: { carriesVersion: boolean } = { carriesVersion: true }) {
-  const cover = createMutationCover<void>((release) => release());
+  const limits = new Set<() => void>();
+  const cover = createMutationCover<void>(
+    (release) => release(),
+    (_ms, f) => {
+      limits.add(f);
+      return () => void limits.delete(f);
+    },
+  );
   const pending = new Set<() => void>();
   const world = { shown: "1" as string | undefined, server: "1", reads: 0, failing: false };
   const follower = createLiveFollower({
@@ -52,6 +59,11 @@ function setup(options: { carriesVersion: boolean } = { carriesVersion: true }) 
         await done;
         await settle();
       };
+    },
+    /** The running commands reach the limit of their cover. */
+    async passLimit() {
+      for (const f of limits) f();
+      await settle();
     },
     async fireRetry() {
       const due = [...pending];
@@ -117,6 +129,17 @@ describe("while a command of the page runs", () => {
     expect(t.world.reads).toBe(0);
     await finish();
     expect(t.world.reads).toBe(1);
+  });
+
+  test("reads go on once the command hangs past the limit of its cover", async () => {
+    const t = setup();
+    const finish = t.command();
+    await t.live("2");
+    await t.passLimit();
+    await t.live("3");
+    expect(t.world).toMatchObject({ reads: 2, shown: "3" });
+    await finish();
+    expect(t.world.reads).toBe(2);
   });
 
   test("a due retry waits as well", async () => {

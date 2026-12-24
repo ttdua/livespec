@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 import type { RemoteQuery } from "$app/server";
 import { dialogMutations } from "#lib/features/dialogs/index.ts";
+import { afterTimeout } from "#lib/shared/domain/after-timeout.ts";
 import { createLiveFollower, type LiveFollower } from "../domain.ts";
 
 const COVER_KEY = "stack";
@@ -9,11 +10,6 @@ const cover = {
   covered: () => dialogMutations.covered(COVER_KEY),
   onRelease: (listener: () => void) => dialogMutations.onRelease(COVER_KEY, listener),
 };
-
-function after(ms: number, f: () => void): () => void {
-  const timer = setTimeout(f, ms);
-  return () => clearTimeout(timer);
-}
 
 /** The parts of a query a live refresh needs. */
 export type Settling = Pick<RemoteQuery<unknown>, "ready" | "error" | "refresh">;
@@ -54,7 +50,12 @@ export function useLiveRefresh({ subject, query, latest, shown, final }: LiveRef
 
   $effect(() => {
     void subjectKey;
-    const follower = createLiveFollower({ shown, refresh: () => query().refresh(), cover, after });
+    const follower = createLiveFollower({
+      shown,
+      refresh: () => query().refresh(),
+      cover,
+      after: afterTimeout,
+    });
     $effect(() => observe(follower));
     return () => follower.dispose();
   });
