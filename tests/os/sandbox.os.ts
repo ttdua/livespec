@@ -5,7 +5,10 @@
  */
 import { afterAll, afterEach, beforeEach, expect, test } from "bun:test";
 import {
+  chmodSync,
+  copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -17,9 +20,24 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import type { SessionConfinement } from "@livespec/contracts";
-import { bunSpawner, createAgentSandbox } from "@livespec/session-pool/acp";
+import { idOf, type Logger, type SessionConfinement } from "@livespec/contracts";
+import { createBuildFolders } from "@livespec/repo-git";
+import { toolchainCaches } from "@livespec/session-pool";
+import {
+  bunSpawner,
+  createAgentSandbox,
+  type AgentProcess,
+  type AgentSandbox,
+} from "@livespec/session-pool/acp";
+import {
+  createSessionScratch,
+  openableCaches,
+  type ScratchOwner,
+} from "@livespec/session-pool/server";
+import { spawnConfined } from "../../packages/session-pool/src/acp/confined-spawn.ts";
+import type { SandboxAccess } from "../../packages/session-pool/src/domain/sandbox-access.ts";
 import {
   gitSync,
   isolatedGitEnv,
@@ -129,23 +147,41 @@ const sandboxEnv = (tmp: string) => ({
   TEMP: tmp,
 });
 
-const wrap = (command: string, args: readonly string[], confinement: SessionConfinement) =>
-  sandbox.wrap({ command, args, path: process.env.PATH ?? "" }, confinement, NO_ACCESS);
+const wrap = (
+  command: string,
+  args: readonly string[],
+  confinement: SessionConfinement,
+  o: { sandbox?: AgentSandbox; access?: typeof NO_ACCESS } = {},
+) =>
+  (o.sandbox ?? sandbox).wrap(
+    { command, args, path: process.env.PATH ?? "" },
+    confinement,
+    o.access ?? NO_ACCESS,
+  );
 
-const NO_ACCESS = { write: [], writeFiles: [], read: [], keychain: false };
+const NO_ACCESS: SandboxAccess = { write: [], writeFiles: [], read: [], keychain: false };
 
 /** Runs a shell script in the sandbox; paths come in as `$1`, `$2`, never as script text. */
 async function sandboxed(
   script: string,
   args: readonly string[],
-  o: { cwd?: string; confinement?: SessionConfinement } = {},
+  o: {
+    cwd?: string;
+    confinement?: SessionConfinement;
+    access?: SandboxAccess;
+    /** Runs the command for the fixture's home folder instead of the user's. */
+    atHome?: boolean;
+  } = {},
 ) {
   const confinement = o.confinement ?? f.confinement;
   const { tmp } = confinement;
-  const wrapped = await wrap("/bin/sh", ["-c", script, "sh", ...args], confinement);
+  const wrapped = await wrap("/bin/sh", ["-c", script, "sh", ...args], confinement, {
+    ...(o.atHome ? { sandbox: sandboxAtHome() } : {}),
+    ...(o.access ? { access: o.access } : {}),
+  });
   const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
     cwd: o.cwd ?? f.scratch,
-    env: sandboxEnv(tmp),
+    env: { ...sandboxEnv(tmp), ...(o.atHome ? { HOME: f.home } : {}) },
     stdout: "pipe",
     stderr: "pipe",
     timeout: SPAWN_LIMIT_MS,
@@ -179,14 +215,22 @@ async function expectWritable(target: string, confinement?: SessionConfinement) 
 }
 
 /** `mv` falls back to copy and delete across mounts, so the rename is the system call itself. */
-async function rename(from: string, to: string): Promise<number | null> {
+async function rename(
+  from: string,
+  to: string,
+  o: Parameters<typeof sandboxed>[2] = {},
+): Promise<number | null> {
   const script =
     'FROM="$2" TO="$3" "$1" -e \'require("node:fs").renameSync(process.env.FROM, process.env.TO)\'';
-  return (await sandboxed(script, [process.execPath, from, to])).code;
+  return (await sandboxed(script, [process.execPath, from, to], o)).code;
 }
 
-async function expectRenameRefused(folder: string, to: string) {
-  const code = await rename(folder, to);
+async function expectRenameRefused(
+  folder: string,
+  to: string,
+  o: Parameters<typeof sandboxed>[2] = {},
+) {
+  const code = await rename(folder, to, o);
   // The folder is where it was, and nothing appeared under the new name.
   const found = { refused: isRefusal(code), stays: existsSync(folder), moved: existsSync(to) };
   expect({ folder, ...found }).toEqual({ folder, refused: true, stays: true, moved: false });
@@ -425,17 +469,25 @@ test("the variables the daemon sets for an agent reach it", async () => {
   for (const [name, value] of Object.entries(set)) expect(lines).toContain(`${name}=${value}`);
 });
 
-/** Appends to `counter` in its own folder for ever; a refused append leaves its code in `$REFUSED`. */
+/**
+ * Appends to `counter` in its own folder for ever; a refused append leaves its code in `$REFUSED`.
+ * With `$FORBIDDEN`, it also tries to write that file each time and records that refusal instead.
+ */
 const WRITER = `
 const { appendFileSync } = require("node:fs");
+const { FORBIDDEN, REFUSED } = process.env;
 for (;;) {
   try { appendFileSync("counter", "."); }
-  catch (error) { appendFileSync(process.env.REFUSED, error.code); }
+  catch (error) { appendFileSync(REFUSED, error.code); }
+  if (FORBIDDEN) {
+    try { appendFileSync(FORBIDDEN, "."); }
+    catch (error) { appendFileSync(REFUSED, error.code); }
+  }
   await Bun.sleep(10);
 }`;
 /** The agent: starts the writer outside its own process group and stays alive. */
 const AGENT_WITH_WRITER = `
-const writer = Bun.spawn([process.execPath, "-e", process.env.WRITER, process.env.MARKER], {
+const writer = Bun.spawn([process.execPath, ...JSON.parse(process.env.WRITER), process.env.MARKER], {
   cwd: process.env.SCRATCH, detached: true, stdio: ["ignore", "ignore", "ignore"],
 });
 await writer.exited;`;
@@ -471,22 +523,28 @@ async function until(done: () => boolean): Promise<void> {
 
 const sizeOf = (path: string) => (existsSync(path) ? statSync(path).size : 0);
 
-/** A sandboxed agent, spawned as the daemon does, whose writer has left the process group. */
-async function startWriter() {
-  const refused = join(f.temporary, "refused");
+/**
+ * A sandboxed agent, spawned as the daemon does, whose writer (the runtime with `writer` as its
+ * arguments) has left the process group. Both are killed after the test.
+ */
+async function startOutliving(
+  writer: readonly string[],
+  env: Record<string, string>,
+  confinement: SessionConfinement,
+): Promise<{ agent: AgentProcess; marker: string }> {
   // ASCII, because `ps` escapes other letters in some locales; unique to this run.
   const marker = `livespec-writer-${crypto.randomUUID()}`;
-  const wrapped = await wrap(process.execPath, ["-e", AGENT_WITH_WRITER], f.confinement);
+  const wrapped = await wrap(process.execPath, ["-e", AGENT_WITH_WRITER], confinement);
   const agent = bunSpawner.spawn({
     command: wrapped.command,
     args: wrapped.args,
-    cwd: f.scratch,
+    cwd: confinement.scratch,
     env: {
-      ...sandboxEnv(f.confinement.tmp),
-      WRITER,
-      SCRATCH: f.scratch,
+      ...sandboxEnv(confinement.tmp),
+      ...env,
+      WRITER: JSON.stringify(writer),
+      SCRATCH: confinement.scratch,
       MARKER: marker,
-      REFUSED: refused,
     },
   });
   stops.push(async () => {
@@ -499,10 +557,20 @@ async function startWriter() {
       }
     }
   });
+  return { agent, marker };
+}
+
+async function startWriter(env: Record<string, string> = {}) {
+  const refused = join(f.temporary, "refused");
+  const { agent, marker } = await startOutliving(
+    ["-e", WRITER],
+    { ...env, REFUSED: refused },
+    f.confinement,
+  );
   const counter = join(f.scratch, "counter");
   await until(() => sizeOf(counter) > 0);
   expect(processesWith(marker)).toHaveLength(1);
-  return { counter, refused };
+  return { agent, marker, counter, refused };
 }
 
 test.skipIf(process.platform !== "darwin")(
@@ -522,5 +590,359 @@ test.skipIf(process.platform !== "darwin")(
     rmSync(refused);
     await until(failed);
     expect(sizeOf(moved)).toBe(last);
+  },
+);
+
+test.skipIf(process.platform !== "linux")(
+  "a process that left the group writes to its opened folders only",
+  async () => {
+    const forbidden = join(f.checkout, "smoke.txt");
+    const { agent, marker, counter, refused } = await startWriter({ FORBIDDEN: forbidden });
+    // The session ends; without a process namespace its writer lives on.
+    await agent.kill();
+    const atEnd = sizeOf(counter);
+    await until(() => sizeOf(counter) > atEnd + 20 && sizeOf(refused) > 0);
+    expect(processesWith(marker)).toHaveLength(1);
+    expect(read(refused)).toStartWith("EACCES");
+    expect(existsSync(forbidden)).toBe(false);
+  },
+);
+
+test("Home folder is not writable", async () => {
+  const target = join(realpathSync(homedir()), `.livespec-os-${crypto.randomUUID()}`);
+  made.push(target);
+  await expectWriteRefused(target);
+  await expectWriteRefused(join(f.home, "new.txt"));
+});
+
+test("Unlisted home folder is not readable", async () => {
+  const secrets = [join(f.home, ".ssh/config"), join(f.home, "notes/todo.txt")];
+  for (const file of secrets) {
+    mkdirSync(join(file, ".."), { recursive: true });
+    writeFileSync(file, "secret\n");
+  }
+  // The same command reads a locked file, so a refusal is the missing grant.
+  const control = await sandboxed('cat "$1"', [join(f.data, "livespec.db")], { atHome: true });
+  expect(control).toEqual({ code: 0, stdout: "db\n" });
+  for (const file of secrets) {
+    const { code, stdout } = await sandboxed('cat "$1"', [file], { atHome: true });
+    expect({ file, refused: isRefusal(code), stdout }).toEqual({ file, refused: true, stdout: "" });
+  }
+});
+
+/** Content, mode and change times of one file. */
+function fileState(path: string) {
+  const { mode, mtimeMs } = statSync(path);
+  return { content: read(path), mode, mtimeMs };
+}
+
+test.skipIf(process.platform !== "darwin")("File modes on macOS", async () => {
+  const file = join(f.checkout, "README.md");
+  const before = fileState(file);
+  for (const script of ['chmod 777 "$1"', 'touch -t 200001010000 "$1"']) {
+    const { code } = await sandboxed(script, [file]);
+    expect({ script, refused: isRefusal(code), state: fileState(file) }).toEqual({
+      script,
+      refused: true,
+      state: before,
+    });
+  }
+});
+
+// The accepted limit (nono #914): Landlock does not cover modes and times.
+test.skipIf(process.platform !== "linux")(
+  "Linux lets a session change modes and times",
+  async () => {
+    const file = join(f.checkout, "README.md");
+    const { code } = await sandboxed('chmod 777 "$1" && touch -t 200001010000 "$1"', [file]);
+    const { mode, mtimeMs, content } = fileState(file);
+    expect({ code, mode: mode & 0o777, year: new Date(mtimeMs).getFullYear(), content }).toEqual({
+      code: 0,
+      mode: 0o777,
+      year: 2000,
+      content: "# seed\n",
+    });
+  },
+);
+
+const CLAUDE_JSON: SandboxAccess = { ...NO_ACCESS, writeFiles: ["~/.claude.json"] };
+
+test("a writable file is written in place", async () => {
+  const file = join(f.home, ".claude.json");
+  writeFileSync(file, "{}");
+  const o = { atHome: true, access: CLAUDE_JSON };
+  expect((await sandboxed(WRITE, [file], o)).code).toBe(0);
+  expect(read(file)).toBe("hi");
+});
+
+test("Writable file that became a link", async () => {
+  const link = join(f.home, ".claude.json");
+  const target = join(f.outside, "claude.json");
+  writeFileSync(target, "{}");
+  symlinkSync(target, link);
+  for (const path of [link, target]) {
+    const { code } = await sandboxed(WRITE, [path], { atHome: true, access: CLAUDE_JSON });
+    expect({ path, refused: isRefusal(code), content: read(target) }).toEqual({
+      path,
+      refused: true,
+      content: "{}",
+    });
+  }
+});
+
+/** Empty `folder` is opened; it can be neither removed, to be replaced by a link, nor renamed. */
+async function expectPinned(folder: string, o: Parameters<typeof sandboxed>[2]) {
+  const script = 'rmdir "$1"; rm -rf "$1"; ln -s "$2" "$1"';
+  await sandboxed(script, [folder, f.outside], o);
+  expect({ folder, kept: lstatSync(folder).isDirectory() }).toEqual({ folder, kept: true });
+  await expectRenameRefused(folder, `${folder}.moved`, o);
+}
+
+test("an opened state folder cannot be replaced by a link", async () => {
+  const state = join(f.home, ".claude");
+  mkdirSync(state);
+  const o = { atHome: true, access: stateAccess };
+  await expectWritable(join(f.confinement.tmp, "control"));
+  expect((await sandboxed('printf hi > "$1/x" && rm "$1/x"', [state], o)).code).toBe(0);
+  await expectPinned(state, o);
+});
+
+/** Commits `.gitignore` files into the checkout; `files` maps their folders to their lines. */
+function ignore(files: Readonly<Record<string, string>>) {
+  for (const [folder, lines] of Object.entries(files)) {
+    mkdirSync(join(f.checkout, folder), { recursive: true });
+    writeFileSync(join(f.checkout, folder, ".gitignore"), lines);
+  }
+  gitSync(f.checkout, f.env, "add", "-A");
+  gitSync(f.checkout, f.env, "commit", "-q", "-m", "ignore");
+}
+
+const status = () => gitSync(f.checkout, f.env, "status", "--porcelain");
+
+/** The fixture's confinement with the build folders of its checkout opened. */
+async function building(setting: readonly string[] = []): Promise<SessionConfinement> {
+  const { folders } = await createBuildFolders().open(f.checkout, setting);
+  return { ...f.confinement, writablePaths: folders };
+}
+
+test("Reviewer builds in the worktree", async () => {
+  ignore({ ".": "target/\n" });
+  const confinement = await building();
+  expect(confinement.writablePaths).toEqual([join(f.checkout, "target")]);
+  await expectWritable(join(f.checkout, "target/o"), confinement);
+  await expectWriteRefused(join(f.checkout, "new.rs"), confinement);
+  mkdirSync(join(f.checkout, "src"));
+  await expectWriteRefused(join(f.checkout, "src/new.rs"), confinement);
+  expect(status()).toBe("");
+});
+
+test("Build folder cannot be replaced by a link", async () => {
+  // A nested folder, and a name with a space, a leading `-` and a non-ASCII letter.
+  ignore({ ".": "target/\n-out é/\n", "apps/web": "/dist\n" });
+  const confinement = await building();
+  const names = ["-out é", "apps/web/dist", "target"];
+  const folders = names.map((name) => join(f.checkout, name));
+  expect(confinement.writablePaths.toSorted()).toEqual(folders);
+  for (const folder of folders) {
+    await expectWritable(join(folder, "o"), confinement);
+    rmSync(join(folder, "o"));
+    await expectPinned(folder, { confinement });
+  }
+  await expectWriteRefused(join(f.checkout, "apps/web/new.ts"), confinement);
+  await expectRenameRefused(join(f.checkout, "apps"), join(f.temporary, "apps"), { confinement });
+});
+
+test("Installed programs stay locked", async () => {
+  const registry = join(f.home, ".cargo/registry");
+  const bin = join(f.home, ".cargo/bin");
+  mkdirSync(registry, { recursive: true });
+  mkdirSync(bin);
+  const platform = process.platform === "darwin" ? "darwin" : "linux";
+  const caches = await openableCaches(toolchainCaches(platform), f.home, f.confinement.lockedPaths);
+  expect(caches.write).toEqual([registry]);
+  const confinement = { ...f.confinement, writablePaths: caches.write };
+  const o = { atHome: true, confinement };
+  expect((await sandboxed(WRITE, [join(registry, "crate")], o)).code).toBe(0);
+  expect(read(join(registry, "crate"))).toBe("hi");
+  const { code } = await sandboxed(WRITE, [join(bin, "tool")], o);
+  expect({ refused: isRefusal(code), made: existsSync(join(bin, "tool")) }).toEqual({
+    refused: true,
+    made: false,
+  });
+});
+
+test("Inherited sandbox variable", async () => {
+  const target = join(f.checkout, "smoke.txt");
+  const env = { ...sandboxEnv(f.confinement.tmp), NONO_ALLOW: f.checkout };
+  const args = ["-c", WRITE, "sh", target];
+  // Passed on, the variable would open the checkout.
+  const wrapped = await wrap("/bin/sh", args, f.confinement);
+  Bun.spawnSync([wrapped.command, ...wrapped.args], {
+    cwd: f.scratch,
+    env,
+    timeout: SPAWN_LIMIT_MS,
+  });
+  await wrapped.release();
+  expect(existsSync(target)).toBe(true);
+  rmSync(target);
+  const agent = await spawnConfined(
+    { sandbox, spawner: bunSpawner },
+    {
+      own: { command: "/bin/sh", args },
+      cwd: f.scratch,
+      env,
+      confinement: f.confinement,
+      access: NO_ACCESS,
+      ended: () => false,
+      spawned: (proc) => stops.push(() => proc.kill()),
+    },
+  );
+  expect(isRefusal((await agent?.exited) ?? null)).toBe(true);
+  expect(existsSync(target)).toBe(false);
+});
+
+const silent: Logger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+  child: () => silent,
+};
+
+/** Names, modes and contents below `folder`, links not followed. */
+function snapshot(folder: string): readonly string[] {
+  const entries = readdirSync(folder, { recursive: true, encoding: "utf8" }).toSorted();
+  return [".", ...entries].map((name) => {
+    const path = join(folder, name);
+    const found = lstatSync(path);
+    return `${name} ${found.mode.toString(8)} ${found.isFile() ? read(path) : ""}`;
+  });
+}
+
+/** Every tracked file of the checkout with its mode and content, and what git sees changed. */
+function trackedState() {
+  const files = gitSync(f.checkout, f.env, "ls-files", "-z")
+    .split("\0")
+    .filter((name) => name !== "");
+  return {
+    status: status(),
+    files: files.map((name) => {
+      const path = join(f.checkout, name);
+      return `${name} ${lstatSync(path).mode.toString(8)} ${read(path)}`;
+    }),
+  };
+}
+
+const REOPENINGS = 200;
+
+test.skipIf(process.platform !== "darwin")(
+  "Outliving process swaps folders during a resume",
+  async () => {
+    ignore({ ".": "target/\n" });
+    // Below the opened `target`, so the writer can swap the folders the daemon has to create.
+    const setting = ["target/sub/deep"];
+    // Modes the daemon never sets, so a mode change that followed a link shows.
+    chmodSync(f.outside, 0o755);
+    writeFileSync(join(f.outside, "file"), "outside\n", { mode: 0o644 });
+    const untouched = { outside: snapshot(f.outside), tracked: trackedState() };
+    const observed = () => ({ outside: snapshot(f.outside), tracked: trackedState() });
+
+    const buildFolders = createBuildFolders();
+    const scratch = createSessionScratch({
+      roots: async () => [f.projects],
+      dataDir: f.data,
+      openFolders: async ({ cwd }) => {
+        const { folders } = await buildFolders.open(cwd, setting);
+        return { paths: folders, files: [], warnings: [] };
+      },
+      logger: silent,
+    });
+    const owner: ScratchOwner = {
+      id: idOf("session", "outliving"),
+      role: "reviewer",
+      cwd: f.checkout,
+      projectId: idOf("project", "p"),
+    };
+    const prepared = await scratch.prepare(owner);
+    if (!prepared.ok) throw new Error(prepared.error.message);
+    const { confinement } = prepared.value;
+    const target = join(f.checkout, "target");
+    expect(confinement.writablePaths).toEqual([target]);
+
+    const script = join(f.data, "outliving-writer.ts");
+    copyFileSync(join(import.meta.dir, "support/outliving-writer.ts"), script);
+    const report = join(f.temporary, "report");
+    const keepRunning = join(f.data, "keep-running");
+    writeFileSync(keepRunning, "");
+    stops.push(async () => rmSync(keepRunning, { force: true }));
+    const sub = join(target, "sub");
+    await startOutliving(
+      [script],
+      {
+        FOLDERS: JSON.stringify([confinement.scratch, confinement.tmp, target, sub]),
+        NAMES: JSON.stringify(["tmp", "sub", "deep"]),
+        OUTSIDE: f.outside,
+        REPORT: report,
+        KEEP_RUNNING: keepRunning,
+      },
+      confinement,
+    );
+    const swapped = [confinement.tmp, sub, join(sub, "deep")];
+    const links = (): number[] => {
+      const counted: Record<string, number> = existsSync(report) ? JSON.parse(read(report)) : {};
+      return swapped.map((path) => counted[path] ?? 0);
+    };
+    await until(() => links().every((count) => count > 0));
+
+    const before = links();
+    for (let i = 0; i < REOPENINGS; i += 1) {
+      await scratch.reopen(owner);
+      await buildFolders.open(f.checkout, setting);
+    }
+    // The writer kept swapping all the while.
+    expect(links().every((count, i) => count > (before[i] ?? 0) + REOPENINGS / 10)).toBe(true);
+    expect(observed()).toEqual(untouched);
+
+    const atRemoval = links();
+    await scratch.remove(owner.id);
+    // `target` outlives the session's scratch folder, and the writer goes on in it.
+    await until(() => (links()[1] ?? 0) > (atRemoval[1] ?? 0));
+    expect(existsSync(confinement.scratch)).toBe(false);
+    expect(observed()).toEqual(untouched);
+  },
+  // timeout: 200 reopenings, each running git several times, while the writer takes a core.
+  600_000,
+);
+
+// A compiler keeps its linker in folders of its own (`/usr/libexec` on Debian). The command lies
+// outside `/usr`, as an agent does, so its installation folder does not open them by chance.
+test.skipIf(Bun.which("cc") === null)(
+  "an agent installed elsewhere compiles and links",
+  async () => {
+    const tool = join(f.outside, "compile");
+    writeFileSync(
+      tool,
+      [
+        "#!/bin/sh",
+        'cd "$TMPDIR" &&',
+        "printf '#include <stdio.h>\\nint main(void) { return 0; }\\n' > a.c &&",
+        "cc a.c -o a && ./a",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    const wrapped = await wrap(tool, [], f.confinement, { sandbox: sandboxAtHome() });
+    const proc = Bun.spawnSync([wrapped.command, ...wrapped.args], {
+      cwd: f.scratch,
+      env: { ...sandboxEnv(f.confinement.tmp), PATH: "/usr/bin:/bin", HOME: f.home },
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: SPAWN_LIMIT_MS,
+    });
+    await wrapped.release();
+    expect({ code: proc.exitCode, stderr: proc.stderr.toString() }).toEqual({
+      code: 0,
+      stderr: "",
+    });
   },
 );

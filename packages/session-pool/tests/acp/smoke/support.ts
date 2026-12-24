@@ -43,7 +43,7 @@ async function git(cwd: string, args: string[]): Promise<void> {
   if ((await proc.exited) !== 0) throw new Error(await new Response(proc.stderr).text());
 }
 
-/** A git repository under a projects root, with a reviewer's scratch folder beside it. */
+/** A git repository under a projects root, with a reviewer's scratch and build folders. */
 export type TempProject = {
   readonly root: string;
   readonly repo: string;
@@ -54,7 +54,10 @@ export type TempProject = {
 /** Ignored by git and outside the temporary folders, which the sandbox leaves writable. */
 const SMOKE_BASE = join(import.meta.dir, "../../../../../.task/smoke");
 
-/** A fresh `<repository>/.task/smoke/<name>/projects/o/r` with one commit and `…/projects/.livespec/i/s`, all real paths. */
+/**
+ * A fresh `<repository>/.task/smoke/<name>/projects/o/r` with one commit that ignores `target/`, an
+ * opened `target` and `…/projects/.livespec/i/s`, all real paths.
+ */
 export async function tempProject(): Promise<TempProject> {
   await mkdir(SMOKE_BASE, { recursive: true });
   const temp = await realpath(await mkdtemp(join(SMOKE_BASE, "p-")));
@@ -66,12 +69,15 @@ export async function tempProject(): Promise<TempProject> {
   await mkdir(tmp, { recursive: true });
   await git(repo, ["init", "-q"]);
   await Bun.write(join(repo, "README.md"), "smoke\n");
+  await Bun.write(join(repo, ".gitignore"), "target/\n");
+  const target = join(repo, "target");
+  await mkdir(target);
   await git(repo, ["add", "."]);
   await git(repo, ["commit", "-q", "-m", "init"]);
   return {
     root,
     repo,
-    confinement: { lockedPaths: [root], scratch, tmp, writablePaths: [], writableFiles: [] },
+    confinement: { lockedPaths: [root], scratch, tmp, writablePaths: [target], writableFiles: [] },
     remove: () => rm(temp, { recursive: true, force: true }),
   };
 }

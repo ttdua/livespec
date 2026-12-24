@@ -25,47 +25,78 @@ Notes:
 
 ## Read-only sandbox
 
-The agent process of a `shaping`, `scout`, `reviewer` or `verifier` session, and everything it starts, runs under `sandbox-exec` (macOS) or `bwrap` (Linux). Where the sandbox check fails, these roles are not launched and the session shows a warning with the reason.
+The agent process of a `shaping`, `scout`, `reviewer` or `verifier` session, and everything it starts, runs under [`nono`](https://github.com/nolabs-ai/nono) on macOS and Linux, without its snapshot and rollback feature. All four roles work in the real checkout.
 
-- Locked: the projects root, the root of every stored project and the livespec data directory. Writing, deleting, moving and renaming a parent folder are refused. Reading and writes elsewhere are allowed, and on macOS `/bin/ps` runs outside the sandbox.
-- Use a dedicated projects root (the default is one). A root such as the home directory also locks the agents' own state folders, and they do not start.
-- Scratch folder: `<projects root>/.livespec/<installation>/<session id>/`, the only writable place under the locked paths. Its `tmp/` subfolder is the session's `TMPDIR`. It is removed when the session ends; leftovers are swept at daemon start.
-- Working copy: `reviewer` and `verifier` work in `work/` inside it, a copy of the checkout with uncommitted and ignored files and its own git state, taken at launch. Later commits do not show up in it. Submodule git data, repository-local git config and sparse-checkout settings are not copied, and an unstaged submodule bump does not show in the copy. `shaping` and `scout` read the real checkout.
+Install `nono` 0.84.x, the only versions livespec is tested with: `brew install nono` (check `nono --version`; Homebrew may move past 0.84), or a release archive of [v0.84.0](https://github.com/nolabs-ai/nono/releases/tag/v0.84.0), verified against its `SHA256SUMS.txt`, with `nono` on the daemon's `PATH`. Where the check fails (`nono` missing, another version, a data directory in a temporary folder, a write that was not refused), these roles are not launched and the session shows a warning with the reason. `bwrap` is no longer used.
+
+### What a session may write
+
+| Role                   | Writable                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| All four               | Its scratch folder, `/tmp`, on macOS the temporary folders below `/var/folders`, the device files programs need, and its agent's folders (below) |
+| `reviewer`, `verifier` | Also the build folders of its checkout and the toolchain caches (below)                                                                          |
+
+| Profile                                 | Agent folders and files                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `pi`, `pig`                             | `~/.pi` or `~/.pig`, `~/.cache/pi` (`~/.agents` is read)                              |
+| `opencode`                              | the `opencode` folders in `~/.config`, `~/.local/share`, `~/.local/state`, `~/.cache` |
+| `claude`                                | `~/.claude`, `~/.claude.json`, `~/.npm` (`npx` starts it), the macOS keychain folder  |
+| `pi`, `pig` with a `claude-code/` model | also `~/.claude`, `~/.claude.json`, the macOS keychain folder                         |
+
+- Toolchain caches: the download folders of cargo (`~/.cargo/registry`, `~/.cargo/git`, with its lock files), Go (`~/go/pkg/mod`, the build cache), bun, npm, pnpm, uv and pip, at their default places. Caches moved by an environment variable are not opened. Programs stay locked: `~/.cargo/bin`, `~/.rustup`, `~/go/bin`, `~/.bun/bin`.
+- A folder or file that does not exist when the agent starts is not opened. A cache that is linked into a locked or program folder stays closed, without a warning.
+- The projects root, the root of every stored project and the data directory are readable and locked, apart from the scratch folder and the build folders. Writing, deleting, moving and renaming a parent folder are refused. Elsewhere in the home folder only what the agent, the toolchains and git need is readable.
+- On macOS file modes and times are refused like content, and `/bin/ps` runs outside the sandbox.
+- `HOME` of the daemon must name the user's home folder: the agent, git and the toolchains look their folders up there.
+- `nono` drops `NODE_OPTIONS`, `NODE_PATH`, `PYTHONPATH`, `GOFLAGS`, `JAVA_TOOL_OPTIONS`, `LD_*` and `DYLD_*` (among others) from the agent's environment. `NONO_*` variables of the daemon reach neither `nono` nor the agent.
+
+A session does not start, with a warning that names the kind of folder, when:
+
+- a state folder or file, or the keychain folder, is linked into a project or the data directory, or a state folder holds one;
+- a state folder or file is linked into a program folder;
+- an opened agent folder is, or holds, the home folder or is `~/.local`;
+- the projects lie in a temporary folder.
+
+A writable file that is a symbolic link is not opened. A `~/.claude.json` that is a link (dotfile managers) therefore stays locked, and `claude` may not start.
+
+### Build folders
+
+For `reviewer` and `verifier` these folders of the checkout are writable: the folders git ignores; the missing folders a tracked `.gitignore` names plainly (created first); and the folders of the project setting **Writable folders** (project settings, one path per line, relative to the worktree, created when missing).
+
+- Never opened: a folder that git does not ignore, holds a tracked file or a git repository, is reached through a link, or touches the clone's hooks folder. `node_modules`, `.venv`, `venv`, `vendor` and unknown dot folders are opened only when the setting names them.
+- A folder of the setting that is not opened is named with its reason in a warning of the session. Any other folder whose check fails stays closed without a warning.
+- Build folders and caches are shared with every other use of the worktree and the host. A session can leave a changed program or a link there, which a later `Verify`, an implementer or your own build, running outside the sandbox, executes or writes through. The lock protects the source against the mistakes of a model, not against an agent that prepares an attack.
+- An ignored folder that holds data (a local database, uploads) is writable for these roles.
+
+### Scratch folder
+
+`<projects root>/.livespec/<installation>/<session id>/`; its `tmp/` subfolder is the session's `TMPDIR`. It is removed when the session ends; leftovers are swept at daemon start.
 
 ### Linux
 
-- Install `bwrap` (package `bubblewrap`).
-- Ubuntu 24.04 and later can forbid unprivileged user namespaces through `kernel.apparmor_restrict_unprivileged_userns`; the warning then gives the reason. Default Ubuntu 24.04 or later was not tested.
-- A daemon that runs in a default container cannot start the sandbox: the container's seccomp, AppArmor, masked system paths and missing capabilities block `bwrap`, not only the `/proc` mount.
+- A session can change the mode, owner and times of files its user owns, locked ones included: Landlock does not cover these calls ([nono #914](https://github.com/nolabs-ai/nono/issues/914)). File contents stay locked. A changed mode can make a worktree dirty.
+- There is no process namespace: a process that leaves the agent's process group outlives its session and keeps the same limits.
+- `/usr/libexec` and `/usr/include` are readable, so that C compilers work.
 
-The behaviour tests run on macOS with `task test:os`. To run them on Linux, in a container with its protections relaxed:
+The behaviour tests run on macOS with `task test:os`. On Linux run `bun test ./tests/os/sandbox.os.ts --timeout=60000` as an ordinary user, with `git` and `nono` 0.84 installed; a default Docker container is enough.
 
-```sh
-docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
-  --security-opt systempaths=unconfined --cap-add SYS_ADMIN -v "$PWD":/src:ro oven/bun:1.5.0 sh -c '
-  apt-get update -qq && apt-get install -y -qq bubblewrap git && mkdir /repo &&
-  tar -C /src --exclude=target --exclude=.git --exclude=.task --exclude=.e2e -cf - . | tar -C /repo -xf - &&
-  cd /repo && bun test ./tests/os/sandbox.os.ts --timeout=60000'
-```
+### Before going back to an earlier version
+
+An earlier version refuses settings and verdicts it does not know. Before going back, no project may have been saved with this version, or the `writableFolders` key has to be removed from `projects` and `project_settings_versions`; the same holds for an `unclear` verdict in `review_finding`.
 
 ### Known limits
 
-- A process outside the sandbox can do the write, for example through the Docker daemon, `launchctl` or a server that is already running.
-- A read-only session can write configuration outside the locked paths that something unlocked reads later: `~/.gitconfig` (filters, signing program), shell or agent settings in the home folder, or a program early on `PATH` before a daemon restart. The git commands of the daemon run no `core.fsmonitor` program, hooks or templates named there, only the hooks installed in the clone itself (for hooks defined in `[hook]` sections, see the next limit); filters and the signing program named there do run. The daemon's git also follows `url.<base>.insteadOf`, `core.sshCommand` and merge drivers named there, and `credential.helper` for commands without a token. `insteadOf` can send a command that carries the forge token to another host. The git that a project's own commands call reads all of it.
+- A process outside the sandbox can do the write, for example through the Docker daemon, `launchctl`, a server that is already running or the background service of `opencode`.
+- A session can change state that something unlocked reads later: extensions in `~/.pi`, settings in `~/.claude`, packages in the npm or bun cache. A program folder kept inside an opened state folder or cache is not covered.
+- A project whose own `core.hooksPath` points into a temporary folder or an opened agent folder or cache uses hooks that a read-only session can change. A `core.hooksPath` set through an include or in `config.worktree` is not read; the `hooks` folder of the git data is used then.
 - Hooks that `~/.gitconfig` defines in `[hook]` sections are off on git 2.56.1 (tested). Git 2.54.0 does not honour the switch and runs them, also with the token in their environment (tested). Other versions from 2.54 on were not tested. The git documentation says the switch turns off all hooks of an event, while git 2.56.1 still runs those of the hooks folder; a git version that follows the documentation would skip the project's hooks, and the tests in `packages/repo-git/tests/project-hooks.test.ts` would fail there.
-- A project whose own `core.hooksPath` points outside the locked paths uses hooks that a read-only session can change. A `core.hooksPath` set through an include or in `config.worktree` is not read; the `hooks` folder of the git data is used then.
 - The hooks of a project pass the daemon's git settings (hooks, templates and `core.fsmonitor` off, its own hooks folder) on to the git commands they start.
-- On macOS a process that outlives a daemon crash can still change a working copy while its session is resumed.
-- Absolute links or paths in a checkout (a Python virtual environment, for example) still lead from a working copy to the locked original.
+- A projects root that is the home folder is refused by `nono`, and the read-only roles do not start. Use a dedicated projects root (the default is one).
 - A projects root or the data directory that starts to lead elsewhere (a redirected link, a removed folder) stops read-only sessions until the daemon is restarted.
-- `pig` with the real sandbox and `ocd` were not tested.
-- A read-only session has an empty temporary folder, so pi extensions rebuild their caches when it starts. If pi then needs more than the 60 s `pi-acp` waits for its first answer, the session does not open.
-- An agent that starts its own macOS sandbox inside this one fails to do so. Apple marks `sandbox-exec` deprecated.
 - Files written outside the scratch folder (such as directly in `/tmp`, or by macOS `mktemp` without a template) are not cleaned up.
 - Scratch folders under a root that no setting and no project names any more are not swept; delete them by hand.
-- Without block sharing, copying a large checkout is slow and takes real disk space. Stopping the session or the daemon waits for a running copy, and nothing else is scheduled meanwhile.
-- Stdio MCP servers run inside the sandbox too and cannot write to locked paths.
 - A long projects root can push socket paths in the scratch folder past the OS limit of about 104 bytes.
+- `pig` and `ocd` were not tested with the real sandbox, and no real agent was tested on Linux.
 
 ## Smoke tests
 
@@ -75,4 +106,5 @@ docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconf
 
 - Real turns cost tokens and need the agent's login, so CI does not run them.
 - The pi test needs a pi-acp that reports `_meta.piAcp.usage`: build this repo's `cargo build -p pi-acp`. An older installed pi-acp may report none, and the usage check fails.
-- The reviewer check asks the model to write through its shell, under the real sandbox: the write into the scratch folder must happen and the write into the checkout must not. A model that refuses to run the command fails the test.
+- Put `nono` 0.84 on `PATH`: the reviewer check runs under the real sandbox.
+- The reviewer check asks the model to write through its shell: the writes into the scratch folder and into the opened `target/` must happen and the write into the checkout must not. A model that refuses to run the command fails the test.
