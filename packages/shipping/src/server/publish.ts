@@ -157,19 +157,22 @@ async function meetMerged(
 }
 
 /**
- * Whether the failed read of a pull request stored as merged leaves it behind: it is gone, and the
- * approval covers the branch while neither is at the merged head.
+ * The problem that keeps the pull request after its read failed. `undefined` leaves it behind: it
+ * is stored as merged and gone, and the approval covers the branch while neither is at the merged
+ * head.
  */
-async function isLeftBehind(
+async function keptProblem(
   deps: ShippingDeps,
   target: ForgeTarget,
   { shipment: s, head }: HeadAttempt,
-  read: Result<unknown, DomainError<string>>,
-): Promise<boolean> {
-  if (s.pull?.state !== "merged") return false;
+  read: Extract<Result<unknown, DomainError<string>>, { ok: false }>,
+): Promise<ShipProblem | undefined> {
+  const failed = repeatFailed(s, read.error.code);
+  if (s.pull?.state !== "merged" || !(await isGone(target, read))) return failed;
+  const uncovered = await coverageProblem(deps, s);
+  if (uncovered !== undefined) return uncovered;
   const { headSha } = s.pull;
-  if (s.approvedHead === headSha || head === headSha) return false;
-  return (await isGone(target, read)) && (await coverageProblem(deps, s)) === undefined;
+  return s.approvedHead === headSha || head === headSha ? failed : undefined;
 }
 
 /** Publishes the approved head of the shipment of `attempt`. */
@@ -182,9 +185,10 @@ async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Sh
   const goOn = ({ saved, shipment }: Written) =>
     saved && shipment.stage === "publishing" ? open(shipment) : shipment;
   if (read?.ok === false) {
-    return (await isLeftBehind(deps, target.value, attempt, read))
+    const problem = await keptProblem(deps, target.value, attempt, read);
+    return problem === undefined
       ? goOn(await saveOrReload(deps, s, forgetMerged(s)))
-      : saveProblem(deps, s, repeatFailed(s, read.error.code));
+      : saveProblem(deps, s, problem);
   }
   const uncovered = await coverageProblem(deps, s);
   const outdated = uncovered === approvalOutdated;

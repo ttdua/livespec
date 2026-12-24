@@ -1314,7 +1314,7 @@ describe("publishing survives failures and stops", () => {
       expect(h.logger.logs.filter((l) => l.msg === "pull request read failed")).not.toEqual([]);
       h.git.commit(CAP, "c2");
       await h.service.sync();
-      await expectKept("not-found");
+      await expectKept("approval-outdated");
       await h.approve(2);
       const s = await h.shipment();
       expect(s).toMatchObject({
@@ -1364,7 +1364,7 @@ describe("publishing survives failures and stops", () => {
       h.shipForge.failure = undefined;
       h.git.commit(CAP, "c3");
       await h.service.sync();
-      await expectKept("not-found");
+      await expectKept("approval-outdated");
     });
 
     test("is kept under a second gate after a lost access, until the access is back", async () => {
@@ -1386,6 +1386,22 @@ describe("publishing survives failures and stops", () => {
       );
       await h.approve(2);
       await expectKept("unavailable");
+    });
+
+    test("a commit after the approval of its merged head outdates that approval", async () => {
+      await goneAfterMerge();
+      await h.approve(2);
+      h.git.commit(CAP, "c2");
+      await h.service.sync();
+      await expectKept("approval-outdated");
+    });
+
+    test("is kept with the code of a failed coverage read", async () => {
+      await goneAfterMerge();
+      h.git.commit(CAP, "c2");
+      h.git.failNext("hasOtherCommits", "git-failed");
+      await h.approve(2);
+      await expectKept("git-failed");
     });
 
     test("does not hold back an abandon", async () => {
