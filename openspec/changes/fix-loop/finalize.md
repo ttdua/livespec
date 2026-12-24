@@ -2,7 +2,7 @@
 
 **Change**: `fix-loop`
 **Finalized at**: `2026-12-24 14:54`
-**Outcome**: `pr-updated`
+**Outcome**: `pr-created`
 
 ---
 
@@ -10,8 +10,8 @@
 
 - **Branch**: `change/fix-loop`
 - **Base branch**: `main`
-- **Final state**: `pr-updated`
-- **PR URL**: `PENDING_URL`
+- **Final state**: `pr-open`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/373`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `PENDING_COMMENT`
+- **PR comment status**: `posted`
 
 ---
 
