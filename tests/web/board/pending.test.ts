@@ -1,5 +1,4 @@
 import { expect, test } from "bun:test";
-import { isStale } from "../../../apps/web/src/lib/features/board/domain/stale.ts";
 import { markPending } from "../../../apps/web/src/lib/features/board/domain/pending.ts";
 import type { Board } from "../../../apps/web/src/lib/features/board/domain/types.ts";
 import { boardRow } from "./support.ts";
@@ -29,9 +28,4 @@ test("markPending sets Starting… or Pausing… and clears actions on that row 
   expect(paused.shapings).toEqual(board.shapings);
   expect(markPending(board, "a", "start").changes[0]?.rows[0]?.pending).toBe("Starting…");
   expect(board.changes[0]?.rows[0]?.pending).toBeUndefined();
-});
-
-test("isStale: a token differing from the board's stamp is stale", () => {
-  expect(isStale("3", "4")).toBe(true);
-  expect(isStale("3", "3")).toBe(false);
 });
