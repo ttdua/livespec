@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T18:53:01.477Z",
+  "createdAt": "2026-12-24T19:47:06.676Z",
   "payload": {
     "actions": [
       {
@@ -19,7 +19,7 @@
       "version": "2"
     },
     "recordedFor": {
-      "testId": "tests/journeys/chat-compose.journey.ts::an%20issue%2012%20with%20a%20stored%20copy::Forge%20items%20of%20a%20sent%20message%20%2F%20Sent%20chip%20shows%20the%20new%20state",
+      "testId": "tests/journeys/chat-compose.journey.ts::an%20issue%2012%20closed%20on%20the%20forge%20with%20a%20copy%20that%20says%20open::Forge%20items%20of%20a%20sent%20message%20%2F%20Sent%20chip%20shows%20the%20new%20state",
       "targetId": "journeys",
       "instructionDigest": "0839907b5c4bdd081c3cfcce6581257f43ecebaa06c9115b3f9bd1ec4af5fce5",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
@@ -30,9 +30,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Pressed Enter in the Message box. The message referencing issue #12 was sent and appears in the conversation.",
-    "startPath": "/?d=chat:01a2a965-f903-76a4-9d6c-ac0dbd1a7542",
-    "endPath": "/?d=chat:01a2a965-f903-76a4-9d6c-ac0dbd1a7542",
+    "summary": "Pressed Enter in the Message box. The sent message appears with issue #12 “Rate limit bug” and the closed state, and the message box is cleared.",
+    "startPath": "/?d=chat:01a2a997-747f-74c0-84df-3d286e438350",
+    "endPath": "/?d=chat:01a2a997-747f-74c0-84df-3d286e438350",
     "endAnchors": [
       {
         "text": "You"
@@ -73,7 +73,7 @@
         "value": "#12 Rate limit bug"
       }
     ],
-    "endWaitMs": 12520,
+    "endWaitMs": 12972,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

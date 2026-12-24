@@ -67,6 +67,7 @@ same wave are independent of each other.
 | `review-findings` | 10 | Review rounds, findings, routing, verifier verdicts, caps, review-clean | `units-and-evidence` |
 | `inputs` | 5 | Per-session Input queue: classes, order, delivered/read, idempotency; routing records | `sqlite-store`, `domain-contracts`, `composition-root` |
 | `references-search` | 5 | Reference format with versions; FTS5 trigram index fed by domain events; fuzzy search | `sqlite-store`, `domain-contracts`, `composition-root` |
+| `references-forge-items` | 11 | Stored copies of referred-to issues and pull requests, refreshed while shown; `getItems` on the forge port; their item source for the reference index | `forge-github`, `forge-gitea`, `references-search`, `requests`, `mcp-server`, `ui-chat` |
 
 ### Module `repo-git`
 
@@ -83,7 +84,6 @@ same wave are independent of each other.
 | `forge-accounts` | 5 | gh/tea accounts, token on demand, scope check with fix commands, marker line | `domain-contracts`, `composition-root` |
 | `forge-github` | 6 | GitHub adapter: repos, issues (search, create, label, comment, close), PR, CI checks, squash merge | `forge-accounts` |
 | `forge-gitea` | 6 | Gitea adapter, same surface as GitHub | `forge-accounts` |
-| `references-forge-items` | 11 | Stored copies of referred-to issues and pull requests, refreshed while shown; `getItems` on the forge port; their item source for the reference index | `forge-github`, `forge-gitea`, `references-search`, `requests`, `mcp-server`, `ui-chat` |
 
 ### Module `decider`
 

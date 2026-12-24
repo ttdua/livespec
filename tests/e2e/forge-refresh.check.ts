@@ -106,7 +106,7 @@ test("Unknown project of a refresh", async ({ screen }) => {
   expect(await forgeReadsOf(screen)).toBe(before);
 });
 
-test("Send with an unreadable forge", async ({ agent, screen }) => {
+test("Send with an unreadable forge", async ({ agent, context, screen }) => {
   // The copy is stored before the forge stops answering.
   const { projectId } = await seedChat(screen, {
     forge: "read-fails",
@@ -116,6 +116,7 @@ test("Send with an unreadable forge", async ({ agent, screen }) => {
     messages: [],
   });
   await openLoadedChat(screen, projectId);
+  const tracker = await trackRemote(context);
   const before = await forgeReadsOf(screen);
   await agent.act("Type {text} in the Message box", { params: { text: "@is:rate" } });
   await expect(screen.getByRole("listbox", "References")).toBeVisible();
@@ -126,6 +127,8 @@ test("Send with an unreadable forge", async ({ agent, screen }) => {
   const chip = sent.getByRole("link", /Rate limit bug/);
   await expect(chip).toContainText("open");
   await expect.poll(() => forgeReadsOf(screen)).toBeGreaterThan(before);
+  // The page has what the failed read leads to once it sends nothing more.
+  await untilQuiet(() => tracker.count);
   await expect(chip).toContainText("open");
   await expect(chatDialog(screen).getByRole("alert")).toHaveCount(0);
 });

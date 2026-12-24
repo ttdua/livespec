@@ -1,17 +1,16 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T18:53:01.475Z",
+  "createdAt": "2026-12-24T19:47:06.675Z",
   "payload": {
     "actions": [
       {
-        "name": "type",
-        "summary": "type \"@is:rate\" into textbox \"Message\" in \"Chat\"",
+        "name": "tap",
+        "summary": "tap option \"issue #12 Rate limit bug open\" in \"Chat\"",
         "target": {
-          "role": "textbox",
-          "name": "Message",
+          "role": "option",
+          "name": "issue #12 Rate limit bug open",
           "within": "Chat"
-        },
-        "value": "@is:rate"
+        }
       }
     ],
     "executor": {
@@ -19,10 +18,10 @@
       "version": "2"
     },
     "recordedFor": {
-      "testId": "tests/journeys/chat-compose.journey.ts::an%20issue%2012%20with%20a%20stored%20copy::Forge%20items%20of%20a%20sent%20message%20%2F%20Sent%20chip%20shows%20the%20new%20state",
+      "testId": "tests/journeys/chat-compose.journey.ts::an%20issue%2012%20closed%20on%20the%20forge%20with%20a%20copy%20that%20says%20open::Forge%20items%20of%20a%20sent%20message%20%2F%20Sent%20chip%20shows%20the%20new%20state",
       "targetId": "journeys",
-      "instructionDigest": "ca5aedaabcd6d4bc8950ea9119b29d74c4ae83127818a1f661c305bfa7249818",
-      "paramsDigest": "d0689a966f4cb5f8e2c8dc4bde181c92c37c3bc674373cc038fdfdc3b06091c9",
+      "instructionDigest": "09e93310963064667d08bd6dbf2f80b98f60d07b9b629cc68f2fa90f50180b00",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
     },
@@ -30,10 +29,20 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Typed @is:rate into the Message box; the text is present and the reference suggestion for issue #12 Rate limit bug is shown.",
-    "startPath": "/?d=chat:01a2a965-f903-76a4-9d6c-ac0dbd1a7542",
-    "endPath": "/?d=chat:01a2a965-f903-76a4-9d6c-ac0dbd1a7542",
+    "summary": "Selected the “Rate limit bug” issue in the picker; the Message box now contains “#12 Rate limit bug”.",
+    "startPath": "/?d=chat:01a2a997-747f-74c0-84df-3d286e438350",
+    "endPath": "/?d=chat:01a2a997-747f-74c0-84df-3d286e438350",
     "endAnchors": [
+      {
+        "text": "#12 Rate limit bug"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "value": "#12 Rate limit bug"
+      }
+    ],
+    "goneAnchors": [
       {
         "text": "issue"
       },
@@ -62,13 +71,7 @@
         "states": ["selected"]
       }
     ],
-    "goneAnchors": [
-      {
-        "role": "textbox",
-        "name": "Message"
-      }
-    ],
-    "endWaitMs": 14079,
+    "endWaitMs": 12486,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

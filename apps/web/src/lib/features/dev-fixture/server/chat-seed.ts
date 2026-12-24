@@ -296,7 +296,9 @@ async function seedForgeItems(
   }
   const copied = seeded.filter((item) => item.copy !== undefined);
   if (copied.length === 0) return;
-  await items.load(ctx.step.projectId, copied, "now");
+  const loaded = await items.load(ctx.step.projectId, copied, "now");
+  const unloaded = copied.find((_item, i) => loaded[i]?.status !== "known");
+  if (unloaded !== undefined) throw new Error(`seed: no copy of item ${unloaded.number}`);
   for (const { number, state } of copied) forge.setItemState(ref, repo, number, state);
 }
 

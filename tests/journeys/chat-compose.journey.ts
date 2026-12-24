@@ -1,4 +1,4 @@
-import { beforeEach, describe, test, type WebScreen } from "@e2e-dev/web";
+import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
@@ -209,38 +209,48 @@ describe("a project whose forge cannot be read", () => {
 });
 
 describe("an issue 12 with a stored copy", () => {
-  const issue = { number: 12, kind: "issue", title: "Rate limit bug", copy: "open" } as const;
-
-  async function openChatWith(screen: WebScreen, state: "open" | "closed"): Promise<void> {
+  beforeEach(async ({ screen }) => {
     const { projectId } = await seedChat(screen, {
-      forgeItems: [{ ...issue, state }],
+      forgeItems: [
+        { number: 12, kind: "issue", title: "Rate limit bug", state: "open", copy: "open" },
+      ],
       messages: [],
     });
     await openPage(screen, `/?d=chat:${projectId}`);
-  }
+  });
 
   test("Livespec references in the composer / Issue found with its prefix", async ({
     agent,
     screen,
   }) => {
-    await openChatWith(screen, "open");
     await agent.act("Type {text} in the Message box", { params: { text: "@is:rate" } });
     await expect(screen.getByRole("listbox", "References")).toBeVisible();
     await agent.act("Choose the issue Rate limit bug in the picker");
     await expect(screen.getByRole("listbox", "References")).toHaveCount(0);
     await expect(screen.getByRole("textbox", "Message")).toContainText("#12 Rate limit bug");
   });
+});
+
+describe("an issue 12 closed on the forge with a copy that says open", () => {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
+      forgeItems: [
+        { number: 12, kind: "issue", title: "Rate limit bug", state: "closed", copy: "open" },
+      ],
+      messages: [],
+    });
+    await openPage(screen, `/?d=chat:${projectId}`);
+  });
 
   test("Forge items of a sent message / Sent chip shows the new state", async ({
     agent,
     screen,
   }) => {
-    // The stored copy still says `open`; the issue was closed on the forge since.
-    await openChatWith(screen, "closed");
     await agent.act("Type {text} in the Message box", { params: { text: "@is:rate" } });
-    await expect(screen.getByRole("listbox", "References")).toBeVisible();
+    const picker = screen.getByRole("listbox", "References");
+    await expect(picker).toContainText("open");
     await agent.act("Choose the issue Rate limit bug in the picker");
-    await expect(screen.getByRole("listbox", "References")).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
     await agent.act("Press Enter in the Message box");
     const sent = screen.getByRole("listitem").filter({ hasText: "routing…" });
     await expect(sent.getByRole("link", /#12.*Rate limit bug/)).toContainText("closed");

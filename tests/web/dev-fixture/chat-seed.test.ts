@@ -12,6 +12,7 @@ import {
   type Harness as ShapingsHarness,
 } from "../../../packages/shapings/tests/server/test-support.ts";
 import { InMemoryForge, ManualClock } from "@livespec/contracts/fakes";
+import type { ForgeItemAnswer } from "@livespec/forge-items";
 import {
   changeForgeItemOn,
   seedChatOn,
@@ -33,6 +34,16 @@ afterEach(async () => {
 
 const repoRef = { host: "github.com", owner: "acme", name: "chat" };
 
+const COPY = {
+  kind: "issue",
+  number: 12,
+  title: "Rate limit bug",
+  body: "",
+  state: "open",
+  version: 1,
+  readAt: new Date(0),
+} as const;
+
 async function setup() {
   orch = await setupOrchestrator();
   ch = await setupChanges();
@@ -46,6 +57,9 @@ async function setup() {
   const docs: DocItem[] = [];
   const failed: string[] = [];
   const loads: { numbers: number[]; mode: string; states: string[]; readsFailed: boolean }[] = [];
+  const copyStatus: { value: ForgeItemAnswer["status"] } = { value: "known" };
+  const answerOf = (status: ForgeItemAnswer["status"]): ForgeItemAnswer =>
+    status === "known" ? { status, item: COPY } : { status };
   const statesOf = async (numbers: readonly number[]) => {
     const read = await forge.getItems(repoRef, numbers);
     return read.ok ? read.value.map((i) => i.state) : [];
@@ -74,7 +88,7 @@ async function setup() {
         const numbers = items.map((i) => i.number);
         const states = await statesOf(numbers);
         loads.push({ numbers, mode, states, readsFailed: failed.length > 0 });
-        return [];
+        return items.map((): ForgeItemAnswer => answerOf(copyStatus.value));
       },
     },
     steps: { changes: c.service, shapings: sh.service, gates, signals },
@@ -107,6 +121,7 @@ async function setup() {
     failed,
     loads,
     statesOf,
+    copyStatus,
   };
 }
 
@@ -277,6 +292,12 @@ describe("seeded copies of forge items", () => {
     await seedChatOn(ports, COPIED);
     expect(loads).toEqual([{ numbers: [12], mode: "now", states: ["open"], readsFailed: false }]);
     expect(await statesOf([12, 13])).toEqual(["closed", "open"]);
+  });
+
+  test("a copy that was not loaded fails the seed", async () => {
+    const { ports, copyStatus } = await setup();
+    copyStatus.value = "unread";
+    await expect(seedChatOn(ports, COPIED)).rejects.toThrow("seed: no copy of item 12");
   });
 
   test("changing an item changes the forge and loads it only when asked", async () => {
