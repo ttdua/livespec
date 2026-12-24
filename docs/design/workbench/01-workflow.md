@@ -182,21 +182,42 @@ not.
 
 Single-user workflow: review happens in the review phase, not on the PR.
 
-1. Ship gate approved → the application pushes and opens the PR (standard
-   description, `Refs` the linked issues). Review findings are not posted to the
-   PR; other people's PR reviews are not handled in v1.
-2. CI runs. **Merge in the app, always squash**: the button appears when every
-   required check passed; without CI, with a warning. Confirmation required.
-3. After merge: the spec delta becomes the new version of the durable docs,
-   linked issues whose changes are all merged are closed with one comment, the
-   branch and worktree are removed, dependent changes become `ready`.
-4. **The main clone is updated**: the application fetches and fast-forwards the
-   integration branch in `$HOME/ls_projects/<owner>/<repo>` (the equivalent of
-   `git pull --ff-only`), so new worktrees start from the merged code. The main
-   clone is never edited, so the fast-forward cannot conflict; if it fails, the
-   project shows a blocking system problem. Open changes are not rebased
+1. Ship gate approved → the application exports `specs/`, pushes and opens the
+   PR (standard description, `Refs` the linked issues). Only approved work is
+   pushed: new commits need a new Ship gate, which updates the open PR. A failed
+   publish is repeated. Review findings are not posted to the PR; other people's
+   PR reviews are not handled in v1, and a PR from a fork is never used.
+2. CI runs. **Merge in the app, always squash**, by the user only and with
+   confirmation. When the forge marks checks as required, only those decide;
+   otherwise every check must pass. A PR that still has no check 2 minutes after
+   the push can be merged after an extra acknowledgement. The merge reads the PR
+   and its checks from the forge again and is refused when the PR's head is not
+   the head the user saw or its base is not the integration branch.
+3. **One merge at a time per project**: the next merge waits until the merged
+   change is recorded, because its docs check must see the new living docs.
+   While a change is merging or landing it cannot be returned or abandoned.
+4. After the merge, **the main clone is updated first**: the application fetches
+   and fast-forwards the integration branch in `$HOME/ls_projects/<owner>/<repo>`
+   (the equivalent of `git pull --ff-only`), so new worktrees start from the
+   merged code. If that fails, the change stays open and `blocked` with a system
+   problem, and the step is repeated. Open changes are not rebased
    automatically; a change whose branch is behind shows it, and its main agent
    merges the integration branch when it next works on it.
+5. Then the change is recorded merged: the spec delta becomes the new version of
+   the durable docs and dependent changes become `ready`. Afterwards linked
+   issues whose changes are all merged or abandoned are closed with one comment,
+   and the branch and worktrees are removed. Local work that was not merged is
+   kept, with a warning in the log.
+
+**A merge made on the forge** is found by polling and lands the same way.
+
+**A merge that cannot be recorded** leaves the change open with a system
+problem: the change is not in the ship phase, its branch has other commits than
+the PR, the PR had another base, the integration branch does not contain the
+merge commit, or an exit condition such as the docs check refuses it. Such a
+change does not hold back other merges. The user can return it, abandon it, or
+approve a new Ship gate: without new commits the same merge is recorded, with
+new commits a new PR is opened.
 
 ## 6. Fix without a spec change
 
@@ -381,9 +402,9 @@ spec diff. On merge the delta becomes the new version. Project setting
 | Shaping approved | label `livespec:<change>` on related issues, one comment each; a new issue for every change without one |
 | attached from the chat | label `livespec:<change>` on the named issues, no comment |
 | attached message routed elsewhere | the label the application added is removed when nothing else links the issue to that change, no comment |
-| ship gate approved | push, open the PR |
-| merged (in app) | squash merge; issues whose changes are all merged closed with one comment |
-| abandoned | PR closed if any; labels removed from issues with a one-line comment |
+| ship gate approved | push, open the PR or update the open one |
+| merged | squash merge (in app); remote branch `livespec/<change>` deleted; issues whose changes are all merged or abandoned closed with one comment |
+| abandoned | PR closed if any, remote branch kept; labels removed from issues with a one-line comment |
 
 Writes happen only after the user approved the step that causes them, except
 the label of an attach from the chat and its removal when the message is routed
