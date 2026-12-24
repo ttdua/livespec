@@ -2,11 +2,11 @@
 
 Blocked by: none
 
-- [ ] 1.1 Move `isStale` from `features/board/domain/stale.ts` to `shared/domain/stamp.ts`, with its test
-- [ ] 1.2 Turn digit segments of an issue path into numbers in `remote/invalid-issues.ts`
-- [ ] 1.3 Add `domain/worker-pool.ts` (`notUsedReason`, `modelPatchOf`), `domain/provider-origin.ts` (`originChanged`) and the pool, model and decider issue mappings in `domain/messages.ts`
-- [ ] 1.4 Add the schemas `worker-pool.schema.ts`, `decider.schema.ts`, `project-models.schema.ts` and `reviewer-independence.schema.ts`
-- [ ] 1.5 In `model-pools`, clear the stored check when an edit changes the command or the arguments, and drop the result of a check whose command was replaced meanwhile
+- [x] 1.1 Move `isStale` from `features/board/domain/stale.ts` to `shared/domain/stamp.ts`, with its test
+- [x] 1.2 Turn digit segments of an issue path into numbers in `remote/invalid-issues.ts`
+- [x] 1.3 Add `domain/worker-pool.ts` (`notUsedReason`, `modelPatchOf`), `domain/provider-origin.ts` (`originChanged`) and the pool, model and decider issue mappings in `domain/messages.ts`
+- [x] 1.4 Add the schemas `worker-pool.schema.ts`, `decider.schema.ts`, `project-models.schema.ts` and `reviewer-independence.schema.ts`
+- [x] 1.5 In `model-pools`, clear the stored check when an edit changes the command or the arguments, and drop the result of a check whose command was replaced meanwhile
 
 ## 2. Services and pool stamps
 
