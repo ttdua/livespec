@@ -43,6 +43,7 @@ export function containsWork(graph: CommitGraph, commit: string, head: string): 
   const onto = mergedOnto(graph, commit, head);
   if (onto === undefined) return sameTree(treeOf(graph, head), tree);
   const base = graph.mergeBase(onto, head);
+  if (base === undefined) return false;
   const again = mergeTrees(treeOf(graph, base), treeOf(graph, onto), treeOf(graph, head));
   return "tree" in again && sameTree(again.tree, tree);
 }

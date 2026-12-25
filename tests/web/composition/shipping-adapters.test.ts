@@ -675,6 +675,14 @@ describe("shipRepoOf", () => {
     expect(codeOf(await w.repo.removeLocal(C, "x"))).toBe("not-found");
     expect(codeOf(await w.repo.updateMain(C, "x"))).toBe("not-found");
   });
+
+  test("a removed change or project is no unknown commit", async () => {
+    const w = await world();
+    const gone = idOf("change", "nope");
+    expect(codeOf(await w.repo.holdsWork(gone, "x", "x"))).toBe("change-not-found");
+    w.state.project = undefined;
+    expect(codeOf(await w.repo.holdsWork(C, "x", "x"))).toBe("change-not-found");
+  });
 });
 
 describe("removeLocal with real git", () => {

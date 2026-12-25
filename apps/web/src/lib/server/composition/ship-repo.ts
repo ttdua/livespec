@@ -283,7 +283,12 @@ export function shipRepoOf(deps: ShipRepoDeps): ShipRepo {
         return status.ok ? ok(status.value.clean) : status;
       }),
     hasOtherCommits: (id, since) => at(id, (l) => hasOtherCommits(deps, l, since)),
-    holdsWork: (id, mergeSha, head) => at(id, (l) => holdsWork(deps, l, mergeSha, head)),
+    holdsWork: async (id, mergeSha, head) => {
+      const located = await locate(deps, id);
+      return located.ok
+        ? holdsWork(deps, located.value, mergeSha, head)
+        : err(domainError("change-not-found", located.error.message));
+    },
     exportAndPush: (id) => at(id, (l) => exportAndPush(deps, l)),
     updateMain: (id, sha) => at(id, (l) => updateMain(deps, l, sha)),
     removeLocal: (id, mergedHead) => at(id, (l) => removeLocal(deps, l, mergedHead)),

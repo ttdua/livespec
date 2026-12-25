@@ -10,7 +10,7 @@ import { checksVerdict, type ChecksVerdict } from "../domain/merge-checks.ts";
 import type { ShippedPull, Shipment } from "../domain/shipment.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import type { MergeRequest, ShipErrorCode } from "./merge.ts";
-import type { PullRead } from "./merged-head.ts";
+import { isCheckFailure, type PullRead } from "./merged-head.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { fetchPull } from "./read-pull.ts";
 
@@ -46,8 +46,21 @@ const refusal = (code: keyof typeof MESSAGES): Refusal => domainError(code, MESS
 const workspaceFailed = (code: string): Refusal =>
   domainError("workspace-failed", "the change worktree or branch could not be read", { code });
 
-const forgeUnavailable = (code: string): Refusal =>
-  domainError("forge-unavailable", "the pull request could not be read from the forge", { code });
+const PULL_UNREADABLE = "the pull request could not be read from the forge";
+
+const forgeUnavailable = (code: string, message = PULL_UNREADABLE): Refusal =>
+  domainError("forge-unavailable", message, { code });
+
+/**
+ * The refusal for a failed read of the pull request: `workspace-failed` when its merge could not be
+ * checked in the main clone, else `forge-unavailable` with `message`.
+ */
+export function readRefusal(error: DomainError<string>, message = PULL_UNREADABLE): Refusal {
+  const { code } = error;
+  return isCheckFailure(error)
+    ? domainError("workspace-failed", "the merge could not be checked in the main clone", { code })
+    : forgeUnavailable(code, message);
+}
 
 const phaseIncomplete = (issues: readonly unknown[]): Refusal =>
   domainError("phase-incomplete", "the change has failing exit conditions", { issues });
@@ -119,7 +132,7 @@ export async function decideMerge(
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return err(forgeUnavailable(target.error.code));
   const read = await fetchPull(deps, target.value, s, s.pull);
-  if (!read.ok) return err(forgeUnavailable(read.error.code));
+  if (!read.ok) return err(readRefusal(read.error));
   const allowed = ok({ target: target.value, read: read.value, docsInclude });
   if (read.value.mergeSha !== undefined) return allowed;
   const { base } = target.value;

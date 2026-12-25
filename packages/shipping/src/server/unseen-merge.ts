@@ -27,7 +27,7 @@ export async function lookForMerge(deps: ShippingDeps, s: Shipment): Promise<Shi
   }
   const isHead = head.ok && head.value === pull.headSha;
   if (isHead && pull.headSha === s.pull.headSha) return s;
-  const problem = isHead ? s.problem : misfitProblem("head-moved");
+  const problem = misfitProblem(isHead ? "merge-commit-missing" : "head-moved");
   const seen = mergeSeen(s, pull, problem);
   const left = read.value.approvalLeft;
   const next = left === undefined ? seen : approvalLeft(seen, left);

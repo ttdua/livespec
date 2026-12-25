@@ -106,6 +106,14 @@ export class InMemoryGit implements GitPort {
     this.#mustLocate(dir).wt.files.set(path, content);
   }
 
+  /** Creates branch `branch` with one commit of `a.txt` that has no parent. */
+  addUnrelatedBranch(dir: string, branch: string): void {
+    const { repo } = this.#mustLocate(dir);
+    const tree = new Map([["a.txt", "a"]]);
+    const sha = repo.graph.add({ tree, parents: [], message: "unrelated", trailers: [] });
+    repo.branches.set(branch, sha);
+  }
+
   async readFile(dir: string, path: string): Promise<string | null> {
     return this.#mustLocate(dir).wt.files.get(path) ?? null;
   }

@@ -540,6 +540,40 @@ describe("a merge commit that the clone does not know", () => {
     h.git.missing.clear();
   };
 
+  test("names the way out, unlike one that an updated clone lacks", async () => {
+    await unknownMerge();
+    const unseen = (await h.shipment())?.problem?.message;
+    expect(unseen).toContain("looks for it again");
+    expect(unseen).toContain("abandon the change");
+    h.git.unknownMerges.clear();
+    await h.service.sync();
+    const lacking = await h.shipment();
+    expect(lacking).toMatchObject({
+      stage: "unrecorded",
+      pull: { headSha: "c1" },
+      problem: {
+        code: "merge-commit-missing",
+        message: "the integration branch does not contain the merge commit",
+      },
+    });
+  });
+
+  test("that arrived while the main clone is dirty is not looked for any more", async () => {
+    await unknownMerge();
+    arrive();
+    h.git.failNext("updateMain", "dirty");
+    await h.service.sync();
+    const s = await h.shipment();
+    expect(s).toMatchObject({
+      stage: "unrecorded",
+      pull: { headSha: "c1" },
+      problem: { code: "merge-commit-missing" },
+    });
+    expect(s?.problem?.message).not.toContain("looks for it again");
+    await h.service.sync();
+    expect((await h.shipment())?.stage).toBe("merged");
+  });
+
   test("is recorded once it arrives with the work of the branch", async () => {
     await unknownMerge();
     const before = await h.shipment();

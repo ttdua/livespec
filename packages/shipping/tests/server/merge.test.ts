@@ -143,6 +143,37 @@ describe("merge command", () => {
     expect((await h.shipment())?.stage).toBe("open");
   });
 
+  test("a merge whose head cannot be checked in the clone is no forge failure", async () => {
+    h.forge.mergeOnForge(REPO, 1);
+    h.git.failNext("holdsWork", "unauthorized");
+    expect(await h.merge()).toMatchObject({
+      ok: false,
+      error: {
+        code: "workspace-failed",
+        message: "the merge could not be checked in the main clone",
+        details: { code: "unauthorized" },
+      },
+    });
+    expect((await h.shipment())?.stage).toBe("open");
+  });
+
+  test("a lost answer whose merge cannot be checked in the clone is no forge failure", async () => {
+    h.shipForge.intercept("squashMerge", async (run) => {
+      await run();
+      return err(domainError("unavailable", "timeout"));
+    });
+    h.git.failNext("holdsWork", "failed");
+    expect(await h.merge()).toMatchObject({
+      ok: false,
+      error: {
+        code: "workspace-failed",
+        message: "the merge could not be checked in the main clone",
+        details: { code: "failed" },
+      },
+    });
+    expect((await h.shipment())?.stage).toBe("merging");
+  });
+
   test("a pull request deleted on the forge is closed", async () => {
     await h.shipForge.deletePull(1);
     expect(codeOf(await h.merge())).toBe("pull-request-closed");

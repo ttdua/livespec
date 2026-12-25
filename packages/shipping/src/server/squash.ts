@@ -4,6 +4,7 @@ import type { Shipment } from "../domain/shipment.ts";
 import { mergeEnded } from "../domain/transitions.ts";
 import type { ShippingDeps } from "./deps.ts";
 import { landRead } from "./land.ts";
+import { readRefusal } from "./merge-decision.ts";
 import { movedBy, type PullRead } from "./merged-head.ts";
 import type { ShipErrorCode } from "./merge.ts";
 import type { ForgeTarget } from "./ports.ts";
@@ -48,8 +49,9 @@ export async function squash(
   const read = await fetchPullState(deps, target, s, s.pull);
   if (!read.ok) {
     logFailedRead(deps, s.changeId, read.error.code);
-    const message = "the outcome of the merge could not be read from the forge";
-    return err(domainError("forge-unavailable", message, { code: read.error.code }));
+    return err(
+      readRefusal(read.error, "the outcome of the merge could not be read from the forge"),
+    );
   }
   const ended = await endMerge(deps, s, read.value);
   if (read.value.mergeSha !== undefined) return ok(ended);

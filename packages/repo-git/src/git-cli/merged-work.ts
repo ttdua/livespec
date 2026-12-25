@@ -49,7 +49,7 @@ class Repository {
     return result.ok ? ok(linesOf(result.value.stdout)) : asFailed(result.error);
   }
 
-  /** The tree of a merge of `theirs` into `ours`; `null` when they conflict. */
+  /** The tree of a merge of `theirs` into `ours`; `null` when they conflict or share no commit. */
   async mergedTree(ours: string, theirs: string): Promise<GitResult<string | null>> {
     const args = ["merge-tree", "--write-tree", "--no-messages", ours, theirs];
     const result = await this.#exec.raw(args, { cwd: this.#dir });
@@ -57,6 +57,8 @@ class Repository {
     const [tree] = linesOf(result.value.stdout);
     if (tree !== undefined && result.value.code === 0) return ok(tree);
     if (tree !== undefined && result.value.code === 1) return ok(null);
+    const base = await this.#exec.raw(["merge-base", ours, theirs], { cwd: this.#dir });
+    if (base.ok && base.value.code === 1) return ok(null);
     return asFailed(this.#exec.failure(args, result.value));
   }
 }
@@ -148,6 +150,10 @@ async function repeatsMerge(
   return again.ok ? ok(again.value === tree) : again;
 }
 
+/** Removes the folder as far as that is possible; one that stays behind is no failure. */
+const discard = (dir: string): Promise<void> =>
+  rm(dir, { recursive: true, force: true }).catch(() => undefined);
+
 /**
  * Whether merging `head` again where `commit` was merged gives the files of `commit`. Runs in a
  * temporary repository that borrows the objects, so no configuration or attribute of the repository
@@ -170,6 +176,6 @@ export async function holdsMergedWork(
   } catch (error) {
     return err(domainError("failed", `cannot check a merged head: ${String(error)}`));
   } finally {
-    if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
+    if (scratch !== undefined) await discard(scratch);
   }
 }

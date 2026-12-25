@@ -37,6 +37,14 @@ const MISFITS = {
   "merge-commit-missing": "the integration branch does not contain the merge commit",
 } as const;
 
+/** The clone does not know the merge commit after a fetch, so nothing can be said about the merge. */
+export const mergeUnseen: ShipProblem = {
+  step: "record",
+  code: "merge-commit-missing",
+  message:
+    "the main clone does not have the merge commit after a fetch; while the change is in ship with an approved Ship gate the application looks for it again, abandon the change if it does not come back",
+};
+
 /** Why a merged pull request does not fit its change. */
 export type Misfit = keyof typeof MISFITS;
 

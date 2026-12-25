@@ -105,8 +105,9 @@ export interface GitPort {
   /**
    * Whether `commit`, the last commit of a merge, holds the work of `head`, however it was merged:
    * merge commit, squash, rebase or fast-forward. It does when `head` is an ancestor of it, or when
-   * merging `head` again where `commit` was merged gives its files; a conflict is `false`. A commit
-   * without a parent holds the work of a head with the same files. After a
+   * merging `head` again where `commit` was merged gives its files; a conflict or a head without a
+   * common commit is `false`. Attributes and merge drivers do not count, so a merge that used them
+   * can be `false`. A commit without a parent holds the work of a head with the same files. After a
    * rebase over a renamed file, a later commit of `head` that only deletes a file the branch had
    * added is not seen. `not-found` only when one of the two is unknown; every other failure, also of
    * a missing repository, is `failed`.

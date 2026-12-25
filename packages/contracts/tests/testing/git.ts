@@ -21,6 +21,8 @@ export type GitSubject = {
   readFile(dir: string, path: string): Promise<string | null>;
   /** Non-empty, non-comment lines of the exclude file of the repository at `repoDir`. */
   readExcludes(repoDir: string): Promise<readonly string[]>;
+  /** Creates branch `branch` with one commit of `a.txt` that has no parent. */
+  addUnrelatedBranch(repoDir: string, branch: string): Promise<void>;
   /** Commits a submodule at `path` in the worktree `dir`, not initialised there. */
   addSubmodule(dir: string, path: string): Promise<void>;
   /** Initialises the submodule at `path` in the worktree `dir`. */
@@ -346,6 +348,16 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const clone = await cloneFresh(s, "clone");
       expect(codeOf(await s.git.containsWork(clone, "main", "nope"))).toBe("not-found");
       expect(codeOf(await s.git.containsWork(clone, "nope", "main"))).toBe("not-found");
+    });
+
+    test("work of a head without a common commit is not in a merge", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const main = await branchOff(s, clone, "ahead", "ahead");
+      const commit = (await commitFile(s, main, "a.txt", "a")).sha;
+      await s.addUnrelatedBranch(clone, "stranger");
+      expect(must(await s.git.containsWork(clone, commit, "stranger"))).toBe(false);
+      expect(must(await s.git.containsWork(clone, "stranger", commit))).toBe(false);
     });
 
     test("work is not checked in a folder that is no repository", async () => {

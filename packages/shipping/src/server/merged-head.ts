@@ -1,5 +1,14 @@
-import { ok, type Async, type ChangeId, type PullRequest } from "@livespec/contracts";
-import { misfitProblem } from "../domain/problems.ts";
+import {
+  domainError,
+  err,
+  ok,
+  type Async,
+  type ChangeId,
+  type DomainError,
+  type PullRequest,
+  type Result,
+} from "@livespec/contracts";
+import { mergeUnseen } from "../domain/problems.ts";
 import { shippedPull } from "../domain/pull-state.ts";
 import type { ShippedPull, Shipment } from "../domain/shipment.ts";
 import { approvalLeft, approvalUsed, unrecorded, type readPull } from "../domain/transitions.ts";
@@ -31,6 +40,21 @@ type MergedHead = Readonly<{ sha: string; isInMerge: boolean }>;
 
 /** What a merge leaves of an approval; `undefined` when the stored one can stay as it is. */
 type ApprovalAfter = "left" | "used" | undefined;
+
+const CHECKED_IN = "checkedIn";
+const MAIN_CLONE = "main-clone";
+
+/** `failure` with its code, marked as one of the main clone and not of the forge. */
+const checkFailed = ({
+  code,
+  message,
+  details,
+}: DomainError<string>): Result<never, DomainError<string>> =>
+  err(domainError(code, message, { ...details, [CHECKED_IN]: MAIN_CLONE }));
+
+/** Whether a failed read of a pull request failed in the check of its merge in the main clone. */
+export const isCheckFailure = ({ details }: DomainError<string>): boolean =>
+  details?.[CHECKED_IN] === MAIN_CLONE;
 
 /** The head stored before when the merge holds its work, else the merge commit itself. */
 async function earlierHead({ repo }: HeadDeps, merge: Merge): Async<MergedHead, string> {
@@ -88,7 +112,7 @@ async function approvalAfter(
 /**
  * `pr` as it is stored over `stored`. A merged one gets the head its merge commit holds, because a
  * forge can name one that was pushed while it merged. Fails with the code of a failed fetch or
- * check.
+ * check, see `isCheckFailure`.
  */
 export async function pullReadOf(
   deps: HeadDeps,
@@ -102,9 +126,9 @@ export async function pullReadOf(
   const previous = stored?.number === pr.number ? { stored: stored.headSha } : {};
   const { changeId, approvedHead } = readFor;
   const head = await heldHead(deps, { changeId, mergeSha, named: pr.headSha, ...previous });
-  if (!head.ok) return head;
+  if (!head.ok) return checkFailed(head.error);
   const approval = await approvalAfter(deps, readFor, mergeSha, head.value);
-  if (!approval.ok) return approval;
+  if (!approval.ok) return checkFailed(approval.error);
   return ok({
     pull: at(head.value?.sha ?? mergeSha),
     mergeSha,
@@ -124,5 +148,5 @@ export function movedBy(move: typeof readPull, s: Shipment, read: PullRead): Shi
   const moved = move(s, read.pull, read.mergeSha);
   if (read.isApprovalUsed) return approvalUsed(moved);
   const next = read.approvalLeft === undefined ? moved : approvalLeft(moved, read.approvalLeft);
-  return read.isMergeUnseen ? unrecorded(next, misfitProblem("merge-commit-missing")) : next;
+  return read.isMergeUnseen ? unrecorded(next, mergeUnseen) : next;
 }
