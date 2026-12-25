@@ -1,10 +1,13 @@
 import type * as v from "valibot";
-import { createWriteQueue, DraftBuffer, type DraftEntry } from "../domain.ts";
+import { createWriteQueue, DraftBuffer, editAfterSave, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
 import { readStoredDraft } from "../schemas/stored-draft.ts";
 
 export interface DialogDraft<T> {
-  /** The draft being edited; `undefined` when none exists. */
+  /**
+   * The draft being edited, or else the stored one, which another dialog of the key may have
+   * saved; `undefined` when none exists.
+   */
   readonly value: T | undefined;
   /** `false` until the stored draft has been read; before that `value` says nothing. */
   readonly ready: boolean;
@@ -26,7 +29,8 @@ class DialogDraftState<T> implements DialogDraft<T> {
   readonly #stored: ReturnType<typeof getDraft>;
   readonly #buffer = new DraftBuffer<T>();
   readonly #writes = createWriteQueue();
-  #local = $state<DraftEntry<T> | undefined>();
+  /** The edit not yet stored; raw, because `editAfterSave` compares the entry itself. */
+  #local = $state.raw<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #failed = $state(false);
 
@@ -53,9 +57,10 @@ class DialogDraftState<T> implements DialogDraft<T> {
 
   set = (value: T): void => {
     const key = this.#key();
-    this.#local = { key, value };
+    const entry = { key, value };
+    this.#local = entry;
     // The key changed with a save still pending: save the old key's edit now.
-    void this.#save(this.#buffer.set(key, value));
+    void this.#save(this.#buffer.set(entry));
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.#flush(), SAVE_DEBOUNCE_MS);
   };
@@ -79,6 +84,8 @@ class DialogDraftState<T> implements DialogDraft<T> {
     try {
       await this.#writes.run(async () => saveDraft({ key: entry.key, value: entry.value }));
       this.#failed = false;
+      // The response of `saveDraft` has already put the value into `getDraft`.
+      this.#local = editAfterSave(this.#local, entry);
     } catch {
       this.#failed = true;
     }

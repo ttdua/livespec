@@ -4,10 +4,10 @@ export type DraftEntry<T> = Readonly<{ key: string; value: T }>;
 export class DraftBuffer<T> {
   #pending: DraftEntry<T> | undefined;
 
-  /** Holds `value` for `key`; returns the pending entry of another key, which must be saved now. */
-  set(key: string, value: T): DraftEntry<T> | undefined {
-    const displaced = this.#pending?.key === key ? undefined : this.#pending;
-    this.#pending = { key, value };
+  /** Holds `entry`; returns the pending entry of another key, which must be saved now. */
+  set(entry: DraftEntry<T>): DraftEntry<T> | undefined {
+    const displaced = this.#pending?.key === entry.key ? undefined : this.#pending;
+    this.#pending = entry;
     return displaced;
   }
 
