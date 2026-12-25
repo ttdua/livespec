@@ -36,7 +36,7 @@ import {
 import {
   followsArrival,
   restoreTarget,
-  showNewMessages,
+  scrollControl,
 } from "../../../apps/web/src/lib/features/chat/domain/scroll.ts";
 import type { RelatedView } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
 import { atBottom, BOTTOM_SLACK } from "../../../apps/web/src/lib/shared/domain/scroll-end.ts";
@@ -147,12 +147,18 @@ describe("cards and scroll", () => {
     expect(cardKind({ kind: "unit", id: "u", version: 1 })).toBe("chip");
   });
 
-  test("the control shows when a newer message arrived off the bottom", () => {
+  test("the bottom reaches down to the slack", () => {
     expect(atBottom({ scrollTop: 90, clientHeight: 100, scrollHeight: 200 })).toBe(true);
     expect(atBottom({ scrollTop: 0, clientHeight: 100, scrollHeight: 200 })).toBe(false);
-    expect(showNewMessages(false, "m2", "m1")).toBe(true);
-    expect(showNewMessages(true, "m2", "m1")).toBe(false);
-    expect(showNewMessages(false, "m1", "m1")).toBe(false);
+  });
+
+  test.each([
+    [true, "m2", "m1", undefined],
+    [false, "m2", "m1", "new"],
+    [false, "m1", "m1", "latest"],
+    [false, undefined, "m1", "latest"],
+  ] as const)("scrollControl(%p, %p, %p) is %p", (bottom, newest, seen, control) => {
+    expect(scrollControl(bottom, newest, seen)).toBe(control);
   });
 });
 
@@ -250,6 +256,10 @@ describe("scroll decisions", () => {
     });
     test("nothing shown before (empty chat) follows the first message", () => {
       expect(followsArrival(undefined, viewport, "m1", undefined)).toBe(true);
+    });
+    test("a cleared followed message never follows", () => {
+      expect(followsArrival(anchor(0), viewport, "m2", null)).toBe(false);
+      expect(followsArrival(undefined, viewport, "m2", null)).toBe(false);
     });
     test("no newer message does not follow", () => {
       expect(followsArrival(anchor(0), viewport, "m2", "m2")).toBe(false);
