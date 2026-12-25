@@ -10,6 +10,7 @@ import {
   SessionPoolToken,
   TimelinesToken,
   UnitsToken,
+  UserAnswersToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { MODEL_ID, until } from "../support/sessions.ts";
 import {
@@ -125,6 +126,18 @@ async function rejectFinding(w: LoopWorld, findingId: FindingId): Promise<void> 
       { findingId, disposition: "rejected", kind: "rejected", reason: "as designed" },
     ]);
   if (!closed.ok) throw new Error(closed.error.code);
+}
+
+/** Dispatches the reopened `form`, out of budget; returns the one waiting Stuck request. */
+async function refusedAsStuck(w: LoopWorld) {
+  const refused = await w.app.resolve(FixLoopToken).dispatchUnit(w.changeId, w.unitId);
+  expect(refused).toMatchObject({ ok: false, error: { code: "unit-stuck" } });
+  const waiting = await w.app.resolve(RequestsToken).listWaiting(w.projectId);
+  const stuck = waiting.filter((r) => r.kind === "stuck").map((r) => r.id);
+  const requestId = (await formOf(w)).stuckRequestId;
+  if (requestId === undefined) throw new Error("form holds no Stuck request");
+  expect(stuck).toEqual([requestId]);
+  return requestId;
 }
 
 /** Builds `form` green, reopens it and starts the fix round; returns the finding to fix. */
@@ -407,6 +420,40 @@ describe("Fix loop wiring", () => {
     await dispatchForm(w);
     await until(async () => (await buildState(w))?.kind === "building", "building");
     await w.app.resolve(FixLoopToken).idle();
+  });
+
+  test("New finding after an ended stuck episode", async () => {
+    const w = await world({ loops: { fix_rounds: 1 } });
+    const requests = w.app.resolve(RequestsToken);
+    await builtForm(w);
+    const first = await reopenForm(w);
+    const ended = await refusedAsStuck(w);
+    await until(async () => (await inputsOf(w, w.main, "signal")).length > 0, "main signal");
+    expect((await inputsOf(w, w.main, "signal")).join("\n")).not.toContain("Stuck request");
+
+    await rejectFinding(w, first);
+    const done = await formOf(w);
+    expect(done.status).toBe("done");
+    expect(done.stuckRequestId).toBeUndefined();
+    expect(await requests.get(ended)).toMatchObject({
+      value: { state: { stage: "withdrawn", reason: "the unit is no longer stuck" } },
+    });
+
+    await reopenForm(w);
+    const second = await refusedAsStuck(w);
+    expect(second).not.toBe(ended);
+
+    const view = await requests.get(second);
+    if (!view.ok) throw new Error(view.error.code);
+    const answered = await w.app.resolve(UserAnswersToken).answer(second, {
+      optionId: "continue",
+      contentVersion: view.value.contentVersion,
+    });
+    expect(answered.ok).toBe(true);
+    expect(await w.app.resolve(FixLoopToken).dispatchUnit(w.changeId, w.unitId)).toMatchObject({
+      ok: true,
+      value: { round: 1 },
+    });
   });
 
   test("Review through the app", async () => {

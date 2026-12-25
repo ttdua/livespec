@@ -150,23 +150,34 @@ export type UnitRequestOpener = {
     /** The plan version the transaction is about to write. */
     planVersion: number;
   }): Promise<RequestId>;
+  /** Withdraws an open request with `reason`; does nothing for a closed or unknown one. */
+  withdrawStuck(requestId: RequestId, reason: string): Promise<void>;
 };
 
 /** How a request that no longer waits ended. */
 export type RequestOutcome =
   { readonly kind: "answered"; readonly optionId: string } | { readonly kind: "withdrawn" };
 
+/** The requests of one `outcomes` call that ended, and those that could not be read. */
+export type RequestOutcomes = {
+  readonly ended: ReadonlyMap<RequestId, RequestOutcome>;
+  readonly unread: readonly { readonly requestId: RequestId; readonly error: unknown }[];
+};
+
 export type RequestAnswers = {
-  /** The outcomes of the requests in `ids`; open and unknown requests are absent. */
-  outcomes(ids: readonly RequestId[]): Promise<ReadonlyMap<RequestId, RequestOutcome>>;
+  /**
+   * The outcomes of the requests in `ids`; open and unknown requests are in neither list. A request
+   * that cannot be read is listed in `unread` and does not reject the call.
+   */
+  outcomes(ids: readonly RequestId[]): Promise<RequestOutcomes>;
 };
 
 export type UnitRequests = {
   /**
    * Runs `work` in one transaction that holds both the units and the requests; `open` writes
-   * through it. `work` must read and write only through `unit`, and must open a request only
-   * after every check has passed: a returned refusal still commits. A throw rolls back both.
-   * The caller publishes the returned events.
+   * through it. `work` must read and write only through `unit`, and must open or withdraw a
+   * request only after every check has passed: a returned refusal still commits. A throw rolls
+   * back both. The caller publishes the returned events.
    */
   transact<T>(
     work: (unit: UnitsUnit, open: UnitRequestOpener) => Promise<T>,

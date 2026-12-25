@@ -268,7 +268,8 @@ describe("request answers", () => {
     await publish(answered(stuckId, "continue"));
     const form = await h.repo().units(CHANGE);
     expect(form[0]?.budgetFrom).toBe(77);
-    expect(h.unitsChanged()).toHaveLength(versions);
+    expect(form[0]?.stuckRequestId).toBeUndefined();
+    expect(h.unitsChanged()).toHaveLength(versions + 1);
   });
 
   test("stop and a withdrawal keep the unit stuck", async () => {

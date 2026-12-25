@@ -95,6 +95,14 @@ describe("decideWritePlan", () => {
     expect(d.followUps).toHaveLength(1);
   });
 
+  test("a stuck unit left out gives up its request id", () => {
+    const api = unitOf("api", { position: 1, stuckRequestId: idOf("request", "r1") });
+    const d = value(write([planned("form")], {}, planOf(), [unitOf("form"), api]));
+    const dropped = d.units.find((u) => u.name === "api");
+    expect(dropped).toMatchObject({ dropped: true });
+    expect(dropped?.stuckRequestId).toBeUndefined();
+  });
+
   test("Rewrite restores a dropped unit", () => {
     const api = unitOf("api", { dropped: true });
     const d = value(write([planned("api")], {}, planOf(), [api]));

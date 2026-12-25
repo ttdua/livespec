@@ -110,6 +110,43 @@ test("rolls back writes, events and effects when the unit throws", async () => {
   expect(await effectKeys()).not.toContain("k4");
 });
 
+async function markEffectDone(key: string): Promise<void> {
+  await db
+    .updateTable("store_effects")
+    .set({ state: "done" })
+    .where("idempotency_key", "=", key)
+    .execute();
+}
+
+test("Committed work lists its rearmed effects", async () => {
+  await transact(db, clock, async (uow: UnitOfWork<Database, never>) => {
+    await uow.enqueueEffect(effect("finished"));
+    await uow.enqueueEffect(effect("waiting"));
+  });
+  await markEffectDone("finished");
+  const result = await transact(db, clock, async (uow: UnitOfWork<Database, never>) => {
+    await uow.rearmEffect(effect("finished"));
+    await uow.rearmEffect(effect("waiting"));
+  });
+  expect(result.enqueuedEffects.map((e) => e.idempotencyKey)).toEqual(["finished"]);
+});
+
+test("Rolled-back rearm changes nothing", async () => {
+  await transact(db, clock, (uow: UnitOfWork<Database, never>) =>
+    uow.enqueueEffect(effect("finished")),
+  );
+  await markEffectDone("finished");
+  const boom = new Error("boom");
+  const run = transact(db, clock, async (uow: UnitOfWork<Database, never>) => {
+    await uow.rearmEffect(effect("finished"));
+    throw boom;
+  });
+  expect(await run.catch((error: unknown) => error)).toBe(boom);
+  expect(await db.selectFrom("store_effects").select("state").execute()).toEqual([
+    { state: "done" },
+  ]);
+});
+
 interface ProjectorCall {
   name: string;
   trx: unknown;

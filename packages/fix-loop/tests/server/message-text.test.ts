@@ -15,17 +15,17 @@ const end = (e: Parameters<typeof buildEndMessage>[0]["end"]) =>
 const outsideData = (text: string) => text.replace(/<data [\s\S]*?<\/data>/g, "");
 
 describe("build end messages", () => {
-  test("green names the findings still to be closed and a Stuck request", () => {
-    const message = end({ kind: "green", openFindings: [loopFinding()], stuckRaised: true });
+  test("green names the findings still to be closed and no Stuck request", () => {
+    const message = end({ kind: "green", openFindings: [loopFinding()] });
     expect(message.class).toBe("signal");
     expect(message.text).toContain("Unit form finished green in round 2.");
     expect(message.text).toContain("still to be closed: f-1");
     expect(message.text).toContain("Password is logged");
     expect(outsideData(message.text)).not.toContain("Password is logged");
-    expect(message.text).toContain("Stuck request");
+    expect(message.text).not.toContain("Stuck request");
   });
-  test("a plain green says neither", () => {
-    const { text } = end({ kind: "green", openFindings: [], stuckRaised: false });
+  test("a plain green says nothing about a Stuck request", () => {
+    const { text } = end({ kind: "green", openFindings: [] });
     expect(text).toBe("Unit form finished green in round 2.");
   });
   test("stuck", () => {

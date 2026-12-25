@@ -10,6 +10,7 @@ import {
 } from "@livespec/contracts";
 import {
   openInUnit,
+  withdrawInUnit,
   type InUnitDeps,
   type NewRequest,
   type Request,
@@ -129,7 +130,7 @@ async function stuckOf(uow: AppUnit, req: StuckRequest): Promise<NewRequest | un
   };
 }
 
-/** Opens amendment and Stuck requests through the transaction of `uow`. */
+/** Opens and withdraws amendment and Stuck requests through the transaction of `uow`. */
 function openerIn(requests: InUnitDeps, uow: AppUnit): UnitRequestOpener {
   return {
     openAmendment: async (req) => {
@@ -151,6 +152,7 @@ function openerIn(requests: InUnitDeps, uow: AppUnit): UnitRequestOpener {
       }
       return opened.value.id;
     },
+    withdrawStuck: (requestId, reason) => withdrawInUnit(requests, uow, requestId, reason),
   };
 }
 
@@ -167,17 +169,25 @@ const outcomeOf = ({ state }: Request): RequestOutcome | undefined => {
   return state.stage === "withdrawn" ? { kind: "withdrawn" } : undefined;
 };
 
-/** The outcomes of requests as stored; reads the requests repository, not the service. */
+/**
+ * The outcomes of requests as stored; reads the requests repository, not the service. A request
+ * whose read fails is reported as unread.
+ */
 export function requestAnswersOf(requests: Pick<RequestRepository, "get">): RequestAnswers {
   return {
     outcomes: async (ids) => {
-      const outcomes = new Map<RequestId, RequestOutcome>();
-      for (const id of ids) {
-        const request = await requests.get(id);
-        const outcome = request && outcomeOf(request);
-        if (outcome) outcomes.set(id, outcome);
+      const ended = new Map<RequestId, RequestOutcome>();
+      const unread: { requestId: RequestId; error: unknown }[] = [];
+      for (const requestId of ids) {
+        try {
+          const request = await requests.get(requestId);
+          const outcome = request && outcomeOf(request);
+          if (outcome) ended.set(requestId, outcome);
+        } catch (error) {
+          unread.push({ requestId, error });
+        }
       }
-      return outcomes;
+      return { ended, unread };
     },
   };
 }

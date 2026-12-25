@@ -9,7 +9,6 @@ export type BuildEnd =
   | {
       readonly kind: "green";
       readonly openFindings: readonly LoopFinding[] | "unread";
-      readonly stuckRaised: boolean;
     }
   | { readonly kind: "stuck" }
   | {
@@ -55,14 +54,13 @@ function dirtyAdvice(end: Extract<BuildEnd, { kind: "halted" }>): string {
 }
 
 function greenMessage(summary: string, end: Extract<BuildEnd, { kind: "green" }>): MainMessage {
-  const stuck = end.stuckRaised ? " A Stuck request was raised." : "";
   const open = end.openFindings;
-  if (open === "unread") return signal(`${summary}${stuck} The open findings could not be read.`);
-  if (open.length === 0) return signal(`${summary}${stuck}`);
+  if (open === "unread") return signal(`${summary} The open findings could not be read.`);
+  if (open.length === 0) return signal(summary);
   const ids = open.map((f) => f.id).join(", ");
   return signal(
     withData(
-      `${summary} Open findings still to be closed: ${ids}.${stuck}`,
+      `${summary} Open findings still to be closed: ${ids}.`,
       "open-findings",
       open.map((f) => `${f.id} (${f.severity}): ${f.title}`).join("\n"),
     ),

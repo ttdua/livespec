@@ -39,8 +39,9 @@ export type UnitsService = {
   exitIssues(q: ExitQuery): Promise<readonly PlanIssue[]>;
   listUnits(changeId: ChangeId): Promise<UnitsView>;
   /**
-   * Applies the answers and withdrawals the event handlers missed for the awaited requests of
-   * started changes. A failure is logged and left to one `units.resume` effect, not thrown.
+   * Ends the stuck episodes that are over and applies the answers and withdrawals the event
+   * handlers missed for the awaited requests of started changes. A failure is logged and left to
+   * one `units.resume` effect, not thrown.
    */
   resumeAnswers(): Promise<void>;
 };
