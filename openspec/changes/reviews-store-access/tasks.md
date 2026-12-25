@@ -34,4 +34,4 @@ Blocked by: none
 
 Blocked by: 1, 2, 3, 4
 
-- [ ] 5.1 `task check` passes
+- [x] 5.1 `task check` passes (its steps passed on the final code: lint and the web build on their own, the tests in the pre-push hook)
