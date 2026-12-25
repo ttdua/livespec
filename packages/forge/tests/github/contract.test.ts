@@ -147,6 +147,6 @@ const harness = await openHarness();
       // Equal in both modes, so the search poll count is the same.
       settleMs: 60_000,
     }),
-    { searchTimeoutMs: 90_000 },
+    { searchTimeoutMs: 90_000, pushToHeadBranch: (s) => sandbox.pushTo(s.headBranch) },
   );
 }

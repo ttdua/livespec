@@ -13,6 +13,7 @@ import type {
   Change,
   ChangeErrorCode,
   DerivedStatus,
+  ExitIssue,
   ScopeState,
   TimelineStep,
 } from "../domain/change.ts";
@@ -47,6 +48,8 @@ export type ChangesService = {
   interrupt(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
   abandon(id: ChangeId, actor: Actor): Async<Change, ChangeErrorCode>;
   recordMerge(id: ChangeId, sha: string): Async<Change, ChangeErrorCode>;
+  /** Every failing exit condition that `recordMerge` would report now; changes nothing. */
+  mergeIssues(id: ChangeId): Async<readonly ExitIssue[], ChangeErrorCode>;
   setPriority(id: ChangeId, priority: Priority, actor: Actor): Async<Change, ChangeErrorCode>;
   setDependencies(
     id: ChangeId,
@@ -120,6 +123,8 @@ function flowCommands(deps: ChangesServiceDeps) {
       command("nextPhase", id, (s) => phases.nextPhase(deps, s, id, actor)),
     recordMerge: (id: ChangeId, sha: string) =>
       command("recordMerge", id, (s) => phases.recordMerge(deps, s, id, sha)),
+    mergeIssues: (id: ChangeId) =>
+      command("mergeIssues", id, (s) => phases.mergeIssues(deps, s, id)),
     returnToPhase: (id: ChangeId, input: ReturnRequest, actor: Actor) =>
       command("returnToPhase", id, (s) => phases.returnToPhase(deps, s, id, input, actor)),
   };

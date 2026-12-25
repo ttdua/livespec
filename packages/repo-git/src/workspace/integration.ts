@@ -14,7 +14,7 @@ import type { RepoRef } from "./refs.ts";
 
 type Out<T> = Async<T, RepoWorkspaceErrorCode>;
 
-/** Main clone fast-forward, guarded push and skill link excludes. */
+/** Main clone fetch and fast-forward, guarded push and skill link excludes. */
 export class Integration {
   readonly #git: GitPort;
   readonly #op: Operation;
@@ -43,6 +43,15 @@ export class Integration {
       }
       return result;
     });
+  }
+
+  async fetchMain(ref: RepoRef, opts: { readonly auth?: GitAuth }): Out<void> {
+    const invalid = checkRepo(ref);
+    if (invalid !== null) return invalid;
+    const clone = clonePath(ref);
+    return this.#op.run("fetchMain", clone, { owner: ref.owner, repo: ref.repo }, () =>
+      this.#fetch(clone, opts.auth),
+    );
   }
 
   async push(ref: RepoRef, opts: { readonly branch: string; readonly auth?: GitAuth }): Out<void> {
@@ -83,13 +92,16 @@ export class Integration {
     return checked.ok ? ok(url.value) : checked;
   }
 
+  async #fetch(clone: string, auth: GitAuth | undefined): Out<void> {
+    const origin = await this.#originUrl(clone);
+    return origin.ok ? this.#git.fetch(clone, auth) : origin;
+  }
+
   async #fastForward(
     clone: string,
     opts: { readonly branch: string; readonly auth?: GitAuth },
   ): Out<string> {
-    const origin = await this.#originUrl(clone);
-    if (!origin.ok) return origin;
-    const fetched = await this.#git.fetch(clone, opts.auth);
+    const fetched = await this.#fetch(clone, opts.auth);
     if (!fetched.ok) return fetched;
     const status = await this.#git.status(clone);
     if (!status.ok) return status;

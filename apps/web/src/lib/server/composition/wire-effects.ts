@@ -14,6 +14,7 @@ import { requestsEffectContribution } from "./wire-requests.ts";
 import { reviewsEffectContribution } from "./wire-reviews.ts";
 import { scoutsEffectContribution } from "./wire-scouts.ts";
 import { shapingsEffectContribution } from "./wire-shapings.ts";
+import { shippingEffectContribution } from "./wire-shipping.ts";
 import { unitsEffectContribution } from "./wire-units.ts";
 import { decorated } from "./wire-settings.ts";
 import {
@@ -94,6 +95,7 @@ export function bindEffects(registry: Registry, a: AppAdapters): Registry {
               requestsEffectContribution,
               unitsEffectContribution,
               fixLoopEffectContribution,
+              shippingEffectContribution,
               ...(a.effectHandlers ?? []),
             ]),
             clock: r.resolve(ClockToken),

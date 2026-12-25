@@ -7,6 +7,8 @@ import {
   type RepoRef,
 } from "@livespec/contracts";
 import type { GithubHttp } from "./http.ts";
+import { readRequiredChecks } from "./branches.ts";
+import { markRequired } from "../rest/required-checks.ts";
 import { summarise } from "../rest/summary.ts";
 import { GhCheckRunSchema, GhPullSchema, GhStatusSchema, toCheckRuns } from "./mapping.ts";
 import { repoPath } from "./paths.ts";
@@ -38,7 +40,9 @@ export async function getChecks(
     { op: "getChecks", method: "GET", path: `${commit}/status`, query: { per_page: "100" } },
     v.object({ statuses: v.array(GhStatusSchema) }),
   );
-  return statuses.ok
-    ? ok(summarise(toCheckRuns(runs.value, statuses.value.body.statuses)))
-    : statuses;
+  if (!statuses.ok) return statuses;
+  const required = await readRequiredChecks(http, repo, pull.value.body.base.ref);
+  if (!required.ok) return required;
+  const checks = toCheckRuns(runs.value, statuses.value.body.statuses);
+  return ok(summarise(markRequired(checks, required.value)));
 }

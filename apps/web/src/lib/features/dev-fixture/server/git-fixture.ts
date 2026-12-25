@@ -145,9 +145,12 @@ class FixtureGit implements GitPort {
     opts: { readonly message: string; readonly trailers?: readonly Trailer[] },
   ) => this.#s.inner.commitAll(dir, opts);
   readCommit = (dir: string, ref: string) => this.#s.inner.readCommit(dir, ref);
+  changedPaths = (dir: string, ref: string) => this.#s.inner.changedPaths(dir, ref);
   resolveRef = (dir: string, ref: string) => this.#s.inner.resolveRef(dir, ref);
   isAncestor = (dir: string, ancestor: string, descendant: string) =>
     this.#s.inner.isAncestor(dir, ancestor, descendant);
+  containsWork = (dir: string, commit: string, head: string) =>
+    this.#s.inner.containsWork(dir, commit, head);
   mergeBase = (dir: string, a: string, b: string) => this.#s.inner.mergeBase(dir, a, b);
   diffStat = (dir: string, from: string, to: string) => this.#s.inner.diffStat(dir, from, to);
   merge = (dir: string, ref: string, opts: { readonly message: string }) =>

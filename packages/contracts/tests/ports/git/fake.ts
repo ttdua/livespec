@@ -2,6 +2,7 @@ import { domainError, type DomainError } from "../../../src/kernel/errors.ts";
 import { err, ok, type Result } from "../../../src/kernel/result.ts";
 import { CommitGraph, type Commit, type Tree } from "./parts/commit-graph.ts";
 import { mergeTrees } from "./parts/merge-trees.ts";
+import { containsWork } from "./parts/merged-work.ts";
 import { RemoteRegistry } from "./parts/remotes.ts";
 import {
   compareCodePoints,
@@ -105,8 +106,28 @@ export class InMemoryGit implements GitPort {
     this.#mustLocate(dir).wt.files.set(path, content);
   }
 
+  /** Creates branch `branch` with one commit of `a.txt` that has no parent. */
+  addUnrelatedBranch(dir: string, branch: string): void {
+    const { repo } = this.#mustLocate(dir);
+    const tree = new Map([["a.txt", "a"]]);
+    const sha = repo.graph.add({ tree, parents: [], message: "unrelated", trailers: [] });
+    repo.branches.set(branch, sha);
+  }
+
   async readFile(dir: string, path: string): Promise<string | null> {
     return this.#mustLocate(dir).wt.files.get(path) ?? null;
+  }
+
+  /** Commits a submodule at `path` that is not initialised in `dir`. */
+  async addSubmodule(dir: string, path: string): Promise<void> {
+    await this.writeFile(dir, ".gitmodules", `[submodule "${path}"]\n\tpath = ${path}\n`);
+    const made = await this.commitAll(dir, { message: `add ${path}` });
+    if (!made.ok) throw new Error(made.error.message);
+  }
+
+  /** Marks a submodule of the worktree `dir` as initialised there. */
+  async initSubmodule(dir: string): Promise<void> {
+    this.#mustLocate(dir).wt.hasSubmodules = true;
   }
 
   // --- repositories and worktrees ---
@@ -213,8 +234,8 @@ export class InMemoryGit implements GitPort {
     const wt = repo.worktrees.get(path);
     if (wt === undefined) return fail("not-found", `no worktree at ${path}`);
     if (path === repo.mainDir) return fail("failed", "cannot remove the main worktree");
-    if (opts?.force !== true && this.#changed(repo, wt).length > 0) {
-      return fail("dirty", `${path} has uncommitted changes`);
+    if (opts?.force !== true && (wt.hasSubmodules || this.#changed(repo, wt).length > 0)) {
+      return fail("dirty", `${path} has uncommitted changes or an initialised submodule`);
     }
     repo.worktrees.delete(path);
     this.#dirs.delete(path);
@@ -240,7 +261,13 @@ export class InMemoryGit implements GitPort {
     if (!at.ok) return at;
     const { repo, wt } = at.value;
     const changed = this.#changed(repo, wt);
-    return ok({ branch: wt.branch, head: wt.head, clean: changed.length === 0, changed });
+    return ok({
+      branch: wt.branch,
+      head: wt.head,
+      clean: changed.length === 0,
+      changed,
+      ...(wt.hasSubmodules ? { hasSubmodules: true } : {}),
+    });
   }
 
   async commitAll(
@@ -278,6 +305,18 @@ export class InMemoryGit implements GitPort {
       : ok(infoOfCommit(sha.value, commit));
   }
 
+  async changedPaths(dir: string, ref: string): Promise<R<readonly string[]>> {
+    const sha = await this.resolveRef(dir, ref);
+    if (!sha.ok) return sha;
+    const { repo } = this.#mustLocate(dir);
+    const after = this.#tree(repo, sha.value);
+    const parent = repo.graph.get(sha.value)?.parents[0];
+    const before = parent === undefined ? EMPTY : this.#tree(repo, parent);
+    const paths = new Set([...before.keys(), ...after.keys()]);
+    const changed = [...paths].filter((path) => before.get(path) !== after.get(path));
+    return ok(changed.toSorted(compareCodePoints));
+  }
+
   async resolveRef(dir: string, ref: string): Promise<R<string>> {
     const at = this.#locate(dir);
     return at.ok ? resolve(at.value.repo, at.value.wt, ref) : at;
@@ -289,6 +328,16 @@ export class InMemoryGit implements GitPort {
     const d = await this.resolveRef(dir, descendant);
     if (!d.ok) return d;
     return ok(this.#mustLocate(dir).repo.graph.isAncestor(a.value, d.value));
+  }
+
+  async containsWork(dir: string, commit: string, head: string): Promise<R<boolean>> {
+    const at = this.#locate(dir);
+    if (!at.ok) return fail("failed", at.error.message);
+    const merged = await this.resolveRef(dir, commit);
+    if (!merged.ok) return merged;
+    const theirs = await this.resolveRef(dir, head);
+    if (!theirs.ok) return theirs;
+    return ok(containsWork(this.#mustLocate(dir).repo.graph, merged.value, theirs.value));
   }
 
   async mergeBase(dir: string, a: string, b: string): Promise<R<string>> {

@@ -8,6 +8,7 @@ import type {
   ChangeRepository,
   ChangeRepositoryFactory,
   ChangeUnit,
+  ChangeUnits,
   GateStatus,
   IncomingFindings,
   InputSink,
@@ -34,6 +35,7 @@ export type ChangesServiceDeps = {
   readonly inputs: InputSink;
   readonly incoming: IncomingFindings;
   readonly phaseEntries: PhaseEntries;
+  readonly units: ChangeUnits;
   readonly stuck: StuckRequests;
   readonly clock: Clock;
   readonly ids: IdGenerator;

@@ -7,6 +7,7 @@ import {
   type ForgePort,
   type RepoRef,
 } from "@livespec/contracts";
+import { deleteBranch } from "./branches.ts";
 import { getChecks } from "./checks.ts";
 import { createGiteaHttp, type GiteaForgeOptions } from "./http.ts";
 import * as issues from "./issues.ts";
@@ -77,5 +78,7 @@ export function createGiteaForge(opts: GiteaForgeOptions): ForgePort {
     getChecks: (repo, n) => run("getChecks", repo, () => getChecks(http, repo, n)),
     squashMerge: (repo, n, o) =>
       run("squashMerge", repo, () => pulls.squashMerge(http, repo, n, o)),
+    deleteBranch: (repo, branch) =>
+      run("deleteBranch", repo, () => deleteBranch(http, repo, branch)),
   };
 }

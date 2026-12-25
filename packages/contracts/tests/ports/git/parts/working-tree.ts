@@ -5,6 +5,7 @@ export class WorkingTree {
   branch: string | null;
   head: string;
   files: Map<string, string>;
+  hasSubmodules = false;
 
   constructor(branch: string | null, head: string, tree: Tree) {
     this.branch = branch;

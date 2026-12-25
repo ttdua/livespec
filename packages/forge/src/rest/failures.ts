@@ -11,6 +11,11 @@ export function isRateLimited(status: number, headers: Headers): boolean {
   return headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after");
 }
 
+/** True for a 403 whose message names a rate limit, whatever its headers say. */
+export function namesRateLimit(status: number, message: string): boolean {
+  return status === 403 && /rate limit/i.test(message);
+}
+
 function seconds(value: string | null): number | undefined {
   if (value === null || !/^\d+$/.test(value)) return undefined;
   return Number(value);

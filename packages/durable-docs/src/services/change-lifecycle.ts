@@ -2,7 +2,7 @@ import type { ChangeId, DomainEvent, EventOf, EventPayloads, ProjectId } from "@
 import { publishAfterCommit } from "@livespec/contracts/app";
 import type { SpecLock } from "../domain/records.ts";
 import type { DocsTx } from "../ports.ts";
-import { applyOnMerge } from "./apply.ts";
+import { applyOnMerge, type ApplyDeps } from "./apply.ts";
 import type { DurableDocsDeps } from "./durable-docs.ts";
 
 export async function changeLocks(
@@ -14,7 +14,7 @@ export async function changeLocks(
 }
 
 export function domainEvent<T extends "doc.delta-changed" | "doc.locks-changed">(
-  d: DurableDocsDeps,
+  d: ApplyDeps,
   projectId: ProjectId,
   type: T,
   payload: EventPayloads[T],
@@ -23,7 +23,7 @@ export function domainEvent<T extends "doc.delta-changed" | "doc.locks-changed">
 }
 
 export function locksEvents(
-  d: DurableDocsDeps,
+  d: ApplyDeps,
   p: ProjectId,
   changeId: ChangeId,
   changed: boolean,
@@ -31,15 +31,37 @@ export function locksEvents(
   return changed ? [domainEvent(d, p, "doc.locks-changed", { changeId })] : [];
 }
 
+/**
+ * Applies a change's delta inside `tx`, which records the version events. `released` are the lock
+ * events, not recorded. A refusal has written nothing and has no events.
+ */
+export async function applyInTx(d: ApplyDeps, tx: DocsTx, p: ProjectId, c: ChangeId) {
+  const held = await changeLocks(tx, p, c);
+  const result = await applyOnMerge(d, tx, p, c);
+  return { result, released: locksEvents(d, p, c, result.ok && held.length > 0) };
+}
+
+/** Clears a change's delta and locks inside `tx`; returns the events, which are not recorded. */
+export async function discardInTx(
+  d: ApplyDeps,
+  tx: DocsTx,
+  p: ProjectId,
+  c: ChangeId,
+): Promise<readonly DomainEvent[]> {
+  const itemIds = (await tx.ops(c)).map((o) => o.itemId);
+  const held = await changeLocks(tx, p, c);
+  await tx.clearChange(c);
+  return [
+    domainEvent(d, p, "doc.delta-changed", { changeId: c, itemIds }),
+    ...locksEvents(d, p, c, held.length > 0),
+  ];
+}
+
 /** Applies a change's delta, then publishes its version and lock events after commit. */
 export async function applyAndRelease(d: DurableDocsDeps, p: ProjectId, c: ChangeId) {
-  const { result, released } = await d.repo.transaction(async (tx) => {
-    const held = await changeLocks(tx, p, c);
-    return { result: await applyOnMerge(d, tx, p, c), released: held.length > 0 };
-  });
+  const { result, released } = await d.repo.transaction((tx) => applyInTx(d, tx, p, c));
   if (result.ok) {
-    const events = [...result.value.events, ...locksEvents(d, p, c, released)];
-    await publishAfterCommit(d.bus, events, d.logger);
+    await publishAfterCommit(d.bus, [...result.value.events, ...released], d.logger);
     const versions = result.value.versions.length;
     d.logger.info("delta applied", { projectId: p, changeId: c, versions });
   } else {
@@ -51,19 +73,6 @@ export async function applyAndRelease(d: DurableDocsDeps, p: ProjectId, c: Chang
 
 /** Clears a change's delta and locks, then publishes the touched items and lock release. */
 export async function discardChange(d: DurableDocsDeps, p: ProjectId, c: ChangeId) {
-  const { ops, released } = await d.repo.transaction(async (tx) => {
-    const own = await tx.ops(c);
-    const held = await changeLocks(tx, p, c);
-    await tx.clearChange(c);
-    return { ops: own, released: held.length > 0 };
-  });
-  const itemIds = ops.map((o) => o.itemId);
-  await publishAfterCommit(
-    d.bus,
-    [
-      domainEvent(d, p, "doc.delta-changed", { changeId: c, itemIds }),
-      ...locksEvents(d, p, c, released),
-    ],
-    d.logger,
-  );
+  const events = await d.repo.transaction((tx) => discardInTx(d, tx, p, c));
+  await publishAfterCommit(d.bus, events, d.logger);
 }

@@ -7,6 +7,8 @@ import {
   type RepoRef,
 } from "@livespec/contracts";
 import type { GiteaHttp } from "./http.ts";
+import { readRequiredChecks } from "./branches.ts";
+import { markRequired } from "../rest/required-checks.ts";
 import { GtPullSchema, GtStatusSchema, toCheckRun } from "./mapping.ts";
 import { pullPath } from "./pulls.ts";
 import { repoPath } from "./paths.ts";
@@ -34,5 +36,8 @@ export async function getChecks(
     { op: "getChecks", method: "GET", path: `${repoPath(repo)}/commits/${sha}/status` },
     { atCap: "fail", schema: StatusesPageSchema },
   );
-  return statuses.ok ? ok(summarise(statuses.value.map(toCheckRun))) : statuses;
+  if (!statuses.ok) return statuses;
+  const required = await readRequiredChecks(http, repo, pull.value.body.base.ref);
+  if (!required.ok) return required;
+  return ok(summarise(markRequired(statuses.value.map(toCheckRun), required.value)));
 }

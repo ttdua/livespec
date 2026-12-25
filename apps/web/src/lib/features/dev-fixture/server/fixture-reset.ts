@@ -25,12 +25,14 @@ async function stopWork(scope: Scope, handles: Handles): Promise<void> {
 }
 
 /**
- * Dev-only deletes through the store: changes and Shapings rows (children first), recorded change
- * issues, their board and version rows and the Shaping effects. What hangs on a change without a
- * foreign key (sessions, Inputs, units, reviews, requests) goes with `clearTimelineData`.
+ * Dev-only deletes through the store: shipments, changes and Shapings rows (children first),
+ * recorded change issues, their board and version rows and the Shaping and shipping effects. What
+ * else hangs on a change without a foreign key (sessions, Inputs, units, reviews, requests) goes
+ * with `clearTimelineData`.
  */
 export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<void> {
   for (const table of [
+    "shipment",
     "change_step",
     "change_dependency",
     "change",
@@ -45,7 +47,9 @@ export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<voi
   ] as const) {
     await db.deleteFrom(table).execute();
   }
-  await db.deleteFrom("store_effects").where("kind", "like", "shaping.%").execute();
+  for (const kinds of ["shaping.%", "shipping.%"]) {
+    await db.deleteFrom("store_effects").where("kind", "like", kinds).execute();
+  }
 }
 
 /** Dev-only deletes of the chat: messages with their references, conversations and routing records. */

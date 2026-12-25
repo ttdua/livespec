@@ -42,6 +42,14 @@ export async function setBoardSignal(
   await callRemote(screen, REMOTE, "setBoardSignal", target);
 }
 
+/** Gives a change a shipping problem and publishes only `shipment.changed`. */
+export async function setShippingProblem(
+  screen: WebScreen,
+  input: { projectId: string; changeId: string; message: string },
+): Promise<void> {
+  await callRemote(screen, REMOTE, "setShippingProblem", input);
+}
+
 export async function linkBoardIssue(
   screen: WebScreen,
   input: { projectId: string; changeId: string; issue: number },

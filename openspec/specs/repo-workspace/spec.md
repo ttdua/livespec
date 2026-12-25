@@ -151,7 +151,7 @@ The service SHALL merge the unit branch into the change branch in the change wor
 - **THEN** the result is an error with code `dirty` and the change branch is unchanged
 
 ### Requirement: Worktree cleanup
-The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
+The service SHALL remove a unit worktree together with its branch, and a change worktree together with its branch and every remaining unit worktree and branch of that change. Removal MUST refuse with `dirty` unless forced when any worktree it would remove has uncommitted changes, and then MUST remove nothing. A worktree whose folder exists and whose status cannot be read, for whatever reason, SHALL count as one with uncommitted changes; one whose folder is gone SHALL be removed without force, also when a submodule was initialised in it. A worktree with an initialised submodule SHALL count as one with uncommitted changes too, because its removal deletes the submodule's repository with every commit that was not pushed. Without `force`, git itself MUST be asked to remove without force, and its refusal SHALL be `dirty`. A locked worktree SHALL be refused with `dirty`, also with `force`; the unit worktrees removed before git refused it stay removed, with their branches kept. Removing a worktree that does not exist MUST succeed, so cleanup can be repeated. Cleanup MUST NOT touch remote branches.
 
 #### Scenario: Unit cleanup
 - **WHEN** unit `form` is merged and then removed
@@ -172,6 +172,30 @@ The service SHALL remove a unit worktree together with its branch, and a change 
 #### Scenario: Cleanup is repeatable
 - **WHEN** a unit that was already removed is removed again
 - **THEN** the result is success
+
+#### Scenario: Unreadable worktree needs force
+- **WHEN** the `.git` file of a change worktree is gone, its folder still holds files, and the change is removed without `force`
+- **THEN** the result is an error with code `dirty` and the folder still holds the files
+
+#### Scenario: Damaged index needs force
+- **WHEN** the index of a change worktree is damaged and the change is removed without `force`
+- **THEN** the result is an error with code `dirty`, and the folder and the branch still exist
+
+#### Scenario: Unsaved work in an ignored submodule
+- **WHEN** a submodule of a change worktree has `ignore = all` in `.gitmodules` and holds a new file, and the change is removed without `force`
+- **THEN** the result is an error with code `dirty` and the file still exists
+
+#### Scenario: Unpushed commit in a submodule
+- **WHEN** a unit worktree has a clean status and an initialised submodule with a commit that was never pushed, and the unit, or its change with a clean worktree of its own, is removed without `force`
+- **THEN** the result is an error with code `dirty`, no worktree or branch is removed, and the commit can still be read
+
+#### Scenario: Submodule that is not initialised
+- **WHEN** a clean worktree lists a submodule that was never initialised there, and it is removed without `force`
+- **THEN** the result is success
+
+#### Scenario: Worktree folder deleted by hand
+- **WHEN** the folder of a change worktree was deleted by hand and the change is removed without `force`
+- **THEN** the result is success and the branch does not resolve
 
 ### Requirement: Main clone fast-forward
 The service SHALL fetch `origin` with per-call credentials and fast-forward the main clone's integration branch to `origin/<integration branch>`, returning the new head. When the main clone has diverged or has uncommitted changes, the result MUST be an error (`not-fast-forward` or `dirty`); when it is checked out on another branch, the result MUST be `failed`. On error the main clone's branches, head and working tree MUST be unchanged; only remote-tracking refs may have moved.
@@ -226,7 +250,7 @@ The service SHALL add the given path patterns for delivered skill links to the c
 - **THEN** the clone's excludes list it once
 
 ### Requirement: Git CLI adapter
-The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file.
+The package SHALL provide a `GitPort` adapter that runs the system `git` binary and passes `describeGitContract`. It MUST pass credentials only through the environment of the command that needs them, never through arguments, URLs or config files, and MUST disable interactive prompts. Commands that carry credentials MUST NOT run repository hooks or a filesystem monitor configured in the repository, and no command SHALL run a filesystem monitor named in a git configuration file. Every command SHALL read the stored history: replacement refs, grafts and the commit-graph file MUST NOT change the parents or content of a commit it reads.
 
 #### Scenario: Adapter passes the contract suite
 - **WHEN** `describeGitContract` runs against the git CLI adapter with a local bare remote
@@ -247,6 +271,10 @@ The package SHALL provide a `GitPort` adapter that runs the system `git` binary 
 #### Scenario: Fsmonitor of the user configuration does not run
 - **WHEN** `~/.gitconfig` names a `core.fsmonitor` program and the adapter reads the status of a clone
 - **THEN** the program did not run
+
+#### Scenario: Replacement refs do not hide a commit
+- **WHEN** `git replace` or a graft gives a commit another parent or content in a clone, and the adapter reads that commit
+- **THEN** it returns the stored parents and changed paths
 
 ### Requirement: Workspace serialisation per clone
 Operations of the service on the same clone SHALL run one at a time; operations on different clones MAY run concurrently.
@@ -447,3 +475,14 @@ The commits, merges and new worktrees the application makes SHALL run the hooks 
 #### Scenario: Template hooks do not reach a clone
 - **WHEN** `~/.gitconfig` sets `init.templateDir` to a folder with a `pre-commit` hook and a project is cloned
 - **THEN** the clone holds no such hook
+
+### Requirement: Main clone fetch
+The service SHALL fetch the main clone of a repository with credentials passed for that call, without changing its checked out branch, its index, its files or any local branch, whatever branch it is on and also when it has uncommitted changes. It SHALL check `remote.origin.url` before the fetch as before any other credentialed call, and SHALL run one after another with the other operations on that clone.
+
+#### Scenario: Fetch of a dirty clone on another branch
+- **WHEN** the main clone has an uncommitted change and is on branch `work`, the remote `main` gained a commit, and the clone is fetched
+- **THEN** the commit can be read in the clone, and its branch, head and uncommitted change are as before
+
+#### Scenario: Fetch with a changed origin
+- **WHEN** `remote.origin.url` of the clone was changed to a URL that the clone rules refuse, and the clone is fetched with a token
+- **THEN** the result is an error with code `invalid-name` and no credentials are sent

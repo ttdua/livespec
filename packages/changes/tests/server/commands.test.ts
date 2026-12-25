@@ -253,6 +253,19 @@ describe("Abandon", () => {
     expect(closed.state).toMatchObject({ stage: "closed", outcome: { kind: "abandoned" } });
     expect(h.sessions.closed).toEqual([present(session, "the main session")]);
     expect(codeOf(await h.service.abandon(change.id, "user"))).toBe("change-closed");
+    expect(h.closing.calls).toEqual([{ kind: "abandoned", projectId: P1, changeId: change.id }]);
+  });
+
+  test("Abandon during a merge", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    const atShip = await moveTo(h, change.id, "ship");
+    h.closing.setAnswer("merge-in-progress");
+    const before = await snapshot(h);
+    expect(codeOf(await h.service.abandon(change.id, "user"))).toBe("merge-in-progress");
+    expect(must(await h.service.get(change.id))).toEqual(atShip);
+    expect(await snapshot(h)).toEqual(before);
+    expect(h.sessions.closed).toEqual([]);
   });
 });
 

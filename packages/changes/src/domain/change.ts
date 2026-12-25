@@ -134,6 +134,7 @@ export type ChangeErrorCode =
   | "invalid-return-target"
   | "stuck-not-allowing"
   | "not-in-ship-phase"
+  | "merge-in-progress"
   | "project-not-found"
   | "pack-not-installed";
 

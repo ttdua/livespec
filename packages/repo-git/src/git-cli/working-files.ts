@@ -3,8 +3,8 @@ import { dirname, join } from "node:path";
 import { compareCodePoints } from "@livespec/contracts";
 import { errnoCode } from "./fs-errors.ts";
 
-/** NUL-separated `ls-files -z` output → unique paths sorted by code point. */
-export function parseLsFiles(out: string): string[] {
+/** NUL-separated path output of git (`-z`) → unique paths sorted by code point. */
+export function parseNulPaths(out: string): string[] {
   return [...new Set(out.split("\0").filter((p) => p !== ""))].toSorted(compareCodePoints);
 }
 

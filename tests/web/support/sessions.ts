@@ -47,6 +47,7 @@ import type { AcpAgentSessions } from "@livespec/session-pool/acp";
 import { passThroughSandbox, recordingScratch } from "@livespec/session-pool/fakes";
 import { skillsMigrations } from "@livespec/skills/server";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import { usageMigrations } from "@livespec/usage";
 import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/server/drafts.store.ts";
@@ -93,6 +94,7 @@ export const SESSION_MODULES = [
   orchestratorMigrations,
   // The units exit check reads the Verify runs of a plan phase.
   verifyMigrations,
+  shippingMigrations,
 ];
 
 export const AGENT_ID = "pool-agent";

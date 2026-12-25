@@ -1,11 +1,12 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { rm } from "node:fs/promises";
 import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { domainError, err, type GitErrorCode, type Result } from "@livespec/contracts";
 import type { DomainError } from "@livespec/contracts";
 import { noopLogger, noopTracer } from "@livespec/contracts/fakes";
 import { GitCli, RepoWorkspace, type RepoWorkspaceErrorCode } from "../src/index.ts";
-import type { CommandRunner } from "../src/index.ts";
+import { bunCommandRunner, type CommandRunner } from "../src/git-cli/runner.ts";
 import { recordingCommandRunner } from "./testing.ts";
 import { cliSubject, nonCommentLines } from "./support/subject.ts";
 import { cleanupTemp, makeTemp } from "./support/temp.ts";
@@ -53,6 +54,18 @@ describe("GitCli", () => {
     expect(!conflict.ok && conflict.error.code).toBe("conflict");
     must(await s.git.merge(b, "c", { message: "merge c" }));
     expect(await s.readFile(b, "c.txt")).toBe("c");
+  });
+
+  test("a submodule mark that cannot be determined fails the status", async () => {
+    const runner: CommandRunner = async (args, opts) =>
+      args[0] === "ls-files"
+        ? { code: 128, stdout: "", stderr: "fatal: unreadable index", timedOut: false }
+        : bunCommandRunner(args, opts);
+    const s = cliSubject({ runner });
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const status = await s.git.status(clone);
+    expect(!status.ok && status.error.code).toBe("failed");
   });
 
   test("merge and fast-forward refuse a dirty worktree", async () => {
@@ -117,6 +130,65 @@ describe("GitCli", () => {
     expect(!result.ok && result.error.code).toBe("failed");
   });
 
+  test.each([
+    ["without --force by default", undefined, []],
+    ["without --force when force is false", { force: false }, []],
+    ["with --force when forced", { force: true }, ["--force"]],
+  ])("git removes a worktree %s", async (_name, opts, flags) => {
+    const runner = recordingCommandRunner();
+    const s = cliSubject({ runner });
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    must(await s.git.removeWorktree(clone, path, opts));
+    const removals = runner.calls
+      .map((c) => c.args)
+      .filter((args) => args.includes("worktree") && args.includes("remove"));
+    expect(removals).toEqual([["worktree", "remove", ...flags, path]]);
+  });
+
+  test("a worktree whose folder is gone is removed without force", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    await rm(path, { recursive: true });
+    must(await s.git.removeWorktree(clone, path));
+    expect(must(await s.git.listWorktrees(clone))).toHaveLength(1);
+  });
+
+  test("a worktree folder whose state cannot be read is dirty", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    await rm(join(path, ".git"));
+    const refused = await s.git.removeWorktree(clone, path);
+    expect(!refused.ok && refused.error.code).toBe("dirty");
+    expect(await s.readFile(path, "README.md")).not.toBeNull();
+  });
+
+  test("a worktree folder with a damaged index is dirty and names the reason", async () => {
+    const s = cliSubject();
+    const clone = join(s.workDir, "clone");
+    must(await s.git.clone(s.remoteUrl, clone));
+    const path = join(s.workDir, "wt");
+    must(await s.git.addWorktree(clone, { path, branch: "w", from: "main" }));
+    await Bun.write(join(clone, ".git", "worktrees", "wt", "index"), "damaged");
+    expect(await s.git.removeWorktree(clone, path)).toMatchObject({
+      ok: false,
+      error: {
+        code: "dirty",
+        message: expect.stringContaining("index"),
+        details: { statusCode: "failed" },
+      },
+    });
+    expect(await s.readFile(path, "README.md")).not.toBeNull();
+  });
+
   test("a worktree path behind a symlink compares equal", async () => {
     const s = cliSubject();
     const clone = join(s.workDir, "clone");
@@ -153,12 +225,12 @@ describe("environment and version", () => {
       return { code: 0, stdout: "", stderr: "", timedOut: false };
     };
 
-  test("git older than 2.32 is refused", async () => {
+  test("git older than 2.38 is refused", async () => {
     const seen = { env: [] };
-    const git = new GitCli({ runner: spawnLike("git version 2.31.0\n", seen) });
+    const git = new GitCli({ runner: spawnLike("git version 2.37.9\n", seen) });
     const result = await git.getConfig(makeTemp(), "a.b");
     expect(!result.ok && result.error).toEqual(
-      domainError("failed", "git 2.32 or later is required"),
+      domainError("failed", "git 2.38 or later is required"),
     );
   });
 
@@ -222,6 +294,8 @@ describe("hardening", () => {
       git.resolveRef(dir, bad),
       git.isAncestor(dir, bad, "main"),
       git.isAncestor(dir, "main", bad),
+      git.containsWork(dir, bad, "main"),
+      git.containsWork(dir, "main", bad),
       git.mergeBase(dir, bad, "main"),
       git.mergeBase(dir, "main", bad),
       git.diffStat(dir, bad, "main"),
@@ -264,7 +338,7 @@ describe("hardening", () => {
     const git = new GitCli({ runner });
     const first = await git.getConfig(makeTemp(), "a.b");
     expect(!first.ok && first.error.message).toContain("timed out");
-    expect(!first.ok && first.error.message).not.toContain("2.32 or later");
+    expect(!first.ok && first.error.message).not.toContain("or later is required");
     await git.getConfig(makeTemp(), "a.b");
     expect(calls).toBe(2);
   });
@@ -279,7 +353,7 @@ describe("hardening", () => {
     let calls = 0;
     const runner = stub(() => {
       calls++;
-      return { code: 0, stdout: "git version 2.31.0\n" };
+      return { code: 0, stdout: "git version 2.37.9\n" };
     });
     const git = new GitCli({ runner });
     await git.getConfig(makeTemp(), "a.b");

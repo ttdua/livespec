@@ -94,3 +94,23 @@ test("dispose releases the counters' subscriptions", async () => {
   await publish(bus, "chat.message-posted", P);
   expect(counters.current(P).latest).toBe(0);
 });
+
+test("items move on the shipping events behind a change's status line", async () => {
+  const bus = new InMemoryEventBus();
+  const counters = createChatVersionCounters(bus);
+  await publish(bus, "shipment.changed", P);
+  await publish(bus, "pull-request.checks-changed", P);
+  expect(counters.current(P)).toEqual({ latest: 0, routing: 0, items: 2, forge: 0 });
+});
+
+test("the live stream yields a change of a shipment", async () => {
+  const bus = new InMemoryEventBus();
+  const counters = createChatVersionCounters(bus);
+  const abort = new AbortController();
+  const stream = counters.watch(P, abort.signal);
+  await stream.next();
+  const next = stream.next();
+  await publish(bus, "shipment.changed", P);
+  expect((await next).value).toEqual({ latest: 0, routing: 0, items: 1, forge: 0 });
+  abort.abort();
+});

@@ -210,6 +210,7 @@ function countingForge(
     closePullRequest: (repo, n) => forge.closePullRequest(repo, n),
     getChecks: (repo, n) => forge.getChecks(repo, n),
     squashMerge: (repo, n, opts) => forge.squashMerge(repo, n, opts),
+    deleteBranch: (repo, branch) => forge.deleteBranch(repo, branch),
   };
 }
 
