@@ -600,6 +600,8 @@ describe("attempt events and the budget", () => {
     const before = attempts();
     expect(await h.service.finish(form!, {})).toMatchObject(unitStuck);
     expect(attempts()).toEqual(before);
+    expect(h.requests.stuck).toHaveLength(1);
+    expect(await storedStuckId(form!)).toBe(h.requests.stuck[0]!.id);
   });
 });
 
