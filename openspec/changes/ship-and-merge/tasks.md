@@ -118,7 +118,7 @@ Blocked by: 11
 
 Blocked by: 12
 
-- [ ] 13.1 Git tells whether a merge commit holds the work of a head, and git 2.38 is the minimum
-- [ ] 13.2 A merge on the forge during a push is never recorded with commits it does not hold
-- [ ] 13.3 Three tests assert the whole of their scenario
-- [ ] 13.4 A merge that git cannot repeat publishes nothing by itself, and rebased commits are recognised beside changed lines
+- [x] 13.1 Git tells whether a merge commit holds the work of a head, and git 2.38 is the minimum
+- [x] 13.2 A merge on the forge during a push is never recorded with commits it does not hold
+- [x] 13.3 Three tests assert the whole of their scenario
+- [x] 13.4 A merge that git cannot repeat publishes nothing by itself, and rebased commits are recognised beside changed lines
