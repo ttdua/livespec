@@ -265,11 +265,11 @@ A pick or typed answer that was accepted and not completed, because the process 
 - **WHEN** the process stops after a pick of started change `c1` enqueued its Input and before the redirect was stored, and the runtime starts
 - **THEN** `c1` holds one Input for the message, its routing is `attach` to `c1`, and the question is settled with that choice
 
-## MODIFIED Requirements
-
 #### Scenario: Other choice after a change closed
 - **WHEN** a pick of started change `c1` enqueued its Input, the process stopped before the redirect was stored, `c1` was closed, the runtime starts, and the user picks started change `c2`
 - **THEN** the main session of `c2` holds one Input with the message text and the current routing is `attach` to `c2`
+
+## MODIFIED Requirements
 
 ### Requirement: Orchestrator package
 The workspace SHALL contain `@livespec/orchestrator` at `packages/orchestrator` with a root entry (domain rules, service and port types), a `./server` entry (migrations of module `orchestrator`, SQLite repositories, services and tools), a `./runtime` entry (the pi-durable runtime, the orchestrator model source types and the isolated auth context) and a `./testing` entry (in-memory repositories, a fake model source over a scripted model, the repository contract suite). Importing the root or the `./server` entry MUST NOT load any `@earendil-works/*` module; only the composition root SHALL import the `./runtime` entry.
