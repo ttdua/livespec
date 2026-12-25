@@ -105,7 +105,7 @@ Every stored finding SHALL carry a routing proposal from a pure function of the 
 - **THEN** `review.finished` has no `unitId` and findings 0, and the round is clean
 
 ### Requirement: Closing findings
-`closeFindings` SHALL record 1 to N dispositions, each answered on its own, and every finding SHALL be closed by exactly one disposition, whatever its severity, its routing or the reviewer's advisory flag: `fixed` with evidence; `rejected` with a non-empty reason and an optional verification; `moved-to-change` with a target change and a non-empty reason. A `fixed` disposition of a finding with a file location MUST cite a commit for which the `FixEvidence` port reports a green finish receipt of a unit of the change whose unit head is that commit or a descendant of it, merged into the change branch, where the commit is not an ancestor of the sha the finding's round reviewed (code fixes always go through a unit: a reopened unit or an added fix unit); a finding with a reference location MUST cite a version of its spec item or plan unit that is later than the version stored when the finding was submitted and not later than the item's current version. A `moved-to-change` target MUST be a change of the same project, other than the finding's change, that is not closed. Dispositions `new-change` and `needs-shaping` MUST be refused in `closeFindings` with `user-decision-required`. Each item MUST be refused, checked in this order, with `finding-not-found`, `finding-closed`, `user-decision-required`, `invalid-disposition` (empty reason, missing evidence), `decision-pending` (a `rejected` or `moved-to-change` item while a finding decision is pending, or answered `new-change` or `shaping` and not yet recorded), `invalid-target` (a change of another project, or the finding's own change), `target-not-open` (a closed or unknown change) or `fix-not-verified`. A `fixed` item SHALL be accepted while a decision is pending, and SHALL withdraw the pending decision request through the `FindingDecisions` port after commit. A disposition is final.
+`closeFindings` SHALL record 1 to N dispositions, each answered on its own, and every finding SHALL be closed by exactly one disposition, whatever its severity, its routing or the reviewer's advisory flag: `fixed` with evidence; `rejected` with a non-empty reason and an optional verification; `moved-to-change` with a target change and a non-empty reason. A `fixed` disposition of a finding with a file location MUST cite a commit for which the `FixEvidence` port reports a green finish receipt of a unit of the change whose unit head is that commit or a descendant of it, merged into the change branch, where the commit is not an ancestor of the sha the finding's round reviewed (code fixes always go through a unit: a reopened unit or an added fix unit); a finding with a reference location MUST cite a version of its spec item or plan unit that is later than the version stored when the finding was submitted and not later than the item's current version. A `moved-to-change` target MUST be a change of the same project, other than the finding's change, that is not closed. Dispositions `new-change` and `needs-shaping` MUST be refused in `closeFindings` with `user-decision-required`. Each item MUST be refused, checked in this order, with `finding-not-found`, `finding-closed`, `user-decision-required`, `invalid-disposition` (empty reason, missing evidence), `decision-pending` (a `rejected` or `moved-to-change` item while a finding decision is pending, or answered `new-change` or `shaping` and not yet recorded), `invalid-target` (a change of another project, or the finding's own change), `target-not-open` (a closed or unknown change) or `fix-not-verified`. A `fixed` item SHALL be accepted while a decision is pending, and SHALL withdraw the pending decision request in the transaction that stores the disposition. When that withdrawal fails, the call MUST fail, store no disposition of any item and publish nothing. A request that is already answered or withdrawn, or is not stored, SHALL be left as it is and MUST NOT stop the disposition. A disposition is final.
 
 #### Scenario: Refusals per rule
 - **WHEN** one call closes `f1` as `rejected` without a reason, `f2` as `moved-to-change` to a merged change, `f3` as `fixed` without evidence, and `f4` as `new-change`
@@ -131,8 +131,20 @@ Every stored finding SHALL carry a routing proposal from a pure function of the 
 - **WHEN** `f1` is closed `moved-to-change` to open change `c9` with reason "c9 rewrites the limiter"
 - **THEN** `f1` is closed with that target and reason, no request is opened, and `incomingFindings(c9)` lists `f1`
 
+#### Scenario: Failed withdrawal closes nothing
+- **WHEN** `f1`, with a pending decision, and `f2` are closed `fixed` in one call and withdrawing the request of `f1` fails
+- **THEN** the call fails, both findings are open, the request is still waiting and no event is published; once the withdrawal succeeds again, the same call closes both and withdraws the request
+
+#### Scenario: Failed disposition keeps the request
+- **WHEN** `f1` is closed `fixed` while its decision is pending and storing the review write fails
+- **THEN** the call fails, `f1` is open and its request is still waiting
+
+#### Scenario: Fixed after the user answered
+- **WHEN** the user answered the decision request of `f1`, the answer is not recorded on `f1` yet, and `f1` is closed `fixed`
+- **THEN** `f1` is closed `fixed` and the request keeps its answer
+
 ### Requirement: Finding decision request
-`requestFindingDecision` SHALL take an open finding, a non-empty reason why it is not fixed in the change, a proposed change name (kebab-case), a Shaping title, a consequence for each of the options `fix-here`, `new-change`, `shaping` and `skip`, and an optional recommended option, and SHALL open through the `FindingDecisions` port one blocking `scope-decision` request about the finding's change, asked by the change's main session, citing the finding and the change, with ask `Finding: <title>`, why now the given reason, if-not-answered "the finding stays open and blocks the phase", the four options with the labels `Fix in this change`, `New change`, `Open a Shaping` and `Skip` and the given consequences, `skip` requiring notes, idempotent per finding and decision number. A pending decision ends only when the request is answered or withdrawn. When the change has no stored main session, the request SHALL be opened without an asker. The finding SHALL store the request id and MUST stay open. A second call while a decision is pending MUST be refused with `decision-pending`; a call on a closed finding with `finding-closed`.
+`requestFindingDecision` SHALL take an open finding, a non-empty reason why it is not fixed in the change, a proposed change name (kebab-case), a Shaping title, a consequence for each of the options `fix-here`, `new-change`, `shaping` and `skip`, and an optional recommended option, and SHALL open through the `ReviewRequests` port one blocking `scope-decision` request about the finding's change, asked by the change's main session, citing the finding and the change, with ask `Finding: <title>`, why now the given reason, if-not-answered "the finding stays open and blocks the phase", the four options with the labels `Fix in this change`, `New change`, `Open a Shaping` and `Skip` and the given consequences, `skip` requiring notes, idempotent per finding and decision number. A pending decision ends only when the request is answered or withdrawn. When the change has no stored main session, the request SHALL be opened without an asker. The finding SHALL store the request id and MUST stay open. A second call while a decision is pending MUST be refused with `decision-pending`; a call on a closed finding with `finding-closed`. The request and the pending decision SHALL commit in one transaction or not at all, and the finding MUST be checked in that transaction before the request is opened, so a refused or failed call leaves no request.
 
 #### Scenario: Unhandled finding goes to the user
 - **WHEN** the main agent asks for a decision on open finding `f1` with reason "outside the rate-limit scope"
@@ -141,6 +153,22 @@ Every stored finding SHALL carry a routing proposal from a pure function of the 
 #### Scenario: Pending decision is not repeated
 - **WHEN** a decision is requested again for `f1` while the first is unanswered
 - **THEN** the result is `decision-pending`
+
+#### Scenario: Failed decision leaves no request
+- **WHEN** a decision is requested for `f1` and storing the review write fails
+- **THEN** the call fails, no request is waiting, `f1` has no pending decision and no event is published; once the write succeeds again, the same call opens one request
+
+#### Scenario: Failed request leaves no decision
+- **WHEN** a decision is requested for `f1` and storing the request fails
+- **THEN** the call fails, and `f1` has no pending decision
+
+#### Scenario: Orphaned decision request is taken over
+- **WHEN** an earlier crash left an open request with the key `finding:f1:decision:1` that `f1` does not know, and a decision is requested for `f1`
+- **THEN** `f1` stores the id of that request and no second request is opened
+
+#### Scenario: Refused decision opens nothing
+- **WHEN** a decision is requested for a finding that is closed
+- **THEN** the result is `finding-closed` and no request is opened
 
 ### Requirement: Applying a finding decision
 When a finding decision request is answered, the service SHALL apply the option: `fix-here` SHALL record the user's choice and set its routing proposal to `reopen-unit` when its file is in a unit's files and `fix-here` otherwise, and the finding stays open until it is closed `fixed` (the fix work itself belongs to the fix loop); `skip` SHALL close the finding `rejected` with the user's notes as the reason; `new-change` SHALL create, through the `FollowUpWork` port with key `finding:<finding id>`, a not-started change with the proposed name, `dependsOn` the finding's change while it is open or `followUpOf` it once closed, and a context package whose summary holds the finding's title and both reasons and whose references hold the finding reference `ref:finding/<finding id>@<item version>` (the finding itself reaches it as an incoming finding), then close the finding `new-change` with that change; `shaping` SHALL open, with the same key, a Shaping with the proposed title and a `reference` source with that finding reference carrying the finding text, then close the finding `needs-shaping` with that Shaping. Every disposition reason SHALL hold the agent's reason and the user's notes when given. The answer SHALL be recorded on the finding in one transaction that also enqueues an outbox effect to create the change or Shaping and record the disposition, retried by the effects dispatcher until it succeeds. The effect SHALL re-read the finding first and create nothing when it is already closed. An answer to a decision whose finding is already closed SHALL be recorded and change nothing else. A withdrawn request SHALL clear the pending decision and leave the finding open. When applying an answer fails, the handler SHALL retry it up to 3 times and log the failure; an answer still not applied SHALL be applied by `resumeDecisions`, which runs at app start and again whenever the effects dispatcher runs, recording every answered decision the event handler missed, read through the `FindingDecisions` port; applying twice MUST create nothing new.
@@ -175,7 +203,7 @@ When a finding decision request is answered, the service SHALL apply the option:
 
 #### Scenario: Fixed while the decision is pending
 - **WHEN** `f1` is closed `fixed` while its decision is pending
-- **THEN** the decision fake received a withdrawal of that request, and `f1` stays `fixed`
+- **THEN** that request is withdrawn, and `f1` stays `fixed`
 
 #### Scenario: Answered decision guards the finding until recorded
 - **WHEN** the user answered `shaping` for `f1`, the effect has not run, and the agent closes `f1` as `rejected`
@@ -201,7 +229,7 @@ Opening round N+1 of a subject key MUST be refused with `round-open` while round
 - **THEN** the result is `previous-round-open-findings` listing it
 
 ### Requirement: Review-round cap
-The cap per subject key SHALL be the pinned pack's `loops.review_rounds` read through the `ReviewLimits` port, or 3. A cancelled round MUST NOT count. Opening a round beyond the cap since the subject's last allowing answer MUST NOT open it: it SHALL raise a Stuck request through the `ReviewRequests` port and return `review-rounds-exhausted` with the request id; while that request is pending, opening again SHALL return the same id. When that request is answered `continue`, the next round SHALL open and the count SHALL restart; after any other answer or a withdrawal the subject MUST stay at the cap, and the next opening SHALL raise a new Stuck request (key `<subject key>:<round count>:<n>`, `n` counting the earlier ones).
+The cap per subject key SHALL be the pinned pack's `loops.review_rounds` read through the `ReviewLimits` port, or 3. A cancelled round MUST NOT count. Opening a round beyond the cap since the subject's last allowing answer MUST NOT open it: it SHALL raise a Stuck request through the `ReviewRequests` port and return `review-rounds-exhausted` with the request id; while that request is pending, opening again SHALL return the same id. When that request is answered `continue`, the next round SHALL open and the count SHALL restart; after any other answer or a withdrawal the subject MUST stay at the cap, and the next opening SHALL raise a new Stuck request (key `<subject key>:<round count>:<n>`, `n` counting the earlier ones). The Stuck request and its id on the subject's budget SHALL commit in one transaction or not at all.
 
 #### Scenario: Fourth round raises Stuck
 - **WHEN** a subject of a pack without `review_rounds` has run three rounds, all clean, and a fourth is opened
@@ -218,6 +246,22 @@ The cap per subject key SHALL be the pinned pack's `loops.review_rounds` read th
 #### Scenario: Cancelled round is not counted
 - **WHEN** a subject with a cap of 3 has run two completed rounds and one cancelled round, all without open findings, and a round is opened
 - **THEN** round 4 opens and no Stuck request is raised
+
+#### Scenario: Failed budget leaves no Stuck request
+- **WHEN** a round is opened over the cap and storing the budget fails
+- **THEN** the call fails, no request is waiting and no event is published; once the write succeeds again, opening returns `review-rounds-exhausted` with the id of the only waiting request
+
+#### Scenario: Failed Stuck request leaves the budget
+- **WHEN** a round is opened over the cap and storing the request fails
+- **THEN** the call fails and the subject's budget is unchanged
+
+#### Scenario: Orphaned Stuck request is taken over
+- **WHEN** an earlier crash left the Stuck request of a subject at its cap without its id on the budget, and a round is opened
+- **THEN** the result is `review-rounds-exhausted` with the id of that request and no second request is opened
+
+#### Scenario: Two openings over the cap
+- **WHEN** two rounds of the same subject are opened over the cap at the same time
+- **THEN** both results are `review-rounds-exhausted` with the same request id, and one Stuck request exists
 
 ### Requirement: Review clean check
 For the change's current phase, the review state SHALL be clean when every round of the phase id, in any iteration, is completed or cancelled and every finding of those rounds is closed. When the phase lists the `review-clean` check it MUST also require a completed whole-change round in the current iteration, and that the latest whole-change and persona round of every subject key was opened at the change's current branch head; cancelled rounds are left out of both. A phase in which no round ran SHALL be clean unless it lists `review-clean`.
@@ -299,7 +343,7 @@ The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ra
 - **THEN** `f1` is no longer listed
 
 ### Requirement: Incoming findings
-`incomingFindings(changeId)` SHALL list every finding closed `moved-to-change` or `new-change` with that change as target, with its origin change, title, severity, location, evidence, suggested fix and reason. A finding SHALL reach its target change's main session once: in the context Input (see `change-lifecycle` "Main session") when that Input is not yet enqueued when the disposition is recorded, and otherwise as one handoff Input. When the disposition is recorded and the `HandoffInputs` port reports the target's context Input enqueued, the service SHALL enqueue one `instruction` Input with the finding to that session through the `HandoffInputs` port with key `finding:<finding id>:handoff`; a failed enqueue MUST NOT undo the disposition and SHALL be logged.
+`incomingFindings(changeId)` SHALL list every finding closed `moved-to-change` or `new-change` with that change as target, with its origin change, title, severity, location, evidence, suggested fix and reason. A finding SHALL reach its target change's main session once: in the context Input (see `change-lifecycle` "Main session") when that Input is not yet enqueued when the disposition is recorded, and otherwise as one handoff Input. When the disposition is recorded and the `HandoffInputs` port reports the target's context Input enqueued, the service SHALL enqueue one `instruction` Input with the finding to that session through the `HandoffInputs` port with key `finding:<finding id>:handoff`; a failed enqueue MUST NOT undo the disposition and SHALL be logged. Whether the context Input is enqueued SHALL be read by that Input's key with one store query, whatever the number of Inputs in the project.
 
 #### Scenario: A new change gets the finding once
 - **WHEN** a decision creates not-started change `c12` for `f1` and `c12` is started
@@ -316,6 +360,10 @@ The package SHALL provide a `ReviewFindings` adapter whose `ofPhase` returns `ra
 #### Scenario: Linked to a running change
 - **WHEN** `f1` is moved to started change `c9` whose main session is `s-9`
 - **THEN** the handoff fake received one Input for `s-9` with key `finding:f1:handoff`, and `incomingFindings(c9)` lists `f1`
+
+#### Scenario: Context Input is found in one query
+- **WHEN** the project has 20 other Inputs and the port is asked about change `c9` before and after the context Input of `c9` is enqueued
+- **THEN** it answers no and then yes, each with exactly one store query
 
 ### Requirement: Finding reference items
 The package SHALL provide an item source for the references index that, on `reviews.changed`, upserts one `finding` item per finding of the change at the finding's own item version, which the service raises only when the finding's title or indexed text changes (a write that changes nothing in the item MUST NOT raise its version), with its title, its text (location, evidence, fix, disposition) and `open` set while it has no disposition, so a `finding` reference resolves as request evidence and in `read_item`.
