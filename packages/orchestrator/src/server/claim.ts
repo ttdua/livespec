@@ -8,19 +8,24 @@ import type { ServiceErrorCode } from "./ports.ts";
 /** Who settles a question: the user directly, or the orchestrator from the user's typed answer. */
 export type Settler = "user" | "orchestrator";
 
+/** The latest question about `message`, open or not; none once it is handed back. */
+export async function latestQuestion(
+  deps: Pick<OrchestratorDeps, "chat">,
+  { projectId, id, clarifiedAttempt }: ChatMessage,
+): Promise<QuestionMessage | undefined> {
+  if (clarifiedAttempt === undefined) return undefined;
+  const question = await deps.chat.questionAbout(projectId, id, clarifiedAttempt);
+  return isQuestion(question) ? question : undefined;
+}
+
 /** The open question about `message`, given its current routing record. */
 export async function openQuestionAbout(
   deps: Pick<OrchestratorDeps, "chat">,
   message: ChatMessage,
   record: RoutingRecord | undefined,
 ): Promise<QuestionMessage | undefined> {
-  if (message.clarifiedAttempt === undefined) return undefined;
-  const question = await deps.chat.questionAbout(
-    message.projectId,
-    message.id,
-    message.clarifiedAttempt,
-  );
-  return isQuestion(question) && isOpen(question.question, record) ? question : undefined;
+  const question = await latestQuestion(deps, message);
+  return question !== undefined && isOpen(question.question, record) ? question : undefined;
 }
 
 /**

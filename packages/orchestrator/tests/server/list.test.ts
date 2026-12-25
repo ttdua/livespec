@@ -18,7 +18,64 @@ async function fill(s: OrchestratorTestbed, n: number) {
   }
 }
 
+const CHOICES = [
+  { decision: "reply" },
+  { decision: "shape", title: "Login limits" },
+  { decision: "shape", title: "Session limits" },
+] as const;
+
+/** A posted user message with a question about it; returns both ids. */
+async function askedMessage(s: OrchestratorTestbed, key: string) {
+  const { id } = must(await s.service.postUserMessage({ projectId: P1, text: key, key }));
+  const question = must(
+    await s.service.askClarification(P1, {
+      messageId: id,
+      question: "Where should this go?",
+      choices: CHOICES,
+    }),
+  );
+  return { id, question: question.id };
+}
+
 describe("chat list", () => {
+  test("Question in the list", async () => {
+    const s = await setup();
+    const { id, question } = await askedMessage(s, "k1");
+    const listed = async () => {
+      const { entries } = must(await s.service.listMessages(P1, {}));
+      return {
+        asked: entries.find((e) => e.message.id === id),
+        question: entries.find((e) => e.message.id === question),
+      };
+    };
+    const open = await listed();
+    expect(open.question?.question).toEqual({ messageId: id, choices: CHOICES, open: true });
+    expect(open.asked?.waiting).toBe(true);
+    must(await s.service.answerQuestion(P1, question, 1));
+    const settled = await listed();
+    expect(settled.question?.question).toEqual({
+      messageId: id,
+      choices: CHOICES,
+      open: false,
+      chosen: 1,
+    });
+    expect(settled.asked).not.toHaveProperty("waiting");
+  });
+
+  test("A question and its message are read across pages", async () => {
+    const s = await setup();
+    await askedMessage(s, "k1");
+    const first = must(await s.service.listMessages(P1, { limit: 1 }));
+    expect(first.entries[0]?.question?.open).toBe(true);
+    const second = must(
+      await s.service.listMessages(P1, {
+        limit: 1,
+        ...(first.next === undefined ? {} : { cursor: first.next }),
+      }),
+    );
+    expect(second.entries[0]?.waiting).toBe(true);
+  });
+
   test("Two pages", async () => {
     const s = await setup();
     await fill(s, 30);
@@ -136,6 +193,12 @@ describe("chat list", () => {
         true,
       );
     }
+    for (let i = 1; i <= 5; i++) await askedMessage(s, `q${i}`);
+    s.storeQueries.reset();
+    const page = must(await s.service.listMessages(P1, { limit: 20 }));
+    expect(s.storeQueries.count).toBeLessThanOrEqual(4);
+    expect(page.entries.filter((e) => e.question?.open === true)).toHaveLength(5);
+    expect(page.entries.filter((e) => e.waiting === true)).toHaveLength(5);
     expect(s.tracer.spans.some((x) => x.name === "orchestrator.list-messages")).toBe(true);
   });
 });

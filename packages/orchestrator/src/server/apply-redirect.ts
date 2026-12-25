@@ -1,4 +1,4 @@
-import { ok, type Async } from "@livespec/contracts";
+import { ok, type Async, type CapabilityTag } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import type { RedirectTarget } from "../domain/clarification.ts";
@@ -16,6 +16,13 @@ import { shapeRouting } from "./tools/route-shape.ts";
 
 const REASON = "redirected by the user";
 
+/** What a typed answer adds to its target; neither is kept for completing an interrupted one. */
+export type RedirectExtras = Readonly<{
+  tags?: readonly CapabilityTag[] | undefined;
+  /** Replaces the named issues of the current routing. */
+  issues?: readonly number[] | undefined;
+}>;
+
 const allChipsWhenNoneNamed = (named: readonly number[] | undefined) =>
   named?.length === 0 ? undefined : named;
 
@@ -29,6 +36,7 @@ function outcomeOf(
   target: Exclude<RedirectTarget, { decision: "reply" }>,
   attempt: number,
   next: NextEntry,
+  tags: readonly CapabilityTag[] | undefined,
 ): Async<RouteOutcome, ServiceErrorCode> {
   if (target.decision === "attach") {
     return attachRouting(
@@ -43,7 +51,7 @@ function outcomeOf(
       ? { target: `ref:shaping/${target.shapingId}@1` }
       : { title: target.title, key: newShapingKey(message, attempt, target.title) };
   const issues = allChipsWhenNoneNamed(next.issues);
-  return shapeRouting(deps, message, { mode: "redirect", issues, ...destination });
+  return shapeRouting(deps, message, { mode: "redirect", issues, tags, ...destination });
 }
 
 /**
@@ -57,11 +65,19 @@ export async function applyRedirect(
   record: RoutingRecord,
   target: RedirectTarget,
   by: Settler,
+  extras: RedirectExtras = {},
 ): Async<RoutingRecord, ServiceErrorCode> {
-  const next = await nextEntry(deps, record.current);
+  const next = await nextEntry(deps, record.current, extras.issues);
   let routing: object = { decision: "reply" };
   if (target.decision !== "reply") {
-    const routed = await outcomeOf(deps, message, target, routingAttempt(record), next);
+    const routed = await outcomeOf(
+      deps,
+      message,
+      target,
+      routingAttempt(record),
+      next,
+      extras.tags,
+    );
     if (!routed.ok) return routed;
     if ("record" in routed.value) return ok(routed.value.record);
     routing = routed.value.routing;
