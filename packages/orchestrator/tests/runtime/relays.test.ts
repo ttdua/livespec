@@ -297,6 +297,35 @@ describe("notices in a new context", () => {
     expect(second[0]).toContain(`[e${first.length}]`);
   });
 
+  test("a notice left in the inbox by an aborted run is carried into the new context", async () => {
+    const k = await start();
+    const working = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    k.model.faux.setResponses([
+      async () => {
+        working.resolve();
+        await release.promise;
+        return fauxAssistantMessage("ok");
+      },
+      ...answers(2 * USER_RUN),
+    ]);
+    await k.post("one", "k1");
+    await working.promise;
+    await k.bus.publish([started("e1")]);
+    const c = await k.runtime.conversationFor(P1);
+    const aborted = c.abort(ctx);
+    release.resolve();
+    await aborted;
+    await idleConversation(k);
+    expect(await notices(c)).toEqual([]);
+
+    expect(noticeLines(await firstRequest(k, "two"))).toEqual([
+      "Notice change.started: change c1. [e1]",
+    ]);
+    expect(await notices(c)).toHaveLength(1);
+    expect(noticeLines(await firstRequest(k, "three"))).toEqual([]);
+  });
+
   test("Relay starts a new context", async () => {
     const k = await start([
       fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" }),

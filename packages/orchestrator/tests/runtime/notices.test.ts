@@ -3,7 +3,7 @@ import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage } from "@earendil-works/pi-ai/providers/faux";
 import type { EntryRecord, HookApi } from "@earendil-works/pi-durable";
-import { readUnseenNotices } from "../../src/runtime/notices.ts";
+import { queuedNotices, readUnseenNotices } from "../../src/runtime/notices.ts";
 
 const facts = (eventId: string) => ({ eventId, type: "change.started", ids: { change: "c1" } });
 
@@ -57,6 +57,12 @@ describe("unseen notices", () => {
     expect(await unseen(context(["a"], []), answered(), notice("b"))).toEqual(["b"]);
   });
 
+  test("a queued notice placed before the context that carries it is held once", async () => {
+    const drafts = [notice("a"), context(["a"], [])];
+    expect(await unseen(...drafts)).toEqual(["a"]);
+    expect(await unseen(...drafts, answered())).toEqual([]);
+  });
+
   test("a failed or aborted request shows nothing", async () => {
     expect(await unseen(context(["a"], []), answered("error"), answered("aborted"))).toEqual(["a"]);
   });
@@ -107,5 +113,18 @@ describe("unseen notices", () => {
 
   test("without a wake context the notices an answered request held are not unseen", async () => {
     expect(await unseen(notice("a"), answered(), notice("b"), answered("error"))).toEqual(["b"]);
+  });
+});
+
+describe("queued notices", () => {
+  test("the notices among the queued writes, in queue order; other items are not notices", () => {
+    const write = (id: number, entry: Record<string, unknown>) => ({ id, mode: "write", entry });
+    const items = [
+      write(1, { kind: "livespec.notice", data: facts("a") }),
+      { id: 2, mode: "steer", content: "hello" },
+      write(3, { kind: "livespec.wake-context", data: { shown: [], left: [] } }),
+      write(4, { kind: "livespec.notice", data: facts("b") }),
+    ] as unknown as Parameters<typeof queuedNotices>[0];
+    expect(queuedNotices(items)).toEqual([facts("a"), facts("b")]);
   });
 });

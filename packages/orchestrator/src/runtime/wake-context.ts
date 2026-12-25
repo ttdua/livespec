@@ -1,5 +1,5 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { LiveDoc, type Conversation, type Tx } from "@earendil-works/pi-durable";
+import { InboxDoc, LiveDoc, type Conversation, type Tx } from "@earendil-works/pi-durable";
 import type { Clock, ProjectId } from "@livespec/contracts";
 import { compactionFor, densityOf, shareOf, type ModelLimits } from "../domain/context-budget.ts";
 import type { NoticeFacts } from "../domain/texts.ts";
@@ -10,7 +10,7 @@ import {
   questionsSection,
   statusSection,
 } from "./context-sections.ts";
-import { readUnseenNotices, WakeContextEntry } from "./notices.ts";
+import { queuedNotices, readUnseenNotices, WakeContextEntry } from "./notices.ts";
 
 export type WakeContextDeps = Readonly<{
   service: Pick<OrchestratorService, "statusSnapshot" | "conversationFacts">;
@@ -44,12 +44,16 @@ async function readContextParts(
   projectId: ProjectId,
   limits: ModelLimits,
 ) {
-  const [facts, snapshot, unseen] = await Promise.all([
+  const [facts, snapshot, unseen, queued] = await Promise.all([
     deps.service.conversationFacts(projectId),
     deps.service.statusSnapshot(projectId),
     readUnseenNotices(conversation, ctx),
+    conversation.commit(
+      async (tx) => queuedNotices((await tx.doc(InboxDoc, conversation.id)).items),
+      ctx,
+    ),
   ]);
-  const notices = noticesSection(unseen, shareOf(limits, "notices"));
+  const notices = noticesSection([...unseen, ...queued], shareOf(limits, "notices"));
   const sections = [
     questionsSection(facts.questions, shareOf(limits, "questions")),
     conversationSection(facts.lines, shareOf(limits, "conversation")),

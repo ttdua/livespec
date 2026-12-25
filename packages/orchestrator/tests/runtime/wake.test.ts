@@ -320,6 +320,43 @@ describe("unavailable model", () => {
   });
 });
 
+describe("failed record read", () => {
+  test("the message stays pending, nothing is submitted, and the next wake submits it once", async () => {
+    kit = await setupRuntime({ script: answers(2) });
+    const k = kit;
+    k.unlink();
+    const posted = await k.post("one", "k1");
+    let reads = 0;
+    const wake = createWake({
+      source: k.model.source,
+      projects: k.projects,
+      chat: k.chat,
+      service: {
+        ...k.linked,
+        statusSnapshot: async (p) => {
+          reads += 1;
+          if (reads === 1) throw new Error("unreadable");
+          return k.linked.statusSnapshot(p);
+        },
+      },
+      clock: k.clock,
+      logger: k.logger,
+      tracer: k.tracer,
+      conversations: { conversationFor: (p) => k.runtime.conversationFor(p) },
+    });
+    await expect(wake.submitMessage(P1, posted, 1)).rejects.toThrow("unreadable");
+    const c = await conversationOf(k);
+    expect(await entries(c)).toEqual([]);
+    expect((await k.chat.pendingSubmissions(P1)).map((x) => x.message.id)).toEqual([posted.id]);
+
+    await wake.wakeProject(P1);
+    await wake.wakeProject(P1);
+    await conversationOf(k);
+    expect(await chatUserData(c)).toEqual([{ messageId: posted.id, attempt: 1 }]);
+    expect(await k.chat.pendingSubmissions(P1)).toEqual([]);
+  });
+});
+
 describe("compaction thresholds and input size", () => {
   const SMALL = { id: ROUTER_1, contextWindow: 32_000, maxTokens: 4000 };
   const LARGE = { id: ROUTER_2, contextWindow: 1_000_000, maxTokens: 64_000 };
@@ -370,6 +407,35 @@ describe("compaction thresholds and input size", () => {
     ]);
     await k.post("first", "k1");
     expect((await thresholds(k))?.keepRecentTokens).toBe(8000);
+  });
+
+  test("a message that joins a run sets the thresholds of a conversation that has none", async () => {
+    kit = await setupRuntime({ models: [SMALL] });
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        await k.post("second", "k1");
+        return fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" });
+      },
+      ...answers(3),
+    ]);
+    await k.wake(P1, "from before the upgrade");
+    expect((await thresholds(k))?.reserveTokens).toBe(5600);
+  });
+
+  test("a model change while a run works changes the thresholds at once", async () => {
+    kit = await setupRuntime({ models: [SMALL, LARGE] });
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        k.projects.add(P1, undefined, model(ROUTER_2));
+        await k.post("second", "k2");
+        return fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" });
+      },
+      ...answers(3),
+    ]);
+    await k.post("first", "k1");
+    expect((await thresholds(k))?.keepRecentTokens).toBe(250_000);
   });
 
   test("Long message is forwarded in full", async () => {

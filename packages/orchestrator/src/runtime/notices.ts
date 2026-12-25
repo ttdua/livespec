@@ -7,6 +7,7 @@ import {
   type EntryId,
   type EntryRecord,
   type HookApi,
+  type InboxItem,
 } from "@earendil-works/pi-durable";
 import { noticeText, type NoticeFacts } from "../domain/texts.ts";
 
@@ -80,6 +81,30 @@ function after(unseen: readonly Unseen[], entry: EntryRecord): readonly Unseen[]
   if (answered(entry)) return unseen.filter(({ shownIn }) => shownIn === undefined);
   return unseen;
 }
+
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+
+const isStoredNotice = (data: unknown): data is StoredNotice =>
+  isObject(data) &&
+  "eventId" in data &&
+  typeof data.eventId === "string" &&
+  "type" in data &&
+  typeof data.type === "string" &&
+  "ids" in data &&
+  isObject(data.ids);
+
+/**
+ * The notices still waiting in the conversation's inbox, oldest first. An idle conversation keeps
+ * them there after a run that ended without placing them, so the history does not hold them yet.
+ */
+export const queuedNotices = (items: readonly InboxItem[]): readonly NoticeFacts[] =>
+  items.flatMap((item) => {
+    if (item.mode !== "write" || item.entry["kind"] !== NOTICE_ENTRY) return [];
+    const data = item.entry["data"];
+    return isStoredNotice(data)
+      ? [{ eventId: data.eventId, type: data.type, ids: { ...data.ids } }]
+      : [];
+  });
 
 const PAGE = 200;
 

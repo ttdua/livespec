@@ -119,36 +119,38 @@ async function submitItem(
 }
 
 /**
+ * Sets the model of the wake. A changed model, or a conversation without thresholds, gets them at
+ * once, also when the inputs join a run; a new context sets them again from its texts.
+ */
+async function configure(
+  conversation: Conversation,
+  ready: ReadyModel,
+  limits: ModelLimits,
+  inputs: readonly WakeInput[],
+): Promise<void> {
+  const ctx = BACKGROUND_CONTEXT;
+  const { model, compaction } = await conversation.agent(ctx);
+  const changed = model?.provider !== ready.provider || model.modelId !== ready.modelId;
+  const density = densityOf(inputs.map((input) => input.text));
+  await conversation.configure(
+    {
+      model: ready,
+      thinkingLevel: ORCHESTRATOR_THINKING,
+      maxTurns: ORCHESTRATOR_MAX_TURNS,
+      ...(changed || compaction === undefined
+        ? { compaction: compactionFor(limits, density) }
+        : {}),
+    },
+    ctx,
+  );
+}
+
+/**
  * Wakes project conversations. Wakes of one project run one at a time, so messages are submitted
  * in order; a wake returns once its inputs are admitted, not when the run ends.
  */
 export function createWake(deps: WakeDeps): Wake {
   const serial = serialByKey();
-  const ctx = BACKGROUND_CONTEXT;
-
-  /**
-   * Sets the model of the wake. A changed model gets its thresholds at once, also when the inputs
-   * join a run; a new context sets them again from its texts.
-   */
-  async function configure(
-    conversation: Conversation,
-    ready: ReadyModel,
-    limits: ModelLimits,
-    inputs: readonly WakeInput[],
-  ) {
-    const { model } = await conversation.agent(ctx);
-    const changed = model?.provider !== ready.provider || model.modelId !== ready.modelId;
-    const density = densityOf(inputs.map((input) => input.text));
-    await conversation.configure(
-      {
-        model: ready,
-        thinkingLevel: ORCHESTRATOR_THINKING,
-        maxTurns: ORCHESTRATOR_MAX_TURNS,
-        ...(changed ? { compaction: compactionFor(limits, density) } : {}),
-      },
-      ctx,
-    );
-  }
 
   async function runWake(projectId: ProjectId, ready: ReadyModel, wakeOf: WakeOf) {
     const conversation = await deps.conversations.conversationFor(projectId);
