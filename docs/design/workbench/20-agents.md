@@ -685,8 +685,10 @@ no label. What a Shaping does depends on whether the issue was shaped before:
    written only after the user approved the step that causes them.
 2. One comment per approved shaping; otherwise only when a change is merged or
    abandoned.
-3. The application closes an issue only when every change linked to it has
-   merged. It never closes an issue for other reasons (invalid, duplicate); the
+3. After a merge the application closes an issue, with one comment, when every
+   other change linked to it is merged or abandoned; an issue with another open
+   change stays open without a comment. An abandon never closes an issue, and
+   the application never closes one for other reasons (invalid, duplicate); the
    user closes it on the forge.
 4. An abandoned change removes its label from its issues with a one-line comment.
 
@@ -1222,7 +1224,8 @@ prompt that pushing and forge writes belong to the application.
 Single-user workflow. Review happens in the workflow's review phase, not on the
 PR. The PR is the **ship step**: it exists to run CI and to merge. Review
 findings are not posted to the PR. Reviews and comments from other people on
-the PR are not handled in v1. When CI passes, the user can press Merge.
+the PR are not handled in v1. The merge rules are in
+[01-workflow.md](01-workflow.md#ship-pr-and-merge).
 
 ### Fix without a spec change (decided; replaces the small-fix lane rule)
 

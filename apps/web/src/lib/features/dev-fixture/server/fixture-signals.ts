@@ -10,11 +10,15 @@ export type SignalTarget = {
   reasons: readonly SignalReason[];
 };
 
+export type ShippingProblem = { projectId: ProjectId; changeId: ChangeId; message: string };
+
 export type FixtureSignals = {
   changes: StatusSignalSource;
   shapings: ShapingSignals;
   /** Sets the reasons of one change, or the pending flag of one Shaping, and wakes the board. */
   set(input: SignalTarget): Promise<void>;
+  /** Gives one change a `system-problem` and wakes the board with `shipment.changed` only. */
+  setShippingProblem(input: ShippingProblem): Promise<void>;
   clear(): void;
 };
 
@@ -25,6 +29,16 @@ export function createFixtureSignals(
 ): FixtureSignals {
   const reasons = new Map<ProjectId, Map<ChangeId, readonly StatusReason[]>>();
   const pending = new Map<ProjectId, Set<ShapingId>>();
+  const setReasons = (
+    projectId: ProjectId,
+    changeId: ChangeId,
+    next: readonly StatusReason[],
+  ): void => {
+    const map = reasons.get(projectId) ?? new Map<ChangeId, readonly StatusReason[]>();
+    if (next.length === 0) map.delete(changeId);
+    else map.set(changeId, next);
+    reasons.set(projectId, map);
+  };
   return {
     changes: {
       signals: async (projectId) => new Map(reasons.get(projectId) ?? []),
@@ -36,13 +50,22 @@ export function createFixtureSignals(
       reasons.clear();
       pending.clear();
     },
+    async setShippingProblem({ projectId, changeId, message }) {
+      setReasons(projectId, changeId, [{ code: "system-problem", detail: message }]);
+      await (
+        await bus()
+      ).publish([
+        {
+          id: ids.next("event"),
+          type: "shipment.changed",
+          occurredAt: new Date(),
+          projectId,
+          payload: { changeId, version: 1 },
+        },
+      ]);
+    },
     async set({ projectId, changeId, shapingId, reasons: next }) {
-      if (changeId !== undefined) {
-        const map = reasons.get(projectId) ?? new Map<ChangeId, readonly StatusReason[]>();
-        if (next.length === 0) map.delete(changeId);
-        else map.set(changeId, next);
-        reasons.set(projectId, map);
-      }
+      if (changeId !== undefined) setReasons(projectId, changeId, next);
       if (shapingId !== undefined) {
         const set = pending.get(projectId) ?? new Set<ShapingId>();
         if (next.length === 0) set.delete(shapingId);

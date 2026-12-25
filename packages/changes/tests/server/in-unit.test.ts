@@ -18,6 +18,7 @@ import {
 import type { ChangeUnit } from "../../src/server/deps.ts";
 import { appendContextInUnit, createInUnit, stagesInUnit } from "../../src/server/in-unit.ts";
 import {
+  FakeChangeUnits,
   FakeGateStatus,
   FakeIncomingFindings,
   FakeInputSink,
@@ -66,6 +67,7 @@ async function setup() {
   disposers.push(() => store.dispose());
   const bus = new InMemoryEventBus();
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
+  const stuck = new FakeStuckRequests();
   const deps: ChangesServiceDeps = {
     db: store.db,
     repos: sqliteChangeRepositories,
@@ -79,7 +81,8 @@ async function setup() {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    stuck: new FakeStuckRequests(store.db, clock),
+    units: new FakeChangeUnits(store.db, clock, stuck),
+    stuck,
     clock,
     ids: new SequentialIdGenerator(),
     bus,

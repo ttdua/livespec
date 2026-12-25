@@ -23,24 +23,39 @@ describe("fixtureMode", () => {
 });
 
 describe("createSandbox", () => {
-  test("creates ref and commit per call", async () => {
-    const calls: string[] = [];
+  const make = (calls: string[]) => {
     const http: GithubHttp = {
       // The answer is parsed by the schema the caller passes, as the real transport does.
       request: async (r, schema) => {
         calls.push(`${r.method} ${r.path} ${JSON.stringify(r.body ?? null)}`);
-        const body = v.parse(schema, { object: { sha: "S" } });
+        const body = v.parse(schema, { object: { sha: "S" }, commit: { sha: "C" } });
         return ok({ kind: "ok", status: 200, headers: new Headers(), body });
       },
       all: async () => ok([]),
       graphql: async () => ok({ data: null, errors: [] }),
     };
-    const sb = createSandbox({
+    return createSandbox({
       http,
       repo: { owner: "acme", name: "app" },
       baseBranch: "main",
       runId: "r1",
     });
+  };
+
+  test("pushes one more commit to a branch", async () => {
+    const calls: string[] = [];
+    const sb = make(calls);
+    const branch = await sb.nextHeadBranch();
+    expect(await sb.pushTo(branch)).toBe("C");
+    expect(calls).toHaveLength(4);
+    expect(calls[3]).toBe(
+      `PUT /repos/acme/app/contents/fixtures/r1-2.txt ${JSON.stringify({ message: "fixture r1-2", content: "Mg==", branch })}`,
+    );
+  });
+
+  test("creates ref and commit per call", async () => {
+    const calls: string[] = [];
+    const sb = make(calls);
     expect(await sb.nextHeadBranch()).toBe("livespec-fixture/r1-1");
     expect(calls[0]).toBe("GET /repos/acme/app/git/ref/heads/main null");
     expect(calls[1]).toContain(

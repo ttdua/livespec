@@ -10,6 +10,7 @@ const EXTRA: readonly EventType[] = [
   "verify.finished",
   "unit.attempt-finished",
   "message.routed",
+  "shipment.changed",
 ];
 
 /** Events that can change what the board shows. */

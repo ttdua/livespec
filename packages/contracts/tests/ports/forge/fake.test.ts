@@ -37,14 +37,24 @@ describe("InMemoryForge permissions", () => {
   });
 });
 
-describeForgeContract("InMemoryForge", () => ({
-  forge: newForge(),
-  repo: REPO,
-  marker: MARKER,
-  headBranch: "livespec/x",
-  baseBranch: "main",
-  settleMs: 0,
-}));
+describeForgeContract(
+  "InMemoryForge",
+  () => ({
+    forge: newForge(),
+    repo: REPO,
+    marker: MARKER,
+    headBranch: "livespec/x",
+    baseBranch: "main",
+    settleMs: 0,
+  }),
+  {
+    pushToHeadBranch: ({ forge, repo, headBranch }) => {
+      if (!(forge instanceof InMemoryForge)) throw new Error("not the forge of this suite");
+      forge.setBranchHead(repo, headBranch, "sha-2");
+      return "sha-2";
+    },
+  },
+);
 
 const PR = { title: "T", body: "B", head: "livespec/x", base: "main" };
 
@@ -79,6 +89,67 @@ describe("InMemoryForge", () => {
     forge.setChecks(REPO, number, [check]);
     const checks = await forge.getChecks(REPO, number);
     expect(checks.ok && checks.value).toEqual({ state: "failure", checks: [check] });
+  });
+
+  async function opened(forge: InMemoryForge): Promise<number> {
+    const pr = await forge.createPullRequest(REPO, PR);
+    if (!pr.ok) throw new Error("create failed");
+    return pr.value.number;
+  }
+
+  test("Required check that has not reported", async () => {
+    const forge = newForge();
+    const number = await opened(forge);
+    forge.setChecks(REPO, number, [
+      { name: "ci-ok", state: "success" },
+      { name: "lint", state: "success" },
+    ]);
+    forge.setRequiredChecks(REPO, "main", ["ci-ok", "e2e"]);
+    const checks = await forge.getChecks(REPO, number);
+    expect(checks.ok && checks.value).toEqual({
+      state: "pending",
+      checks: [
+        { name: "ci-ok", state: "success", required: true },
+        { name: "lint", state: "success" },
+        { name: "e2e", state: "pending", required: true },
+      ],
+    });
+  });
+
+  test("mergeOnForge merges a pull request without the merge command", async () => {
+    const forge = newForge();
+    const number = await opened(forge);
+    const sha = forge.mergeOnForge(REPO, number);
+    const read = await forge.getPullRequest(REPO, number);
+    expect(read.ok && [read.value.state, read.value.mergeSha]).toEqual(["merged", sha]);
+    expect(() => forge.mergeOnForge(REPO, number)).toThrow();
+  });
+
+  test("retarget changes the base and the checks required for it", async () => {
+    const forge = newForge();
+    const number = await opened(forge);
+    forge.setRequiredChecks(REPO, "release", ["e2e"]);
+    forge.retarget(REPO, number, "release");
+    const read = await forge.getPullRequest(REPO, number);
+    expect(read.ok && read.value.base).toBe("release");
+    const checks = await forge.getChecks(REPO, number);
+    expect(checks.ok && checks.value.checks).toEqual([
+      { name: "e2e", state: "pending", required: true },
+    ]);
+  });
+
+  test("setBranchHead moves the head of open pull requests from that branch", async () => {
+    const forge = newForge();
+    const merged = await opened(forge);
+    forge.mergeOnForge(REPO, merged);
+    const open = await opened(forge);
+    forge.setBranchHead(REPO, "livespec/x", "sha-2");
+    const headOf = async (n: number) => {
+      const read = await forge.getPullRequest(REPO, n);
+      return read.ok ? read.value.headSha : read.error.code;
+    };
+    expect(await headOf(open)).toBe("sha-2");
+    expect(await headOf(merged)).toBe("sha-1");
   });
 
   test("failNext fails one call with the given code", async () => {
@@ -212,4 +283,29 @@ describe("mergeItemHits", () => {
     expect(merged.length).toBe(50);
     expect(merged.some((h) => h.kind === "pull-request")).toBe(true);
   });
+});
+
+test("Pull request from a fork", async () => {
+  const forge = newForge();
+  const own = await forge.createPullRequest(REPO, PR);
+  const fork = forge.openForkPull(REPO, PR);
+  forge.setBranchHead(REPO, PR.head, "sha-2");
+  const read = async (n: number) => {
+    const pr = await forge.getPullRequest(REPO, n);
+    if (!pr.ok) throw new Error("read failed");
+    return pr.value;
+  };
+  const first = await read(own.ok ? own.value.number : 0);
+  const second = await read(fork);
+  expect(first.fromFork).toBeUndefined();
+  expect(second).toMatchObject({ fromFork: true, head: PR.head, state: "open", body: "B" });
+  expect(first.headSha).toBe("sha-2");
+  expect(second.headSha).not.toBe("sha-2");
+});
+
+test("a pull request from a fork needs no branch in the repository", async () => {
+  const forge = newForge();
+  const number = forge.openForkPull(REPO, { ...PR, head: "only-in-the-fork" });
+  const pr = await forge.getPullRequest(REPO, number);
+  expect(pr.ok && pr.value.fromFork).toBe(true);
 });

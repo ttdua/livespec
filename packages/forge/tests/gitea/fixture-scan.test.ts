@@ -1,9 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync } from "node:fs";
+import { hasUrlToken, strayEmails } from "../support/cassette.ts";
 
 const DIR = new URL("../fixtures/gitea/", import.meta.url).pathname;
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const ALLOWED_EMAIL = /^redacted@example\.invalid$/;
 
 function fixtureFiles(): string[] {
   try {
@@ -19,11 +18,11 @@ describe("recorded Gitea fixtures hold no secrets", () => {
   });
 
   for (const file of fixtureFiles()) {
-    test(`${file} has no authorization key or personal e-mail`, async () => {
+    test(`${file} has no authorization key, URL token or personal e-mail`, async () => {
       const text = await Bun.file(`${DIR}${file}`).text();
       expect(text).not.toMatch(/"authorization"\s*:/i);
-      const stray = (text.match(EMAIL) ?? []).filter((e) => !ALLOWED_EMAIL.test(e));
-      expect(stray).toEqual([]);
+      expect(hasUrlToken(text)).toBe(false);
+      expect(strayEmails(text)).toEqual([]);
     });
   }
 });

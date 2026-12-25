@@ -181,7 +181,7 @@ verdict), code aggregates them. Tools that take one action (`request_gate`,
 | Code of a unit | the agent building it (main agent inline, or the implementer), with git in its worktree | the agent commits in the unit worktree with the trailer `Livespec-Unit: <change>/<unit>`; `finish_unit` (inline) or `submit_unit_report` (subagent) **refuses** while the worktree has uncommitted changes, so every receipt points at a commit |
 | Merge of a unit into the change branch | the application | after the green receipt: merge into `livespec/<change>`, run `Verify` there, remove the unit worktree |
 | `specs/` export | the application, never an agent | rendered from the durable docs plus the change's delta, committed on the change branch as `docs(specs): export <change>`; done before every push, so the PR always shows the spec diff, and at the latest on the ship gate |
-| Push | the application | on the ship gate approval (and before CI reruns) |
+| Push | the application | on a Ship gate approval, and only the work it covers; a failed publish is repeated |
 
 There is therefore no "commit" tool: agents commit code with git as they
 normally do; the application commits what it renders and checks the rest.
@@ -480,7 +480,7 @@ their trigger holds.
 | # | Rule |
 |---|---|
 | R1 | A command writes its aggregate state, timeline rows and events in exactly one `transact` unit; events are published after commit. |
-| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command what it needs bound to it: a request opener (`StuckRequests`, `UnitRequests`) or the Shaping to decide (`ReviewedShapings`). |
+| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command what it needs bound to it: a request opener (`UnitRequests`), the openers and closing steps of a change (`ChangeUnits`) or the Shaping to decide (`ReviewedShapings`). |
 | R4 | Work the decision commits to, outside the aggregate (forge writes, follow-up changes or Shapings, closing a session, an Input the workflow waits for), is an outbox effect enqueued in the unit, with an idempotency key; its handler is idempotent and the dispatcher retries it with backoff. |
 | R5 | Only for calls outside the store. When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `resumeDecisions`). |
 | R6 | Best-effort work (clearing a draft, notices, UI refresh) runs after commit; the design states that it can be lost. |
@@ -509,6 +509,9 @@ Where the current code stands, by priority:
 | References index (`attachProjectors`) | R8 | follows |
 | Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
 | Inputs of a request to its asker (`requests`) | R4 | follows |
+| Closing a change: its delta, shipment and effects (`ChangeUnits`, `ChangeClosing`) | R3 | follows |
+| Publish, merge and landing (`shipping`); the stored stage is the repair path of `sync` | R5 | follows |
+| Issues, clean-up and release after a change is closed (`shipping`) | R4, R10a | follows |
 | Answers and withdrawals `units` waits for | R7 | follows |
 | Withdrawing the Stuck request of a unit that is no longer stuck (`units`) | R3, R7 | follows |
 | Holder check of pack switch and project delete | R2 | follows |

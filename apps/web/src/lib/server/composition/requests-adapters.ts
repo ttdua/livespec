@@ -1,35 +1,27 @@
 import {
   sqliteChangeRepositories,
-  type Change,
   type ChangeRepository,
   type ChangeUnit,
   type GateStatus,
   type StatusReason,
   type StatusSignalSource,
-  type StuckRaiser,
   type StuckRequests,
 } from "@livespec/changes";
-import { ok, parseId, type ChangeId, type Clock, type ProjectId } from "@livespec/contracts";
+import { ok, parseId, type ChangeId, type ProjectId } from "@livespec/contracts";
 import type { InputQueue } from "@livespec/inputs";
 import type { SessionPool } from "@livespec/session-pool/server";
 import type { ForgeItemsService } from "@livespec/forge-items";
 import { forgeItemOf, type Reference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
 import {
-  raiseIterationStuckInUnit,
   type AnswerDrafts,
   type EvidenceResolution,
   type EvidenceResolver,
-  type InUnitDeps,
   type MainSessionOf,
   type RequestInputs,
-  type RequestOrigin,
   type RequestQueries,
 } from "@livespec/requests";
-import { transact } from "@livespec/store";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
-import type { AppUnit } from "./shapings-adapters.ts";
-import type { Store } from "./tokens.ts";
 
 /** `change` references against the stored changes of the project; others `missing`. */
 async function resolveChanges(
@@ -157,49 +149,13 @@ export function gateStatusOf(
   };
 }
 
-/** The current phase of a started change as the request origin; empty otherwise. */
-function originOf(change: Change): RequestOrigin {
-  if (change.state.stage !== "started") return {};
-  const { phaseId, kind, iteration } = change.state.phase;
-  return { phaseId, phaseKind: kind, iteration };
-}
-
 /** The stored change, read through `unit`. */
 export const changeIn = (unit: ChangeUnit, id: ChangeId) =>
   sqliteChangeRepositories(unit.trx).get(id);
 
-/** Reads the change and its version through the unit, as the cited evidence. */
-async function raiseForChange(
-  requests: InUnitDeps,
-  unit: AppUnit,
-  req: Parameters<StuckRaiser["raise"]>[0],
-) {
-  const change = await changeIn(unit, req.changeId);
-  if (change === undefined) throw new Error(`stuck request of unknown change ${req.changeId}`);
-  return raiseIterationStuckInUnit(requests, unit, {
-    projectId: change.projectId,
-    changeId: change.id,
-    changeVersion: change.version,
-    origin: originOf(change),
-    iterations: req.iterations,
-    reason: req.reason,
-  });
-}
-
-/** Stuck requests of the iterations cap, raised in one transaction of the app database. */
-export function stuckRequestsOf(deps: {
-  store: Store;
-  clock: Clock;
-  requests: InUnitDeps;
-  queries: Pick<RequestQueries, "stuckAnswer">;
-}): StuckRequests {
-  return {
-    transact: (work) =>
-      transact(deps.store, deps.clock, (uow: AppUnit) =>
-        work(uow, { raise: (req) => raiseForChange(deps.requests, uow, req) }),
-      ),
-    answer: ({ changeId, id }) => deps.queries.stuckAnswer(changeId, id),
-  };
+/** The stored answers of the Stuck requests of the iterations cap. */
+export function stuckRequestsOf(queries: Pick<RequestQueries, "stuckAnswer">): StuckRequests {
+  return { answer: ({ changeId, id }) => queries.stuckAnswer(changeId, id) };
 }
 
 /** `open-request` with the ask as detail, per open blocking request of a change. */

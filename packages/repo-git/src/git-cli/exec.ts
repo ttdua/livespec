@@ -14,6 +14,10 @@ import { bunCommandRunner, type CommandResult, type CommandRunner } from "./runn
 export type GitFailure = DomainError<GitErrorCode>;
 export type GitResult<T> = Result<T, GitFailure>;
 
+/** `failure` with the code `failed`, whatever git said. */
+export const asFailed = ({ message, details }: GitFailure): GitResult<never> =>
+  err(domainError("failed", message, details));
+
 export type ExecOptions = {
   readonly cwd?: string;
   readonly auth?: GitAuth;
@@ -37,11 +41,13 @@ export type ExecConfig = {
   readonly networkTimeoutMs?: number;
 };
 
-const MIN_VERSION = [2, 32] as const;
-const TOO_OLD: GitFailure = domainError("failed", "git 2.32 or later is required");
+const MIN_VERSION = [2, 38] as const;
+const TOO_OLD: GitFailure = domainError("failed", "git 2.38 or later is required");
 const cancelled = (): GitFailure =>
   domainError("failed", "git command cancelled", { cancelled: true });
 const BASE_ENV = { GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_TERMINAL_PROMPT: "0" };
+/** Switches off replacement refs and grafts; the graft file is a path that cannot exist. */
+const STORED_HISTORY_ENV = { GIT_NO_REPLACE_OBJECTS: "1", GIT_GRAFT_FILE: "/dev/null/grafts" };
 
 function versionTooOld(output: string): boolean {
   const match = /(\d+)\.(\d+)/.exec(output);
@@ -50,7 +56,10 @@ function versionTooOld(output: string): boolean {
   return major < MIN_VERSION[0] || (major === MIN_VERSION[0] && minor < MIN_VERSION[1]);
 }
 
-/** Runs git commands with a stable environment, timeouts, redaction and a one-time version check. */
+/**
+ * Runs git commands with a stable environment, timeouts, redaction and a one-time version check.
+ * Commands read the stored history: replacement refs and grafts do not apply, whatever `env` says.
+ */
 export class GitExec {
   readonly #runner: CommandRunner;
   readonly #env: Readonly<Record<string, string>>;
@@ -60,7 +69,7 @@ export class GitExec {
 
   constructor(config: ExecConfig = {}) {
     this.#runner = config.runner ?? bunCommandRunner;
-    this.#env = { ...BASE_ENV, ...config.env };
+    this.#env = { ...BASE_ENV, ...config.env, ...STORED_HISTORY_ENV };
     this.#localTimeoutMs = config.localTimeoutMs ?? 60_000;
     this.#networkTimeoutMs = config.networkTimeoutMs ?? 600_000;
   }

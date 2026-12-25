@@ -10,8 +10,10 @@ describe("environmentReport", () => {
     });
   });
 
-  test("the minimum version is ok", () => {
-    expect(environmentReport("git version 2.32.0", "linux").git.status).toBe("ok");
+  test("Git below the minimum", () => {
+    const statusOf = (output: string) => environmentReport(output, "linux").git.status;
+    expect(statusOf("git version 2.37.9")).toBe("too-old");
+    expect(statusOf("git version 2.38.0")).toBe("ok");
   });
 
   test("a missing git on darwin offers brew", () => {

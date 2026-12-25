@@ -36,6 +36,7 @@
     "@livespec/scouts": "workspace:*",
     "@livespec/session-pool": "workspace:*",
     "@livespec/shapings": "workspace:*",
+    "@livespec/shipping": "workspace:*",
     "@livespec/skills": "workspace:*",
     "@livespec/store": "workspace:*",
     "@livespec/telemetry": "workspace:*",

@@ -51,6 +51,7 @@ import {
   linkBoardIssueSchema,
   seedBoardSchema,
   setBoardSignalSchema,
+  setShippingProblemSchema,
   seedAccountsSchema,
   seedCloneSchema,
   seedConnectionSchema,
@@ -289,6 +290,18 @@ export const setBoardSignal = command(setBoardSignalSchema, async (input) => {
       code: r.code,
       ...(r.detail === undefined ? {} : { detail: r.detail }),
     })),
+  });
+});
+
+/** Gives a change a shipping problem and wakes the board as a stored shipment does. */
+export const setShippingProblem = command(setShippingProblemSchema, async (input) => {
+  const handles = requireFixtures();
+  const changeId = parseId("change", input.changeId);
+  if (!changeId.ok) error(400, "Bad change id");
+  await handles.signals.setShippingProblem({
+    projectId: projectIdOf(input.projectId),
+    changeId: changeId.value,
+    message: input.message,
   });
 });
 

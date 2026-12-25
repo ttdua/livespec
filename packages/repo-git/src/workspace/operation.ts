@@ -1,4 +1,4 @@
-import type { Async, Logger, SpanAttributes, Tracer } from "@livespec/contracts";
+import type { Async, DomainError, Logger, SpanAttributes, Tracer } from "@livespec/contracts";
 import type { RepoWorkspaceErrorCode } from "./errors.ts";
 import type { SerialQueue } from "./serial.ts";
 
@@ -24,13 +24,23 @@ export class Operation {
       async () => {
         const result = await this.#queue.run(key, fn);
         if (result.ok) this.#logger.info(`repo.${name}`, attrs);
-        else {
-          const level = NOTABLE.has(result.error.code) ? "warn" : "debug";
-          this.#logger[level](`repo.${name} failed`, { ...attrs, code: result.error.code });
-        }
+        else this.#logFailure(name, attrs, result.error);
         return result;
       },
       attrs,
     );
+  }
+
+  /** A refusal for a status that could not be read is a warning with the code of that read. */
+  #logFailure(
+    name: string,
+    attrs: SpanAttributes,
+    { code, details }: DomainError<RepoWorkspaceErrorCode>,
+  ): void {
+    const statusCode = details?.["statusCode"];
+    const isUnreadable = typeof statusCode === "string";
+    const level = isUnreadable || NOTABLE.has(code) ? "warn" : "debug";
+    const fields = { ...attrs, code, ...(isUnreadable ? { statusCode } : {}) };
+    this.#logger[level](`repo.${name} failed`, fields);
   }
 }

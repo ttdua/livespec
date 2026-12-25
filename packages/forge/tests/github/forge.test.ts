@@ -199,3 +199,42 @@ describe("issue reads", () => {
     expect(!r2.ok && r2.error.code).toBe("unavailable");
   });
 });
+
+describe("merge commit", () => {
+  const read = async (fields: object) => {
+    const t = setup([
+      {
+        status: 200,
+        body: {
+          number: 9,
+          title: "T",
+          body: "B",
+          state: "open",
+          merged_at: null,
+          head: { ref: "feature", sha: "abc", repo: { id: 1 } },
+          base: { ref: "main", repo: { id: 1 } },
+          html_url: "https://github.com/acme/app/pull/9",
+          ...fields,
+        },
+      },
+      { status: 200, body: [] },
+    ]);
+    const r = await t.forge.getPullRequest(REPO, 9);
+    if (!r.ok) throw new Error(r.error.code);
+    return r.value;
+  };
+
+  test("Merged state", async () => {
+    const pr = await read({
+      state: "closed",
+      merged_at: "2026-10-21T07:00:00Z",
+      merge_commit_sha: "def",
+    });
+    expect([pr.state, pr.mergeSha]).toEqual(["merged", "def"]);
+  });
+
+  test("Test merge commit is ignored", async () => {
+    const pr = await read({ merge_commit_sha: "tmp" });
+    expect("mergeSha" in pr).toBe(false);
+  });
+});

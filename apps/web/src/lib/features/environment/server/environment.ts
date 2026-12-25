@@ -1,5 +1,5 @@
 /** The minimum git version, the minimum of `@livespec/repo-git`. */
-export const MIN_GIT = { major: 2, minor: 32 } as const;
+export const MIN_GIT = { major: 2, minor: 38 } as const;
 
 export type GitReport =
   | { status: "ok"; version: string }

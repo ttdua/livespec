@@ -111,6 +111,12 @@ export const setBoardSignalSchema = object({
   ),
 });
 
+export const setShippingProblemSchema = object({
+  projectId: text,
+  changeId: text,
+  message: text,
+});
+
 export const linkBoardIssueSchema = object({
   projectId: text,
   changeId: text,

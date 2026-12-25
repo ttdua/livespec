@@ -32,6 +32,10 @@ export type MoveDecision =
 
 type MoveResult = Result<MoveDecision, DomainError<ChangeErrorCode>>;
 
+/** The refusal of a move out of the current phase, with every failing condition. */
+export const phaseIncomplete = (issues: readonly ExitIssue[]): DomainError<"phase-incomplete"> =>
+  domainError("phase-incomplete", "the phase has failing exit conditions", { issues });
+
 function refusal(
   change: Change,
   state: StartedState,
@@ -39,9 +43,7 @@ function refusal(
   waitRecorded: boolean,
   f: Facts,
 ): MoveDecision {
-  const error = domainError("phase-incomplete", "the phase has failing exit conditions", {
-    issues,
-  });
+  const error = phaseIncomplete(issues);
   const unmerged = issues.filter((i) => i.source === "dependency");
   if (unmerged.length === 0 || waitRecorded)
     return { kind: "refused", error, steps: [], events: [] };
@@ -97,6 +99,21 @@ export function decideNextPhase(
   });
 }
 
+type MergeBlockers = Readonly<{ state: StartedState; issues: readonly ExitIssue[] }>;
+
+/** The ship phase of the change and every exit condition that keeps its merge from being recorded. */
+export function mergeBlockers(
+  change: Change,
+  flow: Flow,
+  facts: ExitFacts,
+): Result<MergeBlockers, DomainError<ChangeErrorCode>> {
+  const state = change.state;
+  if (state.stage !== "started" || state.phase.kind !== "ship") {
+    return refuse("not-in-ship-phase", "the change is not in a ship phase");
+  }
+  return ok({ state, issues: exitIssues(change, flow, facts, true) });
+}
+
 export function decideMerge(
   change: Change,
   flow: Flow,
@@ -104,11 +121,9 @@ export function decideMerge(
   sha: string,
   f: Facts,
 ): MoveResult {
-  const state = change.state;
-  if (state.stage !== "started" || state.phase.kind !== "ship") {
-    return refuse("not-in-ship-phase", "the change is not in a ship phase");
-  }
-  const issues = exitIssues(change, flow, facts, true);
+  const blockers = mergeBlockers(change, flow, facts);
+  if (!blockers.ok) return blockers;
+  const { state, issues } = blockers.value;
   if (issues.length > 0) return ok(refusal(change, state, issues, facts.waitRecorded, f));
   const closed: ChangeState = {
     stage: "closed",

@@ -88,10 +88,11 @@ test("BOARD_EVENTS lists every change, shaping and request type plus the extras,
     "pull-request.checks-changed",
     "verify.finished",
     "unit.attempt-finished",
+    "shipment.changed",
   ] as const)
     expect(BOARD_EVENTS).toContain(t);
   expect(BOARD_EVENTS.filter((t) => t.startsWith("doc."))).toEqual([]);
-  expect(BOARD_EVENTS).toHaveLength(prefixed.length + 6);
+  expect(BOARD_EVENTS).toHaveLength(prefixed.length + 7);
 });
 
 test("a request.opened of the project yields a new token", async () => {

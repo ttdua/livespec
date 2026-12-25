@@ -55,6 +55,20 @@ describe("fixture signals", () => {
     ]);
   });
 
+  test("a shipping problem is a reason of the change and publishes one shipment.changed only", async () => {
+    const { bus, signals } = setup();
+    await signals.setShippingProblem({ projectId: P1, changeId: C1, message: "no push" });
+    expect((await signals.changes.signals(P1)).get(C1)).toEqual([
+      { code: "system-problem", detail: "no push" },
+    ]);
+    expect(bus.published).toHaveLength(1);
+    expect(bus.published[0]).toMatchObject({
+      type: "shipment.changed",
+      projectId: P1,
+      payload: { changeId: C1, version: 1 },
+    });
+  });
+
   test("clear empties every signal", async () => {
     const { signals } = setup();
     await signals.set({ projectId: P1, changeId: C1, reasons: [{ code: "open-request" }] });

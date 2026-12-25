@@ -12,7 +12,7 @@
     <p>
       {git.status === "missing"
         ? "git is missing."
-        : `git ${git.version} is too old (2.32 or newer is needed).`}
+        : `git ${git.version} is too old (2.38 or newer is needed).`}
     </p>
     {#if git.command !== undefined}
       <code class="rounded bg-muted px-2 py-1 font-mono select-all">{git.command}</code>

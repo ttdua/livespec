@@ -1,4 +1,5 @@
-import type { Logger } from "@livespec/contracts";
+import type { MainSessions } from "@livespec/changes";
+import type { ForgePort, Logger } from "@livespec/contracts";
 import type { EffectHandlerContribution } from "../../../../apps/web/src/lib/server/composition/wire-effects.ts";
 import { verifyFakes } from "../verify-fakes.ts";
 import {
@@ -10,7 +11,7 @@ import {
   InMemoryGit,
   SequentialIdGenerator,
 } from "@livespec/contracts/fakes";
-import { ok, type ProjectId, type ShapingId } from "@livespec/contracts";
+import { ok, type IdGenerator, type ProjectId, type ShapingId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import { docsMigrations } from "@livespec/durable-docs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
@@ -25,6 +26,7 @@ import { ScriptedAgentProbe, StaticModelRegistry } from "@livespec/model-pools/f
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { changesMigrations } from "@livespec/changes";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import type { ProjectForge } from "@livespec/mcp";
 import { fakeProjectForge } from "@livespec/mcp/testing";
@@ -51,7 +53,7 @@ import {
   type AppDatabase,
   type Store,
 } from "../../../../apps/web/src/lib/server/composition/tokens.ts";
-import { wireApp } from "../../../../apps/web/src/lib/server/composition/wire.ts";
+import { wireApp, type AppAdapters } from "../../../../apps/web/src/lib/server/composition/wire.ts";
 
 export const MODULES = [
   forgeMigrations,
@@ -75,6 +77,7 @@ export const MODULES = [
   reviewsMigrations,
   scoutsMigrations,
   fixLoopMigrations,
+  shippingMigrations,
 ];
 
 export const REPO = { host: "github.com", owner: "acme", name: "api" };
@@ -106,6 +109,16 @@ export const setup = async (
     /** Wraps the fake project forge. */
     wrapProjectForge?: (inner: ProjectForge) => ProjectForge;
     clock?: ManualClock;
+    /** Default: a new `SequentialIdGenerator`; a restarted app goes on with the first one's. */
+    ids?: IdGenerator;
+    /** Default: an empty `InMemoryGit`. */
+    git?: InMemoryGit;
+    /** What the app sees as its forge; default: the in-memory forge itself. */
+    wrapForge?: (forge: InMemoryForge) => ForgePort;
+    /** Default: `FakeMainSessions`. */
+    mainSessions?: MainSessions;
+    /** Exit checks passed to the wiring. */
+    exitChecks?: Pick<AppAdapters, "unitsExitCheck" | "reviewsExitCheck" | "phaseExitChecks">;
     /** The project already stored in `ts`. */
     existing?: boolean;
   } = {},
@@ -116,6 +129,7 @@ export const setup = async (
   forge.addRepository({ repo: REPO, defaultBranch: "main", private: false });
   const created = await forge.createIssue(REPO, { title: "Cap per IP", body: "b" });
   if (!created.ok) throw new Error("fixture issue");
+  const appForge = opts.wrapForge?.(forge) ?? forge;
   const bus = new InMemoryEventBus();
   const wrap = opts.wrapProjectForge ?? ((inner: ProjectForge) => inner);
   const adapters = fakeForgeAdapters();
@@ -124,29 +138,36 @@ export const setup = async (
     bus,
     store: opts.store ?? ts.db,
     clock,
-    ids: new SequentialIdGenerator(),
+    ids: opts.ids ?? new SequentialIdGenerator(),
     logger: opts.logger ?? noopLogger,
     tracer: noopTracer,
     forge: adapters,
-    git: new InMemoryGit(),
+    git: opts.git ?? new InMemoryGit(),
     ...verifyFakes(),
     skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
     agentProbe: new ScriptedAgentProbe({}),
     modelRegistry: new StaticModelRegistry([]),
-    mainSessions: new FakeMainSessions(),
+    mainSessions: opts.mainSessions ?? new FakeMainSessions(),
     ...(opts.defaultForge === true
       ? {
           forgeFactories: {
-            github: { forConnection: () => ok(forge) },
-            gitea: { forConnection: () => ok(forge) },
+            github: { forConnection: () => ok(appForge) },
+            gitea: { forConnection: () => ok(appForge) },
           },
         }
       : opts.withForge === false
         ? {}
-        : { projectForge: wrap(fakeProjectForge({ "project-1": { forge, repo: REPO } })) }),
+        : {
+            projectForge: wrap(fakeProjectForge({ "project-1": { forge: appForge, repo: REPO } })),
+          }),
     ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
     ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
+    ...opts.exitChecks,
   });
+  if (opts.defaultForge === true) {
+    adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
+    adapters.gh.setToken("github.com", "octo", "tok-octo");
+  }
   if (opts.existing === true) {
     const [only] = await app.resolve(ProjectsToken).list();
     if (only === undefined) throw new Error("no stored project");
@@ -155,7 +176,6 @@ export const setup = async (
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
   if (opts.defaultForge === true) {
-    adapters.gh.setAccounts([{ host: "github.com", user: "octo" }]);
     const connected = await app.resolve(ForgeConnectionsToken).connect(connection);
     if (!connected.ok) throw new Error(connected.error.code);
   }

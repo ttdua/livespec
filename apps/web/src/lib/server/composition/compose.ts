@@ -70,6 +70,7 @@ import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
 import { fixLoopMigrations } from "@livespec/fix-loop";
+import { shippingMigrations } from "@livespec/shipping";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -108,6 +109,7 @@ import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
 import { startShapingSessions } from "./wire-shaping-sessions.ts";
+import { startShipping } from "./wire-shipping.ts";
 import { startUnits } from "./wire-units.ts";
 import { startReviews } from "./wire-reviews.ts";
 import { bindScoutEvents, startScouts } from "./wire-scouts.ts";
@@ -266,6 +268,7 @@ export async function composeApp(
       scoutsMigrations,
       fixLoopMigrations,
       orchestratorMigrations,
+      shippingMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -410,6 +413,7 @@ export async function composeApp(
       startFixLoop(scope);
       await startShapingSessions(scope);
       startRequests(scope);
+      startShipping(scope);
       await startNotifications(scope);
       startTuning(scope);
     } catch (error) {

@@ -103,7 +103,9 @@ export function unitWorkspaceOf(deps: UnitWorkspaceDeps): UnitWorkspace {
       ),
     remove: async (changeId, unit) => {
       const located = await refs(changeId);
-      if (located !== undefined) await workspace.removeUnit({ ...located.ref, unit });
+      if (located === undefined) return;
+      const removed = await workspace.removeUnit({ ...located.ref, unit });
+      if (!removed.ok) throw new Error(`removeUnit failed: ${removed.error.code}`);
     },
     changeHead: (changeId) =>
       withRef(refs, changeId, async (ref) =>

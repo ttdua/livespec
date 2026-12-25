@@ -3,6 +3,7 @@ import type { RepoRef, Span, SpanAttributes, Tracer } from "@livespec/contracts"
 import type { Connection } from "../../src/domain/account.ts";
 import { createKnownTokens } from "../../src/domain/known-tokens.ts";
 import { markerLine } from "../../src/domain/marker.ts";
+import type { TokenSource } from "../../src/services/token-source.ts";
 import { ok } from "@livespec/contracts";
 import { createGiteaForge } from "../../src/gitea/forge.ts";
 import { scriptedFetch, type ScriptedAnswer } from "../rest/test-support.ts";
@@ -38,7 +39,10 @@ export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
   };
 }
 
-export function setup(answers: readonly ScriptedAnswer[]) {
+export function setup(
+  answers: readonly ScriptedAnswer[],
+  token: TokenSource["token"] = async () => ok("t1"),
+) {
   const script = scriptedFetch(answers);
   const tracer = recordingTracer();
   const knownTokens = createKnownTokens();
@@ -46,7 +50,7 @@ export function setup(answers: readonly ScriptedAnswer[]) {
   const forge = createGiteaForge({
     connection,
     marker: MARKER,
-    tokens: { token: async () => ok("t1"), fresh: async () => ok("t1"), clear() {} },
+    tokens: { token, fresh: async () => ok("t1"), clear() {} },
     knownTokens,
     clock: new ManualClock(NOW),
     logger: noopLogger,

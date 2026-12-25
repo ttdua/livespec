@@ -6,6 +6,7 @@ import {
   linkBoardIssue,
   seedBoard,
   setBoardSignal,
+  setShippingProblem,
 } from "./support/board-seed.ts";
 import { openLoaded } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
@@ -51,6 +52,22 @@ test("Board updates live / Linked issue appears live", async ({ screen }) => {
   await expect(row).not.toContainText("#12");
   await linkBoardIssue(screen, { projectId, changeId: ids["per-ip-cap"] ?? "", issue: 12 });
   await expect(row).toContainText("#12");
+});
+
+test("Board updates live / Shipping problem appears live", async ({ context, screen }) => {
+  const message = "the main clone could not be fast-forwarded (not-fast-forward)";
+  await resetFixture(screen);
+  const { projectId, ids } = await seedBoard(screen, "flow-order");
+  await openLoaded(context, screen, `/projects/${projectId}`, ["watchBoard"]);
+  const row = rowOf(screen, "auth-refresh");
+  await expect(row).toBeVisible();
+  // A late read of the page load must not be what brings the problem to the row.
+  const settling = await trackRemote(context);
+  await untilQuiet(() => settling.count);
+  await settling.stop();
+  await expect(row).not.toContainText(message);
+  await setShippingProblem(screen, { projectId, changeId: ids["auth-refresh"] ?? "", message });
+  await expect(row).toContainText(message);
 });
 
 test("Board live stream / Other project ignored", async ({ screen }) => {

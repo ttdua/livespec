@@ -15,6 +15,7 @@ import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
 import { fixLoopMigrations } from "@livespec/fix-loop";
 import { unitsMigrations } from "@livespec/units";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
@@ -43,4 +44,5 @@ export const MODULES = [
   reviewsMigrations,
   scoutsMigrations,
   fixLoopMigrations,
+  shippingMigrations,
 ];

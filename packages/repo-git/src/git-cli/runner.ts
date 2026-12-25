@@ -94,6 +94,8 @@ function childEnv(opts: RunOptions): Record<string, string> {
   const env = { ...inheritedEnv(), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...opts.env };
   return withGitConfig(env, {
     "core.fsmonitor": "",
+    "core.useReplaceRefs": "false",
+    "core.commitGraph": "false",
     "init.templateDir": "",
     "core.hooksPath": opts.hooksPath ?? NO_HOOKS,
     ...NO_CONFIGURED_HOOKS,
@@ -104,7 +106,7 @@ async function readStream(
   stream: ReadableStream<Uint8Array>,
   onChunk?: (chunk: string) => void,
 ): Promise<string> {
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
   let text = "";
   for await (const bytes of stream) {
     const chunk = decoder.decode(bytes, { stream: true });
@@ -133,7 +135,8 @@ function killGroup(pid: number, signal: "SIGTERM" | "SIGKILL"): void {
  * hooks in `opts.hooksPath`. Git config files and the `GIT_CONFIG_*` entries of `opts.env` cannot
  * name another hooks folder, a `core.fsmonitor` program or a template folder. Hooks defined in
  * config files (git 2.54 and later) are off on git 2.56.1; git 2.54.0 does not honour the switch
- * and runs them; other versions from 2.54 on were not tested.
+ * and runs them; other versions from 2.54 on were not tested. Replacement refs and the commit-graph
+ * file are off too, so parents are read from the commit objects.
  */
 export const bunCommandRunner: CommandRunner = (args, opts) =>
   runProcess(["git", ...args], { ...opts, env: childEnv(opts) });
