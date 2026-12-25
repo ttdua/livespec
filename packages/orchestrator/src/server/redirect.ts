@@ -59,14 +59,14 @@ async function answer(
     latest = stored.value;
   }
   const attempt = routingAttempt(latest);
-  // The result is ignored on purpose: the submission below is idempotent by request id.
-  await deps.chat.markHandedBack(
+  const marked = await deps.chat.markHandedBack(
     message.projectId,
     message.id,
     attempt,
     deps.clock.now(),
     ANSWER_REDIRECT_REASON,
   );
+  if (!marked) return deps.routing.get(message.projectId, message.id);
   await submitToConversation(deps, message, attempt, ANSWER_REDIRECT_REASON);
   return ok(latest);
 }
