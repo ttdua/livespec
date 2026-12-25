@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   offeredDraft,
+  shownDraft,
   type AnswerDraft,
   type AnswerMode,
 } from "../../../apps/web/src/lib/features/requests/domain.ts";
@@ -37,5 +38,21 @@ describe("draft against the offered choices", () => {
 
   test("a request without a form offers nothing and keeps the texts", () => {
     expect(offeredDraft(draft("option:a"), { kind: "awaiting", notes: "n" })).toEqual(draft(null));
+  });
+});
+
+describe("draft the form shows", () => {
+  test("nothing stored is an empty draft", () => {
+    expect(shownDraft(undefined, form)).toEqual({
+      choice: null,
+      ownAnswer: "",
+      notes: "",
+      comments: [],
+    });
+  });
+
+  test("a stored draft loses a choice that is not offered, once the content is known", () => {
+    expect(shownDraft(draft("option:gone"), form)).toEqual(draft(null));
+    expect(shownDraft(draft("option:gone"), undefined)).toEqual(draft("option:gone"));
   });
 });

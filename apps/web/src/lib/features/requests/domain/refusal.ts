@@ -1,5 +1,5 @@
 import type { RequestErrorCode } from "@livespec/requests";
-import type { Choice } from "./choice.ts";
+import { parseChoice, type Choice } from "./choice.ts";
 
 /** The reasons an answer or a message is not accepted, as the user reads them. */
 export const REFUSAL_COPY = {
@@ -19,9 +19,12 @@ export const REFUSAL_COPY = {
   messageNotSent: "Your message was not sent. Try again.",
 } as const;
 
+/** The fields of the answer form a refusal can belong to. */
+export type AnswerField = "choice" | "ownAnswer" | "notes" | "contentVersion";
+
 /** The form field a refusal belongs to; `undefined` for the form as a whole. */
 type AnswerRefusal = Readonly<{
-  path: "choice" | "ownAnswer" | "notes" | "contentVersion" | undefined;
+  path: AnswerField | undefined;
   message: string;
 }>;
 
@@ -52,5 +55,25 @@ export function answerRefusal(
     error.code === "shaping-refused"
       ? error.message
       : (FORM_REFUSALS[error.code] ?? REFUSAL_COPY.notSent);
+  return { path: undefined, message };
+}
+
+/** `answerRefusal` for the submitted text of a choice, which may be missing or malformed. */
+export function submittedAnswerRefusal(
+  error: { code: RequestErrorCode; message: string },
+  rawChoice: string,
+): AnswerRefusal {
+  const choice = parseChoice(rawChoice);
+  return choice === undefined
+    ? { path: "choice", message: REFUSAL_COPY.noChoice }
+    : answerRefusal(error, choice);
+}
+
+/** How the dialog shows the service's refusal of a discussion message. */
+export function messageRefusal(
+  code: RequestErrorCode,
+): Readonly<{ path: "text" | undefined; message: string }> {
+  if (code === "invalid-answer") return { path: "text", message: REFUSAL_COPY.noMessage };
+  const message = code === "request-closed" ? REFUSAL_COPY.closed : REFUSAL_COPY.messageNotSent;
   return { path: undefined, message };
 }

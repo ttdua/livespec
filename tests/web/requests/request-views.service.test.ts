@@ -85,12 +85,13 @@ describe("request views reads", () => {
 });
 
 describe("answering", () => {
-  test("an option answers with notes and comments and returns the new view", async () => {
+  test("an option answers with notes and comments and returns the project", async () => {
     const id = await open(question());
 
     const res = await views.answer(await formData(id, "option:a", { notes: "n", comments }));
 
-    expect(must(res).answer).toMatchObject({
+    expect(must(res)).toEqual({ projectId: (await stored(id)).projectId });
+    expect((await views.view(id))?.answer).toMatchObject({
       kind: "closed",
       outcome: { kind: "answered", text: "Socket", notes: "n" },
     });
@@ -103,18 +104,18 @@ describe("answering", () => {
   test("an own answer carries its text", async () => {
     const id = await open(question({}, { allowOwnAnswer: true }));
 
-    const res = await views.answer(await formData(id, "own", { ownAnswer: "Use both" }));
+    must(await views.answer(await formData(id, "own", { ownAnswer: "Use both" })));
 
-    expect(must(res).answer).toMatchObject({ outcome: { text: "Use both" } });
+    expect((await views.view(id))?.answer).toMatchObject({ outcome: { text: "Use both" } });
     expect((await stored(id)).state).toMatchObject({ answer: { ownAnswer: "Use both" } });
   });
 
   test("changes requests changes with notes and comments", async () => {
     const id = await open(gate("define-gate"));
 
-    const res = await views.answer(await formData(id, "changes", { notes: "Split it", comments }));
+    must(await views.answer(await formData(id, "changes", { notes: "Split it", comments })));
 
-    expect(must(res).answer).toEqual({ kind: "awaiting", notes: "Split it" });
+    expect((await views.view(id))?.answer).toEqual({ kind: "awaiting", notes: "Split it" });
     expect(await h.repo().rounds(id)).toMatchObject([
       { outcome: "changes-requested", notes: "Split it", comments },
     ]);
@@ -135,6 +136,7 @@ describe("answering", () => {
     h.evidence.set(doc(), "changed", 2);
 
     expect(codeOf(await views.answer(data))).toBe("stale");
+    expect((await stored(id)).state).toEqual({ stage: "open", awaitingRevision: false });
   });
 
   test("Chosen option removed before the submit", async () => {
@@ -185,6 +187,19 @@ describe("answering", () => {
     expect((await stored(id)).state.stage).toBe("open");
   });
 
+  test("a stored answer or message is not read again", async () => {
+    const id = await open(question());
+    const data = await formData(id, "option:a");
+    const unreadable = createRequestViews({
+      requests: { get: () => Promise.reject(new Error("read after the commit")) },
+      answers: createUserAnswers(h.deps),
+    });
+
+    must(await unreadable.discuss({ id, text: "why?" }));
+    must(await unreadable.answer(data));
+    expect((await stored(id)).state.stage).toBe("answered");
+  });
+
   test("an unknown id is request-not-found", async () => {
     const data = { id: unknown, choice: "option:a", ownAnswer: "", notes: "", contentVersion: "v" };
 
@@ -195,15 +210,14 @@ describe("answering", () => {
 });
 
 describe("discussion", () => {
-  test("discuss returns the discussion with the message", async () => {
+  test("discuss stores the message", async () => {
     const id = await open(question());
 
-    const res = await views.discuss({ id, text: "why the socket?" });
+    expect(must(await views.discuss({ id, text: "why the socket?" }))).toBeUndefined();
 
-    expect(must(res)).toMatchObject({
+    expect(await views.discussion(id)).toMatchObject({
       version: "1",
       messages: [{ author: "you", text: "why the socket?" }],
     });
-    expect(await views.discussion(id)).toEqual(must(res));
   });
 });

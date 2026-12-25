@@ -14,6 +14,7 @@ export {
 export { watchItems } from "./remote/item.remote.ts";
 // Client-safe re-export for the chat composer, which prefills from the title of the dialog below.
 export { getItem } from "./remote/item.remote.ts";
+export { getDraft } from "./remote/draft.remote.ts";
 export { dialogKind } from "./kinds.ts";
 export {
   useLiveRefresh,

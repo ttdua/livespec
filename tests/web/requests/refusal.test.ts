@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test";
 import type { RequestErrorCode } from "@livespec/requests";
 import {
   answerRefusal,
+  messageRefusal,
   REFUSAL_COPY,
+  submittedAnswerRefusal,
   type Choice,
 } from "../../../apps/web/src/lib/features/requests/domain.ts";
 
@@ -55,6 +57,35 @@ describe("refusal of an answer", () => {
     ["not-the-asker", "Your answer was not sent. Try again."],
   ] as const)("%s", (code, message) => {
     expect(refused(code)).toEqual({ path: undefined, message });
+  });
+});
+
+describe("refusal of a submitted choice", () => {
+  const error = { code: "invalid-answer", message: "domain text" } as const;
+
+  test("Submit without a choice", () => {
+    const refusal = { path: "choice", message: "Choose an answer." } as const;
+    expect(submittedAnswerRefusal(error, "")).toEqual(refusal);
+    expect(submittedAnswerRefusal(error, "option:")).toEqual(refusal);
+  });
+
+  test("a choice that parses is refused as answerRefusal says", () => {
+    expect(submittedAnswerRefusal(error, "changes")).toEqual(
+      answerRefusal(error, { kind: "changes" }),
+    );
+    expect(submittedAnswerRefusal({ ...error, code: "stale" }, "option:a").path).toBe(
+      "contentVersion",
+    );
+  });
+});
+
+describe("refusal of a message", () => {
+  test.each([
+    ["invalid-answer", "text", "Write a message first."],
+    ["request-closed", undefined, "This request is already closed."],
+    ["stale", undefined, "Your message was not sent. Try again."],
+  ] as const)("%s", (code, path, message) => {
+    expect(messageRefusal(code)).toEqual({ path, message });
   });
 });
 

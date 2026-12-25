@@ -1,5 +1,5 @@
 import type * as v from "valibot";
-import { DraftBuffer, type DraftEntry } from "../domain.ts";
+import { createWriteQueue, DraftBuffer, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
 import { readStoredDraft } from "../schemas/stored-draft.ts";
 
@@ -11,6 +11,10 @@ export interface DialogDraft<T> {
   /** The last save was refused or failed; the edit stays in `value`. */
   readonly saveFailed: boolean;
   set(value: T): void;
+  /**
+   * Drops the draft, after a save already on its way has ended; an edit made meanwhile is kept and
+   * saved afterwards. Rejects when the stored draft could not be cleared.
+   */
   clear(): Promise<void>;
 }
 
@@ -21,6 +25,7 @@ class DialogDraftState<T> implements DialogDraft<T> {
   readonly #schema: v.GenericSchema<unknown, T>;
   readonly #stored: ReturnType<typeof getDraft>;
   readonly #buffer = new DraftBuffer<T>();
+  readonly #writes = createWriteQueue();
   #local = $state<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #failed = $state(false);
@@ -61,7 +66,7 @@ class DialogDraftState<T> implements DialogDraft<T> {
     const pending = this.#buffer.take();
     if (pending?.key !== key) void this.#save(pending);
     this.#local = undefined;
-    await clearDraft(key);
+    await this.#writes.run(async () => clearDraft(key));
   };
 
   #flush(): void {
@@ -72,7 +77,7 @@ class DialogDraftState<T> implements DialogDraft<T> {
   async #save(entry: DraftEntry<T> | undefined): Promise<void> {
     if (entry === undefined) return;
     try {
-      await saveDraft({ key: entry.key, value: entry.value });
+      await this.#writes.run(async () => saveDraft({ key: entry.key, value: entry.value }));
       this.#failed = false;
     } catch {
       this.#failed = true;
