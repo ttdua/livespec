@@ -22,10 +22,12 @@
  * not a plain identifier (`fns[0](...)`).
  *
  * Also not seen:
- * - a mode written as an expression (`0o600 | 0o100`);
+ * - a mode written as an expression whose first number lacks the execute bit (`0o600 | 0o100`; the
+ *   scan reads only the first number, so `0o100 | 0o600` is seen);
  * - a write by `appendFile` or `appendFileSync`;
  * - `startsWith` with other white space than a space after `cargo` (`"cargo\tmetadata"`);
- * - a whole command as the only item of a list (`["cargo metadata"]`).
+ * - a `cargo` command as the only item of a list (`["cargo metadata"]`; `chmod` commands are seen);
+ * - a list inside another list (`[["cargo", "metadata"]]`).
  */
 
 import { enclosingOpen } from "./determinism-scan";
