@@ -4,6 +4,8 @@ import { projectIdSchema } from "#lib/features/shell/domain.ts";
 import { composerError, storedLength, type ComposerDraft } from "../domain/composer.ts";
 
 export const MAX_SEARCH_TEXT = 200;
+/** The longest text of a redirect search box: with its kind prefix it still fits the search. */
+export const MAX_REDIRECT_SEARCH = MAX_SEARCH_TEXT - "chg:".length;
 export const MAX_TITLE = 120;
 export const MAX_KEY = 200;
 
