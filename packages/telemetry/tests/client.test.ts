@@ -118,4 +118,16 @@ describe("startBrowserTelemetry", () => {
     browserHandleError(error);
     expect(sentry.captureException).toHaveBeenCalledWith(error);
   });
+
+  test("a failing SDK does not throw to the page", async () => {
+    const { sentry, module } = stubSentry();
+    sentry.captureException.mockImplementation(() => {
+      throw new Error("sdk");
+    });
+    await startBrowserTelemetry(stubDoc({ json: JSON.stringify(page) }), {
+      load: async () => module,
+    });
+    expect(() => browserHandleError(new Error("boom"))).not.toThrow();
+    expect(sentry.captureException).toHaveBeenCalledTimes(1);
+  });
 });
