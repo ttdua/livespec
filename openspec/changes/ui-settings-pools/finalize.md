@@ -11,7 +11,7 @@
 - **Branch**: `change/ui-settings-pools`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `PR_URL_PENDING`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/415`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `pending`
+- **PR comment status**: `posted`
 
 ---
 
