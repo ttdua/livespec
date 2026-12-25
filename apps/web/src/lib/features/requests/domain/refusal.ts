@@ -1,0 +1,55 @@
+import type { RequestErrorCode } from "@livespec/requests";
+import type { Choice } from "./choice.ts";
+
+/** The reasons an answer or a message is not accepted, as the user reads them. */
+export const REFUSAL_COPY = {
+  noChoice: "Choose an answer.",
+  noOwnAnswer: "Write your answer.",
+  noNotes: "This answer needs notes.",
+  noChanges: "Say what should change.",
+  noMessage: "Write a message first.",
+  longMessage: "The message is too long.",
+  stale: "The content changed since you read it. Reload to see it.",
+  unknownOption: "This answer is no longer offered. Reload to see the new options.",
+  closed: "This request is already closed.",
+  awaitingRevision: "This request waits for a revision.",
+  openFindings: "Review findings are still open.",
+  noAsker: "No agent can revise this request.",
+  notSent: "Your answer was not sent. Try again.",
+} as const;
+
+/** The form field a refusal belongs to; `undefined` for the form as a whole. */
+type AnswerRefusal = Readonly<{
+  path: "choice" | "ownAnswer" | "notes" | "contentVersion" | undefined;
+  message: string;
+}>;
+
+const FORM_REFUSALS: Readonly<Partial<Record<RequestErrorCode, string>>> = {
+  "request-closed": REFUSAL_COPY.closed,
+  "awaiting-revision": REFUSAL_COPY.awaitingRevision,
+  "open-findings": REFUSAL_COPY.openFindings,
+  "no-asker": REFUSAL_COPY.noAsker,
+};
+
+function invalidAnswer(choice: Choice): AnswerRefusal {
+  if (choice.kind === "own") return { path: "ownAnswer", message: REFUSAL_COPY.noOwnAnswer };
+  const message = choice.kind === "changes" ? REFUSAL_COPY.noChanges : REFUSAL_COPY.noNotes;
+  return { path: "notes", message };
+}
+
+/** How the dialog shows the service's refusal of an answer with `choice`. */
+export function answerRefusal(
+  error: { code: RequestErrorCode; message: string },
+  choice: Choice,
+): AnswerRefusal {
+  if (error.code === "stale") return { path: "contentVersion", message: REFUSAL_COPY.stale };
+  if (error.code === "unknown-option") {
+    return { path: "choice", message: REFUSAL_COPY.unknownOption };
+  }
+  if (error.code === "invalid-answer") return invalidAnswer(choice);
+  const message =
+    error.code === "shaping-refused"
+      ? error.message
+      : (FORM_REFUSALS[error.code] ?? REFUSAL_COPY.notSent);
+  return { path: undefined, message };
+}
