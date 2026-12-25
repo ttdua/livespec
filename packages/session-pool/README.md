@@ -75,7 +75,7 @@ For `reviewer` and `verifier` these folders of the checkout are writable: the fo
 ### Linux
 
 - A session can change the mode, owner and times of files its user owns, locked ones included: Landlock does not cover these calls ([nono #914](https://github.com/nolabs-ai/nono/issues/914)). File contents stay locked. A changed mode can make a worktree dirty.
-- There is no process namespace: a process that leaves the agent's process group outlives its session and keeps the same limits.
+- There is no process namespace: a process that leaves the agent's process group outlives its session and keeps the same limits. If it replaces a build folder before the sandbox of a later session starts, that session may be able to write outside its folders. End leftover processes before you run a new review.
 - `/usr/libexec` and `/usr/include` are readable, so that C compilers work.
 
 The behaviour tests run on macOS with `task test:os`. On Linux run `bun test ./tests/os/sandbox.os.ts --timeout=60000` as an ordinary user, with `git` and `nono` 0.84 installed; a default Docker container is enough.

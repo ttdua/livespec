@@ -61,6 +61,7 @@ On Linux a process that left the agent's group outlives its session, because non
 ## Risks / Trade-offs
 
 - [Linux: a session changes modes, owners or times of the user's files (nono #914)] → accepted by the owner; documented; a dirty worktree is already reported by the unit finish.
+- [Linux: a process that outlives its session replaces a build folder before the sandbox of a later session starts, and that session can then write outside its folders] → accepted by the owner (2026-12-25); documented; a full fix needs a change in nono.
 - [An agent or a tool needs a folder that is not listed] → it fails with a refused write; the smoke tests cover the four agents, the project setting covers worktree folders, and a new home folder needs a change here.
 - [A session changes state that something unlocked reads later: extensions in `~/.pi`, settings in `~/.claude`, packages in the npm or bun cache] → smaller than today, where the whole home folder is writable; documented.
 - [An ignored folder holds data, such as a local database or uploads] → it is writable for reviewers and verifiers; documented.

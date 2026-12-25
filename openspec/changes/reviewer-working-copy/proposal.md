@@ -53,6 +53,6 @@ Two requirements get a new name because one of their scenarios no longer applies
 - `apps/web`: composition root and project settings page, with one journey per new user scenario.
 - `.github/`, `tests/os/`, `README.md`: a pinned `nono` for the macOS tests.
 - New system requirement on macOS and Linux: `nono` 0.84. No new package dependency and no database migration.
-- Accepted limit on Linux: file modes, owners and times can still be changed (nono #914).
+- Accepted limits on Linux: file modes, owners and times can still be changed (nono #914), and a process that outlives its session can weaken the lock of a later one.
 - Not included: the build folders of the change and unit worktrees themselves, which need an issue of their own; the scheduler still waits for an agent that is slow to start.
 - #310 and #311 on GitHub describe the earlier direction; #310 is updated when the owner approves this change.

@@ -99,7 +99,7 @@ A read-only session MUST NOT start or resume when a state folder or file of its 
 - **THEN** the write fails
 
 ### Requirement: Processes that outlive a session
-Nothing the daemon does for a resumed read-only session SHALL be led to a file outside the scratch folder and the opened build folders by a process of that session that is still running. The mode change that "Scratch removal" allows on Linux is the only exception.
+Nothing the daemon does for a resumed read-only session SHALL be led to a file outside the scratch folder and the opened build folders by a process of that session that is still running. The mode change that "Scratch removal" allows on Linux is an exception. On Linux the guarantee does not cover a build folder that such a process replaces before the sandbox of a later session starts.
 
 #### Scenario: Folder that became a link before the start
 - **WHEN** on macOS an opened build folder is replaced by a symbolic link to a source folder after it was checked and before the sandbox starts, and a sandboxed command writes through it

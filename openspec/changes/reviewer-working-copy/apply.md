@@ -50,9 +50,9 @@ With the parent check of the `mkdir` guard removed on purpose, the race test fai
 
 ---
 
-## Open for the owner
+## Owner decision
 
-Linux: a process that outlives its session can swap a build folder for a link before nono opens it, and the next session can then write to the source behind the link (reproduced with nono 0.84.0). macOS is fixed. The requirement "Processes that outlive a session" does not hold on Linux as written, so either the spec names the limit or the change gets a stricter rule there.
+Linux: a process that outlives its session can replace a build folder before the sandbox of a later session starts, and that session can then write outside its folders. macOS is fixed. The owner accepted this limit on 2026-12-25; it is named in the spec, the design and the README.
 
 ---
 
@@ -88,4 +88,4 @@ No `public` contract differs from the plan.
 
 ## Next step
 
-Settle the Linux point above, then run `/opsx-verify`. `main` has moved to `f244b67b` (#400) and touches `packages/fix-loop` and its spec; that is integrated at finalize.
+Run `/opsx-verify`. `main` has moved to `f244b67b` (#400) and touches `packages/fix-loop` and its spec; that is integrated at finalize.

@@ -62,6 +62,7 @@
 **Known limits.**
 - Sessions share the build folder and caches of the worktree. One can wait for another's build lock, and one can leave a wrong build result for a later run, including `Verify`.
 - On Linux a read-only session can change the mode, owner and times of files its user owns. A changed mode can make the worktree dirty, which halts a build until it is reset. The owner accepts this until nono #914 is solved; running `nono` inside `bwrap` closed it in a test, but needs a second program and does not start in a default container.
+- On Linux the guarantee does not cover a build folder that such a process replaces before the sandbox of a later session starts. The owner accepts this (2026-12-25).
 - The temporary folders are shared and livespec does not clean them. A project below one of them cannot use these roles, because its source would be writable.
 - Tools that write beside the source or into `node_modules` fail, unless the project setting opens the folder.
 - A verifier cannot add a test inside the source tree. It uses its temporary folder, which does not reach private functions.
