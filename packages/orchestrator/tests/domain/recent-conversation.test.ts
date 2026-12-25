@@ -29,14 +29,21 @@ test("Newest turns are kept", () => {
   const picked = recentConversation(oldestFirst.toReversed(), 1000, one);
   expect(RECENT_TURNS).toBe(20);
   expect(ids(picked.lines)).toEqual(ids(oldestFirst.slice(20)));
+  expect(picked.lines[0]?.message.author).toBe("user");
   expect(picked.shortenNewest).toBe(false);
 });
 
 test("Older messages are left out whole", () => {
-  const newestFirst = [line(4, "user"), line(3, "user"), line(2, "user"), line(1, "user")];
-  const costs: Record<string, number> = { "msg-4": 4, "msg-3": 4, "msg-2": 9, "msg-1": 1 };
-  const picked = recentConversation(newestFirst, 10, (l) => costs[l.message.id] ?? 0);
-  expect(ids(picked.lines)).toEqual(["msg-3", "msg-4"]);
+  const newestFirst = [
+    line(5, "orchestrator"),
+    line(4, "user"),
+    line(3, "orchestrator"),
+    line(2, "user"),
+    line(1, "orchestrator"),
+  ];
+  const costs: Record<string, number> = { "msg-2": 9 };
+  const picked = recentConversation(newestFirst, 10, (l) => costs[l.message.id] ?? 1);
+  expect(ids(picked.lines)).toEqual(["msg-3", "msg-4", "msg-5"]);
   expect(picked.shortenNewest).toBe(false);
 });
 
@@ -47,15 +54,14 @@ test("Newest message alone is too large", () => {
   expect(picked.shortenNewest).toBe(true);
 });
 
-test("orchestrator messages before the oldest kept user message are left out", () => {
-  const newestFirst = [line(4, "user"), line(3, "orchestrator"), line(2, "orchestrator")];
-  expect(ids(recentConversation(newestFirst, 10, one).lines)).toEqual(["msg-4"]);
-});
-
-test("orchestrator messages stay when no user message is kept", () => {
-  const newestFirst = [line(3, "orchestrator"), line(2, "orchestrator"), line(1, "user")];
-  const picked = recentConversation(newestFirst, 2, one);
-  expect(ids(picked.lines)).toEqual(["msg-2", "msg-3"]);
+test("orchestrator messages before the oldest kept user message stay when they fit", () => {
+  const newestFirst = [
+    line(4, "orchestrator"),
+    line(3, "user"),
+    line(2, "orchestrator"),
+    line(1, "user"),
+  ];
+  expect(ids(recentConversation(newestFirst, 3, one).lines)).toEqual(["msg-2", "msg-3", "msg-4"]);
 });
 
 test("no message gives no line", () => {

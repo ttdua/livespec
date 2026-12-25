@@ -2,6 +2,7 @@ import type { Async, ChangeId, ProjectId } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { SubjectStatus } from "@livespec/mcp";
+import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { ChatPage } from "../ports.ts";
 import type { OrchestratorDeps } from "./deps.ts";
@@ -18,7 +19,7 @@ import {
 } from "./post.ts";
 import type { ChatThread } from "../domain/message.ts";
 import { projectStatus } from "./project-status.ts";
-import { redirectMessage, type RedirectTarget } from "./redirect.ts";
+import { redirectMessage } from "./redirect.ts";
 import { redeliverUndelivered } from "./subscribe-events.ts";
 import { resumePending } from "./thread.ts";
 

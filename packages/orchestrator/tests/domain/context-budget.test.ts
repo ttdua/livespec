@@ -94,5 +94,9 @@ describe("shorten", () => {
       expect(cut.isWellFormed()).toBe(true);
       expect(estimateTokens(cut)).toBeLessThanOrEqual(max);
     }
+    const cut = shorten(text, 80);
+    expect(cut.startsWith("😀")).toBe(true);
+    expect(cut.endsWith("😀")).toBe(true);
+    expect(cut).toMatch(MARKER);
   });
 });

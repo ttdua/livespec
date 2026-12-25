@@ -3,7 +3,7 @@ import { domainError, err, idOf } from "@livespec/contracts";
 import { formatChip } from "@livespec/references";
 import { ANSWER_REDIRECT_REASON } from "../../src/domain/texts.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
-import type { RedirectTarget } from "../../src/server/redirect.ts";
+import type { RedirectTarget } from "../../src/domain/clarification.ts";
 import { routeMessage } from "../../src/server/tools/route-message.ts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 

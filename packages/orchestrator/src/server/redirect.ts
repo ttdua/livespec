@@ -14,8 +14,6 @@ import type { RouteOutcome } from "./tools/route-outcome.ts";
 import { shapeRouting } from "./tools/route-shape.ts";
 import { userMessage } from "./tools/user-message.ts";
 
-export type { RedirectTarget };
-
 const REASON = "redirected by the user";
 
 /** True when the stored routing already amounts to `target`; the decision is compared first. */
