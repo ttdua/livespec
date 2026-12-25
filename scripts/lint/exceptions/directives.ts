@@ -19,7 +19,7 @@ const DISABLE_NAMES = [
   "prettier-ignore",
 ];
 
-const PREFIX = String.raw`(?:^|\/\/|\/\*|<!--)[\t \/*]*`;
+const PREFIX = String.raw`(?:^|\/\/|\/\*|<!--)[\s\u0085\/*]*`;
 const DISABLE = new RegExp(`${PREFIX}(${DISABLE_NAMES.join("|")})`, "g");
 const NOLINT = new RegExp(`${PREFIX}(nolint)`, "g");
 const LATE_NAMES: readonly string[] = ["oxlint-disable", "eslint-disable", "@ts-nocheck"];
@@ -54,10 +54,16 @@ function scan(text: string, open: Close): Close {
   }
 }
 
+/** True when `text`, which closes the comment `open`, has code after the closing marker. */
+function closesWithCode(text: string, open: string): boolean {
+  const close = text.indexOf(open);
+  return close >= 0 && text.slice(close + open.length).trim() !== "";
+}
+
 function rowsOf(source: string): Row[] {
   const rows: Row[] = [];
   let open: Close = undefined;
-  for (const [index, text] of source.split(/\r?\n/).entries()) {
+  for (const [index, text] of source.split(/\r\n|\r|\n/).entries()) {
     rows.push({ number: index + 1, text, open });
     open = scan(text, open);
   }
@@ -96,11 +102,13 @@ function commentEnd(block: readonly Row[], column: number, state: Close): number
 /** Rows after a comment up to the first code row, skipping blank rows and keeping comment rows. */
 function codeAfter(rows: readonly Row[]): string[] {
   const out: string[] = [];
-  for (const { text } of rows) {
+  for (const { text, open } of rows) {
     const line = text.trim();
     if (line === "") continue;
     out.push(line);
-    if (!COMMENT_LINE.test(line)) break;
+    if (open !== undefined) {
+      if (scan(text, open) === undefined && closesWithCode(text, open)) break;
+    } else if (!COMMENT_LINE.test(line)) break;
   }
   return out;
 }
@@ -124,7 +132,12 @@ function directiveAt(
   const block = [row, ...after];
   const end = extend ? commentEnd(block, column, scan(row.text.slice(0, column), row.open)) : 0;
   const comment = block.slice(0, end + 1).map((item) => item.text);
-  const code = extend ? codeAfter(block.slice(end + 1)) : [];
+  const closeRow = block[end];
+  const codeOnClose =
+    closeRow !== undefined &&
+    closeRow.open !== undefined &&
+    closesWithCode(closeRow.text, closeRow.open);
+  const code = extend && !codeOnClose ? codeAfter(block.slice(end + 1)) : [];
   const content = [...comment, ...code]
     .map((text) => text.trim())
     .filter((text) => text !== "")

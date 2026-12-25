@@ -77,6 +77,24 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "/** @ts-expect-error */\nf();" }],
   ],
   [
+    "a block comment that continues after the directive keeps the code line",
+    "a.ts",
+    "// @ts-ignore\n/* why\n   more */\nf();",
+    [{ content: "// @ts-ignore\n/* why\nmore */\nf();" }],
+  ],
+  [
+    "a markup comment that closes with code ends the content",
+    "a.html",
+    "<!-- oxlint-disable-next-line no-debugger\n b --> <div></div>\n<p/>",
+    [{ content: "<!-- oxlint-disable-next-line no-debugger\nb --> <div></div>" }],
+  ],
+  [
+    "code after the close of a block comment ends the content",
+    "a.ts",
+    "// @ts-ignore\n/* why\n   more */ f();\ng();",
+    [{ content: "// @ts-ignore\n/* why\nmore */ f();" }],
+  ],
+  [
     "@ts-ignore on line 3 of a block comment",
     "a.ts",
     "/*\n * a\n * @ts-ignore\n */\nf();",
@@ -198,6 +216,48 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
   ],
   ["a directive word after other text is not a directive", "a.ts", "// see @ts-ignore", []],
   ["nolint is only read in go files", "a.ts", "const nolint = 1;", []],
+  [
+    "a lone CR ends the line like the linter does",
+    "a.ts",
+    "// oxlint-disable-next-line no-debugger\rdebugger;",
+    [{ content: "// oxlint-disable-next-line no-debugger\ndebugger;" }],
+  ],
+  [
+    "no-break space after the slashes is white space",
+    "a.ts",
+    "//\u00a0oxlint-disable-next-line no-debugger\nf();",
+    [{ content: "//\u00a0oxlint-disable-next-line no-debugger\nf();" }],
+  ],
+  [
+    "NEL after the slashes is white space",
+    "a.ts",
+    "//\u0085oxlint-disable-next-line no-debugger\nf();",
+    [{ content: "//\u0085oxlint-disable-next-line no-debugger\nf();" }],
+  ],
+  [
+    "ideographic space after the slashes is white space",
+    "a.ts",
+    "//\u3000oxlint-disable-next-line no-debugger\nf();",
+    [{ content: "//\u3000oxlint-disable-next-line no-debugger\nf();" }],
+  ],
+  [
+    "line separator after the block opener is white space",
+    "a.ts",
+    "/*\u2028oxlint-disable no-debugger */",
+    [{ content: "/*\u2028oxlint-disable no-debugger */", refusal: LATE }],
+  ],
+  [
+    "no-break space before the name of a block directive is white space",
+    "a.ts",
+    "/*\u00a0oxlint-disable no-debugger */",
+    [{ content: "/*\u00a0oxlint-disable no-debugger */", refusal: LATE }],
+  ],
+  [
+    "zero-width space is not white space",
+    "a.ts",
+    "//\u200boxlint-disable-next-line no-debugger\nf();",
+    [],
+  ],
 ];
 
 for (const [name, file, source, expected] of cases) {
