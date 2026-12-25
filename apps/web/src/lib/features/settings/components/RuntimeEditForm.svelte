@@ -10,7 +10,7 @@
     runtime: WorkerRuntimeView;
     runtimes: Runtimes;
     opening: string;
-    saved: () => void;
+    saved: (opening: string) => void;
   }
 
   let { runtime, runtimes, opening, saved }: Props = $props();

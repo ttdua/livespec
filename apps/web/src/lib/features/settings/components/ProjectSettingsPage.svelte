@@ -18,10 +18,12 @@
 
 <div class="flex flex-col gap-8">
   <h2 class="text-xl font-semibold">Settings</h2>
-  <PackSection {view} />
-  <ProjectModelsSection {view} />
-  <ProjectSkillsSection {view} />
-  <ProjectMcpSection {view} />
-  <RuntimeToolsSection {view} />
-  <MaintenanceSection {view} />
+  {#key view.project.id}
+    <PackSection {view} />
+    <ProjectModelsSection {view} />
+    <ProjectSkillsSection {view} />
+    <ProjectMcpSection {view} />
+    <RuntimeToolsSection {view} />
+    <MaintenanceSection {view} />
+  {/key}
 </div>

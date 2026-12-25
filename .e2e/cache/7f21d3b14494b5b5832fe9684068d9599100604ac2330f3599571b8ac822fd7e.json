@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T01:51:00.301Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "check",
+        "summary": "check checkbox \"Allow frontier models\" in \"Models\"",
+        "target": {
+          "role": "checkbox",
+          "name": "Allow frontier models",
+          "within": "Models"
+        },
+        "checked": true
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Models\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::Model%20settings%20of%20one%20project%20stay%20out%20of%20another",
+      "targetId": "technical",
+      "instructionDigest": "9950712a8bd9cf6355b4989191cb338aa22ca9eae78c74952f4f9781586b5b09",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 1,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Checked Allow frontier models and clicked Save in the Models section on the current project.",
+    "startPath": "/projects/01a2aae4-a2eb-709f-8081-45ddefc74d2f/settings",
+    "endPath": "/projects/01a2aae4-a2eb-709f-8081-45ddefc74d2f/settings",
+    "endAnchors": [
+      {
+        "role": "checkbox",
+        "name": "Allow frontier models",
+        "states": ["checked"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "checkbox",
+        "name": "Allow frontier models"
+      }
+    ],
+    "endWaitMs": 16796,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

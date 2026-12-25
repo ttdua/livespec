@@ -1,0 +1,138 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T02:16:16.257Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"https://other.example.net/v1\" into textbox \"Base URL\" in \"Orchestrator models\"",
+        "target": {
+          "role": "textbox",
+          "name": "Base URL",
+          "within": "Orchestrator models"
+        },
+        "value": "https://other.example.net/v1"
+      },
+      {
+        "name": "select",
+        "summary": "select \"api-key\" in combobox \"Authentication\" in \"Orchestrator models\"",
+        "target": {
+          "role": "combobox",
+          "name": "Authentication",
+          "within": "Orchestrator models"
+        },
+        "value": "api-key"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Discover models of gw\" in \"gw\"",
+        "target": {
+          "role": "button",
+          "name": "Discover models of gw",
+          "text": "Discover models",
+          "within": "gw"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Hidden%20provider%20keys%20%2F%20Hidden%20key%20is%20not%20sent%20to%20a%20new%20origin",
+      "targetId": "journeys",
+      "instructionDigest": "69d3575de26aa37284397910b20daebdf23b0825500bf10c1038c6a0af4d0dcd",
+      "paramsDigest": "439efdb78417fc4eff6cbc22c9fe69dd9e6b458b3ce1d0bd68b90f71c791e9f8",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Updated the Edit gw form Base URL to https://other.example.net/v1, selected api-key authentication, and saved. The provider now shows the new URL and “Key not set” with a secure key field.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Key not set"
+      },
+      {
+        "role": "status",
+        "name": "0 found"
+      },
+      {
+        "text": "https://other.example.net/v1"
+      },
+      {
+        "role": "textbox",
+        "name": "Key of gw",
+        "inputPurpose": "password"
+      },
+      {
+        "text": "Key of gw"
+      },
+      {
+        "role": "button",
+        "name": "Set key of gw",
+        "text": "Set key"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "No key needed"
+      },
+      {
+        "text": "https://gw.example.com/v1"
+      },
+      {
+        "role": "heading",
+        "name": "Edit gw"
+      },
+      {
+        "role": "textbox",
+        "name": "Provider id",
+        "value": "gw"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "gw"
+      },
+      {
+        "role": "option",
+        "name": "openai-completions",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "openai-responses"
+      },
+      {
+        "role": "option",
+        "name": "anthropic-messages"
+      }
+    ],
+    "endWaitMs": 12567,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

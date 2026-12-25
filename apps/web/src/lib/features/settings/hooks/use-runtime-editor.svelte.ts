@@ -6,8 +6,11 @@ export interface RuntimeEditor {
   /** The key of the open edit form, or `null` while the disclosure is closed. */
   readonly opening: string | null;
   toggle(open: boolean): void;
-  /** Replaces the open form by a new one, which starts from the stored values. */
-  readonly saved: () => void;
+  /**
+   * Replaces the form of `opening` by a new one, which starts from the stored values; does nothing
+   * once that opening is closed.
+   */
+  readonly saved: (opening: string) => void;
   /** Marks the element that holds the form. */
   readonly holder: Attachment<HTMLElement>;
   /** Gives a replaced form's focus to the same control of the new one. */
@@ -32,8 +35,8 @@ class RuntimeEditorState implements RuntimeEditor {
     this.#opening = open ? this.#next() : null;
   };
 
-  saved = (): void => {
-    if (this.#opening === null) return;
+  saved = (opening: string): void => {
+    if (this.#opening !== opening) return;
     const active = document.activeElement;
     this.#refocus = selectorAfterRemount({
       inForm: this.#holder?.contains(active) ?? false,

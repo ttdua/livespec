@@ -1,7 +1,10 @@
 import { beforeEach, test, type WebContext, type WebFixtures, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
+import * as v from "valibot";
 import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
+import { navigateInApp } from "./support/navigate-in-app.ts";
+import { seed } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { seedSettings } from "./support/settings-seed.ts";
 import { keptRequests, remoteName, untilQuiet } from "./support/tracking.ts";
@@ -428,4 +431,152 @@ test("A saved http MCP server keeps its transport in the edit form", async ({
   await expect(screen.getByRole("listitem", "kept")).toContainText("KEPT_TOKEN");
   await expect(transport).toHaveValue("http");
   await expect(edit.getByLabel("URL")).toHaveValue("https://mcp.example.com/mcp");
+});
+
+/** The Models section of the project settings page shown on `screen`. */
+function modelsSection(screen: WebScreen) {
+  const section = screen.getByRole("region", "Models");
+  return {
+    mode: section.getByLabel("Mode"),
+    frontier: section.getByLabel("Allow frontier models"),
+    save: section.getByRole("button", "Save"),
+  };
+}
+
+const PLAIN_REPO = "github.com/acme/settings-a";
+const HELD_REPO = "github.com/acme/settings-held";
+const DEMO_REPO = "github.com/acme/demo";
+
+/** Opens the settings of `repo` from the project list shown on `screen`, by its links. */
+async function openSettingsOf(
+  { agent, screen }: Pick<PageFixtures, "agent" | "screen">,
+  repo: string,
+  path: string,
+): Promise<void> {
+  await agent.act("Click the project {repo} in the project list", { params: { repo } });
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await agent.act("Click the Settings link in the project header");
+  await expect(screen).toHaveURL(path);
+  await whenLoaded(screen);
+}
+
+/** Returns from a project's settings to the project list, by the browser history. */
+async function backToProjects({ agent, screen }: Pick<PageFixtures, "agent" | "screen">) {
+  await agent.act("Go back in the browser history");
+  await expect(screen).toHaveURL(/\/projects\/[^/]+$/);
+  await agent.act("Go back in the browser history");
+  await expect(screen.getByRole("list", "Projects")).toBeVisible();
+}
+
+test("Model settings of one project stay out of another", async ({ agent, context, screen }) => {
+  const seeded = await seedSettings(screen);
+  const first = `/projects/${seeded.projectId}/settings`;
+  const second = `/projects/${seeded.heldProjectId}/settings`;
+  const { mode, frontier, save } = modelsSection(screen);
+  await openPage(screen, "/");
+  await openSettingsOf({ agent, screen }, PLAIN_REPO, first);
+  await expect(mode).toHaveValue("standard");
+  await agent.act(SAVE_MODE, { params: { mode: "premium" } });
+  await expect(mode).toHaveValue("premium");
+  await expect(save).toBeEnabled();
+  await agent.act(SAVE_FRONTIER);
+  await expect(frontier).toBeChecked();
+  await expect(save).toBeEnabled();
+
+  await backToProjects({ agent, screen });
+  await openSettingsOf({ agent, screen }, HELD_REPO, second);
+  await expect(mode).toHaveValue("standard");
+  await expect(frontier).not.toBeChecked();
+  const requests = await remoteRequestsOf(
+    context,
+    () => agent.act(SAVE_FRONTIER),
+    () => expect(save).toBeEnabled(),
+  );
+  expect(requests).toContain("saveProjectModels");
+  await openPage(screen, "/");
+  await openSettingsOf({ agent, screen }, HELD_REPO, second);
+  await expect(mode).toHaveValue("standard");
+  await expect(frontier).toBeChecked();
+
+  await agent.act("Choose {mode} in the Mode list of the Models section", {
+    params: { mode: "budget" },
+  });
+  await expect(mode).toHaveValue("budget");
+  await backToProjects({ agent, screen });
+  await openSettingsOf({ agent, screen }, PLAIN_REPO, first);
+  await expect(mode).toHaveValue("premium");
+  await expect(frontier).toBeChecked();
+});
+
+/** A third seeded project: unlike the held one, it may switch its pack and be deleted. */
+async function otherSettingsPath(screen: WebScreen): Promise<string> {
+  const id = v.parse(v.string(), await seed(screen, "seedProject", { repo: "demo" }));
+  return `/projects/${id}/settings`;
+}
+
+test("The pack choice of one project stays out of another", async ({ agent, screen }) => {
+  const seeded = await seedSettings(screen);
+  const second = await otherSettingsPath(screen);
+  const section = screen.getByRole("region", "Workflow pack");
+  const builtin = section.getByRole("radio", "agent-skills", { exact: false });
+  const other = section.getByRole("radio", "fixture-pack", { exact: false });
+  const button = section.getByRole("button", "Switch pack");
+  await openPage(screen, "/");
+  await openSettingsOf({ agent, screen }, PLAIN_REPO, `/projects/${seeded.projectId}/settings`);
+  await expect(builtin).toBeChecked();
+  await agent.act("Choose fixture-pack in the Workflow pack section and click Switch pack");
+  await expect(button).toBeEnabled();
+  await expect(other).toBeChecked();
+
+  await backToProjects({ agent, screen });
+  await openSettingsOf({ agent, screen }, DEMO_REPO, second);
+  await expect(builtin).toBeChecked();
+  await expect(other).not.toBeChecked();
+  await openPage(screen, second);
+  await expect(builtin).toBeChecked();
+});
+
+test("Unsaved rows of one project stay out of another", async ({ agent, context, screen }) => {
+  const seeded = await seedSettings(screen, { variant: "skills-imported" });
+  const second = await otherSettingsPath(screen);
+  const skill = screen.getByRole("listitem", "fixture-a");
+  const server = screen.getByRole("listitem", "docs");
+  const denial = screen.getByRole("listitem", "tool web_search");
+  const enabled = skill.getByLabel("Enabled");
+  const on = server.getByLabel("On");
+  const role = denial.getByLabel("Role");
+  const confirm = screen.getByRole("button", "Confirm delete");
+  await openPage(screen, `/projects/${seeded.projectId}/settings`);
+  await expect(enabled).toBeChecked();
+  await agent.act("Uncheck the Enabled checkbox of the skill fixture-a, without saving");
+  await expect(enabled).not.toBeChecked();
+  await agent.act("Check the On checkbox of the MCP server docs, without saving");
+  await expect(on).toBeChecked();
+  await agent.act(
+    "Choose {role} in the Role list of the tool web_search, without clicking any button",
+    { params: { role: "orchestrator" } },
+  );
+  await expect(role).toHaveValue("orchestrator");
+  await agent.act("Click the Delete project button");
+  await expect(confirm).toBeVisible();
+
+  await navigateInApp(screen, second);
+  await expect(screen).toHaveURL(second);
+  await expect(confirm).toHaveCount(0);
+  await expect(enabled).toBeChecked();
+  await expect(on).not.toBeChecked();
+  await expect(role).toHaveValue("all");
+  const requests = await remoteRequestsOf(
+    context,
+    () =>
+      agent.act(
+        "Check the {role} checkbox under Roles of the skill fixture-a and click its Save button",
+        { params: { role: "orchestrator" } },
+      ),
+    () => expect(skill.getByRole("button", "Save fixture-a")).toBeEnabled(),
+  );
+  expect(requests).toContain("setProjectSkill");
+  await openPage(screen, second);
+  await expect(enabled).toBeChecked();
+  await expect(on).not.toBeChecked();
 });

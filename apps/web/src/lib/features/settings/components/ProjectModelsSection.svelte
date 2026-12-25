@@ -12,7 +12,7 @@
   }
 
   let { view }: Props = $props();
-  const models = useProjectModels();
+  const models = useProjectModels(() => view.project.id);
   const form = models.form;
 </script>
 

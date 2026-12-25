@@ -1,5 +1,4 @@
 import type { DeciderEntry } from "@livespec/decider-system-one";
-import { tick } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import {
   closed,
@@ -19,6 +18,7 @@ import {
 } from "../remote/deciders.remote.ts";
 import { deciderEntrySchema } from "../schemas/decider.schema.ts";
 import { createEditorFocus } from "./editor-focus.ts";
+import { submitAndReset, type EnhancedForm } from "./form-outcome.ts";
 
 /** A form of the section: `form` holds its fields and state, `attributes` go on the element. */
 export type SectionForm<F, A> = { readonly form: F; readonly attributes: A };
@@ -44,23 +44,9 @@ export type DeciderEditor = {
 const ADD_KEY = "new";
 const STRATEGY_KEY = "strategy";
 
-interface Submitted {
-  submit(): PromiseLike<boolean>;
-  readonly result?: { readonly gone?: string | undefined } | undefined;
-  readonly element: HTMLFormElement;
-}
-
-/**
- * Submits, reports whether the entry was gone, and resets a form whose change was stored. A gone
- * answer stored nothing, so the typed values stay.
- */
-async function settle(form: Submitted, answered: (gone: string | undefined) => void) {
-  if (!(await form.submit())) return;
-  const gone = form.result?.gone;
-  answered(gone);
-  if (gone !== undefined) return;
-  await tick();
-  form.element.reset();
+/** `submitAndReset` as an `enhance` callback, outside the pools cover. */
+async function settle(form: EnhancedForm, answered: (gone: string | undefined) => void) {
+  await submitAndReset(form, { answered });
 }
 
 export interface Deciders {
@@ -130,22 +116,34 @@ class DecidersHook implements Deciders {
 
   readonly remove = (id: string): DeciderRemoveForm => {
     const form = removeDecider.for(id);
-    return { form, attributes: form.enhance((s) => settle(s, this.#acted(id))) };
+    return {
+      form,
+      attributes: form.enhance((s) => settle(s, this.#acted(id))),
+    };
   };
 
   readonly toggle = (id: string): DeciderSwitchForm => {
     const form = switchDecider.for(id);
-    return { form, attributes: form.enhance((s) => settle(s, this.#acted(id))) };
+    return {
+      form,
+      attributes: form.enhance((s) => settle(s, this.#acted(id))),
+    };
   };
 
   readonly move = (id: string): DeciderMoveForm => {
     const form = moveDecider.for(id);
-    return { form, attributes: form.enhance((s) => settle(s, this.#acted(id))) };
+    return {
+      form,
+      attributes: form.enhance((s) => settle(s, this.#acted(id))),
+    };
   };
 
   #save(key: string): DeciderSaveForm {
     const form = saveDecider.for(key).preflight(deciderEntrySchema);
-    return { form, attributes: form.enhance((s) => settle(s, this.#saved(key))) };
+    return {
+      form,
+      attributes: form.enhance((s) => settle(s, this.#saved(key))),
+    };
   }
 
   #saved(key: string) {

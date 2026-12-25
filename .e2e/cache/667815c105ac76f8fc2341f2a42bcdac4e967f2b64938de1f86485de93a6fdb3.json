@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T02:16:16.253Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"none\" in combobox \"Authentication\" in \"Orchestrator models\"",
+        "target": {
+          "role": "combobox",
+          "name": "Authentication",
+          "within": "Orchestrator models"
+        },
+        "value": "none"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Hidden%20provider%20keys%20%2F%20Hidden%20key%20is%20not%20sent%20to%20a%20new%20origin",
+      "targetId": "journeys",
+      "instructionDigest": "ab19bd42adf0d61fbc190b1d9c5617ca32bfa50d2c334a6c567871d2d60c6cfe",
+      "paramsDigest": "ab2336821acd5acded0af62e75601eb9577345c79343c3685c811bfc9608b413",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set Authentication to none and saved the Edit gw form. The provider now shows “No key needed”.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "No key needed"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Key set"
+      },
+      {
+        "role": "textbox",
+        "name": "Key of gw",
+        "inputPurpose": "password"
+      },
+      {
+        "role": "heading",
+        "name": "Edit gw"
+      },
+      {
+        "role": "textbox",
+        "name": "Provider id",
+        "value": "gw"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "gw"
+      },
+      {
+        "role": "option",
+        "name": "openai-completions",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "openai-responses"
+      },
+      {
+        "role": "option",
+        "name": "anthropic-messages"
+      }
+    ],
+    "endWaitMs": 12226,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -358,3 +358,48 @@ test("Rescoring does not turn into a user value", async ({ agent, context, launc
   await saveLimit("5");
   await expect(modelRow(screen)).toContainText("Tier: basic (decider)");
 });
+
+test("A save of a closed runtime form keeps the reopened one", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await seedPools(screen, PI);
+  // Without the live streams, only the answer to the save can bring the list up to date.
+  const live = Promise.withResolvers<void>();
+  await context.route(LIVE_STREAMS, async (route) => {
+    await live.promise;
+    await route.abort();
+  });
+  await openLoaded(context, screen, "/settings/pools", ["getPoolsVersions"]);
+  await whenLoaded(screen);
+  const runtime = screen.locator('li[aria-label="pi"]');
+  const edit = screen.getByRole("form", "Edit pi");
+  const limit = edit.getByLabel("Session limit");
+  await expect(runtime).toContainText("Limit: 1");
+  await agent.act("Click Edit pi below the pi runtime to open its form");
+  await expect(limit).toHaveValue("1");
+
+  const answer = await holdEditRuntime(context);
+  try {
+    await agent.act("In the Edit pi form, set Session limit to {limit} and click Save pi", {
+      params: { limit: "6" },
+    });
+    await expect(edit.getByRole("button", "Save pi")).toBeDisabled();
+    await answer.held;
+    await agent.act("Click Edit pi to close its form");
+    await expect(edit).toHaveCount(0);
+    await agent.act("Click Edit pi once; any value the form then shows is correct");
+    await expect(limit).toHaveValue("1");
+    await agent.act("In the Edit pi form, type {limit} into Session limit, without saving", {
+      params: { limit: "9" },
+    });
+    await expect(limit).toHaveValue("9");
+    answer.release();
+    await expect(runtime).toContainText("Limit: 6");
+    await expect(limit).toHaveValue("9");
+  } finally {
+    answer.release();
+    live.resolve();
+  }
+});
