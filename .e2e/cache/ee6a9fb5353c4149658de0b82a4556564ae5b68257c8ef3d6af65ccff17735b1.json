@@ -1,0 +1,132 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:56:03.707Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Add a decider\"",
+        "target": {
+          "name": "Add a decider"
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"jev\" into textbox \"Id\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "Id",
+          "within": "Add a decider"
+        },
+        "value": "jev"
+      },
+      {
+        "name": "type",
+        "summary": "type \"https://api.typesafe.ai/v1/systemone\" into textbox \"URL\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "URL",
+          "within": "Add a decider"
+        },
+        "value": "https://api.typesafe.ai/v1/systemone"
+      },
+      {
+        "name": "type",
+        "summary": "type \"jev-latest\" into textbox \"Model\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "Model",
+          "within": "Add a decider"
+        },
+        "value": "jev-latest"
+      },
+      {
+        "name": "type",
+        "summary": "type \"TYPESAFE_API_KEY\" into textbox \"Key variable\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "Key variable",
+          "within": "Add a decider"
+        },
+        "value": "TYPESAFE_API_KEY"
+      },
+      {
+        "name": "type",
+        "summary": "type \"1500\" into spinbutton \"Timeout (ms)\" in \"Add a decider\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Timeout (ms)",
+          "within": "Add a decider"
+        },
+        "value": "1500"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add decider\" in \"Add a decider\"",
+        "target": {
+          "role": "button",
+          "name": "Add decider",
+          "within": "Add a decider"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-deciders.journey.ts::Decider%20entries%20%2F%20Adding%20a%20decider",
+      "targetId": "journeys",
+      "instructionDigest": "e71923a5e79ede82b83ed7b7e052e18f5e53a411b30825b50faef15481b58f14",
+      "paramsDigest": "be28f1dd65d83dd14a467a10e13f9bfb88b89549e724abaa4f914bbbfef45aa3",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened Add a decider, entered the requested Id, URL, Model, Key variable, and Timeout, and clicked Add decider. The new decider “jev” is listed with the entered values and a “Saved jev.” confirmation is shown.",
+    "startPath": "/settings/deciders",
+    "endPath": "/settings/deciders",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Saved jev."
+      },
+      {
+        "text": "jev"
+      },
+      {
+        "text": "On"
+      },
+      {
+        "text": "https://api.typesafe.ai/v1/systemone"
+      },
+      {
+        "text": "Model jev-latest"
+      },
+      {
+        "text": "Key variable TYPESAFE_API_KEY"
+      },
+      {
+        "role": "textbox",
+        "name": "Id"
+      },
+      {
+        "role": "textbox",
+        "name": "URL"
+      }
+    ],
+    "endWaitMs": 12862,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

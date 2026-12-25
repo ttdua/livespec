@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:51:27.243Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"made-up-journey-key\" into textbox \"Key of gw\" in \"gw\"",
+        "target": {
+          "role": "textbox",
+          "name": "Key of gw",
+          "inputPurpose": "password",
+          "within": "gw"
+        },
+        "value": "made-up-journey-key"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Set key of gw\" in \"gw\"",
+        "target": {
+          "role": "button",
+          "name": "Set key of gw",
+          "text": "Set key",
+          "within": "gw"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Provider%20keys%20in%20the%20settings%20%2F%20Setting%20a%20provider%20key",
+      "targetId": "journeys",
+      "instructionDigest": "47cb8405bb5819295bfc2f450729ccb3d096951d7026eca744f60a71292db9f5",
+      "paramsDigest": "20c4123565bb24fbb15ed88bafffc3c98701d79df69f52a988057dd991861a09",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered the supplied key in the Key of gw field and clicked Set key of gw. The provider now shows “Key set” and a Clear key button.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Key set"
+      },
+      {
+        "role": "button",
+        "name": "Clear key of gw",
+        "text": "Clear key"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "status",
+        "name": "Key not set"
+      }
+    ],
+    "endWaitMs": 13121,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

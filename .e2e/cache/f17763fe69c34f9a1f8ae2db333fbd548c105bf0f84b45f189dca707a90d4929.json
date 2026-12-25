@@ -1,0 +1,57 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:40:57.380Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Discover models of anthropic\" in \"anthropic\"",
+        "target": {
+          "role": "button",
+          "name": "Discover models of anthropic",
+          "text": "Discover models",
+          "within": "anthropic"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Orchestrator%20pool%20models%20%2F%20Adding%20a%20discovered%20model",
+      "targetId": "journeys",
+      "instructionDigest": "6896e3b274b1dc2149606e6b08629afc189efa8d0cd0e8b8111c954546a2ab2f",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Discover models of anthropic; the discovered-model list appeared with 16 models.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "16 found"
+      },
+      {
+        "role": "list",
+        "name": "Discovered models of anthropic"
+      }
+    ],
+    "endWaitMs": 12070,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
