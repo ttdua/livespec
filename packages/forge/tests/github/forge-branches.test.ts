@@ -142,10 +142,9 @@ describe("GitHub required checks", () => {
       [3, "unauthorized"],
       [4, "not-found"],
     ] as const) {
-      const t = setup(
-        [pull(), runs("ci"), noStatuses, unprotected],
-        { token: tokenFailingAfter(reads, code) },
-      );
+      const t = setup([pull(), runs("ci"), noStatuses, unprotected], {
+        token: tokenFailingAfter(reads, code),
+      });
       const r = await t.forge.getChecks(REPO, 9);
       expect(!r.ok && r.error.code).toBe(code);
     }

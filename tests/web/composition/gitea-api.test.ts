@@ -7,9 +7,9 @@ const BRANCH = "livespec/per-ip-cap";
 
 test("an unknown route of the Gitea API fails the test", async () => {
   const w = await shippingWorld({ gitea: true });
-  const read = await w.gitea.adapter(systemClock).getIssue(REPO, 12);
+  const read = await w.gitea.adapter(systemClock).ensureLabel(REPO, { name: "l", color: "fff" });
   expect(!read.ok && read.error.code).toBe("unavailable");
-  await expect(w.dispose()).rejects.toThrow("GET /issues/12");
+  await expect(w.dispose()).rejects.toThrow("GET /labels");
 });
 
 test("an answer that a test loses on purpose fails nothing", async () => {

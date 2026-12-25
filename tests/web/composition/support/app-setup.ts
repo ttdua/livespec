@@ -157,7 +157,9 @@ export const setup = async (
         }
       : opts.withForge === false
         ? {}
-        : { projectForge: wrap(fakeProjectForge({ "project-1": { forge: appForge, repo: REPO } })) }),
+        : {
+            projectForge: wrap(fakeProjectForge({ "project-1": { forge: appForge, repo: REPO } })),
+          }),
     ...(opts.scheduler === undefined ? {} : { scheduler: opts.scheduler }),
     ...(opts.effectHandlers === undefined ? {} : { effectHandlers: opts.effectHandlers }),
     ...opts.exitChecks,
