@@ -269,9 +269,14 @@ describe("worker agents", () => {
   test("Agent is edited", async () => {
     await agentChecked("anthropic/claude-opus-5");
     await ready("anthropic/claude-opus-5");
+    await c.pools.editAgent(PI, { sessionLimit: 1 });
+    await c.pools.editAgent(PI, { sessionLimit: 4, args: ["--verbose"] });
+    await c.pools.checkAgent(PI);
     expect(await c.pools.candidates({ role: "main", frontierAllowed: false })).toHaveLength(1);
-    const r = await c.pools.editAgent(PI, { sessionLimit: 1, args: ["--verbose"], enabled: false });
-    expect(r.ok && r.value.sessionLimit).toBe(1);
+    await c.pools.editAgent(PI, { enabled: false });
+    expect(await c.pools.listAgents()).toEqual([
+      expect.objectContaining({ id: PI, sessionLimit: 4, args: ["--verbose"], enabled: false }),
+    ]);
     expect(await c.pools.candidates({ role: "main", frontierAllowed: false })).toEqual([]);
   });
 
