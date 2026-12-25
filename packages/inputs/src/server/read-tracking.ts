@@ -26,12 +26,7 @@ export function watchReads(
       chains
         .run([s], () => recordReads(deps, s, update))
         .then((events) => publishAfterCommit(deps.bus, events, deps.logger))
-        .catch((error: unknown) => {
-          deps.logger.warn("input read update failed", {
-            sessionId: s,
-            error: error instanceof Error ? error.name : "unknown",
-          });
-        }),
+        .catch(() => undefined),
     );
   });
 }

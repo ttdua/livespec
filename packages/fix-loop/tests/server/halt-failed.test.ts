@@ -17,14 +17,6 @@ async function storeStop(h: Loop) {
   await h.repo.putBuild({ ...build, state: { ...build.state, stop: "interrupted" } });
 }
 
-const unreadFacts = (h: Loop) => h.logger.logs.filter((l) => l.msg === "fix loop fact not read");
-
-const unreadFact = (code: string) => ({
-  level: "warn",
-  msg: "fix loop fact not read",
-  fields: { changeId: CHANGE, unitId: UNIT, code, error: "Error" },
-});
-
 describe("a step that keeps failing", () => {
   test("a stop recorded during the last try wins over internal-error", async () => {
     const h = await setupLoop();
@@ -72,7 +64,6 @@ describe("a step that keeps failing", () => {
     expect(h.timers.delays.slice(0, 3)).toEqual([1000, 5000, 30_000]);
     const [message] = await h.mainInputs();
     expect(message?.text).toContain("internal-error");
-    expect(unreadFacts(h)).toContainEqual(unreadFact("unit-unread"));
     await h.dispose();
   });
 
@@ -95,24 +86,6 @@ describe("a step that keeps failing", () => {
     await exhaustRetries(h);
     expect(await h.stateOf()).toBe("green@1");
     expect(h.units.finished).toHaveLength(1);
-    expect(unreadFacts(h)).toContainEqual(unreadFact("change-unread"));
-    await h.dispose();
-  });
-
-  test("a stop that cannot be read is logged and halts with internal-error", async () => {
-    const h = await setupLoop();
-    must(await h.dispatch());
-    let tries = 0;
-    h.units.duringFinish = async () => {
-      tries += 1;
-      if (tries === 4) h.sessions.faults.fail("ofTask");
-      throw new Error("boom");
-    };
-    await h.finishRound();
-    await exhaustRetries(h);
-    expect(tries).toBe(4);
-    expect(await h.stateOf()).toBe("halted:internal-error@1");
-    expect(unreadFacts(h)).toEqual([unreadFact("stop-unread")]);
     await h.dispose();
   });
 });

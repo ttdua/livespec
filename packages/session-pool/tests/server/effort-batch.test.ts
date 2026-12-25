@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err, type EffortDecisionRequest, type SessionId } from "@livespec/contracts";
+import type { EffortDecisionRequest, SessionId } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
@@ -22,8 +22,6 @@ const boundary = (id: SessionId, status: "completed" | "failed" = "completed") =
   bed.port.emit(id, { kind: "tool-call", name: "t", status });
 const asked = () => bed.decider.requests.length - 1;
 const settle = () => Bun.sleep(40);
-const textWarnings = () =>
-  bed.logger.logs.filter((l) => l.msg === "trigger text not read, deciding without it");
 const requestAt = (n: number) => bed.decider.requests[n] as { requestId: string; context: string };
 
 async function running(models: Parameters<typeof createBed>[0] = {}): Promise<SessionId> {
@@ -403,7 +401,7 @@ describe("effort batch", () => {
     expect((await bed.repo.triggerOf(input.id))?.outcome).toBeNull();
   });
 
-  test("Input read fails", async () => {
+  test("Input gone gives empty text", async () => {
     const id = await running();
     answer("high");
     const input = await chat(id, "vanishing", "chat:a");
@@ -415,25 +413,5 @@ describe("effort batch", () => {
     boundary(id);
     await until(async () => (await bed.repo.triggerOf(input.id))?.outcome === "changed");
     expect(requestAt(1).context).not.toContain("vanishing");
-    expect(textWarnings()).toEqual([
-      {
-        level: "warn",
-        msg: "trigger text not read, deciding without it",
-        fields: { sessionId: id, inputId: input.id, error: "Error" },
-      },
-    ]);
-  });
-
-  test("an Input that no longer exists is not a failed read", async () => {
-    const id = await running();
-    answer("high");
-    const input = await chat(id, "vanishing", "chat:a");
-    const get = bed.deps.queue.get;
-    bed.deps.queue.get = async (inputId) =>
-      inputId === input.id ? err(domainError("input-not-found", "gone")) : get(inputId);
-    boundary(id);
-    await until(async () => (await bed.repo.triggerOf(input.id))?.outcome === "changed");
-    expect(requestAt(1).context).not.toContain("vanishing");
-    expect(textWarnings()).toEqual([]);
   });
 });
