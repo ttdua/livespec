@@ -5,12 +5,15 @@ import { isLive } from "../domain/session.ts";
 import type { TurnRecord } from "../domain/turn-record.ts";
 import { POOL_SESSION_STATES, type PoolSessionState } from "../domain/values.ts";
 import type { SessionRepository } from "./records.ts";
-import { rowToActivity, rowToTrigger, rowToSession, rowToTurn, toIso } from "./rows.ts";
+import { detailOf, rowToActivity, rowToTrigger, rowToSession, rowToTurn, toIso } from "./rows.ts";
 import type { SessionsTables } from "./schema.ts";
 
 export type SessionsDb = OutboxTables & SessionsTables;
 
 const LIVE_STATES = POOL_SESSION_STATES.filter(isLive);
+
+/** Rows are read without `detail`, which can be large. */
+const ACTIVITY_COLUMNS = ["session_id", "seq", "kind", "text", "at", "summary"] as const;
 
 /** Joins the caller's transaction when there is one. */
 function inTransaction<T>(
@@ -149,6 +152,19 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
       await db.updateTable("sessions").set({ effort }).where("id", "=", id).execute();
     },
 
+    async setHold(id, after) {
+      await db.updateTable("sessions").set({ hold_after: after }).where("id", "=", id).execute();
+    },
+
+    async restoreHold(id, written, previous) {
+      await db
+        .updateTable("sessions")
+        .set({ hold_after: previous })
+        .where("id", "=", id)
+        .where("hold_after", "=", written)
+        .execute();
+    },
+
     async setSubjectPriority(subject, priority) {
       await db
         .updateTable("sessions")
@@ -182,21 +198,24 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
     listLive: () => byStates(LIVE_STATES),
     listByStates: byStates,
 
-    async appendActivity(id, row) {
+    async appendActivity(id, row, detail) {
       // One transaction: the row and the version bump land together, whoever calls.
       const write = async (trx: Kysely<SessionsDb>) => {
+        const content = {
+          kind: row.kind,
+          text: row.text,
+          summary: row.summary === undefined ? null : JSON.stringify(row.summary),
+          detail: detail === undefined ? null : JSON.stringify(detail),
+        };
         await trx
           .insertInto("session_activity")
           .values({
             session_id: id,
             seq: row.seq,
-            kind: row.kind,
-            text: row.text,
             at: toIso(row.at),
+            ...content,
           })
-          .onConflict((oc) =>
-            oc.columns(["session_id", "seq"]).doUpdateSet({ kind: row.kind, text: row.text }),
-          )
+          .onConflict((oc) => oc.columns(["session_id", "seq"]).doUpdateSet(content))
           .execute();
         const updated = await trx
           .updateTable("sessions")
@@ -212,7 +231,7 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
     async lastActivity(id) {
       const r = await db
         .selectFrom("session_activity")
-        .selectAll()
+        .select(ACTIVITY_COLUMNS)
         .where("session_id", "=", id)
         .orderBy("seq", "desc")
         .limit(1)
@@ -223,13 +242,36 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
     async activity(id, after, limit) {
       const rows = await db
         .selectFrom("session_activity")
-        .selectAll()
+        .select(ACTIVITY_COLUMNS)
         .where("session_id", "=", id)
         .where("seq", ">", after)
         .orderBy("seq")
         .limit(limit)
         .execute();
       return rows.map(rowToActivity);
+    },
+
+    async latestActivity(id, q) {
+      let query = db
+        .selectFrom("session_activity")
+        .select(ACTIVITY_COLUMNS)
+        .where("session_id", "=", id)
+        .orderBy("seq", "desc")
+        .limit(q.limit);
+      if (q.before !== undefined) query = query.where("seq", "<", q.before);
+      const rows = await query.execute();
+      return rows.map(rowToActivity).toReversed();
+    },
+
+    async activityDetail(id, seq) {
+      const r = await db
+        .selectFrom("session_activity")
+        .select("detail")
+        .where("session_id", "=", id)
+        .where("seq", "=", seq)
+        .executeTakeFirst();
+      const json = r?.detail ?? null;
+      return json === null ? undefined : detailOf(`activity ${id}/${seq}`, json);
     },
 
     saveTurn: (id, turn) =>
@@ -263,8 +305,9 @@ export function sqliteSessionRepository(db: Kysely<SessionsDb>): SessionReposito
 
     interruptRunningTurns: (id) => interruptRunning(db, id),
 
-    async saveTrigger(t) {
-      await db
+    async saveTrigger(t, trx) {
+      const target: Kysely<SessionsTables> = trx ?? db;
+      await target
         .insertInto("session_effort_triggers")
         .values({
           input_id: t.inputId,

@@ -1,23 +1,27 @@
 <script lang="ts">
-  import { resolve } from "$app/paths";
-  import { formatSince } from "../domain/format.ts";
+  import { getDialogStack } from "#lib/features/dialogs/index.ts";
+  import { itemLink } from "#lib/features/timelines/domain.ts";
+  import { formatSince } from "#lib/shared/domain/since.ts";
   import type { BoardHook } from "../hooks/use-board.svelte.ts";
+  import { openOnPlainClick } from "../domain/link-click.ts";
   import type { BoardRow } from "../domain/types.ts";
   import StatusLine from "./StatusLine.svelte";
 
   let { projectId, row, board }: { projectId: string; row: BoardRow; board: BoardHook } = $props();
 
-  const href = $derived(
-    row.kind === "change"
-      ? resolve("/projects/[project]/changes/[change]", { project: projectId, change: row.id })
-      : resolve("/projects/[project]/shapings/[shaping]", { project: projectId, shaping: row.id }),
-  );
+  const href = $derived(itemLink(projectId, row));
+  const dialogs = getDialogStack();
   const error = $derived(board.error(row.id));
 </script>
 
 <li class="flex flex-col gap-1 py-2">
   <div class="flex items-center gap-3">
-    <a {href} class="flex min-w-0 flex-1 items-center gap-3">
+    <a
+      {href}
+      class="flex min-w-0 flex-1 items-center gap-3"
+      onclick={(event) =>
+        openOnPlainClick(event, () => dialogs.open({ kind: row.kind, id: row.id }))}
+    >
       {#if row.waiting}
         <span
           role="img"

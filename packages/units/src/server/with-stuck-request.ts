@@ -23,7 +23,7 @@ export async function withStuckRequest(
     unitId: unit.id,
     unitName: unit.name,
     rounds: stuck.rounds,
-    key: stuckKey(unit),
+    key: stuckKey(unit.id, plan.version),
     planVersion: plan.version,
   });
   const others = d.units.filter((u) => u.id !== unit.id);

@@ -37,6 +37,7 @@ const record = (role: SessionRecord["role"], work: Work): SessionRecord => ({
   createdAt: new Date(0),
   endedAt: null,
   endReason: null,
+  holdAfter: null,
 });
 
 const main = record("main", { kind: "main", phase: "build", areas: [], ui: false });

@@ -256,12 +256,17 @@ export function shapingReview(
 }
 
 /** Stores an answer directly; the user entry (Task 6) is not part of the service. */
-export async function answerStored(h: Harness, id: RequestId, optionId: string): Promise<Request> {
+export async function answerStored(
+  h: Harness,
+  id: RequestId,
+  optionId: string,
+  input: { notes?: string; ownAnswer?: string } = {},
+): Promise<Request> {
   const repo = h.repo();
   const r = present(await repo.get(id), `request ${id}`);
   const decided = decideAnswer(
     r,
-    { optionId, contentVersion: "x" },
+    { ...input, optionId, contentVersion: "x" },
     { contentVersion: "x", findings: { ran: false, findings: [] } },
     { now: h.clock.now(), eventId: () => idOf("event", `answer-${id}`) },
   );

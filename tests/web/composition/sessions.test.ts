@@ -181,6 +181,33 @@ describe("session pool composition", () => {
     expect(request?.mcpServers.some((s) => s.name === "livespec")).toBe(true);
   });
 
+  test("Forge token is redacted", async () => {
+    world = await createWorld();
+    const port = new ScriptedAcpSessions();
+    const known: string[] = [];
+    const app = wireSessions(world, { agentSessions: port, extra: { knownSecrets: () => known } });
+    apps.push(app);
+    const { projectId } = await seedProject(world, app);
+    app.resolve(McpOriginToken).set(ORIGIN);
+    const changeId = await startChange(app, projectId);
+    const session = await mainSessionOf(app, changeId);
+    if (session === undefined) throw new Error("no main session stored");
+    await until(() => port.delivered(session).length > 0, "context delivered");
+    // A forge token becomes known only when it is first used.
+    known.push("ghp_forge-token");
+    port.emit(session, {
+      kind: "tool-call",
+      name: "gh auth token",
+      status: "completed",
+      output: "ghp_forge-token",
+    });
+    const pool = app.resolve(SessionPoolToken);
+    const rows = async () => pool.latestActivity(session, { limit: 50 });
+    await until(async () => (await rows()).some((r) => r.summary !== undefined), "tool row");
+    const row = (await rows()).find((r) => r.summary !== undefined);
+    expect((await pool.activityDetail(session, row?.seq ?? 0))?.output?.text).toBe("[redacted]");
+  });
+
   test("Recovery waits for the origin", async () => {
     world = await createWorld();
     const first = new ScriptedAcpSessions();

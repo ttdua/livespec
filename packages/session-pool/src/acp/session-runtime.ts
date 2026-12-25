@@ -23,7 +23,7 @@ import {
   type SessionModes,
 } from "./protocol.ts";
 import { SessionTurns } from "./turns.ts";
-import { ToolTitles, UpdateHub } from "./updates.ts";
+import { ToolCalls, UpdateHub } from "./updates.ts";
 
 const CLOSE_TIMEOUT_MS = 1000;
 
@@ -76,7 +76,7 @@ export class LiveSession {
   readonly #proc: AgentProcess;
   readonly #acp: AcpSessionProtocol;
   readonly #deps: RuntimeDeps;
-  readonly #titles = new ToolTitles();
+  readonly #toolCalls = new ToolCalls();
   #info: AgentInfo | undefined;
   #agentSessionId = "";
   #options: readonly ConfigOption[] = [];
@@ -164,7 +164,7 @@ export class LiveSession {
   #listen(plan: SessionPlan, cwd: string): void {
     this.#acp.onUpdate((sessionId, u) => {
       if (this.#replaying || sessionId !== this.#agentSessionId) return;
-      const mapped = this.#titles.map(u);
+      const mapped = this.#toolCalls.map(u);
       if (mapped !== undefined) this.hub.emit(mapped);
     });
     this.#acp.onPermission(async (_, ask) => {

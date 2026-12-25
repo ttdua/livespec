@@ -1,4 +1,5 @@
-import type { WebContext, WebScreen } from "@e2e-dev/web";
+import type { PageResponse, WebContext, WebScreen } from "@e2e-dev/web";
+import { expect } from "e2e";
 import { whenHydrated } from "../../../e2e/pending.ts";
 import { quietFor } from "./quiet-window.ts";
 import { remoteName, remoteNames, trackRemote } from "./tracking.ts";
@@ -26,6 +27,38 @@ export async function openLoaded(
   await Promise.all([screen.navigate(path, { waitUntil: "load" }), ...sent]);
   await whenHydrated(screen);
   return { remoteRequestsOf: (act, shown) => remoteRequestsOf(context, act, shown) };
+}
+
+/**
+ * Opens `path` and waits until the app has hydrated and each remote read in `reads` has been
+ * answered, so a check of the content afterwards spends its time on the rendering only.
+ */
+export async function openAnswered(
+  context: WebContext,
+  screen: WebScreen,
+  path: string,
+  reads: readonly string[],
+): Promise<void> {
+  const answers = reads.map(async (name) => {
+    const answer = await context.waitForResponse((r) => remoteName(r.url) === name);
+    await (name.startsWith("resolve") ? expectBatchResolved(name, answer) : answer.text());
+  });
+  await Promise.all([screen.navigate(path, { waitUntil: "load" }), ...answers]);
+  await whenHydrated(screen);
+}
+
+/**
+ * A failed batch leaves its chips as plain labels, which a check of the page cannot tell from chips
+ * that are late. Kit answers 200 either way: `data` is a flat devalue array of every value in it,
+ * where a failed chip has the type `error`.
+ */
+async function expectBatchResolved(name: string, answer: PageResponse): Promise<void> {
+  const body: unknown = JSON.parse(await answer.text());
+  expect(body, `the ${name} batch succeeded`).toMatchObject({ type: "result" });
+  const data: unknown = Reflect.get(Object(body), "data");
+  expect(JSON.parse(String(data)), `every chip of the ${name} batch resolved`).not.toContain(
+    "error",
+  );
 }
 
 async function remoteRequestsOf(

@@ -137,6 +137,25 @@ describe("ScriptedAgentSession", () => {
     expect(updates).toEqual([update]);
   });
 
+  test("Tool call update carries its diff", async () => {
+    const fake = new ScriptedAgentSession();
+    const req = request("s");
+    await fake.create(req);
+    const updates: SessionUpdate[] = [];
+    fake.subscribe(req.sessionId, (u) => updates.push(u));
+    const completed: SessionUpdate = {
+      kind: "tool-call",
+      name: "Edit a.ts",
+      status: "completed",
+      diffs: [{ path: "a.ts", oldText: "a", newText: "b" }],
+      output: "ok",
+    };
+    const started: SessionUpdate = { kind: "tool-call", name: "Edit b.ts", status: "started" };
+    fake.emit(req.sessionId, completed);
+    fake.emit(req.sessionId, started);
+    expect(updates).toEqual([completed, started]);
+  });
+
   test("finishTurn without usage reports zero usage", async () => {
     const fake = new ScriptedAgentSession();
     const req = request("s");

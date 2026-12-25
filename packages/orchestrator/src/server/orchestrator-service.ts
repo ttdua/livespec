@@ -16,6 +16,7 @@ import {
   type OrchestratorPostInput,
   type UserPostInput,
 } from "./post.ts";
+import type { ChatThread } from "../domain/message.ts";
 import { projectStatus } from "./project-status.ts";
 import { redirectMessage, type RedirectTarget } from "./redirect.ts";
 import { redeliverUndelivered } from "./subscribe-events.ts";
@@ -40,7 +41,7 @@ export interface OrchestratorService {
   relay(projectId: ProjectId, report: ReportRelay): Promise<void>;
   listMessages(
     projectId: ProjectId,
-    opts?: Readonly<{ cursor?: string; limit?: number }>,
+    opts?: Readonly<{ cursor?: string; limit?: number; thread?: ChatThread }>,
   ): Async<ChatPage, "invalid-cursor" | "invalid-page">;
   projectStatus(projectId: ProjectId): Async<SubjectStatus, "project-not-found">;
   routeFallback(

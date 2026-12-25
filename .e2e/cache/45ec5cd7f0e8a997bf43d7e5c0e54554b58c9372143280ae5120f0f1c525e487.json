@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T11:52:51.528Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Load older\" in \"Activity\"",
+        "target": {
+          "role": "button",
+          "name": "Load older",
+          "within": "Activity"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/timelines-remote.check.ts::Older%20activity%20loads%20on%20request%3A%20a%20failed%20page%20is%20read%20again",
+      "targetId": "technical",
+      "instructionDigest": "488baa512c0e98df781082ce946a3195f88bc985344865fcc63eaaeaea7ab69a",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Load older once; the app displayed the alert “Older activity could not be loaded.”",
+    "startPath": "/?d=session:01a2a7e5-616e-7540-84b7-1ff997f96376",
+    "endPath": "/?d=session:01a2a7e5-616e-7540-84b7-1ff997f96376",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "Older activity could not be loaded"
+      }
+    ],
+    "endWaitMs": 12407,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

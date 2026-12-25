@@ -2,6 +2,8 @@ export type { DialogKind, MainPanelProps } from "./dialog-kind.ts";
 export { getDialogStack } from "./hooks/use-dialog-stack.svelte.ts";
 export { useDialogDraft } from "./hooks/use-dialog-draft.svelte.ts";
 export { registerDialogKinds } from "./kinds.ts";
+export { dialogMutations } from "./hooks/dialog-mutations.ts";
+export { activeWatches } from "./hooks/use-stack-versions.svelte.ts";
 export {
   dialogActions,
   registerDialogActions,

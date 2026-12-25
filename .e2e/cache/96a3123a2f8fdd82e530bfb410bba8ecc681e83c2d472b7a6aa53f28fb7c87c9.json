@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T10:35:27.074Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Pause\"",
+        "target": {
+          "role": "button",
+          "name": "Pause"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/timeline-change.journey.ts::a%20running%20change%20in%20define::Row%20details%20%2F%20Expanded%20rows%20stay%20expanded",
+      "targetId": "journeys",
+      "instructionDigest": "d3522cd057043e4dd0e4381cf65e8fb1e45665f22692561d14d77e048870ef2c",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Pause; the change status is now paused, the action button reads Resume, and the Define row remains expanded with Brief, Report, and Documents visible.",
+    "startPath": "/?d=change:01a2a79e-8b4f-7141-a230-a87a2cbe7da0",
+    "endPath": "/?d=change:01a2a79e-8b4f-7141-a230-a87a2cbe7da0",
+    "endAnchors": [
+      {
+        "text": "paused"
+      },
+      {
+        "role": "button",
+        "name": "Resume"
+      },
+      {
+        "role": "button",
+        "name": "Paused"
+      },
+      {
+        "role": "listitem",
+        "name": "Paused you · just now"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "running · in progress"
+      },
+      {
+        "role": "button",
+        "name": "Pause"
+      }
+    ],
+    "endWaitMs": 12785,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

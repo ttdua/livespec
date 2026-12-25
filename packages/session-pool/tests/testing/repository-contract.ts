@@ -82,6 +82,7 @@ export function describeSessionRepositoryContract(
           activityVersion: 0,
           endedAt: null,
           endReason: null,
+          holdAfter: null,
         });
         expect(await repo.find(s.id)).toEqual(session);
       }));
@@ -231,6 +232,34 @@ export function describeSessionRepositoryContract(
         expect((await repo.find(session.id))?.warmUntil).toBeNull();
       }));
 
+    test("a hold is set, kept by a state change and cleared", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        await repo.setHold(session.id, 7);
+        await repo.setState(session.id, "idle");
+        expect((await repo.find(session.id))?.holdAfter).toBe(7);
+        await repo.setHold(session.id, 0);
+        expect((await repo.find(session.id))?.holdAfter).toBe(0);
+        await repo.setHold(session.id, null);
+        expect((await repo.find(session.id))?.holdAfter).toBeNull();
+      }));
+
+    test("a hold is restored only while it holds the written value", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const other = await repo.insert(newSession({ generation: 2 }));
+        await repo.setHold(session.id, 7);
+        await repo.setHold(other.session.id, 7);
+        await repo.restoreHold(session.id, 7, 3);
+        expect((await repo.find(session.id))?.holdAfter).toBe(3);
+        await repo.restoreHold(session.id, 7, null);
+        expect((await repo.find(session.id))?.holdAfter).toBe(3);
+        await repo.setHold(session.id, null);
+        await repo.restoreHold(session.id, 7, 3);
+        expect((await repo.find(session.id))?.holdAfter).toBeNull();
+        expect((await repo.find(other.session.id))?.holdAfter).toBe(7);
+      }));
+
     test("listBySubject is in creation order", () =>
       withRepo(async (repo) => {
         const a = await repo.insert(newSession({ role: "scout", generation: null }));
@@ -263,6 +292,45 @@ export function describeSessionRepositoryContract(
         expect((await repo.activity(session.id, 0, 10)).map((r) => r.seq)).toEqual([1, 2, 3, 4, 5]);
         expect(await repo.activity(session.id, 5, 10)).toEqual([]);
         expect((await repo.lastActivity(session.id))?.seq).toBe(5);
+      }));
+
+    test("a row stored with summary and detail pages with its summary only", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        const summary = {
+          files: [{ path: "a.ts", added: 2, removed: 1 }],
+          omittedDiffs: 0,
+          outputBytes: 2,
+          cut: false,
+        };
+        const detail = {
+          diffs: [{ path: "a.ts", oldText: "one", newText: "two", cut: false }],
+          omittedDiffs: 0,
+          output: { text: "ok", cut: false },
+        };
+        await repo.appendActivity(session.id, { ...row(1), kind: "tool-call", summary }, detail);
+        await repo.appendActivity(session.id, row(2));
+        const stored = { ...row(1), kind: "tool-call" as const, summary };
+        expect(await repo.activity(session.id, 0, 10)).toStrictEqual([stored, row(2)]);
+        expect(await repo.latestActivity(session.id, { limit: 10 })).toStrictEqual([
+          stored,
+          row(2),
+        ]);
+        expect(await repo.lastActivity(session.id)).toStrictEqual(row(2));
+        expect(await repo.activityDetail(session.id, 1)).toStrictEqual(detail);
+        expect(await repo.activityDetail(session.id, 2)).toBeUndefined();
+        expect(await repo.activityDetail(session.id, 3)).toBeUndefined();
+      }));
+
+    test("Newest rows first page", () =>
+      withRepo(async (repo) => {
+        const { session } = await repo.insert(newSession());
+        for (let n = 1; n <= 5; n++) await repo.appendActivity(session.id, row(n));
+        const seqs = async (q: { before?: number; limit: number }) =>
+          (await repo.latestActivity(session.id, q)).map((r) => r.seq);
+        expect(await seqs({ limit: 2 })).toEqual([4, 5]);
+        expect(await seqs({ before: 4, limit: 2 })).toEqual([2, 3]);
+        expect(await seqs({ before: 1, limit: 2 })).toEqual([]);
       }));
 
     test("activity of another session is not mixed in", () =>

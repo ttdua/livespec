@@ -15,13 +15,6 @@ export function pinnedVersionIds(rows: readonly ChangeRow[]): readonly string[] 
   return [...new Set(openStarted(rows).map((s) => s.pin.versionId))];
 }
 
-/** Title-cases the parts of a phase id split on `-` and `_`: `review-1` is `Review 1`. */
-export function phaseLabel(id: string): string {
-  const parts = id.split(/[-_]+/).filter((part) => part !== "");
-  if (parts.length === 0) return id;
-  return parts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
-}
-
 /** Inserts each id of `older` not yet in `order`, right after its predecessor in that flow. */
 function mergeOlder(order: string[], older: readonly string[]): void {
   let anchor: string | undefined;

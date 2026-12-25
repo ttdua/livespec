@@ -141,6 +141,7 @@ async function apply(db: Db, event: DomainEvent): Promise<void> {
     case "session.created":
     case "session.activity":
     case "session.ended":
+    case "session.state-changed":
     case "shaping.activated":
     case "shaping.approved":
     case "shaping.declined":

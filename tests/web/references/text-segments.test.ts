@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { formatChip } from "@livespec/references";
-import { textSegments } from "../../../apps/web/src/lib/features/references/domain/text-segments.ts";
+import {
+  plainText,
+  textSegments,
+} from "../../../apps/web/src/lib/features/references/domain/text-segments.ts";
 
 const ref = { kind: "change", id: "c1", version: 3 } as const;
 
@@ -38,5 +41,16 @@ describe("textSegments", () => {
   test("plain text and empty text", () => {
     expect(textSegments("plain")).toEqual([{ kind: "text", text: "plain" }]);
     expect(textSegments("")).toEqual([]);
+  });
+});
+
+describe("plainText", () => {
+  test("a chip reads as its label, the text around it stays", () => {
+    expect(plainText("Drop @[a\\] b](ref:change/c1@3) and @[#12](ref:issue/12@1)?")).toBe(
+      "Drop a] b and #12?",
+    );
+  });
+  test("text without chips is unchanged", () => {
+    expect(plainText("<b>x</b> @[x](ref:widget/w@1)")).toBe("<b>x</b> @[x](ref:widget/w@1)");
   });
 });

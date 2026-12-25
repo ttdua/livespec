@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf } from "@livespec/contracts";
+import { idOf, type SessionId } from "@livespec/contracts";
 import { createBed, type Bed } from "../testing/index.ts";
 import {
+  CHANGE,
   enqueueOk,
   mainRequest,
   openIdle,
+  openOk,
   scoutRequest,
+  SHAPING,
+  shapingRequest,
   stateOf,
   tokenOf,
   until,
@@ -16,6 +20,49 @@ let bed: Bed;
 afterEach(async () => {
   await bed.pool.dispose();
   await bed.dispose();
+});
+
+/** The states published for `id`, in order, with the subject they name. */
+const statesOf = (id: SessionId) =>
+  bed.bus.published.flatMap((e) =>
+    e.type === "session.state-changed" && e.payload.sessionId === id ? [e.payload] : [],
+  );
+
+describe("state events", () => {
+  test("Turn start and end publish the state", async () => {
+    bed = await createBed({ tier: "deep" });
+    const id = await openIdle(bed, mainRequest());
+    await enqueueOk(bed, id, "instruction", "go");
+    await until(async () => (await stateOf(bed, id)) === "running");
+    bed.port.finishTurn(id);
+    await until(() => statesOf(id).length === 5);
+    expect(statesOf(id)).toEqual(
+      (["pending", "starting", "idle", "running", "idle"] as const).map((state) => ({
+        sessionId: id,
+        state,
+        changeId: CHANGE,
+      })),
+    );
+  });
+
+  test("a failed and a closed session publish their state", async () => {
+    bed = await createBed();
+    const failed = await openIdle(bed, scoutRequest({ taskId: "a" }));
+    const closed = await openIdle(bed, scoutRequest({ taskId: "b" }));
+    bed.port.emit(failed, { kind: "exited", code: 1 });
+    await until(() => statesOf(failed).at(-1)?.state === "failed");
+    await bed.pool.close(closed);
+    expect(statesOf(closed).at(-1)?.state).toBe("closed");
+  });
+
+  test("a Shaping session names its Shaping only", async () => {
+    bed = await createBed({ tier: "deep", originSet: false });
+    const id = await openOk(bed, shapingRequest());
+    expect(statesOf(id)).toEqual([{ sessionId: id, state: "pending", shapingId: SHAPING }]);
+    // The same generation again stores nothing, so it publishes nothing.
+    await openOk(bed, shapingRequest());
+    expect(statesOf(id)).toHaveLength(1);
+  });
 });
 
 describe("updates", () => {

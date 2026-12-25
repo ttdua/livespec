@@ -23,3 +23,9 @@ export function textSegments(text: string): readonly TextSegment[] {
   if (at < text.length) segments.push({ kind: "text", text: text.slice(at) });
   return segments;
 }
+
+/** `text` with each chip replaced by its label, for places that cannot hold a chip. */
+export const plainText = (text: string): string =>
+  textSegments(text)
+    .map((segment) => (segment.kind === "chip" ? segment.label : segment.text))
+    .join("");

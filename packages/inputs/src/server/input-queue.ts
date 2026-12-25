@@ -16,13 +16,16 @@ import {
 } from "../domain/values.ts";
 import { acknowledge, acknowledgeNext } from "./acknowledge.ts";
 import type { InputsDeps } from "./deps.ts";
-import { enqueue } from "./enqueue.ts";
+import { enqueue, type EnqueueOptions } from "./enqueue.ts";
 import { traced } from "@livespec/contracts/app";
 
 export type InputListScope = { readonly sessionId: SessionId } | { readonly projectId: ProjectId };
 
 export type InputQueue = {
-  enqueue(raw: unknown): Async<{ input: Input; added: boolean }, "invalid-input">;
+  enqueue(
+    raw: unknown,
+    opts?: EnqueueOptions,
+  ): Async<{ input: Input; added: boolean }, "invalid-input">;
   get(id: InputId): Async<Input, "input-not-found">;
   history(id: InputId): Async<readonly InputTransition[], "input-not-found">;
   /** Position order; `states` defaults to every state. */
@@ -47,7 +50,8 @@ const notFound = (id: InputId) =>
 export function createInputQueue(deps: InputsDeps): InputQueue {
   const read = () => deps.repos(deps.db).inputs;
   return {
-    enqueue: (raw) => traced(deps.tracer, "inputs.enqueue", {}, (span) => enqueue(deps, span, raw)),
+    enqueue: (raw, opts) =>
+      traced(deps.tracer, "inputs.enqueue", {}, (span) => enqueue(deps, span, raw, opts)),
     get: async (id) => {
       const input = await read().find(id);
       return input === undefined ? notFound(id) : ok(input);

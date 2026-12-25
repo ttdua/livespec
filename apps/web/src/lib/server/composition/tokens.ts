@@ -41,6 +41,9 @@ import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
+import type { TimelineActions } from "#lib/features/timelines/server/timeline-actions.ts";
+import type { TimelineStamps } from "#lib/features/timelines/server/timeline-stamps.ts";
+import type { TimelineService } from "#lib/features/timelines/server/timeline.service.ts";
 import type { SpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { BrowserFeeds } from "#lib/features/notifications/server/browser-feeds.ts";
@@ -200,6 +203,10 @@ export const BoardToken = token<BoardService>("Board");
 export const ChatServiceToken = token<ChatService>("Chat");
 /** Per-project live counters of the chat; disposal releases their event subscriptions. */
 export const ChatVersionsToken = token<ChatVersionCounters>("ChatVersions");
+export const TimelinesToken = token<TimelineService>("Timelines");
+export const TimelineActionsToken = token<TimelineActions>("TimelineActions");
+/** Live counters of the timeline dialogs; disposal releases their event subscriptions. */
+export const TimelineStampsToken = token<TimelineStamps>("TimelineStamps");
 export const WaitingRequestsToken = token<WaitingRequests>("WaitingRequests");
 export const BrowserFeedsToken = token<BrowserFeeds>("BrowserFeeds");
 export const SystemProblemFeedToken = token<SystemProblemFeed>("SystemProblemFeed");

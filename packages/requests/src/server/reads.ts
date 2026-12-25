@@ -18,6 +18,7 @@ import {
   type EvidenceResolution,
   type FindingsReport,
   type Request,
+  type RequestOrigin,
   type RequestRound,
   type RequestState,
   type RequestSubject,
@@ -41,6 +42,15 @@ export type RequestRow = Readonly<{
   id: RequestId;
   kind: RequestKind;
   subject: RequestSubject;
+  origin: RequestOrigin;
+  /** Set once answered; `label` is absent for the user's own answer. */
+  answer?: Readonly<{
+    optionId: string;
+    label?: string;
+    ownAnswer?: string;
+    notes: string;
+    at: Date;
+  }>;
   ask: string;
   whyNow: string;
   blocking: boolean;
@@ -112,18 +122,37 @@ export async function getRequest(
   });
 }
 
-export const rowOf = (r: Request): RequestRow => ({
-  id: r.id,
-  kind: r.kind,
-  subject: r.subject,
-  ask: r.content.ask,
-  whyNow: r.content.whyNow,
-  blocking: r.content.ifNotAnswered.blocking,
-  state: r.state.stage,
-  awaitingRevision: r.state.stage === "open" && r.state.awaitingRevision,
-  round: r.round,
-  openedAt: r.openedAt,
-});
+/** The user's own answer picks no option of the content, so it has no label. */
+function rowAnswer(r: Request): RequestRow["answer"] {
+  if (r.state.stage !== "answered") return undefined;
+  const { optionId, ownAnswer, notes, at } = r.state.answer;
+  const label = r.content.options.find((o) => o.id === optionId)?.label;
+  return {
+    optionId,
+    ...(label === undefined ? {} : { label }),
+    ...(ownAnswer === undefined ? {} : { ownAnswer }),
+    notes,
+    at,
+  };
+}
+
+export const rowOf = (r: Request): RequestRow => {
+  const answer = rowAnswer(r);
+  return {
+    id: r.id,
+    kind: r.kind,
+    subject: r.subject,
+    origin: r.origin,
+    ...(answer === undefined ? {} : { answer }),
+    ask: r.content.ask,
+    whyNow: r.content.whyNow,
+    blocking: r.content.ifNotAnswered.blocking,
+    state: r.state.stage,
+    awaitingRevision: r.state.stage === "open" && r.state.awaitingRevision,
+    round: r.round,
+    openedAt: r.openedAt,
+  };
+};
 
 export async function listWaiting(
   deps: RequestsServiceDeps,

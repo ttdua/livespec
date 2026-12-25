@@ -1,0 +1,115 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T12:12:09.689Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"shaping Rate limits investigating\" in \"Orchestrator\"",
+        "target": {
+          "role": "button",
+          "name": "shaping Rate limits investigating",
+          "within": "Orchestrator"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/reference-chips.check.ts::Shaping%20label%20opens%20the%20Shaping%20dialog",
+      "targetId": "technical",
+      "instructionDigest": "b9556d17e3a11c4f9d115705426a593d0a42852fce0b02b1b1be9849f5a80710",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the shaping Rate limits label above “the survey is done”; the Rate limits Shaping dialog opened and shows its details.",
+    "startPath": "/?d=chat:01a2a7f7-2a81-721a-8223-08ebf0d418d6",
+    "endPath": "/?d=chat%3A01a2a7f7-2a81-721a-8223-08ebf0d418d6&d=shaping%3A01a2a7f7-2a87-75f8-ae88-ee2802d6eacc",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Rate limits"
+      },
+      {
+        "role": "link",
+        "name": "Rate limits"
+      },
+      {
+        "role": "heading",
+        "name": "Timeline"
+      },
+      {
+        "role": "button",
+        "name": "Opened"
+      },
+      {
+        "text": "agent · just now"
+      },
+      {
+        "role": "button",
+        "name": "Activated"
+      },
+      {
+        "role": "heading",
+        "name": "Findings"
+      },
+      {
+        "role": "heading",
+        "name": "Thread"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "text": "Rate limits"
+      },
+      {
+        "role": "button",
+        "name": "Reply"
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Running now",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "In this conversation",
+        "states": ["expanded"]
+      }
+    ],
+    "endWaitMs": 12995,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -25,6 +25,10 @@ describe("chipView", () => {
       clickable: true,
     });
   });
+  test("a title that holds a chip shows its label", () => {
+    const title = "Drop @[cap](ref:change/c1@3)?";
+    expect(chipView("ask", { ...current, title }, true).title).toBe("Drop cap?");
+  });
   test("a current item has no mark and no empty path", () => {
     const view = chipView("cap", { ...current, status: "current", path: "" }, false);
     expect(view.marks).toEqual([]);

@@ -41,6 +41,7 @@ import { poolsMigrations } from "@livespec/model-pools/server";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { sessionsMigrations } from "@livespec/session-pool";
+import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { verifyMigrations, type VerifyTables } from "@livespec/repo-git";
 import {
   migrateToLatest,
@@ -49,7 +50,7 @@ import {
   transact,
   type OutboxTables,
 } from "@livespec/store";
-import { sqliteFixLoopRepository, type FixLoopDb } from "@livespec/fix-loop";
+import { fixLoopMigrations, sqliteFixLoopRepository, type FixLoopDb } from "@livespec/fix-loop";
 import type { EffectHandlerContribution } from "../../../apps/web/src/lib/server/composition/wire-effects.ts";
 import { skillsMigrations } from "@livespec/skills/server";
 import { usageMigrations } from "@livespec/usage";
@@ -1035,6 +1036,80 @@ describe("composeApp", () => {
     ),
   };
 
+  // Only the detail migration is missing: a filter by date could drop one that already shipped.
+  const sessionsBeforeDetail = {
+    ...sessionsMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(sessionsMigrations.migrations).filter(
+        ([name]) => name !== "202701040002_sessions_detail_and_hold",
+      ),
+    ),
+  };
+
+  test("a database with every shipped migration takes the new one", async () => {
+    // Every module `composeApp` uses; a new migration must sort after all of theirs.
+    const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
+    await migrateToLatest(store, [
+      storeMigrations,
+      forgeMigrations,
+      projectsMigrations,
+      inputsMigrations,
+      referencesMigrations,
+      docsMigrations,
+      poolsMigrations,
+      decidersMigrations,
+      usageMigrations,
+      mcpMigrations,
+      skillsMigrations,
+      packsMigrations,
+      mcpLibraryMigrations,
+      dialogsMigrations,
+      verifyMigrations,
+      changesMigrations,
+      sessionsBeforeDetail,
+      shapingsMigrations,
+      requestsMigrations,
+      unitsMigrations,
+      reviewsMigrations,
+      scoutsMigrations,
+      fixLoopMigrations,
+      orchestratorMigrations,
+    ]);
+    const at = "2026-12-24T00:00:00.000Z";
+    for (const insert of [
+      `insert into sessions (id, project_id, subject_kind, subject_id, role, generation, task_id, cwd, work, state, created_at)
+        values ('s-1', 'p-1', 'change', 'c-1', 'main', 1, 'change:c-1', '/w',
+          '{"kind":"main","phase":"build","areas":[],"ui":false}', 'closed', '${at}')`,
+      `insert into sessions (id, project_id, subject_kind, subject_id, role, task_id, cwd, work, state, created_at, unit_id, attempt, tried_models)
+        values ('s-2', 'p-1', 'change', 'c-1', 'implementer', 'unit:u-1:s-2', '/w', '{"kind":"implementer","difficulty":"low","tags":[],"files":[],"fixRound":1}', 'resting', '${at}', 'u-1', 2, '[]')`,
+      `insert into fixloop_attempt (unit_id, budget_from, round, session_id, change_id, task_id, opened_at)
+        values ('u-1', 0, 1, 's-2', 'c-1', 'unit:u-1:s-2', 0)`,
+      `insert into session_activity (session_id, seq, kind, text, at)
+        values ('s-1', 1, 'tool-call', 'Edit a.ts completed', '${at}')`,
+      `insert into session_turns (session_id, seq, state, tool_calls, failed_tool_calls, at)
+        values ('s-1', 1, 'completed', 2, 1, '${at}')`,
+    ]) {
+      await store.executeQuery(rawQuery(insert));
+    }
+    await store.destroy();
+    app = await compose(config());
+    const sessions = sqliteSessionRepository(app.resolve(StoreToken));
+    const id = idOf("session", "s-1");
+    expect(await sessions.find(id)).toMatchObject({ state: "closed", holdAfter: null });
+    const row = { seq: 1, kind: "tool-call", text: "Edit a.ts completed", at: new Date(at) };
+    expect(await sessions.activity(id, 0, 10)).toStrictEqual([row] as never);
+    expect(await sessions.activityDetail(id, 1)).toBeUndefined();
+    expect(await sessions.lastTurn(id)).toMatchObject({ toolCalls: 2, failedToolCalls: 1 });
+    expect(await sessions.find(idOf("session", "s-2"))).toMatchObject({
+      state: "resting",
+      unitId: "u-1",
+      attempt: 2,
+      holdAfter: null,
+    });
+    const attempts = await app.resolve(FixLoopToken).attempts(idOf("change", "c-1"));
+    expect(attempts).toMatchObject([{ unitId: "u-1", round: 1, sessionId: "s-2" }]);
+  });
+
   test("Data directory from before the changes migrations", async () => {
     const store = openStore<Record<string, never>>(join(dir, "livespec.db"));
     await migrateToLatest(store, [
@@ -1195,7 +1270,7 @@ describe("composeApp", () => {
       dialogsMigrations,
       verifyMigrations,
       changesMigrations,
-      sessionsMigrations,
+      sessionsBeforeDetail,
       shapingsMigrations,
       requestsMigrations,
       unitsMigrations,

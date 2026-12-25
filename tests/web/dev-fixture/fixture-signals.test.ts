@@ -7,7 +7,7 @@ import { createFixtureSessions } from "../../../apps/web/src/lib/features/dev-fi
 
 import { createFixtureSignals } from "../../../apps/web/src/lib/features/dev-fixture/server/fixture-signals.ts";
 
-const fixtureMainSessions = createFixtureSessions();
+const fixtureMainSessions = createFixtureSessions(() => Promise.reject(new Error("no pool here")));
 
 const P1 = idOf("project", "p1");
 const P2 = idOf("project", "p2");

@@ -253,3 +253,34 @@ export type ChatSeed = {
 export async function seedChat(screen: WebScreen, chat: ChatSeed): Promise<SeededChat> {
   return v.parse(seededChatSchema, await callFixture(screen, "seedChat", { ...chat }));
 }
+
+const seededTimelineSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededTimeline = v.InferOutput<typeof seededTimelineSchema>;
+
+export type TimelineScenario =
+  | "running"
+  | "loop"
+  | "units"
+  | "paused"
+  | "idle"
+  | "activity"
+  | "shaping"
+  | "shaping-rounds"
+  | "shaping-approved"
+  | "shaping-failed"
+  | "large";
+
+/**
+ * Seeds one timeline scenario (`acme/timeline-<scenario>`) with sessions on a scripted agent;
+ * `ids` maps names to ids. Call `resetFixture` before seeding another one.
+ */
+export async function seedTimeline(
+  screen: WebScreen,
+  scenario: TimelineScenario,
+): Promise<SeededTimeline> {
+  return v.parse(seededTimelineSchema, await callFixture(screen, "seedTimeline", { scenario }));
+}

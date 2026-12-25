@@ -632,7 +632,7 @@ Besides the contributions named in "Composition root", the effects dispatcher SH
 - **THEN** the Input queue holds exactly one `answer` Input for the asker
 
 ### Requirement: Units answer recovery wiring
-The effects dispatcher SHALL have a contribution of the units module for the kind `units.resume`. The `RequestAnswers` port of the units service SHALL read the requests repository on the store. At app start the composition root SHALL subscribe the units service to its events and run its `resumeAnswers` before it starts the effects dispatcher.
+The effects dispatcher SHALL have a contribution of the units module for the kind `units.resume`. The `RequestAnswers` port of the units service SHALL read the requests repository on the store, and SHALL report a request whose row cannot be read without failing the others. The units service SHALL withdraw a Stuck request through the requests module's in-transaction operations. At app start the composition root SHALL subscribe the units service to its events, those of the reviews of a change included, and run its `resumeAnswers` before it starts the effects dispatcher.
 
 #### Scenario: Stuck answer missed before a stop is applied at start
 - **WHEN** a unit's Stuck request is answered `continue` in a container without the units subscriptions, that container stops, and a new one runs the units start step
@@ -641,6 +641,14 @@ The effects dispatcher SHALL have a contribution of the units module for the kin
 #### Scenario: Budget restarts before the answer is replayed
 - **WHEN** `composeApp` starts on a database with a missed `continue` answer and its pending `requests.input` effect
 - **THEN** the budget restart is stored before the `answer` Input
+
+#### Scenario: New finding after an ended stuck episode
+- **WHEN** a test wires the container with a budget of one round, `form` finishes green, a finding on it is opened and `form` is dispatched, the finding is closed, a second finding is opened and `form` is dispatched again
+- **THEN** the first Stuck request is withdrawn, one Stuck request of `form` is waiting, and after it is answered `continue` a dispatch of `form` runs round 1
+
+#### Scenario: Unreadable request row at start
+- **WHEN** a unit's Stuck request was answered `continue` and an amendment of the change was answered `reject`, both without the units subscriptions, the stored state of the amendment request is damaged, and the units start step runs in two containers one after the other
+- **THEN** the unit is not stuck, the amendment is still pending, and one `units.resume` effect is stored; once the row is repaired and the effects run, the amendment is rejected
 
 ### Requirement: Shaping review wiring
 The composition root SHALL bind the Shapings service's review port to an adapter that stores a `shaping-review` request through the requests module's in-transaction operations, without an asker, citing the Shaping at the version given, each briefing claim citing it too, blocking, and withdraws it the same way. It SHALL bind the `ReviewedShapings` port of the user answers to an adapter that reads the Shaping limit, then opens one transaction on the app store and decides the Shaping through the `@livespec/shapings/review` entry in it. Only the user answers SHALL take that port, so the requests service does not depend on Shapings and no resolution cycle forms, whichever service is resolved first. The current session of a Shaping SHALL be its newest session of role `shaping`, also a failed one, and none when that session is `closed`.
@@ -711,3 +719,17 @@ The composition root SHALL migrate the store with the `fixloop` migrations and b
 #### Scenario: Data directory from before the fixloop migrations
 - **WHEN** the container is built on a data directory whose database ran every other module's migrations but not the `fixloop` migrations
 - **THEN** the build succeeds and the build table exists
+
+### Requirement: Timelines wiring
+The composition root SHALL bind the timelines service over the module services it reads, and its live counters, which SHALL subscribe when the app starts and be released on disposal. It SHALL register the item sources of the dialog kinds `change`, `shaping` and `session` and of the timeline steps.
+
+#### Scenario: Timelines resolve
+- **WHEN** the container is built with fakes and a change is created through the resolved changes service
+- **THEN** the `change` item source loads it, its live version changes after the change is paused, and disposing the container releases the counters' event subscriptions
+
+### Requirement: Session pool secrets and agent seam
+The composition root SHALL pass the app's known secrets to the session pool and SHALL accept an agent session adapter from the development fixtures; the binary has none.
+
+#### Scenario: Forge token is redacted
+- **WHEN** the container is built with a known forge token `ghp_known_token` and a session's tool call outputs it
+- **THEN** the stored activity row holds `[redacted]` instead

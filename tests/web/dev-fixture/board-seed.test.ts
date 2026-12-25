@@ -132,7 +132,7 @@ async function setup() {
     gates,
     exitChecks: [new FakeExitCheck()],
     signals: [signals.changes],
-    sessions: createFixtureSessions(),
+    sessions: createFixtureSessions(() => Promise.reject(new Error("no pool here"))),
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),

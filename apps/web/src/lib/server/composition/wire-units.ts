@@ -108,7 +108,7 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
   };
 }
 
-/** Binds the units service and its change- and request-event lifecycle. */
+/** Binds the units service and its change-, request-, review- and unit-event lifecycle. */
 export function bindUnits(registry: Registry, a: UnitsAdapters): Registry {
   return registry
     .bind(
@@ -147,8 +147,9 @@ export const unitsEffectContribution: EffectHandlerContribution = {
 };
 
 /**
- * Subscribes the units service to change and request events, then applies the request answers
- * missed while it was not subscribed; an app-start step.
+ * Subscribes the units service to change, request, review and unit events, then ends the stuck
+ * episodes that are over and applies the request answers missed while it was not subscribed; an
+ * app-start step.
  */
 export async function startUnits(r: Resolver): Promise<void> {
   r.resolve(UnitsLifecycleToken);

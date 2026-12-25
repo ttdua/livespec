@@ -1,3 +1,4 @@
+import { plainText } from "./text-segments.ts";
 import type { ForgeItemView, RefView } from "./views.ts";
 
 export type ChipView = {
@@ -25,7 +26,7 @@ export function chipView(
     return { title: label, kind: "", marks: ["not found"], clickable };
   }
   return {
-    title: view.title,
+    title: plainText(view.title),
     kind: view.kind,
     state: view.state,
     marks: trackVersion && view.status === "changed" ? ["changed"] : [],

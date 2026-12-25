@@ -13,7 +13,7 @@ export const DOCUMENT_TYPES = {
   "spec-term": "term",
 } as const;
 
-const DIRECT_KINDS = ["request", "change", "unit"] as const;
+const DIRECT_KINDS = ["request", "change", "shaping", "unit"] as const;
 
 /** The reference of the item a dialog shows; `undefined` for a kind without one. */
 export function referenceOf(ref: DialogRef): Reference | undefined {

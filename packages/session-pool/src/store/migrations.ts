@@ -105,5 +105,12 @@ export const sessionsMigrations: ModuleMigrations = {
         await sql`alter table sessions add column pin text`.execute(trx);
       },
     },
+    "202701040002_sessions_detail_and_hold": {
+      up: async (trx) => {
+        await sql`alter table session_activity add column summary text`.execute(trx);
+        await sql`alter table session_activity add column detail text`.execute(trx);
+        await sql`alter table sessions add column hold_after integer`.execute(trx);
+      },
+    },
   },
 };

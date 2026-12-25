@@ -43,6 +43,7 @@ import {
   chatRemoveProjectSchema,
   chatRouteSchema,
   seedChatSchema,
+  shapingOpenRequestSchema,
 } from "../schemas/chat-seed.ts";
 import {
   addBoardChangeSchema,
@@ -58,6 +59,12 @@ import {
   seedRepositoriesSchema,
   seedWaitingRequestSchema,
 } from "../schemas/seed.ts";
+import {
+  driveChangeSchema,
+  driveSessionSchema,
+  driveShapingSchema,
+  seedTimelineSchema,
+} from "../schemas/timeline-seed.ts";
 import { seedBoardScenario } from "../server/board-seed.ts";
 import { boardSeedPorts } from "../server/board-seed-ports.ts";
 import { mergeChange, unwrap } from "../server/board-seed-steps.ts";
@@ -85,6 +92,9 @@ import { resetSettingsScenario } from "../server/settings-reset.ts";
 import { seedFailedEffect as seedFailedEffectOn } from "../server/fixture-effects.ts";
 import { seedSettingsScenario } from "../server/settings-seed.ts";
 import { settingsResetPorts, settingsSeedPorts } from "../server/settings-ports.ts";
+import { driveChangeOn, driveSessionOn, driveShapingOn } from "../server/timeline-drive.ts";
+import { seedTimelineScenario } from "../server/timeline-seed.ts";
+import { timelineSeedPorts } from "../server/timeline-seed-ports.ts";
 
 // Commands for the e2e tests; the module is only part of the dev server build (`#dev-extensions`).
 const LIVE_RECONNECT_LIMIT = 16;
@@ -334,11 +344,14 @@ export const chatForgeItem = command(chatForgeItemSchema, async (input) => {
 });
 
 /** Posts one more message, like a user or the orchestrator would; returns its id. */
-export const chatPost = command(chatPostSchema, async ({ projectId, author, text }) => {
+export const chatPost = command(chatPostSchema, async ({ projectId, author, text, thread }) => {
   requireFixtures();
   const scope = getRequestEvent().locals.scope;
   const orchestrator = scope.resolve(OrchestratorToken);
+  const shaping = thread === undefined ? undefined : parseId("shaping", thread);
+  if (shaping?.ok === false) error(400, "Bad shaping id");
   const input = {
+    ...(shaping === undefined ? {} : { thread: { kind: "shaping", id: shaping.value } as const }),
     projectId: projectIdOf(projectId),
     text,
     key: `chat:live:${scope.resolve(IdGeneratorToken).next("event")}`,
@@ -348,6 +361,33 @@ export const chatPost = command(chatPostSchema, async ({ projectId, author, text
       ? await orchestrator.postUserMessage(input)
       : await orchestrator.postOrchestratorMessage(input);
   return unwrap(posted).id;
+});
+
+/** Opens a blocking question about a Shaping, citing the change; returns the request id. */
+export const shapingOpenRequest = command(shapingOpenRequestSchema, async (input) => {
+  requireFixtures();
+  const shaping = parseId("shaping", input.shapingId);
+  if (!shaping.ok) error(400, "Bad shaping id");
+  const opened = await getRequestEvent()
+    .locals.scope.resolve(RequestsToken)
+    .open({
+      projectId: projectIdOf(input.projectId),
+      kind: "question",
+      subject: { kind: "shaping", shapingId: shaping.value },
+      origin: {},
+      content: {
+        ask: "Cap the burst too?",
+        whyNow: "The brief names one cap",
+        evidence: [{ kind: "change", id: input.changeId, version: 1 }],
+        options: [
+          { id: "a", label: "Yes", consequence: "The brief grows" },
+          { id: "b", label: "No", consequence: "The brief stays" },
+        ],
+        ifNotAnswered: { blocking: true, onLater: "The Shaping waits" },
+      },
+      key: `fixture:shaping:${shaping.value}`,
+    });
+  return unwrap(opened).id;
 });
 
 /** Records the routing of a user message, as the orchestrator's `route_message` would. */
@@ -436,6 +476,41 @@ export const chatCalls = command(async () => {
 export const boardCalls = command(async () => {
   return requireFixtures().board.current?.calls() ?? { reads: 0, versions: 0 };
 });
+
+const timelinePorts = () => timelineSeedPorts(getRequestEvent().locals.scope, requireFixtures());
+
+/**
+ * Seeds a timeline scenario whose sessions run on the scripted agent; returns the project id and
+ * the ids by name. A second call needs `resetFixture` first.
+ */
+export const seedTimeline = command(seedTimelineSchema, async ({ scenario }) => {
+  const seeded = await seedTimelineScenario(timelinePorts(), scenario);
+  return { projectId: seeded.projectId, ids: seeded.ids };
+});
+
+/** Starts and ends turns of a seeded session and sends what its agent says and does. */
+export const driveSession = command(driveSessionSchema, async (input) => {
+  const sessionId = parseId("session", input.sessionId);
+  if (!sessionId.ok) error(400, "Bad session id");
+  await driveSessionOn(timelinePorts(), sessionId.value, input.updates);
+});
+
+/** Moves a change into its next phase, or through the rest of them and merges it. */
+export const driveChange = command(driveChangeSchema, async (input) => {
+  const changeId = parseId("change", input.changeId);
+  if (!changeId.ok) error(400, "Bad change id");
+  await driveChangeOn(timelinePorts(), changeId.value, input.to);
+});
+
+/** Records a progress note of a Shaping, as its agent would. */
+export const driveShaping = command(driveShapingSchema, async (input) => {
+  const shapingId = parseId("shaping", input.shapingId);
+  if (!shapingId.ok) error(400, "Bad Shaping id");
+  await driveShapingOn(timelinePorts(), shapingId.value, input.progress);
+});
+
+/** Timeline service calls since the last reset: `versions` of live version reads, `reads` of the rest. */
+export const timelineCalls = command(async () => requireFixtures().timeline.calls());
 
 /** Stores a failed `fixture.effect`, as three failed attempts would leave it. */
 export const seedFailedEffect = command(

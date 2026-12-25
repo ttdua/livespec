@@ -83,6 +83,8 @@ export const chatPostSchema = object({
   projectId: id,
   author: picklist(["user", "orchestrator"]),
   text: pipe(string(), minLength(1), maxLength(2000)),
+  /** Id of the Shaping whose thread takes the message. */
+  thread: optional(id),
 });
 
 export const chatForgeItemSchema = object({
@@ -100,6 +102,7 @@ export const chatRouteSchema = object({
 
 export const chatAnswerRequestSchema = object({ projectId: id, requestId: id });
 export const chatOpenRequestSchema = object({ projectId: id, change: slug });
+export const shapingOpenRequestSchema = object({ projectId: id, shapingId: id, changeId: id });
 export const chatRemoveProjectSchema = object({ projectId: id });
 export const chatMergeChangeSchema = object({ projectId: id, changeId: id });
 

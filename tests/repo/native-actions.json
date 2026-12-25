@@ -222,5 +222,37 @@
     "test": "Return from the forge page",
     "kind": "not-expressible",
     "reason": "Dispatches the window focus event; no user goal in one page can leave the window and return to it."
+  },
+  {
+    "file": "tests/e2e/support/input-log.ts",
+    "line": "screen.evaluate((key: string) => Reflect.get(window, key) as string[], LOG);",
+    "count": 1,
+    "test": "inputLog",
+    "kind": "not-an-action",
+    "reason": "Reads the clicks and Enter presses an init script notes, which proves how a recorded step reached its control."
+  },
+  {
+    "file": "tests/e2e/timelines-render.check.ts",
+    "line": "screen.evaluate(() => {",
+    "count": 1,
+    "test": "fromEnd",
+    "kind": "not-an-action",
+    "reason": "Reads how far the activity list is scrolled away from its end."
+  },
+  {
+    "file": "tests/e2e/timelines-render.check.ts",
+    "line": "await screen.evaluate(",
+    "count": 1,
+    "test": "scrollActivityTo",
+    "kind": "not-replayable",
+    "reason": "A scroll leaves nothing a replay can check. In two recordings (2026-12-24) the goal \"Scroll the activity list of the dialog up by about one screen\" saved nothing (write no-change). \"Scroll the activity list of the dialog up to its top\" did not scroll in the first, so that one shows nothing; in the second it scrolled and saved an entry whose only end state was the run time on the page passing one minute, and three strict replays of it failed with end-mismatch."
+  },
+  {
+    "file": "tests/e2e/timelines-render.check.ts",
+    "line": "screen.evaluate(",
+    "count": 1,
+    "test": "frameDone",
+    "kind": "not-an-action",
+    "reason": "Waits for two animation frames, so the resize observers of what is shown have run; it operates no UI."
   }
 ]
