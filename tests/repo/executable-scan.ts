@@ -17,7 +17,15 @@
  * A program is read only as the first argument, or the first item of the first argument's list, of a
  * spawn or exec call. A `chmod` or `cargo` command is read as an argument list that is any argument
  * of a call, as the first argument of a spawn or exec call, or as a shell template. A `chmod`
- * command on a folder is reported, because the scan cannot tell it from a file.
+ * command on a folder is reported, because the scan cannot tell it from a file. An argument list is
+ * not read when its call name looks like a matcher (`toEqual`, any `to` plus a capital letter) or is
+ * not a plain identifier (`fns[0](...)`).
+ *
+ * Also not seen:
+ * - a mode written as an expression (`0o600 | 0o100`);
+ * - a write by `appendFile` or `appendFileSync`;
+ * - `startsWith` with other white space than a space after `cargo` (`"cargo\tmetadata"`);
+ * - a whole command as the only item of a list (`["cargo metadata"]`).
  */
 
 import { enclosingOpen } from "./determinism-scan";

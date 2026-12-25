@@ -653,7 +653,7 @@ describe("repository rules", () => {
     const scripts = await load(["scripts/**/*.sh"]);
     const cargoScripts = scripts.filter(({ text }) => callsCargo(text)).map(({ file }) => file);
     expect(cargoScripts).toContain("scripts/release-preflight.sh");
-    const sources = await load(["tests/repo/*.ts"]);
+    const sources = await load(["tests/repo/**/*.ts"]);
     const found = offences(sources, (_file, text) => cargoRuns(text, cargoScripts));
     const { unlisted, stale } = reconcile(found, CARGO_ALLOWED);
     expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
