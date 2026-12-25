@@ -129,7 +129,7 @@ A row whose change is started, open and not paused SHALL offer `Pause`, whatever
 - **THEN** its row offers `Pause` and no `Start`
 
 ### Requirement: Board updates live
-While a board view is open, its rows SHALL update without a reload or polling after any event of the project of these types: `change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `verify.finished`, `unit.attempt-finished` and `message.routed`.
+While a board view is open, its rows SHALL update without a reload or polling after any event of the project of these types: `change.*`, `shaping.*`, `request.*`, `session.created`, `session.ended`, `pull-request.checks-changed`, `shipment.changed`, `verify.finished`, `unit.attempt-finished` and `message.routed`.
 
 #### Scenario: New waiting reason appears live
 - **WHEN** the Changes view is open and a request for change `auth-refresh` is opened on the server
@@ -142,6 +142,10 @@ While a board view is open, its rows SHALL update without a reload or polling af
 #### Scenario: Linked issue appears live
 - **WHEN** the Changes view is open and a message is attached to change `per-ip-cap` naming issue #12 on the server
 - **THEN** the row of `per-ip-cap` gains `#12` without a reload
+
+#### Scenario: Shipping problem appears live
+- **WHEN** the Changes view is open and the main clone of a merged change cannot be fast-forwarded on the server
+- **THEN** the row of the change shows the problem without a reload
 
 ### Requirement: Board read
 The board SHALL read through one `query` `getBoard(projectId)`. It returns every change row and every Shaping row of the project, already grouped and ordered, with their reasons, references, outcome, update times and allowed actions, and the versions it was read at. It SHALL be built from a fixed number of service reads, with no read per row. The flows of the pinned workflow pack versions SHALL come from one packs read given only the distinct pinned version ids of the project's started, open changes, so its cost MUST NOT depend on other installed packs or versions; with no started, open change it is still one call, given no id. An unknown or malformed project id SHALL give a 404 "Project not found".

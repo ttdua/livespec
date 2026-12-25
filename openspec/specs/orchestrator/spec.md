@@ -719,7 +719,7 @@ For every link added or removed, the application SHALL bring the label `livespec
 - **THEN** issue 12 does not have the label
 
 ### Requirement: Limits of the issue label
-The application MUST remove only a label it added itself, and MUST NOT touch the issue when the change is closed or unknown. A failing forge call SHALL be retried and MUST NOT undo the routing. Removing the label of an issue the forge does not know SHALL count as done.
+Bringing the label in line with a link MUST remove only a label the application added itself, and MUST NOT touch the issue when the change is closed or unknown. The clean-up after an abandon, which removes the change's label whoever added it, is specified by `ship-and-merge` and is not limited by this requirement. A failing forge call SHALL be retried and MUST NOT undo the routing. Removing the label of an issue the forge does not know SHALL count as done.
 
 #### Scenario: Closed change is left alone
 - **WHEN** a message attached to `per-ip-cap` with issues `[12]` is redirected to `reply` after the change was merged, and the effects run
