@@ -27,7 +27,6 @@ const LATE = "it covers the rest of the file";
 const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
 const OPENER = /\/\/|\/\*|<!--/;
-const COMMENT_LINE = /^(\/\/|\/\*|\*|<!--)/;
 
 function nextOpener(text: string, from: number): { marker: string; index: number } | undefined {
   const found = OPENER.exec(text.slice(from));
@@ -54,10 +53,26 @@ function scan(text: string, open: Close): Close {
   }
 }
 
-/** True when `text`, which closes the comment `open`, has code after the closing marker. */
-function closesWithCode(text: string, open: string): boolean {
-  const close = text.indexOf(open);
-  return close >= 0 && text.slice(close + open.length).trim() !== "";
+/** The text of `text` outside every comment, given the open state before it. */
+function codeText(text: string, open: Close): string {
+  let state = open;
+  let index = 0;
+  let code = "";
+  for (;;) {
+    if (state !== undefined) {
+      const end = text.indexOf(state, index);
+      if (end < 0) return code;
+      index = end + state.length;
+      state = undefined;
+    } else {
+      const opener = nextOpener(text, index);
+      if (opener === undefined) return code + text.slice(index);
+      code += text.slice(index, opener.index);
+      if (opener.marker === "//") return code;
+      state = opener.marker === "/*" ? "*/" : "-->";
+      index = opener.index + opener.marker.length;
+    }
+  }
 }
 
 function rowsOf(source: string): Row[] {
@@ -99,16 +114,14 @@ function commentEnd(block: readonly Row[], column: number, state: Close): number
   return offset < 0 ? block.length - 1 : offset;
 }
 
-/** Rows after a comment up to the first code row, skipping blank rows and keeping comment rows. */
+/** Rows from the first row after a comment up to and including the first row that holds code. */
 function codeAfter(rows: readonly Row[]): string[] {
   const out: string[] = [];
   for (const { text, open } of rows) {
     const line = text.trim();
     if (line === "") continue;
     out.push(line);
-    if (open !== undefined) {
-      if (scan(text, open) === undefined && closesWithCode(text, open)) break;
-    } else if (!COMMENT_LINE.test(line)) break;
+    if (codeText(text, open).trim() !== "") break;
   }
   return out;
 }
@@ -136,7 +149,7 @@ function directiveAt(
   const codeOnClose =
     closeRow !== undefined &&
     closeRow.open !== undefined &&
-    closesWithCode(closeRow.text, closeRow.open);
+    codeText(closeRow.text, closeRow.open).trim() !== "";
   const code = extend && !codeOnClose ? codeAfter(block.slice(end + 1)) : [];
   const content = [...comment, ...code]
     .map((text) => text.trim())

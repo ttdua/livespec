@@ -89,6 +89,36 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "<!-- oxlint-disable-next-line no-debugger\nb --> <div></div>" }],
   ],
   [
+    "a comment after the close does not hide the covered code",
+    "a.ts",
+    "// @ts-ignore\n/* why\n*/ // more\nf();",
+    [{ content: "// @ts-ignore\n/* why\n*/ // more\nf();" }],
+  ],
+  [
+    "a directive after a closed block and a line comment keeps the code",
+    "a.ts",
+    "/* a\n*/ // @ts-ignore\nf();",
+    [{ content: "*/ // @ts-ignore\nf();" }],
+  ],
+  [
+    "a closed block comment and a second block after the directive keep the code",
+    "a.ts",
+    "/* a\n @ts-ignore\n*/ /* b */\nf();",
+    [{ content: "@ts-ignore\n*/ /* b */\nf();" }],
+  ],
+  [
+    "a line directive after code keeps the next row when the directive is not a block comment",
+    "a.ts",
+    "f(); // oxlint-disable-next-line no-debugger\ng();",
+    [{ content: "f(); // oxlint-disable-next-line no-debugger\ng();" }],
+  ],
+  [
+    "a block comment row that also holds code is the code row",
+    "a.ts",
+    "// @ts-ignore\n/* b */ f();\ng();",
+    [{ content: "// @ts-ignore\n/* b */ f();" }],
+  ],
+  [
     "code after the close of a block comment ends the content",
     "a.ts",
     "// @ts-ignore\n/* why\n   more */ f();\ng();",
