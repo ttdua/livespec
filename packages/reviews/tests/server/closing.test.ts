@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type FindingId } from "@livespec/contracts";
+import { sql } from "kysely";
 import { evaluatePhase } from "../../src/domain/clean.ts";
 import { CHANGE, PROJECT } from "../testing/builders.ts";
 import {
   changeFact,
+  decisionInput,
   findingItem,
   must,
   OTHER_PROJECT,
@@ -192,6 +194,54 @@ describe("closeFindings", () => {
     must(await h.service.closeFindings(CHANGE, [fixed]));
     expect(h.decisions.withdrawn).toEqual([{ id: requestId, reason: expect.any(String) }]);
     expect((await stored(f1.id)).disposition?.kind).toBe("fixed");
+  });
+
+  async function fixBothWithOneDecision() {
+    const { ids } = await findings(findingItem(), findingItem());
+    const f1 = await stored(ids[0]);
+    must(await h.service.requestFindingDecision(f1.id, decisionInput()));
+    h.fixEvidence.setCommitVerified(CHANGE, "c2", true);
+    const items = ids.map((findingId) => ({
+      findingId,
+      kind: "fixed",
+      evidence: { commit: "c2" },
+    }));
+    return { ids, items };
+  }
+
+  test("Failed withdrawal closes nothing", async () => {
+    const { ids, items } = await fixBothWithOneDecision();
+    const real = h.decisions.withdraw.bind(h.decisions);
+    h.decisions.withdraw = async () => {
+      throw new Error("down");
+    };
+    const published = h.bus.published.length;
+    await expect(h.service.closeFindings(CHANGE, items)).rejects.toThrow("down");
+    for (const id of ids) expect((await stored(id)).disposition).toBeUndefined();
+    expect(h.bus.published).toHaveLength(published);
+    h.decisions.withdraw = real;
+    expect(must(await h.service.closeFindings(CHANGE, items)).accepted).toHaveLength(2);
+    expect(h.decisions.withdrawn).toHaveLength(1);
+  });
+
+  test("Failed disposition keeps the request", async () => {
+    const { ids, items } = await fixBothWithOneDecision();
+    await sql`create trigger fail_write before insert on review_version begin select raise(abort, 'boom'); end`.execute(
+      h.store.db,
+    );
+    await expect(h.service.closeFindings(CHANGE, items)).rejects.toThrow("boom");
+    expect((await stored(ids[0])).disposition).toBeUndefined();
+    expect(h.decisions.withdrawn).toEqual([]);
+  });
+
+  test("A refused item does not stop a withdrawal", async () => {
+    const { ids, items } = await fixBothWithOneDecision();
+    const answer = must(
+      await h.service.closeFindings(CHANGE, [items[0], { findingId: ids[1], kind: "rejected" }]),
+    );
+    expect(answer.accepted.map((f) => f.id)).toEqual(ids.slice(0, 1));
+    expect(codes(answer)).toEqual(["invalid-disposition"]);
+    expect(h.decisions.withdrawn).toHaveLength(1);
   });
 
   test("Linked to a running change", async () => {

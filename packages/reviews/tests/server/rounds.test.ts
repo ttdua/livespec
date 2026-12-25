@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type DomainError, type Result } from "@livespec/contracts";
-import { CHANGE } from "../testing/builders.ts";
+import { sql } from "kysely";
+import { CHANGE, PROJECT } from "../testing/builders.ts";
 import { changeFact, findingItem, must, setupReviews, type Harness } from "./test-support.ts";
 
 let h: Harness;
@@ -117,22 +118,63 @@ describe("review-round cap", () => {
     expect(h.reviewRequests.stuck).toHaveLength(1);
   });
 
-  test("a failing Stuck raise fails the call and the next open converges on one request", async () => {
+  const subjectKey = `${CHANGE}/review/-/-`;
+
+  test("Failed Stuck request leaves the budget", async () => {
     await threeRounds();
     const real = h.reviewRequests.raiseStuck.bind(h.reviewRequests);
-    let failing = true;
     h.reviewRequests.raiseStuck = async (req) => {
-      const id = await real(req);
-      if (failing) throw new Error("requests unavailable");
-      return id;
+      await real(req);
+      throw new Error("down");
     };
-    await expect(h.open()).rejects.toThrow("requests unavailable");
-    failing = false;
+    const budget = await h.repo().budget(subjectKey);
+    const published = h.bus.published.length;
+    await expect(h.open()).rejects.toThrow("down");
+    expect(h.reviewRequests.stuck).toEqual([]);
+    expect(await h.repo().budget(subjectKey)).toEqual(budget);
+    expect(h.bus.published).toHaveLength(published);
+    h.reviewRequests.raiseStuck = real;
     const again = refusal(await h.open());
     expect(again?.code).toBe("review-rounds-exhausted");
     expect(again?.details).toEqual({ requestId: lastStuck() });
     expect(h.reviewRequests.stuck).toHaveLength(1);
-    expect(requestOf(await h.open())).toBe(lastStuck());
+  });
+
+  test("Failed budget leaves no Stuck request", async () => {
+    await threeRounds();
+    await sql`create trigger fail_write before insert on review_budget begin select raise(abort, 'boom'); end`.execute(
+      h.store.db,
+    );
+    const published = h.bus.published.length;
+    await expect(h.open()).rejects.toThrow("boom");
+    expect(h.reviewRequests.stuck).toEqual([]);
+    expect(h.bus.published).toHaveLength(published);
+    await sql`drop trigger fail_write`.execute(h.store.db);
+    const again = refusal(await h.open());
+    expect(again?.code).toBe("review-rounds-exhausted");
+    expect(again?.details).toEqual({ requestId: lastStuck() });
+    expect(h.reviewRequests.stuck).toHaveLength(1);
+  });
+
+  test("Two openings over the cap", async () => {
+    await threeRounds();
+    const [a, b] = await Promise.all([h.open(), h.open()]);
+    expect(requestOf(a)).toBe(lastStuck());
+    expect(requestOf(b)).toBe(lastStuck());
+    expect(h.reviewRequests.stuck).toHaveLength(1);
+  });
+
+  test("Orphaned Stuck request is taken over", async () => {
+    await threeRounds();
+    const orphan = await h.reviewRequests.raiseStuck({
+      projectId: PROJECT,
+      changeId: CHANGE,
+      subject: subjectKey,
+      rounds: 3,
+      key: `${subjectKey}:3:1`,
+    });
+    expect(requestOf(await h.open())).toBe(orphan);
+    expect(h.reviewRequests.stuck).toHaveLength(1);
   });
 
   test("Continue restarts the budget", async () => {

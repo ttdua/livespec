@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf, type FindingId } from "@livespec/contracts";
+import { sql } from "kysely";
 import { CHANGE, PROJECT } from "../testing/builders.ts";
 import { decisionInput, findingItem, must, setupReviews, type Harness } from "./test-support.ts";
 
@@ -64,7 +65,7 @@ describe("requestFindingDecision", () => {
     expect(h.decisions.opened).toHaveLength(1);
   });
 
-  test("a closed finding is refused with finding-closed", async () => {
+  test("Refused decision opens nothing", async () => {
     const f1 = await oneFinding();
     must(await h.service.closeFindings(CHANGE, [{ findingId: f1, kind: "rejected", reason: "x" }]));
     expect(codeOf(await h.service.requestFindingDecision(f1, decisionInput()))).toBe(
@@ -100,10 +101,54 @@ describe("requestFindingDecision", () => {
   test("a refused request is decision-unavailable and stores nothing", async () => {
     const f1 = await oneFinding();
     h.decisions.setRefusal("evidence does not resolve");
+    const versions = h.versions();
     expect(codeOf(await h.service.requestFindingDecision(f1, decisionInput()))).toBe(
       "decision-unavailable",
     );
     expect((await h.repo().getFinding(f1))?.decisions).toEqual([]);
+    expect(h.versions()).toEqual(versions);
+  });
+
+  test("Failed decision leaves no request", async () => {
+    const f1 = await oneFinding();
+    await sql`create trigger fail_write before insert on review_version begin select raise(abort, 'boom'); end`.execute(
+      h.store.db,
+    );
+    const published = h.bus.published.length;
+    await expect(h.service.requestFindingDecision(f1, decisionInput())).rejects.toThrow("boom");
+    expect(h.decisions.opened).toEqual([]);
+    expect((await h.repo().getFinding(f1))?.decisions).toEqual([]);
+    expect(h.bus.published).toHaveLength(published);
+    await sql`drop trigger fail_write`.execute(h.store.db);
+    must(await h.service.requestFindingDecision(f1, decisionInput()));
+    expect(h.decisions.opened).toHaveLength(1);
+  });
+
+  test("Failed request leaves no decision", async () => {
+    const f1 = await oneFinding();
+    h.decisions.open = async () => {
+      throw new Error("down");
+    };
+    await expect(h.service.requestFindingDecision(f1, decisionInput())).rejects.toThrow("down");
+    expect((await h.repo().getFinding(f1))?.decisions).toEqual([]);
+  });
+
+  test("Orphaned decision request is taken over", async () => {
+    const f1 = await oneFinding();
+    const orphan = must(
+      await h.decisions.open({
+        projectId: PROJECT,
+        changeId: CHANGE,
+        findingRef: `ref:finding/${f1}@1`,
+        title: "Missing guard",
+        reason: "r",
+        consequences: { "fix-here": "a", "new-change": "b", shaping: "c", skip: "d" },
+        key: `finding:${f1}:decision:1`,
+      }),
+    );
+    const decision = must(await h.service.requestFindingDecision(f1, decisionInput()));
+    expect(decision.requestId).toBe(orphan);
+    expect(h.decisions.opened).toHaveLength(1);
   });
 
   test("after a withdrawal the next decision gets number 2", async () => {

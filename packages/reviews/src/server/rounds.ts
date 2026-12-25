@@ -157,8 +157,7 @@ type OpenFacts = {
   stuckAnswer?: StuckAnswer;
 };
 
-type Raise = Extract<OpenDecision, { kind: "raise-stuck" }> & { subject: string };
-type Opened = { kind: "opened"; round: Round } | { kind: "raise"; raise: Raise; facts: OpenFacts };
+type Opened = { kind: "opened"; round: Round } | { kind: "exhausted"; requestId: RequestId };
 
 const sameBudget = (a: RoundBudget, b: RoundBudget): boolean =>
   a.budgetFrom === b.budgetFrom && a.attempt === b.attempt && a.stuckRequestId === b.stuckRequestId;
@@ -184,13 +183,16 @@ async function gatherOpen(
   });
 }
 
-/** Decides on the subject reloaded in the unit; opens the round and saves its budget. */
+/**
+ * Decides on the subject reloaded in the unit; opens the round, or the Stuck request of an
+ * exhausted budget, and saves the budget.
+ */
 function openWork(
   deps: ReviewsServiceDeps,
   req: OpenRequest,
   facts: OpenFacts,
 ): Work<Opened, ReviewErrorCode> {
-  return async (repo): Promise<Attempt<Opened, ReviewErrorCode>> => {
+  return async (repo, open): Promise<Attempt<Opened, ReviewErrorCode>> => {
     const state = await subjectState(repo, req, facts.change);
     if (!sameBudget(state.budget, facts.budget)) return "stale";
     const { cap, stuckAnswer } = facts;
@@ -201,10 +203,15 @@ function openWork(
     });
     if (decision.kind === "refuse") return err(refusalOf(decision));
     if (decision.kind === "raise-stuck") {
-      return ok({
-        value: { kind: "raise", raise: { ...decision, subject: state.key }, facts },
-        touched: [],
+      const requestId = await open.raiseStuck({
+        projectId: facts.change.projectId,
+        changeId: req.changeId,
+        subject: state.key,
+        rounds: decision.rounds,
+        key: decision.key,
       });
+      await repo.saveBudget(state.key, { ...decision.budget, stuckRequestId: requestId });
+      return ok({ value: { kind: "exhausted", requestId }, touched: [] });
     }
     const round = newRound(deps, req, facts, decision.number);
     await repo.insertRound(round);
@@ -212,35 +219,6 @@ function openWork(
     const touched = [{ changeId: round.changeId, projectId: round.projectId }];
     return ok({ value: { kind: "opened", round }, touched });
   };
-}
-
-/**
- * Raises the Stuck request after commit (idempotent by key) and stores its id on the budget it
- * was decided from; a budget moved by another opener keeps that opener's request.
- */
-async function raiseStuck(
-  deps: ReviewsServiceDeps,
-  req: OpenRequest,
-  facts: OpenFacts,
-  raise: Raise,
-): Promise<RequestId> {
-  const requestId = await deps.reviewRequests.raiseStuck({
-    projectId: facts.change.projectId,
-    changeId: req.changeId,
-    subject: raise.subject,
-    rounds: raise.rounds,
-    key: raise.key,
-  });
-  await runWrite<undefined, never>(deps, `review budget ${raise.subject}`, async () =>
-    ok(async (repo) => {
-      const stored = (await repo.budget(raise.subject)) ?? FRESH;
-      if (sameBudget(stored, facts.budget)) {
-        await repo.saveBudget(raise.subject, { ...raise.budget, stuckRequestId: requestId });
-      }
-      return ok({ value: undefined, touched: [] });
-    }),
-  );
-  return requestId;
 }
 
 /** Opens a review round at the change head (D3, D11). */
@@ -256,7 +234,7 @@ export function openRound(deps: ReviewsServiceDeps, input: unknown): Async<Round
     });
     if (!opened.ok) return opened;
     if (opened.value.kind === "opened") return ok(opened.value.round);
-    const requestId = await raiseStuck(deps, req.value, opened.value.facts, opened.value.raise);
+    const { requestId } = opened.value;
     return err(
       domainError("review-rounds-exhausted", "review rounds are exhausted", { requestId }),
     );

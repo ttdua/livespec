@@ -92,21 +92,22 @@ export async function setupReviews(options: { modules?: readonly ModuleMigration
   const store = await createTestStore<ReviewsDb>({
     modules: [reviewsMigrations, ...(options.modules ?? [])],
   });
+  const clock = new ManualClock(new Date("2026-12-25T10:00:00Z"));
+  const decisions = new FakeFindingDecisions();
   const fakes = {
     changes: new FakeChangeFacts(),
     heads: new FakeChangeHeads(),
     unitFiles: new FakeUnitFiles(),
     fixEvidence: new FakeFixEvidence(),
     limits: new FakeReviewLimits(),
-    reviewRequests: new FakeReviewRequests(),
-    decisions: new FakeFindingDecisions(),
+    reviewRequests: new FakeReviewRequests(store.db, clock, decisions),
+    decisions,
     followUp: new FakeFollowUpWork(),
     shapings: new FakeShapingFacts(),
     handoff: new FakeHandoffInputs(),
   };
   fakes.changes.set(changeFact());
   fakes.heads.setHead(CHANGE, "abc1");
-  const clock = new ManualClock(new Date("2026-12-25T10:00:00Z"));
   const bus = new InMemoryEventBus();
   const tracer = recordingTracer();
   const logger = recordingLogger();

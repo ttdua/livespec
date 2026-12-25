@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { ManualClock } from "@livespec/contracts/fakes";
+import { createTestStore } from "@livespec/store/testing";
+import type { ReviewsDb } from "../../src/server/deps.ts";
+import { reviewsMigrations } from "../../src/store/index.ts";
 import { CHANGE, PROJECT, SESSION } from "../testing/builders.ts";
 import {
   FakeChangeHeads,
@@ -11,7 +15,58 @@ import {
   FakeReviewRequests,
 } from "./ports.ts";
 
+const decisionReq = {
+  projectId: PROJECT,
+  changeId: CHANGE,
+  findingRef: "finding:f1",
+  title: "t",
+  reason: "r",
+  consequences: { "fix-here": "a", "new-change": "b", shaping: "c", skip: "d" },
+  key: "finding:f1:decision:1",
+};
+
+async function reviewRequests() {
+  const store = await createTestStore<ReviewsDb>({ modules: [reviewsMigrations] });
+  const decisions = new FakeFindingDecisions();
+  const requests = new FakeReviewRequests(store.db, new ManualClock(new Date(0)), decisions);
+  return { requests, decisions, dispose: () => store.dispose() };
+}
+
 describe("reviews port fakes", () => {
+  test("a rolled back transaction drops the requests and withdrawals", async () => {
+    const h = await reviewRequests();
+    try {
+      const run = h.requests.transact(async (_unit, open) => {
+        await open.raiseStuck({
+          projectId: PROJECT,
+          changeId: CHANGE,
+          subject: "s",
+          rounds: 3,
+          key: "k",
+        });
+        const opened = await open.openDecision(decisionReq);
+        if (opened.ok) await open.withdrawDecision(opened.value, "fixed");
+        throw new Error("boom");
+      });
+      await expect(run).rejects.toThrow("boom");
+      expect(h.requests.stuck).toEqual([]);
+      expect(h.decisions.opened).toEqual([]);
+      expect(h.decisions.withdrawn).toEqual([]);
+      expect(await h.decisions.answered([idOf("request", "decision-1")])).toEqual(new Map());
+    } finally {
+      await h.dispose();
+    }
+  });
+
+  test("withdrawing an answered decision leaves its answer", async () => {
+    const d = new FakeFindingDecisions();
+    const id = idOf("request", "q1");
+    d.setAnswer(id, { option: "skip" });
+    await d.withdraw(id, "fixed");
+    expect(await d.answered([id])).toEqual(new Map([[id, { option: "skip" }]]));
+    expect(d.withdrawn).toEqual([]);
+  });
+
   test("defaults: 3 rounds, unverified commits, unresolved refs, head-0", async () => {
     expect(await new FakeReviewLimits().reviewRounds(CHANGE)).toBe(3);
     const fix = new FakeFixEvidence();
@@ -23,26 +78,20 @@ describe("reviews port fakes", () => {
   });
 
   test("Stuck requests are idempotent by key and pending until answered", async () => {
-    const r = new FakeReviewRequests();
+    const h = await reviewRequests();
+    const r = h.requests;
     const req = { projectId: PROJECT, changeId: CHANGE, subject: "s", rounds: 3, key: "k" };
     const id = await r.raiseStuck(req);
     expect(await r.raiseStuck(req)).toBe(id);
     expect(await r.stuckAnswer(CHANGE, id)).toBe("pending");
     r.setAnswer(id, "continue");
     expect(await r.stuckAnswer(CHANGE, id)).toBe("continue");
+    await h.dispose();
   });
 
   test("decisions: idempotent open, refusal, withdrawal answers withdrawn", async () => {
     const d = new FakeFindingDecisions();
-    const req = {
-      projectId: PROJECT,
-      changeId: CHANGE,
-      findingRef: "finding:f1",
-      title: "t",
-      reason: "r",
-      consequences: { "fix-here": "a", "new-change": "b", shaping: "c", skip: "d" },
-      key: "finding:f1:decision:1",
-    };
+    const req = decisionReq;
     const opened = await d.open(req);
     expect(await d.open(req)).toEqual(opened);
     d.setRefusal("no");
