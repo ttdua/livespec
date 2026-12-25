@@ -57,7 +57,7 @@
 | `projectModelsSchema` | new | `{ projectId, expectedVersion, mode, frontier }` | no |
 | `reviewerIndependenceSchema` | new | `{ expectedVersion, reviewerIndependence }` | no |
 | `PoolsStamps`, `PoolsStampsToken` | new | `{ stamp(scope: "worker" \| "orchestrator"): string; dispose(): void }`; `createPoolsStamps(bus: EventBus, epoch: string)` | no |
-| `WorkerPoolView` | new | `{ version: string; choices: { key: string; label: string; added: boolean }[]; runtimes: WorkerRuntimeView[] }` | no |
+| `WorkerPoolView` | new | `{ version: string; choices: { key: string; label: string }[]; runtimes: WorkerRuntimeView[] }` | no |
 | `WorkerRuntimeView` | new | `Omit<WorkerAgent, "lastCheck"> & { lastCheck: CheckResult \| null; models: ModelView[] }` | no |
 | `ModelView` | new | `ModelValues & { agentId; modelId; available: boolean; efforts: readonly Effort[]; tierSource; scoresSource; breaksCacheSource (each a source or null); used: boolean; reason: UnusedReason \| null }` | no |
 | `WorkerPoolDeps` | new | `{ pools: Pick<ModelPools, "listAgents" \| "listModels" \| "eligibleModels" \| "addAgent" \| "editAgent" \| "checkAgent" \| "editModel">; stamps: Pick<PoolsStamps, "stamp">; known: readonly KnownRuntime[]; logger: Logger }` | no |
