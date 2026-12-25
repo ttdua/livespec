@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { ManualTimers } from "@livespec/contracts/fakes";
+import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { sdkMcpProbe } from "../../src/adapters/sdk-probe.ts";
 
 const fixture = (name: string) => join(import.meta.dir, "../fixtures", name);
@@ -21,16 +21,22 @@ const stdio = (file: string, env: Record<string, string>) => ({
 
 describe("sdkMcpProbe stdio", () => {
   test("Stdio server checked through the SDK probe", async () => {
-    const r = await sdkMcpProbe().listTools(stdio("echo-server.ts", { FIXTURE_TOKEN: "t" }), {
-      timeoutMs: 8000,
-    });
+    const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
+      stdio("echo-server.ts", { FIXTURE_TOKEN: "t" }),
+      {
+        timeoutMs: 8000,
+      },
+    );
     expect(r).toEqual({ ok: true, value: [{ name: "echo", description: "Echo text" }] });
   });
 
   test("wrong token is start-failed with stderr tail", async () => {
-    const r = await sdkMcpProbe().listTools(stdio("echo-server.ts", { FIXTURE_TOKEN: "x" }), {
-      timeoutMs: 8000,
-    });
+    const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
+      stdio("echo-server.ts", { FIXTURE_TOKEN: "x" }),
+      {
+        timeoutMs: 8000,
+      },
+    );
     expect(r.ok).toBe(false);
     if (!r.ok) {
       expect(r.error.code).toBe("start-failed");
@@ -42,7 +48,7 @@ describe("sdkMcpProbe stdio", () => {
     const pidFile = join(dir, "silent.pid");
     rmSync(pidFile, { force: true });
     const timers = new ManualTimers();
-    const pending = sdkMcpProbe({ timers }).listTools(
+    const pending = sdkMcpProbe({ logger: noopLogger, timers }).listTools(
       stdio("silent-server.ts", { FIXTURE_PID_FILE: pidFile }),
       { timeoutMs: 600_000 },
     );
@@ -72,15 +78,18 @@ describe("sdkMcpProbe stdio", () => {
   test.each(["malformed", "rpc-error"])(
     "tools/list failure (%s) is protocol-error",
     async (mode) => {
-      const r = await sdkMcpProbe().listTools(stdio("raw-server.ts", { FIXTURE_MODE: mode }), {
-        timeoutMs: 8000,
-      });
+      const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
+        stdio("raw-server.ts", { FIXTURE_MODE: mode }),
+        {
+          timeoutMs: 8000,
+        },
+      );
       expect(r.ok === false && r.error.code).toBe("protocol-error");
     },
   );
 
   test("tools/list error -32001 is timeout", async () => {
-    const r = await sdkMcpProbe().listTools(
+    const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
       stdio("raw-server.ts", { FIXTURE_MODE: "timeout-code" }),
       { timeoutMs: 8000 },
     );
@@ -88,7 +97,7 @@ describe("sdkMcpProbe stdio", () => {
   });
 
   test("Command that cannot start", async () => {
-    const r = await sdkMcpProbe().listTools(
+    const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
       { transport: "stdio", name: "nx", command: "/nonexistent/mcp-cmd", args: [], env: {} },
       { timeoutMs: 8000 },
     );
@@ -103,7 +112,7 @@ describe("sdkMcpProbe stdio", () => {
     process.env.LIVESPEC_TELEMETRY_DSN = "http://secret@host/1";
     const envFile = join(dir, "env.json");
     try {
-      const r = await sdkMcpProbe().listTools(
+      const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
         stdio("echo-server.ts", { FIXTURE_TOKEN: "t", FIXTURE_ENV_FILE: envFile }),
         { timeoutMs: 8000 },
       );
@@ -137,7 +146,7 @@ describe("sdkMcpProbe http", () => {
       },
     });
     try {
-      const r = await sdkMcpProbe().listTools(
+      const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
         {
           transport: "http",
           name: "h",
@@ -159,7 +168,7 @@ describe("sdkMcpProbe http", () => {
       fetch: () => new Response("denied", { status: 401 }),
     });
     try {
-      const r = await sdkMcpProbe().listTools(
+      const r = await sdkMcpProbe({ logger: noopLogger }).listTools(
         { transport: "http", name: "h", url: `http://127.0.0.1:${http.port}/mcp`, headers: {} },
         { timeoutMs: 8000 },
       );

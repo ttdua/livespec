@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { recordingLogger } from "../server/test-support.ts";
 import { testCodec } from "../testing/test-codec.ts";
+import type { Logger } from "@livespec/contracts";
+import { noopLogger } from "@livespec/contracts/fakes";
 import { fsAgentSkillScanner } from "../../src/adapters/agent-skill-scanner.ts";
 
 let dir: string;
@@ -20,7 +23,8 @@ beforeEach(async () => {
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
-const scanner = () => fsAgentSkillScanner({ home, skillsRoot, codec: testCodec });
+const scanner = (logger: Logger = noopLogger) =>
+  fsAgentSkillScanner({ home, skillsRoot, codec: testCodec, logger });
 const skill = async (path: string, name?: string) => {
   await mkdir(path, { recursive: true });
   if (name !== undefined)
@@ -65,5 +69,51 @@ describe("fsAgentSkillScanner SKILL.md limits", () => {
     const pad = "x".repeat(70 * 1024);
     await writeFile(join(path, "SKILL.md"), `---\nname: big-fm\ndescription: ${pad}\n---\n`);
     expect([...(await scanner().names({}))]).toEqual(["big"]);
+  });
+});
+
+const asRoot = process.getuid?.() === 0;
+const warnings = (folder: string) => [
+  { level: "warn", msg: "agent skills not read", fields: { folder, code: "EACCES" } },
+];
+
+describe("fsAgentSkillScanner unreadable entries", () => {
+  test.skipIf(asRoot)("One unreadable folder", async () => {
+    const closed = join(home, ".claude/skills");
+    await skill(join(closed, "hidden"));
+    await skill(join(home, ".agents/skills/tdd"));
+    await chmod(closed, 0o000);
+    try {
+      const logger = recordingLogger();
+      expect([...(await scanner(logger).names({}))]).toEqual(["tdd"]);
+      expect(logger.logs).toEqual(warnings("home .claude/skills"));
+    } finally {
+      await chmod(closed, 0o755);
+    }
+  });
+
+  test.skipIf(asRoot)("One unreadable skill", async () => {
+    await skill(join(wt, ".agents/skills/a"), "a-fm");
+    await skill(join(wt, ".agents/skills/tdd"));
+    const closed = join(wt, ".agents/skills/a/SKILL.md");
+    await chmod(closed, 0o000);
+    try {
+      const logger = recordingLogger();
+      const names = await scanner(logger).names({ worktreeDir: wt });
+      expect([...names].toSorted()).toEqual(["a", "tdd"]);
+      expect(logger.logs).toEqual(warnings("worktree .agents/skills"));
+    } finally {
+      await chmod(closed, 0o644);
+    }
+  });
+
+  test("missing folders and a folder without SKILL.md log nothing", async () => {
+    await skill(join(home, ".agents/skills/bare"));
+    await writeFile(join(home, ".claude"), "not a folder");
+    const logger = recordingLogger();
+    expect([...(await scanner(logger).names({ worktreeDir: join(dir, "missing") }))]).toEqual([
+      "bare",
+    ]);
+    expect(logger.logs).toEqual([]);
   });
 });

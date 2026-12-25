@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { noopLogger } from "@livespec/contracts/fakes";
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readdir,
@@ -18,7 +19,7 @@ import { gitLinkExcludes } from "../../src/adapters/link-excludes.ts";
 import type { LinkExcludes } from "../../src/ports.ts";
 import { file } from "../testing/files.ts";
 import { deliverFlag, deliverInline, deliverProjectDir } from "../../src/server/deliver.ts";
-import { buildLibrary, type BuiltLibrary } from "./test-support.ts";
+import { buildLibrary, request, sessionId, type BuiltLibrary } from "./test-support.ts";
 
 const identity = {
   GIT_AUTHOR_NAME: "t",
@@ -170,6 +171,49 @@ describe("deliverProjectDir", () => {
     ]);
     expect(await readlink(join(wt, ".claude/skills/a"))).toBe(target(s.store, "a"));
     expect(added).toEqual([["/.claude/skills/a"]]);
+  });
+
+  test.skipIf(process.getuid?.() === 0)("Place that cannot be checked", async () => {
+    const added: string[][] = [];
+    const excludes: LinkExcludes = {
+      add: async (_dir, patterns) => {
+        added.push([...patterns]);
+        return ok(undefined);
+      },
+    };
+    const s = await setup({ excludes });
+    const wt = join(s.tmp, "wt");
+    const closed = join(wt, ".agents");
+    await mkdir(closed, { recursive: true });
+    await chmod(closed, 0o000);
+    try {
+      const d = await deliverProjectDir(s.deps, wt, [{ name: "a", path: target(s.store, "a") }]);
+      expect(d.ok && d.value.warnings).toEqual([
+        { code: "link-failed", skill: "a", path: ".agents/skills/a" },
+      ]);
+      expect(added).toEqual([["/.claude/skills/a"]]);
+    } finally {
+      await chmod(closed, 0o755);
+    }
+    expect(await readdir(closed)).toEqual([]);
+  });
+
+  test.skipIf(process.getuid?.() === 0)("Worktree that cannot be checked", async () => {
+    const s = await setup();
+    const closed = join(s.tmp, "closed");
+    const wt = join(closed, "wt");
+    await mkdir(wt, { recursive: true });
+    await chmod(closed, 0o000);
+    try {
+      await expect(
+        s.library.prepareSession(request({ delivery: "project-dir", worktreeDir: wt })),
+      ).rejects.toMatchObject({ code: "EACCES" });
+    } finally {
+      await chmod(closed, 0o755);
+    }
+    expect(await readdir(wt)).toEqual([]);
+    const stored = await s.library.deliveryFor(sessionId("s1"));
+    expect(!stored.ok && stored.error.code).toBe("not-found");
   });
 
   test("a skill with neither link in place is not delivered with the first reason", async () => {
