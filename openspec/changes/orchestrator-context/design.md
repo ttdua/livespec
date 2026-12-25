@@ -41,6 +41,8 @@ Constraints: `src/domain/` is pure and imports only `@livespec/contracts` and `@
 Under the wake lock, before the first input is submitted, `openWakeContext` builds the text and writes one entry of kind `livespec.wake-context`. The write happens in a commit that first reads `LiveDoc`: when a run is active it writes nothing and the input joins that run.
 
 - The entry and the input are two commits, because pi-durable allows one admission per commit. A crash between them leaves an unused context, and the next wake writes a new one.
+- A run can end between the check and the submission of an input that was to join it. That input then starts a run in the old context, which is still bounded by compaction. The window is a few milliseconds, and closing it would need the entry and the input in one commit.
+- When the records cannot be read, the wake fails before anything is submitted. The messages stay pending for the next wake or start, as with any other store failure.
 - A background compaction still in flight settles as `stale`, because its cut lies before the new head.
 - `Conversation.reset()` was not used: when the conversation is busy it queues and ends the current run, and its entry carries no data.
 
