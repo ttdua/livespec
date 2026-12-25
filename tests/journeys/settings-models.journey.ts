@@ -30,7 +30,7 @@ test("Worker model list / Model values and sources", async ({ screen }) => {
   await openPage(screen, POOLS);
   const row = modelRow(screen);
   await expect(row).toContainText("Tier: broad (decider)");
-  await expect(row).toContainText("Efforts: low, high, xhigh");
+  await expect(row.getByText("Efforts: low, high, xhigh", { exact: true })).toBeVisible();
 });
 
 test("Worker model list / New model needs a tier", async ({ agent, screen }) => {
@@ -95,7 +95,7 @@ test("Worker model edits / Untouched values keep their source", async ({ agent, 
   });
   await expect(modelForm(screen)).toHaveCount(0);
   await openPage(screen, POOLS);
-  await expect(row).toContainText("Limit: 3");
+  await expect(row.getByText("Limit: 3", { exact: true })).toBeVisible();
   await expect(row).toContainText("Tier: broad (decider)");
 });
 

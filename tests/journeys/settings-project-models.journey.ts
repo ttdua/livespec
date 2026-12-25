@@ -2,15 +2,16 @@ import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web"
 import { expect } from "e2e";
 import { resetFixture, seedProject } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
+import { remoteName } from "../e2e/support/tracking.ts";
 
 const HINT = "Applies to sessions opened afterwards.";
-const SAVE = /\/_app\/remote\/[^/]+\/saveProjectModels(?![A-Za-z])/;
 
 let settingsPath = "";
 
 const section = (screen: WebScreen) => screen.locator('section[aria-labelledby="models-title"]');
 /** The answer to the save, so the reload that follows cannot overtake it. */
-const saved = (context: WebContext) => context.waitForResponse(SAVE);
+const saved = (context: WebContext) =>
+  context.waitForResponse((r) => remoteName(r.url) === "saveProjectModels");
 
 beforeEach(async ({ screen }) => {
   await openPage(screen, "/");

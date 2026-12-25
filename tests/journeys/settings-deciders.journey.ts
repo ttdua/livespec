@@ -2,10 +2,10 @@ import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedPools } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
+import { remoteName } from "../e2e/support/tracking.ts";
 
 const DECIDERS = "/settings/deciders";
 const REVIEWER = "Prefer another model for reviews";
-const SAVE_STRATEGY = /\/_app\/remote\/[^/]+\/setDeciderStrategy(?![A-Za-z])/;
 
 const entry = (id: string) => ({
   id,
@@ -61,10 +61,12 @@ test("Decider entries / Adding a decider", async ({ agent, screen }) => {
   await expectOrder(screen, ["jev"]);
   const jev = row(screen, "jev");
   await expect(jev.getByText("On", { exact: true })).toBeVisible();
-  await expect(jev).toContainText("https://api.typesafe.ai/v1/systemone");
-  await expect(jev).toContainText("Model jev-latest");
-  await expect(jev).toContainText("Key variable TYPESAFE_API_KEY");
-  await expect(jev).toContainText("Timeout 1500 ms");
+  await expect(
+    jev.getByText("https://api.typesafe.ai/v1/systemone", { exact: true }),
+  ).toBeVisible();
+  await expect(jev.getByText("Model jev-latest", { exact: true })).toBeVisible();
+  await expect(jev.getByText("Key variable TYPESAFE_API_KEY", { exact: true })).toBeVisible();
+  await expect(jev.getByText("Timeout 1500 ms", { exact: true })).toBeVisible();
 });
 
 test("Decider entries / Plain HTTP decider is refused", async ({ agent, screen }) => {
@@ -89,15 +91,15 @@ test("Decider entries / Plain HTTP decider is refused", async ({ agent, screen }
 test("Decider entries / Editing a decider", async ({ agent, screen }) => {
   await seedPools(screen, { deciders: [entry("jev")] });
   await openPage(screen, DECIDERS);
-  await expect(row(screen, "jev")).toContainText("Timeout 1500 ms");
+  await expect(row(screen, "jev").getByText("Timeout 1500 ms", { exact: true })).toBeVisible();
   await agent.act("Click the Edit jev button");
   await expect(screen.getByRole("form", "Edit jev")).toBeVisible();
   await agent.act("In the Edit jev form, set Timeout (ms) to {timeout} and click Save", {
     params: { timeout: "3000" },
   });
-  await expect(row(screen, "jev")).toContainText("Timeout 3000 ms");
+  await expect(row(screen, "jev").getByText("Timeout 3000 ms", { exact: true })).toBeVisible();
   await openPage(screen, DECIDERS);
-  await expect(row(screen, "jev")).toContainText("Timeout 3000 ms");
+  await expect(row(screen, "jev").getByText("Timeout 3000 ms", { exact: true })).toBeVisible();
 });
 
 test("Decider entries / Moving a decider up", async ({ screen }) => {
@@ -136,7 +138,7 @@ test("Decider strategy / Setting the strategy", async ({ agent, context, screen 
   await openPage(screen, DECIDERS);
   const strategy = screen.getByLabel("Strategy");
   await expect(strategy).toHaveValue("ordered");
-  const answered = context.waitForResponse(SAVE_STRATEGY);
+  const answered = context.waitForResponse((r) => remoteName(r.url) === "setDeciderStrategy");
   await agent.act("Select {strategy} as Strategy and click the Save button below it", {
     params: { strategy: "round-robin" },
   });

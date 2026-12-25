@@ -20,6 +20,15 @@ const providerRow = (screen: WebScreen, id: string) => screen.locator(`li[aria-l
 const poolModels = (screen: WebScreen, id: string) =>
   screen.getByRole("list", `Pool models of ${id}`).getByRole("listitem");
 
+const removeButton = (screen: WebScreen, poolId: string) =>
+  screen.getByRole("button", `Remove ${poolId}`, { exact: true });
+
+/** The provider holds `provider/model` as its only pool model. */
+async function expectOnlyPoolModel(screen: WebScreen, provider: string, model: string) {
+  await expect(poolModels(screen, provider)).toHaveCount(1);
+  await expect(removeButton(screen, `${provider}/${model}`)).toBeVisible();
+}
+
 const ADD_POOL_MODEL = "In the Add a pool model form, set Model to {model} and click Add to pool";
 const MOVE_GW =
   "In the Edit gw form, set Base URL to {url} and click its Save button once. Stop when the form asks what happens to the key: that question is the expected result, do not answer it";
@@ -61,10 +70,10 @@ test("Orchestrator providers / Adding a custom provider", async ({ agent, screen
     { params: { model: "m-1", window: "128000", output: "16384" } },
   );
   const row = providerRow(screen, "gateway");
-  await expect(row).toContainText(BASE_URL);
+  await expect(row.getByText(BASE_URL, { exact: true })).toBeVisible();
   await expect(row).toContainText("Key not set");
   await openPage(screen, POOLS);
-  await expect(row).toContainText(BASE_URL);
+  await expect(row.getByText(BASE_URL, { exact: true })).toBeVisible();
   await expect(row).toContainText("Key not set");
   await agent.act("Click the Edit gateway button");
   await expect(screen.getByRole("form", "Edit gateway").getByLabel("Model id")).toHaveValue("m-1");
@@ -108,7 +117,7 @@ test("Orchestrator providers / Provider in use is not removed", async ({ agent, 
   await agent.act("Click the Confirm removing gw button");
   await expect(row).toContainText("Pool models still use this provider: gw/m-1.");
   await openPage(screen, POOLS);
-  await expect(poolModels(screen, "gw")).toContainText(["m-1"]);
+  await expectOnlyPoolModel(screen, "gw", "m-1");
 });
 
 test("Provider keys in the settings / Setting a provider key", async ({ agent, screen }) => {
@@ -150,7 +159,7 @@ test("Provider keys in the settings / New host asks about the key", async ({ age
   await expect(screen.getByRole("button", "Keep the key and save")).toBeVisible();
   await expect(screen.getByRole("button", "Clear the key and save")).toBeVisible();
   await openPage(screen, POOLS);
-  await expect(row).toContainText(BASE_URL);
+  await expect(row.getByText(BASE_URL, { exact: true })).toBeVisible();
   await expect(row).toContainText("Key set");
 });
 
@@ -167,10 +176,10 @@ test("Provider keys in the settings / Clearing the key before the host changes",
   await agent.act(MOVE_GW, { params: { url: MOVED_URL } });
   await expect(screen.getByText(QUESTION)).toBeVisible();
   await agent.act("Click Clear the key and save");
-  await expect(row).toContainText(MOVED_URL);
+  await expect(row.getByText(MOVED_URL, { exact: true })).toBeVisible();
   await expect(row).toContainText("Key not set");
   await openPage(screen, POOLS);
-  await expect(row).toContainText(MOVED_URL);
+  await expect(row.getByText(MOVED_URL, { exact: true })).toBeVisible();
   await expect(row).toContainText("Key not set");
 });
 
@@ -182,10 +191,12 @@ test("Orchestrator pool models / Adding a pool model", async ({ agent, screen })
     "In the Add a pool model form, set Model to {model}, set Notes to {notes} and click Add to pool",
     { params: { model: "anthropic/claude-opus-5", notes: "default" } },
   );
-  await expect(poolModels(screen, "anthropic")).toContainText(["claude-opus-5"]);
+  await expectOnlyPoolModel(screen, "anthropic", "claude-opus-5");
   await openPage(screen, POOLS);
-  await expect(poolModels(screen, "anthropic")).toContainText(["claude-opus-5"]);
-  await expect(poolModels(screen, "anthropic")).toContainText(["default"]);
+  await expectOnlyPoolModel(screen, "anthropic", "claude-opus-5");
+  const item = poolModels(screen, "anthropic");
+  await expect(item.getByText("claude-opus-5", { exact: true })).toBeVisible();
+  await expect(item.getByText("default", { exact: true })).toBeVisible();
 });
 
 test("Orchestrator pool models / Unknown pool model is refused", async ({ agent, screen }) => {
@@ -204,7 +215,7 @@ test("Orchestrator pool models / Removing a pool model", async ({ agent, screen 
   await seedPools(screen, WITH_MODEL);
   await openPage(screen, POOLS);
   const row = providerRow(screen, "gw");
-  await expect(poolModels(screen, "gw")).toContainText(["m-1"]);
+  await expectOnlyPoolModel(screen, "gw", "m-1");
   await agent.act("Click the Remove m-1 button");
   await expect(row).toContainText("No pool models yet.");
   await openPage(screen, POOLS);
@@ -218,11 +229,11 @@ test("Orchestrator pool models / Model used by a project is not removed", async 
   await seedProject(screen);
   await openPage(screen, POOLS);
   const row = providerRow(screen, "fixture");
-  await expect(poolModels(screen, "fixture")).toContainText(["m-1"]);
+  await expectOnlyPoolModel(screen, "fixture", "m-1");
   await agent.act("Click the Remove m-1 button");
   await expect(row).toContainText("Projects still use this model: acme/demo.");
   await openPage(screen, POOLS);
-  await expect(poolModels(screen, "fixture")).toContainText(["m-1"]);
+  await expectOnlyPoolModel(screen, "fixture", "m-1");
 });
 
 test("Orchestrator pool models / Adding a discovered model", async ({ agent, screen }) => {
@@ -235,10 +246,10 @@ test("Orchestrator pool models / Adding a discovered model", async ({ agent, scr
     screen.getByRole("button", "Add to pool anthropic/claude-opus-5", { exact: true }),
   ).toBeVisible();
   await agent.act("Click the button Add to pool anthropic/claude-opus-5 (not claude-opus-5-5)");
-  await expect(poolModels(screen, "anthropic")).toContainText(["claude-opus-5"]);
+  await expectOnlyPoolModel(screen, "anthropic", "claude-opus-5");
   await openPage(screen, POOLS);
-  await expect(poolModels(screen, "anthropic")).toHaveCount(1);
-  await expect(poolModels(screen, "anthropic")).toContainText(["claude-opus-5"]);
+  await expectOnlyPoolModel(screen, "anthropic", "claude-opus-5");
+  await expect(removeButton(screen, "anthropic/claude-opus-5-5")).toHaveCount(0);
 });
 
 test("Orchestrator pool models / Declaring a discovered model", async ({ agent, screen }) => {

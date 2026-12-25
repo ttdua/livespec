@@ -59,7 +59,7 @@ test("Runtime list / Adding a known runtime", async ({ agent, screen }) => {
   await expect(commandOf(screen, "pi")).toHaveText("pi-acp");
   await openPage(screen, POOLS);
   await expect(commandOf(screen, "pi")).toHaveText("pi-acp");
-  await expect(row).toContainText("Limit: 1");
+  await expect(row.getByText("Limit: 1", { exact: true })).toBeVisible();
   await expect(row.getByText("On", { exact: true })).toBeVisible();
 });
 
@@ -74,7 +74,7 @@ test("Runtime list / Adding a custom runtime", async ({ agent, screen }) => {
   await expect(commandOf(screen, "goose")).toHaveText("goose acp");
   await openPage(screen, POOLS);
   await expect(commandOf(screen, "goose")).toHaveText("goose acp");
-  await expect(row).toContainText("Limit: 2");
+  await expect(row.getByText("Limit: 2", { exact: true })).toBeVisible();
 });
 
 test("Runtime list / Runtime already added", async ({ agent, screen }) => {
@@ -137,7 +137,7 @@ test("Runtime settings / Editing a runtime limit", async ({ agent, screen }) => 
   await seedPools(screen, PI);
   await openPage(screen, POOLS);
   const row = runtimeRow(screen, "pi");
-  await expect(row).toContainText("Limit: 1");
+  await expect(row.getByText("Limit: 1", { exact: true })).toBeVisible();
   await agent.act("Click Edit pi below the pi runtime to open its form");
   await expect(screen.getByRole("form", "Edit pi")).toBeVisible();
   await agent.act(
@@ -146,16 +146,16 @@ test("Runtime settings / Editing a runtime limit", async ({ agent, screen }) => 
       params: { limit: "6" },
     },
   );
-  await expect(row).toContainText("Limit: 6");
+  await expect(row.getByText("Limit: 6", { exact: true })).toBeVisible();
   await openPage(screen, POOLS);
-  await expect(row).toContainText("Limit: 6");
+  await expect(row.getByText("Limit: 6", { exact: true })).toBeVisible();
 });
 
 test("Runtime settings / Invalid runtime limit is refused", async ({ agent, screen }) => {
   await seedPools(screen, PI);
   await openPage(screen, POOLS);
   const row = runtimeRow(screen, "pi");
-  await expect(row).toContainText("Limit: 1");
+  await expect(row.getByText("Limit: 1", { exact: true })).toBeVisible();
   await agent.act("Click Edit pi below the pi runtime to open its form");
   const form = screen.getByRole("form", "Edit pi");
   await expect(form).toBeVisible();
@@ -168,7 +168,7 @@ test("Runtime settings / Invalid runtime limit is refused", async ({ agent, scre
   await expect(form.getByText("Use a whole number of at least 1.")).toBeVisible();
   await expect(form.getByLabel("Session limit")).toHaveAttribute("aria-invalid", "true");
   await openPage(screen, POOLS);
-  await expect(row).toContainText("Limit: 1");
+  await expect(row.getByText("Limit: 1", { exact: true })).toBeVisible();
 });
 
 test("Runtime settings / Changed command is checked again", async ({ agent, screen }) => {
