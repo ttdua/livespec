@@ -311,7 +311,7 @@ There were 0 violations. All 100 ended merged with every commit and with the wor
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2, which no issue tracks yet
+- [x] PASS_WITH_WARNINGS: proceed, noting W1 and W2, tracked by #397
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
-**Next step**: run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`. Record W1 and W2 in #397.
+**Next step**: run `/opsx-continue` with the worktree as working directory to create the finalize artifact, then `/opsx-archive`.

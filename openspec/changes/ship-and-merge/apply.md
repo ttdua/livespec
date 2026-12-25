@@ -161,6 +161,7 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - Tracked by #397: after a merge the remote branch is deleted even when someone pushed to it after the merge, as "Clean-up after a merge" says; the local branch must be at the merged head.
 - Tracked by #397: a unit worktree kept for its submodule is logged again at every clean-up (`packages/units/src/server/worktree-cleanup.ts:25`); a locked change worktree is refused only after its clean unit worktrees were removed (their branches stay).
 - Tracked by #397: when the merge commit is not in the clone at first, or the forge names a head the clone does not know, approved commits after it need another Ship gate; the `head-moved` message speaks of "other commits" also after a merge that git cannot repeat; one read of a merged pull request can fetch several times; a merged pull request that is replaced under a new approval is forgotten without an event.
+- Tracked by #397, from the last verification (W1, W2): a worktree removal that fails half-way leaves the folder and ends as done at the retry; a hook that rewrites commit messages makes a second Ship gate necessary whenever the export makes a commit.
 - `origin/main` holds a GitHub recording with 21 URL tokens of the private sandbox repository. This branch replaces the file; the history of `main` keeps them. Whether they still work was not tested.
 - A development database that ran this branch before the last rebase has to be deleted: the migration was renamed again, to `202701070000`, because `main` now has `202701060000`.
 
