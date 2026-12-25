@@ -490,6 +490,8 @@ Tests carry the scenario name. "existing" means the test is there today and stay
 
 ### role-prompts
 
+- Prompt set version › Rendered texts carry the version → `packages/prompts/tests/role/render-role-prompt.test.ts`, `phase/render-phase-entry.test.ts`, `task/render-task-packet.test.ts` (Task 2)
+- Prompt set version › A text change without a version bump fails → `packages/prompts/tests/fingerprint.test.ts` (existing)
 - Shared protocol › Protocol in every role → `packages/prompts/tests/role/render-role-prompt.test.ts` (existing)
 - Shared protocol › Commit rule only where code is committed → `packages/prompts/tests/role/render-role-prompt.test.ts` (existing)
 - Shared protocol › Supplied status counts as the call → `packages/prompts/tests/role/render-role-prompt.test.ts` (Task 2)

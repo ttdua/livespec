@@ -1,5 +1,16 @@
 ## MODIFIED Requirements
 
+### Requirement: Prompt set version
+The package SHALL export `PROMPT_SET_VERSION`, a positive integer constant (not a renderer parameter) that covers every text it ships: role prompts, protocol, phase texts, headings and labels, and core skills. Pack notes are not covered; they are versioned by the pack's content hash. Every rendered output MUST carry the version: a role prompt starts with the line `<!-- livespec prompts v<N> · role: <role> -->` (with ` · persona: <persona>` before ` -->` for a reviewer), a phase entry is wrapped in `<phase-entered version="<N>">` … `</phase-entered>` and a task packet in `<task version="<N>">` … `</task>`. A change to any shipped text or to how renderers assemble them MUST come with a new version: a test SHALL fingerprint the shipped texts together with the outputs of every renderer for a fixed set of inputs, and fail when the fingerprint differs from the one recorded for the current version.
+
+#### Scenario: Rendered texts carry the version
+- **WHEN** a `main` role prompt, a phase entry and a task packet are rendered while `PROMPT_SET_VERSION` is 5
+- **THEN** the role prompt starts with `<!-- livespec prompts v5 · role: main -->`, the phase entry starts with `<phase-entered version="5">` and the task packet with `<task version="5">`
+
+#### Scenario: A text change without a version bump fails
+- **WHEN** a shipped text or a section separator is changed and the version and recorded fingerprint are not updated
+- **THEN** the fingerprint test fails naming the expected and actual fingerprints
+
 ### Requirement: Shared protocol
 The protocol SHALL be one text included in every role prompt. It MUST state that:
 - the agent calls `get_status` at the start of every turn and after every Input, and acts only on the actions it lists; a `project-status` data block given before an input counts as that call for the first input after it;
