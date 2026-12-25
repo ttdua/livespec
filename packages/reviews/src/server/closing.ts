@@ -18,8 +18,8 @@ import type { Round } from "../domain/round.ts";
 import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
 import { findingIdOf, tooLarge } from "./findings.ts";
 import { handOff } from "./handoff.ts";
-import type { ReviewRepository } from "./ports.ts";
-import { errorNameOf, nowIso, runWrite, type Touch } from "./run-command.ts";
+import type { ReviewRepository, ReviewRequestOpener } from "./ports.ts";
+import { nowIso, runWrite, type Touch } from "./run-command.ts";
 
 /** Port facts of one item, read before the unit. */
 type ItemFacts = Omit<DispositionFacts, "answeredUnrecorded"> & { touch: Touch };
@@ -74,7 +74,7 @@ async function gatherItem(
   };
 }
 
-/** A finding closed in this call, with what runs after commit. */
+/** A finding closed in this call, its requests to withdraw and its handoff target. */
 type Closed = {
   finding: Finding;
   touch: Touch;
@@ -129,23 +129,19 @@ async function decideAll(
   return { closed: [...latest.values()], refused };
 }
 
-/** Withdraws the decision requests a `fixed` disposition ended. */
-async function withdrawDecisions(deps: ReviewsServiceDeps, closed: Closed): Promise<void> {
-  for (const id of closed.withdraw) {
-    try {
-      await deps.decisions.withdraw(id, "the finding was fixed");
-    } catch (error) {
-      deps.logger.warn("reviews finding decision not withdrawn", {
-        findingId: closed.finding.id,
-        requestId: id,
-        code: "withdraw-failed",
-        errorName: errorNameOf(error),
-      });
-    }
+/** Stores the closed findings, then withdraws the decision requests they ended. */
+async function storeClosed(
+  repo: ReviewRepository,
+  open: ReviewRequestOpener,
+  closed: readonly Closed[],
+): Promise<void> {
+  for (const c of closed) await repo.updateFinding(c.finding);
+  for (const id of closed.flatMap((c) => c.withdraw)) {
+    await open.withdrawDecision(id, "the finding was fixed");
   }
 }
 
-/** Records dispositions in one unit; withdrawals and handoffs run after commit. */
+/** Records dispositions and withdraws the requests they end in one unit; handoffs run after commit. */
 export function closeFindings(
   deps: ReviewsServiceDeps,
   changeId: ChangeId,
@@ -158,15 +154,14 @@ export function closeFindings(
       const facts: (ItemFacts | undefined)[] = [];
       // One item after another: a call must not fan out into unbounded git processes.
       for (const item of items) facts.push(await gatherItem(deps, changeId, item, at));
-      return ok(async (repo) => {
+      return ok(async (repo, open) => {
         const decided = await decideAll(repo, changeId, items, facts);
-        for (const c of decided.closed) await repo.updateFinding(c.finding);
+        await storeClosed(repo, open, decided.closed);
         return ok({ value: decided, touched: decided.closed.map((c) => c.touch) });
       });
     });
     if (!done.ok) throw new Error("closeFindings never refuses");
     for (const c of done.value.closed) {
-      await withdrawDecisions(deps, c);
       await handOff(deps, c.finding, c.target);
     }
     const accepted = done.value.closed.map((c) => c.finding);

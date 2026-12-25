@@ -121,8 +121,17 @@ describe("openInUnit", () => {
     h.evidence.load = async () => {
       throw new Error("resolver called");
     };
-    const { value } = await open(stuckInput());
-    expect(await h.repo().get(must(value).id)).toBeDefined();
+    const input = must(
+      validateNewRequest(
+        question(
+          { kind: "stuck", key: "k1" },
+          { evidence: [{ kind: "change", id: C1, version: 1 }] },
+        ),
+      ),
+    );
+    const { value } = await open(input);
+    const saved = present(await h.repo().get(must(value).id), "stored request");
+    expect(saved.content.evidence).toEqual([{ kind: "change", id: C1, version: 1 }]);
   });
 
   test("A refusal sets the span's error code", async () => {

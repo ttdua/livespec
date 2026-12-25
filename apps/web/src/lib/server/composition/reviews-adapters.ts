@@ -284,17 +284,9 @@ export function followUpWorkOf(deps: {
 const contextKey = (changeId: ChangeId) => `change:${changeId}:context`;
 
 /** Handoff Inputs through the Input queue; the context Input is found by its key. */
-export function handoffInputsOf(
-  queue: Pick<InputQueue, "enqueue" | "list">,
-  changes: Pick<ChangeRepository, "get">,
-): HandoffInputs {
+export function handoffInputsOf(queue: Pick<InputQueue, "enqueue" | "byKey">): HandoffInputs {
   return {
-    contextDelivered: async (changeId) => {
-      const change = await changes.get(changeId);
-      if (change === undefined) return false;
-      const inputs = await queue.list({ projectId: change.projectId });
-      return inputs.some((i) => i.idempotencyKey === contextKey(changeId));
-    },
+    contextDelivered: async (changeId) => (await queue.byKey(contextKey(changeId))) !== undefined,
     enqueue: async ({ projectId, sessionId, key, text }) => {
       const queued = await queue.enqueue({
         projectId,

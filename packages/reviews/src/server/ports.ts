@@ -1,6 +1,7 @@
 import type {
   Async,
   ChangeId,
+  DomainEvent,
   FindingId,
   ProjectId,
   RequestId,
@@ -8,6 +9,7 @@ import type {
   SessionId,
   ShapingId,
 } from "@livespec/contracts";
+import type { OutboxTables, TransactResult, UnitOfWork } from "@livespec/store";
 import type { Kysely } from "kysely";
 import type { ChangeFact } from "../domain/change-fact.ts";
 import type { DecisionAnswer } from "../domain/decision.ts";
@@ -81,8 +83,11 @@ export type ReviewLimits = {
 
 export type StuckAnswer = "continue" | "not-continue" | "pending";
 
-export type ReviewRequests = {
-  /** Idempotent by `key`. */
+export type ReviewsUnit = UnitOfWork<OutboxTables & ReviewsTables, DomainEvent>;
+
+/** Opens and withdraws requests in the transaction of the unit it was handed with. */
+export type ReviewRequestOpener = {
+  /** Idempotent by `key`. Rejects when the request cannot be opened. */
   raiseStuck(req: {
     projectId: ProjectId;
     changeId: ChangeId;
@@ -90,15 +95,8 @@ export type ReviewRequests = {
     rounds: number;
     key: string;
   }): Promise<RequestId>;
-  /** A withdrawn request answers `not-continue`. */
-  stuckAnswer(changeId: ChangeId, id: RequestId): Promise<StuckAnswer>;
-};
-
-export type { DecisionAnswer };
-
-export type FindingDecisions = {
   /** Idempotent by `key`. */
-  open(req: {
+  openDecision(req: {
     projectId: ProjectId;
     changeId: ChangeId;
     findingRef: string;
@@ -108,7 +106,27 @@ export type FindingDecisions = {
     recommended?: DecisionOption;
     key: string;
   }): Async<RequestId, "invalid-request">;
-  withdraw(id: RequestId, reason: string): Promise<void>;
+  /** Withdraws an open request with `reason`; does nothing for a closed or unknown one. */
+  withdrawDecision(id: RequestId, reason: string): Promise<void>;
+};
+
+export type ReviewRequests = {
+  /**
+   * Runs `work` in one transaction that holds both the reviews and the requests; `open` writes
+   * through it. `work` must read and write only through `unit`, and must open or withdraw a
+   * request only after every check has passed: a returned refusal still commits. A throw rolls
+   * back both. The caller publishes the returned events.
+   */
+  transact<T>(
+    work: (unit: ReviewsUnit, open: ReviewRequestOpener) => Promise<T>,
+  ): Promise<TransactResult<T, DomainEvent>>;
+  /** A withdrawn request answers `not-continue`. */
+  stuckAnswer(changeId: ChangeId, id: RequestId): Promise<StuckAnswer>;
+};
+
+export type { DecisionAnswer };
+
+export type FindingDecisions = {
   /** Only answered or withdrawn ids are in the map. */
   answered(ids: readonly RequestId[]): Promise<Map<RequestId, DecisionAnswer>>;
 };

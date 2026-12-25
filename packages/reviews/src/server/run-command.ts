@@ -6,9 +6,9 @@ import {
   type Result,
 } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import { transact, type NewEffect } from "@livespec/store";
+import type { NewEffect } from "@livespec/store";
 import { unitRepo, type ReviewsServiceDeps, type ReviewsUnit } from "./deps.ts";
-import type { ReviewRepository } from "./ports.ts";
+import type { ReviewRepository, ReviewRequestOpener } from "./ports.ts";
 
 /** A write that reloads stale state is prepared and tried again, at most this many times. */
 export const MAX_ATTEMPTS = 3;
@@ -27,8 +27,15 @@ export type Written<V> = {
 /** `"stale"` when state read before the unit no longer holds inside it. */
 export type Attempt<V, C extends string> = Result<Written<V>, DomainError<C>> | "stale";
 
-/** Decides and saves inside one unit, on state reloaded through `repo`. */
-export type Work<V, C extends string> = (repo: ReviewRepository) => Promise<Attempt<V, C>>;
+/**
+ * Decides and saves inside one unit, on state reloaded through `repo`. It opens or withdraws
+ * requests through `open` only, and only once every check has passed: a returned refusal still
+ * commits.
+ */
+export type Work<V, C extends string> = (
+  repo: ReviewRepository,
+  open: ReviewRequestOpener,
+) => Promise<Attempt<V, C>>;
 
 function reviewsChanged(deps: ReviewsServiceDeps, touch: Touch, version: number): DomainEvent {
   return {
@@ -73,12 +80,10 @@ export async function runWrite<V, C extends string>(
     const prepared = await prepare();
     if (!prepared.ok) return prepared;
     const work = prepared.value;
-    const { value, events } = await transact(
-      deps.db,
-      deps.clock,
-      async (uow: ReviewsUnit): Promise<Result<V, DomainError<C>> | "stale"> => {
+    const { value, events } = await deps.reviewRequests.transact(
+      async (uow, open): Promise<Result<V, DomainError<C>> | "stale"> => {
         const repo = unitRepo(deps, uow);
-        const done = await work(repo);
+        const done = await work(repo, open);
         if (done === "stale" || !done.ok) return done;
         await recordWrite(deps, repo, uow, done.value);
         return { ok: true, value: done.value.value };

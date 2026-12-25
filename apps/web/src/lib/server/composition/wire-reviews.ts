@@ -16,6 +16,7 @@ import {
 import { sqliteUnitRepositories, type UnitReviews } from "@livespec/units";
 import { packFlowsOf } from "./changes-adapters.ts";
 import { changeRefsOf } from "./change-refs.ts";
+import { requestUnitDepsOf } from "./request-unit-deps.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
 import { findingDecisionsOf, reviewRequestsOf } from "./review-requests.ts";
 import {
@@ -61,7 +62,7 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
   const changes = sqliteChangeRepositories(store);
   const units = sqliteUnitRepositories(store);
   const refs = changeRefsOf(changes, r.resolve(ProjectsToken));
-  const requests = { requests: () => r.resolve(RequestsToken), changes };
+  const requests = () => r.resolve(RequestsToken);
   return {
     db: store,
     repos: sqliteReviewRepositories,
@@ -79,14 +80,19 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
       search: r.resolve(ReferenceSearchToken),
     }),
     limits: reviewLimitsOf(changes, sqlitePacksRepository(store)),
-    reviewRequests: reviewRequestsOf(requests),
+    reviewRequests: reviewRequestsOf({
+      store,
+      clock: r.resolve(ClockToken),
+      requests: requestUnitDepsOf(r),
+      answers: requests,
+    }),
     decisions: findingDecisionsOf(requests),
     followUp: followUpWorkOf({
       changes: () => r.resolve(ChangesToken),
       shapings: () => r.resolve(ShapingsToken),
     }),
     shapings: shapingFactsOf(() => r.resolve(ShapingsToken)),
-    handoff: handoffInputsOf(r.resolve(InputQueueToken), changes),
+    handoff: handoffInputsOf(r.resolve(InputQueueToken)),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
