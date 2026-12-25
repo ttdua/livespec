@@ -117,6 +117,7 @@ export function routeEvent(event: DomainEvent): EventRoute {
     case "reviews.changed":
     case "forge-item.changed":
     case "shipment.changed":
+    case "request.message-posted":
       break;
   }
   return IGNORE;

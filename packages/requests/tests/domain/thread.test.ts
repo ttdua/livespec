@@ -12,7 +12,9 @@ describe("discussion", () => {
     expect(d.value.inputs).toHaveLength(1);
     expect(d.value.inputs[0]).toMatchObject({ class: "instruction", key: `request:${r.id}:msg` });
     expect(d.value.inputs[0]).not.toHaveProperty("trigger");
-    expect(d.value.events).toEqual([]);
+    expect(d.value.events).toMatchObject([
+      { type: "request.message-posted", payload: { requestId: r.id, author: "user" } },
+    ]);
     expect(d.value.clearDraft).toBe(false);
   });
   test("a closed request refuses discussion", () => {
@@ -24,6 +26,9 @@ describe("discussion", () => {
     const ok = decideReply(openRequest(), sid("s1"), "because", facts());
     expect(ok.ok && ok.value.message).toMatchObject({ author: "agent", text: "because" });
     expect(ok.ok && ok.value.inputs).toEqual([]);
+    expect(ok.ok && ok.value.events).toMatchObject([
+      { type: "request.message-posted", payload: { requestId: openRequest().id, author: "agent" } },
+    ]);
     const other = decideReply(openRequest(), sid("s2"), "x", facts());
     expect(other.ok ? "ok" : other.error.code).toBe("not-the-asker");
     const closed = openRequest({ state: { stage: "withdrawn", reason: "x", at: new Date(0) } });
