@@ -55,8 +55,13 @@ export async function projectStatus(
     subject: { kind: "project", id: projectId, title: open.title },
     phase: "",
     status: "",
-    openRequests: open.requests.map(({ openedAt: _openedAt, ...request }) => request),
-    units: [...open.changes, ...open.shapings].map(({ openedAt: _openedAt, ...unit }) => unit),
+    openRequests: open.requests.map(({ id, kind, title }) => ({ id, kind, title })),
+    units: [...open.changes, ...open.shapings].map(({ id, title, status, issues }) => ({
+      id,
+      title,
+      status,
+      ...(issues === undefined ? {} : { issues }),
+    })),
     allowedActions: [],
   });
 }

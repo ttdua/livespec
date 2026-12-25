@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { FakeMainSessions } from "@livespec/changes/fakes";
+import { FakeGateStatus, FakeMainSessions } from "@livespec/changes/fakes";
 import { idOf, type ChangeId, type DomainEvent, type ProjectId } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -43,6 +43,7 @@ type Setup = Readonly<{
   clock: ManualClock;
   projectId: ProjectId;
   changeId: ChangeId;
+  gates: FakeGateStatus;
 }>;
 
 let current: Setup | undefined;
@@ -59,6 +60,8 @@ async function setup(): Promise<Setup> {
   const bus = new InMemoryEventBus();
   let queries = 0;
   const clock = new ManualClock(new Date(0));
+  const gates = new FakeGateStatus();
+  const noExitIssues = { issues: async () => [] };
   const app = wireApp({
     bus,
     store: ts.db.withPlugin({
@@ -79,6 +82,9 @@ async function setup(): Promise<Setup> {
     agentProbe: new ScriptedAgentProbe({}),
     modelRegistry: new StaticModelRegistry([]),
     mainSessions: new FakeMainSessions(),
+    gateStatus: gates,
+    unitsExitCheck: noExitIssues,
+    reviewsExitCheck: noExitIssues,
   });
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
@@ -102,6 +108,7 @@ async function setup(): Promise<Setup> {
     clock,
     projectId: added.value.id,
     changeId: created.value.id,
+    gates,
   };
   return current;
 }
@@ -121,6 +128,20 @@ const notesOf = async (s: Setup) => {
   const change = await s.app.resolve(ChangesToken).get(s.changeId);
   if (!change.ok) throw new Error(change.error.code);
   return change.value.context.notes;
+};
+
+/** Starts the change and approves each gate until it is in its ship phase with that gate approved. */
+const startToShip = async (s: Setup) => {
+  const changes = s.app.resolve(ChangesToken);
+  let step = await changes.start(s.changeId, "user");
+  for (;;) {
+    if (!step.ok) throw new Error(step.error.code);
+    const { state } = step.value;
+    if (state.stage !== "started") throw new Error(state.stage);
+    s.gates.approve(s.changeId, state.phase.phaseId, state.phase.iteration);
+    if (state.phase.kind === "ship") return;
+    step = await changes.nextPhase(s.changeId, "agent");
+  }
 };
 
 const typesAfter = (s: Setup, from: number) => s.bus.published.slice(from).map((e) => e.type);
@@ -403,6 +424,18 @@ describe("orchestrator ports over the app services", () => {
     ]);
     expect(many.snapshot?.closed).toHaveLength(50);
     expect(many.queries).toBe(few.queries);
+  });
+
+  test("the status snapshot holds a merged change with its outcome", async () => {
+    const s = await setup();
+    await startToShip(s);
+    s.clock.set(new Date(1000));
+    const merged = await s.app.resolve(ChangesToken).recordMerge(s.changeId, "abc");
+    if (!merged.ok) throw new Error(merged.error.code);
+    const snapshot = await s.app.resolve(OrchestratorToken).statusSnapshot(s.projectId);
+    expect(snapshot?.closed).toStrictEqual([
+      { id: s.changeId, name: "per-ip-cap", outcome: "merged", closedAt: new Date(1000) },
+    ]);
   });
 
   test("projects port answers the repository and the orchestrator model", async () => {

@@ -237,7 +237,9 @@ function questionMethods(
     },
 
     async unsettledQuestions(p) {
-      let query = messagesWithQuestions(db).where(sql<boolean>`q.settled_done = 0`);
+      let query = messagesWithQuestions(db)
+        .where(sql<boolean>`q.settled_done = 0`)
+        .where(sql<boolean>`q.attempt >= coalesce(asked.routed_attempt, 0)`);
       if (p !== undefined) query = query.where("q.project_id", "=", p);
       const rows = await query
         .orderBy(sql`+m.project_id`)

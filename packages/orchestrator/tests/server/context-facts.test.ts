@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { sql } from "kysely";
 import type { RedirectTarget } from "../../src/domain/clarification.ts";
@@ -226,6 +226,21 @@ describe("conversation facts", () => {
     expect(await openIds(s)).toEqual([]);
     expect(await rowsChanged(s)).toBe(routedOn);
     expect((await s.chat.unsettledQuestions(P1)).map((q) => q.id)).toEqual([question.id]);
+  });
+
+  test("superseded questions add no asked message to the read", async () => {
+    const s = await setup();
+    for (let n = 0; n < 50; n++) {
+      const m = await post(s, `old-${n}`);
+      await ask(s, m.id);
+      must(await s.routing.redirect(P1, m.id, { decision: "reply" }));
+      await s.chat.markRouted(P1, [{ id: m.id, attempt: 3 }]);
+    }
+    const open = await post(s, "open");
+    await ask(s, open.id);
+    const many = spyOn(s.chat, "many");
+    await s.service.conversationFacts(P1);
+    expect(many.mock.calls).toEqual([[P1, [open.id]]]);
   });
 
   test("the queries do not grow with the messages or the questions", async () => {
