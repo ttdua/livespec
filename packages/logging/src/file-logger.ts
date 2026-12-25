@@ -52,9 +52,8 @@ export function createFileLogger(options: FileLoggerOptions): FileLogger {
   function reportError(error: unknown): void {
     try {
       onError?.(error);
-    } catch {
-      // Reporter failed; logging stays silent by contract.
-    }
+      // oxlint-disable-next-line eslint/no-empty
+    } catch {}
   }
 
   function write(level: LogLevel, msg: string, context: LogFields, fields?: LogFields): void {
