@@ -8,7 +8,7 @@
   }
 
   let { view }: Props = $props();
-  const optIn = useMcpOptIn();
+  const optIn = useMcpOptIn(() => view.project.id);
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby="mcp-title">

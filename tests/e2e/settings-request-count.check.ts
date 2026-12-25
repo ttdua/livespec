@@ -19,7 +19,7 @@ test("Library page requests do not grow with rows", async ({ launch, screen }) =
         ? page.getByRole("cell", /^row-skill-\d+$/)
         : page.locator('li[aria-label^="row-server-"]');
     return measureRequests(launch, screen, {
-      path: `/settings?tab=${tab}`,
+      path: `/settings/${tab}`,
       ready: async (page) => {
         await whenHydrated(page);
         await expect(rowLocator(page)).toHaveCount(rows);
@@ -43,7 +43,7 @@ test("Failed effects reads do not grow with rows", async ({ launch, screen }) =>
       await seedFailedEffect(screen, { key: `fixture:${n}`, lastError: "forge unavailable" });
     }
     return measureRequests(launch, screen, {
-      path: "/settings?tab=app",
+      path: "/settings",
       ready: async (page) => {
         await whenHydrated(page);
         await expect(page.getByRole("button", "Retry")).toHaveCount(rows);
@@ -97,7 +97,7 @@ test("An edit refreshes in the same request", async ({ agent, context, screen })
   );
   expect(disable, "disable a skill").toEqual(["setProjectSkill"]);
 
-  const skills = await openLoaded(context, screen, "/settings?tab=skills", ["getSkillLibrary"]);
+  const skills = await openLoaded(context, screen, "/settings/skills", ["getSkillLibrary"]);
   await whenLoaded(screen);
   await expect(screen.getByRole("button", "Update")).toBeVisible();
   const update = await skills.remoteRequestsOf(
@@ -108,7 +108,7 @@ test("An edit refreshes in the same request", async ({ agent, context, screen })
   );
   expect(update, "update a source").toEqual(["updateSkillSource"]);
 
-  const mcp = await openLoaded(context, screen, "/settings?tab=mcp", ["getMcpLibrary"]);
+  const mcp = await openLoaded(context, screen, "/settings/mcp", ["getMcpLibrary"]);
   await whenLoaded(screen);
   const server = screen.locator('li[aria-label="docs"]');
   await expect(server.getByRole("button", /^Check/)).toBeVisible();
@@ -120,7 +120,7 @@ test("An edit refreshes in the same request", async ({ agent, context, screen })
   );
   expect(check, "check a server").toEqual(["checkMcpServer"]);
 
-  const app = await openLoaded(context, screen, "/settings?tab=app", ["getAppSettingsVersion"]);
+  const app = await openLoaded(context, screen, "/settings", ["getAppSettingsVersion"]);
   await whenLoaded(screen);
   const config = screen.locator("form").filter({ has: screen.getByLabel("Telemetry DSN") });
   await expect(config.getByLabel("Environment")).toBeVisible();

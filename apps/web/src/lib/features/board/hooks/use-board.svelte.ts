@@ -1,6 +1,6 @@
 import { useNow } from "#lib/shared/hooks/use-now.svelte.ts";
 import { getBoard, pauseChange, startChange, watchBoard } from "../remote/board.remote.ts";
-import { isStale } from "../domain/stale.ts";
+import { isStale } from "#lib/shared/domain/stamp.ts";
 import { markPending } from "../domain/pending.ts";
 import type { Board, BoardAction } from "../domain/types.ts";
 

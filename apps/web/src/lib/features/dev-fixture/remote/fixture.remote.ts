@@ -45,6 +45,7 @@ import {
   seedChatSchema,
   shapingOpenRequestSchema,
 } from "../schemas/chat-seed.ts";
+import { scorePoolModelSchema, seedPoolsSchema } from "../schemas/pools-seed.ts";
 import {
   addBoardChangeSchema,
   linkBoardIssueSchema,
@@ -74,7 +75,8 @@ import { chatSeedPorts, forgeItemChangePorts } from "../server/chat-seed-ports.t
 import { ensureFixtureModel, seedPoolModel } from "../server/fixture-model.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
-import { resetFixtureState } from "../server/fixture-reset.ts";
+import { resetStoredFixture } from "../server/pools-reset.ts";
+import { poolsSeedPorts, scorePoolModelOn, seedPoolsOn } from "../server/pools-seed.ts";
 import { parseBehaviour } from "../server/git-fixture.ts";
 import { fixtureHandles } from "../server/handles.ts";
 import {
@@ -89,10 +91,9 @@ import {
 } from "../server/specs-seed.ts";
 import { restoreFixturePricing, seedUsageScenario } from "../server/usage-seed.ts";
 import { usageSeedPorts } from "../server/usage-seed-ports.ts";
-import { resetSettingsScenario } from "../server/settings-reset.ts";
 import { seedFailedEffect as seedFailedEffectOn } from "../server/fixture-effects.ts";
 import { seedSettingsScenario } from "../server/settings-seed.ts";
-import { settingsResetPorts, settingsSeedPorts } from "../server/settings-ports.ts";
+import { settingsSeedPorts } from "../server/settings-ports.ts";
 import { driveChangeOn, driveSessionOn, driveShapingOn } from "../server/timeline-drive.ts";
 import { seedTimelineScenario } from "../server/timeline-seed.ts";
 import { timelineSeedPorts } from "../server/timeline-seed-ports.ts";
@@ -550,8 +551,7 @@ export const resetFixture = command(async () => {
   await ports.clearUsage(projects.filter((p) => p.repo.owner === "acme").map((p) => p.id));
   await restoreFixturePricing(ports);
   if (!handles.active) return;
-  await resetSettingsScenario(settingsResetPorts(scope));
-  await resetFixtureState(scope, handles);
+  await resetStoredFixture(scope, handles);
   handles.settingsCounter.reset();
 });
 
@@ -596,6 +596,18 @@ export const seedOrchestratorModel = command(seedOrchestratorModelSchema, async 
   models.add(modelId);
   const pools = getRequestEvent().locals.scope.resolve(ModelPoolsToken);
   await seedPoolModel(pools, models.registry.lookup(modelId) !== undefined, modelId);
+});
+
+/** Stores runtimes, worker models, providers and deciders for a journey. */
+export const seedPools = command(seedPoolsSchema, async (input) => {
+  const handles = requireFixtures();
+  await seedPoolsOn(poolsSeedPorts(getRequestEvent().locals.scope, handles), input);
+});
+
+/** Scores one worker model as a decider would; for the technical checks. */
+export const scorePoolModel = command(scorePoolModelSchema, async (input) => {
+  requireFixtures();
+  await scorePoolModelOn(getRequestEvent().locals.scope.resolve(ModelPoolsToken), input);
 });
 
 export const seedEnvironment = command(seedEnvironmentSchema, async ({ gitVersion }) => {

@@ -1,0 +1,95 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T04:20:15.137Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"made-up-check-key\" into textbox \"Key of gw\" in \"gw\"",
+        "target": {
+          "role": "textbox",
+          "name": "Key of gw",
+          "inputPurpose": "password",
+          "within": "gw"
+        },
+        "value": "made-up-check-key"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Set key of gw\" in \"gw\"",
+        "target": {
+          "role": "button",
+          "name": "Set key of gw",
+          "text": "Set key",
+          "within": "gw"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::Key%20form%20never%20echoes%20the%20key",
+      "targetId": "technical",
+      "instructionDigest": "47cb8405bb5819295bfc2f450729ccb3d096951d7026eca744f60a71292db9f5",
+      "paramsDigest": "ad197f3268b705650c3067f3caf19106e2df2257535d2022131a7453e16bdef4",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered the supplied key into the secure Key of gw field and clicked Set key of gw; the key was not echoed in the UI.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "gw: This provider no longer exists."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "gw"
+      },
+      {
+        "text": "https://gw.example.com/v1"
+      },
+      {
+        "role": "listitem",
+        "name": "No pool models yet."
+      },
+      {
+        "role": "textbox",
+        "name": "Key of gw",
+        "inputPurpose": "password"
+      },
+      {
+        "text": "of gw"
+      },
+      {
+        "role": "listitem",
+        "name": "gw"
+      },
+      {
+        "role": "list",
+        "name": "Pool models of gw"
+      },
+      {
+        "text": "Key of gw"
+      }
+    ],
+    "endWaitMs": 16703,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:56:20.550Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Add a decider\"",
+        "target": {
+          "name": "Add a decider"
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"jev\" into textbox \"Id\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "Id",
+          "within": "Add a decider"
+        },
+        "value": "jev"
+      },
+      {
+        "name": "type",
+        "summary": "type \"http://decider.example.com/v1\" into textbox \"URL\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "URL",
+          "within": "Add a decider"
+        },
+        "value": "http://decider.example.com/v1"
+      },
+      {
+        "name": "type",
+        "summary": "type \"jev-latest\" into textbox \"Model\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "Model",
+          "within": "Add a decider"
+        },
+        "value": "jev-latest"
+      },
+      {
+        "name": "type",
+        "summary": "type \"TYPESAFE_API_KEY\" into textbox \"Key variable\" in \"Add a decider\"",
+        "target": {
+          "role": "textbox",
+          "name": "Key variable",
+          "within": "Add a decider"
+        },
+        "value": "TYPESAFE_API_KEY"
+      },
+      {
+        "name": "type",
+        "summary": "type \"1500\" into spinbutton \"Timeout (ms)\" in \"Add a decider\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Timeout (ms)",
+          "within": "Add a decider"
+        },
+        "value": "1500"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add decider\" in \"Add a decider\"",
+        "target": {
+          "role": "button",
+          "name": "Add decider",
+          "within": "Add a decider"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-deciders.journey.ts::Decider%20entries%20%2F%20Plain%20HTTP%20decider%20is%20refused",
+      "targetId": "journeys",
+      "instructionDigest": "e71923a5e79ede82b83ed7b7e052e18f5e53a411b30825b50faef15481b58f14",
+      "paramsDigest": "8b6f6b3b2fbda94c746bff64aa69b904f01e75c1a3b2ef4c241ea3a697590177",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Added the requested decider values and clicked Add decider. The application refused the plain HTTP URL with alert: “must be HTTPS or a loopback address.”",
+    "startPath": "/settings/deciders",
+    "endPath": "/settings/deciders",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "must be HTTPS or a loopback address"
+      },
+      {
+        "role": "textbox",
+        "name": "Id",
+        "value": "jev"
+      },
+      {
+        "role": "textbox",
+        "name": "URL",
+        "value": "http://decider.example.com/v1"
+      },
+      {
+        "role": "textbox",
+        "name": "Model",
+        "value": "jev-latest"
+      },
+      {
+        "role": "textbox",
+        "name": "Key variable",
+        "value": "TYPESAFE_API_KEY"
+      },
+      {
+        "text": "The name of the environment variable, not the key."
+      },
+      {
+        "role": "spinbutton",
+        "name": "Timeout (ms)",
+        "value": "1500"
+      },
+      {
+        "role": "button",
+        "name": "Add decider"
+      }
+    ],
+    "endWaitMs": 12906,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

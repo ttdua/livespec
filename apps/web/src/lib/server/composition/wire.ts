@@ -24,6 +24,7 @@ import type { DialogItemSources } from "#lib/features/dialogs/server/item-source
 import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
 import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
 import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
+import { createPoolsStamps } from "#lib/features/settings/server/pools-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
@@ -178,6 +179,7 @@ import {
   RoutingLogToken,
   ScopeCheckToken,
   BoardStampsToken,
+  PoolsStampsToken,
   BoardToken,
   TimelineStampsToken,
   TimelinesToken,
@@ -719,21 +721,24 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       ModelPoolsToken,
       singleton((r) =>
-        createModelPools({
-          repo: sqlitePoolsRepository(a.store),
-          probe: a.agentProbe ?? createAcpProbe(),
-          registry: a.modelRegistry ?? piModelRegistry(),
-          limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
-          clock: a.clock,
-          logger: a.logger,
-          tracer: a.tracer,
-          bus: r.resolve(EventBusToken),
-          ids: r.resolve(IdGeneratorToken),
-          credentials: r.resolve(OrchestratorCredentialsToken),
-          catalog: a.providerCatalog ?? httpProviderModelCatalog(),
-          usage: modelUsageOf(r),
-          builtin: piBuiltinCatalog(),
-        }),
+        decorated(
+          a.decorateSettingsServices?.pools,
+          createModelPools({
+            repo: sqlitePoolsRepository(a.store),
+            probe: a.agentProbe ?? createAcpProbe(),
+            registry: a.modelRegistry ?? piModelRegistry(),
+            limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
+            clock: a.clock,
+            logger: a.logger,
+            tracer: a.tracer,
+            bus: r.resolve(EventBusToken),
+            ids: r.resolve(IdGeneratorToken),
+            credentials: r.resolve(OrchestratorCredentialsToken),
+            catalog: a.providerCatalog ?? httpProviderModelCatalog(),
+            usage: modelUsageOf(r),
+            builtin: piBuiltinCatalog(),
+          }),
+        ),
       ),
     )
     .bind(
@@ -832,6 +837,12 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       BoardStampsToken,
       singleton((r) => createBoardStamps(r.resolve(EventBusToken), crypto.randomUUID()), {
+        dispose: (stamps) => stamps.dispose(),
+      }),
+    )
+    .bind(
+      PoolsStampsToken,
+      singleton((r) => createPoolsStamps(r.resolve(EventBusToken), crypto.randomUUID()), {
         dispose: (stamps) => stamps.dispose(),
       }),
     )

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:58.523Z",
+  "createdAt": "2026-12-24T18:48:45.914Z",
   "payload": {
     "actions": [
       {
@@ -30,9 +30,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Check for the docs server. The check reports ok and lists variable sources (DOCS_TOKEN: environment, DOCS_URL: keychain) and tools (Search the docs, Fetch a page).",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Clicked Check for the docs server. The server now shows Last check “ok” with DOCS_TOKEN from environment, DOCS_URL from keychain, and the tools Search the docs and Fetch a page.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "listitem",
@@ -54,7 +54,7 @@
         "name": "Last check"
       }
     ],
-    "endWaitMs": 13439,
+    "endWaitMs": 12696,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

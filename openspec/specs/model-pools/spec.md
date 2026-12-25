@@ -57,7 +57,7 @@ The orchestrator pool SHALL hold models reachable through a registered orchestra
 - **THEN** the result is an error with code `model-in-use` whose `details.projects` names `p1`, and the pool still lists the model
 
 ### Requirement: Worker agents
-The worker pool SHALL hold ACP agents, each with an id, a command, arguments, a skill delivery method (`flag`, `project-dir` or `inline`), a session limit and an enabled flag. Command, arguments, delivery method, limit and enabled flag SHALL be editable. An existing id MUST be refused with `agent-exists`.
+The worker pool SHALL hold ACP agents, each with an id, a command, arguments, a skill delivery method (`flag`, `project-dir` or `inline`), a session limit and an enabled flag. Command, arguments, delivery method, limit and enabled flag SHALL be editable. An edit that changes the command or the arguments SHALL clear the stored check result, because it was the result of another command; any other edit MUST keep it. An existing id MUST be refused with `agent-exists`.
 
 #### Scenario: Duplicate agent is refused
 - **WHEN** agent `pi` is added twice
@@ -66,6 +66,14 @@ The worker pool SHALL hold ACP agents, each with an id, a command, arguments, a 
 #### Scenario: Agent is edited
 - **WHEN** agent `pi` is edited to limit 4 and arguments `--verbose`, then disabled
 - **THEN** listing agents returns `pi` with limit 4, arguments `--verbose`, disabled, and none of its models is a candidate
+
+#### Scenario: New command clears the check
+- **WHEN** agent `pi`, whose last check succeeded and which has an enabled, tiered model, is edited to another command or other arguments
+- **THEN** listing agents returns `pi` without a check result, and its model is not a candidate until a later check succeeds
+
+#### Scenario: Other edits keep the check
+- **WHEN** agent `pi`, whose last check succeeded, is edited to limit 4 with the same command and arguments
+- **THEN** listing agents returns `pi` with that check result
 
 ### Requirement: Worker agent validation
 An agent id MUST pass `parseId("agent", …)` and MUST NOT be `pi-ai`; the command MUST be a non-empty string; the session limit MUST be an integer of at least 1. An invalid agent MUST be refused with `invalid-agent` and issues naming each bad field, and nothing is stored.
@@ -94,7 +102,7 @@ Checking an agent SHALL start its command with its arguments, send `initialize` 
 - **THEN** it received `session/close` for the probe session before its process was stopped
 
 ### Requirement: Check outcome
-The whole check MUST finish within its timeout; on timeout the agent process MUST be killed. The timeout SHALL count from the start of the check, process start-up included, and its deadline SHALL be armed through the `Timers` port, the runtime's timers unless the probe is given others. Its result (`ok`, or the failure code `start-failed`, `timeout` or `protocol-error` with a message) and its time SHALL be stored on the agent. A check that fails MUST leave the agent's models unchanged.
+The whole check MUST finish within its timeout; on timeout the agent process MUST be killed. The timeout SHALL count from the start of the check, process start-up included, and its deadline SHALL be armed through the `Timers` port, the runtime's timers unless the probe is given others. Its result (`ok`, or the failure code `start-failed`, `timeout` or `protocol-error` with a message) and its time SHALL be stored on the agent. A check that fails MUST leave the agent's models unchanged. A check whose agent got another command or other arguments while it ran MUST store nothing and publish nothing.
 
 #### Scenario: Command that cannot start
 - **WHEN** an agent whose command does not exist is checked
@@ -111,6 +119,10 @@ The whole check MUST finish within its timeout; on timeout the agent process MUS
 #### Scenario: Agent without a model option
 - **WHEN** the fake ACP agent's `session/new` response has no option of category `model`
 - **THEN** the stored check result is `protocol-error` with a message stating that no model option was advertised
+
+#### Scenario: Check of a replaced command is dropped
+- **WHEN** agent `pi` is edited to another command while a check of its old command runs, and that check then succeeds
+- **THEN** listing agents returns `pi` without a check result, its models are unchanged and the check published no `pools.changed`
 
 ### Requirement: Rediscovery keeps edits
 When a check succeeds, newly advertised models SHALL be added disabled, with no tier, no scores and a seeded cache trait and cost. Models still advertised MUST keep every stored attribute except their thinking levels, which are replaced; rediscovery MUST NOT re-seed their trait or cost. Models no longer advertised MUST stay listed in the worker pool, marked unavailable, keeping every attribute, and a model advertised again MUST become available.

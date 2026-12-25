@@ -1,0 +1,74 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:33:22.570Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"1.2\" into spinbutton \"code-review\" in \"Scores\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "code-review",
+          "within": "Scores"
+        },
+        "value": "1.2"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Worker models\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Worker models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-models.journey.ts::Worker%20model%20validation%20%2F%20Score%20outside%20the%20range%20is%20refused",
+      "targetId": "journeys",
+      "instructionDigest": "c3c106574be11fbf50038d089efc7c13d132d36755fca7a94e747876b7b65189",
+      "paramsDigest": "5b70553fee456a6c756810c07e2b5df8b308e6cde0a9bb2d1c7b54006f47231c",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set code-review to 1.2 and clicked Save. The app refused the out-of-range score and displayed: “Use a number from 0 to 1.”.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "Use a number from 0 to 1."
+      },
+      {
+        "role": "spinbutton",
+        "name": "code-review",
+        "value": "1.2"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "code-review",
+        "value": "0.5"
+      }
+    ],
+    "endWaitMs": 12868,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

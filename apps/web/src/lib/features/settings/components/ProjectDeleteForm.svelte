@@ -15,7 +15,10 @@
   const holders = $derived(view.packs.holders);
   const confirmation = useDeleteConfirmation(() => holders.length > 0);
   // A refusal closes the prompt; `cancel` hands focus to the trigger, or to the reason while held.
-  const { form, enhanced } = useProjectDelete(() => confirmation.cancel());
+  const { form, enhanced } = useProjectDelete(
+    () => view.project.id,
+    () => confirmation.cancel(),
+  );
   const heldId = $props.id();
 </script>
 

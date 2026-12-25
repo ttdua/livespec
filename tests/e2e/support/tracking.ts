@@ -188,6 +188,8 @@ interface Measure {
   ready: (screen: WebScreen) => Promise<void>;
   /** Service calls made so far, read through the setup screen. */
   serviceCalls: (setup: WebScreen) => Promise<number>;
+  /** Receives the names of the remote requests counted, sorted. */
+  named?: (names: string[]) => void;
 }
 
 let measurements = 0;
@@ -211,6 +213,7 @@ export async function measureRequests(
     await whenHydrated(session.screen);
     await opts.ready(session.screen);
     await untilQuiet(() => tracker.count);
+    opts.named?.(remoteNames(tracker).toSorted());
     return { requests: tracker.count, serviceCalls: (await opts.serviceCalls(setup)) - before };
   } finally {
     await session.dispose();

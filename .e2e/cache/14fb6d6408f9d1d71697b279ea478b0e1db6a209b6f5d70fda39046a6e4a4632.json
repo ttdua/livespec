@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:26:23.320Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"Add one in Settings → Pools\"",
+        "target": {
+          "role": "link",
+          "name": "Add one in Settings → Pools"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-runtimes.journey.ts::Pools%20page%20%2F%20Add%20project%20leads%20to%20the%20Pools%20page",
+      "targetId": "journeys",
+      "instructionDigest": "25871e44f5ffb86e54a6086bad27753a1e51c178f546373f12ad2553630eae75",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked “Add one in Settings → Pools”; the app navigated to /settings/pools and shows the Pools settings page.",
+    "startPath": "/projects/new",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Settings"
+      },
+      {
+        "role": "link",
+        "name": "App"
+      },
+      {
+        "role": "link",
+        "name": "Pools"
+      },
+      {
+        "role": "link",
+        "name": "Deciders"
+      },
+      {
+        "role": "link",
+        "name": "Skills"
+      },
+      {
+        "role": "link",
+        "name": "MCP servers"
+      },
+      {
+        "role": "heading",
+        "name": "Agent runtimes"
+      },
+      {
+        "role": "listitem",
+        "name": "No runtimes yet."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Add project"
+      },
+      {
+        "role": "link",
+        "name": "Projects"
+      },
+      {
+        "text": "Connection"
+      },
+      {
+        "role": "option",
+        "name": "Choose a connection",
+        "states": ["selected"]
+      },
+      {
+        "role": "link",
+        "name": "Connect an account"
+      },
+      {
+        "text": "Repository"
+      },
+      {
+        "role": "searchbox",
+        "name": "Search repositories",
+        "placeholder": "Search owner/name"
+      },
+      {
+        "role": "button",
+        "name": "Refresh"
+      }
+    ],
+    "endWaitMs": 12453,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

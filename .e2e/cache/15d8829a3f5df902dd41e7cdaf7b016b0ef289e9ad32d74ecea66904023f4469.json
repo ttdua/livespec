@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T02:08:55.872Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"9\" into spinbutton \"Session limit\" in \"Edit pi\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Session limit",
+          "within": "Edit pi"
+        },
+        "value": "9"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::A%20save%20of%20a%20closed%20runtime%20form%20keeps%20the%20reopened%20one",
+      "targetId": "technical",
+      "instructionDigest": "c3f2a8bb87c1d907f98719ef155c49f6f4fd73dacec85ce5704dda4ddc1171fe",
+      "paramsDigest": "ab766abb664ff6376a030a55e99005eda57df5a57f5e04f0d5cb37e5cf28f769",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed 9 into the Edit pi form's Session limit field without saving; the field now shows 9.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Session limit",
+        "value": "9"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Session limit",
+        "value": "6"
+      }
+    ],
+    "endWaitMs": 12031,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

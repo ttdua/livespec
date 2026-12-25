@@ -11,7 +11,7 @@
   }
 
   let { view }: Props = $props();
-  const specInit = useSpecInit();
+  const specInit = useSpecInit(() => view.project.id);
   const form = specInit.form;
   const state = $derived(view.specInit);
   const open = $derived(state.available ? state.openChange : null);
