@@ -14,7 +14,13 @@ import type { ReferenceSearch, SearchResult } from "@livespec/references/server"
 import type { RequestsService } from "@livespec/requests";
 import type { ShapingsService } from "@livespec/shapings";
 import type { ChangesService } from "@livespec/changes";
-import type { ChatEntryView, ChatPageView, RelatedView, RoutingView } from "../domain/views.ts";
+import type {
+  ChatEntryView,
+  ChatPageView,
+  PagePosition,
+  RelatedView,
+  RoutingView,
+} from "../domain/views.ts";
 import { entryView, messageView, relatedView, routingViews } from "./chat-views.ts";
 
 export { relatedView } from "./chat-views.ts";
@@ -34,7 +40,10 @@ export type ForgeSearchResult =
   | { readonly ok: false; readonly reason: "not-connected" | "unavailable" };
 
 export type ChatService = {
-  messages(projectId: ProjectId, cursor?: string): Async<ChatPageView, "invalid-cursor">;
+  /** At most `PAGE_SIZE` messages at `at`; the newest ones without it. */
+  messages(projectId: ProjectId, at?: PagePosition): Async<ChatPageView, "invalid-cursor">;
+  /** The id of the project's newest message; `null` for an empty chat. */
+  newestId(projectId: ProjectId): Promise<string | null>;
   related(projectId: ProjectId): Promise<RelatedView>;
   send(projectId: ProjectId, input: SendInput): Async<ChatEntryView, "invalid-message">;
   redirect(
@@ -65,10 +74,10 @@ const withoutQualifiers = (text: string): string =>
 export function createChatService(deps: ChatServiceDeps): ChatService {
   const { orchestrator, logger } = deps;
   return {
-    async messages(projectId, cursor) {
+    async messages(projectId, at) {
       const page = await orchestrator.listMessages(projectId, {
         limit: PAGE_SIZE,
-        ...(cursor === undefined ? {} : { cursor }),
+        ...at,
       });
       if (!page.ok) {
         return err(domainError("invalid-cursor", "the cursor is not a message page"));
@@ -76,7 +85,16 @@ export function createChatService(deps: ChatServiceDeps): ChatService {
       return ok({
         entries: page.value.entries.map(entryView),
         ...(page.value.next === undefined ? {} : { next: page.value.next }),
+        ...(page.value.previous === undefined ? {} : { previous: page.value.previous }),
       });
+    },
+
+    async newestId(projectId) {
+      const page = await orchestrator.listMessages(projectId, { limit: 1 });
+      if (!page.ok) {
+        throw new Error(`newest message of project ${projectId}: ${page.error.code}`);
+      }
+      return page.value.entries[0]?.message.id ?? null;
     },
 
     async related(projectId) {

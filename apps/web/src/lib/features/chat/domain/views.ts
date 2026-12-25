@@ -24,8 +24,24 @@ export type ChatEntryView = {
   readonly routing?: { readonly current: RoutingView; readonly history: readonly RoutingView[] };
 };
 
-/** Newest first, as `listMessages`. */
-export type ChatPageView = { readonly entries: readonly ChatEntryView[]; readonly next?: string };
+/**
+ * Newest first, as `listMessages`. `next` is the position at the old end of the page, `previous` the
+ * one at its new end; each is absent when the chat has nothing beyond that end.
+ */
+export type ChatPageView = {
+  readonly entries: readonly ChatEntryView[];
+  readonly next?: string;
+  readonly previous?: string;
+};
+
+/**
+ * Where a page is read from: the messages `older` (the default) or `newer` than `cursor`. Without a
+ * `cursor`, `older` reads the newest messages and `newer` the oldest ones.
+ */
+export type PagePosition = {
+  readonly cursor?: string;
+  readonly direction?: "older" | "newer";
+};
 
 export type ChangeRelated = {
   readonly name: string;

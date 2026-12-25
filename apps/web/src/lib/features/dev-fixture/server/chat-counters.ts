@@ -27,9 +27,9 @@ export function chatCounters(): ChatCounter {
   return {
     decorateChatService: (service) => ({
       ...service,
-      messages: (projectId, cursor) => {
+      messages: (projectId, at) => {
         counts.listMessages += 1;
-        return service.messages(projectId, cursor);
+        return service.messages(projectId, at);
       },
       related: (projectId) => {
         counts.related += 1;
