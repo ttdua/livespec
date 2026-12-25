@@ -52,6 +52,7 @@ A notice is unseen until a request that held it was answered. The raw history is
 
 - The wake-context entry stores in `data` which notices it showed and which it left out. The ones left out lead the next context.
 - A compaction summary cannot store data of its own. Each notice line therefore carries its event id, and a notice whose id is missing from the summary text stays unseen.
+- A notice can also wait in pi-durable's inbox while the conversation is idle, for example after an aborted run. The context reads the inbox first and the history after it, and shows a notice found in both once.
 - Notices take the wake lock, so none can land between the read and the write.
 
 ### D3. Budgets are shares of the context window, in one pure module

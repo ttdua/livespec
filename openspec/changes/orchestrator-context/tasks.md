@@ -50,10 +50,10 @@ Blocked by: 1, 4
 
 Blocked by: 5, 6
 
-- [ ] 7.1 `runtime/model-limits.ts` and compaction thresholds set at each wake
-- [ ] 7.2 `runtime/context-sections.ts`: the text of each part within its share
-- [ ] 7.3 `runtime/notices.ts` and `runtime/wake-context.ts`: unseen notices and the context entry
-- [ ] 7.4 `runtime/wake.ts` opens the context before the first input of an idle conversation and shortens inputs
+- [x] 7.1 `runtime/model-limits.ts` and compaction thresholds set at each wake
+- [x] 7.2 `runtime/context-sections.ts`: the text of each part within its share
+- [x] 7.3 `runtime/notices.ts` and `runtime/wake-context.ts`: unseen notices and the context entry
+- [x] 7.4 `runtime/wake.ts` opens the context before the first input of an idle conversation and shortens inputs
 
 ## 8. Limits inside a run
 
