@@ -34,41 +34,27 @@ function nextOpener(text: string, from: number): { marker: string; index: number
   return { marker: found[0], index: from + found.index };
 }
 
-/** Block comment still open after `text`, given the state before it; a line comment ends the scan. */
-function scan(text: string, open: Close): Close {
-  let state = open;
-  let index = 0;
-  for (;;) {
-    if (state !== undefined) {
-      const end = text.indexOf(state, index);
-      if (end < 0) return state;
-      index = end + state.length;
-      state = undefined;
-    } else {
-      const opener = nextOpener(text, index);
-      if (opener === undefined || opener.marker === "//") return undefined;
-      state = opener.marker === "/*" ? "*/" : "-->";
-      index = opener.index + opener.marker.length;
-    }
-  }
-}
+type Scan = { readonly open: Close; readonly code: string };
 
-/** The text of `text` outside every comment, given the open state before it. */
-function codeText(text: string, open: Close): string {
+/**
+ * Scans `text`, given the block comment still open before it: returns the block still open after
+ * it and the text outside every comment. A line comment ends the scan.
+ */
+function scanRow(text: string, open: Close): Scan {
   let state = open;
   let index = 0;
   let code = "";
   for (;;) {
     if (state !== undefined) {
       const end = text.indexOf(state, index);
-      if (end < 0) return code;
+      if (end < 0) return { open: state, code };
       index = end + state.length;
       state = undefined;
     } else {
       const opener = nextOpener(text, index);
-      if (opener === undefined) return code + text.slice(index);
+      if (opener === undefined) return { open: undefined, code: code + text.slice(index) };
       code += text.slice(index, opener.index);
-      if (opener.marker === "//") return code;
+      if (opener.marker === "//") return { open: undefined, code };
       state = opener.marker === "/*" ? "*/" : "-->";
       index = opener.index + opener.marker.length;
     }
@@ -80,7 +66,7 @@ function rowsOf(source: string): Row[] {
   let open: Close = undefined;
   for (const [index, text] of source.split(/\r\n|\r|\n/).entries()) {
     rows.push({ number: index + 1, text, open });
-    open = scan(text, open);
+    open = scanRow(text, open).open;
   }
   return rows;
 }
@@ -121,7 +107,7 @@ function codeAfter(rows: readonly Row[]): string[] {
     const line = text.trim();
     if (line === "") continue;
     out.push(line);
-    if (codeText(text, open).trim() !== "") break;
+    if (scanRow(text, open).code.trim() !== "") break;
   }
   return out;
 }
@@ -143,14 +129,10 @@ function directiveAt(
     name.endsWith("next-line") ||
     (name === "nolint" && !codeBefore);
   const block = [row, ...after];
-  const end = extend ? commentEnd(block, column, scan(row.text.slice(0, column), row.open)) : 0;
+  const before = scanRow(row.text.slice(0, column), row.open).open;
+  const end = extend ? commentEnd(block, column, before) : 0;
   const comment = block.slice(0, end + 1).map((item) => item.text);
-  const closeRow = block[end];
-  const codeOnClose =
-    closeRow !== undefined &&
-    closeRow.open !== undefined &&
-    codeText(closeRow.text, closeRow.open).trim() !== "";
-  const code = extend && !codeOnClose ? codeAfter(block.slice(end + 1)) : [];
+  const code = extend ? codeAfter(block.slice(end + 1)) : [];
   const content = [...comment, ...code]
     .map((text) => text.trim())
     .filter((text) => text !== "")
