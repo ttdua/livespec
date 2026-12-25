@@ -65,6 +65,8 @@ Paths are in `packages/orchestrator/src` unless another package is named. Nothin
 | `ChatStore.releaseQuestion`, `finishQuestions` | new | `releaseQuestion(p, messageId, attempt): Promise<void>` clears a claim that is not done; `finishQuestions(p, items: readonly { messageId: string; attempt: number }[]): Promise<void>` sets `settled_done` | no |
 | `ChatStore.many`, `handedBackReason` | new | `many(p, ids: readonly string[]): Promise<readonly ChatMessage[]>`; `handedBackReason(p, id, attempt): Promise<string \| undefined>` | no |
 | `chatInputKey` (`domain/attempt.ts`) | modified (during Task 4) | `(projectId, messageId, attempt, changeId): string` = `chat:<p>:<m>:<attempt>:<changeId>`; `chatRequestId` keeps its shape and becomes its own function. Reason: a pick of a change that closed after its Input was stored reopened the question, and the next change was then taken for a replay and got no Input | no |
+| key of a redirect to a new Shaping | modified (during Task 4) | `redirect:<p>:<m>:<attempt>:<first 16 hex of SHA-256(title)>`; same reason as `chatInputKey` | no |
+| `ChatStore.claimedQuestions` | new (during Task 4) | `(): Promise<readonly ChatMessage[]>`; `settled_done = 0` with a claim, for the start | no |
 | `MessageLock` (`server/message-lock.ts`) | new | `type MessageLock = <T>(p: ProjectId, messageId: string, fn: () => Promise<T>) => Promise<T>`; `createMessageLock(): MessageLock` over `serialByKey`, which moves from `runtime/serial.ts` to `server/serial.ts` | no |
 | `OrchestratorDeps` | modified | adds `messageLock: MessageLock` | no |
 | `OrchestratorService` | modified | adds `askClarification(p, input: AskInput): Async<ChatMessage, ServiceErrorCode>`, `answerQuestion(p, questionId: string, choice: number): Async<RoutingRecord, ServiceErrorCode>`, `statusSnapshot(p): Promise<StatusSnapshot \| undefined>`, `conversationFacts(p): Promise<ConversationFacts>` | no |
@@ -215,7 +217,7 @@ Paths are in `packages/orchestrator/src` unless another package is named. Nothin
 - [ ] **Step 2:** `route-message.test.ts`: `Typed answer routes the original message`, `Orchestrator cannot answer its own question`, `command` with `answeredBy` → `invalid-routing`, a typed `reply` stores a redirect and submits nothing.
 - [ ] **Step 3:** `list.test.ts`: `Question in the list`; `Fixed number of queries` extended with a page of 20 messages that holds 5 questions, still at most four.
 - [ ] **Step 4:** Run `bun test packages/orchestrator/tests/server`. Expected: the new cases fail.
-- [ ] **Step 5:** Implement. The typed answer goes through `settleQuestion` with `by: "orchestrator"` and, for a titled `shape`, the key `redirect:<projectId>:<messageId>:<attempt>`. The list adds the asked ids to its one `routing.list` call; `waiting` comes from the message's own `clarifiedAttempt`, tested with the question on another page.
+- [ ] **Step 5:** Implement. The typed answer goes through `settleQuestion` with `by: "orchestrator"` and, for a titled `shape`, the key `redirect:<projectId>:<messageId>:<attempt>:<title hash>` that `apply-redirect.ts` builds. The list adds the asked ids to its one `routing.list` call; `waiting` comes from the message's own `clarifiedAttempt`, tested with the question on another page.
 - [ ] **Step 6:** Update the tool name lists to nine names and add one `ask_clarification` call to `tools-never-wait`.
 - [ ] **Step 7:** Run `bun test packages/orchestrator tests/web/composition`. Expected: pass. Commit `feat(orchestrator): ask_clarification and typed answers`.
 
@@ -477,6 +479,7 @@ Tests carry the scenario name. "existing" means the test is there today and stay
 - User redirect effects › User shapes an issue the orchestrator set aside → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
 - User redirect effects › Redirect to a Shaping while the forge fails → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
 - Pick interrupted by a stop › Other choice after a change closed → `packages/orchestrator/tests/server/clarification.test.ts` (Task 4)
+- Pick interrupted by a stop › Other title after a refused completion → `packages/orchestrator/tests/server/clarification.test.ts` (Task 4)
 
 ### ui-chat
 

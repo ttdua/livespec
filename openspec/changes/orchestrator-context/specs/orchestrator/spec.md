@@ -269,6 +269,10 @@ A pick or typed answer that was accepted and not completed, because the process 
 - **WHEN** a pick of started change `c1` enqueued its Input, the process stopped before the redirect was stored, `c1` was closed, the runtime starts, and the user picks started change `c2`
 - **THEN** the main session of `c2` holds one Input with the message text and the current routing is `attach` to `c2`
 
+#### Scenario: Other title after a refused completion
+- **WHEN** a pick of a new Shaping `A` opened it, the process stopped before the redirect was stored, completing the pick at the start is refused, and the user redirects the message to a new Shaping `B`
+- **THEN** a Shaping `B` with the message as source exists and the current routing is `shape`
+
 ## MODIFIED Requirements
 
 ### Requirement: Orchestrator package
@@ -524,7 +528,7 @@ The service SHALL let a change hand a forwarded user message back with a reason:
 - **THEN** the conversation receives it again with request id `chat:p1:msg-9:2`
 
 ### Requirement: User redirect effects
-`attach` SHALL forward the message as Forwarding a message to a change defines; `shape` SHALL add it as Shape routing defines, a new Shaping with key `redirect:<projectId>:<messageId>:<n>` (`n` the routing attempt number), without tags. For a redirect to `shape`, an empty list of named issues SHALL count as no list, so the issues of the message become `issue` sources that a brief can cover. A refusal SHALL be returned with its code and store nothing. A redirect clears a hand-back mark and does not withdraw an earlier Input.
+`attach` SHALL forward the message as Forwarding a message to a change defines; `shape` SHALL add it as Shape routing defines, a new Shaping with key `redirect:<projectId>:<messageId>:<n>:<title hash>` (`n` the routing attempt number, the hash the first 16 hexadecimal characters of the SHA-256 of the title), without tags, so a replay finds its Shaping and another title opens another one. For a redirect to `shape`, an empty list of named issues SHALL count as no list, so the issues of the message become `issue` sources that a brief can cover. A refusal SHALL be returned with its code and store nothing. A redirect clears a hand-back mark and does not withdraw an earlier Input.
 
 #### Scenario: Redirect a reply to a started change
 - **WHEN** `msg-3`, routed `reply`, is redirected by the user to started change `c1` with main session `s1`
