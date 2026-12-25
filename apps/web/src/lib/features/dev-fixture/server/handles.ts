@@ -12,6 +12,7 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import type { ProjectService } from "@livespec/projects";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import { waitingRequestsOf } from "#lib/features/notifications/server/attention.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { UiAdapters } from "#lib/server/composition/compose.ts";
 import type { HolderSource } from "@livespec/packs";
@@ -109,7 +110,9 @@ export const fixturesOn = (env: Readonly<Record<string, string | undefined>>): b
 
 function createHandles(): Handles {
   const counters = createFixtureCounters();
-  const waiting = createFixtureWaiting();
+  const waiting = createFixtureWaiting(async () =>
+    waitingRequestsOf((await appScope()).resolve(RequestsToken)),
+  );
   return {
     source: createFixtureSource(),
     attention: createFixtureAttention(waiting.source),

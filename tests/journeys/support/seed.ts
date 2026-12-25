@@ -4,6 +4,7 @@ import type { ForgeErrorCode } from "@livespec/contracts";
 import type { WebScreen } from "@e2e-dev/web";
 import * as v from "valibot";
 import type { PoolsSeed } from "../../../apps/web/src/lib/features/dev-fixture/schemas/pools-seed.ts";
+import type { RequestScenario } from "../../../apps/web/src/lib/features/dev-fixture/schemas/request-seed.ts";
 
 /** The repository `seedSpecs` uses; `seedChat({ repo })` with it puts a chat on the same project. */
 export const SPECS_REPO = "specs-demo";
@@ -215,6 +216,21 @@ export async function seedWaitingRequest(
   row: { projectId: string; requestId: string; ask: string; whyNow: string; round?: number },
 ): Promise<void> {
   await callFixture(screen, "seedWaitingRequest", row);
+}
+
+const seededRequestSchema = v.object({
+  projectId: v.string(),
+  ids: v.record(v.string(), v.string()),
+});
+
+export type SeededRequest = v.InferOutput<typeof seededRequestSchema>;
+
+/** Seeds one stored request (`acme/requests-<scenario>`); `ids` holds `request` and `per-ip-cap`. */
+export async function seedRequest(
+  screen: WebScreen,
+  scenario: RequestScenario,
+): Promise<SeededRequest> {
+  return v.parse(seededRequestSchema, await callFixture(screen, "seedRequest", { scenario }));
 }
 
 const seededChatSchema = v.object({

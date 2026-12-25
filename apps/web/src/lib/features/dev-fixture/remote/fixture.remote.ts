@@ -45,6 +45,7 @@ import {
   seedChatSchema,
   shapingOpenRequestSchema,
 } from "../schemas/chat-seed.ts";
+import { driveRequestSchema, seedRequestSchema } from "../schemas/request-seed.ts";
 import { scorePoolModelSchema, seedPoolsSchema } from "../schemas/pools-seed.ts";
 import {
   addBoardChangeSchema,
@@ -73,6 +74,9 @@ import { mergeChange, unwrap } from "../server/board-seed-steps.ts";
 import { changeForgeItemOn, openQuestion, seedChatOn } from "../server/chat-seed.ts";
 import { chatSeedPorts, forgeItemChangePorts } from "../server/chat-seed-ports.ts";
 import { ensureFixtureModel, seedPoolModel } from "../server/fixture-model.ts";
+import { driveRequestOn } from "../server/request-drive.ts";
+import { seedRequestScenario } from "../server/request-seed.ts";
+import { requestSeedPorts } from "../server/request-seed-ports.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
 import { resetStoredFixture } from "../server/pools-reset.ts";
@@ -205,6 +209,24 @@ export const seedWaitingRequest = command(seedWaitingRequestSchema, async (input
       payload: { requestId: requestId.value, kind: "question" },
     },
   ]);
+});
+
+const requestPorts = () => requestSeedPorts(getRequestEvent().locals.scope, requireFixtures());
+
+/** Seeds a request scenario through the requests services; returns the project id and the ids by name. */
+export const seedRequest = command(seedRequestSchema, async ({ scenario }) =>
+  seedRequestScenario(requestPorts(), scenario),
+);
+
+/** Replies, revises, edits the cited requirement, answers or withdraws while a dialog is open. */
+export const driveRequest = command(driveRequestSchema, async (input) => {
+  const requestId = parseId("request", input.requestId);
+  if (!requestId.ok) error(400, "Bad request id");
+  await driveRequestOn(requestPorts(), {
+    projectId: projectIdOf(input.projectId),
+    requestId: requestId.value,
+    step: input.step,
+  });
 });
 
 /** Whether a newly-waiting feed is open for the project (dev only: the lease-release check). */

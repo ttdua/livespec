@@ -457,3 +457,13 @@ test("openPage waits for every page load placeholder of the app", async () => {
   const unmatched = [...new Set(texts)].filter((text) => !PENDING.test(text));
   expect(unmatched).toEqual([LASTING_PLACEHOLDER]);
 });
+
+test("Requests are seeded through the fixture: the checker accepts a seed helper calling seedRequest", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good-seed-request"), scenarios)).toEqual([]);
+});
+
+test("the checker refuses a seed helper calling driveRequest", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "bad-seed-drive"), scenarios)).toEqual([
+    "support/seed.ts: references fixture function driveRequest",
+  ]);
+});
