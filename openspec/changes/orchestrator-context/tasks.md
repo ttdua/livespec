@@ -67,11 +67,11 @@ Blocked by: 2, 7
 
 Blocked by: 5
 
-- [ ] 9.1 Views, routing line, redirect options and labels in `features/chat/domain`
-- [ ] 9.2 `answerQuestion` remote command, service and optimistic update
-- [ ] 9.3 `QuestionChoices.svelte` in the message item
-- [ ] 9.4 Fixture support for questions and `mergeAfter`
-- [ ] 9.5 Journeys and technical checks with their recorded cache
+- [x] 9.1 Views, routing line, redirect options and labels in `features/chat/domain`
+- [x] 9.2 `answerQuestion` remote command, service and optimistic update
+- [x] 9.3 `QuestionChoices.svelte` in the message item
+- [x] 9.4 Fixture support for questions and `mergeAfter`
+- [x] 9.5 Journeys and technical checks with their recorded cache
 
 ## 10. Whole-change gate
 

@@ -191,6 +191,7 @@ Four points were not in `brainstorm.md` and follow from the 32k goal. They need 
 - [The estimate is high for some languages] → less history is shown, never too much.
 - [A very large tool result is shortened on small models] → the marker tells the model to narrow the read with `read_item` or `search_project`.
 - [A pi-durable upgrade changes the fallback for a failing hook] → a test asserts that a failing store read leads to no summary request.
+- [A compaction can drop the relay that started a run, because a relay is no chat message and no part of the summary carries it] → the model can finish what it began from its recent context and read `get_status`, but no longer sees which event woke it.
 - [A run ends after 20 tool rounds, and a backlog joins one run] → specified before this change and not altered. Messages the model did not reach get the fallback `reply`. In a test with two rounds per message, 10 of 20 were reached.
 
 ## Migration Plan
