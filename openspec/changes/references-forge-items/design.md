@@ -62,7 +62,7 @@ Chips on a page without the chat follow a change made elsewhere at the next refr
 
 **D10a. A mutation's response never hides a changed copy.** The response of `sendMessage` carries the new chat versions but no forge chips. The chat therefore keeps its old `forge` baseline when it takes over the versions of a response, so the chips are refreshed afterwards.
 
-**D11. One refresher per page.** Mounted forge chips register with it. It collects the chips that are due into one command per project, then arms a timer of one minute after the answer. While the page is hidden it sends nothing. It asks for one item at most once a minute unless forced; without that limit a failing forge would make a chip ask again after every answer.
+**D11. One refresher per page.** Mounted forge chips register with it. It collects the chips that are due into one command per project, then arms a timer of one minute after the answer. While the page is hidden it sends nothing. It stops waiting for a command after 30 seconds, so a stalled request cannot stop all refreshing. It asks for one item at most once a minute unless forced; without that limit a failing forge would make a chip ask again after every answer.
 It is a plain class with its timers, visibility and sender passed in, so its rules are tested without a browser.
 
 **D12. The application's own writes are caught at the project forge.** The composition root wraps `ProjectForge`. After `createIssue`, `closeIssue`, `createPullRequest`, `updatePullRequest`, `closePullRequest` or `squashMerge` succeeds, it starts an `after-write` read of that number. It does the same when the call on a known number fails with `unavailable`, because the write may have arrived. Labels and comments change nothing that is shown.

@@ -293,16 +293,17 @@ const RATE_LIMIT_BUG = {
   copy: "open",
 } as const;
 
-test("Change event does not read the forge", async ({ screen }) => {
+test("Change event does not read the forge", async ({ context, screen }) => {
   const { projectId } = await seedChat(screen, {
     changes: [{ name: "auth-refresh" }],
     forgeItems: [RATE_LIMIT_BUG],
     messages: [{ author: "orchestrator", text: `see ${chipMarkup("#12", "issue", 12)}` }],
   });
-  await openChat(screen, projectId);
+  const tracker = await openQuietChat(context, screen, projectId);
   await expect(message(screen, "see").getByRole("link", /Rate limit bug/)).toBeVisible();
   const reads = () => forgeReadsOf(screen);
   const settledReads = await settled(reads);
+  tracker.clear();
   const related = (await chatCalls(screen)).related;
   // Starting the change publishes `change.started`, then the question publishes `request.opened`.
   await chatOpenRequest(screen, { projectId, change: "auth-refresh" });
@@ -311,6 +312,8 @@ test("Change event does not read the forge", async ({ screen }) => {
     chatDialog(screen).getByText("Question about auth-refresh", { exact: false }).first(),
   ).toBeVisible();
   expect(await settled(reads)).toBe(settledReads);
+  expect(remoteNames(tracker)).toContain("getRelated");
+  expect(remoteNames(tracker)).not.toContain("resolveForgeItem");
 });
 
 test("New forge chip is resolved once", async ({ context, screen }) => {

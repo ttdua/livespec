@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { chatDialog, chatMessages, chipMarkup, openLoadedChat } from "./support/chat-dialog.ts";
 import { chatCalls, chatForgeItem, seedChat } from "./support/chat-seed.ts";
-import { statusOf } from "./support/remote-bridge.ts";
+import { failureOf, statusOf } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { seedSpecs } from "./support/specs-seed.ts";
 import { remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
@@ -103,6 +103,22 @@ test("Unknown project of a refresh", async ({ screen }) => {
     force: false,
   });
   expect(status).toBe(404);
+  expect(await forgeReadsOf(screen)).toBe(before);
+});
+
+test("Too many items", async ({ screen }) => {
+  const { projectId } = await seedChat(screen, {
+    forgeItems: [{ number: 1, kind: "issue", title: "First issue", state: "open" }],
+    messages: [],
+  });
+  const before = await forgeReadsOf(screen);
+  const refreshOf = (count: number) =>
+    failureOf(screen, REFERENCES_REMOTE, "refreshForgeItems", {
+      projectId,
+      items: Array.from({ length: count }, (_, n) => ({ kind: "issue", number: n + 1 })),
+      force: false,
+    });
+  expect(await refreshOf(101)).toMatchObject({ status: 400 });
   expect(await forgeReadsOf(screen)).toBe(before);
 });
 

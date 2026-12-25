@@ -461,7 +461,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 **`ui-chat`**
 
 - Sent chip shows the new state → `J/chat-compose.journey.ts`
-- Earlier chip of the same item → `E/chat-live.check.ts` and `W/chat/mutation-cover.test.ts`
+- Earlier chip of the same item → `E/chat-live.check.ts` and `W/shared/mutation-cover.test.ts`
 - Send with an unreadable forge → `E/forge-refresh.check.ts`
 - Unknown project is refused → `E/chat-remote.check.ts` (existing)
 - Live stream yields versions only → `E/chat-live.check.ts` (existing)
@@ -489,7 +489,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 - Refresh carries the chips → `E/forge-refresh.check.ts`
 - Slow forge does not hold the page → `W/references/references.service.test.ts`
 - Unknown project of a refresh → `E/forge-refresh.check.ts`
-- Too many items → `W/references/references.schema.test.ts`
+- Too many items → `W/references/references.schema.test.ts` and `E/forge-refresh.check.ts`
 - Hidden page asks nothing → `W/references/forge-refresher.test.ts`
 - Page opened in the background → `W/references/forge-refresher.test.ts`
 - Failing forge is not asked in a loop → `W/references/forge-refresher.test.ts`
