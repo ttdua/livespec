@@ -308,7 +308,11 @@ export async function writeSpecDelta(
     const target = find(living, "requirement", (r) => r.content.name === input.target);
     if (target === undefined) throw new Error(`no requirement named ${input.target}`);
     await change(deps, projectId, changeId, target.id, {
-      ...requirement(target.content.capabilityId, input.target, `Changed by ${input.change}.`),
+      ...requirement(
+        target.content.capabilityId,
+        input.target,
+        `Changed by ${input.change}. The change SHALL hold.`,
+      ),
     });
   }
   if (input.apply) await apply(deps, projectId, changeId);

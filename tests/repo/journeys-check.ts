@@ -11,6 +11,7 @@ const SEED_ALLOWED = new Set([
   "seedFailedEffect",
   "seedBoard",
   "seedWaitingRequest",
+  "seedRequest",
   "seedChat",
   "seedTimeline",
   "resetFixture",
