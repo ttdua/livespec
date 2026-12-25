@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T22:52:28.027Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"3000\" into spinbutton \"Timeout (ms)\" in \"Deciders\"",
+        "target": {
+          "role": "spinbutton",
+          "name": "Timeout (ms)",
+          "within": "Deciders"
+        },
+        "value": "3000"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::Refused%20decider%20edit%20keeps%20the%20typed%20values",
+      "targetId": "technical",
+      "instructionDigest": "913456ce69762714dcd8f711bd26d8d1c85f516ebca8b75be19f81b50cf8b8b6",
+      "paramsDigest": "4f2691276ca77affaee08509006133a1a66a1cd719dd4219599cb8f2458065f0",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set Timeout (ms) in the Edit jev form to 3000; the field now shows 3000.",
+    "startPath": "/settings/deciders",
+    "endPath": "/settings/deciders",
+    "endAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Timeout (ms)",
+        "value": "3000"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "spinbutton",
+        "name": "Timeout (ms)",
+        "value": "1500"
+      }
+    ],
+    "endWaitMs": 12415,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

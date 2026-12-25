@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:07:54.941Z",
+  "createdAt": "2026-12-24T18:34:08.639Z",
   "payload": {
     "actions": [
       {
@@ -27,9 +27,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked “Add a server”; the Add a server form is open with Name, Transport, Command, Arguments, Variables fields and an Add server button.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Clicked Add a server; the Add a server form opened with Name, Transport, Command, Arguments, Variables, and Add server controls visible.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "textbox",
@@ -64,7 +64,7 @@
         "name": "Add server"
       }
     ],
-    "endWaitMs": 12444,
+    "endWaitMs": 12835,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

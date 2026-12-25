@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T20:24:09.918Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"https://mcp.example.com/mcp\" into textbox \"URL\" in \"Add a server\"",
+        "target": {
+          "role": "textbox",
+          "name": "URL",
+          "within": "Add a server"
+        },
+        "value": "https://mcp.example.com/mcp"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add server\" in \"Add a server\"",
+        "target": {
+          "role": "button",
+          "name": "Add server",
+          "within": "Add a server"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::A%20saved%20http%20MCP%20server%20keeps%20its%20transport%20in%20the%20edit%20form",
+      "targetId": "technical",
+      "instructionDigest": "8bbfca822f47c8702620c48998502c345e3db4c1eb8fe7780606fa8121be95fd",
+      "paramsDigest": "6a4aa8d0ba1855e44cdd36ae30e111f8955f683ca9d4094e6a31ee99d36d53c7",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered https://mcp.example.com/mcp in URL and clicked Add server. The server was saved as kept with http transport and the URL shown in the server list.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Saved kept."
+      },
+      {
+        "text": "kept"
+      },
+      {
+        "text": "No variables"
+      },
+      {
+        "name": "Edit kept"
+      },
+      {
+        "role": "textbox",
+        "name": "Name"
+      },
+      {
+        "role": "option",
+        "name": "stdio",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "http"
+      },
+      {
+        "role": "textbox",
+        "name": "Command"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "kept"
+      },
+      {
+        "role": "option",
+        "name": "stdio"
+      },
+      {
+        "role": "option",
+        "name": "http",
+        "states": ["selected"]
+      },
+      {
+        "role": "textbox",
+        "name": "URL"
+      },
+      {
+        "role": "textbox",
+        "name": "Headers"
+      },
+      {
+        "role": "combobox",
+        "name": "Transport",
+        "value": "http"
+      },
+      {
+        "text": "URL"
+      },
+      {
+        "text": "Headers"
+      }
+    ],
+    "endWaitMs": 12523,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:51.232Z",
+  "createdAt": "2026-12-24T18:03:38.723Z",
   "payload": {
     "actions": [
       {
@@ -39,9 +39,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Remove for the docs server, confirmed the removal, and verified that docs is no longer listed; wiki remains.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Clicked Remove for the docs server and confirmed the removal; the docs list item and confirmation dialog are gone.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "goneAnchors": [
       {
         "text": "docs"
@@ -70,7 +70,7 @@
         "text": "Remove"
       }
     ],
-    "endWaitMs": 12983,
+    "endWaitMs": 12358,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

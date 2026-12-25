@@ -1,7 +1,21 @@
 import { isRecord, type DomainError } from "@livespec/contracts";
+import type { EntryError } from "@livespec/decider-system-one";
+import {
+  COMMAND_MESSAGE,
+  SCORE_MESSAGE,
+  SCORED_TAGS,
+  WHOLE_NUMBER_MESSAGE,
+} from "./worker-pool.ts";
 
-/** An issue of a form: `path` names the field (`[]` is form-level). */
-export type FormIssue = { readonly path: readonly string[]; readonly message: string };
+/**
+ * An issue of a form: `path` names the field (`[]` is form-level). `gone` marks a refusal because
+ * the edited entry no longer exists.
+ */
+export type FormIssue = {
+  readonly path: readonly string[];
+  readonly message: string;
+  readonly gone?: true;
+};
 
 /** Fixed copy by domain error code; codes whose copy depends on details are handled below. */
 export const SETTINGS_MESSAGES: Readonly<Record<string, string>> = {
@@ -91,6 +105,11 @@ const projectNames = (details: DomainError<string>["details"]): string[] => {
 
 const at = (path: string, message: string): FormIssue[] => [{ path: [path], message }];
 
+const formLevel = (message: string): FormIssue[] => [{ path: [], message }];
+
+const gone = (issues: FormIssue[]): FormIssue[] =>
+  issues.map((issue) => ({ ...issue, gone: true }));
+
 /** Issues of a refused orchestrator provider or pool command (design D9); never carries a key. */
 export function providerIssues(
   error: DomainError<string>,
@@ -108,7 +127,7 @@ export function providerIssues(
     case "provider-exists":
       return at("id", "A provider with this id already exists.");
     case "provider-not-found":
-      return at(keyField, "This provider no longer exists.");
+      return gone(at(keyField, "This provider no longer exists."));
     case "provider-in-use": {
       const models = asList(error.details?.["models"]);
       return at("id", `Pool models still use this provider: ${models.join(", ")}.`);
@@ -130,4 +149,51 @@ export function providerIssues(
     default:
       return [{ path: [], message: messageOf(error.code) }];
   }
+}
+
+/** The fixed copy of a pool field; other fields keep the domain's text. */
+const POOL_FIELD_MESSAGES: Readonly<Record<string, string>> = {
+  command: COMMAND_MESSAGE,
+  sessionLimit: WHOLE_NUMBER_MESSAGE,
+};
+
+function poolFieldIssue({ path, message }: SettingsIssue): FormIssue {
+  const [field = "", key] = path.split(".");
+  const index = SCORED_TAGS.findIndex((tag) => tag === key);
+  if (field === "scores" && index >= 0) {
+    return { path: ["scores", String(index), "value"], message: SCORE_MESSAGE };
+  }
+  return { path: path.split("."), message: POOL_FIELD_MESSAGES[path] ?? message };
+}
+
+/**
+ * Issues of a refused runtime command. `added` names the runtime being added and the field that
+ * chose it (`runtime` for a known one, `id` for a custom one), where a taken id is refused.
+ */
+export function runtimeIssues(
+  error: DomainError<string>,
+  added?: { readonly field: "runtime" | "id"; readonly id: string },
+): FormIssue[] {
+  if (error.code === "invalid-agent") return detailIssues(error).map(poolFieldIssue);
+  if (error.code === "agent-exists" && added !== undefined) {
+    return at(added.field, `${added.id} is already added.`);
+  }
+  if (error.code === "agent-not-found") return gone(formLevel("This runtime no longer exists."));
+  return formLevel(messageOf(error.code));
+}
+
+/** Issues of a refused worker model edit; a score shows on its indexed field. */
+export function modelIssues(error: DomainError<string>): FormIssue[] {
+  if (error.code === "invalid-model") return detailIssues(error).map(poolFieldIssue);
+  if (error.code === "model-not-found") return gone(formLevel("This model no longer exists."));
+  return formLevel(messageOf(error.code));
+}
+
+/** Issues of a refused decider command. */
+export function deciderIssues(error: EntryError): FormIssue[] {
+  if (error.code === "invalid-entry") {
+    return error.issues.map(({ field, message }) => ({ path: [field], message }));
+  }
+  if (error.code === "entry-exists") return at("id", "An entry with this id already exists.");
+  return gone(formLevel("This decider no longer exists."));
 }

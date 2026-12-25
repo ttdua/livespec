@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T18:28:34.481Z",
+  "createdAt": "2026-12-24T18:02:41.995Z",
   "payload": {
     "actions": [
       {
@@ -28,9 +28,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "The project Settings link took effect; the current page is /projects/01a2a94f-96ac-7036-922f-493c418b0819/settings and shows the Project settings screen.",
-    "startPath": "/projects/01a2a94f-96ac-7036-922f-493c418b0819",
-    "endPath": "/projects/01a2a94f-96ac-7036-922f-493c418b0819/settings",
+    "summary": "The project Settings link has opened the project settings page, showing workflow pack, model, skills, MCP server, runtime tools, and maintenance settings.",
+    "startPath": "/projects/01a2a937-e773-7140-88c2-25661356d9a6",
+    "endPath": "/projects/01a2a937-e773-7140-88c2-25661356d9a6/settings",
     "endAnchors": [
       {
         "role": "heading",
@@ -76,7 +76,7 @@
         "name": "livespec"
       }
     ],
-    "endWaitMs": 10095,
+    "endWaitMs": 10096,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

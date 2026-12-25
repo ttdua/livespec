@@ -121,6 +121,7 @@ import {
   VerifyRunnerToken,
   SkillLibraryToken,
   SpecInitToken,
+  PoolsStampsToken,
   BoardToken,
   ChatServiceToken,
   ChatVersionsToken,
@@ -179,6 +180,28 @@ const MODULES = [
 ];
 
 describe("wireApp", () => {
+  test("resolves one pools stamps instance from the app scope", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+    });
+    const stamps = app.resolve(PoolsStampsToken);
+    expect(stamps.stamp("worker")).toEndWith(".0");
+    expect(app.resolve(PoolsStampsToken)).toBe(stamps);
+    await app.dispose();
+  });
+
   test("container from fakes", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const clock = new ManualClock(new Date(0));

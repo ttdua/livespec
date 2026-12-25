@@ -10,7 +10,7 @@
   }
 
   let { projectId, agentId, denials }: Props = $props();
-  const denial = useRuntimeDenial();
+  const denial = useRuntimeDenial(() => projectId);
 </script>
 
 {#if denials.length > 0}

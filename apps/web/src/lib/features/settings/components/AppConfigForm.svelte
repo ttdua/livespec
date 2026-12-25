@@ -76,6 +76,7 @@
       <select
         {...fields.logs.as("select", boolText(view.logs))}
         {...aria}
+        defaultValue={boolText(view.logs)}
         disabled={!view.logs.editable}
         class={inputClass}
       >
@@ -89,6 +90,7 @@
       <select
         {...fields.level.as("select", textOf(view.level))}
         {...aria}
+        defaultValue={textOf(view.level)}
         disabled={!view.level.editable}
         class={inputClass}
       >

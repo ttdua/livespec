@@ -16,12 +16,16 @@ describe("dev adapters", () => {
     expect(a.skillFolderRoots).toEqual([join("/data", "fixture-skills")]);
     expect(a.specInit).toBeDefined();
     expect(Object.keys(a.decorateSettingsServices ?? {}).toSorted()).toEqual([
+      "deciders",
       "failedEffects",
       "mcp",
       "packs",
+      "pools",
       "projects",
       "skills",
     ]);
+    expect(a.agentProbe).toBeDefined();
+    expect(a.providerCatalog).toBeDefined();
   });
 
   test("without the fixture flag no settings fixture replaces a real adapter", () => {
@@ -31,6 +35,12 @@ describe("dev adapters", () => {
     expect(a.skillFolderRoots).toBeUndefined();
     expect(a.specInit).toBeUndefined();
     expect(a.decorateSettingsServices).toBeUndefined();
+  });
+
+  test("Built executable has no scripted probe", () => {
+    const a = devFixtureAdapters({ LIVESPEC_DATA_DIR: "/data" });
+    expect(a.agentProbe).toBeUndefined();
+    expect(a.providerCatalog).toBeUndefined();
   });
 
   test("a flagged dev server without a data dir keeps the fixture folder in the tmp dir", () => {

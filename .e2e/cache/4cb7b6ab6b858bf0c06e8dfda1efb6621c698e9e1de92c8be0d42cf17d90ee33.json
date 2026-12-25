@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T00:01:11.438Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"round-robin\" in combobox \"Strategy\" in \"Deciders\"",
+        "target": {
+          "role": "combobox",
+          "name": "Strategy",
+          "within": "Deciders"
+        },
+        "value": "round-robin"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Deciders\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Deciders"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-deciders.journey.ts::Decider%20strategy%20%2F%20Setting%20the%20strategy",
+      "targetId": "journeys",
+      "instructionDigest": "1c9c495c4769bae33c633401da0febe47885a0063bf83a7d00c5937824b9424e",
+      "paramsDigest": "0609c2d0484be5e752f033f1930bf7a1fc0dca80b117e9ca0d8e14bdd1743094",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected round-robin as Strategy and clicked Save.",
+    "startPath": "/settings/deciders",
+    "endPath": "/settings/deciders",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "ordered"
+      },
+      {
+        "role": "option",
+        "name": "round-robin",
+        "states": ["selected"]
+      },
+      {
+        "role": "combobox",
+        "name": "Strategy",
+        "value": "round-robin"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "ordered",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "round-robin"
+      },
+      {
+        "role": "combobox",
+        "name": "Strategy",
+        "value": "ordered"
+      }
+    ],
+    "endWaitMs": 17742,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

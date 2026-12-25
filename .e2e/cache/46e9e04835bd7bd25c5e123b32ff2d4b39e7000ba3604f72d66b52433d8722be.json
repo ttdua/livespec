@@ -1,0 +1,123 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:36:34.169Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"anthropic\" in combobox \"Provider id\" in \"Orchestrator models\"",
+        "target": {
+          "role": "combobox",
+          "name": "Provider id",
+          "within": "Orchestrator models"
+        },
+        "value": "anthropic"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add provider\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Add provider",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Orchestrator%20providers%20%2F%20Adding%20a%20built-in%20provider",
+      "targetId": "journeys",
+      "instructionDigest": "781d6636a9f2ca764691bc0e3e255bc58a2cee0914b4d25b62b35443943d095f",
+      "paramsDigest": "bac45b5e620759b12655b03a74835a70b628e79903c1dfd2618cde574bc9a899",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected anthropic as the Provider id and clicked Add provider. The anthropic built-in provider now appears in the Orchestrator models list with Key not set.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Key not set"
+      },
+      {
+        "text": "anthropic"
+      },
+      {
+        "text": "Built-in"
+      },
+      {
+        "role": "listitem",
+        "name": "No pool models yet."
+      },
+      {
+        "role": "textbox",
+        "name": "Key of anthropic",
+        "inputPurpose": "password"
+      },
+      {
+        "text": "of anthropic"
+      },
+      {
+        "role": "textbox",
+        "name": "Model"
+      },
+      {
+        "text": "provider/id"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "listitem",
+        "name": "No providers yet."
+      },
+      {
+        "role": "heading",
+        "name": "Add a provider"
+      },
+      {
+        "role": "option",
+        "name": "Built-in",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "amazon-bedrock",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "ant-ling"
+      },
+      {
+        "role": "option",
+        "name": "anthropic"
+      },
+      {
+        "role": "option",
+        "name": "azure"
+      },
+      {
+        "role": "option",
+        "name": "baseten"
+      }
+    ],
+    "endWaitMs": 12589,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -72,6 +72,22 @@ export function validateNewAgent(raw: NewAgentInput): Result<WorkerAgent, Invali
   return ok({ ...fields, id });
 }
 
+/** Whether both start the same process: equal commands and equal arguments in the same order. */
+export function sameCommandLine(
+  a: Pick<WorkerAgent, "command" | "args">,
+  b: Pick<WorkerAgent, "command" | "args">,
+): boolean {
+  return (
+    a.command === b.command &&
+    a.args.length === b.args.length &&
+    a.args.every((arg, i) => arg === b.args[i])
+  );
+}
+
+/**
+ * Applies the patch to the agent. Another command or other arguments drop `lastCheck`, which was
+ * the result of the earlier command line.
+ */
 export function validateAgentPatch(
   agent: WorkerAgent,
   patch: AgentPatch,
@@ -85,5 +101,8 @@ export function validateAgentPatch(
     enabled: patch.enabled ?? agent.enabled,
   });
   if (fields === undefined) return err(invalidAgent(c.issues));
-  return ok({ ...agent, ...fields });
+  const next = { ...agent, ...fields };
+  if (sameCommandLine(agent, next)) return ok(next);
+  const { lastCheck: _replaced, ...unchecked } = next;
+  return ok(unchecked);
 }

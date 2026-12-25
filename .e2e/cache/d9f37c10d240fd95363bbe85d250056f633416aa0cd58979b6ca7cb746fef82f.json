@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T05:50:04.266Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "select",
+        "summary": "select \"premium\" in combobox \"Mode\" in \"Models\"",
+        "target": {
+          "role": "combobox",
+          "name": "Mode",
+          "within": "Models"
+        },
+        "value": "premium"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Models\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::Models%20and%20pack%20save%20after%20the%20writable%20folders",
+      "targetId": "technical",
+      "instructionDigest": "772371a0b4d30125c0d3d2571a859d06077c24e199d8696d7af4fbf58e5b1996",
+      "paramsDigest": "f3d21c8e3170be2683ff3a8dd621a7699cfd875f65ce53cdd9717336305cbffa",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected premium in the Models Mode list and clicked Save. The setting remained premium on the settings screen.",
+    "startPath": "/projects/01a2abbf-6673-7100-afc6-3800f69282e7/settings",
+    "endPath": "/projects/01a2abbf-6673-7100-afc6-3800f69282e7/settings",
+    "endAnchors": [
+      {
+        "role": "option",
+        "name": "standard"
+      },
+      {
+        "role": "option",
+        "name": "premium",
+        "states": ["selected"]
+      },
+      {
+        "role": "combobox",
+        "name": "Mode",
+        "value": "premium"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "option",
+        "name": "standard",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "premium"
+      },
+      {
+        "role": "combobox",
+        "name": "Mode",
+        "value": "standard"
+      }
+    ],
+    "endWaitMs": 16863,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

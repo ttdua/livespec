@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:07:02.090Z",
+  "createdAt": "2026-12-24T18:33:28.222Z",
   "payload": {
     "actions": [
       {
@@ -40,9 +40,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set Total sessions to 10 and clicked the App settings Save button.",
-    "startPath": "/settings?tab=app",
-    "endPath": "/settings?tab=app",
+    "summary": "Set Total sessions to 10 and clicked Save in the App settings form.",
+    "startPath": "/settings",
+    "endPath": "/settings",
     "endAnchors": [
       {
         "role": "spinbutton",
@@ -57,7 +57,7 @@
         "value": "8"
       }
     ],
-    "endWaitMs": 15885,
+    "endWaitMs": 16627,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

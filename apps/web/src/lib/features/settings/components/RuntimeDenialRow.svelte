@@ -22,7 +22,7 @@
 
   let { projectId, agentId, kind, name, deniedFor, roles, allLabel, hint, detail }: Props =
     $props();
-  const denial = useRuntimeDenial();
+  const denial = useRuntimeDenial(() => projectId);
   const form = $derived(denial.row(agentId, kind, name));
 </script>
 

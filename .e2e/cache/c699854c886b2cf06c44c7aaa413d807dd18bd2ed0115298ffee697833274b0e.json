@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T22:52:28.030Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Deciders\" (1 of 2)",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Deciders",
+          "position": {
+            "index": 0,
+            "of": 2
+          }
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::Refused%20decider%20edit%20keeps%20the%20typed%20values",
+      "targetId": "technical",
+      "instructionDigest": "5f439b1357c09bb3703875f515db1ae1b1d1ad4a3e002ae4436c5a2726fec6ad",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Save in the Edit jev form. The app refused the edit with “This decider no longer exists.” while the form remains open, preserving the typed timeout value of 3000.",
+    "startPath": "/settings/deciders",
+    "endPath": "/settings/deciders",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "This decider no longer exists."
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "jev"
+      },
+      {
+        "role": "listitem",
+        "name": "jev"
+      },
+      {
+        "role": "button",
+        "name": "Move up jev",
+        "text": "Move up"
+      },
+      {
+        "role": "button",
+        "name": "Move down jev",
+        "text": "Move down"
+      },
+      {
+        "role": "button",
+        "name": "Turn off jev",
+        "text": "Turn off"
+      },
+      {
+        "role": "button",
+        "name": "Remove jev",
+        "text": "Remove"
+      },
+      {
+        "role": "button",
+        "name": "Edit jev",
+        "text": "Edit"
+      }
+    ],
+    "endWaitMs": 13820,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

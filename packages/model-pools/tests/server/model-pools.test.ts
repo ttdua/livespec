@@ -269,10 +269,36 @@ describe("worker agents", () => {
   test("Agent is edited", async () => {
     await agentChecked("anthropic/claude-opus-5");
     await ready("anthropic/claude-opus-5");
+    await c.pools.editAgent(PI, { sessionLimit: 1 });
+    await c.pools.editAgent(PI, { sessionLimit: 4, args: ["--verbose"] });
+    await c.pools.checkAgent(PI);
     expect(await c.pools.candidates({ role: "main", frontierAllowed: false })).toHaveLength(1);
-    const r = await c.pools.editAgent(PI, { sessionLimit: 1, args: ["--verbose"], enabled: false });
-    expect(r.ok && r.value.sessionLimit).toBe(1);
+    await c.pools.editAgent(PI, { enabled: false });
+    expect(await c.pools.listAgents()).toEqual([
+      expect.objectContaining({ id: PI, sessionLimit: 4, args: ["--verbose"], enabled: false }),
+    ]);
     expect(await c.pools.candidates({ role: "main", frontierAllowed: false })).toEqual([]);
+  });
+
+  test.each([{ command: "other" }, { args: ["--verbose"] }])(
+    "New command clears the check: %p",
+    async (patch) => {
+      await agentChecked("anthropic/claude-opus-5");
+      await ready("anthropic/claude-opus-5");
+      await c.pools.editAgent(PI, patch);
+      expect((await c.pools.listAgents())[0]?.lastCheck).toBeUndefined();
+      expect(await c.pools.candidates({ role: "main", frontierAllowed: false })).toEqual([]);
+      await c.pools.checkAgent(PI);
+      expect(await c.pools.candidates({ role: "main", frontierAllowed: false })).toHaveLength(1);
+    },
+  );
+
+  test("Other edits keep the check", async () => {
+    await agentChecked("anthropic/claude-opus-5");
+    const [before] = await c.pools.listAgents();
+    await c.pools.editAgent(PI, { sessionLimit: 4, command: "pi", args: [] });
+    expect((await c.pools.listAgents())[0]?.lastCheck).toEqual(before?.lastCheck);
+    expect(before?.lastCheck?.ok).toBe(true);
   });
 
   test("unknown agent edit is refused", async () => {
@@ -306,6 +332,35 @@ describe("agent checks", () => {
     expect(m).toMatchObject({ enabled: false, available: true, breaksCache: false });
     expect(m?.cost).toEqual({ input: 3, output: 15 });
   });
+
+  test.each([{ command: "other" }, { args: ["--verbose"] }])(
+    "Check of a replaced command is dropped: %p",
+    async (patch) => {
+      await agentChecked("openai/gpt-6");
+      const before = await c.pools.listModels();
+      c.script.pi = ok(report("other/m"));
+      const probing = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<void>();
+      const scripted = c.probe.check.bind(c.probe);
+      c.probe.check = async (agent, options) => {
+        probing.resolve();
+        await answer.promise;
+        return scripted(agent, options);
+      };
+      const checking = c.pools.checkAgent(PI);
+      await probing.promise;
+      await c.pools.editAgent(PI, patch);
+      let changes = 0;
+      c.bus.subscribe("pools.changed", () => {
+        changes += 1;
+      });
+      answer.resolve();
+      expect((await checking).ok).toBe(true);
+      expect((await c.pools.listAgents())[0]?.lastCheck).toBeUndefined();
+      expect(await c.pools.listModels()).toEqual(before);
+      expect(changes).toBe(0);
+    },
+  );
 
   test("unknown agent check is refused", async () => {
     const r = await c.pools.checkAgent(PI);

@@ -1,21 +1,20 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:12:52.100Z",
+  "createdAt": "2026-12-24T18:06:24.612Z",
   "payload": {
     "actions": [
       {
-        "name": "check",
-        "summary": "check radio \"Folder\" in \"Source kind\"",
+        "name": "tap",
+        "summary": "tap radio \"Folder\" in \"Source kind\"",
         "target": {
           "role": "radio",
           "name": "Folder",
           "within": "Source kind"
-        },
-        "checked": true
+        }
       },
       {
         "name": "type",
-        "summary": "type \"/Users/user/Projects/oss/livespec.e2e…\" into textbox \"Folder path\" in \"Sources\"",
+        "summary": "type \"/Users/naicoi/Projects/oss/livespec.ui-…\" into textbox \"Folder path\" in \"Sources\"",
         "target": {
           "role": "textbox",
           "name": "Folder path",
@@ -49,9 +48,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Selected Folder, entered the specified empty folder path, and clicked Import. The app displayed “No skills found in this source.” named import failure.",
-    "startPath": "/settings?tab=skills",
-    "endPath": "/settings?tab=skills",
+    "summary": "Selected Folder, entered the provided folder path, and clicked Import. The page displayed the alert “No skills found in this source.”",
+    "startPath": "/settings/skills",
+    "endPath": "/settings/skills",
     "endAnchors": [
       {
         "role": "alert",
@@ -95,7 +94,7 @@
         "text": "Ref"
       }
     ],
-    "endWaitMs": 12959,
+    "endWaitMs": 13052,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

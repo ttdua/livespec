@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:12:40.904Z",
+  "createdAt": "2026-12-24T18:06:13.328Z",
   "payload": {
     "actions": [
       {
@@ -50,8 +50,8 @@
       "model": "gpt-6-luna"
     },
     "summary": "Selected Folder, entered /etc/livespec-fixture-outside, and clicked Import. The app displayed: “The folder must be inside your home folder.”",
-    "startPath": "/settings?tab=skills",
-    "endPath": "/settings?tab=skills",
+    "startPath": "/settings/skills",
+    "endPath": "/settings/skills",
     "endAnchors": [
       {
         "role": "alert",
@@ -100,7 +100,7 @@
         "text": "Ref"
       }
     ],
-    "endWaitMs": 13228,
+    "endWaitMs": 12607,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -12,6 +12,7 @@ import { invalidFromDomain } from "#lib/server/remote/domain-error.ts";
 import { folderIssues, toFolders } from "../domain/folder-lines.ts";
 import { detailIssues } from "../domain/messages.ts";
 import { projectIdSchema } from "../schemas/project-id.schema.ts";
+import { projectModelsSchema } from "../schemas/project-models.schema.ts";
 import {
   deleteProjectFormSchema,
   denialFormSchema,
@@ -65,6 +66,15 @@ export const switchPack = form(
     const id = projectOf(projectId);
     const projects = scope().resolve(ProjectsToken);
     await edit(projectId, projects.changeSettings(id, expectedVersion, { workflowPack: packId }));
+  },
+);
+
+export const saveProjectModels = form(
+  projectModelsSchema,
+  async ({ projectId, expectedVersion, mode, frontier }) => {
+    const id = projectOf(projectId);
+    const projects = scope().resolve(ProjectsToken);
+    await edit(projectId, projects.changeSettings(id, expectedVersion, { mode, frontier }));
   },
 );
 

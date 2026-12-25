@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:40.833Z",
+  "createdAt": "2026-12-24T18:03:32.266Z",
   "payload": {
     "actions": [
       {
@@ -56,9 +56,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Entered name \"bad\", left transport as stdio, entered command \"npx\", and clicked Add server.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Opened Add a server, entered name \"bad\" with stdio transport and command \"npx\", then clicked Add server. The form shows the validation message \"command must be an absolute path\" for the invalid command.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "alert",
@@ -95,7 +95,7 @@
         "name": "Variables"
       }
     ],
-    "endWaitMs": 12873,
+    "endWaitMs": 13620,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

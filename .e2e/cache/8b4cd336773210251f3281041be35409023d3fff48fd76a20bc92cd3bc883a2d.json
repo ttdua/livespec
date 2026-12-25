@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:07:54.942Z",
+  "createdAt": "2026-12-24T18:34:08.641Z",
   "payload": {
     "actions": [
       {
@@ -40,9 +40,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Entered “remote” in Name and selected “http” in the Transport list. The form now shows the HTTP-specific URL and Headers fields.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Entered “remote” as the server name and selected “http” in the Transport list; the form now shows URL and Headers fields.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "textbox",
@@ -112,7 +112,7 @@
         "text": "Arguments"
       }
     ],
-    "endWaitMs": 12506,
+    "endWaitMs": 12278,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

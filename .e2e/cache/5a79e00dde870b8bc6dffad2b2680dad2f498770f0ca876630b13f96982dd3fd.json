@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T21:03:27.476Z",
+  "createdAt": "2026-12-24T18:06:45.333Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Update on the source row. The source revision changed, a status confirmed “Updated: fixture-a,” and fixture-a now shows version 2.",
-    "startPath": "/settings?tab=skills",
-    "endPath": "/settings?tab=skills",
+    "summary": "Clicked Update on the source row. The source revision changed, a confirmation status says “Updated: fixture-a,” and fixture-a now shows latest version 2.",
+    "startPath": "/settings/skills",
+    "endPath": "/settings/skills",
     "endAnchors": [
       {
         "role": "status",
@@ -56,7 +56,7 @@
         "name": "fixture-a First fixture skill 1 Versions of fixture-a"
       }
     ],
-    "endWaitMs": 12829,
+    "endWaitMs": 13313,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

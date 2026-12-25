@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:52:57.783Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Add a provider\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Add a provider",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Orchestrator%20providers%20%2F%20Adding%20a%20custom%20provider",
+      "targetId": "journeys",
+      "instructionDigest": "2ccf9ce05667e408988e590cf69fa1f4bb78aca814595a2fe5e83f9529470e2d",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Add a provider; the provider form opened with Kind set to Built-in.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Add a provider"
+      },
+      {
+        "role": "option",
+        "name": "Built-in",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "amazon-bedrock",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "ant-ling"
+      },
+      {
+        "role": "option",
+        "name": "anthropic"
+      },
+      {
+        "role": "option",
+        "name": "azure"
+      },
+      {
+        "role": "option",
+        "name": "baseten"
+      },
+      {
+        "role": "option",
+        "name": "cerebras"
+      }
+    ],
+    "endWaitMs": 12722,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

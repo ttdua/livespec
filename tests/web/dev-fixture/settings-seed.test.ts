@@ -305,6 +305,8 @@ describe("resetSettingsScenario", () => {
     const before = await appSettings.get();
     const changed = await appSettings.change(before.version, {
       limits: { totalSessions: 5, shapingSessions: 1 },
+      reviewerIndependence: true,
+      outboxRetentionDays: 1,
     });
     expect(changed.ok).toBe(true);
 
@@ -318,6 +320,24 @@ describe("resetSettingsScenario", () => {
     expect(t.config.store.text()).not.toContain("debug");
     expect(t.config.store.text()).toContain("busy_timeout_ms");
     expect(t.config.store.text()).not.toContain(FIXTURE_DSN);
+    await t.dispose();
+  });
+
+  test("removes the servers the checks and journeys add", async () => {
+    const t = await setup();
+    const mcp = t.app.resolve(McpLibraryToken);
+    for (const name of ["remote", "kept", "notes"]) {
+      const added = await mcp.addServer({
+        name,
+        transport: { kind: "stdio", command: `/usr/local/bin/${name}-mcp`, args: [] },
+        variables: [],
+      });
+      expect(added.ok).toBe(true);
+    }
+
+    await t.reset();
+
+    expect(await mcp.listServers()).toEqual([]);
     await t.dispose();
   });
 

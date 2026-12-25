@@ -1,0 +1,97 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T19:43:19.258Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap link \"Skills\"",
+        "target": {
+          "role": "link",
+          "name": "Skills"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::A%20failed%20settings%20page%20does%20not%20stay%20on%20the%20next%20page",
+      "targetId": "technical",
+      "instructionDigest": "ea356401bda8d28eacb1783f8ac94ef0aab69749696d43ba366741e52aed4a7e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Skills in the settings navigation; the app navigated to /settings/skills and displayed the Skills settings page instead of remaining on the failed MCP servers page.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/skills",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Sources"
+      },
+      {
+        "role": "columnheader",
+        "name": "Kind"
+      },
+      {
+        "role": "columnheader",
+        "name": "Location"
+      },
+      {
+        "role": "columnheader",
+        "name": "Ref"
+      },
+      {
+        "role": "columnheader",
+        "name": "Revision"
+      },
+      {
+        "role": "columnheader",
+        "name": "Fetched"
+      },
+      {
+        "role": "cell",
+        "name": "No sources yet."
+      },
+      {
+        "role": "heading",
+        "name": "Import a source"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "alert",
+        "name": "Settings could not be loaded."
+      },
+      {
+        "role": "button",
+        "name": "Retry"
+      },
+      {
+        "role": "document",
+        "name": "Settings"
+      },
+      {
+        "role": "region",
+        "name": "MCP servers"
+      }
+    ],
+    "endWaitMs": 13423,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
