@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Read a store page from a position towards newer messages, in the SQLite and in-memory stores ("Chat list read", design D1)
-- [ ] 1.2 Add `direction` and `previous` to `listMessages` within the query budget ("Chat list read")
+- [x] 1.1 Read a store page from a position towards newer messages, in the SQLite and in-memory stores ("Chat list read", design D1)
+- [x] 1.2 Add `direction` and `previous` to `listMessages` within the query budget ("Chat list read")
 
 ## 2. Orchestrator: thread index
 
