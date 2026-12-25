@@ -1,11 +1,15 @@
-import { getRequestEvent, query } from "$app/server";
+import { command, getRequestEvent, query, requested } from "$app/server";
 import {
-  ProjectForgeToken,
+  ForgeItemsToken,
   ProjectsToken,
   ReferenceSearchToken,
 } from "#lib/server/composition/tokens.ts";
 import { error } from "@sveltejs/kit";
-import { resolveForgeItemArgSchema, resolveRefArgSchema } from "../schemas/references.schema.ts";
+import {
+  refreshForgeItemsSchema,
+  resolveForgeItemArgSchema,
+  resolveRefArgSchema,
+} from "../schemas/references.schema.ts";
 import { createReferencesService, UNKNOWN_PROJECT } from "../server/references.service.ts";
 
 const service = () => {
@@ -13,7 +17,7 @@ const service = () => {
   return createReferencesService({
     search: scope.resolve(ReferenceSearchToken),
     projects: scope.resolve(ProjectsToken),
-    forge: scope.resolve(ProjectForgeToken),
+    forgeItems: scope.resolve(ForgeItemsToken),
   });
 };
 
@@ -24,9 +28,19 @@ export const resolveRef = query.batch(resolveRefArgSchema, async (args) => {
   return (_arg, index) => views[index];
 });
 
-/** Every forge chip of a render, one open items list per project. */
+/** Every forge chip of a render, one read of the stored copies per project. */
 export const resolveForgeItem = query.batch(resolveForgeItemArgSchema, async (args) => {
   const views = await service().resolveForgeItems(args);
   if (views === UNKNOWN_PROJECT) error(404, "project not found");
   return (_arg, index) => views[index];
 });
+
+/** Reads shown forge items and refreshes the `resolveForgeItem` queries the client names. */
+export const refreshForgeItems = command(
+  refreshForgeItemsSchema,
+  async ({ projectId, items, force }) => {
+    const refreshed = await service().refresh(projectId, items, force);
+    if (refreshed === UNKNOWN_PROJECT) error(404, "project not found");
+    await requested(resolveForgeItem, 100).refreshAll();
+  },
+);

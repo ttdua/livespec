@@ -70,6 +70,11 @@ export type EvidenceResolver = {
     projectId: ProjectId,
     refs: readonly Reference[],
   ): Promise<readonly EvidenceResolution[]>;
+  /**
+   * Fetches what resolving `refs` needs and is not stored yet. Returns the references that could
+   * not be checked.
+   */
+  load(projectId: ProjectId, refs: readonly Reference[]): Promise<readonly Reference[]>;
 };
 
 export type ReviewFindings = {

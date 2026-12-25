@@ -20,7 +20,10 @@ const slug = pipe(string(), regex(/^[a-z0-9]+(-[a-z0-9]+)*$/), maxLength(60));
 const line = pipe(string(), minLength(1), maxLength(500));
 const id = pipe(string(), minLength(1), maxLength(64));
 const decision = picklist(["reply", "command", "attach", "shape"]);
+const itemState = picklist(["open", "closed", "merged"]);
 const route = object({ decision, change: optional(slug) });
+
+const itemNumber = pipe(number(), integer(), minValue(1), maxValue(100_000));
 
 const message = object({
   author: picklist(["user", "orchestrator"]),
@@ -62,10 +65,12 @@ export const seedChatSchema = object({
     pipe(
       array(
         object({
-          number: pipe(number(), integer(), minValue(1), maxValue(100_000)),
+          number: itemNumber,
           kind: picklist(["issue", "pull-request"]),
           title: line,
-          state: picklist(["open", "closed", "merged"]),
+          state: itemState,
+          /** The state of the stored copy: loaded in it, then the forge changes to `state`. */
+          copy: optional(itemState),
         }),
       ),
       maxLength(100),
@@ -80,6 +85,13 @@ export const chatPostSchema = object({
   text: pipe(string(), minLength(1), maxLength(2000)),
   /** Id of the Shaping whose thread takes the message. */
   thread: optional(id),
+});
+
+export const chatForgeItemSchema = object({
+  projectId: id,
+  number: itemNumber,
+  state: itemState,
+  load: boolean(),
 });
 
 export const chatRouteSchema = object({

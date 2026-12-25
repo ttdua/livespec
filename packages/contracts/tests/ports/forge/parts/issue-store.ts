@@ -61,6 +61,11 @@ export class IssueStore {
     this.#issues.set(number, { number, title, body: "", state, labels: [], comments: [] });
   }
 
+  setState(n: number, state: "open" | "closed"): void {
+    const record = this.#issues.get(n);
+    if (record !== undefined) record.state = state;
+  }
+
   listOpen(): ForgeIssue[] {
     return [...this.#issues.values()].filter((i) => i.state === "open").map((i) => this.#view(i));
   }

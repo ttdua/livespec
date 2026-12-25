@@ -9,7 +9,7 @@ import type {
   ShapingId,
   UnitId,
 } from "@livespec/contracts";
-import type { Reference } from "@livespec/references";
+import { formatReference, type Reference } from "@livespec/references";
 
 export type RequestSubject =
   | Readonly<{ kind: "change"; changeId: ChangeId; unitId?: UnitId }>
@@ -44,6 +44,12 @@ export type RequestContent = Readonly<{
   briefing: readonly BriefingClaim[];
   allowOwnAnswer: boolean;
 }>;
+
+/** Evidence and claim references, each once, evidence first. */
+export function distinctReferences(content: RequestContent): readonly Reference[] {
+  const all = [...content.evidence, ...content.briefing.flatMap((c) => c.evidence)];
+  return [...new Map(all.map((ref) => [formatReference(ref), ref])).values()];
+}
 
 export type InlineComment = Readonly<{ target: string; text: string }>;
 
@@ -97,6 +103,7 @@ export type RequestErrorCode =
   | "incomplete-request"
   | "invalid-subject"
   | "unresolved-evidence"
+  | "evidence-unavailable"
   | "open-findings"
   | "gate-already-open"
   | "request-not-found"

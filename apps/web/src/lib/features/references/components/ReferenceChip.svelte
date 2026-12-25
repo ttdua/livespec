@@ -91,6 +91,8 @@
       href={view.href}
       target="_blank"
       rel="noopener noreferrer"
+      onclick={() => chip.openedForge()}
+      onauxclick={() => chip.openedForge()}
     >
       {@render forgeParts(view)}
     </a>

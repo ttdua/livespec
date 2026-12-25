@@ -14,7 +14,10 @@ import {
   forgeItems,
   refItems,
 } from "../../../apps/web/src/lib/features/chat/domain/picker-items.ts";
-import { refreshableRefs } from "../../../apps/web/src/lib/features/chat/domain/refresh-refs.ts";
+import {
+  refreshableRefs,
+  shownForgeItems,
+} from "../../../apps/web/src/lib/features/chat/domain/refresh-refs.ts";
 import {
   routingOfChoice,
   withRouting,
@@ -74,7 +77,44 @@ describe("refreshable references", () => {
   });
 });
 
+describe("shown forge items", () => {
+  test("each issue and pull request of texts and widgets once; a non-number is skipped", () => {
+    const cap = formatChip("cap", { kind: "requirement", id: "q1", version: 1 });
+    const issue = formatChip("#12 x", { kind: "issue", id: "12", version: 1 });
+    const legacy = formatChip("Old", { kind: "issue", id: "legacy", version: 1 });
+    const withWidgets = entry("m2", issue);
+    const items = shownForgeItems([
+      {
+        ...withWidgets,
+        message: {
+          ...withWidgets.message,
+          widgets: ["ref:pull-request/30@1", "ref:issue/12@3"],
+        },
+      },
+      entry("m1", `${cap} ${issue} ${legacy}`),
+    ]);
+    expect(items).toEqual([
+      { kind: "issue", number: 12 },
+      { kind: "pull-request", number: 30 },
+    ]);
+  });
+});
+
 describe("picker rows", () => {
+  test("Issue found with its prefix", () => {
+    const [row] = refItems([
+      {
+        kind: "issue",
+        title: "Rate limit bug",
+        path: "#12",
+        state: "open",
+        reference: "ref:issue/12@4",
+      },
+    ]);
+    expect(row).toMatchObject({ detail: "#12", chipLabel: "#12 Rate limit bug" });
+    expect(row?.reference).toEqual({ kind: "issue", id: "12", version: 1 });
+  });
+
   test("a forge hit becomes a #<n> row and a chip", () => {
     const [row] = forgeItems([
       { number: 30, kind: "pull-request", title: "Add header", state: "open" },

@@ -20,7 +20,8 @@ export function createSharedReadTools(deps: {
     }),
     defineTool({
       name: "read_item",
-      description: "Read a project item by reference text, for example ref:change/<id>@<version>.",
+      description:
+        "Read a project item by reference text, for example ref:change/<id>@<version>. The status is unavailable when an issue or pull request cannot be read from the forge and has no stored copy.",
       roles: SESSION_ROLES,
       args: v.strictObject({ reference: v.pipe(v.string(), v.maxLength(400)) }),
       async run(ctx, args) {
@@ -37,7 +38,8 @@ export function createSharedReadTools(deps: {
     }),
     defineTool({
       name: "search_project",
-      description: "Search the items of this project by title or reference text.",
+      description:
+        "Search the items of this project by title or reference text. Issues and pull requests need the prefix is: or pr:.",
       roles: SESSION_ROLES,
       args: v.strictObject({
         query: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),

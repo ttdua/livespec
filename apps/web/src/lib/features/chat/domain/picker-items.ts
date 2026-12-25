@@ -1,4 +1,4 @@
-import { parseReference, type Reference } from "@livespec/references";
+import { forgeItemOf, parseReference, type Reference } from "@livespec/references";
 import { forgeChipOf } from "./composer.ts";
 
 /** A result of the reference search, as the remote returns it. */
@@ -30,11 +30,19 @@ export type PickerItem = {
   readonly reference: Reference;
 };
 
-/** The picker rows of reference search hits; a hit whose reference does not parse is dropped. */
+/**
+ * The picker rows of reference search hits; a hit whose reference does not parse is dropped. An
+ * issue or pull request becomes the chip the `#` picker makes.
+ */
 export function refItems(hits: readonly RefHit[]): readonly PickerItem[] {
   return hits.flatMap((hit) => {
     const parsed = parseReference(hit.reference);
     if (!parsed.ok) return [];
+    const item = forgeItemOf(parsed.value);
+    const chip =
+      item === undefined
+        ? { label: hit.title, ref: parsed.value }
+        : forgeChipOf({ ...item, title: hit.title });
     return [
       {
         key: hit.reference,
@@ -42,8 +50,8 @@ export function refItems(hits: readonly RefHit[]): readonly PickerItem[] {
         detail: hit.path,
         title: hit.title,
         state: hit.state,
-        chipLabel: hit.title,
-        reference: parsed.value,
+        chipLabel: chip.label,
+        reference: chip.ref,
       },
     ];
   });

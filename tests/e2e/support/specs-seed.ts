@@ -6,12 +6,19 @@ const SPECS_REMOTE = "/src/lib/features/specs/remote/specs.remote.ts";
 
 type SpecDeltaOp = "change-requirement" | "add-term";
 
-/** Seeds the Specs fixture on project `acme/<repo>` (default `demo`); returns the project id. */
-export async function seedSpecs(screen: WebScreen, repo?: string): Promise<string> {
+/**
+ * Seeds the Specs fixture on project `acme/<repo>` (default `demo`), with further `requirements`
+ * of the given names and texts; returns the project id.
+ */
+export async function seedSpecs(
+  screen: WebScreen,
+  repo?: string,
+  requirements: readonly { name: string; text: string }[] = [],
+): Promise<string> {
   await ensureApp(screen);
   const id = await (repo === undefined
     ? callRemote(screen, REMOTE, "seedSpecs")
-    : callRemote(screen, REMOTE, "seedSpecs", { repo }));
+    : callRemote(screen, REMOTE, "seedSpecs", { repo, requirements }));
   return v.parse(v.string(), id);
 }
 

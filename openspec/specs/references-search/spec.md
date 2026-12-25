@@ -131,7 +131,7 @@ A title SHALL be a fuzzy title match for a term when every word of the term (spl
 - **THEN** that item is among the results
 
 ### Requirement: Kind prefixes and short queries
-A query MAY start with `<kind or prefix>:`, which SHALL restrict results to that kind; an unknown prefix SHALL be treated as part of the term. A term shorter than three characters SHALL match items whose title or path has a word starting with the term. An empty term SHALL list the items of the kind, or all items, in ranking order.
+A query MAY start with `<kind or prefix>:`, which SHALL restrict results to that kind; an unknown prefix SHALL be treated as part of the term. A term shorter than three characters SHALL match items whose title or path has a word starting with the term. An empty term SHALL list the items of the kind, or all items, in ranking order. A query without a kind prefix MUST NOT return items of kind `issue` or `pull-request`.
 
 #### Scenario: Kind prefix filters
 - **WHEN** a change and a requirement both titled `rate limit` are indexed and the query is `req:rate limit`
@@ -148,6 +148,10 @@ A query MAY start with `<kind or prefix>:`, which SHALL restrict results to that
 #### Scenario: Short term matches word prefixes
 - **WHEN** units titled `Retry-After header` and `Per-IP cap`, both with an empty path, are indexed and the query is `u:re`
 - **THEN** only `Retry-After header` is returned
+
+#### Scenario: Issues need their prefix
+- **WHEN** a change and an issue both titled `rate limit` are indexed, and the queries `rate limit`, an empty query and `is:rate limit` are searched
+- **THEN** the first two return only the change and the third only the issue
 
 ### Requirement: Search ranking
 Results SHALL be ordered by match tier: first titles containing the term, then fuzzy title matches, then items matched only in path or text. Each item SHALL appear once, in its best tier. Within a tier, open items SHALL rank before closed ones, then more recently updated items before older ones, then by title.
@@ -225,3 +229,14 @@ Search and resolution SHALL each run in a span of the `Tracer` port, named `refe
 #### Scenario: Resolve-many span
 - **WHEN** three references are resolved with `resolveMany` in project `p1` with a recording tracer
 - **THEN** one `references.resolve-many` span is recorded with `project.id` `p1` and `reference.count` 3
+
+### Requirement: Forge item of a reference
+The root entry SHALL give the forge item, its kind and its number, that a reference of kind `issue` or `pull-request` names, when the id is a positive integer of at most 9 digits without a leading zero. Any other reference SHALL name no forge item.
+
+#### Scenario: Issue reference names an item
+- **WHEN** the forge item of `ref:issue/12@1` is asked for
+- **THEN** it is issue 12
+
+#### Scenario: Other ids name no item
+- **WHEN** the forge items of references `issue/legacy`, `issue/012`, `issue/0`, `issue/1234567890` and `change/12` are asked for
+- **THEN** none of them names a forge item

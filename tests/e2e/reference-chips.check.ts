@@ -24,8 +24,14 @@ beforeEach(async ({ screen }) => {
 
 const message = (screen: WebScreen, text: string) => chatMessages(screen).filter({ hasText: text });
 
+type ForgeItems = NonNullable<ChatSeedArg["forgeItems"]>;
+
+/** The items with a stored copy that says what the forge says, fresh for a minute from the seed. */
+const copied = (items: ForgeItems): ForgeItems =>
+  items.map((item) => ({ ...item, copy: item.state }));
+
 /** Forge items share one number space: issues 1 to 3, pull requests 11 to 13. */
-const FORGE_ITEMS: NonNullable<ChatSeedArg["forgeItems"]> = [
+const FORGE_ITEMS: ForgeItems = [
   { number: 1, kind: "issue", title: "Issue 1", state: "open" },
   { number: 2, kind: "issue", title: "Issue 2", state: "open" },
   { number: 3, kind: "issue", title: "Issue 3", state: "closed" },
@@ -68,6 +74,8 @@ async function measured(
     return {
       resolveRef: count("resolveRef"),
       resolveForgeItem: count("resolveForgeItem"),
+      refreshForgeItems: count("refreshForgeItems"),
+      forgeReads: after.forgeReads - before.forgeReads,
       resolveMany: after.resolveMany - before.resolveMany,
       forgeLists: after.forgeLists - before.forgeLists,
     };
@@ -77,26 +85,32 @@ async function measured(
 }
 
 test("Chips resolve in one batch / chat text", async ({ launch, screen }) => {
-  const seed = (repo: string, count: number) =>
-    seedChat(screen, {
+  // Seeded right before its render: a copy is fresh for one minute of the real clock.
+  const render = async (repo: string, count: number) => {
+    const { projectId } = await seedChat(screen, {
       repo,
       changes: [{ name: "auth-refresh", start: true }],
-      forgeItems: FORGE_ITEMS,
+      forgeItems: copied(FORGE_ITEMS),
       messages: [{ author: "orchestrator", text: `chips ${chips(count)}` }],
     });
-  const one = await seed("chips-one", 1);
-  const many = await seed("chips-many", 25);
-  const render = (projectId: string, count: number) =>
-    measured(launch, `chips-text-${count}`, screen, async (session) => {
+    return measured(launch, `chips-text-${count}`, screen, async (session) => {
       await session.screen.navigate(`/?d=chat:${projectId}`, { waitUntil: "load" });
       await expect(
         session.screen.locator("a, button", { within: message(session.screen, "chips") }),
       ).toHaveCount(count);
     });
-  const small = await render(one.projectId, 1);
-  const large = await render(many.projectId, 25);
-  expect(small).toEqual({ resolveRef: 1, resolveMany: 1, resolveForgeItem: 0, forgeLists: 0 });
-  expect(large).toEqual({ resolveRef: 1, resolveMany: 1, resolveForgeItem: 1, forgeLists: 1 });
+  };
+  const small = await render("chips-one", 1);
+  const large = await render("chips-many", 25);
+  const quiet = {
+    resolveRef: 1,
+    resolveMany: 1,
+    forgeLists: 0,
+    refreshForgeItems: 0,
+    forgeReads: 0,
+  };
+  expect(small).toEqual({ ...quiet, resolveForgeItem: 0 });
+  expect(large).toEqual({ ...quiet, resolveForgeItem: 1 });
 });
 
 test("Chips resolve in one batch / dialog text", async ({ launch, screen }) => {
@@ -115,8 +129,16 @@ test("Chips resolve in one batch / dialog text", async ({ launch, screen }) => {
     await expect(burst.getByRole("button", /seed-docs/)).toBeVisible();
     await expect(burst.getByRole("button", /Per-IP cap/)).toBeVisible();
   });
-  // The specs project has no connected forge account: the forge batch is one request, it lists nothing.
-  expect(text).toEqual({ resolveRef: 1, resolveMany: 1, resolveForgeItem: 1, forgeLists: 0 });
+  // The specs project has no connected forge account: the chip without a copy is asked for once,
+  // and the forge is neither read nor listed.
+  expect(text).toEqual({
+    resolveRef: 1,
+    resolveMany: 1,
+    resolveForgeItem: 1,
+    refreshForgeItems: 1,
+    forgeReads: 0,
+    forgeLists: 0,
+  });
 });
 
 test("Markup in text is not rendered", async ({ screen }) => {
@@ -162,7 +184,13 @@ test("Item not in the index", async ({ screen }) => {
 test("Open pull request chip", async ({ screen }) => {
   const { projectId } = await seedChat(screen, {
     forgeItems: [
-      { number: 30, kind: "pull-request", title: "Add Retry-After header", state: "open" },
+      {
+        number: 30,
+        kind: "pull-request",
+        title: "Add Retry-After header",
+        state: "open",
+        copy: "open",
+      },
     ],
     messages: [{ author: "orchestrator", text: `see ${chipMarkup("#30", "pull-request", 30)}` }],
   });
@@ -179,14 +207,56 @@ test("Open pull request chip", async ({ screen }) => {
 
 test("Closed issue chip", async ({ screen }) => {
   const { projectId } = await seedChat(screen, {
-    forgeItems: [{ number: 7, kind: "issue", title: "Old bug", state: "closed" }],
+    forgeItems: copied([{ number: 7, kind: "issue", title: "Old crash", state: "closed" }]),
     messages: [{ author: "orchestrator", text: `see ${chipMarkup("#7 Old bug", "issue", 7)}` }],
   });
   await openChat(screen, projectId);
   const chip = message(screen, "see").getByRole("link");
   await expect(chip).toContainText("#7");
+  await expect(chip).toContainText("Old crash");
+  await expect(chip).toContainText("closed");
+});
+
+test("Merged pull request chip", async ({ screen }) => {
+  const { projectId } = await seedChat(screen, {
+    forgeItems: copied([
+      { number: 12, kind: "pull-request", title: "Add header", state: "merged" },
+    ]),
+    messages: [{ author: "orchestrator", text: `see ${chipMarkup("#12", "pull-request", 12)}` }],
+  });
+  await openChat(screen, projectId);
+  await expect(message(screen, "see").getByRole("link")).toContainText("merged");
+});
+
+test("Unknown forge item", async ({ screen }) => {
+  const { projectId } = await seedChat(screen, {
+    messages: [{ author: "orchestrator", text: `see ${chipMarkup("#999 Ghost", "issue", 999)}` }],
+  });
+  await openChat(screen, projectId);
+  const chip = message(screen, "see").getByRole("link");
+  await expect(chip).toContainText("not found");
+  await expect(chip).toContainText("Ghost");
+  await expect(chip).toHaveAttribute("href", "https://github.com/acme/chat/issues/999");
+});
+
+test("Chip without a copy fills in", async ({ context, screen }) => {
+  const { projectId } = await seedChat(screen, {
+    forgeItems: [{ number: 7, kind: "issue", title: "Old bug", state: "closed" }],
+    messages: [{ author: "orchestrator", text: `see ${chipMarkup("#7 Old bug", "issue", 7)}` }],
+  });
+  // Held before the server sees it: a stored copy would reach the open chat through its stream.
+  const released = Promise.withResolvers<void>();
+  await context.route(/\/_app\/remote\/[^/]+\/refreshForgeItems/, async (route) => {
+    await released.promise;
+    await route.continue();
+  });
+  await openChat(screen, projectId);
+  const chip = message(screen, "see").getByRole("link");
+  await expect(chip).toContainText("#7");
   await expect(chip).toContainText("Old bug");
-  await expect(chip).toContainText("not open");
+  await expect(chip).not.toContainText("closed");
+  released.resolve();
+  await expect(chip).toContainText("closed");
 });
 
 test("Forge unreachable", async ({ screen }) => {

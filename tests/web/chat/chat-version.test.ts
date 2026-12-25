@@ -19,14 +19,14 @@ test("latest moves on a message of the project", async () => {
   const bus = new InMemoryEventBus();
   const counters = createChatVersionCounters(bus);
   await publish(bus, "chat.message-posted", P);
-  expect(counters.current(P)).toEqual({ latest: 1, routing: 0, items: 0 });
+  expect(counters.current(P)).toEqual({ latest: 1, routing: 0, items: 0, forge: 0 });
 });
 
 test("routing moves on message.routed", async () => {
   const bus = new InMemoryEventBus();
   const counters = createChatVersionCounters(bus);
   await publish(bus, "message.routed", P);
-  expect(counters.current(P)).toEqual({ latest: 0, routing: 1, items: 0 });
+  expect(counters.current(P)).toEqual({ latest: 0, routing: 1, items: 0, forge: 0 });
 });
 
 test("items move on change, request, shaping and unit events", async () => {
@@ -41,7 +41,26 @@ test("items move on change, request, shaping and unit events", async () => {
   ] as const) {
     await publish(bus, type, P);
   }
-  expect(counters.current(P)).toEqual({ latest: 0, routing: 0, items: 5 });
+  expect(counters.current(P)).toEqual({ latest: 0, routing: 0, items: 5, forge: 0 });
+});
+
+test("forge-item.changed raises only forge", async () => {
+  const bus = new InMemoryEventBus();
+  const counters = createChatVersionCounters(bus);
+  await publish(bus, "forge-item.changed", P);
+  expect(counters.current(P)).toEqual({ latest: 0, routing: 0, items: 0, forge: 1 });
+});
+
+test("the live stream yields a change of forge", async () => {
+  const bus = new InMemoryEventBus();
+  const counters = createChatVersionCounters(bus);
+  const abort = new AbortController();
+  const stream = counters.watch(P, abort.signal);
+  await stream.next();
+  const next = stream.next();
+  await publish(bus, "forge-item.changed", P);
+  expect((await next).value).toEqual({ latest: 0, routing: 0, items: 0, forge: 1 });
+  abort.abort();
 });
 
 test("other projects' events are ignored", async () => {
@@ -49,7 +68,7 @@ test("other projects' events are ignored", async () => {
   const counters = createChatVersionCounters(bus);
   await publish(bus, "chat.message-posted", Q);
   await publish(bus, "doc.locks-changed", P);
-  expect(counters.current(P)).toEqual({ latest: 0, routing: 0, items: 0 });
+  expect(counters.current(P)).toEqual({ latest: 0, routing: 0, items: 0, forge: 0 });
   expect(counters.current(Q).latest).toBe(1);
 });
 
@@ -58,10 +77,10 @@ test("Live stream yields versions and stops on disconnect", async () => {
   const counters = createChatVersionCounters(bus);
   const abort = new AbortController();
   const stream = counters.watch(P, abort.signal);
-  expect((await stream.next()).value).toEqual({ latest: 0, routing: 0, items: 0 });
+  expect((await stream.next()).value).toEqual({ latest: 0, routing: 0, items: 0, forge: 0 });
   const next = stream.next();
   await publish(bus, "chat.message-posted", P);
-  expect((await next).value).toEqual({ latest: 1, routing: 0, items: 0 });
+  expect((await next).value).toEqual({ latest: 1, routing: 0, items: 0, forge: 0 });
   abort.abort();
   expect((await stream.next()).done).toBe(true);
   // The subscription is gone: a later event does not wake anything or throw.

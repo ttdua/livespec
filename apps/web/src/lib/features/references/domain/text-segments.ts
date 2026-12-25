@@ -1,9 +1,10 @@
-import { extractChips, type Reference } from "@livespec/references";
+import { isOneOf } from "@livespec/contracts";
+import { extractChips, FORGE_ITEM_KINDS, type Reference } from "@livespec/references";
 
 export type TextSegment =
   { kind: "text"; text: string } | { kind: "chip"; label: string; ref: Reference; forge: boolean };
 
-const isForge = (ref: Reference): boolean => ref.kind === "issue" || ref.kind === "pull-request";
+const isForge = (ref: Reference): boolean => isOneOf(FORGE_ITEM_KINDS, ref.kind);
 
 /** Splits a stored text into plain text and chips; text segments are never parsed further. */
 export function textSegments(text: string): readonly TextSegment[] {

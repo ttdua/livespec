@@ -36,7 +36,18 @@ export class FakeEvidenceResolver implements EvidenceResolver {
   readonly calls: { projectId: ProjectId; refs: readonly Reference[] }[] = [];
   private readonly known = new Map<string, EvidenceResolution["status"]>();
   private readonly versions = new Map<string, number>();
+  readonly loads: { projectId: ProjectId; refs: readonly Reference[] }[] = [];
+  private readonly unavailable = new Set<string>();
 
+  /** `load` returns `ref` as not checked, and it resolves `missing` unless `set` afterwards. */
+  setUnavailable(ref: Reference): void {
+    this.unavailable.add(formatReference(ref));
+    this.set(ref, "missing");
+  }
+  async load(projectId: ProjectId, refs: readonly Reference[]) {
+    this.loads.push({ projectId, refs });
+    return refs.filter((ref) => this.unavailable.has(formatReference(ref)));
+  }
   set(ref: Reference, status: EvidenceResolution["status"], version?: number): void {
     const key = formatReference(ref);
     this.known.set(key, status);
