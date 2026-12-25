@@ -11,7 +11,7 @@
 - **Branch**: `change/reviewer-working-copy`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `PENDING`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/406`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: `PENDING`
+- **PR comment status**: `posted`
 
 ---
 
