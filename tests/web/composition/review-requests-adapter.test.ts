@@ -71,7 +71,7 @@ async function setup(
   const requests = sqliteRequestRepositories(store.db);
   const run = <T>(work: (open: ReviewRequestOpener) => Promise<T>) =>
     adapter.transact((_unit, open) => work(open));
-  return { adapter, requests, run };
+  return { adapter, requests, run, store };
 }
 
 const stuck = { projectId: P, changeId: C, subject: "s", rounds: 3, key: "k" };
@@ -147,12 +147,20 @@ describe("reviewRequestsOf", () => {
 
   test("a change that is not started refuses a decision and rejects a Stuck request", async () => {
     const h = await setup();
-    const unknown = idOf("change", "nope");
-    const { value } = await h.run((open) => open.openDecision({ ...decision, changeId: unknown }));
-    expect(!value.ok && value.error.code).toBe("invalid-request");
-    await expect(h.run((open) => open.raiseStuck({ ...stuck, changeId: unknown }))).rejects.toThrow(
-      "not started",
-    );
+    const waiting = idOf("change", "c-2");
+    await sqliteChangeRepositories(h.store.db).insert({
+      ...change(),
+      id: waiting,
+      name: "not-started-yet",
+      state: { stage: "not-started" },
+    });
+    for (const changeId of [idOf("change", "nope"), waiting]) {
+      const { value } = await h.run((open) => open.openDecision({ ...decision, changeId }));
+      expect(!value.ok && value.error.code).toBe("invalid-request");
+      await expect(h.run((open) => open.raiseStuck({ ...stuck, changeId }))).rejects.toThrow(
+        "not started",
+      );
+    }
     expect(await h.requests.listWaiting(P)).toEqual([]);
   });
 

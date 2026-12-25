@@ -24,7 +24,7 @@ export type ReviewRequestsDeps = {
   readonly store: Store;
   readonly clock: Clock;
   readonly requests: InUnitDeps;
-  /** Read on every call: the requests service is resolved on first use (no resolution cycle). */
+  /** Resolved on each call. */
   readonly answers: () => Pick<RequestsService, "stuckAnswer">;
 };
 
@@ -144,7 +144,7 @@ export function reviewRequestsOf(deps: ReviewRequestsDeps): ReviewRequests {
   };
 }
 
-/** Read on every call, for the same reason as `ReviewRequestsDeps.answers`. */
+/** Resolved on each call. */
 type StoredRequests = () => Pick<RequestsService, "get">;
 
 const isDecisionOption = (id: string): id is DecisionOption =>

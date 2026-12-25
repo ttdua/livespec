@@ -79,14 +79,17 @@ describe("reviews port fakes", () => {
 
   test("Stuck requests are idempotent by key and pending until answered", async () => {
     const h = await reviewRequests();
-    const r = h.requests;
-    const req = { projectId: PROJECT, changeId: CHANGE, subject: "s", rounds: 3, key: "k" };
-    const id = await r.raiseStuck(req);
-    expect(await r.raiseStuck(req)).toBe(id);
-    expect(await r.stuckAnswer(CHANGE, id)).toBe("pending");
-    r.setAnswer(id, "continue");
-    expect(await r.stuckAnswer(CHANGE, id)).toBe("continue");
-    await h.dispose();
+    try {
+      const r = h.requests;
+      const req = { projectId: PROJECT, changeId: CHANGE, subject: "s", rounds: 3, key: "k" };
+      const id = await r.raiseStuck(req);
+      expect(await r.raiseStuck(req)).toBe(id);
+      expect(await r.stuckAnswer(CHANGE, id)).toBe("pending");
+      r.setAnswer(id, "continue");
+      expect(await r.stuckAnswer(CHANGE, id)).toBe("continue");
+    } finally {
+      await h.dispose();
+    }
   });
 
   test("decisions: idempotent open, refusal, withdrawal answers withdrawn", async () => {
