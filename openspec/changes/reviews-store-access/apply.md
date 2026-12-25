@@ -79,12 +79,12 @@ Final review of `9bfc3d5e..09df2058`: no Critical, ready for verify. Its test ga
 
 ---
 
-## Open findings, not yet tracked in an issue
+## Open findings, tracked
 
-- `packages/reviews/src/server/handoff.ts`: the handoff Input is written after commit, against R3 and R4 of `30-platform.md` §7. Existed before. Proposed as a new issue.
-- An orphaned decision request that was already answered keeps its finding `decision-pending` until a restart. Proposed for #419.
-- `review-requests.ts` and `unit-requests.ts` repeat how an opened request is mapped to an error. Proposed as an issue, for when a third opener appears.
-- The baseline failure rate of "Restart delivers unread Inputs once". Proposed as a comment on #327.
+- `packages/reviews/src/server/handoff.ts`: the handoff Input is written after commit, against R3 and R4 of `30-platform.md` §7. Existed before. Tracked in #422.
+- An orphaned decision request that was already answered keeps its finding `decision-pending` until a restart. Tracked in #419.
+- `review-requests.ts` and `unit-requests.ts` repeat how an opened request is mapped to an error. Tracked in #423, for when a third opener appears.
+- The baseline failure rate of "Restart delivers unread Inputs once". Recorded in #327.
 
 Dropped: four test-only minors (span read by position, resolver checked by throwing, a helper comment, the fake not restoring when the commit itself fails).
 
