@@ -276,3 +276,53 @@ test("Orchestrator pool models / Failed discovery is shown", async ({ agent, scr
   await agent.act("Click the Discover models of gw button");
   await expect(row).toContainText("Set a key for this provider first.");
 });
+
+test("Orchestrator providers / Repeated header is refused", async ({ agent, screen }) => {
+  await openPage(screen, POOLS);
+  await expect(screen.getByText("No providers yet.")).toBeVisible();
+  await agent.act("Click Add a provider");
+  const form = screen.getByRole("form", "Add a provider");
+  await expect(form).toBeVisible();
+  await agent.act(
+    "In the Add a provider form, select Custom as Kind, set Provider id to {id}, set Name to {name}, set Base URL to {url} and click Add a header twice",
+    { params: { id: "gateway", name: "gateway", url: BASE_URL } },
+  );
+  const second = form.getByRole("group", "Header 2");
+  await expect(second).toBeVisible();
+  await agent.act(
+    "In the Add a provider form, set Header name of Header 1 to {first}, set Header name of Header 2 to {second}, set both Header value fields to {value} and click Add provider",
+    { params: { first: "X-Team", second: "x-team", value: "core" } },
+  );
+  await expect(second.getByLabel("Header name")).toHaveAttribute("aria-invalid", "true");
+  await expect(second.getByRole("alert")).toHaveText("is declared twice");
+  await openPage(screen, POOLS);
+  await expect(screen.getByText("No providers yet.")).toBeVisible();
+});
+
+test("Hidden provider keys / Hidden key is not sent to a new origin", async ({ agent, screen }) => {
+  await seedPools(screen, WITH_KEY);
+  await openPage(screen, POOLS);
+  const row = providerRow(screen, "gw");
+  await expect(row).toContainText("Key set");
+  await agent.act("Click the Edit gw button");
+  const form = screen.getByRole("form", "Edit gw");
+  await expect(form).toBeVisible();
+  await agent.act("In the Edit gw form, set Authentication to {auth} and click its Save button", {
+    params: { auth: "none" },
+  });
+  await expect(form).toHaveCount(0);
+  await expect(row).toContainText("No key needed");
+  await openPage(screen, POOLS);
+  await expect(row).toContainText("No key needed");
+  await agent.act("Click the Edit gw button");
+  await expect(form).toBeVisible();
+  await agent.act(
+    "In the Edit gw form, set Base URL to {url}, set Authentication to {auth} and click its Save button",
+    { params: { url: MOVED_URL, auth: "api-key" } },
+  );
+  await expect(row.getByText(MOVED_URL, { exact: true })).toBeVisible();
+  await expect(row).toContainText("Key not set");
+  await openPage(screen, POOLS);
+  await expect(row.getByText(MOVED_URL, { exact: true })).toBeVisible();
+  await expect(row).toContainText("Key not set");
+});
