@@ -3,7 +3,7 @@ import type { Conversation, ConversationId, Extension, Harness } from "@earendil
 import type { ProjectId } from "@livespec/contracts";
 import type { ChatStore } from "../ports.ts";
 import { ProjectDoc } from "./project-doc.ts";
-import { serialByKey } from "./serial.ts";
+import { serialByKey } from "../server/serial.ts";
 
 export type Conversations = Readonly<{
   /** The project's conversation, created on first use; concurrent first uses create one. */

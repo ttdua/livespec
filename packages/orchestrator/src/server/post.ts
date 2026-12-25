@@ -76,6 +76,26 @@ async function resolveThread(
   return ok(thread);
 }
 
+/** Publishes `chat.message-posted` for a message just stored; call it once per stored message. */
+export async function publishPosted(
+  deps: Pick<OrchestratorDeps, "bus" | "ids" | "logger">,
+  { id, projectId, author, at }: ChatMessage,
+): Promise<void> {
+  await publishAfterCommit(
+    deps.bus,
+    [
+      {
+        id: deps.ids.next("event"),
+        type: "chat.message-posted",
+        occurredAt: at,
+        projectId,
+        payload: { messageId: id, author },
+      },
+    ],
+    deps.logger,
+  );
+}
+
 async function store(
   deps: OrchestratorDeps,
   input: UserPostInput | OrchestratorPostInput,
@@ -99,21 +119,7 @@ async function store(
     key: input.key,
     at: deps.clock.now(),
   });
-  if (stored.added) {
-    await publishAfterCommit(
-      deps.bus,
-      [
-        {
-          id: deps.ids.next("event"),
-          type: "chat.message-posted",
-          occurredAt: stored.message.at,
-          projectId: input.projectId,
-          payload: { messageId: stored.message.id, author },
-        },
-      ],
-      deps.logger,
-    );
-  }
+  if (stored.added) await publishPosted(deps, stored.message);
   return ok(stored);
 }
 

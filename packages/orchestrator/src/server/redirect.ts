@@ -3,18 +3,12 @@ import type { Routing, RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
-import { ANSWER_REDIRECT_REASON } from "../domain/texts.ts";
+import { applyRedirect } from "./apply-redirect.ts";
+import { openQuestionAbout, settleQuestion } from "./claim.ts";
 import type { OrchestratorDeps } from "./deps.ts";
-import { nextEntry, redirectEntry, type NextEntry } from "./next-entry.ts";
 import type { ServiceErrorCode } from "./ports.ts";
-import { markRecordRouted } from "./routed-marker.ts";
-import { submitToConversation } from "./submit.ts";
-import { attachRouting } from "./tools/route-attach.ts";
-import type { RouteOutcome } from "./tools/route-outcome.ts";
-import { shapeRouting } from "./tools/route-shape.ts";
-import { userMessage } from "./tools/user-message.ts";
-
-const REASON = "redirected by the user";
+import { withSettledMessage } from "./settled-message.ts";
+import { submitAnswer } from "./submit.ts";
 
 /** True when the stored routing already amounts to `target`; the decision is compared first. */
 async function isCurrent(
@@ -33,95 +27,39 @@ async function isCurrent(
   return true;
 }
 
-async function answer(
+async function redirectSettled(
   deps: OrchestratorDeps,
   message: ChatMessage,
-  record: RoutingRecord,
-  redirected: boolean,
+  target: RedirectTarget,
 ): Async<RoutingRecord, ServiceErrorCode> {
-  let latest = record;
-  if (redirected) {
-    const stored = await redirectEntry(
-      deps,
-      message.projectId,
-      message.id,
-      { decision: "reply" },
-      await nextEntry(deps, record.current),
-    );
-    if (!stored.ok) return stored;
-    await markRecordRouted(deps, stored.value);
-    latest = stored.value;
+  const existing = await deps.routing.get(message.projectId, message.id);
+  if (!existing.ok) return existing;
+  const record = existing.value;
+  const redirect = () => applyRedirect(deps, message, record, target, "user");
+  const question = await openQuestionAbout(deps, message, record);
+  if (question !== undefined) return settleQuestion(deps, question, target, "user", redirect);
+  const attempt = routingAttempt(record);
+  const handedBack = await deps.chat.isHandedBack(message.projectId, message.id, attempt);
+  if (target.decision === "reply" && record.current.decision === "reply") {
+    return handedBack ? ok(record) : submitAnswer(deps, message, record);
   }
-  const attempt = routingAttempt(latest);
-  const marked = await deps.chat.markHandedBack(
-    message.projectId,
-    message.id,
-    attempt,
-    deps.clock.now(),
-    ANSWER_REDIRECT_REASON,
-  );
-  if (!marked) return deps.routing.get(message.projectId, message.id);
-  await submitToConversation(deps, message, attempt, ANSWER_REDIRECT_REASON);
-  return ok(latest);
-}
-
-const allChipsWhenNoneNamed = (named: readonly number[] | undefined) =>
-  named?.length === 0 ? undefined : named;
-
-function outcomeOf(
-  deps: OrchestratorDeps,
-  message: ChatMessage,
-  target: Exclude<RedirectTarget, { decision: "reply" }>,
-  attempt: number,
-  next: NextEntry,
-): Async<RouteOutcome, ServiceErrorCode> {
-  if (target.decision === "attach") {
-    return attachRouting(
-      deps,
-      message,
-      { reason: REASON, evidence: [message.text], mode: "redirect", ...next },
-      `ref:change/${target.changeId}@1`,
-    );
-  }
-  const key = `redirect:${message.projectId}:${message.id}:${attempt}`;
-  const destination =
-    "shapingId" in target
-      ? { target: `ref:shaping/${target.shapingId}@1` }
-      : { title: target.title };
-  const issues = allChipsWhenNoneNamed(next.issues);
-  return shapeRouting(deps, message, { mode: "redirect", key, issues, ...destination });
+  if (!handedBack && (await isCurrent(deps, message, record.current, target))) return ok(record);
+  return redirect();
 }
 
 /**
  * Redirects a routed user message: the new routing is stored as a redirect, which clears a
- * hand-back mark. A target equal to the current routing changes nothing, except an unmarked
- * `reply`, which completes its mark and submission.
+ * hand-back mark and settles an open question about the message. Without an open question, a target
+ * equal to the current routing changes nothing, except an unmarked `reply`, which completes its
+ * mark and submission.
  */
-export async function redirectMessage(
+export function redirectMessage(
   deps: OrchestratorDeps,
   projectId: ProjectId,
   messageId: string,
   target: RedirectTarget,
 ): Async<RoutingRecord, ServiceErrorCode> {
-  const found = await userMessage(deps, projectId, messageId);
-  if (!found.ok) return found;
-  const message = found.value;
-  const existing = await deps.routing.get(projectId, messageId);
-  if (!existing.ok) return existing; // includes `store-failed`
-  const record = existing.value;
-  const attempt = routingAttempt(record);
-  const handedBack = await deps.chat.isHandedBack(projectId, messageId, attempt);
-  const current = record.current.decision;
-  if (target.decision === "reply") {
-    if (handedBack && current === "reply") return ok(record);
-    return answer(deps, message, record, current !== "reply");
-  }
-  if (!handedBack && (await isCurrent(deps, message, record.current, target))) return ok(record);
-  const next = await nextEntry(deps, record.current);
-  const routed = await outcomeOf(deps, message, target, attempt, next);
-  if (!routed.ok) return routed;
-  if ("record" in routed.value) return ok(routed.value.record);
-  const redirected = await redirectEntry(deps, projectId, messageId, routed.value.routing, next);
-  if (redirected.ok) await markRecordRouted(deps, redirected.value);
-  return redirected;
+  return withSettledMessage(deps, projectId, messageId, (message) =>
+    redirectSettled(deps, message, target),
+  );
 }

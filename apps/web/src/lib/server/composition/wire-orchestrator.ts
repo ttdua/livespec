@@ -4,6 +4,7 @@ import { ISSUE_LINK_EFFECT, type InputsDeps } from "@livespec/inputs";
 import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator";
 import {
   createConversationLink,
+  createMessageLock,
   createOrchestratorService,
   orchestratorEffectHandlers,
   sqliteChatStore,
@@ -76,6 +77,7 @@ function orchestratorDeps(
     labels: sqliteIssueLabelStore(r.resolve(StoreToken)),
     timers: systemTimers,
     conversation: r.resolve(ConversationLinkToken),
+    messageLock: createMessageLock(),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),

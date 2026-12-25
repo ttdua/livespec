@@ -5,6 +5,8 @@ import type { SubjectStatus } from "@livespec/mcp";
 import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { ChatPage } from "../ports.ts";
+import { answerQuestion } from "./answer-question.ts";
+import { askClarification, type AskInput } from "./ask-question.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 import { reportRelay } from "./event-routing.ts";
@@ -20,6 +22,7 @@ import {
 import type { ChatThread } from "../domain/message.ts";
 import { projectStatus } from "./project-status.ts";
 import { redirectMessage } from "./redirect.ts";
+import { completeClaims } from "./settled-message.ts";
 import { redeliverUndelivered } from "./subscribe-events.ts";
 import { resumePending } from "./thread.ts";
 
@@ -59,7 +62,21 @@ export interface OrchestratorService {
     messageId: string,
     target: RedirectTarget,
   ): Async<RoutingRecord, ServiceErrorCode>;
-  /** Routes pending thread replies and submits pending messages; call after the link is filled. */
+  /**
+   * Asks the user where a message goes and routes it `reply` until they answer. A question already
+   * open about the message is returned instead.
+   */
+  askClarification(projectId: ProjectId, input: AskInput): Async<ChatMessage, ServiceErrorCode>;
+  /**
+   * Redirects the message a question asks about to the choice at index `choice`. Repeating the
+   * choice a question was settled with returns the current record and changes nothing.
+   */
+  answerQuestion(
+    projectId: ProjectId,
+    questionId: string,
+    choice: number,
+  ): Async<RoutingRecord, ServiceErrorCode>;
+  /** Completes interrupted picks, routes pending thread replies and submits pending messages; call after the link is filled. */
   start(): Promise<void>;
 }
 
@@ -96,10 +113,15 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
       span("route-fallback", p, () => routeFallback(deps, p, messageId, reason)),
     redirectMessage: (p, messageId, target) =>
       span("redirect-message", p, () => redirectMessage(deps, p, messageId, target)),
+    askClarification: (p, input) =>
+      span("ask-clarification", p, () => askClarification(deps, p, input)),
+    answerQuestion: (p, questionId, choice) =>
+      span("answer-question", p, () => answerQuestion(deps, p, questionId, choice)),
     start: () =>
       deps.tracer.span("orchestrator.start", async () => {
         // No open is in flight at start, so a mark left by a crash would only suppress relays.
         await deps.chat.clearPendingScopeDecisions();
+        await completeClaims(deps);
         await resumePending(deps);
         await redeliverUndelivered(deps);
       }),

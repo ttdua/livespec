@@ -9,7 +9,7 @@ import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import type { ConversationPort, ProjectsPort } from "../server/ports.ts";
 import type { Conversations } from "./conversations.ts";
 import type { ModelUnavailable, OrchestratorModelSource, ReadyModel } from "./model-source.ts";
-import { serialByKey } from "./serial.ts";
+import { serialByKey } from "../server/serial.ts";
 import { reportUnavailable, unavailableReason } from "./unavailable.ts";
 
 export const CHAT_USER_ENTRY = "livespec.chat-user";

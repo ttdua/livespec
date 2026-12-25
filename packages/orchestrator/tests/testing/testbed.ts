@@ -10,6 +10,7 @@ import { sqliteIssueLabelStore } from "../../src/store/issue-labels.ts";
 import type { OrchestratorDb } from "../../src/store/schema.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
 import type { OrchestratorDeps } from "../../src/server/deps.ts";
+import { createMessageLock } from "../../src/server/message-lock.ts";
 import {
   fakeChanges,
   fakeProjects,
@@ -74,6 +75,7 @@ export async function setupOrchestrator(projects: readonly ProjectId[] = [P1, P2
     labels,
     timers,
     conversation,
+    messageLock: createMessageLock(),
     clock: inputs.clock,
     ids: inputs.ids,
     bus: inputs.bus,
