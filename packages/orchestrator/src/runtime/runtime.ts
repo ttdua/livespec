@@ -86,6 +86,7 @@ export async function openOrchestratorRuntime(
     chat: deps.chat,
     service: deps.service,
     conversations,
+    clock: deps.clock,
     logger: deps.logger,
     tracer: deps.tracer,
   });

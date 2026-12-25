@@ -1,5 +1,6 @@
 import { dirname, join } from "node:path";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import type { Message } from "@earendil-works/pi-ai";
 import type { FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import type { Conversation } from "@earendil-works/pi-durable";
 import type { ProjectId } from "@livespec/contracts";
@@ -15,7 +16,7 @@ import { openOrchestratorRuntime } from "../../src/runtime/runtime.ts";
 import { createConversationLink } from "../../src/server/conversation-link.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
 import type { ConversationPort } from "../../src/server/ports.ts";
-import { fauxModelSource, FAUX_PROVIDER } from "./faux-model-source.ts";
+import { fauxModelSource, FAUX_PROVIDER, type FauxModel } from "./faux-model-source.ts";
 import { P1 } from "./testbed.ts";
 import { setupTools } from "./tool-kit.ts";
 
@@ -43,10 +44,15 @@ const offline: ConversationPort = {
  * The tool kit plus the shared read tools, a faux model source and a runtime opened on the
  * test store's file. Every `ToolCalls.call` is recorded in `toolCalls`. `linked` is a service
  * whose conversation is the runtime (through a `ConversationLink`); `post` posts through it.
- * `source` replaces the source the runtime checks (the faux models stay).
+ * `source` replaces the source the runtime checks (the faux models stay); `models` sets the limits
+ * of the faux models. `model.requests` holds what the model received.
  */
 export async function setupRuntime(
-  options: { script?: readonly FauxResponseStep[]; source?: OrchestratorModelSource } = {},
+  options: {
+    script?: readonly FauxResponseStep[];
+    source?: OrchestratorModelSource;
+    models?: readonly FauxModel[];
+  } = {},
 ) {
   const kit = await setupTools();
   for (const tool of createSharedReadTools({
@@ -70,7 +76,10 @@ export async function setupRuntime(
       return real.call(binding, name, args);
     },
   };
-  const model = fauxModelSource({ models: [ROUTER_1, ROUTER_2], script: options.script ?? [] });
+  const model = fauxModelSource({
+    models: options.models ?? [ROUTER_1, ROUTER_2],
+    script: options.script ?? [],
+  });
   const piDbPath = join(dirname(kit.store.path), "orchestrator.db");
   const link = createConversationLink();
   const linked = createOrchestratorService({ ...kit.deps, conversation: link });
@@ -95,6 +104,13 @@ export async function setupRuntime(
   return {
     ...kit,
     model,
+    /** The messages of the first request after the model had received `count` requests. */
+    requestAfter(count: number): readonly Message[] {
+      const { sizes, recent } = model.requests;
+      const found = recent[recent.length - (sizes.length - count)];
+      if (found === undefined) throw new Error(`no request after ${count}`);
+      return found;
+    },
     toolCalls,
     linked,
     /** The conversation port of `linked`, filled with the current runtime. */
