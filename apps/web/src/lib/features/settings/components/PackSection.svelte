@@ -12,7 +12,7 @@
   }
 
   let { view }: Props = $props();
-  const pack = usePackSwitch();
+  const pack = usePackSwitch(() => view.project.id);
   const form = pack.form;
   const locked = $derived(view.packs.holders.length > 0);
 </script>

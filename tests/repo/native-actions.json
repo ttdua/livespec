@@ -254,5 +254,29 @@
     "test": "Decider entries / Moving a decider up",
     "kind": "not-replayable",
     "reason": "Recording the goal \"Click the Move up b button\" passed, but a reorder alone leaves nothing a replay can check: the report entry of the step reads cache mode missed, reason no-entry, write no-change (two recordings, 2026-12-25), so strict replay could not repeat it."
+  },
+  {
+    "file": "tests/e2e/settings.check.ts",
+    "line": "await navigateInApp(screen, second);",
+    "count": 3,
+    "test": "Model settings, pack choice and unsaved rows of one project stay out of another",
+    "kind": "not-expressible",
+    "reason": "Goes to another project's settings without a document load; the app renders no link from one project to another."
+  },
+  {
+    "file": "tests/e2e/settings.check.ts",
+    "line": "await navigateInApp(screen, first);",
+    "count": 1,
+    "test": "Model settings of one project stay out of another",
+    "kind": "not-expressible",
+    "reason": "Returns to the first project's settings without a document load; the app renders no link from one project to another."
+  },
+  {
+    "file": "tests/e2e/settings.check.ts",
+    "line": "await navigateInApp(screen, \"/\");",
+    "count": 1,
+    "test": "The pack choice of one project stays out of another",
+    "kind": "not-expressible",
+    "reason": "Leaves for the project list without a document load, which detaches the form; a project's pages render no link to the list."
   }
 ]

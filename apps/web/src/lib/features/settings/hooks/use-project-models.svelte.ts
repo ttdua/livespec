@@ -1,9 +1,10 @@
 import { saveProjectModels } from "../remote/project-settings.remote.ts";
 
 export interface ProjectModels {
-  readonly form: typeof saveProjectModels;
+  readonly form: ReturnType<typeof saveProjectModels.for>;
 }
 
-export function useProjectModels(): ProjectModels {
-  return { form: saveProjectModels };
+/** A form of its own per project: fields, issues and result of one never show for another. */
+export function useProjectModels(projectId: () => string): ProjectModels {
+  return { form: saveProjectModels.for(projectId()) };
 }

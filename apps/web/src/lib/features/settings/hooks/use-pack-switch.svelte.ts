@@ -1,9 +1,10 @@
 import { switchPack } from "../remote/project-settings.remote.ts";
 
 export interface PackSwitch {
-  readonly form: typeof switchPack;
+  readonly form: ReturnType<typeof switchPack.for>;
 }
 
-export function usePackSwitch(): PackSwitch {
-  return { form: switchPack };
+/** A form of its own per project: fields and issues of one never show for another. */
+export function usePackSwitch(projectId: () => string): PackSwitch {
+  return { form: switchPack.for(projectId()) };
 }
