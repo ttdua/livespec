@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 `byKey` in `packages/inputs/src/store/input-repository.ts` and `packages/inputs/src/server/input-queue.ts`, traced as `inputs.by-key`, with a test per scenario of "Read an Input by its key"
-- [ ] 1.2 `handoffInputsOf` in `apps/web/src/lib/server/composition/reviews-adapters.ts` finds the context Input through `byKey` and no longer takes the changes repository; test that it runs one query whatever the number of Inputs
+- [x] 1.1 `byKey` in `packages/inputs/src/store/input-repository.ts` and `packages/inputs/src/server/input-queue.ts`, traced as `inputs.by-key`, with a test per scenario of "Read an Input by its key"
+- [x] 1.2 `handoffInputsOf` in `apps/web/src/lib/server/composition/reviews-adapters.ts` finds the context Input through `byKey` and no longer takes the changes repository; test that it runs one query whatever the number of Inputs
 
 ## 2. Review commands and their requests in one transaction
 
@@ -27,8 +27,8 @@ Blocked by: 2
 
 Blocked by: none
 
-- [ ] 4.1 "A refused finish publishes no attempt" in `packages/units/tests/server/evidence-commands.test.ts` also asserts the raised Stuck request and its stored id
-- [ ] 4.2 "No resolver call inside a transaction" in `packages/requests/tests/server/in-unit.test.ts` cites a change
+- [x] 4.1 "A refused finish publishes no attempt" in `packages/units/tests/server/evidence-commands.test.ts` also asserts the raised Stuck request and its stored id
+- [x] 4.2 "No resolver call inside a transaction" in `packages/requests/tests/server/in-unit.test.ts` cites a change
 
 ## 5. Full gate
 
