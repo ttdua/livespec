@@ -51,6 +51,16 @@ async function expectMergedAndCleaned(id: ChangeId, number: number, head: string
   expect(branches).toEqual(["main"]);
 }
 
+test("the Gitea API of the tests answers the labels of an issue", async () => {
+  const adapter = w.gitea.adapter(systemClock);
+  must(await w.forge.ensureLabel(REPO, { name: "bug", color: "ededed" }));
+  must(await w.forge.addLabels(REPO, 1, ["bug", "livespec:per-ip-cap"]));
+
+  const issue = must(await adapter.getIssue(REPO, 1));
+
+  expect(issue.labels).toEqual(["bug", "livespec:per-ip-cap"]);
+});
+
 describe("later commits on Gitea are never recorded as merged", () => {
   test("Second pull request fails once", async () => {
     const id = await w.shipReady();

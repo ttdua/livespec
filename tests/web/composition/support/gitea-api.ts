@@ -74,6 +74,8 @@ export class GiteaApi {
   readonly #pullRefs = new Map<number, string>();
   /** Calls this API has no answer for; the adapter reports each only as a broken forge. */
   readonly #unknown: string[] = [];
+  /** Gitea identifies a label by a number; the adapter reads it with the name. */
+  readonly #labelIds = new Map<string, number>();
 
   constructor(
     private readonly forge: InMemoryForge,
@@ -184,7 +186,11 @@ export class GiteaApi {
         const [item] = read.value;
         return item === undefined
           ? { status: 404, body: { message: "not found" } }
-          : answered({ ...itemJson(item), body: item.body });
+          : answered({
+              ...itemJson(item),
+              body: item.body,
+              labels: await this.#labelsOf(number),
+            });
       }
       case "GET ":
         return answered({});
@@ -203,6 +209,17 @@ export class GiteaApi {
         this.#unknown.push(call);
         return { status: 501, body: { message: `unknown call ${call}` } };
     }
+  }
+
+  /** The labels of an issue; none for a pull request. */
+  async #labelsOf(number: number) {
+    const issue = await this.forge.getIssue(this.repo, number);
+    const names = issue.ok ? issue.value.labels : [];
+    return names.map((name) => {
+      const id = this.#labelIds.get(name) ?? this.#labelIds.size + 1;
+      this.#labelIds.set(name, id);
+      return { id, name };
+    });
   }
 
   /** The current head of the branch of a pull request; an open one follows it. */
