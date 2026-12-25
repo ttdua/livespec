@@ -9,6 +9,7 @@ import type {
   ProjectId,
   RepoRef,
 } from "@livespec/contracts";
+import { errorName } from "../error-name.ts";
 
 export const PROGRESS_INTERVAL_MS = 250;
 
@@ -32,6 +33,8 @@ export type ProgressThrottle = {
 export function createProgressThrottle(options: {
   readonly schedule: Schedule;
   readonly publish: (progress: CloneProgress) => Promise<void>;
+  /** Told of each publish that rejects; later values are still published. */
+  readonly onError: (error: unknown) => void;
 }): ProgressThrottle {
   let chain: Promise<void> = Promise.resolve();
   let pending: CloneProgress | undefined;
@@ -39,7 +42,7 @@ export function createProgressThrottle(options: {
   let closed = false;
 
   const send = (progress: CloneProgress): void => {
-    chain = chain.then(() => options.publish(progress)).catch(() => {});
+    chain = chain.then(() => options.publish(progress)).catch(options.onError);
   };
   const openWindow = (): void => {
     cancelTimer = options.schedule(() => {
@@ -114,6 +117,8 @@ export function createCloneEmitter(
     schedule: deps.schedule,
     publish: ({ phase, percent }) =>
       publish({ ...base(), type: "project.clone-progress", payload: { repo, phase, percent } }),
+    onError: (error) =>
+      deps.logger.warn("clone progress event failed", { projectId, error: errorName(error) }),
   });
   return {
     onProgress: (progress) => throttle.push(progress),

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { noopLogger } from "@livespec/contracts/fakes";
 import {
   mkdir,
   mkdtemp,
@@ -25,7 +26,7 @@ const identity = {
   GIT_COMMITTER_NAME: "t",
   GIT_COMMITTER_EMAIL: "t@example.com",
 };
-const git = new GitCli({ env: identity });
+const git = new GitCli({ logger: noopLogger, env: identity });
 const sh = async (cwd: string, ...args: string[]) => {
   const r = await bunCommandRunner(args, { cwd, env: identity, timeoutMs: 30_000 });
   if (r.code !== 0) throw new Error(r.stderr);

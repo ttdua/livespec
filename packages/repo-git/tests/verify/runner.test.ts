@@ -275,6 +275,28 @@ describe("run, finish, events, wait, cancel", () => {
     expect(h.types()).toEqual(types);
   });
 
+  test("an output event that cannot be built is logged and the run finishes", async () => {
+    const port = new ChunkingVerify(["a"]);
+    const h = await make({ port: () => port });
+    const next = h.deps.ids.next.bind(h.deps.ids);
+    let events = 0;
+    h.deps.ids.next = (kind) => {
+      // The first event id is for `verify.started`, the second for `verify.output`.
+      if (kind === "event" && ++events === 2) throw new TypeError("no id");
+      return next(kind);
+    };
+    const run = await runToEnd(h);
+    expect(run.outcome).toBe("green");
+    expect(h.types()).toEqual(["verify.started", "verify.finished"]);
+    expect(h.logger.entries.filter((e) => e.level === "warn")).toEqual([
+      {
+        level: "warn",
+        msg: "verify output event failed",
+        fields: { runId: run.id, error: "TypeError" },
+      },
+    ]);
+  });
+
   test("Cancelled run cannot run", async () => {
     const h = await make({ port: () => abortAware });
     const run = must(await h.runner.start(request()));
@@ -318,6 +340,30 @@ describe("base, memo, cleanup", () => {
         names: ["node_modules", ".venv", "vendor"],
       },
     ]);
+  });
+
+  test("Dependency folder that cannot be checked", async () => {
+    let commands = 0;
+    const h = await make({
+      port: (scripted) => ({
+        run: (req) => {
+          commands++;
+          return scripted.run(req);
+        },
+      }),
+    });
+    h.linker.link = async () => {
+      throw Object.assign(new Error("denied"), { code: "EACCES" });
+    };
+    h.scripted.define("bun test", { durationMs: 1 });
+    const run = await runToEnd(h, { target: target.base() });
+    expect([run.outcome, run.reason]).toEqual(["cannot-run", "spawn-error"]);
+    expect(commands).toBe(0);
+    expect(h.logger.entries).toContainEqual({
+      level: "warn",
+      msg: "verify dependencies not linked",
+      fields: { runId: run.id, code: "EACCES" },
+    });
   });
 
   test("Unresolvable base cannot run", async () => {

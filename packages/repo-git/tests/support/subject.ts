@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { readFile as readText } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
+import { noopLogger } from "@livespec/contracts/fakes";
 import type { GitSubject } from "@livespec/contracts/testing";
 import { GitCli, type GitCliOptions } from "../../src/index.ts";
 import { gitSync, isolatedGitEnv, makeTemp, seedBareRemote } from "./temp.ts";
@@ -10,7 +11,7 @@ export function nonCommentLines(text: string): string[] {
 }
 
 /** Contract subject on a fresh temporary `file://` remote. */
-export function cliSubject(opts: Omit<GitCliOptions, "env"> = {}): GitSubject {
+export function cliSubject(opts: Partial<Omit<GitCliOptions, "env">> = {}): GitSubject {
   const root = makeTemp();
   const home = join(root, "home");
   mkdirSync(home);
@@ -19,7 +20,7 @@ export function cliSubject(opts: Omit<GitCliOptions, "env"> = {}): GitSubject {
   const workDir = join(root, "work");
   mkdirSync(workDir);
   return {
-    git: new GitCli({ ...opts, env }),
+    git: new GitCli({ logger: noopLogger, ...opts, env }),
     remoteUrl: `file://${remote}`,
     workDir,
     async writeFile(dir, path, content) {
