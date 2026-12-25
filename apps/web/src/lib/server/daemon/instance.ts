@@ -81,13 +81,8 @@ const createExclusive = async (path: string, content: string): Promise<boolean> 
 };
 
 const classify = async (file: string, deps: InstanceDeps): Promise<Verdict> => {
-  let raw: string;
-  try {
-    raw = await readFile(file, "utf8");
-  } catch (error) {
-    if (isCode(error, "ENOENT")) return { kind: "gone" };
-    throw error;
-  }
+  const raw = await readIfPresent(file);
+  if (raw === null) return { kind: "gone" };
   const record = parseRecord(raw);
   if (record === null || !deps.isAlive(record.pid)) return { kind: "stale", raw };
   if (record.port === null) return { kind: "starting" };
@@ -159,13 +154,8 @@ const takeOver = async (
     return false;
   }
   try {
-    let current: string;
-    try {
-      current = await readFile(file, "utf8");
-    } catch (error) {
-      if (!isCode(error, "ENOENT")) throw error;
-      return await createExclusive(file, content);
-    }
+    const current = await readIfPresent(file);
+    if (current === null) return await createExclusive(file, content);
     if (current !== staleRaw) return false;
     await rm(file, { force: true });
     return await createExclusive(file, content);

@@ -808,8 +808,9 @@ describe("composeApp", () => {
         ui: { agentSessions, effectHandlers: [failing] },
       }),
     ).rejects.toThrow(/^boom$/);
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toStartWith("livespec: clean-up failed: app container: ");
+    expect(messages).toEqual([
+      "livespec: clean-up failed: app container: scope disposal failed: agents still run",
+    ]);
   });
 
   test("the journal-mode probe detects a connection left open", async () => {
