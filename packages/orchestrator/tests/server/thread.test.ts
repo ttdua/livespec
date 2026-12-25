@@ -185,7 +185,7 @@ describe("thread replies", () => {
         sessionId: idOf("session", "s1"),
         class: "instruction",
         text: "hello",
-        idempotencyKey: `chat:p1:${stored.message.id}:1`,
+        idempotencyKey: `chat:p1:${stored.message.id}:1:c1`,
       }),
     );
     await s.service.start();

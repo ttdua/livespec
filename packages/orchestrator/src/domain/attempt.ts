@@ -17,9 +17,17 @@ export function routedAttempts(
   });
 }
 
-/** Key of the Input an attempt enqueues. */
-export const chatInputKey = (projectId: string, messageId: string, attempt: number): string =>
-  `chat:${projectId}:${messageId}:${attempt}`;
+/**
+ * Key of the Input an attempt enqueues to a change: the same for a replay to that change, also when
+ * its main session was replaced, and another one for any other change.
+ */
+export const chatInputKey = (
+  projectId: string,
+  messageId: string,
+  attempt: number,
+  changeId: string,
+): string => `chat:${projectId}:${messageId}:${attempt}:${changeId}`;
 
-/** Request id of the conversation submission of an attempt (same shape as the Input key). */
-export const chatRequestId = chatInputKey;
+/** Request id of the conversation submission of an attempt. */
+export const chatRequestId = (projectId: string, messageId: string, attempt: number): string =>
+  `chat:${projectId}:${messageId}:${attempt}`;

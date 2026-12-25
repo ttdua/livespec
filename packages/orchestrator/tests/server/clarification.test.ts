@@ -382,6 +382,20 @@ describe("a pick interrupted by a stop", () => {
     expect((await record(s, id)).redirects).toMatchObject([{ decision: "shape" }]);
   });
 
+  test("Other choice after a change closed", async () => {
+    const s = await setup();
+    const id = await post(s);
+    const C2: RedirectTarget = { decision: "attach", changeId: idOf("change", "c2") };
+    const question = await ask(s, id, { choices: [C1, C2] });
+    await expect(noRedirects(s).answerQuestion(P1, question, 0)).rejects.toThrow("stopped");
+    expect(await inputs(s, "s1")).toHaveLength(1);
+    s.changes.add({ id: "c1", projectId: P1, stage: "closed" });
+    await s.service.start();
+    must(await s.service.answerQuestion(P1, question, 1));
+    expect(await inputs(s, "s2")).toEqual(["limit the logins"]);
+    expect((await record(s, id)).current).toMatchObject({ decision: "attach", changeId: "c2" });
+  });
+
   test("Just answer is completed after a stop between its redirect and its mark", async () => {
     const s = await setup();
     const { id, question } = await asked(s);

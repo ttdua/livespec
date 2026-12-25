@@ -190,7 +190,7 @@ describe("redirectMessage to the same target", () => {
     const record = must(await s.service.redirectMessage(P1, id, change("c1")));
     expect(record.redirects).toHaveLength(1);
     const inputs = await inputsOf(s, "s1");
-    expect(inputs.map((i) => i.idempotencyKey)).toEqual([`chat:p1:${id}:2`]);
+    expect(inputs.map((i) => i.idempotencyKey)).toEqual([`chat:p1:${id}:2:c1`]);
     expect(await s.chat.isHandedBack(P1, id, 3)).toBe(false);
   });
 
@@ -214,7 +214,7 @@ describe("redirectMessage effects", () => {
     must(await s.service.redirectMessage(P1, id, change("c1")));
     const inputs = await inputsOf(s, "s1");
     expect(inputs.map((i) => [i.class, i.text, i.idempotencyKey])).toEqual([
-      ["instruction", "do the thing", "chat:p1:msg-3:2"],
+      ["instruction", "do the thing", "chat:p1:msg-3:2:c1"],
     ]);
     expect(await current_(s, id)).toMatchObject({ decision: "attach", changeId: "c1" });
   });
