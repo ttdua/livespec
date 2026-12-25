@@ -199,7 +199,7 @@ The branch contains `main` up to #426 (`6be12917`).
 
 **SUGGESTION**
 
-1. A tea configuration that cannot be read or parsed gives no logins without a log (`packages/forge/src/adapters/tea-config.ts:21`, `:40`). It is older code and follows its spec. Recommendation: decide in an issue whether to log it.
+1. A tea configuration that cannot be read or parsed gives no logins without a log (`packages/forge/src/adapters/tea-config.ts:21`, `:40`). It is older code and follows its spec. Recorded in #427.
 
 **Closed since the first verification**: the five new scenarios are asserted in full, and each new assertion was seen to fail with the behaviour broken on purpose; the unstable browser checks are recorded in #307; `main` is merged and tested.
 

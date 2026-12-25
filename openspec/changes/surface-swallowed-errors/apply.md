@@ -99,7 +99,7 @@ Iteration 2 (`17fc719d..f66a4878`): the first review asked for five changes to t
 | 11 older log entries hold an error message | #421 |
 | Five older scenarios are asserted only in part | #322 |
 | Three browser check files failed once each on a busy machine | #307 |
-| An unreadable tea configuration gives no logins and no log | No issue yet; proposed in verify.md |
+| An unreadable tea configuration gives no logins and no log | #427 |
 | "Server that never answers" gives the child 1 s to disappear | No issue; older test, needs a lag of more than 1 s. Add a last look if it ever fails |
 | A reused session drops the warnings of skills it could not link | #425 |
 | Seven `catch` blocks still rely on a comment; three copies of the "missing" rule | #282 |

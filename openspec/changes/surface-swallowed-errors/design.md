@@ -160,7 +160,7 @@ These return a value or do some work, so the issue does not count them. All were
 | `repo-git/build-folders/candidates.ts:38` | Kept: a `.gitignore` that cannot be read creates no folder, and git still lists the ignored ones |
 | `repo-git/git-cli/paths.ts:12`, `skills/adapters/fetch/folder-roots.ts:12` | Kept: they resolve the nearest existing parent; using the path afterwards reports the failure |
 | `inputs/server/input-delivery.ts` (`track`) | Kept: `p.then(release, release)` cleans up on both outcomes. The promise rejects only when the logger itself throws, so no channel is left |
-| `forge/adapters/tea-config.ts:21`, `:40` | Kept as it was: a tea configuration that cannot be read or parsed gives no logins, as `forge-accounts` requires. Nothing says why; whether to log it is open |
+| `forge/adapters/tea-config.ts:21`, `:40` | Kept as it was: a tea configuration that cannot be read or parsed gives no logins, as `forge-accounts` requires. Nothing says why; logging it is #427 |
 | The other `catch` blocks that return a constant | Kept: the constant is the answer, such as "not a URL", or the caller reports it, such as "git not found" |
 | The other handlers | Kept: they log, return an error or set a visible failure |
 
