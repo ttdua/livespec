@@ -64,6 +64,7 @@ Paths are in `packages/orchestrator/src` unless another package is named. Nothin
 | `ChatStore.claimQuestion` | new | `(p, messageId, attempt, target: RedirectTarget, by): Promise<boolean>`; conditional update; true when it was unclaimed | no |
 | `ChatStore.releaseQuestion`, `finishQuestions` | new | `releaseQuestion(p, messageId, attempt): Promise<void>` clears a claim that is not done; `finishQuestions(p, items: readonly { messageId: string; attempt: number }[]): Promise<void>` sets `settled_done` | no |
 | `ChatStore.many`, `handedBackReason` | new | `many(p, ids: readonly string[]): Promise<readonly ChatMessage[]>`; `handedBackReason(p, id, attempt): Promise<string \| undefined>` | no |
+| `chatInputKey` (`domain/attempt.ts`) | modified (during Task 4) | `(projectId, messageId, attempt, changeId): string` = `chat:<p>:<m>:<attempt>:<changeId>`; `chatRequestId` keeps its shape and becomes its own function. Reason: a pick of a change that closed after its Input was stored reopened the question, and the next change was then taken for a replay and got no Input | no |
 | `MessageLock` (`server/message-lock.ts`) | new | `type MessageLock = <T>(p: ProjectId, messageId: string, fn: () => Promise<T>) => Promise<T>`; `createMessageLock(): MessageLock` over `serialByKey`, which moves from `runtime/serial.ts` to `server/serial.ts` | no |
 | `OrchestratorDeps` | modified | adds `messageLock: MessageLock` | no |
 | `OrchestratorService` | modified | adds `askClarification(p, input: AskInput): Async<ChatMessage, ServiceErrorCode>`, `answerQuestion(p, questionId: string, choice: number): Async<RoutingRecord, ServiceErrorCode>`, `statusSnapshot(p): Promise<StatusSnapshot \| undefined>`, `conversationFacts(p): Promise<ConversationFacts>` | no |
@@ -458,6 +459,24 @@ Tests carry the scenario name. "existing" means the test is there today and stay
 - Chat list read › Bad cursor and limit → `packages/orchestrator/tests/domain/cursor.test.ts` (existing)
 - Chat list read › Messages of one thread → `packages/orchestrator/tests/server/list.test.ts` (existing)
 - Chat list read › Question in the list → `packages/orchestrator/tests/server/list.test.ts` (Task 5)
+- Forwarding a message to a change › Same message id in two projects → `packages/orchestrator/tests/server/forward.test.ts` (existing)
+- Forwarding a message to a change › Forwarded text is unchanged → `packages/orchestrator/tests/server/forward.test.ts` (existing)
+- Forwarding a message to a change › Replay of a context append → `packages/orchestrator/tests/server/forward.test.ts` (existing)
+- Forwarding a message to a change › Routing store fails while forwarding → `packages/orchestrator/tests/server/forward.test.ts` (existing)
+- Hand-back › Hand-back of a message not attached → `packages/orchestrator/tests/server/hand-back.test.ts` (existing)
+- Hand-back › Handed-back message is routed elsewhere → `packages/orchestrator/tests/server/hand-back.test.ts` (existing)
+- Hand-back › Handed-back message is attached to another change → `packages/orchestrator/tests/server/hand-back.test.ts` (existing)
+- Hand-back › Handed-back message reaches the conversation again → `packages/orchestrator/tests/server/hand-back.test.ts` (existing)
+- User redirect effects › Redirect a reply to a started change → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Redirect to a change not started → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Redirect to a new Shaping → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Redirect to an open Shaping → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Closed change is refused → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Unknown targets are refused → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Redirect to a Shaping carries the issue → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › User shapes an issue the orchestrator set aside → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- User redirect effects › Redirect to a Shaping while the forge fails → `packages/orchestrator/tests/server/redirect.test.ts` (existing)
+- Pick interrupted by a stop › Other choice after a change closed → `packages/orchestrator/tests/server/clarification.test.ts` (Task 4)
 
 ### ui-chat
 

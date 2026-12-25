@@ -267,6 +267,10 @@ A pick or typed answer that was accepted and not completed, because the process 
 
 ## MODIFIED Requirements
 
+#### Scenario: Other choice after a change closed
+- **WHEN** a pick of started change `c1` enqueued its Input, the process stopped before the redirect was stored, `c1` was closed, the runtime starts, and the user picks started change `c2`
+- **THEN** the main session of `c2` holds one Input with the message text and the current routing is `attach` to `c2`
+
 ### Requirement: Orchestrator package
 The workspace SHALL contain `@livespec/orchestrator` at `packages/orchestrator` with a root entry (domain rules, service and port types), a `./server` entry (migrations of module `orchestrator`, SQLite repositories, services and tools), a `./runtime` entry (the pi-durable runtime, the orchestrator model source types and the isolated auth context) and a `./testing` entry (in-memory repositories, a fake model source over a scripted model, the repository contract suite). Importing the root or the `./server` entry MUST NOT load any `@earendil-works/*` module; only the composition root SHALL import the `./runtime` entry.
 
@@ -480,6 +484,83 @@ A redirect to `reply` SHALL store the `reply` redirect, mark the message handed 
 #### Scenario: Answer while a question is open
 - **WHEN** the question about `msg-1` is open and the user redirects `msg-1` to `reply`
 - **THEN** `msg-1` has one record `reply` with one redirect `reply`, the conversation receives it once, and the question is settled
+
+### Requirement: Forwarding a message to a change
+Forwarding a user message to a change SHALL, for a started change, ensure its main session and enqueue an `instruction` Input to it whose text is the stored message text unchanged, with key `chat:<projectId>:<messageId>:<n>:<changeId>` (`n` its routing attempt number), so a replay to the same change adds nothing and a forward to another change is never taken for a replay; for a change not started it SHALL append the text unchanged to the change's context and store the routing record (or, for a handed-back message, the redirect) in the same transaction, so a replay cannot append it twice; Attach routing and Thread replies then record nothing more. A closed change MUST be refused with `change-closed`, and a refusal to ensure the main session SHALL be returned with its code. When the routing log answers `store-failed` while the message's routing attempt is read, the forward MUST be refused with `store-failed` and enqueue, append and record nothing; a store failure MUST NOT be taken as a message without a routing record.
+
+#### Scenario: Same message id in two projects
+- **WHEN** `msg-1` of `p1` is forwarded to started change `c1` and `msg-1` of `p2` to started change `c2`
+- **THEN** each change's main session holds one Input with its own message text
+
+#### Scenario: Forwarded text is unchanged
+- **WHEN** `msg-4` with text `@[per-ip-cap](ref:change/c1@5) also cap /login at 10/min` is forwarded to change `c1`, started with main session `s1`
+- **THEN** `s1` has one `instruction` Input with exactly that text and key `chat:p1:msg-4:1:c1`
+
+#### Scenario: Replay of a context append
+- **WHEN** `msg-5` is routed `attach` to not-started change `c2` and the tool call runs again after a crash
+- **THEN** `c2`'s context holds the text once and `msg-5` has one routing record
+
+#### Scenario: Routing store fails while forwarding
+- **WHEN** the routing log answers `store-failed` while `msg-6` is routed `attach` to started change `c1`
+- **THEN** the result is `failed` with `store-failed`, `c1`'s main session has no Input for `msg-6` and no routing is recorded
+
+### Requirement: Hand-back
+The service SHALL let a change hand a forwarded user message back with a reason: the message SHALL be marked handed back at its current routing attempt number and submitted to the conversation as a top-level message with the reason. It is marked while that number equals its current routing attempt number, so the next stored redirect clears the mark. While marked, `route_message` for it SHALL append a redirect to its routing record instead of a new record, forwarding with its current routing attempt number for `attach`. Its submission to the conversation SHALL use its current routing attempt number, so it is never dropped as a repeat. A message whose current routing is not `attach`, or that is already marked, MUST be refused with `not-attached`.
+
+#### Scenario: Hand-back of a message not attached
+- **WHEN** a message routed `reply` is handed back, and an attached message is handed back twice
+- **THEN** the first and the third calls are refused with `not-attached`
+
+#### Scenario: Handed-back message is routed elsewhere
+- **WHEN** `msg-4`, routed `attach` to `c1`, is handed back with reason `needs a new change`, and the orchestrator routes it `shape`
+- **THEN** `msg-4` has one routing record whose redirects end with `shape`
+
+#### Scenario: Handed-back message is attached to another change
+- **WHEN** `msg-4`, routed `attach` to `c1`, is handed back and the orchestrator routes it `attach` to started change `c2` with main session `s2`
+- **THEN** `s2` has one Input with the message text and key `chat:p1:msg-4:2:c2`, and the current routing is `attach` to `c2`
+
+#### Scenario: Handed-back message reaches the conversation again
+- **WHEN** top-level `msg-9`, submitted with request id `chat:p1:msg-9:1` and routed `attach`, is handed back
+- **THEN** the conversation receives it again with request id `chat:p1:msg-9:2`
+
+### Requirement: User redirect effects
+`attach` SHALL forward the message as Forwarding a message to a change defines; `shape` SHALL add it as Shape routing defines, a new Shaping with key `redirect:<projectId>:<messageId>:<n>` (`n` the routing attempt number), without tags. For a redirect to `shape`, an empty list of named issues SHALL count as no list, so the issues of the message become `issue` sources that a brief can cover. A refusal SHALL be returned with its code and store nothing. A redirect clears a hand-back mark and does not withdraw an earlier Input.
+
+#### Scenario: Redirect a reply to a started change
+- **WHEN** `msg-3`, routed `reply`, is redirected by the user to started change `c1` with main session `s1`
+- **THEN** `s1` has one `instruction` Input with the message text and key `chat:p1:msg-3:2:c1`, and the current routing of `msg-3` is `attach` to `c1`
+
+#### Scenario: Redirect to a change not started
+- **WHEN** `msg-4`, routed `reply`, is redirected to not-started change `c2`
+- **THEN** `c2`'s context notes end with the message text and the current routing is `attach` to `c2`
+
+#### Scenario: Redirect to a new Shaping
+- **WHEN** `msg-5`, routed `attach` to `c1`, is redirected to a new Shaping titled `Per-user limits`
+- **THEN** one Shaping `Per-user limits` exists with source `message msg-5`, the current routing of `msg-5` is `shape`, and the Input enqueued to `c1` is unchanged
+
+#### Scenario: Redirect to an open Shaping
+- **WHEN** `msg-9`, routed `reply`, is redirected to open Shaping `sh1`
+- **THEN** `sh1` lists source `message msg-9` and the current routing is `shape`
+
+#### Scenario: Closed change is refused
+- **WHEN** a routed message is redirected to a merged change
+- **THEN** the result is `change-closed` and the routing is unchanged
+
+#### Scenario: Unknown targets are refused
+- **WHEN** a routed message is redirected to a change of another project, and then to a declined Shaping
+- **THEN** the results are `change-not-found` and `shaping-not-found` and the routing is unchanged
+
+#### Scenario: Redirect to a Shaping carries the issue
+- **WHEN** a message with a chip of issue 12, routed `reply`, is redirected by the user to a new Shaping
+- **THEN** the Shaping has the message and issue #12 with its body as sources, without tags
+
+#### Scenario: User shapes an issue the orchestrator set aside
+- **WHEN** a message with a chip of issue 12, routed `reply` with issues `[]`, is redirected by the user to a new Shaping
+- **THEN** the Shaping has issue #12 as an `issue` source
+
+#### Scenario: Redirect to a Shaping while the forge fails
+- **WHEN** the forge is unavailable and that message is redirected to a new Shaping
+- **THEN** the result is `unavailable`, no Shaping exists and the routing is unchanged
 
 ### Requirement: Tools never wait
 Every orchestrator tool SHALL return its result in the same call: no tool sleeps, parks on a signal or waits for a task, a session or the user.
