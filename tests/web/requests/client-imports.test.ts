@@ -11,3 +11,10 @@ test("the request domain and schemas reach no server-only code", () => {
   expect(schemas.length).toBeGreaterThan(0);
   expect(clientViolations([resolve(feature, "domain.ts"), ...schemas])).toEqual([]);
 });
+
+test("the request hooks reach no server-only code", () => {
+  const dir = resolve("apps/web/src/lib/features/requests/hooks");
+  const hooks = readdirSync(dir).map((file) => resolve(dir, file));
+  expect(hooks.length).toBeGreaterThan(0);
+  expect(clientViolations(hooks)).toEqual([]);
+});

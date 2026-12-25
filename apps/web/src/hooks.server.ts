@@ -7,6 +7,7 @@ import { devAdapters } from "#dev-adapters";
 import { appScope, setDevComposer } from "#lib/server/composition/app-scope.ts";
 import { createHandle, reportServerError } from "#lib/server/composition/request.ts";
 import { McpOriginToken } from "#lib/server/composition/tokens.ts";
+import "#lib/features/requests/remote/requests.remote.ts";
 // Kit 3 emits a remote endpoint only for `.remote` files in the server module graph; no page
 // imports this one (D12: no page control), so it is pulled in here.
 import "./routes/telemetry.remote.ts";

@@ -31,10 +31,10 @@ export type RequestViewsService = Readonly<{
   item(id: RequestId): Promise<ItemView | null>;
   version(id: RequestId): Promise<string | null>;
   discussion(id: RequestId): Promise<DiscussionView | undefined>;
-  /** Answers or requests changes, then returns the request as it is now. */
-  answer(data: AnswerFormData): Async<RequestDialogView, RequestErrorCode>;
-  /** Stores a message of the user, then returns the discussion. */
-  discuss(data: DiscussionFormData): Async<DiscussionView, RequestErrorCode>;
+  /** Answers or requests changes; returns the project of the request. */
+  answer(data: AnswerFormData): Async<{ projectId: string }, RequestErrorCode>;
+  /** Stores a message of the user. */
+  discuss(data: DiscussionFormData): Async<void, RequestErrorCode>;
 }>;
 
 type Deps = Readonly<{
@@ -104,26 +104,21 @@ async function refusedChoice(
 }
 
 export function createRequestViews(deps: Deps): RequestViewsService {
-  const read = reads(deps);
   return {
-    ...read,
+    ...reads(deps),
     async answer(data) {
       const id = parseId("request", data.id);
       if (!id.ok) return err(missing(data.id));
       const choice = parseChoice(data.choice);
       if (choice === undefined) return err(await refusedChoice(deps, id.value));
       const sent = await send(deps, id.value, choice, data);
-      if (!sent.ok) return sent;
-      const view = await read.view(id.value);
-      return view === undefined ? err(missing(data.id)) : ok(view);
+      return sent.ok ? ok({ projectId: sent.value.projectId }) : sent;
     },
     async discuss(data) {
       const id = parseId("request", data.id);
       if (!id.ok) return err(missing(data.id));
       const sent = await deps.answers.discuss(id.value, data.text);
-      if (!sent.ok) return sent;
-      const discussion = await read.discussion(id.value);
-      return discussion === undefined ? err(missing(data.id)) : ok(discussion);
+      return sent.ok ? ok(undefined) : sent;
     },
   };
 }
