@@ -18,6 +18,8 @@ import { createTestStore } from "@livespec/store/testing";
 import type { KyselyPlugin } from "kysely";
 import type { Change, Flow, PackPin } from "../../src/domain/change.ts";
 import {
+  FakeChangeClosing,
+  FakeChangeUnits,
   FakeExitCheck,
   FakeGateStatus,
   FakeIncomingFindings,
@@ -139,7 +141,8 @@ export async function setupChanges(options: SetupOptions = {}) {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    stuck: new FakeStuckRequests(store.db, clock),
+    stuck: new FakeStuckRequests(),
+    closing: new FakeChangeClosing(),
   };
   fakes.flows.setPin(P1, PIN_V2);
   fakes.flows.setFlow(PIN_V2.versionId, AGENT_FLOW);
@@ -161,6 +164,7 @@ export async function setupChanges(options: SetupOptions = {}) {
     inputs: fakes.inputs,
     incoming: fakes.incoming,
     phaseEntries: fakes.phaseEntries,
+    units: new FakeChangeUnits(store.db, clock, fakes.stuck, fakes.closing),
     stuck: fakes.stuck,
     clock,
     ids: new SequentialIdGenerator(),

@@ -8,8 +8,8 @@ const pull = (extra: object = {}) => ({
   body: "b",
   state: "open",
   merged_at: null,
-  head: { ref: "feat", sha: "abc" },
-  base: { ref: "main" },
+  head: { ref: "feat", sha: "abc", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "https://github.com/acme/app/pull/9",
   ...extra,
 });
@@ -68,6 +68,17 @@ describe("pull requests", () => {
     expect(!r.ok && r.error.code).toBe("invalid");
   });
 
+  test("createPullRequest 422 with a body that is not JSON is invalid", async () => {
+    const t = setup([{ status: 422, body: "<html>Unprocessable</html>" }]);
+    const r = await t.forge.createPullRequest(REPO, {
+      title: "T",
+      body: "P",
+      head: "feat",
+      base: "main",
+    });
+    expect(!r.ok && r.error.code).toBe("invalid");
+  });
+
   test("updatePullRequest omits body unless given", async () => {
     const t = setup([
       { status: 200, body: pull() },
@@ -108,6 +119,10 @@ describe("pull requests", () => {
 });
 
 describe("checks and merge", () => {
+  const noneRequired = [
+    { status: 200, body: { name: "main", protected: false } },
+    { status: 200, body: [] },
+  ];
   const run = (name: string, conclusion: string) => ({
     name,
     status: "completed",
@@ -126,6 +141,7 @@ describe("checks and merge", () => {
           statuses: [{ context: "s", state: "success", target_url: null }],
         },
       },
+      ...noneRequired,
     ]);
     const r = await t.forge.getChecks(REPO, 9);
     expect(r.ok && r.value.state).toBe("failure");
@@ -143,10 +159,11 @@ describe("checks and merge", () => {
       { status: 200, body: pull() },
       { status: 200, body: { total_count: 0, check_runs: [] } },
       { status: 200, headers: next(2), body: { state: "pending", statuses: [] } },
+      ...noneRequired,
     ]);
     const r = await t.forge.getChecks(REPO, 9);
     expect(r.ok).toBe(true);
-    expect(t.requests).toHaveLength(3);
+    expect(t.requests).toHaveLength(5);
   });
 
   test("getChecks without runs or statuses is none", async () => {
@@ -154,6 +171,7 @@ describe("checks and merge", () => {
       { status: 200, body: pull() },
       { status: 200, body: { total_count: 0, check_runs: [] } },
       { status: 200, body: { state: "pending", statuses: [] } },
+      ...noneRequired,
     ]);
     const r = await t.forge.getChecks(REPO, 9);
     expect(r.ok && r.value).toEqual({ state: "none", checks: [] });

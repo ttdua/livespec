@@ -3,12 +3,13 @@ import {
   changesMigrations,
   sqliteChangeRepositories,
   type Change,
-  type StuckRequests,
+  type ChangeUnits,
 } from "@livespec/changes";
 import { idOf } from "@livespec/contracts";
 import { ManualClock, SequentialIdGenerator, noopTracer } from "@livespec/contracts/fakes";
 import { requestsMigrations, sqliteRequestRepositories } from "@livespec/requests";
 import { createTestStore } from "@livespec/store/testing";
+import { changeUnitsOf } from "../../../apps/web/src/lib/server/composition/change-units.ts";
 import { stuckRequestsOf } from "../../../apps/web/src/lib/server/composition/requests-adapters.ts";
 import type { AppDatabase } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
@@ -49,27 +50,28 @@ async function setup() {
   disposers.push(() => store.dispose());
   await sqliteChangeRepositories(store.db).insert(started);
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
-  const stuck = stuckRequestsOf({
+  const ids = new SequentialIdGenerator();
+  const units = changeUnitsOf({
     store: store.db,
     clock,
+    ids,
     requests: {
       repos: sqliteRequestRepositories,
       clock,
-      ids: new SequentialIdGenerator(),
+      ids,
       tracer: noopTracer,
     },
-    queries: { stuckAnswer: async () => "pending" },
   });
-  return { stuck, requests: sqliteRequestRepositories(store.db) };
+  return { units, requests: sqliteRequestRepositories(store.db) };
 }
 
-const raise = (stuck: StuckRequests, changeId = C) =>
-  stuck.transact((_unit, raiser) => raiser.raise({ changeId, iterations: 3, reason: "cap" }));
+const raise = (units: ChangeUnits, changeId = C) =>
+  units.transact((_unit, { stuck }) => stuck.raise({ changeId, iterations: 3, reason: "cap" }));
 
-describe("stuckRequestsOf", () => {
+describe("Stuck requests of changeUnitsOf", () => {
   test("raising in the transaction stores the request of the change", async () => {
     const h = await setup();
-    const { value: id, events } = await raise(h.stuck);
+    const { value: id, events } = await raise(h.units);
     expect(await h.requests.get(id)).toMatchObject({
       kind: "stuck",
       projectId: P,
@@ -83,8 +85,8 @@ describe("stuckRequestsOf", () => {
 
   test("work that throws after the raise leaves no request", async () => {
     const h = await setup();
-    const run = h.stuck.transact(async (_unit, raiser) => {
-      await raiser.raise({ changeId: C, iterations: 3, reason: "cap" });
+    const run = h.units.transact(async (_unit, { stuck }) => {
+      await stuck.raise({ changeId: C, iterations: 3, reason: "cap" });
       throw new Error("boom");
     });
     await expect(run).rejects.toThrow("boom");
@@ -93,6 +95,18 @@ describe("stuckRequestsOf", () => {
 
   test("an unknown change rejects", async () => {
     const h = await setup();
-    await expect(raise(h.stuck, idOf("change", "nope"))).rejects.toThrow("unknown change nope");
+    await expect(raise(h.units, idOf("change", "nope"))).rejects.toThrow("unknown change nope");
+  });
+});
+
+describe("stuckRequestsOf", () => {
+  test("the answer is the one stored for that change and request", async () => {
+    const id = idOf("request", "r-1");
+    const stuck = stuckRequestsOf({
+      stuckAnswer: async (changeId, requestId) =>
+        changeId === C && requestId === id ? "allowing" : "not-allowing",
+    });
+    expect(await stuck.answer({ changeId: C, id })).toBe("allowing");
+    expect(await stuck.answer({ changeId: idOf("change", "c-2"), id })).toBe("not-allowing");
   });
 });

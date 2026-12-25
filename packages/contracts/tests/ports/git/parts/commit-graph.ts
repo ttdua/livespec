@@ -36,6 +36,12 @@ export class CommitGraph {
     return this.#ancestors(descendant).includes(ancestor);
   }
 
+  /** `a` and its ancestors without `b` and its ancestors. */
+  only(a: string, b: string): string[] {
+    const ofB = new Set(this.#ancestors(b));
+    return this.#ancestors(a).filter((sha) => !ofB.has(sha));
+  }
+
   /** Nearest common ancestor: one that no other common ancestor descends from. */
   mergeBase(a: string, b: string): string | undefined {
     const ofA = new Set(this.#ancestors(a));

@@ -1,14 +1,27 @@
 import { err, ok, type ChangeId, type RequestId, type Span } from "@livespec/contracts";
-import type { Actor, Change, Flow, TimelineStep } from "../domain/change.ts";
-import { decideMerge, decideNextPhase, type MoveDecision } from "../domain/phase-moves.ts";
+import type { Actor, Change, ExitIssue, Flow, TimelineStep } from "../domain/change.ts";
+import {
+  decideMerge,
+  decideNextPhase,
+  mergeBlockers,
+  phaseIncomplete,
+  type MoveDecision,
+} from "../domain/phase-moves.ts";
 import { decideReturn } from "../domain/return.ts";
 import type { ReturnOutcome, ReturnRequest } from "./changes-service.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { NO_FLOW, gatherExitFacts, pinnedFlow, type PhaseFacts } from "./gather-exit-facts.ts";
 import { closeMainSession } from "./port-effects.ts";
 import { deliverPhaseEntry } from "./phase-entry.ts";
-import type { StuckRaiser } from "./ports.ts";
-import { refused, runCommand, type ChangeResult, type Effect } from "./run-command.ts";
+import type { BoundPorts, ChangeClosing } from "./ports.ts";
+import {
+  mergeInProgress,
+  notFound,
+  refused,
+  runCommand,
+  type ChangeResult,
+  type Effect,
+} from "./run-command.ts";
 
 function fromMove(decision: ReturnType<typeof decideNextPhase>): Effect<Change> {
   if (!decision.ok) return refused(decision.error);
@@ -29,14 +42,44 @@ export async function nextPhase(deps: ChangesServiceDeps, span: Span, id: Change
   return ran.result;
 }
 
+/** The effect of a merge; a merge that the closing port refuses writes nothing. */
+async function fromMerge(
+  decision: ReturnType<typeof decideMerge>,
+  closing: ChangeClosing,
+  change: Change,
+  sha: string,
+): Promise<Effect<Change>> {
+  const effect = fromMove(decision);
+  if (!effect.result.ok) return effect;
+  const { id: changeId, projectId } = change;
+  const issues = await closing.merged({ projectId, changeId, sha });
+  return issues.length === 0 ? effect : refused(phaseIncomplete(issues));
+}
+
 export async function recordMerge(deps: ChangesServiceDeps, span: Span, id: ChangeId, sha: string) {
   const ran = await runCommand<PhaseFacts, Change>(deps, span, id, {
     actor: "application",
     gather: (change) => gatherExitFacts(deps, change),
-    decide: (change, facts, { f }) => fromMove(decideMerge(change, facts.flow, facts.exit, sha, f)),
+    decide: (change, facts, { f, closing }) =>
+      fromMerge(decideMerge(change, facts.flow, facts.exit, sha, f), closing, change, sha),
   });
   if (ran.result.ok && ran.before !== undefined) await closeMainSession(deps, ran.before);
   return ran.result;
+}
+
+/** Every failing exit condition that `recordMerge` would report now; writes nothing. */
+export async function mergeIssues(
+  deps: ChangesServiceDeps,
+  span: Span,
+  id: ChangeId,
+): Promise<ChangeResult<readonly ExitIssue[]>> {
+  const change = await readRepo(deps).get(id);
+  if (change === undefined) return notFound(id);
+  span.setAttribute("project.id", change.projectId);
+  const facts = await gatherExitFacts(deps, change);
+  if (!facts.ok) return facts;
+  const blockers = mergeBlockers(change, facts.value.flow, facts.value.exit);
+  return blockers.ok ? ok(blockers.value.issues) : blockers;
 }
 
 type ReturnFacts = Readonly<{
@@ -102,14 +145,19 @@ async function gatherReturnFacts(
   });
 }
 
-/** The effect of a return; an over-cap return raises its Stuck request in the running unit. */
+/**
+ * The effect of a return, refused while the change's merge is being completed; an over-cap
+ * return raises its Stuck request in the running unit.
+ */
 async function fromReturn(
   decision: ReturnType<typeof decideReturn>,
-  stuck: StuckRaiser,
-  id: ChangeId,
+  { stuck, closing }: BoundPorts,
+  change: Change,
   reason: string,
 ): Promise<Effect<ReturnOutcome>> {
   if (!decision.ok) return refused(decision.error);
+  const { id: changeId, projectId } = change;
+  if ((await closing.returned({ projectId, changeId })) !== "done") return mergeInProgress();
   const value = decision.value;
   const { steps, events } = value;
   if (value.kind === "moved") {
@@ -120,7 +168,7 @@ async function fromReturn(
       result: ok({ kind: "moved", change: value.change }),
     };
   }
-  const requestId = await stuck.raise({ changeId: id, iterations: value.iterations, reason });
+  const requestId = await stuck.raise({ changeId, iterations: value.iterations, reason });
   return { steps, events, result: ok({ kind: "stuck-raised", requestId }) };
 }
 
@@ -134,7 +182,7 @@ export async function returnToPhase(
   const ran = await runCommand<ReturnFacts, ReturnOutcome>(deps, span, id, {
     actor,
     gather: (change) => gatherReturnFacts(deps, change, request.stuckRequestId),
-    decide: (change, facts, { f, stuck }) => {
+    decide: (change, facts, ctx) => {
       const input = {
         phaseId: request.phaseId,
         reason: request.reason,
@@ -143,8 +191,8 @@ export async function returnToPhase(
         stuckAlreadyRaised: facts.stuckAlreadyRaised,
         spentEpisodes: facts.spentEpisodes,
       };
-      const decision = decideReturn(change, facts.flow, input, f);
-      return fromReturn(decision, stuck, id, request.reason);
+      const decision = decideReturn(change, facts.flow, input, ctx.f);
+      return fromReturn(decision, ctx, change, request.reason);
     },
   });
   if (ran.result.ok && ran.result.value.kind === "moved") {

@@ -29,11 +29,15 @@ With no project stored, `/` SHALL show three steps in this order, each with its 
 - **THEN** Environment and Connections are ok and Add project is enabled
 
 ### Requirement: Environment check
-The environment check SHALL run `git --version` and report `ok` with the version, `missing` when git cannot be started, or `too-old` when the version is below 2.32 (the minimum of `@livespec/repo-git`). The check SHALL NOT probe `pi` or `pi-acp`, and SHALL run through an `EnvironmentProbe` port bound in the composition root, so tests replace it.
+The environment check SHALL run `git --version` and report `ok` with the version, `missing` when git cannot be started, or `too-old` when the version is below 2.38 (the minimum of `@livespec/repo-git`). The check SHALL NOT probe `pi` or `pi-acp`, and SHALL run through an `EnvironmentProbe` port bound in the composition root, so tests replace it.
 
 #### Scenario: No agent probes
 - **WHEN** the environment check runs
 - **THEN** the probe was asked only for `git`
+
+#### Scenario: Git below the minimum
+- **WHEN** the probe reports `git version 2.37.9`, and then `git version 2.38.0`
+- **THEN** the first report is `too-old` and the second `ok`
 
 ### Requirement: Environment fix commands
 A report that is not `ok` MUST show a command for the server's platform: `brew install git` (`brew upgrade git` when too old) on macOS, and `sudo apt-get install git` on Linux.

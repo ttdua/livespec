@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { readFile as readText } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { noopLogger } from "@livespec/contracts/fakes";
@@ -38,6 +38,29 @@ export function cliSubject(opts: Partial<Omit<GitCliOptions, "env">> = {}): GitS
       } catch {
         return [];
       }
+    },
+    async addUnrelatedBranch(repoDir, branch) {
+      const blob = join(root, "unrelated.txt");
+      writeFileSync(blob, "a");
+      const id = gitSync(repoDir, env, "hash-object", "-w", blob).trim();
+      const index = { ...env, GIT_INDEX_FILE: join(root, "unrelated.index") };
+      gitSync(repoDir, index, "update-index", "--add", "--cacheinfo", `100644,${id},a.txt`);
+      const tree = gitSync(repoDir, index, "write-tree").trim();
+      const sha = gitSync(repoDir, env, "commit-tree", tree, "-m", "unrelated").trim();
+      gitSync(repoDir, env, "update-ref", `refs/heads/${branch}`, sha);
+    },
+    async addSubmodule(dir, path) {
+      const head = gitSync(remote, env, "rev-parse", "main").trim();
+      const entry = `[submodule "${path}"]\n\tpath = ${path}\n\turl = file://${remote}\n`;
+      writeFileSync(join(dir, ".gitmodules"), entry);
+      mkdirSync(join(dir, path));
+      gitSync(dir, env, "add", ".gitmodules");
+      gitSync(dir, env, "update-index", "--add", "--cacheinfo", `160000,${head},${path}`);
+      gitSync(dir, env, "commit", "-m", `add ${path}`);
+    },
+    async initSubmodule(dir, path) {
+      const local = ["-c", "protocol.file.allow=always"];
+      gitSync(dir, env, ...local, "submodule", "update", "--init", "--", path);
     },
   };
 }

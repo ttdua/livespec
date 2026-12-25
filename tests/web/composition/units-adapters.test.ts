@@ -30,7 +30,13 @@ import { capability, deltaOp, requirement } from "@livespec/durable-docs/testing
 import type { PackVersion } from "@livespec/packs";
 import type { Project } from "@livespec/projects";
 import { requestsMigrations, sqliteRequestRepositories } from "@livespec/requests";
-import type { ChangeRef, UnitRef, VerifyRun, VerifyRunRequest } from "@livespec/repo-git";
+import {
+  RepoWorkspace,
+  type ChangeRef,
+  type UnitRef,
+  type VerifyRun,
+  type VerifyRunRequest,
+} from "@livespec/repo-git";
 import type { SessionRecord } from "@livespec/session-pool";
 import { createTestStore } from "@livespec/store/testing";
 import type { PlanIssue, Unit } from "@livespec/units";
@@ -432,10 +438,27 @@ describe("UnitWorkspace", () => {
       const merged = await ws.merge(C1, "form");
       expect(!merged.ok && merged.error.code).toBe("workspace-failed");
     }
-    await ws.remove(C1, "form");
+    let refusal: unknown;
+    await ws.remove(C1, "form").catch((error: unknown) => {
+      refusal = error;
+    });
     expect(calls[1]).toEqual(["remove", { ...ref, unit: "form" }]);
+    expect(refusal instanceof Error && refusal.message).toBe("removeUnit failed: dirty");
     const head = await ws.changeHead(C1);
     expect(!head.ok && head.error.code).toBe("workspace-failed");
+  });
+
+  test("Worktree with a submodule is kept", async () => {
+    const git = await world();
+    await git.addSubmodule(UNIT_DIR, "lib");
+    await git.initSubmodule(UNIT_DIR);
+    const workspace = new RepoWorkspace({ git, logger: noopLogger, tracer: noopTracer });
+    const ws = unitWorkspaceOf({ refs, workspace, git });
+    const head = must(await git.resolveRef(UNIT_DIR, "HEAD"));
+    expect(await ws.status(C1, "form")).toEqual(ok({ clean: true, head }));
+    await expect(ws.remove(C1, "form")).rejects.toThrow("removeUnit failed: dirty");
+    expect(must(await git.listWorktrees(CLONE)).map((w) => w.path)).toContain(UNIT_DIR);
+    expect(must(await git.resolveRef(CLONE, "livespec/per-ip-cap--form"))).toBe(head);
   });
 });
 

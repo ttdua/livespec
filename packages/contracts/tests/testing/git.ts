@@ -21,6 +21,12 @@ export type GitSubject = {
   readFile(dir: string, path: string): Promise<string | null>;
   /** Non-empty, non-comment lines of the exclude file of the repository at `repoDir`. */
   readExcludes(repoDir: string): Promise<readonly string[]>;
+  /** Creates branch `branch` with one commit of `a.txt` that has no parent. */
+  addUnrelatedBranch(repoDir: string, branch: string): Promise<void>;
+  /** Commits a submodule at `path` in the worktree `dir`, not initialised there. */
+  addSubmodule(dir: string, path: string): Promise<void>;
+  /** Initialises the submodule at `path` in the worktree `dir`. */
+  initSubmodule(dir: string, path: string): Promise<void>;
 };
 
 type R<T> = Result<T, DomainError<GitErrorCode>>;
@@ -249,6 +255,32 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(status.changed).toContain("a.txt");
     });
 
+    test("Status with an initialised submodule", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.addSubmodule(wt, "lib");
+      const before = must(await s.git.status(wt));
+      expect(before.clean).toBe(true);
+      expect("hasSubmodules" in before).toBe(false);
+      await s.initSubmodule(wt, "lib");
+      expect(must(await s.git.status(wt))).toEqual({ ...before, hasSubmodules: true });
+    });
+
+    test("a worktree with an initialised submodule is removed only with force", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.addSubmodule(wt, "lib");
+      const other = await branchOff(s, clone, "y", "livespec/y", "livespec/x");
+      must(await s.git.removeWorktree(clone, other));
+      await s.initSubmodule(wt, "lib");
+      expect(codeOf(await s.git.removeWorktree(clone, wt))).toBe("dirty");
+      expect(must(await s.git.status(wt)).hasSubmodules).toBe(true);
+      must(await s.git.removeWorktree(clone, wt, { force: true }));
+      expect(codeOf(await s.git.status(wt))).toBe("not-found");
+    });
+
     test("ancestry is reported", async () => {
       const s = await setup();
       const clone = await cloneFresh(s, "clone");
@@ -257,6 +289,81 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const next = (await commitFile(s, wt, "a.txt", "a")).sha;
       expect(must(await s.git.isAncestor(wt, previous, next))).toBe(true);
       expect(must(await s.git.isAncestor(wt, next, previous))).toBe(false);
+    });
+
+    test("Work of a merged head", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const x = await branchOff(s, clone, "x", "x");
+      await commitFile(s, x, "one.txt", "1");
+      const c2 = (await commitFile(s, x, "two.txt", "2")).sha;
+      const ahead = await branchOff(s, clone, "ahead", "ahead");
+      must(await s.git.fastForward(ahead, "x"));
+      const landed: Record<string, string> = { "fast-forward": c2 };
+      const moved = async (kind: string) => {
+        const main = await branchOff(s, clone, kind, kind);
+        await commitFile(s, main, "main.txt", "moved on");
+        return main;
+      };
+      const merged = await moved("merge");
+      landed["merge commit"] = must(await s.git.merge(merged, "x", { message: "merge x" })).sha;
+      const squashed = await moved("squash");
+      await s.writeFile(squashed, "one.txt", "1");
+      landed["squash"] = (await commitFile(s, squashed, "two.txt", "2")).sha;
+      const rebased = await moved("rebase");
+      await commitFile(s, rebased, "one.txt", "1");
+      landed["rebase"] = (await commitFile(s, rebased, "two.txt", "2")).sha;
+      const c3 = (await commitFile(s, x, "three.txt", "3")).sha;
+      for (const [kind, commit] of Object.entries(landed)) {
+        const holds = async (head: string) => must(await s.git.containsWork(clone, commit, head));
+        expect([kind, await holds(c2), await holds(c3)]).toEqual([kind, true, false]);
+      }
+    });
+
+    test("work of a commit without a parent is all its files", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const root = must(await s.git.resolveRef(clone, "main"));
+      const x = await branchOff(s, clone, "x", "x");
+      await commitFile(s, x, "one.txt", "1");
+      expect(must(await s.git.containsWork(clone, root, "x"))).toBe(false);
+      must(await s.git.removeFiles(x, ["one.txt"]));
+      must(await s.git.commitAll(x, { message: "back to the first files" }));
+      expect(must(await s.git.containsWork(clone, root, "x"))).toBe(true);
+    });
+
+    test("work that conflicts with the merge is not in it", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const x = await branchOff(s, clone, "x", "x");
+      const main = await branchOff(s, clone, "ahead", "ahead");
+      await commitFile(s, main, "same.txt", "main");
+      const commit = (await commitFile(s, main, "other.txt", "o")).sha;
+      const head = (await commitFile(s, x, "same.txt", "x")).sha;
+      expect(must(await s.git.containsWork(clone, commit, head))).toBe(false);
+    });
+
+    test("work of an unknown commit is not-found", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.containsWork(clone, "main", "nope"))).toBe("not-found");
+      expect(codeOf(await s.git.containsWork(clone, "nope", "main"))).toBe("not-found");
+    });
+
+    test("work of a head without a common commit is not in a merge", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const main = await branchOff(s, clone, "ahead", "ahead");
+      const commit = (await commitFile(s, main, "a.txt", "a")).sha;
+      await s.addUnrelatedBranch(clone, "stranger");
+      expect(must(await s.git.containsWork(clone, commit, "stranger"))).toBe(false);
+      expect(must(await s.git.containsWork(clone, "stranger", commit))).toBe(false);
+    });
+
+    test("work is not checked in a folder that is no repository", async () => {
+      const s = await setup();
+      const missing = `${s.workDir}/missing`;
+      expect(codeOf(await s.git.containsWork(missing, "main", "main"))).toBe("failed");
     });
 
     test("merge base after a merge", async () => {
@@ -423,6 +530,56 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       const wt = await branchOff(s, clone, "x", "livespec/x");
       await s.writeFile(wt, "specs/x.md", "x");
       expect(must(await s.git.listFiles(wt, "specs/"))).toContain("specs/x.md");
+    });
+
+    test("Paths of a commit", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(wt, "a.txt", "a");
+      await s.writeFile(wt, "b.txt", "b");
+      await s.writeFile(wt, "c.txt", "a line that stays the same\n");
+      must(await s.git.commitAll(wt, { message: "seed" }));
+      await s.writeFile(wt, "a.txt", "changed");
+      must(await s.git.removeFiles(wt, ["b.txt", "c.txt"]));
+      await s.writeFile(wt, "specs/c.txt", "a line that stays the same\n");
+      const made = must(await s.git.commitAll(wt, { message: "change" }));
+      const expected = ["a.txt", "b.txt", "c.txt", "specs/c.txt"];
+      expect(must(await s.git.changedPaths(wt, made.sha))).toEqual(expected);
+      expect(must(await s.git.changedPaths(clone, "livespec/x"))).toEqual(expected);
+    });
+
+    test("paths of a commit are sorted by code point", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      await s.writeFile(wt, "é.txt", "e");
+      await s.writeFile(wt, "a.txt", "a");
+      await commitFile(s, wt, "B.txt", "b");
+      expect(must(await s.git.changedPaths(wt, "HEAD"))).toEqual(["B.txt", "a.txt", "é.txt"]);
+    });
+
+    test("paths of a commit without a parent are all its paths", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(must(await s.git.changedPaths(clone, "main"))).toEqual(["README.md"]);
+    });
+
+    test("paths of a merge commit are those against its first parent", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      const wt = await branchOff(s, clone, "x", "livespec/x");
+      const side = await branchOff(s, clone, "y", "livespec/y");
+      await commitFile(s, side, "theirs.txt", "t");
+      await commitFile(s, wt, "ours.txt", "o");
+      const merged = must(await s.git.merge(wt, "livespec/y", { message: "merge" }));
+      expect(must(await s.git.changedPaths(wt, merged.sha))).toEqual(["theirs.txt"]);
+    });
+
+    test("paths of an unknown ref are not-found", async () => {
+      const s = await setup();
+      const clone = await cloneFresh(s, "clone");
+      expect(codeOf(await s.git.changedPaths(clone, "nope"))).toBe("not-found");
     });
 
     test("removed file leaves the next commit", async () => {

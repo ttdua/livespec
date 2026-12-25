@@ -88,6 +88,43 @@ describe("Dev fixture effects", () => {
     expect(await effectRows(scope)).toEqual([]);
   });
 
+  test("the fixture reset removes shipments and their effects", async () => {
+    const scope = await compose();
+    const db = scope.resolve(StoreToken);
+    const now = scope.resolve(ClockToken).now().getTime();
+    await db
+      .insertInto("shipment")
+      .values({
+        change_id: "c-1",
+        project_id: "p-1",
+        request_id: "r-1",
+        approved_head: null,
+        version: 1,
+        stage: "publishing",
+        pull: null,
+        merge_sha: null,
+        problem: null,
+      })
+      .execute();
+    await db
+      .insertInto("store_effects")
+      .values({
+        kind: "shipping.clean-up",
+        idempotency_key: "change:c-1:clean-up",
+        payload: "{}",
+        state: "failed",
+        consecutive_failures: 3,
+        next_attempt_at: now,
+        last_error: "x",
+        created_at: now,
+        updated_at: now,
+      })
+      .execute();
+    await resetFixtureState(scope, fixtureHandles());
+    expect(await db.selectFrom("shipment").selectAll().execute()).toEqual([]);
+    expect(await effectRows(scope)).toEqual([]);
+  });
+
   test("the fixture reset removes the effects of the removed issue links", async () => {
     const scope = await compose();
     const now = scope.resolve(ClockToken).now().getTime();

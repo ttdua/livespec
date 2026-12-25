@@ -128,6 +128,7 @@ test("Label starts no read: labels, comments and reads report nothing", async ()
     await t.port.getIssue(REPO, 12),
     await t.port.getPullRequest(REPO, 30),
     await t.port.getChecks(REPO, 30),
+    await t.port.deleteBranch(REPO, "feature"),
   ];
   expect(answers.map((a) => a.ok)).toEqual(answers.map(() => true));
   expect(t.reports).toEqual([]);

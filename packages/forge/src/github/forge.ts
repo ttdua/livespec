@@ -7,6 +7,7 @@ import {
   type ForgePort,
   type RepoRef,
 } from "@livespec/contracts";
+import { deleteBranch } from "./branches.ts";
 import { getChecks } from "./checks.ts";
 import { createGithubHttp, type GithubForgeOptions } from "./http.ts";
 import * as issues from "./issues.ts";
@@ -76,5 +77,7 @@ export function createGithubForge(opts: GithubForgeOptions): ForgePort {
     getChecks: (repo, n) => run("getChecks", repo, () => getChecks(http, repo, n)),
     squashMerge: (repo, n, o) =>
       run("squashMerge", repo, () => pulls.squashMerge(http, repo, n, o)),
+    deleteBranch: (repo, branch) =>
+      run("deleteBranch", repo, () => deleteBranch(http, repo, branch)),
   };
 }

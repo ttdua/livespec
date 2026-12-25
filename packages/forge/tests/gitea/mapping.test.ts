@@ -36,8 +36,8 @@ const pull: GtPull = {
   body: "pb",
   state: "closed",
   merged: true,
-  head: { ref: "feat", sha: "abc123" },
-  base: { ref: "main" },
+  head: { label: "feat", ref: "feat", sha: "live", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "https://git.example:3000/acme/app/pulls/4",
 };
 const status = (overrides: Partial<GtStatus>): GtStatus => ({
@@ -146,7 +146,7 @@ describe("isPullRequestItem", () => {
 
 describe("toPullRequest", () => {
   test("maps refs, head sha and merged state", () => {
-    expect(toPullRequest(pull, [])).toEqual({
+    expect(toPullRequest(pull, "abc123", [])).toEqual({
       number: 4,
       title: "P",
       body: "pb",
@@ -159,9 +159,22 @@ describe("toPullRequest", () => {
     });
   });
 
+  test("Pull request from a fork", () => {
+    const from = (repo: GtPull["head"]["repo"]) =>
+      toPullRequest({ ...pull, head: { ...pull.head, repo } }, "abc123", []).fromFork;
+    expect([from({ id: 1 }), from({ id: 2 }), from(null)]).toEqual([undefined, true, true]);
+  });
+
   test("maps open and unmerged closed states", () => {
-    expect(toPullRequest({ ...pull, state: "open", merged: false }, []).state).toBe("open");
-    expect(toPullRequest({ ...pull, state: "closed", merged: false }, []).state).toBe("closed");
+    const stateOf = (state: string) =>
+      toPullRequest({ ...pull, state, merged: false }, "abc123", []).state;
+    expect(stateOf("open")).toBe("open");
+    expect(stateOf("closed")).toBe("closed");
+  });
+
+  test("an empty label leaves the ref as the head", () => {
+    const head = { ...pull.head, label: "", ref: "refs/pull/4/head" };
+    expect(toPullRequest({ ...pull, head }, "abc123", []).head).toBe("refs/pull/4/head");
   });
 });
 

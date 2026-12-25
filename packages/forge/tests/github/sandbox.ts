@@ -40,14 +40,39 @@ type SandboxOptions = {
   readonly runId: string;
 };
 
-/** Creates a fresh head branch with one commit per call, through the authenticated `http`. */
-export function createSandbox(o: SandboxOptions): { nextHeadBranch(): Promise<string> } {
+type GithubSandbox = {
+  /** Creates a fresh head branch with one commit. */
+  nextHeadBranch(): Promise<string>;
+  /** Puts one more commit on `branch`; returns its sha. */
+  pushTo(branch: string): Promise<string>;
+};
+
+const CommitAnswerSchema = v.object({ commit: v.object({ sha: v.string() }) });
+
+/** Writes one new file per commit, through the authenticated `http`. */
+export function createSandbox(o: SandboxOptions): GithubSandbox {
   const base = `/repos/${o.repo.owner}/${o.repo.name}`;
   let n = 0;
   const must = <T>(r: { ok: true; value: T } | { ok: false; error: { message: string } }): T => {
     if (!r.ok) throw new Error(`sandbox setup failed: ${r.error.message}`);
     return r.value;
   };
+  async function commit(branch: string): Promise<string> {
+    const result = await o.http.request(
+      {
+        op: "sandbox.commit",
+        method: "PUT",
+        path: `${base}/contents/fixtures/${o.runId}-${n}.txt`,
+        body: {
+          message: `fixture ${o.runId}-${n}`,
+          content: Buffer.from(String(n)).toString("base64"),
+          branch,
+        },
+      },
+      CommitAnswerSchema,
+    );
+    return must(result).body.commit.sha;
+  }
   return {
     async nextHeadBranch() {
       n += 1;
@@ -73,22 +98,12 @@ export function createSandbox(o: SandboxOptions): { nextHeadBranch(): Promise<st
           v.unknown(),
         ),
       );
-      must(
-        await o.http.request(
-          {
-            op: "sandbox.commit",
-            method: "PUT",
-            path: `${base}/contents/fixtures/${o.runId}-${n}.txt`,
-            body: {
-              message: `fixture ${o.runId}-${n}`,
-              content: Buffer.from(String(n)).toString("base64"),
-              branch,
-            },
-          },
-          v.unknown(),
-        ),
-      );
+      await commit(branch);
       return branch;
+    },
+    pushTo(branch) {
+      n += 1;
+      return commit(branch);
     },
   };
 }
