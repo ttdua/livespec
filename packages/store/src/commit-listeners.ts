@@ -39,9 +39,8 @@ export function notifyCommit<DB>(db: Kysely<DB>, effects: readonly EnqueuedEffec
     } catch (error) {
       try {
         listener.onError(error);
-      } catch {
-        // A failing error callback must not fail the committed unit.
-      }
+        // oxlint-disable-next-line eslint/no-empty
+      } catch {}
     }
   }
 }

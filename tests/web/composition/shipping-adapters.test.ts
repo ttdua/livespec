@@ -713,7 +713,7 @@ describe("removeLocal with real git", () => {
     await writeFile(join(clone, ".git", "info", "exclude"), ".worktrees/\n");
     run(clone, "commit", "-q", "--allow-empty", "-m", "one");
     const merged = run(clone, "rev-parse", "main");
-    const git = new GitCli({ env });
+    const git = new GitCli({ logger: noopLogger, env });
     const workspace = new RepoWorkspace({ git, logger: noopLogger, tracer: noopTracer });
     must(await workspace.openChange(ref, { from: "main" }));
     must(await workspace.openUnit({ ...ref, unit: "form" }));

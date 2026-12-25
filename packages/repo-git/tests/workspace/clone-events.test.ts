@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import type { CloneProgress } from "@livespec/contracts";
-import { createProgressThrottle } from "../../src/workspace/clone-events.ts";
+import { idOf, type CloneProgress } from "@livespec/contracts";
+import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
+import { createCloneEmitter, createProgressThrottle } from "../../src/workspace/clone-events.ts";
+import { recordingLogger } from "../support/recording.ts";
 
 function setup() {
   const published: number[] = [];
@@ -14,6 +16,7 @@ function setup() {
       };
     },
     publish: async (p) => void published.push(p.percent),
+    onError: () => {},
   });
   const fire = () => {
     for (const t of timers.splice(0)) if (!t.cancelled) t.fn();
@@ -70,4 +73,45 @@ test("a push after the timer fired with nothing pending opens a new window", asy
   s.fire();
   await tick();
   expect(s.published).toEqual([1, 2, 3]);
+});
+
+test("a progress event that cannot be built is logged and the next one is published", async () => {
+  const bus = new InMemoryEventBus();
+  const logger = recordingLogger();
+  const ids = new SequentialIdGenerator();
+  const next = ids.next.bind(ids);
+  let failures = 1;
+  ids.next = (kind) => {
+    if (failures-- > 0) throw new TypeError("no id");
+    return next(kind);
+  };
+  const timers: (() => void)[] = [];
+  const emitter = createCloneEmitter(
+    {
+      bus,
+      ids,
+      logger,
+      clock: new ManualClock(new Date(0)),
+      schedule: (fn) => {
+        timers.push(fn);
+        return () => {};
+      },
+    },
+    idOf("project", "p1"),
+    { host: "github.com", owner: "acme", name: "app" },
+  );
+  emitter.onProgress(at(1));
+  emitter.onProgress(at(2));
+  timers[0]?.();
+  await tick();
+  expect(logger.entries).toEqual([
+    {
+      level: "warn",
+      msg: "clone progress event failed",
+      fields: { projectId: "p1", error: "TypeError" },
+    },
+  ]);
+  expect(bus.published.map((e) => e.payload)).toEqual([
+    { repo: { host: "github.com", owner: "acme", name: "app" }, phase: "receiving", percent: 2 },
+  ]);
 });

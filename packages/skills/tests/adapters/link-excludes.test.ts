@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { noopLogger } from "@livespec/contracts/fakes";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -21,7 +22,7 @@ let root: string;
 afterAll(() => rm(root, { recursive: true, force: true }));
 let repo: string;
 let wt: string;
-const git = new GitCli({ env: identity });
+const git = new GitCli({ logger: noopLogger, env: identity });
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "skills-excl-"));

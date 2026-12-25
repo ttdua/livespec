@@ -1,4 +1,4 @@
-import { errorName } from "../error-name.ts";
+import { errorCode, errorName } from "../error-name.ts";
 import {
   domainError,
   err,
@@ -218,7 +218,11 @@ async function launchSession(
     }
     return await startAgent(core, starting, decided, origin, progress);
   } catch (error) {
-    deps.logger.warn("session launch threw", { sessionId: rec.id, error: errorName(error) });
+    deps.logger.warn("session launch threw", {
+      sessionId: rec.id,
+      error: errorName(error),
+      code: errorCode(error),
+    });
     return { failed: "unavailable" };
   }
 }

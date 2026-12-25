@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import type { Timers, VerifyOutcome, VerifyPort, VerifyRequest } from "@livespec/contracts";
+import type { Logger, Timers, VerifyOutcome, VerifyPort, VerifyRequest } from "@livespec/contracts";
 import { systemTimers } from "@livespec/contracts/system";
 import { inheritedEnv } from "../git-cli/runner.ts";
 import { OutputBuffer } from "./output-buffer.ts";
@@ -16,6 +16,8 @@ type Outcome = VerifyOutcome extends infer O
 type EarlyFailure = "cancelled" | "no-directory" | "spawn-error";
 
 export type BunVerifyOptions = {
+  /** Receives the output failures that do not change the outcome. */
+  readonly logger: Logger;
   /** Wait between SIGTERM and SIGKILL, and again before abandoning pipes. Default 500. */
   readonly killGraceMs?: number;
   /** Arms the command's timeout deadline. Default: the runtime's timers. */
@@ -113,7 +115,10 @@ export class BunVerify implements VerifyPort {
   readonly #graceMs: number;
   readonly #timers: Timers;
 
-  constructor(options: BunVerifyOptions = {}) {
+  readonly #logger: Logger;
+
+  constructor(options: BunVerifyOptions) {
+    this.#logger = options.logger;
     this.#graceMs = options.killGraceMs ?? 500;
     this.#timers = options.timers ?? systemTimers;
   }
@@ -146,7 +151,7 @@ export class BunVerify implements VerifyPort {
 
   async #supervise(child: Child, buffer: OutputBuffer, req: VerifyRequest) {
     const supervision = new Supervision(child, this.#graceMs);
-    const pump = new OutputPump(child.stdout, buffer, req.onOutput);
+    const pump = new OutputPump(child.stdout, buffer, req.onOutput, this.#logger);
     const timer = this.#timers.setTimeout(() => supervision.stop("timeout"), req.timeoutMs);
     const onAbort = () => supervision.stop("cancelled");
     req.signal?.addEventListener("abort", onAbort, { once: true });

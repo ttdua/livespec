@@ -1,4 +1,4 @@
-import { access, lstat, realpath } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { errnoCode } from "./fs-errors.ts";
 
@@ -19,21 +19,12 @@ export async function canonicalPath(path: string): Promise<string> {
   }
 }
 
-/** Whether nothing is at `path`; a path that cannot be read is not missing. */
-export async function isMissing(path: string): Promise<boolean> {
+/** Whether nothing is at `path`; a path that cannot be read is not absent. */
+export async function isAbsent(path: string): Promise<boolean> {
   try {
     await lstat(path);
     return false;
   } catch (error) {
     return errnoCode(error) === "ENOENT";
-  }
-}
-
-export async function pathExists(path: string): Promise<boolean> {
-  try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
   }
 }

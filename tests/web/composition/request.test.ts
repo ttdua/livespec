@@ -20,8 +20,8 @@ type Svc = { id: number };
 const SvcToken = token<Svc>("svc");
 
 /** A registry with the request-time app bindings the handle needs. */
-const appRegistry = (web: WebTelemetry = noopWebTelemetry) =>
-  createRegistry().bind(WebTelemetryToken, value(web));
+const appRegistry = (web: WebTelemetry = noopWebTelemetry, logger: Logger = noopLogger) =>
+  createRegistry().bind(WebTelemetryToken, value(web)).bind(LoggerToken, value(logger));
 
 function setup() {
   const disposed: Svc[] = [];
@@ -130,9 +130,44 @@ describe("createHandle", () => {
     expect(disposed.length).toBe(1);
   });
 
-  test("keeps the handler error when disposal also fails", async () => {
+  test("Failed disposal after a handler error", async () => {
     const boom = new Error("boom");
-    const app = appRegistry()
+    const warned: { msg: string; fields: unknown }[] = [];
+    const app = appRegistry(noopWebTelemetry, {
+      ...noopLogger,
+      warn: (msg, fields) => void warned.push({ msg, fields }),
+    })
+      .bind(
+        SvcToken,
+        scoped("request", () => ({ id: 1 }), {
+          dispose: () => {
+            throw new Error("dispose failed");
+          },
+        }),
+      )
+      .build();
+    const promise = createHandle(() => app)({
+      event: newEvent(),
+      resolve: (e) => {
+        requestScope(e).resolve(SvcToken);
+        throw boom;
+      },
+    });
+    await expect(promise).rejects.toBe(boom);
+    expect(warned).toEqual([
+      { msg: "request scope not disposed", fields: { route: "/", error: "AggregateError" } },
+    ]);
+    expect(JSON.stringify(warned)).not.toContain("dispose failed");
+  });
+
+  test("a throwing logger does not replace the handler error", async () => {
+    const boom = new Error("boom");
+    const app = appRegistry(noopWebTelemetry, {
+      ...noopLogger,
+      warn: () => {
+        throw new Error("log down");
+      },
+    })
       .bind(
         SvcToken,
         scoped("request", () => ({ id: 1 }), {
@@ -373,6 +408,73 @@ describe("reportServerError", () => {
   test("never throws, also without a request scope", () => {
     const { event } = reporter();
     expect(() => reportServerError({ kind: "unknown", error: 1, event: event() })).not.toThrow();
+  });
+
+  test("Capture fails", () => {
+    const entries: { level: string; msg: string; fields: unknown }[] = [];
+    const logger: Logger = {
+      ...noopLogger,
+      warn: (msg, fields) => void entries.push({ level: "warn", msg, fields }),
+      error: (msg, fields) => void entries.push({ level: "error", msg, fields }),
+    };
+    const app = appRegistry(
+      {
+        ...noopWebTelemetry,
+        captureError: () => {
+          throw new TypeError("capture down");
+        },
+      },
+      logger,
+    ).build();
+    reportServerError({
+      kind: "unknown",
+      error: new Error("boom"),
+      event: { locals: { scope: app.createScope("request") }, route: { id: "/x" } },
+    });
+    expect(entries).toEqual([
+      {
+        level: "warn",
+        msg: "server error not captured",
+        fields: { route: "/x", error: "TypeError" },
+      },
+      {
+        level: "error",
+        msg: "unexpected server error",
+        fields: { status: undefined, route: "/x", message: "boom" },
+      },
+    ]);
+  });
+
+  test("Logger fails while an error is reported", () => {
+    const fail = () => {
+      throw new Error("log down");
+    };
+    const logger: Logger = {
+      debug: fail,
+      info: fail,
+      warn: fail,
+      error: fail,
+      child: () => logger,
+    };
+    const app = appRegistry(
+      {
+        ...noopWebTelemetry,
+        captureError: () => {
+          throw new Error("capture down");
+        },
+      },
+      logger,
+    ).build();
+    const event = {
+      locals: { scope: app.createScope("request") },
+      route: { id: "/x" },
+    };
+    for (const error of [new Error("boom"), Object.create(null)]) {
+      expect(() => reportServerError({ kind: "unknown", error, event })).not.toThrow();
+    }
+    expect(() =>
+      reportServerError({ kind: "validation", error: { status: 400 }, event }),
+    ).not.toThrow();
   });
 
   const rejected = {

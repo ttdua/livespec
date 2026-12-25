@@ -56,8 +56,16 @@ function fixtureFolder(prefix: string): string {
   return dir;
 }
 
+const silent: Logger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+  child: () => silent,
+};
+
 const dataDir = realpathSync(mkdtempSync(join(FIXTURES, "sandbox-")));
-const sandbox = createAgentSandbox({ dataDir, env: process.env });
+const sandbox = createAgentSandbox({ dataDir, env: process.env, logger: silent });
 afterAll(() => rmSync(dataDir, { recursive: true, force: true }));
 
 /** A new folder below `/tmp`, which the sandbox leaves writable; removed after the test. */
@@ -365,6 +373,7 @@ test("a linked git configuration and .config folder are read, not written", asyn
     dataDir,
     home: f.home,
     env,
+    logger: silent,
   });
   const script = [
     "git config user.name",
@@ -403,7 +412,7 @@ test("Git reads its global ignore and attributes files", async () => {
   writeFileSync(join(f.checkout, "a.swp"), "");
   writeFileSync(join(f.checkout, "new.txt"), "");
   const env = { PATH: process.env.PATH ?? "", HOME: f.home, GIT_CONFIG_NOSYSTEM: "1" };
-  const wrapped = await createAgentSandbox({ dataDir, home: f.home, env }).wrap(
+  const wrapped = await createAgentSandbox({ dataDir, home: f.home, env, logger: silent }).wrap(
     {
       command: "/bin/sh",
       args: ["-c", "git status --porcelain && git check-attr marked README.md"],
@@ -433,6 +442,7 @@ const sandboxAtHome = () =>
     env: { ...process.env, HOME: f.home },
     home: f.home,
     gitConfigFiles: async () => [],
+    logger: silent,
   });
 
 const stateAccess = { ...NO_ACCESS, write: ["~/.claude"] };
@@ -929,7 +939,7 @@ test("Inherited sandbox variable", async () => {
   expect(existsSync(target)).toBe(true);
   rmSync(target);
   const agent = await spawnConfined(
-    { sandbox, spawner: bunSpawner },
+    { sandbox, spawner: bunSpawner, logger: silent },
     {
       own: { command: "/bin/sh", args },
       cwd: f.scratch,
@@ -943,14 +953,6 @@ test("Inherited sandbox variable", async () => {
   expect(isRefusal((await agent?.exited) ?? null)).toBe(true);
   expect(existsSync(target)).toBe(false);
 });
-
-const silent: Logger = {
-  debug: () => {},
-  info: () => {},
-  warn: () => {},
-  error: () => {},
-  child: () => silent,
-};
 
 /** Names, modes and contents below `folder`, links not followed. */
 function snapshot(folder: string): readonly string[] {

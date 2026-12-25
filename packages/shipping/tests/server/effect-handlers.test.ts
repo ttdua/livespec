@@ -44,6 +44,7 @@ const argsOf = (op: string) => h.shipForge.calls.filter((c) => c.op === op).map(
 const link = (id: ChangeId, ...numbers: number[]) => h.issueLinks.links.set(id, numbers);
 const marker = (id: ChangeId) => `<!-- livespec:change:${id}:close-issues:12 -->`;
 const warnings = () => h.logger.logs.filter((l) => l.level === "warn");
+const issueWarnings = () => warnings().filter((l) => l.msg === "issue step failed");
 const createPull = async (base: string) =>
   must(await h.forge.createPullRequest(REPO, { title: "t", body: "", head: BRANCH, base })).number;
 
@@ -246,6 +247,67 @@ describe("closing issues after a merge", () => {
       }
     },
   );
+
+  /** Publishes and merges a change linked to the open issues 12, 13 and 14. */
+  const shipThreeIssues = async () => {
+    for (const n of [12, 13, 14]) await h.addIssue(n);
+    link(CAP, 12, 13, 14);
+    await ship();
+  };
+  test("Two issues fail", async () => {
+    await shipThreeIssues();
+    h.forge.failNext("closeIssue", "unavailable");
+    h.forge.failNext("closeIssue", "unauthorized");
+    await expect(deliver("shipping.close-issues")).rejects.toThrow(
+      new Error("closeIssue failed: unavailable"),
+    );
+    expect(warnings().map(({ msg, fields }) => ({ msg, fields }))).toEqual([
+      {
+        msg: "issue step failed",
+        fields: { changeId: CAP, issue: 13, operation: "closeIssue", code: "unauthorized" },
+      },
+    ]);
+    expect((await h.issue(14)).state).toBe("closed");
+  });
+
+  test("a further failure that no operation answered is logged by its error name", async () => {
+    await shipThreeIssues();
+    h.forge.failNext("closeIssue", "unavailable");
+    h.shipForge.intercept("getIssue", async (run) => {
+      h.shipForge.intercept("getIssue", async () => {
+        throw new TypeError("s3cret");
+      });
+      return run();
+    });
+    await expect(deliver("shipping.close-issues")).rejects.toThrow(
+      new Error("closeIssue failed: unavailable"),
+    );
+    expect(issueWarnings().map((l) => l.fields)).toEqual([
+      { changeId: CAP, issue: 13, error: "TypeError" },
+    ]);
+    expect(JSON.stringify(h.logger.logs)).not.toContain("s3cret");
+  });
+
+  test("a caught value that is not an Error is rethrown as it was caught", async () => {
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    const odd: unknown = "odd";
+    h.shipForge.intercept("getIssue", async () => {
+      throw odd;
+    });
+    await expect(deliver("shipping.close-issues")).rejects.toBe("odd");
+  });
+
+  test("One issue fails", async () => {
+    await shipThreeIssues();
+    h.forge.failNext("closeIssue", "unavailable");
+    await expect(deliver("shipping.close-issues")).rejects.toThrow(
+      new Error("closeIssue failed: unavailable"),
+    );
+    expect(issueWarnings()).toEqual([]);
+    expect((await h.issue(14)).state).toBe("closed");
+  });
 
   test("a lost access does not end the closing of issues", async () => {
     await h.addIssue(12);
@@ -661,6 +723,21 @@ describe("clean-up after an abandon", () => {
       }
     },
   );
+
+  test("a failed removeLabel of one issue is logged, and the next issue is released", async () => {
+    for (const n of [12, 13, 14]) await h.addIssue(n, ["livespec:per-ip-cap"]);
+    link(CAP, 12, 13, 14);
+    await h.abandon();
+    h.forge.failNext("removeLabel", "unavailable");
+    h.forge.failNext("removeLabel", "unauthorized");
+    await expect(deliver("shipping.release")).rejects.toThrow(
+      new Error("removeLabel failed: unavailable"),
+    );
+    expect(issueWarnings().map((l) => l.fields)).toEqual([
+      { changeId: CAP, issue: 13, operation: "removeLabel", code: "unauthorized" },
+    ]);
+    expect((await h.issue(14)).labels).toEqual([]);
+  });
 
   test("Nothing on the forge", async () => {
     await h.abandon();

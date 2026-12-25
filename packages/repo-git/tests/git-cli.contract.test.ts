@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import type { GitPort } from "@livespec/contracts";
+import { noopLogger } from "@livespec/contracts/fakes";
 import { describeGitContract } from "@livespec/contracts/testing";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -134,6 +135,9 @@ describe("GitCli reads the stored history", () => {
   test("the caller's environment cannot switch a rewrite on", async () => {
     const w = await world();
     const env = { ...w.env, GIT_GRAFT_FILE: w.graft() };
-    expect(await w.read(new GitCli({ env }))).toEqual({ parents: [w.code], ancestor: true });
+    expect(await w.read(new GitCli({ logger: noopLogger, env }))).toEqual({
+      parents: [w.code],
+      ancestor: true,
+    });
   });
 });
