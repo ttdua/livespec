@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `0d56eda2..6719fd8e` (this receipt follows as one more commit)
-- **Count**: `35`
+- **Range**: `0d56eda2..91e71343` (one more commit updates this receipt)
+- **Count**: `37`
 
 ---
 
@@ -32,7 +32,7 @@
 
 ## Validation
 
-On `bb581f31`; only files under `openspec/` changed after it.
+On `bb581f31`; after it only files under `openspec/` and the README of `packages/session-pool` changed.
 
 | Command | Result |
 |---|---|
