@@ -1,4 +1,12 @@
-import { domainError, err, ok, parseId, type AgentId, type Async } from "@livespec/contracts";
+import {
+  domainError,
+  err,
+  ok,
+  parseId,
+  type AgentId,
+  type Async,
+  type ProjectMode,
+} from "@livespec/contracts";
 import type { LibraryServerView, McpLibrary, RuntimeView } from "@livespec/mcp-library";
 import type { ModelPools } from "@livespec/model-pools/server";
 import type { PackList, PacksService } from "@livespec/packs";
@@ -15,6 +23,8 @@ export type ProjectSettingsView = {
     readonly workflowPack: string;
     readonly writableFolders: readonly string[];
     readonly clonePath: string;
+    readonly mode: ProjectMode;
+    readonly frontier: boolean;
   };
   readonly packs: PackList;
   readonly skills: readonly { skill: SkillRecord; setting: ProjectSkillSetting }[];
@@ -66,6 +76,8 @@ export async function projectSettingsView(
       workflowPack: projectSettings.value.workflowPack,
       writableFolders: projectSettings.value.writableFolders,
       clonePath: project.value.clonePath,
+      mode: projectSettings.value.mode,
+      frontier: projectSettings.value.frontier,
     },
     packs,
     skills: skills.flatMap((skill) => {

@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T20:24:09.918Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"kept\" into textbox \"Name\" in \"Add a server\"",
+        "target": {
+          "role": "textbox",
+          "name": "Name",
+          "within": "Add a server"
+        },
+        "value": "kept"
+      },
+      {
+        "name": "select",
+        "summary": "select \"http\" in combobox \"Transport\" in \"Add a server\"",
+        "target": {
+          "role": "combobox",
+          "name": "Transport",
+          "within": "Add a server"
+        },
+        "value": "http"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings.check.ts::A%20saved%20http%20MCP%20server%20keeps%20its%20transport%20in%20the%20edit%20form",
+      "targetId": "technical",
+      "instructionDigest": "b000a02b6e35628bdc9f61f6dbba8cb12259af43f4b89b5f99efd4a0f8768fbf",
+      "paramsDigest": "af4f00ecedef32c7d06c70ba2656733344584fcd2ed77d4c6055ed0fa7634a35",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Entered \"kept\" in the Name field and selected \"http\" in the Transport list; the form now shows URL and Headers fields.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "kept"
+      },
+      {
+        "role": "option",
+        "name": "stdio"
+      },
+      {
+        "role": "option",
+        "name": "http",
+        "states": ["selected"]
+      },
+      {
+        "role": "textbox",
+        "name": "URL"
+      },
+      {
+        "role": "textbox",
+        "name": "Headers"
+      },
+      {
+        "role": "combobox",
+        "name": "Transport",
+        "value": "http"
+      },
+      {
+        "text": "URL"
+      },
+      {
+        "text": "Headers"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Name"
+      },
+      {
+        "role": "option",
+        "name": "stdio",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "http"
+      },
+      {
+        "role": "textbox",
+        "name": "Command"
+      },
+      {
+        "role": "textbox",
+        "name": "Arguments"
+      },
+      {
+        "role": "combobox",
+        "name": "Transport",
+        "value": "stdio"
+      },
+      {
+        "text": "Command"
+      },
+      {
+        "text": "Arguments"
+      }
+    ],
+    "endWaitMs": 12834,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

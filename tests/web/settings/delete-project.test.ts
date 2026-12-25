@@ -74,6 +74,8 @@ const VIEW: ProjectSettingsView = {
     workflowPack: "superpowers",
     writableFolders: [],
     clonePath: "/home/u/api",
+    mode: "standard",
+    frontier: false,
   },
   packs: { packs: [], holders: [] },
   skills: [],

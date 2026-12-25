@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T02:59:01.824Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Edit pi\"",
+        "target": {
+          "name": "Edit pi"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::A%20save%20of%20a%20closed%20runtime%20form%20keeps%20the%20reopened%20one",
+      "targetId": "technical",
+      "instructionDigest": "4b03b896b3ab9b6db0d1e48155244265c88829af2ee4027532f860370edbd1eb",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Edit pi once; the Edit pi form reopened and shows command pi-acp, skill delivery flag, and session limit 1.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Command",
+        "value": "pi-acp"
+      },
+      {
+        "role": "textbox",
+        "name": "Arguments"
+      },
+      {
+        "text": "One per line."
+      },
+      {
+        "role": "option",
+        "name": "flag",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "project-dir"
+      },
+      {
+        "role": "option",
+        "name": "inline"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Session limit",
+        "value": "1"
+      },
+      {
+        "role": "form",
+        "name": "Edit pi"
+      }
+    ],
+    "endWaitMs": 13135,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

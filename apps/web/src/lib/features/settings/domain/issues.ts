@@ -18,3 +18,10 @@ export function rootIssues(
 ): readonly FormFieldIssue[] {
   return (issues ?? []).filter((issue) => issue.path.length === 0);
 }
+
+/** Issues on the field at `path` or below it, e.g. `["models", 1, "name"]`. */
+export const issuesAt = (
+  issues: readonly FormFieldIssue[] | undefined,
+  path: readonly (string | number)[],
+): readonly FormFieldIssue[] =>
+  (issues ?? []).filter((issue) => path.every((segment, i) => issue.path[i] === segment));

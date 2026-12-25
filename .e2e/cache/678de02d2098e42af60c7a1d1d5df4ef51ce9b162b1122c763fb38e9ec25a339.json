@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:58:57.605Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap switch \"Prefer another model for reviews\" in \"Deciders\"",
+        "target": {
+          "role": "switch",
+          "name": "Prefer another model for reviews",
+          "text": "Off",
+          "within": "Deciders"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-deciders.journey.ts::Reviewer%20independence%20%2F%20Turning%20reviewer%20independence%20on",
+      "targetId": "journeys",
+      "instructionDigest": "d2e37f54544684e3910b75904567afda378b798cd731cdb01a2aa203a3c2dac0",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the “Prefer another model for reviews” switch; it is now On and checked.",
+    "startPath": "/settings/deciders",
+    "endPath": "/settings/deciders",
+    "endAnchors": [
+      {
+        "role": "switch",
+        "name": "Prefer another model for reviews",
+        "text": "On",
+        "states": ["checked"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "switch",
+        "name": "Prefer another model for reviews",
+        "text": "Off"
+      }
+    ],
+    "endWaitMs": 12104,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

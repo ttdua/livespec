@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:15.425Z",
+  "createdAt": "2026-12-24T18:03:10.959Z",
   "payload": {
     "actions": [
       {
@@ -27,9 +27,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Opened the Add a server form; the form is visible with Name, Transport, Command, Arguments, and Variables fields.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Opened the Add a server form; its fields and stored-text hint are visible.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "textbox",
@@ -64,7 +64,7 @@
         "name": "Add server"
       }
     ],
-    "endWaitMs": 12492,
+    "endWaitMs": 12567,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

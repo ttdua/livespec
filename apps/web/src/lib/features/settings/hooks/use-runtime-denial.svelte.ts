@@ -3,7 +3,7 @@ import { setRuntimeDenial } from "../remote/project-settings.remote.ts";
 export type DenialForm = ReturnType<typeof setRuntimeDenial.for>;
 
 export interface RuntimeDenial {
-  /** One form per reported server or tool, keyed `<agentId>:<kind>:<name>`. */
+  /** One form per project and reported server or tool. */
   row(agentId: string, kind: "server" | "tool", name: string): DenialForm;
   /** One form per denial that matches nothing reported; the role joins the key, the role is fixed. */
   unmatched(
@@ -14,10 +14,12 @@ export interface RuntimeDenial {
   ): DenialForm;
 }
 
-export function useRuntimeDenial(): RuntimeDenial {
+export function useRuntimeDenial(projectId: () => string): RuntimeDenial {
+  const key = (agentId: string, kind: "server" | "tool", name: string) =>
+    `${projectId()}:${agentId}:${kind}:${name}`;
   return {
-    row: (agentId, kind, name) => setRuntimeDenial.for(`${agentId}:${kind}:${name}`),
+    row: (agentId, kind, name) => setRuntimeDenial.for(key(agentId, kind, name)),
     unmatched: (agentId, kind, name, role) =>
-      setRuntimeDenial.for(`${agentId}:${kind}:${name}:${role ?? "all"}`),
+      setRuntimeDenial.for(`${key(agentId, kind, name)}:${role ?? "all"}`),
   };
 }

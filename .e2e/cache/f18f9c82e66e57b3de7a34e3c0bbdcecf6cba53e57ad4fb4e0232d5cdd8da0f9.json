@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T21:03:27.477Z",
+  "createdAt": "2026-12-24T18:06:45.337Z",
   "payload": {
     "actions": [
       {
@@ -30,9 +30,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Opened “Versions of fixture-a”; the expanded list shows v2 and v1 with their revisions and timestamps.",
-    "startPath": "/settings?tab=skills",
-    "endPath": "/settings?tab=skills",
+    "summary": "Opened Versions for fixture-a. The expanded version list shows v2 and v1.",
+    "startPath": "/settings/skills",
+    "endPath": "/settings/skills",
     "endAnchors": [
       {
         "role": "button",
@@ -56,7 +56,7 @@
         "text": "Versions"
       }
     ],
-    "endWaitMs": 12436,
+    "endWaitMs": 12743,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

@@ -22,3 +22,19 @@ export const PROJECT_HELD = "The project cannot be deleted while work is in prog
 
 export const deleteProjectPrompt = (name: string, clonePath: string): string =>
   `Delete ${name}? The clone folder ${clonePath} stays on disk.`;
+
+export const NOT_SET = "not set";
+export const ALL_SCORES_BECOME_YOURS =
+  "Changing one score makes you the source of all scores of this model.";
+export const KEY_VARIABLE_HINT = "The name of the environment variable, not the key.";
+export const REVIEWER_LABEL = "Prefer another model for reviews";
+export const REVIEWER_HINT =
+  "On: deciders are told to prefer another model than the implementer's, and the rules use one when it is available. Off: any model may review.";
+export const RULES_FALLBACK = "rules — last fallback";
+export const HEADERS_HINT = "Stored as plain text and shown here. Put the key in its own field.";
+export const KEY_WAS_CLEARED = "The key was cleared. Set it again after saving.";
+
+export const removeProviderPrompt = (id: string): string => `Remove ${id}? Its key is deleted.`;
+
+export const originQuestion = (id: string, origin: string): string =>
+  `The key of ${id} would be sent to ${origin}.`;

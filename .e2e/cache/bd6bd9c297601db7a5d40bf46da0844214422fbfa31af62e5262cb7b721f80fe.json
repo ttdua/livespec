@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:07:54.943Z",
+  "createdAt": "2026-12-24T18:34:08.644Z",
   "payload": {
     "actions": [
       {
@@ -59,9 +59,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Filled the HTTP URL, Headers, and Variables fields and clicked Add server. The server was added as remote with transport http, and the screen confirmed “Saved remote.”.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Entered the URL, Authorization header, and variable name T, then clicked Add server. The app saved “remote” and lists it with http transport and the configured URL.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "status",
@@ -127,7 +127,7 @@
         "text": "Headers"
       }
     ],
-    "endWaitMs": 12912,
+    "endWaitMs": 12523,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

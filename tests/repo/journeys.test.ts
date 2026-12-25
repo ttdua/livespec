@@ -344,6 +344,10 @@ test("Timelines are seeded through the fixture: the checker accepts a seed helpe
   expect(await checkJourneys(resolve(FIXTURES, "good-seed-timeline"), scenarios)).toEqual([]);
 });
 
+test("Pools are seeded through the fixture: the checker accepts a seed helper calling seedPools", async () => {
+  expect(await checkJourneys(resolve(FIXTURES, "good-seed-pools"), scenarios)).toEqual([]);
+});
+
 test("the journey app service takes the picked port and keeps its data in the run dir", () => {
   const options = appOptions("journeys");
   expect("port" in options).toBe(false);

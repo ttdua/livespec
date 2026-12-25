@@ -10,6 +10,7 @@ import {
 } from "@livespec/contracts";
 import {
   rediscover,
+  sameCommandLine,
   validateAgentPatch,
   validateNewAgent,
   type AgentPatch,
@@ -52,7 +53,10 @@ const notFound = (id: AgentId) =>
 export function createAgentPool(deps: Deps): AgentPool {
   const { repo, probe, registry, clock, logger, tracer, serial, events } = deps;
 
-  /** Probes outside the chain; only the write half is serialised. */
+  /**
+   * Probes outside the chain; only the write half is serialised. It stores nothing when the agent
+   * got another command line meanwhile.
+   */
   async function check(id: AgentId) {
     const agent = await repo.findAgent(id);
     if (agent === undefined) return notFound(id);
@@ -68,7 +72,7 @@ export function createAgentPool(deps: Deps): AgentPool {
     }
     const saved = await serial(async () => {
       const latest = await repo.findAgent(id);
-      if (latest === undefined) return false;
+      if (latest === undefined || !sameCommandLine(agent, latest)) return false;
       await repo.saveAgent({ ...latest, lastCheck: result });
       if (probed.ok) {
         const merged = rediscover(await repo.listModels(), id, probed.value, registry);
