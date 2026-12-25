@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import type { Change } from "@livespec/changes";
 import { domainError, err, idOf, ok, type RequestId, type SessionId } from "@livespec/contracts";
-import { InMemoryGit } from "@livespec/contracts/fakes";
+import {
+  InMemoryEventBus,
+  InMemoryGit,
+  ManualClock,
+  noopLogger,
+  noopTracer,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
+import { createInputQueue, inputsMigrations, sqliteInputsRepositories } from "@livespec/inputs";
 import type { PackVersion } from "@livespec/packs";
 import type { Resolution } from "@livespec/references/server";
 import type { Request } from "@livespec/requests";
+import { createTestStore } from "@livespec/store/testing";
 import type { Receipt } from "@livespec/units";
 import {
   findingDecisionsOf,
@@ -14,6 +23,7 @@ import {
   changeFactsOf,
   fixEvidenceOf,
   followUpWorkOf,
+  handoffInputsOf,
   reviewLimitsOf,
 } from "../../../apps/web/src/lib/server/composition/reviews-adapters.ts";
 
@@ -302,6 +312,65 @@ describe("findingDecisionsOf", () => {
     const adapter = findingDecisionsOf({ requests: () => requests, changes: changesOf(started()) });
     await adapter.withdraw(idOf("request", "r-1"), "fixed");
     expect(withdrawn).toEqual([[idOf("request", "r-1"), "fixed"]]);
+  });
+});
+
+describe("handoffInputsOf", () => {
+  const handoffSetup = async () => {
+    const store = await createTestStore({ modules: [inputsMigrations] });
+    let queries = 0;
+    const db = store.db.withPlugin({
+      transformQuery: (args) => {
+        queries += 1;
+        return args.node;
+      },
+      transformResult: async (args) => args.result,
+    });
+    const queue = createInputQueue({
+      db,
+      repos: sqliteInputsRepositories,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      bus: new InMemoryEventBus(),
+      logger: noopLogger,
+      tracer: noopTracer,
+    });
+    const enqueue = async (key: string) => {
+      const r = await queue.enqueue({
+        projectId: P,
+        sessionId: MAIN,
+        class: "instruction",
+        text: "t",
+        idempotencyKey: key,
+      });
+      if (!r.ok) throw new Error(r.error.code);
+    };
+    return {
+      store,
+      queue,
+      enqueue,
+      queries: () => queries,
+      reset: () => {
+        queries = 0;
+      },
+    };
+  };
+
+  test("Context Input is found in one query", async () => {
+    const s = await handoffSetup();
+    try {
+      for (let n = 1; n <= 20; n++) await s.enqueue(`k-${n}`);
+      s.reset();
+      expect(await handoffInputsOf(s.queue).contextDelivered(C)).toBe(false);
+      expect(s.queries()).toBe(1);
+
+      await s.enqueue(`change:${C}:context`);
+      s.reset();
+      expect(await handoffInputsOf(s.queue).contextDelivered(C)).toBe(true);
+      expect(s.queries()).toBe(1);
+    } finally {
+      await s.store.dispose();
+    }
   });
 });
 

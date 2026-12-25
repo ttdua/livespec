@@ -18,6 +18,8 @@ export interface InputRepository {
   /** Stores a `queued` Input; a repeated idempotency key returns the stored row unchanged. */
   insertOrGet(i: NewInputRecord): Promise<{ input: Input; added: boolean }>;
   find(id: InputId): Promise<Input | undefined>;
+  /** The Input stored under the idempotency key, in any state. */
+  findByKey(key: string): Promise<Input | undefined>;
   /** Position order. */
   listBySession(s: SessionId, states: readonly InputState[]): Promise<readonly Input[]>;
   /** Position order across the project's sessions. */
@@ -67,7 +69,7 @@ const toRef = (r: { id: string; project_id: string }): InputRef => ({
 });
 
 export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
-  const findByKey = (key: string) =>
+  const findRowByKey = (key: string) =>
     db.selectFrom("inputs").selectAll().where("idempotency_key", "=", key).executeTakeFirst();
 
   return {
@@ -86,7 +88,7 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
         })
         .onConflict((oc) => oc.column("idempotency_key").doNothing())
         .executeTakeFirst();
-      const row = await findByKey(i.idempotencyKey);
+      const row = await findRowByKey(i.idempotencyKey);
       if (row === undefined) throw new Error(`input ${i.id} vanished after insert`);
       const added = inserted.numInsertedOrUpdatedRows === 1n;
       if (added) await appendTransition(db, i.id, "queued", i.sessionId, i.enqueuedAt);
@@ -95,6 +97,11 @@ export function sqliteInputRepository(db: Kysely<InputsDb>): InputRepository {
 
     async find(id) {
       const row = await db.selectFrom("inputs").selectAll().where("id", "=", id).executeTakeFirst();
+      return row === undefined ? undefined : rowToInput(row);
+    },
+
+    async findByKey(key) {
+      const row = await findRowByKey(key);
       return row === undefined ? undefined : rowToInput(row);
     },
 

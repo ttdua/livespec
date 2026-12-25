@@ -86,7 +86,7 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
       shapings: () => r.resolve(ShapingsToken),
     }),
     shapings: shapingFactsOf(() => r.resolve(ShapingsToken)),
-    handoff: handoffInputsOf(r.resolve(InputQueueToken), changes),
+    handoff: handoffInputsOf(r.resolve(InputQueueToken)),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),
