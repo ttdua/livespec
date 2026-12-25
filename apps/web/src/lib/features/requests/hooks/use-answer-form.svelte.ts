@@ -1,4 +1,6 @@
 import { tick, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
+import { on } from "svelte/events";
 import { activeWatches, dialogMutations } from "#lib/features/dialogs/index.ts";
 import {
   isAnswerBlocked,
@@ -8,8 +10,9 @@ import {
   type RequestDialogView,
 } from "../domain.ts";
 import { answerRequest } from "../remote/requests.remote.ts";
-import { answerPreflightSchema } from "../schemas/answer.schema.ts";
+import { answerFailures, answerPreflightSchema } from "../schemas/answer.schema.ts";
 import type { AnswerDraftHook } from "./use-answer-draft.svelte.ts";
+import { usePreflightIssues } from "./use-preflight-issues.svelte.ts";
 import type { SubmitLock } from "./use-submit-lock.svelte.ts";
 
 export type AnswerFormHandle = ReturnType<typeof answerRequest.for>;
@@ -20,6 +23,8 @@ export interface AnswerForm {
    * `contentVersion` and `comments` are hidden inputs filled from the view and the draft.
    */
   readonly form: AnswerFormHandle;
+  /** On the `<form>` too: it notes what each submit is missing. */
+  readonly submits: Attachment<HTMLFormElement>;
   /** The answer is on its way; what is typed now would be lost when it is accepted. */
   readonly sending: boolean;
   /** The content is stale or the view behind the item; Reload is what helps. */
@@ -30,6 +35,8 @@ export interface AnswerForm {
   readonly error: string | undefined;
   /** Why `path` was refused; gone once other content is shown. */
   issues(path: AnswerField): readonly string[];
+  /** The refusals that belong to no field: changed content and `error`. */
+  readonly formIssues: readonly string[];
 }
 
 type AnswerFormInput = Readonly<{
@@ -51,6 +58,7 @@ type Submitted = Parameters<Parameters<AnswerFormHandle["enhance"]>[0]>[0];
 
 class AnswerFormState implements AnswerForm {
   readonly #input: AnswerFormInput;
+  readonly #preflight = usePreflightIssues();
   readonly #key: string;
   /** One per shown version, so the issues of a refusal go with the content they are about. */
   readonly #instance: AnswerFormHandle;
@@ -70,7 +78,7 @@ class AnswerFormState implements AnswerForm {
     });
     $effect(() => {
       void input.draft.value;
-      untrack(() => this.#recheck());
+      untrack(() => this.#preflight.edited(this.#failures()));
     });
   }
 
@@ -96,16 +104,23 @@ class AnswerFormState implements AnswerForm {
     return this.form.fields.issues()?.[0]?.message;
   }
 
-  issues = (path: AnswerField): readonly string[] =>
-    this.form.fields[path].issues()?.map(({ message }) => message) ?? [];
+  get formIssues(): readonly string[] {
+    const { error } = this;
+    return [...this.issues("contentVersion"), ...(error === undefined ? [] : [error])];
+  }
 
-  /**
-   * Runs the preflight again while issues show, so one goes once its field is corrected; the
-   * server's refusals stay.
-   */
-  #recheck(): void {
-    if ((this.form.fields.allIssues()?.length ?? 0) === 0) return;
-    void this.form.validate({ preflightOnly: true, all: true });
+  issues = (path: AnswerField): readonly string[] =>
+    this.#preflight.shown(this.form.fields[path].issues()?.map(({ message }) => message) ?? []);
+
+  submits = (form: HTMLFormElement): (() => void) =>
+    on(form, "submit", () => this.#preflight.submitted(this.#failures()));
+
+  /** What the preflight misses in the draft. */
+  #failures(): readonly string[] {
+    const { id, answer, contentVersion } = this.#input.view();
+    if (answer.kind !== "form") return [];
+    const { choice, ownAnswer, notes } = this.#input.draft.value;
+    return answerFailures(answer, { id, choice: choice ?? "", ownAnswer, notes, contentVersion });
   }
 
   readonly #submit = async (form: Submitted): Promise<void> => {

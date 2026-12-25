@@ -18,3 +18,4 @@ export { discussionView, requestDialogView } from "./domain/view.ts";
 export { liveItem } from "./domain/live-item.ts";
 export { outcomeLabel } from "./domain/outcome-label.ts";
 export { relatedRows, type RelatedRow } from "./domain/related-rows.ts";
+export { correctedIssues } from "./domain/corrected-issues.ts";

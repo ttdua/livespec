@@ -15,3 +15,7 @@ export const discussionFormSchema = v.object({
 });
 
 export type DiscussionFormData = v.InferOutput<typeof discussionFormSchema>;
+
+/** The messages the preflight gives for `data`. */
+export const messageFailures = (data: unknown): readonly string[] =>
+  v.safeParse(discussionFormSchema, data).issues?.map(({ message }) => message) ?? [];

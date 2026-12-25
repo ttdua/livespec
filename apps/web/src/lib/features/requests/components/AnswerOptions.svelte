@@ -55,6 +55,7 @@
   bind:this={element}
   {...answer.form}
   onsubmit={focus.submitted}
+  {@attach answer.submits}
   class="flex min-h-0 flex-col gap-2 text-sm"
 >
   <input {...fields.id.as("hidden", view.id)} />
@@ -141,14 +142,13 @@
     <p role="status" class="text-xs text-muted-foreground">The draft is not saved</p>
   {/if}
   <div
+    id="{uid}-version"
+    role="alert"
     tabindex="-1"
     data-field="message"
-    class="rounded-md outline-none empty:-mt-2 focus-visible:ring-3 focus-visible:ring-ring/50"
+    class="rounded-md text-xs text-destructive outline-none empty:-mt-2 focus-visible:ring-3 focus-visible:ring-ring/50"
   >
-    {@render issues(`${uid}-version`, [
-      ...answer.issues("contentVersion"),
-      ...(answer.error === undefined ? [] : [answer.error]),
-    ])}
+    {#each answer.formIssues as message (message)}<p>{message}</p>{/each}
   </div>
 
   <div class="flex shrink-0 items-center justify-between gap-2">

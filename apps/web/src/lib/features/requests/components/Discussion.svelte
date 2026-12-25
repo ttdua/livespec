@@ -45,7 +45,7 @@
     </ol>
   {/if}
   {#if !closed}
-    <form {...message.form} class="flex flex-col gap-1">
+    <form {...message.form} {@attach message.submits} class="flex flex-col gap-1">
       <input {...message.form.fields.id.as("hidden", requestId)} />
       <input {...message.form.fields.text.as("hidden", message.text)} />
       <div class="flex items-end gap-2">

@@ -1,7 +1,10 @@
+import type { Attachment } from "svelte/attachments";
+import { on } from "svelte/events";
 import { activeWatches, dialogMutations } from "#lib/features/dialogs/index.ts";
 import { REFUSAL_COPY, submitWithStack } from "../domain.ts";
 import { sendDiscussion } from "../remote/requests.remote.ts";
-import { discussionFormSchema } from "../schemas/discussion.schema.ts";
+import { discussionFormSchema, messageFailures } from "../schemas/discussion.schema.ts";
+import { usePreflightIssues } from "./use-preflight-issues.svelte.ts";
 import type { SubmitLock } from "./use-submit-lock.svelte.ts";
 
 export type DiscussionFormHandle = ReturnType<typeof sendDiscussion.for>;
@@ -9,6 +12,8 @@ export type DiscussionFormHandle = ReturnType<typeof sendDiscussion.for>;
 export interface Discussion {
   /** The form to spread on the `<form>`; its fields `id` and `text` are hidden inputs. */
   readonly form: DiscussionFormHandle;
+  /** On the `<form>` too: it notes what each submit is missing. */
+  readonly submits: Attachment<HTMLFormElement>;
   readonly text: string;
   /** A preflight issue goes once the text is corrected; the server's refusals stay. */
   setText(text: string): void;
@@ -25,10 +30,13 @@ class DiscussionState implements Discussion {
   readonly form: DiscussionFormHandle;
   #text = $state("");
   readonly #lock: SubmitLock;
+  readonly #id: () => string;
+  readonly #preflight = usePreflightIssues();
   #failed = $state(false);
 
   constructor(id: () => string, instance: string, lock: SubmitLock) {
     this.#lock = lock;
+    this.#id = id;
     this.#key = $derived(`${id()}@${instance}`);
     this.form = $derived.by(() => {
       const form = sendDiscussion.for(this.#key);
@@ -48,15 +56,22 @@ class DiscussionState implements Discussion {
 
   get error(): string | undefined {
     const { fields } = this.form;
-    const issue = fields.text.issues()?.[0] ?? fields.issues()?.[0];
-    return issue?.message ?? (this.#failed ? REFUSAL_COPY.messageNotSent : undefined);
+    const issues = [...(fields.text.issues() ?? []), ...(fields.issues() ?? [])];
+    const [shown] = this.#preflight.shown(issues.map(({ message }) => message));
+    return shown ?? (this.#failed ? REFUSAL_COPY.messageNotSent : undefined);
   }
 
   setText = (text: string): void => {
     this.#text = text;
-    if ((this.form.fields.allIssues()?.length ?? 0) === 0) return;
-    void this.form.validate({ preflightOnly: true, all: true });
+    this.#preflight.edited(this.#failures());
   };
+
+  submits = (form: HTMLFormElement): (() => void) =>
+    on(form, "submit", () => this.#preflight.submitted(this.#failures()));
+
+  #failures(): readonly string[] {
+    return messageFailures({ id: this.#id(), text: this.#text });
+  }
 
   readonly #submit = async (form: Submitted): Promise<void> => {
     if (this.blocked) return;
