@@ -41,8 +41,8 @@ Blocked by: 4
 
 Blocked by: 5
 
-- [ ] 6.1 `requests.remote.ts`: `getRequest`, `getDiscussion`, `answerRequest`, `sendDiscussion` with their refreshes
-- [ ] 6.2 Hooks: request panel, answer form, discussion form, submit shortcut
+- [x] 6.1 `requests.remote.ts`: `getRequest`, `getDiscussion`, `answerRequest`, `sendDiscussion` with their refreshes
+- [x] 6.2 Hooks: request panel, answer form, discussion form, submit shortcut
 
 ## 7. Request dialog (`ui-request-frame`)
 
