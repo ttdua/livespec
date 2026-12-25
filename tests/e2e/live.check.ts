@@ -154,6 +154,9 @@ test("shown banner stays during an own command", async ({ agent, context, screen
   await held.reached;
   await expect(top(screen).getByText("commands started: 1")).toBeVisible();
   await expect(banner(screen)).toBeVisible();
+  await bumpFixture(screen, "oc3");
+  await expect(top(screen).getByTestId("latest")).toHaveText("2");
+  await expect(banner(screen)).toBeVisible();
   held.release();
   await expect(top(screen).getByText("commands done: 1")).toBeVisible();
   await expect(banner(screen)).toBeVisible();

@@ -228,10 +228,8 @@ export const touchFixture = command(fixtureId, async (id) => {
   await requested(watchItems, LIVE_RECONNECT_LIMIT).reconnectAll();
 });
 
-/** Changes no item: reconnects the streams the client asked for, which Kit requires of the server. */
-export const pingFixture = command(async () => {
-  await requested(watchItems, LIVE_RECONNECT_LIMIT).reconnectAll();
-});
+/** Changes nothing and leaves the open streams alone: a command of the page for the banner checks. */
+export const pingFixture = command(async () => {});
 
 export const removeFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.remove(id);

@@ -25,7 +25,7 @@ class DialogItemState implements DialogItem {
   readonly #query: ReturnType<typeof getItem>;
   #reloading = $state(false);
   #shown = $state(false);
-  // Bumped by what `#follow` cannot track itself: a released cover and a passed retry delay.
+  // Bumped by what `#follow` and `#judge` cannot track: a released cover and a passed retry delay.
   #wakes = $state(0);
   #tried: LiveAttempt | undefined;
   #retry: ReturnType<typeof setTimeout> | undefined;
@@ -41,7 +41,7 @@ class DialogItemState implements DialogItem {
       }),
     );
     $effect(() => this.#follow());
-    $effect(() => this.#judge());
+    $effect.pre(() => this.#judge());
     // On destroy only: the effect reads nothing reactive.
     $effect(() => () => this.#forget());
   }
@@ -80,9 +80,12 @@ class DialogItemState implements DialogItem {
     void this.#reloadOnce(attempt);
   }
 
-  // `latest` is `undefined` while the stream has not delivered the item's first version.
+  /**
+   * Stores whether the banner shows, before the panels render the new `latest`. `latest` is
+   * `undefined` until the stream delivered the item's first version; `covered` is not reactive, so a
+   * release re-runs this through `#wakes`.
+   */
   #judge(): void {
-    // `covered` is not reactive: a release re-runs this through `#wakes`.
     void this.#wakes;
     this.#shown = showsStale({
       rendered: this.#query.current?.version,

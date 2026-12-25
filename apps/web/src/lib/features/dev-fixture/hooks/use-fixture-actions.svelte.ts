@@ -33,7 +33,7 @@ class FixtureActionsState implements FixtureActions {
   touch = (): Promise<void> =>
     this.#run(() => touchFixture(this.#id()).updates(...activeWatches()));
 
-  ping = (): Promise<void> => this.#run(() => pingFixture().updates(...activeWatches()));
+  ping = (): Promise<void> => this.#run(() => pingFixture());
 
   async #run(command: () => Promise<void>): Promise<void> {
     this.started++;
