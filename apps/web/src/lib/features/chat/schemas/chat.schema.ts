@@ -57,6 +57,12 @@ export const redirectSchema = v.object({
   target: redirectTargetSchema,
 });
 
+export const answerQuestionSchema = v.object({
+  projectId: projectIdSchema,
+  questionId: idSchema,
+  choice: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3)),
+});
+
 export type SendInput = v.InferOutput<typeof sendSchema>;
 export type RedirectInput = v.InferOutput<typeof redirectSchema>;
 

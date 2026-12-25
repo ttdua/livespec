@@ -12,6 +12,7 @@ export type ChatSeedArg = {
     phase?: string;
     abandon?: boolean;
     merge?: boolean;
+    mergeAfter?: boolean;
   }[];
   requests?: { change: string; ask: string; whyNow: string }[];
   shapings?: { title: string }[];
@@ -29,6 +30,16 @@ export type ChatSeedArg = {
     thread?: string;
     routing?: { decision: "reply" | "command" | "attach" | "shape"; change?: string };
     redirects?: { decision: "reply" | "command" | "attach" | "shape"; change?: string }[];
+    /** The orchestrator's question about the message at the 1-based `about`; `text` asks it. */
+    question?: {
+      about: number;
+      choices: {
+        decision: "reply" | "attach" | "shape";
+        change?: string;
+        shaping?: string;
+        title?: string;
+      }[];
+    };
   }[];
 };
 
@@ -62,6 +73,14 @@ export async function chatPost(
   input: { projectId: string; author: "user" | "orchestrator"; text: string; thread?: string },
 ): Promise<string> {
   return v.parse(v.string(), await seed(screen, "chatPost", input));
+}
+
+/** Asks a question about the message, with a `Just answer` and a new Shaping choice. */
+export async function chatAsk(
+  screen: WebScreen,
+  input: { projectId: string; messageId: string },
+): Promise<string> {
+  return v.parse(v.string(), await seed(screen, "chatAsk", input));
 }
 
 export async function chatRoute(

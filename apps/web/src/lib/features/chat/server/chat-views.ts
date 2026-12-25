@@ -46,6 +46,8 @@ export function routingViews(record: RoutingRecord): NonNullable<ChatEntryView["
 export const entryView = (e: ChatEntry): ChatEntryView => ({
   message: messageView(e.message),
   ...(e.routing === undefined ? {} : { routing: routingViews(e.routing) }),
+  ...(e.waiting === undefined ? {} : { waiting: e.waiting }),
+  ...(e.question === undefined ? {} : { question: e.question }),
 });
 
 function changeState(row: ChangeRow): string {
