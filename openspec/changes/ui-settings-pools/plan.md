@@ -327,7 +327,7 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Decider strategy / Setting the strategy | journey `settings-deciders.journey.ts` |
 | Reviewer independence / Turning reviewer independence on | journey `settings-deciders.journey.ts` |
 | Reviewer independence / Two switches in a row | `settings-pools.check.ts` |
-| Reviewer independence / Stale reviewer independence is refused | `app-settings.service.test.ts` |
+| Reviewer independence / Stale reviewer independence is refused | `settings-pools.check.ts`, `app-settings.service.test.ts` |
 | Project models / Changing the mode | journey `settings-project-models.journey.ts` |
 | Project models / Turning frontier on | journey `settings-project-models.journey.ts` |
 | Project models / Stale project models are refused | `settings.check.ts`, `project-models.test.ts` |
