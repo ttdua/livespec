@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createAgentSandbox, type SandboxRunner } from "../../src/sandbox/sandbox.ts";
+import { recordingLogger } from "../testing/testbed.ts";
 import { FOUND, freshDataDir, prober, removeDataDirs } from "./support.ts";
 
 afterEach(removeDataDirs);
@@ -18,6 +19,7 @@ afterEach(removeDataDirs);
 const sandboxOf = (o: Partial<Parameters<typeof createAgentSandbox>[0]> = {}) =>
   createAgentSandbox({
     dataDir: freshDataDir(),
+    logger: recordingLogger(),
     platform: "linux",
     which: FOUND,
     gitConfigFiles: async () => [],
@@ -26,6 +28,12 @@ const sandboxOf = (o: Partial<Parameters<typeof createAgentSandbox>[0]> = {}) =>
   });
 
 const linux = (run: SandboxRunner) => sandboxOf({ run }).check();
+
+const checkFailed = (error: string, code?: string) => ({
+  level: "warn",
+  msg: "sandbox check failed",
+  fields: { error, code },
+});
 
 const NOT_STARTED = { ok: false, reason: "the sandbox did not start" } as const;
 
@@ -38,7 +46,11 @@ describe("sandbox check", () => {
   });
 
   test("nono is looked up on the PATH of the given environment", async () => {
-    const sandbox = createAgentSandbox({ dataDir: freshDataDir(), env: { PATH: "" } });
+    const sandbox = createAgentSandbox({
+      dataDir: freshDataDir(),
+      logger: recordingLogger(),
+      env: { PATH: "" },
+    });
     expect(await sandbox.check()).toEqual({ ok: false, reason: "nono is not installed" });
   });
 
@@ -115,7 +127,8 @@ describe("sandbox check", () => {
     }
   });
 
-  test("a probe folder that cannot be removed does not change the verdict", async () => {
+  test.skipIf(process.getuid?.() === 0)("Probe folder stays behind", async () => {
+    const logger = recordingLogger();
     let stuck = "";
     const p = prober(() => ["scratch"]);
     const run: SandboxRunner = async (a) => {
@@ -128,10 +141,17 @@ describe("sandbox check", () => {
       return answer;
     };
     try {
-      expect(await linux(run)).toEqual({ ok: true });
+      expect(await sandboxOf({ run, logger }).check()).toEqual({ ok: true });
     } finally {
       chmodSync(stuck, 0o755);
     }
+    expect(logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "sandbox probe folder not removed",
+        fields: { code: expect.any(String) },
+      },
+    ]);
   });
 
   test("Sandbox that does not lock", async () => {
@@ -152,11 +172,13 @@ describe("sandbox check", () => {
     expect(await linux(() => Promise.reject(new Error("secret")))).toEqual(NOT_STARTED);
   });
 
-  test("a probe folder that cannot be made is a failed check", async () => {
+  test("Unexpected error in the check", async () => {
     const p = prober(() => ["scratch"]);
-    const sandbox = sandboxOf({ dataDir: "/dev/null/no-such-folder", run: p.run });
+    const logger = recordingLogger();
+    const sandbox = sandboxOf({ dataDir: "/dev/null/no-such-folder", run: p.run, logger });
     expect(await sandbox.check()).toEqual(NOT_STARTED);
     expect(p.probed).toEqual([]);
+    expect(logger.logs).toEqual([checkFailed("Error", "ENOTDIR")]);
   });
 
   test("a lookup that throws is a failed check, and is tried again", async () => {
@@ -165,10 +187,13 @@ describe("sandbox check", () => {
       if (broken) throw new Error("secret");
       return FOUND();
     };
-    const sandbox = sandboxOf({ which, run: prober(() => ["scratch"]).run });
+    const logger = recordingLogger();
+    const sandbox = sandboxOf({ which, run: prober(() => ["scratch"]).run, logger });
+    expect(await sandbox.check()).toEqual(NOT_STARTED);
     expect(await sandbox.check()).toEqual(NOT_STARTED);
     broken = false;
     expect(await sandbox.check()).toEqual({ ok: true });
+    expect(logger.logs).toEqual([checkFailed("Error"), checkFailed("Error")]);
   });
 
   test("Fixed host is noticed", async () => {

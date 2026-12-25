@@ -1,11 +1,11 @@
 import { realpath } from "node:fs/promises";
 import { homedir } from "node:os";
-import type { SessionConfinement } from "@livespec/contracts";
+import type { Logger, SessionConfinement } from "@livespec/contracts";
 import type { SandboxAccess } from "../domain/sandbox-access.ts";
 import {
   bunSandboxRunner,
   checkSandbox,
-  NOT_STARTED,
+  failedUnexpectedly,
   type AgentCommand,
   type SandboxCheck,
   type SandboxRunner,
@@ -31,7 +31,8 @@ export type AgentSandbox = {
    * The command inside the sandbox, run by the program that passed `check`, or by the one found
    * now before any pass. `path` is the `PATH` the command gets. Rejects when this host has no
    * sandbox program; with a `SandboxRefusal` when `access` is too wide or would open a locked path
-   * or a program folder, or when a path holds a control character.
+   * or a program folder, or when a path holds a control character. Also rejects when a path that
+   * limits or widens what is opened cannot be checked.
    */
   wrap(
     a: AgentCommand & { readonly path: string },
@@ -49,6 +50,7 @@ type Program = { platform: Platform; nono: string } | { missing: string };
  */
 export function createAgentSandbox(o: {
   dataDir: string;
+  logger: Logger;
   env: Readonly<Record<string, string | undefined>>;
   home?: string;
   platform?: NodeJS.Platform;
@@ -60,7 +62,7 @@ export function createAgentSandbox(o: {
   const which = o.which ?? ((name: string) => Bun.which(name, { PATH: o.env.PATH ?? "" }));
   const run = o.run ?? bunSandboxRunner(o.env);
   const gitConfigFiles = o.gitConfigFiles ?? (() => listGitConfigFiles(o.env));
-  const files = profileFiles(o.dataDir);
+  const files = profileFiles(o.dataDir, o.logger);
   let verdict: Promise<SandboxCheck> | undefined;
   let proven: Program | undefined;
 
@@ -82,7 +84,13 @@ export function createAgentSandbox(o: {
     if ("missing" in found) throw new Error(found.missing);
     const home = await realpath(o.home ?? homedir());
     const present = await agentAccess(access, home, c.lockedPaths);
-    const host = await hostPaths({ home, path: a.path, command: a.command, gitConfigFiles });
+    const host = await hostPaths({
+      home,
+      path: a.path,
+      command: a.command,
+      gitConfigFiles,
+      logger: o.logger,
+    });
     const system = await systemReads(found.platform);
     const profile = nonoProfile({
       platform: found.platform,
@@ -108,6 +116,7 @@ export function createAgentSandbox(o: {
       folder: () => files.folder(),
       wrap: (a, c, access) => wrapWith(found, a, c, access),
       run,
+      logger: o.logger,
     });
     if (result.ok) proven = found;
     return result;
@@ -121,7 +130,7 @@ export function createAgentSandbox(o: {
   return {
     check() {
       verdict ??= checkOnce()
-        .catch((): SandboxCheck => ({ ok: false, reason: NOT_STARTED }))
+        .catch((error: unknown) => failedUnexpectedly(o.logger, error))
         .then(keepOnlyPass);
       return verdict;
     },

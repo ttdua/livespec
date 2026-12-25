@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
@@ -13,6 +14,7 @@ import type { SessionConfinement } from "@livespec/contracts";
 import { NO_SANDBOX_ACCESS, type SandboxAccess } from "../../src/domain/sandbox-access.ts";
 import { SandboxRefusal } from "../../src/sandbox/refusal.ts";
 import { createAgentSandbox, noAgentSandbox } from "../../src/sandbox/sandbox.ts";
+import { recordingLogger } from "../testing/testbed.ts";
 import { FOUND, freshDataDir, prober, removeDataDirs } from "./support.ts";
 
 afterEach(removeDataDirs);
@@ -31,8 +33,10 @@ function fixture(o: { which?: () => string | null } = {}) {
     writablePaths: [],
     writableFiles: [],
   };
+  const logger = recordingLogger();
   const sandbox = createAgentSandbox({
     dataDir,
+    logger,
     home,
     platform: "darwin",
     env: { ...process.env, HOME: home },
@@ -46,7 +50,7 @@ function fixture(o: { which?: () => string | null } = {}) {
       { ...confinement, ...opened },
       access,
     );
-  return { base, home, dataDir, projects, sandbox, confinement, wrap };
+  return { base, home, dataDir, projects, logger, sandbox, confinement, wrap };
 }
 
 const profileOf = (args: readonly string[]) => args[args.indexOf("--profile") + 1] ?? "";
@@ -58,6 +62,7 @@ describe("wrap", () => {
     writeFileSync(config, "[user]\n\tname = own\n");
     const sandbox = createAgentSandbox({
       dataDir: f.dataDir,
+      logger: f.logger,
       platform: "darwin",
       env: { PATH: process.env.PATH, HOME: f.home, GIT_CONFIG_GLOBAL: config },
       which: FOUND,
@@ -86,6 +91,24 @@ describe("wrap", () => {
     await wrapped.release();
   });
 
+  test.skipIf(process.getuid?.() === 0)(
+    "a profile file that cannot be removed is logged",
+    async () => {
+      const f = fixture();
+      const wrapped = await f.wrap();
+      const folder = dirname(profileOf(wrapped.args));
+      chmodSync(folder, 0o500);
+      try {
+        await wrapped.release();
+      } finally {
+        chmodSync(folder, 0o700);
+      }
+      expect(f.logger.logs).toEqual([
+        { level: "warn", msg: "sandbox profile not removed", fields: { code: "EACCES" } },
+      ]);
+    },
+  );
+
   test.each([
     ["linux", true],
     ["darwin", false],
@@ -93,6 +116,7 @@ describe("wrap", () => {
     const f = fixture();
     const sandbox = createAgentSandbox({
       dataDir: f.dataDir,
+      logger: f.logger,
       home: f.home,
       platform,
       env: { HOME: f.home },
