@@ -2,7 +2,7 @@
 
 Blocked by: none
 
-- [ ] 1.1 Submit an answer redirect only when this call set the mark, else return the stored record ("User redirect to an answer", design D2)
+- [x] 1.1 Submit an answer redirect only when this call set the mark, else return the stored record ("User redirect to an answer", design D2)
 
 ## 2. Advisor: a failing decider is logged
 
@@ -14,10 +14,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 3.1 Note a forwarding outage once in the local file ("Daemon log forwarding", design D5)
-- [ ] 3.2 Log a failed disposal of the request scope ("Request scope per HTTP request", design D6)
-- [ ] 3.3 Keep the error log when the capture fails ("A failed capture keeps the error log", design D7)
-- [ ] 3.4 Replace the four commented `catch` blocks of design D10 by approved exceptions
+- [x] 3.1 Note a forwarding outage once in the local file ("Daemon log forwarding", design D5)
+- [x] 3.2 Log a failed disposal of the request scope ("Request scope per HTTP request", design D6)
+- [x] 3.3 Keep the error log when the capture fails ("A failed capture keeps the error log", design D7)
+- [x] 3.4 Replace the four commented `catch` blocks of design D10 by approved exceptions
 
 ## 4. Start-up: clean-up reports and keeps the original error
 
