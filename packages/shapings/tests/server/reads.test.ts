@@ -152,29 +152,41 @@ describe("get and timeline", () => {
     expect(progressed.version).toBeGreaterThan(found.version);
   });
 
-  test("a write between the reads never gives a version newer than the data", async () => {
-    let service: Harness["service"] | undefined;
-    let armed = false;
+  test("get reads the timeline before the data, so the version is never newer", async () => {
+    const events: string[] = [];
     const repos: ShapingRepositoryFactory = (db) => {
       const real = sqliteShapingRepositories(db);
       return {
         ...real,
         timeline: async (id) => {
-          if (armed) {
-            armed = false;
-            must(await service!.recordFindings(id, [finding], "agent"));
-          }
-          return real.timeline(id);
+          const steps = await real.timeline(id);
+          events.push("timeline");
+          return steps;
+        },
+        sourcesOf: (ids) => {
+          events.push("sourcesOf");
+          return real.sourcesOf(ids);
+        },
+        related: (id) => {
+          events.push("related");
+          return real.related(id);
+        },
+        findings: (id) => {
+          events.push("findings");
+          return real.findings(id);
         },
       };
     };
     const hh = (h = await setupShapings({ repos }));
-    service = hh.service;
     const s = await open(hh);
-    armed = true;
-    const detail = must(await hh.service.get(s.id));
-    expect(armed).toBe(false);
-    expect(detail.referenceVersion).toBeLessThanOrEqual(1 + detail.findings.length);
+    events.length = 0;
+    must(await hh.service.get(s.id));
+    const timeline = events.indexOf("timeline");
+    expect(timeline).not.toBe(-1);
+    for (const data of ["sourcesOf", "related", "findings"]) {
+      expect(events).toContain(data);
+      expect(events.indexOf(data)).toBeGreaterThan(timeline);
+    }
   });
 
   test("sources returns every version with its number", async () => {
