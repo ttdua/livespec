@@ -52,9 +52,15 @@ function settingOf(value: unknown): Setting {
 const shortName = (rule: string): string => rule.slice(rule.lastIndexOf("/") + 1);
 
 function describe(value: unknown, setting: Setting): string {
-  return setting.severity !== undefined && setting.severity !== "error"
-    ? setting.severity
-    : text(value);
+  if (setting.severity === "error") return text(value);
+  if (setting.options === undefined && setting.severity !== undefined) return setting.severity;
+  return text(value);
+}
+
+/** Whether the rule is present under its own name: `eslint/x` also as `x`, nothing else. */
+function isPresent(name: string, configured: readonly string[]): boolean {
+  if (configured.includes(name)) return true;
+  return name.startsWith("eslint/") && configured.includes(name.slice("eslint/".length));
 }
 
 /** A finding when a rule setting is not `error` with the expected options. */
@@ -101,21 +107,21 @@ function ruleFindings(
 ): readonly Finding[] {
   const parsed = v.safeParse(RECORD, value ?? {});
   if (!parsed.success) return [loose(`rules: ${text(value)}`)];
-  const configured = Object.entries(parsed.output).map(([name, setting]) => ({
-    short: shortName(name),
-    setting,
-  }));
+  const names = Object.keys(parsed.output);
   const fromLevel = Object.keys(level).flatMap((name) => {
     const short = shortName(name);
-    const own = configured.filter((rule) => rule.short === short);
-    if (own.length === 0) return [loose(`rules.${short}: missing`)];
-    return own.flatMap(({ setting }) =>
-      looseSetting(`rules.${short}`, setting, levelOptions.get(short)),
-    );
+    const missing = isPresent(name, names) ? [] : [loose(`rules.${short}: missing`)];
+    const spellings = names.filter((other) => shortName(other) === short);
+    return [
+      ...missing,
+      ...spellings.flatMap((other) =>
+        looseSetting(`rules.${short}`, parsed.output[other], levelOptions.get(short)),
+      ),
+    ];
   });
-  const extra = configured
-    .filter(({ short }) => !levelOptions.has(short))
-    .flatMap(({ short, setting }) => looseSetting(`rules.${short}`, setting, undefined));
+  const extra = names
+    .filter((name) => !levelOptions.has(shortName(name)))
+    .flatMap((name) => looseSetting(`rules.${shortName(name)}`, parsed.output[name], undefined));
   return [...fromLevel, ...extra];
 }
 
@@ -165,6 +171,17 @@ function overrideRuleFindings(
   });
 }
 
+/**
+ * Whether an override pattern matches only test files. Oxlint reads a pattern without a slash at
+ * any depth, so only a `./`-prefixed pattern can equal a root `testFiles` entry; a pattern without
+ * any slash is never test-only.
+ */
+function isTestOnly(pattern: string, testFiles: readonly string[]): boolean {
+  if (!pattern.includes("/")) return false;
+  const relative = pattern.startsWith("./") ? pattern.slice(2) : pattern;
+  return testFiles.includes(relative);
+}
+
 function overrideFindings(
   item: unknown,
   testFiles: readonly string[],
@@ -174,7 +191,8 @@ function overrideFindings(
   const files = v.safeParse(STRINGS, record.success ? record.output["files"] : undefined);
   if (!record.success || !files.success) return [loose(`overrides: ${text(item)}`)];
   const label = files.output.join(",");
-  const exempt = files.output.length > 0 && files.output.every((file) => testFiles.includes(file));
+  const exempt =
+    files.output.length > 0 && files.output.every((file) => isTestOnly(file, testFiles));
   if (exempt) return [];
   const unknownKeys = Object.entries(record.output)
     .filter(([key]) => !OVERRIDE_KEYS.includes(key))

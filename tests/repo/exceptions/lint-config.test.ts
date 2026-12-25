@@ -66,6 +66,51 @@ test("a second spelling of a rule set to off is reported", () => {
   expect(contents(withRules({ "no-console": "off" }))).toEqual(["rules.no-console: off"]);
 });
 
+test("a level rule under another plugin is missing", () => {
+  expect(
+    contents({
+      ...BASE,
+      rules: { "eslint/no-console": "error", "eslint/consistent-type-assertions": ASSERTION },
+    }),
+  ).toEqual(["rules.consistent-type-assertions: missing"]);
+  expect(
+    contents({
+      ...BASE,
+      rules: { "eslint/no-console": "error", "consistent-type-assertions": ASSERTION },
+    }),
+  ).toEqual(["rules.consistent-type-assertions: missing"]);
+});
+
+test("a bare name is the eslint rule of the same name", () => {
+  expect(
+    contents({
+      ...BASE,
+      rules: { "no-console": "error", "typescript/consistent-type-assertions": ASSERTION },
+    }),
+  ).toEqual([]);
+});
+
+test("a rule under another plugin that is off is reported with its own missing rule", () => {
+  expect(
+    contents({
+      ...BASE,
+      rules: { "eslint/no-console": "error", "typescript/consistent-type-assertions": "off" },
+    }),
+  ).toEqual(["rules.consistent-type-assertions: off"]);
+});
+
+test("a rule set to warn with options reports its options", () => {
+  expect(contents(withRules({ "eslint/no-console": ["warn", { allow: ["x"] }] }))).toEqual([
+    'rules.no-console: ["warn",{"allow":["x"]}]',
+  ]);
+});
+
+test("a rule set to off with options reports its options", () => {
+  expect(contents(withRules({ "eslint/no-console": ["off", { allow: [] }] }))).toEqual([
+    'rules.no-console: ["off",{"allow":[]}]',
+  ]);
+});
+
 test("a rule enabled only by a category is reported when it is turned off", () => {
   expect(contents(withRules({ "no-debugger": "off" }))).toEqual(["rules.no-debugger: off"]);
 });
@@ -125,6 +170,29 @@ test("an override for a pattern in testFiles that turns rules off is accepted", 
   ).toEqual(["settings.livespec.testFiles: tests/**"]);
 });
 
+test("an override with a bare file name relaxes that name at any depth", () => {
+  expect(
+    contents({
+      ...BASE,
+      settings: { livespec: { testFiles: ["e2e.config.ts"] } },
+      overrides: [{ files: ["e2e.config.ts"], rules: { "eslint/no-console": "off" } }],
+    }),
+  ).toEqual([
+    "settings.livespec.testFiles: e2e.config.ts",
+    "overrides[e2e.config.ts].rules.no-console: off",
+  ]);
+});
+
+test("an override with a ./ file name is test-only when testFiles lists the root file", () => {
+  expect(
+    contents({
+      ...BASE,
+      settings: { livespec: { testFiles: ["e2e.config.ts"] } },
+      overrides: [{ files: ["./e2e.config.ts"], rules: { "eslint/no-console": "off" } }],
+    }),
+  ).toEqual(["settings.livespec.testFiles: e2e.config.ts"]);
+});
+
 test("a missing plugin is reported", () => {
   expect(contents({ ...BASE, plugins: ["eslint"] })).toEqual(["plugins: missing typescript"]);
 });
@@ -175,7 +243,13 @@ test("the repository's lint configuration loosens exactly entries 7 to 10 and 20
   const config = {
     ...file,
     rules: withoutApproved(file.rules),
-    overrides: file.overrides.map((item) => ({ ...item, rules: withoutApproved(item.rules) })),
+    overrides: file.overrides.map((item) => ({
+      ...item,
+      files: item.files.map((pattern) =>
+        pattern === "e2e.config.ts" ? "./e2e.config.ts" : pattern,
+      ),
+      rules: withoutApproved(item.rules),
+    })),
     settings: { livespec: { testFiles: file.settings.livespec.testFiles } },
   };
   const level = readStrictLevel(openProject(ROOT)).lint;
@@ -193,19 +267,26 @@ test("the repository's lint configuration loosens exactly entries 7 to 10 and 20
   ]);
 });
 
-test("the strict level holds every rule that .oxlintrc.json sets to error", async () => {
+const OFF_SPELLINGS: readonly unknown[] = ["off", "allow", 0, "0"];
+
+test("the strict level holds every configured rule", async () => {
   const file = v.parse(
     v.looseObject({ rules: v.record(v.string(), v.unknown()) }),
     JSON.parse(await Bun.file(join(ROOT, ".oxlintrc.json")).text()),
   );
   const level = readStrictLevel(openProject(ROOT)).lint;
-  const held = new Set(Object.keys(level.rules).map((key) => key.slice(key.lastIndexOf("/") + 1)));
+  const held = new Set(Object.keys(level.rules));
+  const ownedBy = (name: string): boolean =>
+    held.has(name) || (!name.includes("/") && held.has(`eslint/${name}`));
 
   const missing = Object.entries(file.rules)
     .filter(([key]) => !key.endsWith("approved-exceptions"))
-    .filter(([, value]) => (Array.isArray(value) ? value[0] : value) === "error")
+    .filter(([, value]) => {
+      const severity = Array.isArray(value) ? value[0] : value;
+      return !OFF_SPELLINGS.includes(severity);
+    })
     .map(([key]) => key)
-    .filter((key) => !held.has(key.slice(key.lastIndexOf("/") + 1)));
+    .filter((key) => !ownedBy(key));
 
   expect(missing).toEqual([]);
 });

@@ -73,11 +73,36 @@ test("stray configuration files are refused", async () => {
   );
 });
 
-test("the fixtures of lint configuration are accepted", async () => {
+test("fixture inputs that no tool reads are accepted", async () => {
   const root = await temporaryProject({
     "tests/repo/fixtures/lint-config/production.oxlintrc.json": "{}\n",
   });
   expect(strayConfigFindings(openProject(root))).toEqual([]);
+});
+
+test("configuration files inside the lint-config fixtures are refused", async () => {
+  const root = await temporaryProject({
+    "tests/repo/fixtures/lint-config/.oxlintrc.json": "{}\n",
+    "tests/repo/fixtures/lint-config/.prettierrc": "{}\n",
+  });
+  expect(strayConfigFindings(openProject(root))).toEqual([
+    {
+      file: "tests/repo/fixtures/lint-config/.oxlintrc.json",
+      content: "tests/repo/fixtures/lint-config/.oxlintrc.json",
+      refusal: ROOT_ONLY,
+    },
+    {
+      file: "tests/repo/fixtures/lint-config/.prettierrc",
+      content: "tests/repo/fixtures/lint-config/.prettierrc",
+      refusal: ROOT_ONLY,
+    },
+  ]);
+});
+
+test("a [fmt] that is not a table is reported", () => {
+  expect(formatConfigFindings({ fmt: "x" })).toEqual([
+    { file: "bunfig.toml", content: 'fmt: "x"' },
+  ]);
 });
 
 test("a prettier key in a manifest is refused", async () => {

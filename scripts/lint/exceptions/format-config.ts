@@ -4,7 +4,6 @@ import type { Project } from "./project.ts";
 import type { Finding } from "./registry.ts";
 
 const ALLOWED_CONFIGS: ReadonlySet<string> = new Set(["bunfig.toml", ".oxlintrc.json"]);
-const FIXTURE_PREFIX = "tests/repo/fixtures/lint-config/";
 const CONFIG_NAMES: ReadonlySet<string> = new Set([
   "bunfig.toml",
   ".eslintignore",
@@ -32,15 +31,17 @@ const formatPatterns = v.array(v.string());
  * width is looser than the strict level.
  */
 export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
-  if (!isRecord(bunfig)) return [];
   const file = "bunfig.toml";
+  if (!isRecord(bunfig)) return [];
   const topLevel = Object.entries(bunfig).flatMap(([key, value]): readonly Finding[] => {
     if (key === "fmt" || key === "lint") return [];
     return [{ file, content: `${key}: ${JSON.stringify(value)}` }];
   });
   const lint: readonly Finding[] =
     "lint" in bunfig ? [{ file, content: "lint", refusal: "it overrides .oxlintrc.json" }] : [];
-  const fmt = isRecord(bunfig["fmt"]) ? bunfig["fmt"] : {};
+  const rawFmt = bunfig["fmt"];
+  const fmt = rawFmt === undefined ? {} : isRecord(rawFmt) ? rawFmt : undefined;
+  if (fmt === undefined) return [{ file, content: `fmt: ${JSON.stringify(rawFmt)}` }];
   const settings = Object.entries(fmt).flatMap(([key, value]): readonly Finding[] => {
     if (key === "ignorePatterns") {
       const patterns = v.safeParse(formatPatterns, value);
@@ -58,7 +59,7 @@ export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
 }
 
 function isStrayConfig(file: string): boolean {
-  if (ALLOWED_CONFIGS.has(file) || file.startsWith(FIXTURE_PREFIX)) return false;
+  if (ALLOWED_CONFIGS.has(file)) return false;
   const name = basename(file);
   return CONFIG_NAMES.has(name) || CONFIG_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
