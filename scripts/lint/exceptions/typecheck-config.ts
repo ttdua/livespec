@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { Project } from "./project.ts";
+import { parseConfig, type Project } from "./project.ts";
 import { isRecord, type Finding } from "./registry.ts";
 import type { StrictLevel } from "./strict-level.ts";
 
@@ -26,23 +26,6 @@ const MUST_BE_ON: ReadonlySet<string> = new Set([
 ]);
 /** Options that loosen the check unless they are `false`, when a file sets them. */
 const MUST_BE_OFF: ReadonlySet<string> = new Set(["skipLibCheck", "noCheck"]);
-
-/**
- * Parses the content of `file` with `parse`; throws an `Error` that starts with the file name
- * when the parser refuses the content.
- */
-export function parseConfig(
-  project: Project,
-  file: string,
-  parse: (text: string) => unknown,
-): unknown {
-  const content = project.read(file);
-  try {
-    return parse(content);
-  } catch (error) {
-    throw new Error(`${file}: ${String(error)}`, { cause: error });
-  }
-}
 
 function isStrictValue(name: string, value: unknown): boolean {
   if (MUST_BE_ON.has(name)) return value === true;
@@ -96,9 +79,10 @@ function includeFindings(value: unknown, level: Level | undefined): readonly str
 /**
  * Findings for one `tsconfig*.json` against what `level` requires of it, `undefined` for a file
  * the strict level does not name: a required option missing or different, a strict option not
- * `true`, `skipLibCheck` or `noCheck` not `false`, each `exclude` pattern, a required `include`
- * pattern that is absent, any own `include` where the level expects the inherited one, and an `extends` or `contentMappers` other than the required one.
- * `config` is the parsed file.
+ * `true`, `skipLibCheck` or `noCheck` not `false`, each `exclude` pattern, a required
+ * `include` pattern that is absent, any own `include` where the level expects the inherited
+ * one, and an `extends` or `contentMappers` other than the required one. `config` is the
+ * parsed file.
  */
 export function typecheckFindings(
   file: string,
@@ -121,9 +105,29 @@ const isTsconfig = (file: string): boolean => {
   return name.startsWith("tsconfig") && name.endsWith(".json");
 };
 
+/** Findings for one file of the project, with a refused one when `level` does not name it. */
+function fileFindings(
+  project: Project,
+  file: string,
+  level: StrictLevel["typecheck"],
+): readonly Finding[] {
+  const config = parseConfig(project, file, (text) => Bun.JSONC.parse(text));
+  const unnamed: readonly Finding[] = Object.hasOwn(level, file)
+    ? []
+    : [
+        {
+          file,
+          content: "not in lint/strict-level.json",
+          refusal: "the strict level must name it",
+        },
+      ];
+  return [...typecheckFindings(file, config, level[file]), ...unnamed];
+}
+
 /**
- * Findings for every `tsconfig*.json` outside test code and lint exclusions, and `missing` for
- * each file that `level` names and the project lacks. Throws when a file cannot be parsed.
+ * Findings for every `tsconfig*.json` outside test code and lint exclusions, a refused one for
+ * each that `level` does not name, and `missing` for each file that `level` names and the
+ * project lacks. Throws when a file cannot be parsed.
  */
 export function typecheckProjectFindings(
   project: Project,
@@ -131,13 +135,7 @@ export function typecheckProjectFindings(
 ): readonly Finding[] {
   const found = project.files
     .filter((file) => isTsconfig(file) && !project.isExempt(file))
-    .flatMap((file) =>
-      typecheckFindings(
-        file,
-        parseConfig(project, file, (text) => Bun.JSONC.parse(text)),
-        level[file],
-      ),
-    );
+    .flatMap((file) => fileFindings(project, file, level));
   const missing = Object.keys(level)
     .filter((file) => !project.files.includes(file))
     .map((file) => ({ file, content: "missing" }));

@@ -1,11 +1,10 @@
 import { basename } from "node:path";
-import type { Project } from "./project.ts";
+import { parseConfig, type Project } from "./project.ts";
 import { isRecord, type Finding } from "./registry.ts";
 import type { StrictLevel } from "./strict-level.ts";
-import { parseConfig } from "./typecheck-config.ts";
 
 const CLIPPY_FILE = "clippy.toml";
-const VITE_FILE = "apps/web/vite.config.ts";
+const WEB_CONFIG = /^apps\/web\/(?:vite|svelte)\.config\.[^/]+$/u;
 const SVELTE_FILTERS: readonly string[] = ["warningFilter", "onwarn"];
 const STRICT_LEVELS: readonly unknown[] = ["warn", "deny", "forbid"];
 const FURTHER_CONFIGS: ReadonlySet<string> = new Set([
@@ -82,20 +81,23 @@ const textFinding = (project: Project, file: string): Finding => ({
 });
 
 function svelteFilterFindings(project: Project): readonly Finding[] {
-  if (!project.files.includes(VITE_FILE)) return [];
-  const source = project.read(VITE_FILE);
-  return SVELTE_FILTERS.filter((word) => source.includes(word)).map((word) => ({
-    file: VITE_FILE,
-    content: word,
-    refusal: "it hides Svelte warnings",
-  }));
+  return project.files
+    .filter((file) => WEB_CONFIG.test(file))
+    .flatMap((file) => {
+      const source = project.read(file);
+      return SVELTE_FILTERS.filter((word) => source.includes(word)).map((word) => ({
+        file,
+        content: word,
+        refusal: "it hides Svelte warnings",
+      }));
+    });
 }
 
 /**
  * Findings for the tools without a module of their own: the root `clippy.toml` against `clippy`,
  * each lint of any `Cargo.toml` that does not report, the text of every further Clippy, rustfmt,
- * Cargo or golangci configuration, and a refused Svelte warning filter in the web app's Vite
- * configuration. Throws when a file cannot be parsed.
+ * Cargo or golangci configuration, and a refused Svelte warning filter in any Vite or Svelte
+ * configuration of the web app. Throws when a file cannot be parsed.
  */
 export function toolConfigFindings(
   project: Project,

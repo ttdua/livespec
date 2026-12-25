@@ -49,6 +49,12 @@ const LEVEL_OPTIONS = [
   "noImplicitReturns",
 ];
 
+const unnamed = (file: string) => ({
+  file,
+  content: "not in lint/strict-level.json",
+  refusal: "the strict level must name it",
+});
+
 const contents = (config: unknown, level?: typeof LEVEL): string[] =>
   typecheckFindings("tsconfig.json", config, level).map((finding) => finding.content);
 
@@ -142,8 +148,15 @@ test("every tsconfig outside test code is read, and a comment gives nothing", as
     }),
   ).toEqual([
     { file: "packages/a/tsconfig.build.json", content: "exclude: x" },
+    unnamed("packages/a/tsconfig.build.json"),
     { file: "gone/tsconfig.json", content: "missing" },
   ]);
+});
+
+test("a nested tsconfig the strict level does not name is refused", async () => {
+  const file = "packages/x/src/tsconfig.json";
+  const root = await temporaryProject({ [file]: "{}\n" });
+  expect(typecheckProjectFindings(openProject(root), {})).toEqual([unnamed(file)]);
 });
 
 test("a tsconfig the parser refuses is a clear error", async () => {

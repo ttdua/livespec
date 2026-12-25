@@ -99,6 +99,18 @@ test.each(["warningFilter", "onwarn"])("a Svelte warning filter is refused: %s",
   ]);
 });
 
+test.each(["apps/web/vite.config.js", "apps/web/vite.config.mjs", "apps/web/svelte.config.js"])(
+  "a Svelte warning filter is refused in a further configuration: %s",
+  async (file) => {
+    expect(
+      await findings({
+        "apps/web/vite.config.ts": "export default {};\n",
+        [file]: "export default { onwarn: () => {} };\n",
+      }),
+    ).toEqual([{ file, content: "onwarn", refusal: "it hides Svelte warnings" }]);
+  },
+);
+
 test.each(["clippy.toml", "Cargo.toml"])(
   "a file the parser refuses is an error: %s",
   async (file) => {
