@@ -30,6 +30,6 @@ Blocked by: 1, 2
 
 Blocked by: 1, 2, 3, 4
 
-- [ ] 5.1 `task test:unit` passes three times in a row beside a CPU-heavy job
-- [ ] 5.2 `tests/repo/web-typecheck.test.ts` passes 20 times in a row beside a CPU-heavy job
-- [ ] 5.3 `task check` passes, and the diff raises no timeout and adds no retry
+- [x] 5.1 `task test:unit` passes three times in a row beside a CPU-heavy job
+- [x] 5.2 `tests/repo/web-typecheck.test.ts` passes 20 times in a row beside a CPU-heavy job
+- [x] 5.3 `task check` passes, and the diff raises no timeout and adds no retry
