@@ -12,7 +12,7 @@ import { orchestratorMigrations } from "@livespec/orchestrator/server";
 import { sqliteRequestRepositories } from "@livespec/requests";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
 import { transact } from "@livespec/store";
-import { RESUME_ANSWERS_EFFECT } from "@livespec/units";
+import { RESUME_ANSWERS_EFFECT, sqliteUnitRepositories } from "@livespec/units";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import { requestAnswersOf } from "../../../apps/web/src/lib/server/composition/unit-requests.ts";
 import {
@@ -138,7 +138,7 @@ describe("units answer recovery", () => {
       const answers = requestAnswersOf(sqliteRequestRepositories(w.app.resolve(StoreToken)));
       const first = await amend();
       const unknown = idOf("request", "gone");
-      expect(await answers.outcomes([first, unknown])).toEqual(new Map());
+      expect(await answers.outcomes([first, unknown])).toEqual({ ended: new Map(), unread: [] });
 
       const view = await w.app.resolve(RequestsToken).get(first);
       if (!view.ok) throw new Error(view.error.code);
@@ -151,16 +151,110 @@ describe("units answer recovery", () => {
       const abandoned = await w.app.resolve(ChangesToken).abandon(changeId, "user");
       expect(abandoned.ok).toBe(true);
 
-      expect(await answers.outcomes([first, second, unknown])).toEqual(
-        new Map([
+      expect(await answers.outcomes([first, second, unknown])).toEqual({
+        ended: new Map([
           [first, { kind: "answered", optionId: "reject" }],
           [second, { kind: "withdrawn" }],
         ]),
-      );
+        unread: [],
+      });
     } finally {
       await w.dispose();
     }
   }, 10_000); // timeout: wires the whole app and drives a change to build
+
+  test("a request that cannot be read is reported beside the others", async () => {
+    const broken = idOf("request", "broken");
+    const error = new Error("corrupt row");
+    const answers = requestAnswersOf({
+      get: async (id) => {
+        if (id === broken) throw error;
+        return undefined;
+      },
+    });
+
+    expect(await answers.outcomes([broken, idOf("request", "gone")])).toEqual({
+      ended: new Map(),
+      unread: [{ requestId: broken, error }],
+    });
+  });
+
+  test("Unreadable request row at start", async () => {
+    const planned = await buildWorld({ loops: { fix_rounds: 1 } });
+    const { changeId, unitId } = planned;
+    let w = planned.w;
+    try {
+      await startAndCommit(planned);
+      const finished = await w.app.resolve(UnitsToken).finish(unitId, {});
+      if (!finished.ok) throw new Error(finished.error.code);
+      const stuck = await formOf(w, planned);
+      if (stuck?.stuckRequestId === undefined) throw new Error("form is not stuck");
+      const amendment = await w.app
+        .resolve(UnitsToken)
+        .requestAmendment(
+          changeId,
+          { op: "add", unitName: "extra", contract: stuck.contract, reason: "r" },
+          {},
+        );
+      if (!amendment.ok) throw new Error(amendment.error.code);
+      const { requestId } = amendment.value;
+
+      w = await reopen(w, { units: false });
+      for (const [id, optionId] of [
+        [stuck.stuckRequestId, "continue"],
+        [requestId, "reject"],
+      ] as const) {
+        const view = await w.app.resolve(RequestsToken).get(id);
+        if (!view.ok) throw new Error(view.error.code);
+        const answered = await w.app
+          .resolve(UserAnswersToken)
+          .answer(id, { optionId, contentVersion: view.value.contentVersion });
+        expect(answered.ok).toBe(true);
+      }
+      const rowState = () =>
+        w.app
+          .resolve(StoreToken)
+          .selectFrom("request")
+          .select("state")
+          .where("id", "=", requestId)
+          .executeTakeFirstOrThrow();
+      const writeRowState = (state: string) =>
+        w.app
+          .resolve(StoreToken)
+          .updateTable("request")
+          .set({ state })
+          .where("id", "=", requestId)
+          .execute();
+      const amendmentState = async () => {
+        const amendments = await sqliteUnitRepositories(w.app.resolve(StoreToken)).amendments(
+          changeId,
+        );
+        return amendments.find((a) => a.requestId === requestId)?.state;
+      };
+      const { state: intact } = await rowState();
+      await writeRowState('{"stage":"gone"}');
+
+      w = await reopen(w, { units: true });
+      w = await reopen(w, { units: true });
+
+      expect((await formOf(w, planned))?.status).not.toBe("stuck");
+      expect(await amendmentState()).toBe("pending");
+      const resumes = await w.app
+        .resolve(StoreToken)
+        .selectFrom("store_effects")
+        .select("state")
+        .where("kind", "=", RESUME_ANSWERS_EFFECT)
+        .execute();
+      expect(resumes).toHaveLength(1);
+
+      await writeRowState(intact);
+      await w.app.resolve(EffectDispatcherToken).runDue();
+
+      expect(await amendmentState()).toBe("rejected");
+    } finally {
+      await w.dispose();
+    }
+  });
 
   test("Budget restarts before the answer is replayed", async () => {
     const planned = await missedContinue({

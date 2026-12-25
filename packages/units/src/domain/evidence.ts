@@ -173,6 +173,15 @@ function nothingLeftToFix(f: UnitState, unit: Unit): boolean {
   return hasMergedFinish(unit, f.receipts) && (f.review?.openFindings ?? 0) === 0;
 }
 
+/** The head is still the start sha, more than evidence is missing and something is left to fix. */
+function addsNothing(f: UnitState, unit: Unit, head: string): boolean {
+  return (
+    head === startShaOf(f.receipts) &&
+    !onlyChangeRunMissing(unit, f.receipts, head) &&
+    !nothingLeftToFix(f, unit)
+  );
+}
+
 /** Refusals of a finish before any Verify run, in spec order; ok with the unit's own commits. */
 export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[] }, UnitsRefusal> {
   const refused = finishStateRefusal(f);
@@ -182,13 +191,7 @@ export function checkFinish(f: FinishFacts): Result<{ commits: readonly string[]
   if (!f.unitClean || !f.changeClean) {
     return refuse("dirty-worktree", "a worktree has uncommitted changes");
   }
-  if (
-    f.head === startShaOf(f.receipts) &&
-    !onlyChangeRunMissing(unit, f.receipts, f.head) &&
-    !nothingLeftToFix(f, unit)
-  ) {
-    return refuse("no-commits", "the unit has no new commit");
-  }
+  if (addsNothing(f, unit, f.head)) return refuse("no-commits", "the unit has no new commit");
   const expected = expectedTrailer(plan.changeName, unit.name);
   const missing = trailerIssues(f, expected);
   if (missing.length > 0) {
@@ -223,13 +226,18 @@ export type FinishResults = {
 
 /**
  * Record a finish receipt. A cannot-run unit run is refused and counts no round; a cannot-run
- * change run comes after a real merge, so it is a red round.
+ * change run comes after a real merge, so it is a red round. A finish that merged nothing and
+ * adds no commit while a finding of the unit is open is refused with `no-commits`.
  */
 export function decideFinish(f: UnitState & FinishResults, ctx: Ctx): Decided {
   const { plan, unit } = f;
   if (!plan || !unit) return refuse("unit-not-found", "the unit does not exist");
   if (f.unitRun.outcome === "cannot-run") {
     return refuse("verify-cannot-run", f.unitRun.reason ?? "Verify could not run");
+  }
+  const mergedNow = f.merge !== undefined && "sha" in f.merge && !f.merge.skipped;
+  if (!mergedNow && addsNothing(f, unit, f.head)) {
+    return refuse("no-commits", "the unit has no new commit and a finding of it is open");
   }
   const outcome = finishOutcome(f.unitRun, f.merge, f.changeRun);
   const round = nextRound(unit, f.receipts);
@@ -266,8 +274,9 @@ export function decideFinish(f: UnitState & FinishResults, ctx: Ctx): Decided {
   );
 }
 
-/** The Stuck request the unit needs when the last round was used and it is not done. */
+/** The Stuck request the unit needs when a red receipt used the last round. */
 function stuckAfter(f: UnitState & FinishResults, unit: Unit, receipt: Receipt) {
+  if (receipt.outcome !== "red") return {};
   const budget = f.status?.budget ?? 0;
   const after = deriveStatus(unit, [...f.receipts, receipt], {
     locked: true,

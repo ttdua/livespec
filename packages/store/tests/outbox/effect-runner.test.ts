@@ -266,3 +266,76 @@ test("a success resets the failure count", async () => {
   expect(current.state).toBe("done");
   expect(current.consecutive_failures).toBe(0);
 });
+
+const rearmItself = () => transact(db, clock, (uow) => uow.rearmEffect(notify("k1")));
+
+test("Effect rearmed while it runs", async () => {
+  let called = 0;
+  handlers.notify = async () => {
+    called++;
+    if (called === 1) await rearmItself();
+  };
+  const id = await commit(notify("k1"));
+  expect(await runner.runDue()).toBe(2);
+  expect(called).toBe(2);
+  expect((await row(id)).state).toBe("done");
+});
+
+test("Running effect fails after it was rearmed", async () => {
+  const claimedAgain: Awaited<ReturnType<typeof row>>[] = [];
+  let called = 0;
+  handlers.notify = async (effect) => {
+    called++;
+    if (called === 1) {
+      await rearmItself();
+      throw new Error("late");
+    }
+    claimedAgain.push(await row(effect.id));
+  };
+  await commit(notify("k1"));
+  await runner.runDue();
+  expect(claimedAgain).toMatchObject([
+    { state: "running", consecutive_failures: 0, next_attempt_at: clock.nowMs() },
+  ]);
+  expect(failed).toEqual([]);
+});
+
+async function rearmFinished(): Promise<void> {
+  const done = await commit(notify("k-done"));
+  const exhausted = await commit(notify("k-failed", "other"));
+  await db.updateTable("store_effects").set({ state: "done" }).where("id", "=", done).execute();
+  await db
+    .updateTable("store_effects")
+    .set({ state: "failed", consecutive_failures: 3, last_error: "down" })
+    .where("id", "=", exhausted)
+    .execute();
+  await transact(db, clock, async (uow) => {
+    await uow.rearmEffect({ kind: "notify", idempotencyKey: "k-done", payload: { again: true } });
+    await uow.rearmEffect({ kind: "other", idempotencyKey: "k-failed", payload: { again: true } });
+  });
+}
+
+test("Finished effect runs again", async () => {
+  const calls: unknown[] = [];
+  const record: EffectHandler = async (effect) => {
+    calls.push([effect.idempotencyKey, effect.payload]);
+  };
+  handlers.notify = record;
+  handlers.other = record;
+  await rearmFinished();
+  await runner.runDue();
+  expect(calls).toEqual([
+    ["k-done", { again: true }],
+    ["k-failed", { again: true }],
+  ]);
+  expect(await db.selectFrom("store_effects").select("id").execute()).toHaveLength(2);
+});
+
+test("a failure of a finished effect that runs again counts as the first", async () => {
+  handlers.notify = () => rejectWith("down again");
+  handlers.other = () => rejectWith("down again");
+  await rearmFinished();
+  await runner.runDue();
+  const rows = await db.selectFrom("store_effects").select("consecutive_failures").execute();
+  expect(rows).toEqual([{ consecutive_failures: 1 }, { consecutive_failures: 1 }]);
+});

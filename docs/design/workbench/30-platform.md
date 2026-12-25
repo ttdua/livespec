@@ -506,6 +506,7 @@ Where the current code stands, by priority:
 | Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
 | Inputs of a request to its asker (`requests`) | R4 | follows |
 | Answers and withdrawals `units` waits for | R7 | follows |
+| Withdrawing the Stuck request of a unit that is no longer stuck (`units`) | R3, R7 | follows |
 | Holder check of pack switch and project delete | R2 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |

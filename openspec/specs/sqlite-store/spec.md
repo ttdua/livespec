@@ -63,7 +63,7 @@ The store SHALL export the TypeScript table interfaces of its own module, and it
 - **THEN** type checking succeeds
 
 ### Requirement: Transaction helper with event collection
-The store SHALL provide a transaction helper that runs a unit of work in one database transaction. In the unit the caller can run queries, record domain events, record app events (`AppEvent` from `@livespec/contracts`) and enqueue effects. On completion the transaction SHALL commit and the helper SHALL return the unit's result, the recorded domain events in recording order, the recorded app events in recording order as a separate list, and the effects the unit newly added to the outbox. The app event channel MUST accept only app events, and the domain event channel of a unit typed with `DomainEvent` MUST NOT accept app events. When the unit throws, the transaction SHALL roll back, the error SHALL be rethrown, and the recorded domain and app events MUST NOT be exposed. The store SHALL let a caller attach projectors to a database handle; attaching again appends after those already attached. After the unit of work returns and before commit, the helper SHALL call every projector attached to its handle, in attach order, with the unit's transaction and all domain events the unit recorded in recording order. It SHALL skip the projectors when the unit recorded no domain event. Projectors MUST NOT receive app events. A projector that throws SHALL roll the transaction back like a throwing unit.
+The store SHALL provide a transaction helper that runs a unit of work in one database transaction. In the unit the caller can run queries, record domain events, record app events (`AppEvent` from `@livespec/contracts`), enqueue effects and rearm them. On completion the transaction SHALL commit and the helper SHALL return the unit's result, the recorded domain events in recording order, the recorded app events in recording order as a separate list, and the effects the unit newly added to the outbox or rearmed. The app event channel MUST accept only app events, and the domain event channel of a unit typed with `DomainEvent` MUST NOT accept app events. When the unit throws, the transaction SHALL roll back, the error SHALL be rethrown, and the recorded domain and app events MUST NOT be exposed. The store SHALL let a caller attach projectors to a database handle; attaching again appends after those already attached. After the unit of work returns and before commit, the helper SHALL call every projector attached to its handle, in attach order, with the unit's transaction and all domain events the unit recorded in recording order. It SHALL skip the projectors when the unit recorded no domain event. Projectors MUST NOT receive app events. A projector that throws SHALL roll the transaction back like a throwing unit.
 
 #### Scenario: Committed work returns events
 - **WHEN** a unit of work inserts a row, records two events and returns a value
@@ -117,6 +117,10 @@ The store SHALL provide a transaction helper that runs a unit of work in one dat
 - **WHEN** a projector is attached to one database handle and a unit runs on another handle
 - **THEN** the projector is not called
 
+#### Scenario: Committed work lists its rearmed effects
+- **WHEN** a unit of work rearms one `done` effect and one pending effect, and commits
+- **THEN** the helper's result lists only the effect that was `done`
+
 ### Requirement: Effects outbox storage
 The store SHALL keep an outbox of effects: work decided inside a transaction and performed after it commits. Enqueuing an effect SHALL write it to the outbox inside the caller's transaction, with a kind, a JSON payload and a caller-supplied idempotency key, in the pending state and due immediately.
 
@@ -136,7 +140,7 @@ An idempotency key SHALL stay reserved for as long as its effect is in the outbo
 - **THEN** the outbox still holds exactly one effect with that key and the enqueue reports that nothing was added
 
 ### Requirement: Effect dispatch after commit
-The store SHALL provide an effect dispatcher that performs due pending effects one at a time, outside any transaction, calling the handler for the effect's kind with its payload and idempotency key. An effect SHALL be marked running before its handler runs and done after it succeeds; a done effect MUST NOT run again. Delivery SHALL be at least once: recovery at start MUST return effects left running to pending. Time SHALL come from an injected clock.
+The store SHALL provide an effect dispatcher that performs due pending effects one at a time, outside any transaction, calling the handler for the effect's kind with its payload and idempotency key. An effect SHALL be marked running before its handler runs and done after it succeeds; a done effect MUST NOT run again unless it is rearmed (see "Rearming an effect"). Delivery SHALL be at least once: recovery at start MUST return effects left running to pending. Time SHALL come from an injected clock.
 
 #### Scenario: Committed effect is performed once
 - **WHEN** an effect is committed and the dispatcher processes due effects twice
@@ -174,7 +178,7 @@ Once started, the dispatcher SHALL process due effects without a manual call: wh
 - **THEN** its handler is not called
 
 ### Requirement: Effect retries and failure reporting
-A throwing or missing handler SHALL count as a consecutive failure, with its error message stored. After the first and second consecutive failure the effect SHALL return to pending, due after an exponential backoff delay (base delay doubled per further failure, capped). After the third it SHALL be marked failed, MUST NOT be attempted again automatically, and SHALL be reported to the failure listener.
+A throwing or missing handler SHALL count as a consecutive failure, with its error message stored, unless the effect was rearmed during that run (see "Rearming a running effect"). After the first and second consecutive failure the effect SHALL return to pending, due after an exponential backoff delay (base delay doubled per further failure, capped). After the third it SHALL be marked failed, MUST NOT be attempted again unless it is retried on request or rearmed, and SHALL be reported to the failure listener.
 
 #### Scenario: Failing effect is retried with backoff
 - **WHEN** a handler throws on its first two attempts and succeeds on the third, and the clock advances past each next attempt time
@@ -222,7 +226,7 @@ The store SHALL provide a test helper that creates a new database file in a new 
 - **THEN** its temporary directory no longer exists
 
 ### Requirement: Commit listeners
-The store SHALL let a caller attach a commit listener with an error callback to a database handle and detach it. After a unit commits, the transaction helper SHALL call the handle's listeners in attach order with the effects the unit newly added, and MUST NOT call them when it added none or rolled back. A listener's error SHALL go to its error callback and MUST NOT fail the helper or skip other listeners. Effects enqueued outside the helper notify no listener.
+The store SHALL let a caller attach a commit listener with an error callback to a database handle and detach it. After a unit commits, the transaction helper SHALL call the handle's listeners in attach order with the effects the unit newly added or rearmed, and MUST NOT call them when there are none or it rolled back. A listener's error SHALL go to its error callback and MUST NOT fail the helper or skip other listeners. Effects enqueued outside the helper notify no listener.
 
 #### Scenario: Listener receives the new effects after commit
 - **WHEN** a listener is attached and a unit enqueues one new effect and one effect whose key is already reserved, and commits
@@ -247,6 +251,10 @@ The store SHALL let a caller attach a commit listener with an error callback to 
 #### Scenario: Listeners are per handle
 - **WHEN** a listener is attached to one database handle and a unit enqueuing one effect runs on another handle
 - **THEN** the listener is not called
+
+#### Scenario: Listener receives a rearmed effect
+- **WHEN** a listener is attached and a unit rearms a `done` effect and commits
+- **THEN** the listener is called once with that effect
 
 ### Requirement: Outbox prune
 The store SHALL provide an outbox prune that sets the payload to the JSON value `null` and clears the last error of every `done` effect last updated before a given instant, keeping its row, state and idempotency key, and MUST leave effects in every other state unchanged; it SHALL return how many effects it changed.
@@ -288,3 +296,33 @@ The store SHALL list the effects in state `failed`, newest failure first and the
 #### Scenario: Retried effect leaves the listing
 - **WHEN** a failed effect is retried on request
 - **THEN** the listing no longer returns it
+
+### Requirement: Rearming an effect
+Inside a unit of work the caller SHALL be able to rearm an effect by its idempotency key. A new key SHALL be stored like an enqueued effect. A stored effect that is not pending SHALL become pending and due immediately, with the given kind and payload, no failures and no last error. A pending effect SHALL stay unchanged. The operation SHALL report whether it stored or rearmed the effect.
+
+#### Scenario: Unknown key is stored
+- **WHEN** an effect with a new key is rearmed and the unit commits
+- **THEN** the outbox holds one pending effect with that kind, payload and key, due immediately
+
+#### Scenario: Finished effect runs again
+- **WHEN** a `done` effect and a `failed` effect are rearmed with new payloads and the dispatcher processes due effects
+- **THEN** each handler is called once with the new payload, the outbox holds no further effect, and a failure of it counts as the first
+
+#### Scenario: Pending effect keeps its schedule
+- **WHEN** an effect waits for its second attempt and is rearmed
+- **THEN** the operation reports no change, and the effect keeps its payload, failure count and next attempt time
+
+#### Scenario: Rolled-back rearm changes nothing
+- **WHEN** a unit rearms a `done` effect and then throws
+- **THEN** the effect is still `done`
+
+### Requirement: Rearming a running effect
+An effect rearmed while its handler runs SHALL be performed again. The outcome of the run in progress MUST NOT mark it done or count as a failure of the rearmed effect.
+
+#### Scenario: Effect rearmed while it runs
+- **WHEN** an effect is rearmed while its handler runs, and the handler then succeeds
+- **THEN** the effect is performed once more and is then `done`
+
+#### Scenario: Running effect fails after it was rearmed
+- **WHEN** an effect is rearmed while its handler runs, and the handler then throws
+- **THEN** the effect is pending and due immediately with no failure counted

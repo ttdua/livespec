@@ -108,7 +108,9 @@ export const sessionStateOf = async (app: Scope, id: SessionId) =>
   (await sqliteSessionRepository(app.resolve(StoreToken)).find(id))?.state;
 
 /** A change in `build` with unit `form` for a subagent, and an idle main session. */
-export async function loopWorld(o: { reviewChecks?: readonly string[] } = {}): Promise<LoopWorld> {
+export async function loopWorld(
+  o: Parameters<typeof installUnitsPack>[1] = {},
+): Promise<LoopWorld> {
   const sessions = await createWorld();
   const verify = new SwitchableVerify();
   const clock = new ManualClock(new Date("2026-12-20T10:00:00Z"));
