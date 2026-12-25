@@ -298,16 +298,16 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Orchestrator providers / Adding a custom provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Invalid provider is refused | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Invalid model row is named | `invalid-issues.test.ts`, `orchestrator-providers.service.test.ts` |
-| Orchestrator providers / Repeated header is refused | `orchestrator-providers.service.test.ts` |
+| Orchestrator providers / Repeated header is refused | journey `settings-providers.journey.ts`, `orchestrator-providers.service.test.ts` |
 | Orchestrator providers / Removing a provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Provider in use is not removed | journey `settings-providers.journey.ts` |
 | Provider keys in the settings / Setting a provider key | journey `settings-providers.journey.ts` |
 | Provider keys in the settings / Clearing a provider key | journey `settings-providers.journey.ts` |
 | Provider keys in the settings / New host asks about the key | journey `settings-providers.journey.ts` |
 | Provider keys in the settings / Clearing the key before the host changes | journey `settings-providers.journey.ts` |
-| Provider keys in the settings / Weaker scheme asks too | `provider-origin.test.ts` |
-| Provider keys in the settings / Same origin asks nothing | `provider-origin.test.ts` |
-| Hidden provider keys / Hidden key is not sent to a new origin | `provider-key-origin.test.ts` |
+| Provider keys in the settings / Weaker scheme asks too | `settings-pools.check.ts`, `provider-origin.test.ts` |
+| Provider keys in the settings / Same origin asks nothing | `settings-pools.check.ts`, `provider-origin.test.ts` |
+| Hidden provider keys / Hidden key is not sent to a new origin | journey `settings-providers.journey.ts`, `provider-key-origin.test.ts` |
 | Orchestrator pool models / Adding a pool model | journey `settings-providers.journey.ts` |
 | Orchestrator pool models / Unknown pool model is refused | journey `settings-providers.journey.ts` |
 | Orchestrator pool models / Removing a pool model | journey `settings-providers.journey.ts` |
@@ -330,16 +330,18 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Reviewer independence / Stale reviewer independence is refused | `app-settings.service.test.ts` |
 | Project models / Changing the mode | journey `settings-project-models.journey.ts` |
 | Project models / Turning frontier on | journey `settings-project-models.journey.ts` |
-| Project models / Stale project models are refused | `project-settings.service.test.ts` |
+| Project models / Stale project models are refused | `settings.check.ts`, `project-models.test.ts` |
 | Pools stay current / Decider scoring appears live | `settings-pools.check.ts` |
 | Pools stay current / Worker change leaves the providers alone | `settings-pools.check.ts`, `pools-stamps.test.ts` |
 | Pools stay current / Write between the reads is not missed | `worker-pool.service.test.ts` |
 | Own edits cost one request / Own edit makes one request | `settings-pools.check.ts` |
 | Pools remote functions / Pools requests do not grow with rows | `settings-pools.check.ts`, `worker-pool.service.test.ts` |
 | Pools remote functions / Refused edit refreshes the list | `settings-pools.check.ts` |
-| Pools dev fixture / Journeys need no agent installed | `fixture-probe.test.ts` |
+| Pools dev fixture / Journeys need no agent installed | `pools-seed.test.ts`, `fixture-probe.test.ts` |
 | Pools dev fixture / Reset empties the pools | `pools-seed.test.ts` |
 | Pools dev fixture / Built executable has no scripted probe | `dev-adapters.test.ts` |
+| Orchestrator provider remote functions / Key form never echoes the key | `settings-pools.check.ts`, `orchestrator-providers.service.test.ts` |
+| Orchestrator provider remote functions (three unchanged scenarios) | `orchestrator-providers.service.test.ts` |
 | Worker agents and Check outcome (three new scenarios) | `packages/model-pools/tests/server/model-pools.test.ts` |
 | Settings areas (changed, and Switch the settings page) | `settings-areas.journey.ts`, `settings.check.ts` |
 | Seeding outside the agent (changed) | `tests/repo/journeys.test.ts` |

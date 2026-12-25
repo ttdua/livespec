@@ -180,7 +180,7 @@ The `Orchestrator models` section SHALL list every provider with its kind, name,
 - **THEN** the issue is on the name field of the second row
 
 #### Scenario: Repeated header is refused
-- **WHEN** a custom provider is saved with the headers `X-Team` and `x-team`
+- **WHEN** the user saves a custom provider with the headers `X-Team` and `x-team`
 - **THEN** the name field of the second header shows the refusal and no provider is stored
 
 #### Scenario: Removing a provider
@@ -222,7 +222,7 @@ The user SHALL set, replace and clear a provider's key. A key MUST never be show
 A provider with authentication `none` can still hold an earlier key that no row shows. An edit that moves such a provider to another origin MUST clear that key before it saves.
 
 #### Scenario: Hidden key is not sent to a new origin
-- **WHEN** a provider with a stored key was switched to authentication `none`, and is then saved with another origin and authentication `api-key`
+- **WHEN** the user saves another origin and authentication `api-key` for a provider that has a stored key and was switched to authentication `none`
 - **THEN** the provider shows "Key not set"
 
 ### Requirement: Orchestrator pool models
