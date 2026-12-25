@@ -21,10 +21,13 @@ import { decideLaunch } from "./launch-decision.ts";
 import { offerFor } from "./launch-offer.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
+  appendPlaceWarnings,
   discardPlace,
+  objectionTo,
   preparePlace,
   warnFolderNotReady,
   warnNoSandbox,
+  warnRefusedStart,
   type SessionPlace,
 } from "./read-only.ts";
 import type { ServeOutcome } from "./scheduler.ts";
@@ -127,6 +130,10 @@ async function startAgent(
     await warnFolderNotReady(core, starting, place.error.message);
     return { failed: place.error.code };
   }
+  if ((await objectionTo(core, starting, place.value)) !== undefined) {
+    return { failed: "no-sandbox" };
+  }
+  await appendPlaceWarnings(core, starting, place.value);
   return createAgent(core, { starting, decided, agent, place: place.value }, origin, progress);
 }
 
@@ -155,7 +162,10 @@ async function createAgent(
   const cwd = await workingDirectoryOf(core, starting.id, request.cwd);
   const handle = await openAgent(core, starting.id, () => deps.port.create(request));
   if (handle === "called-off") return "served";
-  if (!handle.ok) return { failed: "unavailable" };
+  if (!handle.ok) {
+    await warnRefusedStart(core, starting, handle.error);
+    return { failed: "unavailable" };
+  }
   progress.agentCreated = true;
   const now = await deps.repo.find(starting.id);
   if (now?.state !== "starting") {

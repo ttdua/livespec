@@ -95,10 +95,16 @@ export class FakeLoopReviews implements LoopReviews {
 export class FakeLoopGit implements LoopGit {
   readonly faults = new Faults();
   base = "base-1";
+  /** The commit checked out in every change worktree. */
+  headSha = "head-1";
   size = { files: 1, lines: 10 };
 
   changeWorktree(changeId: ChangeId): Promise<string> {
     return this.faults.run("changeWorktree", () => `/work/${changeId}`);
+  }
+
+  head(): Promise<string> {
+    return this.faults.run("head", () => this.headSha);
   }
 
   reviewBase(): Promise<string> {

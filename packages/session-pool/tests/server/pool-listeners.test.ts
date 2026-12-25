@@ -147,7 +147,7 @@ describe("launch blocked listeners", () => {
 
   test("No working sandbox blocks a read-only launch", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    bed.sandbox.result = { ok: false, reason: "nono is not installed" };
     const calls = blockedCalls();
     const id = await openOk(bed, reviewer());
     await until(() => calls.length > 0);

@@ -7,7 +7,7 @@ import type { ChangeLocation, ChangeRefs } from "./change-refs.ts";
 export type LoopGitDeps = {
   readonly refs: ChangeRefs;
   readonly projects: () => Pick<ProjectService, "get">;
-  readonly git: Pick<GitPort, "mergeBase" | "diffStat">;
+  readonly git: Pick<GitPort, "mergeBase" | "diffStat" | "resolveRef">;
 };
 
 async function located(d: LoopGitDeps, changeId: ChangeId): Promise<ChangeLocation> {
@@ -25,6 +25,10 @@ function valueOf<T>(what: string, r: Result<T, DomainError<string>>): T {
 export function loopGitOf(d: LoopGitDeps): LoopGit {
   return {
     changeWorktree: async (changeId) => changePath((await located(d, changeId)).ref),
+    head: async (changeId) => {
+      const { ref } = await located(d, changeId);
+      return valueOf("change head", await d.git.resolveRef(changePath(ref), "HEAD"));
+    },
     reviewBase: async (changeId, head) => {
       const { projectId, ref } = await located(d, changeId);
       const project = valueOf("review base", await d.projects().get(projectId));

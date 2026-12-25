@@ -134,6 +134,18 @@ describe("Dispatching a reviewer", () => {
     },
   );
 
+  test("Task names the shared worktree", async () => {
+    const h = await reviewing();
+    must(await dispatchReviewer(h));
+    const [round] = await h.reviews.ofChange(CHANGE);
+    expect(subagents(h)[0]?.cwd).toBe(`/work/${CHANGE}`);
+    const text = await taskOfSubagent(h);
+    expect(text).toContain(`Reviewed commit: ${round?.headSha}`);
+    expect(text).toContain("You work in the change's worktree.");
+    expect(text).not.toContain("Check out");
+    await h.dispose();
+  });
+
   test("the round is already cancelled when the call answers session-unavailable", async () => {
     const h = await reviewing();
     h.sessions.faults.refuse("open", "unavailable");

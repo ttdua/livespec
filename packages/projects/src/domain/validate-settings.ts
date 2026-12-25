@@ -21,6 +21,7 @@ import {
   type ProjectSettings,
   type ProjectSettingsPatch,
 } from "./values.ts";
+import { checkWritableFolders } from "./writable-folders.ts";
 
 /** Returns the validated value, or `undefined` after reporting an issue. */
 type Check<V> = (c: IssueCollector, path: string, value: unknown) => V | undefined;
@@ -82,7 +83,11 @@ const PROJECT_CHECKS: ReadonlyMap<string, Apply<ProjectDraft>> = new Map([
   projectField("dependencyBlock", oneOf(DEPENDENCY_BLOCKS)),
   projectField("specConcurrency", oneOf(SPEC_CONCURRENCIES)),
   projectField("workflowPack", text),
+  projectField("writableFolders", checkWritableFolders),
 ]);
+
+/** Settings a stored row may omit because it was written before they existed. */
+const LATER_SETTINGS: ReadonlySet<string> = new Set(["writableFolders"]);
 
 const LIMIT_CHECKS: ReadonlyMap<string, Apply<LimitsDraft>> = new Map([
   limitField("totalSessions", positiveInt),
@@ -215,7 +220,13 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
   const c = new IssueCollector();
   const current = upgraded(value);
   const checked = checkEntries<ProjectDraft>(c, "settings", current, PROJECT_CHECKS, {});
-  requireKeys(c, "settings", current, PROJECT_CHECKS.keys());
+  requireKeys(
+    c,
+    "settings",
+    current,
+    [...PROJECT_CHECKS.keys()].filter((key) => !LATER_SETTINGS.has(key)),
+  );
+  const { writableFolders = [] } = checked;
   const { connection, orchestratorModel, mode, frontier, emptyTier, planGate } = checked;
   const { dependencyBlock, specConcurrency, workflowPack } = checked;
   // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
@@ -243,6 +254,7 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
     dependencyBlock,
     specConcurrency,
     workflowPack,
+    writableFolders,
   });
 }
 

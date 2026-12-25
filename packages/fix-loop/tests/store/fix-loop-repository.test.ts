@@ -78,6 +78,10 @@ const reviews: ReviewDispatch[] = [
     work: { kind: "verifier", findingIds: [FINDING] },
     state: { kind: "ended", at: AT },
   }),
+  reviewOf({
+    taskId: "verify:s-2",
+    work: { kind: "verifier", findingIds: [FINDING], headSha: "abc1" },
+  }),
   reviewOf({ state: { kind: "cancelled", reason: "no-model", at: AT } }),
 ];
 

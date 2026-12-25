@@ -108,16 +108,20 @@ async function seededProjectIds(ports: SettingsResetPorts): Promise<string[]> {
     .map((p) => p.id);
 }
 
-/** Puts the seeded projects back on the bundled pack; holders are cleared first so the guard passes. */
-async function restorePacks(ports: SettingsResetPorts): Promise<void> {
+/**
+ * Puts the seeded projects back on the bundled pack with no writable folders; holders are cleared
+ * first so the pack guard passes.
+ */
+async function restoreProjectSettings(ports: SettingsResetPorts): Promise<void> {
   const seeded = new Set<string>(Object.values(SEEDED_REPOS));
   for (const project of await ports.projects.list()) {
     if (project.repo.owner !== "acme" || !seeded.has(project.repo.name)) continue;
-    if (project.settings.value.workflowPack === DEFAULT_PACK) continue;
     const result = await ports.projects.changeSettings(project.id, project.settings.version, {
       workflowPack: DEFAULT_PACK,
+      writableFolders: [],
     });
-    if (!result.ok) throw new Error(`restoring the pack of ${project.id}: ${result.error.message}`);
+    if (!result.ok)
+      throw new Error(`restoring the settings of ${project.id}: ${result.error.message}`);
   }
 }
 
@@ -165,7 +169,7 @@ export async function resetSettingsScenario(ports: SettingsResetPorts): Promise<
   ports.holders.clear();
   ports.specInit.reset();
   await clearLibraries(ports, await seededProjectIds(ports));
-  await restorePacks(ports);
+  await restoreProjectSettings(ports);
   await removeFixtureFolders(ports.paths);
   await writePairFolders(ports.paths);
   await clearPageConfig(ports.config);

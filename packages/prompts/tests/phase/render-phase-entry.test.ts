@@ -42,7 +42,7 @@ const asksAndOutputs = (text: string) =>
 describe("renderPhaseEntry", () => {
   test("first entry into build", () => {
     const text = render(ctx());
-    expect(text.startsWith('<phase-entered version="3">')).toBe(true);
+    expect(text.startsWith('<phase-entered version="4">')).toBe(true);
     expect(text.endsWith("</phase-entered>")).toBe(true);
     expect(text).toContain("Phase: build (kind: build)");
     expect(text).toContain("Iteration: 1");

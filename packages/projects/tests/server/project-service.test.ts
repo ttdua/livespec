@@ -219,6 +219,18 @@ describe("changeSettings", () => {
     expect(s.bus.published).toHaveLength(1);
   });
 
+  test("Unsafe folders are refused and the stored settings stay", async () => {
+    const s = await setup();
+    const p = must(await s.projects.add(apiRepo()));
+    const saved = must(await s.projects.changeSettings(p.id, 1, { writableFolders: ["gen"] }));
+    const published = s.bus.published.length;
+    const writableFolders = ["/etc", "../x", "a//b", ".Git/hooks", "ok", "ok"];
+    const r = await s.projects.changeSettings(p.id, 2, { writableFolders });
+    expect(!r.ok && r.error.code).toBe("invalid-settings");
+    expect(must(await s.projects.get(p.id)).settings).toEqual(saved.settings);
+    expect(s.bus.published).toHaveLength(published);
+  });
+
   test("stale version is refused", async () => {
     const { s, p } = await added();
     must(await s.projects.changeSettings(p.id, 1, { mode: "premium" }));

@@ -113,6 +113,8 @@ export type LoopSessions = {
 /** Every method throws on failure. */
 export type LoopGit = {
   changeWorktree(changeId: ChangeId): Promise<string>;
+  /** The commit checked out in the change worktree. */
+  head(changeId: ChangeId): Promise<string>;
   /** Merge base of `head` and the integration branch. */
   reviewBase(changeId: ChangeId, head: string): Promise<string>;
   diffStat(

@@ -39,6 +39,16 @@ describe("changeProjectSettings", () => {
   test("new projects default emptyTier to up", () => {
     expect(base.settings.value.emptyTier).toBe("up");
   });
+  test("Defaults match the workflow settings table: no writable folders", () => {
+    expect(base.settings.value.writableFolders).toEqual([]);
+  });
+  test("Folders are saved: the event names writableFolders", () => {
+    const writableFolders = ["node_modules/.cache", "apps/web/gen"];
+    const r = changeProjectSettings(base, 1, { writableFolders }, ctx);
+    if (!r.ok || r.value.change.kind !== "changed") throw new Error("expected change");
+    expect(r.value.change.next.value.writableFolders).toEqual(writableFolders);
+    expect(r.value.event?.payload).toEqual({ version: 2, changed: ["writableFolders"] });
+  });
   test("emptyTier change is recorded as a changed path", () => {
     const r = changeProjectSettings(base, 1, { emptyTier: "down" }, ctx);
     if (!r.ok || r.value.change.kind !== "changed") throw new Error("expected change");

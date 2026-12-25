@@ -1,0 +1,16 @@
+name: setup-nono
+description: Install the pinned nono for macOS arm64 and put it on PATH
+
+runs:
+  using: composite
+  steps:
+    - name: Install nono 0.84.0
+      shell: bash
+      run: |
+        dir="$RUNNER_TEMP/nono"
+        mkdir -p "$dir"
+        curl -fsSL -o "$dir/nono.tar.gz" https://github.com/nolabs-ai/nono/releases/download/v0.84.0/nono-v0.84.0-aarch64-apple-darwin.tar.gz
+        echo "7979b3eeb3d3c13338e55ddeb05a2a9208cd637567c4bc16be28c377cdc5527a  $dir/nono.tar.gz" | shasum -a 256 -c -
+        tar -xzf "$dir/nono.tar.gz" -C "$dir" nono
+        "$dir/nono" --version
+        echo "$dir" >> "$GITHUB_PATH"

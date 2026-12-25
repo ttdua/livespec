@@ -13,6 +13,7 @@ export type ProjectSettingsView = {
     readonly name: string;
     readonly settingsVersion: number;
     readonly workflowPack: string;
+    readonly writableFolders: readonly string[];
     readonly clonePath: string;
   };
   readonly packs: PackList;
@@ -63,6 +64,7 @@ export async function projectSettingsView(
       name: `${repo.owner}/${repo.name}`,
       settingsVersion: projectSettings.version,
       workflowPack: projectSettings.value.workflowPack,
+      writableFolders: projectSettings.value.writableFolders,
       clonePath: project.value.clonePath,
     },
     packs,

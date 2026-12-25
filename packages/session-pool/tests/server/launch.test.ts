@@ -378,7 +378,8 @@ describe("launch eligibility", () => {
 });
 
 describe("read-only sessions", () => {
-  const NO_BWRAP = { ok: false, reason: "bwrap is not installed" } as const;
+  const REFUSAL = "the agent's state folder is too wide";
+  const NO_NONO = { ok: false, reason: "nono is not installed" } as const;
   const reviewer = () =>
     scoutRequest({ role: "reviewer", work: { kind: "reviewer", persona: "security" } });
   const warnings = async (id: Parameters<typeof stateOf>[1]) =>
@@ -391,7 +392,7 @@ describe("read-only sessions", () => {
 
   test("Host without a sandbox keeps a reviewer pending", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.sandbox.result = NO_BWRAP;
+    bed.sandbox.result = NO_NONO;
     const id = await openOk(bed, reviewer());
     await until(async () => (await warnings(id)).length === 1);
     await bed.pool.recover(ORIGIN);
@@ -401,12 +402,34 @@ describe("read-only sessions", () => {
     bed.sandbox.result = { ok: true };
     await bed.pool.recover(ORIGIN);
     await until(idle(id));
-    expect(await warnings(id)).toEqual(["read-only roles cannot run here: bwrap is not installed"]);
+    expect(await warnings(id)).toEqual(["read-only roles cannot run here: nono is not installed"]);
+  });
+
+  test("Projects root below the temporary folder", async () => {
+    bed = await createBed();
+    bed.sandbox.refusal = "the projects lie in a temporary folder";
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
+    expect(await stateOf(bed, id)).toBe("failed");
+    expect(await warnings(id)).toEqual([
+      "read-only roles cannot run here: the projects lie in a temporary folder",
+    ]);
+    expect(bed.port.requestOf(id)).toBeUndefined();
+  });
+
+  test("A sandbox refusal at the start is shown in the session", async () => {
+    bed = await createBed();
+    bed.port.create = async () =>
+      err(domainError("unavailable", REFUSAL, { sandboxRefusal: true }));
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
+    expect(await stateOf(bed, id)).toBe("failed");
+    expect(await warnings(id)).toEqual([`read-only roles cannot run here: ${REFUSAL}`]);
   });
 
   test("Host without a sandbox still runs writing roles", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.sandbox.result = NO_BWRAP;
+    bed.sandbox.result = NO_NONO;
     const id = await openOk(
       bed,
       scoutRequest({
@@ -418,22 +441,22 @@ describe("read-only sessions", () => {
     expect(await warnings(id)).toEqual([]);
   });
 
-  test("Copy error", async () => {
+  test("Folder that cannot be made", async () => {
     bed = await createBed({ tier: "broad" });
-    bed.scratch.failure = domainError("scratch-failed", "copy files: the copy command failed");
+    bed.scratch.failure = domainError("scratch-failed", "the scratch folder could not be prepared");
     const id = await openOk(bed, reviewer());
     await until(() => bed.bus.published.some((e) => e.type === "session.ended"));
     expect(await stateOf(bed, id)).toBe("failed");
     const ended = bed.bus.published.filter((e) => e.type === "session.ended");
     expect(ended.map((e) => e.payload)).toEqual([{ sessionId: id, reason: "failed" }]);
     expect(await warnings(id)).toEqual([
-      "session folder not ready: copy files: the copy command failed",
+      "session folder not ready: the scratch folder could not be prepared",
     ]);
     expect(bed.port.requestOf(id)).toBeUndefined();
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
   });
 
-  test("Stopped during the copy", async () => {
+  test("Stopped while the place is prepared", async () => {
     bed = await createBed({ tier: "broad" });
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
@@ -447,7 +470,7 @@ describe("read-only sessions", () => {
     expect(bed.deps.pools.slots.held()).toHaveLength(0);
   });
 
-  test("Replaced during the copy", async () => {
+  test("Replaced while the place is prepared", async () => {
     bed = await createBed({ tier: "broad" });
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
@@ -471,7 +494,7 @@ describe("read-only sessions", () => {
     expect(removed(next.value)).toBe(0);
   });
 
-  test("Disposed during the copy", async () => {
+  test("Disposed while the place is prepared", async () => {
     bed = await createBed({ tier: "broad" });
     const release = bed.scratch.hold("prepare");
     const id = await openOk(bed, reviewer());
@@ -482,6 +505,15 @@ describe("read-only sessions", () => {
     expect(await stateOf(bed, id)).toBe("starting");
     expect(bed.port.requestOf(id)).toBeUndefined();
     expect(removed(id)).toBe(0);
+  });
+
+  test("Folders that were not opened are named in one warning", async () => {
+    const NOT_OPENED = "writable folders not opened: src (not-ignored), gen (link)";
+    bed = await createBed({ tier: "broad" });
+    bed.scratch.warnings = [NOT_OPENED];
+    const id = await openOk(bed, reviewer());
+    await until(idle(id));
+    expect(await warnings(id)).toEqual([NOT_OPENED]);
   });
 
   test("Removed when the launch fails after the folder was made", async () => {

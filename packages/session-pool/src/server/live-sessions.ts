@@ -23,7 +23,7 @@ export type WorkingDirectory = readonly [requested: string, resolved?: string];
 export type LaunchFacts = {
   /** Removed from the session's activity rows; kept in memory only. */
   readonly secrets: readonly string[];
-  /** Where the agent works; the working copy for a role that has one. */
+  /** Where the agent works. */
   readonly cwd: WorkingDirectory;
 };
 

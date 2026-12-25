@@ -52,6 +52,12 @@ describe("Agent smoke tests", () => {
       expect(repo).toBe(join(root, "o", "r"));
       expect(existsSync(join(repo, ".git"))).toBe(true);
       expect(confinement.lockedPaths).toEqual([root]);
+      expect(await Bun.file(join(repo, ".gitignore")).text()).toBe("target/\n");
+      expect(confinement.writablePaths).toEqual([join(repo, "target")]);
+      expect(existsSync(join(repo, "target"))).toBe(true);
+      expect(Bun.spawnSync(["git", "status", "--porcelain"], { cwd: repo }).stdout.toString()).toBe(
+        "",
+      );
       expect(confinement.scratch).toBe(join(root, ".livespec", "i", "s"));
       expect(existsSync(confinement.tmp)).toBe(true);
       expect(isLockingConfinement(confinement)).toBe(true);

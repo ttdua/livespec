@@ -71,11 +71,15 @@ Every stored finding SHALL carry a routing proposal from a pure function of the 
 - **THEN** its proposal is `reopen-unit` `ui`
 
 ### Requirement: Verifier verdicts and rebuttals
-`submitVerdicts` SHALL take the verifier session and 1 to N verdicts, each a finding id, a verdict `confirmed` or `refuted` and a non-empty reason, SHALL validate and answer each item on its own, and MAY be called any number of times; a later verdict on a finding SHALL replace the earlier one and the history SHALL be kept. A `refuted` finding SHALL be shown as `disputed`. `rebutFindings` SHALL record 1 to N rebuttals, each a finding id and non-empty evidence, answered per item. Neither a verdict nor a rebuttal SHALL close a finding. A verdict item with an empty reason or an unknown verdict MUST be refused with `invalid-verdict` and a rebuttal with empty evidence with `invalid-rebuttal`; a verdict or a rebuttal item on an unknown finding MUST be refused with `finding-not-found`, and on a closed finding with `finding-closed`; the other items of the call are still recorded.
+`submitVerdicts` SHALL take the verifier session and 1 to N verdicts, each a finding id, a verdict `confirmed`, `refuted` or `unclear` (the verifier could not check the finding) and a non-empty reason, SHALL validate and answer each item on its own, and MAY be called any number of times; a later verdict on a finding SHALL replace the earlier one and the history SHALL be kept. A `refuted` finding SHALL be shown as `disputed`; an `unclear` one MUST NOT. `rebutFindings` SHALL record 1 to N rebuttals, each a finding id and non-empty evidence, answered per item. Neither a verdict nor a rebuttal SHALL close a finding. A verdict item with an empty reason or an unknown verdict MUST be refused with `invalid-verdict` and a rebuttal with empty evidence with `invalid-rebuttal`; a verdict or a rebuttal item on an unknown finding MUST be refused with `finding-not-found`, and on a closed finding with `finding-closed`; the other items of the call are still recorded.
 
 #### Scenario: Refuted finding stays open
 - **WHEN** a verifier refutes finding `f1` with reason "covered by guard at line 12"
 - **THEN** `f1` is shown `disputed` with that reason and is still open
+
+#### Scenario: Finding that could not be checked
+- **WHEN** a verifier submits `unclear` for finding `f1` with reason "the build may not write to gen/"
+- **THEN** `f1` shows the verdict `unclear` with that reason, is still open and is not `disputed`
 
 #### Scenario: Verdicts in one batch
 - **WHEN** a verifier submits verdicts confirming `f1`, refuting `f2` with a reason, and one for unknown finding `f9`

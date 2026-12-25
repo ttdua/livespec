@@ -1,10 +1,10 @@
 import type { FindingId, SessionId } from "@livespec/contracts";
-import type { LoopFinding } from "./facts.ts";
+import type { LoopFinding, LoopVerdict } from "./facts.ts";
 
 export type FindingVerdict = {
   readonly findingId: FindingId;
   /** Absent for a finding closed before the verifier gave one. */
-  readonly verdict?: "confirmed" | "refuted";
+  readonly verdict?: LoopVerdict;
 };
 
 /**

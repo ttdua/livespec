@@ -1,3 +1,5 @@
+export { openableCaches } from "../sandbox/caches.ts";
+export { isWithin, overlapsLockedPath } from "../sandbox/confinement.ts";
 export { createSessionPool } from "./pool.ts";
 export { createMcpOrigin } from "./origin.ts";
 export { systemTimers } from "./timers.ts";
@@ -29,6 +31,7 @@ export type { TurnRecord } from "../domain/turn-record.ts";
 export type { TriggerRef } from "../domain/trigger-ref.ts";
 export {
   createSessionScratch,
+  type OpenedFolders,
   type ScratchOwner,
   type ScratchPlace,
   type SessionScratch,

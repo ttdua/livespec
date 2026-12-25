@@ -1,6 +1,7 @@
 import type { CreateSessionRequest, SessionRole } from "@livespec/contracts";
 import { READ_ONLY_ROLES } from "./roles.ts";
 import { type KnownRuntime, runtimesFrom } from "./runtimes.ts";
+import { NO_SANDBOX_ACCESS, type SandboxAccess } from "./sandbox-access.ts";
 
 /** Structurally the `RuntimeReport` of `@livespec/mcp-library`; the domain imports no other package. */
 export type RuntimeReport = {
@@ -31,6 +32,8 @@ export type AgentProfile = {
   readonly readOnly: ReadOnlyEnforcement;
   mode(role: SessionRole): string | undefined;
   env(role: SessionRole): Readonly<Record<string, string>>;
+  /** What the agent needs inside the sandbox when it runs the model `modelId`. */
+  sandboxAccess(modelId: string): SandboxAccess;
   sessionMeta(r: CreateSessionRequest): Record<string, unknown> | undefined;
   readonly runtimeReport?: RuntimeReport;
   /** How livespec launches this agent by default; absent when it has no default launch. */
@@ -44,6 +47,24 @@ export function accepts(p: AgentProfile, reportedName: string): boolean {
 const NO_ENV = (): Readonly<Record<string, string>> => ({});
 const NO_MODE = (): string | undefined => undefined;
 
+const CLAUDE_ACCESS: SandboxAccess = {
+  write: ["~/.claude"],
+  writeFiles: ["~/.claude.json"],
+  read: [],
+  keychain: true,
+};
+
+/** pi's own folders; a `claude-code/` model also runs Claude Code, so it needs Claude's. */
+function piFamilyAccess(name: "pi" | "pig", modelId: string): SandboxAccess {
+  const claude = modelId.startsWith("claude-code/") ? CLAUDE_ACCESS : NO_SANDBOX_ACCESS;
+  return {
+    write: [`~/.${name}`, "~/.cache/pi", ...claude.write],
+    writeFiles: claude.writeFiles,
+    read: ["~/.agents"],
+    keychain: claude.keychain,
+  };
+}
+
 /** pi and PiG run behind the same `pi-acp` adapter, so they share every profile value but the name and launch. */
 const piFamily = (name: "pi" | "pig", launch: AgentLaunch): AgentProfile => ({
   name,
@@ -55,6 +76,7 @@ const piFamily = (name: "pi" | "pig", launch: AgentLaunch): AgentProfile => ({
   launch,
   mode: NO_MODE,
   env: NO_ENV,
+  sandboxAccess: (modelId) => piFamilyAccess(name, modelId),
   sessionMeta: (r) => {
     const piAcp: Record<string, unknown> = {};
     if (r.excludeTools !== undefined && r.excludeTools.length > 0) {
@@ -85,6 +107,15 @@ const OPENCODE: AgentProfile = {
   mode: NO_MODE,
   env: (role) =>
     READ_ONLY_ROLES.includes(role) ? { OPENCODE_CONFIG_CONTENT: OPENCODE_READ_ONLY_CONFIG } : {},
+  sandboxAccess: () => ({
+    ...NO_SANDBOX_ACCESS,
+    write: [
+      "~/.config/opencode",
+      "~/.local/share/opencode",
+      "~/.local/state/opencode",
+      "~/.cache/opencode",
+    ],
+  }),
   sessionMeta: () => undefined,
 };
 
@@ -108,6 +139,7 @@ const CLAUDE: AgentProfile = {
   },
   mode: () => "bypassPermissions",
   env: NO_ENV,
+  sandboxAccess: () => ({ ...CLAUDE_ACCESS, write: [...CLAUDE_ACCESS.write, "~/.npm"] }),
   sessionMeta: (r) => {
     const disallowedTools = (r.excludeTools ?? []).flatMap((t) => CLAUDE_TOOLS[t] ?? [t]);
     if (disallowedTools.length === 0) return undefined;
@@ -126,6 +158,7 @@ const DEFAULT: AgentProfile = {
   readOnly: "none",
   mode: NO_MODE,
   env: NO_ENV,
+  sandboxAccess: () => NO_SANDBOX_ACCESS,
   sessionMeta: () => undefined,
 };
 
