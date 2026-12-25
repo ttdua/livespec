@@ -8,7 +8,7 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Warn on each of the three fallbacks and stay quiet without enabled deciders ("Build mode falls back to the rules", design D1)
+- [x] 2.1 Warn on each of the three fallbacks and stay quiet without enabled deciders ("Build mode falls back to the rules", design D1)
 
 ## 3. Reporting channels: telemetry, logger, request
 
