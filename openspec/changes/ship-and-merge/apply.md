@@ -2,7 +2,7 @@
 
 **Change**: `ship-and-merge`
 **Iteration**: `5`
-**Applied at**: `2026-12-25 10:46`
+**Applied at**: `2026-12-25 12:14`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviewer `superspec.task-reviewer`)
 
 ---
@@ -18,10 +18,10 @@
 
 ## Commits
 
-- **Range**: `78cd4b10..3517d8a4` (the commit of this receipt follows)
-- **Count**: `145`
-- **Iteration 1**: `78cd4b10..184904b8`; **iteration 2**: `de69ca34..b2cbafb4`; **iteration 3**: `cba05330..19d8286d`; **iteration 4**: `67fc0898..20a1af88`; **iteration 5**: `49bce953..3517d8a4`
-- **Rebase**: both branches were rebased onto `main` six times, last on 2026-12-25 to `31b3a438`. Rulings, gaps, validation and lanes of earlier iterations, the review ranges below, and older `verify.md` reports, name the commits before.
+- **Range**: `8dafefb8..3ff2449f` (the commit of this receipt follows)
+- **Count**: `152`
+- **Iteration 1**: `8dafefb8..eb97e6eb`; **iteration 2**: `bcb1dd9b..a119855b`; **iteration 3**: `e043bd5c..ce546310`; **iteration 4**: `b743a3c0..adab586b`; **iteration 5**: `371f2d2c..3ff2449f`
+- **Rebase**: both branches were rebased onto `main` eight times, last on 2026-12-25 to `4e23d4d4`. Rulings, gaps, validation and lanes of earlier iterations, the review ranges below, and older `verify.md` reports, name the commits before.
 - **Rewritten**: on 2026-12-25 the commit that recorded the GitHub exchanges again was rewritten with its 20 URL tokens redacted; the final tree did not change. The local `backup/*` branches still hold the unredacted file and MUST NOT be pushed.
 
 ---
@@ -160,8 +160,8 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - Tracked by #397: a `merging` shipment whose outcome cannot be read shows no problem on the board, because no stored problem is allowed in that stage; abandon and other merges stay refused until the forge can be read.
 - Tracked by #397: after a merge the remote branch is deleted even when someone pushed to it after the merge, as "Clean-up after a merge" says; the local branch must be at the merged head.
 - Tracked by #397: a unit worktree kept for its submodule is logged again at every clean-up (`packages/units/src/server/worktree-cleanup.ts:25`); a locked change worktree is refused only after its clean unit worktrees were removed (their branches stay).
-- Not tracked yet, from the last review, all rare and without lost work: when the merge commit is not in the clone at first, the head stored before is forgotten and approved commits after it need another Ship gate; the same when the forge names a head the clone does not know; the `head-moved` message speaks of "other commits" also after a merge that git cannot repeat; one read of a merged pull request can fetch several times.
-- `origin/main` holds a GitHub recording with 19 URL tokens of the private sandbox repository. This branch replaces the file; the history of `main` keeps them. Whether they still work was not tested.
+- Tracked by #397: when the merge commit is not in the clone at first, or the forge names a head the clone does not know, approved commits after it need another Ship gate; the `head-moved` message speaks of "other commits" also after a merge that git cannot repeat; one read of a merged pull request can fetch several times; a merged pull request that is replaced under a new approval is forgotten without an event.
+- `origin/main` holds a GitHub recording with 21 URL tokens of the private sandbox repository. This branch replaces the file; the history of `main` keeps them. Whether they still work was not tested.
 - A development database that ran this branch before the last rebase has to be deleted: the migration was renamed again, to `202701070000`, because `main` now has `202701060000`.
 
 ---
@@ -173,15 +173,16 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - The delta of "GitPort commits and history" starts from the requirement as `main` has it now.
 - The verifier of iteration 2 compared the conflict resolutions with both sides and found nothing lost.
 - The rebase of iteration 4 met the timeline dialogs: the event catalog (51 types now), `wire.ts` and `fixture-reset.ts` had conflicts. The last review of iteration 4 compared them with `main` and found nothing lost.
-- The rebase of iteration 5 had conflicts in `packages/durable-docs` only. Their resolution was read by the parent only.
+- The rebases of iteration 5: onto the docs references (`packages/durable-docs`), onto the forge items (event catalog, 52 types now; wiring; test support; both recorded fixtures, which were recorded again on Gitea 1.27.3 and, with the owner's consent, on `ttdua/livespec-forge-sandbox`; the shipping migration renamed to `202701070000`), and onto the reviewer worktrees (`main` deleted `checkout-copy/submodules.ts`, which this change had only touched). A reviewer read the first two and found nothing lost. Its findings are fixed: the related panel of the chat follows shipping events, the migration order test names the forge items, and two tests join shipping with the reference index and the forge items. The third rebase was read by the parent only.
 
 ---
 
-## Validation on 3517d8a4
+## Validation on 3ff2449f
 
-- `task check`: exit 0 (unit: 11521 pass, 4 skip, 0 fail).
-- `task e2e:technical:replay`: exit 0 (217 pass). `task e2e:journeys:replay`: exit 0 (212 pass, 254 replayed). `task test:os`: exit 0 (16 pass, 1 skip).
-- Every run passed the first time. The tests on real git take about 5 s each, so a plain `bun test` with its 5 s default can time out; `task test` allows 30 s.
+- `task check`: exit 0 (unit: 11948 pass, 4 skip, 0 fail).
+- `task e2e:technical:replay`: exit 0 (228 pass). `task e2e:journeys:replay`: exit 0 (216 pass, 261 replayed). `task test:os`: exit 0 (35 pass, 2 skip).
+- One `task check` before the last rebase ended with exit 201: two dialog tests of `crates/pi-acp/tests/extension_ui.rs` found two stdin logs, the flake of #314. They passed five times alone, and this branch changes no Rust file.
+- The tests on real git take about 5 s each, so a plain `bun test` with its 5 s default can time out; `task test` allows 30 s.
 
 ---
 
@@ -206,6 +207,7 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 | 11, minor findings | sequential | `a81663d3..10bbd6c4` | read by the parent only | - |
 | 12 (iteration 4) | sequential | `bd0581e6..4b3d77c6` | approved after 2 fix rounds | - |
 | 13 (iteration 5) | sequential | `66809cdb..394be735` | approved after 1 fix round | - |
+| 13, rebases | sequential | `31e9a996` (whole tree) and 4 fix commits up to `e3a846b6` | resolutions approved; the fix commits read by the parent only | - |
 
 The whole-branch review of `1c86ac1a..e7edbc75` found 0 Critical and 3 Important; the final wave fixed all three.
 
