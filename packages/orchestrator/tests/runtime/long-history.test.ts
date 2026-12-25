@@ -8,6 +8,7 @@ import {
 } from "@earendil-works/pi-ai/providers/faux";
 import { CompactionEntry, LiveDoc, type Conversation } from "@earendil-works/pi-durable";
 import { estimateTokens } from "../../src/domain/context-budget.ts";
+import { orchestratorPrompt } from "../../src/runtime/prompt.ts";
 import { messageText, promptText } from "../testing/faux-model-source.ts";
 import { ROUTER_1, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
 import { seedRouted } from "../testing/seed-history.ts";
@@ -89,7 +90,9 @@ describe("size of a request", () => {
     await k.wake(P1, "hello");
     const system = k.requestAfter(0).filter((m) => m.role === "system");
     const size = system.reduce((sum, m) => sum + estimateTokens(messageText(m)), 0);
-    expect(size).toBeGreaterThan(1000);
+    const { role, skill } = orchestratorPrompt();
+    expect(system.map(messageText).join("\n")).toContain(role);
+    expect(system.map(messageText).join("\n")).toContain(skill);
     expect(size).toBeLessThanOrEqual(WINDOW * 0.12);
   });
 
