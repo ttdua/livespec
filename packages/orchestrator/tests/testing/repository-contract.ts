@@ -418,6 +418,24 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       ]);
     });
 
+    test("a superseded question is left out of the unsettled ones", async () => {
+      const ids: string[] = [];
+      for (const key of ["a", "b", "c", "d"]) {
+        ids.push((await store.insert(newMessage(key))).message.id);
+      }
+      const [unmarked = "", lagging = "", current = "", superseded = ""] = ids;
+      for (const id of ids) await ask(store, id);
+      await store.markRouted(P1, [
+        { id: lagging, attempt: 1 },
+        { id: current, attempt: 2 },
+        { id: superseded, attempt: 3 },
+      ]);
+      const about = async (p?: typeof P1) =>
+        (await store.unsettledQuestions(p)).map((m) => m.question?.messageId);
+      expect(await about(P1)).toEqual([current, lagging, unmarked]);
+      expect(await about()).toEqual([current, lagging, unmarked]);
+    });
+
     test("claimed questions are the claimed ones that are not done", async () => {
       const ids: string[] = [];
       for (const key of ["a", "b", "c"]) ids.push((await store.insert(newMessage(key))).message.id);

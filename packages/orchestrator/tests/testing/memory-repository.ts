@@ -132,7 +132,11 @@ export function inMemoryChatStore(): ChatStore {
       return q === undefined ? undefined : viewOf(p, q.id);
     },
     async unsettledQuestions(p) {
-      const open = new Set(questions.filter((q) => !q.done).map((q) => `${q.projectId}/${q.id}`));
+      const superseded = (q: StoredQuestion) =>
+        q.asks.attempt < (find(q.projectId, q.asks.messageId)?.routed ?? 0);
+      const open = new Set(
+        questions.filter((q) => !q.done && !superseded(q)).map((q) => `${q.projectId}/${q.id}`),
+      );
       return all()
         .filter(([project]) => p === undefined || project === p)
         .flatMap(([, list]) => list.toReversed())

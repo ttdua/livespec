@@ -1,4 +1,4 @@
-import type { Change, ChangeErrorCode } from "@livespec/changes";
+import type { Change, ChangeErrorCode, ClosedChange } from "@livespec/changes";
 import {
   domainError,
   err,
@@ -30,6 +30,12 @@ import type {
 
 type ChangeStage = "not-started" | "started" | "closed";
 
+/** As the port's row, with `openedAt` filled in when left out. */
+type Seed<T extends { openedAt: Date }> = Omit<T, "openedAt"> & { openedAt?: Date };
+
+const withOpenedAt = <T extends { openedAt: Date }>(rows: readonly Seed<T>[]) =>
+  rows.map((row) => ({ ...row, openedAt: row.openedAt ?? AT }));
+
 export type FakeChanges = ChangesPort & {
   add(input: {
     id: string;
@@ -41,7 +47,8 @@ export type FakeChanges = ChangesPort & {
   /** Makes the next `ensureMainSession` calls fail with `code`. */
   refuseEnsure(code: ChangeErrorCode | undefined): void;
   readonly commands: readonly string[];
-  setOpen(projectId: ProjectId, units: readonly OpenUnit[]): void;
+  setOpen(projectId: ProjectId, units: readonly Seed<OpenUnit>[]): void;
+  setClosed(projectId: ProjectId, changes: readonly ClosedChange[]): void;
 };
 
 const PIN = { packId: "pack", versionId: "v1", number: 1 } as const;
@@ -92,6 +99,7 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
   >();
   const commands: string[] = [];
   const open = new Map<ProjectId, readonly OpenUnit[]>();
+  const closed = new Map<ProjectId, readonly ClosedChange[]>();
   let refuse: ChangeErrorCode | undefined;
   const view = (id: ChangeId): Change | undefined => {
     const row = rows.get(id);
@@ -117,7 +125,10 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
     },
     commands,
     setOpen: (projectId, units) => {
-      open.set(projectId, units);
+      open.set(projectId, withOpenedAt<OpenUnit>(units));
+    },
+    setClosed: (projectId, changes) => {
+      closed.set(projectId, changes);
     },
     get: async (id) => view(id),
     ensureMainSession: async (id) => {
@@ -158,6 +169,8 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
       return change === undefined ? missing(id) : ok(change);
     },
     listOpen: async (projectId) => open.get(projectId) ?? [],
+    listClosedSince: async (projectId, since) =>
+      (closed.get(projectId) ?? []).filter((c) => c.closedAt >= since),
   };
 }
 
@@ -165,7 +178,7 @@ export type FakeShapings = ShapingsPort & {
   sourcesOf(id: ShapingId): readonly ShapingSource[];
   close(id: ShapingId): void;
   readonly all: () => readonly Shaping[];
-  setOpen(projectId: ProjectId, units: readonly OpenUnit[]): void;
+  setOpen(projectId: ProjectId, units: readonly Seed<OpenUnit>[]): void;
 };
 
 const identityOf = (s: ShapingSource): string =>
@@ -200,7 +213,7 @@ export function fakeShapings(): FakeShapings {
     },
     all: () => [...rows.values()].map((r) => r.shaping),
     setOpen: (projectId, units) => {
-      open.set(projectId, units);
+      open.set(projectId, withOpenedAt<OpenUnit>(units));
     },
     open: async ({ projectId, title, sources, key }) => {
       for (const row of rows.values()) {
@@ -244,7 +257,7 @@ export function fakeShapings(): FakeShapings {
 
 export type FakeRequests = RequestsPort & {
   readonly opened: readonly unknown[];
-  setWaiting(projectId: ProjectId, waiting: readonly WaitingRequest[]): void;
+  setWaiting(projectId: ProjectId, waiting: readonly Seed<WaitingRequest>[]): void;
 };
 
 export function fakeRequests(): FakeRequests {
@@ -253,7 +266,7 @@ export function fakeRequests(): FakeRequests {
   return {
     opened,
     setWaiting: (projectId, list) => {
-      waiting.set(projectId, list);
+      waiting.set(projectId, withOpenedAt<WaitingRequest>(list));
     },
     open: async (raw) => {
       opened.push(raw);

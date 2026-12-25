@@ -62,7 +62,10 @@ export interface ChatStore {
   many(p: ProjectId, ids: readonly string[]): Promise<readonly ChatMessage[]>;
   /** The question asked about the message for its routing attempt `attempt`. */
   questionAbout(p: ProjectId, messageId: string, attempt: number): Promise<ChatMessage | undefined>;
-  /** Questions whose settlement is not done, newest first within a project. */
+  /**
+   * Questions whose settlement is not done, newest first within a project. A question whose
+   * `attempt` is below the routed attempt of the message it asks about is left out.
+   */
   unsettledQuestions(p?: ProjectId): Promise<readonly ChatMessage[]>;
   /**
    * Questions of every project claimed and not done, oldest first. Only ids are read, so a question
