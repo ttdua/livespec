@@ -59,9 +59,9 @@ Blocked by: 5, 6
 
 Blocked by: 2, 7
 
-- [ ] 8.1 `runtime/result-limit.ts`: `afterTool` hook that shortens tool results and error texts
-- [ ] 8.2 `runtime/compaction-hook.ts`: summary from records, never a model call
-- [ ] 8.3 Long-run tests: 1 000 messages, backlog, size of the system part
+- [x] 8.1 `runtime/result-limit.ts`: `afterTool` hook that shortens tool results and error texts
+- [x] 8.2 `runtime/compaction-hook.ts`: summary from records, never a model call
+- [x] 8.3 Long-run tests: 1 000 messages, backlog, size of the system part
 
 ## 9. Questions in the chat
 
