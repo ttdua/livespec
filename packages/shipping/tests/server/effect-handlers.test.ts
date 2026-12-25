@@ -44,6 +44,7 @@ const argsOf = (op: string) => h.shipForge.calls.filter((c) => c.op === op).map(
 const link = (id: ChangeId, ...numbers: number[]) => h.issueLinks.links.set(id, numbers);
 const marker = (id: ChangeId) => `<!-- livespec:change:${id}:close-issues:12 -->`;
 const warnings = () => h.logger.logs.filter((l) => l.level === "warn");
+const issueWarnings = () => warnings().filter((l) => l.msg === "issue step failed");
 const createPull = async (base: string) =>
   must(await h.forge.createPullRequest(REPO, { title: "t", body: "", head: BRANCH, base })).number;
 
@@ -253,8 +254,6 @@ describe("closing issues after a merge", () => {
     link(CAP, 12, 13, 14);
     await ship();
   };
-  const issueWarnings = () => warnings().filter((l) => l.msg === "issue step failed");
-
   test("Two issues fail", async () => {
     await shipThreeIssues();
     h.forge.failNext("closeIssue", "unavailable");
@@ -713,6 +712,21 @@ describe("clean-up after an abandon", () => {
       }
     },
   );
+
+  test("a failed removeLabel of one issue is logged, and the next issue is released", async () => {
+    for (const n of [12, 13, 14]) await h.addIssue(n, ["livespec:per-ip-cap"]);
+    link(CAP, 12, 13, 14);
+    await h.abandon();
+    h.forge.failNext("removeLabel", "unavailable");
+    h.forge.failNext("removeLabel", "unauthorized");
+    await expect(deliver("shipping.release")).rejects.toThrow(
+      new Error("removeLabel failed: unavailable"),
+    );
+    expect(issueWarnings().map((l) => l.fields)).toEqual([
+      { changeId: CAP, issue: 13, operation: "removeLabel", code: "unauthorized" },
+    ]);
+    expect((await h.issue(14)).labels).toEqual([]);
+  });
 
   test("Nothing on the forge", async () => {
     await h.abandon();
