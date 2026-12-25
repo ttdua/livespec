@@ -64,7 +64,7 @@ The source signals on every `request.*`, `shaping.*`, `doc.version-created`, `un
 - After every refusal the hook reconnects the stack's streams, because the response cannot carry the new version and the banner with its Reload must appear. Every refusal, not only `stale`: the domain checks the option and its notes before the version, so a revision that removed the option answers `unknown-option`.
 - A failed request is caught and shown in the form, so the page and the input stay. A failure of the steps after an accepted answer (clearing the draft, reconnecting) never reads as an answer that was not sent.
 
-On success the server sets `getRequest`, refreshes `getItem`, reconnects the requested `watchItems` and `waitingForYou(projectId)`. The last needs no help from the client. When no page shows the badge, SvelteKit keeps the value and may show it for a moment when a page with the badge opens; its stream corrects it.
+On success the server refreshes `getRequest` and `getItem` in the same response (a failed read then belongs to the query, and never reads as an answer that was not sent), reconnects the requested `watchItems` and `waitingForYou(projectId)`. The last needs no help from the client. When no page shows the badge, SvelteKit keeps the value and may show it for a moment when a page with the badge opens; its stream corrects it.
 
 ### D6. Draft
 

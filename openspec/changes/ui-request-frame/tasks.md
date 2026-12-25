@@ -34,8 +34,8 @@ Blocked by: 1, 3
 
 Blocked by: 4
 
-- [ ] 5.1 Request views service: view, discussion, answer, message
-- [ ] 5.2 Item source `request` and its registration in the composition root
+- [x] 5.1 Request views service: view, discussion, answer, message
+- [x] 5.2 Item source `request` and its registration in the composition root
 
 ## 6. Remote functions and hooks (`ui-request-frame`)
 
