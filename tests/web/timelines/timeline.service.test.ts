@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type ChangeId, type DomainEvent } from "@livespec/contracts";
+import { scenarioReferenceId } from "@livespec/durable-docs/server";
 import type { SessionView } from "@livespec/session-pool/server";
 import {
   create,
@@ -23,6 +24,7 @@ import {
   type ShapingBody,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
 import { itemVersion, type ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import { scenario } from "../specs/support.ts";
 import { inputOf, poolSession, setupTimelines, type TimelinesHarness } from "./service-support.ts";
 import { at, receipt, requestOf, roundOf, surveyOf, unitOf, unitSubject } from "./support.ts";
 
@@ -633,6 +635,60 @@ describe("Shaping", () => {
       expect(titles(body.groups, "Sources")).toEqual(["Cap per IP", "Document"]);
     });
     expect(calls["docs.living"]).toBe(1);
+  });
+
+  test("Living scenario as a source", async () => {
+    const t = await setup();
+    const id = idOf("doc", "r1");
+    t.data.living = [
+      {
+        id,
+        kind: "requirement",
+        version: 1,
+        content: {
+          capabilityId: idOf("doc", "c1"),
+          name: "Cap per IP",
+          text: "",
+          position: 1,
+          scenarios: [scenario, { ...scenario, name: " " }],
+        },
+      },
+    ];
+    const source = (name: string) => ({
+      kind: "reference",
+      ref: `scenario/${scenarioReferenceId(id, name)}`,
+      version: "1",
+    });
+    const shaping = await open(t.sh, { sources: [source("Over cap"), source(" ")] });
+    const calls = await t.callsOf(async () => {
+      const { body } = await itemOf(t, "shaping", shaping.id);
+      expect(titles(body.groups, "Sources")).toEqual(["Over cap", "Scenario"]);
+    });
+    expect(calls["docs.living"]).toBe(1);
+  });
+
+  test("a scenario source written as a chip writes it has its name", async () => {
+    const t = await setup();
+    const id = idOf("doc", "r1");
+    t.data.living = [
+      {
+        id,
+        kind: "requirement",
+        version: 1,
+        content: {
+          capabilityId: idOf("doc", "c1"),
+          name: "Cap per IP",
+          text: "",
+          position: 1,
+          scenarios: [scenario],
+        },
+      },
+    ];
+    const encoded = encodeURIComponent(scenarioReferenceId(id, scenario.name));
+    const source = { kind: "reference", ref: `scenario/${encoded}`, version: "1" };
+    const shaping = await open(t.sh, { sources: [source] });
+    const { body } = await itemOf(t, "shaping", shaping.id);
+    expect(titles(body.groups, "Sources")).toEqual(["Over cap"]);
   });
 
   test("a Shaping without a spec source reads no docs", async () => {

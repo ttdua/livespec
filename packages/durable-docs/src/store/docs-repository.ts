@@ -1,6 +1,12 @@
-import type { Kysely, Selectable, Transaction } from "kysely";
-import { idOf, isOneOf, type ChangeId, type ProjectId } from "@livespec/contracts";
-import type { Clock, OutboxTables } from "@livespec/store";
+import type { Kysely, Selectable } from "kysely";
+import {
+  idOf,
+  isOneOf,
+  type ChangeId,
+  type DomainEvent,
+  type ProjectId,
+} from "@livespec/contracts";
+import type { Clock, UnitOfWork } from "@livespec/store";
 import { transact } from "@livespec/store";
 import { toDocItem, withoutContent } from "../domain/content.ts";
 import {
@@ -16,10 +22,7 @@ import {
 } from "../domain/records.ts";
 import type { DocsRepository, DocsTx } from "../ports.ts";
 import { canonicalJson, decodeBases, decodeContent, decodeVersionContent } from "./codec.ts";
-import type { DocsDeltaOpsTable, DocsLocksTable, DocsTables, DocsVersionsTable } from "./schema.ts";
-
-type Db = Kysely<DocsTables & OutboxTables>;
-type Trx = Transaction<DocsTables & OutboxTables>;
+import type { DocsDb, DocsDeltaOpsTable, DocsLocksTable, DocsVersionsTable } from "./schema.ts";
 
 type VersionRow = Selectable<DocsVersionsTable> & { kind: string };
 
@@ -81,8 +84,8 @@ const toLock = (r: Selectable<DocsLocksTable>): SpecLock => ({
   changeId: idOf("change", r.change_id),
 });
 
-function versionRows(trx: Trx, p: ProjectId) {
-  return trx
+function versionRows(db: Kysely<DocsDb>, p: ProjectId) {
+  return db
     .selectFrom("docs_versions")
     .innerJoin("docs_items", "docs_items.id", "docs_versions.item_id")
     .where("docs_items.project_id", "=", p)
@@ -97,10 +100,11 @@ function versionRows(trx: Trx, p: ProjectId) {
     ]);
 }
 
-function createTx(trx: Trx): DocsTx {
+/** The version reads of `DocsTx` through `db`; inside a unit, pass its transaction. */
+export function docsReads(db: Kysely<DocsDb>): Pick<DocsTx, "living" | "history" | "histories"> {
   return {
     async living(p) {
-      const rows = await versionRows(trx, p)
+      const rows = await versionRows(db, p)
         .where((eb) =>
           eb(
             "docs_versions.version",
@@ -117,7 +121,7 @@ function createTx(trx: Trx): DocsTx {
       return rows.map((r) => toDocItem(toVersion(r)));
     },
     async history(p, itemId) {
-      const rows = await versionRows(trx, p)
+      const rows = await versionRows(db, p)
         .where("docs_versions.item_id", "=", itemId)
         .orderBy("docs_versions.version")
         .execute();
@@ -125,13 +129,20 @@ function createTx(trx: Trx): DocsTx {
     },
     async histories(p, itemIds) {
       if (itemIds.length === 0) return [];
-      const rows = await versionRows(trx, p)
+      const rows = await versionRows(db, p)
         .where("docs_versions.item_id", "in", itemIds)
         .orderBy("docs_versions.item_id")
         .orderBy("docs_versions.version")
         .execute();
       return rows.map(toVersion);
     },
+  };
+}
+
+function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
+  const { trx } = uow;
+  return {
+    ...docsReads(trx),
     async ops(c) {
       const rows = await trx
         .selectFrom("docs_delta_ops")
@@ -233,6 +244,9 @@ function createTx(trx: Trx): DocsTx {
         })
         .execute();
     },
+    recordEvent(event) {
+      uow.recordEvent(event);
+    },
     async clearChange(c: ChangeId) {
       await trx.deleteFrom("docs_delta_ops").where("change_id", "=", c).execute();
       await trx.deleteFrom("docs_locks").where("change_id", "=", c).execute();
@@ -244,11 +258,11 @@ function createTx(trx: Trx): DocsTx {
  * SQLite `DocsRepository`. `clock` is part of the contract but unused: every
  * timestamp comes from the values passed in.
  */
-export function createDocsRepository(db: Db, clock: Clock): DocsRepository {
+export function createDocsRepository(db: Kysely<DocsDb>, clock: Clock): DocsRepository {
   return {
     async transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T> {
-      const { value } = await transact<DocsTables & OutboxTables, never, T>(db, clock, (uow) =>
-        work(createTx(uow.trx)),
+      const { value } = await transact<DocsDb, DomainEvent, T>(db, clock, (uow) =>
+        work(createTx(uow)),
       );
       return value;
     },

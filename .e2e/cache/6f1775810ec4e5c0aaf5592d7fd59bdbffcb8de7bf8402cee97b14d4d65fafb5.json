@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T15:36:40.142Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap option \"scenario rate-limit › Per-IP cap Per-IP…\" in \"Chat\"",
+        "target": {
+          "role": "option",
+          "name": "scenario rate-limit › Per-IP cap Per-IP cap holds living",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-spec-items.journey.ts::an%20empty%20chat%20over%20specs%20with%20requirement%20Per-IP%20cap%20and%20its%20scenario::Spec%20items%20in%20the%20composer%20%2F%20Choose%20a%20scenario",
+      "targetId": "journeys",
+      "instructionDigest": "255a9b7a5608542a26ff3327d8510bf34dedaadae63d7306de0903cdcb517547",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the “Per-IP cap holds” scenario in the References picker; it was inserted into the message composer.",
+    "startPath": "/?d=chat:01a2a8b2-3401-7218-b931-71968ba31852",
+    "endPath": "/?d=chat:01a2a8b2-3401-7218-b931-71968ba31852",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message",
+        "value": "Per-IP cap holds"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "scenario"
+      },
+      {
+        "text": "rate-limit › Per-IP cap"
+      },
+      {
+        "text": "living"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "@sc:per-ip",
+        "value": "@sc:per-ip"
+      },
+      {
+        "role": "listbox",
+        "name": "References"
+      },
+      {
+        "role": "option",
+        "name": "scenario rate-limit › Per-IP cap Per-IP cap holds living",
+        "states": ["selected"]
+      }
+    ],
+    "endWaitMs": 13425,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

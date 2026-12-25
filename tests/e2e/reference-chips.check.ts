@@ -351,7 +351,8 @@ test("Chip path tooltip on hover and keyboard focus", async ({ agent, context, s
   });
   await openLoadedChat(screen, projectId);
   const line = message(screen, "caps");
-  // A capability has a dialog (clickable chip); a scenario has none (disclosure chip).
+  // A capability has a dialog (clickable chip); a scenario whose id names no requirement has
+  // none (disclosure chip).
   for (const [name, path, kind] of [
     ["Fixture capability", FIXTURE_CAPABILITY.path, "capability"],
     ["Fixture scenario", FIXTURE_SCENARIO.path, "scenario"],
@@ -374,7 +375,7 @@ test("Chip path tooltip on hover and keyboard focus", async ({ agent, context, s
 });
 
 test("Disclosure of an unclickable chip", async ({ agent, screen }) => {
-  // A scenario has no dialog, so its chip only discloses its path.
+  // A scenario whose id names no requirement has no dialog, so its chip only discloses its path.
   const { projectId } = await seedChat(screen, {
     changes: [{ name: INDEX_FIXTURES_CHANGE }],
     messages: [

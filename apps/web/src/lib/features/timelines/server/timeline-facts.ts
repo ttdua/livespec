@@ -1,13 +1,14 @@
 import { phaseEntryKey, type ChangesService } from "@livespec/changes";
 import { parseId, type ProjectId } from "@livespec/contracts";
-import type { DurableDocs } from "@livespec/durable-docs";
+import type { DocItem, DurableDocs } from "@livespec/durable-docs";
+import { scenarioReferenceId } from "@livespec/durable-docs/server";
 import type { FixLoopService } from "@livespec/fix-loop";
 import type { InputQueue } from "@livespec/inputs";
 import type { RequestsService } from "@livespec/requests";
 import type { ReviewsService } from "@livespec/reviews";
 import type { ScoutsService } from "@livespec/scouts";
 import type { SessionPool, SessionView } from "@livespec/session-pool/server";
-import type { ShapingDetail, ShapingsService } from "@livespec/shapings";
+import type { ShapingDetail, ShapingSource, ShapingsService } from "@livespec/shapings";
 import type { UnitsService } from "@livespec/units";
 import { withPanelVersion } from "#lib/features/dialogs/domain.ts";
 import {
@@ -156,6 +157,24 @@ export async function readChangeSurroundings(deps: TimelineFactsDeps, facts: Cha
   };
 }
 
+/** Names of the living scenarios by reference id, blank names left out; empty when no source names one. */
+function scenarioNamesOf(
+  sources: readonly ShapingSource[],
+  living: readonly DocItem[],
+): ReadonlyMap<string, string> {
+  if (!sources.some((s) => s.kind === "reference" && s.ref.startsWith("scenario/"))) {
+    return new Map();
+  }
+  const scenarios = living.flatMap((item) =>
+    item.kind === "requirement"
+      ? item.content.scenarios
+          .filter(({ name }) => name.trim() !== "")
+          .map(({ name }) => [scenarioReferenceId(item.id, name), name] as const)
+      : [],
+  );
+  return new Map(scenarios);
+}
+
 /** What the related groups of a Shaping need beyond the Shaping. */
 export async function readShapingSurroundings(
   deps: TimelineFactsDeps,
@@ -167,7 +186,7 @@ export async function readShapingSurroundings(
     deps.changes.listChanges(projectId),
     referencesSpecItem(sources) ? deps.docs.living(projectId) : [],
   ]);
-  return { sessions, surveys, changes, living };
+  return { sessions, surveys, changes, living, scenarioNames: scenarioNamesOf(sources, living) };
 }
 
 /** What names a session (its unit or scout task) and the change or Shaping it works for. */

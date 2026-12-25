@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:56:15.872Z",
+  "createdAt": "2026-12-24T16:06:24.799Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Burst requirement in the open rate-limit dialog; the Burst details dialog is now open.",
-    "startPath": "/projects/01a2a3d4-db95-74e4-8274-f1f7c6b63a93/specs?d=spec-capability%3A01a2a3d4-db95-74e4-8274-f1f7c6b63a93%7E01a2a3d4-db9c-730c-a7c1-ae9c467357f8",
-    "endPath": "/projects/01a2a3d4-db95-74e4-8274-f1f7c6b63a93/specs?d=spec-capability%3A01a2a3d4-db95-74e4-8274-f1f7c6b63a93%7E01a2a3d4-db9c-730c-a7c1-ae9c467357f8&d=spec-requirement%3A01a2a3d4-db95-74e4-8274-f1f7c6b63a93%7E01a2a3d4-db9d-756f-95dd-a6af5a8a57c6",
+    "summary": "Clicked the Burst requirement in the open capability dialog. The Burst requirement details dialog is now open, showing its details and linked capability.",
+    "startPath": "/projects/01a2a8cd-a53b-75b8-8f11-f9aaa2df0527/specs?d=spec-capability%3A01a2a8cd-a53b-75b8-8f11-f9aaa2df0527%7E01a2a8cd-a53c-718f-9608-c685632a7330",
+    "endPath": "/projects/01a2a8cd-a53b-75b8-8f11-f9aaa2df0527/specs?d=spec-capability%3A01a2a8cd-a53b-75b8-8f11-f9aaa2df0527%7E01a2a8cd-a53c-718f-9608-c685632a7330&d=spec-requirement%3A01a2a8cd-a53b-75b8-8f11-f9aaa2df0527%7E01a2a8cd-a53d-7181-a0b2-44b8cd6a4bac",
     "endAnchors": [
       {
         "text": "livespec"
@@ -45,7 +45,7 @@
         "name": "Burst"
       },
       {
-        "text": "not found"
+        "text": "changed"
       },
       {
         "text": "change"
@@ -77,21 +77,23 @@
         "states": ["expanded"]
       },
       {
-        "text": "requirement"
-      },
-      {
-        "text": "living"
-      },
-      {
         "role": "dialog",
         "name": "rate-limit"
       },
       {
         "role": "listitem",
         "name": "src/limits/**"
+      },
+      {
+        "role": "button",
+        "name": "requirement Per-IP cap add-cache"
+      },
+      {
+        "role": "button",
+        "name": "requirement Burst living"
       }
     ],
-    "endWaitMs": 12927,
+    "endWaitMs": 13479,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

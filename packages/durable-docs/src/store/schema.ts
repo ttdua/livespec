@@ -1,5 +1,5 @@
 import { sql } from "kysely";
-import type { ModuleMigrations } from "@livespec/store";
+import type { ModuleMigrations, OutboxTables } from "@livespec/store";
 import type { DocKind } from "../domain/records.ts";
 
 export interface DocsItemsTable {
@@ -47,6 +47,9 @@ export interface DocsTables {
   docs_delta_ops: DocsDeltaOpsTable;
   docs_locks: DocsLocksTable;
 }
+
+/** Tables of the database the docs repository runs on. */
+export type DocsDb = DocsTables & OutboxTables;
 
 export const docsMigrations: ModuleMigrations = {
   module: "docs",

@@ -47,6 +47,7 @@ import {
   createDurableDocs,
   fixedSpecConcurrency,
 } from "@livespec/durable-docs";
+import { docItemSource } from "@livespec/durable-docs/server";
 import {
   createAccountDirectory,
   createConnectionRepository,
@@ -370,6 +371,7 @@ export function wireApp(a: AppAdapters): Scope {
         scoutSurveyItemSource,
         changeItemSource,
         shapingItemSource,
+        docItemSource,
         ...(a.referenceSources ?? []),
       ],
       (index) => index,

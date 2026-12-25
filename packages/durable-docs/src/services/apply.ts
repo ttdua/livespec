@@ -139,5 +139,7 @@ export async function applyOnMerge(
   for (const v of planned) await tx.insertVersion(p, { ...v, changeId: c, createdAt });
   await tx.clearChange(c);
   const versions = planned.map((v) => ({ itemId: v.itemId, version: v.version }));
-  return ok({ versions, events: eventsFor(d, p, versions, createdAt) });
+  const events = eventsFor(d, p, versions, createdAt);
+  for (const event of events) tx.recordEvent(event);
+  return ok({ versions, events });
 }

@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:57:51.679Z",
+  "createdAt": "2026-12-24T16:06:36.232Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Per-IP cap not found\" in \"Burst\"",
+        "summary": "tap button \"requirement Per-IP cap living changed\" in \"Burst\"",
         "target": {
           "role": "button",
-          "name": "Per-IP cap not found",
+          "name": "requirement Per-IP cap living changed",
           "within": "Burst"
         }
       }
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Per-IP cap chip in the Burst dialog; the Per-IP cap item details dialog opened and is visible.",
-    "startPath": "/projects/01a2a3d5-043a-7086-98d3-82f311df94d6/specs?d=spec-capability%3A01a2a3d5-043a-7086-98d3-82f311df94d6%7E01a2a3d5-043b-722d-99f5-6d78561be53d&d=spec-requirement%3A01a2a3d5-043a-7086-98d3-82f311df94d6%7E01a2a3d5-043b-7233-a85f-181a1b8789c9",
-    "endPath": "/projects/01a2a3d5-043a-7086-98d3-82f311df94d6/specs?d=spec-capability%3A01a2a3d5-043a-7086-98d3-82f311df94d6%7E01a2a3d5-043b-722d-99f5-6d78561be53d&d=spec-requirement%3A01a2a3d5-043a-7086-98d3-82f311df94d6%7E01a2a3d5-043b-7233-a85f-181a1b8789c9&d=spec-requirement%3A01a2a3d5-043a-7086-98d3-82f311df94d6%7E01a2a3d5-043b-7230-86bd-a32c06c60b34",
+    "summary": "Clicked the Per-IP cap chip in the Burst dialog; the Per-IP cap item details dialog opened.",
+    "startPath": "/projects/01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718/specs?d=spec-capability%3A01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718%7E01a2a8cd-bc8e-70cf-943b-c1532ccd2c0a&d=spec-requirement%3A01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718%7E01a2a8cd-bc8f-70f8-a015-6bab30221780",
+    "endPath": "/projects/01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718/specs?d=spec-capability%3A01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718%7E01a2a8cd-bc8e-70cf-943b-c1532ccd2c0a&d=spec-requirement%3A01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718%7E01a2a8cd-bc8f-70f8-a015-6bab30221780&d=spec-requirement%3A01a2a8cd-bc8c-7032-ac9d-c00e9f5aa718%7E01a2a8cd-bc8e-70d2-96d6-074c83780b75",
     "endAnchors": [
       {
         "role": "heading",
@@ -66,7 +66,13 @@
         "name": "Burst"
       },
       {
-        "text": "not found"
+        "text": "requirement"
+      },
+      {
+        "text": "living"
+      },
+      {
+        "text": "changed"
       },
       {
         "text": "change"
@@ -79,15 +85,9 @@
       },
       {
         "text": "#12"
-      },
-      {
-        "text": "issue"
-      },
-      {
-        "text": "Rate limit bug"
       }
     ],
-    "endWaitMs": 51137,
+    "endWaitMs": 12799,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

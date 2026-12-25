@@ -128,6 +128,7 @@ test("empty groups are kept", () => {
     surveys: [],
     changes: [],
     living: [],
+    scenarioNames: new Map(),
   });
   expect(change.map((g) => [g.label, g.items.length])).toEqual(CHANGE_GROUPS.map((l) => [l, 0]));
   expect(shaping.map((g) => [g.label, g.items.length])).toEqual(SHAPING_GROUPS.map((l) => [l, 0]));
@@ -168,6 +169,7 @@ test("the related items of a Shaping", () => {
     surveys: [],
     changes: [listed("per-ip-cap")],
     living: [livingRequirement("d1", "Cap per IP")],
+    scenarioNames: new Map(),
   });
   expect(itemsOf(groups, "Sources")).toEqual([
     ["#12 Cap requests", undefined],
@@ -237,6 +239,7 @@ test("a source that is a living spec item has its title and kind, a decision als
     surveys: [],
     changes: [],
     living,
+    scenarioNames: new Map(),
   });
   expect(
     sources?.items.map((i) => (i.kind === "reference" ? [i.itemKind, i.label, i.note] : i)),
@@ -263,6 +266,7 @@ test("a source that names no living spec item shows its kind once and opens noth
       surveys: [],
       changes: [],
       living: [],
+      scenarioNames: new Map(),
     });
     return (sources?.items ?? []).map((item) => {
       if (item.kind !== "reference") throw new Error("not a reference");
@@ -288,6 +292,43 @@ test("a source that names no living spec item shows its kind once and opens noth
       reference: { kind, id: "7", version: 1 },
     })),
   ]);
+});
+
+const sourceOf = (ref: string, scenarioNames: ReadonlyMap<string, string>) => {
+  const [sources] = shapingRelated({
+    detail: shapingOf({ sources: [referenceSource(ref)] }),
+    sessions: [],
+    surveys: [],
+    changes: [],
+    living: [],
+    scenarioNames,
+  });
+  const [item] = sources?.items ?? [];
+  if (item?.kind !== "reference") throw new Error("not a reference");
+  return { item, view: referenceView("p1", item, () => true) };
+};
+
+test("Living scenario as a source", () => {
+  const id = "r1:0123456789abcdef";
+  const { item, view } = sourceOf(`scenario/${id}`, new Map([[id, "Over cap"]]));
+  expect(item).toEqual({
+    kind: "reference",
+    ref: formatReference({ kind: "scenario", id, version: 1 }),
+    label: "Over cap",
+    itemKind: "scenario",
+  });
+  expect(view).toEqual({
+    kind: "dialog",
+    itemKind: "scenario",
+    ref: { kind: "spec-requirement", id: "p1~r1" },
+  });
+});
+
+test("Source of a scenario that is gone", () => {
+  const names = new Map([["r1:0123456789abcdef", "Over cap"]]);
+  const { item, view } = sourceOf("scenario/r1:fedcba9876543210", names);
+  expect(item).toEqual({ kind: "reference", label: "Scenario" });
+  expect(view).toEqual({ kind: "text" });
 });
 
 test("a session names the item it works for", () => {

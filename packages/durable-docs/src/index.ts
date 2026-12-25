@@ -4,6 +4,7 @@ export { applyDelta } from "./domain/apply-delta.ts";
 export { compareCodePoints, normaliseText } from "./domain/text.ts";
 export { render, type RenderedFile } from "./domain/render.ts";
 export { slugify } from "./domain/slug.ts";
+export { docItemTitle } from "./domain/title.ts";
 export { locksFor, lockHolder, type WantedLock } from "./domain/locks.ts";
 export { findConflicts, type CurrentVersions } from "./domain/conflicts.ts";
 export {
@@ -12,7 +13,7 @@ export {
   type DocsTx,
   type SpecConcurrencySource,
 } from "./ports.ts";
-export { docsMigrations, type DocsTables } from "./store/schema.ts";
+export { docsMigrations, type DocsDb, type DocsTables } from "./store/schema.ts";
 export { createDocsRepository } from "./store/docs-repository.ts";
 export { validate, type ValidationCode, type ValidationIssue } from "./domain/validate.ts";
 export {
