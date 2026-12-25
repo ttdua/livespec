@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import * as v from "valibot";
 import type { Project } from "./project.ts";
-import type { Finding } from "./registry.ts";
+import { isRecord, type Finding } from "./registry.ts";
 
 const ALLOWED_CONFIGS: ReadonlySet<string> = new Set(["bunfig.toml", ".oxlintrc.json"]);
 const CONFIG_NAMES: ReadonlySet<string> = new Set([
@@ -19,9 +19,6 @@ const CONFIG_PREFIXES: readonly string[] = [
 ];
 const ROOT_ONLY = "the root configuration is the only one";
 const PRINT_WIDTH = 100;
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const formatPatterns = v.array(v.string());
 

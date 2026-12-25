@@ -82,6 +82,60 @@
       ]
     }
   },
-  "typecheck": {},
-  "clippy": {}
+  "typecheck": {
+    "tsconfig.json": {
+      "compilerOptions": {
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "exactOptionalPropertyTypes": true,
+        "noImplicitOverride": true,
+        "noFallthroughCasesInSwitch": true,
+        "noImplicitReturns": true
+      },
+      "include": [
+        "packages/*/src",
+        "packages/*/tests",
+        "packages/adapter-bun/test",
+        "packages/*/scripts",
+        "scripts/*.ts",
+        "scripts/lint",
+        "tests",
+        "e2e.config.ts",
+        "e2e"
+      ]
+    },
+    "apps/web/tsconfig.json": {
+      "extends": "$app/tsconfig",
+      "compilerOptions": {
+        "strict": true,
+        "noUncheckedIndexedAccess": true,
+        "exactOptionalPropertyTypes": true,
+        "noImplicitOverride": true,
+        "noFallthroughCasesInSwitch": true,
+        "noImplicitReturns": true
+      },
+      "include": ["src", "test", "*"]
+    },
+    "apps/web/tsconfig.check.json": {
+      "extends": "./tsconfig.json",
+      "contentMappers": [
+        {
+          "package": "@sveltejs/ts-content-mapper",
+          "include": ["src/**/*", "test/**/*"]
+        }
+      ]
+    },
+    "crates/pi-acp/tsconfig.json": {
+      "extends": "../../tsconfig.json",
+      "include": ["extension", "tests/support"]
+    },
+    "scripts/design/tsconfig.json": {
+      "extends": "../../tsconfig.json",
+      "include": ["."]
+    }
+  },
+  "clippy": {
+    "allow-unwrap-in-consts": false,
+    "allow-expect-in-consts": false
+  }
 }
