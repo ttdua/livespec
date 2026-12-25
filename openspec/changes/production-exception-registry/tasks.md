@@ -44,10 +44,10 @@ Blocked by: 2
 
 Blocked by: 5
 
-- [ ] 6.1 Write failing tests for each way to loosen a `tsconfig*.json`, `clippy.toml` and `Cargo.toml`
-- [ ] 6.2 Write failing tests for extra tool configuration files and the Svelte warning filter
-- [ ] 6.3 Add the type check and Clippy parts of the strict level and implement the findings
-- [ ] 6.4 Remove `src/service-worker` from both web `tsconfig` files
+- [x] 6.1 Write failing tests for each way to loosen a `tsconfig*.json`, `clippy.toml` and `Cargo.toml`
+- [x] 6.2 Write failing tests for extra tool configuration files and the Svelte warning filter
+- [x] 6.3 Add the type check and Clippy parts of the strict level and implement the findings
+- [x] 6.4 Remove `src/service-worker` from both web `tsconfig` files
 
 ## 7. Switch the gate to the checker
 
