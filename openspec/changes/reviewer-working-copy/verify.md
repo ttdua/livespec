@@ -32,7 +32,7 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 
 ## 3. Requirement Evidence
 
-- [x] ADDED / MODIFIED: implementation evidence (file / line); one edge case deviates, see W1
+- [x] ADDED / MODIFIED: implementation evidence (file / line); the edge case of W1 is settled in the spec
 - [x] REMOVED: the baseline behavior is gone
 - [x] RENAMED: not applicable. `Sandbox check` and `Session assembly` are remove-and-add pairs; their kept rules have evidence under the new names
 
@@ -56,7 +56,7 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 | session-sandbox / Writable folders | ADDED | Pass | `profiles.ts:50-148`, `toolchains.ts:9-49`, `SP/sandbox/caches.ts:14-31`, `session-scratch.ts:87`, `profile.ts:56`, `agent-access.ts:65-91` |
 | session-sandbox / Build folders | ADDED | Pass | `rules.ts:28-58`, `candidates.ts:53-59`, `build-folders.ts:89-232`, `SSA:53-107` |
 | session-sandbox / Projects in a temporary folder | ADDED | Pass | `confinement.ts:32-48`, `check.ts:69-81`, `launch.ts:111`, `recovery.ts:45-46` |
-| session-sandbox / Agent folders apart from locked paths | ADDED | Pass, with W1 | `agent-access.ts:75-84`, `NONO_*`, `environment.ts:5-13`, `confined-spawn.ts:27` |
+| session-sandbox / Agent folders apart from locked paths | ADDED | Pass | `agent-access.ts:75-84`, `environment.ts:5-13`, `confined-spawn.ts:27` |
 | session-sandbox / Processes that outlive a session | ADDED | Pass | `profile.ts:56`, `existing-paths.ts:79-85`, `real-folders.ts:27-73` |
 | session-sandbox / Sandbox program check | ADDED | Pass | `sandbox.ts:68-73,104-127`, `check.ts:37,69-115` |
 | session-sandbox / Scratch removal | MODIFIED | Pass | `scratch/remove-tree.ts:9-11`, `lstat`, `chmod`, `removal.ts:17-24` |
@@ -77,17 +77,17 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 139 of 139; 7 of those tests assert less than the scenario (W2)
+- [x] Every scenario maps to a test: 139 of 139; 6 of those tests assert less than the scenario (W2)
 - [x] The project test command was run fresh in this step
 
-**Test command**: `task check` on `f1eb2bc6`
-**Result**: exit 0; 10 374 unit tests pass, 4 skip, 0 fail; 268 Rust tests pass; Go tests and web build ok
+**Test command**: `task check` on `3d86e90b`, `main` merged
+**Result**: exit 0; 10 435 unit tests pass, 4 skip, 0 fail; Rust, Go and web build ok
 
-| Further fresh run on `f1eb2bc6` | Result |
+| Further fresh run | Result |
 |---|---|
-| `task test:os` (macOS, nono 0.84.0) | exit 0; 35 pass, 2 skip (Linux only) |
-| `task e2e` | exit 0; 216 technical checks and 208 journeys pass |
-| `task test:smoke` with `pi`, `opencode` and `claude` | exit 0; the three agents pass, `pig` skipped |
+| `task test:os` on `3d86e90b` (macOS, nono 0.84.0) | exit 0; 35 pass, 2 skip (Linux only) |
+| `task e2e` on `3d86e90b` | exit 0; 216 technical checks and 208 journeys pass |
+| `task test:smoke` on `f1eb2bc6` with `pi`, `opencode` and `claude` | exit 0; the three agents pass, `pig` skipped |
 
 "OS" means that only the real-sandbox suite covers the scenario; CI runs it on macOS.
 
@@ -119,7 +119,7 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 | Finding closed before its verdict | Pass | `review-steps.test.ts:121` |
 | Reviewer goes silent | Pass | `review-steps.test.ts:164` |
 | Folders are saved | Pass | `projects/tests/domain/project-settings.test.ts:45` |
-| Unsafe folders are refused | Partly: the test does not assert that the stored settings stay unchanged | `validate-settings.test.ts:85` |
+| Unsafe folders are refused | Pass | `validate-settings.test.ts:85`, `packages/projects/tests/server/project-service.test.ts` (same name) |
 | Settings from before the field | Pass | `projects/tests/store/repositories.test.ts:63` |
 | The package cannot reach sessions | Pass | `tests/repo/projects-guard.test.ts:57` |
 | Only the event leaves the change | Pass | `projects/tests/server/project-service.test.ts:206` |
@@ -289,7 +289,7 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 
 - [x] Working tree is clean
 
-**Commit range**: `0d56eda2..f1eb2bc6` (38 commits); this report follows as one more commit
+**Commit range**: `0d56eda2..3d86e90b`; this report follows as one more commit. The evidence tables were made on `f1eb2bc6`; after it came only the spec wording and test of `48e6364d`, this report and the merge of `main`
 
 ---
 
@@ -301,25 +301,25 @@ None.
 
 ### WARNING
 
-- **W1. A linked keychain folder or state file does not stop the session.** "Agent folders apart from locked paths" says that a session must not start when one of them resolves into a locked path. A probe with the real nono showed that it starts, with the linked place not opened: nothing in the locked folder was written. For state files this also contradicts "Writable file that became a link", which lets the session start. Cause: `packages/session-pool/src/sandbox/agent-access.ts`, `hasKeychain` and `existingOwnFiles`. Recommendation: limit the requirement to state folders and say that a linked state file or keychain folder is not opened; the lock holds either way.
-- **W2. Seven tests assert less than their scenario** (section 4, "Partly"). Only "Unsafe folders are refused" is new in this change. Recommendation: complete that test before finalize, and the six older ones in a change of their own.
-- **W3. Not verified in this step:** the Linux container run; `pig` and `ocd`; real agents on Linux; x86_64 Linux; `setup-nono` on a GitHub runner, which the first pull request run will show.
+- **W1. Resolved in `48e6364d`.** The requirement "Agent folders apart from locked paths" now says that a state file or keychain folder that is itself a link is not opened and the session starts without it. That is what the code does (probe with the real nono).
+- **W2. Six tests from before this change assert less than their scenario** (section 4, "Partly"). The seventh, "Unsafe folders are refused", was completed in `48e6364d`. Recommendation: complete the six in a change of their own.
+- **W3. Not verified in this step:** the Linux container run; `pig` and `ocd`; real agents on Linux; x86_64 Linux; `setup-nono` on a GitHub runner, which the first pull request run will show. The smoke tests with real agents ran on `f1eb2bc6`, before `main` was merged.
 
 ### SUGGESTION
 
 - **S1.** Four requirements are longer than 500 characters, so `--strict` fails. Split them when they are next changed.
 - **S2.** Add the internal changes named in section 5 to the Contracts table.
-- **S3.** Issue #40 (`mcp-tools-change`) defines the tool `submit_verdicts` with `confirmed` or `refuted` only. Add `unclear` there, or verifiers cannot use it.
-- **S4.** `main` moved to `f244b67b` (#400) and changes `packages/fix-loop` and its spec. Integrate it at finalize and run the tests again. The Purpose of `session-sandbox` still names the working copy and is edited at archive.
+- **S3. Done:** issue #40 now names `unclear` for `submit_verdicts`. The draft specs of `mcp-tools-change` in its own worktree still name two verdicts.
+- **S4.** `main` (`f244b67b`, #400) is merged in `3d86e90b` without conflicts; none of the 25 modified or removed requirements was changed by it. The Purpose of `session-sandbox` still names the working copy and is edited at archive.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 to W3
+- [x] PASS_WITH_WARNINGS: proceed, noting: W2 and W3
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Finalize pushes the branch, which makes the description of the accepted Linux limit public.
+The owner keeps the branch local for now (2026-12-25). When it may be published, run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Finalize pushes the branch, which makes the description of the accepted Linux limit public.

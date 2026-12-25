@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `0d56eda2..91e71343` (one more commit updates this receipt)
-- **Count**: `37`
+- **Range**: `0d56eda2..3d86e90b`, the merge of `main` (#400) included; receipts follow
+- **Count**: `42`
 
 ---
 
@@ -88,4 +88,4 @@ No `public` contract differs from the plan.
 
 ## Next step
 
-Run `/opsx-verify`. `main` has moved to `f244b67b` (#400) and touches `packages/fix-loop` and its spec; that is integrated at finalize.
+Verified, see `verify.md`. The branch stays local until the owner allows publishing it; then finalize.
