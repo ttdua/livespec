@@ -8,6 +8,7 @@ export {
 } from "./rules/build-mode.ts";
 export type { ModelChoice, ModelRule, RuleCandidate } from "./rules/candidate.ts";
 export { type ChooseModelInput, chooseModel, chooseRoundFour } from "./rules/choose-model.ts";
+export { moveRule, reachableTier } from "./rules/tier-walk.ts";
 export {
   type CutPoints,
   type CutPointSource,

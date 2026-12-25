@@ -27,21 +27,21 @@ const projectWith = (over: Partial<typeof DEFAULT_PROJECT_SETTINGS>): Project =>
 });
 
 describe("session pool project settings adapter", () => {
-  test("a project stored with allowTierDown reads it as true", async () => {
+  test("a project stored with emptyTier down returns it", async () => {
     const settings = projectSettingsOf(
       {
-        get: async () => ok(projectWith({ allowTierDown: true, frontier: true, mode: "premium" })),
+        get: async () => ok(projectWith({ emptyTier: "down", frontier: true, mode: "premium" })),
       },
       noopLogger,
     );
     expect(await settings(PROJECT)).toEqual({
       mode: "premium",
       frontier: true,
-      allowTierDown: true,
+      emptyTier: "down",
     });
   });
 
-  test("a failed project lookup yields the defaults with allowTierDown false", async () => {
+  test("a failed project lookup yields the defaults with emptyTier up", async () => {
     const settings = projectSettingsOf(
       { get: async () => err(domainError("project-not-found", "missing")) },
       noopLogger,
@@ -49,7 +49,7 @@ describe("session pool project settings adapter", () => {
     expect(await settings(PROJECT)).toEqual({
       mode: "standard",
       frontier: false,
-      allowTierDown: false,
+      emptyTier: "up",
     });
   });
 });

@@ -3,6 +3,7 @@ import type { SessionRole } from "@livespec/contracts";
 import { effortBand } from "../effort-level.ts";
 import { RUBRIC_VERSION } from "../rubric.ts";
 import { EFFORT_RANK, type RankedEffort } from "../effort-score.ts";
+import { launchDecisions } from "./launch-decisions.ts";
 import type { DecisionRecord } from "../records.ts";
 
 export type CreationPair = {
@@ -58,13 +59,9 @@ function pairOf(
 /** Main and Shaping sessions with a scored creation and a scored first milestone. */
 export function creationPairs(records: readonly DecisionRecord[]): readonly CreationPair[] {
   const milestonesOf = Map.groupBy(records.filter(isTriggered), (r) => r.sessionId);
-  return records
+  return launchDecisions(records)
     .filter(
-      (r) =>
-        r.kind === "session" &&
-        r.sessionId !== undefined &&
-        r.role !== undefined &&
-        PAIRED_ROLES.includes(r.role),
+      (r) => r.sessionId !== undefined && r.role !== undefined && PAIRED_ROLES.includes(r.role),
     )
     .flatMap((s) => pairOf(s, milestonesOf.get(s.sessionId) ?? []));
 }

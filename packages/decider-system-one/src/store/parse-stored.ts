@@ -88,6 +88,7 @@ const TIER_RULES = {
   cut: "cut",
   "answered-tier": "answered-tier",
   "answered-model": "answered-model",
+  "tier-up": "tier-up",
   "tier-down": "tier-down",
   frontier: "frontier",
   "below-threshold": "below-threshold",

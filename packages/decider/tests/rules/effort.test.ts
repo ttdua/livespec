@@ -94,6 +94,14 @@ describe("effort by rules", () => {
     },
   );
 
+  test("move up keeps the effort", () => {
+    expect(decideEffort({ work: implementer("low"), modelRule: "tier-up" })).toEqual({
+      effort: "medium",
+      rule: "work",
+      clamped: false,
+    });
+  });
+
   test("clamp to the model", () => {
     expect(
       decideEffort({

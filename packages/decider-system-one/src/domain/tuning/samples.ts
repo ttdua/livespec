@@ -1,6 +1,7 @@
 import { isTriggered } from "./triggered.ts";
 import type { SessionRole } from "@livespec/contracts";
 import { RUBRIC_VERSION } from "../rubric.ts";
+import { launchDecisions } from "./launch-decisions.ts";
 import type { DecisionRecord } from "../records.ts";
 
 export type TierSample = {
@@ -32,7 +33,7 @@ function scoredEffort(r: DecisionRecord): number | undefined {
   return r.entry === "rules" ? undefined : r.effort?.score;
 }
 
-/** Jev's tier score, also kept for a rules decision reached after an empty tier. */
+/** Jev's tier score, also kept for a rules decision reached with no tier to use. */
 function answeredTierScore(r: DecisionRecord): number | undefined {
   if (r.tier?.tierScore === undefined) return undefined;
   return r.entry !== "rules" || r.answeredBy !== undefined ? r.tier.tierScore : undefined;
@@ -51,12 +52,12 @@ function toTierSample(r: DecisionRecord): readonly TierSample[] {
   ];
 }
 
-/** One sample per session decision with a scored tier; the latest `window` of them. */
+/** One sample per session whose latest decision with a model has a scored tier; the latest `window`. */
 export function tierSamples(
   records: readonly DecisionRecord[],
   window: number,
 ): readonly TierSample[] {
-  const samples = records.filter(isCurrentSessionDecision).toSorted(byTime).flatMap(toTierSample);
+  const samples = launchDecisions(records.filter(isCurrentSessionDecision)).flatMap(toTierSample);
   return latest(samples, window);
 }
 
@@ -96,9 +97,9 @@ export function effortSamples(
   window: number,
 ): readonly EffortSample[] {
   const sessions = latest(
-    records
-      .filter((r) => isCurrentSessionDecision(r) && r.sessionId !== undefined)
-      .toSorted(byTime),
+    launchDecisions(records.filter(isCurrentSessionDecision)).filter(
+      (r) => r.sessionId !== undefined,
+    ),
     window,
   );
   const milestonesOf = Map.groupBy(

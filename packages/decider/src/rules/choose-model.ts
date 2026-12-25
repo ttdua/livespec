@@ -1,5 +1,6 @@
 import {
   type DomainError,
+  type EmptyTier,
   domainError,
   err,
   MODEL_TIERS,
@@ -13,12 +14,15 @@ import {
 import type { ModelChoice, ModelRule, RuleCandidate } from "./candidate.ts";
 import { FIT_THRESHOLD, fit } from "./fit.ts";
 import type { RoundFourOffer } from "./fix-loop.ts";
+import { moveRule, reachableTier } from "./tier-walk.ts";
 
 export type ChooseModelInput = {
   readonly candidates: readonly RuleCandidate[];
   readonly needs: readonly TagNeed[];
   readonly tier: ModelTier;
-  readonly allowTierDown: boolean;
+  readonly emptyTier: EmptyTier;
+  /** Models that may be used but have no free slot; none of them is ever chosen. */
+  readonly busy: readonly RuleCandidate[];
   readonly avoid?: ModelRef;
 };
 
@@ -47,56 +51,46 @@ function score(candidates: readonly RuleCandidate[], needs: readonly TagNeed[]):
   return candidates.map((candidate) => ({ candidate, fit: fit(candidate.scores, needs) }));
 }
 
-/** The cut tier alone; with `allowTierDown`, then lower tiers nearest first. Never frontier below the cut, never upward. */
-function tierWalk(cut: ModelTier, allowTierDown: boolean): ModelTier[] {
-  if (!allowTierDown) return [cut];
-  const cutRank = rankOf(cut);
-  const lower = MODEL_TIERS.filter(
-    (tier) => tier !== "frontier" && rankOf(tier) < cutRank,
-  ).toSorted((a, b) => rankOf(b) - rankOf(a));
-  return [cut, ...lower];
+type Reach = { readonly used: ModelTier; readonly free: readonly RuleCandidate[] };
+
+/** The tier to use and its free models, leaving `avoid` out of the free and the busy ones. */
+function reach(input: ChooseModelInput, avoid?: ModelRef): Reach | undefined {
+  const kept = (list: readonly RuleCandidate[]): readonly RuleCandidate[] =>
+    avoid === undefined ? list : list.filter((candidate) => !sameModel(candidate.model, avoid));
+  const free = kept(input.candidates);
+  const present = new Set([...free, ...kept(input.busy)].map((candidate) => candidate.tier));
+  const used = reachableTier(input.tier, present, input.emptyTier);
+  return used === undefined
+    ? undefined
+    : { used, free: free.filter((candidate) => candidate.tier === used) };
 }
 
-/** Drop `avoid` only when another candidate remains. */
-function withoutAvoided(
-  candidates: readonly RuleCandidate[],
-  avoid?: ModelRef,
-): readonly RuleCandidate[] {
-  if (avoid === undefined) return candidates;
-  const others = candidates.filter((candidate) => !sameModel(candidate.model, avoid));
-  return others.length > 0 ? others : candidates;
-}
-
-function walk(
-  scored: readonly Scored[],
-  tier: ModelTier,
-  usableOnly: boolean,
-  allowTierDown: boolean,
-): { found: Scored; inCut: boolean } | undefined {
-  for (const step of tierWalk(tier, allowTierDown)) {
-    const pool = scored.filter(
-      (item) => item.candidate.tier === step && (!usableOnly || item.fit >= FIT_THRESHOLD),
-    );
-    const found = best(pool);
-    if (found !== undefined) return { found, inCut: step === tier };
-  }
-  return undefined;
+/** A move is named by its direction, whatever the fit. */
+function ruleOf(requested: ModelTier, used: ModelTier, chosen: Scored): ModelRule {
+  const moved = moveRule(requested, used);
+  if (moved !== undefined) return moved;
+  if (chosen.fit < FIT_THRESHOLD) return "below-threshold";
+  return requested === "frontier" ? "frontier" : "cut";
 }
 
 function choice(found: Scored, rule: ModelRule): Result<ModelChoice, NoCandidate> {
   return ok({ candidate: found.candidate, fit: found.fit, rule });
 }
 
+/**
+ * The best usable free model of the tier that `reachableTier` gives, else the best free one. `avoid`
+ * is left out unless that leaves no tier to use. `no-candidate` when there is no tier to use or
+ * every model of the tier is busy.
+ */
 export function chooseModel(input: ChooseModelInput): Result<ModelChoice, NoCandidate> {
-  const scored = score(withoutAvoided(input.candidates, input.avoid), input.needs);
-  const usable = walk(scored, input.tier, true, input.allowTierDown);
-  if (usable !== undefined) {
-    const cutRule: ModelRule = input.tier === "frontier" ? "frontier" : "cut";
-    return choice(usable.found, usable.inCut ? cutRule : "tier-down");
+  const reached =
+    (input.avoid === undefined ? undefined : reach(input, input.avoid)) ?? reach(input);
+  const scored = score(reached?.free ?? [], input.needs);
+  const found = best(scored.filter((item) => item.fit >= FIT_THRESHOLD)) ?? best(scored);
+  if (reached === undefined || found === undefined) {
+    return err(domainError("no-candidate", `no candidate for tier ${input.tier}`));
   }
-  const weak = walk(scored, input.tier, false, input.allowTierDown);
-  if (weak !== undefined) return choice(weak.found, "below-threshold");
-  return err(domainError("no-candidate", `no candidate for tier ${input.tier}`));
+  return choice(found, ruleOf(input.tier, reached.used, found));
 }
 
 export function chooseRoundFour(

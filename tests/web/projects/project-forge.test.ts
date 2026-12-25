@@ -42,7 +42,7 @@ function projectOf(id: ProjectId, repo: ProjectRepo, connection: string): Projec
         orchestratorModel: { agentId: idOf("agent", "a"), modelId: "m" },
         mode: "standard",
         frontier: false,
-        allowTierDown: false,
+        emptyTier: "up",
         planGate: "always",
         dependencyBlock: "start",
         specConcurrency: "lock",

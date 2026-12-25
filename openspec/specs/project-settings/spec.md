@@ -6,6 +6,7 @@ Defines `@livespec/projects`, the Project aggregate of the livespec workbench: a
 
 ## Requirements
 
+
 ### Requirement: Projects package
 The repository SHALL contain the workspace package `@livespec/projects` at `packages/projects`, following the workspace package conventions, with a root entry (domain types, validation, services, migrations, SQLite repositories) and a `@livespec/projects/fakes` entry (in-memory repositories).
 
@@ -73,19 +74,23 @@ Listing projects SHALL return every stored project with its current settings, or
 - **THEN** the result is an empty list
 
 ### Requirement: Project settings defaults
-Project settings SHALL consist of `connection`, `orchestratorModel` (a `ModelRef`), `mode` (`budget`, `standard` or `premium`), `frontier` (boolean), `allowTierDown` (boolean: whether a session decision whose tier has no candidate may use the nearest lower tier), `planGate` (`always` or `on-escalation`), `dependencyBlock` (`start` or `build`), `specConcurrency` (`lock` or `detect`) and `workflowPack`. Connection and orchestrator model have no default; `allowTierDown` MUST default to `false`, and the other settings MUST default to the workflow settings table.
+Project settings SHALL consist of `connection`, `orchestratorModel` (a `ModelRef`), `mode` (`budget`, `standard` or `premium`), `frontier` (boolean), `emptyTier` (`up` or `down`: the direction a session decision tries first when its tier has no eligible model), `planGate` (`always` or `on-escalation`), `dependencyBlock` (`start` or `build`), `specConcurrency` (`lock` or `detect`) and `workflowPack`. Connection and orchestrator model have no default; `emptyTier` MUST default to `up`, and the other settings MUST default to the workflow settings table.
 
 #### Scenario: Defaults match the workflow settings table
 - **WHEN** the settings of a newly added project are read
-- **THEN** mode is `standard`, frontier is `false`, `allowTierDown` is `false`, `planGate` is `always`, `dependencyBlock` is `start`, `specConcurrency` is `lock` and `workflowPack` is `agent-skills`
+- **THEN** mode is `standard`, frontier is `false`, `emptyTier` is `up`, `planGate` is `always`, `dependencyBlock` is `start`, `specConcurrency` is `lock` and `workflowPack` is `agent-skills`
 
 #### Scenario: Tier down can be turned on
-- **WHEN** the settings of a project are changed with `allowTierDown` `true`
-- **THEN** the stored settings hold `allowTierDown` `true`, and the `project.settings-changed` event names `allowTierDown`
+- **WHEN** the settings of a project are changed with `emptyTier` `down`
+- **THEN** the stored settings hold `emptyTier` `down`, and the `project.settings-changed` event names `emptyTier`
 
 #### Scenario: Non-boolean tier down is refused
-- **WHEN** project settings are changed with `allowTierDown` `"yes"`
+- **WHEN** project settings are changed with the replaced setting `allowTierDown`, `true` or `"yes"`
 - **THEN** the change is refused with `invalid-settings` and an issue at path `settings.allowTierDown`
+
+#### Scenario: Unknown direction is refused
+- **WHEN** project settings are changed with `emptyTier` `none`
+- **THEN** the change is refused with `invalid-settings` and an issue at path `settings.emptyTier`
 
 ### Requirement: Project references
 `connection` and `workflowPack` SHALL be opaque references owned by other changes: non-empty strings; the target of `connection` is not checked here, and the target of `workflowPack` is checked only when a project's `workflowPack` is changed, by the pack switch guard of "Changing project settings". `orchestratorModel` MUST have an agent id that `parseId("agent", …)` accepts and a non-empty model id. Connection and orchestrator model MUST be given when a project is added.
@@ -275,7 +280,7 @@ Each command of the project and app settings services (adding and removing a pro
 - **THEN** the recorded span has attribute `error.code` `settings-conflict`
 
 ### Requirement: Persistence and fakes
-Projects and settings SHALL be stored in the shared SQLite database through the module migration set `projects`. A stored settings value that no longer passes validation MUST make the read throw an error whose message contains the project id (or `app settings`), instead of returning the value; corrupt storage is a defect, not a domain outcome. A stored project settings value without `allowTierDown`, written before the setting existed, SHALL read with `allowTierDown` `false`. The `fakes` entry SHALL provide in-memory repositories, and they and the SQLite repositories SHALL pass the same repository contract tests.
+Projects and settings SHALL be stored in the shared SQLite database through the module migration set `projects`. A stored settings value that no longer passes validation MUST make the read throw an error whose message contains the project id (or `app settings`), instead of returning the value; corrupt storage is a defect, not a domain outcome. A stored project settings value without `emptyTier`, written before the setting existed, SHALL read with `emptyTier` `down` when it holds `allowTierDown` `true`, and with `up` when it holds `false` or no `allowTierDown`; the read value MUST NOT hold `allowTierDown`. The same SHALL hold for the settings history. A stored value that holds both MUST fail the read. The `fakes` entry SHALL provide in-memory repositories, and they and the SQLite repositories SHALL pass the same repository contract tests.
 
 #### Scenario: Settings round-trip through SQLite
 - **WHEN** a project is added and every project setting is changed to a non-default value on a test store, and the project is read back through a new repository instance
@@ -286,12 +291,28 @@ Projects and settings SHALL be stored in the shared SQLite database through the 
 - **THEN** the read throws an error whose message contains the project id
 
 #### Scenario: Settings stored before the setting existed
-- **WHEN** the stored settings JSON of a project holds every other setting and no `allowTierDown`, and the project is read
-- **THEN** the read succeeds with `allowTierDown` `false`
+- **WHEN** the stored settings JSON of a project holds every other setting and neither `emptyTier` nor `allowTierDown`, and the project is read
+- **THEN** the read succeeds with `emptyTier` `up`
 
 #### Scenario: Fake and SQLite repositories behave alike
 - **WHEN** the repository contract tests run against the in-memory and the SQLite repositories
 - **THEN** both pass
+
+#### Scenario: Replaced setting is read
+- **WHEN** the stored settings JSON of one project holds `allowTierDown` `true` and of another `false`, both without `emptyTier`
+- **THEN** they read with `emptyTier` `down` and `up`
+
+#### Scenario: Corrupt replaced setting fails the read
+- **WHEN** the stored settings JSON of a project holds `allowTierDown` `"yes"` and no `emptyTier`, and the project is read
+- **THEN** the read throws an error whose message contains the project id
+
+#### Scenario: Older history is read
+- **WHEN** a version of the settings history was stored with `allowTierDown` `true`
+- **THEN** it reads with `emptyTier` `down`
+
+#### Scenario: Both settings stored fail the read
+- **WHEN** the stored settings JSON of a project holds `emptyTier` `up` and `allowTierDown` `true`, and the project is read
+- **THEN** the read throws an error whose message contains the project id
 
 ### Requirement: Removing a project
 Removing a project SHALL delete the project, its settings and settings history and record `project.removed` with its repository in one transaction, publishing it after commit. The same transaction SHALL first read the project's holders; when there is any, the removal MUST fail with `project-held`, with every holder in `details.holders` and the message "The project cannot be deleted while work is in progress:" followed by every holder as `<kind> <title or id>`, separated by commas, and MUST change nothing and publish no event. Removing an id that has no project MUST fail with `project-not-found` and change nothing, even when a holder still names that id. Removal MUST NOT touch any file on disk and SHALL delete only what the projects module stores. The in-memory and SQLite repositories SHALL pass the same contract tests for it.

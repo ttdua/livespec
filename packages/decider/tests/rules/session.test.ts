@@ -34,7 +34,8 @@ const input = (work: Work, over: Partial<SessionRulesInput> = {}): SessionRulesI
   mode: "standard",
   frontierAllowed: false,
   recentScores: [],
-  allowTierDown: false,
+  emptyTier: "up",
+  busy: [],
   reviewerIndependence: false,
   ...over,
 });
@@ -178,16 +179,20 @@ describe("decideSessionByRules", () => {
 
   test("tier move is reported", () => {
     const set = [cand("basic", "basic"), cand("broad", "broad")];
-    const d = decide(input(unit({ difficulty: "high" }), { candidates: set, allowTierDown: true }));
+    const d = decide(input(unit({ difficulty: "high" }), { candidates: set, emptyTier: "down" }));
     expect(d.requestedTier).toBe("deep");
     expect(d.tier).toBe("broad");
     expect(d.rule).toBe("tier-down");
   });
 
-  test("no move with tier down off", () => {
-    const set = [cand("broad", "broad")];
-    const r = decideSessionByRules(input(unit({ difficulty: "high" }), { candidates: set }));
-    expect(r.ok).toBe(false);
+  test("a busy tier of the cut is not replaced", () => {
+    const r = decideSessionByRules(
+      input(unit({ difficulty: "high" }), {
+        candidates: [cand("broad", "broad")],
+        busy: [cand("deep", "deep")],
+      }),
+    );
+    expect(r.ok ? r.value.model.modelId : r.error.code).toBe("no-candidate");
   });
 
   test("window cut points", () => {
