@@ -108,8 +108,8 @@ export interface GitPort {
    * merging `head` again where `commit` was merged gives its files; a conflict or a head without a
    * common commit is `false`. Attributes and merge drivers do not count, so a merge that used them
    * can be `false`. A commit without a parent holds the work of a head with the same files. After a
-   * rebase over a renamed file, a later commit of `head` that only deletes a file the branch had
-   * added is not seen. `not-found` only when one of the two is unknown; every other failure, also of
+   * rebase whose commits match none of `head` by patch or authorship, a later commit of `head` that
+   * only undoes earlier work may not be seen. `not-found` only when one of the two is unknown; every other failure, also of
    * a missing repository, is `failed`.
    */
   containsWork(dir: string, commit: string, head: string): G<boolean>;

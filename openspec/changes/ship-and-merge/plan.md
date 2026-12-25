@@ -542,7 +542,7 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 
 **domain-contracts**
 
-- Work of a merged head → `packages/repo-git/tests/git-cli.contract.test.ts`
+- Work of a merged head → `packages/repo-git/tests/git-cli.contract.test.ts`, `packages/repo-git/tests/contains-work.test.ts`
 - Status with an initialised submodule → `packages/repo-git/tests/git-cli.contract.test.ts`
 - Branch moved after the merge → `packages/contracts/tests/testing/forge.ts`
 - Pull request lifecycle → `packages/contracts/tests/testing/forge.ts, run against the fake and both adapters`
