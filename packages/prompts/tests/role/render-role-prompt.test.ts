@@ -55,7 +55,7 @@ describe("renderRolePrompt", () => {
   });
 
   test("main starts with the version marker", () => {
-    expect(render("main").startsWith("<!-- livespec prompts v4 · role: main -->")).toBe(true);
+    expect(render("main").startsWith("<!-- livespec prompts v5 · role: main -->")).toBe(true);
   });
 
   test("read-only roles know what is locked", () => {
@@ -102,6 +102,11 @@ describe("renderRolePrompt", () => {
     expect(PROTOCOL).toContain("a subagent reports open points through its own submit tool");
     expect(PROTOCOL).toContain("Never push and never write to the forge.");
     expect(PROTOCOL).toContain("A refused tool call returns its reasons");
+  });
+
+  test("Supplied status counts as the call", () => {
+    expect(PROTOCOL).toContain("`get_status`");
+    expect(PROTOCOL).toContain("`project-status`");
   });
 
   test("the commit rule is present only for main and implementer", () => {
