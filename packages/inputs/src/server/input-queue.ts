@@ -28,6 +28,8 @@ export type InputQueue = {
   ): Async<{ input: Input; added: boolean }, "invalid-input">;
   get(id: InputId): Async<Input, "input-not-found">;
   history(id: InputId): Async<readonly InputTransition[], "input-not-found">;
+  /** The Input stored under the idempotency key, in any state; `undefined` when none. */
+  byKey(key: string): Promise<Input | undefined>;
   /** Position order; `states` defaults to every state. */
   list(
     scope: InputListScope,
@@ -56,6 +58,12 @@ export function createInputQueue(deps: InputsDeps): InputQueue {
       const input = await read().find(id);
       return input === undefined ? notFound(id) : ok(input);
     },
+    byKey: (key) =>
+      deps.tracer.span("inputs.by-key", async (span) => {
+        const input = await read().findByKey(key);
+        if (input !== undefined) span.setAttribute("input.id", input.id);
+        return input;
+      }),
     history: async (id) => {
       const repo = read();
       if ((await repo.find(id)) === undefined) return notFound(id);

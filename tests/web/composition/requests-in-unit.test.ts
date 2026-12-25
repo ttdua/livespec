@@ -1,17 +1,11 @@
-import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import {
   ChangesToken,
   RequestsToken,
   UnitsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
-import {
-  buildWorld,
-  startAndCommit,
-  VERIFY,
-  type Planned,
-  type World,
-} from "./support/units-world.ts";
+import { whileInsertFails } from "./support/failing-insert.ts";
+import { buildWorld, startAndCommit, VERIFY, type Planned } from "./support/units-world.ts";
 
 const LOOPS = { change_iterations: 0, fix_rounds: 1 };
 
@@ -23,18 +17,6 @@ async function stored({ w, changeId }: Planned) {
     timeline: await changes.timeline(changeId),
     units: await w.app.resolve(UnitsToken).listUnits(changeId),
   };
-}
-
-/** Runs `work` while every insert into `table` of the store fails with `boom`. */
-async function whileInsertFails<T>(w: World, table: string, work: () => Promise<T>): Promise<T> {
-  using db = new Database(w.storePath);
-  db.run(`create trigger fail_write before insert on ${table}
-    begin select raise(abort, 'boom'); end`);
-  try {
-    return await work();
-  } finally {
-    db.run("drop trigger fail_write");
-  }
 }
 
 type Command = {
@@ -106,7 +88,7 @@ describe("requests in the command's transaction", () => {
         expect(before.waiting).toEqual([]);
         const published = p.w.bus.published.length;
 
-        await expect(whileInsertFails(p.w, table, () => run(p))).rejects.toThrow("boom");
+        await expect(whileInsertFails(p.w.storePath, table, () => run(p))).rejects.toThrow("boom");
 
         expect(await stored(p)).toEqual(before);
         const types = p.w.bus.published.slice(published).map((e) => e.type);

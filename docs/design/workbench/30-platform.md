@@ -480,7 +480,7 @@ their trigger holds.
 | # | Rule |
 |---|---|
 | R1 | A command writes its aggregate state, timeline rows and events in exactly one `transact` unit; events are published after commit. |
-| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command what it needs bound to it: a request opener (`UnitRequests`), the openers and closing steps of a change (`ChangeUnits`) or the Shaping to decide (`ReviewedShapings`). |
+| R3 | Writes that must succeed or fail together with the command go into the same unit through the owning module's `*InUnit` functions (Shaping approval creating changes). A write to another module's tables on the same store goes in the unit (R3) or through the outbox (R4); it never runs before or after the unit. When the caller's package cannot name the other tables, its port opens the transaction and hands the command what it needs bound to it: a request opener (`UnitRequests`, `ReviewRequests`), the openers and closing steps of a change (`ChangeUnits`) or the Shaping to decide (`ReviewedShapings`). |
 | R4 | Work the decision commits to, outside the aggregate (forge writes, follow-up changes or Shapings, closing a session, an Input the workflow waits for), is an outbox effect enqueued in the unit, with an idempotency key; its handler is idempotent and the dispatcher retries it with backoff. |
 | R5 | Only for calls outside the store. When the command needs an outside result, call first, then record the result in one unit; the design names the repair path that redoes a missed step (`ensureMainSession`, `lockIfMissed`, `resumeDecisions`). |
 | R6 | Best-effort work (clearing a draft, notices, UI refresh) runs after commit; the design states that it can be lost. |
@@ -515,14 +515,15 @@ Where the current code stands, by priority:
 | Answers and withdrawals `units` waits for | R7 | follows |
 | Withdrawing the Stuck request of a unit that is no longer stuck (`units`) | R3, R7 | follows |
 | Holder check of pack switch and project delete | R2 | follows |
+| Review-round Stuck request (`reviews`) | R3 | follows |
+| Finding decision request (`reviews`) | R3 | follows |
+| Withdrawing the decision request of a finding closed `fixed` (`reviews`) | R3 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |
 | Closing the main session on abandon and merge (`changes`) | R4, R9, R10a | after commit, no repair: to fix (#238) |
 | Closing the Shaping session on approve and decline | R4, R9 | bus only, fire-and-forget: to fix (#245) |
 | Withdrawing a closed change's open requests (`requests` on `change.abandoned`/`merged`) | R9 | bus only: to fix (#243) |
 | Withdrawing a closed Shaping's other open requests, its questions (`requests`) | R9 | not done: to fix (#238) |
-| Review-round Stuck request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
-| Finding decision request (`reviews`) | R3 | same-store write outside the unit: to fix (#303) |
 | Project check of change Start and Shaping open (`changes`, `shapings`) | R2 | read before the unit: to fix (#325) |
 | **Lost work the user can redo: fix next** | | |
 | Priority and paused copies on session rows (`session-pool`) | R8 | bus copy: read from changes instead (#244) |

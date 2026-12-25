@@ -24,7 +24,7 @@ export type DecisionRequestOption = {
   requiresNotes: boolean;
 };
 
-/** The `scope-decision` request content a `FindingDecisions` adapter opens. */
+/** The `scope-decision` request content a `ReviewRequestOpener` adapter opens. */
 export type DecisionRequestContent = {
   kind: "scope-decision";
   ask: string;

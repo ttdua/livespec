@@ -14,9 +14,9 @@ import * as v from "valibot";
 import { DECISION_OPTIONS, decisionRefusal } from "../domain/decision.ts";
 import type { Finding, FindingDecision } from "../domain/finding.ts";
 import type { Round } from "../domain/round.ts";
-import { readRepo, type ReviewsServiceDeps } from "./deps.ts";
-import type { FindingDecisions } from "./ports.ts";
-import { runWrite } from "./run-command.ts";
+import type { ReviewsServiceDeps } from "./deps.ts";
+import type { ReviewRequestOpener } from "./ports.ts";
+import { runWrite, type Work } from "./run-command.ts";
 
 export type DecisionCode =
   | "invalid-decision"
@@ -60,26 +60,14 @@ export const findingRef = (finding: Finding): string =>
 
 type Located = { finding: Finding; round: Round };
 
-async function located(deps: ReviewsServiceDeps, id: FindingId): Promise<Result<Located, Refused>> {
-  const repo = readRepo(deps);
-  const finding = await repo.getFinding(id);
-  const round = finding === undefined ? undefined : await repo.getRound(finding.roundId);
-  if (finding === undefined || round === undefined) {
-    return err(domainError("finding-not-found", `finding ${id} is not found`));
-  }
-  const refusal = decisionRefusal(finding);
-  if (refusal !== undefined) return err(domainError(refusal, `finding ${id}: ${refusal}`));
-  return ok({ finding, round });
-}
-
-/** Opens the request through the port; idempotent per finding and decision number. */
+/** Opens the request; idempotent per finding and decision number. */
 async function openRequest(
-  decisions: FindingDecisions,
+  open: ReviewRequestOpener,
   { finding, round }: Located,
   input: DecisionInput,
   n: number,
 ): Promise<Result<RequestId, Refused>> {
-  const opened = await decisions.open({
+  const opened = await open.openDecision({
     projectId: round.projectId,
     changeId: finding.changeId,
     findingRef: findingRef(finding),
@@ -93,53 +81,44 @@ async function openRequest(
   return err(domainError("decision-unavailable", opened.error.message));
 }
 
-const touchOf = (round: Round) => ({ changeId: round.changeId, projectId: round.projectId });
-
-/** Stores the pending decision unless the finding changed since it was read. */
-async function storeDecision(deps: ReviewsServiceDeps, at: Located, decision: FindingDecision) {
-  return runWrite<FindingDecision, DecisionCode>(deps, `finding ${at.finding.id}`, async () =>
-    ok(async (repo) => {
-      const current = await repo.getFinding(at.finding.id);
-      const refusal = current === undefined ? "finding-not-found" : decisionRefusal(current);
-      if (current === undefined || refusal !== undefined) {
-        return err(domainError(refusal ?? "finding-not-found", `finding ${at.finding.id}`));
-      }
-      if (current.decisions.length + 1 !== decision.n) return "stale";
-      await repo.updateFinding({ ...current, decisions: [...current.decisions, decision] });
-      return ok({ value: decision, touched: [touchOf(at.round)] });
-    }),
-  );
-}
-
-async function request(
-  deps: ReviewsServiceDeps,
+/** Refuses on the finding read in the unit, else opens its request and stores the decision. */
+function decisionWork(
   findingId: FindingId,
-  input: unknown,
+  input: DecisionInput,
   onChange: (changeId: ChangeId) => void,
-): Promise<Result<FindingDecision, Refused>> {
-  const parsed = parseDecision(input);
-  if (!parsed.ok) return parsed;
-  const at = await located(deps, findingId);
-  if (!at.ok) return at;
-  onChange(at.value.finding.changeId);
-  const n = at.value.finding.decisions.length + 1;
-  const opened = await openRequest(deps.decisions, at.value, parsed.value, n);
-  if (!opened.ok) return opened;
-  const { reason, changeName, shapingTitle } = parsed.value;
-  const decision: FindingDecision = {
-    n,
-    requestId: opened.value,
-    reason,
-    changeName,
-    shapingTitle,
-    state: "pending",
+): Work<FindingDecision, DecisionCode> {
+  return async (repo, open) => {
+    const finding = await repo.getFinding(findingId);
+    if (finding !== undefined) onChange(finding.changeId);
+    const round = finding === undefined ? undefined : await repo.getRound(finding.roundId);
+    if (finding === undefined || round === undefined) {
+      return err(domainError("finding-not-found", `finding ${findingId} is not found`));
+    }
+    const refusal = decisionRefusal(finding);
+    if (refusal !== undefined) {
+      return err(domainError(refusal, `finding ${findingId}: ${refusal}`));
+    }
+    const n = finding.decisions.length + 1;
+    const opened = await openRequest(open, { finding, round }, input, n);
+    if (!opened.ok) return opened;
+    const { reason, changeName, shapingTitle } = input;
+    const decision: FindingDecision = {
+      n,
+      requestId: opened.value,
+      reason,
+      changeName,
+      shapingTitle,
+      state: "pending",
+    };
+    await repo.updateFinding({ ...finding, decisions: [...finding.decisions, decision] });
+    const touched = [{ changeId: round.changeId, projectId: round.projectId }];
+    return ok({ value: decision, touched });
   };
-  return storeDecision(deps, at.value, decision);
 }
 
 /**
- * Opens one `scope-decision` request about an open finding through `FindingDecisions` and
- * stores it as the finding's pending decision; the finding stays open.
+ * Opens one `scope-decision` request about an open finding and stores it as the finding's
+ * pending decision, in one transaction; the finding stays open.
  */
 export function requestFindingDecision(
   deps: ReviewsServiceDeps,
@@ -150,7 +129,13 @@ export function requestFindingDecision(
     deps.tracer,
     "reviews.requestFindingDecision",
     { "finding.id": findingId },
-    (span) =>
-      request(deps, findingId, input, (changeId) => span.setAttribute("change.id", changeId)),
+    async (span) => {
+      const parsed = parseDecision(input);
+      if (!parsed.ok) return parsed;
+      const work = decisionWork(findingId, parsed.value, (changeId) =>
+        span.setAttribute("change.id", changeId),
+      );
+      return runWrite(deps, `finding ${findingId}`, async () => ok(work));
+    },
   );
 }

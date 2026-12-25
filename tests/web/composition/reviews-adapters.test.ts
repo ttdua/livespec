@@ -1,19 +1,24 @@
 import { describe, expect, test } from "bun:test";
 import type { Change } from "@livespec/changes";
-import { domainError, err, idOf, ok, type RequestId, type SessionId } from "@livespec/contracts";
-import { InMemoryGit } from "@livespec/contracts/fakes";
+import { domainError, err, idOf, ok, type SessionId } from "@livespec/contracts";
+import {
+  InMemoryEventBus,
+  InMemoryGit,
+  ManualClock,
+  noopLogger,
+  noopTracer,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
+import { createInputQueue, inputsMigrations, sqliteInputsRepositories } from "@livespec/inputs";
 import type { PackVersion } from "@livespec/packs";
 import type { Resolution } from "@livespec/references/server";
-import type { Request } from "@livespec/requests";
+import { createTestStore } from "@livespec/store/testing";
 import type { Receipt } from "@livespec/units";
-import {
-  findingDecisionsOf,
-  reviewRequestsOf,
-} from "../../../apps/web/src/lib/server/composition/review-requests.ts";
 import {
   changeFactsOf,
   fixEvidenceOf,
   followUpWorkOf,
+  handoffInputsOf,
   reviewLimitsOf,
 } from "../../../apps/web/src/lib/server/composition/reviews-adapters.ts";
 
@@ -197,111 +202,62 @@ describe("reviewLimitsOf", () => {
   });
 });
 
-/** What the adapters pass to `open`, as they build it. */
-type Opened = {
-  kind: string;
-  asker?: SessionId;
-  content: { options?: { id: string; requiresNotes?: boolean }[] };
-};
-
-function fakeRequests(answer: "allowing" | "not-allowing" | "pending" = "pending") {
-  const opened: Opened[] = [];
-  const withdrawn: [RequestId, string][] = [];
-  const requests = {
-    open: async (raw: unknown) => {
-      // The adapters build the raw request; the test reads it back in their shape.
-      opened.push(raw as Opened);
-      // Only `id` is read by the adapters.
-      return ok({ id: idOf("request", "r-1") } as unknown as Request);
-    },
-    withdraw: async (id: RequestId, reason: string) => {
-      withdrawn.push([id, reason]);
-      return err(domainError("request-closed", "closed"));
-    },
-    get: async () => err(domainError("request-not-found", "nope")),
-    stuckAnswer: async () => answer,
-  };
-  return { requests, opened, withdrawn };
-}
-
-describe("reviewRequestsOf", () => {
-  test("Stuck answers map to continue, not-continue and pending", async () => {
-    for (const [given, expected] of [
-      ["allowing", "continue"],
-      ["not-allowing", "not-continue"],
-      ["pending", "pending"],
-    ] as const) {
-      const { requests } = fakeRequests(given);
-      const adapter = reviewRequestsOf({ requests: () => requests, changes: changesOf(started()) });
-      expect(await adapter.stuckAnswer(C, idOf("request", "r-1"))).toBe(expected);
-    }
-  });
-
-  test("a Stuck request offers continue and stop with the change's phase as origin", async () => {
-    const { requests, opened } = fakeRequests();
-    const adapter = reviewRequestsOf({ requests: () => requests, changes: changesOf(started()) });
-    await adapter.raiseStuck({ projectId: P, changeId: C, subject: "s", rounds: 3, key: "k" });
-    expect(opened[0]).toMatchObject({
-      kind: "stuck",
-      origin: { phaseId: "review", phaseKind: "review", iteration: 2 },
-      content: { options: [{ id: "continue" }, { id: "stop" }] },
-      key: "k",
-    });
-  });
-});
-
-describe("findingDecisionsOf", () => {
-  const req = {
-    projectId: P,
-    changeId: C,
-    findingRef: "ref:finding/f-1@2",
-    title: "Missing index",
-    reason: "out of scope",
-    consequences: { "fix-here": "a", "new-change": "b", shaping: "c", skip: "d" },
-    key: "finding:f-1:decision:1",
-  };
-
-  test("opens a scope-decision citing the finding, asked by the main session", async () => {
-    const { requests, opened } = fakeRequests();
-    const changes = changesOf(started({ mainSession: MAIN }));
-    const r = await findingDecisionsOf({ requests: () => requests, changes }).open(req);
-    expect(r.ok).toBe(true);
-    expect(opened[0]).toMatchObject({
-      kind: "scope-decision",
-      asker: MAIN,
-      origin: { phaseId: "review", phaseKind: "review", iteration: 2 },
-      content: {
-        evidence: [
-          { kind: "finding", id: "f-1", version: 2 },
-          { kind: "change", id: C, version: 3 },
-        ],
+describe("handoffInputsOf", () => {
+  const handoffSetup = async () => {
+    const store = await createTestStore({ modules: [inputsMigrations] });
+    let queries = 0;
+    const db = store.db.withPlugin({
+      transformQuery: (args) => {
+        queries += 1;
+        return args.node;
       },
-      key: req.key,
+      transformResult: async (args) => args.result,
     });
-    expect(opened[0]?.content.options?.find((o) => o.id === "skip")?.requiresNotes).toBe(true);
-  });
+    const queue = createInputQueue({
+      db,
+      repos: sqliteInputsRepositories,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      bus: new InMemoryEventBus(),
+      logger: noopLogger,
+      tracer: noopTracer,
+    });
+    const enqueue = async (key: string) => {
+      const r = await queue.enqueue({
+        projectId: P,
+        sessionId: MAIN,
+        class: "instruction",
+        text: "t",
+        idempotencyKey: key,
+      });
+      if (!r.ok) throw new Error(r.error.code);
+    };
+    return {
+      store,
+      queue,
+      enqueue,
+      queries: () => queries,
+      reset: () => {
+        queries = 0;
+      },
+    };
+  };
 
-  test("without a main session the request has no asker", async () => {
-    const { requests, opened } = fakeRequests();
-    await findingDecisionsOf({ requests: () => requests, changes: changesOf(started()) }).open(req);
-    expect(opened[0] !== undefined && "asker" in opened[0]).toBe(false);
-  });
+  test("Context Input is found in one query", async () => {
+    const s = await handoffSetup();
+    try {
+      for (let n = 1; n <= 20; n++) await s.enqueue(`k-${n}`);
+      s.reset();
+      expect(await handoffInputsOf(s.queue).contextDelivered(C)).toBe(false);
+      expect(s.queries()).toBe(1);
 
-  test("a change that is not started is refused as invalid-request", async () => {
-    const { requests, opened } = fakeRequests();
-    const r = await findingDecisionsOf({
-      requests: () => requests,
-      changes: changesOf(undefined),
-    }).open(req);
-    expect(!r.ok && r.error.code).toBe("invalid-request");
-    expect(opened).toEqual([]);
-  });
-
-  test("withdrawing a closed request is not an error", async () => {
-    const { requests, withdrawn } = fakeRequests();
-    const adapter = findingDecisionsOf({ requests: () => requests, changes: changesOf(started()) });
-    await adapter.withdraw(idOf("request", "r-1"), "fixed");
-    expect(withdrawn).toEqual([[idOf("request", "r-1"), "fixed"]]);
+      await s.enqueue(`change:${C}:context`);
+      s.reset();
+      expect(await handoffInputsOf(s.queue).contextDelivered(C)).toBe(true);
+      expect(s.queries()).toBe(1);
+    } finally {
+      await s.store.dispose();
+    }
   });
 });
 

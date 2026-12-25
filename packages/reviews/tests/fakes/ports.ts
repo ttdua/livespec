@@ -5,12 +5,16 @@ import {
   ok,
   type Async,
   type ChangeId,
+  type Clock,
   type ProjectId,
   type RequestId,
   type ShapingId,
 } from "@livespec/contracts";
+import { transact } from "@livespec/store";
+import type { Kysely } from "kysely";
 import type { ChangeFact } from "../../src/domain/change-fact.ts";
 import type { UnitFileSet } from "../../src/domain/route.ts";
+import type { ReviewsDb } from "../../src/server/deps.ts";
 import type {
   ChangeFacts,
   ChangeHeads,
@@ -20,7 +24,9 @@ import type {
   FollowUpWork,
   HandoffInputs,
   ReviewLimits,
+  ReviewRequestOpener,
   ReviewRequests,
+  ReviewsUnit,
   ShapingFact,
   ShapingFacts,
   StuckAnswer,
@@ -96,13 +102,40 @@ export class FakeReviewLimits implements ReviewLimits {
   }
 }
 
-type StuckReq = Parameters<ReviewRequests["raiseStuck"]>[0];
+type StuckReq = Parameters<ReviewRequestOpener["raiseStuck"]>[0];
 
 /** Raised requests are `pending` until answered. */
 export class FakeReviewRequests implements ReviewRequests {
   readonly stuck: (StuckReq & { id: RequestId })[] = [];
   private readonly answers = new Map<RequestId, StuckAnswer>();
   private seq = 0;
+
+  constructor(
+    private readonly db: Kysely<ReviewsDb>,
+    private readonly clock: Clock,
+    private readonly decisions: FakeFindingDecisions,
+  ) {}
+
+  /** A real transaction; a throw also forgets the requests and withdrawals made in it. */
+  transact<T>(work: (unit: ReviewsUnit, open: ReviewRequestOpener) => Promise<T>) {
+    const open: ReviewRequestOpener = {
+      raiseStuck: (req) => this.raiseStuck(req),
+      openDecision: (req) => this.decisions.open(req),
+      withdrawDecision: (id, reason) => this.decisions.withdraw(id, reason),
+    };
+    return transact(this.db, this.clock, async (unit: ReviewsUnit) => {
+      const kept = this.stuck.length;
+      const restoreDecisions = this.decisions.snapshot();
+      try {
+        return await work(unit, open);
+      } catch (error) {
+        this.stuck.length = kept;
+        restoreDecisions();
+        throw error;
+      }
+    });
+  }
+
   setAnswer(id: RequestId, answer: StuckAnswer): void {
     this.answers.set(id, answer);
   }
@@ -118,7 +151,7 @@ export class FakeReviewRequests implements ReviewRequests {
   }
 }
 
-type DecisionReq = Parameters<FindingDecisions["open"]>[0];
+type DecisionReq = Parameters<ReviewRequestOpener["openDecision"]>[0];
 
 export class FakeFindingDecisions implements FindingDecisions {
   readonly opened: (DecisionReq & { id: RequestId })[] = [];
@@ -141,7 +174,22 @@ export class FakeFindingDecisions implements FindingDecisions {
     this.opened.push({ ...req, id });
     return ok(id);
   }
+  /** The returned function puts the decisions back as they are now. */
+  snapshot(): () => void {
+    const opened = this.opened.length;
+    const withdrawn = this.withdrawn.length;
+    const answers = [...this.answers];
+    return () => {
+      this.opened.length = opened;
+      this.withdrawn.length = withdrawn;
+      this.answers.clear();
+      for (const [id, answer] of answers) this.answers.set(id, answer);
+    };
+  }
+  /** Leaves an answered request as it is. */
   async withdraw(id: RequestId, reason: string) {
+    const answer = this.answers.get(id);
+    if (answer !== undefined && answer !== "withdrawn") return;
     this.withdrawn.push({ id, reason });
     this.answers.set(id, "withdrawn");
   }

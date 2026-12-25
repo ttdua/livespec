@@ -25,6 +25,7 @@ export type {
   FollowUpWork,
   HandoffInputs,
   ReviewLimits,
+  ReviewRequestOpener,
   ReviewRequests,
   ShapingFact,
   ShapingFacts,
