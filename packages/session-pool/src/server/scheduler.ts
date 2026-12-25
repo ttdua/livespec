@@ -47,13 +47,17 @@ export function createScheduler(
     return was;
   };
 
-  /** A server that throws drops its request; the code-only warning keeps the pass going. */
+  /** A server that throws keeps its request waiting; the warning carries the error name only. */
   async function serve(w: Request): Promise<ServeOutcome> {
     try {
       return await servers()[w.kind](w.sessionId);
-    } catch {
-      log.warn("scheduled request failed", { sessionId: w.sessionId, kind: w.kind });
-      return "dropped";
+    } catch (error) {
+      log.warn("scheduled request failed", {
+        sessionId: w.sessionId,
+        kind: w.kind,
+        error: errorName(error),
+      });
+      return "waiting";
     }
   }
 
