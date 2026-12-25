@@ -4,12 +4,12 @@ import {
   chatDialog,
   chatMessages,
   chipMarkup,
-  holdRoute,
   openChat,
   openLoadedChat,
   openQuietChat,
   settled,
 } from "./support/chat-dialog.ts";
+import { holdRoute } from "./support/hold-route.ts";
 import {
   chatAnswerRequest,
   chatCalls,

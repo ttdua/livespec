@@ -24,6 +24,10 @@ export async function bumpFixture(screen: WebScreen, id: string): Promise<void> 
   await callRemote(screen, REMOTE, "bumpFixture", id);
 }
 
+export async function bumpFixturePanel(screen: WebScreen, id: string): Promise<void> {
+  await callRemote(screen, REMOTE, "bumpFixturePanel", id);
+}
+
 export async function removeFixture(screen: WebScreen, id: string): Promise<void> {
   await callRemote(screen, REMOTE, "removeFixture", id);
 }

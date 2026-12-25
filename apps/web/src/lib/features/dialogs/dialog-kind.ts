@@ -5,6 +5,8 @@ export type MainPanelProps = {
   item: ItemView;
   stale: boolean;
   dialogKey: string;
+  /** The dialog is the top one of the stack. */
+  top: boolean;
   /**
    * The item's live version, for panels that follow it to refresh their own queries;
    * `itemVersion` leaves out the part that changes without the item.

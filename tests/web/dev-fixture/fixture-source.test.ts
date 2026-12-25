@@ -80,3 +80,18 @@ test("a cost target appears in the body and on the work rows; reset clears it", 
   source.reset();
   expect((await source.load("cost-c"))?.body).toEqual({ paragraphs: 60 });
 });
+
+test("bumpPanel changes only the panel part and calls watchers; reset drops it", async () => {
+  const source = createFixtureSource();
+  let calls = 0;
+  source.watch("a", () => calls++);
+  source.bumpPanel("a");
+  expect((await source.load("a"))?.version).toBe("0#1");
+  expect(source.current("a")).toBe("0#1");
+  source.bumpPanel("a");
+  source.bump("a");
+  expect((await source.load("a"))?.version).toBe("1#2");
+  expect(calls).toBe(3);
+  source.reset();
+  expect(source.current("a")).toBe("0");
+});

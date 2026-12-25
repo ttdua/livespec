@@ -21,6 +21,7 @@
     () => kind?.live === true,
   );
   const item = $derived(dialogItem.item);
+  const top = $derived(i === dialogs.stack.length - 1);
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
@@ -35,18 +36,36 @@
     <div class="flex min-h-0 flex-1">
       {#if kind.fill === true}
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-          <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} {latest} />
+          <kind.Main
+            {item}
+            stale={dialogItem.stale}
+            dialogKey={formatDialogRef(ref)}
+            {latest}
+            {top}
+          />
         </div>
       {:else}
         <ScrollArea class="min-w-0 flex-1">
           <div class="p-4">
-            <kind.Main {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} {latest} />
+            <kind.Main
+              {item}
+              stale={dialogItem.stale}
+              dialogKey={formatDialogRef(ref)}
+              {latest}
+              {top}
+            />
           </div>
         </ScrollArea>
       {/if}
       <ScrollArea class="w-72 shrink-0 border-l">
         {#if kind.Related !== undefined}
-          <kind.Related {item} stale={dialogItem.stale} dialogKey={formatDialogRef(ref)} {latest} />
+          <kind.Related
+            {item}
+            stale={dialogItem.stale}
+            dialogKey={formatDialogRef(ref)}
+            {latest}
+            {top}
+          />
         {:else}
           <RelatedPanel {kind} {item} onOpen={dialogs.open} />
         {/if}
