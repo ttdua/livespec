@@ -234,9 +234,9 @@ function isCargoCommand(tokens: readonly Token[], k: number, value: string): boo
   return tokens[k - 1]?.text === "$" || calleeAround(tokens, k) === "startsWith";
 }
 
-/** Whether the script path at `tokens[k]` is handed to a call that can run it or build its path. */
+/** Whether the script path at `tokens[k]` is run, or handed to a call that can build its path. */
 function isUsedScript(tokens: readonly Token[], k: number): boolean {
-  if (tokens[k - 1]?.text === "$") return true;
+  if (tokens[k - 1]?.text === "$" || isProgramArgument(tokens, k)) return true;
   if (["join", "resolve", "startsWith"].includes(calleeAround(tokens, k) ?? "")) return true;
   const open = enclosingOpen(tokens, k, "[", "]");
   return (

@@ -68,6 +68,8 @@ describe("cargoRuns", () => {
     ["a mention in a comment", '// Bun.spawn(["cargo", "metadata"])', []],
     ["cargo in a later argument", 'await run(ROOT, ["cargo", "metadata"]);', [1]],
     ["cargo as the program of a call", 'execFileSync("cargo", ["metadata"]);', [1]],
+    ["a script as the program of a call", 'execFileSync("scripts/release.sh");', [1]],
+    ["a script as the program of a spawn", 'Bun.spawnSync("scripts/release.sh", ["x"]);', [1]],
     ["an argument list inside another list", 'each([["cargo", "fmt"]]);', []],
     ["a later list inside another list", 'each([["a"], ["cargo", "fmt"]]);', []],
   ])("%s", (_name, source, lines) => {
