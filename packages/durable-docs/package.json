@@ -5,10 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./references": "./src/references/index.ts",
+    "./server": "./src/server/index.ts",
     "./testing": "./tests/testing.ts"
   },
   "dependencies": {
     "@livespec/contracts": "workspace:*",
+    "@livespec/references": "workspace:*",
     "@livespec/store": "workspace:*",
     "kysely": "0.29.9",
     "valibot": "1.6.0"

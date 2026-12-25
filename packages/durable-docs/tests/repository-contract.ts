@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { idOf, type ChangeId, type DocId, type ProjectId } from "@livespec/contracts";
+import {
+  idOf,
+  type ChangeId,
+  type DocId,
+  type DomainEvent,
+  type ProjectId,
+} from "@livespec/contracts";
 import type { OpByKind, SpecLock, VersionByKind } from "../src/domain/records.ts";
 import { must } from "./services/harness.ts";
 import type { DocsRepository } from "../src/ports.ts";
@@ -7,6 +13,8 @@ import type { DocsRepository } from "../src/ports.ts";
 type Made = {
   repo: DocsRepository;
   failVersionInsertFor(itemId: DocId): Promise<void>;
+  /** Events of committed transactions, in order. */
+  recorded(): readonly DomainEvent[];
 } & AsyncDisposable;
 
 const P1: ProjectId = idOf("project", "p1");
@@ -47,6 +55,14 @@ const op = (
   requirementBases: null,
   seq,
   ...o,
+});
+
+const created = (itemId: DocId): DomainEvent => ({
+  id: idOf("event", `event-${itemId}`),
+  type: "doc.version-created",
+  occurredAt: new Date(1_000),
+  projectId: P1,
+  payload: { docId: itemId, version: 1 },
 });
 
 const lock = (key: string, changeId: ChangeId, o: Partial<SpecLock> = {}): SpecLock => ({
@@ -260,6 +276,26 @@ export function docsRepositoryContract(make: () => Promise<Made>): void {
     await m.repo.transaction((tx) => tx.clearChange(C1));
     const open = await m.repo.transaction((tx) => tx.openOps(P1));
     expect(open.map((o) => o.changeId)).toEqual([C2]);
+  });
+
+  test("a committed transaction records its events in order", async () => {
+    await using m = await make();
+    await m.repo.transaction(async (tx) => {
+      tx.recordEvent(created(req));
+      tx.recordEvent(created(cap));
+    });
+    expect(m.recorded()).toEqual([created(req), created(cap)]);
+  });
+
+  test("a rejected transaction records none", async () => {
+    await using m = await make();
+    await expect(
+      m.repo.transaction(async (tx) => {
+        tx.recordEvent(created(cap));
+        throw new Error("boom");
+      }),
+    ).rejects.toThrow("boom");
+    expect(m.recorded()).toEqual([]);
   });
 
   test("a rejected transaction leaves no writes", async () => {

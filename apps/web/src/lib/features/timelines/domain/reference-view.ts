@@ -4,8 +4,8 @@ import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 import { dialogOf } from "#lib/features/references/domain.ts";
 import type { LabelledReference } from "./types.ts";
 
-/** Kinds of the reference index. */
-const INDEXED: ReadonlySet<ReferenceKind> = new Set([
+/** Kinds shown as a chip that the reference index resolves. */
+const CHIP_KINDS: ReadonlySet<ReferenceKind> = new Set([
   "change",
   "shaping",
   "unit",
@@ -23,8 +23,8 @@ export type ReferenceView = Readonly<
 >;
 
 /**
- * How a labelled item is shown: a resolved chip, a button that opens the dialog of an item the
- * index does not hold (living spec items), or its label as text. A button and a text name the
+ * How a labelled item is shown: a resolved chip, a button that opens the dialog of a living spec
+ * item under the label given here, or its label as text. A button and a text name the
  * item's `itemKind`; a button of an item without one names the kind of its reference. `has` tells
  * the registered kinds.
  */
@@ -38,7 +38,7 @@ export function referenceView(
   if (!parsed.ok) return text;
   const reference = parsed.value;
   if (FORGE.has(reference.kind)) return { kind: "forge-chip", reference };
-  if (INDEXED.has(reference.kind)) return { kind: "chip", reference };
+  if (CHIP_KINDS.has(reference.kind)) return { kind: "chip", reference };
   const project = parseId("project", projectId);
   const dialog = project.ok ? dialogOf(reference, project.value, has) : undefined;
   return dialog === undefined

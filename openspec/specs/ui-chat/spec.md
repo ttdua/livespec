@@ -39,7 +39,7 @@ The `Chat` action on the project board, the `Chat` dialog action and the global 
 - **WHEN** the user types in the composer and presses `Ctrl+J`
 - **THEN** the chat stays the top dialog and the typed text is kept
 ### Requirement: Composer prefilled from the dialog below
-When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
+When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A chip of a spec item SHALL reference the item version the dialog shows. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
 
 #### Scenario: Prefilled chip
 - **WHEN** the user opens the chat from the dialog of requirement `Per-IP cap` with an empty draft
@@ -52,6 +52,10 @@ When the chat opens on top of a dialog whose item maps to a reference and the co
 #### Scenario: Untouched prefill is replaced
 - **WHEN** the user opens the chat from requirement `Per-IP cap`, closes it without typing, and opens the chat from requirement `Retry-After`
 - **THEN** the composer holds only a `Retry-After` chip
+
+#### Scenario: Prefilled spec chip is current
+- **WHEN** the user opens the chat from the dialog of requirement `Per-IP cap`, which is at version 2, and sends the message
+- **THEN** the message's `Per-IP cap` chip shows state `living` and does not say `changed`
 ### Requirement: Chat state is kept
 The composer draft SHALL be saved as a dialog draft under the key `chat:<projectId>` and restored when the chat opens again, also after a reload. When the draft is too large to save, the composer SHALL keep the text and say the draft is not saved. The conversation's scroll position SHALL be kept per project while the tab is open, also when the chat is closed and opened again. Sending a message SHALL clear the draft.
 
@@ -296,3 +300,14 @@ Rendering the chat SHALL make the same number of remote requests and the same nu
 #### Scenario: One and thirty messages
 - **WHEN** the chat renders a page with 1 message and again a page with 30 messages holding 40 chips of 4 kinds, 10 widgets and 5 forge chips
 - **THEN** both renders make the same number of remote requests and the same number of `listMessages`, `resolveMany` and forge list calls
+
+### Requirement: Spec items in the composer
+The `@` picker SHALL offer the project's living capabilities, requirements, scenarios and documents.
+
+#### Scenario: Choose a requirement
+- **WHEN** the user types `@req:per-ip` and chooses requirement `Per-IP cap`, whose path is `rate-limit`
+- **THEN** the composer shows a `Per-IP cap` chip in place of the typed text
+
+#### Scenario: Choose a scenario
+- **WHEN** the user types `@sc:per-ip` in a project whose requirement `Per-IP cap` has scenario `Per-IP cap holds`
+- **THEN** the picker lists only that scenario, with path `rate-limit › Per-IP cap`, and choosing it puts its chip in the composer

@@ -21,7 +21,9 @@ class BelowDialogState implements BelowDialogHook {
     if (ref === undefined) return undefined;
     const item = getItem(ref);
     if (!item.ready) return "loading";
-    return item.current === null ? undefined : { ref, title: item.current.title };
+    if (item.current === null) return undefined;
+    const { title, itemVersion } = item.current;
+    return { ref, title, ...(itemVersion === undefined ? {} : { itemVersion }) };
   }
 }
 

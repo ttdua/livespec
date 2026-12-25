@@ -3,7 +3,10 @@ import type { IndexOp, ItemSource } from "@livespec/references/server";
 
 /** The change whose creation indexes the fixture items. */
 export const INDEX_FIXTURES_CHANGE = "index-fixtures";
-/** A capability (it has a dialog) and a scenario (it has none), both with a real path. */
+/**
+ * A capability (it has a dialog) and a scenario whose id names no requirement (it has none), both
+ * with a real path.
+ */
 export const FIXTURE_CAPABILITY = { id: "cap-fixture", path: "src/limits/**" } as const;
 export const FIXTURE_SCENARIO = { id: "sc-fixture", path: "src/limits/burst.test.ts" } as const;
 

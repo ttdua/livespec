@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T00:02:33.311Z",
+  "createdAt": "2026-12-24T16:07:57.432Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Burst requirement in the open dialog; its details dialog is now open.",
-    "startPath": "/projects/01a2a55b-035a-74af-8c07-21a08f1df2f9/specs?d=spec-capability%3A01a2a55b-035a-74af-8c07-21a08f1df2f9%7E01a2a55b-035c-72a3-9731-16bc0c670fbd",
-    "endPath": "/projects/01a2a55b-035a-74af-8c07-21a08f1df2f9/specs?d=spec-capability%3A01a2a55b-035a-74af-8c07-21a08f1df2f9%7E01a2a55b-035c-72a3-9731-16bc0c670fbd&d=spec-requirement%3A01a2a55b-035a-74af-8c07-21a08f1df2f9%7E01a2a55b-035c-72a9-9d0f-273e7e95f707",
+    "summary": "Clicked the Burst requirement in the open dialog; the Burst details dialog is now open.",
+    "startPath": "/projects/01a2a8cf-11cf-7520-80c4-b9aabf845031/specs?d=spec-capability%3A01a2a8cf-11cf-7520-80c4-b9aabf845031%7E01a2a8cf-11d0-7506-b3f3-220fddf30401",
+    "endPath": "/projects/01a2a8cf-11cf-7520-80c4-b9aabf845031/specs?d=spec-capability%3A01a2a8cf-11cf-7520-80c4-b9aabf845031%7E01a2a8cf-11d0-7506-b3f3-220fddf30401&d=spec-requirement%3A01a2a8cf-11cf-7520-80c4-b9aabf845031%7E01a2a8cf-11d1-7636-8af0-25b14a258890",
     "endAnchors": [
       {
         "text": "livespec"
@@ -45,7 +45,7 @@
         "name": "Burst"
       },
       {
-        "text": "not found"
+        "text": "changed"
       },
       {
         "text": "change"
@@ -77,21 +77,23 @@
         "states": ["expanded"]
       },
       {
-        "text": "requirement"
-      },
-      {
-        "text": "living"
-      },
-      {
         "role": "dialog",
         "name": "rate-limit"
       },
       {
         "role": "listitem",
         "name": "src/limits/**"
+      },
+      {
+        "role": "button",
+        "name": "requirement Per-IP cap add-cache"
+      },
+      {
+        "role": "button",
+        "name": "requirement Burst living"
       }
     ],
-    "endWaitMs": 12495,
+    "endWaitMs": 12295,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

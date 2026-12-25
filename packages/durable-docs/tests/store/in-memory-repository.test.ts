@@ -8,6 +8,7 @@ describe("InMemoryDocsRepository", () => {
     return {
       repo,
       failVersionInsertFor: async (id) => repo.failVersionInsertFor(id),
+      recorded: () => repo.recorded,
       [Symbol.asyncDispose]: async () => {},
     };
   });

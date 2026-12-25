@@ -28,15 +28,15 @@ const SPEC_KINDS: ReadonlySet<Reference["kind"]> = new Set([
   "document",
 ]);
 
-/** Whether a reference is to a spec item; a scenario is one, though it has no id to be found by. */
+/** Whether a reference is to a spec item. */
 const namesSpecItem = ({ kind }: Reference): boolean => kind === "scenario" || SPEC_KINDS.has(kind);
 
-/** Whether a source names a spec item, whose title only the living docs tell. */
+/** Whether a source names a spec item, whose title or name only the living docs tell. */
 export const referencesSpecItem = (sources: readonly ShapingSource[]): boolean =>
   sources.some((source) => {
     if (source.kind !== "reference") return false;
     const parsed = referenceOf(source);
-    return parsed.ok && SPEC_KINDS.has(parsed.value.kind);
+    return parsed.ok && namesSpecItem(parsed.value);
   });
 
 /** The item's name as far as it is known here, else its kind: `Requirement`. */
@@ -46,7 +46,10 @@ function referenceLabel({ kind, id }: Reference, changes: readonly ListedChange[
   return name ?? capitalised(kind);
 }
 
-function sourceItem(source: ShapingSource, { changes, living }: ShapingRelatedInput): RelatedItem {
+function sourceItem(
+  source: ShapingSource,
+  { changes, living, scenarioNames }: ShapingRelatedInput,
+): RelatedItem {
   if (source.kind === "issue") {
     const label = `#${source.number} ${source.title}`;
     return { kind: "reference", ref: issueReference(source.number), label };
@@ -67,6 +70,11 @@ function sourceItem(source: ShapingSource, { changes, living }: ShapingRelatedIn
   const ref = formatReference(parsed.value);
   const spec = livingSpecItem(parsed.value, living);
   if (spec !== undefined) return { kind: "reference", ref, ...spec };
+  const scenario =
+    parsed.value.kind === "scenario" ? scenarioNames.get(parsed.value.id) : undefined;
+  if (scenario !== undefined) {
+    return { kind: "reference", ref, label: scenario, itemKind: "scenario" };
+  }
   if (namesSpecItem(parsed.value)) {
     return { kind: "reference", label: capitalised(parsed.value.kind) };
   }
@@ -81,6 +89,8 @@ export type ShapingRelatedInput = Readonly<{
   changes: readonly ListedChange[];
   /** The living docs; needed only when `referencesSpecItem` holds for the sources. */
   living: readonly DocItem[];
+  /** Names of the living scenarios by reference id; empty when no source names one. */
+  scenarioNames: ReadonlyMap<string, string>;
 }>;
 
 const findingItems = (detail: ShapingDetail): readonly RelatedItem[] =>

@@ -60,7 +60,7 @@ The project screen SHALL show a badge reading `<n> waiting for you` with the num
 - **THEN** the `AttentionSource` of the open project is not read again
 
 ### Requirement: Two-panel dialog layout
-Every item SHALL open in a dialog with the same layout: a breadcrumb at the top, the main panel on the left showing the item in its kind's layout, and the related panel on the right listing the items linked to it, grouped by relation. The groups of a kind are fixed and shown in the kind's order even when empty (an empty group reads "None"). Each related row SHALL show the item kind, title and current state, and SHALL be clickable only when its kind has a registered dialog; an issue or pull request opens the forge, as "Interactive references" says. An item of a spec delta SHALL show its operation (`add`, `change` or `remove`) in place of a state, and an item that has no state, such as a chat message, SHALL show none. A source that names no living spec item SHALL show its kind alone; a scenario source always does, because living scenarios have no id.
+Every item SHALL open in a dialog with the same layout: a breadcrumb at the top, the main panel on the left showing the item in its kind's layout, and the related panel on the right listing the items linked to it, grouped by relation. The groups of a kind are fixed and shown in the kind's order even when empty (an empty group reads "None"). Each related row SHALL show the item kind, title and current state, and SHALL be clickable only when its kind has a registered dialog; an issue or pull request opens the forge, as "Interactive references" says. An item of a spec delta SHALL show its operation (`add`, `change` or `remove`) in place of a state, and an item that has no state, such as a chat message, SHALL show none. A source that names a living spec item SHALL show the item's kind and title, a scenario source its name, and SHALL open the item's dialog, a scenario source the dialog of its requirement. A source that names no living spec item SHALL show its kind alone.
 
 #### Scenario: Related groups in fixed order
 - **WHEN** a dialog of a kind with groups `Spec`, `Work`, `Origin` opens for an item with no `Work` items
@@ -81,6 +81,14 @@ Every item SHALL open in a dialog with the same layout: a breadcrumb at the top,
 #### Scenario: Living spec item as a source
 - **WHEN** a Shaping whose source is the living requirement `Cap per IP` is opened
 - **THEN** its row in `Sources` shows the kind `requirement` and the title `Cap per IP`, and opens the requirement's dialog
+
+#### Scenario: Living scenario as a source
+- **WHEN** a Shaping whose source is a living scenario of requirement `Cap per IP` is opened and the user clicks its row in `Sources`
+- **THEN** the row shows the kind `scenario` and the scenario's name, and the dialog of requirement `Cap per IP` opens on top
+
+#### Scenario: Source of a scenario that is gone
+- **WHEN** a Shaping whose source is a scenario that its requirement no longer has is opened
+- **THEN** its row in `Sources` shows `Scenario` and cannot be activated
 
 ### Requirement: Dialog kinds are registered
 Each item kind SHALL provide its dialog through a registry entry with the kind name, its related groups and its main panel, and its server data through an `ItemSource` bound in the composition root. A registry entry MAY also provide its own related panel, which the dialog then shows instead of the related groups (a kind whose related items depend on what its main panel shows, such as the chat). A registry entry MAY declare that its kind follows live data: its dialog then reloads its item by itself when the item changes, and its panels are told each new live version. An `ItemSource` MAY give an item's version without loading the item, and the dialog stack's live stream SHALL then use it. The shell MUST NOT need a change to support a new kind. A dialog for a kind with no registry entry, or an item its source does not find, SHALL show a "Not found" dialog naming the kind and id, which can be closed like any dialog.
@@ -303,7 +311,7 @@ The dialog header SHALL show the actions registered for dialogs, after the bread
 - **THEN** its header shows the `Chat` action
 
 ### Requirement: Interactive references
-Every dialog SHALL show each stored reference (text, widget, evidence, source, routing target) as a reference chip, never as raw reference text or chip syntax; an item stored by its id without a reference (the Shaping of a thread) shows its title and status. A chip of a kind with a registered dialog SHALL open it on top, an issue or pull request chip the forge in a new tab, other chips nothing; chips are reachable with `Tab` and open with `Enter`. Text around chips SHALL be plain text, never HTML.
+Every dialog SHALL show each stored reference (text, widget, evidence, source, routing target) as a reference chip, never as raw reference text or chip syntax; an item stored by its id without a reference (the Shaping of a thread) shows its title and status. A chip of a kind with a registered dialog SHALL open it on top, a scenario chip the dialog of its requirement (nothing when its id names none), an issue or pull request chip the forge in a new tab, other chips nothing; chips are reachable with `Tab` and open with `Enter`. Text around chips SHALL be plain text, never HTML.
 
 #### Scenario: Chip in a text
 - **WHEN** the user opens a requirement dialog whose text holds the chip `@[cap](ref:change/c1@3)`
@@ -320,6 +328,10 @@ Every dialog SHALL show each stored reference (text, widget, evidence, source, r
 #### Scenario: Markup in text is not rendered
 - **WHEN** a text with a chip also holds `<b>x</b>`
 - **THEN** the dialog shows the characters `<b>x</b>` and the chip
+
+#### Scenario: Scenario chip opens its requirement
+- **WHEN** a chat message holds a chip of a scenario of requirement `Per-IP cap` and the user clicks it
+- **THEN** the dialog of requirement `Per-IP cap` opens on top of the chat
 
 ### Requirement: Reference chip content
 A livespec reference chip SHALL show the item's kind, its current title and its current state, and the item's path on hover and keyboard focus. It SHALL say `changed` when the indexed version differs from the referenced one, and `not found` with its stored label when the item is not in the reference index.
