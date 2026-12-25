@@ -20,8 +20,8 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 `tests/web/composition/review-requests-in-unit.test.ts`: for each of the three commands, a trigger that fails the write of either side leaves nothing behind, and the repeated command succeeds
-- [ ] 3.2 `docs/design/workbench/30-platform.md` §7: the R3 row names `ReviewRequests`, the two #303 rows become "follows", and a row covers the withdrawal
+- [x] 3.1 `tests/web/composition/review-requests-in-unit.test.ts`: for each of the three commands, a trigger that fails the write of either side leaves nothing behind, and the repeated command succeeds
+- [x] 3.2 `docs/design/workbench/30-platform.md` §7: the R3 row names `ReviewRequests`, the two #303 rows become "follows", and a row covers the withdrawal
 
 ## 4. Test leftovers of #246
 
