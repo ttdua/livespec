@@ -27,5 +27,5 @@ Blocked by: none
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 A journey that chooses a Shaping with `@sh:`, recorded
-- [ ] 4.2 `task check` and both browser test groups pass
+- [x] 4.1 A journey that chooses a Shaping with `@sh:`, recorded
+- [x] 4.2 `task check` and both browser test groups pass
