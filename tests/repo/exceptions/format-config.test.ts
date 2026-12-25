@@ -105,6 +105,19 @@ test("a [fmt] that is not a table is reported", () => {
   ]);
 });
 
+test("a malformed [fmt] keeps the findings of the other sections", () => {
+  expect(formatConfigFindings({ fmt: false, lint: {} })).toEqual([
+    { file: "bunfig.toml", content: "lint", refusal: "it overrides .oxlintrc.json" },
+    { file: "bunfig.toml", content: "fmt: false" },
+  ]);
+});
+
+test("a bunfig that is not a table is refused", () => {
+  expect(formatConfigFindings([])).toEqual([
+    { file: "bunfig.toml", content: "[]", refusal: "it is not a TOML table" },
+  ]);
+});
+
 test("a prettier key in a manifest is refused", async () => {
   const root = await temporaryProject({
     "packages/a/package.json": JSON.stringify({ name: "a", prettier: {} }),

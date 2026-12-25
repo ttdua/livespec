@@ -32,7 +32,8 @@ const formatPatterns = v.array(v.string());
  */
 export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
   const file = "bunfig.toml";
-  if (!isRecord(bunfig)) return [];
+  if (!isRecord(bunfig))
+    return [{ file, content: JSON.stringify(bunfig), refusal: "it is not a TOML table" }];
   const topLevel = Object.entries(bunfig).flatMap(([key, value]): readonly Finding[] => {
     if (key === "fmt" || key === "lint") return [];
     return [{ file, content: `${key}: ${JSON.stringify(value)}` }];
@@ -41,8 +42,9 @@ export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
     "lint" in bunfig ? [{ file, content: "lint", refusal: "it overrides .oxlintrc.json" }] : [];
   const rawFmt = bunfig["fmt"];
   const fmt = rawFmt === undefined ? {} : isRecord(rawFmt) ? rawFmt : undefined;
-  if (fmt === undefined) return [{ file, content: `fmt: ${JSON.stringify(rawFmt)}` }];
-  const settings = Object.entries(fmt).flatMap(([key, value]): readonly Finding[] => {
+  const malformed: readonly Finding[] =
+    fmt === undefined ? [{ file, content: `fmt: ${JSON.stringify(rawFmt)}` }] : [];
+  const settings = Object.entries(fmt ?? {}).flatMap(([key, value]): readonly Finding[] => {
     if (key === "ignorePatterns") {
       const patterns = v.safeParse(formatPatterns, value);
       if (!patterns.success)
@@ -55,7 +57,7 @@ export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
     if (key === "printWidth" && value === PRINT_WIDTH) return [];
     return [{ file, content: `fmt.${key}: ${JSON.stringify(value)}` }];
   });
-  return [...topLevel, ...lint, ...settings];
+  return [...topLevel, ...lint, ...malformed, ...settings];
 }
 
 function isStrayConfig(file: string): boolean {
