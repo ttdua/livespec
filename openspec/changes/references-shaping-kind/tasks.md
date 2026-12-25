@@ -2,7 +2,7 @@
 
 Blocked by: none
 
-- [ ] 1.1 `parseTarget` in `packages/orchestrator/src/domain/target.ts` narrows `parseReference`; its test covers a version above the safe integer range
+- [x] 1.1 `parseTarget` in `packages/orchestrator/src/domain/target.ts` narrows `parseReference`; its test covers a version above the safe integer range
 
 ## 2. Prefilled chips carry the shown version
 
