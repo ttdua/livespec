@@ -92,6 +92,30 @@ describe("read tracking", () => {
     ]);
   });
 
+  test("a failing warn in the read handling does not end unhandled", async () => {
+    const t = await setup({ repos: failingMarkRead(sqliteInputsRepositories) });
+    const s = await t.openSession("s-1", "running");
+    t.delivery.watch(s);
+    await enqueue(t, s, "signal");
+    must(await t.delivery.deliver(s, { wake: true }));
+    t.logger.warn = () => {
+      throw new TypeError("logger down");
+    };
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      expect(() => t.port.finishTurn(s)).not.toThrow();
+      await t.delivery.settled(s);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+    }
+  });
+
   test("turn-started during deliver records delivered then read", async () => {
     const t = await setup();
     const s = await t.openSession("s-1");
