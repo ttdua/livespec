@@ -10,7 +10,7 @@ import {
   openQuietChat,
   settled,
 } from "./support/chat-dialog.ts";
-import { chatCalls, seedChat, type ChatSeedArg } from "./support/chat-seed.ts";
+import { chatCalls, chatPost, seedChat, type ChatSeedArg } from "./support/chat-seed.ts";
 import { statusOf } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { remoteNames } from "./support/tracking.ts";
@@ -84,19 +84,27 @@ test("Pick refreshes in the same request", async ({ agent, context, screen }) =>
     .getByRole("group", "Choices")
     .getByRole("button", "Just answer");
   await expect(line).toContainText("waiting for your choice");
-  // The response is held back: the client override disables the buttons before it arrives.
-  const held = await holdRoute(context, "answerQuestion");
+  // The response is held back: the client override disables the buttons before it arrives. A message
+  // stored before the server handles the pick can then only be shown by that response.
+  const meanwhile = chatMessages(screen).filter({ hasText: "posted during the pick" });
+  const held = await holdRoute(context, "answerQuestion", () =>
+    chatPost(screen, { projectId, author: "orchestrator", text: "posted during the pick" }),
+  );
   await agent.act("Click the Just answer button under the orchestrator's question");
   await held.reached;
   await expect(answer).toBeDisabled();
   await expect(answer).toHaveAttribute("aria-pressed", "true");
   await expect(line).toContainText("→ answered");
+  await expect(meanwhile).toHaveCount(0);
   held.release();
-  await expect(line).toContainText("redirected");
+  await expect(meanwhile).toHaveCount(1);
   await settled(() => tracker.count);
   expect(remoteNames(tracker).filter((n) => n === "answerQuestion")).toHaveLength(1);
   expect(remoteNames(tracker)).not.toContain("getMessages");
+  await expect(line).toContainText("→ answered");
+  await expect(line).not.toContainText("waiting for your choice");
   await expect(answer).toBeDisabled();
+  await expect(answer).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Unknown question is refused", async ({ screen }) => {

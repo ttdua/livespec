@@ -19,6 +19,7 @@
     <Button
       variant={question.chosen === index ? "secondary" : "outline"}
       size="xs"
+      class="h-auto min-h-6 max-w-full shrink py-0.5 text-left wrap-anywhere whitespace-normal"
       disabled={!question.open}
       aria-pressed={question.chosen === index ? true : undefined}
       onclick={() => onPick(index)}

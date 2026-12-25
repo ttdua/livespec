@@ -2,6 +2,7 @@ import { beforeEach, describe, test, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat, type ChatSeed } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
+import { remoteName } from "../e2e/support/tracking.ts";
 
 beforeEach(async ({ screen }) => {
   await openPage(screen, "/");
@@ -42,21 +43,39 @@ const asked = (screen: WebScreen) =>
 const choice = (screen: WebScreen, name: string) =>
   screen.getByRole("group", "Choices").getByRole("button", name, { exact: false });
 
-test("Question choices / Pick a change", async ({ agent, screen }) => {
-  await openQuestionChat(screen);
+/** Loads the chat again, so what it shows is what was stored. */
+const reopenChat = (screen: WebScreen, projectId: string) =>
+  openPage(screen, `/?d=chat:${projectId}`);
+
+const questionItem = (screen: WebScreen) =>
+  screen.getByRole("listitem").filter({ hasText: QUESTION });
+
+test("Question choices / Pick a change", async ({ agent, context, screen }) => {
+  const projectId = await openQuestionChat(screen);
+  const stored = context.waitForResponse((r) => remoteName(r.url) === "answerQuestion");
   await agent.act("Click the Add to per-ip-cap button under the orchestrator's question");
+  await expect(asked(screen).getByRole("button", /per-ip-cap/)).toBeVisible();
+  await stored;
+  await reopenChat(screen, projectId);
   await expect(asked(screen).getByRole("button", /per-ip-cap/)).toBeVisible();
   await expect(choice(screen, "Add to per-ip-cap")).toBeDisabled();
   await expect(choice(screen, "Add to per-ip-cap")).toHaveAttribute("aria-pressed", "true");
   await expect(choice(screen, "Open a Shaping: Login limits")).toBeDisabled();
 });
 
-test("Question choices / Pick a new Shaping", async ({ agent, screen }) => {
+test("Question choices / Pick a new Shaping", async ({ agent, context, screen }) => {
   const projectId = await openQuestionChat(screen);
+  const stored = context.waitForResponse((r) => remoteName(r.url) === "answerQuestion");
   await agent.act(
     "Click the Open a Shaping: Login limits button under the orchestrator's question",
   );
   await expect(asked(screen)).toContainText("→ Shaping");
+  await stored;
+  await reopenChat(screen, projectId);
+  await expect(asked(screen)).toContainText("→ Shaping");
+  const chosen = choice(screen, "Open a Shaping: Login limits");
+  await expect(chosen).toBeDisabled();
+  await expect(chosen).toHaveAttribute("aria-pressed", "true");
   await openPage(screen, `/projects/${projectId}/shapings`);
   await expect(screen.getByText("Login limits")).toBeVisible();
 });
@@ -64,7 +83,7 @@ test("Question choices / Pick a new Shaping", async ({ agent, screen }) => {
 test("Question choices / Pick is refused", async ({ agent, screen }) => {
   await openQuestionChat(screen, questionChat({ mergeAfter: true }));
   await agent.act("Click the Add to per-ip-cap button under the orchestrator's question, once");
-  await expect(screen.getByRole("alert")).toHaveText("change closed");
+  await expect(questionItem(screen).getByRole("alert")).toHaveText("change closed");
   await expect(choice(screen, "Add to per-ip-cap")).toBeEnabled();
   await expect(choice(screen, "Open a Shaping: Login limits")).toBeEnabled();
   await expect(asked(screen)).toContainText("waiting for your choice");

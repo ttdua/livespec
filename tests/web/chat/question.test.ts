@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { choiceLabel, withPick } from "../../../apps/web/src/lib/features/chat/domain/question.ts";
+import {
+  aboutMessage,
+  choiceLabel,
+  withoutRefusals,
+  withPick,
+} from "../../../apps/web/src/lib/features/chat/domain/question.ts";
 import { withRouting } from "../../../apps/web/src/lib/features/chat/domain/redirect.ts";
 import type {
   ChatEntryView,
@@ -80,8 +85,8 @@ describe("withRouting on a waiting message", () => {
 });
 
 describe("withPick", () => {
-  test("Pick a change: closes the question, marks the choice and redirects the message", () => {
-    const next = withPick(page, "msg-2", 0, at);
+  test("Pick a change: a page with both marks the choice and redirects the message", () => {
+    const next = withPick(page, question, 0, at);
     expect(entry(next, "msg-2")?.question).toMatchObject({ open: false, chosen: 0 });
     expect(entry(next, "msg-1")?.routing?.current).toEqual({
       decision: "attach",
@@ -91,14 +96,34 @@ describe("withPick", () => {
     expect(entry(next, "msg-1")?.waiting).toBeUndefined();
   });
 
-  test("Pick a new Shaping: the page holding the question only is marked", () => {
-    const next = withPick({ entries: [question] }, "msg-2", 1, at);
+  test("Pick a new Shaping: a page with the question only is marked", () => {
+    const next = withPick({ entries: [question] }, question, 1, at);
     expect(entry(next, "msg-2")?.question).toMatchObject({ open: false, chosen: 1 });
   });
 
-  test("Pick a change: a page without the question, or a missing choice, is the same page", () => {
-    const only = { entries: [message] };
-    expect(withPick(only, "msg-2", 0, at)).toBe(only);
-    expect(withPick(page, "msg-2", 3, at)).toBe(page);
+  test("Pick a change: a page with the asked message only is redirected", () => {
+    const next = withPick({ entries: [message] }, question, 0, at);
+    expect(entry(next, "msg-1")?.routing?.current.decision).toBe("attach");
+    expect(entry(next, "msg-1")?.waiting).toBeUndefined();
+  });
+
+  test("Pick a change: a page with neither, or a missing choice, is the same page", () => {
+    const neither = { entries: [] };
+    expect(withPick(neither, question, 0, at)).toBe(neither);
+    expect(withPick(page, question, 3, at)).toBe(page);
+  });
+});
+
+describe("the refusals of a redirect or pick", () => {
+  const entries = [question, message];
+
+  test("Redirect a message: it is about the message and the questions about it", () => {
+    expect(aboutMessage(entries, "msg-1")).toEqual(["msg-1", "msg-2"]);
+    expect(aboutMessage(entries, "msg-9")).toEqual(["msg-9"]);
+  });
+
+  test("Pick is refused: the next redirect or pick clears the refusals about the message", () => {
+    const refusals = { "msg-1": "a", "msg-2": "change closed", "msg-9": "b" };
+    expect(withoutRefusals(refusals, aboutMessage(entries, "msg-1"))).toEqual({ "msg-9": "b" });
   });
 });

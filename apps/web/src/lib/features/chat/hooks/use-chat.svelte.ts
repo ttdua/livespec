@@ -9,7 +9,7 @@ import {
   withRouting,
 } from "../domain/redirect.ts";
 import type { RedirectChoice } from "../domain/redirect.ts";
-import { withPick } from "../domain/question.ts";
+import { aboutMessage, withoutRefusals, withPick } from "../domain/question.ts";
 import type { ChatEntryView, ChatPageView, ChatVersions, RelatedView } from "../domain/views.ts";
 import {
   answerQuestion,
@@ -124,10 +124,9 @@ class ChatState implements ChatHook {
   redirect = (messageId: string, choice: RedirectChoice): Promise<void> => {
     const projectId = this.#id();
     const to = routingOfChoice(choice, new Date().toISOString());
-    const asking = this.pages.entries.filter((e) => e.question?.messageId === messageId);
     return this.#mutate(
       messageId,
-      [messageId, ...asking.map((e) => e.message.id)],
+      messageId,
       (page) => withRouting(page, messageId, to),
       (updates) =>
         redirectMessage({ projectId, messageId, target: choice }).updates(
@@ -139,19 +138,13 @@ class ChatState implements ChatHook {
 
   pick = async (entry: ChatEntryView, index: number): Promise<void> => {
     const { question, message } = entry;
-    const choice = question?.choices[index];
-    if (question === undefined || choice === undefined) return;
+    if (question?.choices[index] === undefined) return;
     const projectId = this.#id();
     const at = new Date().toISOString();
     await this.#mutate(
       message.id,
-      [message.id, question.messageId],
-      (page) => {
-        const marked = withPick(page, message.id, index, at);
-        return marked === page
-          ? withRouting(page, question.messageId, routingOfChoice(choice, at))
-          : marked;
-      },
+      question.messageId,
+      (page) => withPick(page, entry, index, at),
       (updates) =>
         answerQuestion({ projectId, questionId: message.id, choice: index }).updates(
           ...updates,
@@ -161,19 +154,20 @@ class ChatState implements ChatHook {
   };
 
   /**
-   * Runs one routing mutation: `change` overrides the pages holding any of `messageIds` until the
-   * response refreshes them, and a refusal is kept under `key`.
+   * Runs one routing mutation of the message `messageId`: it clears the refusals about that message,
+   * `change` overrides the pages holding it or a question about it until the response refreshes
+   * them, and a refusal is kept under `key`.
    */
   async #mutate(
     key: string,
-    messageIds: readonly string[],
+    messageId: string,
     change: (page: ChatPageView) => ChatPageView,
     send: (overrides: readonly PageOverride[]) => Promise<unknown>,
   ): Promise<void> {
     const projectId = this.#id();
-    const { [key]: _cleared, ...rest } = this.#refusals;
-    this.#refusals = rest;
-    const pages = new Set(messageIds.flatMap((id) => this.pages.pagesHolding(id)));
+    const about = aboutMessage(this.pages.entries, messageId);
+    this.#refusals = withoutRefusals(this.#refusals, about);
+    const pages = new Set(about.flatMap((id) => this.pages.pagesHolding(id)));
     const overrides = [...pages].map((page) => page.withOverride(change));
     try {
       await chatMutations.run(
