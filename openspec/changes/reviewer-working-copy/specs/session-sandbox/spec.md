@@ -88,7 +88,7 @@ A read-only session MUST NOT start or resume when a projects root or the data di
 - **THEN** the check fails with a reason that says the data directory lies in a temporary folder
 
 ### Requirement: Agent folders apart from locked paths
-A read-only session MUST NOT start or resume when a state folder or file of its agent, or the keychain folder, resolves to a place that equals, holds or lies in a locked path, or when a folder opened for its agent is or holds the home folder or is `~/.local`. The session SHALL become `failed` with one `warning` activity row that names the kind of folder and no path, and no process SHALL be started. `NONO_*` variables of the daemon MUST NOT reach the sandbox program or the agent.
+A read-only session MUST NOT start or resume when a state folder of its agent resolves to a place that equals, holds or lies in a locked path, when a state file or the keychain folder that is not itself a symbolic link does, or when a folder opened for its agent is or holds the home folder or is `~/.local`. The session SHALL become `failed` with one `warning` activity row that names the kind of folder and no path, and no process SHALL be started. A state file or keychain folder that is itself a symbolic link SHALL NOT be opened, and the session SHALL start without it. `NONO_*` variables of the daemon MUST NOT reach the sandbox program or the agent.
 
 #### Scenario: State folder linked into a project
 - **WHEN** `~/.claude` is a symbolic link to a folder below the projects root and a `claude` scout is launched
