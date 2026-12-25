@@ -2,11 +2,13 @@ import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web"
 import { expect } from "e2e";
 import {
   bumpFixture,
+  bumpFixturePanel,
   editFixture,
   liveSubscribers,
   removeFixture,
   saveDraft,
 } from "./support/dialogs-seed.ts";
+import { holdRoute } from "./support/hold-route.ts";
 import { openLoaded } from "./support/loaded-screen.ts";
 import { setAttention } from "./support/notifications-seed.ts";
 import { seedProject } from "./support/projects-seed.ts";
@@ -99,6 +101,62 @@ test("banner on change", async ({ screen }) => {
   await expect(banner(screen)).toBeVisible();
   await expect(top(screen).getByRole("button", "Reload")).toBeVisible();
   await expect(top(screen).getByRole("button", "Submit")).toBeDisabled();
+});
+
+test("panel-only change raises no banner", async ({ screen }) => {
+  await screen.navigate("/?d=fixture:pv1");
+  const latest = top(screen).getByTestId("latest");
+  await expect(latest).toHaveText("0");
+  await bumpFixturePanel(screen, "pv1");
+  await expect(latest).toHaveText("0#1");
+  await expect(banner(screen)).toHaveCount(0);
+  await expect(top(screen).getByRole("button", "Submit")).toBeEnabled();
+});
+
+test("own command raises no banner", async ({ agent, context, screen }) => {
+  await openPage(screen, "/?d=fixture:oc1");
+  const latest = top(screen).getByTestId("latest");
+  await expect(latest).toHaveText("0");
+  const held = await holdRoute(context, "touchFixture");
+  await agent.act("Click the Touch button in the dialog once");
+  await held.reached;
+  await expect(latest).toHaveText("1");
+  await expect(banner(screen)).toHaveCount(0);
+  held.release();
+  await expect(top(screen).getByTestId("version")).toHaveText("1");
+  await expect(top(screen).getByText("commands done: 1")).toBeVisible();
+  await expect(banner(screen)).toHaveCount(0);
+});
+
+test("other change during an own command", async ({ agent, context, screen }) => {
+  await openPage(screen, "/?d=fixture:oc2");
+  const latest = top(screen).getByTestId("latest");
+  await expect(latest).toHaveText("0");
+  const held = await holdRoute(context, "touchFixture");
+  await agent.act("Click the Touch button in the dialog once");
+  await held.reached;
+  await expect(latest).toHaveText("1");
+  // The command's reconnect ended the open stream: the client learns of this change after release.
+  await bumpFixture(screen, "oc2");
+  held.release();
+  await expect(top(screen).getByTestId("version")).toHaveText("1");
+  await expect(latest).toHaveText("2");
+  await expect(banner(screen)).toBeVisible();
+});
+
+test("shown banner stays during an own command", async ({ agent, context, screen }) => {
+  await openPage(screen, "/?d=fixture:oc3");
+  await expect(top(screen).getByTestId("latest")).toHaveText("0");
+  await bumpFixture(screen, "oc3");
+  await expect(banner(screen)).toBeVisible();
+  const held = await holdRoute(context, "pingFixture");
+  await agent.act("Click the Ping button in the dialog once");
+  await held.reached;
+  await expect(top(screen).getByText("commands started: 1")).toBeVisible();
+  await expect(banner(screen)).toBeVisible();
+  held.release();
+  await expect(top(screen).getByText("commands done: 1")).toBeVisible();
+  await expect(banner(screen)).toBeVisible();
 });
 
 test("item removed while open", async ({ agent, screen }) => {

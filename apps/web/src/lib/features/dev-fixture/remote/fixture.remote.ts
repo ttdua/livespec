@@ -16,7 +16,7 @@ import {
   maxValue,
   picklist,
 } from "valibot";
-import { watchItems } from "#lib/features/dialogs/index.ts";
+import { getItem, watchItems } from "#lib/features/dialogs/index.ts";
 import {
   ChangesToken,
   ClockToken,
@@ -215,6 +215,22 @@ export const feedActive = command(attentionProject, async ({ projectId }) => {
 
 export const bumpFixture = command(fixtureId, async (id) => {
   fixtureHandles().source.bump(id);
+});
+
+export const bumpFixturePanel = command(fixtureId, async (id) => {
+  fixtureHandles().source.bumpPanel(id);
+});
+
+/** Like `editFixture`, and the response also carries the item's new content. */
+export const touchFixture = command(fixtureId, async (id) => {
+  fixtureHandles().source.bump(id);
+  await getItem({ kind: "fixture", id }).refresh();
+  await requested(watchItems, LIVE_RECONNECT_LIMIT).reconnectAll();
+});
+
+/** Changes no item: reconnects the streams the client asked for, which Kit requires of the server. */
+export const pingFixture = command(async () => {
+  await requested(watchItems, LIVE_RECONNECT_LIMIT).reconnectAll();
 });
 
 export const removeFixture = command(fixtureId, async (id) => {

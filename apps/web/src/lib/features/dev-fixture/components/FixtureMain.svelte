@@ -15,10 +15,13 @@
     useFixtureAnswer,
   } from "../hooks/use-fixture-answer.svelte.ts";
 
-  let { item, stale, dialogKey }: MainPanelProps = $props();
+  let { item, stale, dialogKey, latest }: MainPanelProps = $props();
 
   const answer = useFixtureAnswer(() => dialogKey);
-  const actions = useFixtureActions(() => dialogKey);
+  const actions = useFixtureActions(
+    () => dialogKey,
+    () => item.ref.id,
+  );
   const costs = useFixtureCosts(() => item.body);
   const paragraphs = $derived(v.parse(fixtureBodySchema, item.body).paragraphs);
 </script>
@@ -26,7 +29,10 @@
 <div class="flex flex-col gap-4">
   <h2 class="text-lg font-medium">{item.title}</h2>
   <p>version: <span data-testid="version">{item.version}</span></p>
+  <p>latest: <span data-testid="latest">{latest}</span></p>
   <p>r pressed: {actions.pressed}</p>
+  <p>commands started: {actions.started}</p>
+  <p>commands done: {actions.done}</p>
 
   <RadioGroup.Root
     value={answer.option ?? ""}
@@ -60,6 +66,8 @@
   </DropdownMenu.Root>
 
   <Button disabled={stale} onclick={answer.submit}>Submit</Button>
+  <Button variant="outline" onclick={actions.touch}>Touch</Button>
+  <Button variant="outline" onclick={actions.ping}>Ping</Button>
 
   {#if costs.cost !== undefined}
     <CostGroup projectId={costs.cost.projectId} changeId={costs.cost.changeId} />

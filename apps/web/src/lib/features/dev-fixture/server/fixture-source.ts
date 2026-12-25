@@ -1,8 +1,10 @@
-import type { ItemView, RelatedRow } from "#lib/features/dialogs/domain.ts";
+import { withPanelVersion, type ItemView, type RelatedRow } from "#lib/features/dialogs/domain.ts";
 import type { DialogItemSource } from "#lib/features/dialogs/server/item-source.ts";
 
 export interface FixtureSource extends DialogItemSource {
   bump(id: string): void;
+  /** Changes only the panel part of the item's version. */
+  bumpPanel(id: string): void;
   remove(id: string): void;
   reset(): void;
   /** The item's version without a load; `null` once removed. */
@@ -41,6 +43,7 @@ const unregisteredRow = (id: string): RelatedRow => ({
 /** In-memory dev source: every id loads unless removed; `bump` changes the version. */
 export function createFixtureSource(): FixtureSource {
   const versions = new Map<string, number>();
+  const panels = new Map<string, number>();
   const removed = new Set<string>();
   const related = new Map<string, number>();
   const targets = new Map<string, CostTarget>();
@@ -51,8 +54,13 @@ export function createFixtureSource(): FixtureSource {
     for (const onChange of watchers.get(id) ?? []) onChange();
   };
 
-  const current = (id: string): string | null =>
-    removed.has(id) ? null : String(versions.get(id) ?? 0);
+  const versionOf = (id: string): string => {
+    const item = String(versions.get(id) ?? 0);
+    const panel = panels.get(id) ?? 0;
+    return panel === 0 ? item : withPanelVersion(item, panel);
+  };
+
+  const current = (id: string): string | null => (removed.has(id) ? null : versionOf(id));
 
   return {
     kind: "fixture",
@@ -70,7 +78,7 @@ export function createFixtureSource(): FixtureSource {
       return {
         ref: { kind: "fixture", id },
         title: `Fixture ${id}`,
-        version: String(versions.get(id) ?? 0),
+        version: versionOf(id),
         related: {
           spec: [row(`${id}-spec`, `Spec ${id}`)],
           work: Array.from({ length: related.get(id) ?? 0 }, (_, n) =>
@@ -103,6 +111,10 @@ export function createFixtureSource(): FixtureSource {
       versions.set(id, (versions.get(id) ?? 0) + 1);
       notify(id);
     },
+    bumpPanel(id) {
+      panels.set(id, (panels.get(id) ?? 0) + 1);
+      notify(id);
+    },
     remove(id) {
       removed.add(id);
       notify(id);
@@ -110,6 +122,7 @@ export function createFixtureSource(): FixtureSource {
     reset() {
       removed.clear();
       versions.clear();
+      panels.clear();
       related.clear();
       targets.clear();
       loadCalls = 0;
