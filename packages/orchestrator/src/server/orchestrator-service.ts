@@ -3,7 +3,7 @@ import { traced } from "@livespec/contracts/app";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { SubjectStatus } from "@livespec/mcp";
 import type { ChatMessage } from "../domain/message.ts";
-import type { ChatPage } from "../ports.ts";
+import type { ChatPage, PageDirection } from "../ports.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 import { reportRelay } from "./event-routing.ts";
@@ -41,7 +41,12 @@ export interface OrchestratorService {
   relay(projectId: ProjectId, report: ReportRelay): Promise<void>;
   listMessages(
     projectId: ProjectId,
-    opts?: Readonly<{ cursor?: string; limit?: number; thread?: ChatThread }>,
+    opts?: Readonly<{
+      cursor?: string;
+      limit?: number;
+      thread?: ChatThread;
+      direction?: PageDirection;
+    }>,
   ): Async<ChatPage, "invalid-cursor" | "invalid-page">;
   projectStatus(projectId: ProjectId): Async<SubjectStatus, "project-not-found">;
   routeFallback(

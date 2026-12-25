@@ -197,17 +197,22 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       return (await withRefs(db, [row]))[0];
     },
 
-    async page(p, { beforeSeq, limit, thread }) {
+    async page(p, { beforeSeq, fromSeq, limit, thread }) {
       let query = db
         .selectFrom("orchestrator_chat_messages")
         .selectAll()
         .where("project_id", "=", p);
       if (beforeSeq !== undefined) query = query.where("seq", "<", beforeSeq);
+      if (fromSeq !== undefined) query = query.where("seq", ">=", fromSeq);
       if (thread !== undefined) {
         query = query.where("thread_kind", "=", thread.kind).where("thread_id", "=", thread.id);
       }
-      const rows = await query.orderBy("seq", "desc").limit(limit).execute();
-      return withRefs(db, rows);
+      const rows = await query
+        .orderBy("seq", fromSeq === undefined ? "desc" : "asc")
+        .limit(limit)
+        .execute();
+      const messages = await withRefs(db, rows);
+      return fromSeq === undefined ? messages : messages.toReversed();
     },
 
     async markSubmitted(p, id, attempt) {
