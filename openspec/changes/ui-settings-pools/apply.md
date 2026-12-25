@@ -28,7 +28,7 @@
 
 - **Completed**: `28 of 28` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: `none`
-- Gates at `5157844f`, `main` included: `task check` 11050 pass, 4 skip, 0 fail; `task e2e` in strict replay 254 technical checks and 268 journeys pass; `task test:os` 35 pass, 2 skip, 0 fail.
+- Gates at `5157844f`, `main` included: `task check` 11050 pass, 4 skip, 0 fail; `task e2e` in strict replay 254 technical checks and 268 journeys pass; `task test:os` 35 pass, 2 skip, 0 fail at `6f9da887` and again at `3fff6caa`.
 
 ---
 
