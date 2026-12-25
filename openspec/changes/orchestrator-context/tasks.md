@@ -35,16 +35,16 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Tool `ask_clarification`; the tool lists in tests name nine tools
-- [ ] 5.2 `route_message` with `answeredBy`
-- [ ] 5.3 `listMessages` entries carry `waiting` and `question` within four store queries
+- [x] 5.1 Tool `ask_clarification`; the tool lists in tests name nine tools
+- [x] 5.2 `route_message` with `answeredBy`
+- [x] 5.3 `listMessages` entries carry `waiting` and `question` within four store queries
 
 ## 6. Facts for the context
 
 Blocked by: 1, 4
 
-- [ ] 6.1 `openedAt` on `OpenUnit` and `WaitingRequest`, `ChangesPort.listClosedSince`, adapters in `apps/web`; `get_status` output unchanged
-- [ ] 6.2 `server/context-facts.ts`: `statusSnapshot` and `conversationFacts` on the service
+- [x] 6.1 `openedAt` on `OpenUnit` and `WaitingRequest`, `ChangesPort.listClosedSince`, adapters in `apps/web`; `get_status` output unchanged
+- [x] 6.2 `server/context-facts.ts`: `statusSnapshot` and `conversationFacts` on the service
 
 ## 7. Fresh context at a wake
 
