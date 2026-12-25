@@ -32,5 +32,5 @@ const findings = files
       ({ line, text }) => `${path}:${line}: lint attribute in production code: ${text}`,
     ),
   );
-for (const finding of findings) console.error(finding);
-process.exit(findings.length === 0 ? 0 : 1);
+for (const finding of findings) process.stderr.write(`${finding}\n`);
+process.exitCode = findings.length === 0 ? 0 : 1;

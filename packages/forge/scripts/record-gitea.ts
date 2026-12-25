@@ -71,17 +71,17 @@ async function checkMergeTitle(baseUrl: string, token: string): Promise<boolean>
   const title = merge?.request.body?.merge_title_field;
   const message = merge?.request.body?.merge_message_field;
   if (typeof title !== "string") {
-    console.error("merge-title check: no recorded merge request with merge_title_field");
+    process.stderr.write("merge-title check: no recorded merge request with merge_title_field\n");
     return false;
   }
-  console.log(
-    `merge-title check: request carries merge_title_field=${JSON.stringify(title)}, merge_message_field ${typeof message === "string" ? "present" : "MISSING"}`,
+  process.stdout.write(
+    `merge-title check: request carries merge_title_field=${JSON.stringify(title)}, merge_message_field ${typeof message === "string" ? "present" : "MISSING"}\n`,
   );
   const res = await api(baseUrl, token, `/repos/${USER}/${REPO}/commits?sha=main&limit=50`);
   const commits = v.parse(CommitsSchema, await res.json());
   const found = commits.some((c) => c.commit.message.split("\n")[0] === title);
-  console.log(
-    `merge-title check: squash commit on main with title ${JSON.stringify(title)}: ${found ? "FOUND" : "NOT FOUND"}`,
+  process.stdout.write(
+    `merge-title check: squash commit on main with title ${JSON.stringify(title)}: ${found ? "FOUND" : "NOT FOUND"}\n`,
   );
   return found && typeof message === "string";
 }
@@ -150,7 +150,7 @@ async function record(container: string, port: number): Promise<number> {
   }
   const titleOk = await checkMergeTitle(baseUrl, token);
   if (!titleOk) {
-    console.error("merge-title check FAILED");
+    process.stderr.write("merge-title check FAILED\n");
     await rm(TMP, { force: true });
     return 2;
   }
@@ -182,7 +182,7 @@ async function main(): Promise<number> {
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
   const timer = setTimeout(() => {
-    console.error("record-gitea: aborted after 15 minutes");
+    process.stderr.write("record-gitea: aborted after 15 minutes\n");
     void cleanup().finally(() => process.exit(1));
   }, TIMEOUT_MS);
   try {
@@ -214,10 +214,9 @@ async function main(): Promise<number> {
   }
 }
 
-main().then(
-  (code) => process.exit(code),
-  (e: unknown) => {
-    console.error(e instanceof Error ? e.message : "record-gitea failed");
-    process.exit(1);
-  },
-);
+try {
+  process.exitCode = await main();
+} catch (e: unknown) {
+  process.stderr.write(`${e instanceof Error ? e.message : "record-gitea failed"}\n`);
+  process.exitCode = 1;
+}

@@ -9,11 +9,9 @@
       "exceptions": "lint/exceptions.json",
       "testFiles": [
         "packages/*/tests/**",
-        "packages/*/scripts/**",
         "tests/**",
         "e2e/**",
         "e2e.config.ts",
-        "scripts/**",
         "crates/*/tests/**"
       ]
     }
@@ -103,15 +101,7 @@
   },
   "overrides": [
     {
-      "files": [
-        "packages/*/tests/**",
-        "packages/*/scripts/**",
-        "tests/**",
-        "e2e/**",
-        "e2e.config.ts",
-        "scripts/**",
-        "crates/*/tests/**"
-      ],
+      "files": ["packages/*/tests/**", "tests/**", "e2e/**", "e2e.config.ts", "crates/*/tests/**"],
       "rules": {
         "typescript/await-thenable": "off",
         "livespec/approved-exceptions": "off",

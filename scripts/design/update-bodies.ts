@@ -186,12 +186,12 @@ const doc: string[] = [
 for (const r of rows)
   doc.push(`## \`${r[1]}\` (#${num(r[1])})`, "", body(r).replace(/^## /gm, "### "), "");
 await Bun.write(`${DESIGN_DIR}/04-change-briefs.md`, doc.join("\n"));
-console.log(`rendered ${rows.length} briefs; all design links resolved`);
+process.stdout.write(`rendered ${rows.length} briefs; all design links resolved\n`);
 
 if (flag === "--apply") {
   for (const r of rows) {
     await $`gh issue edit ${num(r[1])} --repo ${repo} --body ${body(r)}`.quiet();
     process.stdout.write(".");
   }
-  console.log(`\nupdated ${rows.length} issues`);
+  process.stdout.write(`\nupdated ${rows.length} issues\n`);
 }

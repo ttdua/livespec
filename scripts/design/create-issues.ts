@@ -20,7 +20,7 @@ const waveOf = (id: string): number => {
   wave.set(id, value);
   return value;
 };
-rows.forEach((r) => waveOf(r[1]));
+for (const r of rows) waveOf(r[1]);
 
 const DESIGN = "https://github.com/ttdua/livespec/tree/main/docs/design/workbench";
 const MODULE_TEXT: Record<string, string> = {
@@ -171,6 +171,6 @@ for (const [, id, , deps] of rows) {
   }
 }
 
-console.log(
-  `issues: ${Object.keys(state.issues).length}, sub-issue links: ${state.subIssues.length}, blocked-by links: ${state.blocks.length}`,
+process.stdout.write(
+  `issues: ${Object.keys(state.issues).length}, sub-issue links: ${state.subIssues.length}, blocked-by links: ${state.blocks.length}\n`,
 );

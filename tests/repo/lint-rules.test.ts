@@ -275,11 +275,9 @@ test("a lint error in a component script is reported", async () => {
 
 const TEST_FILE_PATTERNS = [
   "packages/*/tests/**",
-  "packages/*/scripts/**",
   "tests/**",
   "e2e/**",
   "e2e.config.ts",
-  "scripts/**",
   "crates/*/tests/**",
 ];
 
@@ -306,11 +304,29 @@ test("no lint pattern can turn a file in src into test code", async () => {
     "packages/a/src/scripts/x.ts",
     "packages/a/src/testing/x.ts",
     "apps/web/src/lib/fakes/x.ts",
+    "scripts/x.ts",
+    "packages/a/scripts/x.ts",
   ];
   const matched = production.filter((file) =>
     [...testFiles, ...overrideFiles].some((pattern) => matchesGlob(file, pattern)),
   );
   expect(matched).toEqual([]);
+});
+
+test("scripts follow the production rules", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const source =
+    'const m = new Map<string, string>();\nexport const x = m.get("a")!;\nconsole.log(x);\n';
+
+  const lines = await lintTree(
+    { ...config, jsPlugins: (config.jsPlugins ?? []).map((plugin) => join(ROOT, plugin)) },
+    { "scripts/x.ts": source, "packages/a/scripts/x.ts": source },
+  );
+
+  expect(lines).toHaveLength(4);
+  for (const rule of ["no-non-null-assertion", "no-console"]) {
+    expect(lines.filter((line) => line.includes(rule))).toHaveLength(2);
+  }
 });
 
 test("a file name does not relax the rules", async () => {

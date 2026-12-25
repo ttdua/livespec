@@ -51,8 +51,8 @@ function stale(): string[] {
 
 if (process.argv.includes("--report")) {
   const raw: unknown = JSON.parse(readFileSync(REGISTRY, "utf8"));
-  console.log(JSON.stringify(raw, null, 2));
+  process.stdout.write(`${JSON.stringify(raw, null, 2)}\n`);
 }
 const problems = stale();
-for (const problem of problems) console.error(`stale exception: ${problem}`);
-process.exit(problems.length === 0 ? 0 : 1);
+for (const problem of problems) process.stderr.write(`stale exception: ${problem}\n`);
+process.exitCode = problems.length === 0 ? 0 : 1;
