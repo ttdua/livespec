@@ -136,6 +136,20 @@ describe("get and timeline", () => {
     expect(codeOf(await hh.service.get(idOf("shaping", "nope")))).toBe("shaping-not-found");
   });
 
+  test("get returns the reference version", async () => {
+    const hh = (h = await setupShapings());
+    const s = await open(hh);
+    const read = async () => must(await hh.service.get(s.id));
+    expect((await read()).referenceVersion).toBe(1);
+    must(await hh.service.recordFindings(s.id, [finding], "agent"));
+    const found = await read();
+    expect(found.referenceVersion).toBe(2);
+    must(await hh.service.recordProgress(s.id, "surveyed the rate limiter", "agent"));
+    const progressed = await read();
+    expect(progressed.referenceVersion).toBe(2);
+    expect(progressed.version).toBeGreaterThan(found.version);
+  });
+
   test("sources returns every version with its number", async () => {
     const counting = countingRepos();
     const hh = (h = await setupShapings({ repos: counting.repos }));
