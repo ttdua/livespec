@@ -2,7 +2,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test
 import { noopLogger } from "@livespec/contracts/fakes";
 import {
   appendFileSync,
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -14,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GitCli } from "../src/index.ts";
 import { configHooksSkipReason } from "./support/config-hooks.ts";
+import { installFailingHook, installMarkingHooks, redirectMarkingHooks } from "./support/hooks.ts";
 import { type GitServer, startGitServer } from "./support/http-git-server.ts";
 import {
   cleanupTemp,
@@ -50,17 +50,6 @@ function setUp() {
 
 type Setup = ReturnType<typeof setUp>;
 
-function writeHook(folder: string, name: string, body: string): void {
-  mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, name), `#!/bin/sh\n${body}\n`);
-  chmodSync(join(folder, name), 0o755);
-}
-
-/** Hooks in `folder` that add their name to the file `mark`. */
-function writeMarkingHooks(folder: string, mark: string, names: readonly string[]): void {
-  for (const name of names) writeHook(folder, name, `echo ${name} >> '${mark}'`);
-}
-
 /** Names of the hooks that ran since the last call. */
 function takeRan(mark: string): string[] {
   if (!existsSync(mark)) return [];
@@ -78,7 +67,7 @@ const HOOKS = ["pre-commit", "commit-msg", "pre-merge-commit", "post-checkout", 
 
 function plantUserHooks(s: Setup): void {
   const folder = join(s.home, "hooks");
-  writeMarkingHooks(folder, s.plantedMark, HOOKS);
+  installMarkingHooks(folder, s.plantedMark, HOOKS);
   writeFileSync(join(s.home, ".gitconfig"), `[core]\n\thooksPath = ${folder}\n`);
 }
 
@@ -101,7 +90,7 @@ async function expectProjectHooks(s: Setup): Promise<void> {
 }
 
 const installPlainHooks = (s: Setup) =>
-  writeMarkingHooks(join(s.clone, ".git/hooks"), s.mark, HOOKS);
+  installMarkingHooks(join(s.clone, ".git/hooks"), s.mark, HOOKS);
 
 function installLefthookHooks(s: Setup): void {
   const commands = HOOKS.map(
@@ -135,7 +124,7 @@ describe("Hooks of the project only", () => {
 
   test("Failing project hook stops the commit", async () => {
     const s = setUp();
-    writeHook(join(s.clone, ".git/hooks"), "pre-commit", "exit 1");
+    installFailingHook(join(s.clone, ".git/hooks"), "pre-commit");
     const before = gitSync(s.clone, s.setupEnv, "rev-parse", "HEAD");
     writeFileSync(join(s.clone, "a.txt"), "a\n");
     expect((await s.git.commitAll(s.clone, { message: "a" })).ok).toBe(false);
@@ -174,7 +163,7 @@ describe("Hooks of the project only", () => {
   test("Template hooks do not reach a clone", async () => {
     const s = setUp();
     const template = join(s.home, "template");
-    writeMarkingHooks(join(template, "hooks"), s.plantedMark, ["pre-commit", "post-checkout"]);
+    installMarkingHooks(join(template, "hooks"), s.plantedMark, ["pre-commit", "post-checkout"]);
     writeFileSync(join(s.home, ".gitconfig"), `[init]\n\ttemplateDir = ${template}\n`);
     const fresh = join(s.root, "fresh");
     must(await s.git.clone(s.remote, fresh));
@@ -187,9 +176,9 @@ describe("core.hooksPath of the clone", () => {
   test("an absolute folder replaces .git/hooks", async () => {
     const s = setUp();
     plantUserHooks(s);
-    writeHook(join(s.clone, ".git/hooks"), "pre-commit", "exit 1");
+    installFailingHook(join(s.clone, ".git/hooks"), "pre-commit");
     const folder = join(s.root, "project hooks é");
-    writeMarkingHooks(folder, s.mark, HOOKS);
+    installMarkingHooks(folder, s.mark, HOOKS);
     must(await s.git.setConfig(s.clone, "core.hooksPath", folder));
     await expectProjectHooks(s);
     expect(takeRan(s.plantedMark)).toEqual([]);
@@ -198,7 +187,7 @@ describe("core.hooksPath of the clone", () => {
   test("a relative folder is the one of the checkout the command runs in", async () => {
     const s = setUp();
     plantUserHooks(s);
-    writeMarkingHooks(join(s.clone, "tools/hooks"), s.mark, HOOKS);
+    installMarkingHooks(join(s.clone, "tools/hooks"), s.mark, HOOKS);
     gitSync(s.clone, s.setupEnv, "add", "-A");
     gitSync(s.clone, s.setupEnv, "commit", "-q", "-m", "add hooks");
     must(await s.git.setConfig(s.clone, "core.hooksPath", "tools/hooks"));
@@ -209,18 +198,19 @@ describe("core.hooksPath of the clone", () => {
   test("a relative folder of a new worktree is its own, not the one of the clone", async () => {
     const s = setUp();
     const folder = join(s.clone, "tools/hooks");
-    writeHook(folder, "post-checkout", `echo branch >> '${s.mark}'`);
+    installMarkingHooks(folder, s.mark, ["post-checkout"]);
     gitSync(s.clone, s.setupEnv, "add", "-A");
     gitSync(s.clone, s.setupEnv, "commit", "-q", "-m", "add hooks");
-    writeHook(folder, "post-checkout", `echo clone >> '${s.mark}'`);
+    redirectMarkingHooks(folder, s.plantedMark);
     must(await s.git.setConfig(s.clone, "core.hooksPath", "tools/hooks"));
     must(await addWorktree(s, "change"));
-    expect(takeRan(s.mark)).toEqual(["branch"]);
+    expect(takeRan(s.mark)).toEqual(["post-checkout"]);
+    expect(takeRan(s.plantedMark)).toEqual([]);
   });
 
   test("a folder below the home is found", async () => {
     const s = setUp();
-    writeMarkingHooks(join(s.home, "project-hooks"), s.mark, HOOKS);
+    installMarkingHooks(join(s.home, "project-hooks"), s.mark, HOOKS);
     must(await s.git.setConfig(s.clone, "core.hooksPath", "~/project-hooks"));
     await expectProjectHooks(s);
   });
@@ -229,7 +219,7 @@ describe("core.hooksPath of the clone", () => {
     const s = setUp();
     plantUserHooks(s);
     installPlainHooks(s);
-    writeMarkingHooks(s.clone, s.mark, HOOKS);
+    installMarkingHooks(s.clone, s.mark, HOOKS);
     must(await s.git.setConfig(s.clone, "core.hooksPath", ""));
     must(await s.git.commitAll(s.clone, { message: "a" }));
     expect(takeRan(s.mark)).toEqual([]);
