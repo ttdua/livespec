@@ -348,6 +348,12 @@ export function describeGitContract(label: string, setup: () => GitSubject | Pro
       expect(codeOf(await s.git.containsWork(clone, "nope", "main"))).toBe("not-found");
     });
 
+    test("work is not checked in a folder that is no repository", async () => {
+      const s = await setup();
+      const missing = `${s.workDir}/missing`;
+      expect(codeOf(await s.git.containsWork(missing, "main", "main"))).toBe("failed");
+    });
+
     test("merge base after a merge", async () => {
       const s = await setup();
       const clone = await cloneFresh(s, "clone");

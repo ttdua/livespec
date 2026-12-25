@@ -323,6 +323,8 @@ export class InMemoryGit implements GitPort {
   }
 
   async containsWork(dir: string, commit: string, head: string): Promise<R<boolean>> {
+    const at = this.#locate(dir);
+    if (!at.ok) return fail("failed", at.error.message);
     const merged = await this.resolveRef(dir, commit);
     if (!merged.ok) return merged;
     const theirs = await this.resolveRef(dir, head);

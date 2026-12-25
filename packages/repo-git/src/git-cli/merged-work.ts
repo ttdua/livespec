@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { domainError, err, ok } from "@livespec/contracts";
-import type { GitExec, GitFailure, GitResult } from "./exec.ts";
+import { asFailed, type GitExec, type GitResult } from "./exec.ts";
 
 /** Two commits of a repository, by sha, and where its objects are. */
 export type MergedWorkQuery = Readonly<{
@@ -32,9 +32,6 @@ export function unconfiguredEnv(
   };
 }
 
-const failed = ({ message, details }: GitFailure): GitResult<never> =>
-  err(domainError("failed", message, details));
-
 const linesOf = (text: string): string[] => text.split("\n").filter((line) => line !== "");
 
 /** Git commands in one repository; every failure is `failed`, since both commits are known. */
@@ -49,18 +46,18 @@ class Repository {
 
   async lines(...args: readonly string[]): Promise<GitResult<readonly string[]>> {
     const result = await this.#exec.run(args, { cwd: this.#dir });
-    return result.ok ? ok(linesOf(result.value.stdout)) : failed(result.error);
+    return result.ok ? ok(linesOf(result.value.stdout)) : asFailed(result.error);
   }
 
   /** The tree of a merge of `theirs` into `ours`; `null` when they conflict. */
   async mergedTree(ours: string, theirs: string): Promise<GitResult<string | null>> {
     const args = ["merge-tree", "--write-tree", "--no-messages", ours, theirs];
     const result = await this.#exec.raw(args, { cwd: this.#dir });
-    if (!result.ok) return failed(result.error);
+    if (!result.ok) return asFailed(result.error);
     const [tree] = linesOf(result.value.stdout);
     if (tree !== undefined && result.value.code === 0) return ok(tree);
     if (tree !== undefined && result.value.code === 1) return ok(null);
-    return failed(this.#exec.failure(args, result.value));
+    return asFailed(this.#exec.failure(args, result.value));
   }
 }
 
@@ -165,7 +162,7 @@ export async function holdsMergedWork(
     scratch = await mkdtemp(join(tmpdir(), "livespec-merged-work-"));
     const init = ["init", "--quiet", "--bare", `--object-format=${query.objectFormat}`, scratch];
     const made = await exec.run(init, { cwd: scratch });
-    if (!made.ok) return failed(made.error);
+    if (!made.ok) return asFailed(made.error);
     const info = join(scratch, "objects", "info");
     await mkdir(info, { recursive: true });
     await Bun.write(join(info, "alternates"), `${query.objectsDir}\n`);

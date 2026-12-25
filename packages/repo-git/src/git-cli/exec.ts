@@ -14,6 +14,10 @@ import { bunCommandRunner, type CommandResult, type CommandRunner } from "./runn
 export type GitFailure = DomainError<GitErrorCode>;
 export type GitResult<T> = Result<T, GitFailure>;
 
+/** `failure` with the code `failed`, whatever git said. */
+export const asFailed = ({ message, details }: GitFailure): GitResult<never> =>
+  err(domainError("failed", message, details));
+
 export type ExecOptions = {
   readonly cwd?: string;
   readonly auth?: GitAuth;

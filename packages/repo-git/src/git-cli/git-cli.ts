@@ -21,8 +21,9 @@ import type { Async } from "@livespec/contracts";
 import { plainArgs } from "./args.ts";
 import { discardClone, targetState, type TargetState } from "./clone-cleanup.ts";
 import { CloneReporter } from "./clone-reporter.ts";
+import { isKnownAncestor, resolveCommit } from "./commits.ts";
 import { appendExcludes } from "./exclude-file.ts";
-import { GitExec, type GitResult } from "./exec.ts";
+import { asFailed, GitExec, type GitResult } from "./exec.ts";
 import { holdsMergedWork, unconfiguredEnv } from "./merged-work.ts";
 import { canonicalPath, isMissing } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
@@ -274,12 +275,7 @@ export class GitCli implements GitPort {
     if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
-    const result = await this.#exec.raw(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
-      cwd: cwd.value,
-    });
-    if (!result.ok) return result;
-    if (result.value.code === 0) return ok(result.value.stdout.trim());
-    return err(domainError("not-found", `unknown ref: ${ref}`));
+    return resolveCommit(this.#exec, cwd.value, ref);
   }
 
   async changedPaths(dir: string, ref: string): G<readonly string[]> {
@@ -310,17 +306,17 @@ export class GitCli implements GitPort {
   async containsWork(dir: string, commit: string, head: string): G<boolean> {
     const plain = plainArgs(commit, head);
     if (!plain.ok) return plain;
-    const merged = await this.resolveRef(dir, commit);
-    if (!merged.ok) return merged;
-    const theirs = await this.resolveRef(dir, head);
-    if (!theirs.ok) return theirs;
-    const isMerged = await this.isAncestor(dir, theirs.value, merged.value);
-    if (!isMerged.ok || isMerged.value) return isMerged;
     const cwd = await repositoryRoot(this.#exec, dir);
-    if (!cwd.ok) return cwd;
+    if (!cwd.ok) return asFailed(cwd.error);
+    const merged = await resolveCommit(this.#exec, cwd.value, commit);
+    if (!merged.ok) return merged;
+    const theirs = await resolveCommit(this.#exec, cwd.value, head);
+    if (!theirs.ok) return theirs;
+    const isMerged = await isKnownAncestor(this.#exec, cwd.value, theirs.value, merged.value);
+    if (!isMerged.ok || isMerged.value) return isMerged;
     const args = ["rev-parse", "--show-object-format", "--git-path", "objects"];
     const read = await this.#exec.run(args, { cwd: cwd.value });
-    if (!read.ok) return read;
+    if (!read.ok) return asFailed(read.error);
     const [objectFormat = "", ...path] = read.value.stdout.replace(/\n$/, "").split("\n");
     return holdsMergedWork(this.#unconfigured, {
       objectsDir: resolve(cwd.value, path.join("\n")),

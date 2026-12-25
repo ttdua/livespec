@@ -432,3 +432,97 @@ describe("GitCli containsWork leaves nothing behind", () => {
     expect(readdirSync(w.dir)).not.toContain(".livespec");
   });
 });
+
+describe("GitCli containsWork never takes a failure for an unknown commit", () => {
+  const codeOf = async (git: GitCli, dir: string, commit: string, head: string) => {
+    const answer = await git.containsWork(dir, commit, head);
+    return answer.ok ? String(answer.value) : answer.error.code;
+  };
+  const UNKNOWN = "1".repeat(40);
+
+  /** Every git call of a check, by position; the version probe is left out. */
+  const countCalls = async (w: ReturnType<typeof world>, merged: string) => {
+    let calls = 0;
+    const runner: CommandRunner = async (args, opts) => {
+      if (args[0] !== "--version") calls += 1;
+      return bunCommandRunner(args, opts);
+    };
+    expect(await w.holds(merged, w.c2, new GitCli({ env: w.env, runner }))).toBe(true);
+    return calls;
+  };
+
+  test.each([
+    ["killed", { code: 137, stdout: "", stderr: "", timedOut: false }],
+    ["stopped without a code", { code: null, stdout: "", stderr: "", timedOut: false }],
+    ["timed out", { code: null, stdout: "", stderr: "", timedOut: true }],
+    [
+      "refused with words of an unknown commit",
+      { code: 128, stdout: "", stderr: "fatal: Not a valid commit name", timedOut: false },
+    ],
+    [
+      "refused with words of an unknown repository",
+      { code: 128, stdout: "", stderr: "fatal: not a git repository", timedOut: false },
+    ],
+  ])("a git that is %s at any call", async (_name, reply) => {
+    const w = world();
+    w.moveMain();
+    const merged = w.land.rebase(w.c2);
+    const total = await countCalls(w, merged);
+    expect(total).toBeGreaterThan(6);
+    for (let failing = 1; failing <= total; failing++) {
+      let calls = 0;
+      const runner: CommandRunner = async (args, opts) => {
+        if (args[0] !== "--version") calls += 1;
+        return calls === failing ? reply : bunCommandRunner(args, opts);
+      };
+      const git = new GitCli({ env: w.env, runner });
+      expect([failing, await codeOf(git, w.dir, merged, w.c2)]).toEqual([failing, "failed"]);
+    }
+  });
+
+  test.each(["commit", "head"] as const)("a damaged object of the %s", async (which) => {
+    const w = world();
+    w.moveMain();
+    const merged = w.land.squash(w.c2);
+    const sha = which === "commit" ? merged : w.c2;
+    const file = join(w.dir, ".git", "objects", sha.slice(0, 2), sha.slice(2));
+    chmodSync(file, 0o644);
+    writeFileSync(file, "garbage");
+    expect(await codeOf(new GitCli({ env: w.env }), w.dir, merged, w.c2)).toBe("failed");
+  });
+
+  test("a damaged pack", async () => {
+    const w = world();
+    w.moveMain();
+    const merged = w.land.squash(w.c2);
+    w.run("repack", "-adq");
+    const packs = join(w.dir, ".git", "objects", "pack");
+    for (const name of readdirSync(packs).filter((n) => n.endsWith(".pack"))) {
+      chmodSync(join(packs, name), 0o644);
+      writeFileSync(join(packs, name), "");
+    }
+    expect(await codeOf(new GitCli({ env: w.env }), w.dir, merged, w.c2)).toBe("failed");
+  });
+
+  test("a parent that is missing below the head", async () => {
+    const w = world();
+    w.moveMain();
+    const merged = w.land.squash(w.c2);
+    rmSync(join(w.dir, ".git", "objects", w.c1.slice(0, 2), w.c1.slice(2)));
+    expect(await codeOf(new GitCli({ env: w.env }), w.dir, merged, w.c2)).toBe("failed");
+  });
+
+  test.each(["", "warning: unable to access '/home/x/.config/git/config'\n"])(
+    "an unknown commit is still not-found when git prints %j",
+    async (noise) => {
+      const w = world();
+      const runner: CommandRunner = async (args, opts) => {
+        const result = await bunCommandRunner(args, opts);
+        return { ...result, stderr: noise + result.stderr };
+      };
+      const git = new GitCli({ env: w.env, runner });
+      expect(await codeOf(git, w.dir, UNKNOWN, w.c1)).toBe("not-found");
+      expect(await codeOf(git, w.dir, w.c1, UNKNOWN)).toBe("not-found");
+    },
+  );
+});
