@@ -56,6 +56,7 @@ None.
 - `mcp-library`: new requirement for a probe process that cannot be killed.
 - `repo-workspace`: new requirements for failed clone progress reports and a failed clean-up of a clone.
 - `verify-runner`: *Dependency links in the base worktree* covers a folder that cannot be checked; new requirement for lost `Verify` output.
+- `ship-and-merge`: new requirement that every failed issue step is reported (added on 2026-12-25 with the owner's approval, for code that #414 brought to `main` during this change).
 
 `fix-loop` (*Failed steps*) and `inputs` (*Read from session updates*) already require the logs this change adds, so they have no delta.
 

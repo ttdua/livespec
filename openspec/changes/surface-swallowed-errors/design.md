@@ -80,6 +80,8 @@ The adapter's log `agent process did not start` gains the error code, because it
 
 **D11. No journey.** The changes are visible in logs, on stderr or in a race of two requests. No user goal reaches them.
 
+**D12. Issue steps of `shipping` report every failure.** `forEachOpenIssue` of #414 collects the failures of all issues and throws only the first. The outbox stores that one and runs the effect again, so the others stay unseen for as long as the first fails. The first is still thrown; each further one is logged. A failed step becomes an error class that carries its operation and code, so the log does not have to parse a message. Rejected: throwing all failures together, because the stored error would change its form. The owner approved the addition on 2026-12-25.
+
 ## Outcome of every site
 
 Paths are shortened: `web/` is `apps/web/src/lib/`, and `<package>/` is `packages/<package>/src/`.
@@ -119,7 +121,7 @@ Paths are shortened: `web/` is `apps/web/src/lib/`, and `<package>/` is `package
 
 The table in `brainstorm.md` lists the sites with their reasons. 30 belong to the 90 sites of the scan. `telemetry/client.ts:81` and `inputs/server/session-chain.ts:21` do not.
 
-### Sites that came from `main` during the change (5)
+### Sites that came from `main` during the change (6)
 
 #415 and #414 were merged after the scan, so the 90 do not count them.
 
@@ -127,6 +129,7 @@ The table in `brainstorm.md` lists the sites with their reasons. 30 belong to th
 |---|---|
 | `web/features/settings/hooks/pool-mutations.ts:72`, `:74` | Silent, approved by the owner on 2026-12-25: group D, the page boundary shows a failed read and the next version tries again |
 | `repo-git/git-cli/merged-work.ts` (`discard`) | Changed: a folder that stays behind is logged; the answer does not change |
+| `shipping/server/effect-handlers.ts` (`forEachOpenIssue`) | Changed: every failure after the first is logged (D12) |
 | `shipping/server/change-queue.ts` | Left to #282: a queue tail |
 | `forge/gitea/context-glob.ts` | Kept: the constant is the answer, "not a valid range" |
 

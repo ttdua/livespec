@@ -57,6 +57,8 @@
 | `killProcess` (`packages/mcp-library/src/adapters/sdk-probe-stdio.ts`) | new | `(pid: number, server: string, logger: Logger) => void`. Deviation: `openStdio(spec, logger)` takes the logger too | no |
 | `lint/exceptions.json` | modified | four entries of design D10: `{ file, rules: ["no-empty"], code: "} catch {}", reason, approvedBy }` | no |
 
+| `StepFailed` (`packages/shipping/src/server/effect-handlers.ts`) | new | `class StepFailed extends Error { constructor(readonly operation: string, readonly code: string) }`; message `<operation> failed: <code>`, as today; not exported | no |
+
 `public` means exported from a package entry point; no remote function, command line or stored format changes.
 
 ---
@@ -367,6 +369,26 @@ rg -nU --pcre2 'catch\s*(\([^)]*\))?\s*\{\s*(//[^\n]*\s*)+\}' packages apps scri
 
 ---
 
+## Task 11: Every failed issue step is reported — implements 11
+
+**Covers:** 11.1, 11.2
+**Difficulty:** Easy
+**Blocked by:** Task 10
+
+**Files:**
+- Modify: `packages/shipping/src/server/effect-handlers.ts`
+- Test: `packages/shipping/tests/server/effect-handlers.test.ts`
+
+- [ ] **Step 1: Write the failing test** `Two issues fail` in `closing issues after a merge`: three linked issues, `closeIssue` answers `unavailable` for 12 and `unauthorized` for 13. The delivery rejects with `closeIssue failed: unavailable`; the only new warning is `issue step failed` with `{ changeId, issue: 13, operation: "closeIssue", code: "unauthorized" }`; issue 14 is closed.
+- [ ] **Step 2: Write the test for a thrown error**: the forge throws `new TypeError("s3cret")` for issue 13. The warning has `{ changeId, issue: 13, error: "TypeError" }` and no entry contains `s3cret`.
+- [ ] **Step 3: Extend** `a failed %s of one issue does not hold back the next, and the first failure is thrown` by the scenario `One issue fails`: no warning `issue step failed` is logged.
+- [ ] **Step 4: Implement.** `valueOf` and `doneOr` throw `StepFailed`. `forEachOpenIssue` gets the logger, throws the first failure as it was caught and logs the others. The messages stored in the outbox stay the same.
+- [ ] **Step 5: Run** `bun test packages/shipping tests/web/composition` and `task lint`. Expected: PASS.
+- [ ] **Step 6: Commit:** `fix(shipping): report every failed issue step (#281)`.
+- [ ] **Step 7: Run** `task check` on the final code. Expected: PASS.
+
+---
+
 ## Scenario → test
 
 Most new and changed scenarios have a test of the same name. The others are:
@@ -380,6 +402,7 @@ Most new and changed scenarios have a test of the same name. The others are:
 | Failed output event | `an output event that cannot be built is logged and the run finishes` |
 | Failed progress event | `a progress event that cannot be built is logged and the next one is published` |
 | Throwing progress consumer | `a throwing onProgress does not break the clone` |
+| Git configuration cannot be listed | `goes without git's files when they cannot be listed` |
 | Cancelled clone cannot be removed | `a cancelled clone stays cancelled`; the outcome `cancelled` of the event: `abort while held: cancelled, no directory, retry works` |
 
 | Capability | Scenarios | Test |
@@ -412,3 +435,4 @@ Most new and changed scenarios have a test of the same name. The others are:
 | `skill-library` | Place that cannot be checked; Worktree that cannot be checked | `skill-links.test.ts`, `deliver.test.ts` (Task 7) |
 | `skill-library` | Missing worktree is refused; Exclude failure writes no link; Symlinked parent is not followed | `prepare-session.test.ts`, `deliver.test.ts`, `skill-links.test.ts`, existing |
 | `mcp-library` | Process already gone; Kill refused | `sdk-probe-stdio.test.ts` (Task 7) |
+| `ship-and-merge` | Two issues fail; One issue fails | `effect-handlers.test.ts` (Task 11); the second extends `a failed %s of one issue does not hold back the next, and the first failure is thrown` |
