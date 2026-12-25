@@ -1,0 +1,336 @@
+import { expect, test } from "bun:test";
+import { directiveFindings } from "../../../scripts/lint/exceptions/directives.ts";
+import type { Finding } from "../../../scripts/lint/exceptions/registry.ts";
+import { openProject } from "../../../scripts/lint/exceptions/project.ts";
+import { ROOT } from "../helpers.ts";
+
+type Expected = { readonly content: string; readonly refusal?: string };
+
+const shape = (finding: Finding): Expected =>
+  finding.refusal === undefined
+    ? { content: finding.content }
+    : { content: finding.content, refusal: finding.refusal };
+
+const LATE = "it covers the rest of the file";
+const NO_END = "it has no fixed end";
+const RULES = "it must name its rules";
+
+const cases: readonly (readonly [string, string, string, readonly Expected[]])[] = [
+  [
+    "next-line directive keeps the next code line",
+    "a.ts",
+    "// oxlint-disable-next-line no-console -- why\n  f();",
+    [{ content: "// oxlint-disable-next-line no-console -- why\nf();" }],
+  ],
+  [
+    "next-line directive keeps comments and drops blank lines up to the code",
+    "a.ts",
+    "// oxlint-disable-next-line no-console -- why\n\n// more\n  f();",
+    [{ content: "// oxlint-disable-next-line no-console -- why\n// more\nf();" }],
+  ],
+  [
+    "CRLF gives the same content as LF",
+    "a.ts",
+    "// oxlint-disable-next-line no-console -- why\r\n\r\n// more\r\n  f();\r\n",
+    [{ content: "// oxlint-disable-next-line no-console -- why\n// more\nf();" }],
+  ],
+  [
+    "line directive keeps its own code line",
+    "a.ts",
+    "f(); // eslint-disable-line no-console",
+    [{ content: "f(); // eslint-disable-line no-console" }],
+  ],
+  [
+    "block comment directive runs through the comment and the next code line",
+    "a.ts",
+    "/* oxlint-disable-next-line no-console\n   more */\nf();",
+    [{ content: "/* oxlint-disable-next-line no-console\nmore */\nf();" }],
+  ],
+  [
+    "@ts-ignore after a line comment",
+    "a.ts",
+    "// @ts-ignore\nf();",
+    [{ content: "// @ts-ignore\nf();" }],
+  ],
+  [
+    "@ts-expect-error after a triple slash",
+    "a.ts",
+    "/// @ts-expect-error\nf();",
+    [{ content: "/// @ts-expect-error\nf();" }],
+  ],
+  [
+    "@ts-ignore without a space after the slashes",
+    "a.ts",
+    "//@ts-ignore\nf();",
+    [{ content: "//@ts-ignore\nf();" }],
+  ],
+  [
+    "@ts-ignore inside a one-line block comment",
+    "a.ts",
+    "/* @ts-ignore */\nf();",
+    [{ content: "/* @ts-ignore */\nf();" }],
+  ],
+  [
+    "@ts-expect-error inside a JSDoc comment",
+    "a.ts",
+    "/** @ts-expect-error */\nf();",
+    [{ content: "/** @ts-expect-error */\nf();" }],
+  ],
+  [
+    "a block comment that continues after the directive keeps the code line",
+    "a.ts",
+    "// @ts-ignore\n/* why\n   more */\nf();",
+    [{ content: "// @ts-ignore\n/* why\nmore */\nf();" }],
+  ],
+  [
+    "a markup comment that closes with code covers the next code row",
+    "a.html",
+    "<!-- oxlint-disable-next-line no-debugger\n b --> <div></div>\n<p/>",
+    [{ content: "<!-- oxlint-disable-next-line no-debugger\nb --> <div></div>\n<p/>" }],
+  ],
+  [
+    "a comment after the close does not hide the covered code",
+    "a.ts",
+    "// @ts-ignore\n/* why\n*/ // more\nf();",
+    [{ content: "// @ts-ignore\n/* why\n*/ // more\nf();" }],
+  ],
+  [
+    "a directive after a closed block and a line comment keeps the code",
+    "a.ts",
+    "/* a\n*/ // @ts-ignore\nf();",
+    [{ content: "*/ // @ts-ignore\nf();" }],
+  ],
+  [
+    "a closed block comment and a second block after the directive keep the code",
+    "a.ts",
+    "/* a\n @ts-ignore\n*/ /* b */\nf();",
+    [{ content: "@ts-ignore\n*/ /* b */\nf();" }],
+  ],
+  [
+    "a block comment closed on a row with code still covers the next code row",
+    "a.ts",
+    "/* a\n*/ f(); // oxlint-disable-next-line no-debugger\ndebugger;",
+    [{ content: "*/ f(); // oxlint-disable-next-line no-debugger\ndebugger;" }],
+  ],
+  [
+    "a directive whose comment closes after code covers the next code row",
+    "a.ts",
+    "/* a\n @ts-ignore */ f();\ng();",
+    [{ content: "@ts-ignore */ f();\ng();" }],
+  ],
+  [
+    "a line directive after code keeps the next row when the directive is not a block comment",
+    "a.ts",
+    "f(); // oxlint-disable-next-line no-debugger\ng();",
+    [{ content: "f(); // oxlint-disable-next-line no-debugger\ng();" }],
+  ],
+  [
+    "a block comment row that also holds code is the code row",
+    "a.ts",
+    "// @ts-ignore\n/* b */ f();\ng();",
+    [{ content: "// @ts-ignore\n/* b */ f();" }],
+  ],
+  [
+    "code after the close of a block comment ends the content",
+    "a.ts",
+    "// @ts-ignore\n/* why\n   more */ f();\ng();",
+    [{ content: "// @ts-ignore\n/* why\nmore */ f();" }],
+  ],
+  [
+    "@ts-ignore on line 3 of a block comment",
+    "a.ts",
+    "/*\n * a\n * @ts-ignore\n */\nf();",
+    [{ content: "* @ts-ignore\n*/\nf();" }],
+  ],
+  [
+    "@ts-ignore as a prefix of another word is still reported",
+    "a.ts",
+    "// @ts-ignoreFoo\nf();",
+    [{ content: "// @ts-ignoreFoo\nf();" }],
+  ],
+  [
+    "prettier-ignore in svelte markup has no fixed end",
+    "a.svelte",
+    "<!-- prettier-ignore -->\n<div></div>",
+    [{ content: "<!-- prettier-ignore -->", refusal: NO_END }],
+  ],
+  [
+    "prettier-ignore in html has no fixed end",
+    "a.html",
+    "<!-- prettier-ignore -->\n<div></div>",
+    [{ content: "<!-- prettier-ignore -->", refusal: NO_END }],
+  ],
+  [
+    "prettier-ignore-start in svelte has no fixed end",
+    "a.svelte",
+    "<!-- prettier-ignore-start -->\n<div></div>",
+    [{ content: "<!-- prettier-ignore-start -->", refusal: NO_END }],
+  ],
+  [
+    "prettier-ignore in css has no fixed end",
+    "a.css",
+    "/* prettier-ignore */\na {}",
+    [{ content: "/* prettier-ignore */", refusal: NO_END }],
+  ],
+  [
+    "prettier-ignore in ts has no fixed end",
+    "a.ts",
+    "// prettier-ignore\nf();",
+    [{ content: "// prettier-ignore", refusal: NO_END }],
+  ],
+  [
+    "svelte-ignore in markup has no fixed end",
+    "a.svelte",
+    "<!-- svelte-ignore a11y_x -->\n<div></div>",
+    [{ content: "<!-- svelte-ignore a11y_x -->", refusal: NO_END }],
+  ],
+  [
+    "svelte-ignore in a script comment has no fixed end",
+    "a.svelte",
+    "// svelte-ignore a11y_x\nf();",
+    [{ content: "// svelte-ignore a11y_x", refusal: NO_END }],
+  ],
+  [
+    "whole-file oxlint-disable covers the rest of the file",
+    "a.ts",
+    "/* oxlint-disable no-console */",
+    [{ content: "/* oxlint-disable no-console */", refusal: LATE }],
+  ],
+  [
+    "whole-file eslint-disable covers the rest of the file",
+    "a.ts",
+    "// eslint-disable\nf();",
+    [{ content: "// eslint-disable", refusal: LATE }],
+  ],
+  [
+    "@ts-nocheck covers the rest of the file",
+    "a.ts",
+    "// @ts-nocheck\nf();",
+    [{ content: "// @ts-nocheck", refusal: LATE }],
+  ],
+  [
+    "next-line directive without a rule name",
+    "a.ts",
+    "// oxlint-disable-next-line\nf();",
+    [{ content: "// oxlint-disable-next-line\nf();", refusal: RULES }],
+  ],
+  [
+    "next-line directive naming all",
+    "a.ts",
+    "// oxlint-disable-next-line all\nf();",
+    [{ content: "// oxlint-disable-next-line all\nf();", refusal: RULES }],
+  ],
+  [
+    "line directive with only a reason names no rule",
+    "a.ts",
+    "// eslint-disable-line -- why",
+    [{ content: "// eslint-disable-line -- why", refusal: RULES }],
+  ],
+  [
+    "go nolint without a rule name",
+    "a.go",
+    "//nolint\nfunc f() {",
+    [{ content: "//nolint\nfunc f() {", refusal: RULES }],
+  ],
+  [
+    "go nolint naming all",
+    "a.go",
+    "//nolint:all\nfunc f() {",
+    [{ content: "//nolint:all\nfunc f() {", refusal: RULES }],
+  ],
+  [
+    "go nolint after code covers that line",
+    "a.go",
+    "f() //nolint:errcheck // why",
+    [{ content: "f() //nolint:errcheck // why" }],
+  ],
+  [
+    "go nolint before code covers the code line",
+    "a.go",
+    "//nolint:errcheck\nfunc f() {",
+    [{ content: "//nolint:errcheck\nfunc f() {" }],
+  ],
+  [
+    "a documented directive name is not a directive",
+    "a.ts",
+    "/** Finds `oxlint-disable` comments. */",
+    [],
+  ],
+  ["a directive word after other text is not a directive", "a.ts", "// see @ts-ignore", []],
+  ["nolint is only read in go files", "a.ts", "const nolint = 1;", []],
+  [
+    "a lone CR ends the line like the linter does",
+    "a.ts",
+    "// oxlint-disable-next-line no-debugger\rdebugger;",
+    [{ content: "// oxlint-disable-next-line no-debugger\ndebugger;" }],
+  ],
+  [
+    "no-break space after the slashes is white space",
+    "a.ts",
+    "//\u00a0oxlint-disable-next-line no-debugger\nf();",
+    [{ content: "//\u00a0oxlint-disable-next-line no-debugger\nf();" }],
+  ],
+  [
+    "NEL after the slashes is white space",
+    "a.ts",
+    "//\u0085oxlint-disable-next-line no-debugger\nf();",
+    [{ content: "//\u0085oxlint-disable-next-line no-debugger\nf();" }],
+  ],
+  [
+    "ideographic space after the slashes is white space",
+    "a.ts",
+    "//\u3000oxlint-disable-next-line no-debugger\nf();",
+    [{ content: "//\u3000oxlint-disable-next-line no-debugger\nf();" }],
+  ],
+  [
+    "line separator after the block opener is white space",
+    "a.ts",
+    "/*\u2028oxlint-disable no-debugger */",
+    [{ content: "/*\u2028oxlint-disable no-debugger */", refusal: LATE }],
+  ],
+  [
+    "no-break space before the name of a block directive is white space",
+    "a.ts",
+    "/*\u00a0oxlint-disable no-debugger */",
+    [{ content: "/*\u00a0oxlint-disable no-debugger */", refusal: LATE }],
+  ],
+  [
+    "zero-width space is not white space",
+    "a.ts",
+    "//\u200boxlint-disable-next-line no-debugger\nf();",
+    [],
+  ],
+];
+
+for (const [name, file, source, expected] of cases) {
+  test(name, () => {
+    expect(directiveFindings(file, source).map(shape)).toEqual([...expected]);
+  });
+}
+
+test("the reported line is the 1-based line of the directive", () => {
+  const [finding] = directiveFindings("a.ts", "a();\n// @ts-ignore\nf();");
+  expect(finding?.line).toBe(2);
+});
+
+test("the repository holds exactly the approved suppressions", () => {
+  const project = openProject(ROOT);
+  const findings = project.production.flatMap((file) =>
+    directiveFindings(file, project.read(file)),
+  );
+  expect(findings.filter((finding) => finding.refusal !== undefined)).toEqual([]);
+  expect(findings.map((finding) => finding.file).toSorted()).toEqual(
+    [
+      "apps/web/src/lib/server/composition/request.ts",
+      "packages/contracts/src/kernel/ids.ts",
+      "packages/contracts/src/system/event-bus.ts",
+      "packages/di/src/binding-map.ts",
+      "packages/durable-docs/src/decode/decode.ts",
+      "packages/logging/src/file-logger.ts",
+      "packages/store/src/commit-listeners.ts",
+      "packages/store/src/projectors.ts",
+      "packages/store/src/transaction.ts",
+      "packages/telemetry/src/client.ts",
+    ].toSorted(),
+  );
+});
