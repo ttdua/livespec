@@ -1,6 +1,7 @@
-import { ok, type Async, type ChangeId, type ProjectId, type ShapingId } from "@livespec/contracts";
+import { ok, type Async, type ProjectId } from "@livespec/contracts";
 import type { Routing, RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
+import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import { ANSWER_REDIRECT_REASON } from "../domain/texts.ts";
 import type { OrchestratorDeps } from "./deps.ts";
@@ -13,17 +14,12 @@ import type { RouteOutcome } from "./tools/route-outcome.ts";
 import { shapeRouting } from "./tools/route-shape.ts";
 import { userMessage } from "./tools/user-message.ts";
 
-/** Where the user sends a routed message. A `shape` with a `title` opens a new Shaping. */
-export type RedirectTarget =
-  | { readonly decision: "reply" }
-  | { readonly decision: "attach"; readonly changeId: ChangeId }
-  | { readonly decision: "shape"; readonly shapingId: ShapingId }
-  | { readonly decision: "shape"; readonly title: string };
+export type { RedirectTarget };
 
 const REASON = "redirected by the user";
 
 /** True when the stored routing already amounts to `target`; the decision is compared first. */
-async function sameTarget(
+async function isCurrent(
   deps: OrchestratorDeps,
   message: ChatMessage,
   current: Routing,
@@ -122,7 +118,7 @@ export async function redirectMessage(
     if (handedBack && current === "reply") return ok(record);
     return answer(deps, message, record, current !== "reply");
   }
-  if (!handedBack && (await sameTarget(deps, message, record.current, target))) return ok(record);
+  if (!handedBack && (await isCurrent(deps, message, record.current, target))) return ok(record);
   const next = await nextEntry(deps, record.current);
   const routed = await outcomeOf(deps, message, target, attempt, next);
   if (!routed.ok) return routed;
