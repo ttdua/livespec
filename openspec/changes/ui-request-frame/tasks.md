@@ -2,8 +2,8 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add `request.message-posted` to the event catalog and place it in the exhaustive switches of `@livespec/orchestrator` and `@livespec/usage`
-- [ ] 1.2 `discuss` and `reply` publish it after commit; a refused message publishes nothing; the reference index does not follow it
+- [x] 1.1 Add `request.message-posted` to the event catalog and place it in the exhaustive switches of `@livespec/orchestrator` and `@livespec/usage`
+- [x] 1.2 `discuss` and `reply` publish it after commit; a refused message publishes nothing; the reference index does not follow it
 
 ## 2. Dialog shell: banner (`ui-shell-dialogs`)
 
