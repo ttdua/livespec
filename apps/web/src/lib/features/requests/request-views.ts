@@ -18,14 +18,15 @@ export interface RequestKindView {
   readonly Main?: Component<RequestViewProps>;
 }
 
-// Static registration code, not user data: filled once at startup.
 const views = new Map<RequestKind, RequestKindView>();
 
-/** Registers each entry; throws on a second, different entry for a kind. */
+/**
+ * Registers each entry; throws on a second, different entry for a kind. The same object again is
+ * accepted, so a registration point that runs twice (HMR) registers constants. Call it at startup.
+ */
 export function registerRequestViews(list: readonly RequestKindView[]): void {
   for (const view of list) {
     const existing = views.get(view.kind);
-    // The same object again is HMR re-evaluating the registration point.
     if (existing === view) continue;
     if (existing !== undefined) throw new Error(`request view already registered: ${view.kind}`);
     views.set(view.kind, view);

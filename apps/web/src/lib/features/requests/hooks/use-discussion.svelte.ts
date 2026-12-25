@@ -10,6 +10,7 @@ export interface Discussion {
   /** The form to spread on the `<form>`; its fields `id` and `text` are hidden inputs. */
   readonly form: DiscussionFormHandle;
   readonly text: string;
+  /** A preflight issue goes once the text is corrected; the server's refusals stay. */
   setText(text: string): void;
   /** Submitting does nothing now: a message or the answer is on its way. */
   readonly blocked: boolean;
@@ -53,6 +54,8 @@ class DiscussionState implements Discussion {
 
   setText = (text: string): void => {
     this.#text = text;
+    if ((this.form.fields.allIssues()?.length ?? 0) === 0) return;
+    void this.form.validate({ preflightOnly: true, all: true });
   };
 
   readonly #submit = async (form: Submitted): Promise<void> => {

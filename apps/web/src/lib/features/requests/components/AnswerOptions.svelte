@@ -10,6 +10,7 @@
   import { answerChoices, type AnswerMode, type RequestDialogView } from "../domain.ts";
   import type { AnswerDraftHook } from "../hooks/use-answer-draft.svelte.ts";
   import { useAnswerForm } from "../hooks/use-answer-form.svelte.ts";
+  import { useRefusalFocus } from "../hooks/use-refusal-focus.svelte.ts";
   import type { SubmitLock } from "../hooks/use-submit-lock.svelte.ts";
   import { useSubmitShortcut } from "../hooks/use-submit-shortcut.svelte.ts";
 
@@ -27,7 +28,10 @@
   let { view, mode, draft, lock, stale, itemVersion, dialogKey, top }: Props = $props();
   const uid = $props.id();
   const dialogs = getDialogStack();
+  let element = $state<HTMLFormElement | null>(null);
+  const focus = useRefusalFocus({ form: () => element, answer: () => answer });
   const answer = useAnswerForm({
+    refused: () => focus.refused(),
     view: () => view,
     draft: untrack(() => draft),
     lock: untrack(() => lock),
@@ -38,7 +42,6 @@
   const fields = $derived(answer.form.fields);
   const choices = $derived(answerChoices(mode));
   const chosen = $derived(choices.find((c) => c.value === draft.value.choice));
-  let element = $state<HTMLFormElement | null>(null);
   useSubmitShortcut({ scope: () => dialogKey, top: () => top, form: () => element });
 </script>
 
@@ -48,7 +51,12 @@
   </div>
 {/snippet}
 
-<form bind:this={element} {...answer.form} class="flex min-h-0 flex-col gap-2 text-sm">
+<form
+  bind:this={element}
+  {...answer.form}
+  onsubmit={focus.submitted}
+  class="flex min-h-0 flex-col gap-2 text-sm"
+>
   <input {...fields.id.as("hidden", view.id)} />
   <input {...fields.choice.as("hidden", draft.value.choice ?? "")} />
   <input {...fields.ownAnswer.as("hidden", draft.value.ownAnswer)} />
@@ -67,12 +75,12 @@
       <RadioGroup.Root
         aria-label="Answer"
         aria-describedby="{uid}-choice"
-        disabled={answer.sending}
+        readonly={answer.sending}
         value={draft.value.choice ?? ""}
         onValueChange={(value) => draft.choose(value)}
       >
-        {#each choices as choice (choice.value)}
-          {const id = $derived(`${uid}-${choice.value}`)}
+        {#each choices as choice, n (choice.value)}
+          {const id = $derived(`${uid}-radio-${n}`)}
           <div class="flex items-start gap-2">
             <RadioGroup.Item
               value={choice.value}
@@ -103,6 +111,7 @@
       <Textarea
         aria-label="Your answer"
         class="max-h-24 min-h-10 shrink-0"
+        data-field="ownAnswer"
         aria-required="true"
         aria-describedby="{uid}-own"
         aria-invalid={answer.issues("ownAnswer").length > 0}
@@ -116,6 +125,7 @@
     <label for="{uid}-notes-field" class="shrink-0 font-medium">Notes</label>
     <Textarea
       id="{uid}-notes-field"
+      data-field="notes"
       class="max-h-24 min-h-10 shrink-0"
       aria-required={chosen?.requiresNotes === true}
       aria-describedby="{uid}-notes"
@@ -130,8 +140,16 @@
   {#if draft.saveFailed}
     <p role="status" class="text-xs text-muted-foreground">The draft is not saved</p>
   {/if}
-  {@render issues(`${uid}-version`, answer.issues("contentVersion"))}
-  {@render issues(`${uid}-error`, answer.error === undefined ? [] : [answer.error])}
+  <div
+    tabindex="-1"
+    data-field="message"
+    class="rounded-md outline-none empty:-mt-2 focus-visible:ring-3 focus-visible:ring-ring/50"
+  >
+    {@render issues(`${uid}-version`, [
+      ...answer.issues("contentVersion"),
+      ...(answer.error === undefined ? [] : [answer.error]),
+    ])}
+  </div>
 
   <div class="flex shrink-0 items-center justify-between gap-2">
     <div class="flex min-w-0 items-center gap-2">
@@ -139,8 +157,9 @@
         <Button
           variant="outline"
           aria-describedby="{uid}-later"
-          disabled={answer.sending}
-          onclick={dialogs.closeTop}
+          aria-disabled={answer.sending}
+          class="aria-disabled:opacity-50"
+          onclick={() => (answer.sending ? undefined : dialogs.closeTop())}
         >
           Answer later
         </Button>
@@ -151,7 +170,13 @@
         </p>
       {/if}
     </div>
-    <Button type="submit" aria-describedby="{uid}-version" disabled={answer.blocked}>
+    <Button
+      type="submit"
+      aria-describedby="{uid}-version"
+      aria-disabled={answer.blocked}
+      disabled={answer.outdated && !answer.sending}
+      class="aria-disabled:opacity-50"
+    >
       Submit answer
     </Button>
   </div>

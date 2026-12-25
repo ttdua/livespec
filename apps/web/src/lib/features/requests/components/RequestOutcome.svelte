@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Attachment } from "svelte/attachments";
   import { RichText } from "#lib/features/references/index.ts";
   import { messageTime } from "#lib/shared/domain/message-time.ts";
   import type { AnswerMode } from "../domain.ts";
@@ -6,9 +7,10 @@
   interface Props {
     projectId: string;
     mode: Exclude<AnswerMode, { kind: "form" }>;
+    focus: Attachment<HTMLElement>;
   }
 
-  let { projectId, mode }: Props = $props();
+  let { projectId, mode, focus }: Props = $props();
   const uid = $props.id();
   const TITLES = {
     answered: "Answered",
@@ -17,7 +19,12 @@
   } as const;
 </script>
 
-<section aria-labelledby={uid} class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto text-sm">
+<section
+  aria-labelledby={uid}
+  tabindex="-1"
+  {@attach focus}
+  class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto rounded-md text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+>
   {#if mode.kind === "awaiting"}
     <h3 id={uid} class="font-medium">Waiting for a revision</h3>
     <p class="break-words"><RichText {projectId} text={mode.notes} /></p>

@@ -1,14 +1,16 @@
 <script lang="ts">
-  import { formatReference } from "@livespec/references";
-  import { itemVersion } from "#lib/features/dialogs/domain.ts";
   import type { MainPanelProps } from "#lib/features/dialogs/index.ts";
   import * as Collapsible from "#lib/shared/components/ui/collapsible/index.ts";
+  import { liveItem, relatedRows } from "../domain.ts";
   import { useRequestReads } from "../hooks/use-request-reads.svelte.ts";
   import ShownItem from "./ShownItem.svelte";
 
   let { item, latest }: MainPanelProps = $props();
   const reads = useRequestReads(() => item.ref.id);
-  const live = { version: () => itemVersion(item.version), latest: () => itemVersion(latest) };
+  const live = liveItem(
+    () => item.version,
+    () => latest,
+  );
 </script>
 
 {#if reads.ready && reads.view !== undefined}
@@ -20,15 +22,11 @@
           {group.label}
         </Collapsible.Trigger>
         <Collapsible.Content class="mt-1 flex flex-col items-start gap-1">
-          {#each group.items as related (related.kind === "reference" ? formatReference(related.reference) : related.kind === "session" ? related.id : related.round)}
-            {#if related.kind === "round"}
-              <p class="text-sm">Round {related.round} · {related.outcome}</p>
+          {#each relatedRows(group.items) as row (row.key)}
+            {#if "text" in row}
+              <p class="text-sm">{row.text}</p>
             {:else}
-              <ShownItem
-                projectId={view.projectId}
-                item={related.kind === "session" ? { sessionId: related.id } : related}
-                {live}
-              />
+              <ShownItem projectId={view.projectId} item={row.item} {live} />
             {/if}
           {:else}
             <p class="text-sm text-muted-foreground">None</p>

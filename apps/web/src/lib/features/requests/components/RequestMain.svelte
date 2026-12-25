@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { itemVersion } from "#lib/features/dialogs/domain.ts";
   import type { MainPanelProps } from "#lib/features/dialogs/index.ts";
   import { RichText } from "#lib/features/references/index.ts";
   import { ScrollArea } from "#lib/shared/components/ui/scroll-area/index.ts";
+  import { liveItem } from "../domain.ts";
   import { useAnswerDraft } from "../hooks/use-answer-draft.svelte.ts";
   import { useDiscussion } from "../hooks/use-discussion.svelte.ts";
   import { useRequestPanel } from "../hooks/use-request-panel.svelte.ts";
@@ -24,7 +24,10 @@
   );
   const lock = useSubmitLock();
   const message = useDiscussion(() => item.ref.id, uid, lock);
-  const live = { version: () => itemVersion(item.version), latest: () => itemVersion(latest) };
+  const live = liveItem(
+    () => item.version,
+    () => latest,
+  );
 </script>
 
 {#if panel.ready && panel.view !== undefined}

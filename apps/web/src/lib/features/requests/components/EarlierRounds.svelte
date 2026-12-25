@@ -4,7 +4,7 @@
   import { RichText } from "#lib/features/references/index.ts";
   import { Badge } from "#lib/shared/components/ui/badge/index.ts";
   import * as Collapsible from "#lib/shared/components/ui/collapsible/index.ts";
-  import type { EarlierRound } from "../domain.ts";
+  import { outcomeLabel, type EarlierRound } from "../domain.ts";
   import EvidenceList from "./EvidenceList.svelte";
 
   interface Props {
@@ -48,7 +48,7 @@
           {/each}
         </ul>
         <p class="break-words">
-          <span class="font-medium">{round.outcome.kind.replaceAll("-", " ")}</span>
+          <span class="font-medium">{outcomeLabel(round.outcome.kind)}</span>
           <RichText {projectId} text={round.outcome.notes} />
         </p>
       </section>

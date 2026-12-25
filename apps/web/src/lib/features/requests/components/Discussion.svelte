@@ -56,7 +56,14 @@
           value={message.text}
           oninput={(e) => message.setText(e.currentTarget.value)}
         />
-        <Button type="submit" variant="outline" disabled={message.blocked}>Send message</Button>
+        <Button
+          type="submit"
+          variant="outline"
+          aria-disabled={message.blocked}
+          class="aria-disabled:opacity-50"
+        >
+          Send message
+        </Button>
       </div>
       <p id="{uid}-error" role="alert" class="text-xs text-destructive">{message.error}</p>
     </form>

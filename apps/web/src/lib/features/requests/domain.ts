@@ -7,6 +7,7 @@ export {
   answerRefusal,
   messageRefusal,
   REFUSAL_COPY,
+  refusalTarget,
   submittedAnswerRefusal,
   type AnswerField,
 } from "./domain/refusal.ts";
@@ -14,3 +15,6 @@ export { REQUEST_DIALOG_EVENTS, requestVersion } from "./domain/request-version.
 export { submitWithStack, type SubmitOutcome } from "./domain/submission.ts";
 export { submitsAnswer } from "./domain/submit-shortcut.ts";
 export { discussionView, requestDialogView } from "./domain/view.ts";
+export { liveItem } from "./domain/live-item.ts";
+export { outcomeLabel } from "./domain/outcome-label.ts";
+export { relatedRows, type RelatedRow } from "./domain/related-rows.ts";

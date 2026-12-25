@@ -1,3 +1,4 @@
+import { tick, untrack } from "svelte";
 import { activeWatches, dialogMutations } from "#lib/features/dialogs/index.ts";
 import {
   isAnswerBlocked,
@@ -21,7 +22,9 @@ export interface AnswerForm {
   readonly form: AnswerFormHandle;
   /** The answer is on its way; what is typed now would be lost when it is accepted. */
   readonly sending: boolean;
-  /** Submitting does nothing now: stale content, a view behind the item, or a submit on its way. */
+  /** The content is stale or the view behind the item; Reload is what helps. */
+  readonly outdated: boolean;
+  /** Submitting does nothing now: outdated, or a submit on its way. */
   readonly blocked: boolean;
   /** Why the answer as a whole was refused or not sent; gone once other content is shown. */
   readonly error: string | undefined;
@@ -40,6 +43,8 @@ type AnswerFormInput = Readonly<{
   itemVersion: () => string;
   /** Names the dialog (`$props.id()`): one request may be open twice. */
   instance: string;
+  /** Called once a refusal by the server is shown. */
+  refused: () => void;
 }>;
 
 type Submitted = Parameters<Parameters<AnswerFormHandle["enhance"]>[0]>[0];
@@ -63,19 +68,27 @@ class AnswerFormState implements AnswerForm {
       this.#instance.enhance(this.#submit);
       return this.#instance;
     });
+    $effect(() => {
+      void input.draft.value;
+      untrack(() => this.#recheck());
+    });
   }
 
   get sending(): boolean {
     return this.#input.lock.sending === "answer";
   }
 
-  get blocked(): boolean {
+  get outdated(): boolean {
     return isAnswerBlocked({
       stale: this.#input.stale(),
       viewVersion: this.#input.view().version,
       itemVersion: this.#input.itemVersion(),
-      sending: this.#input.lock.sending !== undefined,
+      sending: false,
     });
+  }
+
+  get blocked(): boolean {
+    return this.outdated || this.#input.lock.sending !== undefined;
   }
 
   get error(): string | undefined {
@@ -86,6 +99,15 @@ class AnswerFormState implements AnswerForm {
   issues = (path: AnswerField): readonly string[] =>
     this.form.fields[path].issues()?.map(({ message }) => message) ?? [];
 
+  /**
+   * Runs the preflight again while issues show, so one goes once its field is corrected; the
+   * server's refusals stay.
+   */
+  #recheck(): void {
+    if ((this.form.fields.allIssues()?.length ?? 0) === 0) return;
+    void this.form.validate({ preflightOnly: true, all: true });
+  }
+
   readonly #submit = async (form: Submitted): Promise<void> => {
     if (this.blocked) return;
     const { version } = this.#input.view();
@@ -94,6 +116,10 @@ class AnswerFormState implements AnswerForm {
       submitWithStack(form, { mutations: dialogMutations, watches: activeWatches }),
     );
     if (outcome === "failed") this.#failedAt = version;
+    if (outcome === "refused") {
+      await tick();
+      this.#input.refused();
+    }
     if (outcome === "accepted") await this.#input.draft.clear().catch(() => undefined);
   };
 }

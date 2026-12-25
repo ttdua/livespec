@@ -1,5 +1,6 @@
 import type { Reference } from "@livespec/references";
 import type { RequestView } from "@livespec/requests";
+import { outcomeLabel } from "./outcome-label.ts";
 import { citedReference, namedReference } from "./shown-reference.ts";
 import type { EarlierRound, RequestGroup, RequestGroupItem, ShownReference } from "./types.ts";
 
@@ -81,7 +82,7 @@ export function relatedGroups(
   const rounds = earlier.map(({ round, outcome }): RequestGroupItem => ({
     kind: "round",
     round,
-    outcome: outcome.kind.replaceAll("-", " "),
+    outcome: outcomeLabel(outcome.kind),
   }));
   return GROUPS.map(({ id, label }) => ({
     id,
