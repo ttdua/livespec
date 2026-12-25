@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import * as v from "valibot";
-import { lintAttributes, testModules } from "../../scripts/lint/rust-attributes";
+import { lintAttributes, productionModules, testModules } from "../../scripts/lint/rust-attributes";
 import { ROOT } from "./helpers";
 
 const temporaries: string[] = [];
@@ -141,8 +141,72 @@ describe("lintAttributes", () => {
   ];
 
   test.each(cases)("reads %s", (_name, source, expected) => {
-    expect(lintAttributes(source)).toEqual(expected);
+    expect(lintAttributes(source)).toMatchObject(expected);
   });
+});
+
+describe("lintAttributes items and refusals", () => {
+  const cases: readonly (readonly [string, string, { item: string; refusal?: string }])[] = [
+    [
+      "an expect over a function",
+      `#[expect(dead_code)]\nfn a() {\n    b();\n}`,
+      { item: "#[expect(dead_code)] fn a() { b(); }" },
+    ],
+    [
+      "an expect with a second attribute",
+      `#[expect(dead_code)]\n#[inline]\nfn a() {}`,
+      { item: "#[expect(dead_code)] #[inline] fn a() {}" },
+    ],
+    [
+      "an expect through cfg_attr over a struct",
+      `#[cfg_attr(unix, expect(dead_code))]\nstruct A;`,
+      { item: "#[cfg_attr(unix, expect(dead_code))] struct A;" },
+    ],
+    ["rustfmt skip", `#[rustfmt::skip]\nfn a() {}`, { item: "#[rustfmt::skip] fn a() {}" }],
+    [
+      "an allow",
+      `#[allow(dead_code)]\nfn a() {}`,
+      { item: "#[allow(dead_code)] fn a() {}", refusal: "use `#[expect]`" },
+    ],
+    [
+      "an inner expect",
+      `#![expect(dead_code)]`,
+      { item: "#![expect(dead_code)]", refusal: "it covers a whole module" },
+    ],
+    [
+      "an inner rustfmt skip",
+      `#![rustfmt::skip]`,
+      { item: "#![rustfmt::skip]", refusal: "it covers a whole module" },
+    ],
+  ];
+
+  test.each(cases)("reports %s", (_name, source, expected) => {
+    const [found] = lintAttributes(source);
+    expect(found).toMatchObject(expected);
+    if (expected.refusal === undefined) expect(found?.refusal).toBeUndefined();
+  });
+});
+
+test("productionModules reads production modules and their path values", () => {
+  const source = `#[cfg(not(test))]\nmod x;\n#[cfg(test)]\nmod x;\n#[path = "p.rs"]\nmod y;\n#[cfg(test)]\nmod z;\nmod a { #[path = "q.rs"] mod b; }`;
+  expect(productionModules(source)).toEqual({
+    names: ["x"],
+    paths: [
+      { value: "p.rs", nested: false },
+      { value: "q.rs", nested: true },
+    ],
+  });
+});
+
+test("productionModules keeps a plain module declared inside a block by name", () => {
+  expect(productionModules("mod a { mod x; }").names).toEqual(["x"]);
+});
+
+test("lintAttributes reports an expect after a union used as a cast in a list", () => {
+  const source = "fn f() -> [T; 2] { [#[cfg(test)] union as T, #[expect(dead_code)] b] }";
+  expect(lintAttributes(source).map((attribute) => attribute.text)).toEqual([
+    "#[expect(dead_code)]",
+  ]);
 });
 
 test("testModules names the out-of-line test modules", () => {

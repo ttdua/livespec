@@ -1,5 +1,14 @@
-/** An attribute that switches a lint off; `line` is 1-based, `text` has its whitespace collapsed. */
-export type LintAttribute = { readonly line: number; readonly text: string };
+/**
+ * An attribute that switches a lint off. `line` is 1-based; `text` has its whitespace collapsed; `item` is
+ * the attribute with the item it marks, or the attribute alone when inner; `refusal` says why no entry can
+ * approve it.
+ */
+export type LintAttribute = {
+  readonly line: number;
+  readonly text: string;
+  readonly item: string;
+  readonly refusal?: string;
+};
 
 /** Offsets of one attribute, from its `#` to just past its `]`. */
 type Attribute = { readonly start: number; readonly end: number; readonly outer: boolean };
@@ -13,7 +22,7 @@ const NON_CODE =
 
 /** What makes a construct an item; `union` and `macro_rules` are keywords only in that position. */
 const ITEM =
-  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|struct|enum|trait|impl|use|const|static|type|unsafe|async|extern)\b|union\s+(?!if\b)[\p{XID_Start}_]|macro_rules\s*!)/u;
+  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|struct|enum|trait|impl|use|const|static|type|unsafe|async|extern)\b|union\s+(?!(?:if|as)\b)[\p{XID_Start}_]|macro_rules\s*!)/u;
 
 /** The offset past the block comment opened at `start`; Rust block comments nest. */
 function blockCommentEnd(source: string, start: number): number {
@@ -94,21 +103,107 @@ function testItemsOf(code: string, attributes: readonly Attribute[]): TestItem[]
   });
 }
 
-/** The attributes of `source` outside test code that hold `allow(...)` or `expect(...)`. */
+/** Attributes that switch a lint off or skip formatting, also through `cfg_attr`. */
+const LINT_ATTRIBUTE = /\b(?:allow|expect)\s*\(|\brustfmt\s*::\s*skip\b/;
+
+/** The offset of the first attribute of the item that `attributes[index]` belongs to. */
+function groupStart(code: string, attributes: readonly Attribute[], index: number): number {
+  let first = index;
+  while (adjacent(code, attributes[first - 1], attributes[first])) first--;
+  return attributes[first]?.start ?? 0;
+}
+
+/** The offset where the item that `attributes[index]` belongs to ends. */
+function groupEnd(code: string, attributes: readonly Attribute[], index: number): number {
+  let last = index;
+  while (adjacent(code, attributes[last], attributes[last + 1])) last++;
+  const attributesEnd = attributes[last]?.end ?? 0;
+  const body = attributesEnd + code.slice(attributesEnd).search(/\S|$/);
+  const terminators = ITEM.test(code.slice(body)) ? ";" : ";,";
+  return constructEnd(code, body, terminators);
+}
+
+/** The attributes of `source` outside test code that hold `allow`, `expect` or `rustfmt::skip`. */
 export function lintAttributes(source: string): LintAttribute[] {
   const code = blankNonCode(source);
   const attributes = attributesOf(code);
   const tests = testItemsOf(code, attributes);
-  return attributes
-    .filter(
-      ({ start, end }) =>
-        /\b(?:allow|expect)\s*\(/.test(code.slice(start, end)) &&
-        !tests.some((item) => start >= item.start && start < item.end),
-    )
-    .map(({ start, end }) => ({
-      line: source.slice(0, start).split("\n").length,
-      text: source.slice(start, end).replaceAll(/\s+/g, " "),
-    }));
+  return attributes.flatMap((attribute, index) => {
+    const { start, end, outer } = attribute;
+    const text = code.slice(start, end);
+    if (!LINT_ATTRIBUTE.test(text) || tests.some((item) => start >= item.start && start < item.end))
+      return [];
+    const itemStart = outer ? groupStart(code, attributes, index) : start;
+    const itemEnd = outer ? groupEnd(code, attributes, index) : end;
+    const refusal = /\ballow\s*\(/.test(text)
+      ? "use `#[expect]`"
+      : outer
+        ? undefined
+        : "it covers a whole module";
+    return [
+      {
+        line: source.slice(0, start).split("\n").length,
+        text: source.slice(start, end).replaceAll(/\s+/g, " "),
+        item: source.slice(itemStart, itemEnd).replaceAll(/\s+/g, " ").trim(),
+        ...(refusal === undefined ? {} : { refusal }),
+      },
+    ];
+  });
+}
+
+const MODULE_DECLARATION = /\bmod\s+(?:r#)?(\w+)\s*;/g;
+
+const PATH_VALUE = /\bpath\s*=\s*"((?:\\.|[^"\\])*)"/g;
+
+/** The outer attributes of the item at `offset`, when only a visibility stands between them. */
+function attributesBefore(
+  code: string,
+  attributes: readonly Attribute[],
+  offset: number,
+): Attribute[] {
+  let last = -1;
+  attributes.forEach((attribute, index) => {
+    if (attribute.end <= offset) last = index;
+  });
+  const attribute = attributes[last];
+  if (
+    attribute === undefined ||
+    !/^\s*(?:pub(?:\s*\([^)]*\))?\s*)?$/.test(code.slice(attribute.end, offset))
+  )
+    return [];
+  let first = last;
+  while (adjacent(code, attributes[first - 1], attributes[first])) first--;
+  return attributes.slice(first, last + 1);
+}
+
+/**
+ * The module declarations of `source` outside test code: `names` of the out-of-line `mod x;` at the top
+ * level that have no plain `path` attribute, and the `path` values of all of them; `nested` is true inside a block.
+ */
+export function productionModules(source: string): {
+  names: readonly string[];
+  paths: readonly { value: string; nested: boolean }[];
+} {
+  const code = blankNonCode(source);
+  const attributes = attributesOf(code);
+  const tests = testItemsOf(code, attributes);
+  const names: string[] = [];
+  const paths: { value: string; nested: boolean }[] = [];
+  for (const match of code.matchAll(MODULE_DECLARATION)) {
+    const offset = match.index;
+    if (tests.some((item) => offset >= item.start && offset < item.end)) continue;
+    const group = attributesBefore(code, attributes, offset);
+    const nested = !atTopLevel(code, offset);
+    const relocated = group.some((attribute) =>
+      /^#\[\s*path\b/.test(code.slice(attribute.start, attribute.end)),
+    );
+    if (!relocated) names.push(match[1] ?? "");
+    for (const attribute of group) {
+      for (const value of source.slice(attribute.start, attribute.end).matchAll(PATH_VALUE))
+        paths.push({ value: value[1] ?? "", nested });
+    }
+  }
+  return { names, paths };
 }
 
 /** Whether `offset` of the blanked `code` lies outside every `{}` block. */

@@ -1,0 +1,116 @@
+import { afterAll, expect, test } from "bun:test";
+import { cleanupTemp } from "../../../packages/repo-git/tests/support/temp.ts";
+import { openProject } from "../../../scripts/lint/exceptions/project.ts";
+import { rustFindings } from "../../../scripts/lint/exceptions/rust.ts";
+import { ROOT } from "../helpers.ts";
+import { temporaryProject } from "./support.ts";
+
+afterAll(() => {
+  cleanupTemp();
+});
+
+const EXPECTED = "#[expect(dead_code)]\nfn f() {}\n";
+const EXPECTED_ITEM = "#[expect(dead_code)] fn f() {}";
+
+async function findingsOf(files: Readonly<Record<string, string>>) {
+  const root = await temporaryProject(files);
+  return rustFindings(openProject(root));
+}
+
+test("skips test code and reports binaries and build scripts", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/main.rs": "#[cfg(test)]\nmod helpers;",
+    "crates/a/src/helpers.rs": EXPECTED,
+    "crates/a/src/helpers/deep.rs": EXPECTED,
+    "crates/a/tests/t.rs": EXPECTED,
+    "crates/a/tests/common/mod.rs": EXPECTED,
+    "crates/a/src/bin/tool.rs": EXPECTED,
+    "crates/a/build.rs": EXPECTED,
+  });
+  expect(findings).toEqual([
+    {
+      file: "crates/a/build.rs",
+      line: 1,
+      content: EXPECTED_ITEM,
+    },
+    {
+      file: "crates/a/src/bin/tool.rs",
+      line: 1,
+      content: EXPECTED_ITEM,
+    },
+  ]);
+});
+
+test("finds the test module of a file beside its folder", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/foo.rs": "#[cfg(test)]\nmod x;",
+    "crates/a/src/foo/x.rs": EXPECTED,
+    "crates/a/src/foo/y.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/foo/y.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a file of a test module declared again in its parent is production", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "#[cfg(test)]\nmod x;\nmod x;",
+    "crates/a/src/x.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/x.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a file of a test module declared by a production module in another file is production", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "#[cfg(test)]\nmod x;",
+    "crates/a/src/main.rs": "mod x;",
+    "crates/a/src/x.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/x.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a file named by a path attribute is production", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "#[cfg(test)]\nmod x;",
+    "crates/a/src/foo.rs": '#[path = "x.rs"]\nmod y;',
+    "crates/a/src/x.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/x.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a test module of a production module stays test code", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "mod x;",
+    "crates/a/src/x.rs": "#[cfg(test)]\nmod tests;",
+    "crates/a/src/x/tests.rs": EXPECTED,
+  });
+  expect(findings).toEqual([]);
+});
+
+test("a file named by a path inside a block is production", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "#[cfg(test)]\nmod x;",
+    "crates/a/src/foo.rs": 'mod a { #[path = "x.rs"] mod y; }',
+    "crates/a/src/x.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/x.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("every Rust file outside test code is checked, not only crate sources", async () => {
+  const findings = await findingsOf({ "scripts/gen.rs": EXPECTED });
+  expect(findings).toEqual([{ file: "scripts/gen.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a refused allow is reported with its refusal", async () => {
+  const findings = await findingsOf({ "crates/a/src/lib.rs": "#[allow(dead_code)]\nfn f() {}" });
+  expect(findings).toEqual([
+    {
+      file: "crates/a/src/lib.rs",
+      line: 1,
+      content: "#[allow(dead_code)] fn f() {}",
+      refusal: "use `#[expect]`",
+    },
+  ]);
+});
+
+test("the repository has no lint attribute in production Rust", () => {
+  expect(rustFindings(openProject(ROOT))).toEqual([]);
+});
