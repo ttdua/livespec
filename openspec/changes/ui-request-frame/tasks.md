@@ -48,10 +48,10 @@ Blocked by: 5
 
 Blocked by: 6
 
-- [ ] 7.1 Registry of main views per kind, with the Question registered
-- [ ] 7.2 Main panel: earlier rounds, header, ask, why now, evidence, view slot, briefing, discussion
-- [ ] 7.3 Answer area and outcome
-- [ ] 7.4 Related panel; dialog kind `request` registered
+- [x] 7.1 Registry of main views per kind, with the Question registered
+- [x] 7.2 Main panel: earlier rounds, header, ask, why now, evidence, view slot, briefing, discussion
+- [x] 7.3 Answer area and outcome
+- [x] 7.4 Related panel; dialog kind `request` registered
 
 ## 8. Dev fixture (`user-journeys`)
 
