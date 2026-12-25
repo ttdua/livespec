@@ -3,6 +3,7 @@ import {
   sqliteChangeRepositories,
   changeItemSource,
   type ChangesServiceDeps,
+  type ChangeUnits,
   type GateStatus,
   type MainSessions,
   type PhaseEntries,
@@ -23,6 +24,7 @@ import type { DialogItemSources } from "#lib/features/dialogs/server/item-source
 import { changeNamesFrom } from "#lib/features/specs/server/change-names.ts";
 import { createSpecDialogSources } from "#lib/features/specs/server/doc-item-source.ts";
 import { createBoardStamps } from "#lib/features/board/server/board-stamps.ts";
+import { createPoolsStamps } from "#lib/features/settings/server/pools-stamps.ts";
 import { createBoardService, type BoardService } from "#lib/features/board/server/board.service.ts";
 import { createSpecsService } from "#lib/features/specs/server/specs.service.ts";
 import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
@@ -177,6 +179,7 @@ import {
   RoutingLogToken,
   ScopeCheckToken,
   BoardStampsToken,
+  PoolsStampsToken,
   BoardToken,
   TimelineStampsToken,
   TimelinesToken,
@@ -198,6 +201,7 @@ import {
   type AppDatabase,
   type Store,
 } from "./tokens.ts";
+import { lateResolver } from "./late-resolver.ts";
 import { guardedProjectUnitsOf, holderSourcesOf } from "./guarded-projects.ts";
 import { phaseEntriesOf } from "./phase-entries.ts";
 import { inputSinkOf, packFlowsOf, projectRulesOf, specDeltasOf } from "./changes-adapters.ts";
@@ -215,6 +219,7 @@ import { bindFixLoop } from "./wire-fix-loop.ts";
 import { bindShapingSessions } from "./wire-shaping-sessions.ts";
 import { bindShapings, type ShapingAdapters } from "./wire-shapings.ts";
 import { bindUnits, unitsExitCheck } from "./wire-units.ts";
+import { bindShipping, shippingExitCheck } from "./wire-shipping.ts";
 import { bindReviews, incomingFindingsOf, reviewsExitCheck } from "./wire-reviews.ts";
 import { bindOrchestrator } from "./wire-orchestrator.ts";
 import { modelGuardOf, modelUsageOf } from "./wire-orchestrator-providers.ts";
@@ -313,7 +318,9 @@ export interface AppAdapters extends ShapingAdapters, NotificationAdapters {
   reviewsExitCheck?: PhaseExitCheck;
   /** Status signal sources after the requests service's `open-request`; absent → none. */
   statusSignals?: readonly StatusSignalSource[];
-  /** Stuck requests and the transaction of every changes command; absent → the adapter over the app store. */
+  /** The transaction of every changes command; absent → the adapter over the app store. */
+  changeUnits?: ChangeUnits;
+  /** Answers of the Stuck requests; absent → the requests service's answers. */
   stuckRequests?: StuckRequests;
   /** Review findings the gates check; absent → the reviews service's review findings. */
   reviewFindings?: ReviewFindings;
@@ -396,6 +403,7 @@ export function wireApp(a: AppAdapters): Scope {
     logger: r.resolve(LoggerToken),
     tracer: r.resolve(TracerToken),
   });
+  const late = lateResolver();
   let unsubscribeClones: () => void = () => {};
   const changesDepsOf = (r: Resolver): ChangesServiceDeps => ({
     db: r.resolve(StoreToken),
@@ -404,10 +412,10 @@ export function wireApp(a: AppAdapters): Scope {
     projects: projectRulesOf(r.resolve(ProjectsToken)),
     deltas: specDeltasOf(r.resolve(DurableDocsToken)),
     ...requestAdaptersOf(r, a),
-    // Spec order: the units exit check, then the reviews one, then the passed ones.
     exitChecks: [
       a.unitsExitCheck ?? unitsExitCheck(r),
       a.reviewsExitCheck ?? reviewsExitCheck(r),
+      shippingExitCheck(r),
       ...(a.phaseExitChecks ?? []),
     ],
     sessions: a.mainSessions ?? poolMainSessionsOf(r),
@@ -713,21 +721,24 @@ export function wireApp(a: AppAdapters): Scope {
     .bind(
       ModelPoolsToken,
       singleton((r) =>
-        createModelPools({
-          repo: sqlitePoolsRepository(a.store),
-          probe: a.agentProbe ?? createAcpProbe(),
-          registry: a.modelRegistry ?? piModelRegistry(),
-          limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
-          clock: a.clock,
-          logger: a.logger,
-          tracer: a.tracer,
-          bus: r.resolve(EventBusToken),
-          ids: r.resolve(IdGeneratorToken),
-          credentials: r.resolve(OrchestratorCredentialsToken),
-          catalog: a.providerCatalog ?? httpProviderModelCatalog(),
-          usage: modelUsageOf(r),
-          builtin: piBuiltinCatalog(),
-        }),
+        decorated(
+          a.decorateSettingsServices?.pools,
+          createModelPools({
+            repo: sqlitePoolsRepository(a.store),
+            probe: a.agentProbe ?? createAcpProbe(),
+            registry: a.modelRegistry ?? piModelRegistry(),
+            limits: async () => (await r.resolve(AppSettingsToken).get()).value.limits,
+            clock: a.clock,
+            logger: a.logger,
+            tracer: a.tracer,
+            bus: r.resolve(EventBusToken),
+            ids: r.resolve(IdGeneratorToken),
+            credentials: r.resolve(OrchestratorCredentialsToken),
+            catalog: a.providerCatalog ?? httpProviderModelCatalog(),
+            usage: modelUsageOf(r),
+            builtin: piBuiltinCatalog(),
+          }),
+        ),
       ),
     )
     .bind(
@@ -830,6 +841,12 @@ export function wireApp(a: AppAdapters): Scope {
       }),
     )
     .bind(
+      PoolsStampsToken,
+      singleton((r) => createPoolsStamps(r.resolve(EventBusToken), crypto.randomUUID()), {
+        dispose: (stamps) => stamps.dispose(),
+      }),
+    )
+    .bind(
       BoardToken,
       singleton((r) => {
         const board = createBoardService({
@@ -855,30 +872,34 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     );
   const services = bindFixLoop(registry, a);
-  return bindEffects(
+  const scope = bindEffects(
     bindTimelines(
       bindChat(
         bindOrchestrator(
-          bindReviews(
-            bindUnits(
-              bindNotifications(
-                bindShapings(
-                  bindRequests(
-                    bindScouts(
-                      bindShapingSessions(
-                        bindSessions(bindSettings(services, a), a, inputsDeps),
-                        a,
+          bindShipping(
+            bindReviews(
+              bindUnits(
+                bindNotifications(
+                  bindShapings(
+                    bindRequests(
+                      bindScouts(
+                        bindShapingSessions(
+                          bindSessions(bindSettings(services, a), a, inputsDeps),
+                          a,
+                        ),
                       ),
+                      a,
                     ),
                     a,
+                    changesDepsOf,
                   ),
                   a,
-                  changesDepsOf,
                 ),
                 a,
               ),
-              a,
             ),
+            a,
+            late,
           ),
           a,
           changesDepsOf,
@@ -890,6 +911,8 @@ export function wireApp(a: AppAdapters): Scope {
     ),
     a,
   ).build();
+  late.attach(scope);
+  return scope;
 }
 
 /**

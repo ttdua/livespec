@@ -38,6 +38,7 @@ import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.sto
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
+import type { PoolsStamps } from "#lib/features/settings/server/pools-stamps.ts";
 import type { BoardService } from "#lib/features/board/server/board.service.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
@@ -70,6 +71,7 @@ import type { UnitsService, UnitsTables } from "@livespec/units";
 import type { ReviewsService, ReviewsTables } from "@livespec/reviews";
 import type { ScoutsService, ScoutsTables } from "@livespec/scouts";
 import type { FixLoopService, FixLoopTables } from "@livespec/fix-loop";
+import type { ShippingService, ShippingTables } from "@livespec/shipping";
 import type { UserAnswers } from "@livespec/requests/user";
 import type { SessionsTables } from "@livespec/session-pool";
 import type { AcpAgentSessions } from "@livespec/session-pool/acp";
@@ -111,7 +113,8 @@ export type AppDatabase = OutboxTables &
   ReviewsTables &
   ScoutsTables &
   FixLoopTables &
-  OrchestratorTables;
+  OrchestratorTables &
+  ShippingTables;
 
 /** The app database handle, as returned by `openStore`. */
 export type Store = ReturnType<typeof openStore<AppDatabase>>;
@@ -190,6 +193,11 @@ export const ReviewsToken = token<ReviewsService>("Reviews");
 export const ReviewsLifecycleToken = token<{ stop(): void }>("ReviewsLifecycle");
 export const ScoutsToken = token<ScoutsService>("Scouts");
 export const FixLoopToken = token<FixLoopService>("FixLoop");
+export const ShippingToken = token<ShippingService>("Shipping");
+/** Publishes answered Ship gates and synchronises the shipments; disposal stops both. */
+export const ShippingWatcherToken = token<{ start(): void; stop(): Promise<void> }>(
+  "ShippingWatcher",
+);
 export const ConfigSettingsToken = token<ConfigSettings>("ConfigSettings");
 export const SpecInitToken = token<SpecInit>("SpecInit");
 export const TuningServiceToken = token<TuningService>("TuningService");
@@ -199,6 +207,7 @@ export const TuningLifecycleToken = token<{ detach(): void; idle(): Promise<void
 );
 export const SpecsServiceToken = token<SpecsService>("SpecsService");
 export const BoardStampsToken = token<BoardStamps>("BoardStamps");
+export const PoolsStampsToken = token<PoolsStamps>("PoolsStamps");
 export const BoardToken = token<BoardService>("Board");
 export const ChatServiceToken = token<ChatService>("Chat");
 /** Per-project live counters of the chat; disposal releases their event subscriptions. */

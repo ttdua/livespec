@@ -74,7 +74,7 @@
     </select>
     {#if models.length === 0}
       <p class="text-sm text-muted-foreground">
-        No orchestrator model exists. <a class="underline" href="/settings/pools"
+        No orchestrator model exists. <a class="underline" href={resolve("/settings/pools")}
           >Add one in Settings → Pools</a
         >
       </p>

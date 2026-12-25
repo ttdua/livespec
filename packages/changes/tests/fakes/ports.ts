@@ -14,7 +14,10 @@ import type { Kysely } from "kysely";
 import type { ExitIssue, Flow, PackPin, StatusReason } from "../../src/domain/change.ts";
 import type { ChangesTables } from "../../src/store/schema.ts";
 import type {
+  BoundPorts,
+  ChangeClosing,
   ChangeUnit,
+  ChangeUnits,
   GateStatus,
   IncomingFinding,
   IncomingFindings,
@@ -215,26 +218,14 @@ export class FakePhaseEntries implements PhaseEntries {
 }
 
 /** Keeps stuck requests in memory. */
-export class FakeStuckRequests implements StuckRequests {
+export class FakeStuckRequests implements StuckRequests, StuckRaiser {
   readonly raised: { id: RequestId; changeId: ChangeId; iterations: number; reason: string }[] = [];
   private readonly answers = new Map<RequestId, "allowing" | "not-allowing" | "pending">();
 
-  constructor(
-    private readonly db: Kysely<OutboxTables & ChangesTables>,
-    private readonly clock: Clock,
-  ) {}
-
-  /** A real transaction; a rollback also drops the requests raised inside it. */
-  async transact<T>(work: (unit: ChangeUnit, stuck: StuckRaiser) => Promise<T>) {
+  /** Returns a function that drops the requests raised since this call. */
+  checkpoint(): () => void {
     const before = [...this.raised];
-    try {
-      return await transact(this.db, this.clock, (uow: ChangeUnit) =>
-        work(uow, { raise: (req) => this.raise(req) }),
-      );
-    } catch (error) {
-      this.raised.splice(0, this.raised.length, ...before);
-      throw error;
-    }
+    return () => void this.raised.splice(0, this.raised.length, ...before);
   }
 
   async raise(req: { changeId: ChangeId; iterations: number; reason: string }) {
@@ -257,6 +248,65 @@ export class FakeStuckRequests implements StuckRequests {
 }
 
 export { FakeStuckRequests as InMemoryStuckRequests };
+
+type ClosingCall =
+  | ({ kind: "merged" } & Parameters<ChangeClosing["merged"]>[0])
+  | ({ kind: "abandoned" | "returned" } & Parameters<ChangeClosing["abandoned"]>[0]);
+
+/** Records its calls, refused ones included; accepts everything until told otherwise. */
+export class FakeChangeClosing implements ChangeClosing {
+  readonly calls: ClosingCall[] = [];
+  private issues: readonly ExitIssue[] = [];
+  private answer: "done" | "merge-in-progress" = "done";
+
+  /** Every later `merged` answers `issues`. */
+  refuseMerge(issues: readonly ExitIssue[]): void {
+    this.issues = issues;
+  }
+  /** Every later `abandoned` and `returned` gives `answer`. */
+  setAnswer(answer: "done" | "merge-in-progress"): void {
+    this.answer = answer;
+  }
+  /** Returns a function that drops the calls recorded since this call. */
+  checkpoint(): () => void {
+    const before = [...this.calls];
+    return () => void this.calls.splice(0, this.calls.length, ...before);
+  }
+  async merged(req: Parameters<ChangeClosing["merged"]>[0]) {
+    this.calls.push({ kind: "merged", ...req });
+    return this.issues;
+  }
+  async abandoned(req: Parameters<ChangeClosing["abandoned"]>[0]) {
+    this.calls.push({ kind: "abandoned", ...req });
+    return this.answer;
+  }
+  async returned(req: Parameters<ChangeClosing["returned"]>[0]) {
+    this.calls.push({ kind: "returned", ...req });
+    return this.answer;
+  }
+}
+
+/** A real transaction; a rollback also restores both bound fakes. */
+export class FakeChangeUnits implements ChangeUnits {
+  constructor(
+    private readonly db: Kysely<OutboxTables & ChangesTables>,
+    private readonly clock: Clock,
+    private readonly stuck: FakeStuckRequests,
+    private readonly closing: FakeChangeClosing = new FakeChangeClosing(),
+  ) {}
+
+  async transact<T>(work: (unit: ChangeUnit, bound: BoundPorts) => Promise<T>) {
+    const restores = [this.stuck.checkpoint(), this.closing.checkpoint()];
+    try {
+      return await transact(this.db, this.clock, (uow: ChangeUnit) =>
+        work(uow, { stuck: this.stuck, closing: this.closing }),
+      );
+    } catch (error) {
+      for (const restore of restores) restore();
+      throw error;
+    }
+  }
+}
 
 export class FakeIncomingFindings implements IncomingFindings {
   private readonly byChange = new Map<ChangeId, readonly IncomingFinding[]>();

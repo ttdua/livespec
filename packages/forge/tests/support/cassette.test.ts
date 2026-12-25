@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { recordingFetch, replayFetch, type Cassette, type Exchange } from "./cassette.ts";
+import {
+  recordingFetch,
+  replayFetch,
+  scrubEmails,
+  strayEmails,
+  type Cassette,
+  type Exchange,
+} from "./cassette.ts";
 
 const meta = {
   repo: "acme/app",
@@ -119,5 +126,41 @@ describe("recordingFetch", () => {
     expect(waits).toEqual([]);
     await rec.fetch(url("/a"), { ...auth, method: "POST", body: "{}" });
     expect(waits).toEqual([3000]);
+  });
+});
+
+describe("scrubEmails", () => {
+  test("redacts an address in the middle of a multi-line string", () => {
+    expect(scrubEmails({ payload: "tree abc\nauthor A <a@corp.com> 1\n\nmsg" })).toEqual({
+      payload: "tree abc\nauthor A <redacted@example.invalid> 1\n\nmsg",
+    });
+  });
+
+  test("redacts every address of one string", () => {
+    expect(scrubEmails("a@corp.com, b.c+d@sub.corp.io")).toBe(
+      "redacted@example.invalid, redacted@example.invalid",
+    );
+  });
+
+  test("keeps ssh URLs and noreply addresses", () => {
+    const kept = [
+      "git@github.com:acme/app.git",
+      "git@localhost:acme/app.git",
+      "1+me@users.noreply.github.com",
+    ];
+    expect(scrubEmails(kept)).toEqual(kept);
+  });
+
+  test("redacts inside nested arrays", () => {
+    expect(scrubEmails({ a: [[{ b: ["x a@corp.com"] }]] })).toEqual({
+      a: [[{ b: ["x redacted@example.invalid"] }]],
+    });
+  });
+});
+
+describe("strayEmails", () => {
+  test("reads an address after an escaped line break of JSON text", () => {
+    const json = JSON.stringify("a\nredacted@example.invalid\r\n\tgit@github.com:x\nb@corp.com");
+    expect(strayEmails(json)).toEqual(["b@corp.com"]);
   });
 });

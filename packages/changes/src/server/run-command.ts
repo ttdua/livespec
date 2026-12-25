@@ -13,7 +13,7 @@ import { publishAfterCommit } from "@livespec/contracts/app";
 import type { Actor, Change, ChangeErrorCode } from "../domain/change.ts";
 import type { Decision, Facts, NewStep } from "../domain/decision.ts";
 import { factsOf, readRepo, unitRepo, type ChangeUnit, type ChangesServiceDeps } from "./deps.ts";
-import type { ChangeRepository, StuckRaiser } from "./ports.ts";
+import type { BoundPorts, ChangeRepository } from "./ports.ts";
 
 export type ChangeError = DomainError<ChangeErrorCode>;
 export type ChangeResult<V> = Result<V, ChangeError>;
@@ -27,7 +27,7 @@ export type Effect<V> = Readonly<{
   result: ChangeResult<V>;
 }>;
 
-export type UnitContext = Readonly<{ repo: ChangeRepository; f: Facts; stuck: StuckRaiser }>;
+export type UnitContext = BoundPorts & Readonly<{ repo: ChangeRepository; f: Facts }>;
 
 export type Command<F, V> = Readonly<{
   actor: Actor;
@@ -35,7 +35,7 @@ export type Command<F, V> = Readonly<{
   gather(change: Change): Promise<ChangeResult<F>>;
   /**
    * Runs inside the unit on the reloaded change; may read through `ctx.repo` only. `ctx.stuck`
-   * writes in the unit, which commits even when the effect is a refusal.
+   * and `ctx.closing` write in the unit, which commits even when the effect is a refusal.
    */
   decide(change: Change, facts: F, ctx: UnitContext): Effect<V> | Promise<Effect<V>>;
 }>;
@@ -53,6 +53,10 @@ export const refused = <V>(error: ChangeError): Effect<V> => ({
   events: [],
   result: err(error),
 });
+
+/** The refusal of closing or returning a change whose merge is being completed. */
+export const mergeInProgress = (): Effect<never> =>
+  refused(domainError("merge-in-progress", "the merge of the change is being completed"));
 
 export function fromDecision(decision: Decision): Effect<Change> {
   if (!decision.ok) return refused(decision.error);
@@ -111,12 +115,12 @@ async function attemptUnit<F, V>(
   facts: F,
   command: Command<F, V>,
 ) {
-  return deps.stuck.transact(async (uow, stuck): Promise<Attempt<V>> => {
+  return deps.units.transact(async (uow, bound): Promise<Attempt<V>> => {
     const repo = unitRepo(deps, uow);
     const before = await repo.get(read.id);
     if (before === undefined || before.version !== read.version) return { kind: "stale" };
     const f = factsOf(deps, command.actor);
-    const effect = await command.decide(before, facts, { repo, f, stuck });
+    const effect = await command.decide(before, facts, { repo, f, ...bound });
     await writeEffect(repo, uow, before, effect);
     return { kind: "done", before, result: effect.result };
   });

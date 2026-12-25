@@ -1,0 +1,100 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T22:54:17.761Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"Gateway two\" into textbox \"Name\" in \"Orchestrator models\"",
+        "target": {
+          "role": "textbox",
+          "name": "Name",
+          "within": "Orchestrator models"
+        },
+        "value": "Gateway two"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Save\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Save",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::Own%20edit%20makes%20one%20request%20on%20the%20Pools%20page",
+      "targetId": "technical",
+      "instructionDigest": "be304376e4ce923ec856671ade3e82397899aee31b98fba9800fe43fa7f3096d",
+      "paramsDigest": "9a9a9d8ea49037e9787c574eceb3a881772ad9a08857dc7c8efb9c969d40877e",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set the Edit gw provider Name to “Gateway two” and clicked Save. The form closed and the Pools list now shows the provider name as Gateway two.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "text": "Gateway two"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Edit gw"
+      },
+      {
+        "role": "textbox",
+        "name": "Provider id",
+        "value": "gw"
+      },
+      {
+        "role": "textbox",
+        "name": "Name",
+        "value": "gw"
+      },
+      {
+        "role": "option",
+        "name": "openai-completions",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "openai-responses"
+      },
+      {
+        "role": "option",
+        "name": "anthropic-messages"
+      },
+      {
+        "role": "textbox",
+        "name": "Base URL",
+        "value": "https://gw.example.com/v1"
+      },
+      {
+        "role": "option",
+        "name": "api-key",
+        "states": ["selected"]
+      }
+    ],
+    "endWaitMs": 12386,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -47,6 +47,8 @@ import { createFixtureSpecInit, type FixtureSpecInit } from "./fixture-spec-init
 import { createForgeFixture, type ForgeFixture } from "./forge-fixture.ts";
 import { createGitFixture, type GitFixture } from "./git-fixture.ts";
 import { createModelsFixture, type ModelsFixture } from "./models-fixture.ts";
+import { createFixtureCatalog, type FixtureCatalog } from "./fixture-catalog.ts";
+import { createFixtureProbe, type FixtureProbe } from "./fixture-probe.ts";
 import type { SeedLedger } from "./settings-seed.ts";
 import { settingsCounters, type SettingsCounter } from "./settings-counters.ts";
 import { timelineCounter, type TimelineCounter } from "./timeline-counter.ts";
@@ -65,6 +67,10 @@ export type Handles = {
   git: GitFixture;
   environment: EnvironmentFixture;
   models: ModelsFixture;
+  /** Answers the runtime checks of the dev server. */
+  probe: FixtureProbe;
+  /** Answers the discovery of custom providers. */
+  catalog: FixtureCatalog;
   /** Whether the last `devFixtureAdapters` call found the flag on; the seed commands need it. */
   active: boolean;
   holders: FixtureHolders;
@@ -114,6 +120,8 @@ function createHandles(): Handles {
     git: createGitFixture(),
     environment: createEnvironmentFixture(),
     models: createModelsFixture(),
+    probe: createFixtureProbe(),
+    catalog: createFixtureCatalog(),
     active: false,
     holders: createFixtureHolders(),
     mcp: createFixtureMcp(),
@@ -179,8 +187,8 @@ export type FixtureAdapters = UiAdapters & {
 
 /**
  * `ui` adapters for the dev composer: the fixture source and the usage call counter always (they
- * predate the flag); the waiting requests, attention, forge, git, environment, model and settings
- * fakes only with `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters
+ * predate the flag); the waiting requests, attention, forge, git, environment, model, pool
+ * and settings fakes only with `LIVESPEC_DEV_FIXTURE=1`, so a plain `bun run dev` keeps the real adapters
  * (requests-backed waiting counts and notifications).
  */
 export function devFixtureAdapters(
@@ -213,6 +221,8 @@ export function devFixtureAdapters(
     clock: handles.clock,
     environment: environment.probe,
     modelRegistry: models.registry,
+    agentProbe: handles.probe.probe,
+    providerCatalog: handles.catalog.catalog,
     wrapProjects: (service) => counters.wrapProjects(service),
     holderSources: [holders.source],
     referenceSources: [fixtureReferenceSource<AppDatabase>()],

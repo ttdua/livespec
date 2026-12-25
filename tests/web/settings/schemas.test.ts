@@ -11,7 +11,6 @@ import {
   writableFoldersFormSchema,
 } from "../../../apps/web/src/lib/features/settings/schemas/project-settings.schema.ts";
 import { serverFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/server.schema.ts";
-import { settingsTabSchema } from "../../../apps/web/src/lib/features/settings/schemas/settings-tab.schema.ts";
 import { sourceFormSchema } from "../../../apps/web/src/lib/features/settings/schemas/source.schema.ts";
 
 function parsed<T extends v.GenericSchema>(schema: T, input: unknown): v.InferOutput<T> {
@@ -78,12 +77,10 @@ test("denialFormSchema maps role all to null", () => {
   expect(parsed(denialFormSchema, { ...base, role: "reviewer" }).role).toBe("reviewer");
 });
 
-test("source and tab schemas", () => {
+test("source schema", () => {
   expect(passes(sourceFormSchema, { kind: "folder", path: "/a" })).toBe(true);
   expect(passes(sourceFormSchema, { kind: "git", url: "https://a", ref: "main" })).toBe(true);
   expect(passes(sourceFormSchema, { kind: "folder", url: "x" })).toBe(false);
-  expect(passes(settingsTabSchema, "mcp")).toBe(true);
-  expect(passes(settingsTabSchema, "pools")).toBe(false);
 });
 
 test("deleteProjectFormSchema needs a project id", () => {
@@ -107,6 +104,26 @@ test("orchestrator provider schemas", () => {
   expect(passes(s.poolModelAddFormSchema, { modelId: "" })).toBe(false);
   expect(passes(s.poolModelRemoveFormSchema, { modelId: "p/m" })).toBe(true);
   expect(passes(s.discoverArgumentSchema, "")).toBe(false);
+});
+
+test("a provider form keeps the index of its rows and words its numbers", () => {
+  const row = { id: "m-1", name: "M 1", contextWindow: 10, maxTokens: 5 };
+  const base = { kind: "custom", id: "cc", name: "CC" };
+  const gaps: unknown[] = [];
+  gaps[1] = row;
+  const { models } = parsed(orchestratorProviderSchema.providerFormSchema, {
+    ...base,
+    models: gaps,
+  });
+  expect(models).toEqual([undefined, { ...row, reasoning: false }]);
+  const refused = v.safeParse(orchestratorProviderSchema.providerFormSchema, {
+    ...base,
+    models: [row, { ...row, maxTokens: undefined }],
+  });
+  expect(refused.issues?.map((issue) => issue.message)).toEqual([
+    "Use a whole number of at least 1.",
+  ]);
+  expect(refused.issues?.[0]?.path?.map((item) => item.key)).toEqual(["models", 1, "maxTokens"]);
 });
 
 test("outboxRetentionDays arrives as a string and becomes a number", () => {

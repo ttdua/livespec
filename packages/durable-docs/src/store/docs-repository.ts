@@ -139,7 +139,8 @@ export function docsReads(db: Kysely<DocsDb>): Pick<DocsTx, "living" | "history"
   };
 }
 
-function createTx(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
+/** Docs operations bound to an open unit of work; their events are recorded on it. */
+export function docsTxOf(uow: UnitOfWork<DocsDb, DomainEvent>): DocsTx {
   const { trx } = uow;
   return {
     ...docsReads(trx),
@@ -262,7 +263,7 @@ export function createDocsRepository(db: Kysely<DocsDb>, clock: Clock): DocsRepo
   return {
     async transaction<T>(work: (tx: DocsTx) => Promise<T>): Promise<T> {
       const { value } = await transact<DocsDb, DomainEvent, T>(db, clock, (uow) =>
-        work(createTx(uow)),
+        work(docsTxOf(uow)),
       );
       return value;
     },

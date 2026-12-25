@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:28:08.329Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap node \"Edit pi\"",
+        "target": {
+          "name": "Edit pi"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-runtimes.journey.ts::Runtime%20settings%20%2F%20Changed%20command%20is%20checked%20again",
+      "targetId": "journeys",
+      "instructionDigest": "f2cfff8102ee11bd85d36b295187c3a3c191778ee5a8353efd188cbfce745c2e",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Edit pi; the Edit pi form is open with command, arguments, skill delivery, session limit, and Save controls visible.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Command",
+        "value": "broken-acp"
+      },
+      {
+        "role": "textbox",
+        "name": "Arguments"
+      },
+      {
+        "text": "One per line."
+      },
+      {
+        "role": "option",
+        "name": "flag",
+        "states": ["selected"]
+      },
+      {
+        "role": "option",
+        "name": "project-dir"
+      },
+      {
+        "role": "option",
+        "name": "inline"
+      },
+      {
+        "role": "spinbutton",
+        "name": "Session limit",
+        "value": "1"
+      },
+      {
+        "role": "form",
+        "name": "Edit pi"
+      }
+    ],
+    "endWaitMs": 12920,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:00:31.044Z",
+  "createdAt": "2026-12-24T20:24:52.974Z",
   "payload": {
     "actions": [
       {
@@ -39,7 +39,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Selected warn for Log level and clicked the Configuration form’s Save button. The app displayed “Saved. Restart livespec to apply.”",
+    "summary": "Log level is set to warn and the Configuration form shows “Saved. Restart livespec to apply.”",
     "startPath": "/settings",
     "endPath": "/settings",
     "endAnchors": [
@@ -49,28 +49,28 @@
       },
       {
         "role": "option",
-        "name": "debug",
-        "states": ["selected"]
+        "name": "info"
       },
       {
         "role": "option",
-        "name": "info"
+        "name": "warn",
+        "states": ["selected"]
       },
       {
         "role": "combobox",
         "name": "Log level",
-        "value": "debug"
+        "value": "warn"
       }
     ],
     "goneAnchors": [
       {
         "role": "option",
-        "name": "debug"
+        "name": "info",
+        "states": ["selected"]
       },
       {
         "role": "option",
-        "name": "info",
-        "states": ["selected"]
+        "name": "warn"
       },
       {
         "role": "combobox",
@@ -78,7 +78,7 @@
         "value": "info"
       }
     ],
-    "endWaitMs": 12510,
+    "endWaitMs": 10089,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

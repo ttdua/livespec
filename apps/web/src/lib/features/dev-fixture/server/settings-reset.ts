@@ -74,10 +74,13 @@ async function deleteOrphanFiles(db: Store, hashes: string[]): Promise<void> {
     await db.deleteFrom("skill_files").where("content_hash", "in", drop).execute();
 }
 
-const SEEDED_SERVERS: readonly string[] = [
+/** The MCP servers the seed, the journeys and the checks add. */
+const FIXTURE_SERVERS: readonly string[] = [
   "docs",
   "wiki",
   "notes",
+  "remote",
+  "kept",
   ...Array.from({ length: MAX_FIXTURE_ROWS }, (_, i) => rowServerName(i + 1)),
 ];
 
@@ -91,8 +94,8 @@ async function clearLibraries(ports: SettingsResetPorts, projectIds: string[]): 
   const { db, paths, ledger } = ports;
   await clearFixtureSkills(db, paths.skillsRoot);
   await clearSeededProjectData(db, projectIds);
-  await db.deleteFrom("project_mcp_servers").where("server_name", "in", SEEDED_SERVERS).execute();
-  await db.deleteFrom("mcp_servers").where("name", "in", SEEDED_SERVERS).execute();
+  await db.deleteFrom("project_mcp_servers").where("server_name", "in", FIXTURE_SERVERS).execute();
+  await db.deleteFrom("mcp_servers").where("name", "in", FIXTURE_SERVERS).execute();
   if (ledger.agent) {
     await db.deleteFrom("runtime_tool_reports").where("agent_id", "=", "pi").execute();
     await db.deleteFrom("pool_agents").where("id", "=", "pi").execute();
@@ -146,18 +149,11 @@ async function clearPageConfig(config: SettingsResetPorts["config"]): Promise<vo
     throw new Error(`clearing config.toml: ${written.error.map((i) => i.message).join("; ")}`);
 }
 
-/** Puts the app settings back to the first stored version (the defaults), as a user change. */
+/** Puts every app setting back to the first stored version (the defaults), as a user change. */
 async function restoreAppSettings(service: SettingsResetPorts["appSettings"]): Promise<void> {
   const initial = (await service.history()).find((h) => h.version === 1);
-  const current = await service.get();
   if (initial === undefined) return;
-  const { projectsRoot, limits } = initial.settings;
-  const same =
-    current.value.projectsRoot === projectsRoot &&
-    current.value.limits.totalSessions === limits.totalSessions &&
-    current.value.limits.shapingSessions === limits.shapingSessions;
-  if (same) return;
-  const result = await service.change(current.version, { projectsRoot, limits });
+  const result = await service.change((await service.get()).version, initial.settings);
   if (!result.ok) throw new Error(`restoring app settings: ${result.error.message}`);
 }
 

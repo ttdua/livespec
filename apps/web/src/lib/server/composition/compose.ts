@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { AgentProbe, ProviderModelCatalog } from "@livespec/model-pools/server";
 import { bunEnvironmentProbe } from "#lib/features/environment/server/bun-probe.ts";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
@@ -69,6 +70,7 @@ import { unitsMigrations } from "@livespec/units";
 import { reviewsMigrations } from "@livespec/reviews";
 import { scoutsMigrations } from "@livespec/scouts";
 import { fixLoopMigrations } from "@livespec/fix-loop";
+import { shippingMigrations } from "@livespec/shipping";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import {
   createForwardingLogger,
@@ -107,6 +109,7 @@ import { startRequests } from "./wire-requests.ts";
 import type { SettingsDecorators } from "./wire-settings.ts";
 import { startSessions } from "./wire-sessions.ts";
 import { startShapingSessions } from "./wire-shaping-sessions.ts";
+import { startShipping } from "./wire-shipping.ts";
 import { startUnits } from "./wire-units.ts";
 import { startReviews } from "./wire-reviews.ts";
 import { bindScoutEvents, startScouts } from "./wire-scouts.ts";
@@ -153,6 +156,10 @@ export type UiAdapters = {
   skillFolderRoots?: readonly string[];
   specInit?: SpecInit;
   decorateSettingsServices?: SettingsDecorators;
+  /** Answers the runtime checks; absent → the ACP probe. */
+  agentProbe?: AgentProbe;
+  /** Lists the models of custom providers; absent → the HTTP discovery. */
+  providerCatalog?: ProviderModelCatalog;
 };
 
 /** Identity of merge commits the app creates itself; agents commit with their own. */
@@ -261,6 +268,7 @@ export async function composeApp(
       scoutsMigrations,
       fixLoopMigrations,
       orchestratorMigrations,
+      shippingMigrations,
     ]);
     const knownTokens = createKnownTokens();
     const forge = deps.forge?.(config, knownTokens) ?? {
@@ -342,6 +350,10 @@ export async function composeApp(
       ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
       ...(deps.ui?.effectHandlers === undefined ? {} : { effectHandlers: deps.ui.effectHandlers }),
       ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
+      ...(deps.ui?.agentProbe === undefined ? {} : { agentProbe: deps.ui.agentProbe }),
+      ...(deps.ui?.providerCatalog === undefined
+        ? {}
+        : { providerCatalog: deps.ui.providerCatalog }),
       ...(deps.ui?.decorateSettingsServices === undefined
         ? {}
         : { decorateSettingsServices: deps.ui.decorateSettingsServices }),
@@ -401,6 +413,7 @@ export async function composeApp(
       startFixLoop(scope);
       await startShapingSessions(scope);
       startRequests(scope);
+      startShipping(scope);
       await startNotifications(scope);
       startTuning(scope);
     } catch (error) {

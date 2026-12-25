@@ -6,6 +6,7 @@ import {
   type Flow,
 } from "@livespec/changes";
 import {
+  FakeChangeUnits,
   FakeExitCheck,
   FakeGateStatus,
   FakeIncomingFindings,
@@ -123,6 +124,7 @@ async function setup() {
   const signals = createFixtureSignals(async () => bus, ids);
   flows.setFlow(PIN.versionId, BUNDLED);
   flows.setFlow(TWO_PIN.versionId, TWO_REVIEWS);
+  const stuck = new FakeStuckRequests();
   const changeDeps: ChangesServiceDeps = {
     db: store.db,
     repos: sqliteChangeRepositories,
@@ -136,7 +138,8 @@ async function setup() {
     inputs: new FakeInputSink(),
     incoming: new FakeIncomingFindings(),
     phaseEntries: new FakePhaseEntries(),
-    stuck: new FakeStuckRequests(store.db, clock),
+    units: new FakeChangeUnits(store.db, clock, stuck),
+    stuck,
     clock,
     ids,
     bus,

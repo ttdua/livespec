@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:00:51.987Z",
+  "createdAt": "2026-12-24T20:25:16.493Z",
   "payload": {
     "actions": [
       {
@@ -39,7 +39,7 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Entered the Telemetry DSN and clicked the Configuration Save button; the form shows DSN status Set and the confirmation “Saved. Restart livespec to apply.”.",
+    "summary": "The configuration form shows a successful save confirmation, and the Telemetry DSN field is empty rather than displaying the saved DSN.",
     "startPath": "/settings",
     "endPath": "/settings",
     "endAnchors": [
@@ -49,42 +49,14 @@
       },
       {
         "text": "Set"
-      },
-      {
-        "role": "option",
-        "name": "debug",
-        "states": ["selected"]
-      },
-      {
-        "role": "option",
-        "name": "info"
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "debug"
       }
     ],
     "goneAnchors": [
       {
         "text": "Not set"
-      },
-      {
-        "role": "option",
-        "name": "debug"
-      },
-      {
-        "role": "option",
-        "name": "info",
-        "states": ["selected"]
-      },
-      {
-        "role": "combobox",
-        "name": "Log level",
-        "value": "info"
       }
     ],
-    "endWaitMs": 12627,
+    "endWaitMs": 10094,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

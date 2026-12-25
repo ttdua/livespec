@@ -47,6 +47,7 @@ import { RepoWorkspace, SpecsExport, verifyMigrations } from "@livespec/repo-git
 import { referencesMigrations } from "@livespec/references/server";
 import { fakeItemSource } from "@livespec/references/testing";
 import { changesMigrations } from "@livespec/changes";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import { failOn } from "@livespec/shapings/testing";
 import { openStore } from "@livespec/store";
@@ -121,6 +122,7 @@ import {
   VerifyRunnerToken,
   SkillLibraryToken,
   SpecInitToken,
+  PoolsStampsToken,
   BoardToken,
   ChatServiceToken,
   ChatVersionsToken,
@@ -176,9 +178,32 @@ const MODULES = [
   reviewsMigrations,
   scoutsMigrations,
   fixLoopMigrations,
+  shippingMigrations,
 ];
 
 describe("wireApp", () => {
+  test("resolves one pools stamps instance from the app scope", async () => {
+    await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
+    const app = wireApp({
+      bus: new InMemoryEventBus(),
+      store: ts.db,
+      clock: new ManualClock(new Date(0)),
+      ids: new SequentialIdGenerator(),
+      logger: noopLogger,
+      tracer: noopTracer,
+      forge: fakeForgeAdapters(),
+      git: new InMemoryGit(),
+      ...verifyFakes(),
+      skills: { root: "/tmp/livespec-skills-unused", home: "/home/u" },
+      agentProbe: new ScriptedAgentProbe({}),
+      modelRegistry: new StaticModelRegistry([]),
+    });
+    const stamps = app.resolve(PoolsStampsToken);
+    expect(stamps.stamp("worker")).toEndWith(".0");
+    expect(app.resolve(PoolsStampsToken)).toBe(stamps);
+    await app.dispose();
+  });
+
   test("container from fakes", async () => {
     await using ts = await createTestStore<AppDatabase>({ modules: MODULES });
     const clock = new ManualClock(new Date(0));

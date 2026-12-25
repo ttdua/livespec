@@ -1,5 +1,7 @@
 export { inMemoryChangeRepositories } from "./repository.ts";
 export {
+  FakeChangeClosing,
+  FakeChangeUnits,
   FakeExitCheck,
   FakeGateStatus,
   FakeIncomingFindings,

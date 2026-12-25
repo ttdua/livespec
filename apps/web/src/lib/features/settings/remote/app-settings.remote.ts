@@ -3,7 +3,12 @@ import { appScope } from "#lib/server/composition/app-scope.ts";
 import { AppSettingsToken, EventBusToken } from "#lib/server/composition/tokens.ts";
 import { invalidFromDomain } from "#lib/server/remote/domain-error.ts";
 import { appSettingsFormSchema } from "../schemas/app-settings.schema.ts";
-import { appSettingsFormError, appSettingsVersions } from "../server/app-settings.service.ts";
+import { reviewerIndependenceSchema } from "../schemas/reviewer-independence.schema.ts";
+import {
+  appSettingsFormError,
+  appSettingsVersions,
+  changeReviewerIndependence,
+} from "../server/app-settings.service.ts";
 
 const settings = () => getRequestEvent().locals.scope.resolve(AppSettingsToken);
 
@@ -35,3 +40,9 @@ export const saveAppSettings = form(
     getAppSettings().set(result.value);
   },
 );
+
+export const saveReviewerIndependence = form(reviewerIndependenceSchema, async (data) => {
+  const result = await changeReviewerIndependence(settings(), data);
+  getAppSettings().set(await settings().get());
+  if (!result.ok) invalidFromDomain(result.error);
+});

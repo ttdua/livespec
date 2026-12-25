@@ -58,12 +58,21 @@ export type PullRequest = {
   readonly number: number;
   readonly title: string;
   readonly body: string;
+  /** The head branch. A merged pull request keeps its name, also after the branch was deleted. */
   readonly head: string;
   readonly base: string;
+  /**
+   * The head commit. That of a merged pull request is the one it was merged with, also after the
+   * branch moved or was deleted.
+   */
   readonly headSha: string;
   readonly state: "open" | "closed" | "merged";
   readonly comments: readonly ForgeComment[];
   readonly url: string;
+  /** The merge commit. Present only when `state` is `merged`. */
+  readonly mergeSha?: string;
+  /** Set when the head branch is not in the repository itself, a deleted fork included. */
+  readonly fromFork?: true;
 };
 
 export type NewPullRequest = {
@@ -82,8 +91,15 @@ export type CheckRun = {
   readonly name: string;
   readonly state: "pending" | "success" | "failure";
   readonly url?: string;
+  /** Set when the forge requires this check to merge into the pull request's base branch. */
+  readonly required?: true;
 };
 
+/**
+ * The checks of a pull request's head. A required check that has not reported is listed as
+ * `pending` and counts in `state`. No check is marked when the forge does not show which checks
+ * are required.
+ */
 export type CheckSummary = {
   readonly state: "none" | "pending" | "success" | "failure";
   readonly checks: readonly CheckRun[];
@@ -122,7 +138,13 @@ export interface ForgePort {
   comment(repo: RepoRef, n: number, body: string): F<ForgeComment>;
   closeIssue(repo: RepoRef, n: number): F<void>;
   createPullRequest(repo: RepoRef, pr: NewPullRequest): F<PullRequest>;
+  /** Answers and fails as `getPullRequest` does. */
   updatePullRequest(repo: RepoRef, n: number, patch: PullRequestPatch): F<PullRequest>;
+  /**
+   * A merged pull request whose merged head the forge does not show is `unavailable` with
+   * `details: { head: string; fromFork?: true }`, as `PullRequest` has them. No other failure
+   * carries these details.
+   */
   getPullRequest(repo: RepoRef, n: number): F<PullRequest>;
   closePullRequest(repo: RepoRef, n: number): F<void>;
   getChecks(repo: RepoRef, n: number): F<CheckSummary>;
@@ -131,6 +153,8 @@ export interface ForgePort {
     n: number,
     opts: { readonly expectedHeadSha: string; readonly title: string; readonly message: string },
   ): F<MergeResult>;
+  /** Deletes a branch of the repository. A branch that does not exist succeeds. */
+  deleteBranch(repo: RepoRef, branch: string): F<void>;
 }
 
 /** Cap on combined item searches. */

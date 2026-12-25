@@ -39,6 +39,13 @@ export function parseStatus(text: string): Pick<GitStatus, "branch" | "changed">
   return { branch: branchOfHeader(header), changed };
 }
 
+const SUBMODULE_ENTRY = /^160000 [^\t]*\t(?<path>.+)$/s;
+
+/** Paths of the submodules in the output of `git ls-files --stage -z`. */
+export function parseSubmodulePaths(text: string): string[] {
+  return text.split("\0").flatMap((entry) => SUBMODULE_ENTRY.exec(entry)?.groups?.["path"] ?? []);
+}
+
 /**
  * Changed files and added plus deleted lines from `git diff --numstat --no-renames -z`;
  * a binary file, printed with `-` counts, adds no line.

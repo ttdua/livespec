@@ -37,7 +37,7 @@ export type RepoWorkspaceDeps = {
 
 type Out<T> = Async<T, RepoWorkspaceErrorCode>;
 
-/** Main clones, change and unit worktrees, merge, cleanup, fast-forward and guarded push. */
+/** Main clones, change and unit worktrees, merge, cleanup, fetch, fast-forward and guarded push. */
 export class RepoWorkspace {
   readonly #clones: ProjectClones;
   readonly #worktrees: WorktreeLifecycle;
@@ -99,6 +99,10 @@ export class RepoWorkspace {
     },
   ): Out<string | null> {
     return this.#directory.run(ref, opts);
+  }
+  /** Fetches `origin` into the main clone; its branches, index and files stay as they are. */
+  fetchMain(ref: RepoRef, opts: { auth?: GitAuth }): Out<void> {
+    return this.#integration.fetchMain(ref, opts);
   }
   fastForwardMain(ref: RepoRef, opts: { branch: string; auth?: GitAuth }): Out<string> {
     return this.#integration.fastForwardMain(ref, opts);

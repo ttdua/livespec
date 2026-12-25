@@ -21,6 +21,7 @@ import { packsMigrations } from "@livespec/packs";
 import { projectsMigrations } from "@livespec/projects";
 import { referencesMigrations } from "@livespec/references/server";
 import { requestsMigrations } from "@livespec/requests";
+import { shippingMigrations } from "@livespec/shipping";
 import { shapingsMigrations } from "@livespec/shapings";
 import { skillsMigrations } from "@livespec/skills/server";
 import { createTestStore } from "@livespec/store/testing";
@@ -54,6 +55,7 @@ const MODULES = [
   changesMigrations,
   shapingsMigrations,
   requestsMigrations,
+  shippingMigrations,
 ];
 
 test("deleting a project keeps changes and usage", async () => {

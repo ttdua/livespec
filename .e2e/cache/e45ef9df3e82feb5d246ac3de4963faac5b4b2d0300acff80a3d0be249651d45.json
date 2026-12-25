@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:03:15.426Z",
+  "createdAt": "2026-12-24T18:03:10.964Z",
   "payload": {
     "actions": [
       {
@@ -30,9 +30,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Selected http as the transport in the Add a server form; the Transport control now shows http and the form displays URL and Headers fields.",
-    "startPath": "/settings?tab=mcp",
-    "endPath": "/settings?tab=mcp",
+    "summary": "Selected the transport option \"http\" in the Add a server form; the form now shows URL and Headers fields.",
+    "startPath": "/settings/mcp",
+    "endPath": "/settings/mcp",
     "endAnchors": [
       {
         "role": "option",
@@ -93,7 +93,7 @@
         "text": "Arguments"
       }
     ],
-    "endWaitMs": 12292,
+    "endWaitMs": 12158,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

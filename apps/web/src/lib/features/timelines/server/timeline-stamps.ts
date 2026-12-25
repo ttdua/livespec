@@ -39,6 +39,13 @@ const PROJECT_WORK: readonly EventType[] = [
   "scouts.changed",
 ];
 
+/** Events that can change every change and session dialog of their project, and no Shaping dialog. */
+const CHANGE_FACTS: readonly EventType[] = [
+  "project.settings-changed",
+  "shipment.changed",
+  "pull-request.checks-changed",
+];
+
 /** Counts per item and per project and kind; an item's stamp is the sum of the two. */
 function createCounters() {
   const counts = new Map<string, number>();
@@ -81,10 +88,12 @@ export function createTimelineStamps(bus: EventBus, epoch: string): TimelineStam
         bumpProject("session", projectId);
       }),
     ),
-    bus.subscribe("project.settings-changed", ({ projectId }) => {
-      bumpProject("change", projectId);
-      bumpProject("session", projectId);
-    }),
+    ...CHANGE_FACTS.map((type) =>
+      bus.subscribe(type, ({ projectId }) => {
+        bumpProject("change", projectId);
+        bumpProject("session", projectId);
+      }),
+    ),
     bus.subscribe("chat.message-posted", (e) => bumpProject("shaping", e.projectId)),
     bus.subscribe("doc.delta-changed", (e) => bumpItem("change", e.payload.changeId)),
     ...(["units.changed", "reviews.changed"] as const).map((type) =>

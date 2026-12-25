@@ -19,6 +19,7 @@ import {
   UsageReportsToken,
 } from "./tokens.ts";
 import { qualitySignalsOf } from "./quality-signals.ts";
+import { decorated } from "./wire-settings.ts";
 import type { AppAdapters } from "./wire.ts";
 
 /**
@@ -28,7 +29,7 @@ import type { AppAdapters } from "./wire.ts";
  */
 export function bindDeciders(
   registry: Registry,
-  a: Pick<AppAdapters, "store" | "env" | "systemOneTransport">,
+  a: Pick<AppAdapters, "store" | "env" | "systemOneTransport" | "decorateSettingsServices">,
 ): Registry {
   const env = a.env ?? {};
   return registry
@@ -40,7 +41,7 @@ export function bindDeciders(
       DeciderListToken,
       singleton((r) => {
         const logger = r.resolve(LoggerToken);
-        return createDeciderList({
+        const list = createDeciderList({
           store: r.resolve(DeciderStoreToken),
           ports: (entry) =>
             createSystemOneDecider({
@@ -56,6 +57,7 @@ export function bindDeciders(
           logger,
           tracer: r.resolve(TracerToken),
         });
+        return decorated(a.decorateSettingsServices?.deciders, list);
       }),
     )
     .bind(

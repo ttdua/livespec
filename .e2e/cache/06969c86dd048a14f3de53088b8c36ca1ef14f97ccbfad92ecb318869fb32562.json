@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T23:40:29.406Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"anthropic/claude-opus-5\" into textbox \"Model\" in \"Orchestrator models\"",
+        "target": {
+          "role": "textbox",
+          "name": "Model",
+          "within": "Orchestrator models"
+        },
+        "value": "anthropic/claude-opus-5"
+      },
+      {
+        "name": "type",
+        "summary": "type \"default\" into textbox \"Notes\" in \"Orchestrator models\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Orchestrator models"
+        },
+        "value": "default"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Add to pool\" in \"Orchestrator models\"",
+        "target": {
+          "role": "button",
+          "name": "Add to pool",
+          "within": "Orchestrator models"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/settings-providers.journey.ts::Orchestrator%20pool%20models%20%2F%20Adding%20a%20pool%20model",
+      "targetId": "journeys",
+      "instructionDigest": "1e9d59910ef95fcbd6c34401f34aad287d5c79145db0c26766a761eff4d99501",
+      "paramsDigest": "b7fe48f098e07affdee13776f8b5612f1c901c1da6072819a19f64055fce11ce",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Set Model to anthropic/claude-opus-5, Notes to default, and clicked Add to pool. The new pool model appears in the anthropic list with the specified note.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "text": "default"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "listitem",
+        "name": "No pool models yet."
+      }
+    ],
+    "endWaitMs": 12862,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

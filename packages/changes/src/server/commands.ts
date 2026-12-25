@@ -1,6 +1,5 @@
 import { domainError, err, type ChangeId, type Priority, type Span } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
-import { transact } from "@livespec/store";
 import type { Actor, Change } from "../domain/change.ts";
 import { requireOpen } from "../domain/decision.ts";
 import {
@@ -12,11 +11,12 @@ import {
   decideResume,
 } from "../domain/lifecycle.ts";
 import { validateNewChange, type NewChange } from "../domain/validate-change.ts";
-import { factsOf, readRepo, type ChangeUnit, type ChangesServiceDeps } from "./deps.ts";
+import { factsOf, readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { InsertConflict, appendContextInUnit, createValidatedInUnit } from "./in-unit.ts";
 import { closeMainSession, logPortFailure, mainSessionOf } from "./port-effects.ts";
 import {
   fromDecision,
+  mergeInProgress,
   noFacts,
   notFound,
   refused,
@@ -31,7 +31,7 @@ async function insertNew(
   input: NewChange,
   actor: Actor,
 ): Promise<ChangeResult<Change>> {
-  const { value, events } = await transact(deps.db, deps.clock, (unit: ChangeUnit) =>
+  const { value, events } = await deps.units.transact((unit) =>
     createValidatedInUnit(deps, unit, input, actor),
   );
   await publishAfterCommit(deps.bus, events, deps.logger);
@@ -91,7 +91,7 @@ export async function appendContext(
 ): Promise<ChangeResult<Change>> {
   const known = await readRepo(deps).get(id);
   if (known !== undefined) span.setAttribute("project.id", known.projectId);
-  const { value, events } = await transact(deps.db, deps.clock, (unit: ChangeUnit) =>
+  const { value, events } = await deps.units.transact((unit) =>
     appendContextInUnit(deps, unit, id, note, actor),
   );
   await publishAfterCommit(deps.bus, events, deps.logger);
@@ -142,11 +142,20 @@ export const setDependencies = (
   actor: Actor,
 ) => simple(deps, span, id, actor, (c, ctx) => decideNewDependencies(c, ids, ctx));
 
+/** An abandon decided on the change, then closed through the port; either refusal writes nothing. */
+async function abandonInUnit(change: Change, { f, closing }: UnitContext): Promise<Effect<Change>> {
+  const effect = fromDecision(decideAbandon(change, f));
+  if (!effect.result.ok) return effect;
+  const { id: changeId, projectId } = change;
+  const closed = await closing.abandoned({ projectId, changeId });
+  return closed === "done" ? effect : mergeInProgress();
+}
+
 export async function abandon(deps: ChangesServiceDeps, span: Span, id: ChangeId, actor: Actor) {
   const ran = await runCommand(deps, span, id, {
     actor,
     gather: noFacts,
-    decide: (c, _facts, { f }) => fromDecision(decideAbandon(c, f)),
+    decide: (change, _facts, ctx) => abandonInUnit(change, ctx),
   });
   if (ran.result.ok && ran.before !== undefined) await closeMainSession(deps, ran.before);
   return ran.result;

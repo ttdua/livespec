@@ -8,7 +8,7 @@
   }
 
   let { view }: Props = $props();
-  const skills = useSkillSetting();
+  const skills = useSkillSetting(() => view.project.id);
 </script>
 
 <section class="flex flex-col gap-3" aria-labelledby="skills-title">

@@ -53,29 +53,45 @@ type SandboxOptions = {
   readonly runId: string;
 };
 
-/** Creates a fresh head branch with one commit per call, through the authenticated `http`. */
-export function createGiteaSandbox(o: SandboxOptions): { nextHeadBranch(): Promise<string> } {
+type GiteaSandbox = {
+  /** Creates a fresh head branch with one commit. */
+  nextHeadBranch(): Promise<string>;
+  /** Puts one more commit on `branch`; returns its sha. */
+  pushTo(branch: string): Promise<string>;
+};
+
+const CommitAnswerSchema = v.object({ commit: v.object({ sha: v.string() }) });
+
+/** Writes one new file per commit, through the authenticated `http`. */
+export function createGiteaSandbox(o: SandboxOptions): GiteaSandbox {
   let n = 0;
+  async function commit(target: { branch: string; new_branch?: string }): Promise<string> {
+    const result = await o.http.request(
+      {
+        op: "sandbox.commit",
+        method: "POST",
+        path: `/repos/${o.repo.owner}/${o.repo.name}/contents/fixtures/${o.runId}-${n}.txt`,
+        body: {
+          ...target,
+          message: `fixture ${o.runId}-${n}`,
+          content: Buffer.from(String(n)).toString("base64"),
+        },
+      },
+      CommitAnswerSchema,
+    );
+    if (!result.ok) throw new Error(`sandbox setup failed: ${result.error.message}`);
+    return result.value.body.commit.sha;
+  }
   return {
     async nextHeadBranch() {
       n += 1;
       const branch = `livespec-fixture/${o.runId}-${n}`;
-      const result = await o.http.request(
-        {
-          op: "sandbox.commit",
-          method: "POST",
-          path: `/repos/${o.repo.owner}/${o.repo.name}/contents/fixtures/${o.runId}-${n}.txt`,
-          body: {
-            branch: o.baseBranch,
-            new_branch: branch,
-            message: `fixture ${o.runId}-${n}`,
-            content: Buffer.from(String(n)).toString("base64"),
-          },
-        },
-        v.unknown(),
-      );
-      if (!result.ok) throw new Error(`sandbox setup failed: ${result.error.message}`);
+      await commit({ branch: o.baseBranch, new_branch: branch });
       return branch;
+    },
+    pushTo(branch) {
+      n += 1;
+      return commit({ branch });
     },
   };
 }

@@ -59,6 +59,19 @@ describe("bunCommandRunner", () => {
     expect(await get("core.hooksPath", "/project/hooks")).toBe("/project/hooks\n");
   });
 
+  test.each(["core.useReplaceRefs", "core.commitGraph"])(
+    "turns %s off after the caller's own config entries",
+    async (key) => {
+      const env = {
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: key,
+        GIT_CONFIG_VALUE_0: "true",
+      };
+      const result = await run(["config", "--get", key], { env, timeoutMs: 5000 });
+      expect(result.stdout).toBe("false\n");
+    },
+  );
+
   test("switches the configured hooks of every event off after the caller's entries", async () => {
     const events = (
       "applypatch-msg pre-applypatch post-applypatch pre-commit pre-merge-commit " +

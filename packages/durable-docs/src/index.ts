@@ -24,3 +24,9 @@ export {
   type DurableDocsDeps,
   type OpenDelta,
 } from "./services/durable-docs.ts";
+export {
+  applyDeltaInUnit,
+  discardDeltaInUnit,
+  type DocsInUnitDeps,
+  type DocsUnit,
+} from "./services/in-unit.ts";

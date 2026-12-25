@@ -85,6 +85,9 @@ describe("routeEvent", () => {
     expect(
       routeEvent(event("chat.message-posted", { messageId: "msg-1", author: "user" })),
     ).toEqual({ kind: "ignore" });
+    expect(routeEvent(event("shipment.changed", { changeId: C1, version: 2 }))).toEqual({
+      kind: "ignore",
+    });
   });
 });
 

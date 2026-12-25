@@ -3,6 +3,7 @@ import type { RepoRef, Span, SpanAttributes, Tracer } from "@livespec/contracts"
 import type { Connection } from "../../src/domain/account.ts";
 import { createKnownTokens } from "../../src/domain/known-tokens.ts";
 import { markerLine } from "../../src/domain/marker.ts";
+import type { TokenSource } from "../../src/services/token-source.ts";
 import { ok } from "@livespec/contracts";
 import { createGithubForge } from "../../src/github/forge.ts";
 import { scriptedFetch, type ScriptedAnswer } from "../rest/test-support.ts";
@@ -39,7 +40,11 @@ export function recordingTracer(): Tracer & { spans: RecordedSpan[] } {
 
 export function setup(
   answers: readonly ScriptedAnswer[],
-  options: { readonly host?: string; readonly freshToken?: string } = {},
+  options: {
+    readonly host?: string;
+    readonly freshToken?: string;
+    readonly token?: TokenSource["token"];
+  } = {},
 ) {
   const script = scriptedFetch(answers);
   const tracer = recordingTracer();
@@ -49,7 +54,7 @@ export function setup(
     connection: { ...connection, host: options.host ?? connection.host },
     marker: MARKER,
     tokens: {
-      token: async () => ok("t1"),
+      token: options.token ?? (async () => ok("t1")),
       fresh: async () => ok(options.freshToken ?? "t1"),
       clear() {},
     },

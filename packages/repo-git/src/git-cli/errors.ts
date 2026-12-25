@@ -1,6 +1,10 @@
 import type { GitErrorCode } from "@livespec/contracts";
 
 const PATTERNS: readonly (readonly [RegExp, GitErrorCode])[] = [
+  [
+    /working trees containing submodules|contains modified or untracked files|cannot remove a locked working tree/i,
+    "dirty",
+  ],
   [/already exists|not an empty directory/i, "exists"],
   [/authentication failed|returned error: 40[13]|terminal prompts disabled/i, "unauthorized"],
   [/not possible to fast-forward|diverging branches/i, "not-fast-forward"],

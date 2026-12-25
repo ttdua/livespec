@@ -12,7 +12,7 @@ export type ChatVersionCounters = {
 };
 
 const ITEM_EVENTS: readonly EventType[] = EVENT_TYPES.filter((t) =>
-  /^(change|request|shaping)\.|^units\.changed$/.test(t),
+  /^(change|request|shaping)\.|^(units|shipment)\.changed$|^pull-request\.checks-changed$/.test(t),
 );
 const ALL_EVENTS: readonly EventType[] = [
   "chat.message-posted",
@@ -28,9 +28,9 @@ const sameVersions = (a: ChatVersions, b: ChatVersions): boolean =>
 
 /**
  * Per-project counters bumped by events: a message posted raises `latest`, a routing `routing`,
- * change, request, Shaping and unit events `items`, and a changed forge copy `forge`. Create it
- * before any stream subscribes: bus delivery follows subscription order, so a stream re-reading
- * after an event sees the bump.
+ * change, request, Shaping, unit, shipment and pull request check events `items`, and a changed
+ * forge copy `forge`. Create it before any stream subscribes: bus delivery follows subscription
+ * order, so a stream re-reading after an event sees the bump.
  */
 export function createChatVersionCounters(bus: EventBus): ChatVersionCounters {
   const counts = new Map<ProjectId, ChatVersions>();

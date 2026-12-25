@@ -226,7 +226,7 @@ From there on such a finish SHALL be handled like any other: it runs `Verify`, a
 - **THEN** the result is `no-commits`, `Verify` is not run and no round is counted
 
 ### Requirement: Finish receipt and unit merge
-After the finish checks pass, the service SHALL run `Verify` in the unit worktree. `cannot-run` SHALL be refused with `verify-cannot-run` and SHALL NOT count a round. A `green` unit run SHALL trigger the unit merge: merge the unit branch into the change branch (skipped when the unit head is already an ancestor of the change branch head, as after a merge whose receipt was never recorded; the receipt then records the unit head as its merge commit), run `Verify` in the change worktree, and remove the unit worktree when that run is green. A merge commit stays on the change branch when the change run is red. The service SHALL record one finish receipt with the round number, the unit head sha, the unit's commits oldest first, the unit run (id, outcome, exit code, redacted output tail) and, when attempted, the merge result (merge commit sha, or the conflicting paths) and the change run. The receipt outcome SHALL be `green` only when the unit run, the merge and the change run are all green, and `red` otherwise. Receipts MUST NOT be changed or deleted.
+After the finish checks pass, the service SHALL run `Verify` in the unit worktree. `cannot-run` SHALL be refused with `verify-cannot-run` and SHALL NOT count a round. A `green` unit run SHALL trigger the unit merge: merge the unit branch into the change branch (skipped when the unit head is already an ancestor of the change branch head, as after a merge whose receipt was never recorded; the receipt then records the unit head as its merge commit), run `Verify` in the change worktree, and remove the unit worktree when that run is green, unless the repository service refuses to (see "Worktree of a unit being fixed"). A merge commit stays on the change branch when the change run is red. The service SHALL record one finish receipt with the round number, the unit head sha, the unit's commits oldest first, the unit run (id, outcome, exit code, redacted output tail) and, when attempted, the merge result (merge commit sha, or the conflicting paths) and the change run. The receipt outcome SHALL be `green` only when the unit run, the merge and the change run are all green, and `red` otherwise. Receipts MUST NOT be changed or deleted.
 
 #### Scenario: Green finish merges the unit
 - **WHEN** running unit `form` with clean, trailered commits finishes with `Verify` exiting 0 in the unit worktree and in the change worktree
@@ -445,7 +445,7 @@ When the unit's digest at the time a finish would be recorded differs from the d
 - **THEN** the finish is refused with `unit-changed`, no receipt is recorded and `form` is not `done`
 
 ### Requirement: Worktree of a unit being fixed
-The cleanup of worktrees left behind by done units MUST NOT remove the worktree or the branch of a unit that has a start receipt after its last finish receipt, whatever its status. This includes a `done` unit whose start receipt is for another contract than its current one.
+The cleanup of worktrees left behind by done units MUST NOT remove the worktree or the branch of a unit that has a start receipt after its last finish receipt, whatever its status. This includes a `done` unit whose start receipt is for another contract than its current one. A worktree that the repository service refuses to remove, for example because of an initialised submodule, SHALL stay with its branch, be logged as a warning with ids and a code only, and MUST NOT fail the command, neither here nor after a green finish.
 
 #### Scenario: Finding closed during its fix
 - **WHEN** a merged unit is reopened by a finding, started again and has a new commit, the finding is closed, and another unit of the change is then started
@@ -458,6 +458,10 @@ The cleanup of worktrees left behind by done units MUST NOT remove the worktree 
 #### Scenario: Contract changed back during a round
 - **WHEN** a merged unit's contract is changed, the unit is started, its contract is changed back so that it is `done` again, and another unit of the change is then started
 - **THEN** the unit's worktree and branch still exist
+
+#### Scenario: Worktree with a submodule is kept
+- **WHEN** running unit `form` has an initialised submodule in its worktree and finishes green
+- **THEN** the green receipt is recorded, `form` is `done`, its worktree and branch still exist and one warning names the unit
 
 ### Requirement: Cancelled evidence commands
 A start or finish whose caller cancels it before its receipt is stored SHALL be refused with `cancelled`, recording no receipt, counting no round and raising no Stuck request, whichever run was cancelled.

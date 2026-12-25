@@ -37,8 +37,13 @@ const UNKNOWN_NUMBER = 999_999_999;
 export function describeForgeContract(
   label: string,
   setup: () => ForgeSubject | Promise<ForgeSubject>,
-  options: { readonly searchTimeoutMs?: number } = {},
+  options: {
+    readonly searchTimeoutMs?: number;
+    /** Puts a new commit on `headBranch`; returns its sha. Without it the test that needs it is skipped. */
+    readonly pushToHeadBranch?: (s: ForgeSubject) => string | Promise<string>;
+  } = {},
 ) {
+  const { pushToHeadBranch } = options;
   const searchTimeoutMs = options.searchTimeoutMs ?? DEFAULT_SEARCH_TIMEOUT_MS;
   describe(`ForgePort contract: ${label}`, () => {
     async function openPull(s: ForgeSubject, body = "P") {
@@ -178,6 +183,7 @@ export function describeForgeContract(
       expect(pr.head).toBe(s.headBranch);
       expect(pr.base).toBe(s.baseBranch);
       expect(pr.headSha.length).toBeGreaterThan(0);
+      expect(pr.mergeSha).toBeUndefined();
     });
 
     test("pull request without checks", async () => {
@@ -211,7 +217,26 @@ export function describeForgeContract(
         }),
       );
       expect(merged.sha.length).toBeGreaterThan(0);
-      expect(must(await s.forge.getPullRequest(s.repo, number)).state).toBe("merged");
+      const read = must(await s.forge.getPullRequest(s.repo, number));
+      expect(read.state).toBe("merged");
+      expect(read.mergeSha).toBe(merged.sha);
+    });
+
+    test.skipIf(pushToHeadBranch === undefined)("Branch moved after the merge", async () => {
+      if (pushToHeadBranch === undefined) throw new Error("the test needs pushToHeadBranch");
+      const s = await setup();
+      const { number, headSha: c1 } = await openPull(s);
+      const opts = { expectedHeadSha: c1, title: "T", message: "M" };
+      must(await s.forge.squashMerge(s.repo, number, opts));
+      const merged = { state: "merged", head: s.headBranch, headSha: c1 };
+
+      expect(await pushToHeadBranch(s)).not.toBe(c1);
+      expect(must(await s.forge.getPullRequest(s.repo, number))).toMatchObject(merged);
+      const updated = await s.forge.updatePullRequest(s.repo, number, { title: "New title" });
+      expect(must(updated)).toMatchObject(merged);
+
+      must(await s.forge.deleteBranch(s.repo, s.headBranch));
+      expect(must(await s.forge.getPullRequest(s.repo, number))).toMatchObject(merged);
     });
 
     test("merged pull request cannot merge again", async () => {
@@ -294,6 +319,19 @@ export function describeForgeContract(
     test("unknown issue is not found", async () => {
       const s = await setup();
       expect(codeOf(await s.forge.getIssue(s.repo, 999999))).toBe("not-found");
+    });
+
+    test("deleted branch", async () => {
+      const s = await setup();
+      expect(codeOf(await s.forge.deleteBranch(s.repo, s.headBranch))).toBe("ok");
+      expect(codeOf(await s.forge.deleteBranch(s.repo, s.headBranch))).toBe("ok");
+      const created = await s.forge.createPullRequest(s.repo, {
+        title: "Pull",
+        body: "P",
+        head: s.headBranch,
+        base: s.baseBranch,
+      });
+      expect(created.ok).toBe(false);
     });
   });
 }

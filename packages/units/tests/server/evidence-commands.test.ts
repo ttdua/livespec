@@ -303,6 +303,26 @@ describe("finish receipts and the unit merge", () => {
     expect((await statusOf(form!))?.status).toBe("done");
   });
 
+  test("Worktree with a submodule is kept", async () => {
+    const [form] = await planAndLock("form");
+    await startAt(form!, "s0");
+    commitAt("h1");
+    h.verify.script(FORM, green);
+    h.workspace.remove = async () => {
+      throw new Error("removeUnit failed: dirty");
+    };
+    expect(must(await h.service.finish(form!, {}))).toMatchObject({ outcome: "green", sha: "h1" });
+    expect(await finishReceipts()).toMatchObject([{ unitId: form, outcome: "green", sha: "h1" }]);
+    expect((await statusOf(form!))?.status).toBe("done");
+    expect(h.logger.logs.filter((l) => l.level === "warn")).toEqual([
+      {
+        level: "warn",
+        msg: "units worktree not removed",
+        fields: { changeId: CHANGE, unitId: form!, code: "worktree-remove-failed" },
+      },
+    ]);
+  });
+
   test("Finding closed during its fix", async () => {
     const [form, api] = await planAndLock("form", "api");
     await fixStarted(form!);

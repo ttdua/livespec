@@ -25,6 +25,11 @@ export type GitStatus = {
   readonly head: string;
   readonly clean: boolean;
   readonly changed: readonly string[];
+  /**
+   * A submodule is initialised in this worktree, or was and its repository is still there. Removing
+   * the worktree deletes that repository with every commit that was not pushed.
+   */
+  readonly hasSubmodules?: true;
 };
 
 export type Trailer = { readonly key: string; readonly value: string };
@@ -74,9 +79,15 @@ export interface GitPort {
     opts: { readonly path: string; readonly branch: string; readonly from: string },
   ): G<WorktreeInfo>;
   listWorktrees(repoDir: string): G<readonly WorktreeInfo[]>;
+  /**
+   * Without `force`, a worktree with uncommitted changes, an initialised submodule or a status that
+   * cannot be read is refused with `dirty`. A locked worktree is refused with `dirty`, also with
+   * `force`.
+   */
   removeWorktree(repoDir: string, path: string, opts?: { readonly force?: boolean }): G<void>;
   /** Force-delete a local branch; refuses a branch checked out in a worktree. */
   deleteBranch(repoDir: string, branch: string): G<void>;
+  /** Submodule changes count as the project's `ignore` settings say. */
   status(dir: string): G<GitStatus>;
   commitAll(
     dir: string,
@@ -84,7 +95,24 @@ export interface GitPort {
   ): G<CommitInfo>;
   readCommit(dir: string, ref: string): G<CommitInfo>;
   resolveRef(dir: string, ref: string): G<string>;
+  /**
+   * Paths that differ between the commit at `ref` and its first parent; every
+   * path of a commit without a parent. A rename lists both paths. Sorted by
+   * code point. An unknown ref is `not-found`.
+   */
+  changedPaths(dir: string, ref: string): G<readonly string[]>;
   isAncestor(dir: string, ancestor: string, descendant: string): G<boolean>;
+  /**
+   * Whether `commit`, the last commit of a merge, holds the work of `head`, however it was merged:
+   * merge commit, squash, rebase or fast-forward. It does when `head` is an ancestor of it, or when
+   * merging `head` again where `commit` was merged gives its files; a conflict or a head without a
+   * common commit is `false`. Attributes and merge drivers do not count, so a merge that used them
+   * can be `false`. A commit without a parent holds the work of a head with the same files. After a
+   * rebase whose commits match none of `head` by patch or authorship, a later commit of `head` that
+   * only undoes earlier work may not be seen. `not-found` only when one of the two is unknown; every other failure, also of
+   * a missing repository, is `failed`.
+   */
+  containsWork(dir: string, commit: string, head: string): G<boolean>;
   /** Best common ancestor of commits `a` and `b`; `not-found` when they have none or one is unknown. */
   mergeBase(dir: string, a: string, b: string): G<string>;
   /**

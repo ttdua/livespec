@@ -1,5 +1,5 @@
 import { mkdir, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   domainError,
   err,
@@ -21,13 +21,16 @@ import type { Async } from "@livespec/contracts";
 import { plainArgs } from "./args.ts";
 import { discardClone, targetState, type TargetState } from "./clone-cleanup.ts";
 import { CloneReporter } from "./clone-reporter.ts";
+import { isKnownAncestor, resolveCommit } from "./commits.ts";
 import { appendExcludes } from "./exclude-file.ts";
-import { GitExec, type GitResult } from "./exec.ts";
-import { canonicalPath } from "./paths.ts";
+import { asFailed, GitExec, type GitResult } from "./exec.ts";
+import { holdsMergedWork, unconfiguredEnv } from "./merged-work.ts";
+import { canonicalPath, isMissing } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
 import { commonGitDir, repositoryRoot } from "./repo.ts";
-import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseLsFiles } from "./working-files.ts";
+import { hasInitialisedSubmodule } from "./submodules.ts";
+import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseNulPaths } from "./working-files.ts";
 import type { CommandRunner } from "./runner.ts";
 
 export type GitCliOptions = {
@@ -44,9 +47,12 @@ type G<T> = Async<T, GitErrorCode>;
 /** `GitPort` over the system `git` binary. */
 export class GitCli implements GitPort {
   readonly #exec: GitExec;
+  /** Runs git without the configuration of the user, the system or the caller. */
+  readonly #unconfigured: GitExec;
 
   constructor(opts: GitCliOptions = {}) {
     this.#exec = new GitExec(opts);
+    this.#unconfigured = new GitExec({ ...opts, env: unconfiguredEnv(opts.env) });
   }
 
   async clone(url: string, dir: string, auth?: GitAuth, opts: CloneOptions = {}): G<void> {
@@ -180,11 +186,16 @@ export class GitCli implements GitPort {
     if (index < 0) return err(domainError("not-found", `no worktree at ${path}`));
     if (index === 0) return err(domainError("failed", "the main worktree cannot be removed"));
     const force = opts?.force === true;
-    if (!force) {
-      const changed = await this.#changedPaths(target);
-      if (!changed.ok) return changed;
-      if (changed.value.length > 0)
-        return err(domainError("dirty", `worktree has changes: ${path}`));
+    if (!force && !(await isMissing(target))) {
+      const status = await this.status(target);
+      if (!status.ok) {
+        const { code, message, details } = status.error;
+        const reason = `worktree cannot be read: ${path}: ${message}`;
+        return err(domainError("dirty", reason, { ...details, statusCode: code }));
+      }
+      if (!status.value.clean) return err(domainError("dirty", `worktree has changes: ${path}`));
+      if (status.value.hasSubmodules === true)
+        return err(domainError("dirty", `worktree has an initialised submodule: ${path}`));
     }
     const args = force ? ["worktree", "remove", "--force", target] : ["worktree", "remove", target];
     return this.#discard(await this.#exec.run(args, { cwd: cwd.value }));
@@ -214,12 +225,20 @@ export class GitCli implements GitPort {
   async status(dir: string): G<GitStatus> {
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
-    const head = await this.#exec.run(["rev-parse", "HEAD"], { cwd: cwd.value });
-    if (!head.ok) return head;
-    const state = await this.#exec.run(STATUS_ARGS, { cwd: cwd.value });
+    const read = await this.#exec.run(["rev-parse", "HEAD", "--git-path", "modules"], {
+      cwd: cwd.value,
+    });
+    if (!read.ok) return read;
+    const [head = "", ...modulesDir] = read.value.stdout.replace(/\n$/, "").split("\n");
+    const [state, submodules] = await Promise.all([
+      this.#exec.run(STATUS_ARGS, { cwd: cwd.value }),
+      hasInitialisedSubmodule(this.#exec, cwd.value, resolve(cwd.value, modulesDir.join("\n"))),
+    ]);
     if (!state.ok) return state;
+    if (!submodules.ok) return submodules;
     const { branch, changed } = parseStatus(state.value.stdout);
-    return ok({ branch, head: head.value.stdout.trim(), clean: changed.length === 0, changed });
+    const mark: Pick<GitStatus, "hasSubmodules"> = submodules.value ? { hasSubmodules: true } : {};
+    return ok({ branch, head, clean: changed.length === 0, changed, ...mark });
   }
 
   async commitAll(
@@ -256,12 +275,18 @@ export class GitCli implements GitPort {
     if (!plain.ok) return plain;
     const cwd = await repositoryRoot(this.#exec, dir);
     if (!cwd.ok) return cwd;
-    const result = await this.#exec.raw(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], {
+    return resolveCommit(this.#exec, cwd.value, ref);
+  }
+
+  async changedPaths(dir: string, ref: string): G<readonly string[]> {
+    const sha = await this.resolveRef(dir, ref);
+    if (!sha.ok) return sha;
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return cwd;
+    const listed = await this.#exec.run([...CHANGED_PATHS_ARGS, sha.value, "--"], {
       cwd: cwd.value,
     });
-    if (!result.ok) return result;
-    if (result.value.code === 0) return ok(result.value.stdout.trim());
-    return err(domainError("not-found", `unknown ref: ${ref}`));
+    return listed.ok ? ok(parseNulPaths(listed.value.stdout)) : listed;
   }
 
   async isAncestor(dir: string, ancestor: string, descendant: string): G<boolean> {
@@ -276,6 +301,29 @@ export class GitCli implements GitPort {
     if (result.value.code === 0) return ok(true);
     if (result.value.code === 1) return ok(false);
     return err(this.#exec.failure(["merge-base"], result.value, { fallback: "not-found" }));
+  }
+
+  async containsWork(dir: string, commit: string, head: string): G<boolean> {
+    const plain = plainArgs(commit, head);
+    if (!plain.ok) return plain;
+    const cwd = await repositoryRoot(this.#exec, dir);
+    if (!cwd.ok) return asFailed(cwd.error);
+    const merged = await resolveCommit(this.#exec, cwd.value, commit);
+    if (!merged.ok) return merged;
+    const theirs = await resolveCommit(this.#exec, cwd.value, head);
+    if (!theirs.ok) return theirs;
+    const isMerged = await isKnownAncestor(this.#exec, cwd.value, theirs.value, merged.value);
+    if (!isMerged.ok || isMerged.value) return isMerged;
+    const args = ["rev-parse", "--show-object-format", "--git-path", "objects"];
+    const read = await this.#exec.run(args, { cwd: cwd.value });
+    if (!read.ok) return asFailed(read.error);
+    const [objectFormat = "", ...path] = read.value.stdout.replace(/\n$/, "").split("\n");
+    return holdsMergedWork(this.#unconfigured, {
+      objectsDir: resolve(cwd.value, path.join("\n")),
+      objectFormat,
+      commit: merged.value,
+      head: theirs.value,
+    });
   }
 
   async mergeBase(dir: string, a: string, b: string): G<string> {
@@ -363,7 +411,7 @@ export class GitCli implements GitPort {
     if (!listed.ok) return listed;
     try {
       const present = await Promise.all(
-        parseLsFiles(listed.value.stdout).map(async (p) =>
+        parseNulPaths(listed.value.stdout).map(async (p) =>
           (await isFileOrLink(root.value, p)) ? p : null,
         ),
       );
@@ -454,3 +502,15 @@ export class GitCli implements GitPort {
 }
 
 const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all"];
+/** Plumbing `diff-tree`, so that no `diff.*` or submodule setting changes which paths are listed. */
+const CHANGED_PATHS_ARGS = [
+  "diff-tree",
+  "-r",
+  "-z",
+  "--root",
+  "--no-commit-id",
+  "--name-only",
+  "--no-renames",
+  "--ignore-submodules=none",
+  "--diff-merges=first-parent",
+];

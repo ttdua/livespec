@@ -29,7 +29,7 @@ The change SHALL provide one journey for each of these `ui-shell-dialogs` scenar
 - **THEN** all 13 journeys pass and write entries under `.e2e/cache/`
 
 ### Requirement: Seeding outside the agent
-A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions through the seed helper, in a `beforeEach` hook or in its body before its first user action, and seeding MUST NOT simulate user actions. The `screen.evaluate` calls of the seed helper SHALL be limited to seeding and resetting (`seedProject`, `seedProjects`, `seedSpecs`, `seedUsage`, `seedSettings`, `seedFailedEffect`, `seedBoard`, `seedWaitingRequest`, `seedChat`, `seedTimeline`, `resetFixture`, `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `releaseClone`, `seedOrchestratorModel`, `seedEnvironment`); seeding MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
+A journey SHALL seed data the UI cannot create yet only by calling the dev fixture remote functions through the seed helper, in a `beforeEach` hook or in its body before its first user action, and seeding MUST NOT simulate user actions. The `screen.evaluate` calls of the seed helper SHALL be limited to seeding and resetting (`seedProject`, `seedProjects`, `seedSpecs`, `seedUsage`, `seedSettings`, `seedFailedEffect`, `seedBoard`, `seedWaitingRequest`, `seedChat`, `seedTimeline`, `resetFixture`, `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `releaseClone`, `seedOrchestratorModel`, `seedEnvironment`, `seedPools`); seeding MUST run identically in record and replay. A journey that holds a fixture clone MAY call `releaseClone` from its body to stand in for the remote finishing, which the UI cannot cause.
 
 #### Scenario: Seed does not operate the UI
 - **WHEN** a journey needs a project
@@ -37,7 +37,7 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 
 #### Scenario: Usage is seeded through the fixture
 - **WHEN** a journey needs usage records
-- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedProjects`, `seedSpecs`, `seedUsage`, `seedSettings`, `seedFailedEffect`, `seedBoard`, `seedWaitingRequest`, `seedChat`, `seedTimeline`, `resetFixture`, `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `releaseClone`, `seedOrchestratorModel` and `seedEnvironment`
+- **THEN** the hook records them, with the changes and workflow events they belong to, through `seedUsage`, and the seed helper refuses any other fixture function than `seedProject`, `seedProjects`, `seedSpecs`, `seedUsage`, `seedSettings`, `seedFailedEffect`, `seedBoard`, `seedWaitingRequest`, `seedChat`, `seedTimeline`, `resetFixture`, `seedAccounts`, `seedConnection`, `seedRepositories`, `seedClone`, `releaseClone`, `seedOrchestratorModel`, `seedEnvironment` and `seedPools`
 
 #### Scenario: Settings data is seeded through the fixture
 - **WHEN** a journey needs a second workflow pack, a pack holder, a skill source folder, an MCP server or a runtime report
@@ -58,6 +58,10 @@ A journey SHALL seed data the UI cannot create yet only by calling the dev fixtu
 #### Scenario: Timelines are seeded through the fixture
 - **WHEN** a journey needs a change or Shaping with past steps, units, reviews and agent sessions
 - **THEN** the hook stores them through `seedTimeline`, whose sessions run on a scripted agent, and the journey opens the dialog with `openPage`
+
+#### Scenario: Pools are seeded through the fixture
+- **WHEN** a journey needs agent runtimes, scored worker models, orchestrator providers or decider entries
+- **THEN** the hook stores them through `seedPools`, whose runtimes are checked by a scripted agent probe
 
 ### Requirement: Journey runner configuration
 `e2e.config.ts` SHALL declare two targets, `journeys` and `technical`, each with its own `tests` pattern, a Chrome headless shell engine (Chrome for Testing, started from `CHROME_HEADLESS_SHELL_PATH`) and its own app service. Each service SHALL run the existing dev server on the port the run picks with `--strictPort`, MUST NOT fix a port or set `reuseExisting`, so a run never attaches to a server it did not start, and MUST start only for its own target. Both targets SHALL pin the `identity` `http://127.0.0.1:4410/` and the `environment` `test` so that cache keys do not depend on the assigned port. The cache SHALL be `read-write` outside CI and `read-only` with `strict` under `CI`. `.e2e/cache/` MUST be committed and the other `.e2e/*` paths MUST be gitignored. Dependencies `e2e` (`0.27.0-beta.0`), `@e2e-dev/web` (`0.18.0-beta.0`), `ai` (major 7) and `@ai-sdk/openai-compatible` SHALL be pinned exactly, and `playwright` MUST NOT be added.

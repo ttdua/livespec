@@ -4,6 +4,7 @@ import type { InvalidAgent } from "../../src/domain/issues.ts";
 import { validateAgentPatch, validateNewAgent } from "../../src/domain/validate-agent.ts";
 import type { WorkerAgent } from "../../src/domain/values.ts";
 
+const CHECKED = { ok: true, at: new Date("2026-12-01T10:00:00Z") } as const;
 const VALID = { id: "pi", command: "pi-acp", skillDelivery: "flag", sessionLimit: 6 };
 
 function value<T>(r: Result<T, InvalidAgent>): T {
@@ -85,5 +86,19 @@ describe("validateAgentPatch", () => {
     const next = value(validateAgentPatch(agent, { args }));
     args.push("--extra");
     expect(next.args).toEqual(["--verbose"]);
+  });
+
+  test.each([{ command: "other-acp" }, { args: ["--verbose"] }])(
+    "another command or other arguments clear the check: %p",
+    (patch) => {
+      const agent = { ...value(validateNewAgent(VALID)), lastCheck: CHECKED };
+      expect(value(validateAgentPatch(agent, patch)).lastCheck).toBeUndefined();
+    },
+  );
+
+  test("other edits keep the check", () => {
+    const agent = { ...value(validateNewAgent(VALID)), lastCheck: CHECKED };
+    const patch = { sessionLimit: 4, command: "pi-acp", args: [], enabled: false };
+    expect(value(validateAgentPatch(agent, patch)).lastCheck).toEqual(CHECKED);
   });
 });

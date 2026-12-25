@@ -74,6 +74,11 @@ export type UnitWorkspace = {
   ): Async<{ sha: string } | { conflict: readonly string[] }, "workspace-failed">;
   /** Whether `sha` is an ancestor of the change branch head. */
   isAncestor(changeId: ChangeId, sha: string): Async<boolean, "workspace-failed">;
+  /**
+   * Removes the unit's worktree and branch; success when they are gone already.
+   *
+   * @throws when they are kept, for example because the worktree has uncommitted changes.
+   */
   remove(changeId: ChangeId, unitName: string): Promise<void>;
   changeHead(changeId: ChangeId): Async<string, "workspace-failed">;
 };

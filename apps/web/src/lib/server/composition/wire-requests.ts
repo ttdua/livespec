@@ -10,6 +10,7 @@ import {
 } from "@livespec/requests";
 import { createUserAnswers, type UserAnswersDeps } from "@livespec/requests/user";
 import { sqliteSessionRepository } from "@livespec/session-pool/server";
+import { changeUnitsOf } from "./change-units.ts";
 import {
   answerDraftsOf,
   evidenceResolverOf,
@@ -26,6 +27,7 @@ import {
   DialogDraftsToken,
   EventBusToken,
   ForgeItemsToken,
+  IdGeneratorToken,
   InputQueueToken,
   LoggerToken,
   ReferenceSearchToken,
@@ -39,6 +41,7 @@ import type { EffectHandlerContribution } from "./wire-effects.ts";
 import type { AppAdapters } from "./wire.ts";
 import { reviewFindingsOf } from "./wire-reviews.ts";
 import { ShapingsDepsToken } from "./wire-shapings.ts";
+import { shippingSignals } from "./wire-shipping.ts";
 
 /** The requests deps, built once and shared by the service and the user answers. */
 const RequestsDepsToken = token<RequestsServiceDeps>("RequestsDeps");
@@ -129,20 +132,25 @@ export function startRequests(r: Resolver): void {
 /** The changes service's adapters over the requests queries. */
 export function requestAdaptersOf(
   r: Resolver,
-  a: Pick<AppAdapters, "gateStatus" | "stuckRequests" | "statusSignals">,
+  a: Pick<AppAdapters, "gateStatus" | "changeUnits" | "stuckRequests" | "statusSignals">,
 ) {
   const queries: RequestQueries = r.resolve(RequestsToken);
-  const signals: StatusSignalSource[] = [openRequestSignalsOf(queries), ...(a.statusSignals ?? [])];
+  const signals: StatusSignalSource[] = [
+    openRequestSignalsOf(queries),
+    shippingSignals(r),
+    ...(a.statusSignals ?? []),
+  ];
   return {
     gates: a.gateStatus ?? gateStatusOf(queries),
-    stuck:
-      a.stuckRequests ??
-      stuckRequestsOf({
+    units:
+      a.changeUnits ??
+      changeUnitsOf({
         store: r.resolve(StoreToken),
         clock: r.resolve(ClockToken),
+        ids: r.resolve(IdGeneratorToken),
         requests: requestUnitDepsOf(r),
-        queries,
       }),
+    stuck: a.stuckRequests ?? stuckRequestsOf(queries),
     signals,
   };
 }

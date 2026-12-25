@@ -45,18 +45,33 @@ export const GtIssueSchema = v.object({
 });
 export type GtIssue = v.InferOutput<typeof GtIssueSchema>;
 
+const GtPullRepoSchema = v.object({ id: v.number() });
+
 export const GtPullSchema = v.object({
   number: v.number(),
   title: v.string(),
   body: v.nullable(v.string()),
   state: v.string(),
   merged: v.boolean(),
-  head: v.object({ ref: v.string(), sha: v.string() }),
-  base: v.object({ ref: v.string() }),
+  head: v.object({
+    label: v.string(),
+    ref: v.string(),
+    sha: v.string(),
+    repo: v.nullable(GtPullRepoSchema),
+  }),
+  base: v.object({ ref: v.string(), repo: GtPullRepoSchema }),
   html_url: v.string(),
   merge_commit_sha: v.optional(v.nullable(v.string())),
 });
 export type GtPull = v.InferOutput<typeof GtPullSchema>;
+
+/** The refs whose names start with the requested one. */
+export const GtRefsSchema = v.array(
+  v.object({
+    ref: v.string(),
+    object: v.object({ sha: v.pipe(v.string(), v.nonEmpty()) }),
+  }),
+);
 
 export const GtStatusSchema = v.object({
   context: v.string(),
@@ -123,19 +138,39 @@ export function isPullRequestItem(json: { readonly pull_request?: unknown }): bo
   return json.pull_request !== undefined && json.pull_request !== null;
 }
 
-export function toPullRequest(json: GtPull, comments: readonly GtComment[]): PullRequest {
-  const state = json.merged ? "merged" : json.state === "open" ? "open" : "closed";
+/** The branch a pull request comes from, and the mark of a fork. */
+export function toHeadBranch({ head, base }: GtPull): Pick<PullRequest, "head" | "fromFork"> {
   return {
+    head: head.label === "" ? head.ref : head.label,
+    ...(head.repo?.id === base.repo.id ? {} : { fromFork: true }),
+  };
+}
+
+/**
+ * `headSha` is the head of the pull request; `json.head.sha` is that of its branch now, which can
+ * be another one once it is merged.
+ */
+export function toPullRequest(
+  json: GtPull,
+  headSha: string,
+  comments: readonly GtComment[],
+): PullRequest {
+  const state = json.merged ? "merged" : json.state === "open" ? "open" : "closed";
+  const pull: PullRequest = {
     number: json.number,
     title: json.title,
     body: json.body ?? "",
-    head: json.head.ref,
+    ...toHeadBranch(json),
     base: json.base.ref,
-    headSha: json.head.sha,
+    headSha,
     state,
     comments: comments.map(toComment),
     url: json.html_url,
   };
+  const sha = json.merge_commit_sha;
+  return state === "merged" && typeof sha === "string" && sha !== ""
+    ? { ...pull, mergeSha: sha }
+    : pull;
 }
 
 const PASSING = new Set(["success", "skipped"]);

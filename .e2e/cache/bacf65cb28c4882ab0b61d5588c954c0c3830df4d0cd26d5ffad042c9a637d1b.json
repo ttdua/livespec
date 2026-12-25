@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T03:07:29.518Z",
+  "createdAt": "2026-12-24T18:33:46.118Z",
   "payload": {
     "actions": [
       {
@@ -40,9 +40,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Set Total sessions to 11 and clicked Save in App settings. The app refused the stale save and displayed: “Settings changed since they were loaded. Reload and try again.”.",
-    "startPath": "/settings?tab=app",
-    "endPath": "/settings?tab=app",
+    "summary": "Set Total sessions to 11 and clicked the App settings Save button; the app refused the stale save with an alert: “Settings changed since they were loaded. Reload and try again.”.",
+    "startPath": "/settings",
+    "endPath": "/settings",
     "endAnchors": [
       {
         "role": "alert",
@@ -61,7 +61,7 @@
         "value": "10"
       }
     ],
-    "endWaitMs": 12793,
+    "endWaitMs": 12952,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

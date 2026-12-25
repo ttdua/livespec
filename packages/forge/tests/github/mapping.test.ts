@@ -34,8 +34,8 @@ const pull: GhPull = {
   body: "b",
   state: "closed",
   merged_at: null,
-  head: { ref: "feat", sha: "abc" },
-  base: { ref: "main" },
+  head: { ref: "feat", sha: "abc", repo: { id: 1 } },
+  base: { ref: "main", repo: { id: 1 } },
   html_url: "https://github.com/acme/app/pull/4",
 };
 const run = (status: string, conclusion: string | null): GhCheckRun => ({
@@ -130,6 +130,12 @@ describe("github mapping", () => {
     expect(pr).toMatchObject({ head: "feat", base: "main", headSha: "abc", state: "closed" });
     expect(toPullRequest({ ...pull, merged_at: "2026-01-01T00:00:00Z" }, []).state).toBe("merged");
     expect(toPullRequest({ ...pull, state: "open" }, []).state).toBe("open");
+  });
+
+  test("Pull request from a fork", () => {
+    const from = (repo: GhPull["head"]["repo"]) =>
+      toPullRequest({ ...pull, head: { ...pull.head, repo } }, []).fromFork;
+    expect([from({ id: 1 }), from({ id: 2 }), from(null)]).toEqual([undefined, true, true]);
   });
 
   test("check runs", () => {
