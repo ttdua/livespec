@@ -137,6 +137,7 @@ describe("publishing on Ship gate approval", () => {
   });
 
   test("Unapproved gate publishes nothing", async () => {
+    h.gates.open(CAP, gateId(1));
     await h.service.sync();
     expect(h.git.pushes).toEqual([]);
     expect(await h.shipment()).toBeUndefined();

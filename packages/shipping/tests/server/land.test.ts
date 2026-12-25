@@ -118,7 +118,7 @@ describe("merge that cannot be recorded", () => {
       code: "phase-incomplete",
       message: "the merge could not be recorded (phase-incomplete): invalid-docs Per-IP cap",
     });
-    await h.returnTo("define");
+    expect(await h.returnTo("define")).toBe("done");
     expect((await h.shipment())?.stage).toBe("unrecorded");
   });
 

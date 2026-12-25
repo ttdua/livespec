@@ -76,14 +76,20 @@ export class FakeShipChanges implements ShipChanges {
 }
 
 export class FakeShipGates implements ShipGates {
-  readonly #approved = new Map<string, RequestId>();
+  readonly #gates = new Map<string, { requestId: RequestId; isApproved: boolean }>();
+
+  /** Opens a Ship gate that nobody answered. */
+  open(id: ChangeId, requestId: RequestId, iteration = 1, phaseId = "ship"): void {
+    this.#gates.set(`${id}/${phaseId}/${iteration}`, { requestId, isApproved: false });
+  }
 
   approve(id: ChangeId, requestId: RequestId, iteration = 1, phaseId = "ship"): void {
-    this.#approved.set(`${id}/${phaseId}/${iteration}`, requestId);
+    this.#gates.set(`${id}/${phaseId}/${iteration}`, { requestId, isApproved: true });
   }
 
   async approved(id: ChangeId, phaseId: string, iteration: number) {
-    return this.#approved.get(`${id}/${phaseId}/${iteration}`);
+    const gate = this.#gates.get(`${id}/${phaseId}/${iteration}`);
+    return gate?.isApproved === true ? gate.requestId : undefined;
   }
 }
 

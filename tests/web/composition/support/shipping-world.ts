@@ -460,6 +460,7 @@ export async function shippingWorld(
     worktreeOf,
     clonePath: project.clonePath,
     shipReady,
+    openShipGate,
     approveShipGate,
     answerQuestion: async (changeId: ChangeId, optionId: string) =>
       answer((await openQuestion(changeId, optionId)).id, optionId),

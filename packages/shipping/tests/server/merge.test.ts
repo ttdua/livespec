@@ -384,7 +384,7 @@ describe("squash merge", () => {
     });
     expect(codeOf(await h.merge())).toBe("forge-unavailable");
     expect(await h.shipment()).toMatchObject({ stage: "open", pull: { state: "closed" } });
-    await h.returnTo("build");
+    expect(await h.returnTo("build")).toBe("done");
     expect((await h.shipment())?.stage).toBe("open");
   });
 

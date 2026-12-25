@@ -86,6 +86,16 @@ describe("shipping in the wired app", () => {
     expect(asked).toEqual([]);
   });
 
+  test("Unapproved gate publishes nothing", async () => {
+    const w = await world();
+    const id = await w.shipReady();
+    await w.openShipGate(id);
+    await w.shipping.sync();
+    expect(await w.shipmentOf(id)).toBeUndefined();
+    const items = must(await w.forge.listOpenItems(REPO));
+    expect(items.filter((i) => i.kind === "pull-request")).toEqual([]);
+  });
+
   test("Merged change in the wired app", async () => {
     const logger = recordingLogger();
     const w = await world({ logger });
