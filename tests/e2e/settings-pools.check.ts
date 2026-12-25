@@ -6,7 +6,7 @@ import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
 import { callRemote, failureOf } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { settingsCalls } from "./support/settings-seed.ts";
-import { finishedBodies, measureRequests } from "./support/tracking.ts";
+import { finishedBodies, measureRequests, remoteName } from "./support/tracking.ts";
 
 const WORKER_POOL_REMOTE = "/src/lib/features/settings/remote/worker-pool.remote.ts";
 const PROVIDERS_REMOTE = "/src/lib/features/settings/remote/orchestrator-providers.remote.ts";
@@ -549,16 +549,14 @@ test("Stale reviewer independence is refused", async ({ agent, context, launch, 
     const other = await launch({ name: "other" });
     await openPage(other.screen, "/settings");
     const total = other.screen.getByLabel("Total sessions");
-    const saved = await remoteRequestsOf(
-      other,
-      () =>
-        other.agent.act(
-          "Set the Total sessions field to {total} and click the Save button of the App settings form",
-          { params: { total: "9" } },
-        ),
-      () => expect(total).toHaveValue("9"),
+    await expect(total).toHaveValue("8");
+    const saved = other.waitForResponse((r) => remoteName(r.url) === "saveAppSettings");
+    await other.agent.act(
+      "Set the Total sessions field to {total} and click the Save button of the App settings form",
+      { params: { total: "9" } },
     );
-    expect(saved).toContain("saveAppSettings");
+    await expect(total).toHaveValue("9");
+    await saved;
     await openPage(other.screen, "/settings");
     await expect(total).toHaveValue("9");
 
