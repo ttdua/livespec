@@ -57,9 +57,9 @@ Blocked by: 6
 
 Blocked by: 5
 
-- [ ] 8.1 `seedRequest` scenarios through the real services; `seedRequest` in the journey allowlist
-- [ ] 8.2 `driveRequest` for the technical checks
-- [ ] 8.3 The fixture's waiting source also lists the project's stored requests
+- [x] 8.1 `seedRequest` scenarios through the real services; `seedRequest` in the journey allowlist
+- [x] 8.2 `driveRequest` for the technical checks
+- [x] 8.3 The fixture's waiting source also lists the project's stored requests
 
 ## 9. Technical checks
 
