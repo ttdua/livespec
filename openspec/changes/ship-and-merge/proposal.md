@@ -38,7 +38,7 @@ A change can be shaped, built and reviewed in the workbench, but approving its S
 - `change-lifecycle`: "Merge recorded", "Abandon" and "Return to an earlier phase" change as described above; "Change iterations cap" names the port that now raises the Stuck request; a read of what blocks a merge is added.
 - `ui-connections-projects`: git 2.38 is the minimum.
 - `units-and-evidence`: a unit worktree that cannot be removed safely is kept and logged.
-- `repo-workspace`: "Worktree cleanup" says what a worktree without a readable status or folder means, and "Git CLI adapter" reads the stored history only. A worktree with an initialised submodule is kept.
+- `repo-workspace`: "Worktree cleanup" says what a worktree without a readable status or folder means, and "Git CLI adapter" reads the stored history only. A worktree with an initialised submodule is kept. The main clone can be fetched without moving it.
 - `durable-docs`: applying and discarding a delta inside a caller's transaction is added.
 - `orchestrator`: "Limits of the issue label" is limited to the label effect of a link, because the abandon clean-up removes the label of a closed change.
 - `ui-board`: "Board updates live" gains `shipment.changed`.

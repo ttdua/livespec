@@ -1,3 +1,16 @@
+## ADDED Requirements
+
+### Requirement: Main clone fetch
+The service SHALL fetch the main clone of a repository with credentials passed for that call, without changing its checked out branch, its index, its files or any local branch, whatever branch it is on and also when it has uncommitted changes. It SHALL check `remote.origin.url` before the fetch as before any other credentialed call, and SHALL run one after another with the other operations on that clone.
+
+#### Scenario: Fetch of a dirty clone on another branch
+- **WHEN** the main clone has an uncommitted change and is on branch `work`, the remote `main` gained a commit, and the clone is fetched
+- **THEN** the commit can be read in the clone, and its branch, head and uncommitted change are as before
+
+#### Scenario: Fetch with a changed origin
+- **WHEN** `remote.origin.url` of the clone was changed to a URL that the clone rules refuse, and the clone is fetched with a token
+- **THEN** the result is an error with code `invalid-name` and no credentials are sent
+
 ## MODIFIED Requirements
 
 ### Requirement: Worktree cleanup
