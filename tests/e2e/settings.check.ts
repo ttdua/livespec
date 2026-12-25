@@ -290,6 +290,35 @@ test("A saved mode stays in the form after a client-side navigation", async ({
   await saveModeThenFrontier({ agent, context, screen }, seeded.projectId);
 });
 
+test("Stale project models are refused", async ({ agent, launch, screen }) => {
+  const seeded = await seedSettings(screen);
+  const path = `/projects/${seeded.projectId}/settings`;
+  const { mode, frontier, save } = modelsSection(screen);
+  await openPage(screen, path);
+  await expect(mode).toHaveValue("standard");
+
+  const other = await launch({ name: "other" });
+  const theirs = modelsSection(other.screen);
+  await openPage(other.screen, path);
+  await expect(theirs.mode).toHaveValue("standard");
+  await other.agent.act(SAVE_MODE, { params: { mode: "premium" } });
+  await expect(theirs.mode).toHaveValue("premium");
+  await expect(theirs.save).toBeEnabled();
+  await other.agent.act(SAVE_FRONTIER);
+  await expect(theirs.frontier).toBeChecked();
+  await expect(theirs.save).toBeEnabled();
+
+  // The page follows no live update of project settings, so its form still holds the old version.
+  await agent.act(SAVE_MODE, { params: { mode: "budget" } });
+  await expect(screen.getByRole("region", "Models").getByText(CONFLICT)).toBeVisible();
+  await expect(save).toBeEnabled();
+
+  await screen.reload();
+  await whenLoaded(screen);
+  await expect(mode).toHaveValue("premium");
+  await expect(frontier).toBeChecked();
+});
+
 /**
  * Saves only the total sessions on the App page shown on `screen`: the stored retention of 30 days,
  * which is not the first option, has to stay selected.

@@ -6,10 +6,13 @@ import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
 import { callRemote } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { settingsCalls } from "./support/settings-seed.ts";
-import { measureRequests } from "./support/tracking.ts";
+import { finishedBodies, measureRequests } from "./support/tracking.ts";
 
 const WORKER_POOL_REMOTE = "/src/lib/features/settings/remote/worker-pool.remote.ts";
 const EDIT_RUNTIME = /\/_app\/remote\/[^/]+\/editRuntime(?![A-Za-z])/;
+const ADD_RUNTIME = /\/_app\/remote\/[^/]+\/addRuntime(?![A-Za-z])/;
+const REMOTE_ANSWERS = /\/_app\/remote\//;
+const MADE_UP_KEY = "made-up-check-key";
 const LIVE_STREAMS = /\/_app\/remote\/[^/]+\/(getPoolsVersions|getAppSettingsVersion)(?![A-Za-z])/;
 const REVIEWER = "Prefer another model for reviews";
 const SWITCH_REVIEWER = "Click the Prefer another model for reviews switch";
@@ -91,13 +94,13 @@ async function liveWorkerStamp(screen: WebScreen): Promise<unknown> {
 }
 
 /**
- * Holds the answer to `editRuntime` until `release`; `held` resolves once the server has handled the
- * request.
+ * Holds the answer to the remote function matched by `remote` until `release`; `held` resolves once
+ * the server has handled the request.
  */
-async function holdEditRuntime(context: WebContext) {
+async function holdAnswer(context: WebContext, remote: RegExp) {
   const held = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
-  await context.route(EDIT_RUNTIME, async (route) => {
+  await context.route(remote, async (route) => {
     const response = await route.fetch();
     held.resolve();
     await released.promise;
@@ -122,7 +125,7 @@ test("Own edit makes one request on the Pools page", async ({ agent, context, sc
 
   const before = await liveWorkerStamp(screen);
   expect(typeof before).toBe("string");
-  const answer = await holdEditRuntime(context);
+  const answer = await holdAnswer(context, EDIT_RUNTIME);
   // The page has the new live version while the form is still without its answer.
   const releaseAfterLiveVersion = async () => {
     await answer.held;
@@ -380,7 +383,7 @@ test("A save of a closed runtime form keeps the reopened one", async ({
   await agent.act("Click Edit pi below the pi runtime to open its form");
   await expect(limit).toHaveValue("1");
 
-  const answer = await holdEditRuntime(context);
+  const answer = await holdAnswer(context, EDIT_RUNTIME);
   try {
     await agent.act("In the Edit pi form, set Session limit to {limit} and click Save pi", {
       params: { limit: "6" },
@@ -402,4 +405,111 @@ test("A save of a closed runtime form keeps the reopened one", async ({
     answer.release();
     live.resolve();
   }
+});
+
+test("Key form never echoes the key", async ({ agent, context, launch, screen }) => {
+  // A provider a pool model uses cannot be removed.
+  const unused = { ...provider("gw"), models: [] };
+  await seedPools(screen, { providers: [unused, provider("spare")] });
+  // Without the live streams, only the answer to the form can bring the list up to date.
+  const live = Promise.withResolvers<void>();
+  await context.route(LIVE_STREAMS, async (route) => {
+    await live.promise;
+    await route.abort();
+  });
+  try {
+    await openLoaded(context, screen, "/settings/pools", ["getPoolsVersions"]);
+    await whenLoaded(screen);
+    const row = screen.locator('li[aria-label="gw"]');
+    await expect(row).toContainText("Key not set");
+
+    const other = await launch({ name: "other" });
+    await openLoaded(other, other.screen, "/settings/pools", ["getPoolsVersions"]);
+    await whenLoaded(other.screen);
+    await other.agent.act("Click the Remove gw button once, so that it asks for confirmation");
+    await expect(other.screen.getByText("Remove gw? Its key is deleted.")).toBeVisible();
+    await other.agent.act("Click the Confirm removing gw button");
+    await expect(other.screen.locator('li[aria-label="gw"]')).toHaveCount(0);
+    await expect(row).toBeVisible();
+
+    const tracker = await context.trackRequests(REMOTE_ANSWERS);
+    const requests = await remoteRequestsOf(
+      context,
+      () =>
+        agent.act("Type {key} into the Key of gw field and click the Set key of gw button", {
+          params: { key: MADE_UP_KEY },
+        }),
+      async () => {
+        await expect(screen.getByRole("alert")).toHaveText("gw: This provider no longer exists.");
+        await expect(row).toHaveCount(0);
+        await expect(screen.locator('li[aria-label="spare"]')).toBeVisible();
+      },
+    );
+    expect(requests).toEqual(["setOrchestratorProviderKey"]);
+
+    const { bodies, pending, failed } = await finishedBodies(screen, tracker);
+    expect([...pending, ...failed]).toEqual([]);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain("This provider no longer exists.");
+    expect(bodies[0]).not.toContain(MADE_UP_KEY);
+    await expect(screen.locator("body")).not.toContainText(MADE_UP_KEY);
+    await expect(screen.locator(`[value*="${MADE_UP_KEY}"]`)).toHaveCount(0);
+  } finally {
+    live.resolve();
+  }
+});
+
+test("A new scheme asks about the key, a new path does not", async ({ agent, context, screen }) => {
+  await seedPools(screen, { providers: [{ ...provider("gw"), key: true }] });
+  await openLoaded(context, screen, "/settings/pools", ["getPoolsVersions"]);
+  await whenLoaded(screen);
+  const row = screen.locator('li[aria-label="gw"]');
+  await expect(row).toContainText("Key set");
+  await agent.act("Click the Edit gw button of the gw provider");
+  const form = screen.getByRole("form", "Edit gw");
+  await expect(form.getByLabel("Base URL")).toHaveValue("https://gw.example.com/v1");
+  const question = screen.getByText("The key of gw would be sent to", { exact: false });
+  const save = (url: string, shown: () => Promise<void>) =>
+    remoteRequestsOf(
+      context,
+      () =>
+        agent.act("In the Edit gw provider form, set Base URL to {url} and click its Save button", {
+          params: { url },
+        }),
+      shown,
+    );
+
+  const weaker = await save("http://gw.example.com/v1", () =>
+    expect(question).toHaveText("The key of gw would be sent to http://gw.example.com."),
+  );
+  expect(weaker).toEqual([]);
+
+  const samePlace = await save("https://gw.example.com/v2", () =>
+    expect(row).toContainText("https://gw.example.com/v2"),
+  );
+  expect(samePlace).toEqual(["saveOrchestratorProvider"]);
+  await expect(question).toHaveCount(0);
+  await expect(row).toContainText("Key set");
+});
+
+test("Add runtime says Checking while the answer is out", async ({ agent, context, screen }) => {
+  await openLoaded(context, screen, "/settings/pools", ["getPoolsVersions"]);
+  await whenLoaded(screen);
+  const form = screen.getByRole("form", "Add a runtime");
+  const add = form.getByRole("button", "Add runtime");
+  await expect(add).toBeVisible();
+
+  const answer = await holdAnswer(context, ADD_RUNTIME);
+  const releaseAfterLabel = async () => {
+    await answer.held;
+    await expect(form.getByRole("button", "Checking…")).toBeVisible();
+    answer.release();
+  };
+  try {
+    await Promise.all([agent.act("Click the Add runtime button"), releaseAfterLabel()]);
+  } finally {
+    answer.release();
+  }
+  await expect(add).toBeEnabled();
+  await expect(screen.getByText("No runtimes yet.")).toHaveCount(0);
 });

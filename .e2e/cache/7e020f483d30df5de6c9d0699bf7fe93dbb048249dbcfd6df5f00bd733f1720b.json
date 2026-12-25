@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T04:17:15.958Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Add runtime\" in \"Agent runtimes\"",
+        "target": {
+          "role": "button",
+          "name": "Add runtime",
+          "within": "Agent runtimes"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/settings-pools.check.ts::Add%20runtime%20says%20Checking%20while%20the%20answer%20is%20out",
+      "targetId": "technical",
+      "instructionDigest": "0c1bf188f7ef8d68390e7540f5a77ecf8b7d7743f10a400717c87cf0e9d58dba",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Add runtime; the runtime was added and is listed as pi.",
+    "startPath": "/settings/pools",
+    "endPath": "/settings/pools",
+    "endAnchors": [
+      {
+        "role": "status",
+        "name": "Not used: disabled"
+      },
+      {
+        "text": "pi"
+      },
+      {
+        "text": "pi-acp"
+      },
+      {
+        "text": "Delivery: flag"
+      },
+      {
+        "text": "Limit: 1"
+      },
+      {
+        "text": "On"
+      },
+      {
+        "name": "Edit pi"
+      },
+      {
+        "role": "heading",
+        "name": "pi"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "listitem",
+        "name": "No runtimes yet."
+      },
+      {
+        "text": "Add a runtime to list its models."
+      }
+    ],
+    "endWaitMs": 11984,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
