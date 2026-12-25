@@ -1,4 +1,10 @@
-## ADDED Requirements
+# forge-items Specification
+
+## Purpose
+
+Defines `@livespec/forge-items`: stored copies of the issues and pull requests that something has referred to, with their versions, freshness, shared and forced forge reads, and their item source for the reference index.
+
+## Requirements
 
 ### Requirement: Forge items package
 The workspace SHALL contain `@livespec/forge-items` at `packages/forge-items`, with the rules of a stored copy in a `domain/` folder that imports no storage, forge adapter or clock. Its runtime dependencies SHALL be `@livespec/contracts`, `@livespec/references`, `@livespec/store` and `kysely` only; it SHALL reach the forge through a port it declares.
