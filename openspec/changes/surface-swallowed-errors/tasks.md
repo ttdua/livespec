@@ -23,9 +23,9 @@ Blocked by: none
 
 Blocked by: 5
 
-- [ ] 4.1 Report failed clean-up steps of a failed composition ("Composition failure cleanup", design D6)
-- [ ] 4.2 Report failed clean-up steps of a failed start ("Failed clean-up of a failed start")
-- [ ] 4.3 Tolerate only an absent instance file or lock ("Instance files that cannot be read", design D3)
+- [x] 4.1 Report failed clean-up steps of a failed composition ("Composition failure cleanup", design D6)
+- [x] 4.2 Report failed clean-up steps of a failed start ("Failed clean-up of a failed start")
+- [x] 4.3 Tolerate only an absent instance file or lock ("Instance files that cannot be read", design D3)
 
 ## 5. Repo-git: clone and Verify
 
