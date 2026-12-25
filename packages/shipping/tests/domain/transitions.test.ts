@@ -6,6 +6,7 @@ import { isMergeUnseen, type Shipment } from "../../src/domain/shipment.ts";
 import {
   abandoned,
   approvalLeft,
+  approvalUsed,
   beginMerge,
   beginPublish,
   failed,
@@ -358,6 +359,12 @@ describe("a merge commit that is not known yet", () => {
     const s = approvedAgain(unseen(), { requestId: NEXT });
     expect(s).toMatchObject({ requestId: NEXT, problem: missing });
     expect(s.approvedHead).toBeUndefined();
+  });
+
+  test("approvalUsed drops the approved head of a landed merge only", () => {
+    const landed = approvalLeft(shipmentIn.landing(), "head-2");
+    expect(approvalUsed(landed)).not.toHaveProperty("approvedHead");
+    expect(() => approvalUsed(shipmentIn.open())).toThrow("not allowed");
   });
 
   test("approvalLeft keeps the approved head of a landed merge only", () => {

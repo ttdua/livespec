@@ -49,6 +49,26 @@ async function expectOwnPull(request = 2) {
   expect(h.shipForge.count("deleteBranch")).toBe(0);
 }
 
+/**
+ * No head we know is in the merge, so gate `used` publishes nothing any more; the next one publishes
+ * `c2`.
+ */
+async function expectNeedsNewGate(used = 2) {
+  await syncLater();
+  await syncLater();
+  const s = await h.shipment();
+  expect(s).toMatchObject({
+    stage: "unrecorded",
+    requestId: gateId(used),
+    pull: { number: 1, state: "merged" },
+    problem: { step: "record", code: "head-moved" },
+  });
+  expect(s?.approvedHead).toBeUndefined();
+  expect(h.shipForge.count("createPullRequest")).toBe(1);
+  await h.approve(used + 1);
+  await expectOwnPull(used + 1);
+}
+
 describe("Merged on the forge during a push", () => {
   /** The forge merges `c1` while the push of `c2` runs, and names `c2` from then on. */
   const mergeDuringPush = () => {
@@ -89,7 +109,7 @@ describe("Merged on the forge during a push", () => {
     expect(await h.shipment()).toMatchObject({ stage: "publishing", pull: { headSha: "c2" } });
     mergeAtC1();
     await h.restart().sync();
-    await expectOwnPull();
+    await expectNeedsNewGate();
   });
 
   test("the pull request is stored open at c1 under the approval of c1", async () => {
@@ -119,10 +139,15 @@ describe("Merged on the forge during a push", () => {
     mergeAtC1();
   };
 
+  test("stored open at c2 under the approval of c2, and named c2", async () => {
+    await storedOpenAt("c2");
+    forgeNames("c2");
+    await expectNeedsNewGate();
+  });
+
   test.each([
     ["c1", "c2"],
     ["c1", "c1"],
-    ["c2", "c2"],
   ])("stored open at %s under the approval of c2, and named %s", async (answered, named) => {
     await storedOpenAt(answered);
     forgeNames(named);
@@ -224,8 +249,7 @@ describe("a pull request found for the branch and merged before its update", () 
       pull: { number: 1 },
       problem: { code: "head-moved" },
     });
-    await h.service.sync();
-    await expectOwnPull(1);
+    await expectNeedsNewGate(1);
   });
 
   test("is not stored when the check fails, and is found and checked again", async () => {
@@ -283,6 +307,29 @@ describe("the head of a merged pull request", () => {
       pull: { number: 1, headSha: "foreign" },
     });
     expect(pushedHeads()).toEqual(["c1"]);
+  });
+
+  test("that someone pushed on top of ours before a repeated attempt publishes nothing again", async () => {
+    h.git.commit(CAP, "c2");
+    h.forge.failNext("updatePullRequest", "unavailable");
+    await h.approve(2);
+    expect((await h.shipment())?.stage).toBe("publishing");
+    const order = ["c1", "c2", "foreign"];
+    h.git.holdsWork = async (_id, mergeSha, head) =>
+      mergeSha === "squash-1"
+        ? ok(head === "foreign" || head === mergeSha)
+        : ok(order.indexOf(head) <= order.indexOf(mergeSha));
+    h.forge.setBranchHead(REPO, BRANCH, "foreign");
+    mergeAtC1();
+    for (let i = 0; i < 3; i++) await syncLater();
+    const s = await h.shipment();
+    expect(s).toMatchObject({
+      stage: "unrecorded",
+      pull: { number: 1, headSha: "foreign" },
+      problem: { code: "head-moved" },
+    });
+    expect(s?.approvedHead).toBeUndefined();
+    expect(pushedHeads()).toEqual(["c1", "c2"]);
   });
 
   test("that someone pushed and we read before the merge publishes nothing again", async () => {
@@ -349,6 +396,130 @@ describe("the head of a merged pull request", () => {
     expect(codeOf(await h.merge())).toBe("ok");
     expect((await h.shipment())?.stage).toBe("merged");
     expect(h.git.workChecks).toEqual([]);
+  });
+});
+
+describe("Merge that git cannot repeat", () => {
+  /** The merge holds neither the head the forge names nor the one stored before. */
+  const mergeUnrepeatably = () => {
+    mergeAtC1();
+    h.git.foreignMerges.add("squash-1");
+  };
+
+  /** Synchronisations and a restart publish nothing; `pushed` are the heads pushed until now. */
+  const expectNothingPublished = async (pushed: readonly string[]) => {
+    for (let i = 0; i < 3; i++) await syncLater();
+    const restarted = h.restart();
+    for (let i = 0; i < 3; i++) await syncLater(restarted);
+    const s = await h.shipment();
+    expect(s).toMatchObject({
+      stage: "unrecorded",
+      mergeSha: "squash-1",
+      pull: { number: 1, state: "merged" },
+      problem: { step: "record", code: "head-moved" },
+    });
+    expect(s?.approvedHead).toBeUndefined();
+    expect(pushedHeads()).toEqual([...pushed]);
+    expect(h.shipForge.count("createPullRequest")).toBe(1);
+    expect(h.changes.recorded).toEqual([]);
+    await h.runEffects();
+    expect(h.git.removals).toEqual([]);
+  };
+
+  /** Only the approval of gate `n` publishes the branch head `head`. */
+  const expectPublishedBy = async (n: number, head: string) => {
+    await h.approve(n);
+    expect(await h.shipment()).toMatchObject({
+      stage: "open",
+      requestId: gateId(n),
+      pull: { number: 2, headSha: head },
+    });
+  };
+
+  test("Merge that git cannot repeat", async () => {
+    mergeUnrepeatably();
+    await expectNothingPublished(["c1"]);
+    await expectPublishedBy(2, "c1");
+  });
+
+  test("a later commit is not published either", async () => {
+    mergeUnrepeatably();
+    await syncLater();
+    h.git.commit(CAP, "c2");
+    await expectNothingPublished(["c1"]);
+    await expectPublishedBy(2, "c2");
+  });
+
+  test("met by the attempt of an approval that was waiting to be published", async () => {
+    h.git.commit(CAP, "c2");
+    mergeUnrepeatably();
+    await h.approve(2);
+    await expectNothingPublished(["c1"]);
+    await expectPublishedBy(3, "c2");
+  });
+
+  test("met by the repeated attempt that had pushed the merged head", async () => {
+    h.git.commit(CAP, "c2");
+    h.forge.failNext("updatePullRequest", "unavailable");
+    await h.approve(2);
+    expect((await h.shipment())?.stage).toBe("publishing");
+    mergeUnrepeatably();
+    await expectNothingPublished(["c1", "c2"]);
+    await expectPublishedBy(3, "c2");
+  });
+
+  test("met by the watcher before the attempt is repeated", async () => {
+    h.git.commit(CAP, "c2");
+    h.git.failNext("exportAndPush", "push-rejected");
+    await h.approve(2);
+    h.git.failNext("exportAndPush", "push-rejected");
+    h.shipForge.intercept("getPullRequest", (run) => run());
+    h.shipForge.intercept("getPullRequest", async (run) => {
+      mergeUnrepeatably();
+      return run();
+    });
+    await expectNothingPublished(["c1"]);
+    await expectPublishedBy(3, "c2");
+  });
+
+  test("met by a lost answer while a newer approval waits", async () => {
+    h.shipForge.intercept("squashMerge", async (run) => {
+      await run();
+      h.git.foreignMerges.add("squash-1");
+      return err(domainError("unavailable", "timeout"));
+    });
+    h.shipForge.intercept("getPullRequest", (run) => run());
+    h.shipForge.intercept("getPullRequest", async () => err(domainError("unavailable", "timeout")));
+    await h.merge();
+    expect((await h.shipment())?.stage).toBe("merging");
+    h.git.commit(CAP, "c2");
+    await h.approve(2);
+    expect(await h.shipment()).toMatchObject({ stage: "merging", approvalWaiting: true });
+    await expectNothingPublished(["c1"]);
+    await expectPublishedBy(3, "c2");
+  });
+
+  test("met when the merge commit arrives late", async () => {
+    h.git.unknownMerges.add("squash-1");
+    h.git.commit(CAP, "c2");
+    mergeUnrepeatably();
+    await syncLater();
+    expect(await h.shipment()).toMatchObject({ problem: { code: "merge-commit-missing" } });
+    await h.approve(2);
+    h.git.unknownMerges.clear();
+    await expectNothingPublished(["c1"]);
+    await expectPublishedBy(3, "c2");
+  });
+
+  test("a fast-forward at the stored head leaves the later approval to publish", async () => {
+    h.git.commit(CAP, "c2");
+    h.shipForge.intercept("getPullRequest", async () => {
+      mergeAtC1();
+      return ok({ ...(await h.pullRequest()), headSha: "c2", mergeSha: "c1" });
+    });
+    h.gates.approve(CAP, gateId(2));
+    await h.service.sync();
+    await expectOwnPull();
   });
 });
 

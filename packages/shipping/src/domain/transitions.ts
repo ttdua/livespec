@@ -152,6 +152,13 @@ export function approvalLeft(s: Shipment, head: string): Shipment {
   return { ...s, approvedHead: head };
 }
 
+/** Drops the approved head of a landed merge that used the approval up. */
+export function approvalUsed(s: Shipment): Shipment {
+  if (s.stage !== "landing" && s.stage !== "unrecorded") return refuse("approvalUsed", s);
+  const { approvedHead: _used, ...kept } = s;
+  return kept;
+}
+
 /**
  * Stores the merged head of an `unrecorded` shipment, whose merge commit was not known before. The
  * approved head is dropped; `approvalLeft` keeps it.

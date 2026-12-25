@@ -149,7 +149,10 @@ async function openCovered(
     : meetFound(deps, s, lost.value);
 }
 
-/** Lands a merged pull request that is the work of the branch, or whose approval is outdated. */
+/**
+ * Lands a merged pull request that is the work of the branch, or whose approval is outdated or used
+ * up; any other is forgotten.
+ */
 async function meetMerged(
   deps: ShippingDeps,
   s: Publishing,
@@ -157,7 +160,7 @@ async function meetMerged(
   branch: Readonly<{ head: string; outdated: boolean }>,
 ): Promise<Written> {
   const isOtherWork = !read.isMergeUnseen && branch.head !== read.pull.headSha;
-  if (isOtherWork && !branch.outdated) {
+  if (isOtherWork && !branch.outdated && !read.isApprovalUsed) {
     return saveOrReload(deps, s, forgetMerged(s));
   }
   const written = await saveOrReload(deps, s, movedBy(readPull, s, read));
