@@ -435,4 +435,4 @@ Most new and changed scenarios have a test of the same name. The others are:
 | `skill-library` | Place that cannot be checked; Worktree that cannot be checked | `skill-links.test.ts`, `deliver.test.ts` (Task 7) |
 | `skill-library` | Missing worktree is refused; Exclude failure writes no link; Symlinked parent is not followed | `prepare-session.test.ts`, `deliver.test.ts`, `skill-links.test.ts`, existing |
 | `mcp-library` | Process already gone; Kill refused | `sdk-probe-stdio.test.ts` (Task 7) |
-| `ship-and-merge` | Two issues fail; One issue fails | `effect-handlers.test.ts` (Task 11); the second extends `a failed %s of one issue does not hold back the next, and the first failure is thrown` |
+| `ship-and-merge` | Two issues fail; One issue fails | `effect-handlers.test.ts` (Task 11) |

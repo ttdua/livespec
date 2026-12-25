@@ -79,5 +79,5 @@ Blocked by: 1, 2, 3, 4, 6, 7, 8, 9
 
 Blocked by: 10
 
-- [ ] 11.1 Log each failure after the first while the issues of a closed change are worked through ("Every failed issue step is reported", design D12)
-- [ ] 11.2 Run `task check` again on the final code
+- [x] 11.1 Log each failure after the first while the issues of a closed change are worked through ("Every failed issue step is reported", design D12)
+- [x] 11.2 Run `task check` again on the final code
