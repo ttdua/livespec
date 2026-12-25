@@ -1,0 +1,45 @@
+## Context
+
+See `brainstorm.md` for the measurements and the agreed approach. `task test:unit` runs with `--timeout=30000` and half the cores as workers.
+
+The guards live in `tests/repo/test-determinism.test.ts`. They are lexical scans (`tests/repo/determinism-scan.ts`) over the tokens of `tests/repo/source-tokens.ts`, with allow-lists checked by `reconcile`, which also fails on stale entries. The write then exec scan (R3) pairs a `chmod` with a later spawn of the same identifier in the same file, so it misses git hooks, `PATH` lookups and a `chmod` run as a command.
+
+## Goals / Non-Goals
+
+**Goals:**
+- No unit test pays for the first run of a script it wrote.
+- The guard finds the forms used in the repository today.
+- A failure of the idle stream tests says whether the server ended the stream, the connection failed or the server exited.
+
+**Non-Goals:**
+- Hooks that `lefthook install` writes. The two Lefthook tests check that real program.
+- `packages/mcp-library/tests/server/check.test.ts`, "checks through the SDK probe" (named in a comment of #272): it took 0.5 s under load against its limit of 8 s and was never seen to fail. Take it up when it does.
+- A type-aware scan. A path or command built in another file stays unseen, and the header of the scan says so.
+
+## Decisions
+
+**1. Committed scripts take their data from outside.** A script is shared by all cases, so it holds no paths.
+- Fakes found through `PATH` (`gh`, `cargo`) read environment variables that start with `FAKE_`.
+- Git hooks cannot rely on the environment, because the git adapter chooses what it passes on. The hook folder holds links to one script, `mark.sh`, and a file `.mark` that names the file to write. The script finds `.mark` beside the path it was started by and writes its own link name. Checked with a relative hooks folder committed to git, a new worktree, and an absolute folder with a space and `é` in its name.
+- Alternative: warm up each new script before the test. Rejected, because each case would still pay for the first run.
+
+**2. A missing `.mark` makes the hook fail.** A wrong setup then stops the commit instead of looking like a hook that did not run.
+
+**3. The fake `cargo` accepts only `metadata --no-deps --format-version 1`** and exits 64 otherwise, so a changed call in `scripts/release-preflight.sh` fails the tests. It lists a second package, so the script's selection by name stays tested.
+
+**4. One repository for the preflight cases.** `beforeAll` creates it with one commit on `origin/main` and one commit beside it. The script only reads the repository. Each case keeps its own output, log and check-run files.
+
+**5. The two rules live in a new file, `tests/repo/executable-scan.ts`.** `determinism-scan.ts` already holds eleven scans. `writeThenExec` moves there, so R3 has one implementation. Allow-lists go to `tests/repo/executable-allow-list.ts`.
+
+**6. What R3 reports:** a `chmod` to an executable mode of a path written before it in the same or an enclosing block, or run later, a write with an executable `mode`, and a `chmod` command that adds an execute bit (`+x`, `755`). Later runs count only when the path is the started program, not an argument. A file copied with its mode is not seen; the header says so. A `chmod` alone is not reported: tests also use it to restore the access to a folder. A prototype on the current tree reported nine places and no folder. Four are replaced (`release-preflight.test.ts`, `journeys.test.ts`, `project-hooks.test.ts`, and the `pre-commit` of `git-cli/exec.test.ts`); five write a program that must not run or is only looked up, and are listed.
+
+**7. What the `cargo` rule (R14) reports in `tests/repo`:** `cargo` as the program of an argument list, a `cargo` shell command, a `cargo` command picked by its prefix (as `rust-rules.test.ts` picks from `Taskfile.yml`), and the path of a script in `scripts/` that calls `cargo`. The last form is how the preflight tests ran it. Two places are listed: the Clippy tests, and the preflight script, which gets the fake.
+
+**8. The stream reader becomes a support helper with its own tests** (`tests/web/support/stream-watch.ts`). It keeps how the stream ended: `ended` when the server closed it, `failed` with the error when the connection broke, each with the time since the start. The failure message adds the exit code or signal of the server process and its error output, built by `serverState`, a pure function with its own test.
+
+## Risks / Trade-offs
+
+- [The fake `cargo` can differ from the real one] → the JSON fields it prints are those the script reads. The release workflow runs the script with the real `cargo` before any build, so a difference stops a release rather than publishing a wrong one.
+- [A test that writes to a hook link changes the committed script] → the helper only creates links and fails when the name exists.
+- [The scans miss forms they do not know] → the known limits are written in the file header, as for the other scans.
+- [The acceptance runs depend on the load of the machine] → the load average is recorded with each run.
