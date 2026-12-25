@@ -63,3 +63,49 @@ export async function seedRouted(
   }
   return messages;
 }
+
+const BATCH = 500;
+
+/**
+ * The history `seedRouted` leaves when submitted and without a thread, for long histories: the first
+ * message goes through the stores and the rows they wrote are copied for the others in batches.
+ */
+export async function seedRoutedInBulk(
+  s: OrchestratorTestbed,
+  p: ProjectId,
+  n: number,
+  opts: { from: number; text: string },
+): Promise<void> {
+  const [first] = await seedRouted(s, p, 1, { ...opts, submitted: true });
+  if (first === undefined) throw new Error("nothing seeded");
+  const message = await s.db
+    .selectFrom("orchestrator_chat_messages")
+    .selectAll()
+    .where("project_id", "=", p)
+    .where("id", "=", first.id)
+    .executeTakeFirstOrThrow();
+  const record = await s.db
+    .selectFrom("routing_records")
+    .selectAll()
+    .where("project_id", "=", p)
+    .where("message_id", "=", first.id)
+    .executeTakeFirstOrThrow();
+  const copies = Array.from({ length: n - 1 }, (_, i) => ({
+    seq: message.seq + i + 1,
+    id: `msg-${message.seq + i + 1}`,
+    key: `hs${opts.from + i + 1}`,
+  }));
+  for (let start = 0; start < copies.length; start += BATCH) {
+    const batch = copies.slice(start, start + BATCH);
+    await s.db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("orchestrator_chat_messages")
+        .values(batch.map(({ seq, id, key }) => ({ ...message, seq, id, idempotency_key: key })))
+        .execute();
+      await trx
+        .insertInto("routing_records")
+        .values(batch.map(({ id }) => ({ ...record, message_id: id })))
+        .execute();
+    });
+  }
+}

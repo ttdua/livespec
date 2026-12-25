@@ -1,6 +1,5 @@
 import type { Context } from "@earendil-works/chord/context";
 import {
-  AgentDoc,
   hook,
   LiveDoc,
   ToolTask,
@@ -9,8 +8,8 @@ import {
   type ToolDiagnostic,
   type ToolExecutionResult,
 } from "@earendil-works/pi-durable";
-import { estimateTokens, shareOf, shorten, type ModelLimits } from "../domain/context-budget.ts";
-import { limitsOf } from "./model-limits.ts";
+import { estimateTokens, shareOf, shorten } from "../domain/context-budget.ts";
+import { currentLimits } from "./model-limits.ts";
 
 /** The most tokens each text may take so that all of them fit `maxTokens`; no limit when they do. */
 function evenLimit(sizes: readonly number[], maxTokens: number): number {
@@ -31,12 +30,6 @@ function evenLimit(sizes: readonly number[], maxTokens: number): number {
 export function shortenEvenly(texts: readonly string[], maxTokens: number): readonly string[] {
   const limit = evenLimit(texts.map(estimateTokens), maxTokens);
   return limit === Infinity ? texts : texts.map((text) => shorten(text, limit));
-}
-
-/** The limits of the model the conversation is set to; both 0 without a known model. */
-export async function currentLimits(api: HookApi, context: Context): Promise<ModelLimits> {
-  const model = (await api.snapshot(AgentDoc, api.conversationId, context))?.model;
-  return model === undefined ? { contextWindow: 0, maxTokens: 0 } : limitsOf(api.models, model);
 }
 
 /** Tokens one result may take: its own share, or less when its round has more calls than fit. */

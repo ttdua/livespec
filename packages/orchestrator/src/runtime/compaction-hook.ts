@@ -15,9 +15,10 @@ import type { NoticeFacts } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import { conversationSection, noticesSection, questionsSection } from "./context-sections.ts";
+import { currentLimits } from "./model-limits.ts";
 import { NoticeEntry, readUnseenNotices } from "./notices.ts";
 import { ProjectDoc } from "./project-doc.ts";
-import { currentLimits, shortenEvenly } from "./result-limit.ts";
+import { shortenEvenly } from "./result-limit.ts";
 import { readEntries, readRunTexts, unroutedOf } from "./run-entries.ts";
 
 export type CompactionHookDeps = Readonly<{

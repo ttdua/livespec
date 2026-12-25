@@ -11,7 +11,7 @@ import { estimateTokens } from "../../src/domain/context-budget.ts";
 import { orchestratorPrompt } from "../../src/runtime/prompt.ts";
 import { messageText, promptText } from "../testing/faux-model-source.ts";
 import { ROUTER_1, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
-import { seedRouted } from "../testing/seed-history.ts";
+import { seedRoutedInBulk } from "../testing/seed-history.ts";
 import { P1 } from "../testing/testbed.ts";
 
 let kit: RuntimeKit | undefined;
@@ -144,7 +144,7 @@ describe("size of a request", () => {
 
   test("History that is not English", async () => {
     const k = await start(SMALL, "中".repeat(50_000));
-    await seedRouted(k, P1, 1000, { submitted: true, text: "中".repeat(2000) });
+    await seedRoutedInBulk(k, P1, 1000, { from: 0, text: "中".repeat(2000) });
     k.model.faux.setResponses([
       ...Array.from({ length: 6 }, bigRound),
       fauxAssistantMessage("好"),
@@ -177,7 +177,7 @@ describe("request size over a long history", () => {
     const firstRequests: number[] = [];
     let stored = 0;
     for (const total of [1, 1000, 2000]) {
-      await seedRouted(k, P1, total - stored, { submitted: true, from: stored, text });
+      await seedRoutedInBulk(k, P1, total - stored, { from: stored, text });
       stored = total;
       const before = k.model.requests.sizes.length;
       k.model.faux.setResponses([

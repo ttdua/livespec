@@ -22,6 +22,8 @@ afterEach(async () => {
 const SMALL = { id: ROUTER_1, contextWindow: 32_000, maxTokens: 4000 };
 const SUMMARY_SHARE = 6400;
 const NOTICE_SHARE = 1600;
+const UNROUTED_SHARE = 3200;
+const QUESTION_SHARE = 1600;
 
 const answer = (): FauxResponseStep => fauxAssistantMessage("ok");
 const call = (name: string, args: Parameters<typeof fauxToolCall>[1]) =>
@@ -237,6 +239,72 @@ describe("compaction from records", () => {
     const context = (await entries(c)).filter((e) => WakeContextEntry.is(e)).at(-1);
     const carried = context === undefined ? [] : [...context.data.shown, ...context.data.left];
     expect(carried.map((n) => n.eventId)).toEqual(eventIds.slice(shown.length, replaced));
+    expectNoSummaryRequest(k);
+  });
+
+  test("All four parts over their share at once", async () => {
+    const k = await start([]);
+    k.unlink();
+    const asked: string[] = [];
+    for (let i = 0; i < 12; i += 1) {
+      const { id } = await k.post(`ask-${i} ${"y".repeat(3000)}`, `q${i}`);
+      const question = await k.linked.askClarification(P1, {
+        messageId: id,
+        question: `Where does ${i} go?`,
+        choices: [{ decision: "shape", title: "Login limits" }, { decision: "reply" }],
+      });
+      expect(question.ok).toBe(true);
+      await k.chat.markSubmitted(P1, id, 1);
+      asked.push(id);
+    }
+    for (let i = 0; i < 60; i += 1) {
+      const text = `line-${i} ${"z".repeat(190)}`;
+      await k.linked.postOrchestratorMessage({ projectId: P1, text, key: `o${i}` });
+    }
+    const unrouted: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      unrouted.push((await k.post(`start-${i} ${"x".repeat(19_990)}`, `k${i}`)).id);
+    }
+    k.model.faux.setResponses([
+      ...bigRounds(5),
+      async () => {
+        for (let i = 0; i < 200; i += 1) {
+          await k.runtime.notice(P1, {
+            eventId: `e${i}`,
+            type: "change.phase-entered",
+            ids: { change: "c1", phase: "p".repeat(120) },
+          });
+        }
+        return bigRound() as ReturnType<typeof fauxAssistantMessage>;
+      },
+      ...Array.from({ length: 6 }, answer),
+    ]);
+    k.link.fill(k.runtime);
+    await k.linked.start();
+    const written = await summaries(await idle(k));
+    const summary =
+      written.find((text) => unrouted.every((id) => text.includes(`User message ${id}:`))) ?? "";
+
+    const sources = ["unrouted-messages", "notices", "open-questions", "recent-conversation"];
+    const blocks = [...summary.matchAll(/<data source="([^"]+)">[\s\S]*?<\/data>/g)];
+    expect(blocks.map((block) => block[1])).toEqual(sources);
+    const [unroutedSize, noticesSize, questionsSize, conversationSize] = blocks.map((block) =>
+      estimateTokens(block[0]),
+    );
+    expect(unroutedSize).toBeLessThanOrEqual(UNROUTED_SHARE);
+    expect(noticesSize).toBeLessThanOrEqual(NOTICE_SHARE);
+    expect(questionsSize).toBeLessThanOrEqual(QUESTION_SHARE);
+    expect(conversationSize).toBeLessThanOrEqual(
+      SUMMARY_SHARE - (unroutedSize ?? 0) - (noticesSize ?? 0) - (questionsSize ?? 0),
+    );
+    expect(estimateTokens(summary)).toBeLessThanOrEqual(SUMMARY_SHARE);
+    expect(summary).toContain("more notices are not shown");
+    expect(summary).toContain("line-59 ");
+    expect(summary).not.toContain("line-0 ");
+    expect(summary).toContain("more open questions are not shown");
+    expect(summary).toContain("Where does 11 go?");
+    expect(summary).toContain(`message ${asked.at(-1)}: ask-11`);
+    for (const id of unrouted) expect(summary).toContain(`User message ${id}:`);
     expectNoSummaryRequest(k);
   });
 });
