@@ -226,7 +226,7 @@ class ComposerState implements ComposerHook {
     this.#local = undefined;
     this.#trigger = undefined;
     this.#fresh = newKey();
-    void this.#clear();
+    void this.#clear().catch(() => undefined);
   }
 
   edit = (text: string, cursor: number): void => {
@@ -235,17 +235,13 @@ class ComposerState implements ComposerHook {
     this.#local = draft;
     const action = draftAction(draft, this.#draft.value !== undefined);
     if (action === "save") this.#draft.set(draft);
-    else if (action === "clear") void this.#clear();
+    else if (action === "clear") void this.#clear().catch(() => undefined);
     this.#openTrigger(text, cursor);
   };
 
-  /** A failed clear leaves the old draft stored; the text on screen stays right, so nothing is shown. */
+  /** Rejects when the clear fails: the old draft stays stored and the text on screen stays right, so callers show nothing. */
   async #clear(): Promise<void> {
-    try {
-      await this.#draft.clear();
-    } catch {
-      // The next edit saves or clears again.
-    }
+    await this.#draft.clear();
   }
 
   caret = (cursor: number): void => this.#openTrigger(this.text, cursor);

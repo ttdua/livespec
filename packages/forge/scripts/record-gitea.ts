@@ -48,11 +48,8 @@ async function freePort(): Promise<number> {
 async function waitForGitea(baseUrl: string): Promise<void> {
   const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
-    try {
-      if ((await fetch(`${baseUrl}/api/v1/version`)).status === 200) return;
-    } catch {
-      // not up yet
-    }
+    const res = await fetch(`${baseUrl}/api/v1/version`).catch(() => undefined);
+    if (res?.status === 200) return;
     await Bun.sleep(500);
   }
   throw new Error("Gitea did not become ready within 60 s");

@@ -84,9 +84,7 @@ export const sendMessage = form(sendSchema, async (input, issue) => {
     if (sent.error.details?.["issue"] === "text") invalid(issue.text(sent.error.message));
     error(400, sent.error.message);
   }
-  getMessages({ projectId: input.projectId })
-    .refresh()
-    .catch(() => undefined);
+  void getMessages({ projectId: input.projectId }).refresh();
   await requested(watchChat, LIVE_LIMIT).reconnectAll();
   return { id: sent.value.message.id };
 });
