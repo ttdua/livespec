@@ -1,0 +1,132 @@
+## Context
+
+`brainstorm.md` holds the agreed design, the approved entries and the alternatives. This document covers how the checker works.
+
+Trials on Bun 1.5.0 that shaped the decisions:
+
+| Trial | Result |
+|---|---|
+| Nested `packages/a/.oxlintrc.json` that turns a rule off | Takes effect: `bun lint` reports nothing |
+| `"eslint/no-debugger": "error"` followed by `"no-debugger": "off"` | The second spelling wins |
+| Override for `packages/**` that turns the rule off by its short name | Takes effect |
+| `// prettier-ignore` in `.ts`, `<!-- prettier-ignore-start -->` in `.svelte` | Switch the formatter off |
+| `prettier-ignore` in `.css` and `.html` | Switches the formatter off; in `.toml` and `.jsonc` it has no effect |
+| Tracked file matched by `.gitignore` or `.git/info/exclude` | `bun lint` and `bun fmt` skip it silently; an `.ignore` file has no effect |
+| `[lint.rules]` in `bunfig.toml` turns a rule off | Takes effect, `.oxlintrc.json` is overridden |
+| `// oxfmt-ignore`, `/* eslint rule: off */` | Have no effect |
+| `/* @ts-ignore */`, `/** @ts-expect-error */`, `/// @ts-ignore`, and the directive on a later line of a block comment | All silence the type checker |
+| Scan of the 1950 production files for directives after a comment opener or at a line start | 0.5 s; exactly the six known suppressions, no false report |
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- Nothing written in a checked file can switch the check off.
+- When the checker cannot decide, it reports. It may report too much, never too little.
+- A new kind is one new module and one line in a list.
+
+**Non-Goals:**
+
+- Judging who approved an entry (#279).
+- Protecting the checker, the strict level or the commands in `Taskfile.yml` from edits. Repository tests pin the commands; #279 adds the owner's review.
+
+## Decisions
+
+### D1. One command, one list of kinds
+
+`scripts/lint/check-exceptions.ts` is the entry point. It opens the project, asks every kind for its findings, and compares them with the registry. A kind is a name and a function from the project to findings, so #284 and #285 add a module and a list item.
+
+`task lint` runs it as its own leaf, `lint:exceptions`. It replaces the second command of `lint:ts` and the last command of `lint:rust`, so those two leaves only run their own tools.
+
+### D2. A finding is approved by exact content, one entry per occurrence
+
+An entry approves a finding when `kind`, `file` and `content` are equal. Line numbers appear in messages but never in the registry, so an edit elsewhere keeps the approval.
+
+Each entry approves one occurrence. Without this, approving one cast would also approve every identical copy in the same file.
+
+A finding can also be *refused*, which no entry lifts. Its message says why.
+
+### D3. Directives are found in the text, not in a syntax tree
+
+The checker looks for a directive right after `//`, `/*` or `<!--`, or at the start of a line, where it may be a later line of a block comment.
+
+| Alternative | Why not |
+|---|---|
+| TypeScript parser and Svelte compiler | The Svelte compiler is a dependency of `apps/web` only, so the root would need a new dependency. Any place where the two parsers and the tools disagree about what a comment is becomes a gap |
+| Rules inside `bun lint` | A comment can disable them |
+
+The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test.
+
+### D4. What the content of a suppression is
+
+| Directive | Content |
+|---|---|
+| `oxlint-disable-line`, `eslint-disable-line` | The lines of the comment, code included |
+| `*-disable-next-line`, `@ts-ignore`, `@ts-expect-error`, Go `nolint` before code | From the directive to the first line after the comment that is neither blank nor a comment |
+| Go `nolint` after code | That line |
+| Rust `#[expect]` or `#[rustfmt::skip]` on an item, also through `cfg_attr` | The attribute and the whole item, with white space collapsed |
+
+Refused, because the covered content has no end the checker can see or the directive names no rule:
+
+- `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file.
+- `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
+- `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`.
+- Rust inner attributes `#![…]`, which cover a module or a crate.
+- Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
+
+Production code has none of these today. Markdown and YAML also honour `prettier-ignore`, but they are documents and configuration files, not production code. `#[rustfmt::skip]` is not named in #280; it is the Rust counterpart of `prettier-ignore` and costs one more word in the attribute check.
+
+### D5. The strict level lists requirements, not a copy of the files
+
+`lint/strict-level.json` holds what each configuration must at least contain. Comparison rules:
+
+| Setting | Looser when |
+|---|---|
+| Lint rule in the level | Missing, not `error`, or its options differ. Options have no order of strictness, so a different option always counts |
+| Lint rule outside the level | `off`, because it may be on through a category; or any options, because an option such as `varsIgnorePattern` can empty the rule. A new rule with options is added to the level as well |
+| Lint plugins and categories | One from the level is missing or lowered |
+| Lint and format `ignorePatterns`, `testFiles` | Every pattern |
+| Lint override | It relaxes a rule, or holds anything except `files`, `excludeFiles` and `rules`, for a pattern that is not in `testFiles` |
+| Unknown top-level lint key, such as `extends` | Always: its effect cannot be compared |
+| `tsconfig` strict flags | Missing or different where the level requires them; a flag of the strict family set to `false`, `skipLibCheck` or `noCheck` set to `true`, in any `tsconfig*.json` outside test code |
+| `tsconfig` `exclude` | Every pattern |
+| `tsconfig` `include`, `extends`, `contentMappers` | A required folder is missing, or the other two differ |
+| `clippy.toml` | A required value differs, or a key the level does not know is present |
+| `Cargo.toml` lint tables | A lint set to `allow` |
+
+Rule names are compared without their plugin prefix, and every spelling present must be strict, because the linter lets the last one win.
+
+A looser setting becomes a finding whose content is `<setting>: <value>`, for example `ignorePatterns: docs/**` or `rules.no-debugger: off`.
+
+### D6. Extra configuration files
+
+- A second configuration of `bun lint` or `bun fmt`, a `[lint]` section in `bunfig.toml` and a `prettier` key in a `package.json` are refused, as `repo-scaffold` already demands. The check moves from a repository test into the checker, because all of them take effect in `task lint` before any test runs.
+- A tracked file that git ignores is refused, because both tools skip it. The answer comes from git itself (`git ls-files --cached --ignored --exclude-standard`).
+- `warningFilter` and `onwarn` in `apps/web/vite.config.ts` are refused: both are code that hides Svelte warnings, so no level can be compared.
+- An extra `clippy.toml`, `.clippy.toml`, `rustfmt.toml`, `.rustfmt.toml`, `.cargo/config.toml` or golangci configuration is a finding whose content is the text of the file, so a later edit drops the approval.
+
+### D7. What counts as production
+
+Production files are the files git tracks or would track with a source extension, minus:
+
+- `settings.livespec.testFiles` in `.oxlintrc.json`, which stays the one list of test folders;
+- the lint `ignorePatterns`;
+- Go files named `*_test.go`, which the Go toolchain never builds into a program;
+- for Rust, items and module files under `#[cfg(test)]`, as today.
+
+The first two lists are findings themselves, so widening either one is caught.
+
+The Rust reader gets two fixes from the comment on #280: a module that is also declared without `#[cfg(test)]`, in the same file or in another one, is production, and `union as T` in a list is not read as an item.
+
+### D8. Order of work
+
+The pre-commit hook runs `task lint`, so every commit must pass it. The kinds are built and tested as modules next to the old scripts. One last step rewrites the registry, switches the tasks and removes the old rule.
+
+## Risks / Trade-offs
+
+- [The strict level repeats the rule list of `.oxlintrc.json`, and a new rule must be added there too] → A repository test fails and names the rule that is missing.
+- [The Svelte warning check reads only `apps/web/vite.config.ts`; a filter imported from another file, or a flag in the `typecheck` script, passes it] → A repository test pins the script, and #279 adds the owner's review of rule changes.
+- [`skipLibCheck` is also on for `apps/web`, through the `tsconfig` that SvelteKit generates] → The checker reads only files in the repository. The approved entry 28 names the root file; the generated value is recorded here so that it is known.
+- [Go `nolint` has no effect today, because the repository runs only `gofmt` and `go vet`] → It is checked because #280 asks for it, so that adding a Go linter later opens no gap.
+- [An approved `#[expect]` on a long item must be approved again after every edit of that item] → Intended: it pushes the attribute onto the smallest item.
+- [Parallel changes edit `.oxlintrc.json`, `Taskfile.yml`, `AGENTS.md` and the spec] → Rebase on `main` before the final check, as #275 asks.
