@@ -9,6 +9,7 @@ import {
 import { answerRequest } from "../remote/requests.remote.ts";
 import { answerPreflightSchema } from "../schemas/answer.schema.ts";
 import type { AnswerDraftHook } from "./use-answer-draft.svelte.ts";
+import type { SubmitLock } from "./use-submit-lock.svelte.ts";
 
 export type AnswerFormHandle = ReturnType<typeof answerRequest.for>;
 
@@ -18,7 +19,9 @@ export interface AnswerForm {
    * `contentVersion` and `comments` are hidden inputs filled from the view and the draft.
    */
   readonly form: AnswerFormHandle;
-  /** Submitting does nothing now: stale content, a view behind the item, or an answer on its way. */
+  /** The answer is on its way; what is typed now would be lost when it is accepted. */
+  readonly sending: boolean;
+  /** Submitting does nothing now: stale content, a view behind the item, or a submit on its way. */
   readonly blocked: boolean;
   /** Why the answer as a whole was refused or not sent; gone once other content is shown. */
   readonly error: string | undefined;
@@ -29,6 +32,8 @@ export interface AnswerForm {
 type AnswerFormInput = Readonly<{
   view: () => RequestDialogView;
   draft: AnswerDraftHook;
+  /** Shared with the message box of the dialog. */
+  lock: SubmitLock;
   /** "Content changed" is shown. */
   stale: () => boolean;
   /** The version of the shown item. */
@@ -45,7 +50,6 @@ class AnswerFormState implements AnswerForm {
   /** One per shown version, so the issues of a refusal go with the content they are about. */
   readonly #instance: AnswerFormHandle;
   readonly form: AnswerFormHandle;
-  #sending = $state(false);
   /** The version whose answer could not be sent. */
   #failedAt = $state<string | undefined>();
 
@@ -61,12 +65,16 @@ class AnswerFormState implements AnswerForm {
     });
   }
 
+  get sending(): boolean {
+    return this.#input.lock.sending === "answer";
+  }
+
   get blocked(): boolean {
     return isAnswerBlocked({
       stale: this.#input.stale(),
       viewVersion: this.#input.view().version,
       itemVersion: this.#input.itemVersion(),
-      sending: this.#sending,
+      sending: this.#input.lock.sending !== undefined,
     });
   }
 
@@ -81,13 +89,10 @@ class AnswerFormState implements AnswerForm {
   readonly #submit = async (form: Submitted): Promise<void> => {
     if (this.blocked) return;
     const { version } = this.#input.view();
-    this.#sending = true;
     this.#failedAt = undefined;
-    const outcome = await submitWithStack(form, {
-      mutations: dialogMutations,
-      watches: activeWatches,
-    });
-    this.#sending = false;
+    const outcome = await this.#input.lock.hold("answer", () =>
+      submitWithStack(form, { mutations: dialogMutations, watches: activeWatches }),
+    );
     if (outcome === "failed") this.#failedAt = version;
     if (outcome === "accepted") await this.#input.draft.clear().catch(() => undefined);
   };

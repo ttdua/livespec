@@ -1,4 +1,5 @@
 export type * from "./domain/types.ts";
+export { answerChoices, type AnswerChoice } from "./domain/answer-choices.ts";
 export { answerDraftKey, offeredDraft, shownDraft } from "./domain/answer-draft.ts";
 export { isAnswerBlocked } from "./domain/answer-state.ts";
 export { formatChoice, parseChoice, type Choice } from "./domain/choice.ts";
