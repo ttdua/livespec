@@ -181,6 +181,7 @@ export type EventPayloads = {
     readonly version: number;
   };
   "shipment.changed": { readonly changeId: ChangeId; readonly version: number };
+  "request.message-posted": { readonly requestId: RequestId; readonly author: "user" | "agent" };
 };
 
 export type EventType = keyof EventPayloads;
@@ -248,6 +249,7 @@ const EVENT_TYPE_KEYS = {
   "session.state-changed": true,
   "forge-item.changed": true,
   "shipment.changed": true,
+  "request.message-posted": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

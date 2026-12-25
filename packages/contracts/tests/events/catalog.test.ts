@@ -88,6 +88,7 @@ const samples: { [T in EventType]: EventPayloads[T] } = {
   "scouts.changed": { surveyId: idOf("session", "s-9"), version: 2 },
   "forge-item.changed": { kind: "pull-request", number: 30, version: 2 },
   "shipment.changed": { changeId, version: 2 },
+  "request.message-posted": { requestId: idOf("request", "request-1"), author: "agent" },
   "project.clone-progress": {
     repo: { host: "h", owner: "o", name: "n" },
     phase: "receiving",
@@ -170,6 +171,7 @@ function describeType(e: DomainEvent): string {
     case "session.state-changed":
     case "forge-item.changed":
     case "shipment.changed":
+    case "request.message-posted":
       return e.type;
     default:
       return assertNever(e);
@@ -231,8 +233,9 @@ describe("event catalog", () => {
       "session.state-changed",
       "forge-item.changed",
       "shipment.changed",
+      "request.message-posted",
     ]);
-    expect(new Set(EVENT_TYPES).size).toBe(52);
+    expect(new Set(EVENT_TYPES).size).toBe(53);
   });
 
   test("Shaping lifecycle events", () => {
@@ -454,9 +457,9 @@ describe("event catalog", () => {
     expect(e.type).toBe("units.changed");
     const payload: EventPayloads["units.changed"] = { changeId, version: 3 };
     expect(payload).toEqual({ changeId, version: 3 });
-    expect(EVENT_TYPES.at(-7)).toBe("units.changed");
-    expect(EVENT_TYPES.at(-6)).toBe("chat.message-posted");
-    expect(EVENT_TYPES.at(-5)).toBe("reviews.changed");
+    expect(EVENT_TYPES.at(-8)).toBe("units.changed");
+    expect(EVENT_TYPES.at(-7)).toBe("chat.message-posted");
+    expect(EVENT_TYPES.at(-6)).toBe("reviews.changed");
   });
 
   test("reviews.changed carries changeId and version", () => {
@@ -475,7 +478,7 @@ describe("event catalog", () => {
     };
     expect(e.type).toBe("scouts.changed");
     expect(e.payload).toEqual({ surveyId, version: 2 });
-    expect(EVENT_TYPES.at(-4)).toBe("scouts.changed");
+    expect(EVENT_TYPES.at(-5)).toBe("scouts.changed");
   });
 
   test("Session state event", () => {
@@ -499,14 +502,21 @@ describe("event catalog", () => {
     const e: DomainEvent = build("forge-item.changed");
     expect(e.type).toBe("forge-item.changed");
     expect(e.payload).toEqual({ kind: "pull-request", number: 30, version: 2 });
-    expect(EVENT_TYPES.at(-2)).toBe("forge-item.changed");
+    expect(EVENT_TYPES.at(-3)).toBe("forge-item.changed");
   });
 
   test("Shipment changed event", () => {
     const e: DomainEvent = build("shipment.changed");
     expect(e.type).toBe("shipment.changed");
     expect(e.payload).toEqual({ changeId, version: 2 });
-    expect(EVENT_TYPES.at(-1)).toBe("shipment.changed");
+    expect(EVENT_TYPES.at(-2)).toBe("shipment.changed");
+  });
+
+  test("Request message event", () => {
+    const e: DomainEvent = build("request.message-posted");
+    expect(e.type).toBe("request.message-posted");
+    expect(e.payload).toEqual({ requestId: idOf("request", "request-1"), author: "agent" });
+    expect(EVENT_TYPES.at(-1)).toBe("request.message-posted");
   });
 
   test("a head without checks has the check state none", () => {
