@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { sqliteShapingRepositories } from "../../src/store/index.ts";
+import type { ShapingRepositoryFactory } from "../../src/server/ports.ts";
 import {
   P1,
   approveReview,
@@ -148,6 +150,31 @@ describe("get and timeline", () => {
     const progressed = await read();
     expect(progressed.referenceVersion).toBe(2);
     expect(progressed.version).toBeGreaterThan(found.version);
+  });
+
+  test("a write between the reads never gives a version newer than the data", async () => {
+    let service: Harness["service"] | undefined;
+    let armed = false;
+    const repos: ShapingRepositoryFactory = (db) => {
+      const real = sqliteShapingRepositories(db);
+      return {
+        ...real,
+        timeline: async (id) => {
+          if (armed) {
+            armed = false;
+            must(await service!.recordFindings(id, [finding], "agent"));
+          }
+          return real.timeline(id);
+        },
+      };
+    };
+    const hh = (h = await setupShapings({ repos }));
+    service = hh.service;
+    const s = await open(hh);
+    armed = true;
+    const detail = must(await hh.service.get(s.id));
+    expect(armed).toBe(false);
+    expect(detail.referenceVersion).toBeLessThanOrEqual(1 + detail.findings.length);
   });
 
   test("sources returns every version with its number", async () => {
