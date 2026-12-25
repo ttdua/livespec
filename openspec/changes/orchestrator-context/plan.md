@@ -154,7 +154,7 @@ Paths are in `packages/orchestrator/src` unless another package is named. Nothin
   - `densityOf(["a".repeat(35), "你".repeat(35)])` = 3.5; `densityOf([])` = 1.
   - `estimateTokens("a".repeat(35))` = 10, `estimateTokens("你".repeat(10))` = 10.
   - `shorten`: a text that fits is returned as is; a cut one is at most `maxTokens`, starts and ends like the source and names the exact number left out; a cut inside `"😀".repeat(5000)` leaves no lone surrogate (`isWellFormed()`).
-- [ ] **Step 2:** `recent-conversation.test.ts`: `Newest turns are kept`, `Older messages are left out whole`, `Newest message alone is too large`, with a `cost` of 1 per message where size does not matter. Orchestrator messages before the oldest kept user message are not part of a turn and are left out.
+- [ ] **Step 2:** `recent-conversation.test.ts`: `Newest turns are kept`, `Older messages are left out whole`, `Newest message alone is too large`, with a `cost` of 1 per message where size does not matter. Orchestrator messages before the oldest kept user message stay when they fit (changed during Task 3: the spec leaves out only what does not fit).
 - [ ] **Step 3:** `status-snapshot.test.ts`: `Snapshot over its limit` with 200 open and 50 closed items; an exact fit reports nothing missing; order of `open` in the lines is oldest first.
 - [ ] **Step 4:** `clarification.test.ts`: `sameTarget` per decision (a titled and a targeted `shape` differ); `isOpen` is true only when the record's attempt equals `attempt`, the decision is `reply` and the question is not `withdrawn`; `chosenIndex` is undefined for a target outside the choices.
 - [ ] **Step 5:** Run `bun test packages/orchestrator/tests/domain`. Expected: fail, modules missing.

@@ -2,25 +2,25 @@
 
 Blocked by: none
 
-- [ ] 1.1 `packages/changes`: `ChangeRepository.closedSince(projectId, since)`, filtered and ordered in SQL, in `store/change-repository.ts` and `tests/fakes/repository.ts`, covered by the repository contract
-- [ ] 1.2 `ChangesService.listClosedSince(projectId, since)` in `server/reads.ts` and `server/changes-service.ts`, traced like `listOpenChanges`, with a query-count test
+- [x] 1.1 `packages/changes`: `ChangeRepository.closedSince(projectId, since)`, filtered and ordered in SQL, in `store/change-repository.ts` and `tests/fakes/repository.ts`, covered by the repository contract
+- [x] 1.2 `ChangesService.listClosedSince(projectId, since)` in `server/reads.ts` and `server/changes-service.ts`, traced like `listOpenChanges`, with a query-count test
 
 ## 2. Prompt texts
 
 Blocked by: none
 
-- [ ] 2.1 `packages/prompts`: the protocol line on `project-status` (`role/protocol.ts`), the orchestrator's channels (`role/roles.ts`) and the routing skill on unclear messages, typed answers and shortened texts (`core-skills/routing.ts`)
-- [ ] 2.2 `PROMPT_SET_VERSION` 5 with its recorded fingerprint
-- [ ] 2.3 The tool table of `docs/design/workbench/30-platform.md` lists `ask_clarification`
+- [x] 2.1 `packages/prompts`: the protocol line on `project-status` (`role/protocol.ts`), the orchestrator's channels (`role/roles.ts`) and the routing skill on unclear messages, typed answers and shortened texts (`core-skills/routing.ts`)
+- [x] 2.2 `PROMPT_SET_VERSION` 5 with its recorded fingerprint
+- [x] 2.3 The tool table of `docs/design/workbench/30-platform.md` lists `ask_clarification`
 
 ## 3. Pure rules: budgets, selection and questions
 
 Blocked by: none
 
-- [ ] 3.1 `domain/context-budget.ts`: shares, `estimateTokens`, `densityOf`, `shorten`, `compactionFor`
-- [ ] 3.2 `domain/recent-conversation.ts`: turns and size limit
-- [ ] 3.3 `domain/status-snapshot.ts`: which open and closed items fit
-- [ ] 3.4 `domain/clarification.ts`: redirect targets as choices, equality, the open rule
+- [x] 3.1 `domain/context-budget.ts`: shares, `estimateTokens`, `densityOf`, `shorten`, `compactionFor`
+- [x] 3.2 `domain/recent-conversation.ts`: turns and size limit
+- [x] 3.3 `domain/status-snapshot.ts`: which open and closed items fit
+- [x] 3.4 `domain/clarification.ts`: redirect targets as choices, equality, the open rule
 
 ## 4. Questions in the store and their settlement
 
