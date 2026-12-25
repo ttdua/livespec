@@ -1,5 +1,7 @@
 import { redactAndTail, type VerifyOutcome } from "@livespec/contracts";
 import { publishAfterCommit } from "@livespec/contracts/app";
+import { errorName } from "../error-name.ts";
+import { errnoCode } from "../git-cli/fs-errors.ts";
 import { verifyBasePath } from "../workspace/names.ts";
 import { changePath } from "../workspace/names.ts";
 import { DEPENDENCY_FOLDERS } from "./dependency-links.ts";
@@ -42,8 +44,8 @@ export async function prepareBase(
   if (signal.aborted) return { failed: cannotRun("cancelled") };
   try {
     await linker.link(changePath(ref), verifyBasePath(ref, run.id), DEPENDENCY_FOLDERS);
-  } catch {
-    logger.warn("verify dependencies not linked", { runId: run.id });
+  } catch (error) {
+    logger.warn("verify dependencies not linked", { runId: run.id, code: errnoCode(error) });
     return { failed: cannotRun("spawn-error") };
   }
   return { cwd: opened.value.path };
@@ -87,6 +89,8 @@ function outputThrottle(ctx: RunnerContext, run: VerifyRun) {
         ],
         deps.logger,
       ),
+    onError: (error) =>
+      deps.logger.warn("verify output event failed", { runId: run.id, error: errorName(error) }),
   });
 }
 

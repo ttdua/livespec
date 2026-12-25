@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CloneProgress } from "@livespec/contracts";
 import type { CommandRunner } from "../src/index.ts";
 import { bunCommandRunner } from "../src/git-cli/runner.ts";
 import { recordingCommandRunner } from "./testing.ts";
+import { recordingLogger } from "./support/recording.ts";
 import { cliSubject } from "./support/subject.ts";
 import { cleanupTemp } from "./support/temp.ts";
 
@@ -34,8 +35,9 @@ const target = (args: readonly string[]) => args.at(-1) ?? "";
 
 function setup(script: Script) {
   const runner = fakeRunner(script);
-  const s = cliSubject({ runner });
-  return { s, runner, dir: join(s.workDir, "c") };
+  const logger = recordingLogger();
+  const s = cliSubject({ runner, logger });
+  return { s, runner, logger, dir: join(s.workDir, "c") };
 }
 
 /** Never-ending clone: creates the target and `.git`, resolves when aborted. */
@@ -128,7 +130,7 @@ describe("GitCli.clone progress", () => {
   });
 
   test("a throwing onProgress does not break the clone", async () => {
-    const { s, dir } = setup(async (_a, opts) => {
+    const { s, logger, dir } = setup(async (_a, opts) => {
       opts.onStderr?.("Receiving objects: 10% (1/10)\nReceiving objects: 20% (2/10)\n");
       return done;
     });
@@ -141,6 +143,10 @@ describe("GitCli.clone progress", () => {
     });
     expect(result.ok).toBe(true);
     expect(calls).toBeGreaterThanOrEqual(3);
+    expect(logger.entries).toEqual([
+      { level: "warn", msg: "clone progress consumer failed", fields: { error: "Error" } },
+    ]);
+    expect(JSON.stringify(logger.entries)).not.toContain("consumer bug");
   });
 
   test("failure without progress does not force a final report", async () => {
@@ -225,6 +231,57 @@ describe("GitCli.clone cancel", () => {
     expect(!result.ok && result.error.details?.cancelled).toBe(true);
     expect(runner.calls).toEqual([]);
     expect(existsSync(dir)).toBe(false);
+  });
+});
+
+describe("GitCli.clone clean-up that fails", () => {
+  const asRoot = process.getuid?.() === 0;
+  const warning = {
+    level: "warn",
+    msg: "clone clean-up failed",
+    fields: { code: expect.any(String), error: "Error" },
+  } as const;
+
+  /** Leaves a file in the target and takes away the right to remove it. */
+  const lock = (dir: string) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "partial"), "x");
+    chmodSync(dir, 0o500);
+  };
+
+  test.skipIf(asRoot)("a cancelled clone stays cancelled", async () => {
+    const { s, logger, dir } = setup(async (args, opts) => {
+      lock(target(args));
+      await new Promise<void>((r) => opts.signal?.addEventListener("abort", () => r()));
+      return { code: null, stdout: "", stderr: "", timedOut: false, aborted: true };
+    });
+    const controller = new AbortController();
+    try {
+      const pending = s.git.clone(s.remoteUrl, dir, undefined, { signal: controller.signal });
+      setTimeout(() => controller.abort(), 50);
+      const result = await pending;
+      expect(!result.ok && result.error.code).toBe("failed");
+      expect(!result.ok && result.error.details?.cancelled).toBe(true);
+      expect(logger.entries).toEqual([warning]);
+      expect(JSON.stringify(logger.entries)).not.toContain(s.workDir);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
+  });
+
+  test.skipIf(asRoot)("a failed clone keeps its own error", async () => {
+    const { s, logger, dir } = setup(async (args) => {
+      lock(target(args));
+      return { ...done, code: 128, stderr: "fatal: nope" };
+    });
+    try {
+      const result = await s.git.clone(s.remoteUrl, dir);
+      expect(!result.ok && result.error.message).toContain("nope");
+      expect(logger.entries).toEqual([warning]);
+      expect(JSON.stringify(logger.entries)).not.toContain(s.workDir);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
   });
 });
 

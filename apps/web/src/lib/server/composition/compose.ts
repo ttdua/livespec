@@ -291,9 +291,9 @@ export async function composeApp(
       logger,
       tracer: noopTracer,
       forge,
-      git: deps.git ?? new GitCli({ env: APP_GIT_IDENTITY }),
+      git: deps.git ?? new GitCli({ env: APP_GIT_IDENTITY, logger }),
       environment: deps.environment ?? bunEnvironmentProbe,
-      verify: new BunVerify(),
+      verify: new BunVerify({ logger }),
       linker: fsDependencyLinker,
       knownSecrets: () => knownSecretsOf(forge.knownTokens, config),
       mcpLibrary: {

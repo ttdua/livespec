@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ManualTimers } from "@livespec/contracts/fakes";
+import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { describeVerifyContract } from "@livespec/contracts/testing";
 import { BunVerify } from "../src/verify/bun-verify.ts";
 import { cleanupTemp, makeTemp } from "./support/temp.ts";
@@ -11,7 +11,7 @@ afterAll(cleanupTemp);
 const quote = (text: string) => text.replaceAll("'", "'\\''");
 
 describeVerifyContract("BunVerify", () => ({
-  verify: new BunVerify({ killGraceMs: 100 }),
+  verify: new BunVerify({ logger: noopLogger, killGraceMs: 100 }),
   cwd: makeTemp(),
   commands: {
     pass: "true",
@@ -53,7 +53,7 @@ async function untilStarted(cwd: string, timers: ManualTimers, files: string[]):
 }
 
 describe("BunVerify specifics", () => {
-  const verify = new BunVerify({ killGraceMs: 100 });
+  const verify = new BunVerify({ logger: noopLogger, killGraceMs: 100 });
 
   test("Parent environment stays out", async () => {
     process.env.LIVESPEC_TEST_SECRET = "s3cret";
@@ -75,7 +75,7 @@ describe("BunVerify specifics", () => {
   test("Descendants are stopped on timeout", async () => {
     const cwd = makeTemp();
     const timers = new ManualTimers();
-    const manual = new BunVerify({ killGraceMs: 100, timers });
+    const manual = new BunVerify({ logger: noopLogger, killGraceMs: 100, timers });
     const running = manual.run({
       command: "(sleep 30 & echo $! > grandchild.pid; wait) & sleep 30",
       cwd,
@@ -111,7 +111,7 @@ describe("BunVerify specifics", () => {
   test("a process ignoring TERM is killed and the pipe abandoned", async () => {
     const cwd = makeTemp();
     const timers = new ManualTimers();
-    const manual = new BunVerify({ killGraceMs: 100, timers });
+    const manual = new BunVerify({ logger: noopLogger, killGraceMs: 100, timers });
     const running = manual.run({
       command:
         "trap '' TERM; (trap '' TERM; echo $$ > gc.pid; sleep 30) & echo $$ > leader.pid; wait",

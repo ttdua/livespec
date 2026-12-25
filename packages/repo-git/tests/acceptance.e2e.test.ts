@@ -61,7 +61,7 @@ beforeAll(async () => {
   const home = join(base, "home");
   mkdirSync(home);
   env = isolatedGitEnv(home);
-  git = new GitCli({ env });
+  git = new GitCli({ logger: noopLogger, env });
   server = await startGitServer({ root: join(base, "srv"), username: USER, token: TOKEN });
 });
 
@@ -288,7 +288,7 @@ describe("SpecsExport with real git", () => {
     logger = recordingLogger();
     tracer = recordingTracer();
     bus = new InMemoryEventBus();
-    const xgit = new GitCli({ env: { ...env, ...IDENTITY } });
+    const xgit = new GitCli({ logger: noopLogger, env: { ...env, ...IDENTITY } });
     xws = new RepoWorkspace({ git: xgit, logger, tracer, schemes: ["http:"] });
     changeRef = { ...ref, change: CHANGE };
     worktree = must(await xws.openChange(changeRef, { from: "main" })).path;
