@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `surface-swallowed-errors`
-**Verified at**: `2026-12-25T12:48:46Z`
-**Iteration**: `1`
-**Verifier**: `superspec.verifier` collected the evidence for checks 3 to 5. The parent ran checks 1, 2 and 6 and all test commands, confirmed by script that every requirement and scenario has a row and that every cited line is a test, and checked the lint exceptions, directives and comments itself.
+**Verified at**: `2026-12-25T13:42:13Z`
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` collected the evidence for checks 3 to 5. The parent ran checks 1, 2 and 6 and all test commands, confirmed by script that every requirement and scenario has a row and that every cited line is a test, and checked the lint exceptions, directives and comments itself. The evidence was collected on `9a579d6c`. Since then `main` was merged and tests were added; no production file with evidence below changed, and the parent ran all test commands again on `f66a4878`.
 
 ---
 
@@ -59,26 +59,19 @@ Change 'surface-swallowed-errors' is valid
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 56 of 56, ten of them asserted only in part
+- [x] Every scenario maps to a test: 56 of 56, five of them asserted only in part
 - [x] The project test command was run fresh in this step
 
 **Test command**: `task check` (lint, unit, Rust and Go tests, web build)
-**Result**: exit 0 on `9a579d6c`, first run: 12237 unit tests pass, 4 skipped (opt-in smoke tests with real agents), 0 fail; Rust 268 pass, 3 ignored, 0 fail. The Go test came from the cache; the change touches no Go file. `task build:web --force` afterwards: exit 0.
+**Result**: exit 0 on `f66a4878`, first run: 12280 unit tests pass, 4 skipped (opt-in smoke tests with real agents), 0 fail; Rust 268 pass, 3 ignored, 0 fail. The Go test came from the cache; the change touches no Go file. Only documents changed after it.
 
-The verifier also ran the 34 test files that belong to the change one at a time: 779 pass, 0 fail.
+On `9a579d6c` the verifier also ran the 34 test files that belong to the change one at a time: 779 pass, 0 fail.
 
 **`task test:os`**: exit 0, 35 pass, 2 skipped (other platform).
 
-**`task e2e:technical:replay`** on `9a579d6c`:
+**`task e2e:technical:replay`**: exit 0 on `f66a4878`, first run: 255 of 255.
 
-| Run | Exit | Result | Load average at the end |
-|---|---|---|---|
-| 1 | 201 | No test ran: the dev server was not up within 60 s | not noted |
-| 2 | 201 | 252 of 255. `binary.check.ts` twice: the binary did not print its address within 15 s. `timelines-request-count.check.ts` once: the browser connection closed | 103 |
-| 3 | 201 | 254 of 255. `settings-request-count.check.ts`, `An edit refreshes in the same request`: a wait for a request timed out | 21, falling from 91 |
-| 4 | 0 | 255 of 255 | 12 |
-
-The three files that failed then passed three times in a row by themselves (11 of 11 each). No test failed in two runs, the runner reported "near capacity (CPU 100%)" in runs 2 and 3, and run 4 without that warning passed. The change edits none of these checks, no recording and nothing in the settings feature. The binary of this change printed its address after about 1.7 s on a first start (4 of 4). An overloaded machine is the likely cause; it was not proven.
+On `9a579d6c` it needed four runs. In run 1 the dev server was not up within 60 s; runs 2 and 3 failed in 3 and 1 of 255 checks, none of them twice, while the runner reported "near capacity (CPU 100%)"; run 4 passed. The three files also passed three times by themselves. The change edits none of these checks. An overloaded machine is the likely cause; it was not proven. Recorded in #307.
 
 | Scenario | Test | THEN parts asserted |
 |---|---|---|
@@ -97,7 +90,7 @@ The three files that failed then passed three times in a row by themselves (11 o
 | Scopes are not shared between requests | `tests/web/composition/request.test.ts:208` | all |
 | Failed disposal after a handler error | `tests/web/composition/request.test.ts:133` | all |
 | Process already gone | `packages/mcp-library/tests/adapters/sdk-probe-stdio.test.ts:6` | all |
-| Kill refused | `packages/mcp-library/tests/adapters/sdk-probe-stdio.test.ts:14` | warning. **Not asserted: the check's outcome is unchanged** |
+| Kill refused | `packages/mcp-library/tests/adapters/sdk-probe.test.ts:119`; `packages/mcp-library/tests/adapters/sdk-probe-stdio.test.ts:14` | all |
 | Capture fails | `tests/web/composition/request.test.ts:413` | all |
 | Logger fails while an error is reported | `tests/web/composition/request.test.ts:448` | all |
 | Logs go to both sinks | `packages/telemetry/tests/logger.test.ts:35` | all (file entry by line count only) |
@@ -112,7 +105,7 @@ The three files that failed then passed three times in a row by themselves (11 o
 | Answer completed twice at once | `packages/orchestrator/tests/server/redirect.test.ts:385` | all (the returned record is checked by redirect count only) |
 | Answer overtaken by a later redirect | `packages/orchestrator/tests/server/redirect.test.ts:411` | all |
 | Throwing progress consumer | `packages/repo-git/tests/git-cli.clone.test.ts:132` | all |
-| Failed progress event | `packages/repo-git/tests/workspace/clone-events.test.ts:78` | warning, next event published. **Not asserted: the clone succeeds** (emitter only) |
+| Failed progress event | `packages/repo-git/tests/workspace/repo-workspace.test.ts:897`; `packages/repo-git/tests/workspace/clone-events.test.ts:78` | all |
 | Cancelled clone cannot be removed | `packages/repo-git/tests/git-cli.clone.test.ts:273`; `packages/repo-git/tests/workspace/repo-workspace.test.ts:831` | all, but split: the `cancelled` event outcome is asserted only where removal does not fail |
 | Input read fails | `packages/session-pool/tests/server/effort-batch.test.ts:406` | all |
 | Agent refuses the close | `packages/session-pool/tests/acp/adapter.test.ts:876` | all |
@@ -126,15 +119,15 @@ The three files that failed then passed three times in a row by themselves (11 o
 | Process end cannot be observed | `packages/session-pool/tests/acp/adapter.test.ts:839` | all |
 | Two issues fail | `packages/shipping/tests/server/effect-handlers.test.ts:257` | all |
 | One issue fails | `packages/shipping/tests/server/effect-handlers.test.ts:302` | all |
-| One unreadable folder | `packages/skills/tests/adapters/agent-skill-scanner.test.ts:81` | names and one warning. **Not asserted: `tdd` is delivered with `skill-collision`** |
+| One unreadable folder | `packages/skills/tests/server/prepare-session.test.ts:289`; `packages/skills/tests/adapters/agent-skill-scanner.test.ts:81` | all |
 | One unreadable skill | `packages/skills/tests/adapters/agent-skill-scanner.test.ts:95` | all (uses the worktree folder, not `~/.agents/skills`) |
-| Missing worktree is refused | `packages/skills/tests/server/prepare-session.test.ts:257` | all |
+| Missing worktree is refused | `packages/skills/tests/server/prepare-session.test.ts:261` | all |
 | Exclude failure writes no link | `packages/skills/tests/server/deliver.test.ts:143` | `exclude-failed`, no link. **Not asserted: no delivery record is stored** |
 | Symlinked parent is not followed | `packages/skills/tests/server/deliver.test.ts:153` | all (warning on the returned value) |
 | Worktree that cannot be checked | `packages/skills/tests/server/deliver.test.ts:201` | all |
 | Place that cannot be checked | `packages/skills/tests/server/deliver.test.ts:176` | all (warning on the returned value) |
-| Output stream breaks | `packages/repo-git/tests/verify/output-pump.test.ts:21` | tail, warning without output. **Not asserted: the outcome is `green`** |
-| Throwing output listener | `packages/repo-git/tests/verify/output-pump.test.ts:33` | one warning. **Not asserted: the outcome does not change** |
+| Output stream breaks | `packages/repo-git/tests/bun-verify.contract.test.ts:97`; `packages/repo-git/tests/verify/output-pump.test.ts:21` | all |
+| Throwing output listener | `packages/repo-git/tests/bun-verify.contract.test.ts:118`; `packages/repo-git/tests/verify/output-pump.test.ts:33` | all |
 | Failed output event | `packages/repo-git/tests/verify/runner.test.ts:278` | all |
 | Dependencies are linked, not moved | `packages/repo-git/tests/verify/runner.test.ts:332`; `packages/repo-git/tests/verify-runner.e2e.test.ts:157` | linked and file still there. **Not asserted: `green`** (`:332` checks only the linker call; the e2e command ends `red` on purpose) |
 | Dependency folder that cannot be checked | `packages/repo-git/tests/verify/runner.test.ts:345`; `packages/repo-git/tests/verify/dependency-links.test.ts:51` | all |
@@ -176,15 +169,13 @@ The three files that failed then passed three times in a row by themselves (11 o
 | `lint/exceptions.json` | four entries | matches |
 | `StepFailed` | `effect-handlers.ts:19-25`, not exported | matches |
 
-**Outcome tables**: every site of design.md and of the approved list in brainstorm.md still has its outcome. A scan of 1952 production files found no silent handler outside the tables, apart from the two under "Drift warnings".
+**Outcome tables**: every site of design.md and of the approved list in brainstorm.md still has its outcome. A scan of 1952 production files found two silent handlers outside the tables; both now have a row in design.md. A second scan after the merge of `main` found no new one.
 
 **Rules**: `lint/exceptions.json` has exactly four `no-empty` entries, for the files of D10. The change adds four lint directives in production code, all of them for these entries, and no plain comment. No log entry it adds holds an error message or an absolute path.
 
 **Drift warnings** (non-blocking):
 
 - `closeAfterFailure`: its JSDoc says "never rejects", but an error value that cannot become a string would make it reject. No code creates such a value; recorded in apply.md.
-- `packages/inputs/src/server/input-delivery.ts:66`: `p.then(release, release)` drops a rejection and is in no outcome table. It rejects only when the logger itself throws.
-- `packages/forge/src/adapters/tea-config.ts:21` and `:40`: a tea configuration that cannot be read or parsed gives no logins, and nothing says why. The general "Kept" row of design.md does not fit it well. The living spec `forge-accounts` asks for the result, not for silence.
 
 ---
 
@@ -192,9 +183,9 @@ The three files that failed then passed three times in a row by themselves (11 o
 
 - [x] Working tree is clean (`git status --porcelain` printed nothing after the test runs and before this file was written)
 
-**Commit range**: `cab22b49..9a579d6c`. The last code commit is `99036e8e`.
+**Commit range**: `cab22b49..f66a4878`, documents after it. The last production commit of this change is `99036e8e`.
 
-`main` has two commits this branch does not contain, #424 (`475b4c2d`) and #426 (`6be12917`). A trial merge has no conflict and no file changed on both sides. The merged result was not tested.
+The branch contains `main` up to #426 (`6be12917`).
 
 ---
 
@@ -204,20 +195,20 @@ The three files that failed then passed three times in a row by themselves (11 o
 
 **WARNING**
 
-1. Ten scenarios are asserted only in part. Five are new in this change: *Kill refused* (the outcome of the check), *Failed progress event* (the clone succeeds), *One unreadable folder* (`tdd` is delivered with a collision warning), *Output stream breaks* (the outcome is `green`), *Throwing output listener* (the outcome does not change). Five are older: *Failed build closes what was opened*, *Redirect to reply*, *Thread message redirected to reply*, *Exclude failure writes no link*, *Dependencies are linked, not moved*. Reading the code showed no wrong behaviour. Recommendation: add the missing assertions of the new five before the merge; add the older five to #322, which collects such gaps.
-2. Four technical checks failed once each on a busy machine (class: time or shared resource). Recommendation: an issue for `binary.check.ts` (15 s start limit), `timelines-request-count.check.ts` and `settings-request-count.check.ts`, because AGENTS.md asks for a guard and not for a rerun.
-3. The branch is two commits behind `main`. Recommendation: merge `main` and run `task check` before the branch is integrated.
+1. Five scenarios that are older than this change are asserted only in part: *Failed build closes what was opened*, *Redirect to reply*, *Thread message redirected to reply*, *Exclude failure writes no link*, *Dependencies are linked, not moved*. Reading the code showed no wrong behaviour. They are recorded in #322; no action before the merge.
 
 **SUGGESTION**
 
-1. Name `input-delivery.ts:66` and `tea-config.ts` in the outcome tables. Whether an unreadable tea configuration should be logged is a question for an issue.
+1. A tea configuration that cannot be read or parsed gives no logins without a log (`packages/forge/src/adapters/tea-config.ts:21`, `:40`). It is older code and follows its spec. Recommendation: decide in an issue whether to log it.
+
+**Closed since the first verification**: the five new scenarios are asserted in full, and each new assertion was seen to fail with the behaviour broken on purpose; the unstable browser checks are recorded in #307; `main` is merged and tested.
 
 ---
 
 ## Overall Decision
 
 - [ ] PASS
-- [x] PASS_WITH_WARNINGS: proceed, noting the three warnings above
+- [x] PASS_WITH_WARNINGS: proceed, noting the warning above
 - [ ] FAIL
 
 **Next step**: run `/opsx-continue` in this worktree to create the finalize artifact.

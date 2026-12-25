@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `surface-swallowed-errors`
-**Iteration**: `1`
-**Applied at**: `2026-12-25T11:52:27Z`
+**Iteration**: `2`
+**Applied at**: `2026-12-25T13:42:13Z`
 **Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; task and final review: `superspec.task-reviewer`)
 
 ---
@@ -18,17 +18,17 @@
 
 ## Commits
 
-- **Range**: `cab22b49..99036e8e` (this receipt follows it)
-- **Count**: `42` commits of this change, lane merges included. The merge `37d9e60d` also brought #414 from `main`.
-- **Not contained**: #424 (`475b4c2d`) reached `main` after the last check. It merges without a conflict and changes no file of this change.
+- **Range**: `cab22b49..f66a4878` (this receipt follows it)
+- **Iteration 1**: `cab22b49..99036e8e`. **Iteration 2**: `9a579d6c..f66a4878`, after the first verification passed with warnings: the merge of `main` (`17fc719d`) and tests only (`3672812a`, `f66a4878`)
+- **Merges of `main`**: `37d9e60d` brought #414, `17fc719d` brought #424 and #426. The second had no conflict and no new silent site
 
 ### Checks
 
 | Check | Commit | Result |
 |---|---|---|
-| `task check` | `99036e8e` | exit 0: 12237 unit tests pass, 4 opt-in smoke tests skipped; Rust, Go and the web build pass |
-| `task test:os` | `99036e8e` | exit 0: 35 pass, 2 skipped (other platform) |
-| `task e2e:technical:replay` | `7d2ad477` | exit 0: 255 of 255. Not repeated since: later commits change only log fields of `session-pool` and the effect handlers of `shipping` |
+| `task check` | `f66a4878` | exit 0: 12280 unit tests pass, 4 opt-in smoke tests skipped; Rust, Go and the web build pass |
+| `task test:os` | `f66a4878` | exit 0: 35 pass, 2 skipped (other platform) |
+| `task e2e:technical:replay` | `f66a4878` | exit 0: 255 of 255 |
 
 Earlier runs that failed, all on a machine with a load average above 115 on 10 cores:
 
@@ -76,6 +76,8 @@ All internal; the entries in plan.md are updated.
 
 Final whole-branch review of `cab22b49..a144cc81`: PASS with 4 minors. One needed code (`b5e91a6f`), and its re-review ended with PASS for the branch. Task 11 came later and has only its own reviews.
 
+Iteration 2 (`17fc719d..f66a4878`): the first review asked for five changes to the new tests, which could hang or leave a process on a busy machine; PASS after one round.
+
 ---
 
 ## Rulings
@@ -95,6 +97,10 @@ Final whole-branch review of `cab22b49..a144cc81`: PASS with 4 minors. One neede
 | 33 calls ignore a `Result` | #417 |
 | Four older clean-ups lose the cause: `session-runtime.ts`, `shutdown.ts`, `sdk-probe.ts`, `materialiser.ts` | #420 |
 | 11 older log entries hold an error message | #421 |
+| Five older scenarios are asserted only in part | #322 |
+| Three browser check files failed once each on a busy machine | #307 |
+| An unreadable tea configuration gives no logins and no log | No issue yet; proposed in verify.md |
+| "Server that never answers" gives the child 1 s to disappear | No issue; older test, needs a lag of more than 1 s. Add a last look if it ever fails |
 | A reused session drops the warnings of skills it could not link | #425 |
 | Seven `catch` blocks still rely on a comment; three copies of the "missing" rule | #282 |
 | The same git warning can appear several times per launch | No issue; look again when the log is noisy |
