@@ -25,8 +25,8 @@ Blocked by: 1
 
 Blocked by: 3
 
-- [ ] 4.1 Pure rules of the page window ("Bounded conversation pages", design D2)
-- [ ] 4.2 Pure rules of the control and of pages missed by a mutation ("Way back to the newest message", design D6, D7)
+- [x] 4.1 Pure rules of the page window ("Bounded conversation pages", design D2)
+- [x] 4.2 Pure rules of the control and of pages missed by a mutation ("Way back to the newest message", design D6, D7)
 
 ## 5. Chat page: window, scrolling and control
 
