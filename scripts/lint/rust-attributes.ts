@@ -24,6 +24,13 @@ const NON_CODE =
 const ITEM =
   /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|struct|enum|trait|impl|use|const|static|type|unsafe|async|extern)\b|union\s+(?!(?:if|as)\b)[\p{XID_Start}_]|macro_rules\s*!)/u;
 
+/** An item whose body is the block that closes it, or that ends at its own `;` when it has none. */
+const BLOCK_ITEM =
+  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|impl|trait|enum|union|extern|macro_rules)\b|unsafe\s+(?:fn|impl|trait|extern)\b|async\s+fn\b|const\s+fn\b)/u;
+
+/** An item whose expression may hold blocks, so only its `;` at depth 0 ends it. */
+const SEMICOLON_ITEM = /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:const|static|type|use)\b/u;
+
 /** The offset past the block comment opened at `start`; Rust block comments nest. */
 function blockCommentEnd(source: string, start: number): number {
   const delimiter = /\/\*|\*\//g;
@@ -52,10 +59,15 @@ function blankNonCode(source: string): string {
 }
 
 /**
- * The offset where the construct starting at `start` ends: past the first of `terminators` at
- * depth 0 or the bracket closing a block opened there, else at the enclosing block's bracket.
+ * The offset where the construct starting at `start` ends: past the first of `terminators` at depth 0,
+ * past the block closed at depth 0 when `stopAtBlock`, else at the bracket that closes the enclosing one.
  */
-function constructEnd(code: string, start: number, terminators: string): number {
+function constructEnd(
+  code: string,
+  start: number,
+  terminators: string,
+  stopAtBlock: boolean,
+): number {
   let depth = 0;
   for (let index = start; index < code.length; index++) {
     const char = code.charAt(index);
@@ -63,7 +75,7 @@ function constructEnd(code: string, start: number, terminators: string): number 
     else if (")]}".includes(char)) {
       if (depth === 0) return index;
       depth--;
-      if (depth === 0 && char === "}") return index + 1;
+      if (depth === 0 && char === "}" && stopAtBlock) return index + 1;
     } else if (depth === 0 && terminators.includes(char)) return index + 1;
   }
   return code.length;
@@ -72,7 +84,7 @@ function constructEnd(code: string, start: number, terminators: string): number 
 function attributesOf(code: string): Attribute[] {
   return Array.from(code.matchAll(/#\s*(!?)\s*\[/g), (match) => {
     const open = match.index + match[0].length - 1;
-    const close = constructEnd(code, open + 1, "");
+    const close = constructEnd(code, open + 1, "", true);
     return { start: match.index, end: close + 1, outer: match[1] === "" };
   });
 }
@@ -83,17 +95,74 @@ function adjacent(code: string, first?: Attribute, second?: Attribute): boolean 
   return first.outer && second.outer && code.slice(first.end, second.start).trim() === "";
 }
 
-/** The item that the `#[cfg(test)]` at `attributes[index]` marks, with all its outer attributes. */
-function testItem(code: string, attributes: readonly Attribute[], index: number): TestItem {
+/** The offset of the first outer attribute of the item that `attributes[index]` belongs to. */
+function groupStart(code: string, attributes: readonly Attribute[], index: number): number {
   let first = index;
-  let last = index;
   while (adjacent(code, attributes[first - 1], attributes[first])) first--;
+  return attributes[first]?.start ?? 0;
+}
+
+/** The offset where the item that `attributes[index]` belongs to starts, after all its outer attributes. */
+function bodyStart(code: string, attributes: readonly Attribute[], index: number): number {
+  let last = index;
   while (adjacent(code, attributes[last], attributes[last + 1])) last++;
-  const start = attributes[first]?.start ?? 0;
   const attributesEnd = attributes[last]?.end ?? 0;
-  const body = attributesEnd + code.slice(attributesEnd).search(/\S|$/);
+  return attributesEnd + code.slice(attributesEnd).search(/\S|$/);
+}
+
+/** The offset past the generic parameters that start at `index`, or `index` when there are none. */
+function genericsEnd(rest: string, index: number): number {
+  if (rest.charAt(index) !== "<") return index;
+  let depth = 0;
+  for (let at = index; at < rest.length; at++) {
+    if (rest.charAt(at) === "<") depth++;
+    else if (rest.charAt(at) === ">" && --depth === 0) return at + 1;
+  }
+  return rest.length;
+}
+
+/** Whether `rest` starts a tuple struct, whose fields are in parentheses and hold no block of their own. */
+function isTupleStruct(rest: string): boolean {
+  const head = /^(?:pub(?:\s*\([^)]*\))?\s*)?struct\s+(?:r#)?\w+\s*/.exec(rest);
+  if (head === null) return false;
+  return /^\s*\(/.test(rest.slice(genericsEnd(rest, head[0].length)));
+}
+
+/** The offset past the `}` closing the first `{` of the header at `body`, outside brackets. */
+function bodyBlockEnd(code: string, body: number): number {
+  let depth = 0;
+  for (let index = body; index < code.length; index++) {
+    const char = code.charAt(index);
+    if ("([<".includes(char)) depth++;
+    else if (")]>".includes(char)) depth--;
+    else if (char === "{" && depth === 0) return constructEnd(code, index, "", true);
+    else if (char === ";" && depth === 0) return index + 1;
+  }
+  return code.length;
+}
+
+/**
+ * The offset where the item that starts at `body` ends. A block item ends at the block that is its body:
+ * the first `{` outside any `<>` generics or brackets of its header, closed. Any other item and every
+ * non-item ends at the enclosing bracket or its own `;`.
+ */
+function itemEnd(code: string, body: number): number {
+  const rest = code.slice(body);
+  if (BLOCK_ITEM.test(rest)) return bodyBlockEnd(code, body);
+  if (SEMICOLON_ITEM.test(rest) || isTupleStruct(rest)) return constructEnd(code, body, ";", false);
+  const block = ITEM.test(rest) && !/^(?:unsafe|async)\b/.test(rest);
+  return constructEnd(code, body, ";", block);
+}
+
+/**
+ * The item that the `#[cfg(test)]` at `attributes[index]` marks. Its end deliberately stays at the older
+ * rule (`;` or `,`, then the block of an item): a later end would hide production code after it.
+ */
+function testItem(code: string, attributes: readonly Attribute[], index: number): TestItem {
+  const start = groupStart(code, attributes, index);
+  const body = bodyStart(code, attributes, index);
   const terminators = ITEM.test(code.slice(body)) ? ";" : ";,";
-  return { start, body, end: constructEnd(code, body, terminators) };
+  return { start, body, end: constructEnd(code, body, terminators, true) };
 }
 
 function testItemsOf(code: string, attributes: readonly Attribute[]): TestItem[] {
@@ -106,23 +175,6 @@ function testItemsOf(code: string, attributes: readonly Attribute[]): TestItem[]
 /** Attributes that switch a lint off or skip formatting, also through `cfg_attr`. */
 const LINT_ATTRIBUTE = /\b(?:allow|expect)\s*\(|\brustfmt\s*::\s*skip\b/;
 
-/** The offset of the first attribute of the item that `attributes[index]` belongs to. */
-function groupStart(code: string, attributes: readonly Attribute[], index: number): number {
-  let first = index;
-  while (adjacent(code, attributes[first - 1], attributes[first])) first--;
-  return attributes[first]?.start ?? 0;
-}
-
-/** The offset where the item that `attributes[index]` belongs to ends. */
-function groupEnd(code: string, attributes: readonly Attribute[], index: number): number {
-  let last = index;
-  while (adjacent(code, attributes[last], attributes[last + 1])) last++;
-  const attributesEnd = attributes[last]?.end ?? 0;
-  const body = attributesEnd + code.slice(attributesEnd).search(/\S|$/);
-  const terminators = ITEM.test(code.slice(body)) ? ";" : ";,";
-  return constructEnd(code, body, terminators);
-}
-
 /** The attributes of `source` outside test code that hold `allow`, `expect` or `rustfmt::skip`. */
 export function lintAttributes(source: string): LintAttribute[] {
   const code = blankNonCode(source);
@@ -134,7 +186,7 @@ export function lintAttributes(source: string): LintAttribute[] {
     if (!LINT_ATTRIBUTE.test(text) || tests.some((item) => start >= item.start && start < item.end))
       return [];
     const itemStart = outer ? groupStart(code, attributes, index) : start;
-    const itemEnd = outer ? groupEnd(code, attributes, index) : end;
+    const coveredEnd = outer ? itemEnd(code, bodyStart(code, attributes, index)) : end;
     const refusal = /\ballow\s*\(/.test(text)
       ? "use `#[expect]`"
       : outer
@@ -144,7 +196,7 @@ export function lintAttributes(source: string): LintAttribute[] {
       {
         line: source.slice(0, start).split("\n").length,
         text: source.slice(start, end).replaceAll(/\s+/g, " "),
-        item: source.slice(itemStart, itemEnd).replaceAll(/\s+/g, " ").trim(),
+        item: source.slice(itemStart, coveredEnd).replaceAll(/\s+/g, " ").trim(),
         ...(refusal === undefined ? {} : { refusal }),
       },
     ];
@@ -176,18 +228,26 @@ function attributesBefore(
   return attributes.slice(first, last + 1);
 }
 
+/** Whether `offset` of the blanked `code` lies outside every `{}` block. */
+function atTopLevel(code: string, offset: number): boolean {
+  const before = code.slice(0, offset);
+  return before.split("{").length === before.split("}").length;
+}
+
 /**
- * The module declarations of `source` outside test code: `names` of the out-of-line `mod x;` at the top
- * level that have no plain `path` attribute, and the `path` values of all of them; `nested` is true inside a block.
+ * The module declarations of `source` outside test code. `names` has every `mod x;` without a `path`
+ * attribute, with its name; `paths` has the value of every `path` attribute on such a declaration. Both
+ * carry `nested`, true inside a block: that module's file is not where its name says, so the caller
+ * matches it by base name, which can only report too much.
  */
 export function productionModules(source: string): {
-  names: readonly string[];
+  names: readonly { value: string; nested: boolean }[];
   paths: readonly { value: string; nested: boolean }[];
 } {
   const code = blankNonCode(source);
   const attributes = attributesOf(code);
   const tests = testItemsOf(code, attributes);
-  const names: string[] = [];
+  const names: { value: string; nested: boolean }[] = [];
   const paths: { value: string; nested: boolean }[] = [];
   for (const match of code.matchAll(MODULE_DECLARATION)) {
     const offset = match.index;
@@ -197,19 +257,13 @@ export function productionModules(source: string): {
     const relocated = group.some((attribute) =>
       /^#\[\s*path\b/.test(code.slice(attribute.start, attribute.end)),
     );
-    if (!relocated) names.push(match[1] ?? "");
+    if (!relocated) names.push({ value: match[1] ?? "", nested });
     for (const attribute of group) {
       for (const value of source.slice(attribute.start, attribute.end).matchAll(PATH_VALUE))
         paths.push({ value: value[1] ?? "", nested });
     }
   }
   return { names, paths };
-}
-
-/** Whether `offset` of the blanked `code` lies outside every `{}` block. */
-function atTopLevel(code: string, offset: number): boolean {
-  const before = code.slice(0, offset);
-  return before.split("{").length === before.split("}").length;
 }
 
 /**

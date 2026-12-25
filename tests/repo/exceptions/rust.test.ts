@@ -111,6 +111,34 @@ test("a refused allow is reported with its refusal", async () => {
   ]);
 });
 
+test("a nested plain module makes its name production in any folder", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "mod a {\n    mod x;\n}\n",
+    "crates/a/src/a.rs": "#[cfg(test)]\nmod x;\n",
+    "crates/a/src/a/x.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/a/x.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a production path to a file under a test folder makes that file production", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": "#[cfg(test)]\nmod x;\n",
+    "crates/a/src/foo.rs": '#[path = "x/y.rs"]\nmod y;\n',
+    "crates/a/src/x/y.rs": EXPECTED,
+    "crates/a/src/x/z.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/x/y.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+test("a production module below a test folder stays production", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": '#[cfg(test)]\nmod x;\n#[path = "x/p.rs"]\nmod p;\n',
+    "crates/a/src/x/p.rs": "mod y;\n",
+    "crates/a/src/x/p/y.rs": EXPECTED,
+  });
+  expect(findings).toEqual([{ file: "crates/a/src/x/p/y.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
 test("the repository has no lint attribute in production Rust", () => {
   expect(rustFindings(openProject(ROOT))).toEqual([]);
 });

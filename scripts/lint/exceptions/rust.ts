@@ -20,28 +20,39 @@ function moduleKey(path: string): string {
 }
 
 /**
- * Predicate for the test files among `files`. A module declared as test and not as production
- * makes its file test code; a production declaration of the same module, a `path` attribute or a
- * declaration inside a block keeps it production, so the check can report too much but never skip.
+ * Predicate for the test files among `files`. Each module declaration gives a key (its path without
+ * `.rs`). The longest key that covers a file decides it, and a production key wins a tie; so a
+ * production declaration keeps its file and everything below it, unless a more specific test
+ * declaration follows. A nested declaration matches any key of the same base name.
  */
 export function testFileOf(files: readonly RustFile[]): (path: string) => boolean {
-  const tests = new Set<string>();
-  const productions = new Set<string>();
+  const tests: string[] = [];
+  const productions: string[] = [];
   const nestedNames = new Set<string>();
   for (const { path, source } of files) {
-    for (const name of testModules(source)) tests.add(join(moduleFolder(path), name));
+    const folder = moduleFolder(path);
+    for (const name of testModules(source)) tests.push(join(folder, name));
     const modules = productionModules(source);
-    for (const name of modules.names) productions.add(join(moduleFolder(path), name));
+    for (const { value, nested } of modules.names) {
+      if (nested) nestedNames.add(value);
+      else productions.push(join(folder, value));
+    }
     for (const { value, nested } of modules.paths) {
       const key = moduleKey(join(dirname(path), value));
       if (nested) nestedNames.add(basename(key));
-      else productions.add(key);
+      else productions.push(key);
     }
   }
-  const testKeys = [...tests].filter(
-    (key) => !productions.has(key) && !nestedNames.has(basename(key)),
-  );
-  return (path) => testKeys.some((key) => path === `${key}.rs` || path.startsWith(`${key}/`));
+  const candidates = [
+    ...productions.map((key) => ({ key, test: false })),
+    ...tests.filter((key) => !nestedNames.has(basename(key))).map((key) => ({ key, test: true })),
+  ].toSorted((a, b) => b.key.length - a.key.length || Number(a.test) - Number(b.test));
+  return (path) => {
+    const covering = candidates.find(
+      ({ key }) => path === `${key}.rs` || path.startsWith(`${key}/`),
+    );
+    return covering?.test ?? false;
+  };
 }
 
 /** Lint attributes in the production Rust files of `project`. */

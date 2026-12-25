@@ -190,7 +190,7 @@ describe("lintAttributes items and refusals", () => {
 test("productionModules reads production modules and their path values", () => {
   const source = `#[cfg(not(test))]\nmod x;\n#[cfg(test)]\nmod x;\n#[path = "p.rs"]\nmod y;\n#[cfg(test)]\nmod z;\nmod a { #[path = "q.rs"] mod b; }`;
   expect(productionModules(source)).toEqual({
-    names: ["x"],
+    names: [{ value: "x", nested: false }],
     paths: [
       { value: "p.rs", nested: false },
       { value: "q.rs", nested: true },
@@ -199,7 +199,85 @@ test("productionModules reads production modules and their path values", () => {
 });
 
 test("productionModules keeps a plain module declared inside a block by name", () => {
-  expect(productionModules("mod a { mod x; }").names).toEqual(["x"]);
+  expect(productionModules("mod a { mod x; }").names).toEqual([{ value: "x", nested: true }]);
+});
+
+describe("lintAttributes covers the whole item", () => {
+  // [name, source, edited token (in the item), its replacement]
+  const shapes: readonly (readonly [string, string, string, string])[] = [
+    [
+      "a let with an if",
+      `fn f(b: bool) {\n    #[expect(x)]\n    let a = if b { 1 } else { 2 };\n}`,
+      "{ 2 }",
+      "{ 3 }",
+    ],
+    [
+      "a const with a struct literal call",
+      `#[expect(x)]\nconst A: u8 = S { a: 1 }.get(2);`,
+      "get(2)",
+      "get(3)",
+    ],
+    ["a const with a block sum", `#[expect(x)]\nconst A: u8 = { 1 } + 2;`, "+ 2", "+ 3"],
+    ["a const with an array type", `#[expect(x)]\nconst A: [u8; 2] = [1, 2];`, "[1, 2]", "[1, 3]"],
+    [
+      "a match arm with a struct pattern",
+      `fn f(v: u8) -> u8 {\n    match v {\n        #[expect(x)]\n        A { b } => c(1),\n        _ => 0,\n    }\n}`,
+      "c(1)",
+      "c(2)",
+    ],
+    [
+      "a tuple struct with a const default",
+      `#[expect(x)]\nstruct A<const N: usize = { 1 }>(u8);`,
+      "(u8)",
+      "(u16)",
+    ],
+    [
+      "a statement starting with unsafe",
+      `fn f() -> u8 {\n    #[expect(x)]\n    unsafe { a() }.b(3)\n}`,
+      "b(3)",
+      "b(4)",
+    ],
+    [
+      "a let with a generic type",
+      `fn f() {\n    #[expect(x)]\n    let m: HashMap<K, V> = f();\n}`,
+      "f();",
+      "g();",
+    ],
+    ["a closure", `fn f() {\n    #[expect(x)]\n    let c = |a, b| a;\n}`, "|a, b|", "|a, c|"],
+    [
+      "a struct field with a generic type",
+      `struct S {\n    #[expect(x)]\n    m: HashMap<K, V>,\n    n: u8,\n}`,
+      "V>,",
+      "W>,",
+    ],
+    [
+      "a match arm with a turbofish call",
+      `fn f(v: Option<u8>) -> u8 {\n    match v {\n        #[expect(x)]\n        Some(x) => f::<A, B>(x),\n        None => 0,\n    }\n}`,
+      "B>(x)",
+      "C>(x)",
+    ],
+    [
+      "a fn with a where clause",
+      `#[expect(x)]\nfn a() where T: Fn() -> u8 {\n    b();\n}`,
+      "b();",
+      "c();",
+    ],
+    [
+      "a fn with a const generic default",
+      `#[expect(x)]\nfn a<const N: usize = { 1 }>() -> u8 {\n    2\n}`,
+      "2",
+      "3",
+    ],
+  ];
+
+  test.each(shapes)("%s", (_name, source, token, replacement) => {
+    expect(source.split(token)).toHaveLength(2);
+    const [before] = lintAttributes(source);
+    const [after] = lintAttributes(source.replace(token, replacement));
+    expect(before?.item).toContain(token);
+    expect(after).toBeDefined();
+    expect(after?.item).not.toBe(before?.item);
+  });
 });
 
 test("lintAttributes reports an expect after a union used as a cast in a list", () => {
