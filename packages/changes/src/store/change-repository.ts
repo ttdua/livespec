@@ -1,8 +1,8 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
 import { sql, type Kysely } from "kysely";
-import type { ChangeRepository } from "../server/ports.ts";
-import { changeToRow, rowToChange, rowToStep, stepToRow } from "./rows.ts";
+import type { ChangeRepository, ClosedChange } from "../server/ports.ts";
+import { changeToRow, parseState, rowToChange, rowToStep, stepToRow } from "./rows.ts";
 import type { ChangesDb, ChangeTable } from "./schema.ts";
 
 /** A change whose stage is not `closed`; `state` is the change's JSON column. */
@@ -61,6 +61,29 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .orderBy("id", "asc")
         .execute();
       return hydrate(rows);
+    },
+    async closedSince(projectId: ProjectId, since: Date) {
+      const rows = await db
+        .selectFrom("change")
+        .select(["id", "name", "state"])
+        .where("project_id", "=", projectId)
+        .where(sql<boolean>`json_extract(change.state, '$.closedAt') >= ${since.getTime()}`)
+        .execute();
+      return rows
+        .map((r): ClosedChange => {
+          const state = parseState(r.id, r.state);
+          if (state.stage !== "closed") throw new Error(`change ${r.id} is not closed`);
+          return {
+            id: storedId("change", `project ${projectId}`, r.id),
+            name: r.name,
+            outcome: state.outcome.kind,
+            closedAt: state.closedAt,
+          };
+        })
+        .toSorted(
+          (a, b) =>
+            b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        );
     },
     async byIds(ids: readonly ChangeId[]) {
       if (ids.length === 0) return [];
