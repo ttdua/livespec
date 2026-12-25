@@ -52,7 +52,7 @@ export type WorkerRuntimeView = Omit<WorkerAgent, "lastCheck"> & {
 
 export type WorkerPoolView = {
   readonly version: string;
-  readonly choices: readonly { key: string; label: string; added: boolean }[];
+  readonly choices: readonly { key: string; label: string }[];
   readonly runtimes: readonly WorkerRuntimeView[];
 };
 
@@ -111,13 +111,9 @@ export async function workerPoolView(d: WorkerPoolDeps): Promise<WorkerPoolView>
     d.pools.eligibleModels({ role: "main", frontierAllowed: true }),
   ]);
   const used = new Set(eligible.map((c) => refKey(c.model)));
-  const added = new Set<string>(agents.map((a) => a.id));
   return {
     version,
-    choices: [
-      ...d.known.map((r) => ({ key: r.profile, label: r.label, added: added.has(r.profile) })),
-      { ...CUSTOM_CHOICE, added: false },
-    ],
+    choices: [...d.known.map((r) => ({ key: r.profile, label: r.label })), CUSTOM_CHOICE],
     runtimes: agents.map((agent) => ({
       ...agent,
       lastCheck: agent.lastCheck ?? null,

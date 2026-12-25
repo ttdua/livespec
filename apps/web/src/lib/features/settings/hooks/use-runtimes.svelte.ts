@@ -21,8 +21,8 @@ export interface Runtimes {
   readonly add: RuntimeAddHandle;
   /** A new instance key for one opening of the edit form of `agentId`. */
   opening(agentId: string): string;
-  /** The edit form of one opening; `saved` is called after an accepted save. */
-  edit(agentId: string, opening: string, saved: () => void): RuntimeEditHandle;
+  /** The edit form of one opening; `saved` is called with that opening after an accepted save. */
+  edit(agentId: string, opening: string, saved: (opening: string) => void): RuntimeEditHandle;
   check(agentId: string): RuntimeCheckHandle;
   toggle(agentId: string): RuntimeSwitchHandle;
 }
@@ -46,10 +46,10 @@ class RuntimesState implements Runtimes {
 
   opening = (agentId: string): string => `${agentId}#${++openings}`;
 
-  edit = (agentId: string, opening: string, saved: () => void): RuntimeEditHandle =>
+  edit = (agentId: string, opening: string, saved: (opening: string) => void): RuntimeEditHandle =>
     coveredForm(editRuntime.for(opening).preflight(runtimeEditSchema), {
       ...this.#row(agentId),
-      saved,
+      saved: () => saved(opening),
     });
 
   check = (agentId: string): RuntimeCheckHandle =>

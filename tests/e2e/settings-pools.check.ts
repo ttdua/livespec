@@ -1,6 +1,6 @@
 import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
 import { callRemote } from "./support/remote-bridge.ts";
@@ -357,4 +357,41 @@ test("Rescoring does not turn into a user value", async ({ agent, context, launc
   await rescore("basic");
   await saveLimit("5");
   await expect(modelRow(screen)).toContainText("Tier: basic (decider)");
+});
+
+test("A save of a closed runtime form keeps the reopened one", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  await seedPools(screen, PI);
+  await openPage(screen, "/settings/pools");
+  const runtime = screen.locator('li[aria-label="pi"]');
+  const edit = screen.getByRole("form", "Edit pi");
+  const limit = edit.getByLabel("Session limit");
+  await expect(runtime).toContainText("Limit: 1");
+  await agent.act("Click Edit pi below the pi runtime to open its form");
+  await expect(limit).toHaveValue("1");
+
+  const answer = await holdEditRuntime(context);
+  try {
+    await agent.act("In the Edit pi form, set Session limit to {limit} and click Save pi", {
+      params: { limit: "6" },
+    });
+    await expect(edit.getByRole("button", "Save pi")).toBeDisabled();
+    await answer.held;
+    await agent.act("Click Edit pi to close its form");
+    await expect(edit).toHaveCount(0);
+    await agent.act("Click Edit pi once; any value the form then shows is correct");
+    await expect(limit).toBeVisible();
+    await agent.act("In the Edit pi form, type {limit} into Session limit, without saving", {
+      params: { limit: "9" },
+    });
+    await expect(limit).toHaveValue("9");
+    answer.release();
+    await expect(runtime).toContainText("Limit: 6");
+    await expect(limit).toHaveValue("9");
+  } finally {
+    answer.release();
+  }
 });

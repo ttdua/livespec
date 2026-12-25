@@ -189,13 +189,13 @@ describe("workerPoolView", () => {
     expect(calls).toEqual({ listAgents: 1, listModels: 1, eligibleModels: 1 });
   });
 
-  test("offers the known runtimes and then Custom, marking the added ones", async () => {
+  test("offers the known runtimes and then Custom", async () => {
     const c = setup();
     await added(c);
     expect((await workerPoolView(c.deps)).choices).toEqual([
-      { key: "pi", label: "one", added: true },
-      { key: "pig", label: "two", added: false },
-      { key: "custom", label: "Custom", added: false },
+      { key: "pi", label: "one" },
+      { key: "pig", label: "two" },
+      { key: "custom", label: "Custom" },
     ]);
   });
 

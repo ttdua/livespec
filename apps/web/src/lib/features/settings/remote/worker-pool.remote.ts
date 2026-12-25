@@ -38,9 +38,11 @@ function deps(): WorkerPoolDeps {
 
 export const getWorkerPool = query(async () => workerPoolView(deps()));
 
-/** The pool stamps of both sides; the page reads a side again when its view is behind. */
+/**
+ * The pool stamps of both sides; the page reads a side again when its view is behind. The stream ends
+ * when the request that opened it is aborted.
+ */
 export const getPoolsVersions = query.live(async () => {
-  // Read the abort signal before the first await: the request event is gone afterwards.
   const abort = getRequestEvent().request.signal;
   const scope = await appScope();
   return poolsVersions(scope.resolve(PoolsStampsToken), scope.resolve(EventBusToken), abort);
