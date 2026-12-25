@@ -31,10 +31,10 @@ Blocked by: 5
 
 Blocked by: none
 
-- [ ] 5.1 Give `GitCli` a required logger; log a throwing progress consumer and a failed clean-up ("Failed clone progress reports", "Failed clean-up of a clone")
-- [ ] 5.2 Log a progress event that cannot be built ("Failed clone progress reports")
-- [ ] 5.3 Give `BunVerify` a required logger; log lost output, a throwing listener and an event that cannot be built ("Lost Verify output is logged")
-- [ ] 5.4 Tell an absent dependency folder from one that cannot be checked ("Dependency links in the base worktree"); remove `pathExists`
+- [x] 5.1 Give `GitCli` a required logger; log a throwing progress consumer and a failed clean-up ("Failed clone progress reports", "Failed clean-up of a clone")
+- [x] 5.2 Log a progress event that cannot be built ("Failed clone progress reports")
+- [x] 5.3 Give `BunVerify` a required logger; log lost output, a throwing listener and an event that cannot be built ("Lost Verify output is logged")
+- [x] 5.4 Tell an absent dependency folder from one that cannot be checked ("Dependency links in the base worktree"); remove `pathExists`
 
 ## 6. Session pool: sandbox and agent process
 
