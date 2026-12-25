@@ -2,22 +2,22 @@
 
 Blocked by: none
 
-- [ ] 1.1 Release preflight tests use a committed fake `gh` and `cargo` and one shared git repository
-- [ ] 1.2 Journey task tests use committed stubs for `e2e`, `bunx` and `bun`
+- [x] 1.1 Release preflight tests use a committed fake `gh` and `cargo` and one shared git repository
+- [x] 1.2 Journey task tests use committed stubs for `e2e`, `bunx` and `bun`
 
 ## 2. Git hook tests use committed hooks
 
 Blocked by: none
 
-- [ ] 2.1 Add the hook scripts and the helper that links them into a hooks folder
-- [ ] 2.2 Project hook tests and the hook tests of `GitExec` use the helper
+- [x] 2.1 Add the hook scripts and the helper that links them into a hooks folder
+- [x] 2.2 Project hook tests and the hook tests of `GitExec` use the helper
 
 ## 3. Idle stream tests say why a stream stopped
 
 Blocked by: none
 
-- [ ] 3.1 Add the stream reader and the server state line, with their own tests
-- [ ] 3.2 The three idle stream tests use them
+- [x] 3.1 Add the stream reader and the server state line, with their own tests
+- [x] 3.2 The three idle stream tests use them
 
 ## 4. Guards
 
