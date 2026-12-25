@@ -1,16 +1,25 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import type { Conversation } from "@earendil-works/pi-durable";
-import type { Logger, ProjectId, Tracer } from "@livespec/contracts";
+import type { Clock, Logger, ProjectId, Tracer } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import { chatRequestId } from "../domain/attempt.ts";
+import {
+  compactionFor,
+  densityOf,
+  shareOf,
+  shorten,
+  type ModelLimits,
+} from "../domain/context-budget.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import type { ConversationPort, ProjectsPort } from "../server/ports.ts";
 import type { Conversations } from "./conversations.ts";
+import { limitsOf } from "./model-limits.ts";
 import type { ModelUnavailable, OrchestratorModelSource, ReadyModel } from "./model-source.ts";
 import { serialByKey } from "../server/serial.ts";
 import { reportUnavailable, unavailableReason } from "./unavailable.ts";
+import { openWakeContext, type WakeInput } from "./wake-context.ts";
 
 export const CHAT_USER_ENTRY = "livespec.chat-user";
 export const ORCHESTRATOR_THINKING = "low";
@@ -20,8 +29,12 @@ export type WakeDeps = Readonly<{
   source: OrchestratorModelSource;
   projects: ProjectsPort;
   chat: ChatStore;
-  service: Pick<OrchestratorService, "postOrchestratorMessage">;
+  service: Pick<
+    OrchestratorService,
+    "postOrchestratorMessage" | "statusSnapshot" | "conversationFacts"
+  >;
   conversations: Conversations;
+  clock: Clock;
   logger: Logger;
   tracer: Tracer;
 }>;
@@ -41,6 +54,8 @@ export function chatInputContent(message: ChatMessage, note?: string): string {
 
 /** A non-message submission of a wake: what to submit when the model is ready, and what instead. */
 export type WakeExtra = Readonly<{
+  /** What `submit` sends the model. */
+  input: WakeInput;
   submit(conversation: Conversation): Promise<void>;
   /** Replaces the unavailable message while the model is unavailable. */
   instead(conversation: Conversation): Promise<void>;
@@ -75,17 +90,26 @@ function wakeList(pending: readonly WakeItem[], given: WakeItem | undefined): re
   return pending.map((item) => (sameItem(item, given) ? given : item));
 }
 
+/** A wake item with the submission it makes, its content within the model's input share. */
+type ItemInput = WakeItem & WakeInput;
+
+const itemInput = (projectId: ProjectId, limits: ModelLimits, item: WakeItem): ItemInput => ({
+  ...item,
+  requestId: chatRequestId(projectId, item.message.id, item.attempt),
+  text: shorten(chatInputContent(item.message, item.note), shareOf(limits, "input")),
+});
+
 async function submitItem(
   chat: ChatStore,
   conversation: Conversation,
   projectId: ProjectId,
-  { message, attempt, note }: WakeItem,
+  { message, attempt, requestId, text }: ItemInput,
 ): Promise<void> {
   await conversation.submit(
     {
       type: "input",
-      content: chatInputContent(message, note),
-      requestId: chatRequestId(projectId, message.id, attempt),
+      content: text,
+      requestId,
       whenBusy: "steer",
       entry: { kind: CHAT_USER_ENTRY, data: { messageId: message.id, attempt } },
     },
@@ -95,20 +119,50 @@ async function submitItem(
 }
 
 /**
+ * Sets the model of the wake. A changed model, or a conversation without thresholds, gets them at
+ * once, also when the inputs join a run; a new context sets them again from its texts.
+ */
+async function configure(
+  conversation: Conversation,
+  ready: ReadyModel,
+  limits: ModelLimits,
+  inputs: readonly WakeInput[],
+): Promise<void> {
+  const ctx = BACKGROUND_CONTEXT;
+  const { model, compaction } = await conversation.agent(ctx);
+  const changed = model?.provider !== ready.provider || model.modelId !== ready.modelId;
+  const density = densityOf(inputs.map((input) => input.text));
+  await conversation.configure(
+    {
+      model: ready,
+      thinkingLevel: ORCHESTRATOR_THINKING,
+      maxTurns: ORCHESTRATOR_MAX_TURNS,
+      ...(changed || compaction === undefined
+        ? { compaction: compactionFor(limits, density) }
+        : {}),
+    },
+    ctx,
+  );
+}
+
+/**
  * Wakes project conversations. Wakes of one project run one at a time, so messages are submitted
  * in order; a wake returns once its inputs are admitted, not when the run ends.
  */
 export function createWake(deps: WakeDeps): Wake {
   const serial = serialByKey();
-  const ctx = BACKGROUND_CONTEXT;
 
   async function runWake(projectId: ProjectId, ready: ReadyModel, wakeOf: WakeOf) {
     const conversation = await deps.conversations.conversationFor(projectId);
-    await conversation.configure(
-      { model: ready, thinkingLevel: ORCHESTRATOR_THINKING, maxTurns: ORCHESTRATOR_MAX_TURNS },
-      ctx,
+    const limits = limitsOf(deps.source.models(), ready);
+    const items = wakeList(await deps.chat.pendingSubmissions(projectId), wakeOf.given).map(
+      (item) => itemInput(projectId, limits, item),
     );
-    const items = wakeList(await deps.chat.pendingSubmissions(projectId), wakeOf.given);
+    const inputs = wakeOf.extra === undefined ? items : [...items, wakeOf.extra.input];
+    await configure(conversation, ready, limits, inputs);
+    if (inputs.length > 0) {
+      await openWakeContext(deps, conversation, projectId, limits, inputs);
+    }
     for (const [i, item] of items.entries()) {
       await submitItem(deps.chat, conversation, projectId, item);
       // A wake counts once the conversation took a message, so a failed submit keeps the dedupe key.

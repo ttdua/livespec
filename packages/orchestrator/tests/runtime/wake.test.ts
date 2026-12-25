@@ -8,6 +8,7 @@ import {
 import type { Conversation, EntryRecord } from "@earendil-works/pi-durable";
 import { idOf, type ProjectId } from "@livespec/contracts";
 import { chatRequestId } from "../../src/domain/attempt.ts";
+import { estimateTokens } from "../../src/domain/context-budget.ts";
 import { unavailableText } from "../../src/domain/texts.ts";
 import { P1, P2 } from "../testing/testbed.ts";
 import { ROUTER_1, ROUTER_2, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
@@ -264,6 +265,7 @@ describe("unavailable model", () => {
       projects: k.projects,
       chat: k.chat,
       service: k.linked,
+      clock: k.clock,
       logger: k.logger,
       tracer: k.tracer,
       conversations: {
@@ -297,6 +299,7 @@ describe("unavailable model", () => {
       projects: k.projects,
       chat: k.chat,
       service: k.linked,
+      clock: k.clock,
       logger: k.logger,
       tracer: k.tracer,
       conversations: { conversationFor: (p) => k.runtime.conversationFor(p) },
@@ -314,5 +317,152 @@ describe("unavailable model", () => {
     await kit.post("hello", "k1");
     expect(await orchestratorTexts(kit)).toEqual([unavailableText("no-credential")]);
     expect(await kit.chat.conversationOf(P1)).toBeUndefined();
+  });
+});
+
+describe("failed record read", () => {
+  test("the message stays pending, nothing is submitted, and the next wake submits it once", async () => {
+    kit = await setupRuntime({ script: answers(2) });
+    const k = kit;
+    k.unlink();
+    const posted = await k.post("one", "k1");
+    let reads = 0;
+    const wake = createWake({
+      source: k.model.source,
+      projects: k.projects,
+      chat: k.chat,
+      service: {
+        ...k.linked,
+        statusSnapshot: async (p) => {
+          reads += 1;
+          if (reads === 1) throw new Error("unreadable");
+          return k.linked.statusSnapshot(p);
+        },
+      },
+      clock: k.clock,
+      logger: k.logger,
+      tracer: k.tracer,
+      conversations: { conversationFor: (p) => k.runtime.conversationFor(p) },
+    });
+    await expect(wake.submitMessage(P1, posted, 1)).rejects.toThrow("unreadable");
+    const c = await conversationOf(k);
+    expect(await entries(c)).toEqual([]);
+    expect((await k.chat.pendingSubmissions(P1)).map((x) => x.message.id)).toEqual([posted.id]);
+
+    await wake.wakeProject(P1);
+    await wake.wakeProject(P1);
+    await conversationOf(k);
+    expect(await chatUserData(c)).toEqual([{ messageId: posted.id, attempt: 1 }]);
+    expect(await k.chat.pendingSubmissions(P1)).toEqual([]);
+  });
+});
+
+describe("compaction thresholds and input size", () => {
+  const SMALL = { id: ROUTER_1, contextWindow: 32_000, maxTokens: 4000 };
+  const LARGE = { id: ROUTER_2, contextWindow: 1_000_000, maxTokens: 64_000 };
+  const thresholds = async (k: RuntimeKit) =>
+    (await (await conversationOf(k)).agent(ctx)).compaction;
+
+  test("Thresholds follow the model", async () => {
+    kit = await setupRuntime({ script: answers(6), models: [SMALL, LARGE] });
+    await kit.post("one", "k1");
+    expect(await thresholds(kit)).toEqual({
+      reserveTokens: 5600,
+      keepRecentTokens: 8000,
+      backgroundTokens: 10_400,
+    });
+    kit.projects.add(P1, undefined, model(ROUTER_2));
+    await kit.post("two", "k2");
+    expect(await thresholds(kit)).toEqual({
+      reserveTokens: 114_000,
+      keepRecentTokens: 250_000,
+      backgroundTokens: 386_000,
+    });
+  });
+
+  test("Model without a window", async () => {
+    const none = { id: ROUTER_1, contextWindow: 0, maxTokens: 4000 };
+    kit = await setupRuntime({ script: answers(2), models: [none] });
+    await kit.post("one", "k1");
+    expect((await thresholds(kit))?.reserveTokens).toBe(5600);
+  });
+
+  test("text that is not ASCII raises the answer room and lowers the kept context", async () => {
+    kit = await setupRuntime({ script: answers(2), models: [SMALL] });
+    await kit.post("中".repeat(2000), "k1");
+    const set = await thresholds(kit);
+    expect(set?.reserveTokens).toBeGreaterThan(5600);
+    expect(set?.keepRecentTokens).toBeLessThan(8000);
+  });
+
+  test("a message that joins a run keeps the thresholds of the run", async () => {
+    kit = await setupRuntime({ models: [SMALL] });
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        await k.post("中".repeat(2000), "k2");
+        return fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" });
+      },
+      ...answers(3),
+    ]);
+    await k.post("first", "k1");
+    expect((await thresholds(k))?.keepRecentTokens).toBe(8000);
+  });
+
+  test("a message that joins a run sets the thresholds of a conversation that has none", async () => {
+    kit = await setupRuntime({ models: [SMALL] });
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        await k.post("second", "k1");
+        return fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" });
+      },
+      ...answers(3),
+    ]);
+    await k.wake(P1, "from before the upgrade");
+    expect((await thresholds(k))?.reserveTokens).toBe(5600);
+  });
+
+  test("a model change while a run works changes the thresholds at once", async () => {
+    kit = await setupRuntime({ models: [SMALL, LARGE] });
+    const k = kit;
+    k.model.faux.setResponses([
+      async () => {
+        k.projects.add(P1, undefined, model(ROUTER_2));
+        await k.post("second", "k2");
+        return fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" });
+      },
+      ...answers(3),
+    ]);
+    await k.post("first", "k1");
+    expect((await thresholds(k))?.keepRecentTokens).toBe(250_000);
+  });
+
+  test("Long message is forwarded in full", async () => {
+    const text = `start ${"x".repeat(19_980)} end`;
+    kit = await setupRuntime({ models: [SMALL] });
+    kit.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    kit.model.faux.setResponses([
+      fauxAssistantMessage(
+        fauxToolCall("route_message", {
+          messageId: "msg-1",
+          decision: "attach",
+          target: "ref:change/c1@1",
+          reason: "it says so",
+          evidence: ["start"],
+        }),
+        { stopReason: "toolUse" },
+      ),
+      ...answers(2),
+    ]);
+    await kit.post(text, "k1");
+    const c = await conversationOf(kit);
+    const input = inputText((await entries(c)).find((e) => e.kind === CHAT_USER_ENTRY));
+    expect(input).toStartWith("User message msg-1:\nstart ");
+    expect(input).toEndWith(" end");
+    expect(input).toContain("characters left out");
+    expect(estimateTokens(input)).toBeLessThanOrEqual(3200);
+    const [sent] = await kit.queue.list({ sessionId: idOf("session", "s1") });
+    expect(sent?.text).toBe(text);
   });
 });

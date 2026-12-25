@@ -1,18 +1,10 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { defineEntry, type Conversation } from "@earendil-works/pi-durable";
+import type { Conversation } from "@earendil-works/pi-durable";
 import type { Clock, Logger } from "@livespec/contracts";
 import { noticeText, type NoticeFacts } from "../domain/texts.ts";
 import type { ConversationPort } from "../server/ports.ts";
+import { NoticeEntry } from "./notices.ts";
 import type { Wake } from "./wake.ts";
-
-export const NOTICE_ENTRY = "livespec.notice";
-
-/** An event the model sees at its next run; writing it never starts a run. */
-export const NoticeEntry = defineEntry<{
-  eventId: string;
-  type: string;
-  ids: Record<string, string>;
-}>(NOTICE_ENTRY);
 
 export type RelaysDeps = Readonly<{
   wake: Pick<Wake, "wakeWith" | "withConversation">;
@@ -38,7 +30,7 @@ async function writeNotice(
       type: "write",
       requestId,
       entry: {
-        kind: NOTICE_ENTRY,
+        kind: NoticeEntry.kind,
         data: { eventId: notice.eventId, type: notice.type, ids: { ...notice.ids } },
         model: [{ role: "user", content: text, timestamp: clock.now().getTime() }],
       },
@@ -56,6 +48,7 @@ export function createRelays(deps: RelaysDeps): Relays {
   return {
     relay: (projectId, relay) =>
       wake.wakeWith(projectId, {
+        input: { requestId: relay.requestId, text: relay.text },
         submit: async (conversation) => {
           await conversation.submit(
             {
