@@ -4,7 +4,7 @@
   import { plainText } from "#lib/features/references/domain.ts";
   import { Badge } from "#lib/shared/components/ui/badge/index.ts";
   import { relatedKindLabel, type RelatedItem } from "../domain.ts";
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
+  import type { LiveItem } from "#lib/features/dialogs/index.ts";
   import ReferenceItem from "./ReferenceItem.svelte";
 
   interface Props {

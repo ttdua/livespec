@@ -5,7 +5,7 @@ import {
   type ActivityPage,
 } from "../domain.ts";
 import { getActivity } from "../remote/timelines.remote.ts";
-import type { LiveItem } from "./use-live-refresh.svelte.ts";
+import type { LiveItem } from "#lib/features/dialogs/index.ts";
 import { usePagedLog, type PagedLog } from "./use-paged-log.svelte.ts";
 
 export type Activity = PagedLog<ActivityLog>;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { firstReadsSettled } from "../../../apps/web/src/lib/features/timelines/domain.ts";
+import { firstReadsSettled } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
 const loading = { ready: false, error: undefined };
 const arrived = { ready: true, error: undefined };

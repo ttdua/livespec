@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { Reference } from "@livespec/references";
-  import { ReferenceChip } from "#lib/features/references/index.ts";
+  import type { LiveItem } from "#lib/features/dialogs/index.ts";
   import { useChipRefresh } from "../hooks/use-chip-refresh.svelte.ts";
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
+  import ReferenceChip from "./ReferenceChip.svelte";
 
   interface Props {
     projectId: string;

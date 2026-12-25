@@ -1,7 +1,7 @@
 <script lang="ts">
   import { RichText } from "#lib/features/references/index.ts";
   import { keyedReferences, type ShapingOutcomeView } from "../domain.ts";
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
+  import type { LiveItem } from "#lib/features/dialogs/index.ts";
   import ReferenceItem from "./ReferenceItem.svelte";
 
   interface Props {

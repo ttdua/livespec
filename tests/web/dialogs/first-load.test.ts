@@ -3,7 +3,7 @@ import {
   createRequestsInFlight,
   firstLoadVersion,
   isLastRead,
-} from "../../../apps/web/src/lib/features/timelines/domain.ts";
+} from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
 const fresh = { ready: false, failed: false, inFlight: false };
 const cached = { ...fresh, ready: true };

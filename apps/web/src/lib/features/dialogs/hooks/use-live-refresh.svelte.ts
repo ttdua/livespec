@@ -1,8 +1,8 @@
 import { untrack } from "svelte";
 import type { RemoteQuery } from "$app/server";
-import { dialogMutations } from "#lib/features/dialogs/index.ts";
 import { afterTimeout } from "#lib/shared/domain/after-timeout.ts";
 import { createLiveFollower, type LiveFollower } from "../domain.ts";
+import { dialogMutations } from "./dialog-mutations.ts";
 
 const COVER_KEY = "stack";
 

@@ -1,7 +1,6 @@
 import { formatReference, type Reference } from "@livespec/references";
-import { resolveRef } from "#lib/features/references/index.ts";
-import { useLiveRefresh, type LiveItem } from "./use-live-refresh.svelte.ts";
-import { useVersionAtOpen } from "./use-version-at-open.svelte.ts";
+import { useLiveRefresh, useVersionAtOpen, type LiveItem } from "#lib/features/dialogs/index.ts";
+import { resolveRef } from "../remote/references.remote.ts";
 
 /** Keeps the title and state of a livespec chip current with the live item it is shown in. */
 export function useChipRefresh(

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createRefreshGate } from "../../../apps/web/src/lib/features/timelines/domain.ts";
+import { createRefreshGate } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 
 /** A timer driven by hand: `fire` runs what is pending, unless it was cancelled. */
 function handTimer() {

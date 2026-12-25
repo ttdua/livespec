@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createLiveFollower } from "../../../apps/web/src/lib/features/timelines/domain.ts";
+import { createLiveFollower } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import { createMutationCover } from "../../../apps/web/src/lib/shared/domain/mutation-cover.ts";
 
 const COVER_KEY = "stack";
