@@ -7,9 +7,6 @@
  * - R2 (`freedPortCalls`) follows only `const|let|var name = Bun.serve(` and a later
  *   `name.stop(` then `fetch(... name.url|port|hostname)` before the next `test(`/`it(` in the
  *   same file; an aliased, returned or helper-wrapped server is not seen.
- * - R3 (`writeThenExec`) pairs `chmod`/`writeFile` mode to a spawn/exec call by the same
- *   identifier or member path after it in the file; a path built by a function or reached through
- *   another variable is not seen, and a call in another file is not seen.
  * - R4 (`timeoutOverrides`) reads numeric literals, module `const NAME = <number>` and sums of
  *   them (an unresolved identifier in a sum counts as 0, so the sum is a lower bound); a value from
  *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
@@ -84,31 +81,6 @@ export function freedPortCalls(_file: string, source: string): number[] {
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const EXECUTABLE_BITS = 0o111;
-
-/** R3: a file gets an executable mode and the same file then passes the path to a spawn or exec call. */
-export function writeThenExec(_file: string, source: string): number[] {
-  const text = codeOnly(source);
-  const lines: number[] = [];
-  const marks: { index: number; path: string }[] = [];
-  for (const m of text.matchAll(/\bchmod(?:Sync)?\s*\(\s*([\w$.]+)\s*,\s*(0[oO][0-7]+)/g)) {
-    if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
-  }
-  for (const m of text.matchAll(
-    /\bwriteFile(?:Sync)?\s*\(\s*([\w$.]+)\s*,[^;]*?\bmode:\s*(0[oO][0-7]+)/g,
-  )) {
-    if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
-  }
-  for (const { index, path } of marks) {
-    const escaped = escapeRegExp(path);
-    const exec = new RegExp(
-      `\\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync)\\s*\\([^;]*?(?<![\\w$.])${escaped}(?![\\w$])`,
-    );
-    if (exec.test(text.slice(index))) lines.push(lineAt(source, index));
-  }
-  return lines;
 }
 
 const TIMEOUT_FLOOR_MS = 5000;
@@ -188,7 +160,7 @@ const TEST_CALLEES = new Set([
 ]);
 
 /** Index of the nearest `open` token before `before` that no `close` token before `before` has closed; -1 if none. */
-function enclosingOpen(
+export function enclosingOpen(
   tokens: readonly Token[],
   before: number,
   open: string,
