@@ -1,6 +1,7 @@
 import { EFFORTS, isMilestoneKind, type Effort, type ModelRef } from "@livespec/contracts";
 import type { DecisionContext } from "@livespec/decider-system-one/server";
 import { milestoneEligible } from "../domain/milestone.ts";
+import { errorName } from "../error-name.ts";
 import type { SessionRecord, StoredTrigger } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
@@ -20,12 +21,17 @@ export async function canChangeEffort(core: PoolCore, rec: SessionRecord): Promi
   return milestoneEligible({ role: rec.role, breaksCache: model?.breaksCache === true });
 }
 
-/** The text of the Input a trigger came with; empty when the Input is gone. */
+/** The text of the Input a trigger came with; empty when the Input is gone or cannot be read. */
 async function textOf(core: PoolCore, t: StoredTrigger): Promise<string> {
   try {
     const got = await core.deps.queue.get(t.inputId);
     return got.ok ? got.value.text : "";
-  } catch {
+  } catch (error) {
+    core.deps.logger.warn("trigger text not read, deciding without it", {
+      sessionId: t.sessionId,
+      inputId: t.inputId,
+      error: errorName(error),
+    });
     return "";
   }
 }
