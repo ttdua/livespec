@@ -57,9 +57,9 @@ Blocked by: 5
 
 Blocked by: none
 
-- [ ] 8.1 Log a trigger text that cannot be read ("Failed trigger text read")
-- [ ] 8.2 Log the facts a halted build could not read (`fix-loop`, "Failed steps")
-- [ ] 8.3 Log a read update that fails after its own error handling (`inputs`, "Read from session updates")
+- [x] 8.1 Log a trigger text that cannot be read ("Failed trigger text read")
+- [x] 8.2 Log the facts a halted build could not read (`fix-loop`, "Failed steps")
+- [x] 8.3 Log a read update that fails after its own error handling (`inputs`, "Read from session updates")
 
 ## 9. Silent sites without comments
 
