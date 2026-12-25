@@ -91,6 +91,7 @@ function unitsDeps(r: Resolver, a: UnitsAdapters): UnitsServiceDeps {
       projects,
       sessions: sqliteSessionRepository(store),
       pools: r.resolve(ModelPoolsToken),
+      logger: r.resolve(LoggerToken),
     }),
     requests: unitRequestsOf({
       store,
