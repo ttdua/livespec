@@ -12,6 +12,7 @@ Defines `@livespec/decider`'s rules fallback, the built-in last entry of every d
 
 ## Requirements
 
+
 ### Requirement: Decider rules package
 The workspace SHALL provide `@livespec/decider`. Its root entry SHALL export the rules as pure functions. Its source files other than tests MUST import only `@livespec/contracts` and relative modules. They MUST NOT call `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`. A repository guard test SHALL enforce both rules on the code with comments stripped.
 
@@ -186,43 +187,8 @@ When the project's frontier switch is off, `frontierMin` MUST be unreachable.
 - **WHEN** 300 scores are given in `standard` mode, first 100 of 0.1, then 100 of 1.0, 60 of 1.5 and 40 of 2.0
 - **THEN** the cut points equal those of the last 200 scores alone: 1.0 maps to `basic`, 1.5 to `broad` and 2.0 to `deep`
 
-### Requirement: Model choice by rules
-The rules SHALL choose the best usable candidate (fit at least 0.6) of the tier from the cut points. If that tier has none and the project setting `allowTierDown` is on, the nearest lower tier with one SHALL be used; a move MUST NOT go to a higher tier or to `frontier`, and with `allowTierDown` off no move SHALL happen. If no usable candidate is found this way, the same tier order applies ignoring the threshold. The result MUST name its rule (`cut`, `frontier`, `tier-down`, `below-threshold`, `fix-round-four`) and the tier from the cut points; no candidate gives error `no-candidate`, including when the only usable candidate is in a higher tier.
-
-#### Scenario: Best fit in the cut tier
-- **WHEN** the cut gives `broad`, and the `broad` candidates have fits 0.7 and 0.9
-- **THEN** the one with fit 0.9 is chosen with rule `cut`
-
-#### Scenario: Tier moves down, never to frontier
-- **WHEN** `allowTierDown` is on, the cut gives `deep`, no `deep` candidate is usable, a `frontier` candidate fits 0.9 and a `broad` one fits 0.7
-- **THEN** the `broad` candidate is chosen with rule `tier-down`
-
-#### Scenario: No move with tier down off
-- **WHEN** `allowTierDown` is off, the cut gives `deep`, the only `deep` candidate fits 0.4 and a `broad` one fits 0.9
-- **THEN** the `deep` candidate is chosen with rule `below-threshold`
-
-#### Scenario: Empty tier with tier down off
-- **WHEN** `allowTierDown` is off, the cut gives `deep` and there is no `deep` candidate
-- **THEN** the result is an error with code `no-candidate`
-
-#### Scenario: Cut gives frontier
-- **WHEN** the cut gives `frontier` and a usable `frontier` candidate exists
-- **THEN** it is chosen with rule `frontier`
-
-#### Scenario: Only frontier candidates outside a frontier cut
-- **WHEN** the cut gives `broad` and every candidate is `frontier`
-- **THEN** the result is an error with code `no-candidate`
-
-#### Scenario: Tier moves up when nothing below fits
-- **WHEN** `allowTierDown` is on, the cut gives `basic` and the only usable candidate is `deep`
-- **THEN** the result is an error with code `no-candidate`
-
-#### Scenario: Nothing reaches the threshold
-- **WHEN** `allowTierDown` is on and every candidate has fit below 0.6
-- **THEN** the best candidate in the tier order (the cut tier, then lower tiers) is chosen with rule `below-threshold`
-
 ### Requirement: Reviewer avoids the implementer's model
-The session rules input SHALL carry `reviewerIndependence`, the app setting of that name. For a reviewer or verifier with `reviewerIndependence` on, the rules MUST remove the model that implemented the work from the candidates when any other candidate remains, and keep it when it is the only one. With `reviewerIndependence` off, the rules MUST NOT remove it: the implementer's model is an ordinary candidate, chosen by fit, tier and cost as for every other role. Every other role ignores the setting.
+The session rules input SHALL carry `reviewerIndependence`, the app setting of that name. For a reviewer or verifier with `reviewerIndependence` on, the rules MUST remove the model that implemented the work from the candidates, free and busy, when another candidate is in a tier that "Used tier" can use, and keep it otherwise. With `reviewerIndependence` off, the rules MUST NOT remove it: the implementer's model is an ordinary candidate, chosen by fit, tier and cost as for every other role. Every other role ignores the setting.
 
 #### Scenario: Reviewer avoids the implementer's model
 - **WHEN** `reviewerIndependence` is on, a reviewer's best candidate is the model that implemented the work and another usable candidate of the same tier exists
@@ -252,12 +218,24 @@ The session rules input SHALL carry `reviewerIndependence`, the app setting of t
 - **WHEN** the candidate list is empty
 - **THEN** the result is an error with code `no-candidate`
 
+#### Scenario: Reviewer moves to another tier rather than use the implementer's model
+- **WHEN** `reviewerIndependence` is on, `emptyTier` is `up`, the cut gives `broad`, the only `broad` candidate is the implementer's model and a `deep` one exists
+- **THEN** the `deep` candidate is chosen with rule `tier-up`
+
+#### Scenario: Implementer's model is kept when only frontier remains
+- **WHEN** `reviewerIndependence` is on, the cut gives `broad`, and the candidates are the implementer's `broad` model with fit 0.8 and a `frontier` one
+- **THEN** the implementer's model is chosen with rule `cut`
+
+#### Scenario: Busy other model is waited for
+- **WHEN** `reviewerIndependence` is on, the cut gives `broad`, the implementer's `broad` model is free and the only other `broad` model is busy
+- **THEN** the result is an error with code `no-candidate`
+
 ### Requirement: Frontier only by the cut
-A `frontier` candidate SHALL be chosen only when the cut gives `frontier` (or in fix round 4); every tier move, with or without the threshold, MUST skip `frontier`.
+A `frontier` candidate SHALL be chosen only when the cut gives `frontier` (or in fix round 4); every tier move, in either direction, MUST skip `frontier`.
 
 #### Scenario: Frontier is not a move target
-- **WHEN** `allowTierDown` is on, the cut gives `deep`, and the only candidates are one `frontier` model with fit 0.9 and one `broad` model with fit 0.4
-- **THEN** the `broad` candidate is chosen with rule `below-threshold`
+- **WHEN** `emptyTier` is `up`, the cut gives `deep`, and the only candidates are one `frontier` model with fit 0.9 and one `broad` model with fit 0.4
+- **THEN** the `broad` candidate is chosen with rule `tier-down`
 
 ### Requirement: Peer ranking
 Among candidates of one tier, the rules SHALL rank by fit descending, then by cost per million tokens ascending with a missing cost last, then by the given candidate order.
@@ -295,7 +273,7 @@ The rules SHALL derive effort from the care the work needs, not from the model o
 - **THEN** the efforts are `high` and `xhigh`
 
 ### Requirement: Effort adjustments
-After the work effort, the rules SHALL apply in order: risky work is raised to at least `high`; a model chosen by rule `tier-down` or `below-threshold` raises effort to `xhigh`; effort is capped at `xhigh`. The rules MUST NOT produce `low` except by the clamp to the model. The result MUST name the last step that changed the effort: `risk-floor`, `fallback-move` or `clamp`, or `work` when none did.
+After the work effort, the rules SHALL apply in order: risky work is raised to at least `high`; a model chosen by rule `tier-down` or `below-threshold` raises effort to `xhigh`, and one chosen by rule `tier-up` does not, whatever its fit; effort is capped at `xhigh`. The rules MUST NOT produce `low` except by the clamp to the model. The result MUST name the last step that changed the effort: `risk-floor`, `fallback-move` or `clamp`, or `work` when none did.
 
 #### Scenario: Risk floor
 - **WHEN** a low unit is marked risky
@@ -313,6 +291,10 @@ After the work effort, the rules SHALL apply in order: risky work is raised to a
 - **WHEN** a high unit is marked risky
 - **THEN** the effort is `xhigh` with rule `work`
 
+#### Scenario: Move up keeps the effort
+- **WHEN** a low unit's model is chosen by rule `tier-up` with fit 0.4
+- **THEN** the effort is `medium` with rule `work`
+
 ### Requirement: Effort clamp to the model
 When the chosen model offers efforts, the rules SHALL clamp the effort to them: the highest offered level at or below the target, else the lowest offered level above it. Only a clamp that changes the effort MUST be recorded; a model offering no effort list leaves the effort unchanged. A clamp is the only way the rules produce `low` or, outside fix round 5, `max`.
 
@@ -325,7 +307,7 @@ When the chosen model offers efforts, the rules SHALL clamp the effort to them: 
 - **THEN** the effort is `high`, with rule `clamp` and the clamp recorded
 
 ### Requirement: Rules session decision
-A rules session decision SHALL take the project setting `allowTierDown` and return:
+A rules session decision SHALL take the project setting `emptyTier` and the busy candidates, and return:
 - the chosen model, the effort, and a reason starting with `rules:`;
 - the model rule and the effort rule;
 - the tier from the cut points (the requested tier) and the chosen candidate's tier and fit;
@@ -336,11 +318,11 @@ A rules session decision SHALL take the project setting `allowTierDown` and retu
 It MUST be computed from its inputs only, so the same inputs always give the same decision.
 
 #### Scenario: Decision is complete and repeatable
-- **WHEN** the same implementer launch is decided twice with the same candidates, score window and `allowTierDown`
+- **WHEN** the same implementer launch is decided twice with the same candidates, score window and `emptyTier`
 - **THEN** both decisions are equal and carry model, effort, rule, effort rule, requested tier, tier, fit, knowledge score, cut-point source and clamp flag
 
 #### Scenario: Tier move is reported
-- **WHEN** `allowTierDown` is on and the cut gives `deep` but the model comes from `broad`
+- **WHEN** `emptyTier` is `down` and the cut gives `deep` but the model comes from `broad`
 - **THEN** the decision carries requested tier `deep`, tier `broad` and rule `tier-down`
 
 ### Requirement: Build mode by rules
@@ -402,7 +384,7 @@ Deciding round 4, the rules SHALL choose the best candidate of the offer's lowes
 - **THEN** the rules decision is an error with code `no-candidate`
 
 ### Requirement: Rules run only without a decider answer
-The rules SHALL be reached through one caller helper. The helper MUST return a valid decider answer unchanged, with source `decider`, without invoking the rules. Only a failure SHALL invoke the rules, with source `rules`; a failure is a failed decider call, or a valid session answer whose requested tier has no usable candidate under `allowTierDown`, which the caller passes to the helper as a failure with code `empty-tier`.
+The rules SHALL be reached through one caller helper. The helper MUST return a valid decider answer unchanged, with source `decider`, without invoking the rules. Only a failure SHALL invoke the rules, with source `rules`; a failure is a failed decider call, or a valid session answer for which "Used tier" finds no tier to use, which the caller passes to the helper as a failure with code `empty-tier`.
 
 #### Scenario: Decider answered
 - **WHEN** the helper gets a successful decider answer
@@ -507,3 +489,53 @@ Each risk signal SHALL have a fixed meaning sent to the decider with it. `migrat
 #### Scenario: Meaning of migration
 - **WHEN** the meaning of `migration` is read
 - **THEN** it says the change touches a database schema or data migration that reverting the code does not undo
+
+### Requirement: Used tier
+The rules SHALL use the tier from the cut points when it has a candidate, free or busy. When it has none, they SHALL use the nearest tier with a candidate in the direction of the project setting `emptyTier` (`up` or `down`), else the nearest one in the other direction. A move MUST NOT go to `frontier`. With no tier to use, or when every candidate of the used tier is busy, the result SHALL be an error with code `no-candidate`. Fix round 4 SHALL follow "Fix round four by rules" instead.
+
+#### Scenario: Tier moves down, never to frontier
+- **WHEN** `emptyTier` is `down`, the cut gives `deep`, there is no `deep` candidate, a `frontier` candidate fits 0.9 and a `broad` one fits 0.7
+- **THEN** the `broad` candidate is chosen with rule `tier-down`
+
+#### Scenario: Only frontier candidates outside a frontier cut
+- **WHEN** the cut gives `broad` and every candidate is `frontier`
+- **THEN** the result is an error with code `no-candidate`
+
+#### Scenario: Empty tier moves up
+- **WHEN** `emptyTier` is `up`, the cut gives `basic` and the candidates are `broad` and `deep`
+- **THEN** the `broad` candidate is chosen with rule `tier-up`
+
+#### Scenario: Setting picks the direction
+- **WHEN** the cut gives `broad` and the candidates are `basic` and `deep`
+- **THEN** with `emptyTier` `up` the `deep` candidate is chosen with rule `tier-up`, and with `down` the `basic` one with rule `tier-down`
+
+#### Scenario: Other direction as a last resort
+- **WHEN** `emptyTier` is `up`, the cut gives `deep` and the candidates are `basic` and `broad`; and `emptyTier` is `down`, the cut gives `basic` and the candidates are `broad` and `deep`
+- **THEN** the `broad` candidate is chosen in both cases, with rule `tier-down` in the first and `tier-up` in the second
+
+#### Scenario: Weak fit does not leave the tier
+- **WHEN** the cut gives `deep`, the only `deep` candidate fits 0.4 and a `broad` one fits 0.9
+- **THEN** the `deep` candidate is chosen with rule `below-threshold`, whatever `emptyTier` is
+
+#### Scenario: Busy tier is not empty
+- **WHEN** `emptyTier` is `up`, the cut gives `basic`, the only `basic` candidate is busy and a `broad` one is free
+- **THEN** the result is an error with code `no-candidate`
+
+#### Scenario: Busy target of a move is waited for
+- **WHEN** `emptyTier` is `up`, the cut gives `basic`, there is no `basic` candidate, the only `broad` one is busy and a `deep` one is free
+- **THEN** the result is an error with code `no-candidate`
+
+### Requirement: Model choice in the used tier
+Inside the used tier the rules SHALL choose the best usable free candidate (fit at least 0.6), else the best free one. The result MUST name the tier from the cut points and its rule: `tier-up` or `tier-down` for a move, whatever the fit; `cut` or `frontier` inside the tier from the cut points; `below-threshold` there for a fit under 0.6; and `fix-round-four` in round 4.
+
+#### Scenario: Best fit in the cut tier
+- **WHEN** the cut gives `broad`, and the `broad` candidates have fits 0.7 and 0.9
+- **THEN** the one with fit 0.9 is chosen with rule `cut`
+
+#### Scenario: Cut gives frontier
+- **WHEN** the cut gives `frontier` and a usable `frontier` candidate exists
+- **THEN** it is chosen with rule `frontier`
+
+#### Scenario: Nothing reaches the threshold
+- **WHEN** the cut gives `broad` and its two candidates fit 0.3 and 0.5
+- **THEN** the one with fit 0.5 is chosen with rule `below-threshold`

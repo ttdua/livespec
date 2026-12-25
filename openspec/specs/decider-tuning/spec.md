@@ -11,6 +11,7 @@ Defines the bounded automatic tuning of the decider's stored parameters in `@liv
 
 ## Requirements
 
+
 ### Requirement: Tuning in the decider module
 `@livespec/decider-system-one` SHALL provide a tuning service that tunes three parameters per project mode (`budget`, `standard`, `premium`): the effort cut set (`lowMax`, `mediumMax`, `highMax`), the tier cut set (`basicMax`, `broadMax`, `frontierMin`) and `lowerMargin`. The tuning logic SHALL live in the module's pure `domain` code under the existing purity guard. A tuned value MUST be written only through the store's validated parameter writes, which refuse what `saveParameters` and `saveTierParameters` refuse.
 
@@ -34,7 +35,7 @@ The tier window of a mode SHALL hold the tier scores Jev answered, never the tie
 - one sample per session decision of that mode with a tier score and an entry other than `rules`;
 - one sample per rules decision reached after `empty-tier` that carries `answeredBy` and a tier score.
 
-Decisions of every session role SHALL enter. Only session decisions asked under the current rubric version SHALL enter; a record without a rubric version counts as version 0. A decision without a tier score MUST NOT enter. The window SHALL keep the latest `window` samples.
+Decisions of every session role SHALL enter. Only session decisions asked under the current rubric version SHALL enter; a record without a rubric version counts as version 0. A decision without a tier score MUST NOT enter. A decision that chose no model MUST NOT enter, and of several decisions of one session only the latest that chose a model SHALL enter. The window SHALL keep the latest `window` samples.
 
 #### Scenario: Reviewer decisions enter
 - **WHEN** a mode has 60 scored implementer decisions and 50 scored reviewer decisions
@@ -68,8 +69,16 @@ Decisions of every session role SHALL enter. Only session decisions asked under 
 - **WHEN** a mode has 80 scored session decisions under rubric version 0 and 30 under the current version 1
 - **THEN** the tier window of that mode holds 30 samples
 
+#### Scenario: Refused decision never enters
+- **WHEN** a session decision with tier score 0.4 ended with `no-candidate` because its tier was busy, and the same session is decided again with tier score 0.5 and gets a model
+- **THEN** the tier window gains the sample 0.5 only
+
+#### Scenario: Launch decided on two models counts once
+- **WHEN** a session was decided on `model-a` with tier score 1.1, the model was disabled before the launch, and the session was decided on `model-b` with tier score 1.3
+- **THEN** the tier window gains the sample 1.3 only, and the effort window holds one sample for segment 0 of that session
+
 ### Requirement: Effort window per phase segment
-The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode whose session decision was asked under the current rubric version (a record without one counts as version 0), keeping the latest `window` samples. A trigger decision is an effort decision recorded with at least one effort trigger. The segments of a session are defined as follows:
+The effort window of a mode SHALL take one sample per session and phase segment, from the latest `window` sessions of the mode whose session decision was asked under the current rubric version (a record without one counts as version 0) and chose a model (the latest such decision of the session), keeping the latest `window` samples. A trigger decision is an effort decision recorded with at least one effort trigger. The segments of a session are defined as follows:
 - Segment 0 starts at the session's creation.
 - Each trigger decision whose batch holds a `phase` trigger starts the next segment, and its own decision belongs to that segment. A phase transition is known to tuning only through such a recorded decision; a session that records none (a subagent, or a model flagged `effort-change-breaks-cache`) has segment 0 only, as before this change, since no effort decision of its milestones was recorded either.
 
@@ -107,6 +116,10 @@ The sample's instant is that of the decision it comes from.
 #### Scenario: Session of an older rubric gives no sample
 - **WHEN** a main session whose session decision has no rubric version has a scored gate milestone
 - **THEN** that session gives no effort sample
+
+#### Scenario: Session decided again counts once
+- **WHEN** a session has one decision that ended with `no-candidate`, one that chose a model, and one scored effort decision in segment 0
+- **THEN** the effort window holds one sample of that session
 
 ### Requirement: Minimum window
 A cut set MUST NOT change while its window holds fewer than `minWindow` samples. Effort and tier windows SHALL be counted separately, and the stored value SHALL stay as it is.

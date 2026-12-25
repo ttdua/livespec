@@ -6,6 +6,7 @@ Defines `@livespec/session-pool`, the single owner of the workbench's live agent
 
 ## Requirements
 
+
 ### Requirement: Session pool package
 The workspace SHALL provide `@livespec/session-pool` with pure domain modules that import neither Kysely nor `@agentclientprotocol/sdk`, a SQLite store under the module migration set `sessions`, the session pool service, an `AgentSessionPort` adapter over ACP, a `fakes` entry with an in-memory session repository, and a `testing` entry with a scriptable fake ACP agent process (its command and arguments for a scenario file). The in-memory and SQLite repositories MUST pass the same repository contract tests, and the ACP adapter MUST pass the `AgentSessionPort` contract suite against the fake ACP agent. A scenario turn of the fake ACP agent MAY be held: `hold: true` SHALL end it on a control `finish` line or a cancel, and `hold: { steer: "<text>" }` SHALL end it right after the fake answers the first steering request whose prompt text contains `<text>` as a substring, or on a control `finish` line or a cancel. The fake MUST NOT end a held turn on a timer, a steering request without the text MUST NOT end the turn, and a scenario whose `hold` has any other value MUST be refused when the fake starts; a turn without `hold` is not held.
 
@@ -210,7 +211,7 @@ Opening a session SHALL take the project, the subject (a change or a Shaping), t
 - **THEN** both calls return `s-77` and one session is stored
 
 ### Requirement: Session decision
-Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, each with the efforts its model offers, the efforts the candidates offer, the project's mode and frontier switch, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the attempt number and tried models the session was opened with (1 and none when absent), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. For these roles no candidate is eligible while the sandbox check of the `session-sandbox` capability fails; the first launch attempt that meets the failure SHALL add one `warning` activity row with the check's reason, and later attempts of the same session SHALL NOT repeat it. The candidates of an implementer's fix round 4 SHALL be those of "Round four candidates". Model and effort SHALL come only from the decider list or its rules fallback, or from a pin as "Pinned launch" defines, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once. A launch without any eligible candidate SHALL stay `pending`.
+Launching a session SHALL ask the global decider list for model and effort with the eligible candidates of the session's role, each with the efforts its model offers, the efforts the candidates offer, the project's mode, frontier switch and `emptyTier`, the eligible models without a free slot, the app setting `reviewerIndependence` read from the app settings for this decision, the session's work brief when it has one, its work facts (difficulty, files, fix round, persona, risk and priority, each when the work has it), the attempt number and tried models the session was opened with (1 and none when absent), the session's risk signals of "Session risk signals", and a rules fallback computed by the `decider-rules` session rules from the same candidates and the same `reviewerIndependence` value, with the work marked risky when any risk signal is present. The setting SHALL be read at each launch decision, not once at start, so a change applies to the next decision; a session already created MUST keep its model. When reading the setting fails, the launch SHALL use `reviewerIndependence` `false` and log a warning naming the failure. For the roles `shaping`, `scout`, `reviewer` and `verifier`, a candidate whose agent's profile has read-only enforcement `none` MUST NOT be eligible; the first launch attempt that leaves such candidates out SHALL add one `warning` activity row naming each agent left out, and later attempts of the same session SHALL NOT repeat it. For these roles no candidate is eligible while the sandbox check of the `session-sandbox` capability fails; the first launch attempt that meets the failure SHALL add one `warning` activity row with the check's reason, and later attempts of the same session SHALL NOT repeat it. The candidates of an implementer's fix round 4 SHALL be those of "Round four candidates". Model and effort SHALL come only from the decider list or its rules fallback, or from a pin as "Pinned launch" defines, and the model MUST NOT change for the life of the session. The chosen effort MUST be clamped to the model's offered efforts. The session SHALL store the id of the decision record that chose its model and effort, and a launch waiting for a slot SHALL ask the decider list once, except as "Waiting launch checks its model" defines. A launch without any eligible candidate SHALL stay `pending`.
 
 #### Scenario: Decider picks the model
 - **WHEN** a scout session is launched with two eligible candidates and the scripted decider answers the second with effort `medium`
@@ -253,7 +254,7 @@ Launching a session SHALL ask the global decider list for model and effort with 
 - **THEN** the decision request carries `reviewerIndependence` `false`, the session is created, and a warning is logged
 
 #### Scenario: Rules fallback honours the setting
-- **WHEN** every decider entry times out, `reviewerIndependence` is on, and a reviewer session is launched whose best candidate is the implementer's model while another candidate exists
+- **WHEN** every decider entry times out, `reviewerIndependence` is on, and a reviewer session is launched whose best candidate is the implementer's model while another free candidate of the same tier exists
 - **THEN** the session is created on the other candidate
 
 #### Scenario: Launch request carries the brief and facts
@@ -287,6 +288,14 @@ Launching a session SHALL ask the global decider list for model and effort with 
 #### Scenario: Attempt history is sent
 - **WHEN** an implementer session opened with attempt 4 and tried models `[model-a]` is launched
 - **THEN** the session request holds attempt 4 and tried models `[model-a]`
+
+#### Scenario: Missing tier does not stop a launch
+- **WHEN** a scout session, whose tier by the rules is `basic`, is launched with default settings while every decider entry times out and the pool holds only `broad` and `deep` models
+- **THEN** the session is created on the `broad` model
+
+#### Scenario: Busy tier holds the launch
+- **WHEN** the same scout is launched while the only `basic` model is busy and a `broad` one is free, and the `basic` slot is then released
+- **THEN** the session stays `pending` until then and is created on the `basic` model
 
 ### Requirement: Session assembly
 Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. The working directory of the request, and the folder the skills are prepared for, SHALL be the working copy of the `session-sandbox` capability for the roles `reviewer` and `verifier`, and the directory the session was opened with for every other role. Until the daemon's origin is known, a launch SHALL wait in `pending`.
@@ -1084,7 +1093,7 @@ The candidates of an implementer session at fix round 4 that knows its previous 
 
 #### Scenario: Unusable tier answer stays inside the offer
 - **WHEN** the decider answers tier `broad` for that request
-- **THEN** the rules choose a `deep` candidate
+- **THEN** a `deep` candidate is chosen
 
 #### Scenario: Busy higher tier is waited for
 - **WHEN** a round-4 launch with previous tier `broad` finds a free `broad` model and the only `deep` model without a free slot, and that slot is then released
@@ -1161,7 +1170,7 @@ The pool SHALL call its launch blocked listeners once per session when a launch 
 - **THEN** the listener is called at that attempt with `no-model`
 
 #### Scenario: Eligible models that cannot be used
-- **WHEN** a session is launched whose decision needs a tier that no eligible model has, and none of the eligible models is busy
+- **WHEN** a session is launched whose decision needs a tier below `frontier` while every eligible model is `frontier`, and none of them is busy
 - **THEN** the listener is called once with `no-model` and the session is `pending`
 
 #### Scenario: Unusable while another model is busy
@@ -1339,3 +1348,68 @@ The pool SHALL return one session by id with its project, subject, role, state, 
 #### Scenario: One session is read
 - **WHEN** a scout session of change `c1` is read by its id, and an unknown id is read
 - **THEN** the first returns role `scout`, subject change `c1` and its task id, the second nothing, and the agent session adapter receives no call
+
+### Requirement: Waiting launches follow changes
+The pool SHALL try its waiting launches again, with no other event, after a worker model or agent of the pools changed, after a project's settings or the app settings changed, and after the tier cut points changed. The publisher of such a change MUST NOT wait for a launch. A change of the orchestrator pool SHALL NOT try them. A scheduler run that fails MUST NOT keep later ones from running.
+
+#### Scenario: Enabled model starts the launch
+- **WHEN** a scout session waits because its only model is disabled, and the model is then enabled
+- **THEN** the session is created on that model with no other event
+
+#### Scenario: Ready agent starts the launch
+- **WHEN** a session waits because the last check of the only agent failed, and a new check succeeds
+- **THEN** the session is created
+
+#### Scenario: Changed project setting starts the launch
+- **WHEN** a session waits because the only model is `frontier` and the project's frontier switch is off, the switch is turned on, and the decider then answers tier `frontier`
+- **THEN** the session is created on that model
+
+#### Scenario: Publisher does not wait
+- **WHEN** a model is enabled for a waiting launch whose agent start hangs
+- **THEN** the edit of the model returns
+
+#### Scenario: Raised session limit starts the launch
+- **WHEN** a launch waits because `totalSessions` is reached, and the limit is raised
+- **THEN** the session is created with no other event
+
+#### Scenario: Orchestrator pool changes nothing
+- **WHEN** a model is added to the orchestrator pool while a launch waits
+- **THEN** no launch is tried
+
+#### Scenario: Failed pass does not stop later ones
+- **WHEN** reading the waiting sessions fails once while the scheduler runs, and a model is then enabled
+- **THEN** the waiting session is created
+
+### Requirement: Waiting launch asks once
+After a decision ended with `no-candidate`, the pool SHALL ask the decider list again for that session only when an input of the decision changed: the free or busy eligible models with their tier, scores, cost and efforts, the project's mode, frontier switch or `emptyTier`, `reviewerIndependence`, the session's priority, the risk signals, or the tier cut points. A change of the decider list itself is not noticed. Any other failure MUST NOT be remembered. The memory need not survive a restart.
+
+#### Scenario: Unchanged candidates ask once
+- **WHEN** a launch got `no-candidate` and the scheduler runs ten times with unchanged candidates and settings
+- **THEN** the decider list was asked once and one decision is recorded
+
+#### Scenario: Changed candidates ask again
+- **WHEN** a launch got `no-candidate` and the tier of an eligible model is then edited
+- **THEN** the decider list is asked once more
+
+#### Scenario: Changed cut points ask again
+- **WHEN** a launch got `no-candidate` and a tuning of the tier cut points is then published
+- **THEN** the decider list is asked once more
+
+#### Scenario: Temporary failure is asked again
+- **WHEN** a decision failed with `store-failed`, the rules found no candidate, and the scheduler runs again
+- **THEN** the decider list is asked again
+
+### Requirement: Waiting launch checks its model
+Before a waiting launch uses a model decided at an earlier attempt, that model SHALL still be among the models the session may be offered (in fix round 4 those of its offer), free or busy, and still offer the decided effort or no effort list; otherwise the decision MUST be dropped and made again.
+
+#### Scenario: Decided model disabled while waiting
+- **WHEN** a launch was decided on `model-a`, waits for a slot, `model-a` is disabled and a slot frees
+- **THEN** the decider list is asked again and the session is created on another model
+
+#### Scenario: Decided model still eligible
+- **WHEN** a launch was decided on `model-a`, waits for a slot, and a slot frees
+- **THEN** the session is created on `model-a` and the decider list was asked once
+
+#### Scenario: Decided effort no longer offered
+- **WHEN** a launch was decided on `model-a` with effort `xhigh`, waits for a slot, and the model then offers up to `high` only
+- **THEN** the decider list is asked again
