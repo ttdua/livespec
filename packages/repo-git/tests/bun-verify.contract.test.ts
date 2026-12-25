@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { describeVerifyContract } from "@livespec/contracts/testing";
 import { BunVerify } from "../src/verify/bun-verify.ts";
+import { recordingLogger } from "./support/recording.ts";
 import { cleanupTemp, makeTemp } from "./support/temp.ts";
 
 afterAll(cleanupTemp);
@@ -51,6 +52,77 @@ async function untilStarted(cwd: string, timers: ManualTimers, files: string[]):
   }
   throw new Error("process did not start in time");
 }
+
+/** Gives the first chunk of `source`, then fails the read. */
+function failingAfterFirstChunk(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const reader = source.getReader();
+  let delivered = false;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (delivered) {
+        controller.error(new RangeError("pipe broke"));
+        return;
+      }
+      delivered = true;
+      const { value } = await reader.read();
+      if (value !== undefined) controller.enqueue(value);
+    },
+  });
+}
+
+describe("BunVerify lost output", () => {
+  test("Output stream breaks", async () => {
+    const logger = recordingLogger();
+    const breaking = new Proxy(Bun.spawn, {
+      apply(spawn, self, args) {
+        const child: Bun.Subprocess = Reflect.apply(spawn, self, args);
+        if (!(child.stdout instanceof ReadableStream)) throw new Error("stdout is not piped");
+        Object.defineProperty(child, "stdout", { value: failingAfterFirstChunk(child.stdout) });
+        return child;
+      },
+    });
+    const spy = spyOn(Bun, "spawn").mockImplementation(breaking);
+    try {
+      const outcome = await new BunVerify({ logger }).run({
+        command: "printf first-chunk",
+        cwd: makeTemp(),
+        timeoutMs: 600_000,
+        secrets: [],
+      });
+      expect(outcome).toMatchObject({ kind: "green", exitCode: 0, outputTail: "first-chunk" });
+      expect(logger.entries).toEqual([
+        { level: "warn", msg: "verify output not read", fields: { error: "RangeError" } },
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test.each([
+    { exitCode: 0, kind: "green" },
+    { exitCode: 1, kind: "red" },
+  ])("Throwing output listener ($kind)", async ({ exitCode, kind }) => {
+    const logger = recordingLogger();
+    const cwd = makeTemp();
+    let calls = 0;
+    const outcome = await new BunVerify({ logger }).run({
+      command: `mkfifo ack; exec 3<>ack; echo a; read _ <&3; echo b; read _ <&3; echo c; exit ${exitCode}`,
+      cwd,
+      timeoutMs: 5000,
+      secrets: [],
+      onOutput: () => {
+        calls++;
+        if (calls < 3) writeFileSync(join(cwd, "ack"), "\n");
+        throw new RangeError("listener bug");
+      },
+    });
+    expect(outcome).toMatchObject({ kind, exitCode, outputTail: "a\nb\nc\n" });
+    expect(calls).toBe(3);
+    expect(logger.entries).toEqual([
+      { level: "warn", msg: "verify output listener failed", fields: { error: "RangeError" } },
+    ]);
+  });
+});
 
 describe("BunVerify specifics", () => {
   const verify = new BunVerify({ logger: noopLogger, killGraceMs: 100 });

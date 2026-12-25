@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, readFile, rm, stat } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
+import { fsAgentSkillScanner } from "../../src/adapters/agent-skill-scanner.ts";
+import { bunSkillCodec } from "../../src/adapters/codec.ts";
 import { makeWritable } from "../../src/adapters/fs-util.ts";
 import { StaticSkillScanner } from "../fakes/skill-scanner.ts";
 import { file, must, skillMd } from "../testing/files.ts";
@@ -10,6 +13,7 @@ import {
   buildLibrary,
   importSkills,
   projectId,
+  recordingLogger,
   recordingPack,
   request,
   sessionId,
@@ -280,6 +284,40 @@ describe("prepareSession", () => {
     ]);
     const stored = await library.deliveryFor(sessionId("s1"));
     expect(stored.ok && stored.value.warnings).toHaveLength(1);
+  });
+
+  test.skipIf(process.getuid?.() === 0)("One unreadable folder", async () => {
+    const home = await mkdtemp(join(tmpdir(), "skills-home-"));
+    cleanups.push(() => rm(home, { recursive: true, force: true }));
+    await writeFolder(home, {
+      ".claude/skills/hidden/SKILL.md": skillMd("hidden"),
+      ".agents/skills/tdd/SKILL.md": skillMd("tdd"),
+    });
+    const logger = recordingLogger();
+    const scanner = fsAgentSkillScanner({
+      home,
+      skillsRoot: join(home, "library"),
+      codec: bunSkillCodec,
+      logger,
+    });
+    const { library } = await setup({ "tdd/SKILL.md": skillMd("tdd") }, { scanner, logger });
+    const closed = join(home, ".claude/skills");
+    await chmod(closed, 0o000);
+    try {
+      const r = await library.prepareSession(request());
+      if (!r.ok) throw new Error(`prepare failed: ${r.error.code}`);
+      expect(r.value.record.items.map((i) => [i.name, i.outcome])).toEqual([["tdd", "delivered"]]);
+      expect(r.value.record.warnings).toEqual([{ code: "skill-collision", skill: "tdd" }]);
+      expect(logger.logs.filter((l) => l.level === "warn")).toEqual([
+        {
+          level: "warn",
+          msg: "agent skills not read",
+          fields: { folder: "home .claude/skills", code: "EACCES" },
+        },
+      ]);
+    } finally {
+      await chmod(closed, 0o755);
+    }
   });
 
   test("Record after flag delivery", async () => {
