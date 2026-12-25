@@ -85,6 +85,9 @@ export class FakeLoopUnits implements LoopUnits {
     if (o.signal.aborted) return this.#cancelled();
     const scripted = this.#finishes.get(unitId)?.shift();
     const result = this.#record(unitId, "finish", scripted, o.sessionId);
+    if (result.ok && result.value.outcome === "red" && this.#statusOf(unitId) === "stuck") {
+      this.stuckRaised.add(unitId);
+    }
     this.afterFinish?.(unitId);
     return result;
   }
@@ -127,7 +130,6 @@ export class FakeLoopUnits implements LoopUnits {
     if (unit === undefined) return err(domainError("unit-not-found", "the unit does not exist"));
     const receipt = receiptOf(unit, kind, scripted?.receipt ?? {}, sessionId);
     this.patch(unitId, { receipts: [...unit.receipts, receipt], ...movedBy(unit, receipt) });
-    if (this.#statusOf(unitId) === "stuck") this.stuckRaised.add(unitId);
     return ok(receipt);
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
-import { InMemoryForge, ManualClock } from "@livespec/contracts/fakes";
-import { formatReference } from "@livespec/references";
+import type { ForgeItemAnswer, ForgeItemLookup, LoadMode } from "@livespec/forge-items";
+import { formatReference, type ForgeItemRef } from "@livespec/references";
 import type { Resolution } from "@livespec/references/server";
 import {
   createReferencesService,
@@ -11,12 +11,31 @@ import {
 const repo = { host: "github.com", owner: "o", name: "r" };
 const known = new Set(["p1", "p2"]);
 
-function setup(opts: { forgeDown?: boolean } = {}) {
-  const forge = new InMemoryForge({ marker: "m", clock: new ManualClock(new Date(0)) });
-  forge.addRepository({ repo, defaultBranch: "main", private: false });
-  forge.seedItem(repo, { number: 30, kind: "pull-request", title: "Add header", state: "open" });
-  forge.seedItem(repo, { number: 7, kind: "issue", title: "Old bug", state: "closed" });
-  const calls = { resolveMany: [] as { project: string; count: number }[], gets: 0, forgeFor: 0 };
+const copy = (kind: ForgeItemRef["kind"], number: number, title: string) => ({
+  kind,
+  number,
+  title,
+  body: "",
+  state: "open" as const,
+  version: 1,
+  readAt: new Date(0),
+});
+
+function answer({ kind, number }: ForgeItemRef): ForgeItemLookup {
+  if (number === 30 && kind === "pull-request") {
+    return { status: "known", item: copy(kind, number, "Add header"), due: false };
+  }
+  if (number === 30) return { status: "missing", due: false };
+  return { status: "unread", due: true };
+}
+
+function setup() {
+  const calls = {
+    resolveMany: [] as { project: string; count: number }[],
+    gets: 0,
+    lookups: [] as { project: string; numbers: number[] }[],
+    loads: [] as { project: string; numbers: number[]; mode: LoadMode; waitMs?: number }[],
+  };
   const service = createReferencesService({
     search: {
       resolveMany: async (project, refs) => {
@@ -49,12 +68,19 @@ function setup(opts: { forgeDown?: boolean } = {}) {
         return ok({ id, repo: { ...repo, forge: "github" } } as never);
       },
     },
-    forge: {
-      forProject: async () => {
-        calls.forgeFor += 1;
-        return opts.forgeDown === true
-          ? err(domainError("unavailable", "down"))
-          : ok({ forge, repo });
+    forgeItems: {
+      lookup: async (project, items) => {
+        calls.lookups.push({ project, numbers: items.map((i) => i.number) });
+        return items.map(answer);
+      },
+      load: async (project, items, mode, waitMs): Promise<readonly ForgeItemAnswer[]> => {
+        calls.loads.push({
+          project,
+          numbers: items.map((i) => i.number),
+          mode,
+          ...(waitMs === undefined ? {} : { waitMs }),
+        });
+        return items.map(answer);
       },
     },
   });
@@ -97,38 +123,84 @@ describe("resolveRefs", () => {
   });
 });
 
+const arg = (projectId: string, kind: "issue" | "pull-request", number: number) => ({
+  projectId,
+  kind,
+  number,
+});
+
 describe("resolveForgeItems", () => {
-  const arg = (projectId: string, kind: "issue" | "pull-request", number: number) => ({
-    projectId,
-    kind,
-    number,
-  });
-  test("one project read and one list per project", async () => {
+  test("Resolving reads no forge", async () => {
     const { service, calls } = setup();
     const views = await service.resolveForgeItems([
       arg("p1", "pull-request", 30),
-      arg("p1", "issue", 7),
+      arg("p2", "issue", 5),
       arg("p1", "issue", 99),
     ]);
-    expect(calls.gets).toBe(1);
-    expect(calls.forgeFor).toBe(1);
-    expect(views).toMatchObject([
-      { status: "open", title: "Add header", url: "https://github.com/o/r/pull/30" },
-      { status: "not-open", url: "https://github.com/o/r/issues/7" },
-      { status: "not-open", url: "https://github.com/o/r/issues/99" },
+    expect(calls.lookups).toEqual([
+      { project: "p1", numbers: [30, 99] },
+      { project: "p2", numbers: [5] },
+    ]);
+    expect(calls.loads).toEqual([]);
+    expect(views).toEqual([
+      {
+        status: "known",
+        number: 30,
+        kind: "pull-request",
+        title: "Add header",
+        state: "open",
+        url: "https://github.com/o/r/pull/30",
+        due: false,
+      },
+      {
+        status: "unread",
+        number: 5,
+        kind: "issue",
+        url: "https://github.com/o/r/issues/5",
+        due: true,
+      },
+      {
+        status: "unread",
+        number: 99,
+        kind: "issue",
+        url: "https://github.com/o/r/issues/99",
+        due: true,
+      },
     ]);
   });
-  test("unavailable forge keeps stored labels", async () => {
-    const { service } = setup({ forgeDown: true });
-    const views = await service.resolveForgeItems([arg("p1", "issue", 12)]);
-    expect(views).toEqual([
-      { status: "unavailable", number: 12, kind: "issue", url: "https://github.com/o/r/issues/12" },
+  test("an issue and a pull request with the same number", async () => {
+    const views = await setup().service.resolveForgeItems([
+      arg("p1", "issue", 30),
+      arg("p1", "pull-request", 30),
+    ]);
+    expect(views).toMatchObject([
+      { status: "missing", kind: "issue", url: "https://github.com/o/r/issues/30" },
+      { status: "known", kind: "pull-request", title: "Add header" },
     ]);
   });
   test("an unknown project", async () => {
-    expect(await setup().service.resolveForgeItems([arg("nope", "issue", 1)])).toBe(
-      UNKNOWN_PROJECT,
-    );
+    const { service, calls } = setup();
+    expect(await service.resolveForgeItems([arg("nope", "issue", 1)])).toBe(UNKNOWN_PROJECT);
+    expect(calls.lookups).toEqual([]);
+  });
+});
+
+describe("refresh", () => {
+  const items = [{ kind: "issue" as const, number: 12 }];
+  test("Slow forge does not hold the page: an unforced refresh waits at most 2 s", async () => {
+    const { service, calls } = setup();
+    expect(await service.refresh("p1", items, false)).toBeUndefined();
+    expect(calls.loads).toEqual([{ project: "p1", numbers: [12], mode: "if-old", waitMs: 2000 }]);
+  });
+  test("a forced refresh reads now", async () => {
+    const { service, calls } = setup();
+    await service.refresh("p1", items, true);
+    expect(calls.loads).toEqual([{ project: "p1", numbers: [12], mode: "now", waitMs: 2000 }]);
+  });
+  test("Unknown project of a refresh", async () => {
+    const { service, calls } = setup();
+    expect(await service.refresh("nope", items, false)).toBe(UNKNOWN_PROJECT);
+    expect(calls.loads).toEqual([]);
   });
 });
 
@@ -139,7 +211,7 @@ describe("project read errors", () => {
       projects: {
         get: async () => err(domainError("unavailable", "db down") as never),
       },
-      forge: { forProject: async () => err(domainError("unavailable", "down")) },
+      forgeItems: { lookup: async () => [], load: async () => [] },
     });
     await expect(service.resolveRefs([ref("p1", "a")])).rejects.toThrow("unavailable");
     await expect(

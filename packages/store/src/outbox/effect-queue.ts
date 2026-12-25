@@ -41,15 +41,20 @@ export async function claimNextDue(db: Db, nowMs: number): Promise<ClaimedEffect
   });
 }
 
+/** Marks a `running` effect `done`; one rearmed during its run is left as it is. */
 export async function markDone(db: Db, id: number, nowMs: number): Promise<void> {
   await db
     .updateTable("store_effects")
     .set({ state: "done", consecutive_failures: 0, last_error: null, updated_at: nowMs })
     .where("id", "=", id)
+    .where("state", "=", "running")
     .execute();
 }
 
-/** Counts the failure; the effect becomes `failed` at the limit, else `pending` after a backoff. */
+/**
+ * Counts the failure; the effect becomes `failed` at the limit, else `pending` after a backoff.
+ * An effect no longer `running` was rearmed during its run: nothing is written or counted.
+ */
 export async function recordFailure(
   db: Db,
   id: number,
@@ -60,9 +65,10 @@ export async function recordFailure(
   return db.transaction().execute(async (trx) => {
     const current = await trx
       .selectFrom("store_effects")
-      .select("consecutive_failures")
+      .select(["state", "consecutive_failures"])
       .where("id", "=", id)
       .executeTakeFirstOrThrow();
+    if (current.state !== "running") return { failed: false, consecutiveFailures: 0 };
     const consecutiveFailures = current.consecutive_failures + 1;
     const failed = consecutiveFailures >= MAX_CONSECUTIVE_FAILURES;
     await trx

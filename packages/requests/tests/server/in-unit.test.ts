@@ -118,6 +118,9 @@ describe("openInUnit", () => {
     h.evidence.resolveMany = async () => {
       throw new Error("resolver called");
     };
+    h.evidence.load = async () => {
+      throw new Error("resolver called");
+    };
     const { value } = await open(stuckInput());
     expect(await h.repo().get(must(value).id)).toBeDefined();
   });

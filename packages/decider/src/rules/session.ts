@@ -1,6 +1,7 @@
 import {
   type DomainError,
   type Effort,
+  type EmptyTier,
   type ModelTier,
   ok,
   type ProjectMode,
@@ -24,7 +25,9 @@ export type SessionRulesInput = {
   readonly frontierAllowed: boolean;
   /** Oldest first. */
   readonly recentScores: readonly number[];
-  readonly allowTierDown: boolean;
+  readonly emptyTier: EmptyTier;
+  /** Models that may be used but have no free slot; none of them is ever chosen. */
+  readonly busy: readonly RuleCandidate[];
   readonly reviewerIndependence: boolean;
 };
 
@@ -62,7 +65,8 @@ function chooseFor(
     candidates: input.candidates,
     needs,
     tier,
-    allowTierDown: input.allowTierDown,
+    emptyTier: input.emptyTier,
+    busy: input.busy,
     ...(avoid === undefined ? {} : { avoid }),
   });
   return { choice, offered: choice.ok ? choice.value.candidate.efforts : undefined };

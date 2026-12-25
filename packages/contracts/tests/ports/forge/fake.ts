@@ -10,6 +10,7 @@ import {
   type ForgeErrorCode,
   type ForgeIssue,
   type ForgeIssueSummary,
+  type ForgeItem,
   type ForgeItemSummary,
   type ForgeLabel,
   type ForgePort,
@@ -93,6 +94,18 @@ export class InMemoryForge implements ForgePort {
     if (!result.ok) throw new Error(`no pull request ${prNumber}`);
   }
 
+  /** Changes the state of an existing item; an issue cannot be merged. */
+  setItemState(repo: RepoRef, number: number, state: "open" | "closed" | "merged"): void {
+    const s = this.#must(repo);
+    if (s.pulls.has(number)) {
+      s.pulls.setState(number, state);
+      return;
+    }
+    if (!s.issues.has(number)) throw new Error(`no item ${number}`);
+    if (state === "merged") throw new Error("an issue cannot be merged");
+    s.issues.setState(number, state);
+  }
+
   failNext(op: keyof ForgePort, code: ForgeErrorCode): void {
     const queue = this.#failures.get(op) ?? [];
     queue.push(code);
@@ -148,6 +161,13 @@ export class InMemoryForge implements ForgePort {
       s.pulls.seed(item.number, item.title, item.state);
     }
     s.reserve(item.number);
+  }
+
+  async getItems(repo: RepoRef, numbers: readonly number[]): Promise<R<readonly ForgeItem[]>> {
+    if (numbers.length === 0) return this.#run("getItems", () => ok([]));
+    return this.#in("getItems", repo, (s) =>
+      ok([...new Set(numbers)].flatMap((n) => readItem(s, n))),
+    );
   }
 
   async getIssue(repo: RepoRef, n: number): Promise<R<ForgeIssue>> {
@@ -253,6 +273,14 @@ export class InMemoryForge implements ForgePort {
       return body(state);
     });
   }
+}
+
+/** The item with this number, or nothing. */
+function readItem(s: RepoState, n: number): ForgeItem[] {
+  const issue = s.issues.get(n);
+  if (issue.ok) return [{ ...issueItem(issue.value), body: issue.value.body }];
+  const pull = s.pulls.get(n);
+  return pull.ok ? [{ ...pullItem(pull.value), body: pull.value.body }] : [];
 }
 
 function issueItem(item: ForgeIssueSummary): ForgeItemSummary {

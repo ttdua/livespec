@@ -16,6 +16,7 @@
         "@livespec/durable-docs": "workspace:*",
         "@livespec/fix-loop": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/forge-items": "workspace:*",
         "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
@@ -58,6 +59,7 @@
         "@livespec/durable-docs": "workspace:*",
         "@livespec/fix-loop": "workspace:*",
         "@livespec/forge": "workspace:*",
+        "@livespec/forge-items": "workspace:*",
         "@livespec/inputs": "workspace:*",
         "@livespec/logging": "workspace:*",
         "@livespec/mcp": "workspace:*",
@@ -155,6 +157,7 @@
       "name": "@livespec/durable-docs",
       "dependencies": {
         "@livespec/contracts": "workspace:*",
+        "@livespec/references": "workspace:*",
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
         "valibot": "1.6.0",
@@ -182,6 +185,15 @@
         "@livespec/store": "workspace:*",
         "kysely": "0.29.9",
         "valibot": "1.6.0",
+      },
+    },
+    "packages/forge-items": {
+      "name": "@livespec/forge-items",
+      "dependencies": {
+        "@livespec/contracts": "workspace:*",
+        "@livespec/references": "workspace:*",
+        "@livespec/store": "workspace:*",
+        "kysely": "0.29.9",
       },
     },
     "packages/inputs": {
@@ -551,6 +563,8 @@
     "@livespec/fix-loop": ["@livespec/fix-loop@workspace:packages/fix-loop"],
 
     "@livespec/forge": ["@livespec/forge@workspace:packages/forge"],
+
+    "@livespec/forge-items": ["@livespec/forge-items@workspace:packages/forge-items"],
 
     "@livespec/inputs": ["@livespec/inputs@workspace:packages/inputs"],
 

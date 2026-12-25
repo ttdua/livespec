@@ -1,6 +1,7 @@
 import type { ChangeId, DocId, ProjectId } from "@livespec/contracts";
 import {
   compareCodePoints,
+  docItemTitle,
   type DocItem,
   type DocKind,
   type ItemVersion,
@@ -37,25 +38,6 @@ function specKindOf(kind: DocKind): SpecKind {
 /** Compile-time exhaustiveness check for `DocItem` switches. */
 function unreachable(item: never): never {
   throw new Error(`unhandled doc item: ${JSON.stringify(item)}`);
-}
-
-export function itemTitle(item: DocItem): string {
-  switch (item.kind) {
-    case "capability":
-      return item.content.name;
-    case "requirement":
-      return item.content.name;
-    case "product":
-      return "Product";
-    case "constraints":
-      return "Constraints";
-    case "glossary-term":
-      return item.content.term;
-    case "decision":
-      return `${item.content.number}. ${item.content.title}`;
-    default:
-      return unreachable(item);
-  }
 }
 
 function requirementsOf(capabilityId: DocId, living: readonly DocItem[]) {
@@ -102,7 +84,7 @@ function relatedRows(
       items.map((i) => ({
         ref: { kind: specKindOf(i.kind), id: formatSpecDialogId(ctx.projectId, i.id) },
         kind: i.kind,
-        title: itemTitle(i),
+        title: docItemTitle(i),
         state: stateOf(ctx.badges.get(i.id) ?? []),
       })),
     ]),
@@ -116,7 +98,7 @@ export function historyIds(item: DocItem, living: readonly DocItem[]): DocId[] {
 }
 
 /** Changes whenever the item, a related item or any of their badges change (design D8). */
-export function itemVersion(
+export function viewDigest(
   item: DocItem,
   related: Record<string, DocItem[]>,
   badges: Badges,
@@ -178,11 +160,12 @@ export function assembleItem(
   versions: readonly ItemVersion[],
 ): ItemView<SpecItemBody> {
   const related = relatedItems(item, ctx.living);
-  const titles = new Map(ctx.living.map((i) => [i.id, itemTitle(i)]));
+  const titles = new Map(ctx.living.map((i) => [i.id, docItemTitle(i)]));
   return {
     ref: { kind: specKindOf(item.kind), id: formatSpecDialogId(ctx.projectId, item.id) },
-    title: itemTitle(item),
-    version: itemVersion(item, related, ctx.badges),
+    title: docItemTitle(item),
+    version: viewDigest(item, related, ctx.badges),
+    itemVersion: item.version,
     related: relatedRows(ctx, related),
     body: bodyOf(item, {
       badges: ctx.badges.get(item.id) ?? [],

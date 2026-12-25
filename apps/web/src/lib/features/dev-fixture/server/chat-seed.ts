@@ -6,6 +6,7 @@ import {
   type RequestId,
 } from "@livespec/contracts";
 import type { DurableDocs } from "@livespec/durable-docs";
+import type { ForgeItemsService } from "@livespec/forge-items";
 import type { RoutingLog } from "@livespec/inputs";
 import type { OrchestratorService } from "@livespec/orchestrator";
 import { formatChip, formatReference, type Reference } from "@livespec/references";
@@ -41,6 +42,8 @@ const SCENARIO = "chat";
 /** Shaping sources use numbers apart from the seeded forge items. */
 const SHAPING_ISSUE_BASE = 900;
 
+type ItemState = "open" | "closed" | "merged";
+
 export type ChatSeedPorts = {
   /** Creates or reuses the project `acme/<repo>` with `connection` as its connection setting. */
   projects: { ensure(repo: string, connection: string): Promise<ProjectId> };
@@ -54,12 +57,14 @@ export type ChatSeedPorts = {
         number: number;
         kind: "issue" | "pull-request";
         title: string;
-        state: "open" | "closed" | "merged";
+        state: ItemState;
       },
     ): void;
+    setItemState(ref: string, repo: string, number: number, state: ItemState): void;
     /** Item listings and searches of the connected forge fail with `unavailable`. */
     failItemReads(ref: string): void;
   };
+  items: Pick<ForgeItemsService, "load">;
   steps: StepPorts;
   /** Living spec documents: `{requirement:<name>}` cites one of the project's requirements. */
   docs: Pick<DurableDocs, "living">;
@@ -277,8 +282,24 @@ async function seedMessages(ctx: Ctx, input: ChatSeedInput): Promise<void> {
   }
 }
 
-function seedForgeItems(ports: ChatSeedPorts, ref: string, repo: string, input: ChatSeedInput) {
-  for (const item of input.forgeItems ?? []) ports.forge.seedItem(ref, repo, item);
+/** Seeds the items; one with a `copy` is loaded in that state before it gets its forge state. */
+async function seedForgeItems(
+  ctx: Ctx,
+  account: { ref: string; repo: string },
+  input: ChatSeedInput,
+): Promise<void> {
+  const { forge, items } = ctx.ports;
+  const { ref, repo } = account;
+  const seeded = input.forgeItems ?? [];
+  for (const { copy, ...item } of seeded) {
+    forge.seedItem(ref, repo, { ...item, state: copy ?? item.state });
+  }
+  const copied = seeded.filter((item) => item.copy !== undefined);
+  if (copied.length === 0) return;
+  const loaded = await items.load(ctx.step.projectId, copied, "now");
+  const unloaded = copied.find((_item, i) => loaded[i]?.status !== "known");
+  if (unloaded !== undefined) throw new Error(`seed: no copy of item ${unloaded.number}`);
+  for (const { number, state } of copied) forge.setItemState(ref, repo, number, state);
 }
 
 /**
@@ -291,7 +312,7 @@ export async function seedChatOn(ports: ChatSeedPorts, input: ChatSeedInput): Pr
   const ref = input.forge === "unavailable" ? undefined : await ports.forge.connect(repo);
   const projectId = await ports.projects.ensure(repo, ref ?? UNAVAILABLE_CONNECTION);
   const ctx: Ctx = { ports, step: stepContext(ports, projectId), ids: {} };
-  if (ref !== undefined) seedForgeItems(ports, ref, repo, input);
+  if (ref !== undefined) await seedForgeItems(ctx, { ref, repo }, input);
   if (ref !== undefined && input.forge === "read-fails") ports.forge.failItemReads(ref);
   await seedChanges(ctx, input);
   await seedRequests(ctx, input);
@@ -299,4 +320,25 @@ export async function seedChatOn(ports: ChatSeedPorts, input: ChatSeedInput): Pr
   await seedMessages(ctx, input);
   await advanceChanges(ctx, input);
   return { projectId, ids: ctx.ids };
+}
+
+export type ForgeItemChangePorts = {
+  forge: Pick<ChatSeedPorts["forge"], "setItemState">;
+  items: ChatSeedPorts["items"];
+  /** The account reference and repository name of a seeded project. */
+  projects: { find(projectId: ProjectId): Promise<{ connection: string; repo: string }> };
+};
+
+/**
+ * Changes the state of a seeded item on the fixture forge; with `load`, also reads it so the
+ * stored copy changes. A read is by number, so it holds for a pull request too.
+ */
+export async function changeForgeItemOn(
+  ports: ForgeItemChangePorts,
+  input: { projectId: ProjectId; number: number; state: ItemState; load: boolean },
+): Promise<void> {
+  const { projectId, number, state } = input;
+  const { connection, repo } = await ports.projects.find(projectId);
+  ports.forge.setItemState(connection, repo, number, state);
+  if (input.load) await ports.items.load(projectId, [{ kind: "issue", number }], "now");
 }

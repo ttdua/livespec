@@ -62,7 +62,14 @@ export interface ForgeFixture {
       state: "open" | "closed" | "merged";
     },
   ): void;
-  /** Item listings and searches of the account's forge fail with `unavailable` (the connection stays); `false` clears it. */
+  /** Changes the state of a seeded item on the repository (`owner/name`). */
+  setItemState(
+    ref: AccountRef,
+    repo: string,
+    number: number,
+    state: "open" | "closed" | "merged",
+  ): void;
+  /** Item listings, searches and reads by number of the account's forge fail with `unavailable` (the connection stays); `false` clears it. */
   failItemReads(ref: AccountRef, fail: boolean): void;
   /** The scopes the account's token reports; unset → everything required. */
   setScopes(ref: AccountRef, scopes: readonly string[]): void;
@@ -162,7 +169,10 @@ function scopeChecks(get: () => State, counters: FixtureCounters) {
   return { githubScopes, giteaProbe };
 }
 
-/** The forge whose item listings and searches are counted as `forgeLists`. */
+/**
+ * The forge whose item listings and searches are counted as `forgeLists` and whose reads by
+ * number are counted as `forgeReads`.
+ */
 function countingForge(
   forge: InMemoryForge,
   counters: FixtureCounters,
@@ -182,6 +192,10 @@ function countingForge(
     async searchItems(repo, text) {
       counters.count("forgeLists");
       return (await readFailure()) ?? forge.searchItems(repo, text);
+    },
+    async getItems(repo, numbers) {
+      counters.count("forgeReads");
+      return (await readFailure()) ?? forge.getItems(repo, numbers);
     },
     getIssue: (repo, n) => forge.getIssue(repo, n),
     createIssue: (repo, issue) => forge.createIssue(repo, issue),
@@ -264,6 +278,14 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
     }
   }
 
+  /** The account's forge and the repository `owner/name` on it. */
+  function repoOf(ref: AccountRef, repo: string) {
+    const account = state.accounts.get(ref);
+    if (account === undefined) throw new Error(`no seeded account ${ref}`);
+    const [owner = "", name = ""] = repo.split("/");
+    return { forge: forgeOf(ref), repo: { host: account.host, owner, name } };
+  }
+
   return {
     adapters,
     factories: factories((ref) =>
@@ -282,10 +304,12 @@ export function createForgeFixture(counters: FixtureCounters): ForgeFixture {
       return ref;
     },
     seedItem(ref, repo, item) {
-      const account = state.accounts.get(ref);
-      if (account === undefined) throw new Error(`no seeded account ${ref}`);
-      const [owner = "", name = ""] = repo.split("/");
-      forgeOf(ref).seedItem({ host: account.host, owner, name }, item);
+      const found = repoOf(ref, repo);
+      found.forge.seedItem(found.repo, item);
+    },
+    setItemState(ref, repo, number, itemState) {
+      const found = repoOf(ref, repo);
+      found.forge.setItemState(found.repo, number, itemState);
     },
     failItemReads(ref, fail) {
       if (fail) state.itemReadFailures.add(ref);

@@ -10,6 +10,7 @@ import {
 import { getChecks } from "./checks.ts";
 import { createGiteaHttp, type GiteaForgeOptions } from "./http.ts";
 import * as issues from "./issues.ts";
+import * as items from "./items.ts";
 import * as labels from "./labels.ts";
 import * as pulls from "./pulls.ts";
 
@@ -52,6 +53,7 @@ export function createGiteaForge(opts: GiteaForgeOptions): ForgePort {
     listOpenItems: (repo) => run("listOpenItems", repo, () => issues.listOpenItems(http, repo)),
     searchItems: (repo, text) =>
       run("searchItems", repo, () => issues.searchItems(http, repo, text)),
+    getItems: (repo, numbers) => run("getItems", repo, () => items.getItems(http, repo, numbers)),
     getIssue: (repo, n) => run("getIssue", repo, () => issues.getIssue(http, repo, n)),
     createIssue: (repo, issue) =>
       run("createIssue", repo, () => issues.createIssue(http, marker, repo, issue)),

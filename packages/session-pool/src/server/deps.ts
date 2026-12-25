@@ -5,6 +5,7 @@ import type {
   Clock,
   DomainError,
   Effort,
+  EmptyTier,
   EventBus,
   IdGenerator,
   Logger,
@@ -228,9 +229,7 @@ export type SessionPoolDeps = {
   >;
   readonly deciders: Pick<DeciderList, "decideSession" | "decideEffort">;
   readonly projects: {
-    settings(
-      p: ProjectId,
-    ): Promise<{ mode: ProjectMode; frontier: boolean; allowTierDown: boolean }>;
+    settings(p: ProjectId): Promise<{ mode: ProjectMode; frontier: boolean; emptyTier: EmptyTier }>;
   };
   /** App-wide reviewer independence, read at each launch decision. */
   readonly appSettings: { reviewerIndependence(): Promise<boolean> };

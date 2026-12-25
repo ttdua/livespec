@@ -4,6 +4,7 @@ import {
   ChangesToken,
   ConnectionsViewToken,
   DurableDocsToken,
+  ForgeItemsToken,
   OrchestratorToken,
   ProjectsToken,
   RequestsToken,
@@ -11,7 +12,7 @@ import {
   RoutingLogToken,
   ShapingsToken,
 } from "#lib/server/composition/tokens.ts";
-import type { ChatSeedPorts } from "./chat-seed.ts";
+import type { ChatSeedPorts, ForgeItemChangePorts } from "./chat-seed.ts";
 import { ensureFixtureModel } from "./fixture-model.ts";
 import type { Handles } from "./handles.ts";
 
@@ -69,8 +70,11 @@ export function chatSeedPorts(
     forge: {
       connect: (repo) => connectAccount(scope, handles, repo),
       seedItem: (ref, repo, item) => handles.forge.seedItem(ref, `acme/${repo}`, item),
+      setItemState: (ref, repo, number, state) =>
+        handles.forge.setItemState(ref, `acme/${repo}`, number, state),
       failItemReads: (ref) => handles.forge.failItemReads(ref, true),
     },
+    items: scope.resolve(ForgeItemsToken),
     steps: {
       changes: scope.resolve(ChangesToken),
       shapings: scope.resolve(ShapingsToken),
@@ -81,5 +85,24 @@ export function chatSeedPorts(
     requests: scope.resolve(RequestsToken),
     orchestrator: scope.resolve(OrchestratorToken),
     routing: scope.resolve(RoutingLogToken),
+  };
+}
+
+/** Binds the forge item change ports to the services of an app scope. */
+export function forgeItemChangePorts(
+  scope: Resolver,
+  handles: Pick<Handles, "forge" | "gates" | "signals">,
+): ForgeItemChangePorts {
+  const { forge, items } = chatSeedPorts(scope, handles);
+  return {
+    forge,
+    items,
+    projects: {
+      find: async (projectId) => {
+        const found = await scope.resolve(ProjectsToken).get(projectId);
+        if (!found.ok) throw new Error(found.error.message);
+        return { connection: found.value.settings.value.connection, repo: found.value.repo.name };
+      },
+    },
   };
 }

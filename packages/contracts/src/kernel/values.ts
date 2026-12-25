@@ -56,6 +56,9 @@ export type ProjectMode = (typeof PROJECT_MODES)[number];
 export const MODEL_TIERS = ["basic", "broad", "deep", "frontier"] as const;
 export type ModelTier = (typeof MODEL_TIERS)[number];
 
+export const EMPTY_TIERS = ["up", "down"] as const;
+export type EmptyTier = (typeof EMPTY_TIERS)[number];
+
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
 

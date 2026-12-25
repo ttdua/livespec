@@ -1,14 +1,14 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:42:51.478Z",
+  "createdAt": "2026-12-24T16:06:15.275Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Per-IP cap not found\" in \"Orchestrator\"",
+        "summary": "tap button \"requirement Per-IP cap living\" in \"Orchestrator\"",
         "target": {
           "role": "button",
-          "name": "Per-IP cap not found",
+          "name": "requirement Per-IP cap living",
           "within": "Orchestrator"
         }
       }
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Per-IP cap chip in the chat message; the Per-IP cap details opened and showed its requirement content.",
-    "startPath": "/projects/01a2a3c8-55c4-72ba-9864-707f6083f8b7?d=chat:01a2a3c8-55c4-72ba-9864-707f6083f8b7",
-    "endPath": "/projects/01a2a3c8-55c4-72ba-9864-707f6083f8b7?d=chat%3A01a2a3c8-55c4-72ba-9864-707f6083f8b7&d=spec-requirement%3A01a2a3c8-55c4-72ba-9864-707f6083f8b7%7E01a2a3c8-55c5-727d-9f33-c79095b969a4",
+    "summary": "Clicked the Per-IP cap chip in the chat message; the Per-IP cap requirement opened in a dialog, showing its details and history.",
+    "startPath": "/projects/01a2a8cd-5b34-7151-b9b0-93eab0494a91?d=chat:01a2a8cd-5b34-7151-b9b0-93eab0494a91",
+    "endPath": "/projects/01a2a8cd-5b34-7151-b9b0-93eab0494a91?d=chat%3A01a2a8cd-5b34-7151-b9b0-93eab0494a91&d=spec-requirement%3A01a2a8cd-5b34-7151-b9b0-93eab0494a91%7E01a2a8cd-5b35-776e-94bc-ef1a552c8014",
     "endAnchors": [
       {
         "role": "heading",
@@ -70,7 +70,10 @@
         "text": "Orchestrator"
       },
       {
-        "text": "not found"
+        "text": "requirement"
+      },
+      {
+        "text": "living"
       },
       {
         "role": "textbox",
@@ -87,14 +90,9 @@
       },
       {
         "text": "None"
-      },
-      {
-        "role": "button",
-        "name": "Running now",
-        "states": ["expanded"]
       }
     ],
-    "endWaitMs": 12577,
+    "endWaitMs": 12601,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

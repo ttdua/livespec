@@ -175,6 +175,11 @@ export type EventPayloads = {
     readonly sessionId: SessionId;
     readonly state: "pending" | "starting" | "idle" | "running" | "resting" | "closed" | "failed";
   } & (ChangeSubject | { readonly shapingId: ShapingId });
+  "forge-item.changed": {
+    readonly kind: "issue" | "pull-request";
+    readonly number: number;
+    readonly version: number;
+  };
 };
 
 export type EventType = keyof EventPayloads;
@@ -240,6 +245,7 @@ const EVENT_TYPE_KEYS = {
   "reviews.changed": true,
   "scouts.changed": true,
   "session.state-changed": true,
+  "forge-item.changed": true,
 } as const satisfies Record<EventType, true>;
 
 /** Every domain event type, in catalog order. */

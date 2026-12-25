@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { chatMessages } from "./support/chat-dialog.ts";
 import { chatCalls, seedChat, type ChatSeedArg } from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { measureRequests } from "./support/tracking.ts";
+import { measureRequests, remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
 
 const FORGE_ITEMS: NonNullable<ChatSeedArg["forgeItems"]> = [
   { number: 1, kind: "issue", title: "First issue", state: "open" },
@@ -12,6 +12,9 @@ const FORGE_ITEMS: NonNullable<ChatSeedArg["forgeItems"]> = [
   { number: 4, kind: "pull-request", title: "Second pull request", state: "merged" },
   { number: 5, kind: "issue", title: "Third issue", state: "open" },
 ];
+
+/** The items with a stored copy that says what the forge says, fresh for a minute from the seed. */
+const COPIED_ITEMS = FORGE_ITEMS.map((item) => ({ ...item, copy: item.state }));
 
 const CHANGES = ["alpha-change", "beta-change", "gamma-change"];
 const ASKS = ["Which token?", "Which store?"];
@@ -43,28 +46,34 @@ function messages(count: number, chips: number, widgets: number): ChatSeedArg["m
   });
 }
 
-function seed(repo: string, count: number, chips: number, widgets: number): ChatSeedArg {
+function seed(
+  repo: string,
+  count: number,
+  chips: number,
+  widgets: number,
+  forgeItems: NonNullable<ChatSeedArg["forgeItems"]> = COPIED_ITEMS,
+): ChatSeedArg {
   return {
     repo,
     changes: CHANGES.map((name) => ({ name, start: true })),
     requests: ASKS.map((ask) => ({ change: "alpha-change", ask, whyNow: "blocked" })),
-    forgeItems: FORGE_ITEMS,
+    forgeItems,
     messages: messages(count, chips, widgets),
   };
 }
 
 test("Chat read / One and thirty messages", async ({ launch, screen }) => {
   await resetFixture(screen);
-  const one = await seedChat(screen, seed("one", 1, 4, 2));
-  const thirty = await seedChat(screen, seed("thirty", 30, 40, 10));
   const results = [];
-  for (const [id, last] of [
-    [one.projectId, "message 1 "],
-    [thirty.projectId, "message 30 "],
+  for (const [chat, last] of [
+    [seed("one", 1, 4, 2), "message 1 "],
+    [seed("thirty", 30, 40, 10), "message 30 "],
   ] as const) {
+    // Seeded right before its render: a copy is fresh for one minute of the real clock.
+    const { projectId } = await seedChat(screen, chat);
     results.push(
       await measureRequests(launch, screen, {
-        path: `/?d=chat:${id}`,
+        path: `/?d=chat:${projectId}`,
         ready: async (page) => {
           await expect(chatMessages(page).filter({ hasText: last })).toBeVisible();
           // Chips and cards have resolved once no placeholder label is left to settle.
@@ -72,7 +81,13 @@ test("Chat read / One and thirty messages", async ({ launch, screen }) => {
         },
         serviceCalls: async (setup) => {
           const calls = await chatCalls(setup);
-          return calls.listMessages + calls.resolveMany + calls.forgeLists + calls.related;
+          return (
+            calls.listMessages +
+            calls.resolveMany +
+            calls.forgeLists +
+            calls.forgeReads +
+            calls.related
+          );
         },
       }),
     );
@@ -82,4 +97,23 @@ test("Chat read / One and thirty messages", async ({ launch, screen }) => {
   expect(large?.requests).toBe(small?.requests);
   expect(small?.serviceCalls).toBeGreaterThan(0);
   expect(large?.serviceCalls).toBe(small?.serviceCalls);
+});
+
+test("Items without copies cost one refresh", async ({ context, screen }) => {
+  await resetFixture(screen);
+  const chips = FORGE_ITEMS.map(({ kind, number }) => `@[#${number}](ref:${kind}/${number}@1)`);
+  const { projectId } = await seedChat(screen, {
+    forgeItems: FORGE_ITEMS,
+    messages: [{ author: "orchestrator", text: `all ${chips.join(" ")}` }],
+  });
+  const tracker = await trackRemote(context);
+  const before = (await chatCalls(screen)).forgeReads;
+  await screen.navigate(`/?d=chat:${projectId}`, { waitUntil: "load" });
+  const line = chatMessages(screen).filter({ hasText: "all" });
+  for (const { title } of FORGE_ITEMS) {
+    await expect(line.getByRole("link", { name: title, exact: false })).toBeVisible();
+  }
+  await untilQuiet(() => tracker.count);
+  expect(remoteNames(tracker).filter((n) => n === "refreshForgeItems")).toHaveLength(1);
+  expect((await chatCalls(screen)).forgeReads - before).toBe(1);
 });

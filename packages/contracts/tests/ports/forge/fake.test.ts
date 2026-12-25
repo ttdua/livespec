@@ -155,6 +155,29 @@ describe("InMemoryForge", () => {
     ).toThrow();
   });
 
+  test("setItemState changes the state an item is read with", async () => {
+    const forge = newForge();
+    forge.seedItem(REPO, { number: 5, kind: "issue", title: "a", state: "open" });
+    forge.seedItem(REPO, { number: 6, kind: "pull-request", title: "b", state: "open" });
+    forge.setItemState(REPO, 5, "closed");
+    forge.setItemState(REPO, 6, "merged");
+    const read = await forge.getItems(REPO, [5, 6]);
+    expect(read.ok && read.value.map((i) => [i.number, i.state])).toEqual([
+      [5, "closed"],
+      [6, "merged"],
+    ]);
+    expect(() => forge.setItemState(REPO, 5, "merged")).toThrow();
+    expect(() => forge.setItemState(REPO, 7, "closed")).toThrow();
+  });
+
+  test("an arranged failure of getItems is answered once", async () => {
+    const forge = newForge();
+    forge.failNext("getItems", "rate-limited");
+    const failed = await forge.getItems(REPO, [1]);
+    expect(!failed.ok && failed.error.code).toBe("rate-limited");
+    expect((await forge.getItems(REPO, [1])).ok).toBe(true);
+  });
+
   test("issues and pull requests share one number space", async () => {
     const forge = newForge();
     const issue = await forge.createIssue(REPO, { title: "T", body: "B" });

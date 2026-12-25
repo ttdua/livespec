@@ -61,6 +61,16 @@ describe("get", () => {
     });
   });
 
+  test("Answering does not load", async () => {
+    h = await setupRequests();
+    const r = must(await h.service.open(question({}, { evidence: [issue] })));
+    h.evidence.loads.length = 0;
+    h.evidence.calls.length = 0;
+    must(await h.service.get(r.id));
+    expect(h.evidence.calls.flatMap((call) => call.refs)).toContainEqual(issue);
+    expect(h.evidence.loads).toEqual([]);
+  });
+
   test("a gate lists every finding with its disposition, one findings call", async () => {
     h = await setupRequests();
     const r = must(await h.service.open(gate("plan-gate")));

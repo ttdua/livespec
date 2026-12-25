@@ -154,3 +154,19 @@ test("results carry the reference text", async () => {
   const [r] = await search(db, p1, parseQuery("per"), 20);
   expect(r?.reference).toBe(formatReference({ kind: "change", id: "a/b", version: 3 }));
 });
+
+test("Issues need their prefix", async () => {
+  const db = await newDb();
+  await seed(
+    db,
+    p1,
+    item("rate limit", { id: "c" }),
+    item("rate limit", { id: "12", kind: "issue", text: "burst" }),
+  );
+  const kinds = async (query: string) =>
+    (await search(db, p1, parseQuery(query), 20)).map((r) => r.kind);
+  expect(await kinds("rate limit")).toEqual(["change"]);
+  expect(await kinds("")).toEqual(["change"]);
+  expect(await kinds("burst")).toEqual([]);
+  expect(await kinds("is:rate limit")).toEqual(["issue"]);
+});

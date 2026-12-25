@@ -14,13 +14,14 @@ import {
   SequentialIdGenerator,
   noopTracer,
 } from "@livespec/contracts/fakes";
-import type { OutboxTables } from "@livespec/store";
+import { attachProjectors } from "@livespec/store";
+import type { Kysely } from "kysely";
 import { createTestStore } from "@livespec/store/testing";
 import type { DocKind, SpecConcurrency } from "../../src/domain/records.ts";
 import type { DocsRepository, SpecConcurrencySource } from "../../src/ports.ts";
 import { createDocsRepository } from "../../src/store/docs-repository.ts";
 import { InMemoryDocsRepository } from "../store/in-memory-repository.ts";
-import { docsMigrations, type DocsTables } from "../../src/store/schema.ts";
+import { docsMigrations, type DocsDb } from "../../src/store/schema.ts";
 import { recordingLogger, type LogRecord } from "../testing.ts";
 import {
   createDurableDocs,
@@ -36,6 +37,7 @@ export const START = new Date("2026-12-07T00:00:00Z");
 type Backend = {
   repo: DocsRepository;
   failVersionInsertFor(itemId: DocId): Promise<void>;
+  recorded(): readonly DomainEvent[];
 } & AsyncDisposable;
 
 type SeedItem = { kind: DocKind; content: unknown };
@@ -49,6 +51,8 @@ export type Harness = {
   /** Domain events published on the bus, in order. */
   readonly events: DomainEvent[];
   readonly bus: InMemoryEventBus;
+  /** Events the repository recorded for projectors, in order. */
+  recorded(): readonly DomainEvent[];
   setMode(mode: SpecConcurrency): void;
   failVersionInsertFor(itemId: DocId): Promise<void>;
   /** Writes `w` and returns its item id; throws on a refusal. */
@@ -76,12 +80,28 @@ async function inMemory(): Promise<Backend> {
   return {
     repo,
     failVersionInsertFor: async (id) => repo.failVersionInsertFor(id),
+    recorded: () => repo.recorded,
     [Symbol.asyncDispose]: async () => {},
   };
 }
 
+/** Attaches a projector to `db` and returns the list of events it has received. */
+export function recordingProjector(db: Kysely<DocsDb>): readonly DomainEvent[] {
+  const received: DomainEvent[] = [];
+  attachProjectors<DocsDb, DomainEvent>(db, [
+    {
+      name: "recording",
+      project: async (_trx, events) => {
+        received.push(...events);
+      },
+    },
+  ]);
+  return received;
+}
+
 async function sqlite(): Promise<Backend> {
-  const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+  const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
+  const received = recordingProjector(store.db);
   return {
     repo: createDocsRepository(store.db, { now: () => new Date(0) }),
     failVersionInsertFor: async (itemId) => {
@@ -91,6 +111,7 @@ async function sqlite(): Promise<Backend> {
         begin select raise(abort, 'injected'); end
       `.execute(store.db);
     },
+    recorded: () => received,
     [Symbol.asyncDispose]: () => store.dispose(),
   };
 }
@@ -140,6 +161,7 @@ async function build(backend: Backend): Promise<Harness> {
     bus,
     setMode: (mode) => concurrency.set(mode),
     failVersionInsertFor: (itemId) => backend.failVersionInsertFor(itemId),
+    recorded: () => backend.recorded(),
     write,
     apply: async (c, p = P) => {
       unwrap(await docs.applyOnMerge(p, c));

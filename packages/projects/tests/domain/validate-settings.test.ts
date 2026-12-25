@@ -46,10 +46,14 @@ describe("validateProjectSettingsPatch", () => {
   test("wrong type", () => {
     expect(projectPaths({ frontier: "yes" })).toEqual(["settings.frontier"]);
   });
-  test("allowTierDown must be a boolean", () => {
+  test("emptyTier is one of its choices", () => {
+    expect(projectPaths({ emptyTier: "none" })).toEqual(["settings.emptyTier"]);
+    const r = validateProjectSettingsPatch({ emptyTier: "down" });
+    expect(r.ok && r.value).toEqual({ emptyTier: "down" });
+  });
+  test("the replaced allowTierDown is refused by name", () => {
+    expect(projectPaths({ allowTierDown: true })).toEqual(["settings.allowTierDown"]);
     expect(projectPaths({ allowTierDown: "yes" })).toEqual(["settings.allowTierDown"]);
-    const r = validateProjectSettingsPatch({ allowTierDown: true });
-    expect(r.ok && r.value).toEqual({ allowTierDown: true });
   });
   test("non-object", () => {
     expect(projectPaths("x")).toEqual(["settings"]);
@@ -130,7 +134,7 @@ describe("validateProjectSettings", () => {
     orchestratorModel: { agentId: "claude", modelId: "opus" },
     mode: "budget",
     frontier: true,
-    allowTierDown: true,
+    emptyTier: "down",
     planGate: "on-escalation",
     dependencyBlock: "build",
     specConcurrency: "detect",
@@ -162,16 +166,27 @@ describe("validateProjectSettings", () => {
   test("non-object", () => {
     expect(paths(null)).toEqual(["settings"]);
   });
-  test("a value without allowTierDown reads it as false", () => {
-    const { allowTierDown: _omit, ...legacy } = full;
-    const r = validateProjectSettings(legacy);
+  const { emptyTier: _omitTier, ...older } = full;
+  const read = (v: unknown) => {
+    const r = validateProjectSettings(v);
     if (!r.ok) throw new Error("expected success");
-    expect(r.value.allowTierDown).toBe(false);
+    return r.value;
+  };
+  test.each([
+    [{ ...older, allowTierDown: true }, "down" as const],
+    [{ ...older, allowTierDown: false }, "up" as const],
+    [older, "up" as const],
+  ])("an older value reads its direction: %#", (value, expected) => {
+    expect(read(value).emptyTier).toBe(expected);
+    expect(read(value)).not.toHaveProperty("allowTierDown");
   });
-  test("a non-boolean allowTierDown is still refused", () => {
-    expect(paths({ ...full, allowTierDown: "yes" })).toEqual(["settings.allowTierDown"]);
+  test("a corrupt older value is refused", () => {
+    expect(paths({ ...older, allowTierDown: "yes" })).toEqual(["settings.allowTierDown"]);
   });
-  test("a missing key other than allowTierDown is still required", () => {
+  test("both settings together are refused", () => {
+    expect(paths({ ...full, allowTierDown: true })).toEqual(["settings.allowTierDown"]);
+  });
+  test("a missing key is still required", () => {
     const { workflowPack: _omit, ...partial } = full;
     expect(paths(partial)).toEqual(["settings.workflowPack"]);
   });

@@ -43,6 +43,7 @@ import {
 } from "@livespec/forge";
 import type { Clock, GitPort } from "@livespec/contracts";
 import type { ModelRegistry } from "@livespec/model-pools";
+import { forgeItemsMigrations } from "@livespec/forge-items";
 import { inputsMigrations } from "@livespec/inputs";
 import { createFileLogger, type FileLogger } from "@livespec/logging";
 import { mcpMigrations } from "@livespec/mcp/server";
@@ -113,6 +114,7 @@ import { bindScoutEvents, startScouts } from "./wire-scouts.ts";
 import { bindFixLoopEvents, startFixLoop } from "./wire-fix-loop.ts";
 import { startOrchestrator } from "./wire-orchestrator.ts";
 import { startChat } from "./wire-chat.ts";
+import { startForgeItems } from "./wire-forge-items.ts";
 import { startTimelines } from "./wire-timelines.ts";
 
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
@@ -244,6 +246,7 @@ export async function composeApp(
       projectsMigrations,
       inputsMigrations,
       referencesMigrations,
+      forgeItemsMigrations,
       docsMigrations,
       poolsMigrations,
       decidersMigrations,
@@ -400,6 +403,7 @@ export async function composeApp(
       await scope.resolve(ShapingsToken).activateQueued();
       await scope.resolve(VerifyRunnerToken).recover();
       startChat(scope);
+      startForgeItems(scope);
       startTimelines(scope);
       await startOrchestrator(scope);
       startSessions(scope);

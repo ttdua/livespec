@@ -235,12 +235,13 @@ type AmendmentReq = Parameters<UnitRequestOpener["openAmendment"]>[0];
 type StuckReq = Parameters<UnitRequestOpener["raiseStuck"]>[0];
 
 /**
- * Records opened amendments and raised Stuck requests; both are idempotent by key. `transact`
+ * Records opened amendments, raised Stuck requests (both idempotent by key) and withdrawals. `transact`
  * runs a real transaction and drops what it recorded when the work throws.
  */
 export class FakeUnitRequests implements UnitRequests {
   readonly amendments: (AmendmentReq & { id: RequestId })[] = [];
   readonly stuck: (StuckReq & { id: RequestId })[] = [];
+  readonly withdrawn: { id: RequestId; reason: string }[] = [];
   private refuse: string | undefined;
   private seq = 0;
 
@@ -253,14 +254,20 @@ export class FakeUnitRequests implements UnitRequests {
     const open: UnitRequestOpener = {
       openAmendment: (req) => this.openAmendment(req),
       raiseStuck: (req) => this.raiseStuck(req),
+      withdrawStuck: (id, reason) => this.withdrawStuck(id, reason),
     };
     return transact(this.db, this.clock, async (unit: UnitsUnit) => {
-      const kept = { amendments: this.amendments.length, stuck: this.stuck.length };
+      const kept = {
+        amendments: this.amendments.length,
+        stuck: this.stuck.length,
+        withdrawn: this.withdrawn.length,
+      };
       try {
         return await work(unit, open);
       } catch (error) {
         this.amendments.length = kept.amendments;
         this.stuck.length = kept.stuck;
+        this.withdrawn.length = kept.withdrawn;
         throw error;
       }
     });
@@ -284,11 +291,18 @@ export class FakeUnitRequests implements UnitRequests {
     this.stuck.push({ ...req, id });
     return id;
   }
+  async withdrawStuck(id: RequestId, reason: string): Promise<void> {
+    this.withdrawn.push({ id, reason });
+  }
 }
 
-/** Every request is open until `answer` or `withdraw` ends it; logs each `outcomes` call. */
+/**
+ * Every request is open until `answer` or `withdraw` ends it; those in `unreadable` are reported
+ * as unread. Logs each `outcomes` call.
+ */
 export class FakeRequestAnswers implements RequestAnswers {
   readonly calls: (readonly RequestId[])[] = [];
+  readonly unreadable = new Set<RequestId>();
   private readonly ended = new Map<RequestId, RequestOutcome>();
   answer(id: RequestId, optionId: string): void {
     this.ended.set(id, { kind: "answered", optionId });
@@ -298,7 +312,13 @@ export class FakeRequestAnswers implements RequestAnswers {
   }
   async outcomes(ids: readonly RequestId[]) {
     this.calls.push(ids);
-    return new Map([...this.ended].filter(([id]) => ids.includes(id)));
+    const unread = ids
+      .filter((id) => this.unreadable.has(id))
+      .map((requestId) => ({ requestId, error: new Error("unreadable") }));
+    const ended = new Map(
+      [...this.ended].filter(([id]) => ids.includes(id) && !this.unreadable.has(id)),
+    );
+    return { ended, unread };
   }
 }
 

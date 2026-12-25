@@ -136,6 +136,24 @@ describe("forge fixture", () => {
     expect(empty?.ok && empty.value).toEqual([]);
   });
 
+  test("getItems is counted as forgeReads and obeys failItemReads", async () => {
+    const { forge, counters } = setup();
+    forge.seedAccounts({ github: ["bob"], gitea: [] });
+    forge.addRepositories(bob.ref, [{ name: "acme/api" }]);
+    forge.seedItem(bob.ref, "acme/api", { number: 12, kind: "issue", title: "a", state: "open" });
+    const made = forge.factories.github.forConnection(bob);
+    if (!made.ok) throw new Error("no forge");
+    const repo = { host: "github.com", owner: "acme", name: "api" };
+
+    const read = await made.value.getItems(repo, [12]);
+    expect(read.ok && read.value.map((i) => i.number)).toEqual([12]);
+    forge.failItemReads(bob.ref, true);
+    const failed = await made.value.getItems(repo, [12]);
+    expect(!failed.ok && failed.error.code).toBe("unavailable");
+
+    expect(counters.snapshot()).toMatchObject({ forgeReads: 2, forgeLists: 0 });
+  });
+
   test("seeding repositories for an unknown connection is an error", () => {
     const { forge } = setup();
     expect(() => forge.addRepositories(bob.ref, [{ name: "acme/api" }])).toThrow(

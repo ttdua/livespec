@@ -30,6 +30,13 @@ describe("referenceOf", () => {
       version: 1,
     });
   });
+  test("a spec dialog references the version it shows", () => {
+    expect(referenceOf(spec("spec-requirement", "d1"), 3)?.version).toBe(3);
+    expect(referenceOf(spec("spec-term", "d4"), 3)?.version).toBe(3);
+  });
+  test("a kind without a dialog version stays at version 1", () => {
+    expect(referenceOf({ kind: "change", id: "c1" }, 3)?.version).toBe(1);
+  });
   test("a Shaping dialog gives the Shaping", () => {
     expect(referenceOf({ kind: "shaping", id: "sh1" })).toEqual({
       kind: "shaping",

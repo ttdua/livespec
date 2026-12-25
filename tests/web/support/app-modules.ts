@@ -2,6 +2,7 @@ import { changesMigrations } from "@livespec/changes";
 import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
+import { forgeItemsMigrations } from "@livespec/forge-items";
 import { inputsMigrations } from "@livespec/inputs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
 import { mcpMigrations } from "@livespec/mcp/server";
@@ -25,6 +26,7 @@ export const MODULES = [
   projectsMigrations,
   docsMigrations,
   referencesMigrations,
+  forgeItemsMigrations,
   mcpMigrations,
   inputsMigrations,
   poolsMigrations,

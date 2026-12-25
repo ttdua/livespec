@@ -14,6 +14,7 @@ import {
   type ChangeId,
   type ModelRef,
   type ProjectId,
+  type RequestId,
   type VerifyRunId,
 } from "@livespec/contracts";
 import {
@@ -121,7 +122,7 @@ const project: Project = {
       orchestratorModel: ORCH_MODEL,
       mode: "premium",
       frontier: false,
-      allowTierDown: false,
+      emptyTier: "up",
       planGate: "always",
       dependencyBlock: "start",
       specConcurrency: "lock",
@@ -754,6 +755,7 @@ describe("UnitRequests", () => {
     return {
       requests,
       stored: (key: string) => sqliteRequestRepositories(store.db).byKey(P1, key),
+      byId: (id: RequestId) => sqliteRequestRepositories(store.db).get(id),
       [Symbol.asyncDispose]: () => store.dispose(),
     };
   }
@@ -843,6 +845,26 @@ describe("UnitRequests", () => {
         ifNotAnswered: { blocking: true },
       },
     });
+  });
+
+  test("withdrawStuck withdraws an open request and leaves a closed one", async () => {
+    await using w = await world();
+    const { value: id } = await w.requests.transact((_unit, open) => open.raiseStuck(stuck));
+    const withdraw = (requestId: RequestId) =>
+      w.requests.transact((_unit, open) =>
+        open.withdrawStuck(requestId, "the unit is no longer stuck"),
+      );
+    expect((await withdraw(id)).events).toMatchObject([
+      { type: "request.withdrawn", payload: { requestId: id } },
+    ]);
+    const closed = await w.byId(id);
+    expect(closed?.state).toMatchObject({
+      stage: "withdrawn",
+      reason: "the unit is no longer stuck",
+    });
+    expect((await withdraw(id)).events).toEqual([]);
+    expect((await withdraw(idOf("request", "unknown"))).events).toEqual([]);
+    expect(await w.byId(id)).toEqual(closed);
   });
 
   test("work that throws after opening leaves no request", async () => {

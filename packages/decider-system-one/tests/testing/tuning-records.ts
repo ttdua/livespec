@@ -29,6 +29,8 @@ export type SessionOptions = {
   readonly effortScore?: number;
   readonly offered?: readonly ModelTier[];
   readonly at?: Date;
+  /** The decision ended with `no-candidate`: it holds no answer. */
+  readonly refused?: true;
   /** Rubric version the decision was asked under; `null` omits it (version 0). */
   readonly rubricVersion?: number | null;
 };
@@ -48,7 +50,7 @@ export function sessionRecord(o: SessionOptions = {}): DecisionRecord {
     occurredAt: o.at ?? nextInstant(),
     entry: o.entry ?? "A",
     failedEntries: [],
-    answer: null,
+    answer: o.refused === true ? null : "chosen",
     reason: "r",
     ...(o.answeredBy === undefined ? {} : { answeredBy: o.answeredBy }),
     ...(o.rubricVersion === null ? {} : { rubricVersion: o.rubricVersion ?? RUBRIC_VERSION }),

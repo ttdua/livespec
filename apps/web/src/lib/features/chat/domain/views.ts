@@ -59,4 +59,5 @@ export type ChatVersions = {
   readonly latest: number;
   readonly routing: number;
   readonly items: number;
+  readonly forge: number;
 };

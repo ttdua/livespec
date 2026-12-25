@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-24T12:10:17.260Z",
+  "createdAt": "2026-12-24T17:27:15.100Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the requirement Cap per IP in Sources; its detail dialog is open, showing the requirement text “Each IP SHALL be capped.”.",
-    "startPath": "/?d=shaping:01a2a7f5-6321-7680-b81c-0e5fc61d3d27",
-    "endPath": "/?d=shaping%3A01a2a7f5-6321-7680-b81c-0e5fc61d3d27&d=spec-requirement%3A01a2a7f5-631c-7573-b2c9-993fe603f4bb%7E01a2a7f5-631e-7683-8738-7d5a605d16d5",
+    "summary": "Clicked the “Cap per IP” requirement in the Sources group. Its detail dialog is open, showing the requirement text and scenario details.",
+    "startPath": "/?d=shaping:01a2a917-9d02-7134-96a2-65f13f8a3ada",
+    "endPath": "/?d=shaping%3A01a2a917-9d02-7134-96a2-65f13f8a3ada&d=spec-requirement%3A01a2a917-9cfc-70ec-941b-e9436d0a332b%7E01a2a917-9cfe-7254-82ad-1449fb00e174",
     "endAnchors": [
       {
         "role": "heading",
@@ -46,7 +46,7 @@
       },
       {
         "role": "heading",
-        "name": "Cap per IP holds"
+        "name": "The limit holds"
       },
       {
         "text": "WHEN"
@@ -92,7 +92,7 @@
         "text": "None"
       }
     ],
-    "endWaitMs": 13541,
+    "endWaitMs": 15850,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

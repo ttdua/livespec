@@ -53,7 +53,10 @@ const startReceipt = (state: EffectState, unitId: UnitId, at: Date): Receipt => 
 function stubStart(
   h: Harness,
   hooks: { effects?: () => Promise<void> } = {},
-): EffectCommand<UnitId, string, Receipt> & { effectCalls: number; recordCalls: number } {
+): EffectCommand<UnitId, string, undefined, Receipt> & {
+  effectCalls: number;
+  recordCalls: number;
+} {
   const cmd = {
     name: "start",
     effectCalls: 0,
@@ -69,6 +72,7 @@ function stubStart(
       await hooks.effects?.();
       return "head";
     },
+    recordFacts: async () => undefined,
     record: (state: EffectState, unitId: UnitId) => {
       cmd.recordCalls += 1;
       if (!state.plan) return err(domainError("plan-not-locked" as const, "no plan"));
@@ -228,6 +232,29 @@ describe("runEffect", () => {
     });
     await expect(runEffect(deps, unitId, cmd2)).rejects.toThrow("kept changing");
     expect(cmd2.effectCalls).toBe(1);
+  });
+
+  test("facts for the record are read again after a lost version", async () => {
+    const unitId = await planAndLock();
+    const stub = stubStart(h);
+    let reads = 0;
+    const seen: number[] = [];
+    const cmd: EffectCommand<UnitId, string, number, Receipt> = {
+      ...stub,
+      recordFacts: async () => {
+        reads += 1;
+        if (reads === 1) await bumpBehind(h.store.db);
+        return reads;
+      },
+      record: (state, p, e, facts) => {
+        seen.push(facts);
+        return stub.record(state, p, e, undefined);
+      },
+    };
+    must(await runEffect(h.deps, unitId, cmd));
+    expect(reads).toBe(2);
+    expect(stub.effectCalls).toBe(1);
+    expect(seen).toEqual([2]);
   });
 
   test("the unit mutex runs two concurrent commands one after the other", async () => {

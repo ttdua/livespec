@@ -20,13 +20,12 @@ const closes = (end: BuildOutcome): boolean =>
 
 function messageEnd(
   end: BuildOutcome,
-  unit: LoopUnit | undefined,
   findings: readonly LoopFinding[] | "unread",
   dirtyWorktree: string | undefined,
 ): BuildEnd {
   if (end.kind === "halted") return { ...end, dirtyWorktree };
   if (end.kind !== "green") return end;
-  return { kind: "green", openFindings: findings, stuckRaised: unit?.status === "stuck" };
+  return { kind: "green", openFindings: findings };
 }
 
 /** What becomes of the implementer: a stop closes its session, any other end rests it. */
@@ -116,7 +115,7 @@ export async function endBuild(
   const message = buildEndMessage({
     unitName: o.unit?.name ?? build.unitId,
     round,
-    end: messageEnd(end, o.unit, findings, dirtyWorktree),
+    end: messageEnd(end, findings, dirtyWorktree),
   });
   const state =
     end.kind === "halted"

@@ -161,7 +161,7 @@ Re-reviews always run in a fresh reviewer session.
 | 2–3 | resume the implementer of round 1 | unchanged | unchanged |
 | 4 | fresh implementer | the decider picks among models of a **higher tier** only; if already at the highest allowed tier, the highest allowed tier | decider; at the highest tier `xhigh` |
 | 5 | resume round 4 | unchanged | `max`, set directly |
-| after 5 | **Stuck** request to the user | | |
+| after 5 | **Stuck** request to the user: raised after a red round 5; after a green one with a finding still open, raised by the next refused `start` | | |
 
 Other caps: review rounds 3, change iterations (back to define after the plan
 is locked) 3 → Stuck. Choosing an option restarts the budget; dismissing does
@@ -324,6 +324,10 @@ applies the table.
 - **Decider list (global):** Jev and any number of System One compatible
   deciders, used `ordered`, `round-robin` or `random`; a failing entry is
   skipped; **rules** are the last fallback only.
+- **Empty tier:** when the needed tier has no eligible model, the nearest tier
+  in the direction of `emptyTier` (`up` or `down`) is used, then the other
+  direction, never `frontier`. A busy model is waited for; a waiting launch is
+  tried again when models, settings or cut points change.
 
 ### Choosing
 
@@ -401,6 +405,7 @@ others, other people's PR reviews.
 | project | connection, orchestrator model | chosen when added |
 | project | mode | `standard` |
 | project | frontier switch | off |
+| project | `emptyTier` | `up` |
 | project | `planGate` | `always` |
 | project | `dependencyBlock` | `start` |
 | project | `specConcurrency` | `lock` |

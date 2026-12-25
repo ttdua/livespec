@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T18:52:41.167Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"@is:rate\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "@is:rate"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::an%20issue%2012%20with%20a%20stored%20copy::Livespec%20references%20in%20the%20composer%20%2F%20Issue%20found%20with%20its%20prefix",
+      "targetId": "journeys",
+      "instructionDigest": "ca5aedaabcd6d4bc8950ea9119b29d74c4ae83127818a1f661c305bfa7249818",
+      "paramsDigest": "d0689a966f4cb5f8e2c8dc4bde181c92c37c3bc674373cc038fdfdc3b06091c9",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed @is:rate in the Message box; the reference suggestions appeared, including issue #12 “Rate limit bug” (open). Encourage the user to review and select a suggestion before sending, since reference text alone does not verify the stored-copy detail.",
+    "startPath": "/?d=chat:01a2a965-c96c-7726-9647-ca649eacc1e4",
+    "endPath": "/?d=chat:01a2a965-c96c-7726-9647-ca649eacc1e4",
+    "endAnchors": [
+      {
+        "text": "issue"
+      },
+      {
+        "text": "#12"
+      },
+      {
+        "text": "Rate limit bug"
+      },
+      {
+        "text": "open"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "@is:rate",
+        "value": "@is:rate"
+      },
+      {
+        "role": "listbox",
+        "name": "References"
+      },
+      {
+        "role": "option",
+        "name": "issue #12 Rate limit bug open",
+        "states": ["selected"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message"
+      }
+    ],
+    "endWaitMs": 12751,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

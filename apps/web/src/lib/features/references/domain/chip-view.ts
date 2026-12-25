@@ -39,17 +39,10 @@ export type ForgeChipView = {
   number: string;
   kindLabel: "issue" | "PR";
   title: string;
-  /** `open`, `not open`, or empty when the forge could not be read. */
+  /** `open`, `closed`, `merged`, `not found`, or empty while there is no copy. */
   state: string;
   href: string | undefined;
 };
-
-const POSITIVE_INTEGER = /^[1-9]\d*$/;
-
-/** The forge item number of a reference id, or `undefined` when the id is not a positive integer. */
-export function forgeNumber(id: string): number | undefined {
-  return POSITIVE_INTEGER.test(id) ? Number(id) : undefined;
-}
 
 /** A stored label `#<n> <title>` shows its title after the number. */
 function titleOf(label: string, number: string): string {
@@ -66,9 +59,9 @@ export function forgeChipView(
   const base = { number: `#${number}`, kindLabel: kind === "issue" ? "issue" : "PR" } as const;
   if (view === undefined)
     return { ...base, title: titleOf(label, number), state: "", href: undefined };
-  if (view.status === "open") {
-    return { ...base, title: view.title, state: "open", href: view.url };
+  if (view.status === "known") {
+    return { ...base, title: view.title, state: view.state, href: view.url };
   }
-  const state = view.status === "not-open" ? "not open" : "";
+  const state = view.status === "missing" ? "not found" : "";
   return { ...base, title: titleOf(label, number), state, href: view.url };
 }

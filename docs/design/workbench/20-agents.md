@@ -232,6 +232,8 @@ chosen item becomes a reference chip in the message.
 
 - Typing filters by kind with a prefix (`req:`, `u:`, `chg:`, ...); results show
   kind, path, title and current state; open changes and recent items rank first.
+- Issues and pull requests are kept as copies once they are referred to, and are
+  listed only with the `is:` or `pr:` prefix.
 - Index: SQLite FTS5 with the trigram tokenizer over titles and text, plus fuzzy
   scoring of titles for typos; updated in the same transaction as the records.
 - A reference stores the item's version at send time. Agents resolve it through
@@ -1240,7 +1242,7 @@ always run in a **fresh** reviewer session.
 | 2–3 | **resume** the implementer session of round 1 | unchanged | unchanged |
 | 4 | **fresh** implementer session | the decider chooses among models **one tier or more above** the implementer's tier only; if the implementer is already at the highest allowed tier (`deep` with frontier off, or `frontier`), the highest allowed tier | decider; at the highest allowed tier: `xhigh` |
 | 5 | resume the round-4 session | unchanged | `max`, set directly, no decider |
-| after 5 | — | — | **Stuck** request to the user |
+| after 5 | — | — | **Stuck** request to the user: raised after a red round 5; after a green one with a finding still open, raised by the next refused `start` |
 
 The fresh session of round 4 gets the brief, the report of every earlier round
 and the open findings ("a prior implementer attempted this N times; you own it

@@ -32,6 +32,10 @@ number of requests and server calls, whatever the number of rows. These rules
 bind every `ui-*` change and `notifications`; each brief names the functions its
 screens need.
 
+There is no polling, with one exception: a visible page asks for a refresh of
+the forge items it shows (`refreshForgeItems`), because the forge does not tell
+livespec about changes.
+
 **Files and validation**
 
 - One `<resource>.remote.ts` per resource under
@@ -146,7 +150,7 @@ verdict), code aggregates them. Tools that take one action (`request_gate`,
 | Tool | What it does | When it is used |
 |---|---|---|
 | `get_status` | Returns the bound Shaping or change: phase, derived status, open requests, units and their states, and the actions allowed right now. Replaces pi-livespec's phase card. | At the start of every turn and after every Input, before deciding the next step. |
-| `read_item` | Resolves a reference (change, Shaping, unit, requirement, scenario, finding, request, document, issue, PR) to its current content, and says whether it changed since the version in the reference. | A message or Input contains a reference; the agent needs the text of a requirement, unit or finding. |
+| `read_item` | Resolves a reference (change, Shaping, unit, requirement, scenario, finding, request, document, issue, PR) to its current content, and says whether it changed since the version in the reference. An issue or PR answers `unavailable` when the forge cannot be read and there is no copy. | A message or Input contains a reference; the agent needs the text of a requirement, unit or finding. |
 | `search_project` | Fuzzy search over every item of the project, with kind filters. | Finding related changes, requirements or decisions before writing a spec, a plan or a routing decision. |
 | `read_forge` | Reads issues, PRs, comments and CI runs through the application (agents have no forge token). | Reading an issue's discussion; reading a CI failure log. |
 
@@ -506,6 +510,7 @@ Where the current code stands, by priority:
 | Stuck raise (`changes`, `units`) and the `units` amendment request | R3 | follows |
 | Inputs of a request to its asker (`requests`) | R4 | follows |
 | Answers and withdrawals `units` waits for | R7 | follows |
+| Withdrawing the Stuck request of a unit that is no longer stuck (`units`) | R3, R7 | follows |
 | Holder check of pack switch and project delete | R2 | follows |
 | **Wrong data or wasted cost: fix first** | | |
 | Session recovery resumes sessions of closed subjects (`session-pool`) | R9 | to fix (#244) |

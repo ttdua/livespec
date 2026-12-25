@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import { sql, type KyselyPlugin } from "kysely";
-import type { OutboxTables } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { docsRepositoryContract } from "../repository-contract.ts";
+import { recordingProjector } from "../services/harness.ts";
 import { createDocsRepository } from "../../src/store/docs-repository.ts";
-import { docsMigrations, type DocsTables } from "../../src/store/schema.ts";
+import { docsMigrations, type DocsDb } from "../../src/store/schema.ts";
 
 describe("Kysely DocsRepository", () => {
   docsRepositoryContract(async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
+    const received = recordingProjector(store.db);
     return {
       repo: createDocsRepository(store.db, { now: () => new Date(0) }),
       failVersionInsertFor: async (itemId) => {
@@ -19,12 +20,13 @@ describe("Kysely DocsRepository", () => {
           begin select raise(abort, 'injected'); end
         `.execute(store.db);
       },
+      recorded: () => received,
       [Symbol.asyncDispose]: () => store.dispose(),
     };
   });
 
   test("openOps runs one statement", async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
     try {
       let statements = 0;
       const counter: KyselyPlugin = {
@@ -46,7 +48,7 @@ describe("Kysely DocsRepository", () => {
   });
 
   test("histories runs one statement", async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
     try {
       let statements = 0;
       const counter: KyselyPlugin = {
@@ -69,7 +71,7 @@ describe("Kysely DocsRepository", () => {
   });
 
   test("a stored op with an unknown kind is refused, naming the item", async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
     try {
       await sql`
         insert into docs_delta_ops (change_id, item_id, project_id, kind, op, seq)
@@ -85,7 +87,7 @@ describe("Kysely DocsRepository", () => {
   });
 
   test("a stored item with an unknown kind is refused, naming the item", async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
     try {
       await sql`pragma ignore_check_constraints = on`.execute(store.db);
       await sql`insert into docs_items (id, project_id, kind, created_at) values ('d1', 'p1', 'bogus', 0)`.execute(
@@ -105,7 +107,7 @@ describe("Kysely DocsRepository", () => {
   });
 
   test("a stored op with an unknown op is refused, naming the item", async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
     try {
       await sql`pragma ignore_check_constraints = on`.execute(store.db);
       await sql`
@@ -122,7 +124,7 @@ describe("Kysely DocsRepository", () => {
   });
 
   test("a stored lock with an unknown scope is refused, naming the lock", async () => {
-    const store = await createTestStore<DocsTables & OutboxTables>({ modules: [docsMigrations] });
+    const store = await createTestStore<DocsDb>({ modules: [docsMigrations] });
     try {
       await sql`pragma ignore_check_constraints = on`.execute(store.db);
       await sql`

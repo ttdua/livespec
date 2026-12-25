@@ -17,7 +17,7 @@ export const SETTINGS: ProjectSettings = {
   orchestratorModel: { agentId: idOf("agent", "claude"), modelId: "opus" },
   mode: "budget",
   frontier: true,
-  allowTierDown: true,
+  emptyTier: "down",
   planGate: "on-escalation",
   dependencyBlock: "build",
   specConcurrency: "detect",

@@ -24,6 +24,7 @@ import { decidersMigrations } from "@livespec/decider-system-one/server";
 import type { Scope } from "@livespec/di";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
+import { forgeItemsMigrations } from "@livespec/forge-items";
 import { fakeForgeAdapters } from "@livespec/forge/testing";
 import { inputsMigrations } from "@livespec/inputs";
 import { mcpLibraryMigrations } from "@livespec/mcp-library/server";
@@ -71,6 +72,7 @@ export const SESSION_MODULES = [
   projectsMigrations,
   docsMigrations,
   referencesMigrations,
+  forgeItemsMigrations,
   mcpMigrations,
   inputsMigrations,
   poolsMigrations,

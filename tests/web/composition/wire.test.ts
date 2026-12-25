@@ -98,6 +98,7 @@ import {
   ChangesToken,
   ProjectsToken,
   ReferenceSearchToken,
+  ForgeItemsToken,
   RepoWorkspaceToken,
   RetentionSweepToken,
   RoutingLogToken,
@@ -227,6 +228,7 @@ describe("wireApp", () => {
     app.resolve(InputQueueToken);
     app.resolve(RoutingLogToken);
     app.resolve(ReferenceSearchToken);
+    app.resolve(ForgeItemsToken);
     app.resolve(DurableDocsToken);
     app.resolve(UsageToken);
     app.resolve(UsageReportsToken);

@@ -208,18 +208,22 @@ async function addCache(deps: SpecsSeedDeps, projectId: ProjectId): Promise<void
 
 const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
-/** Adds each named requirement to `rate-limit` through a change of its own; existing names are kept. */
+/** A further requirement: its name alone, or with the text it holds. */
+export type RequirementSpec = string | { name: string; text: string };
+
+/** Adds each requirement to `rate-limit` through a change of its own; existing names are kept. */
 async function addRequirements(
   deps: SpecsSeedDeps,
   projectId: ProjectId,
-  names: readonly string[],
+  specs: readonly RequirementSpec[],
 ): Promise<void> {
-  for (const name of names) {
+  for (const spec of specs) {
+    const { name, text } = typeof spec === "string" ? { name: spec, text: "It SHALL." } : spec;
     const living = await deps.docs.living(projectId);
     const cap = find(living, "capability", (c) => c.content.name === "rate-limit");
     if (cap === undefined || find(living, "requirement", (r) => r.content.name === name)) continue;
     const changeId = await openChange(deps, projectId, `req-${slug(name)}`);
-    await add(deps, projectId, changeId, "requirement", requirement(cap.id, name, "It SHALL."));
+    await add(deps, projectId, changeId, "requirement", requirement(cap.id, name, text));
     await apply(deps, projectId, changeId);
   }
 }
@@ -231,7 +235,7 @@ async function addRequirements(
 export async function seedSpecs(
   deps: SpecsSeedDeps,
   projectId: ProjectId,
-  requirements: readonly string[] = [],
+  requirements: readonly RequirementSpec[] = [],
 ): Promise<void> {
   await seedDocs(deps, projectId);
   await supersedeSqlite(deps, projectId);
@@ -312,13 +316,26 @@ export async function writeSpecDelta(
 
 const kebab = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/));
 
+const requirementName = v.pipe(v.string(), v.minLength(1), v.maxLength(60));
+
 export const repoArgs = v.optional(v.object({ repo: kebab }));
 
 export const specsArgs = v.optional(
   v.object({
     repo: kebab,
     requirements: v.optional(
-      v.pipe(v.array(v.pipe(v.string(), v.minLength(1), v.maxLength(60))), v.maxLength(5)),
+      v.pipe(
+        v.array(
+          v.union([
+            requirementName,
+            v.object({
+              name: requirementName,
+              text: v.pipe(v.string(), v.minLength(1), v.maxLength(500)),
+            }),
+          ]),
+        ),
+        v.maxLength(5),
+      ),
     ),
   }),
 );

@@ -98,6 +98,36 @@ async function planDependent(): Promise<UnitId[]> {
   return view.units.map((u) => u.id);
 }
 
+/** Runs `act` while the next Verify run in a `kind` worktree is in progress. */
+function during(kind: VerifyTarget["kind"], act: () => unknown) {
+  const run = h.verify.run.bind(h.verify);
+  h.verify.run = async (req) => {
+    const result = await run(req);
+    if (req.target.kind === kind) {
+      h.verify.run = run;
+      await act();
+    }
+    return result;
+  };
+}
+
+/** Approves an amendment that gives `form` a new Verify command. */
+async function approveNewVerify() {
+  const {
+    name: _name,
+    difficulty: _difficulty,
+    ...contract
+  } = rawUnit("form", { verify: "bun test form-v2.test.ts" });
+  const edit = { op: "edit", unitName: "form", contract, reason: "the test moved" };
+  const amendment = must(await h.service.requestAmendment(CHANGE, edit, {}));
+  await answerAmendment(h.deps, amendment, "approve");
+}
+
+const openFinding = (id: UnitId) =>
+  h.reviews.set(CHANGE, new Map([[id, { latestClean: false, openFindings: 1 }]]));
+const budgetOf = (fixRounds: number) =>
+  h.limits.set(CHANGE, { fixRounds, maxUnits: 8, maxCapabilities: 3 });
+
 beforeEach(async () => {
   h = await setupUnits();
 });
@@ -172,6 +202,22 @@ describe("start", () => {
     expect(b).toMatchObject({ ok: false, error: { code: "unit-running" } });
     expect(unitRuns()).toHaveLength(1);
     expect(await h.repo().receipts(CHANGE)).toHaveLength(1);
+  });
+});
+
+describe("start of a changed contract", () => {
+  test.each([
+    ["red", red],
+    ["green", green],
+  ])("Amendment approved during a start (%s)", async (_outcome, run) => {
+    const [form] = await planAndLock("form");
+    h.verify.script(FORM, run);
+    during("unit", approveNewVerify);
+    const r = await h.service.start(form!, {});
+    expect(r).toMatchObject({ ok: false, error: { code: "unit-changed" } });
+    expect(await h.repo().receipts(CHANGE)).toEqual([]);
+    expect(await startAt(form!, "s1")).toMatchObject({ kind: "start", sha: "s1" });
+    expect(unitRuns().at(-1)?.command).toBe("bun test form-v2.test.ts");
   });
 });
 
@@ -557,31 +603,7 @@ describe("attempt events and the budget", () => {
   });
 });
 
-/** Runs `act` while the next Verify run in a `kind` worktree is in progress. */
-function during(kind: VerifyTarget["kind"], act: () => unknown) {
-  const run = h.verify.run.bind(h.verify);
-  h.verify.run = async (req) => {
-    const result = await run(req);
-    if (req.target.kind === kind) {
-      h.verify.run = run;
-      await act();
-    }
-    return result;
-  };
-}
-
 describe("finish of a changed contract", () => {
-  async function approveNewVerify() {
-    const {
-      name: _name,
-      difficulty: _difficulty,
-      ...contract
-    } = rawUnit("form", { verify: "bun test form-v2.test.ts" });
-    const edit = { op: "edit", unitName: "form", contract, reason: "the test moved" };
-    const amendment = must(await h.service.requestAmendment(CHANGE, edit, {}));
-    await answerAmendment(h.deps, amendment, "approve");
-  }
-
   test("Amendment approved during a finish", async () => {
     const [form] = await planAndLock("form");
     await startAt(form!, "s0");
@@ -708,6 +730,124 @@ describe("finish repeated without a new commit", () => {
     const [form] = await planAndLock("form");
     await restartAfterRed(form!, green, "h2");
     expect(await h.service.finish(form!, {})).toMatchObject(noCommits);
+  });
+});
+
+describe("finding opened during a finish", () => {
+  const noCommits = { ok: false, error: { code: "no-commits" } };
+  const unitStuck = { ok: false, error: { code: "unit-stuck" } };
+  const storedStuckId = async (id: UnitId) => (await h.repo().unitById(id))?.stuckRequestId;
+
+  /** A fix round of `form` without a commit whose finding is closed before `finish`. */
+  async function closedWithoutCommit(): Promise<UnitId> {
+    const [form] = await planAndLock("form");
+    await fixStarted(form!);
+    closeFinding(form!);
+    h.workspace.setAncestor("h1", true);
+    return form!;
+  }
+
+  async function expectRoundNotRecorded(form: UnitId) {
+    expect(await h.service.finish(form, {})).toMatchObject(noCommits);
+    expect(await finishReceipts()).toHaveLength(1);
+    expect(attempts()).toHaveLength(1);
+    expect((await statusOf(form))?.status).toBe("running");
+  }
+
+  /** A fix round with commit h2 whose finding is closed, then reopened while Verify runs. */
+  async function finishWithCommit(form: UnitId) {
+    await fixStarted(form);
+    commitAt("h2");
+    closeFinding(form);
+    h.verify.script(FORM, green);
+    during("change", () => openFinding(form));
+    return must(await h.service.finish(form, {}));
+  }
+
+  test("Round without a commit", async () => {
+    const form = await closedWithoutCommit();
+    h.verify.script(FORM, green);
+    during("change", () => openFinding(form));
+    await expectRoundNotRecorded(form);
+  });
+
+  test("a red round without a commit", async () => {
+    const form = await closedWithoutCommit();
+    h.verify.script(FORM, red);
+    during("unit", () => openFinding(form));
+    await expectRoundNotRecorded(form);
+  });
+
+  test("Round with a commit", async () => {
+    const [form] = await planAndLock("form");
+    expect(await finishWithCommit(form!)).toMatchObject({ round: 2, outcome: "green" });
+    expect((await statusOf(form!))?.status).toBe("reopened");
+  });
+
+  test("Last round with a commit", async () => {
+    const [form] = await planAndLock("form");
+    budgetOf(2);
+    expect(await finishWithCommit(form!)).toMatchObject({ round: 2, outcome: "green" });
+    expect(h.requests.stuck).toEqual([]);
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(h.requests.stuck).toHaveLength(1);
+  });
+
+  test("Earlier commit merged without a new one", async () => {
+    const [form] = await planAndLock("form");
+    await fixStarted(form!);
+    commitAt("h2");
+    h.verify.script(FORM, red);
+    must(await h.service.finish(form!, {}));
+    await startAt(form!, "h2");
+    closeFinding(form!);
+    commitAt("h2", []);
+    h.verify.script(FORM, green);
+    during("change", () => openFinding(form!));
+    const receipt = must(await h.service.finish(form!, {}));
+    expect(receipt).toMatchObject({ round: 3, commits: [], merge: { sha: "merge-sha" } });
+    expect((await statusOf(form!))?.status).toBe("reopened");
+  });
+
+  test("Green last round with its finding still open", async () => {
+    const [form] = await planAndLock("form");
+    budgetOf(2);
+    await fixStarted(form!);
+    commitAt("h2");
+    h.verify.script(FORM, green);
+    must(await h.service.finish(form!, {}));
+    expect((await statusOf(form!))?.status).toBe("stuck");
+    expect(h.requests.stuck).toEqual([]);
+    closeFinding(form!);
+    expect((await statusOf(form!))?.status).toBe("done");
+  });
+
+  test("Contract changed after a green last round", async () => {
+    const [form] = await planAndLock("form");
+    budgetOf(1);
+    await mergedAtH1(form!);
+    await approveNewVerify();
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(await h.service.start(form!, {})).toMatchObject(unitStuck);
+    expect(h.requests.stuck).toHaveLength(1);
+    expect(await storedStuckId(form!)).toBe(h.requests.stuck[0]!.id);
+  });
+
+  test("an unreadable review keeps the refusal of a finish", async () => {
+    const [form] = await planAndLock("form");
+    await startAt(form!, "s0");
+    commitAt("h1");
+    h.workspace.setClean(CHANGE, "form", false);
+    const status = h.workspace.status.bind(h.workspace);
+    h.workspace.status = async (changeId, unitName) => {
+      h.reviews.ofChange = async () => {
+        throw new Error("reviews are down");
+      };
+      return status(changeId, unitName);
+    };
+    const r = await h.service.finish(form!, {});
+    expect(r).toMatchObject({ ok: false, error: { code: "dirty-worktree" } });
   });
 });
 

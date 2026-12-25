@@ -156,7 +156,7 @@ describe("launch blocked listeners", () => {
   });
 
   test("Eligible models that cannot be used", async () => {
-    bed = await createBed();
+    bed = await createBed({ tier: "frontier", settings: { frontier: true } });
     const reads = candidateReads();
     const calls = blockedCalls();
     const id = await openOk(bed, implementerRequest());
@@ -169,7 +169,11 @@ describe("launch blocked listeners", () => {
   });
 
   test("Unusable while another model is busy", async () => {
-    bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b", sessionLimit: 1 }] });
+    bed = await createBed({
+      models: [{ id: "model-a" }, { id: "model-b", sessionLimit: 1 }],
+      tier: "frontier",
+      settings: { frontier: true },
+    });
     const reads = candidateReads();
     const calls = blockedCalls();
     const busy = await busyOn("model-b");

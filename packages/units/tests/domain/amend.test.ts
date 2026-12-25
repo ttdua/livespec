@@ -126,10 +126,22 @@ describe("applying an amendment", () => {
     expect(d.units[0]?.budgetFrom).toBe(5);
     expect(d.units[0]).not.toHaveProperty("stuckRequestId");
   });
+  test("an applied edit of a unit no longer stuck gives up its request id", () => {
+    const asked = { ...form, stuckRequestId: idOf("request", "stuck-1") };
+    const d = apply(pending(), "approve", { units: [asked, api] });
+    expect(d.units[0]).not.toHaveProperty("stuckRequestId");
+    expect(d.units[0]?.budgetFrom).toBe(asked.budgetFrom);
+  });
   test("Unapproved amendment changes nothing (reject)", () => {
     const d = apply(pending({ op: "drop" }), "reject");
     expect(d.units).toEqual([]);
     expect(d.amendments[0]?.state).toBe("rejected");
+  });
+  test("approved drop of a stuck unit gives up its request id", () => {
+    const stuck = { ...api, stuckRequestId: req };
+    const d = apply(pending({ unitName: "api", op: "drop" }), "approve", { units: [form, stuck] });
+    expect(d.units[0]).toMatchObject({ id: api.id, dropped: true });
+    expect(d.units[0]?.stuckRequestId).toBeUndefined();
   });
   test("approved drop marks the unit dropped", () => {
     const d = apply(pending({ unitName: "api", op: "drop" }), "approve");

@@ -1,0 +1,103 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-24T18:47:33.809Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"requirement Linked work living\" in \"rate-limit\"",
+        "target": {
+          "role": "button",
+          "name": "requirement Linked work living",
+          "within": "rate-limit"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/forge-refresh.check.ts::Refresh%20carries%20the%20chips",
+      "targetId": "technical",
+      "instructionDigest": "e2dc2a913c60d45094d52265d96522ef14bc89848d760584a8e2693ad78368b9",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Linked work requirement in the open dialog; its details dialog is now open.",
+    "startPath": "/projects/01a2a960-e23b-76f3-9f08-2f0a67bb6406/specs?d=spec-capability%3A01a2a960-e23b-76f3-9f08-2f0a67bb6406%7E01a2a960-e26d-7042-9a59-a3cb3a625ddf",
+    "endPath": "/projects/01a2a960-e23b-76f3-9f08-2f0a67bb6406/specs?d=spec-capability%3A01a2a960-e23b-76f3-9f08-2f0a67bb6406%7E01a2a960-e26d-7042-9a59-a3cb3a625ddf&d=spec-requirement%3A01a2a960-e23b-76f3-9f08-2f0a67bb6406%7E01a2a960-e28a-719f-97ce-343bf92fd8fa",
+    "endAnchors": [
+      {
+        "text": "livespec"
+      },
+      {
+        "role": "heading",
+        "name": "Linked work"
+      },
+      {
+        "role": "link",
+        "name": "Linked work"
+      },
+      {
+        "text": "#1"
+      },
+      {
+        "text": "issue"
+      },
+      {
+        "text": "First issue"
+      },
+      {
+        "text": "open"
+      },
+      {
+        "text": "#2"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "rate-limit"
+      },
+      {
+        "text": "src/limits/**"
+      },
+      {
+        "text": "Per-IP cap"
+      },
+      {
+        "text": "version 2 by tighten-limits"
+      },
+      {
+        "text": "version 1 by seed-docs"
+      },
+      {
+        "text": "Burst"
+      },
+      {
+        "role": "button",
+        "name": "Requirements",
+        "states": ["expanded"]
+      },
+      {
+        "text": "requirement"
+      }
+    ],
+    "endWaitMs": 13391,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
