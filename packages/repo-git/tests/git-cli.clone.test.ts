@@ -249,23 +249,54 @@ describe("GitCli.clone clean-up that fails", () => {
     chmodSync(dir, 0o500);
   };
 
-  test.skipIf(asRoot)("a cancelled clone stays cancelled", async () => {
-    const { s, logger, dir } = setup(async (args, opts) => {
-      lock(target(args));
-      await new Promise<void>((r) => opts.signal?.addEventListener("abort", () => r()));
+  /** A clone that runs `prepare` on the target and ends only when aborted; `ready` says when. */
+  const heldClone = (prepare: (dir: string) => void) => {
+    const ready = Promise.withResolvers<void>();
+    const script: Script = async (args, opts) => {
+      prepare(target(args));
+      const aborted = new Promise<void>((r) => opts.signal?.addEventListener("abort", () => r()));
+      ready.resolve();
+      await aborted;
       return { code: null, stdout: "", stderr: "", timedOut: false, aborted: true };
-    });
+    };
+    return { script, ready: ready.promise };
+  };
+
+  const cancelWhenReady = async ({ s, dir }: ReturnType<typeof setup>, ready: Promise<void>) => {
     const controller = new AbortController();
+    const pending = s.git.clone(s.remoteUrl, dir, undefined, { signal: controller.signal });
+    await ready;
+    controller.abort();
+    return pending;
+  };
+
+  test.skipIf(asRoot)("a cancelled clone stays cancelled", async () => {
+    const held = heldClone(lock);
+    const run = setup(held.script);
     try {
-      const pending = s.git.clone(s.remoteUrl, dir, undefined, { signal: controller.signal });
-      setTimeout(() => controller.abort(), 50);
-      const result = await pending;
+      const result = await cancelWhenReady(run, held.ready);
       expect(!result.ok && result.error.code).toBe("failed");
       expect(!result.ok && result.error.details?.cancelled).toBe(true);
-      expect(logger.entries).toEqual([warning]);
-      expect(JSON.stringify(logger.entries)).not.toContain(s.workDir);
+      expect(run.logger.entries).toEqual([warning]);
+      expect(JSON.stringify(run.logger.entries)).not.toContain(run.s.workDir);
     } finally {
-      chmodSync(dir, 0o700);
+      chmodSync(run.dir, 0o700);
+    }
+  });
+
+  test.skipIf(asRoot)("an empty folder that cannot be read after a cancel is logged", async () => {
+    const held = heldClone((dir) => chmodSync(dir, 0o000));
+    const run = setup(held.script);
+    mkdirSync(run.dir);
+    try {
+      const result = await cancelWhenReady(run, held.ready);
+      expect(!result.ok && result.error.code).toBe("failed");
+      expect(!result.ok && result.error.details?.cancelled).toBe(true);
+      expect(run.logger.entries).toEqual([
+        { ...warning, fields: { code: "EACCES", error: "Error" } },
+      ]);
+    } finally {
+      chmodSync(run.dir, 0o700);
     }
   });
 
