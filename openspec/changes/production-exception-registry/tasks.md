@@ -10,10 +10,10 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Write failing tests for reading entries: valid, missing field, extra field, unknown kind
-- [ ] 2.2 Write failing tests for the comparison: approved, not approved, matching nothing, changed code, a copy, refused
-- [ ] 2.3 Write failing tests for the project reader: production files, test files, lint exclusions, `*_test.go`, untracked files
-- [ ] 2.4 Implement the registry, the comparison and the project reader
+- [x] 2.1 Write failing tests for reading entries: valid, missing field, extra field, unknown kind
+- [x] 2.2 Write failing tests for the comparison: approved, not approved, matching nothing, changed code, a copy, refused
+- [x] 2.3 Write failing tests for the project reader: production files, test files, lint exclusions, `*_test.go`, untracked files
+- [x] 2.4 Implement the registry, the comparison and the project reader
 
 ## 3. Directives in TypeScript, JavaScript, Svelte, CSS, HTML and Go
 
