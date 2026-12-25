@@ -107,6 +107,7 @@ describe("renderRolePrompt", () => {
   test("Supplied status counts as the call", () => {
     expect(PROTOCOL).toContain("`get_status`");
     expect(PROTOCOL).toContain("`project-status`");
+    expect(PROTOCOL).toContain("counts as that call for the first input after it");
   });
 
   test("the commit rule is present only for main and implementer", () => {
