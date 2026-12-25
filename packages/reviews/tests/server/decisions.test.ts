@@ -74,6 +74,23 @@ describe("requestFindingDecision", () => {
     expect(h.decisions.opened).toEqual([]);
   });
 
+  test("A finding closed just before the transaction opens nothing", async () => {
+    const f1 = await oneFinding();
+    const realTransact = h.reviewRequests.transact.bind(h.reviewRequests);
+    h.reviewRequests.transact = async (work) => {
+      h.reviewRequests.transact = realTransact;
+      must(
+        await h.service.closeFindings(CHANGE, [{ findingId: f1, kind: "rejected", reason: "x" }]),
+      );
+      return realTransact(work);
+    };
+    expect(codeOf(await h.service.requestFindingDecision(f1, decisionInput()))).toBe(
+      "finding-closed",
+    );
+    expect(h.decisions.opened).toEqual([]);
+    expect((await h.repo().getFinding(f1))?.decisions).toEqual([]);
+  });
+
   test("an unknown finding is refused with finding-not-found", async () => {
     const missing = idOf("finding", "nope");
     expect(codeOf(await h.service.requestFindingDecision(missing, decisionInput()))).toBe(
