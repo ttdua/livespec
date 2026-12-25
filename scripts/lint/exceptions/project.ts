@@ -104,3 +104,20 @@ export function openProject(root: string): Project {
     read: (file) => readFileSync(join(root, file), "utf8"),
   };
 }
+
+/**
+ * Parses the content of `file` with `parse`; throws an `Error` that starts with the file name
+ * when the parser refuses the content.
+ */
+export function parseConfig(
+  project: Project,
+  file: string,
+  parse: (text: string) => unknown,
+): unknown {
+  const content = project.read(file);
+  try {
+    return parse(content);
+  } catch (error) {
+    throw new Error(`${file}: ${String(error)}`, { cause: error });
+  }
+}

@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import type { Finding } from "./registry.ts";
+import { isRecord, type Finding } from "./registry.ts";
 import type { StrictLevel } from "./strict-level.ts";
 
 type Level = StrictLevel["lint"];
@@ -17,8 +17,6 @@ const KNOWN_KEYS: readonly string[] = [
   "overrides",
 ];
 const OVERRIDE_KEYS: readonly string[] = ["files", "excludeFiles", "rules"];
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const RECORD = v.custom<Readonly<Record<string, unknown>>>(isRecord);
 const STRINGS = v.array(v.string());
 const SEVERITIES: Readonly<Record<string, Severity>> = {

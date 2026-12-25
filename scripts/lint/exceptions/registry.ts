@@ -28,7 +28,8 @@ const FIELDS: readonly string[] = ["kind", "file", "content", "reason", "approve
 type Parsed = { readonly entry: Entry } | { readonly problem: string };
 type Text = { readonly text: string } | { readonly problem: string };
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+/** Whether the value is a plain object, not `null` and not an array. */
+export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 function textField(where: string, record: Readonly<Record<string, unknown>>, name: string): Text {
