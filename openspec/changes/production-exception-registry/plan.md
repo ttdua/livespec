@@ -14,7 +14,7 @@
 - No new dependency. No change to product code.
 - Every commit passes the pre-commit hook (`task fmt`, `task lint`). Never bypass a hook.
 - Code under `scripts/` follows the production rules from Task 1 on: no type assertions, no `console`, no suppressions, JSDoc only. Fix a finding in code; if that seems impossible, stop and ask the owner.
-- Only the 28 entries in `brainstorm.md` are approved. Never add an entry or fill in `approvedBy` for anything else.
+- Only the 28 entries in `brainstorm.md` are approved, plus the four `no-empty` entries of #428 once the owner confirms their new form (Task 7). Never add an entry or fill in `approvedBy` for anything else.
 - Tests that run git use `withoutGitEnv` from `packages/repo-git/tests/support/temp`.
 - English for code, comments and commits. Commit scope `repo-scaffold`, suffix `(#280)`.
 
@@ -169,7 +169,7 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
   | `f() //nolint:errcheck // why` in `.go` | that line, trimmed |
   | `//nolint:errcheck` / `func f() {` in `.go` | both lines |
   | ``/** Finds `oxlint-disable` comments. */``, `// see @ts-ignore`, `const nolint = 1;` in `.ts` | none |
-- [ ] **Step 2:** Write the failing test `the repository holds exactly the approved suppressions`: `directiveFindings` over `openProject(ROOT).production` returns six findings without a refusal, in the files of entries 1–6 of `brainstorm.md`.
+- [ ] **Step 2:** Write the failing test `the repository holds exactly the approved suppressions`: `directiveFindings` over `openProject(ROOT).production` returns ten findings without a refusal: in the files of entries 1–6 of `brainstorm.md`, and in the four files that #428 added to `lint/exceptions.json` on `main` (`file-logger.ts`, `request.ts`, `telemetry/src/client.ts`, `commit-listeners.ts`).
 - [ ] **Step 3:** Run `bun test tests/repo/exceptions/directives.test.ts`. Expected: fails.
 - [ ] **Step 4:** Implement. A directive counts right after `//`, `/*` or `<!--`, or at the start of a line, with only white space, `/` and `*` in between; the `@ts-` names match as a prefix. Look for `nolint` only in `.go`, for the others in every other file type. Rule names end at ` -- `, `*/` or `-->`.
 - [ ] **Step 5:** Run `bun test tests/repo/exceptions` and `task lint`. Expected: pass.
@@ -185,7 +185,7 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 
 **Files:**
 - Create: `scripts/lint/exceptions/rust.ts`
-- Modify: `scripts/lint/rust-attributes.ts`
+- Modify: `scripts/lint/rust-attributes.ts`, `scripts/lint/check-rust-attributes.ts`
 - Test: `tests/repo/rust-rules.test.ts`, `tests/repo/exceptions/rust.test.ts`
 
 **Interfaces:**
@@ -326,7 +326,7 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 - [ ] **Step 3:** Add to `agents-md.test.ts` the test `Exception rule`: the text holds `lint/exceptions.json`, `lint/strict-level.json`, `task lint:exceptions` and `waits for the owner's approval`.
 - [ ] **Step 4:** Run the three files. Expected: the new tests fail.
 - [ ] **Step 5:** Implement `kinds.ts` (`suppression`: directives over `production` plus Rust; `configuration`: Tasks 5 and 6) and rewrite `check-exceptions.ts`.
-- [ ] **Step 6:** Rewrite `lint/exceptions.json`: entries 1–6 with their current `reason` and `approvedBy` and the content the checker reports; entries 7–28 with the reasons in `brainstorm.md` and `approvedBy: "ttdua"`. If the checker reports anything beyond these 28, stop and ask the owner.
+- [ ] **Step 6:** Rewrite `lint/exceptions.json`: entries 1–6 with their current `reason` and `approvedBy` and the content the checker reports; entries 7–28 with the reasons in `brainstorm.md` and `approvedBy: "ttdua"`. The four `no-empty` entries of #428 are carried over the same way after the owner confirms them. If the checker reports anything else, stop and ask the owner.
 - [ ] **Step 7:** Add the leaf; drop the two old commands; delete the old script and fixtures. Remove from the plugin `approved-exceptions`, its helpers and its header text, and from `.oxlintrc.json` its two rule lines and `settings.livespec.exceptions`. Delete the four tests of the old rule in `lint-rules.test.ts`, `describe("check-rust-attributes")`, and the temporary exemptions of Task 5 Step 3. From `check-config.test.ts` delete what moved to `format-config.test.ts`: `no other file configures lint or format`, `stray configuration files are recognised`, `a manifest with a prettier key is recognised` and `files with non-ASCII names are listed`, with their helpers.
 - [ ] **Step 8:** Update `AGENTS.md`: the `task lint` line names `lint:exceptions`; the lint and Rust convention lines describe the registry, the strict level (a new rule goes into both files), what cannot be approved, `scripts/**` as production code, and that an agent proposes an entry and waits for the owner's approval.
 - [ ] **Step 9:** Run `task check`. Expected: exit 0.
