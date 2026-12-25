@@ -3,6 +3,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GitCli, bunCommandRunner, type CommandRunner } from "../src/index.ts";
+import { recordingLogger } from "./support/recording.ts";
 import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "./support/temp.ts";
 
 afterAll(cleanupTemp);
@@ -425,33 +426,42 @@ describe("GitCli containsWork leaves nothing behind", () => {
     return { runner, folders };
   };
 
-  test("a folder that cannot be removed does not replace the answer", async () => {
-    const w = world();
-    w.moveMain();
-    const merged = w.land.squash(w.c2);
-    const locked: string[] = [];
-    const runner: CommandRunner = async (args, opts) => {
-      const result = await bunCommandRunner(args, opts);
-      if (args[0] !== "merge-tree") return result;
-      const folder = join(opts.cwd ?? "", "locked");
-      mkdirSync(folder);
-      writeFileSync(join(folder, "file"), "");
-      chmodSync(folder, 0o000);
-      locked.push(folder);
-      return result;
-    };
-    try {
-      expect(
-        await w.holds(merged, w.c2, new GitCli({ logger: noopLogger, env: w.env, runner })),
-      ).toBe(true);
-      expect(locked).toHaveLength(1);
-    } finally {
-      for (const folder of locked) {
-        chmodSync(folder, 0o755);
-        rmSync(dirname(folder), { recursive: true });
+  test.skipIf(process.getuid?.() === 0)(
+    "a folder that cannot be removed is logged and does not replace the answer",
+    async () => {
+      const w = world();
+      w.moveMain();
+      const merged = w.land.squash(w.c2);
+      const locked: string[] = [];
+      const runner: CommandRunner = async (args, opts) => {
+        const result = await bunCommandRunner(args, opts);
+        if (args[0] !== "merge-tree") return result;
+        const folder = join(opts.cwd ?? "", "locked");
+        mkdirSync(folder);
+        writeFileSync(join(folder, "file"), "");
+        chmodSync(folder, 0o000);
+        locked.push(folder);
+        return result;
+      };
+      const logger = recordingLogger();
+      try {
+        expect(await w.holds(merged, w.c2, new GitCli({ logger, env: w.env, runner }))).toBe(true);
+        expect(locked).toHaveLength(1);
+        expect(logger.entries).toEqual([
+          {
+            level: "warn",
+            msg: "merge check folder not removed",
+            fields: { code: expect.any(String) },
+          },
+        ]);
+      } finally {
+        for (const folder of locked) {
+          chmodSync(folder, 0o755);
+          rmSync(dirname(folder), { recursive: true });
+        }
       }
-    }
-  });
+    },
+  );
 
   test.each([
     ["another exit code", { code: 128, stdout: "", stderr: "fatal: broken" }],

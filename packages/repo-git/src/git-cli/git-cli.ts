@@ -336,12 +336,13 @@ export class GitCli implements GitPort {
     const read = await this.#exec.run(args, { cwd: cwd.value });
     if (!read.ok) return asFailed(read.error);
     const [objectFormat = "", ...path] = read.value.stdout.replace(/\n$/, "").split("\n");
-    return holdsMergedWork(this.#unconfigured, {
+    const query = {
       objectsDir: resolve(cwd.value, path.join("\n")),
       objectFormat,
       commit: merged.value,
       head: theirs.value,
-    });
+    };
+    return holdsMergedWork(this.#unconfigured, query, this.#logger);
   }
 
   async mergeBase(dir: string, a: string, b: string): G<string> {
