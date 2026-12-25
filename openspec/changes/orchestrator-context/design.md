@@ -70,7 +70,7 @@ A notice is unseen until a request that held it was answered. The raw history is
 | All results of one tool round | 15 % |
 | Compaction summary, all parts | 20 % |
 
-Why the shares hold, in percent of a 32 000-token window. The system prompt and tool schemas are 3 047 tokens today, and a test keeps them at or below 12 %. `K` is the recent context that a compaction keeps (D5).
+Why the shares hold, in percent of a 32 000-token window. The system prompt and tool schemas are 3 649 tokens with the ninth tool and the new skill text, and a test keeps them at or below 12 % (3 840). `K` is the recent context that a compaction keeps (D5).
 
 | Request | Largest sum | Limit |
 |---|---|---|
@@ -78,7 +78,7 @@ Why the shares hold, in percent of a 32 000-token window. The system prompt and 
 | After a cut | system 12 + summary 20 + `K` + the entry that crosses `K`, 10 | 42 + `K` |
 | After a cut before the last round | system 12 + summary 20 + model message 10 + round 15 | 57 |
 
-The blocking threshold is at least 60 %, and `K` is always at least 45 % below it, so all three fit. The one thing the application does not control is the length of a single model message, hence the exception in the goal.
+The blocking threshold is at least 60 %, and `K` is always at least 45 % below it, so all three fit. The rows bound a request right after a compaction. Before one, a request may grow up to the threshold itself; the largest one measured with a backlog was 19 157 of 19 200. The one thing the application does not control is the length of a single model message, hence the exception in the goal.
 
 - Tool results are shortened in an `afterTool` hook, which also sees the error results pi-durable writes itself. The text of those is in `diagnostics`, so the hook shortens output and diagnostics within one budget. It divides the round share by the number of calls in the round, read from `LiveDoc.tools`.
 - pi-durable places queued user messages one per tool round, so a backlog adds one input at a time and compaction runs in between.
@@ -191,6 +191,7 @@ Four points were not in `brainstorm.md` and follow from the 32k goal. They need 
 - [The estimate is high for some languages] → less history is shown, never too much.
 - [A very large tool result is shortened on small models] → the marker tells the model to narrow the read with `read_item` or `search_project`.
 - [A pi-durable upgrade changes the fallback for a failing hook] → a test asserts that a failing store read leads to no summary request.
+- [A run ends after 20 tool rounds, and a backlog joins one run] → specified before this change and not altered. Messages the model did not reach get the fallback `reply`. In a test with two rounds per message, 10 of 20 were reached.
 
 ## Migration Plan
 
