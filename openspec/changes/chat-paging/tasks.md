@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Measure a thread page on the real store before the index
-- [ ] 2.2 Add the index migration and prove both query plans ("Thread page cost", design D9)
-- [ ] 2.3 Measure again and keep both results for the pull request
+- [x] 2.1 Measure a thread page on the real store before the index
+- [x] 2.2 Add the index migration and prove both query plans ("Thread page cost", design D9)
+- [x] 2.3 Measure again and keep both results for the pull request
 
 ## 3. Chat server: pages from a position and the newest id
 
