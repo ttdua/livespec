@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `4e23d4d4..6f9da887`, followed by the commit of the receipts
-- **Count**: `63`
+- **Range**: `4e23d4d4..5157844f`, followed by the commit of the receipts
+- **Count**: `65`
 - The change started at `7f27f3f9`. `main` was merged twice in iteration 2, last at `4e23d4d4`; the branch is level with it.
 
 ---
@@ -28,7 +28,7 @@
 
 - **Completed**: `28 of 28` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: `none`
-- Gates at `6f9da887`, `main` included: `task check` 11050 pass, 4 skip, 0 fail; `task e2e` in strict replay 254 technical checks and 268 journeys pass; `task test:os` 35 pass, 2 skip, 0 fail.
+- Gates at `5157844f`, `main` included: `task check` 11050 pass, 4 skip, 0 fail; `task e2e` in strict replay 254 technical checks and 268 journeys pass; `task test:os` 35 pass, 2 skip, 0 fail.
 
 ---
 
@@ -85,7 +85,7 @@ Closed the warnings of `verify.md` (iteration 1), on `ui-settings-pools` itself:
 - W3, S3, S4: documents, `e1983757`.
 - W5: `main` merged in `cff6946b` and `054bf46a`. The second merge had conflicts with `writable folders` (#310); both sides are kept, and the delta of *Settings areas* names the new section.
 - Three minors of that review: `8d8b33fe`, written by the parent. This commit and the second merge were reviewed and approved.
-- The minors of that second review and the suggestions of the verifier: `6f9da887`, tests and one shared schema, written by the parent, each check proved by a mutation. Not reviewed again.
+- The minors of that second review and the suggestions of the verifier: `6f9da887`, tests and one shared schema, written by the parent, each check proved by a mutation. Reviewed and approved; its two minors are fixed in `5157844f`.
 
 ---
 

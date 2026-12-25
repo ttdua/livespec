@@ -67,7 +67,7 @@ The five MODIFIED requirements were compared with `openspec/specs/` as it is aft
 ## 4. Scenario Coverage
 
 - [x] Every scenario maps to a test
-- [x] The project test commands were run fresh in this step, at `6f9da887`, which holds `main` up to `4e23d4d4`
+- [x] The project test commands were run fresh in this step, at `5157844f` (`task test:os` at `6f9da887`; one browser check changed since), which holds `main` up to `4e23d4d4`
 
 | Command | Exit | Result |
 |---|---|---|
@@ -120,7 +120,7 @@ Every entry under "Contract deviations" in `apply.md` was found in the code.
 
 - [x] Working tree is clean
 
-**Commit range**: `4e23d4d4..6f9da887`, 63 commits, before the commit of this report. The branch is level with `origin/main`.
+**Commit range**: `4e23d4d4..5157844f`, 65 commits, before the commit of this report. The branch is level with `origin/main`.
 
 ---
 
@@ -137,7 +137,6 @@ None.
 ### SUGGESTION
 
 - **S1.** The purpose of `openspec/specs/ui-settings-library/spec.md` still describes one settings page with three tabs. A delta cannot change it. Update it when the specs are synced at archive.
-- **S2.** Commit `6f9da887` (three checks, one shared schema) was written after the last review. Read it in the review of the pull request.
 
 ### Closed since iteration 1
 
@@ -160,7 +159,7 @@ None.
 ## Overall Decision
 
 - [ ] PASS
-- [x] PASS_WITH_WARNINGS: no critical issue and no warning; two suggestions remain
+- [x] PASS_WITH_WARNINGS: no critical issue and no warning; one suggestion remains
 - [ ] FAIL
 
 **Next step**: `/opsx-continue` in this worktree for the finalize artifact.
