@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-settings-pools`
-**Iteration**: `1`
-**Applied at**: `2026-12-25 10:47`
+**Iteration**: `2`
+**Applied at**: `2026-12-25 12:36`
 **Executor**: `subagent-driven-development`
 
 ---
@@ -18,9 +18,9 @@
 
 ## Commits
 
-- **Range**: `7f27f3f9..4318937d`, followed by the commit of this receipt
-- **Count**: `53`
-- `origin/main` has moved by 4 commits (`82a4279d`). A trial merge has no conflict; the merged result was not tested.
+- **Range**: `4e23d4d4..8d8b33fe`, followed by the commit of this receipt
+- **Count**: `61`
+- The change started at `7f27f3f9`. `main` was merged twice in iteration 2, last at `4e23d4d4`; the branch is level with it.
 
 ---
 
@@ -28,7 +28,7 @@
 
 - **Completed**: `28 of 28` checkboxes in tasks.md flipped to `- [x]`
 - **Remaining**: `none`
-- Gates on the merged branch at `4b3b68a4`: `task check` 10397 pass, 4 skip, 0 fail; `task e2e` in strict replay 236 technical checks and 258 journeys pass. Only documents changed since.
+- Gates at `8d8b33fe`, `main` included: `task check` 11050 pass, 4 skip, 0 fail; `task e2e` in strict replay 252 technical checks and 268 journeys pass; `task test:os` 35 pass, 2 skip, 0 fail.
 
 ---
 
@@ -55,6 +55,7 @@ Internal:
 - `providerFormSchema`: `headers` and `models` accept `undefined` where a row was removed; the service maps issues back to the row.
 - `useAppSettingsFollow` and `changeReviewerIndependence`: new, shared by the `App` form and the reviewer switch.
 - `WorkerPoolView.choices`: no `added`; nothing read it.
+- `listedIssues` and `ListedIssue`: now `detailIssues` and `SettingsIssue`, the names `main` gave the same function.
 
 ---
 
@@ -76,18 +77,26 @@ The whole-branch review of `7f27f3f9..47857de4` found 1 Critical (project model 
 
 ---
 
+## Iteration 2
+
+Closed the warnings of `verify.md` (iteration 1), on `ui-settings-pools` itself:
+
+- W1, W2, S1, S2, W4: new tests in `0e50edae` and `a257d109`, each proved by a mutation. Reviewed, approved.
+- W3, S3, S4: documents, `e1983757`.
+- W5: `main` merged in `cff6946b` and `054bf46a`. The second merge had conflicts with `writable folders` (#310); both sides are kept, and the delta of *Settings areas* names the new section.
+- Three minors of that review: `8d8b33fe`, written by the parent.
+
+---
+
 ## Left open
 
-- For the owner: two native actions in `tests/repo/native-actions.json`, "Moving a decider up" and "Unsaved rows of one project stay out of another".
-- A key set in another tab just before the live update arrives is not asked about when the origin changes (D11).
-- `removeProvider` in `model-pools` only logs a failed credential delete, so the same id registered again would use the old key.
-- Sources, skills and MCP server forms still show a stale list after a refusal for a removed entry.
-- `moveDecider` and `editRuntime` read before they write, outside one serial step.
-- The project `Models` form, the decider strategy and a decider move show no saved message.
-- Forms outside the project settings page were not checked for input kept across projects.
-- Recording browser tests can hang on a stalled model request; replay calls no model.
+- #408: a key set in another tab just before the live update arrives is not asked about (D11); a failed credential delete can leave a key for the same id.
+- #409: older settings forms show a stale list after a refusal for a removed entry; forms outside the project settings page were not checked for input kept across entities.
+- #410: no saved message for the project `Models` form, the strategy and a decider move.
+- #411: `moveDecider` and `editRuntime` read before they write.
+- #412: recordings can hang on a stalled model request.
 
-None of these has an issue yet.
+The owner approved these issues and the two native actions on 2026-12-25.
 
 ---
 
