@@ -23,6 +23,7 @@ import { dialogsMigrations } from "../../../apps/web/src/lib/features/dialogs/se
 import { decidersMigrations } from "@livespec/decider-system-one/server";
 import { docsMigrations } from "@livespec/durable-docs";
 import { forgeMigrations } from "@livespec/forge";
+import { forgeItemsMigrations } from "@livespec/forge-items";
 import { inputsMigrations } from "@livespec/inputs";
 import { changesMigrations } from "@livespec/changes";
 import { packsMigrations } from "@livespec/packs";
@@ -1383,6 +1384,7 @@ describe("composeApp", () => {
       inputsMigrations,
       referencesMigrations,
       docsMigrations,
+      forgeItemsMigrations,
       poolsMigrations,
       decidersMigrations,
       usageMigrations,
