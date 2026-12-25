@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `references-forge-items`
-**Iteration**: `1`
-**Applied at**: `2026-12-25 04:19`
+**Iteration**: `2`
+**Applied at**: `2026-12-25 09:50`
 **Executor**: `subagent-driven-development` (implementer: `superspec.implementer`; reviews: `superspec.task-reviewer`)
 
 ---
@@ -12,14 +12,14 @@
 - **Worktree path**: `/Users/naicoi/Projects/oss/livespec.references-forge-items`
 - **Worktree branch**: `references-forge-items`
 - **Feature branch**: `change/references-forge-items` (created at the scaffold commit, because the session already stood on a worktree branch with the change's name)
-- **Base branch**: `main` (merge base `b16474c6`)
+- **Base branch**: `main` (merged up to `31b3a438`)
 
 ---
 
 ## Commits
 
-- **Range**: `95a5937e..5eb7e656`
-- **Count**: `25`
+- **Range**: `95a5937e..799e671e`
+- **Count**: `30` on the branch itself, merges included
 
 ---
 
@@ -69,7 +69,7 @@ The GitHub contract cassette was recorded once against `ttdua/livespec-forge-san
 
 1. An empty list of numbers answers no item without asking the forge, also for an unknown repository.
 2. The outcome of a read is kept per number when the wait limit passes (design D5 and the plan were updated).
-3. The page stops waiting for a refresh after 30 seconds, so a stalled request cannot stop all refreshing. The specs do not name this limit.
+3. The page stops waiting for a refresh after 30 seconds, so a stalled request cannot stop all refreshing. Design D11 names it.
 4. The missing timeout of the `gh` token command is not fixed here: it belongs to `forge-accounts`.
 5. Chips from both pickers keep citing version 1, as the specs say.
 
@@ -77,8 +77,8 @@ The GitHub contract cassette was recorded once against `ttdua/livespec-forge-san
 
 | Item | When |
 |---|---|
-| `gh` token command without a timeout: while it hangs, reads of that item wait for the limit each time, until a restart | Needs an issue; proposed to the user |
-| A chip just sent reads as `changed` for agents when the item changed before, because chips cite version 1 | Needs an issue; proposed to the user |
+| `gh` token command without a timeout: while it hangs, every forge call of the connection waits, until a restart | #404 |
+| A chip just sent reads as `changed` for agents when the item changed before, because chips cite version 1 | #405 |
 | `gitea/items.ts`: with several failures at once the last one gives the error code | Next change of `getItems` |
 | Six files of the chat and references features still spell out the kinds `issue` and `pull-request` | When one of them is next touched |
 | A message sent before the chat's first live value can leave an older chip of the same item behind until the next refresh | Accepted: corrects itself |
@@ -86,6 +86,15 @@ The GitHub contract cassette was recorded once against `ttdua/livespec-forge-san
 
 ---
 
+## Iteration 2: merge with `main`
+
+- `main` was merged three times (`b99b0dbf`, `be01466a`, `f2e16abe`). Six files conflicted in the first merge; both sides were kept.
+- The delta of `Domain event catalog` was rewritten from the new text on `main`, and `ui-timelines` › Timeline request budget got a delta: a dialog with forge chips sends one refresh.
+- Warnings W1 to W3 and suggestions S2 and S3 of the first verification are fixed. A `superspec.task-reviewer` approved the merge; its one minor finding is fixed too.
+- Fresh results are in `verify.md`.
+
+---
+
 ## Next step
 
-Run `/opsx-verify`. `main` moved during apply (`ui-timelines`): merging it conflicts in `compose.ts`, `events/catalog.ts`, `catalog.test.ts` and `requests/src/server/reads.ts`. Resolve that before or during finalize and run the checks again.
+Finalize, at the code review gate.

@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `references-forge-items`
-**Verified at**: `2026-12-25 07:56`
-**Iteration**: `1`
-**Verifier**: parent session (all commands of sections 1, 2, 4 and 6), with independent evidence from `superspec.verifier` for sections 3 to 5
+**Verified at**: `2026-12-25 09:50`
+**Iteration**: `2`
+**Verifier**: parent session (all commands of sections 1, 2, 4 and 6), with independent evidence from `superspec.verifier` for sections 3 to 5 (collected at `0d4578d5`) and a review of the merge with `main` by `superspec.task-reviewer`
 
 ---
 
@@ -39,14 +39,14 @@ exit 0
 - [x] REMOVED: not applicable, the change removes none
 - [x] RENAMED: not applicable, the change renames none
 
-The verifier read the code for each row. The parent checked that every cited file and line exists and read a sample of them (evidence admission, loading, search rule, chat refresh).
+The verifier read the code for each row. The parent checked that every cited file and line exists and read a sample of them (evidence admission, loading, search rule, chat refresh). After the merge with `main` the parent moved the line numbers to the merged files.
 
 | Requirement | Operation | Status | Evidence (file:line) or reason |
 |---|---|---|---|
-| `composition-root` › Forge items wiring | ADDED | Pass | `apps/web/src/lib/server/composition/wire-forge-items.ts:66-102`, `wire.ts:359`, `compose.ts:233` |
-| `composition-root` › Forge items read after events | ADDED | Pass | `apps/web/src/lib/server/composition/forge-items-adapters.ts:89-102`, `compose.ts:380` |
+| `composition-root` › Forge items wiring | ADDED | Pass | `apps/web/src/lib/server/composition/wire-forge-items.ts:66-102`, `wire.ts:367`, `compose.ts:244` |
+| `composition-root` › Forge items read after events | ADDED | Pass | `apps/web/src/lib/server/composition/forge-items-adapters.ts:89-102`, `compose.ts:397` |
 | `composition-root` › Forge writes read the item again | ADDED | Pass | `apps/web/src/lib/server/composition/watched-project-forge.ts:16-66`, `wire-forge-items.ts:49-58` |
-| `domain-contracts` › Domain event catalog | MODIFIED | Pass | `packages/contracts/src/events/catalog.ts:173,242` (see W1) |
+| `domain-contracts` › Domain event catalog | MODIFIED | Pass | `packages/contracts/src/events/catalog.ts:178,248` |
 | `domain-contracts` › ForgePort issues | MODIFIED | Pass | `packages/contracts/src/ports/forge/port.ts:115`, `packages/contracts/tests/ports/forge/fake.ts:166` |
 | `forge-gitea` › Gitea items by number | ADDED | Pass | `packages/forge/src/gitea/items.ts:37-65` |
 | `forge-github` › GitHub items by number | ADDED | Pass | `packages/forge/src/github/items.ts:75-88`, `http.ts:85,177` |
@@ -80,24 +80,25 @@ The verifier read the code for each row. The parent checked that every cited fil
 | `ui-shell-dialogs` › Refused forge item refresh | ADDED | Pass | `apps/web/src/lib/features/references/schemas/references.schema.ts:21-26`, `remote/references.remote.ts:43` |
 | `ui-shell-dialogs` › Limits of the forge chip refresh | ADDED | Pass | `apps/web/src/lib/features/references/domain/forge-refresher.ts:103-111,126-129,168-173` |
 | `ui-shell-dialogs` › Forge item read again after its page was opened | ADDED | Pass | `apps/web/src/lib/features/references/domain/forge-refresher.ts:99-106`, `components/ReferenceChip.svelte` |
-| `ui-shell-dialogs` › Forge reference chips | MODIFIED | Pass | `apps/web/src/lib/features/references/domain/chip-view.ts:52-66`, `server/references.service.ts:77-86` |
+| `ui-shell-dialogs` › Forge reference chips | MODIFIED | Pass | `apps/web/src/lib/features/references/domain/chip-view.ts:53-67`, `server/references.service.ts:77-86` |
 | `ui-shell-dialogs` › References resolve in one batch | MODIFIED | Pass | `apps/web/src/lib/features/references/remote/references.remote.ts:25-36`, `server/references.service.ts:118-137` |
 | `ui-shell-dialogs` › Remote arguments and mutations follow the platform rules | MODIFIED | Pass | `apps/web/src/lib/features/references/schemas/references.schema.ts`, `remote/references.remote.ts:44` |
 | `ui-shell-dialogs` › Live data over SSE | MODIFIED | Pass | `apps/web/src/lib/features/chat/server/chat-version.ts`, `apps/web/src/lib/features/references/domain/forge-refresher.ts` |
+| `ui-timelines` › Timeline request budget | MODIFIED | Pass | `apps/web/src/lib/features/references/domain/forge-refresher.ts` (one command per 100 items), proven by `tests/e2e/timelines-request-count.check.ts` |
 
 ---
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test (143 of 143; W3 and S1 name two whose test proves only part)
+- [x] Every scenario maps to a test (144 of 144; S1 names one whose test proves only part)
 - [x] The project test command was run fresh in this step
 
-**Run on**: `0d4578d5`, 07:36 to 07:54
+**Run on**: `f2e16abe`, the branch with `main` at `31b3a438` merged, 2026-12-25 09:31 to 09:47. Afterwards only `tests/e2e/timelines-request-count.check.ts` changed; it was replayed three times, 4 of 4 each time.
 
 | Test command | Exit | Result |
 |---|---|---|
-| `LIVESPEC_TEST_WORKERS=4 task check` | 0 | unit tests 9830 pass, 4 skip, 0 fail; lint, Rust and Go tests and web build included |
-| `task e2e -- --workers 1` (strict replay) | 0 | technical checks 180 of 180, journeys 178 of 178 |
+| `LIVESPEC_TEST_WORKERS=4 task check` | 0 | unit tests 10643 pass, 4 skip, 0 fail; lint, Rust and Go tests and web build included |
+| `task e2e -- --workers 1` (strict replay) | 0 | technical checks 227 of 227, journeys 214 of 214 |
 
 Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `packages/forge-items/tests`, `R` = `packages/references/tests`, `W` = `tests/web`, `E` = `tests/e2e`, `J` = `tests/journeys`.
 
@@ -204,7 +205,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 | `requests` › Forge down while revising | `packages/requests/tests/server/commands.test.ts` |
 | `requests` › Repeated key while the forge is down | `packages/requests/tests/server/commands.test.ts` |
 | `ui-chat` › Sent chip shows the new state | `J/chat-compose.journey.ts` |
-| `ui-chat` › Earlier chip of the same item | `E/chat-live.check.ts` and `W/chat/mutation-cover.test.ts` |
+| `ui-chat` › Earlier chip of the same item | `E/chat-live.check.ts` and `W/shared/mutation-cover.test.ts` |
 | `ui-chat` › Send with an unreadable forge | `E/forge-refresh.check.ts` |
 | `ui-chat` › Unknown project is refused | `E/chat-remote.check.ts` (existing) |
 | `ui-chat` › Live stream yields versions only | `E/chat-live.check.ts` (existing) |
@@ -229,7 +230,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 | `ui-shell-dialogs` › Refresh carries the chips | `E/forge-refresh.check.ts` |
 | `ui-shell-dialogs` › Slow forge does not hold the page | `W/references/references.service.test.ts` |
 | `ui-shell-dialogs` › Unknown project of a refresh | `E/forge-refresh.check.ts` |
-| `ui-shell-dialogs` › Too many items | `W/references/references.schema.test.ts` |
+| `ui-shell-dialogs` › Too many items | `W/references/references.schema.test.ts` and `E/forge-refresh.check.ts` |
 | `ui-shell-dialogs` › Hidden page asks nothing | `W/references/forge-refresher.test.ts` |
 | `ui-shell-dialogs` › Page opened in the background | `W/references/forge-refresher.test.ts` |
 | `ui-shell-dialogs` › Failing forge is not asked in a loop | `W/references/forge-refresher.test.ts` |
@@ -246,6 +247,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 | `ui-shell-dialogs` › Update arrives without polling | `E/live.check.ts` (existing) |
 | `ui-shell-dialogs` › Mutation reconnects live queries | `E/live.check.ts` (existing) |
 | `ui-shell-dialogs` › Disconnect releases the subscription | `E/live.check.ts` (existing) |
+| `ui-timelines` › Small and large timeline | `E/timelines-request-count.check.ts`, updated |
 
 ---
 
@@ -268,7 +270,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 | D9 chips read copies | Matched (`references.service.ts:118-137`) |
 | D10 no new stream, `forge` counter | Matched (`chat-version.ts`, `use-chat.svelte.ts`, `coalesced.ts`) |
 | D10a keep `forge` baseline | Matched (`version-follower.ts:42-45`) |
-| D11 one refresher | Matched; adds a 30 s send limit the design does not name (S3) |
+| D11 one refresher | Matched, with the 30 s limit of a command |
 | D12 watched project forge | Matched (`watched-project-forge.ts`, `wire-forge-items.ts`) |
 | D13 message and checks events | Matched (`forge-items-adapters.ts:89-102`) |
 | D14 evidence loaded on open/revise only | Matched (`admission.ts`, `reads.ts`) |
@@ -293,7 +295,6 @@ The three contract deviations of `apply.md` match the code: the `logger` of `wat
 
 **Drift warnings** (non-blocking):
 
-- Design D11 does not name the 30 second limit of a refresh (S3).
 - Plan Task 6 builds `forgeNumber` on `forgeItemOf`; the code removed `forgeNumber`, because nothing called it any more.
 
 ---
@@ -302,7 +303,7 @@ The three contract deviations of `apply.md` match the code: the `logger` of `wat
 
 - [x] Working tree is clean
 
-**Commit range**: `95a5937e..0d4578d5` (merge base with `main`: `b16474c6`)
+**Commit range**: `95a5937e..799e671e`, with `main` merged up to `31b3a438`
 
 ---
 
@@ -314,20 +315,15 @@ None on this branch.
 
 ### WARNING
 
-**W1. The delta of `Domain event catalog` no longer fits `main`.** The verifier rated this critical. It is a warning here, because spec and code agree on this branch and the clash appears only when `main` is merged. It MUST be fixed before archive: `main` added `session.state-changed`, the step `progress` and a scenario to the same requirement, and syncing this delta as written would delete them.
-Fix: after merging `main`, rewrite the delta from its text with both events (51 types) and update `packages/contracts/tests/events/catalog.test.ts`. The other modified requirements are the same on `main` as at the merge base.
+None open. Resolved since the first verification:
 
-**W2. Merging `main` (`f244b67b`) conflicts in six files**, not the four that `apply.md` names: `compose.ts`, `events/catalog.ts`, `catalog.test.ts`, `requests/src/server/reads.ts`, `tests/e2e/support/chat-seed.ts` and `tests/repo/native-actions.json`.
-Fix: resolve all six and run `task check` and `task e2e` again. The results above do not cover the merged code, including the new timeline dialogs, which also show forge chips.
-
-**W3. `Too many items` is proven only for the schema.** The scenario says status 400 and no forge read (`tests/web/references/references.schema.test.ts:19`).
-Fix: call `refreshForgeItems` with 101 items in `tests/e2e/forge-refresh.check.ts`, next to `Unknown project of a refresh`; expect 400 and unchanged `forgeReads`.
+- **W1.** The delta of `Domain event catalog` is rewritten from the text on `main` (51 types). No other modified requirement changed on `main`, except `Timeline request budget`, which came with `ui-timelines` and now has its own delta.
+- **W2.** `main` is merged, all six conflicts keep both sides, and the full test run above is on the merged code.
+- **W3.** `Too many items` is checked in the browser: status 400 and no forge read.
 
 ### SUGGESTION
 
-- **S1.** `Slow forge does not hold the page` checks only that 2 000 ms reaches a fake `load`. Add a case over the real service with manual timers.
-- **S2.** `Change event does not read the forge` (`tests/e2e/chat-live.check.ts`) would still pass if the chat resolved forge chips again. Count `resolveForgeItem` requests there too.
-- **S3.** Add the 30 second limit of a refresh to design D11.
+- **S1.** `Slow forge does not hold the page` checks only that 2 000 ms reaches a fake `load`. Add a case over the real service with manual timers when `references.service.ts` is next touched.
 
 ### Tracked elsewhere
 
@@ -339,9 +335,9 @@ Fix: call `refreshForgeItems` with 101 items in `tests/e2e/forge-refresh.check.t
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1 and W2 must be resolved with the merge of `main`, before the pull request; W3 is a missing test for behaviour that the code has
+- [x] PASS_WITH_WARNINGS: proceed, noting: one suggestion (S1) stays open
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:
 
-Run `/opsx-continue` in this worktree to create the finalize artifact. Before the pull request: merge `main`, fix W1 to W3, and run `task check` and `task e2e` again.
+Continue the finalize artifact: code review gate, then the feature branch, the push and the pull request.
