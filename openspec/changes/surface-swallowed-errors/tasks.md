@@ -40,10 +40,10 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 6.1 Treat only absent paths as missing ("Host paths that cannot be checked", design D3)
-- [ ] 6.2 Leave out and log `PATH` folders and git files that cannot be checked ("Host paths a session can start without")
-- [ ] 6.3 Log the sandbox's own failures ("Failures of the sandbox's own steps are logged")
-- [ ] 6.4 Log a failed close of an agent session ("Failed close of an agent session")
+- [x] 6.1 Treat only absent paths as missing ("Host paths that cannot be checked", design D3)
+- [x] 6.2 Leave out and log `PATH` folders and git files that cannot be checked ("Host paths a session can start without")
+- [x] 6.3 Log the sandbox's own failures ("Failures of the sandbox's own steps are logged")
+- [x] 6.4 Log a failed close of an agent session ("Failed close of an agent session")
 
 ## 7. Skills and MCP library adapters
 
