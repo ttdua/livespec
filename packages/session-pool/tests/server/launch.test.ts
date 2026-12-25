@@ -33,6 +33,23 @@ afterEach(async () => {
 
 const idle = (id: Parameters<typeof stateOf>[1]) => async () => (await stateOf(bed, id)) === "idle";
 
+describe("launch failure logs", () => {
+  test("A launch that throws logs the error code, not the path", async () => {
+    bed = await createBed();
+    bed.skills.prepareSession = async () => {
+      throw Object.assign(new Error("/home/u/x"), { code: "EACCES" });
+    };
+    const id = await openOk(bed, scoutRequest());
+    await until(async () => (await stateOf(bed, id)) === "failed");
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "session launch threw",
+      fields: { sessionId: id, error: "Error", code: "EACCES" },
+    });
+    expect(JSON.stringify(bed.logger.logs)).not.toContain("/home/u");
+  });
+});
+
 describe("launch", () => {
   test("Decider picks the model", async () => {
     bed = await createBed({ models: [{ id: "model-a" }, { id: "model-b" }] });
