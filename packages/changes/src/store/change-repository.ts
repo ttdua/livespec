@@ -68,22 +68,19 @@ export function sqliteChangeRepository(db: Kysely<ChangesDb>): ChangeRepository 
         .select(["id", "name", "state"])
         .where("project_id", "=", projectId)
         .where(sql<boolean>`json_extract(change.state, '$.closedAt') >= ${since.getTime()}`)
+        .orderBy(sql`json_extract(change.state, '$.closedAt')`, "desc")
+        .orderBy("id", "asc")
         .execute();
-      return rows
-        .map((r): ClosedChange => {
-          const state = parseState(r.id, r.state);
-          if (state.stage !== "closed") throw new Error(`change ${r.id} is not closed`);
-          return {
-            id: storedId("change", `project ${projectId}`, r.id),
-            name: r.name,
-            outcome: state.outcome.kind,
-            closedAt: state.closedAt,
-          };
-        })
-        .toSorted(
-          (a, b) =>
-            b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-        );
+      return rows.map((r): ClosedChange => {
+        const state = parseState(r.id, r.state);
+        if (state.stage !== "closed") throw new Error(`change ${r.id} is not closed`);
+        return {
+          id: storedId("change", `project ${projectId}`, r.id),
+          name: r.name,
+          outcome: state.outcome.kind,
+          closedAt: state.closedAt,
+        };
+      });
     },
     async byIds(ids: readonly ChangeId[]) {
       if (ids.length === 0) return [];

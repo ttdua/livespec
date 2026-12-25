@@ -223,9 +223,14 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
       await repo.insert(closedAt("x", "mid", "abandoned", 20));
       await repo.insert(closedAt("m", "late", "merged", 30));
       await repo.insert(closedAt("o", "other", "merged", 40, idOf("project", "p2")));
+      await repo.insert(closedAt("z", "tie-z", "merged", 30));
+      await repo.insert(closedAt("k", "tie-k", "abandoned", 30));
       const closed = await repo.closedSince(P1, new Date(20));
+      expect(closed.map((c) => c.id)).toEqual([id("k"), id("m"), id("z"), id("x")]);
       expect(closed.map((c) => [c.name, c.outcome, c.closedAt.getTime()])).toEqual([
+        ["tie-k", "abandoned", 30],
         ["late", "merged", 30],
+        ["tie-z", "merged", 30],
         ["mid", "abandoned", 20],
       ]);
       expect(await repo.closedSince(idOf("project", "nobody"), new Date(0))).toEqual([]);

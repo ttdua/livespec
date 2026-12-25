@@ -67,7 +67,7 @@ export type ChangesService = {
   listChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>;
   /** Rows of the project's changes that are not closed. */
   listOpenChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>;
-  /** Changes closed at or after `since`, last closed first; closed ones are not turned into rows. */
+  /** Changes closed at or after `since`, last closed first, ties by id. */
   listClosedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
   timeline(id: ChangeId): Promise<readonly TimelineStep[]>;
   boardVersion(projectId: ProjectId): Promise<number>;
