@@ -72,7 +72,7 @@ const orchestratorBinding = (projectId: ProjectId) => ({
 });
 
 describe("orchestrator registry wiring", () => {
-  test("the registry lists the four orchestrator tools and resolving it opens no harness", async () => {
+  test("the registry lists the orchestrator tools and resolving it opens no harness", async () => {
     await using ts = await createTestStore<AppDatabase>({
       modules: [...MODULES, orchestratorMigrations],
     });

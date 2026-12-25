@@ -2,6 +2,7 @@ import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { ChatQuestion, RedirectTarget } from "./domain/clarification.ts";
 import type { ChatMessage, ChatThread, NewChatMessage } from "./domain/message.ts";
+import type { Settler } from "./domain/clarification.ts";
 
 /** What a listed question shows next to its message. */
 export type ChatEntryQuestion = Readonly<{
@@ -66,7 +67,7 @@ export interface ChatStore {
    * Questions whose settlement is not done, newest first within a project. A question whose
    * `attempt` is below the routed attempt of the message it asks about is left out.
    */
-  unsettledQuestions(p?: ProjectId): Promise<readonly ChatMessage[]>;
+  unsettledQuestions(p: ProjectId): Promise<readonly ChatMessage[]>;
   /**
    * Questions of every project claimed and not done, oldest first. Only ids are read, so a question
    * whose content is corrupt is listed too.
@@ -78,7 +79,7 @@ export interface ChatStore {
     messageId: string,
     attempt: number,
     target: RedirectTarget,
-    by: "user" | "orchestrator",
+    by: Settler,
   ): Promise<boolean>;
   /** Clears the claim of a question unless it is done. */
   releaseQuestion(p: ProjectId, messageId: string, attempt: number): Promise<void>;

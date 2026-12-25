@@ -3,7 +3,6 @@ import type { RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
-import type { Settler } from "./claim.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import { nextEntry, redirectEntry, type NextEntry } from "./next-entry.ts";
 import type { ServiceErrorCode } from "./ports.ts";
@@ -13,6 +12,7 @@ import { submitAnswer } from "./submit.ts";
 import { attachRouting } from "./tools/route-attach.ts";
 import type { RouteOutcome } from "./tools/route-outcome.ts";
 import { shapeRouting } from "./tools/route-shape.ts";
+import type { Settler } from "../domain/clarification.ts";
 
 const REASON = "redirected by the user";
 

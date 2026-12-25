@@ -8,29 +8,8 @@ import {
   type ToolDiagnostic,
   type ToolExecutionResult,
 } from "@earendil-works/pi-durable";
-import { estimateTokens, shareOf, shorten } from "../domain/context-budget.ts";
+import { estimateTokens, shareOf, shortenEvenly } from "../domain/context-budget.ts";
 import { currentLimits } from "./model-limits.ts";
-
-/** The most tokens each text may take so that all of them fit `maxTokens`; no limit when they do. */
-function evenLimit(sizes: readonly number[], maxTokens: number): number {
-  let left = maxTokens;
-  const ascending = sizes.toSorted((a, b) => a - b);
-  for (const [i, size] of ascending.entries()) {
-    const limit = Math.floor(left / (ascending.length - i));
-    if (size > limit) return limit;
-    left -= size;
-  }
-  return Infinity;
-}
-
-/**
- * `texts` within `maxTokens` together. The ones below an even share stay whole, and the others share
- * what is left evenly, each shortened with the number of characters left out.
- */
-export function shortenEvenly(texts: readonly string[], maxTokens: number): readonly string[] {
-  const limit = evenLimit(texts.map(estimateTokens), maxTokens);
-  return limit === Infinity ? texts : texts.map((text) => shorten(text, limit));
-}
 
 /** Tokens one result may take: its own share, or less when its round has more calls than fit. */
 async function resultTokens(api: HookApi, context: Context): Promise<number> {

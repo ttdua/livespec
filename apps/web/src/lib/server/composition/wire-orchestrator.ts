@@ -49,7 +49,7 @@ import type { AppAdapters } from "./wire.ts";
 /** The service's conversation, filled with the runtime by `startOrchestrator`. */
 const ConversationLinkToken = token<ConversationLink>("OrchestratorConversationLink");
 
-/** The orchestrator service's deps, shared by the service and the four orchestrator tools. */
+/** The orchestrator service's deps, shared by the service and the orchestrator tools. */
 export const OrchestratorDepsToken = token<OrchestratorDeps>("OrchestratorDeps");
 
 function orchestratorDeps(

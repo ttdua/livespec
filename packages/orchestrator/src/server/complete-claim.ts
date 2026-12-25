@@ -3,10 +3,11 @@ import type { RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import { isOpen, type RedirectTarget } from "../domain/clarification.ts";
 import { isQuestion, type ChatMessage } from "../domain/message.ts";
-import { carryOutClaim, type Settler } from "./claim.ts";
+import { carryOutClaim } from "./claim.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 import { submitAnswer } from "./submit.ts";
+import type { Settler } from "../domain/clarification.ts";
 
 /** Stores a redirect of `message` from `record` to `target` on behalf of `by`. */
 export type Redirect = (

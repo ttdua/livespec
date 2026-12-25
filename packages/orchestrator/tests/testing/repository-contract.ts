@@ -405,17 +405,13 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       await store.claimQuestion(P1, a, 2, ATTACH, "user");
       await store.finishQuestions(P1, []);
       await store.finishQuestions(P1, [{ messageId: b, attempt: 2 }]);
-      const about = async (p?: typeof P1) =>
+      const about = async (p: typeof P1) =>
         (await store.unsettledQuestions(p)).map((m) => [m.projectId, m.question?.messageId]);
       expect(await about(P1)).toEqual([
         [P1, c],
         [P1, a],
       ]);
-      expect(await about()).toEqual([
-        [P1, c],
-        [P1, a],
-        [P2, other.id],
-      ]);
+      expect(await about(P2)).toEqual([[P2, other.id]]);
     });
 
     test("a superseded question is left out of the unsettled ones", async () => {
@@ -430,10 +426,9 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
         { id: current, attempt: 2 },
         { id: superseded, attempt: 3 },
       ]);
-      const about = async (p?: typeof P1) =>
+      const about = async (p: typeof P1) =>
         (await store.unsettledQuestions(p)).map((m) => m.question?.messageId);
       expect(await about(P1)).toEqual([current, lagging, unmarked]);
-      expect(await about()).toEqual([current, lagging, unmarked]);
     });
 
     test("claimed questions are the claimed ones that are not done", async () => {

@@ -8,6 +8,9 @@ export type RedirectTarget =
   | { readonly decision: "shape"; readonly shapingId: ShapingId }
   | { readonly decision: "shape"; readonly title: string };
 
+/** Who settles a question: the user directly, or the orchestrator from the user's typed answer. */
+export type Settler = "user" | "orchestrator";
+
 /**
  * A question about where the message `messageId` goes, asked for its routing attempt `attempt`.
  * `withdrawn` when that message is marked handed back at `attempt`; `settled` once a target is
@@ -18,7 +21,7 @@ export type ChatQuestion = Readonly<{
   attempt: number;
   choices: readonly RedirectTarget[];
   withdrawn?: true;
-  settled?: Readonly<{ target: RedirectTarget; by: "user" | "orchestrator"; done: boolean }>;
+  settled?: Readonly<{ target: RedirectTarget; by: Settler; done: boolean }>;
 }>;
 
 const destinationOf = (target: RedirectTarget): string => {

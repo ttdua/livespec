@@ -3,13 +3,13 @@ import { parseStoredJson, storedId } from "@livespec/store";
 import { REFERENCE_KINDS, type Reference } from "@livespec/references";
 import type { Selectable } from "kysely";
 import * as v from "valibot";
-import type { ChatQuestion, RedirectTarget } from "../domain/clarification.ts";
+import type { ChatQuestion, RedirectTarget, Settler } from "../domain/clarification.ts";
 import type { ChatAuthor, ChatMessage, ChatThread } from "../domain/message.ts";
 import type { ChatMessagesTable, ChatRefsTable } from "./schema.ts";
 
 const AUTHORS = ["user", "orchestrator"] as const satisfies readonly ChatAuthor[];
 
-const SETTLERS = ["user", "orchestrator"] as const;
+const SETTLERS = ["user", "orchestrator"] as const satisfies readonly Settler[];
 
 const storedTarget = v.union([
   v.strictObject({ decision: v.literal("reply") }),

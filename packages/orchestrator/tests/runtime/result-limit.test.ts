@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import type { Message } from "@earendil-works/pi-ai";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
 import { estimateTokens } from "../../src/domain/context-budget.ts";
-import { shortenEvenly } from "../../src/runtime/result-limit.ts";
 import { messageText } from "../testing/faux-model-source.ts";
 import { ROUTER_1, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
 import { P1 } from "../testing/testbed.ts";
@@ -86,24 +85,5 @@ describe("limits of what a run reads", () => {
     expect(results.map(messageText).join("")).toMatch(LEFT_OUT);
     expect(messageText(results[0] as Message)).toStartWith("<harness>\n[error] ");
     expect(tokens(results)).toBeLessThanOrEqual(TOOL_RESULT);
-  });
-});
-
-describe("shortening several texts within one budget", () => {
-  test("texts that fit together are unchanged", () => {
-    expect(shortenEvenly(["a".repeat(70), "b"], 21)).toEqual(["a".repeat(70), "b"]);
-  });
-
-  test("a short text stays whole and the long ones share the rest evenly", () => {
-    const [short, first, second] = shortenEvenly(
-      ["short", "a".repeat(10_000), "b".repeat(20_000)],
-      1002,
-    );
-    expect(short).toBe("short");
-    const sizes = [first, second].map((text) => estimateTokens(text ?? ""));
-    for (const size of sizes) {
-      expect(size).toBeLessThanOrEqual(500);
-      expect(size).toBeGreaterThan(495);
-    }
   });
 });

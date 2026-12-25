@@ -6,6 +6,7 @@ import {
   shareOf,
   SHARES,
   shorten,
+  shortenEvenly,
 } from "../../src/domain/context-budget.ts";
 
 const SMALL = { contextWindow: 32000, maxTokens: 4000 };
@@ -98,5 +99,24 @@ describe("shorten", () => {
     expect(cut.startsWith("😀")).toBe(true);
     expect(cut.endsWith("😀")).toBe(true);
     expect(cut).toMatch(MARKER);
+  });
+});
+
+describe("shortening several texts within one budget", () => {
+  test("texts that fit together are unchanged", () => {
+    expect(shortenEvenly(["a".repeat(70), "b"], 21)).toEqual(["a".repeat(70), "b"]);
+  });
+
+  test("a short text stays whole and the long ones share the rest evenly", () => {
+    const [short, first, second] = shortenEvenly(
+      ["short", "a".repeat(10_000), "b".repeat(20_000)],
+      1002,
+    );
+    expect(short).toBe("short");
+    const sizes = [first, second].map((text) => estimateTokens(text ?? ""));
+    for (const size of sizes) {
+      expect(size).toBeLessThanOrEqual(500);
+      expect(size).toBeGreaterThan(495);
+    }
   });
 });

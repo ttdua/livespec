@@ -1,12 +1,9 @@
 import { domainError, err, type Async } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
-import { isOpen, type RedirectTarget } from "../domain/clarification.ts";
+import { isOpen, type RedirectTarget, type Settler } from "../domain/clarification.ts";
 import { isQuestion, type ChatMessage, type QuestionMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
-
-/** Who settles a question: the user directly, or the orchestrator from the user's typed answer. */
-export type Settler = "user" | "orchestrator";
 
 /** The latest question about `message`, open or not; none once it is handed back. */
 export async function latestQuestion(

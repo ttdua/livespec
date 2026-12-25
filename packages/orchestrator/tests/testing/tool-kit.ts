@@ -7,7 +7,7 @@ import { P1, setupOrchestrator } from "./testbed.ts";
 
 export { orchestratorBinding };
 
-/** The testbed plus the five orchestrator tools registered and called through `createToolCalls`. */
+/** The testbed plus the orchestrator tools registered and called through `createToolCalls`. */
 export async function setupTools() {
   const s = await setupOrchestrator();
   const audit = new RecordingAuditLog();

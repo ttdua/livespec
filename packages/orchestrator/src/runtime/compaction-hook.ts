@@ -10,7 +10,7 @@ import {
 import { idOf, type Logger, type ProjectId } from "@livespec/contracts";
 import type { RoutingLog } from "@livespec/inputs";
 import { renderDataBlock } from "@livespec/prompts";
-import { estimateTokens, shareOf } from "../domain/context-budget.ts";
+import { estimateTokens, shareOf, shortenEvenly } from "../domain/context-budget.ts";
 import type { NoticeFacts } from "../domain/texts.ts";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
@@ -18,7 +18,6 @@ import { conversationSection, noticesSection, questionsSection } from "./context
 import { currentLimits } from "./model-limits.ts";
 import { NoticeEntry, readUnseenNotices } from "./notices.ts";
 import { ProjectDoc } from "./project-doc.ts";
-import { shortenEvenly } from "./result-limit.ts";
 import { readEntries, readRunTexts, unroutedOf } from "./run-entries.ts";
 
 export type CompactionHookDeps = Readonly<{

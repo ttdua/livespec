@@ -138,7 +138,7 @@ export function inMemoryChatStore(): ChatStore {
         questions.filter((q) => !q.done && !superseded(q)).map((q) => `${q.projectId}/${q.id}`),
       );
       return all()
-        .filter(([project]) => p === undefined || project === p)
+        .filter(([project]) => project === p)
         .flatMap(([, list]) => list.toReversed())
         .filter((s) => open.has(`${s.message.projectId}/${s.message.id}`))
         .map(view);

@@ -97,6 +97,27 @@ export function shorten(text: string, maxTokens: number): string {
   return `${start}${leftOutMarker(rest.length - end.length)}${end}`;
 }
 
+/** The most tokens each text may take so that all of them fit `maxTokens`; no limit when they do. */
+function evenLimit(sizes: readonly number[], maxTokens: number): number {
+  let left = maxTokens;
+  const ascending = sizes.toSorted((a, b) => a - b);
+  for (const [i, size] of ascending.entries()) {
+    const limit = Math.floor(left / (ascending.length - i));
+    if (size > limit) return limit;
+    left -= size;
+  }
+  return Infinity;
+}
+
+/**
+ * `texts` within `maxTokens` together. The ones below an even share stay whole, and the others share
+ * what is left evenly, each shortened with the number of characters left out.
+ */
+export function shortenEvenly(texts: readonly string[], maxTokens: number): readonly string[] {
+  const limit = evenLimit(texts.map(estimateTokens), maxTokens);
+  return limit === Infinity ? texts : texts.map((text) => shorten(text, limit));
+}
+
 /** How many times more tokens per character the densest part has than ASCII text; at least 1. */
 export function densityOf(parts: readonly string[]): number {
   return parts.reduce(
