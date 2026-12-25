@@ -9,9 +9,9 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 2.1 Pure `showsStale`: compares the item part of both versions and waits for the page's own commands; used by `useDialogItem`
-- [ ] 2.2 `MainPanelProps.top` tells a panel whether its dialog is on top
-- [ ] 2.3 The fixture can change the panel part alone and run commands of its own; technical checks for the new banner scenarios
+- [x] 2.1 Pure `showsStale`: compares the item part of both versions and waits for the page's own commands; used by `useDialogItem`
+- [x] 2.2 `MainPanelProps.top` tells a panel whether its dialog is on top
+- [x] 2.3 The fixture can change the panel part alone and run commands of its own; technical checks for the new banner scenarios
 
 ## 3. Shared live and chip helpers
 

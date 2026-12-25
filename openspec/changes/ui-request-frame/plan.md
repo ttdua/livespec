@@ -44,7 +44,7 @@
 | `showsStale` | new | `showsStale(s: { rendered: string \| undefined; latest: string \| null \| undefined; covered: boolean; shown: boolean }): boolean` = item parts differ and (not covered or already shown) | no |
 | `panelVersion` | new | `panelVersion(version: string \| null \| undefined): string \| undefined`, the part after the mark | no |
 | `MainPanelProps` | modified | gains `top: boolean`: the dialog is the top one | no |
-| `FixtureSource` | modified | gains `bumpPanel(id: string): void`; fixture commands `bumpFixturePanel(id)`, `touchFixture(id)` (bumps, refreshes `getItem`, reconnects) and `pingFixture()` (changes no item, but reconnects the requested streams: SvelteKit fails a requested live query the server does not handle) | no |
+| `FixtureSource` | modified | gains `bumpPanel(id: string): void`; fixture commands `bumpFixturePanel(id)`, `touchFixture(id)` (bumps, refreshes `getItem`, reconnects) and `pingFixture()` (changes nothing; deviation: called without `.updates(...)`, so the open stream still delivers changes while the command is held, which the check needs) | no |
 | `REQUEST_KIND_LABELS` | new (moved) | `Readonly<Record<RequestKind, string>>` in `shared/domain/request-kind-label.ts` | no |
 | `ShownReference` | new | `Readonly<{ reference: Reference; label: string; trackVersion: boolean }>` | no |
 | `OptionView` | new | `Readonly<{ id: string; label: string; consequence: string; recommended: boolean; requiresNotes: boolean }>` | no |
@@ -121,11 +121,11 @@ expect([panelVersion("a#2"), panelVersion("a"), panelVersion(null)]).toEqual(["2
 
 - [ ] **Step 2:** Implement both. In `DialogItemState`, `#shown = $state(false)` is set by an effect that reads the item version, `latest`, `#wakes` and `dialogMutations.covered("stack")` and stores `showsStale(...)`; `stale` is `!live && #shown`. The existing `onRelease` bump re-runs it.
 - [ ] **Step 3:** `DialogFrame` passes `top={i === dialogs.stack.length - 1}` to `Main` and `Related`.
-- [ ] **Step 4:** `bumpPanel(id)` counts apart from `versions`; `load` and the stream use `withPanelVersion(version, panel)` once the count is above 0. `FixtureMain` gets the buttons `Touch` and `Ping`, never disabled, which run `touchFixture` and `pingFixture` inside `dialogMutations.run("stack", …)` with `activeWatches()` and show `commands done: <n>`. Checks in `live.check.ts`, the last three with the command's response held by `holdRoute`:
+- [ ] **Step 4:** `bumpPanel(id)` counts apart from `versions`; `load` and the stream use `withPanelVersion(version, panel)` once the count is above 0. `FixtureMain` gets the buttons `Touch` and `Ping`, never disabled, which run `touchFixture` (with `activeWatches()`) and `pingFixture` inside `dialogMutations.run("stack", …)` and show `commands started: <n>` and `commands done: <n>`. Checks in `live.check.ts`, the last three with the command's response held by `holdRoute`:
   - "panel-only change raises no banner": `latest` changes, banner count 0, `Submit` enabled.
   - "own command raises no banner": `Touch`; wait until `latest` changed, banner count 0; release; `version` changed, banner count 0.
   - "other change during an own command": `Touch`, then `bumpFixture`, release; the banner appears.
-  - "shown banner stays during an own command": `bumpFixture`, banner; `Ping`; banner still visible while held and after `commands done: 1`.
+  - "shown banner stays during an own command": `bumpFixture`, banner; `Ping`; `bumpFixture` again while held, `latest` changes, banner still visible and after `commands done: 1`.
 - [ ] **Step 5:** `bun test tests/web/dialogs tests/web/dev-fixture && task lint && task e2e:technical:record -- tests/e2e/live.check.ts`, then replay all technical checks and journeys: many use the fixture dialog, whose screen gained two buttons. Record a stale entry again. Expect PASS. Commit `feat(dialogs): judge content changes by the item, outside own commands`, with the cache. Move `holdRoute` from `support/chat-dialog.ts` to `support/hold-route.ts` for this.
 
 ---
