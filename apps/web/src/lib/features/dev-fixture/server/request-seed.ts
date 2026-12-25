@@ -9,7 +9,7 @@ import { seedSpecs } from "./specs-seed.ts";
 export type SeededRequest = { projectId: ProjectId; ids: Record<string, string> };
 
 const CHANGE = "per-ip-cap";
-const CITED_REQUIREMENT = "Per-IP cap";
+export const CITED_REQUIREMENT = "Per-IP cap";
 /** The change of `seedSpecs` whose unapplied delta locks the cited requirement. */
 const PENDING_SPEC_CHANGE = "add-cache";
 const ASKER = idOf("session", "fixture-asker");
@@ -32,7 +32,7 @@ type Ctx = {
 type Seed = (ctx: Ctx) => Promise<RequestId>;
 
 /** The living requirement the seeded requests cite. */
-export async function citedRequirement({ specs }: RequestSeedPorts, projectId: ProjectId) {
+async function citedRequirement({ specs }: RequestSeedPorts, projectId: ProjectId) {
   for (const item of await specs.docs.living(projectId)) {
     if (item.kind === "requirement" && item.content.name === CITED_REQUIREMENT) return item;
   }

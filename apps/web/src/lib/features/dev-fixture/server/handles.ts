@@ -12,8 +12,6 @@ import type { ModelRegistry } from "@livespec/model-pools";
 import type { ProjectService } from "@livespec/projects";
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
-import { waitingRequestsOf } from "#lib/features/notifications/server/attention.ts";
-import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import type { UiAdapters } from "#lib/server/composition/compose.ts";
 import type { HolderSource } from "@livespec/packs";
 import type { UsageReports } from "@livespec/usage";
@@ -110,12 +108,10 @@ export const fixturesOn = (env: Readonly<Record<string, string | undefined>>): b
 
 function createHandles(): Handles {
   const counters = createFixtureCounters();
-  const waiting = createFixtureWaiting(async () =>
-    waitingRequestsOf((await appScope()).resolve(RequestsToken)),
-  );
+  const waiting = createFixtureWaiting();
   return {
     source: createFixtureSource(),
-    attention: createFixtureAttention(waiting.source),
+    attention: createFixtureAttention(),
     waiting,
     counters,
     counter: {},
@@ -175,7 +171,6 @@ export function fixtureFolders(): FixturePaths {
  */
 export type FixtureAdapters = UiAdapters & {
   dialogItemSources: DialogItemSources;
-  attention?: AttentionSource;
   decorateUsageReports: (reports: UsageReports) => UsageReports;
   holderSources?: readonly HolderSource[];
   referenceSources?: readonly ItemSource<AppDatabase>[];
@@ -216,8 +211,8 @@ export function devFixtureAdapters(
   if (!handles.active) return ui;
   return {
     ...ui,
-    attention: attention.source,
-    waitingRequests: handles.waiting.source,
+    decorateAttention: attention.decorate,
+    decorateWaitingRequests: handles.waiting.decorate,
     forge: () => forge.adapters,
     forgeFactories: forge.factories,
     git: git.git,

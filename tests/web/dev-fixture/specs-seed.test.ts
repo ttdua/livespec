@@ -170,6 +170,23 @@ describe("writeSpecDelta", () => {
   });
 });
 
+describe("writeSpecDelta apply", () => {
+  test("an applied requirement change lands with a text naming its change", async () => {
+    const s = setup();
+    await seedSpecs(s.deps, P);
+    await writeSpecDelta(s.deps, P, {
+      change: "live-3",
+      op: "change-requirement",
+      target: "Burst",
+      apply: true,
+    });
+    const burst = (await s.docs.living(P)).find(
+      (i) => i.kind === "requirement" && i.content.name === "Burst",
+    );
+    expect(burst?.kind === "requirement" && burst.content.text).toContain("Changed by live-3.");
+  });
+});
+
 describe("repoArgs", () => {
   test("accepts no argument, a repo name, and refuses a bad one", () => {
     expect(v.safeParse(repoArgs, undefined).success).toBe(true);

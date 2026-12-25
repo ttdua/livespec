@@ -30,6 +30,10 @@ import {
 export type NotificationAdapters = {
   /** Absent → the requests service's waiting requests. */
   waitingRequests?: WaitingRequests;
+  /** Dev seam wrapping the waiting requests; absent (and absent in the binary) → the plain source. */
+  decorateWaitingRequests?: (real: WaitingRequests) => WaitingRequests;
+  /** Dev seam wrapping the attention count; absent (and absent in the binary) → the plain count. */
+  decorateAttention?: (real: AttentionSource) => AttentionSource;
   /** Absent → the silent notifier. */
   desktopNotifier?: DesktopNotifier;
   /** Absent → `noSystemProblems`. */
@@ -44,11 +48,17 @@ export function bindNotifications(
   return registry
     .bind(
       WaitingRequestsToken,
-      singleton((r) => a.waitingRequests ?? waitingRequestsOf(r.resolve(RequestsToken))),
+      singleton((r) => {
+        const waiting = a.waitingRequests ?? waitingRequestsOf(r.resolve(RequestsToken));
+        return a.decorateWaitingRequests?.(waiting) ?? waiting;
+      }),
     )
     .bind(
       AttentionSourceToken,
-      singleton((r) => a.attention ?? waitingAttention(r.resolve(WaitingRequestsToken))),
+      singleton((r) => {
+        const attention = a.attention ?? waitingAttention(r.resolve(WaitingRequestsToken));
+        return a.decorateAttention?.(attention) ?? attention;
+      }),
     )
     .bind(
       BrowserFeedsToken,

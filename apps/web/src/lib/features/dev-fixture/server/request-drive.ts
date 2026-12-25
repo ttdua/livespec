@@ -1,10 +1,10 @@
 import type { ProjectId, RequestId, SessionId } from "@livespec/contracts";
 import type { RequestView } from "@livespec/requests";
 import type { RequestStep } from "../schemas/request-seed.ts";
-import { createChange, unwrap } from "./board-seed-steps.ts";
+import { unwrap } from "./board-seed-steps.ts";
 import type { RequestSeedPorts } from "./request-seed-ports.ts";
-import { requirement } from "./specs-seed.ts";
-import { citedRequirement } from "./request-seed.ts";
+import { writeSpecDelta } from "./specs-seed.ts";
+import { CITED_REQUIREMENT } from "./request-seed.ts";
 
 type Target = { projectId: ProjectId; requestId: RequestId };
 
@@ -38,21 +38,12 @@ async function removeOption(
 
 /** Gives the cited requirement a new version through a change of its own. */
 async function editRequirement(ports: RequestSeedPorts, projectId: ProjectId): Promise<void> {
-  const name = `edit-cap-${ports.ids.next("event").slice(-EDIT_SUFFIX_LENGTH)}`;
-  const step = { ports: ports.steps, projectId, scenario: "requests" };
-  const changeId = await createChange(step, name);
-  const { id, content } = await citedRequirement(ports, projectId);
-  const text = `Each IP SHALL be capped (${name}).`;
-  unwrap(
-    await ports.specs.docs.writeDelta({
-      projectId,
-      changeId,
-      op: "change",
-      itemId: id,
-      content: requirement(content.capabilityId, content.name, text),
-    }),
-  );
-  unwrap(await ports.specs.docs.applyOnMerge(projectId, changeId));
+  await writeSpecDelta(ports.specs, projectId, {
+    change: `edit-cap-${ports.ids.next("event").slice(-EDIT_SUFFIX_LENGTH)}`,
+    op: "change-requirement",
+    target: CITED_REQUIREMENT,
+    apply: true,
+  });
 }
 
 async function apply(ports: RequestSeedPorts, target: Target, step: RequestStep): Promise<void> {

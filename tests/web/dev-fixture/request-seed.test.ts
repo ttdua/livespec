@@ -28,9 +28,12 @@ import {
 } from "../../../apps/web/src/lib/server/composition/app-scope.ts";
 import { composeApp } from "../../../apps/web/src/lib/server/composition/compose.ts";
 import {
+  ChangesToken,
   DialogDraftsToken,
+  DurableDocsToken,
   RequestsToken,
   StoreToken,
+  WaitingRequestsToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 
 let dir = "";
@@ -48,7 +51,6 @@ beforeAll(async () => {
     wrapProjects,
     holderSources,
     referenceSources,
-    waitingRequests,
     ...ui
   } = devFixtureAdapters({ LIVESPEC_DEV_FIXTURE: "1", LIVESPEC_DATA_DIR: dir });
   const input = { argv: [], env: {}, platform: process.platform, home: "/home/u" };
@@ -59,7 +61,7 @@ beforeAll(async () => {
       home: input.home,
       env: {},
       keychain: new InMemoryKeychain(),
-      ui: { ...ui, waitingRequests: waitingRequests! },
+      ui,
       forge: forge!,
       forgeFactories: forgeFactories!,
       git: git!,
@@ -112,10 +114,15 @@ async function cardsOf(seeded: SeededRequest): Promise<number> {
 }
 
 const waitingIds = async (seeded: SeededRequest) =>
-  (await fixtureHandles().waiting.source.list(seeded.projectId)).map((r) => r.id as string);
+  (await app.resolve(WaitingRequestsToken).list(seeded.projectId)).map((r) => r.id as string);
 
 const statusesOf = (view: Awaited<ReturnType<typeof viewOf>>) =>
   view.evidence.map((e) => `${e.reference.kind}:${e.status}`);
+
+async function citedCap({ projectId }: SeededRequest) {
+  const living = await app.resolve(DurableDocsToken).living(projectId);
+  return living.find((i) => i.kind === "requirement" && i.content.name === "Per-IP cap")?.id;
+}
 
 const HEADER = {
   ask: "Which header is trusted?",
@@ -169,6 +176,10 @@ describe("seedRequest", () => {
       ["Nginx sets X-Real-IP", "supported", ["requirement"]],
       ["X-Forwarded-For can be spoofed", "unsupported", []],
     ]);
+    expect(view.evidence.slice(0, 2).map((e) => e.reference.id)).toEqual([
+      (await citedCap(seeded)) as string,
+      "12",
+    ]);
     expect(await cardsOf(seeded)).toBe(1);
     expect(await waitingIds(seeded)).toEqual([requestIdOf(seeded)]);
   });
@@ -201,6 +212,11 @@ describe("seedRequest", () => {
       origin: { phaseId: "define", phaseKind: "specify" },
     });
     expect(statusesOf(view)).toEqual(["requirement:current"]);
+    expect(view.evidence[0]?.reference.id as string).toBe((await citedCap(seeded)) as string);
+    const changeId = seeded.ids["per-ip-cap"] ?? "";
+    expect(view.subject).toEqual({ kind: "change", changeId: idOf("change", changeId) });
+    const changes = await app.resolve(ChangesToken).listChanges(view.projectId);
+    expect(changes.find((c) => c.id === changeId)?.name).toBe("per-ip-cap");
   });
 
   test("gate-awaiting", async () => {
