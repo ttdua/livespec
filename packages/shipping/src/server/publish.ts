@@ -8,10 +8,11 @@ import type { ApprovedHeads } from "./approved-heads.ts";
 import type { ShippingDeps } from "./deps.ts";
 import { findMergedPull } from "./find-pull.ts";
 import { isGone } from "./is-gone.ts";
-import { land } from "./land.ts";
+import { landRead } from "./land.ts";
+import { movedBy, pullReadOf, type PullRead } from "./merged-head.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
 import { putPull } from "./put-pull.ts";
-import { fetchPullState, type PullRead } from "./read-pull.ts";
+import { fetchPullState } from "./read-pull.ts";
 import { textOf } from "./text.ts";
 import { saveOrReload, saveProblem, type Written } from "./write.ts";
 
@@ -67,19 +68,27 @@ async function storePublished(
   return shipment;
 }
 
+/** Stores a merged pull request that was not stored yet; it lands once the forge names its merge commit. */
+async function meetFound(deps: ShippingDeps, s: Publishing, read: PullRead): Promise<Shipment> {
+  const written = await storeOverReturns(deps, s, (current) =>
+    read.mergeSha === undefined
+      ? foundMerged(current, read.pull)
+      : movedBy(readPull, current, read),
+  );
+  return written.saved ? landRead(deps, written.shipment) : written.shipment;
+}
+
 /**
  * Keeps `publishing` when the pull request was closed or merged before its update, so that the next
- * attempt reads it. A merged one that was not stored yet is stored, and lands once the forge names
- * its merge commit; no later search would find it.
+ * attempt reads it. A merged one that was not stored yet is stored, unless its head cannot be
+ * checked; the next attempt searches for it then.
  */
 async function meetEnded(deps: ShippingDeps, s: Publishing, pr: PullRequest): Promise<Shipment> {
   if (pr.state !== "merged" || pr.number === s.pull?.number) return s;
-  const { mergeSha } = pr;
-  const pull = shippedPull(pr, undefined, deps.clock.now());
-  const written = await storeOverReturns(deps, s, (current) =>
-    mergeSha === undefined ? foundMerged(current, pull) : readPull(current, pull, mergeSha),
-  );
-  return written.saved ? land(deps, written.shipment) : written.shipment;
+  const read = await pullReadOf(deps, s, pr, undefined);
+  return read.ok
+    ? meetFound(deps, s, read.value)
+    : saveProblem(deps, s, publishFailed(read.error.code));
 }
 
 /** Why a repeated attempt of `s` stopped; an approval without a head stays outdated whatever failed. */
@@ -133,27 +142,28 @@ async function openCovered(
   s: Publishing,
 ): Promise<Shipment> {
   if (!followsUnfinished || s.pull?.state === "open") return pushAndOpen(deps, change, target, s);
-  const lost = await findMergedPull(target, change.name, head);
+  const lost = await findMergedPull(deps, target, change, head);
   if (!lost.ok) return saveProblem(deps, s, publishFailed(lost.error.code));
   return lost.value === undefined
     ? pushAndOpen(deps, change, target, s)
-    : meetEnded(deps, s, lost.value);
+    : meetFound(deps, s, lost.value);
 }
-
-type MergedPull = PullRead & Readonly<{ mergeSha: string }>;
 
 /** Lands a merged pull request that is the work of the branch, or whose approval is outdated. */
 async function meetMerged(
   deps: ShippingDeps,
   s: Publishing,
-  read: MergedPull,
+  read: PullRead,
   branch: Readonly<{ head: string; outdated: boolean }>,
 ): Promise<Written> {
-  if (branch.head !== read.pull.headSha && !branch.outdated) {
+  const isOtherWork = !read.isMergeUnseen && branch.head !== read.pull.headSha;
+  if (isOtherWork && !branch.outdated) {
     return saveOrReload(deps, s, forgetMerged(s));
   }
-  const written = await saveOrReload(deps, s, readPull(s, read.pull, read.mergeSha));
-  return written.saved ? { saved: true, shipment: await land(deps, written.shipment) } : written;
+  const written = await saveOrReload(deps, s, movedBy(readPull, s, read));
+  return written.saved
+    ? { saved: true, shipment: await landRead(deps, written.shipment) }
+    : written;
 }
 
 /**
@@ -180,7 +190,8 @@ async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Sh
   const s = attempt.shipment;
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return saveProblem(deps, s, repeatFailed(s, target.error.code));
-  const read = s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s.pull);
+  const read =
+    s.pull === undefined ? undefined : await fetchPullState(deps, target.value, s, s.pull);
   const open = (from: Publishing) => openCovered(deps, attempt, target.value, from);
   const goOn = ({ saved, shipment }: Written) =>
     saved && shipment.stage === "publishing" ? open(shipment) : shipment;
@@ -198,7 +209,7 @@ async function publishHead(deps: ShippingDeps, attempt: HeadAttempt): Promise<Sh
   }
   const { pull, mergeSha } = read.value;
   if (mergeSha !== undefined) {
-    return goOn(await meetMerged(deps, s, { pull, mergeSha }, { head: attempt.head, outdated }));
+    return goOn(await meetMerged(deps, s, read.value, { head: attempt.head, outdated }));
   }
   if (outdated) return saveProblem(deps, s, approvalOutdated);
   if (s.pull !== undefined && samePull(s.pull, pull)) return open(s);

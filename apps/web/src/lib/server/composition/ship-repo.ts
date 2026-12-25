@@ -56,10 +56,13 @@ export type ShipRepoDeps = Readonly<{
   credentials: ProjectCredentials;
   workspace: Pick<
     RepoWorkspace,
-    "resolveCommit" | "fastForwardMain" | "removeChange" | "removeUnit"
+    "resolveCommit" | "fetchMain" | "fastForwardMain" | "removeChange" | "removeUnit"
   >;
   specsExport: Pick<SpecsExport, "exportAndPush">;
-  git: Pick<GitPort, "status" | "readCommit" | "changedPaths" | "isAncestor" | "listWorktrees">;
+  git: Pick<
+    GitPort,
+    "status" | "readCommit" | "changedPaths" | "isAncestor" | "containsWork" | "listWorktrees"
+  >;
 }>;
 
 /** A change's branch and worktree, with the project whose main clone holds them. */
@@ -125,6 +128,22 @@ async function hasOtherCommits(
     next = parents[0];
   }
   return ok(true);
+}
+
+/** Fetches the main clone, dirty or not, then asks git what the merge commit holds. */
+async function holdsWork(
+  deps: ShipRepoDeps,
+  { project, ref }: Located,
+  mergeSha: string,
+  head: string,
+): Async<boolean, string> {
+  const auth = await deps.credentials(project);
+  if (!auth.ok) return auth;
+  const fetched = await deps.workspace.fetchMain(ref, { auth: auth.value });
+  if (!fetched.ok) {
+    return isNotFound(fetched) ? err(domainError("failed", fetched.error.message)) : fetched;
+  }
+  return deps.git.containsWork(project.clonePath, mergeSha, head);
 }
 
 async function exportAndPush(deps: ShipRepoDeps, at: Located): Async<void, string> {
@@ -264,6 +283,7 @@ export function shipRepoOf(deps: ShipRepoDeps): ShipRepo {
         return status.ok ? ok(status.value.clean) : status;
       }),
     hasOtherCommits: (id, since) => at(id, (l) => hasOtherCommits(deps, l, since)),
+    holdsWork: (id, mergeSha, head) => at(id, (l) => holdsWork(deps, l, mergeSha, head)),
     exportAndPush: (id) => at(id, (l) => exportAndPush(deps, l)),
     updateMain: (id, sha) => at(id, (l) => updateMain(deps, l, sha)),
     removeLocal: (id, mergedHead) => at(id, (l) => removeLocal(deps, l, mergedHead)),

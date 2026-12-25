@@ -1,80 +1,22 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { Change } from "@livespec/changes";
-import { idOf, ok, type Result } from "@livespec/contracts";
-import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
-import { DEFAULT_PROJECT_SETTINGS, type Project } from "@livespec/projects";
-import { changePath, GitCli, RepoWorkspace, SpecsExport } from "@livespec/repo-git";
-import { shipRepoOf } from "../../../apps/web/src/lib/server/composition/ship-repo.ts";
+import { idOf } from "@livespec/contracts";
 import {
   type GitServer,
   startGitServer,
 } from "../../../packages/repo-git/tests/support/http-git-server.ts";
 import {
-  recordingLogger,
-  recordingTracer,
-} from "../../../packages/repo-git/tests/support/recording.ts";
-import {
   cleanupTemp,
-  gitSync,
   isolatedGitEnv,
   makeTemp,
 } from "../../../packages/repo-git/tests/support/temp.ts";
+import { BRANCH, CHANGE, codeOf, mergeInto, must, openRealGit, SPEC } from "./support/real-git.ts";
 
 const USER = "alice";
 const TOKEN = "s3cret-token-value";
 const WRONG_TOKEN = "wrong-token-xyz";
-const P = idOf("project", "p-1");
 const C = idOf("change", "c-1");
-const CHANGE = "per-ip-cap";
-const BRANCH = `livespec/${CHANGE}`;
-const SPEC = "### Requirement: Per-IP cap\n";
-
-type Failure = { code: string; message: string };
-const must = <T>(r: Result<T, Failure>): T => {
-  if (!r.ok) throw new Error(`unexpected ${r.error.code}: ${r.error.message}`);
-  return r.value;
-};
-const codeOf = (r: Result<unknown, Failure>) => (r.ok ? "ok" : r.error.code);
-
-const changeOf = (): Change => ({
-  id: C,
-  projectId: P,
-  name: CHANGE,
-  createdAt: new Date(0),
-  priority: "normal",
-  dependsOn: [],
-  context: { summary: "Cap requests per IP", references: [], notes: [] },
-  state: {
-    stage: "started",
-    pin: { packId: "pk", versionId: "v-1", number: 1 },
-    phase: { phaseId: "ship-1", kind: "ship", iteration: 1 },
-    paused: false,
-    sessionGeneration: 1,
-    startedAt: new Date(0),
-    changeIterations: 0,
-    leftPlan: true,
-    phaseIterations: {},
-  },
-  version: 1,
-});
-
-const projectAt = (clonePath: string, repo: string): Project => ({
-  id: P,
-  repo: { forge: "gitea", host: "127.0.0.1", owner: "acme", name: repo },
-  integrationBranch: "main",
-  clonePath,
-  createdAt: new Date(0),
-  settings: {
-    version: 1,
-    value: {
-      ...DEFAULT_PROJECT_SETTINGS,
-      connection: "gitea:127.0.0.1:alice",
-      orchestratorModel: { agentId: idOf("agent", "a"), modelId: "m" },
-    },
-  },
-});
 
 let base: string;
 let env: Record<string, string>;
@@ -99,56 +41,18 @@ async function openWorld(root: string) {
   const name = `app${counter}`;
   const remote = `acme/${name}`;
   await server.seed(remote, { "README.md": "# app\n" });
-  const logger = recordingLogger();
-  const tracer = recordingTracer();
-  const git = new GitCli({ env });
-  const workspace = new RepoWorkspace({ git, logger, tracer, schemes: ["http:"] });
-  const ref = { root, owner: "acme", repo: name, change: CHANGE };
   const auth = { username: USER, token: TOKEN };
-  const clone = must(await workspace.openProject(ref, { url: server.url(remote), auth })).path;
-  must(await workspace.openChange(ref, { from: "main" }));
-  const state = { token: TOKEN };
-  const repo = shipRepoOf({
-    changes: { get: async (id) => (id === C ? changeOf() : undefined) },
-    projects: { findById: async () => projectAt(clone, name) },
-    unitNames: async () => ["form"],
-    credentials: async () => ok({ username: USER, token: state.token }),
-    workspace,
-    specsExport: new SpecsExport({
-      source: { render: async () => [{ path: "specs/rate-limit/spec.md", content: SPEC }] },
-      workspace,
-      bus: new InMemoryEventBus(),
-      ids: new SequentialIdGenerator(),
-      clock: new ManualClock(new Date(0)),
-      logger,
-      tracer,
-    }),
-    git,
-  });
-  const run = (dir: string, ...args: string[]) => gitSync(dir, env, ...args).trim();
-  const commit = (dir: string, file: string) => {
-    writeFileSync(join(dir, file), `${file}\n`);
-    run(dir, "add", "-A");
-    run(dir, "commit", "-m", `add ${file}`);
-    return run(dir, "rev-parse", "HEAD");
-  };
+  const opened = await openRealGit({ root, name, url: server.url(remote), auth, env, changeId: C });
+  const { workspace, ref, clone, run } = opened;
   return {
-    repo,
-    workspace,
-    ref,
-    clone,
-    state,
-    run,
-    commit,
-    dir: changePath(ref),
+    ...opened,
     remoteDir: join(base, "srv", `${remote}.git`),
     pushed: () => server.branchHead(remote, BRANCH),
     /** The commit a squash merge leaves on the server's `main`. */
-    squash: () => server.addCommit(remote, "main", { "cap.ts": "cap.ts\n" }),
+    squash: (file = "cap.ts") => server.addCommit(remote, "main", { [file]: `${file}\n` }),
     openUnit: async () => must(await workspace.openUnit({ ...ref, unit: "form" })).path,
     branches: () => run(clone, "branch", "--format=%(refname:short)").split("\n"),
     worktrees: () => run(clone, "worktree", "list").split("\n").length,
-    recorded: () => JSON.stringify([logger.entries, tracer.spans]),
   };
 }
 
@@ -283,6 +187,59 @@ describe("updating the main clone", () => {
     const sha = await w.squash();
     w.run(w.remoteDir, "update-ref", "refs/heads/main", before);
     expect(must(await w.repo.updateMain(C, sha))).toEqual({ contains: false });
+  });
+});
+
+describe("the work of a merged head", () => {
+  /** `c1` is merged on the server after `main` moved; `c2` was pushed to the branch meanwhile. */
+  async function mergedAtC1(kind: "squash" | "rebase") {
+    const c1 = w.commit(w.dir, "cap.ts");
+    must(await w.repo.exportAndPush(C));
+    const head = must(await w.repo.head(C));
+    await w.squash("moved.ts");
+    const sha = mergeInto(w.remoteDir, env, kind, head);
+    w.commit(w.dir, "late.ts");
+    must(await w.repo.exportAndPush(C));
+    return { c1, head, sha, late: must(await w.repo.head(C)) };
+  }
+
+  test.each(["squash", "rebase"] as const)(
+    "a %s holds the merged head, not a later one",
+    async (kind) => {
+      const { head, sha, late } = await mergedAtC1(kind);
+      expect(must(await w.repo.holdsWork(C, sha, head))).toBe(true);
+      expect(must(await w.repo.holdsWork(C, sha, late))).toBe(false);
+      expect(must(await w.repo.holdsWork(C, sha, sha))).toBe(true);
+    },
+  );
+
+  test("a dirty main clone on another branch is asked and left as it is", async () => {
+    const { head, sha } = await mergedAtC1("squash");
+    w.run(w.clone, "checkout", "-q", "-b", "work");
+    writeFileSync(join(w.clone, "README.md"), "edited\n");
+    const seen = () => [
+      w.run(w.clone, "status", "--porcelain"),
+      w.run(w.clone, "for-each-ref", "refs/heads"),
+    ];
+    const before = seen();
+    expect(must(await w.repo.holdsWork(C, sha, head))).toBe(true);
+    expect(seen()).toEqual(before);
+  });
+
+  test("a commit that the fetch did not bring is not-found", async () => {
+    const head = w.commit(w.dir, "cap.ts");
+    const unknown = "1".repeat(40);
+    expect(codeOf(await w.repo.holdsWork(C, unknown, head))).toBe("not-found");
+    expect(codeOf(await w.repo.holdsWork(C, head, unknown))).toBe("not-found");
+  });
+
+  test("a failed fetch is no unknown commit", async () => {
+    const head = w.commit(w.dir, "cap.ts");
+    w.state.token = WRONG_TOKEN;
+    expect(codeOf(await w.repo.holdsWork(C, head, head))).toBe("unauthorized");
+    w.state.token = TOKEN;
+    rmSync(w.remoteDir, { recursive: true });
+    expect(codeOf(await w.repo.holdsWork(C, head, head))).toBe("failed");
   });
 });
 

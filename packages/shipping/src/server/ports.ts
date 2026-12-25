@@ -62,6 +62,11 @@ export type ShipRepo = {
   clean(id: ChangeId): Async<boolean, string>;
   /** Whether the branch holds a commit after `since` that is not our export commit. */
   hasOtherCommits(id: ChangeId, since: string): Async<boolean, string>;
+  /**
+   * Whether the commit `mergeSha`, a merge or one of the branch, holds the work of `head`, after a
+   * fetch. `not-found` only when the clone does not know one of them; a failed fetch has another code.
+   */
+  holdsWork(id: ChangeId, mergeSha: string, head: string): Async<boolean, string>;
   exportAndPush(id: ChangeId): Async<void, string>;
   /** Fast-forwards the main clone, then tells whether it contains `sha`; a commit the clone does not have is `contains: false`. */
   updateMain(id: ChangeId, sha: string): Async<{ contains: boolean }, string>;

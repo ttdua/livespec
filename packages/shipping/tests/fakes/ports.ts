@@ -5,6 +5,7 @@ import {
   type ChangeId,
   type ForgePort,
   type ProjectId,
+  type PullRequest,
   type RepoRef,
   type RequestId,
 } from "@livespec/contracts";
@@ -109,6 +110,13 @@ export class FakeShipRepo implements ShipRepo {
   /** Merge commits the updated main clone does not contain. */
   readonly missing = new Set<string>();
   readonly mainUpdates: string[] = [];
+  /** The head that a merge commit, a squash, really holds; `undefined` for a commit nobody made. */
+  mergedHeadOf: (mergeSha: string) => Promise<string | undefined> = async () => undefined;
+  /** Merge commits that no fetch brings into the clone. */
+  readonly unknownMerges = new Set<string>();
+  /** Merge commits that hold the work of no head of the branch. */
+  readonly foreignMerges = new Set<string>();
+  readonly workChecks: { mergeSha: string; head: string }[] = [];
   local: "removed" | "kept" = "removed";
   readonly removals: { id: ChangeId; mergedHead: string }[] = [];
 
@@ -154,6 +162,23 @@ export class FakeShipRepo implements ShipRepo {
     const commits = this.#must(id).commits;
     const at = commits.findIndex((c) => c.sha === since);
     return ok(at === -1 || commits.slice(at + 1).some((c) => !c.ours));
+  }
+
+  async holdsWork(id: ChangeId, mergeSha: string, head: string) {
+    this.workChecks.push({ mergeSha, head });
+    const failed = this.#failed("holdsWork");
+    if (failed !== undefined) return failed;
+    const shas = this.#branches.get(id)?.commits.map((c) => c.sha) ?? [];
+    if (shas.includes(mergeSha)) {
+      return shas.includes(head)
+        ? ok(shas.indexOf(head) <= shas.indexOf(mergeSha))
+        : failure("not-found");
+    }
+    const mergedHead = await this.mergedHeadOf(mergeSha);
+    if (mergedHead === undefined || this.unknownMerges.has(mergeSha)) return failure("not-found");
+    if (head === mergeSha) return ok(true);
+    if (!shas.includes(head)) return failure("not-found");
+    return ok(!this.foreignMerges.has(mergeSha) && head === mergedHead);
   }
 
   async exportAndPush(id: ChangeId) {
@@ -212,6 +237,8 @@ export class FakeShipForge implements ShipForge {
   failure: string | undefined;
   /** Whether the forge answers `not-found` to every call, as after a lost access. */
   isHidden = false;
+  /** Names the head of a merged pull request instead of the forge, as after a push during the merge. */
+  nameMergedHead: ((pr: PullRequest) => string) | undefined;
 
   constructor(
     private readonly inner: InMemoryForge,
@@ -252,10 +279,21 @@ export class FakeShipForge implements ShipForge {
     return this.calls.filter((c) => c.op === op).length;
   }
 
+  async #named(op: string, args: readonly unknown[], run: () => Promise<unknown>) {
+    const name = this.nameMergedHead;
+    if (name === undefined || (op !== "getPullRequest" && op !== "updatePullRequest")) return run();
+    const answer = await run();
+    const pr = await this.inner.getPullRequest(this.repo, Number(args[1]));
+    if (!pr.ok || pr.value.state !== "merged") return answer;
+    return ok({ ...pr.value, headSha: name(pr.value) });
+  }
+
   async #call(op: string, args: readonly unknown[], run: () => Promise<unknown>) {
     this.calls.push({ op, args });
     const answer = async () =>
-      this.isHidden || this.#deleted.has(args[1]) ? failure("not-found") : run();
+      this.isHidden || this.#deleted.has(args[1])
+        ? failure("not-found")
+        : this.#named(op, args, run);
     const work = this.#intercepts.get(op)?.shift();
     return work === undefined ? answer() : work(answer);
   }

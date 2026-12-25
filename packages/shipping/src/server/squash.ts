@@ -3,10 +3,11 @@ import type { PullText } from "../domain/pull-text.ts";
 import type { Shipment } from "../domain/shipment.ts";
 import { mergeEnded } from "../domain/transitions.ts";
 import type { ShippingDeps } from "./deps.ts";
-import { land } from "./land.ts";
+import { landRead } from "./land.ts";
+import { movedBy, type PullRead } from "./merged-head.ts";
 import type { ShipErrorCode } from "./merge.ts";
 import type { ForgeTarget } from "./ports.ts";
-import { fetchPullState, logFailedRead, type PullRead } from "./read-pull.ts";
+import { fetchPullState, logFailedRead } from "./read-pull.ts";
 import { saveShipment } from "./write.ts";
 
 /** Sent when no issue is linked: a forge may fill an empty message with the commit messages. */
@@ -20,9 +21,9 @@ export type Merging = Extract<Shipment, { stage: "open" | "merging" }>;
  * @throws when the shipment moved; it stays `merging` and a synchronisation reads the outcome.
  */
 async function endMerge(deps: ShippingDeps, s: Merging, read: PullRead): Promise<Shipment> {
-  const saved = await saveShipment(deps, s, mergeEnded(s, read.pull, read.mergeSha));
+  const saved = await saveShipment(deps, s, movedBy(mergeEnded, s, read));
   if (saved === "stale") throw new Error(`shipment of change ${s.changeId} moved while merging`);
-  return land(deps, saved);
+  return landRead(deps, saved);
 }
 
 /** Sends the one merge request of a `merging` shipment and stores its outcome. */
@@ -44,7 +45,7 @@ export async function squash(
   }
   const { code } = sent.error;
   deps.logger.warn("merge request failed", { changeId: s.changeId, number, code });
-  const read = await fetchPullState(deps, target, s.pull);
+  const read = await fetchPullState(deps, target, s, s.pull);
   if (!read.ok) {
     logFailedRead(deps, s.changeId, read.error.code);
     const message = "the outcome of the merge could not be read from the forge";
@@ -65,7 +66,7 @@ export async function squash(
  */
 export async function settleMerge(deps: ShippingDeps, s: Merging): Promise<Shipment> {
   const target = await deps.forge.forProject(s.projectId);
-  const read = target.ok ? await fetchPullState(deps, target.value, s.pull) : target;
+  const read = target.ok ? await fetchPullState(deps, target.value, s, s.pull) : target;
   if (read.ok) return endMerge(deps, s, read.value);
   logFailedRead(deps, s.changeId, read.error.code);
   return s;

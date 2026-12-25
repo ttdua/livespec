@@ -1,6 +1,10 @@
 import type { ChangeId, CheckRun, ProjectId, RequestId } from "@livespec/contracts";
 
-/** The pull request of a shipment as last read from the forge; `pushedAt` is the last push. */
+/**
+ * The pull request of a shipment as last read from the forge; `pushedAt` is the last push. The head
+ * of a merged one is the head its merge commit holds, or that commit itself when it holds none that
+ * the application knows.
+ */
 export type ShippedPull = Readonly<{
   number: number;
   url: string;
@@ -38,6 +42,15 @@ export type Shipment = Readonly<{
       }>
     | Readonly<{ stage: "abandoned"; pull?: ShippedPull }>
   );
+
+/**
+ * Whether `s` is `unrecorded` because the clone did not know the merge commit, or because the
+ * integration branch lacks a merge commit that is the merged head itself.
+ */
+export const isMergeUnseen = (s: Shipment): s is Extract<Shipment, { stage: "unrecorded" }> =>
+  s.stage === "unrecorded" &&
+  s.problem.code === "merge-commit-missing" &&
+  s.pull.headSha === s.mergeSha;
 
 /** Whether `s` is `merging` and holds an approval newer than its merge. */
 export const isApprovalWaiting = (s: Shipment): boolean =>

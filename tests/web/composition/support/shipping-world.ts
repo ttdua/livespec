@@ -137,7 +137,7 @@ class ForgeSide {
     forge.squashMerge = async (repo, n, opts) => {
       const merged = await squash(repo, n, opts);
       if (!merged.ok) return merged;
-      const sha = await this.#commitToMain(n, opts.title);
+      const sha = await this.#squashToMain(n, opts.expectedHeadSha, opts.title);
       const after = this.afterMerge;
       this.afterMerge = undefined;
       await after?.();
@@ -165,11 +165,19 @@ class ForgeSide {
     return head.ok ? head.value : undefined;
   }
 
-  async #commitToMain(n: number, message: string): Promise<string> {
+  /** One commit on `main` with everything a merge of `head` changes there. */
+  async #squashToMain(n: number, head: string, message: string): Promise<string> {
     const { git } = this;
     must(await git.fetch(FORGE_CLONE, AUTH));
     must(await git.fastForward(FORGE_CLONE, "origin/main"));
-    await git.writeFile(FORGE_CLONE, `merged-${n}.md`, message);
+    const path = `${FORGE_CLONE}-merge-${n}`;
+    must(await git.addWorktree(FORGE_CLONE, { path, branch: `merge-${n}`, from: "main" }));
+    must(await git.merge(path, head, { message }));
+    for (const changed of must(await git.changedPaths(path, "HEAD"))) {
+      const content = await git.readFile(path, changed);
+      if (content === null) must(await git.removeFiles(FORGE_CLONE, [changed]));
+      else await git.writeFile(FORGE_CLONE, changed, content);
+    }
     const { sha } = must(await git.commitAll(FORGE_CLONE, { message }));
     must(await git.push(FORGE_CLONE, { url: CLONE_URL, branch: "main", auth: AUTH }));
     this.#mergeShas.set(n, sha);

@@ -77,6 +77,10 @@ export async function land(deps: ShippingDeps, s: Shipment): Promise<Shipment> {
   return (await saveOrReload(deps, s, unrecorded(s, problem))).shipment;
 }
 
+/** `land` for a shipment just stored from a read; one whose merge commit is unseen stays as it is. */
+export const landRead = async (deps: ShippingDeps, s: Shipment): Promise<Shipment> =>
+  s.stage === "landing" ? land(deps, s) : s;
+
 /**
  * Lands an `unrecorded` shipment again, only while its change is in `ship` with an approved Ship
  * gate and the branch head is the merged head; otherwise the shipment stays as it is.

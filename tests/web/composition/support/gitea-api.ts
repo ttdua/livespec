@@ -70,6 +70,8 @@ export type BranchHeads = { branchHead(branch: string): Promise<string | undefin
 export class GiteaApi {
   /** Runs once, after the next answer to `METHOD path`, before the caller sees it. */
   readonly #after = new Map<string, () => Promise<void>>();
+  /** Pull refs that a push moved during the merge. */
+  readonly #pullRefs = new Map<number, string>();
   /** Calls this API has no answer for; the adapter reports each only as a broken forge. */
   readonly #unknown: string[] = [];
 
@@ -78,6 +80,11 @@ export class GiteaApi {
     private readonly repo: RepoRef,
     private readonly git: BranchHeads,
   ) {}
+
+  /** Names `sha` as the head of `number`, as Gitea does for a push that arrived while it merged. */
+  movePullRef(number: number, sha: string): void {
+    this.#pullRefs.set(number, sha);
+  }
 
   after(call: string, work: () => Promise<void>): void {
     this.#after.set(call, work);
@@ -161,8 +168,8 @@ export class GiteaApi {
       case "GET /git/refs/pull/N/head": {
         await this.#moveHead(number);
         const ref = `refs/pull/${number}/head`;
-        return answerOf(await forge.getPullRequest(repo, number), ({ headSha: sha }) => [
-          { ref, object: { type: "commit", sha } },
+        return answerOf(await forge.getPullRequest(repo, number), ({ headSha }) => [
+          { ref, object: { type: "commit", sha: this.#pullRefs.get(number) ?? headSha } },
         ]);
       }
       case "GET /issues": {

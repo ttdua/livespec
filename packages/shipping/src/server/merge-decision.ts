@@ -10,8 +10,9 @@ import { checksVerdict, type ChecksVerdict } from "../domain/merge-checks.ts";
 import type { ShippedPull, Shipment } from "../domain/shipment.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import type { MergeRequest, ShipErrorCode } from "./merge.ts";
+import type { PullRead } from "./merged-head.ts";
 import type { ForgeTarget, ShipChange } from "./ports.ts";
-import { fetchPull, type PullRead } from "./read-pull.ts";
+import { fetchPull } from "./read-pull.ts";
 
 /**
  * What the merge was allowed on; `read.mergeSha` is set when the forge already merged it, and
@@ -117,7 +118,7 @@ export async function decideMerge(
   if (blocked !== undefined) return err(blocked);
   const target = await deps.forge.forProject(s.projectId);
   if (!target.ok) return err(forgeUnavailable(target.error.code));
-  const read = await fetchPull(deps, target.value, s.pull);
+  const read = await fetchPull(deps, target.value, s, s.pull);
   if (!read.ok) return err(forgeUnavailable(read.error.code));
   const allowed = ok({ target: target.value, read: read.value, docsInclude });
   if (read.value.mergeSha !== undefined) return allowed;

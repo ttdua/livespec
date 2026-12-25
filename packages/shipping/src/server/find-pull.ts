@@ -6,8 +6,10 @@ import {
   type PullRequest,
 } from "@livespec/contracts";
 import { changeBranch } from "../domain/branch.ts";
+import type { ShippingDeps } from "./deps.ts";
 import { isGone } from "./is-gone.ts";
-import type { ForgeTarget } from "./ports.ts";
+import { pullReadOf, type PullRead } from "./merged-head.ts";
+import type { ForgeTarget, ShipChange } from "./ports.ts";
 
 /**
  * The head branch that the failed read of a merged pull request names when the forge does not show
@@ -91,20 +93,22 @@ function isOfOtherBranch(error: DomainError<ForgeErrorCode>, branch: string): bo
 }
 
 /**
- * The newest pull request of the branch of `changeName` that was merged into the integration branch
- * with `headSha` as its head; a fork's is not one. Reads what the forge finds for the change name,
- * so one its search does not show yet is missed. One that cannot be read is left out only when it is
- * gone or known to be of another branch or a fork.
+ * The newest pull request of the branch of `change` that was merged into the integration branch with
+ * `headSha` as its head; a fork's is not one, nor is one whose merge commit does not hold the work of
+ * that head. One whose merge commit is not named or not known to the clone is answered unchecked.
+ * Reads what the forge finds for the change name, so one its search does not show yet is missed. One
+ * that cannot be read is left out only when it is gone or known to be of another branch or a fork.
  */
 export async function findMergedPull(
+  deps: Pick<ShippingDeps, "clock" | "repo">,
   target: ForgeTarget,
-  changeName: string,
+  change: Pick<ShipChange, "id" | "name">,
   headSha: string,
-): Async<PullRequest | undefined, ForgeErrorCode> {
+): Async<PullRead | undefined, string> {
   const { forge, repo, base } = target;
-  const items = await forge.searchItems(repo, changeName);
+  const items = await forge.searchItems(repo, change.name);
   if (!items.ok) return items;
-  const branch = changeBranch(changeName);
+  const branch = changeBranch(change.name);
   const candidates = items.value
     .filter((item) => item.kind === "pull-request" && item.state === "merged")
     .toSorted((a, b) => b.number - a.number);
@@ -116,7 +120,9 @@ export async function findMergedPull(
     }
     const { head, fromFork } = pr.value;
     const isOwn = head === branch && !fromFork && pr.value.headSha === headSha;
-    if (isOwn && pr.value.base === base) return pr;
+    if (!isOwn || pr.value.base !== base) continue;
+    const read = await pullReadOf(deps, { changeId: change.id }, pr.value, undefined);
+    if (!read.ok || read.value.isMergeUnseen || read.value.pull.headSha === headSha) return read;
   }
   return ok(undefined);
 }

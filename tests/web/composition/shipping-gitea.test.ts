@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { ChangeId } from "@livespec/contracts";
+import { systemClock } from "@livespec/contracts/system";
 import type { Shipment } from "@livespec/shipping";
 import { REPO } from "./support/app-setup.ts";
 import { must, shippingWorld } from "./support/shipping-world.ts";
@@ -80,6 +81,28 @@ describe("later commits on Gitea are never recorded as merged", () => {
 
     const merged = must(await w.forge.getPullRequest(REPO, first.number));
     expect(merged).toMatchObject({ state: "merged", headSha: first.headSha });
+    await expectPublished(id, first.number + 1, later);
+    await expectMergedAndCleaned(id, first.number + 1, later);
+  });
+
+  test("Merged on the forge during a push", async () => {
+    const id = await w.shipReady();
+    const first = await w.publish(id);
+    const later = await w.commit("per-ip-cap", "later.ts");
+    const push = w.git.push.bind(w.git);
+    w.git.push = async (...of) => {
+      w.git.push = push;
+      await mergeOnForge(first.number);
+      const pushed = await push(...of);
+      w.gitea.movePullRef(first.number, later);
+      return pushed;
+    };
+    await w.approveShipGate(id);
+    await w.shipping.publishApproved(id);
+    const named = must(await w.gitea.adapter(systemClock).getPullRequest(REPO, first.number));
+    expect(named).toMatchObject({ state: "merged", headSha: later });
+    await w.shipping.sync();
+
     await expectPublished(id, first.number + 1, later);
     await expectMergedAndCleaned(id, first.number + 1, later);
   });

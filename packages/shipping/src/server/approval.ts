@@ -1,11 +1,12 @@
 import type { ChangeId, RequestId } from "@livespec/contracts";
 import { approvalUse } from "../domain/approval-use.ts";
-import type { Shipment } from "../domain/shipment.ts";
+import { isMergeUnseen, type Shipment } from "../domain/shipment.ts";
 import { abandoned, approvedAgain, beginPublish, publishOvertaken } from "../domain/transitions.ts";
 import type { ApprovedHeads, Head } from "./approved-heads.ts";
 import { readRepo, type ShippingDeps } from "./deps.ts";
 import { land } from "./land.ts";
 import type { ShipChange } from "./ports.ts";
+import { lookForMerge } from "./unseen-merge.ts";
 import { reload, saveOrReload, saveShipment, type Written } from "./write.ts";
 
 export type Publishing = Extract<Shipment, { stage: "publishing" }>;
@@ -79,10 +80,13 @@ function logUnreadable(deps: ShippingDeps, changeId: ChangeId, code: string): vo
   deps.logger.warn("change branch not readable", { changeId, code });
 }
 
-/** Whether the landing of `s` overtook its approval, which still covers every commit after the merge. */
+/**
+ * Whether the landing of `s` overtook its approval, which still covers every commit after the merge.
+ * It is not known while the merge commit is unseen.
+ */
 async function isOvertaken(deps: ShippingDeps, s: Unrecorded): Promise<boolean> {
   const { changeId, approvedHead, pull } = s;
-  if (approvedHead === undefined) return false;
+  if (approvedHead === undefined || isMergeUnseen(s)) return false;
   const sinceMerge = await deps.repo.hasOtherCommits(changeId, pull.headSha);
   if (sinceMerge.ok && !sinceMerge.value) return false;
   const others = sinceMerge.ok
@@ -172,22 +176,25 @@ async function withdrawnAt(
 
 /**
  * Decides what the approved Ship gate of the change's current phase iteration means for its
- * shipment, and stores the attempt when it is to be published. An approval met during a merge is
- * only stored. Call it inside the queue of the change.
+ * shipment, and stores the attempt when it is to be published. An approval met during a merge, or
+ * while the merge commit is unseen, is only stored. Call it inside the queue of the change.
  */
 export async function startAttempt(
   deps: ShippingDeps,
   heads: ApprovedHeads,
   changeId: ChangeId,
 ): Promise<Start> {
-  const stored = await readRepo(deps).get(changeId);
+  const before = await readRepo(deps).get(changeId);
   const approval = await approvalOf(deps, changeId);
   if (approval === undefined) return NOTHING;
+  const stored = before === undefined ? undefined : await lookForMerge(deps, before);
   const { change, requestId } = approval;
   const use = approvalUse(stored, requestId);
   if (use.kind === "none") return NOTHING;
   if (use.kind === "if-overtaken" && !(await isOvertaken(deps, use.shipment))) return NOTHING;
-  if (use.kind === "store") {
+  const waitsForMerge =
+    use.kind === "store" || (use.kind === "compare-head" && isMergeUnseen(use.shipment));
+  if (waitsForMerge) {
     await storeApproval(deps, use.shipment, requestId, await heads.of(changeId, requestId));
     return NOTHING;
   }

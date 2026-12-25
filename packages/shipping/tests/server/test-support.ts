@@ -29,7 +29,12 @@ import {
   shipmentMergedInUnit,
   shipmentReturnedInUnit,
 } from "../../src/server/in-unit.ts";
-import type { ShipChange, ShipmentRepositoryFactory } from "../../src/server/ports.ts";
+import type {
+  ShipChange,
+  ShipForge,
+  ShipRepo,
+  ShipmentRepositoryFactory,
+} from "../../src/server/ports.ts";
 import { createShippingService, type MergeRequest } from "../../src/server/shipping-service.ts";
 import {
   shippingMigrations,
@@ -105,7 +110,15 @@ const shipChange = (id: ChangeId, name: string, summary: string): ShipChange => 
  * Change `per-ip-cap` (`CAP`) in `ship` iteration 1 with branch head `c1`, on a real store, and
  * the service over every fake.
  */
-export async function setupShipping(options: { repos?: ShipmentRepositoryFactory } = {}) {
+export async function setupShipping(
+  options: {
+    repos?: ShipmentRepositoryFactory;
+    /** Replaces the fake repository; `git` of the harness is unused then. */
+    repo?: ShipRepo;
+    /** Replaces the forge port over the in-memory forge. */
+    forge?: (inner: InMemoryForge) => ShipForge;
+  } = {},
+) {
   const store = await createTestStore<OutboxTables & ShippingTables>({
     modules: [shippingMigrations],
   });
@@ -127,8 +140,8 @@ export async function setupShipping(options: { repos?: ShipmentRepositoryFactory
     changes,
     gates,
     docs,
-    repo: git,
-    forge: shipForge,
+    repo: options.repo ?? git,
+    forge: options.forge?.(forge) ?? shipForge,
     issueLinks,
     queue: createChangeQueue(),
     clock,
@@ -145,6 +158,11 @@ export async function setupShipping(options: { repos?: ShipmentRepositoryFactory
   };
   addChange(CAP, "per-ip-cap", "Cap requests per IP", "c1");
   git.onPush = (id, head) => forge.setBranchHead(REPO, `livespec/${names.get(id)}`, head);
+
+  git.mergedHeadOf = async (mergeSha) => {
+    const pr = await forge.getPullRequest(REPO, Number(mergeSha.replace("squash-", "")));
+    return pr.ok && pr.value.mergeSha === mergeSha ? pr.value.headSha : undefined;
+  };
 
   const repo = () => sqliteShipmentRepositories(store.db);
   /** Runs what closing or returning a change does to its shipment, in one unit. */

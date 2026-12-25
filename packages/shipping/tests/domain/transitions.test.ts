@@ -2,15 +2,17 @@ import { approvalOutdated } from "../../src/domain/problems.ts";
 import { approvedAgain } from "../../src/domain/transitions.ts";
 import { describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import type { Shipment } from "../../src/domain/shipment.ts";
+import { isMergeUnseen, type Shipment } from "../../src/domain/shipment.ts";
 import {
   abandoned,
+  approvalLeft,
   beginMerge,
   beginPublish,
   failed,
   forgetMerged,
   foundMerged,
   mergeEnded,
+  mergeSeen,
   merged,
   publishOvertaken,
   published,
@@ -326,3 +328,42 @@ test.each(["publishing", "open", "merged", "abandoned"] as const)(
     );
   },
 );
+
+describe("a merge commit that is not known yet", () => {
+  const missing = problemOf({ step: "record", code: "merge-commit-missing" });
+  const unseen = (): Shipment =>
+    unrecorded(
+      {
+        ...shipmentIn.landing(),
+        pull: pullOf({ state: "merged", headSha: "merge-1" }),
+      },
+      missing,
+    );
+
+  test("is unseen only while the merge commit itself stands for the merged head", () => {
+    expect(isMergeUnseen(unseen())).toBe(true);
+    expect(isMergeUnseen(unrecorded(shipmentIn.landing(), missing))).toBe(false);
+    expect(isMergeUnseen(shipmentIn.unrecorded())).toBe(false);
+    expect(isMergeUnseen(shipmentIn.landing())).toBe(false);
+  });
+
+  test("mergeSeen stores the merged head and drops the used approval", () => {
+    const moved = problemOf({ step: "record", code: "head-moved" });
+    const { approvedHead: _used, ...kept } = unseen();
+    const expected = { ...kept, pull: mergedPull, problem: moved, version: unseen().version + 1 };
+    expect(mergeSeen(unseen(), mergedPull, moved)).toEqual(expected as Shipment);
+  });
+
+  test("an approval without a head keeps the unseen merge", () => {
+    const s = approvedAgain(unseen(), { requestId: NEXT });
+    expect(s).toMatchObject({ requestId: NEXT, problem: missing });
+    expect(s.approvedHead).toBeUndefined();
+  });
+
+  test("approvalLeft keeps the approved head of a landed merge only", () => {
+    expect(approvalLeft(shipmentIn.landing(), "head-2").approvedHead).toBe("head-2");
+    expect(approvalLeft(shipmentIn.unrecorded(), "head-2").approvedHead).toBe("head-2");
+    expect(() => approvalLeft(shipmentIn.open(), "head-2")).toThrow("not allowed");
+    expect(() => mergeSeen(shipmentIn.open(), mergedPull, missing)).toThrow("not allowed");
+  });
+});

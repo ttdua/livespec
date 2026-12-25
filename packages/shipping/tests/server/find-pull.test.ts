@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { domainError, err } from "@livespec/contracts";
 import { findMergedPull, findPull } from "../../src/server/find-pull.ts";
-import { REPO, must, setupShipping, type Harness } from "./test-support.ts";
+import { CAP, REPO, must, setupShipping, type Harness } from "./test-support.ts";
 
 const BRANCH = "livespec/per-ip-cap";
+const CHANGE = { id: CAP, name: "per-ip-cap" };
 
 async function withPulls(
   run: (h: Harness, find: () => ReturnType<typeof findPull>) => Promise<void>,
@@ -86,7 +87,7 @@ test.each(["listOpenItems", "getPullRequest"] as const)("a failed %s is answered
 test("the newest merged pull request into the integration branch is taken, no other", () =>
   withPulls(async (h) => {
     const target = must(await h.shipForge.forProject());
-    const find = async () => must(await findMergedPull(target, "per-ip-cap", "sha"))?.number;
+    const find = async () => must(await findMergedPull(h.deps, target, CHANGE, "sha"))?.pull.number;
     h.forge.setBranchHead(REPO, BRANCH, "sha");
     for (const base of ["main", "main", "release"]) {
       const pr = { title: "per-ip-cap: x", body: "", head: BRANCH, base };
@@ -112,7 +113,7 @@ describe("a merged candidate that cannot be read", () => {
       }
       h.shipForge.intercept("getPullRequest", async () => err(domainError(code, "x", details)));
       const target = must(await h.shipForge.forProject());
-      found = await findMergedPull(target, "per-ip-cap", "sha");
+      found = await findMergedPull(h.deps, target, CHANGE, "sha");
     });
   let found: Awaited<ReturnType<typeof findMergedPull>>;
 
@@ -121,7 +122,7 @@ describe("a merged candidate that cannot be read", () => {
     ["the same branch of a fork", { head: BRANCH, fromFork: true }],
   ])("of %s is skipped", async (_name, details) => {
     await search("unavailable", details);
-    expect(must(found)?.number).toBe(1);
+    expect(must(found)?.pull.number).toBe(1);
   });
 
   test.each([
@@ -151,7 +152,7 @@ test.each([
       return run();
     });
     const target = must(await h.shipForge.forProject());
-    const found = await findMergedPull(target, "per-ip-cap", "sha");
+    const found = await findMergedPull(h.deps, target, CHANGE, "sha");
     if (isHidden) expect(found).toMatchObject({ ok: false, error: { code: "not-found" } });
     else expect(must(found)).toBeUndefined();
   }),

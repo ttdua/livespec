@@ -4,8 +4,9 @@ import { transact } from "@livespec/store";
 import type { Shipment } from "../domain/shipment.ts";
 import { beginMerge, readPull } from "../domain/transitions.ts";
 import { readRepo, unitRepo, type ShipmentUnit, type ShippingDeps } from "./deps.ts";
-import { land } from "./land.ts";
+import { landRead } from "./land.ts";
 import { decideMerge, recordedMerges, type Allowed } from "./merge-decision.ts";
+import { movedBy } from "./merged-head.ts";
 import type { ShipChange } from "./ports.ts";
 import { squash, type Merging } from "./squash.ts";
 import { textOf } from "./text.ts";
@@ -101,8 +102,8 @@ async function decideAndMerge(
   if (!decided.ok) return decided;
   const { target, read } = decided.value;
   if (read.mergeSha !== undefined) {
-    const written = await saveOrReload(deps, s, readPull(s, read.pull, read.mergeSha));
-    return written.saved ? ok(await land(deps, written.shipment)) : "stale";
+    const written = await saveOrReload(deps, s, movedBy(readPull, s, read));
+    return written.saved ? ok(await landRead(deps, written.shipment)) : "stale";
   }
   const text = await textOf(deps, target, change);
   if (!text.ok) {

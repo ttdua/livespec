@@ -358,3 +358,20 @@ test("a failing change does not stop the others, in any stage of the run", async
     },
   ]);
 });
+
+test("Merge commit not in the clone yet", async () => {
+  await h.approve(1);
+  h.forge.mergeOnForge(REPO, 1);
+  h.git.unknownMerges.add("squash-1");
+  h.clock.advance(300_000);
+  await h.service.sync();
+  expect(await h.shipment()).toMatchObject({
+    stage: "unrecorded",
+    problem: { step: "record", code: "merge-commit-missing" },
+  });
+  h.git.unknownMerges.clear();
+  await h.service.sync();
+  expect(await h.shipment()).toMatchObject({ stage: "merged", mergeSha: "squash-1" });
+  expect(h.changes.recorded).toEqual([{ id: CAP, sha: "squash-1" }]);
+  expect(h.shipForge.count("createPullRequest")).toBe(1);
+});
