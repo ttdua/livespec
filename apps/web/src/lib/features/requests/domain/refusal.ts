@@ -58,6 +58,16 @@ export function answerRefusal(
   return { path: undefined, message };
 }
 
+/** Where the focus goes after a refusal: the first refused field, else the message below the form. */
+export function refusalTarget(
+  refusal: Readonly<Record<AnswerField, readonly string[]> & { error: string | undefined }>,
+): Exclude<AnswerField, "contentVersion"> | "message" | undefined {
+  const field = (["choice", "ownAnswer", "notes"] as const).find((f) => refusal[f].length > 0);
+  if (field !== undefined) return field;
+  const message = refusal.contentVersion.length > 0 || refusal.error !== undefined;
+  return message ? "message" : undefined;
+}
+
 /** `answerRefusal` for the submitted text of a choice, which may be missing or malformed. */
 export function submittedAnswerRefusal(
   error: { code: RequestErrorCode; message: string },

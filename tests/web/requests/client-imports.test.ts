@@ -18,3 +18,12 @@ test("the request hooks reach no server-only code", () => {
   expect(hooks.length).toBeGreaterThan(0);
   expect(clientViolations(hooks)).toEqual([]);
 });
+
+test("the request dialog reaches no server-only code", () => {
+  const feature = resolve("apps/web/src/lib/features/requests");
+  const components = readdirSync(resolve(feature, "components")).map((file) =>
+    resolve(feature, "components", file),
+  );
+  expect(components.length).toBeGreaterThan(0);
+  expect(clientViolations([resolve(feature, "index.ts"), ...components])).toEqual([]);
+});

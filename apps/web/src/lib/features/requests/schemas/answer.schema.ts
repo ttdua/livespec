@@ -71,3 +71,7 @@ export const answerPreflightSchema = (mode: FormMode) =>
       ["notes"],
     ),
   );
+
+/** The messages the preflight gives for `data`. */
+export const answerFailures = (mode: FormMode, data: unknown): readonly string[] =>
+  v.safeParse(answerPreflightSchema(mode), data).issues?.map(({ message }) => message) ?? [];

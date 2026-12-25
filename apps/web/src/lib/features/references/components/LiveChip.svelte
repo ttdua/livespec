@@ -9,9 +9,11 @@
     label: string;
     reference: Reference;
     live: LiveItem;
+    /** The reference holds a version it was stored with, so the chip may say `changed`. */
+    trackVersion?: boolean;
   }
 
-  let { projectId, label, reference, live }: Props = $props();
+  let { projectId, label, reference, live, trackVersion = false }: Props = $props();
   useChipRefresh(
     () => projectId,
     () => reference,
@@ -19,4 +21,4 @@
   );
 </script>
 
-<ReferenceChip {projectId} {label} {reference} trackVersion={false} />
+<ReferenceChip {projectId} {label} {reference} {trackVersion} />

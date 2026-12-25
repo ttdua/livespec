@@ -38,6 +38,9 @@ describe("writes of a draft", () => {
     const { log, start } = setup();
     const save = start("save");
     const clear = start("clear");
+    await settle();
+    expect(log).toEqual(["save starts"]);
+
     save.reject(new Error("offline"));
     clear.resolve();
 
