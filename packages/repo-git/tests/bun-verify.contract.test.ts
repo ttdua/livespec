@@ -1,6 +1,7 @@
-import { afterAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, onTestFinished, spyOn, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Logger, VerifyRequest } from "@livespec/contracts";
 import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { describeVerifyContract } from "@livespec/contracts/testing";
 import { BunVerify } from "../src/verify/bun-verify.ts";
@@ -70,6 +71,28 @@ function failingAfterFirstChunk(source: ReadableStream<Uint8Array>): ReadableStr
   });
 }
 
+/**
+ * Runs a command under a deadline that never fires. When the test finishes, passed or not, the run
+ * is cancelled and waited for, so no shell is left.
+ */
+function runWithinTest(
+  logger: Logger,
+  request: Pick<VerifyRequest, "command" | "cwd" | "onOutput">,
+) {
+  const controller = new AbortController();
+  const running = new BunVerify({ logger, timers: new ManualTimers() }).run({
+    ...request,
+    timeoutMs: 600_000,
+    secrets: [],
+    signal: controller.signal,
+  });
+  onTestFinished(async () => {
+    controller.abort();
+    await running;
+  });
+  return running;
+}
+
 describe("BunVerify lost output", () => {
   test("Output stream breaks", async () => {
     const logger = recordingLogger();
@@ -82,20 +105,14 @@ describe("BunVerify lost output", () => {
       },
     });
     const spy = spyOn(Bun, "spawn").mockImplementation(breaking);
-    try {
-      const outcome = await new BunVerify({ logger }).run({
-        command: "printf first-chunk",
-        cwd: makeTemp(),
-        timeoutMs: 600_000,
-        secrets: [],
-      });
-      expect(outcome).toMatchObject({ kind: "green", exitCode: 0, outputTail: "first-chunk" });
-      expect(logger.entries).toEqual([
-        { level: "warn", msg: "verify output not read", fields: { error: "RangeError" } },
-      ]);
-    } finally {
+    onTestFinished(() => {
       spy.mockRestore();
-    }
+    });
+    const outcome = await runWithinTest(logger, { command: "printf first-chunk", cwd: makeTemp() });
+    expect(outcome).toMatchObject({ kind: "green", exitCode: 0, outputTail: "first-chunk" });
+    expect(logger.entries).toEqual([
+      { level: "warn", msg: "verify output not read", fields: { error: "RangeError" } },
+    ]);
   });
 
   test.each([
@@ -105,14 +122,12 @@ describe("BunVerify lost output", () => {
     const logger = recordingLogger();
     const cwd = makeTemp();
     let calls = 0;
-    const outcome = await new BunVerify({ logger }).run({
+    const outcome = await runWithinTest(logger, {
       command: `mkfifo ack; exec 3<>ack; echo a; read _ <&3; echo b; read _ <&3; echo c; exit ${exitCode}`,
       cwd,
-      timeoutMs: 5000,
-      secrets: [],
       onOutput: () => {
         calls++;
-        if (calls < 3) writeFileSync(join(cwd, "ack"), "\n");
+        if (calls < 3) writeFileSync(join(cwd, "ack"), "\n", { flag: "r+" });
         throw new RangeError("listener bug");
       },
     });

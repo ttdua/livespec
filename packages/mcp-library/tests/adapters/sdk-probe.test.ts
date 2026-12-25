@@ -1,9 +1,10 @@
-import { afterAll, describe, expect, spyOn, test } from "bun:test";
+import { afterAll, describe, expect, onTestFinished, spyOn, test } from "bun:test";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { Logger } from "@livespec/contracts";
 import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { sdkMcpProbe } from "../../src/adapters/sdk-probe.ts";
 import { recordingLogger } from "../server/test-support.ts";
@@ -20,10 +21,9 @@ const stdio = (file: string, env: Record<string, string>) => ({
   env,
 });
 
-/** SIGKILLs `pid` if it still runs and fails unless it is gone within a second. */
+/** SIGKILLs `pid` until the system reports that the process is gone. */
 async function killAndWait(pid: number): Promise<void> {
-  const deadline = Date.now() + 1000;
-  while (Date.now() < deadline) {
+  for (;;) {
     try {
       process.kill(pid, "SIGKILL");
     } catch {
@@ -31,7 +31,43 @@ async function killAndWait(pid: number): Promise<void> {
     }
     await Bun.sleep(25);
   }
-  throw new Error(`process ${pid} is still alive`);
+}
+
+/** The pid the fixture has written to `file`, when it has written one. */
+function pidIn(file: string): number | undefined {
+  const body = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+  return /^\d+$/.test(body) ? Number(body) : undefined;
+}
+
+/**
+ * Probes the silent server, which only SIGKILL ends, under a deadline that runs only when the test
+ * runs it. `started` resolves once the child has written its pid and the deadline is armed; the
+ * runner's test timeout bounds it. When the test finishes, passed or not, `restore` runs, the probe
+ * is made to kill its child and the child is waited for.
+ */
+function probeSilentServer(pidFile: string, logger: Logger, restore: () => void = () => {}) {
+  rmSync(pidFile, { force: true });
+  const timers = new ManualTimers();
+  const pending = sdkMcpProbe({ logger, timers }).listTools(
+    stdio("silent-server.ts", { FIXTURE_PID_FILE: pidFile }),
+    { timeoutMs: 600_000 },
+  );
+  let finished = false;
+  onTestFinished(async () => {
+    finished = true;
+    restore();
+    timers.runPending();
+    await pending;
+    const pid = pidIn(pidFile);
+    if (pid !== undefined) await killAndWait(pid);
+  });
+  const started = async () => {
+    while (pidIn(pidFile) === undefined || timers.pending() !== 1) {
+      if (finished) throw new Error("start-up signal not observed");
+      await Bun.sleep(10);
+    }
+  };
+  return { pending, timers, started };
 }
 
 describe("sdkMcpProbe stdio", () => {
@@ -61,18 +97,8 @@ describe("sdkMcpProbe stdio", () => {
 
   test("Server that never answers", async () => {
     const pidFile = join(dir, "silent.pid");
-    rmSync(pidFile, { force: true });
-    const timers = new ManualTimers();
-    const pending = sdkMcpProbe({ logger: noopLogger, timers }).listTools(
-      stdio("silent-server.ts", { FIXTURE_PID_FILE: pidFile }),
-      { timeoutMs: 600_000 },
-    );
-    const started = () => {
-      const body = existsSync(pidFile) ? readFileSync(pidFile, "utf8").trim() : "";
-      return /^\d+$/.test(body) && timers.pending() === 1;
-    };
-    for (let i = 0; i < 300 && !started(); i++) await Bun.sleep(10);
-    if (!started()) throw new Error("start-up signal not observed");
+    const { pending, timers, started } = probeSilentServer(pidFile, noopLogger);
+    await started();
     expect(timers.runPending()).toBe(1);
     const r = await pending;
     expect(r.ok === false && r.error.code).toBe("timeout");
@@ -92,43 +118,28 @@ describe("sdkMcpProbe stdio", () => {
 
   test("Kill refused", async () => {
     const pidFile = join(dir, "refused.pid");
-    rmSync(pidFile, { force: true });
-    const timers = new ManualTimers();
     const logger = recordingLogger();
     const realKill = process.kill.bind(process);
-    const childPid = () => {
-      const body = existsSync(pidFile) ? readFileSync(pidFile, "utf8").trim() : "";
-      return /^\d+$/.test(body) ? Number(body) : undefined;
-    };
     const spy = spyOn(process, "kill").mockImplementation((pid, signal) => {
-      if (pid === childPid() && signal === "SIGKILL") {
+      if (pid === pidIn(pidFile) && signal === "SIGKILL") {
         throw Object.assign(new Error("refused"), { code: "EPERM" });
       }
       return realKill(pid, signal);
     });
-    try {
-      const pending = sdkMcpProbe({ logger, timers }).listTools(
-        stdio("silent-server.ts", { FIXTURE_PID_FILE: pidFile }),
-        { timeoutMs: 600_000 },
-      );
-      const started = () => childPid() !== undefined && timers.pending() === 1;
-      for (let i = 0; i < 300 && !started(); i++) await Bun.sleep(10);
-      if (!started()) throw new Error("start-up signal not observed");
-      expect(timers.runPending()).toBe(1);
-      const r = await pending;
-      expect(r.ok === false && r.error.code).toBe("timeout");
-      expect(logger.logs).toEqual([
-        {
-          level: "warn",
-          msg: "mcp probe process not killed",
-          fields: { server: "fx", code: "EPERM" },
-        },
-      ]);
-    } finally {
-      spy.mockRestore();
-      const pid = childPid();
-      if (pid !== undefined) await killAndWait(pid);
-    }
+    const { pending, timers, started } = probeSilentServer(pidFile, logger, () =>
+      spy.mockRestore(),
+    );
+    await started();
+    expect(timers.runPending()).toBe(1);
+    const r = await pending;
+    expect(r.ok === false && r.error.code).toBe("timeout");
+    expect(logger.logs).toEqual([
+      {
+        level: "warn",
+        msg: "mcp probe process not killed",
+        fields: { server: "fx", code: "EPERM" },
+      },
+    ]);
   });
 
   test.each(["malformed", "rpc-error"])(
