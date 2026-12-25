@@ -232,6 +232,8 @@ chosen item becomes a reference chip in the message.
 
 - Typing filters by kind with a prefix (`req:`, `u:`, `chg:`, ...); results show
   kind, path, title and current state; open changes and recent items rank first.
+- Issues and pull requests are kept as copies once they are referred to, and are
+  listed only with the `is:` or `pr:` prefix.
 - Index: SQLite FTS5 with the trigram tokenizer over titles and text, plus fuzzy
   scoring of titles for typos; updated in the same transaction as the records.
 - A reference stores the item's version at send time. Agents resolve it through

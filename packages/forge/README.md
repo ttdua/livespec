@@ -10,6 +10,10 @@ Forge accounts for the livespec workbench: domain types, ports and in-memory fak
 - Rate limits: a limit that resets within 10 s is waited out once; a longer one fails at once as `rate-limited` with the reset time.
 - Tokens: read per request; a 401 triggers one token re-read and one retry, then `unauthorized`.
 
+## Reading items by number
+
+`getItems(repo, numbers)` returns the title, body and state of the issues and pull requests with those numbers, without comments; a number the repository does not have is left out. GitHub uses one GraphQL request per 50 numbers, Gitea one REST request per number, 5 at a time.
+
 ## Re-recording the contract fixture
 
 The contract test replays `tests/fixtures/github/contract.json` by default. Re-record it against a sandbox repo:

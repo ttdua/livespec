@@ -17,7 +17,6 @@ import { createCloneJobs } from "#lib/features/projects/server/clone-jobs.ts";
 import { createCloneJobStore } from "#lib/features/projects/server/clone-job-store.ts";
 import { subscribeCloneProgress } from "#lib/features/projects/server/clone-progress.ts";
 import type { ForgeFactories } from "#lib/features/projects/server/forge-of.ts";
-import { createProjectForge } from "#lib/features/projects/server/project-forge.ts";
 import { createRepositorySearch } from "#lib/features/projects/server/repository-search.ts";
 import { createDialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
@@ -117,6 +116,7 @@ import {
   gitLinkExcludes,
 } from "@livespec/skills/server";
 import { shapingItemSource, sqliteShapingRepositories } from "@livespec/shapings";
+import { forgeItemSource } from "@livespec/forge-items";
 import { requestItemSource, type ReviewFindings } from "@livespec/requests";
 import { unitItemSource, type UnitReviews } from "@livespec/units";
 import { findingItemSource } from "@livespec/reviews";
@@ -169,7 +169,6 @@ import {
   ModelPoolsToken,
   OrchestratorCredentialsToken,
   PacksToken,
-  ProjectForgeToken,
   ProjectsToken,
   ReferenceSearchToken,
   RepoWorkspaceToken,
@@ -206,6 +205,7 @@ import { bindDeciders } from "./wire-deciders.ts";
 import type { ConfigSettings } from "@livespec/config";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import { bindMcp } from "./wire-mcp.ts";
+import { bindForgeItems } from "./wire-forge-items.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
@@ -364,6 +364,7 @@ export function wireApp(a: AppAdapters): Scope {
   attachProjectors(a.store, [
     createReferencesProjector<AppDatabase>(
       [
+        forgeItemSource,
         requestItemSource,
         unitItemSource,
         findingItemSource,
@@ -570,21 +571,6 @@ export function wireApp(a: AppAdapters): Scope {
       ),
     )
     .bind(
-      ProjectForgeToken,
-      singleton(
-        (r) =>
-          a.projectForge ??
-          createProjectForge({
-            projects: r.resolve(ProjectsToken),
-            connections: r.resolve(ForgeConnectionsToken),
-            factories: {
-              github: r.resolve(GithubForgeFactoryToken),
-              gitea: r.resolve(GiteaForgeFactoryToken),
-            },
-          }),
-      ),
-    )
-    .bind(
       ScopeCheckToken,
       singleton((r) =>
         createScopeCheck({
@@ -634,7 +620,7 @@ export function wireApp(a: AppAdapters): Scope {
         return a.decorateReferenceSearch === undefined ? search : a.decorateReferenceSearch(search);
       }),
     );
-  const registry = bindDeciders(bindMcp(base, a), a)
+  const registry = bindDeciders(bindMcp(bindForgeItems(base, a), a), a)
     .bind(GitToken, value(a.git))
     .bind(
       RepoWorkspaceToken,

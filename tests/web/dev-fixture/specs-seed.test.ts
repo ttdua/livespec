@@ -205,3 +205,12 @@ describe("seedSpecs requirements", () => {
     expect(names.toSorted()).toEqual(["Burst", "Per-IP cap", "Retry-After"]);
   });
 });
+
+test("a requirement given with a text keeps it", async () => {
+  const s = setup();
+  await seedSpecs(s.deps, P, [{ name: "Linked work", text: "It SHALL follow ref:issue/1@1." }]);
+  const found = (await s.docs.living(P)).find(
+    (i) => i.kind === "requirement" && i.content.name === "Linked work",
+  );
+  expect(found?.content).toMatchObject({ text: "It SHALL follow ref:issue/1@1." });
+});

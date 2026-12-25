@@ -207,3 +207,52 @@ describe("a project whose forge cannot be read", () => {
     await expect(screen.getByText("Forge not connected")).toHaveCount(0);
   });
 });
+
+describe("an issue 12 with a stored copy", () => {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
+      forgeItems: [
+        { number: 12, kind: "issue", title: "Rate limit bug", state: "open", copy: "open" },
+      ],
+      messages: [],
+    });
+    await openPage(screen, `/?d=chat:${projectId}`);
+  });
+
+  test("Livespec references in the composer / Issue found with its prefix", async ({
+    agent,
+    screen,
+  }) => {
+    await agent.act("Type {text} in the Message box", { params: { text: "@is:rate" } });
+    await expect(screen.getByRole("listbox", "References")).toBeVisible();
+    await agent.act("Choose the issue Rate limit bug in the picker");
+    await expect(screen.getByRole("listbox", "References")).toHaveCount(0);
+    await expect(screen.getByRole("textbox", "Message")).toContainText("#12 Rate limit bug");
+  });
+});
+
+describe("an issue 12 closed on the forge with a copy that says open", () => {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
+      forgeItems: [
+        { number: 12, kind: "issue", title: "Rate limit bug", state: "closed", copy: "open" },
+      ],
+      messages: [],
+    });
+    await openPage(screen, `/?d=chat:${projectId}`);
+  });
+
+  test("Forge items of a sent message / Sent chip shows the new state", async ({
+    agent,
+    screen,
+  }) => {
+    await agent.act("Type {text} in the Message box", { params: { text: "@is:rate" } });
+    const picker = screen.getByRole("listbox", "References");
+    await expect(picker).toContainText("open");
+    await agent.act("Choose the issue Rate limit bug in the picker");
+    await expect(picker).toHaveCount(0);
+    await agent.act("Press Enter in the Message box");
+    const sent = screen.getByRole("listitem").filter({ hasText: "routing…" });
+    await expect(sent.getByRole("link", /#12.*Rate limit bug/)).toContainText("closed");
+  });
+});

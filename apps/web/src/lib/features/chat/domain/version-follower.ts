@@ -5,14 +5,17 @@ export type VersionChange = { readonly before: ChatVersions; readonly now: ChatV
 export interface VersionFollower {
   /** A live value arrived; `covered` while a mutation of the chat runs. Returns what to refresh. */
   observe(versions: ChatVersions, covered: boolean): VersionChange | undefined;
-  /** The versions a mutation's response carried are the new baseline. */
+  /**
+   * The versions a mutation's response carried are the new baseline, except `forge`: the response
+   * carries no forge chips, so a changed copy is still to be reported.
+   */
   rebase(versions: ChatVersions): void;
   /** Compares the latest live value with the baseline, after the cover was released. */
   flush(): VersionChange | undefined;
 }
 
 const same = (a: ChatVersions, b: ChatVersions): boolean =>
-  a.latest === b.latest && a.routing === b.routing && a.items === b.items;
+  a.latest === b.latest && a.routing === b.routing && a.items === b.items && a.forge === b.forge;
 
 /**
  * Tells which live changes still need a read. The first value only sets where the counters stand;
@@ -37,7 +40,7 @@ export function createVersionFollower(): VersionFollower {
       return covered ? undefined : take();
     },
     rebase(versions) {
-      seen = versions;
+      seen = { ...versions, forge: seen?.forge ?? versions.forge };
       latest ??= versions;
     },
     flush: take,

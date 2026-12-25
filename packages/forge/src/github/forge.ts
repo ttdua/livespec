@@ -10,6 +10,7 @@ import {
 import { getChecks } from "./checks.ts";
 import { createGithubHttp, type GithubForgeOptions } from "./http.ts";
 import * as issues from "./issues.ts";
+import * as items from "./items.ts";
 import * as pulls from "./pulls.ts";
 
 /** The ForgePort of one GitHub connection. */
@@ -51,6 +52,7 @@ export function createGithubForge(opts: GithubForgeOptions): ForgePort {
     listOpenItems: (repo) => run("listOpenItems", repo, () => issues.listOpenItems(http, repo)),
     searchItems: (repo, text) =>
       run("searchItems", repo, () => issues.searchItems(http, repo, text)),
+    getItems: (repo, numbers) => run("getItems", repo, () => items.getItems(http, repo, numbers)),
     getIssue: (repo, n) => run("getIssue", repo, () => issues.getIssue(http, repo, n)),
     createIssue: (repo, issue) =>
       run("createIssue", repo, () => issues.createIssue(http, marker, repo, issue)),

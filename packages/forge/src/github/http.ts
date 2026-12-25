@@ -9,6 +9,7 @@ import {
 } from "@livespec/contracts";
 import type { Connection } from "../domain/account.ts";
 import type { KnownTokens } from "../domain/known-tokens.ts";
+import { GraphqlErrorSchema, type GraphqlError } from "./graphql.ts";
 import type { TokenSource } from "../services/token-source.ts";
 import type { FetchFn } from "../rest/fetch.ts";
 import { createExchange, type Expected, type RestAnswer, type SendOutcome } from "../rest/retry.ts";
@@ -26,6 +27,8 @@ export type GithubForgeOptions = {
   readonly tracer: Tracer;
   readonly fetch?: FetchFn;
   readonly apiBase?: (host: string) => string;
+  /** The GraphQL endpoint of a host; defaults to `githubGraphqlUrl`. */
+  readonly graphqlUrl?: (host: string) => string;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly timeoutMs?: number;
 };
@@ -55,10 +58,32 @@ export interface GithubHttp {
     expected?: Expected<E>,
   ) => Async<GithubAnswer<T, E>, ForgeErrorCode>;
   all: <T>(r: GithubRequest, page: GithubPage<T>) => Async<readonly T[], ForgeErrorCode>;
+  /**
+   * Posts a GraphQL query. An answer with `errors` is returned, not failed; a `data` that does
+   * not satisfy its schema is `unavailable`.
+   */
+  graphql: <T>(
+    r: GraphqlRequest,
+    data: v.GenericSchema<unknown, T>,
+  ) => Async<GraphqlAnswer<T>, ForgeErrorCode>;
 }
+
+export type GraphqlRequest = {
+  readonly op: string;
+  readonly query: string;
+  readonly variables: Readonly<Record<string, unknown>>;
+};
+
+export type GraphqlAnswer<T> = {
+  readonly data: T | null;
+  readonly errors: readonly GraphqlError[];
+};
 
 export const githubApiBase = (host: string): string =>
   host === "github.com" ? "https://api.github.com" : `https://${host}/api/v3`;
+
+export const githubGraphqlUrl = (host: string): string =>
+  host === "github.com" ? "https://api.github.com/graphql" : `https://${host}/api/graphql`;
 
 export const MAX_PAGES = 10;
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -80,6 +105,7 @@ function sameOrigin(a: string, b: string): boolean {
 /** The GitHub REST transport: auth, retries, failures and pagination. */
 export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "tracer">): GithubHttp {
   const base = (opts.apiBase ?? githubApiBase)(opts.connection.host);
+  const graphqlUrl = (opts.graphqlUrl ?? githubGraphqlUrl)(opts.connection.host);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sleep = opts.sleep ?? ((ms: number) => Bun.sleep(ms));
 
@@ -148,5 +174,24 @@ export function createGithubHttp(opts: Omit<GithubForgeOptions, "marker" | "trac
     }
   }
 
-  return { request: (r, schema, expected) => answer(r, buildUrl(base, r), schema, expected), all };
+  async function graphql<T>(
+    { op, query, variables }: GraphqlRequest,
+    data: v.GenericSchema<unknown, T>,
+  ): Async<GraphqlAnswer<T>, ForgeErrorCode> {
+    const res = await answer(
+      { op, method: "POST", path: "/graphql", body: { query, variables } },
+      graphqlUrl,
+      v.object({
+        data: v.optional(v.nullable(data), null),
+        errors: v.optional(v.array(GraphqlErrorSchema), []),
+      }),
+    );
+    return res.ok ? ok(res.value.body) : res;
+  }
+
+  return {
+    request: (r, schema, expected) => answer(r, buildUrl(base, r), schema, expected),
+    all,
+    graphql,
+  };
 }

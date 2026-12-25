@@ -50,6 +50,17 @@ describe("answer", () => {
     expect(h.drafts.cleared).toEqual([`request:${r.id}`]);
   });
 
+  test("Answering does not load", async () => {
+    const issue = { kind: "issue", id: "12", version: 1 } as const;
+    const r = must(await h.service.open(question({}, { evidence: [issue] })));
+    const contentVersion = await versionOf(r.id);
+    h.evidence.loads.length = 0;
+    h.evidence.calls.length = 0;
+    must(await user.answer(r.id, { optionId: "a", contentVersion }));
+    expect(h.evidence.calls.flatMap((call) => call.refs)).toContainEqual(issue);
+    expect(h.evidence.loads).toEqual([]);
+  });
+
   test("answering again is request-closed", async () => {
     const r = must(await h.service.open(question()));
     const input = { optionId: "a", contentVersion: await versionOf(r.id) };

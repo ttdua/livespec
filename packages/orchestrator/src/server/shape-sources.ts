@@ -12,8 +12,9 @@ import {
   type RepoRef,
   type Timers,
 } from "@livespec/contracts";
+import type { ForgeItemRef } from "@livespec/references";
 import { SOURCE_CONTENT_MAX, type ShapingSource } from "@livespec/shapings";
-import { forgeItemsOf, type ForgeItem } from "../domain/forge-items.ts";
+import { forgeItemsOf } from "../domain/forge-items.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
@@ -96,7 +97,7 @@ async function pullRequestSource(
 async function readItems(
   deps: OrchestratorDeps,
   projectId: ProjectId,
-  items: readonly ForgeItem[],
+  items: readonly ForgeItemRef[],
   named: readonly number[] | undefined,
 ): Async<readonly ShapingSource[], ForgeErrorCode> {
   const resolved = await deps.forge.forProject(projectId);

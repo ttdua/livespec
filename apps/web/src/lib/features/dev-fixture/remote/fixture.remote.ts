@@ -36,6 +36,7 @@ import {
 } from "#lib/server/composition/tokens.ts";
 import {
   chatAnswerRequestSchema,
+  chatForgeItemSchema,
   chatMergeChangeSchema,
   chatOpenRequestSchema,
   chatPostSchema,
@@ -67,8 +68,8 @@ import {
 import { seedBoardScenario } from "../server/board-seed.ts";
 import { boardSeedPorts } from "../server/board-seed-ports.ts";
 import { mergeChange, unwrap } from "../server/board-seed-steps.ts";
-import { openQuestion, seedChatOn } from "../server/chat-seed.ts";
-import { chatSeedPorts } from "../server/chat-seed-ports.ts";
+import { changeForgeItemOn, openQuestion, seedChatOn } from "../server/chat-seed.ts";
+import { chatSeedPorts, forgeItemChangePorts } from "../server/chat-seed-ports.ts";
 import { ensureFixtureModel, seedPoolModel } from "../server/fixture-model.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
 import { seedRepositoriesOn } from "../server/seed-repositories.ts";
@@ -333,6 +334,15 @@ export const seedChat = command(seedChatSchema, async (input) => {
   return { projectId: seeded.projectId, ids: seeded.ids };
 });
 
+/** Changes a seeded forge item; with `load`, the stored copy follows. */
+export const chatForgeItem = command(chatForgeItemSchema, async (input) => {
+  const handles = requireFixtures();
+  await changeForgeItemOn(forgeItemChangePorts(getRequestEvent().locals.scope, handles), {
+    ...input,
+    projectId: projectIdOf(input.projectId),
+  });
+});
+
 /** Posts one more message, like a user or the orchestrator would; returns its id. */
 export const chatPost = command(chatPostSchema, async ({ projectId, author, text, thread }) => {
   requireFixtures();
@@ -454,11 +464,13 @@ export const chatRemoveProject = command(chatRemoveProjectSchema, async ({ proje
 /**
  * Chat reads since the last reset (see `ChatCalls`): `listMessages`, `related`, `resolveMany`
  * (`ReferenceSearch.resolveMany` only), `versions` (values served to live streams, so it stops
- * growing once no stream is open) and `forgeLists` (item listings and searches on the fixture forges).
+ * growing once no stream is open), `forgeLists` (item listings and searches on the fixture forges)
+ * and `forgeReads` (reads of items by number on them).
  */
 export const chatCalls = command(async () => {
   const handles = requireFixtures();
-  return { ...handles.chat.calls(), forgeLists: handles.counters.snapshot().forgeLists };
+  const { forgeLists, forgeReads } = handles.counters.snapshot();
+  return { ...handles.chat.calls(), forgeLists, forgeReads };
 });
 
 export const boardCalls = command(async () => {

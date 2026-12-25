@@ -1,15 +1,11 @@
-import type { Reference } from "@livespec/references";
-
-export type ForgeItem = Readonly<{ kind: "issue" | "pull-request"; number: number }>;
-
-const SAFE_POSITIVE_INTEGER = /^[1-9]\d{0,8}$/;
+import { forgeItemOf, type ForgeItemRef, type Reference } from "@livespec/references";
 
 /** The issues and pull requests the references name, once per kind and number, in order. */
-export function forgeItemsOf(references: readonly Reference[]): readonly ForgeItem[] {
-  const items = new Map<string, ForgeItem>();
-  for (const { kind, id } of references) {
-    if ((kind !== "issue" && kind !== "pull-request") || !SAFE_POSITIVE_INTEGER.test(id)) continue;
-    items.set(`${kind}/${id}`, { kind, number: Number(id) });
+export function forgeItemsOf(references: readonly Reference[]): readonly ForgeItemRef[] {
+  const items = new Map<string, ForgeItemRef>();
+  for (const reference of references) {
+    const item = forgeItemOf(reference);
+    if (item !== undefined) items.set(`${item.kind}/${item.number}`, item);
   }
   return [...items.values()];
 }

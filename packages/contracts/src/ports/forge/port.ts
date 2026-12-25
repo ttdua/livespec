@@ -39,6 +39,9 @@ export type ForgeItemSummary = {
   readonly url: string;
 };
 
+/** One issue or pull request read by number, with its body and without its comments. */
+export type ForgeItem = ForgeItemSummary & { readonly body: string };
+
 export type NewIssue = {
   readonly title: string;
   readonly body: string;
@@ -103,6 +106,13 @@ export interface ForgePort {
   listOpenItems(repo: RepoRef): F<readonly ForgeItemSummary[]>;
   /** Open and closed issues and pull requests together, at most 50 hits. */
   searchItems(repo: RepoRef, text: string): F<readonly ForgeItemSummary[]>;
+  /**
+   * Reads issues and pull requests by number. Each found item is returned once, in no
+   * guaranteed order; numbers the repository does not have are left out. A repository that is
+   * not found fails with `not-found`. No numbers give an empty answer without a look at the
+   * repository.
+   */
+  getItems(repo: RepoRef, numbers: readonly number[]): F<readonly ForgeItem[]>;
   getIssue(repo: RepoRef, n: number): F<ForgeIssue>;
   createIssue(repo: RepoRef, issue: NewIssue): F<ForgeIssue>;
   ensureLabel(repo: RepoRef, label: ForgeLabel): F<void>;

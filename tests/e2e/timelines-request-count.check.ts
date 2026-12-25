@@ -22,8 +22,8 @@ import {
 } from "./support/timelines-seed.ts";
 import { remoteName, remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
 
-/** The reference batch and the forge batch: at most one of each on top of the fixed requests. */
-const BATCHES = ["resolveRef", "resolveForgeItem"];
+/** The reference batch, the forge batch and the refresh of shown forge items: at most one of each on top of the fixed requests. */
+const BATCHES = ["resolveRef", "resolveForgeItem", "refreshForgeItems"];
 
 type Measured = { fixed: string[]; batches: Record<string, number>; reads: number };
 
@@ -187,6 +187,7 @@ test("Small and large timeline: a Shaping with an outcome, a waiting request and
       await expect(thread(own).getByRole("button", /login-hardening/)).toBeVisible();
       // Only the thread holds this chip.
       await expect(thread(own).getByRole("button", /ghost/)).toContainText("not found");
+      await expect(thread(own).getByRole("link", /#12/)).toBeVisible();
       await expect(topDialog(own).getByRole("region", "Outcome")).toBeVisible();
       await expect(timelineList(own)).toContainText("Waiting for you");
       await expect(timelineList(own)).toContainText("Cap the burst too?");
@@ -195,7 +196,8 @@ test("Small and large timeline: a Shaping with an outcome, a waiting request and
   expect(small.fixed.length).toBeGreaterThan(0);
   expect(budget(large)).toEqual(budget(small));
   expectOneBatchEach(small);
-  expectOneBatchEach(large);
+  // Issue 12 has no copy, so the dialog asks for it once.
+  expect(large.batches).toEqual({ resolveRef: 1, resolveForgeItem: 1, refreshForgeItems: 1 });
 });
 
 test("Small and large timeline: a change with a chip in a status reason and a waiting request", async ({

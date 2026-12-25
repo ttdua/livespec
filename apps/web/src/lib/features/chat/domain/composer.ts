@@ -69,7 +69,7 @@ export function removeChipBefore(text: string, cursor: number): TextEdit | undef
   return { text: text.slice(0, chip.start) + text.slice(chip.end), cursor: chip.start };
 }
 
-/** A forge item as a chip: `#<n> <title>`, version 1 until forge items are indexed. */
+/** A forge item as a chip: label `#<n> <title>`, reference version always 1. */
 export function forgeChipOf(item: {
   readonly number: number;
   readonly kind: "issue" | "pull-request";

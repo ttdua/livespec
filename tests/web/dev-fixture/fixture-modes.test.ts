@@ -286,6 +286,7 @@ describe("fixture modes", () => {
       tokenReads: 0,
       projectLists: 0,
       forgeLists: 0,
+      forgeReads: 0,
     });
 
     expect(jobs.state(added.value.id)).toBeUndefined();
