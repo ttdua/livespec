@@ -32,22 +32,16 @@ export function locksEvents(
 }
 
 /**
- * Applies a change's delta inside `tx` and records the events on it, which are returned to be
- * published after commit. A refusal has written nothing and has no events.
+ * Applies a change's delta inside `tx`, which records the version events. `released` are the lock
+ * events, not recorded. A refusal has written nothing and has no events.
  */
 export async function applyInTx(d: ApplyDeps, tx: DocsTx, p: ProjectId, c: ChangeId) {
   const held = await changeLocks(tx, p, c);
   const result = await applyOnMerge(d, tx, p, c);
-  if (!result.ok) return { result, events: [] };
-  const released = locksEvents(d, p, c, held.length > 0);
-  for (const event of released) tx.recordEvent(event);
-  return { result, events: [...result.value.events, ...released] };
+  return { result, released: locksEvents(d, p, c, result.ok && held.length > 0) };
 }
 
-/**
- * Clears a change's delta and locks inside `tx` and records the events on it, which are returned to
- * be published after commit.
- */
+/** Clears a change's delta and locks inside `tx`; returns the events, which are not recorded. */
 export async function discardInTx(
   d: ApplyDeps,
   tx: DocsTx,
@@ -57,19 +51,17 @@ export async function discardInTx(
   const itemIds = (await tx.ops(c)).map((o) => o.itemId);
   const held = await changeLocks(tx, p, c);
   await tx.clearChange(c);
-  const events = [
+  return [
     domainEvent(d, p, "doc.delta-changed", { changeId: c, itemIds }),
     ...locksEvents(d, p, c, held.length > 0),
   ];
-  for (const event of events) tx.recordEvent(event);
-  return events;
 }
 
 /** Applies a change's delta, then publishes its version and lock events after commit. */
 export async function applyAndRelease(d: DurableDocsDeps, p: ProjectId, c: ChangeId) {
-  const { result, events } = await d.repo.transaction((tx) => applyInTx(d, tx, p, c));
+  const { result, released } = await d.repo.transaction((tx) => applyInTx(d, tx, p, c));
   if (result.ok) {
-    await publishAfterCommit(d.bus, events, d.logger);
+    await publishAfterCommit(d.bus, [...result.value.events, ...released], d.logger);
     const versions = result.value.versions.length;
     d.logger.info("delta applied", { projectId: p, changeId: c, versions });
   } else {

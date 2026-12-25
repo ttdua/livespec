@@ -22,7 +22,8 @@ export async function applyDeltaInUnit(
   p: ProjectId,
   c: ChangeId,
 ): Async<ApplyResult, "spec-conflict" | "invalid-docs"> {
-  const { result } = await applyInTx(deps, docsTxOf(unit), p, c);
+  const { result, released } = await applyInTx(deps, docsTxOf(unit), p, c);
+  for (const event of released) unit.recordEvent(event);
   return result;
 }
 
@@ -37,5 +38,6 @@ export async function discardDeltaInUnit(
   p: ProjectId,
   c: ChangeId,
 ): Promise<void> {
-  await discardInTx(deps, docsTxOf(unit), p, c);
+  const events = await discardInTx(deps, docsTxOf(unit), p, c);
+  for (const event of events) unit.recordEvent(event);
 }
