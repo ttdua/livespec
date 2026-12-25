@@ -25,7 +25,7 @@ Each line has a test in the task named.
 - A hook folder with a space or a non-ASCII letter, a relative one, and one checked out into a new worktree: the hook still writes its mark (Task 2, existing cases).
 - A stream frame that arrives in two chunks is counted once (Task 3).
 - A server killed by a signal has no exit code; the message must name the signal (Task 3).
-- A `chmod` that restores the access to a folder is not reported (Task 4).
+- A call of `chmod` that restores the access to a folder is not reported (Task 4).
 
 ---
 
@@ -229,6 +229,8 @@ expect(stream.seen.end, serverState(server.proc, server.out.stderr)).toBeUndefin
 - Create: `tests/repo/executable-scan.ts`, `tests/repo/executable-allow-list.ts`
 - Test: `tests/repo/executable-scan.test.ts`
 - Modify: `tests/repo/determinism-scan.ts` (remove `writeThenExec`, `EXECUTABLE_BITS` and the R3 lines of the header), `tests/repo/test-determinism.test.ts`
+
+> **Changed by the reviews of this task.** An argument list counts as any argument of a call, not only the first; `cargo`, `chmod` and a script path also count as the program of a spawn or exec call; `callsCargo` sees a path and a quoted name; R14 reads `tests/repo/**/*.ts` and `scripts/**/*.sh`; `determinism-scan.ts` exports `enclosingOpen`. The reasons are in `apply.md`. The test file has 42 cases, and the header of `executable-scan.ts` is the current list of what is not seen. The steps below are the plan as it was approved.
 
 - [ ] **Step 1: Write the failing tests.** Move the `writeThenExec` cases of `test-determinism.test.ts` into the new file as rows of these tables.
 
