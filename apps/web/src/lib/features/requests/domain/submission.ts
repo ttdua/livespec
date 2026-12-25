@@ -28,8 +28,9 @@ async function sent(send: () => Promise<boolean>): Promise<SubmitOutcome> {
 }
 
 /**
- * Submits `form` as a command of the dialog stack; never rejects. An accepted answer carries the
- * open streams. A refused one cannot, so they are reconnected afterwards, without waiting for it.
+ * Submits `form`, an answer or a message, as a command of the dialog stack; never rejects. The
+ * response to an accepted submit reconnects the open streams. That to a refused one cannot, so they
+ * are reconnected afterwards, without waiting for it.
  */
 export async function submitWithStack<W extends Watch>(
   form: SubmittedForm<W>,

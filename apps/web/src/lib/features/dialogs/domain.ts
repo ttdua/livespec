@@ -6,6 +6,7 @@ export * from "./domain/stack-url.ts";
 export * from "./domain/stack.ts";
 export * from "./domain/staleness.ts";
 export * from "./domain/draft-buffer.ts";
+export { createWriteQueue, type WriteQueue } from "./domain/write-queue.ts";
 export { createRefreshGate, type RefreshGate } from "./domain/refresh-gate.ts";
 export { createLiveFollower, type LiveFollower } from "./domain/live-follower.ts";
 export {
