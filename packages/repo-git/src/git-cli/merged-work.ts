@@ -64,34 +64,77 @@ class Repository {
   }
 }
 
+const FIELD_END = "\0";
+/** Author name, e-mail, author time and subject: what a rebase keeps when the patch changes. */
+const AUTHORSHIP = "%an%x00%ae%x00%at%x00%s";
+
+/** A commit that only the merge has, and whether the branch has one with the same patch. */
+type MergeSideCommit = Readonly<{ hasSamePatch: boolean; authorship: string }>;
+
+/** The commits, merges left out, that only `commit` has, by sha. */
+async function mergeSide(
+  repo: Repository,
+  commit: string,
+  head: string,
+): Promise<GitResult<ReadonlyMap<string, MergeSideCommit>>> {
+  const format = `--format=%m%H%x00${AUTHORSHIP}`;
+  const options = ["--left-right", "--cherry-mark", "--no-merges", "--no-commit-header", format];
+  const listed = await repo.lines("rev-list", ...options, `${commit}...${head}`);
+  if (!listed.ok) return listed;
+  const commits = listed.value
+    .filter((line) => !line.startsWith(">"))
+    .map((line) => {
+      const end = line.indexOf(FIELD_END);
+      const hasSamePatch = line.startsWith("=");
+      return [line.slice(1, end), { hasSamePatch, authorship: line.slice(end + 1) }] as const;
+    });
+  return ok(new Map(commits));
+}
+
+/** How many commits, merges left out, only `head` has of each authorship. */
+async function branchAuthorships(
+  repo: Repository,
+  commit: string,
+  head: string,
+): Promise<GitResult<Map<string, number>>> {
+  const options = ["--no-merges", "--no-commit-header", `--format=${AUTHORSHIP}`];
+  const listed = await repo.lines("rev-list", ...options, `${commit}..${head}`);
+  if (!listed.ok) return listed;
+  const counts = new Map<string, number>();
+  for (const authorship of listed.value) counts.set(authorship, (counts.get(authorship) ?? 0) + 1);
+  return ok(counts);
+}
+
 /**
  * The commit that `commit` was merged onto; `undefined` when there is none. The commits a rebase
- * made for the work of `head` are skipped together.
+ * made for the work of `head` are skipped together: from `commit` down, those with the patch of a
+ * commit of the branch, or with its authorship, since lines changed nearby or a renamed file give a
+ * rebased commit another patch. An authorship counts as often as the branch has it.
  */
 async function mergedOnto(
   repo: Repository,
   commit: string,
   head: string,
 ): Promise<GitResult<string | undefined>> {
-  const range = `${commit}...${head}`;
-  const marked = await repo.lines(
-    "rev-list",
-    "--left-right",
-    "--cherry-mark",
-    "--no-merges",
-    range,
-  );
-  if (!marked.ok) return marked;
-  const paired = new Set(
-    marked.value.filter((line) => line.startsWith("=")).map((line) => line.slice(1)),
-  );
-  const limit = `--max-count=${paired.size + 1}`;
+  const candidates = await mergeSide(repo, commit, head);
+  if (!candidates.ok) return candidates;
+  const unmatched = await branchAuthorships(repo, commit, head);
+  if (!unmatched.ok) return unmatched;
+  const limit = `--max-count=${candidates.value.size + 1}`;
   const chain = await repo.lines("rev-list", "--first-parent", "--parents", limit, commit);
   if (!chain.ok) return chain;
-  const commits = chain.value.map((line) => line.split(" "));
-  const firstOther = commits.findIndex(([sha = ""]) => !paired.has(sha));
-  const run = firstOther === -1 ? commits.length : firstOther;
-  return ok(commits[Math.max(run, 1) - 1]?.[1]);
+  let onto: string | undefined;
+  for (const [depth, line] of chain.value.entries()) {
+    const [sha = "", parent] = line.split(" ");
+    const candidate = candidates.value.get(sha);
+    const left = candidate === undefined ? 0 : (unmatched.value.get(candidate.authorship) ?? 0);
+    const isRebased = candidate !== undefined && (candidate.hasSamePatch || left > 0);
+    if (depth > 0 && !isRebased) break;
+    onto = parent;
+    if (candidate === undefined || !isRebased) break;
+    unmatched.value.set(candidate.authorship, left - 1);
+  }
+  return ok(onto);
 }
 
 async function repeatsMerge(

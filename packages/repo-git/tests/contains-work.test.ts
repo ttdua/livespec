@@ -149,6 +149,147 @@ describe("GitCli containsWork", () => {
   });
 });
 
+/**
+ * `b1` adds `added.txt` and changes line 5 of `a.txt`, `b2` changes that line again; both are on
+ * branch `y`, and `main` is still at the first commit.
+ */
+function sameLineWorld() {
+  const w = world();
+  w.run("checkout", "-q", "-b", "y", "main");
+  w.write("a.txt", lines([5, "b1"]));
+  w.write("added.txt", "added\n");
+  const b1 = w.commit("b1");
+  w.write("a.txt", lines([5, "b2"]));
+  const b2 = w.commit("b2");
+  w.run("checkout", "-q", "main");
+  /** Rebases `y` onto `main` as a forge does, without the commits that `main` already has. */
+  const rebase = () => {
+    w.run("checkout", "-q", "--detach", "y");
+    w.run("rebase", "-q", "main");
+    const top = w.run("rev-parse", "HEAD");
+    w.run("checkout", "-q", "main");
+    w.run("merge", "-q", "--ff-only", top);
+    return top;
+  };
+  /** Commits the working folder with the author, the author time and the subject of `like`. */
+  const commitLike = (like: string) => {
+    w.run("add", "-A");
+    w.run("commit", "-q", "-C", like);
+    return w.run("rev-parse", "HEAD");
+  };
+  /** A commit on top of `y` for every way to go on; none of them was merged. */
+  const lateHeads = () => {
+    const late = {
+      edit: () => w.write("a.txt", lines([5, "late"])),
+      add: () => w.write("late.txt", "late\n"),
+      deletion: () => rmSync(join(w.dir, "added.txt")),
+      "undo the last": () => w.run("revert", "--no-edit", b2),
+      "undo the first": () => {
+        w.run("revert", "--no-edit", b2);
+        w.run("revert", "--no-edit", b1);
+        w.write("a.txt", lines([5, "b2"]));
+      },
+      "undo both": () => {
+        w.run("revert", "--no-edit", b2);
+        w.run("revert", "--no-edit", b1);
+      },
+    };
+    return Object.entries(late).map(([name, change]) => {
+      w.run("checkout", "-q", "--detach", "y");
+      change();
+      return { name, head: w.commit(name) };
+    });
+  };
+  /** Which of the branch head and the later heads `merged` holds. */
+  const heldBy = async (merged: string) => {
+    const held = (await w.holds(merged, b2)) ? ["b2"] : [];
+    for (const { name, head } of lateHeads()) if (await w.holds(merged, head)) held.push(name);
+    return held;
+  };
+  return { ...w, b1, b2, rebase, commitLike, heldBy };
+}
+
+describe("GitCli containsWork recognises rebased commits with another patch", () => {
+  test.each([2, 3, 7, 8])("main changed line %d, near the line of the branch", async (line) => {
+    const w = sameLineWorld();
+    w.write("a.txt", lines([line, "main"]));
+    w.commit("main moved");
+    expect(await w.heldBy(w.rebase())).toEqual(["b2"]);
+  });
+
+  test("main renamed the file", async () => {
+    const w = sameLineWorld();
+    w.run("mv", "a.txt", "moved.txt");
+    w.commit("rename");
+    expect(await w.heldBy(w.rebase())).toEqual(["b2"]);
+  });
+
+  test("main renamed the file and changed a line near", async () => {
+    const w = sameLineWorld();
+    w.run("mv", "a.txt", "moved.txt");
+    w.write("moved.txt", lines([7, "main"]));
+    w.commit("rename");
+    expect(await w.heldBy(w.rebase())).toEqual(["b2"]);
+  });
+
+  test("the rebased commits came in with a merge commit", async () => {
+    const w = sameLineWorld();
+    w.write("a.txt", lines([7, "main"]));
+    const main = w.commit("main moved");
+    const top = w.rebase();
+    w.run("reset", "-q", "--hard", main);
+    w.run("merge", "-q", "--no-ff", "-m", "rebased", top);
+    expect(await w.heldBy(w.run("rev-parse", "HEAD"))).toEqual(["b2"]);
+  });
+});
+
+describe("GitCli containsWork with a commit on main that looks like one of the branch", () => {
+  test("a cherry-pick of b1 before a rebase", async () => {
+    const w = sameLineWorld();
+    w.write("a.txt", lines([7, "main"]));
+    w.commit("main moved");
+    w.run("cherry-pick", w.b1);
+    expect(await w.heldBy(w.rebase())).toEqual(["b2"]);
+  });
+
+  test("a cherry-pick of a commit of the branch before a squash", async () => {
+    const w = sameLineWorld();
+    w.run("checkout", "-q", "y");
+    w.write("third.txt", "third\n");
+    const b3 = w.commit("b3");
+    w.run("checkout", "-q", "main");
+    w.run("cherry-pick", b3);
+    const merged = w.land.squash(b3);
+    expect([await w.holds(merged, b3), await w.holds(merged, w.b1)]).toEqual([true, false]);
+    w.run("checkout", "-q", "--detach", b3);
+    rmSync(join(w.dir, "third.txt"));
+    expect(await w.holds(`${merged}^`, w.commit("late"))).toBe(false);
+  });
+
+  test("another commit of the same author, time and subject below the rebased ones", async () => {
+    const w = sameLineWorld();
+    w.write("other.txt", "other\n");
+    w.commitLike(w.b1);
+    expect(await w.heldBy(w.rebase())).toEqual(["b2"]);
+  });
+
+  test("another commit of the same author, time and subject alone holds nothing", async () => {
+    const w = sameLineWorld();
+    w.write("other.txt", "other\n");
+    const other = w.commitLike(w.b2);
+    expect(await w.heldBy(other)).toEqual([]);
+    expect(await w.holds(other, w.b1)).toBe(false);
+  });
+
+  test("a cherry-pick with more in it hides the work instead of vouching for it", async () => {
+    const w = sameLineWorld();
+    w.run("cherry-pick", "--no-commit", w.b1);
+    w.write("other.txt", "other\n");
+    w.commitLike(w.b1);
+    expect(await w.heldBy(w.rebase())).toEqual([]);
+  });
+});
+
 describe("GitCli containsWork reads no configuration", () => {
   /** A rebase merge whose check needs both the pairs of `--cherry-mark` and a joined file. */
   const rebased = () => {
