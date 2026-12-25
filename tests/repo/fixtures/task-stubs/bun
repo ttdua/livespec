@@ -1,0 +1,2 @@
+#!/bin/sh
+if [ -d "$TMPDIR" ]; then printf "BUILD_TMPDIR=%s\nBUILD_TMP_ENTRIES=%s\n" "$TMPDIR" "$(ls -A "$TMPDIR" | wc -l | tr -d " ")"; fi
