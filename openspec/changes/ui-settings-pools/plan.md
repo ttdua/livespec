@@ -47,6 +47,8 @@
 | `runtimeIssues`, `modelIssues` | new | `runtimeIssues(e: DomainError<string>, added?: { field: "runtime" \| "id"; id: string }) => FormIssue[]` (changed in task 1: the error holds neither the id nor the field, so the add passes them); `modelIssues(e) => FormIssue[]` | no |
 | `sameCommandLine` | new | `(a, b: Pick<WorkerAgent, "command" \| "args">) => boolean` in `model-pools`, exported from its root (added in task 1: the edit and the check write share it) | no |
 | `schemas/fields.ts` | new | `wholeNumber`, `switchTarget`, `shownVersion`, shared by the new schemas (added in task 1) | no |
+| `FormIssue`, `refuseUnlessGone` | modified, new | `FormIssue` gets `gone?: true`; `refuseUnlessGone(issues: readonly FormIssue[]): { readonly gone: string }` throws through `invalidIssues` for any other refusal (added in task 7). The runtime, model, decider and provider forms return `{ gone }` for an entry that no longer exists | no |
+| `saveProvider` | modified | same result; clears the key before an edit that moves a provider with stored auth `none` to another origin (added in task 6) | no |
 | `deciderIssues` | new | `(e: EntryError) => FormIssue[]`; reads the top-level `issues[].field` | no |
 | `runtimeAddSchema` | new | `{ runtime: string, id?, command?, args: lines, skillDelivery?, sessionLimit? }`; the custom fields are required when `runtime` is `custom` | no |
 | `runtimeEditSchema`, `runtimeSwitchSchema`, `agentIdFormSchema` | new | `{ agentId, command, args: lines, skillDelivery, sessionLimit }`; `{ agentId, enabled: "true" \| "false" → boolean }`; `{ agentId }` | no |

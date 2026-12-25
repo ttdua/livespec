@@ -4,7 +4,7 @@
 
 What exists and is reused:
 
-- `features/settings`: `SettingsPage` (tabs from `?tab=`, `schemas/settings-tab.schema.ts`), `ProjectSettingsPage`, `SettingsField`, `FieldIssues`, `domain/messages.ts` (`FormIssue`, `providerIssues`), `remote/invalid-issues.ts`. Rows are `form.for(id)`, and every mutation re-sets its page query, after a refusal too.
+- `features/settings`: `SettingsPage` (tabs from `?tab=`, `schemas/settings-tab.schema.ts`), `ProjectSettingsPage`, `SettingsField`, `FieldIssues`, `domain/messages.ts` (`FormIssue`, `providerIssues`), `remote/invalid-issues.ts`. Rows are `form.for(id)`, and every mutation re-sets its page query. SvelteKit 3.6.0 drops that query when the form answers with issues (see D13).
 - `remote/orchestrator-providers.remote.ts` with eight functions, served only through a side import in `hooks.server.ts`.
 - `ModelPools`: `listAgents`, `addAgent`, `editAgent`, `checkAgent`, `listModels`, `editModel`, and `eligibleModels({ role, frontierAllowed })`, the one rule for which models a session may use, slots aside.
 - `DeciderList`, `ProjectService.changeSettings`, `AppSettingsService.change` (which takes `reviewerIndependence`), `knownRuntimes()` from the `@livespec/session-pool` root.
@@ -90,10 +90,10 @@ What exists and is reused:
 | other | `start-failed` naming the command |
 
 - One seed command, `seedPools`, covers what journeys need. `knownModels` only teaches the fixture registry an id, so a journey can add that model itself; `seedOrchestratorModel` would add it to the pool. `scorePoolModel` stands in for a decider and is for technical checks only.
-- `resetFixture` deletes the pool and decider rows through the store, in two steps: `pool_models` and the decider rows before the settings reset (which deletes agent `pi`, referenced by its models), and `pool_agents` last, because closing the seeded sessions still needs their agent. This replaces the "public calls only" rule of the first design: a runtime cannot be removed through the API, so journeys would share state, and `main` already resets forge, board and chat rows this way in dev-only code.
+- `resetFixture` deletes the pool and decider rows through the store, in two steps: `pool_models` and the decider rows before the settings reset (which deletes agent `pi`, referenced by its models), and `pool_agents` last, because closing the seeded sessions still needs their agent. It also deletes `runtime_tool_reports`, which reference the agents, and publishes one `pools.changed` per scope. This replaces the "public calls only" rule of the first design: a runtime cannot be removed through the API, so journeys would share state, and `main` already resets forge, board and chat rows this way in dev-only code.
 - `restoreAppSettings` restores every app setting, not only the root and limits, or a switched-on reviewer independence would leak into later journeys.
 
-**D17. No new UI components.** The settings forms use native inputs with the shared `Button`. The shadcn-svelte additions of the first design are dropped. SvelteKit resets a form after a successful save, and `field.as("select", value)` sets no default option, so every select of a form that stays open gets `defaultValue` with the stored value. The same defect on `main` (`Log level`, `Send logs`, the transport of the MCP edit form) is fixed here, because it wrote a wrong value at the next save.
+**D17. No new UI components.** The settings forms use native inputs with the shared `Button`. The shadcn-svelte additions of the first design are dropped. SvelteKit resets a form after a successful save, and `field.as("select", value)` sets no default option, so a select whose form stays open and showed another value after a save gets `defaultValue` with the stored value. `Outbox retention` did not show the defect, and the role of a new denial row is meant to go back to its default. The same defect on `main` (`Log level`, `Send logs`, the transport of the MCP edit form) is fixed here, because it wrote a wrong value at the next save.
 
 ## Risks / Trade-offs
 

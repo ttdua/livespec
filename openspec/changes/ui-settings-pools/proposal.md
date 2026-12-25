@@ -14,6 +14,8 @@ The workbench chooses models from agent runtimes, two pools and a decider list, 
 - The Pools page follows `pools.changed` through one live stream.
 - "Add one in Settings → Pools" leads to the new page.
 - `AGENTS.md` states the rule: one path per function, the query string only for filters and views of the same data. The remaining pages follow in `feature-routes`.
+- Selects of the settings forms keep the saved value after a save (`Log level`, `Send logs`, the transport of an MCP server fell back to another value on `main`).
+- An edit that moves a provider with authentication `none` to another origin clears a key it still holds.
 - The side import of `orchestrator-providers.remote.ts` in `hooks.server.ts` goes away, because a page now imports it.
 
 ## Capabilities
@@ -24,6 +26,7 @@ The workbench chooses models from agent runtimes, two pools and a decider list, 
 ### Modified Capabilities
 - `ui-settings-library`: *Settings areas* gives each settings page its path, adds `Pools` and `Deciders`, and adds the project section `Models`.
 - `model-pools`: *Worker agents* clears the stored check when an edit changes the command or the arguments; *Check outcome* drops the result of a check whose command was replaced meanwhile.
+- `orchestrator-providers`: *Orchestrator provider remote functions* answers a form for a provider that no longer exists with the result `gone` and the current list, not with an issue.
 - `user-journeys`: *Seeding outside the agent* allows the seed function `seedPools`.
 
 ## Impact
