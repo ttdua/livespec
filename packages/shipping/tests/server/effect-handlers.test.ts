@@ -247,6 +247,58 @@ describe("closing issues after a merge", () => {
     },
   );
 
+  /** Publishes and merges a change linked to the open issues 12, 13 and 14. */
+  const shipThreeIssues = async () => {
+    for (const n of [12, 13, 14]) await h.addIssue(n);
+    link(CAP, 12, 13, 14);
+    await ship();
+  };
+  const issueWarnings = () => warnings().filter((l) => l.msg === "issue step failed");
+
+  test("Two issues fail", async () => {
+    await shipThreeIssues();
+    h.forge.failNext("closeIssue", "unavailable");
+    h.forge.failNext("closeIssue", "unauthorized");
+    await expect(deliver("shipping.close-issues")).rejects.toThrow(
+      new Error("closeIssue failed: unavailable"),
+    );
+    expect(warnings().map(({ msg, fields }) => ({ msg, fields }))).toEqual([
+      {
+        msg: "issue step failed",
+        fields: { changeId: CAP, issue: 13, operation: "closeIssue", code: "unauthorized" },
+      },
+    ]);
+    expect((await h.issue(14)).state).toBe("closed");
+  });
+
+  test("a further failure that no operation answered is logged by its error name", async () => {
+    await shipThreeIssues();
+    h.forge.failNext("closeIssue", "unavailable");
+    h.shipForge.intercept("getIssue", async (run) => {
+      h.shipForge.intercept("getIssue", async () => {
+        throw new TypeError("s3cret");
+      });
+      return run();
+    });
+    await expect(deliver("shipping.close-issues")).rejects.toThrow(
+      new Error("closeIssue failed: unavailable"),
+    );
+    expect(issueWarnings().map((l) => l.fields)).toEqual([
+      { changeId: CAP, issue: 13, error: "TypeError" },
+    ]);
+    expect(JSON.stringify(h.logger.logs)).not.toContain("s3cret");
+  });
+
+  test("One issue fails", async () => {
+    await shipThreeIssues();
+    h.forge.failNext("closeIssue", "unavailable");
+    await expect(deliver("shipping.close-issues")).rejects.toThrow(
+      new Error("closeIssue failed: unavailable"),
+    );
+    expect(issueWarnings()).toEqual([]);
+    expect((await h.issue(14)).state).toBe("closed");
+  });
+
   test("a lost access does not end the closing of issues", async () => {
     await h.addIssue(12);
     link(CAP, 12);
