@@ -23,10 +23,11 @@ import { setupTools } from "./tool-kit.ts";
 export const ROUTER_1 = "acme/router-1";
 export const ROUTER_2 = "acme/router-2";
 
-const noReferences = {
-  search: async () => [],
+/** References that resolve nothing; `search_project` finds the text of `found`, or nothing. */
+const referencesOf = (found: (() => string) | undefined) => ({
+  search: async () => (found === undefined ? [] : [found()]),
   resolve: async () => ({ status: "missing" as const, referencedVersion: 0 }),
-};
+});
 
 export type RecordedCall = Readonly<{
   binding: Parameters<ToolCalls["call"]>[0];
@@ -45,19 +46,21 @@ const offline: ConversationPort = {
  * test store's file. Every `ToolCalls.call` is recorded in `toolCalls`. `linked` is a service
  * whose conversation is the runtime (through a `ConversationLink`); `post` posts through it.
  * `source` replaces the source the runtime checks (the faux models stay); `models` sets the limits
- * of the faux models. `model.requests` holds what the model received.
+ * of the faux models. `model.requests` holds what the model received. `found` is the text
+ * of the one item `search_project` finds.
  */
 export async function setupRuntime(
   options: {
     script?: readonly FauxResponseStep[];
     source?: OrchestratorModelSource;
     models?: readonly FauxModel[];
+    found?: () => string;
   } = {},
 ) {
   const kit = await setupTools();
   for (const tool of createSharedReadTools({
     status: new InMemoryStatusReader(),
-    references: noReferences,
+    references: referencesOf(options.found),
     projectForge: unavailableProjectForge,
   })) {
     kit.registry.register(tool);
