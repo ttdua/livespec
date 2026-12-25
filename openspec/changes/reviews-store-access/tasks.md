@@ -9,12 +9,12 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 `ReviewRequests` in `packages/reviews/src/server/ports.ts` becomes `transact` with a `ReviewRequestOpener`, plus `stuckAnswer`; `FindingDecisions` keeps `answered`; one fake runs a real transaction and forgets what it recorded on rollback
-- [ ] 2.2 `runWrite` runs its transaction through `deps.reviewRequests.transact` and hands the opener to the work
-- [ ] 2.3 `openRound` raises the Stuck request and saves its id in the deciding work; tests for the scenarios of "Review-round cap"
-- [ ] 2.4 `requestFindingDecision` reads, checks, opens and stores inside the transaction; tests for the scenarios of "Finding decision request"
-- [ ] 2.5 `closeFindings` withdraws pending requests inside the transaction, and the `withdraw-failed` log goes; tests for the withdrawal scenarios of "Closing findings"
-- [ ] 2.6 `reviewRequestsOf` in `apps/web/src/lib/server/composition/review-requests.ts` opens the transaction on the app store and writes through `openInUnit` and `withdrawInUnit`; its tests run on a real store
+- [x] 2.1 `ReviewRequests` in `packages/reviews/src/server/ports.ts` becomes `transact` with a `ReviewRequestOpener`, plus `stuckAnswer`; `FindingDecisions` keeps `answered`; one fake runs a real transaction and forgets what it recorded on rollback
+- [x] 2.2 `runWrite` runs its transaction through `deps.reviewRequests.transact` and hands the opener to the work
+- [x] 2.3 `openRound` raises the Stuck request and saves its id in the deciding work; tests for the scenarios of "Review-round cap"
+- [x] 2.4 `requestFindingDecision` reads, checks, opens and stores inside the transaction; tests for the scenarios of "Finding decision request"
+- [x] 2.5 `closeFindings` withdraws pending requests inside the transaction, and the `withdraw-failed` log goes; tests for the withdrawal scenarios of "Closing findings"
+- [x] 2.6 `reviewRequestsOf` in `apps/web/src/lib/server/composition/review-requests.ts` opens the transaction on the app store and writes through `openInUnit` and `withdrawInUnit`; its tests run on a real store
 
 ## 3. Atomicity on the real wiring, and docs
 
