@@ -1,4 +1,4 @@
-import { realPathIfAny } from "./paths.ts";
+import { realPathIfAny } from "../missing-path.ts";
 
 export type Location = {
   /** The real location now; absent when the path is not there. */

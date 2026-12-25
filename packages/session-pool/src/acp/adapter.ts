@@ -1,4 +1,4 @@
-import { errorName } from "../error-name.ts";
+import { errorCode, errorName } from "../error-name.ts";
 import {
   domainError,
   err,
@@ -112,18 +112,24 @@ export function createAcpAgentSessions(deps: AcpAgentSessionsDeps): AcpAgentSess
       proc =
         confinement === undefined
           ? deps.spawner.spawn({ ...own, cwd: req.cwd, env })
-          : await spawnConfined(deps, {
-              own,
-              cwd: req.cwd,
-              env,
-              confinement,
-              access: profile.sandboxAccess(req.model.modelId),
-              ended: givenUp,
-              spawned: (p) => starting.stopWith(() => discard(undefined, p, log)),
-            });
+          : await spawnConfined(
+              { sandbox: deps.sandbox, spawner: deps.spawner, logger: log },
+              {
+                own,
+                cwd: req.cwd,
+                env,
+                confinement,
+                access: profile.sandboxAccess(req.model.modelId),
+                ended: givenUp,
+                spawned: (p) => starting.stopWith(() => discard(undefined, p, log)),
+              },
+            );
     } catch (error) {
       if (starting.ended) return closedError(req.sessionId);
-      log.warn("agent process did not start", { error: errorName(error) });
+      log.warn("agent process did not start", {
+        error: errorName(error),
+        code: errorCode(error),
+      });
       if (error instanceof SandboxRefusal) return refused(error);
       return fail("unavailable", `cannot start agent ${agent.id}`);
     }

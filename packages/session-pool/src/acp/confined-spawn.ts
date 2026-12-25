@@ -1,5 +1,6 @@
-import type { SessionConfinement } from "@livespec/contracts";
+import type { Logger, SessionConfinement } from "@livespec/contracts";
 import type { SandboxAccess } from "../domain/sandbox-access.ts";
+import { errorName } from "../error-name.ts";
 import { withoutNonoSettings } from "../sandbox/environment.ts";
 import type { AgentCommand, WrappedCommand } from "../sandbox/sandbox.ts";
 import type { AcpAgentSessionsDeps } from "./adapter.ts";
@@ -12,7 +13,7 @@ import type { AgentProcess } from "./protocol.ts";
  * the command cannot be wrapped or started.
  */
 export async function spawnConfined(
-  deps: Pick<AcpAgentSessionsDeps, "sandbox" | "spawner">,
+  deps: Pick<AcpAgentSessionsDeps, "sandbox" | "spawner" | "logger">,
   a: {
     own: AgentCommand;
     cwd: string;
@@ -45,11 +46,17 @@ export async function spawnConfined(
     throw error;
   }
   a.spawned(proc);
-  void releaseOnExit(proc, wrapped);
+  void releaseOnExit(proc, wrapped, deps.logger);
   return proc;
 }
 
-async function releaseOnExit(proc: AgentProcess, wrapped: WrappedCommand): Promise<void> {
-  await proc.exited.catch(() => null);
+async function releaseOnExit(
+  proc: AgentProcess,
+  wrapped: WrappedCommand,
+  logger: Logger,
+): Promise<void> {
+  await proc.exited.catch((error: unknown) => {
+    logger.warn("agent process end not observed", { error: errorName(error) });
+  });
   await wrapped.release();
 }
