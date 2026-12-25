@@ -151,7 +151,7 @@ The root entry SHALL define every domain event as `{ id, type, occurredAt, proje
 
 #### Scenario: Work of a merged head
 - **WHEN** a branch with commits `c1` and `c2` is merged into `main` by a merge commit, a squash, a rebase and a fast-forward, `main` having moved on before all but the last, and `c3` is then committed to the branch
-- **THEN** each merge commit holds the work of `c2` and does not hold that of `c3`
+- **THEN** each merge commit holds the work of `c2` and does not hold that of `c3`, also when `main` changed lines next to those of the branch
 
 #### Scenario: Status with an initialised submodule
 - **WHEN** the status of a clean worktree is read before and after its submodule is initialised

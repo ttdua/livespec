@@ -416,6 +416,7 @@ Source: `verify.md` of iteration 4 (V1, and the test gaps of S11). New public: `
 
 - [ ] **Step 1:** `GitPort.containsWork` in the port, the fake, `describeGitContract` ("Work of a merged head") and the CLI adapter; minimum git 2.38 in `packages/repo-git`, its README and the environment check ("Git below the minimum").
 - [ ] **Step 2:** `ShipRepo.holdsWork` and one place that corrects the head of a merged pull request, used by every read of a stored one, by the answer of an update and by the search for a lost one. "Merged on the forge during a push" in the service and through the Gitea adapter with real git.
+- [ ] **Step 2b (review):** "Merge that git cannot repeat"; the rebased commits are paired by author, author time and subject too; a git failure in the check is never taken for an unknown head; the message for a merge commit that is not found names the way out.
 - [ ] **Step 3:** The missing assertions of S11: the answer of the return in "Living docs changed by another merge" and "Pull request closed after a lost answer", an open request in "Unapproved gate publishes nothing".
 
 ---
@@ -468,8 +469,9 @@ Every test has the scenario's name as its title. `S` is `packages/shipping/tests
 - Check result is stored and published once → `S/server/read-pull.test.ts`
 - Polling slows down when checks are settled → `S/server/sync.test.ts`
 - Failed read keeps the state → `S/server/read-pull.test.ts`
+- Merge that git cannot repeat → `S/server/merged-head.test.ts`
 - Merge commit not in the clone yet → `S/server/sync.test.ts`
-- Merged on the forge during a push → `S/server/publish.test.ts`, `W/shipping-gitea.test.ts`
+- Merged on the forge during a push → `S/server/merged-head.test.ts`, `W/shipping-gitea.test.ts`, `W/shipping-real-git.e2e.test.ts`
 - Pull request deleted on the forge → `packages/shipping/tests/server/sync.test.ts`
 - Repository no longer visible → `packages/shipping/tests/server/sync.test.ts`
 - Stopped watcher reads nothing → `S/server/watcher.test.ts`
