@@ -36,7 +36,7 @@
 ## Contract deviations
 
 - `PullRequest.fromFork?: true` (public, new) and the test hook `InMemoryForge.openForkPull`: a fork can open a pull request from a branch with a change's name, and the application would have adopted or closed it. Decided by the owner on 2026-12-24.
-- `Shipment.approvalWaiting?: true` on the stage `merging` (public) and the column `shipment.approval_waiting` (schema, in the unreleased migration `202701050000_shipping_create_shipments`): an approval that waits for a running merge is no problem, and the board showed it as blocked. Decided by the owner on 2026-12-24.
+- `Shipment.approvalWaiting?: true` on the stage `merging` (public) and the column `shipment.approval_waiting` (schema, in the unreleased migration `202701070000_shipping_create_shipments`): an approval that waits for a running merge is no problem, and the board showed it as blocked. Decided by the owner on 2026-12-24.
 - `PullRequest.head` and `headSha` of a merged pull request are those it was merged with (public, meaning stated): Gitea answers the live head of the branch. Decided by the owner on 2026-12-24.
 - `GitStatus.hasSubmodules?: true` (public, new): removing a worktree deletes the repository of an initialised submodule with its unpushed commits. Decided by the owner on 2026-12-25.
 - `ForgePort.getPullRequest` and `updatePullRequest`: `unavailable` for an unreadable merged head carries `details: { head, fromFork? }` (public, new), so that an unrelated pull request can be skipped. Decided by the owner on 2026-12-25.
@@ -162,7 +162,7 @@ R1 and R4 (order of the GitHub recording) are closed: recorded on `ttdua/livespe
 - Tracked by #397: a unit worktree kept for its submodule is logged again at every clean-up (`packages/units/src/server/worktree-cleanup.ts:25`); a locked change worktree is refused only after its clean unit worktrees were removed (their branches stay).
 - Not tracked yet, from the last review, all rare and without lost work: when the merge commit is not in the clone at first, the head stored before is forgotten and approved commits after it need another Ship gate; the same when the forge names a head the clone does not know; the `head-moved` message speaks of "other commits" also after a merge that git cannot repeat; one read of a merged pull request can fetch several times.
 - `origin/main` holds a GitHub recording with 19 URL tokens of the private sandbox repository. This branch replaces the file; the history of `main` keeps them. Whether they still work was not tested.
-- A development database that ran this branch before the rebase has to be deleted: the migration was renamed from `202701030000` to `202701050000`, because `main` now has `202701040001`.
+- A development database that ran this branch before the last rebase has to be deleted: the migration was renamed again, to `202701070000`, because `main` now has `202701060000`.
 
 ---
 

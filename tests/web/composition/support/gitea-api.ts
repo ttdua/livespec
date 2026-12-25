@@ -178,6 +178,16 @@ export class GiteaApi {
           text === null ? await forge.listOpenItems(repo) : await forge.searchItems(repo, text);
         return answerOf(items, (found) => found.map(itemJson));
       }
+      case "GET /issues/N": {
+        const read = await forge.getItems(repo, [number]);
+        if (!read.ok) return refused(read);
+        const [item] = read.value;
+        return item === undefined
+          ? { status: 404, body: { message: "not found" } }
+          : answered({ ...itemJson(item), body: item.body });
+      }
+      case "GET ":
+        return answered({});
       case "GET /issues/N/comments":
         return answered([]);
       case "GET /commits/status":

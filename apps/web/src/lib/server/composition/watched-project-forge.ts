@@ -63,6 +63,7 @@ function watchedForge(port: ForgePort, written: Written): ForgePort {
     getChecks: (repo, n) => port.getChecks(repo, n),
     squashMerge: (repo, n, opts) =>
       onKnownNumber(port.squashMerge(repo, n, opts), pullRequest(n), written),
+    deleteBranch: (repo, branch) => port.deleteBranch(repo, branch),
   };
 }
 
