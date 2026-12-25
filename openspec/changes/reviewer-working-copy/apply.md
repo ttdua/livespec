@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `0d56eda2..3d86e90b`, the merge of `main` (#400) included; receipts follow
-- **Count**: `42`
+- **Range**: `0d56eda2..120097f7`, the merges of `main` (#400, #402, #403) included; receipts follow
+- **Count**: `46`
 
 ---
 
@@ -88,4 +88,4 @@ No `public` contract differs from the plan.
 
 ## Next step
 
-Verified, see `verify.md`. The branch stays local until the owner allows publishing it; then finalize.
+Verified, see `verify.md`. Next: the code review gate of finalize.

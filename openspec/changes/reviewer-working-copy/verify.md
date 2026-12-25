@@ -77,17 +77,19 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 139 of 139; 6 of those tests assert less than the scenario (W2)
+- [x] Every scenario maps to a test: 142 of 142; 6 of those tests assert less than the scenario (W2)
 - [x] The project test command was run fresh in this step
 
-**Test command**: `task check` on `3d86e90b`, `main` merged
-**Result**: exit 0; 10 435 unit tests pass, 4 skip, 0 fail; Rust, Go and web build ok
+**Test command**: `task check` on `120097f7`, `main` (`31b3a438`) merged
+**Result**: exit 0; 10 605 unit tests pass, 4 skip, 0 fail; Rust, Go and web build ok
 
 | Further fresh run | Result |
 |---|---|
-| `task test:os` on `3d86e90b` (macOS, nono 0.84.0) | exit 0; 35 pass, 2 skip (Linux only) |
-| `task e2e` on `3d86e90b` | exit 0; 216 technical checks and 208 journeys pass |
-| `task test:smoke` on `f1eb2bc6` with `pi`, `opencode` and `claude` | exit 0; the three agents pass, `pig` skipped |
+| `task test:os` on `120097f7` (macOS, nono 0.84.0) | exit 0; 35 pass, 2 skip (Linux only) |
+| `task e2e` on `120097f7` | exit 0; 216 technical checks and 214 journeys pass |
+| `task test:smoke` on `120097f7` with `pi`, `opencode` and `claude` | exit 0; the three agents pass, `pig` skipped |
+
+The first full run on `120097f7` failed three tests while the machine was overloaded (load average 50 to 127): the two idle tests of `tests/web/live/idle-stream.test.ts` and "New forge chip is resolved once" in `tests/e2e/chat-live.check.ts`. The change does not touch these tests or the chat and live stream code. They passed alone (2 and 3 runs) and in the second full run. The cause is not known.
 
 "OS" means that only the real-sandbox suite covers the scenario; CI runs it on macOS.
 
@@ -125,7 +127,8 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 | Only the event leaves the change | Pass | `projects/tests/server/project-service.test.ts:206` |
 | Defaults match the workflow settings table | Partly: most defaults are compared with the constant itself, not with the values of the scenario | `project.test.ts:18`, `DEFAULT_PROJECT_SETTINGS`, `project-settings.test.ts:42`, `project-service.test.ts:35`, `writableFolders`, `mode` |
 | Tier down can be turned on | Pass | `project-settings.test.ts:52` |
-| Non-boolean tier down is refused | Pass | `validate-settings.test.ts:49` |
+| Non-boolean tier down is refused | Pass | `validate-settings.test.ts` ("the replaced allowTierDown is refused by name") |
+| Unknown direction is refused | Pass | `validate-settings.test.ts`; from `main` (#402) |
 | Refuted finding stays open | Pass | `reviews/tests/server/findings.test.ts:229`, `reads.test.ts:88`, `disputed` |
 | Finding that could not be checked | Pass | `findings.test.ts:250`, `reads.test.ts:97` |
 | Verdicts in one batch | Pass | `findings.test.ts:262` |
@@ -169,6 +172,8 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 | Host without a sandbox keeps a reviewer pending | Pass | `La:387` |
 | Host without a sandbox still runs writing roles | Pass | `La:424` |
 | Attempt history is sent | Pass | `La:76` |
+| Missing tier does not stop a launch | Pass | `La:996`; from `main` (#402) |
+| Busy tier holds the launch | Pass | `La:1037`; from `main` (#402) |
 | pi reviewer excludes write tools | Pass | `SPt/acp/adapter.test.ts:575` |
 | pig reviewer excludes write tools | Pass | `adapter.test.ts:583` |
 | Reviewer writes through the shell | Pass, OS | `OS:271` |
@@ -289,7 +294,7 @@ The Linux container run of 7.4 was not repeated in this step. Its last run was o
 
 - [x] Working tree is clean
 
-**Commit range**: `0d56eda2..3d86e90b`; this report follows as one more commit. The evidence tables were made on `f1eb2bc6`; after it came only the spec wording and test of `48e6364d`, this report and the merge of `main`
+**Commit range**: `0d56eda2..120097f7`; this report follows as one more commit. The evidence tables were made on `f1eb2bc6`; after it came only the spec wording and test of `48e6364d`, this report and the merges of `main`
 
 ---
 
@@ -303,14 +308,14 @@ None.
 
 - **W1. Resolved in `48e6364d`.** The requirement "Agent folders apart from locked paths" now says that a state file or keychain folder that is itself a link is not opened and the session starts without it. That is what the code does (probe with the real nono).
 - **W2. Six tests from before this change assert less than their scenario** (section 4, "Partly"). The seventh, "Unsafe folders are refused", was completed in `48e6364d`. Recommendation: complete the six in a change of their own.
-- **W3. Not verified in this step:** the Linux container run; `pig` and `ocd`; real agents on Linux; x86_64 Linux; `setup-nono` on a GitHub runner, which the first pull request run will show. The smoke tests with real agents ran on `f1eb2bc6`, before `main` was merged.
+- **W3. Not verified in this step:** the Linux container run; `pig` and `ocd`; real agents on Linux; x86_64 Linux; `setup-nono` on a GitHub runner, which the first pull request run will show.
 
 ### SUGGESTION
 
 - **S1.** Four requirements are longer than 500 characters, so `--strict` fails. Split them when they are next changed.
 - **S2.** Add the internal changes named in section 5 to the Contracts table.
 - **S3. Done:** issue #40 now names `unclear` for `submit_verdicts`. The draft specs of `mcp-tools-change` in its own worktree still name two verdicts.
-- **S4.** `main` (`f244b67b`, #400) is merged in `3d86e90b` without conflicts; none of the 25 modified or removed requirements was changed by it. The Purpose of `session-sandbox` still names the working copy and is edited at archive.
+- **S4.** `main` is merged up to `31b3a438` (#400, #402, #403). #402 changed two requirements this change modifies, "Project settings defaults" and "Session decision"; both deltas were rebased on the new text. Three files in `packages/projects` conflicted and were resolved by keeping `writableFolders` beside `emptyTier`. The Purpose of `session-sandbox` still names the working copy and is edited at archive.
 
 ---
 
@@ -322,4 +327,4 @@ None.
 
 **Next step**:
 
-The owner keeps the branch local for now (2026-12-25). When it may be published, run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Finalize pushes the branch, which makes the description of the accepted Linux limit public.
+The owner allowed publishing on 2026-12-25. Run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. Finalize pushes the branch, which makes the description of the accepted Linux limit public.
