@@ -32,7 +32,8 @@ export type AgentSandbox = {
    * now before any pass. `path` is the `PATH` the command gets. Rejects when this host has no
    * sandbox program; with a `SandboxRefusal` when `access` is too wide or would open a locked path
    * or a program folder, or when a path holds a control character. Also rejects when a path that
-   * limits or widens what is opened cannot be checked.
+   * limits or widens what is opened cannot be checked, except a folder of `path` and a git file:
+   * one that cannot be checked is left out with a warning.
    */
   wrap(
     a: AgentCommand & { readonly path: string },
