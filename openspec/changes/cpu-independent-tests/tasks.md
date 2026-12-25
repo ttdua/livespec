@@ -23,8 +23,8 @@ Blocked by: none
 
 Blocked by: 1, 2
 
-- [ ] 4.1 Add the write then exec scan and the `cargo` scan, with their own tests
-- [ ] 4.2 Run both as repository rules with reasoned allow-lists
+- [x] 4.1 Add the write then exec scan and the `cargo` scan, with their own tests
+- [x] 4.2 Run both as repository rules with reasoned allow-lists
 
 ## 5. Acceptance under load
 
