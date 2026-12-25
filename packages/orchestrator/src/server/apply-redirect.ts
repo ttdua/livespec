@@ -8,6 +8,7 @@ import type { OrchestratorDeps } from "./deps.ts";
 import { nextEntry, redirectEntry, type NextEntry } from "./next-entry.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 import { markRecordRouted } from "./routed-marker.ts";
+import { shortHash } from "./short-hash.ts";
 import { submitAnswer } from "./submit.ts";
 import { attachRouting } from "./tools/route-attach.ts";
 import type { RouteOutcome } from "./tools/route-outcome.ts";
@@ -17,6 +18,10 @@ const REASON = "redirected by the user";
 
 const allChipsWhenNoneNamed = (named: readonly number[] | undefined) =>
   named?.length === 0 ? undefined : named;
+
+/** The same for a replay with that title, and another one for any other title. */
+const newShapingKey = (message: ChatMessage, attempt: number, title: string): string =>
+  `redirect:${message.projectId}:${message.id}:${attempt}:${shortHash(title)}`;
 
 function outcomeOf(
   deps: OrchestratorDeps,
@@ -33,13 +38,12 @@ function outcomeOf(
       `ref:change/${target.changeId}@1`,
     );
   }
-  const key = `redirect:${message.projectId}:${message.id}:${attempt}`;
   const destination =
     "shapingId" in target
       ? { target: `ref:shaping/${target.shapingId}@1` }
-      : { title: target.title };
+      : { title: target.title, key: newShapingKey(message, attempt, target.title) };
   const issues = allChipsWhenNoneNamed(next.issues);
-  return shapeRouting(deps, message, { mode: "redirect", key, issues, ...destination });
+  return shapeRouting(deps, message, { mode: "redirect", issues, ...destination });
 }
 
 /**

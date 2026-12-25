@@ -33,6 +33,15 @@ test("a page runs two queries, and a restart keeps messages", async () => {
     queries = 0;
     expect(await chat.page(idOf("project", "p1"), { limit: 20 })).toHaveLength(5);
     expect(queries).toBe(2);
+    await chat.insertQuestion(newMessage("q", { author: "orchestrator" }), {
+      messageId: "msg-1",
+      attempt: 2,
+      choices: [{ decision: "reply" }, { decision: "shape", title: "Limits" }],
+    });
+    queries = 0;
+    const [newest] = await chat.page(idOf("project", "p1"), { limit: 20 });
+    expect(newest?.question?.messageId).toBe("msg-1");
+    expect(queries).toBe(2);
     const reopened = openStore<OrchestratorDb>(store.path);
     try {
       await migrateToLatest(reopened, [storeMigrations, orchestratorMigrations]);
@@ -88,6 +97,9 @@ test("Paged reads use the partial indexes", async () => {
     ).not.toEqual([]);
     expect(
       await planFor(() => chat.unsettledQuestions(p), "orchestrator_clarifications_unsettled"),
+    ).not.toEqual([]);
+    expect(
+      await planFor(() => chat.claimedQuestions(), "orchestrator_clarifications_unsettled"),
     ).not.toEqual([]);
     const pending = await planFor(() => chat.pendingSubmissions(p), "orchestrator_chat_");
     expect(

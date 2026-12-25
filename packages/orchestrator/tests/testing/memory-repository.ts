@@ -139,6 +139,11 @@ export function inMemoryChatStore(): ChatStore {
         .filter((s) => open.has(`${s.message.projectId}/${s.message.id}`))
         .map(view);
     },
+    async claimedQuestions() {
+      return questions
+        .filter((q) => !q.done && q.claim !== undefined)
+        .map((q) => ({ projectId: q.projectId, messageId: q.asks.messageId, questionId: q.id }));
+    },
     async claimQuestion(p, messageId, attempt, target, by) {
       const q = findQuestion(p, messageId, attempt);
       if (q === undefined || q.done || q.claim !== undefined) return false;

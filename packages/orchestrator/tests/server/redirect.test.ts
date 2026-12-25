@@ -255,7 +255,7 @@ describe("redirectMessage effects", () => {
       return open(input);
     };
     must(await s.service.redirectMessage(P1, id, newShaping("T")));
-    expect(keys).toEqual(["redirect:p1:msg-5:2"]);
+    expect(keys).toEqual(["redirect:p1:msg-5:2:e632b7095b0bf32c"]);
   });
 
   test("Redirect to an open Shaping", async () => {

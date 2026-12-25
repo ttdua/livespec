@@ -418,6 +418,27 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       ]);
     });
 
+    test("claimed questions are the claimed ones that are not done", async () => {
+      const ids: string[] = [];
+      for (const key of ["a", "b", "c"]) ids.push((await store.insert(newMessage(key))).message.id);
+      const [open = "", claimed = "", done = ""] = ids;
+      for (const id of ids) await ask(store, id);
+      const other = (await store.insert(newMessage("d", { projectId: P2 }))).message;
+      const asking = await ask(store, other.id, 2, P2);
+      for (const id of [claimed, done]) await store.claimQuestion(P1, id, 2, ATTACH, "user");
+      await store.claimQuestion(P2, other.id, 2, ATTACH, "orchestrator");
+      await store.finishQuestions(P1, [{ messageId: done, attempt: 2 }]);
+      const claims = await store.claimedQuestions();
+      expect(claims.map((c) => [c.projectId, c.messageId])).toEqual([
+        [P1, claimed],
+        [P2, other.id],
+      ]);
+      expect(claims[1]?.questionId).toBe(asking.message.id);
+      await store.releaseQuestion(P1, claimed, 2);
+      expect(await store.claimedQuestions()).toHaveLength(1);
+      expect(open).toBe("msg-1");
+    });
+
     test("a question is withdrawn while its message is handed back at its attempt", async () => {
       const asked = (await store.insert(newMessage("a"))).message;
       await store.markHandedBack(P1, asked.id, 2, new Date(5), "not here");

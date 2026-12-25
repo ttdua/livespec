@@ -148,6 +148,43 @@ describe("hand-back", () => {
     expect(s.conversation.submissions.filter((x) => x.attempt === 2)).toHaveLength(1);
   });
 
+  test("A hand-back beside a redirect to another change submits nothing for the old attempt", async () => {
+    const s = await setup();
+    const { m } = await attached(s);
+    const c2 = s.changes.add({ id: "c2", projectId: P1, stage: "started", mainSession: "s2" });
+    const redirecting = Promise.withResolvers<void>();
+    const handingBack = Promise.withResolvers<void>();
+    const inputs: typeof s.deps.inputs = {
+      ...s.deps.inputs,
+      enqueue: async (...args) => {
+        redirecting.resolve();
+        await handingBack.promise;
+        return s.deps.inputs.enqueue(...args);
+      },
+    };
+    const redirect = createOrchestratorService({ ...s.deps, inputs }).redirectMessage(P1, m.id, {
+      decision: "attach",
+      changeId: c2,
+    });
+    await redirecting.promise;
+    // The hand-back has arrived when it waits for the lock, or, without one, when it marks.
+    const messageLock: typeof s.deps.messageLock = (...args) => {
+      handingBack.resolve();
+      return s.deps.messageLock(...args);
+    };
+    const chat: typeof s.chat = {
+      ...s.chat,
+      markHandedBack: (...args) => {
+        handingBack.resolve();
+        return s.chat.markHandedBack(...args);
+      },
+    };
+    const service = createOrchestratorService({ ...s.deps, chat, messageLock });
+    await service.handBack(P1, m.id, "not ours");
+    must(await redirect);
+    expect(s.conversation.submissions.filter((x) => x.attempt === 2)).toEqual([]);
+  });
+
   test("A redirect clears the mark", async () => {
     const s = await setup();
     const { m } = await attached(s);

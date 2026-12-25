@@ -183,6 +183,7 @@ type QuestionMethods = Pick<
   | "insertQuestion"
   | "questionAbout"
   | "unsettledQuestions"
+  | "claimedQuestions"
   | "claimQuestion"
   | "releaseQuestion"
   | "finishQuestions"
@@ -243,6 +244,21 @@ function questionMethods(
         .orderBy(sql`+m.seq`, "desc")
         .execute();
       return withRefs(db, rows);
+    },
+
+    async claimedQuestions() {
+      const rows = await db
+        .selectFrom("orchestrator_clarifications")
+        .select(["project_id", "message_id", "question_id"])
+        .where(sql<boolean>`settled_done = 0`)
+        .where("settled_target", "is not", null)
+        .orderBy(sql`+rowid`)
+        .execute();
+      return rows.map((r) => ({
+        projectId: storedId("project", "clarification", r.project_id),
+        messageId: r.message_id,
+        questionId: r.question_id,
+      }));
     },
 
     async claimQuestion(p, messageId, attempt, target, by) {

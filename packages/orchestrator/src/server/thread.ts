@@ -4,6 +4,7 @@ import { forward } from "./forward.ts";
 import { markRecordRouted, markRoutedFromLog } from "./routed-marker.ts";
 import { SWEEP_PAGE, forEachPage } from "./sweep.ts";
 import { submitToConversation } from "./submit.ts";
+import { openShapingOf } from "./tools/open-shaping.ts";
 import { addMessageSources } from "./tools/route-shape.ts";
 
 const REASON = "reply in thread";
@@ -58,9 +59,7 @@ async function routeShapingThread(
   message: ChatMessage,
   thread: Extract<ChatThread, { kind: "shaping" }>,
 ): Promise<boolean> {
-  const shaping = await deps.shapings.get(thread.id);
-  if (shaping === undefined || shaping.projectId !== message.projectId) return false;
-  if (shaping.state.stage === "approved" || shaping.state.stage === "declined") return false;
+  if ((await openShapingOf(deps, message.projectId, thread.id)) === undefined) return false;
   const added = await addMessageSources(deps, message, thread.id, { mode: "record" });
   if (!added.ok) {
     deps.logger.warn("shaping sources not added", {
@@ -74,16 +73,22 @@ async function routeShapingThread(
   return recorded(deps, message, { decision: "shape" });
 }
 
-/** Routes a message with a thread without the model; `false` means it goes to the orchestrator. */
+/**
+ * Routes a message with a thread without the model; `false` means it goes to the orchestrator. It
+ * takes the message lock, and a message routed by then is left as it is.
+ */
 export async function routeThreadReply(
   deps: OrchestratorDeps,
   message: ChatMessage,
 ): Promise<boolean> {
   const { thread } = message;
   if (thread === undefined) return false;
-  return thread.kind === "change"
-    ? routeChangeThread(deps, message, thread)
-    : routeShapingThread(deps, message, thread);
+  return deps.messageLock(message.projectId, message.id, async () => {
+    if ((await deps.routing.get(message.projectId, message.id)).ok) return true;
+    return thread.kind === "change"
+      ? routeChangeThread(deps, message, thread)
+      : routeShapingThread(deps, message, thread);
+  });
 }
 
 /** Dispatches a stored user message: thread replies are routed, the rest handed to the conversation. */

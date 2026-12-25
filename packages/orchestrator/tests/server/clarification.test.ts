@@ -396,6 +396,72 @@ describe("a pick interrupted by a stop", () => {
     expect((await record(s, id)).current).toMatchObject({ decision: "attach", changeId: "c2" });
   });
 
+  /** A pick of `Login limits` for a message with an issue, stopped after its Shaping was opened. */
+  async function stoppedAfterOpening(s: Bed) {
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "" });
+    const id = await post(s, `fix ${formatChip("#12", { kind: "issue", id: "12", version: 1 })}`);
+    const question = await ask(s, id);
+    await expect(noRedirects(s).answerQuestion(P1, question, SHAPE)).rejects.toThrow("stopped");
+    expect(titles(s)).toEqual(["Login limits"]);
+    return { id, question };
+  }
+  const titles = (s: Bed) => s.shapings.all().map((x) => x.title);
+  const OTHER: RedirectTarget = { decision: "shape", title: "Other limits" };
+
+  test("Other title after a refused completion", async () => {
+    const s = await setup();
+    const { id, question } = await stoppedAfterOpening(s);
+    s.forge.refuse("unavailable");
+    await s.service.start();
+    expect(await settled(s, question)).toBeUndefined();
+    s.forge.refuse(undefined);
+    const redirected = must(await s.service.redirectMessage(P1, id, OTHER));
+    expect(redirected.redirects.map((r) => r.decision)).toEqual(["shape"]);
+    expect(titles(s)).toEqual(["Login limits", "Other limits"]);
+    expect(await settled(s, question)).toEqual({ target: OTHER, by: "user", done: true });
+  });
+
+  test("Other title after the opened Shaping was declined", async () => {
+    const s = await setup();
+    const { id, question } = await stoppedAfterOpening(s);
+    s.shapings.close(s.shapings.all()[0]?.id ?? idOf("shaping", "none"));
+    await s.service.start();
+    expect(await settled(s, question)).toBeUndefined();
+    must(await s.service.redirectMessage(P1, id, OTHER));
+    expect(titles(s)).toEqual(["Login limits", "Other limits"]);
+    const opened = s.shapings.all()[1]?.id ?? idOf("shaping", "none");
+    expect(s.shapings.sourcesOf(opened)).toMatchObject([
+      { kind: "message", messageId: id },
+      { kind: "issue", number: 12 },
+    ]);
+  });
+
+  test("a pick stopped after its Shaping was opened is completed on that Shaping", async () => {
+    const s = await setup();
+    const { id, question } = await stoppedAfterOpening(s);
+    await s.service.start();
+    expect(titles(s)).toEqual(["Login limits"]);
+    expect((await record(s, id)).redirects.map((r) => r.decision)).toEqual(["shape"]);
+    expect(await settled(s, question)).toEqual({ target: LIMITS, by: "user", done: true });
+  });
+
+  test("a claim that cannot be read stops neither the start nor the other claims", async () => {
+    const s = await setup();
+    const broken = await asked(s);
+    const other = await post(s, "another", "k2");
+    const question = await ask(s, other);
+    await s.chat.claimQuestion(P1, broken.id, 2, C1, "user");
+    await s.chat.claimQuestion(P1, other, 2, C1, "user");
+    await s.db
+      .updateTable("orchestrator_clarifications")
+      .set({ settled_target: "{" })
+      .where("message_id", "=", broken.id)
+      .execute();
+    await s.service.start();
+    expect((await settled(s, question))?.done).toBe(true);
+    expect(JSON.stringify(s.logger.logs)).toContain(broken.question);
+  });
+
   test("Just answer is completed after a stop between its redirect and its mark", async () => {
     const s = await setup();
     const { id, question } = await asked(s);

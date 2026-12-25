@@ -21,6 +21,7 @@ import { NAMED_ISSUES_MAX, chipsHold } from "../named-issues.ts";
 import type { ServiceErrorCode } from "../ports.ts";
 import { withSettledMessage } from "../settled-message.ts";
 import { routingRequest, storeRouting } from "../store-routing.ts";
+import { SHAPING_TITLE_MAX } from "./open-shaping.ts";
 import { attachRouting } from "./route-attach.ts";
 import type { RouteOutcome } from "./route-outcome.ts";
 import { shapeRouting } from "./route-shape.ts";
@@ -44,7 +45,7 @@ const routeArgs = v.strictObject({
   reason: text(500),
   evidence: v.pipe(v.array(text(500)), v.minLength(1), v.maxLength(10)),
   target: v.optional(text(400)),
-  title: v.optional(text(120)),
+  title: v.optional(text(SHAPING_TITLE_MAX)),
   issues: v.optional(issueList),
   tags: v.optional(tagList),
 });

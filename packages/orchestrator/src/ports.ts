@@ -21,6 +21,13 @@ export type Conversation = Readonly<{ conversationId: string; wakes: number }>;
 /** What a question stores next to its message. */
 export type NewQuestion = Pick<ChatQuestion, "messageId" | "attempt" | "choices">;
 
+/** The question `questionId` about the message `messageId`, whose claim is not done. */
+export type ClaimedQuestion = Readonly<{
+  projectId: ProjectId;
+  messageId: string;
+  questionId: string;
+}>;
+
 /** Storage of chat messages and the conversation bookkeeping. Messages are never changed or deleted. */
 export interface ChatStore {
   /** `added` is `false` when the project already holds a message with `m.key`. */
@@ -41,6 +48,11 @@ export interface ChatStore {
   questionAbout(p: ProjectId, messageId: string, attempt: number): Promise<ChatMessage | undefined>;
   /** Questions whose settlement is not done, newest first within a project. */
   unsettledQuestions(p?: ProjectId): Promise<readonly ChatMessage[]>;
+  /**
+   * Questions of every project claimed and not done, oldest first. Only ids are read, so a question
+   * whose content is corrupt is listed too.
+   */
+  claimedQuestions(): Promise<readonly ClaimedQuestion[]>;
   /** Claims the question for `target`; `false`, changing nothing, when it is already claimed. */
   claimQuestion(
     p: ProjectId,

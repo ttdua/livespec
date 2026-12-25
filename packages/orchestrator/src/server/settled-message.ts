@@ -32,9 +32,7 @@ export function withSettledMessage<T, C extends string>(
 
 /** Completes every interrupted answer; one that fails is logged and left for later. */
 export async function completeClaims(deps: OrchestratorDeps): Promise<void> {
-  for (const { projectId, id: questionId, question } of await deps.chat.unsettledQuestions()) {
-    if (question?.settled === undefined) continue;
-    const { messageId } = question;
+  for (const { projectId, messageId, questionId } of await deps.chat.claimedQuestions()) {
     const failed = (code: string) =>
       deps.logger.error("interrupted answer not completed", {
         projectId,

@@ -12,6 +12,7 @@ import { publishPosted } from "./post.ts";
 import { withSettledMessage } from "./settled-message.ts";
 import { routingRequest, storeRouting } from "./store-routing.ts";
 import { changeOfProject } from "./tools/change-of-project.ts";
+import { SHAPING_TITLE_MAX, isShapingTitle, openShapingOf } from "./tools/open-shaping.ts";
 
 /** A question about where the user message `messageId` goes; `issues` are its named issues. */
 export type AskInput = Readonly<{
@@ -27,7 +28,6 @@ const REASON = "asked the user where it goes";
 const QUESTION_MAX = 500;
 const CHOICES_MIN = 2;
 const CHOICES_MAX = 4;
-const TITLE_MAX = 120;
 
 const invalidRouting = (message: string) => err(domainError("invalid-routing", message));
 
@@ -47,19 +47,14 @@ async function checkTarget(
       : ok(undefined);
   }
   if ("title" in target) {
-    return target.title.trim() === "" || target.title.length > TITLE_MAX
-      ? invalidRouting(`a title must have 1 to ${TITLE_MAX} characters`)
-      : ok(undefined);
+    return isShapingTitle(target.title)
+      ? ok(undefined)
+      : invalidRouting(`a title must have 1 to ${SHAPING_TITLE_MAX} characters`);
   }
   const { shapingId } = target;
-  const shaping = await deps.shapings.get(shapingId);
-  const usable =
-    shaping?.projectId === projectId &&
-    shaping.state.stage !== "approved" &&
-    shaping.state.stage !== "declined";
-  return usable
-    ? ok(undefined)
-    : err(domainError("shaping-not-found", `shaping ${shapingId} is not open here`, { shapingId }));
+  return (await openShapingOf(deps, projectId, shapingId)) === undefined
+    ? err(domainError("shaping-not-found", `shaping ${shapingId} is not open here`, { shapingId }))
+    : ok(undefined);
 }
 
 async function checkChoices(

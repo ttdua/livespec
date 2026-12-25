@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   cutText,
   domainError,
@@ -18,9 +17,9 @@ import { forgeItemsOf } from "../domain/forge-items.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
+import { shortHash } from "./short-hash.ts";
 
 const ITEMS_MAX = 20;
-const VERSION_LENGTH = 16;
 /** The longest wait for all forge reads of one message together. */
 const FORGE_READ_WAIT_MS = 10_000;
 
@@ -49,11 +48,7 @@ const forgeFailure = (code: string, what: string) => {
 };
 
 /** Changes exactly when the title or the body does. */
-const versionOf = (title: string, body: string): string =>
-  createHash("sha256")
-    .update(JSON.stringify([title, body]))
-    .digest("hex")
-    .slice(0, VERSION_LENGTH);
+const versionOf = (title: string, body: string): string => shortHash(JSON.stringify([title, body]));
 
 /** A source approval writes nothing to: its content is the title and, when there is one, the body. */
 const referenceSource = (ref: string, title: string, body: string): ShapingSource => ({
