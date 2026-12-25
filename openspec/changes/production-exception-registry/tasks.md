@@ -35,10 +35,10 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 5.1 Write failing tests for each way to loosen `.oxlintrc.json` and `bunfig.toml`, and for tightening and test overrides
-- [ ] 5.2 Add `lint/strict-level.json` with the lint part, and the test that it holds every configured rule
-- [ ] 5.3 Implement the findings for the lint and format configuration
-- [ ] 5.4 Write failing tests for stray configuration, a `prettier` key and tracked files that git ignores; implement them
+- [x] 5.1 Write failing tests for each way to loosen `.oxlintrc.json` and `bunfig.toml`, and for tightening and test overrides
+- [x] 5.2 Add `lint/strict-level.json` with the lint part, and the test that it holds every configured rule
+- [x] 5.3 Implement the findings for the lint and format configuration
+- [x] 5.4 Write failing tests for stray configuration, a `prettier` key and tracked files that git ignores; implement them
 
 ## 6. Type check, Clippy and other tool configuration
 
