@@ -29,7 +29,7 @@ const GROUP_OF: Readonly<Record<Reference["kind"], GroupId>> = {
   request: "history",
 };
 
-/** The pseudo-finding of a review still running is no item of the reference index. */
+/** The id prefix of the finding that stands for a review still running. */
 const RUNNING_REVIEW_PREFIX = "round:";
 
 function namedItems(r: RequestView): readonly ShownReference[] {
@@ -52,8 +52,8 @@ const findingItems = (r: RequestView): readonly ShownReference[] =>
     .map((f) => namedReference("finding", f.id, f.title));
 
 /**
- * Every item the current round names, each once by kind and id, without the request itself. A
- * cited version wins over an unversioned naming of the same item, so its chip can say `changed`.
+ * Every item the current round names, each once by kind and id, without the request itself and
+ * without a review still running. A cited version wins over an unversioned naming of the same item.
  */
 function relatedItems(r: RequestView): readonly ShownReference[] {
   const cited = [...r.content.evidence, ...r.claims.flatMap((c) => c.evidence)];

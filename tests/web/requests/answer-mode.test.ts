@@ -53,8 +53,10 @@ describe("open request", () => {
     };
 
     expect(offered(requestView())).toBe(false);
-    expect(offered(unasked("ship-gate"))).toBe(false);
-    expect(offered(requestView({ kind: "ship-gate", asker }))).toBe(true);
+    for (const kind of ["define-gate", "plan-gate", "ship-gate"] as const) {
+      expect(offered(unasked(kind))).toBe(false);
+      expect(offered(requestView({ kind, asker }))).toBe(true);
+    }
     expect(offered(unasked("shaping-review"))).toBe(true);
     for (const kind of ["stuck", "amendment", "scope-decision"] as const) {
       expect(offered(requestView({ kind, asker }))).toBe(false);

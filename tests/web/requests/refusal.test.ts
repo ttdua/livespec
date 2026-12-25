@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import type { RequestErrorCode } from "@livespec/requests";
-import { answerRefusal, type Choice } from "../../../apps/web/src/lib/features/requests/domain.ts";
+import {
+  answerRefusal,
+  REFUSAL_COPY,
+  type Choice,
+} from "../../../apps/web/src/lib/features/requests/domain.ts";
 
 const option: Choice = { kind: "option", id: "a" };
 const refused = (code: RequestErrorCode, choice: Choice = option, message = "domain text") =>
@@ -51,5 +55,12 @@ describe("refusal of an answer", () => {
     ["not-the-asker", "Your answer was not sent. Try again."],
   ] as const)("%s", (code, message) => {
     expect(refused(code)).toEqual({ path: undefined, message });
+  });
+});
+
+describe("copy of a send that failed", () => {
+  test("an answer and a message each say that they were not sent", () => {
+    expect(REFUSAL_COPY.notSent).toBe("Your answer was not sent. Try again.");
+    expect(REFUSAL_COPY.messageNotSent).toBe("Your message was not sent. Try again.");
   });
 });

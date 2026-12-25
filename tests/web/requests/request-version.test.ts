@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { EVENT_TYPES } from "@livespec/contracts";
 import type { RequestView } from "@livespec/requests";
 import { itemVersion, panelVersion } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
 import {
@@ -24,6 +23,14 @@ describe("request version", () => {
       expect(versionOf({ state, contentVersion: changed })).toBe(versionOf({ state }));
     }
     expect(versionOf({ contentVersion: changed })).not.toBe(versionOf());
+  });
+
+  test("findings do not change the version of an answered or awaiting request", () => {
+    const findings = [{ id: "f-1", title: "t", severity: "major", open: true }];
+    for (const state of [answered, { stage: "open", awaitingRevision: true } as const]) {
+      const gate = { kind: "define-gate", state } as const;
+      expect(versionOf({ ...gate, findings })).toBe(versionOf({ ...gate, findings: [] }));
+    }
   });
 
   test("a change of the request itself changes every version", () => {
@@ -57,20 +64,22 @@ describe("request version", () => {
   });
 
   test("the dialog wakes on requests, Shapings, documents, units, reviews and forge items", () => {
-    expect(REQUEST_DIALOG_EVENTS).toEqual(
-      EVENT_TYPES.filter(
-        (t) =>
-          t.startsWith("request.") ||
-          t.startsWith("shaping.") ||
-          [
-            "doc.version-created",
-            "units.changed",
-            "reviews.changed",
-            "forge-item.changed",
-          ].includes(t),
-      ),
-    );
-    expect(REQUEST_DIALOG_EVENTS).toContain("request.message-posted");
-    expect(REQUEST_DIALOG_EVENTS.filter((t) => t.startsWith("change."))).toEqual([]);
+    expect(REQUEST_DIALOG_EVENTS).toEqual([
+      "shaping.opened",
+      "shaping.approved",
+      "shaping.activated",
+      "shaping.declined",
+      "shaping.step-recorded",
+      "request.opened",
+      "request.answered",
+      "request.revised",
+      "request.changes-requested",
+      "request.withdrawn",
+      "doc.version-created",
+      "units.changed",
+      "reviews.changed",
+      "forge-item.changed",
+      "request.message-posted",
+    ]);
   });
 });

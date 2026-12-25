@@ -16,6 +16,7 @@ export const REFUSAL_COPY = {
   openFindings: "Review findings are still open.",
   noAsker: "No agent can revise this request.",
   notSent: "Your answer was not sent. Try again.",
+  messageNotSent: "Your message was not sent. Try again.",
 } as const;
 
 /** The form field a refusal belongs to; `undefined` for the form as a whole. */

@@ -1,14 +1,14 @@
 import type { Reference } from "@livespec/references";
 import type { ShownEvidence, ShownReference } from "./types.ts";
 
-/** A chip the request cites; only a `change` never says `changed`, as its version moves with every step. */
+/** A chip the request cites; it may say `changed`, except for a `change`. */
 export const citedReference = (reference: Reference): ShownReference => ({
   reference,
   label: reference.kind.replaceAll("-", " "),
   trackVersion: reference.kind !== "change",
 });
 
-/** A chip of an item the request names without a version, so it never says `changed`. */
+/** A chip of an item named without a version; it never says `changed`. */
 export const namedReference = (
   kind: Reference["kind"],
   id: string,
