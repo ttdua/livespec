@@ -17,9 +17,9 @@ Blocked by: 1
 
 Blocked by: 1
 
-- [ ] 3.1 Pass direction and `previous` through the chat service, view, schema and `getMessages` ("Chat remote functions")
-- [ ] 3.2 Add `getNewestId` ("Chat remote functions", design D6)
-- [ ] 3.3 Refresh in `sendMessage` only the page the client names ("Chat mutations declare their refreshes", design D7)
+- [x] 3.1 Pass direction and `previous` through the chat service, view, schema and `getMessages` ("Chat remote functions")
+- [x] 3.2 Add `getNewestId` ("Chat remote functions", design D6)
+- [x] 3.3 Refresh in `sendMessage` only the page the client names ("Chat mutations declare their refreshes", design D7)
 
 ## 4. Chat rules: page window and control
 
