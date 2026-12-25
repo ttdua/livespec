@@ -99,6 +99,7 @@ import type { TimelineService } from "#lib/features/timelines/server/timeline.se
 import type { AcpAgentSessions, AgentSandbox } from "@livespec/session-pool/acp";
 import type { SessionScratch } from "@livespec/session-pool/server";
 import type { ItemSource, ReferenceSearch } from "@livespec/references/server";
+import { closeAfterFailure } from "./close-after-failure.ts";
 import { lazyConfigSettings } from "./lazy-config-settings.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
 import { startEffects, wireApp } from "./wire.ts";
@@ -180,7 +181,8 @@ export function knownSecretsOf(knownTokens: KnownTokens, config: AppConfig): rea
 
 /**
  * Creates the data directory, opens the real adapters from `config`, wires them and ensures app
- * settings for `home`; closes what was opened on failure. Telemetry starts only when `telemetry.dsn`
+ * settings for `home`. On failure it closes what was opened, reports each failed clean-up step
+ * through `err` and rejects with the original error. Telemetry starts only when `telemetry.dsn`
  * is set; otherwise no Sentry module is loaded, and a failing SDK start degrades to no telemetry.
  */
 export async function composeApp(
@@ -413,14 +415,15 @@ export async function composeApp(
       await startNotifications(scope);
       startTuning(scope);
     } catch (error) {
-      await scope.dispose().catch(() => undefined);
+      await closeAfterFailure(err, [{ name: "app container", run: () => scope.dispose() }]);
       throw error;
     }
     return scope;
   } catch (error) {
-    // Closing is best effort: the original error is what the caller needs.
-    await telemetry?.close().catch(() => undefined);
-    await store?.destroy().catch(() => undefined);
+    await closeAfterFailure(err, [
+      { name: "telemetry", run: () => telemetry?.close() },
+      { name: "store", run: () => store?.destroy() },
+    ]);
     throw error;
   }
 }
