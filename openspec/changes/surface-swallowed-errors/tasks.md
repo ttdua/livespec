@@ -65,8 +65,8 @@ Blocked by: none
 
 Blocked by: none
 
-- [ ] 9.1 Rewrite the approved silent `catch` blocks of the browser hooks, the System One client and the two scripts (design D9)
-- [ ] 9.2 Drop the handler of the server-side refresh in `sendMessage` (design D8)
+- [x] 9.1 Rewrite the approved silent `catch` blocks of the browser hooks, the System One client and the two scripts (design D9)
+- [x] 9.2 Drop the handler of the server-side refresh in `sendMessage` (design D8)
 
 ## 10. Whole change
 
