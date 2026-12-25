@@ -243,6 +243,7 @@ describe("wireApp", () => {
     expect([...app.resolve(DialogItemSourcesToken).keys()].toSorted()).toEqual([
       "change",
       "chat",
+      "request",
       "session",
       "shaping",
       "spec-capability",
@@ -641,7 +642,7 @@ limits: {}
     });
     const merged = app.resolve(DialogItemSourcesToken);
     expect(merged.get("fixture")).toBe(sources.get("fixture"));
-    expect(merged.size).toBe(sources.size + 11);
+    expect(merged.size).toBe(sources.size + 12);
     expect(app.resolve(AttentionSourceToken)).toBe(attention);
     await app.dispose();
   });
