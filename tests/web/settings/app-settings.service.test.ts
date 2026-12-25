@@ -31,6 +31,15 @@ const pathsOf = (error: ReturnType<typeof appSettingsFormError>): unknown[] => {
   return Array.isArray(issues) ? issues.map((i: { path: string }) => i.path) : [];
 };
 
+/** What a refused form answers with, as JSON. */
+function formAnswer(refuse: () => never): string {
+  try {
+    return refuse();
+  } catch (error) {
+    return JSON.stringify(error);
+  }
+}
+
 test("settings.* issue paths become the flat form field names", () => {
   const rekeyed = appSettingsFormError(
     invalidSettings(["settings.limits.shapingSessions", "settings.projectsRoot"]),
@@ -112,6 +121,11 @@ test("reviewer independence shown with an older version is refused and not store
     reviewerIndependence: true,
   });
 
-  expect(stale.ok === false && stale.error.code).toBe("settings-conflict");
+  if (stale.ok) throw new Error("the stale change was stored");
+  const refusal = stale.error;
+  expect(refusal.code).toBe("settings-conflict");
+  expect(formAnswer(() => invalidFromDomain(refusal))).toContain(
+    "Settings changed since they were loaded. Reload and try again.",
+  );
   expect((await settings.get()).value.reviewerIndependence).toBe(false);
 });

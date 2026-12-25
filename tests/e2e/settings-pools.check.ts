@@ -1,14 +1,15 @@
 import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { whenLoaded } from "../../e2e/pending.ts";
+import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
-import { callRemote } from "./support/remote-bridge.ts";
+import { callRemote, invokeRemote } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { settingsCalls } from "./support/settings-seed.ts";
 import { finishedBodies, measureRequests } from "./support/tracking.ts";
 
 const WORKER_POOL_REMOTE = "/src/lib/features/settings/remote/worker-pool.remote.ts";
+const PROVIDERS_REMOTE = "/src/lib/features/settings/remote/orchestrator-providers.remote.ts";
 const EDIT_RUNTIME = /\/_app\/remote\/[^/]+\/editRuntime(?![A-Za-z])/;
 const ADD_RUNTIME = /\/_app\/remote\/[^/]+\/addRuntime(?![A-Za-z])/;
 const REMOTE_ANSWERS = /\/_app\/remote\//;
@@ -512,4 +513,18 @@ test("Add runtime says Checking while the answer is out", async ({ agent, contex
   }
   await expect(add).toBeEnabled();
   await expect(screen.getByText("No runtimes yet.")).toHaveCount(0);
+});
+
+test("A refused discovery answers 400 with its message", async ({ screen }) => {
+  await seedPools(screen, { providers: [provider("gw")] });
+  await openPage(screen, "/settings/pools");
+  const answer = await invokeRemote(screen, {
+    module: PROVIDERS_REMOTE,
+    name: "discoverOrchestratorModels",
+    args: JSON.stringify(["gw"]),
+    catching: true,
+  });
+  expect(answer).toEqual({
+    failure: { status: 400, message: "Set a key for this provider first." },
+  });
 });

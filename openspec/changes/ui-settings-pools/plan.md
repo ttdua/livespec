@@ -341,7 +341,7 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Pools dev fixture / Reset empties the pools | `pools-seed.test.ts` |
 | Pools dev fixture / Built executable has no scripted probe | `dev-adapters.test.ts` |
 | Orchestrator provider remote functions / Key form never echoes the key | `settings-pools.check.ts`, `orchestrator-providers.service.test.ts` |
-| Orchestrator provider remote functions (three unchanged scenarios) | `orchestrator-providers.service.test.ts` |
+| Orchestrator provider remote functions (three unchanged scenarios) | `settings-providers.journey.ts`, `settings-pools.check.ts` (refused discovery), `orchestrator-providers.service.test.ts` |
 | Worker agents and Check outcome (three new scenarios) | `packages/model-pools/tests/server/model-pools.test.ts` |
 | Settings areas (changed, and Switch the settings page) | `settings-areas.journey.ts`, `settings.check.ts` |
 | Seeding outside the agent (changed) | `tests/repo/journeys.test.ts` |

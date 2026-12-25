@@ -175,3 +175,13 @@ test("a repeated header does not hide the other issues", async () => {
     { path: ["baseUrl"], message: "must be an absolute http or https URL" },
   ]);
 });
+
+test("a second model row without a name is refused on its name field", async () => {
+  const pools = poolsOf();
+  const result = await saveProvider(pools, {
+    ...base,
+    models: [model, { ...model, id: "m-2", name: "" }],
+  });
+  expect(!result.ok && result.error.map((issue) => issue.path)).toEqual([["models", "1", "name"]]);
+  expect(await pools.listProviders()).toEqual([]);
+});
