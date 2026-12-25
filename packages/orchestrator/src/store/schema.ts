@@ -21,6 +21,8 @@ export interface ChatMessagesTable {
   handed_back_reason: string | null;
   /** Routing attempt of the latest record the orchestrator stored; null = not known to be routed. */
   routed_attempt: number | null;
+  /** Attempt of the latest question about the message; null = never asked about. */
+  clarified_attempt: number | null;
   created_at: number;
 }
 
@@ -32,6 +34,22 @@ export interface ChatRefsTable {
   kind: string;
   ref_id: string;
   version: number;
+}
+
+/** A question about the message `message_id`, asked by the chat message `question_id`. */
+export interface ClarificationsTable {
+  project_id: string;
+  message_id: string;
+  /** Routing attempt of the message while the question is open. */
+  attempt: number;
+  question_id: string;
+  /** JSON list of redirect targets. */
+  choices: string;
+  /** JSON redirect target the question is claimed for; null = not claimed. */
+  settled_target: string | null;
+  settled_by: string | null;
+  /** 1 once the claimed target is carried out. */
+  settled_done: Generated<number>;
 }
 
 export interface ConversationsTable {
@@ -75,6 +93,7 @@ export interface OrchestratorTables {
   orchestrator_undelivered_events: UndeliveredEventsTable;
   orchestrator_chat_messages: ChatMessagesTable;
   orchestrator_chat_refs: ChatRefsTable;
+  orchestrator_clarifications: ClarificationsTable;
   orchestrator_conversations: ConversationsTable;
   orchestrator_own_requests: OwnRequestsTable;
   orchestrator_pending_scope_decisions: PendingScopeDecisionsTable;

@@ -1,17 +1,57 @@
 import type { ProjectId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
-import { sql, type Kysely, type Selectable, type SelectQueryBuilder } from "kysely";
+import {
+  sql,
+  type Kysely,
+  type Selectable,
+  type SelectQueryBuilder,
+  type Transaction,
+} from "kysely";
 import type { ChatMessage, NewChatMessage } from "../domain/message.ts";
 import type { ChatStore, PendingCursor } from "../ports.ts";
-import { rowToMessage } from "./rows.ts";
+import { rowToMessage, type QuestionColumns } from "./rows.ts";
 import type { ChatMessagesTable, ChatRefsTable, OrchestratorDb } from "./schema.ts";
 
 type MessageRow = Selectable<ChatMessagesTable>;
 type RefRow = Selectable<ChatRefsTable>;
+type JoinedRow = MessageRow & QuestionColumns;
+
+/** Message rows, each with the question it asks. */
+const messagesWithQuestions = (db: Kysely<OrchestratorDb>) =>
+  db
+    .selectFrom("orchestrator_chat_messages as m")
+    .leftJoin("orchestrator_clarifications as q", (join) =>
+      join.onRef("q.project_id", "=", "m.project_id").onRef("q.question_id", "=", "m.id"),
+    )
+    .leftJoin("orchestrator_chat_messages as asked", (join) =>
+      join.onRef("asked.project_id", "=", "q.project_id").onRef("asked.id", "=", "q.message_id"),
+    )
+    .selectAll("m")
+    .select([
+      "q.message_id as q_message_id",
+      "q.attempt as q_attempt",
+      "q.choices as q_choices",
+      "q.settled_target as q_settled_target",
+      "q.settled_by as q_settled_by",
+      "q.settled_done as q_settled_done",
+      "asked.handed_back_attempt as q_handed_back_attempt",
+    ]);
+
+/** A user message asks nothing, so its row needs no join. */
+const NO_QUESTION: QuestionColumns = {
+  q_message_id: null,
+  q_attempt: null,
+  q_choices: null,
+  q_settled_target: null,
+  q_settled_by: null,
+  q_settled_done: null,
+  q_handed_back_attempt: null,
+};
+const asksNothing = (row: MessageRow): JoinedRow => ({ ...row, ...NO_QUESTION });
 
 async function withRefs(
   db: Kysely<OrchestratorDb>,
-  rows: readonly MessageRow[],
+  rows: readonly JoinedRow[],
 ): Promise<ChatMessage[]> {
   const first = rows[0];
   if (first === undefined) return [];
@@ -96,6 +136,147 @@ function refValues(m: NewChatMessage, id: string) {
   return [...rows("chip", m.references), ...rows("widget", m.widgets)];
 }
 
+/** Stores the message, or finds the one that already holds its key. */
+async function insertMessage(
+  trx: Transaction<OrchestratorDb>,
+  m: NewChatMessage,
+): Promise<{ id: string; added: boolean }> {
+  const byKey = await trx
+    .selectFrom("orchestrator_chat_messages")
+    .select("id")
+    .where("project_id", "=", m.projectId)
+    .where("idempotency_key", "=", m.key)
+    .executeTakeFirst();
+  if (byKey !== undefined) return { id: byKey.id, added: false };
+  const next = await trx
+    .selectFrom("orchestrator_chat_messages")
+    .select(sql<number>`coalesce(max(seq), 0) + 1`.as("seq"))
+    .where("project_id", "=", m.projectId)
+    .executeTakeFirstOrThrow();
+  const id = `msg-${next.seq}`;
+  await trx
+    .insertInto("orchestrator_chat_messages")
+    .values({
+      project_id: m.projectId,
+      seq: next.seq,
+      id,
+      author: m.author,
+      text: m.text,
+      thread_kind: m.thread?.kind ?? null,
+      thread_id: m.thread?.id ?? null,
+      reply_to: m.replyTo ?? null,
+      idempotency_key: m.key,
+      submitted_attempt: 0,
+      handed_back_attempt: null,
+      handed_back_at: null,
+      handed_back_reason: null,
+      created_at: m.at.getTime(),
+    })
+    .execute();
+  const refs = refValues(m, id);
+  if (refs.length > 0) await trx.insertInto("orchestrator_chat_refs").values(refs).execute();
+  return { id, added: true };
+}
+
+type QuestionMethods = Pick<
+  ChatStore,
+  | "insertQuestion"
+  | "questionAbout"
+  | "unsettledQuestions"
+  | "claimQuestion"
+  | "releaseQuestion"
+  | "finishQuestions"
+>;
+
+function questionMethods(
+  db: Kysely<OrchestratorDb>,
+  stored: (p: ProjectId, id: string) => Promise<ChatMessage>,
+): QuestionMethods {
+  const updateQuestion = (p: ProjectId, messageId: string, attempt: number) =>
+    db
+      .updateTable("orchestrator_clarifications")
+      .where("project_id", "=", p)
+      .where("message_id", "=", messageId)
+      .where("attempt", "=", attempt)
+      .where("settled_done", "=", 0);
+
+  return {
+    async insertQuestion(m, { messageId, attempt, choices }) {
+      const { id, added } = await db.transaction().execute(async (trx) => {
+        const inserted = await insertMessage(trx, m);
+        if (!inserted.added) return inserted;
+        await trx
+          .insertInto("orchestrator_clarifications")
+          .values({
+            project_id: m.projectId,
+            message_id: messageId,
+            attempt,
+            question_id: inserted.id,
+            choices: JSON.stringify(choices),
+          })
+          .execute();
+        await trx
+          .updateTable("orchestrator_chat_messages")
+          .set({ clarified_attempt: attempt })
+          .where("project_id", "=", m.projectId)
+          .where("id", "=", messageId)
+          .execute();
+        return inserted;
+      });
+      return { message: await stored(m.projectId, id), added };
+    },
+
+    async questionAbout(p, messageId, attempt) {
+      const rows = await messagesWithQuestions(db)
+        .where("q.project_id", "=", p)
+        .where("q.message_id", "=", messageId)
+        .where("q.attempt", "=", attempt)
+        .execute();
+      return (await withRefs(db, rows))[0];
+    },
+
+    async unsettledQuestions(p) {
+      let query = messagesWithQuestions(db).where(sql<boolean>`q.settled_done = 0`);
+      if (p !== undefined) query = query.where("q.project_id", "=", p);
+      const rows = await query
+        .orderBy(sql`+m.project_id`)
+        .orderBy(sql`+m.seq`, "desc")
+        .execute();
+      return withRefs(db, rows);
+    },
+
+    async claimQuestion(p, messageId, attempt, target, by) {
+      const result = await updateQuestion(p, messageId, attempt)
+        .set({ settled_target: JSON.stringify(target), settled_by: by })
+        .where("settled_target", "is", null)
+        .executeTakeFirst();
+      return result.numUpdatedRows > 0n;
+    },
+
+    async releaseQuestion(p, messageId, attempt) {
+      await updateQuestion(p, messageId, attempt)
+        .set({ settled_target: null, settled_by: null })
+        .execute();
+    },
+
+    async finishQuestions(p, items) {
+      if (items.length === 0) return;
+      await db
+        .updateTable("orchestrator_clarifications")
+        .set({ settled_done: 1 })
+        .where("project_id", "=", p)
+        .where((eb) =>
+          eb.or(
+            items.map((i) =>
+              eb.and([eb("message_id", "=", i.messageId), eb("attempt", "=", i.attempt)]),
+            ),
+          ),
+        )
+        .execute();
+    },
+  };
+}
+
 export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
   const find = (p: ProjectId, id: string) =>
     db
@@ -104,6 +285,20 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       .where("project_id", "=", p)
       .where("id", "=", id)
       .executeTakeFirst();
+
+  const get = async (p: ProjectId, id: string): Promise<ChatMessage | undefined> => {
+    const rows = await messagesWithQuestions(db)
+      .where("m.project_id", "=", p)
+      .where("m.id", "=", id)
+      .execute();
+    return (await withRefs(db, rows))[0];
+  };
+
+  const stored = async (p: ProjectId, id: string): Promise<ChatMessage> => {
+    const message = await get(p, id);
+    if (message === undefined) throw new Error("unreachable: stored message vanished");
+    return message;
+  };
 
   const attemptOf = (row: MessageRow): number => row.handed_back_attempt ?? 1;
 
@@ -134,7 +329,7 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
   };
 
   const toPending = async (rows: readonly MessageRow[]) => {
-    const messages = await withRefs(db, rows);
+    const messages = await withRefs(db, rows.map(asksNothing));
     return messages.map((message, i) => {
       const row = rows[i];
       const note = row?.handed_back_reason;
@@ -148,65 +343,31 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
 
   return {
     async insert(m) {
-      const { row, added } = await db.transaction().execute(async (trx) => {
-        const byKey = await trx
-          .selectFrom("orchestrator_chat_messages")
-          .selectAll()
-          .where("project_id", "=", m.projectId)
-          .where("idempotency_key", "=", m.key)
-          .executeTakeFirst();
-        if (byKey !== undefined) return { row: byKey, added: false };
-        const next = await trx
-          .selectFrom("orchestrator_chat_messages")
-          .select(sql<number>`coalesce(max(seq), 0) + 1`.as("seq"))
-          .where("project_id", "=", m.projectId)
-          .executeTakeFirstOrThrow();
-        const id = `msg-${next.seq}`;
-        const inserted = await trx
-          .insertInto("orchestrator_chat_messages")
-          .values({
-            project_id: m.projectId,
-            seq: next.seq,
-            id,
-            author: m.author,
-            text: m.text,
-            thread_kind: m.thread?.kind ?? null,
-            thread_id: m.thread?.id ?? null,
-            reply_to: m.replyTo ?? null,
-            idempotency_key: m.key,
-            submitted_attempt: 0,
-            handed_back_attempt: null,
-            handed_back_at: null,
-            handed_back_reason: null,
-            created_at: m.at.getTime(),
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-        const refs = refValues(m, id);
-        if (refs.length > 0) await trx.insertInto("orchestrator_chat_refs").values(refs).execute();
-        return { row: inserted, added: true };
-      });
-      const [message] = await withRefs(db, [row]);
-      if (message === undefined) throw new Error("unreachable: stored message vanished");
-      return { message, added };
+      const { id, added } = await db.transaction().execute((trx) => insertMessage(trx, m));
+      return { message: await stored(m.projectId, id), added };
     },
 
-    async get(p, id) {
-      const row = await find(p, id);
-      if (row === undefined) return undefined;
-      return (await withRefs(db, [row]))[0];
+    ...questionMethods(db, stored),
+
+    get,
+
+    async many(p, ids) {
+      if (ids.length === 0) return [];
+      const rows = await messagesWithQuestions(db)
+        .where("m.project_id", "=", p)
+        .where("m.id", "in", ids)
+        .orderBy("m.seq")
+        .execute();
+      return withRefs(db, rows);
     },
 
     async page(p, { beforeSeq, limit, thread }) {
-      let query = db
-        .selectFrom("orchestrator_chat_messages")
-        .selectAll()
-        .where("project_id", "=", p);
-      if (beforeSeq !== undefined) query = query.where("seq", "<", beforeSeq);
+      let query = messagesWithQuestions(db).where("m.project_id", "=", p);
+      if (beforeSeq !== undefined) query = query.where("m.seq", "<", beforeSeq);
       if (thread !== undefined) {
-        query = query.where("thread_kind", "=", thread.kind).where("thread_id", "=", thread.id);
+        query = query.where("m.thread_kind", "=", thread.kind).where("m.thread_id", "=", thread.id);
       }
-      const rows = await query.orderBy("seq", "desc").limit(limit).execute();
+      const rows = await query.orderBy("m.seq", "desc").limit(limit).execute();
       return withRefs(db, rows);
     },
 
@@ -240,6 +401,11 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
     async isHandedBack(p, id, currentAttempt) {
       const row = await find(p, id);
       return row?.handed_back_attempt === currentAttempt;
+    },
+
+    async handedBackReason(p, id, attempt) {
+      const row = await find(p, id);
+      return row?.handed_back_attempt === attempt ? (row.handed_back_reason ?? "") : undefined;
     },
 
     async pendingSubmissions(p) {
@@ -335,7 +501,10 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         ],
         page,
       );
-      return { items: await withRefs(db, rows), ...(next === undefined ? {} : { next }) };
+      return {
+        items: await withRefs(db, rows.map(asksNothing)),
+        ...(next === undefined ? {} : { next }),
+      };
     },
 
     async rememberUndelivered(p, eventId, route) {

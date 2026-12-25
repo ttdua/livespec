@@ -86,6 +86,9 @@ test("Paged reads use the partial indexes", async () => {
     expect(
       await planFor(() => chat.routingCandidates(p, page), "orchestrator_chat_handed_back"),
     ).not.toEqual([]);
+    expect(
+      await planFor(() => chat.unsettledQuestions(p), "orchestrator_clarifications_unsettled"),
+    ).not.toEqual([]);
     const pending = await planFor(() => chat.pendingSubmissions(p), "orchestrator_chat_");
     expect(
       pending.some(

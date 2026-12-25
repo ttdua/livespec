@@ -9,6 +9,7 @@ import {
   type ShapingId,
 } from "@livespec/contracts";
 import { extractChips, parseReference, type Reference } from "@livespec/references";
+import type { ChatQuestion } from "./clarification.ts";
 
 export const MAX_TEXT = 20000;
 export const MAX_WIDGETS = 20;
@@ -30,7 +31,20 @@ export type ChatMessage = Readonly<{
   widgets: readonly Reference[];
   thread?: ChatThread;
   replyTo?: string;
+  /** On an orchestrator message that asks where a user message goes. */
+  question?: ChatQuestion;
+  /**
+   * On a user message: the attempt of the latest question about it; absent when the message is
+   * marked handed back at that attempt.
+   */
+  clarifiedAttempt?: number;
 }>;
+
+/** An orchestrator message that asks where a user message goes. */
+export type QuestionMessage = ChatMessage & Readonly<{ question: ChatQuestion }>;
+
+export const isQuestion = (message: ChatMessage | undefined): message is QuestionMessage =>
+  message?.question !== undefined;
 
 export type NewChatMessage = Readonly<{
   projectId: ProjectId;
