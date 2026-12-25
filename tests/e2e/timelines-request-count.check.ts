@@ -22,8 +22,8 @@ import {
 } from "./support/timelines-seed.ts";
 import { remoteName, remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
 
-/** The reference batch and the forge batch: at most one of each on top of the fixed requests. */
-const BATCHES = ["resolveRef", "resolveForgeItem"];
+/** The reference batch, the forge batch and the refresh of shown forge items: at most one of each on top of the fixed requests. */
+const BATCHES = ["resolveRef", "resolveForgeItem", "refreshForgeItems"];
 
 type Measured = { fixed: string[]; batches: Record<string, number>; reads: number };
 

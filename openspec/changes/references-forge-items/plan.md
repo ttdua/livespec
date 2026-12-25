@@ -506,3 +506,7 @@ Paths: `C` = `packages/contracts/tests`, `F` = `packages/forge/tests`, `I` = `pa
 - Update arrives without polling → `E/live.check.ts` (existing)
 - Mutation reconnects live queries → `E/live.check.ts` (existing)
 - Disconnect releases the subscription → `E/live.check.ts` (existing)
+
+**`ui-timelines`**
+
+- Small and large timeline → `E/timelines-request-count.check.ts`, updated

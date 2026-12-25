@@ -46,6 +46,7 @@ A `#` chip or an Issue / PR card asks the forge for the repository's open items 
 - `composition-root`: wiring of the forge items service, its triggers and the watched project forge.
 - `ui-shell-dialogs`: content, batching and refreshing of forge chips; the polling exception.
 - `ui-chat`: forge chips and cards follow changed items; request counts.
+- `ui-timelines`: the request budget of a dialog allows the refresh of its forge chips (added when `main` was merged).
 
 ## Impact
 
