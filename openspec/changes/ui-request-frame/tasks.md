@@ -17,9 +17,9 @@ Blocked by: none
 
 Blocked by: 2
 
-- [ ] 3.1 Move the live refresh hooks and their pure parts from `timelines` to `dialogs`, with their tests
-- [ ] 3.2 Move `LiveChip` and `useChipRefresh` from `timelines` to `references`
-- [ ] 3.3 Move `digestOf` to `lib/server` and the request kind labels to `lib/shared/domain`
+- [x] 3.1 Move the live refresh hooks and their pure parts from `timelines` to `dialogs`, with their tests
+- [x] 3.2 Move `LiveChip` and `useChipRefresh` from `timelines` to `references`
+- [x] 3.3 Move `digestOf` to `lib/server` and the request kind labels to `lib/shared/domain`
 
 ## 4. Request domain (`ui-request-frame`)
 
