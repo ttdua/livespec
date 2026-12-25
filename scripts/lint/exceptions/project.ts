@@ -1,0 +1,106 @@
+import { existsSync, readFileSync } from "node:fs";
+import { extname, join, matchesGlob } from "node:path";
+import * as v from "valibot";
+
+/** The repository as the exception checks see it. */
+export type Project = {
+  readonly root: string;
+  /** Tracked and untracked files that exist on disk, relative to `root`, sorted. */
+  readonly files: readonly string[];
+  /** Files that count as production code, sorted. */
+  readonly production: readonly string[];
+  /** Tracked files that an ignore rule matches, sorted. */
+  readonly gitIgnored: readonly string[];
+  /** True for test folders and lint ignore patterns, whatever the file extension. */
+  isExempt(file: string): boolean;
+  /** Content of a file relative to `root`, decoded as UTF-8. */
+  read(file: string): string;
+};
+
+const SOURCE_EXTENSIONS: readonly string[] = [
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".jsx",
+  ".mjs",
+  ".cjs",
+  ".svelte",
+  ".css",
+  ".html",
+  ".go",
+  ".rs",
+];
+
+const lintConfig = v.object({
+  ignorePatterns: v.optional(v.array(v.string()), []),
+  settings: v.optional(
+    v.object({
+      livespec: v.optional(v.object({ testFiles: v.optional(v.array(v.string()), []) }), {}),
+    }),
+    {},
+  ),
+});
+
+/** Environment without `GIT_*` keys, so a git hook cannot redirect the repository read. */
+function gitEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && !key.startsWith("GIT_")) env[key] = value;
+  }
+  return env;
+}
+
+function git(root: string, args: readonly string[]): string[] {
+  const proc = Bun.spawnSync(["git", ...args], { cwd: root, env: gitEnv() });
+  if (proc.exitCode !== 0)
+    throw new Error(`git ${args[0]} failed in ${root}: ${proc.stderr.toString().trim()}`);
+  return proc.stdout
+    .toString()
+    .split("\0")
+    .filter((entry) => entry !== "");
+}
+
+/**
+ * Opens the git repository at `root` and reads its lint configuration. Throws with git's
+ * message when git fails; the `GIT_*` environment of a hook is ignored.
+ */
+export function openProject(root: string): Project {
+  const raw: unknown = JSON.parse(readFileSync(join(root, ".oxlintrc.json"), "utf8"));
+  const parsed = v.safeParse(lintConfig, raw);
+  if (!parsed.success) throw new Error(`${root}/.oxlintrc.json: ${v.summarize(parsed.issues)}`);
+  const testFiles = parsed.output.settings.livespec.testFiles;
+  const ignorePatterns = parsed.output.ignorePatterns;
+
+  const files = [
+    ...new Set(git(root, ["ls-files", "-z", "--cached", "--others", "--exclude-standard"])),
+  ]
+    .filter((file) => existsSync(join(root, file)))
+    .toSorted();
+  const gitIgnored = git(root, [
+    "ls-files",
+    "-z",
+    "--cached",
+    "--ignored",
+    "--exclude-standard",
+  ]).toSorted();
+
+  const isExempt = (file: string): boolean =>
+    [...testFiles, ...ignorePatterns].some((glob) => matchesGlob(file, glob));
+  const production = files
+    .filter(
+      (file) =>
+        SOURCE_EXTENSIONS.includes(extname(file)) && !file.endsWith("_test.go") && !isExempt(file),
+    )
+    .toSorted();
+
+  return {
+    root,
+    files,
+    production,
+    gitIgnored,
+    isExempt,
+    read: (file) => readFileSync(join(root, file), "utf8"),
+  };
+}
