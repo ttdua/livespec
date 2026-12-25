@@ -2,9 +2,9 @@
 
 Blocked by: none
 
-- [ ] 1.1 Change the lint tests so that `scripts/**` and `packages/*/scripts/**` are production code, and see them fail
-- [ ] 1.2 Remove both patterns from `testFiles` and from the override in `.oxlintrc.json`
-- [ ] 1.3 Fix the 23 findings in `scripts/` and `packages/forge/scripts/` without a suppression; output stays the same
+- [x] 1.1 Change the lint tests so that `scripts/**` and `packages/*/scripts/**` are production code, and see them fail
+- [x] 1.2 Remove both patterns from `testFiles` and from the override in `.oxlintrc.json`
+- [x] 1.3 Fix the 23 findings in `scripts/` and `packages/forge/scripts/` without a suppression; output stays the same
 
 ## 2. Registry and comparison
 
