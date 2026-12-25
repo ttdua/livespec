@@ -489,7 +489,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     must(await ws.fetchMain(ref, { auth }));
     expect(must(await git.readCommit(clone, sha)).sha).toBe(sha);
     expect(seen()).toEqual(before);
-  }, 30_000);
+  });
 
   test("Fetch with a changed origin", async () => {
     const asked: (string | null)[] = [];
@@ -511,7 +511,7 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     } finally {
       await listener.stop(true);
     }
-  }, 30_000);
+  });
 
   test("stored origin holds no token", async () => {
     expect(must(await git.getConfig(clone, "remote.origin.url"))).toBe(url());
