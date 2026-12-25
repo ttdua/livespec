@@ -1,14 +1,13 @@
 import {
   EFFORTS,
   type AgentId,
+  type EmptyTier,
   offeredTiersFor,
   sameModel,
   type Effort,
-  type ModelCandidate,
   type ModelRef,
   type ProjectMode,
   type SessionDecisionRequest,
-  type SessionRole,
 } from "@livespec/contracts";
 import {
   decideSessionByRules,
@@ -23,11 +22,12 @@ import { errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { decisionIdOf } from "./decision-id.ts";
+import { offerFor, type Offer } from "./launch-offer.ts";
 import { pinnedDecision } from "./pinned-launch.ts";
 import { isReadOnly } from "./read-only.ts";
 import { sessionRiskSignals, withRisk } from "./risk-signals.ts";
-import { roundFourCandidates } from "./round-four.ts";
 import type { Decided } from "./launch-decisions.ts";
+import { launchInputsOf } from "./launch-inputs.ts";
 
 const rank = (e: Effort): number => EFFORTS.indexOf(e);
 
@@ -43,18 +43,6 @@ export function clampEffort(target: Effort, offered: readonly Effort[]): Effort 
 
 const sessionKind = (r: SessionRecord): DecisionContext["sessionKind"] =>
   r.role === "main" || r.role === "shaping" ? r.role : "subagent";
-
-async function withEfforts(
-  core: PoolCore,
-  candidates: readonly ModelCandidate[],
-): Promise<readonly RuleCandidate[]> {
-  return Promise.all(
-    candidates.map(async (c) => ({
-      ...c,
-      efforts: await core.deps.pools.offeredEfforts(c.model),
-    })),
-  );
-}
 
 function request(
   r: SessionRecord,
@@ -98,23 +86,6 @@ export type Launch = {
   readonly noModel?: boolean;
 };
 
-/** Read-only roles only run on agents whose profile enforces it. */
-async function eligible(
-  core: PoolCore,
-  r: SessionRecord,
-  raw: readonly ModelCandidate[],
-): Promise<{ kept: readonly ModelCandidate[]; leftOut: readonly AgentId[] }> {
-  if (!isReadOnly(r)) return { kept: raw, leftOut: [] };
-  const agents = new Map((await core.deps.pools.listAgents()).map((a) => [a.id, a]));
-  const unfit = (c: ModelCandidate): boolean => {
-    const agent = agents.get(c.model.agentId);
-    return agent !== undefined && core.deps.profiles.forAgent(agent).readOnly === "none";
-  };
-  const kept = raw.filter((c) => !unfit(c));
-  const leftOut = [...new Set(raw.filter(unfit).map((c) => c.model.agentId))];
-  return { kept, leftOut };
-}
-
 /** A rejected read counts as off, so the session still launches. */
 async function independenceOf(core: PoolCore): Promise<boolean> {
   try {
@@ -127,32 +98,6 @@ async function independenceOf(core: PoolCore): Promise<boolean> {
   }
 }
 
-type SlotQuery = { readonly role: SessionRole; readonly frontierAllowed: boolean };
-
-type Offer = {
-  /** The offered models that have a free slot: those to decide among. */
-  readonly free: readonly RuleCandidate[];
-  /** An offered model has no free slot. */
-  readonly anyBusy: boolean;
-};
-
-/**
- * The session's offer. It is made from every eligible model, so a busy one is waited for rather than
- * replaced by a model outside it.
- */
-async function offerOf(
-  core: PoolCore,
-  work: Work,
-  eligibleOnes: readonly ModelCandidate[],
-  query: SlotQuery,
-): Promise<Offer> {
-  const rated = await withEfforts(core, eligibleOnes);
-  const offered = roundFourCandidates(work, rated, query.frontierAllowed);
-  const available = await core.deps.pools.candidates(query);
-  const free = offered.filter((c) => available.some((a) => sameModel(a.model, c.model)));
-  return { free, anyBusy: free.length < offered.length };
-}
-
 export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<Launch> {
   const { deps } = core;
   if (isReadOnly(r)) {
@@ -160,45 +105,69 @@ export async function decideLaunch(core: PoolCore, r: SessionRecord): Promise<La
     if (!sandbox.ok) return { decided: undefined, leftOut: [], blocked: sandbox.reason };
   }
   const settings = await deps.projects.settings(r.projectId);
-  const query = { role: r.role, frontierAllowed: settings.frontier };
-  const { kept, leftOut } = await eligible(core, r, await deps.pools.eligibleModels(query));
-  if (kept.length === 0) return { decided: undefined, leftOut, noModel: true };
-  const pin = pinnedDecision(r, kept);
+  const offer = await offerFor(core, r, settings);
+  const { eligible, free, leftOut } = offer;
+  if (eligible.length === 0) return { decided: undefined, leftOut, noModel: true };
+  const pin = pinnedDecision(r, eligible);
   if (pin !== undefined) {
-    const decided = await clamped(core, r, kept, pin, pin.decisionId);
+    const decided = await clamped(core, r, eligible, pin, pin.decisionId);
     return { decided, leftOut, pinned: true };
   }
-  const { free, anyBusy } = await offerOf(core, r.work, kept, query);
+  const anyBusy = offer.busy.length > 0;
   if (free.length === 0) return { decided: undefined, leftOut, noModel: !anyBusy };
-  const reviewerIndependence = await independenceOf(core);
-  const signals = await sessionRiskSignals(core, r);
-  const work = withRisk(r.work, signals);
-  const decided = await decideAmong(
-    core,
-    r,
-    work,
-    signals,
-    { ...settings, reviewerIndependence },
-    free,
-  );
+  const decided = await decideUnlessRefused(core, r, settings, offer);
   return { decided, leftOut, noModel: decided === undefined && !anyBusy };
 }
 
+type ProjectSettingsOfLaunch = {
+  readonly mode: ProjectMode;
+  readonly frontier: boolean;
+  readonly emptyTier: EmptyTier;
+};
+
+/**
+ * Asks for a decision, unless the decider list already found no candidate for the same inputs; a new
+ * such refusal is kept. The inputs are taken before the question, so a change during it asks again.
+ */
+async function decideUnlessRefused(
+  core: PoolCore,
+  r: SessionRecord,
+  settings: ProjectSettingsOfLaunch,
+  offer: Pick<Offer, "free" | "busy">,
+): Promise<Decided | undefined> {
+  const reviewerIndependence = await independenceOf(core);
+  const signals = await sessionRiskSignals(core, r);
+  const inputs = launchInputsOf({
+    free: offer.free,
+    busy: offer.busy,
+    mode: settings.mode,
+    frontier: settings.frontier,
+    emptyTier: settings.emptyTier,
+    reviewerIndependence,
+    priority: r.priority,
+    signals,
+    cutPoints: core.decisions.cutPoints(),
+  });
+  if (core.decisions.isRefused(r.id, inputs)) return undefined;
+  const asked = { ...settings, reviewerIndependence };
+  const decided = await decideAmong(core, r, signals, asked, offer);
+  if (decided !== "no-candidate") return decided;
+  core.decisions.keepRefusal(r.id, inputs);
+  return undefined;
+}
+
+/** `no-candidate` is the refusal of the decider list; other failures are `undefined`. */
 async function decideAmong(
   core: PoolCore,
   r: SessionRecord,
-  work: Work,
   signals: readonly RiskSignal[],
-  settings: {
-    mode: ProjectMode;
-    frontier: boolean;
-    allowTierDown: boolean;
-    reviewerIndependence: boolean;
-  },
-  candidates: readonly RuleCandidate[],
-): Promise<Decided | undefined> {
+  settings: ProjectSettingsOfLaunch & { readonly reviewerIndependence: boolean },
+  offer: Pick<Offer, "free" | "busy">,
+): Promise<Decided | "no-candidate" | undefined> {
   const { deps } = core;
-  const { allowTierDown, reviewerIndependence } = settings;
+  const { emptyTier, reviewerIndependence } = settings;
+  const { free: candidates, busy } = offer;
+  const work = withRisk(r.work, signals);
   const rules = () =>
     (deps.sessionRules ?? decideSessionByRules)({
       work,
@@ -206,7 +175,8 @@ async function decideAmong(
       mode: settings.mode,
       frontierAllowed: settings.frontier,
       recentScores: [],
-      allowTierDown,
+      emptyTier,
+      busy,
       reviewerIndependence,
     });
   const req = request(r, work, settings, candidates);
@@ -222,14 +192,15 @@ async function decideAmong(
     triggers: [],
     current: "medium",
     highest: "max",
-    allowTierDown,
+    emptyTier,
+    busyTiers: [...new Set(busy.map((c) => c.tier))],
     reviewerIndependence,
   };
   const decided = await deps.deciders.decideSession(req, ctx, rules);
   if (decided.ok) {
     return clamped(core, r, candidates, decided.value.value, decisionIdOf(decided.value.recordId));
   }
-  if (decided.error.code === "no-candidate") return undefined;
+  if (decided.error.code === "no-candidate") return "no-candidate";
   const fallback = rules();
   return fallback.ok ? clamped(core, r, candidates, fallback.value, null) : undefined;
 }

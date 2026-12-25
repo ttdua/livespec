@@ -12,6 +12,7 @@ import type {
   DomainError,
   Effort,
   EffortDecisionRequest,
+  EmptyTier,
   ModelScoring,
   ModelScoringRequest,
   ProjectId,
@@ -35,8 +36,10 @@ export type DecisionContext = Omit<RedecisionInput, "offered"> & {
   readonly mode: ProjectMode;
   readonly riskSignals: readonly string[];
   readonly supportedEfforts: readonly Effort[];
-  /** Absent means `false`: a session never moves below its requested tier. */
-  readonly allowTierDown?: boolean;
+  /** Which way a session leaves a requested tier that has no model; absent means `up`. */
+  readonly emptyTier?: EmptyTier;
+  /** Tiers of the models the session may be offered that have no free slot; absent means none. */
+  readonly busyTiers?: readonly ModelTier[];
   /** Absent means `false`: the reviewer is not asked to avoid the implementer's model. */
   readonly reviewerIndependence?: boolean;
 };

@@ -64,7 +64,7 @@ export function createDecisionRecorder(deps: Deps): DecisionRecorder {
       const stored = await insert(record);
       if (!stored.ok) return stored;
       const moved = tierMove(record);
-      if (moved !== undefined) logger.warn("tier moved down", { ...moved, kind: record.kind });
+      if (moved !== undefined) logger.warn("tier moved", { ...moved, kind: record.kind });
       await publishAfterCommit(
         bus,
         [

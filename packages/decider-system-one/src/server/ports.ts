@@ -71,8 +71,12 @@ export interface DeciderStore {
     readonly truncated: boolean;
   }>;
   /**
-   * The latest `limit` session decisions of `mode` plus every effort decision of their sessions,
-   * in time order (`occurredAt`, then insertion).
+   * The session decisions of `mode` that cover its latest `limit` launches, plus every effort
+   * decision of their sessions, in time order (`occurredAt`, then insertion). A launch is a
+   * session with a session decision that chose a model (`answer` is not `null`), placed at the
+   * latest such decision; a decision without a `sessionId` is its own launch. Every session
+   * decision from the oldest counted launch on is returned, those that chose no model included;
+   * with fewer than `limit` launches, all of them. Empty when `limit` is zero or less.
    */
   listTuningDecisions(mode: ProjectMode, limit: number): Promise<readonly DecisionRecord[]>;
   /** Every stored target mix (per mode and kind). */

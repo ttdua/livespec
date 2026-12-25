@@ -59,3 +59,12 @@ test("gap per rubric version", () => {
   expect(gap[0]?.byRole.main).toBeCloseTo(1.2, 9);
   expect(gap[1]?.byRole.main).toBeCloseTo(0.2, 9);
 });
+
+test("a session decided twice gives one pair with the later creation score", () => {
+  const records = [
+    sessionRecord({ role: "main", sessionId: "x", effortScore: 0.2 }),
+    sessionRecord({ role: "main", sessionId: "x", effortScore: 0.8 }),
+    milestoneRecord({ sessionId: "x", score: 1.4 }),
+  ];
+  expect(creationPairs(records).map((p) => p.creationScore)).toEqual([0.8]);
+});
