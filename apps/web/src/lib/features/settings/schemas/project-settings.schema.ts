@@ -54,7 +54,7 @@ export const packSwitchFormSchema = v.object({
 /** `folders` is one path per line. */
 export const writableFoldersFormSchema = v.object({
   projectId: projectIdSchema,
-  expectedVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  expectedVersion: shownVersion,
   folders: v.pipe(v.string(), v.maxLength(MAX_FOLDERS_TEXT)),
 });
 

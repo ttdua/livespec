@@ -3,7 +3,7 @@ import { expect } from "e2e";
 import { openPage, whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
-import { callRemote, invokeRemote } from "./support/remote-bridge.ts";
+import { callRemote, failureOf } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { settingsCalls } from "./support/settings-seed.ts";
 import { finishedBodies, measureRequests } from "./support/tracking.ts";
@@ -515,16 +515,63 @@ test("Add runtime says Checking while the answer is out", async ({ agent, contex
   await expect(screen.getByText("No runtimes yet.")).toHaveCount(0);
 });
 
-test("A refused discovery answers 400 with its message", async ({ screen }) => {
-  await seedPools(screen, { providers: [provider("gw")] });
+test("Discovery changes nothing and a refusal answers 400", async ({ screen }) => {
+  await seedPools(screen, {
+    providers: [{ ...provider("gw"), key: true }, provider("spare")],
+    catalog: [{ id: "m-2", name: "Model two" }],
+  });
   await openPage(screen, "/settings/pools");
-  const answer = await invokeRemote(screen, {
-    module: PROVIDERS_REMOTE,
-    name: "discoverOrchestratorModels",
-    args: JSON.stringify(["gw"]),
-    catching: true,
+  const before = await callRemote(screen, PROVIDERS_REMOTE, "getOrchestratorProviders");
+  const found = await callRemote(screen, PROVIDERS_REMOTE, "discoverOrchestratorModels", "gw");
+  expect(found).toEqual([expect.objectContaining({ id: "m-2" })]);
+  await openPage(screen, "/settings/pools");
+  expect(await callRemote(screen, PROVIDERS_REMOTE, "getOrchestratorProviders")).toEqual(before);
+
+  expect(await failureOf(screen, PROVIDERS_REMOTE, "discoverOrchestratorModels", "spare")).toEqual({
+    status: 400,
+    message: "Set a key for this provider first.",
   });
-  expect(answer).toEqual({
-    failure: { status: 400, message: "Set a key for this provider first." },
+});
+
+test("Stale reviewer independence is refused", async ({ agent, context, launch, screen }) => {
+  // Without the live streams the page keeps the version it was opened with.
+  const live = Promise.withResolvers<void>();
+  await context.route(LIVE_STREAMS, async (route) => {
+    await live.promise;
+    await route.abort();
   });
+  try {
+    await openLoaded(context, screen, "/settings/deciders", ["getAppSettingsVersion"]);
+    await whenLoaded(screen);
+    const shown = screen.getByRole("switch", REVIEWER);
+    await expect(shown).toHaveAttribute("aria-checked", "false");
+
+    const other = await launch({ name: "other" });
+    await openPage(other.screen, "/settings");
+    const total = other.screen.getByLabel("Total sessions");
+    const saved = await remoteRequestsOf(
+      other,
+      () =>
+        other.agent.act(
+          "Set the Total sessions field to {total} and click the Save button of the App settings form",
+          { params: { total: "9" } },
+        ),
+      () => expect(total).toHaveValue("9"),
+    );
+    expect(saved).toContain("saveAppSettings");
+    await openPage(other.screen, "/settings");
+    await expect(total).toHaveValue("9");
+
+    await agent.act(SWITCH_REVIEWER);
+    await expect(
+      screen.getByText("Settings changed since they were loaded. Reload and try again."),
+    ).toBeVisible();
+    await openPage(other.screen, "/settings/deciders");
+    await expect(other.screen.getByRole("switch", REVIEWER)).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+  } finally {
+    live.resolve();
+  }
 });

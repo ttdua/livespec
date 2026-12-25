@@ -319,6 +319,33 @@ test("Stale project models are refused", async ({ agent, launch, screen }) => {
   await expect(frontier).toBeChecked();
 });
 
+test("Models and pack save after the writable folders", async ({ agent, screen }) => {
+  const seeded = await seedSettings(screen);
+  const path = `/projects/${seeded.projectId}/settings`;
+  const { mode, save } = modelsSection(screen);
+  const section = screen.getByRole("region", "Writable folders");
+  const folders = section.getByLabel("Folders, one per line");
+  const button = section.getByRole("button", "Save folders");
+  await openPage(screen, path);
+  await expect(folders).toHaveValue("");
+  await agent.act("In the Writable folders section enter {folder} and click Save folders", {
+    params: { folder: "gen" },
+  });
+  await expect(folders).toHaveValue("gen");
+  await expect(button).toBeEnabled();
+  await agent.act(SAVE_MODE, { params: { mode: "premium" } });
+  await expect(mode).toHaveValue("premium");
+  await expect(save).toBeEnabled();
+  await agent.act("Choose fixture-pack in the Workflow pack section and click Switch pack");
+  await expect(screen.getByRole("button", "Switch pack")).toBeEnabled();
+  await expect(screen.getByText(CONFLICT)).toHaveCount(0);
+
+  await openPage(screen, path);
+  await expect(folders).toHaveValue("gen");
+  await expect(mode).toHaveValue("premium");
+  await expect(screen.getByRole("radio", "fixture-pack", { exact: false })).toBeChecked();
+});
+
 /**
  * Saves only the total sessions on the App page shown on `screen`: the stored retention of 30 days,
  * which is not the first option, has to stay selected.

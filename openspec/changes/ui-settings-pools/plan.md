@@ -297,7 +297,7 @@ Files: create `tests/journeys/{settings-runtimes,settings-models,settings-provid
 | Orchestrator providers / Adding a built-in provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Adding a custom provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Invalid provider is refused | journey `settings-providers.journey.ts` |
-| Orchestrator providers / Invalid model row is named | `invalid-issues.test.ts`, `orchestrator-providers.service.test.ts` |
+| Orchestrator providers / Invalid model row is named | `provider-key-origin.test.ts`, `invalid-issues.test.ts` |
 | Orchestrator providers / Repeated header is refused | journey `settings-providers.journey.ts`, `orchestrator-providers.service.test.ts` |
 | Orchestrator providers / Removing a provider | journey `settings-providers.journey.ts` |
 | Orchestrator providers / Provider in use is not removed | journey `settings-providers.journey.ts` |
