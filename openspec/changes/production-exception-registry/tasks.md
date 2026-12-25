@@ -19,9 +19,9 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Write failing tests for every directive, comment form, covered content and refusal, and for text that only mentions a directive
-- [ ] 3.2 Implement the directive reader
-- [ ] 3.3 Test that the repository holds exactly the approved suppressions
+- [x] 3.1 Write failing tests for every directive, comment form, covered content and refusal, and for text that only mentions a directive
+- [x] 3.2 Implement the directive reader
+- [x] 3.3 Test that the repository holds exactly the approved suppressions
 
 ## 4. Rust attributes
 
