@@ -10,7 +10,9 @@
  * path joined from parts. Nor are: a command in a shell string (`["sh", "-c", "cargo metadata"]`,
  * and for `cargo` also `execSync("cargo metadata")`), an argument list in a variable or in an object
  * (`{ cmd: [...] }`), a program handed to a shell (`["sh", path]`), a file made by `openSync` or a
- * stream, a script path inside a longer shell command and `cargo` through a variable in a script.
+ * stream, a script path inside a longer shell command, `cargo` through a variable in a script, `cargo`
+ * started by a literal path in a test (`["/usr/bin/cargo", "metadata"]`) and a quoted option key
+ * (`{ "mode": 0o755 }`).
  *
  * A program is read only as the first argument, or the first item of the first argument's list, of a
  * spawn or exec call. A `chmod` or `cargo` command is read as an argument list that is any argument
