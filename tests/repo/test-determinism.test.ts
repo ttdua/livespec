@@ -650,7 +650,7 @@ describe("repository rules", () => {
   });
 
   test("R14: tests in tests/repo run no cargo", async () => {
-    const scripts = await load(["scripts/*.sh"]);
+    const scripts = await load(["scripts/**/*.sh"]);
     const cargoScripts = scripts.filter(({ text }) => callsCargo(text)).map(({ file }) => file);
     expect(cargoScripts).toContain("scripts/release-preflight.sh");
     const sources = await load(["tests/repo/*.ts"]);

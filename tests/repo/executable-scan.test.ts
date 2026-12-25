@@ -39,6 +39,11 @@ describe("writeThenExec", () => {
     ["a chmod command that adds no execute bit", "await Bun.$`chmod -R u+w ${root}`;", []],
     ["a chmod command without an execute bit", 'Bun.spawnSync(["chmod", "644", path]);', []],
     ["a mention in a comment", '// Bun.spawnSync(["chmod", "+x", path])', []],
+    ["a chmod command in a later argument", 'run(dir, ["chmod", "+x", path]);', [1]],
+    ["chmod as the program of a call", 'execFileSync("chmod", ["+x", path]);', [1]],
+    ["a chmod command line of an exec call", 'execSync("chmod +x tool");', [1]],
+    ["a mode of the written data", "writeFileSync(f, JSON.stringify({ mode: 0o755 }));", []],
+    ["a mode nested in the options", "writeFileSync(f, d, { extra: { mode: 0o755 } });", []],
   ])("%s", (_name, source, lines) => {
     expect(writeThenExec("a.test.ts", source)).toEqual(lines);
   });
@@ -61,10 +66,21 @@ describe("cargoRuns", () => {
     ["the name of a script in an assertion", 'expect(text).toContain("scripts/release.sh");', []],
     ["a script that does not run cargo", 'Bun.spawn(["scripts/other.sh"]);', []],
     ["a mention in a comment", '// Bun.spawn(["cargo", "metadata"])', []],
+    ["cargo in a later argument", 'await run(ROOT, ["cargo", "metadata"]);', [1]],
+    ["cargo as the program of a call", 'execFileSync("cargo", ["metadata"]);', [1]],
+    ["an argument list inside another list", 'each([["cargo", "fmt"]]);', []],
+    ["a later list inside another list", 'each([["a"], ["cargo", "fmt"]]);', []],
   ])("%s", (_name, source, lines) => {
     expect(cargoRuns(source, ["scripts/release.sh"])).toEqual(lines);
   });
 });
+
+test.each(["/usr/bin/cargo metadata\n", '"cargo" metadata\n', '"$HOME/bin/cargo" metadata\n'])(
+  "callsCargo sees cargo written as %s",
+  (shell) => {
+    expect(callsCargo(shell)).toBe(true);
+  },
+);
 
 test("callsCargo ignores a comment", () => {
   expect(callsCargo("x=$(cargo metadata)\n")).toBe(true);
