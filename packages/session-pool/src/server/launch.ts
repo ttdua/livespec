@@ -6,6 +6,7 @@ import {
   type AgentId,
   type DomainError,
   type SessionId,
+  sameModel,
 } from "@livespec/contracts";
 import type { WorkerAgent } from "@livespec/model-pools";
 import { isLive } from "../domain/session.ts";
@@ -17,6 +18,7 @@ import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import type { Decided } from "./launch-decisions.ts";
 import { decideLaunch } from "./launch-decision.ts";
+import { offerFor } from "./launch-offer.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
   appendPlaceWarnings,
@@ -73,12 +75,32 @@ async function warnBlocked(core: PoolCore, rec: SessionRecord, reason: string): 
 }
 
 /**
- * The decision of this launch: kept from an earlier wait, or asked once and kept. A pin is not kept,
- * so a pinned model that stops being eligible while waited for is noticed.
+ * Whether the session may still be offered the decided model, free or busy, and the model still
+ * offers the decided effort or lists none. Warns once per session about agents left out of the offer.
+ */
+async function stillOffered(
+  core: PoolCore,
+  rec: SessionRecord,
+  decided: Decided,
+): Promise<boolean> {
+  const settings = await core.deps.projects.settings(rec.projectId);
+  const { free, busy, leftOut } = await offerFor(core, rec, settings);
+  await warnLeftOut(core, rec, leftOut);
+  if (![...free, ...busy].some((c) => sameModel(c.model, decided.model))) return false;
+  const efforts = await core.deps.pools.offeredEfforts(decided.model);
+  return efforts.length === 0 || efforts.includes(decided.effort);
+}
+
+/**
+ * The decision of this launch: kept from an earlier wait while it still holds, else asked and kept.
+ * A pin is not kept, so a pinned model that stops being eligible while waited for is noticed.
  */
 async function decisionFor(core: PoolCore, rec: SessionRecord): Promise<Decided | undefined> {
   const kept = core.decisions.decision(rec.id);
-  if (kept !== undefined) return kept;
+  if (kept !== undefined) {
+    if (await stillOffered(core, rec, kept)) return kept;
+    core.decisions.dropDecision(rec.id);
+  }
   const { decided, pinned, leftOut, blocked, noModel } = await decideLaunch(core, rec);
   if (blocked !== undefined) await warnBlocked(core, rec, blocked);
   await warnLeftOut(core, rec, leftOut);

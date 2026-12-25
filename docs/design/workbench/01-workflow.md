@@ -324,6 +324,10 @@ applies the table.
 - **Decider list (global):** Jev and any number of System One compatible
   deciders, used `ordered`, `round-robin` or `random`; a failing entry is
   skipped; **rules** are the last fallback only.
+- **Empty tier:** when the needed tier has no eligible model, the nearest tier
+  in the direction of `emptyTier` (`up` or `down`) is used, then the other
+  direction, never `frontier`. A busy model is waited for; a waiting launch is
+  tried again when models, settings or cut points change.
 
 ### Choosing
 
@@ -401,6 +405,7 @@ others, other people's PR reviews.
 | project | connection, orchestrator model | chosen when added |
 | project | mode | `standard` |
 | project | frontier switch | off |
+| project | `emptyTier` | `up` |
 | project | `planGate` | `always` |
 | project | `dependencyBlock` | `start` |
 | project | `specConcurrency` | `lock` |

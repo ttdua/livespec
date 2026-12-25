@@ -29,16 +29,20 @@ Changing project settings SHALL only write the project's rows and publish the `p
 - **THEN** the handler receives exactly one event, of type `project.settings-changed`
 
 ### Requirement: Project settings defaults
-Project settings SHALL consist of `connection`, `orchestratorModel` (a `ModelRef`), `mode` (`budget`, `standard` or `premium`), `frontier` (boolean), `allowTierDown` (boolean: whether a session decision whose tier has no candidate may use the nearest lower tier), `planGate` (`always` or `on-escalation`), `dependencyBlock` (`start` or `build`), `specConcurrency` (`lock` or `detect`), `workflowPack` and `writableFolders` (a list of folders of the worktree that reviewers and verifiers may write to). Connection and orchestrator model have no default; `allowTierDown` MUST default to `false`, `writableFolders` to an empty list, and the other settings MUST default to the workflow settings table.
+Project settings SHALL consist of `connection`, `orchestratorModel` (a `ModelRef`), `mode` (`budget`, `standard` or `premium`), `frontier` (boolean), `emptyTier` (`up` or `down`: the direction a session decision tries first when its tier has no eligible model), `planGate` (`always` or `on-escalation`), `dependencyBlock` (`start` or `build`), `specConcurrency` (`lock` or `detect`), `workflowPack` and `writableFolders` (a list of folders of the worktree that reviewers and verifiers may write to). Connection and orchestrator model have no default; `emptyTier` MUST default to `up`, `writableFolders` to an empty list, and the other settings MUST default to the workflow settings table.
 
 #### Scenario: Defaults match the workflow settings table
 - **WHEN** the settings of a newly added project are read
-- **THEN** mode is `standard`, frontier is `false`, `allowTierDown` is `false`, `planGate` is `always`, `dependencyBlock` is `start`, `specConcurrency` is `lock`, `workflowPack` is `agent-skills` and `writableFolders` is empty
+- **THEN** mode is `standard`, frontier is `false`, `emptyTier` is `up`, `planGate` is `always`, `dependencyBlock` is `start`, `specConcurrency` is `lock`, `workflowPack` is `agent-skills` and `writableFolders` is empty
 
 #### Scenario: Tier down can be turned on
-- **WHEN** the settings of a project are changed with `allowTierDown` `true`
-- **THEN** the stored settings hold `allowTierDown` `true`, and the `project.settings-changed` event names `allowTierDown`
+- **WHEN** the settings of a project are changed with `emptyTier` `down`
+- **THEN** the stored settings hold `emptyTier` `down`, and the `project.settings-changed` event names `emptyTier`
 
 #### Scenario: Non-boolean tier down is refused
-- **WHEN** project settings are changed with `allowTierDown` `"yes"`
+- **WHEN** project settings are changed with the replaced setting `allowTierDown`, `true` or `"yes"`
 - **THEN** the change is refused with `invalid-settings` and an issue at path `settings.allowTierDown`
+
+#### Scenario: Unknown direction is refused
+- **WHEN** project settings are changed with `emptyTier` `none`
+- **THEN** the change is refused with `invalid-settings` and an issue at path `settings.emptyTier`

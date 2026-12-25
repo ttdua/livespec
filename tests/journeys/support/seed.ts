@@ -268,6 +268,7 @@ export type TimelineScenario =
   | "idle"
   | "activity"
   | "shaping"
+  | "shaping-spec-source"
   | "shaping-rounds"
   | "shaping-approved"
   | "shaping-failed"

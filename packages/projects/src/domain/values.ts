@@ -1,4 +1,4 @@
-import type { ModelRef, ProjectId, ProjectMode, RepoRef } from "@livespec/contracts";
+import type { EmptyTier, ModelRef, ProjectId, ProjectMode, RepoRef } from "@livespec/contracts";
 
 import type { OutboxRetentionDays } from "./retention.ts";
 
@@ -24,7 +24,7 @@ export type ProjectSettings = Readonly<{
   orchestratorModel: ModelRef;
   mode: ProjectMode;
   frontier: boolean;
-  allowTierDown: boolean;
+  emptyTier: EmptyTier;
   planGate: PlanGate;
   dependencyBlock: DependencyBlock;
   specConcurrency: SpecConcurrency;
@@ -38,7 +38,7 @@ export type ProjectSettingsPatch = Partial<ProjectSettings>;
 export const DEFAULT_PROJECT_SETTINGS: Omit<ProjectSettings, "connection" | "orchestratorModel"> = {
   mode: "standard",
   frontier: false,
-  allowTierDown: false,
+  emptyTier: "up",
   planGate: "always",
   dependencyBlock: "start",
   specConcurrency: "lock",

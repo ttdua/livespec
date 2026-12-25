@@ -19,7 +19,7 @@ export type SessionBase = {
   briefChars: number;
 };
 
-/** What a decider entry reached before the rules took over (an empty requested tier). */
+/** What a decider entry reached when its answer chose no model: no tier to use, or a busy one. */
 export type Reached = {
   readonly entry: string;
   readonly effort: EffortChoiceData;
@@ -65,7 +65,7 @@ export function choiceOfRules(
   };
 }
 
-/** Answered by an entry inside the requested (or a lower allowed) tier. */
+/** Answered by an entry inside the requested tier, or the tier it moved to. */
 export function answeredDraft(
   base: SessionBase,
   entry: string,
@@ -88,7 +88,7 @@ export function answeredDraft(
   };
 }
 
-/** Decided by the rules, after every entry failed or after an empty requested tier. */
+/** Decided by the rules, after every entry failed or with no tier to use. */
 export function rulesDraft(
   base: SessionBase,
   failed: readonly string[],
@@ -117,7 +117,7 @@ export function rulesDraft(
   };
 }
 
-/** The rules found no candidate: only what the entry reached is kept. */
+/** No model was chosen, by the rules or because the tier is busy: only what the entry reached is kept. */
 export function noCandidateDraft(
   base: SessionBase,
   failed: readonly string[],

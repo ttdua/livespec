@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T17:00:06.146Z",
+  "createdAt": "2026-12-24T16:06:48.519Z",
   "payload": {
     "actions": [
       {
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the Burst requirement in the open dialog. The Burst requirement dialog opened and displays its content, including linked chips such as Per-IP cap, the change seed-docs, and issue #12.",
-    "startPath": "/projects/01a2a3d8-5353-7596-8abe-745bd61f7ce9/specs?d=spec-capability%3A01a2a3d8-5353-7596-8abe-745bd61f7ce9%7E01a2a3d8-5358-72e8-82ca-8a3cd90410cb",
-    "endPath": "/projects/01a2a3d8-5353-7596-8abe-745bd61f7ce9/specs?d=spec-capability%3A01a2a3d8-5353-7596-8abe-745bd61f7ce9%7E01a2a3d8-5358-72e8-82ca-8a3cd90410cb&d=spec-requirement%3A01a2a3d8-5353-7596-8abe-745bd61f7ce9%7E01a2a3d8-535b-769f-b0e0-e2f5404659b7",
+    "summary": "Clicked the Burst requirement in the open rate-limit dialog; the Burst requirement dialog is now displayed with its requirement details.",
+    "startPath": "/projects/01a2a8ce-0573-767d-b4ce-a2b9581322c7/specs?d=spec-capability%3A01a2a8ce-0573-767d-b4ce-a2b9581322c7%7E01a2a8ce-0574-757b-8bbc-979c8d9bd8b7",
+    "endPath": "/projects/01a2a8ce-0573-767d-b4ce-a2b9581322c7/specs?d=spec-capability%3A01a2a8ce-0573-767d-b4ce-a2b9581322c7%7E01a2a8ce-0574-757b-8bbc-979c8d9bd8b7&d=spec-requirement%3A01a2a8ce-0573-767d-b4ce-a2b9581322c7%7E01a2a8ce-0574-7581-b909-abcef0587c7c",
     "endAnchors": [
       {
         "text": "livespec"
@@ -45,7 +45,7 @@
         "name": "Burst"
       },
       {
-        "text": "not found"
+        "text": "changed"
       },
       {
         "text": "change"
@@ -77,21 +77,23 @@
         "states": ["expanded"]
       },
       {
-        "text": "requirement"
-      },
-      {
-        "text": "living"
-      },
-      {
         "role": "dialog",
         "name": "rate-limit"
       },
       {
         "role": "listitem",
         "name": "src/limits/**"
+      },
+      {
+        "role": "button",
+        "name": "requirement Per-IP cap add-cache"
+      },
+      {
+        "role": "button",
+        "name": "requirement Burst living"
       }
     ],
-    "endWaitMs": 13024,
+    "endWaitMs": 12459,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

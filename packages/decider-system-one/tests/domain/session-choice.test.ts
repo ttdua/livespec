@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { MODE_TARGETS } from "@livespec/decider";
 import {
   idOf,
+  type EmptyTier,
   type ModelRef,
   type ModelCandidate,
   type ModelTier,
@@ -29,7 +30,8 @@ function run(
   over: {
     candidates?: readonly ModelCandidate[];
     frontier?: boolean;
-    down?: boolean;
+    emptyTier?: EmptyTier;
+    busyTiers?: readonly ModelTier[];
     params?: TierParameters;
     effortParams?: EffortParameters;
     implementerModel?: ModelRef;
@@ -56,7 +58,8 @@ function run(
     request,
     tierParams: over.params ?? standard,
     effortParams: over.effortParams ?? defined(EFFORT_SEED[1]),
-    allowTierDown: over.down ?? false,
+    emptyTier: over.emptyTier ?? "up",
+    busyTiers: over.busyTiers ?? [],
   });
 }
 
@@ -172,51 +175,104 @@ test("answered model without probabilities must be in the tier", () => {
 });
 test("answered model in the lower tier after a move", () => {
   const cands = [cand("b1", "basic"), cand("b2", "broad")];
-  const c = chosen(run({ tier: "deep", model: ref("b2") }, { candidates: cands, down: true }));
+  const c = chosen(
+    run({ tier: "deep", model: ref("b2") }, { candidates: cands, emptyTier: "down" }),
+  );
   expect(c.tier).toMatchObject({ requested: "deep", used: "broad", rule: "tier-down" });
   expect(c.model).toEqual(ref("b2"));
-  expect(run({ tier: "deep", model: ref("b1") }, { candidates: cands, down: true }).kind).toBe(
-    "invalid",
-  );
+  expect(
+    run({ tier: "deep", model: ref("b1") }, { candidates: cands, emptyTier: "down" }).kind,
+  ).toBe("invalid");
 });
 test("answered model not in the used tier after a move is invalid", () => {
   const cands = [cand("b1", "basic"), cand("d0", "deep")];
   expect(
-    run({ tier: "frontier", model: ref("b1") }, { candidates: cands, down: true, frontier: true })
-      .kind,
+    run(
+      { tier: "frontier", model: ref("b1") },
+      { candidates: cands, emptyTier: "down", frontier: true },
+    ).kind,
   ).toBe("invalid");
 });
 
-// Empty tier on the decider path
-test("empty tier without tier-down is empty-tier", () => {
-  const c = run({ tier: "deep" }, { candidates: [cand("b1", "basic")] });
-  expect(c).toMatchObject({
-    kind: "empty-tier",
-    tier: { requested: "deep", rule: "answered-tier" },
-  });
-  expect(c.kind === "empty-tier" && "used" in c.tier).toBe(false);
-});
-test("empty tier with tier-down moves to the nearest lower tier", () => {
+// Used tier on the decider path
+const used = (c: SessionChoice) => chosen(c).tier;
+
+test("down moves to the nearest lower tier", () => {
   const c = chosen(
     run(
-      { tier: "deep", modelProbabilities: [1, 0] },
-      { candidates: [cand("b1", "basic"), cand("b2", "broad")], down: true },
+      { tier: "deep", modelProbabilities: [1, 0.2, 0.6] },
+      {
+        candidates: [cand("b1", "basic"), cand("b2", "broad"), cand("b3", "broad")],
+        emptyTier: "down",
+      },
     ),
   );
   expect(c.tier).toMatchObject({ requested: "deep", used: "broad", rule: "tier-down" });
+  expect(c.model).toEqual(ref("b3"));
 });
-test("never upward", () => {
-  const c = run(
-    { tier: "basic" },
-    { candidates: [cand("b2", "broad"), cand("d1", "deep")], down: true },
+test("up moves to the nearest higher tier", () => {
+  const c = chosen(
+    run(
+      { tier: "basic", modelProbabilities: [0.6, 0.2, 1] },
+      { candidates: [cand("b2", "broad"), cand("b3", "broad"), cand("d1", "deep")] },
+    ),
   );
-  expect(c).toMatchObject({ kind: "empty-tier", tier: { requested: "basic" } });
+  expect(c.tier).toMatchObject({ requested: "basic", used: "broad", rule: "tier-up" });
+  expect(c.model).toEqual(ref("b2"));
+});
+test("nothing in the preferred direction moves the other way", () => {
+  const c = run({ tier: "deep", modelProbabilities: [1] }, { candidates: [cand("b2", "broad")] });
+  expect(used(c)).toMatchObject({ used: "broad", rule: "tier-down" });
+});
+test.each(["up", "down"] as const)(
+  "an offer of higher tiers only moves up with %s",
+  (emptyTier) => {
+    const c = run(
+      { tier: "broad", modelProbabilities: [1] },
+      { candidates: [cand("d1", "deep")], emptyTier },
+    );
+    expect(used(c)).toMatchObject({ requested: "broad", used: "deep", rule: "tier-up" });
+  },
+);
+test("a busy requested tier chooses no model", () => {
+  const c = run(
+    { tier: "basic", model: ref("b2"), modelProbabilities: [1] },
+    { candidates: [cand("b2", "broad")], busyTiers: ["basic"] },
+  );
+  expect(c).toMatchObject({ kind: "busy-tier", tier: { requested: "basic" } });
+  expect(c.kind === "busy-tier" && "used" in c.tier).toBe(false);
+});
+test("a busy tier without model probabilities does not check the answered model", () => {
+  const c = run(
+    { tier: "basic", model: ref("b2") },
+    { candidates: [cand("b2", "broad")], busyTiers: ["basic"] },
+  );
+  expect(c.kind).toBe("busy-tier");
+});
+test("a busy target of a move is waited for", () => {
+  const c = run(
+    { tier: "basic", modelProbabilities: [1] },
+    { candidates: [cand("d1", "deep")], busyTiers: ["broad"] },
+  );
+  expect(c.kind).toBe("busy-tier");
+});
+test("a busy peer does not hold back a free model of the tier", () => {
+  const c = run(
+    { tier: "broad", modelProbabilities: [1] },
+    { candidates: [cand("b2", "broad")], busyTiers: ["broad"] },
+  );
+  expect(chosen(c).model).toEqual(ref("b2"));
+});
+test("only frontier for a broad request leaves no tier to use", () => {
+  const c = run({ tier: "broad" }, { candidates: [cand("f1", "frontier")], frontier: true });
+  expect(c).toMatchObject({ kind: "empty-tier", tier: { requested: "broad" } });
+  expect(c.kind === "empty-tier" && "used" in c.tier).toBe(false);
 });
 test("never to frontier", () => {
   const c = chosen(
     run(
       { tier: "deep", modelProbabilities: [1, 0] },
-      { candidates: [cand("b1", "basic"), cand("f1", "frontier")], down: true, frontier: true },
+      { candidates: [cand("b1", "basic"), cand("f1", "frontier")], frontier: true },
     ),
   );
   expect(c.tier).toMatchObject({ requested: "deep", used: "basic" });

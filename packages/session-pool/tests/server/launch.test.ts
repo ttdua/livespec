@@ -150,13 +150,16 @@ describe("launch", () => {
   });
 
   test("Empty tier keeps the session pending", async () => {
-    bed = await createBed({ models: [{ id: "model-a", tier: "broad" }] });
+    bed = await createBed({
+      models: [{ id: "model-a", tier: "frontier" }],
+      settings: { frontier: true },
+    });
     bed.decider.answerNext("session", {
       model: modelRef("model-a"),
       effort: "medium",
       reason: "deep",
       tier: "deep",
-      tierProbabilities: { basic: 0, broad: 0, deep: 1 },
+      tierProbabilities: { basic: 0, broad: 0, deep: 1, frontier: 0 },
       modelProbabilities: [1],
     });
     const id = await openOk(bed, scoutRequest());
@@ -173,16 +176,19 @@ describe("launch", () => {
 
   test("Tier down setting reaches the decision on the decider path", async () => {
     bed = await createBed({
-      models: [{ id: "model-a", tier: "broad" }],
-      settings: { allowTierDown: true },
+      models: [
+        { id: "model-a", tier: "basic" },
+        { id: "model-b", tier: "deep" },
+      ],
+      settings: { emptyTier: "down" },
     });
     bed.decider.answerNext("session", {
       model: modelRef("model-a"),
       effort: "medium",
-      reason: "deep",
-      tier: "deep",
-      tierProbabilities: { basic: 0, broad: 0, deep: 1 },
-      modelProbabilities: [1],
+      reason: "broad",
+      tier: "broad",
+      tierProbabilities: { basic: 0, broad: 0.7, deep: 0.3 },
+      modelProbabilities: [0.5, 0.5],
     });
     const id = await openOk(bed, scoutRequest());
     await until(idle(id));
@@ -197,7 +203,7 @@ describe("launch", () => {
     const seen: SessionRulesInput[] = [];
     bed = await createBed({
       models: [{ id: "model-a" }],
-      settings: { allowTierDown: true },
+      settings: { emptyTier: "down" },
       sessionRules: (input) => {
         seen.push(input);
         return decideSessionByRules(input);
@@ -206,7 +212,7 @@ describe("launch", () => {
     bed.decider.stallNext("session");
     const id = await openOk(bed, scoutRequest());
     await until(idle(id));
-    expect(seen.map((i) => i.allowTierDown)).toEqual([true]);
+    expect(seen.map((i) => i.emptyTier)).toEqual(["down"]);
   });
 
   test("Unreadable decider parameters fall back to the rules without a decision", async () => {
@@ -787,8 +793,12 @@ describe("round four candidates", () => {
     expect(sent()?.candidates.map((c) => c.efforts)).toEqual([["xhigh"]]);
   });
 
-  test("Unusable tier answer stays inside the offer", async () => {
+  test.each([
+    ["up", "tier-up"],
+    ["down", "tier-up"],
+  ] as const)("Unusable tier answer stays inside the offer with %s", async (emptyTier, rule) => {
     bed = await createBed({
+      settings: { emptyTier },
       models: [
         { id: "model-broad", tier: "broad" },
         { id: "model-deep", tier: "deep" },
@@ -809,8 +819,28 @@ describe("round four candidates", () => {
       (d) => d.kind === "session",
     );
     expect(recorded?.tier?.requested).toBe("broad");
-    expect(recorded?.tier?.rule).toBe("fix-round-four");
+    expect(recorded?.tier?.rule).toBe(rule);
     expect(recorded?.failedEntries).toEqual([]);
+  });
+
+  test("A busy model below the offer does not hold a round four answer back", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-broad", tier: "broad", sessionLimit: 1 },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    await busyOn("model-broad");
+    bed.decider.answerNext("session", {
+      model: modelRef("model-deep"),
+      effort: "medium",
+      reason: "broad",
+      tier: "broad",
+      modelProbabilities: [1],
+    });
+    const id = await openOk(bed, implementerRequest(4, "broad"));
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-deep"));
   });
 
   test("A decided effort stays inside the chosen model's offer", async () => {
@@ -961,6 +991,68 @@ async function openAttempted(request: OpenSessionRequest): Promise<SessionId> {
   await settled();
   return id;
 }
+
+describe("empty and busy tiers", () => {
+  test("Missing tier does not stop a launch", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-broad", tier: "broad" },
+        { id: "model-deep", tier: "deep" },
+      ],
+    });
+    bed.decider.stallNext("session");
+    const id = await openOk(bed, scoutRequest());
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-broad"));
+  });
+
+  test("A busy tier named by the decider holds the launch", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic", sessionLimit: 1 },
+        { id: "model-broad", tier: "broad" },
+      ],
+    });
+    const busy = await busyOn("model-basic");
+    bed.decider.answerNext("session", {
+      model: modelRef("model-broad"),
+      effort: "medium",
+      reason: "basic",
+      tier: "basic",
+      modelProbabilities: [1],
+    });
+    const id = await openAttempted(scoutRequest());
+    await until(async () => (await bed.deciderStore.listDecisions(CHANGE)).length > 0);
+    await settled();
+    expect(await stateOf(bed, id)).toBe("pending");
+    const [recorded] = await bed.deciderStore.listDecisions(CHANGE);
+    expect(recorded).toMatchObject({ kind: "session", tier: { requested: "basic" } });
+    expect(recorded?.tier?.used).toBeUndefined();
+    bed.decider.stallNext("session");
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-basic"));
+  });
+
+  test("Busy tier holds the launch", async () => {
+    bed = await createBed({
+      models: [
+        { id: "model-basic", tier: "basic", sessionLimit: 1 },
+        { id: "model-broad", tier: "broad" },
+      ],
+    });
+    const busy = await busyOn("model-basic");
+    bed.decider.stallNext("session");
+    const id = await openAttempted(scoutRequest());
+    await until(async () => (await bed.deciderStore.listDecisions(CHANGE)).length > 0);
+    await settled();
+    expect(await stateOf(bed, id)).toBe("pending");
+    bed.decider.stallNext("session");
+    bed.port.finishTurn(busy);
+    await until(idle(id));
+    expect(bed.port.requestOf(id)?.model).toEqual(modelRef("model-basic"));
+  });
+});
 
 describe("busy model of the right tier", () => {
   const MODELS = [

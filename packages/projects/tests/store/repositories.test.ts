@@ -51,13 +51,45 @@ describe("sqlite specifics", () => {
     await expect(repos.projects.list()).rejects.toThrow(/p1/);
   });
 
-  test("a legacy stored value without allowTierDown reads it as false", async () => {
+  const { emptyTier: _omitTier, ...older } = SETTINGS;
+  const emptyTierOf = async (repos: ReturnType<typeof sqliteRepositories>) =>
+    (await repos.projects.findById(idOf("project", "p1")))?.settings.value.emptyTier;
+
+  test("a stored value with allowTierDown true reads emptyTier down", async () => {
     const repos = await seed();
-    const { allowTierDown: _omit, ...legacy } = SETTINGS;
-    await overwrite(JSON.stringify(legacy));
-    expect(
-      (await repos.projects.findById(idOf("project", "p1")))?.settings.value.allowTierDown,
-    ).toBe(false);
+    await overwrite(JSON.stringify({ ...older, allowTierDown: true }));
+    expect(await emptyTierOf(repos)).toBe("down");
+  });
+
+  test("a stored value with allowTierDown false or missing reads emptyTier up", async () => {
+    const repos = await seed();
+    await overwrite(JSON.stringify({ ...older, allowTierDown: false }));
+    expect(await emptyTierOf(repos)).toBe("up");
+    await overwrite(JSON.stringify(older));
+    expect(await emptyTierOf(repos)).toBe("up");
+  });
+
+  test("a stored value with a corrupt allowTierDown makes the read throw naming the project", async () => {
+    const repos = await seed();
+    await overwrite(JSON.stringify({ ...older, allowTierDown: "yes" }));
+    await expect(repos.projects.findById(idOf("project", "p1"))).rejects.toThrow(/p1/);
+  });
+
+  test("a stored value with both emptyTier and allowTierDown makes the read throw naming the project", async () => {
+    const repos = await seed();
+    await overwrite(JSON.stringify({ ...SETTINGS, emptyTier: "up", allowTierDown: true }));
+    await expect(repos.projects.findById(idOf("project", "p1"))).rejects.toThrow(/p1/);
+  });
+
+  test("a history row stored with allowTierDown true reads emptyTier down", async () => {
+    const repos = await seed();
+    await store.db
+      .updateTable("project_settings_versions")
+      .set({ settings: JSON.stringify({ ...older, allowTierDown: true }) })
+      .where("project_id", "=", "p1")
+      .execute();
+    const [entry] = await repos.projects.history(idOf("project", "p1"));
+    expect(entry?.settings.emptyTier).toBe("down");
   });
 
   test("Settings from before the field: writableFolders reads as empty", async () => {

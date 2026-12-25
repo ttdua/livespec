@@ -11,6 +11,7 @@ Defines `@livespec/decider-system-one`, the global decider list of the workbench
 
 ## Requirements
 
+
 ### Requirement: Decider list package
 The workspace SHALL provide `@livespec/decider-system-one` with a `domain` that imports only `@livespec/contracts`, `@livespec/decider` and relative modules and calls no `Date.now()`, `new Date()`, `Math.random()`, `crypto.randomUUID()`, `Bun.` or `process.`, a `server` entry (the list service, the System One client and a SQLite store under the migration set `deciders`), and a `fakes` entry with an in-memory store and a scripted transport. The in-memory and SQLite stores MUST pass the same store contract tests. A repository guard test SHALL enforce the purity rule on the `domain` code with comments stripped.
 
@@ -93,7 +94,7 @@ For each request the service SHALL order the enabled entries by their position a
 - **THEN** C is asked next and `failedEntries` lists only A
 
 ### Requirement: Valid answer is final
-The service SHALL ask each entry once through `DeciderPort`. An entry that times out, fails, is unavailable or answers invalidly MUST be recorded as failed and the next entry asked. The first valid answer MUST be the decision: no rule runs before it to narrow, score or pre-pick, and none runs after it to raise, cap or replace it. For a session decision the tier, the model inside the tier and the effort SHALL be derived from the valid answer as `decider-tier-scoring` defines, and the effort of a session or effort decision SHALL then pass the risk floor of "Risk floor"; both are part of the decider's decision, not rules; the rules thunk given by the caller MUST be called only when every entry failed, none is enabled, or the decided tier has no usable candidate as `decider-tier-scoring` defines, and then once. For a build-mode decision the rules thunk MUST be called only when every entry failed or none is enabled, once, and its result is the decision with entry `rules`. An effort re-decision and a scoring MUST NOT call rules: their failure is defined by their own requirements.
+The service SHALL ask each entry once through `DeciderPort`. An entry that times out, fails, is unavailable or answers invalidly MUST be recorded as failed and the next entry asked. The first valid answer MUST be the decision: no rule runs before it to narrow, score or pre-pick, and none runs after it to raise, cap or replace it. For a session decision the tier, the model inside the tier and the effort SHALL be derived from the valid answer as `decider-tier-scoring` defines, and the effort of a session or effort decision SHALL then pass the risk floor of "Risk floor"; both are part of the decider's decision, not rules; the rules thunk given by the caller MUST be called only when every entry failed, none is enabled, or the answer leaves no tier to use as `decider-tier-scoring` defines, and then once. A valid session answer whose used tier has only busy models SHALL end as `no-candidate` without the rules thunk, so the launch waits for that tier. For a build-mode decision the rules thunk MUST be called only when every entry failed or none is enabled, once, and its result is the decision with entry `rules`. An effort re-decision and a scoring MUST NOT call rules: their failure is defined by their own requirements.
 
 #### Scenario: Timeout falls through to the next entry
 - **WHEN** entry A times out and entry B answers with an offered model and effort
@@ -122,6 +123,10 @@ The service SHALL ask each entry once through `DeciderPort`. An entry that times
 #### Scenario: Risk floor is not a rule
 - **WHEN** entry A answers a session request carrying the risk signal `migration` with effort `low` and no probabilities
 - **THEN** the decision is A's with effort `high`, and the rules thunk is never called
+
+#### Scenario: Busy tier does not call the rules
+- **WHEN** entry A answers tier `basic`, whose only eligible model is busy, while a `broad` model is free
+- **THEN** the result is `no-candidate`, the next entry is not asked and the rules thunk is never called
 
 ### Requirement: System One transport
 The System One client SHALL send one POST per entry per decision, with the entry's model and the request, a bearer token read at call time from the entry's key variable through an injected environment reader, and no retry. It MUST NOT follow redirects, MUST abort at the entry's timeout including a stalled body, and MUST cap the response body at 262144 bytes. A missing or empty key MUST make the entry fail as `unavailable` without sending a request. A status outside 200 to 299, a redirect, an oversized body or a failed connection SHALL map to `unavailable`, a timeout to `timeout`, and a body that is not valid JSON or has no `answers` to `invalid-answer`. An error, span or log MUST NOT contain the key, a request header or the response body.
@@ -811,7 +816,7 @@ The effort data of each session or effort decision answered by an entry SHALL ho
 - **THEN** it reads back with the signals `["migration"]`
 
 #### Scenario: Rules after an empty tier hold no risk block
-- **WHEN** entry A answers a session request carrying the signal `migration`, its requested tier has no candidate with `allowTierDown` off, and the rules decide
+- **WHEN** entry A answers a session request carrying the signal `migration`, its only candidate is `frontier` while a lower tier is requested, and the rules decide
 - **THEN** the record holds entry `rules`, `answeredBy` `A`, and no risk block
 
 #### Scenario: Effort decision records its risk answers

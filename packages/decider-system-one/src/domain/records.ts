@@ -14,7 +14,7 @@ import type { EffortTriggerKind } from "./triggers.ts";
 import type { TierParameters } from "./tier-params.ts";
 
 /** How the decider path got its tier. */
-export type SessionTierRule = "cut" | "answered-tier" | "answered-model" | "tier-down";
+export type SessionTierRule = "cut" | "answered-tier" | "answered-model" | "tier-up" | "tier-down";
 
 /** The tier part of a session decision record. */
 export type SessionTierBlock = {

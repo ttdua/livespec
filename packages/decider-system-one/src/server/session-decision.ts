@@ -91,7 +91,8 @@ export function createSessionDecision(deps: Deps) {
           request,
           tierParams: params.tier,
           effortParams: params.effort,
-          allowTierDown: ctx.allowTierDown ?? false,
+          emptyTier: ctx.emptyTier ?? "up",
+          busyTiers: ctx.busyTiers ?? [],
         });
         if (choice.kind === "invalid") return err(domainError("invalid-answer", choice.reason));
         return ok({ answer: valid.value, choice });
@@ -118,7 +119,7 @@ export function createSessionDecision(deps: Deps) {
     });
   }
 
-  /** The rules decide: after every entry failed (`reached` absent) or after an empty tier. */
+  /** The rules decide: after every entry failed (`reached` absent) or with no tier to use. */
   function byRules(
     base: SessionBase,
     failed: readonly string[],
@@ -129,7 +130,7 @@ export function createSessionDecision(deps: Deps) {
     const cause =
       reached === undefined
         ? domainError("unavailable", "no decider entry answered")
-        : domainError("empty-tier", "the requested tier has no candidate");
+        : domainError("empty-tier", "there is no tier to use");
     const picked = orRules(err(cause), rules);
     if (picked.value.ok) {
       const requested = reached?.tier.requested ?? picked.value.value.requestedTier;
@@ -162,10 +163,10 @@ export function createSessionDecision(deps: Deps) {
     if (w.value === undefined || w.entry === undefined)
       return byRules(base, w.failed, undefined, rules, span);
     const { answer, choice } = w.value;
-    if (choice.kind === "empty-tier") {
-      const reached: Reached = { entry: w.entry, effort: choice.effort, tier: choice.tier };
-      return byRules(base, w.failed, reached, rules, span);
-    }
+    const reached: Reached = { entry: w.entry, effort: choice.effort, tier: choice.tier };
+    if (choice.kind === "empty-tier") return byRules(base, w.failed, reached, rules, span);
+    if (choice.kind === "busy-tier")
+      return commit(noCandidateDraft(base, w.failed, reached), undefined, span);
     const { used } = choice.tier;
     const chosen: SessionChoice = {
       model: choice.model,

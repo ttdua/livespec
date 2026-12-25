@@ -9,12 +9,18 @@ export type Decided = {
 };
 
 /**
- * In-memory by design: the decision of a launch that waits for a slot, so the decider list is
- * asked once. Everything else a launch needs is in the stored row.
+ * In-memory by design: the decision of a launch that waits for a slot, or the refusal of one that
+ * got none, so the decider list is asked once. Everything else a launch needs is in the stored row.
  */
 export type LaunchDecisions = {
   decision(s: SessionId): Decided | undefined;
   keepDecision(s: SessionId, decided: Decided): void;
+  /** Forgets the kept decision, so the next attempt decides anew. */
+  dropDecision(s: SessionId): void;
+  /** Remembers that the decider list found no candidate for these inputs. */
+  keepRefusal(s: SessionId, inputs: string): void;
+  /** Whether the latest refusal of the session was for exactly these inputs. */
+  isRefused(s: SessionId, inputs: string): boolean;
   warnedReadOnly(s: SessionId): boolean;
   markWarnedReadOnly(s: SessionId): void;
   warnedSandbox(s: SessionId): boolean;
@@ -23,15 +29,23 @@ export type LaunchDecisions = {
   markBlocked(s: SessionId, reason: LaunchBlockReason): void;
   /** The kept block, once per session: `undefined` after it was taken. */
   takeBlocked(s: SessionId): LaunchBlockReason | undefined;
+  /** Records that the tier cut points changed. */
+  cutPointsChanged(): void;
+  /** How often the tier cut points changed since the start. */
+  cutPoints(): number;
   forget(s: SessionId): void;
 };
 
 export function createLaunchDecisions(): LaunchDecisions {
   const decisions = new Map<SessionId, Decided>();
+  const refusals = new Map<SessionId, string>();
   const warned = new Set<SessionId>();
   const warnedSandbox = new Set<SessionId>();
   const blocked = new Map<SessionId, LaunchBlockReason | "taken">();
+  let cutPoints = 0;
   return {
+    cutPointsChanged: () => void (cutPoints += 1),
+    cutPoints: () => cutPoints,
     markBlocked: (s, reason) => void (blocked.has(s) || blocked.set(s, reason)),
     takeBlocked: (s) => {
       const reason = blocked.get(s);
@@ -41,12 +55,16 @@ export function createLaunchDecisions(): LaunchDecisions {
     },
     decision: (s) => decisions.get(s),
     keepDecision: (s, decided) => void decisions.set(s, decided),
+    dropDecision: (s) => void decisions.delete(s),
+    keepRefusal: (s, inputs) => void refusals.set(s, inputs),
+    isRefused: (s, inputs) => refusals.get(s) === inputs,
     warnedReadOnly: (s) => warned.has(s),
     markWarnedReadOnly: (s) => void warned.add(s),
     warnedSandbox: (s) => warnedSandbox.has(s),
     markWarnedSandbox: (s) => void warnedSandbox.add(s),
     forget: (s) => {
       decisions.delete(s);
+      refusals.delete(s);
       warned.delete(s);
       warnedSandbox.delete(s);
       blocked.delete(s);

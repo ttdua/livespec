@@ -44,7 +44,7 @@ export const project: Project = {
       orchestratorModel: { agentId: idOf("agent", "pi-ai"), modelId: "m" },
       mode: "standard",
       frontier: false,
-      allowTierDown: false,
+      emptyTier: "up",
       planGate: "always",
       dependencyBlock: "start",
       specConcurrency: "lock",

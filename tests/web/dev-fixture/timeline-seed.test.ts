@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { testAppConfig } from "@livespec/config/testing";
 import { idOf } from "@livespec/contracts";
+import { formatReference } from "@livespec/references";
 import type { Scope } from "@livespec/di";
 import { sqliteFixLoopRepository } from "@livespec/fix-loop";
 import { attemptOf, buildOf, reviewOf } from "@livespec/fix-loop/testing";
@@ -399,6 +400,17 @@ describe("seedTimeline", () => {
         label: "Cap per IP",
         itemKind: "requirement",
       },
+      {
+        kind: "reference",
+        ref: formatReference({
+          kind: "scenario",
+          id: idIn(seeded, "The limit holds"),
+          version: 1,
+        }),
+        label: "The limit holds",
+        itemKind: "scenario",
+      },
+      { kind: "reference", label: "Scenario" },
     ]);
   });
 

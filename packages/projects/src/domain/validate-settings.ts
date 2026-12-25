@@ -1,4 +1,12 @@
-import { PROJECT_MODES, err, isRecord, ok, type ModelRef, type Result } from "@livespec/contracts";
+import {
+  EMPTY_TIERS,
+  PROJECT_MODES,
+  err,
+  isRecord,
+  ok,
+  type ModelRef,
+  type Result,
+} from "@livespec/contracts";
 import { checkEnum, checkModel, isAbsolutePath, nonEmpty } from "./fields.ts";
 import { IssueCollector, invalidSettings, type InvalidSettings } from "./issues.ts";
 import {
@@ -70,7 +78,7 @@ const PROJECT_CHECKS: ReadonlyMap<string, Apply<ProjectDraft>> = new Map([
   projectField("orchestratorModel", model),
   projectField("mode", oneOf(PROJECT_MODES)),
   projectField("frontier", bool),
-  projectField("allowTierDown", bool),
+  projectField("emptyTier", oneOf(EMPTY_TIERS)),
   projectField("planGate", oneOf(PLAN_GATES)),
   projectField("dependencyBlock", oneOf(DEPENDENCY_BLOCKS)),
   projectField("specConcurrency", oneOf(SPEC_CONCURRENCIES)),
@@ -79,7 +87,7 @@ const PROJECT_CHECKS: ReadonlyMap<string, Apply<ProjectDraft>> = new Map([
 ]);
 
 /** Settings a stored row may omit because it was written before they existed. */
-const LATER_SETTINGS: ReadonlySet<string> = new Set(["allowTierDown", "writableFolders"]);
+const LATER_SETTINGS: ReadonlySet<string> = new Set(["writableFolders"]);
 
 const LIMIT_CHECKS: ReadonlyMap<string, Apply<LimitsDraft>> = new Map([
   limitField("totalSessions", positiveInt),
@@ -193,19 +201,33 @@ function checkRetention(
   return retention(c, "settings.outboxRetentionDays", raw["outboxRetentionDays"]);
 }
 
+/**
+ * Reads a stored project settings value written before `emptyTier` existed: `allowTierDown`
+ * `true` reads as `down`, `false` or missing as `up`. A value that holds `emptyTier` is returned
+ * as is; a value that holds both, or a non-boolean `allowTierDown`, is left for the checks to refuse.
+ */
+function upgraded(raw: Record<string, unknown>): Record<string, unknown> {
+  if (Object.hasOwn(raw, "emptyTier")) return raw;
+  const flag = raw["allowTierDown"];
+  if (typeof flag !== "boolean") return { ...raw, emptyTier: "up" };
+  const { allowTierDown: _replaced, ...rest } = raw;
+  return { ...rest, emptyTier: flag ? "down" : "up" };
+}
+
 /** Validates a complete stored value: the patch checks plus every key present. */
 export function validateProjectSettings(value: unknown): Result<ProjectSettings, InvalidSettings> {
   if (!isRecord(value)) return notObject();
   const c = new IssueCollector();
-  const checked = checkEntries<ProjectDraft>(c, "settings", value, PROJECT_CHECKS, {});
+  const current = upgraded(value);
+  const checked = checkEntries<ProjectDraft>(c, "settings", current, PROJECT_CHECKS, {});
   requireKeys(
     c,
     "settings",
-    value,
+    current,
     [...PROJECT_CHECKS.keys()].filter((key) => !LATER_SETTINGS.has(key)),
   );
-  const { allowTierDown = false, writableFolders = [] } = checked;
-  const { connection, orchestratorModel, mode, frontier, planGate } = checked;
+  const { writableFolders = [] } = checked;
+  const { connection, orchestratorModel, mode, frontier, emptyTier, planGate } = checked;
   const { dependencyBlock, specConcurrency, workflowPack } = checked;
   // A field is undefined only after an issue was reported (invalid or missing), so one branch covers both.
   if (
@@ -214,6 +236,7 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
     orchestratorModel === undefined ||
     mode === undefined ||
     frontier === undefined ||
+    emptyTier === undefined ||
     planGate === undefined ||
     dependencyBlock === undefined ||
     specConcurrency === undefined ||
@@ -226,7 +249,7 @@ export function validateProjectSettings(value: unknown): Result<ProjectSettings,
     orchestratorModel,
     mode,
     frontier,
-    allowTierDown,
+    emptyTier,
     planGate,
     dependencyBlock,
     specConcurrency,

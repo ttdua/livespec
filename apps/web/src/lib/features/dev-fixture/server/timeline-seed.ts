@@ -1,4 +1,5 @@
 import type { ChangeId, DocId, SessionId, ShapingId } from "@livespec/contracts";
+import { scenarioReferenceId } from "@livespec/durable-docs/server";
 import type { SeededBoard } from "./board-seed.ts";
 import {
   FINDINGS,
@@ -224,11 +225,15 @@ async function seedRunning(ctx: TimelineContext): Promise<Ids> {
   };
 }
 
-/** Writes the capability and the requirement `name` the change adds; returns the requirement's id. */
+/**
+ * Writes the capability and the requirement `name` the change adds, its one scenario named
+ * `<subject> holds`; returns the requirement's id.
+ */
 async function writeSpec(
   { ports, projectId }: TimelineContext,
   changeId: ChangeId,
   name: string,
+  subject = name,
 ): Promise<DocId> {
   const add = async (kind: string, content: Record<string, unknown>) =>
     unwrap(await ports.docs.writeDelta({ projectId, changeId, op: "add", kind, content }));
@@ -237,7 +242,8 @@ async function writeSpec(
     purpose: "Caps requests.",
     paths: ["src/limits/**"],
   });
-  const added = await add("requirement", requirement(itemId, name, "Each IP SHALL be capped."));
+  const content = requirement(itemId, subject, "Each IP SHALL be capped.");
+  const added = await add("requirement", { ...content, name });
   return added.itemId;
 }
 
@@ -389,17 +395,34 @@ async function seedShaping(ctx: TimelineContext): Promise<Ids> {
 }
 
 const LIVING_REQUIREMENT = "Cap per IP";
+const SCENARIO_SUBJECT = "The limit";
+const LIVING_SCENARIO = `${SCENARIO_SUBJECT} holds`;
+const GONE_SCENARIO = `${SCENARIO_SUBJECT} resets`;
 
-/** A Shaping whose only source is a living requirement. */
+/**
+ * A Shaping whose sources are a living requirement, that requirement's scenario and a scenario it
+ * does not have.
+ */
 async function seedShapingSpecSource(ctx: TimelineContext): Promise<Ids> {
   const { ports, projectId } = ctx;
   const change = await createChange(ctx, CHANGE);
-  const requirementId = await writeSpec(ctx, change, LIVING_REQUIREMENT);
+  const requirementId = await writeSpec(ctx, change, LIVING_REQUIREMENT, SCENARIO_SUBJECT);
   unwrap(await ports.docs.applyOnMerge(projectId, change));
-  const source = { kind: "reference", ref: `requirement/${requirementId}`, version: "1" };
-  const id = await openRateLimits(ctx, SHAPING, [source]);
+  const scenarioId = scenarioReferenceId(requirementId, LIVING_SCENARIO);
+  const goneId = scenarioReferenceId(requirementId, GONE_SCENARIO);
+  const sources = [
+    `requirement/${requirementId}`,
+    `scenario/${scenarioId}`,
+    `scenario/${goneId}`,
+  ].map((ref) => ({ kind: "reference", ref, version: "1" }));
+  const id = await openRateLimits(ctx, SHAPING, sources);
   const session = await runShapingSession(ctx, id);
-  return { [SHAPING]: id, [LIVING_REQUIREMENT]: requirementId, session };
+  return {
+    [SHAPING]: id,
+    [LIVING_REQUIREMENT]: requirementId,
+    [LIVING_SCENARIO]: scenarioId,
+    session,
+  };
 }
 
 async function seedShapingRounds(ctx: TimelineContext): Promise<Ids> {

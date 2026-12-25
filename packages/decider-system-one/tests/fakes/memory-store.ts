@@ -153,12 +153,18 @@ export function memoryDeciderStore(): DeciderStore {
       if (limit <= 0) return [];
       const byTime = (a: DecisionRecord, b: DecisionRecord) =>
         a.occurredAt.getTime() - b.occurredAt.getTime();
-      const latest = decisions
+      const ofMode = decisions
         .filter((d) => d.kind === "session" && d.mode === mode)
-        .toSorted(byTime)
-        .slice(-limit);
-      const sessions = new Set(latest.map((d) => d.sessionId));
-      const kept = new Set(latest);
+        .toSorted(byTime);
+      const latestOf = new Map(
+        ofMode.filter((d) => d.answer !== null).map((d) => [d.sessionId ?? d.id, d]),
+      );
+      const launches = ofMode.filter((d) => latestOf.get(d.sessionId ?? d.id) === d);
+      const oldest = launches.slice(-limit)[0];
+      const full = launches.length >= limit && oldest !== undefined;
+      const window = full ? ofMode.slice(ofMode.indexOf(oldest)) : ofMode;
+      const sessions = new Set(window.map((d) => d.sessionId));
+      const kept = new Set(window);
       const wanted = decisions.filter(
         (d) =>
           kept.has(d) ||
