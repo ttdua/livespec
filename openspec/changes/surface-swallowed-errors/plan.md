@@ -37,22 +37,24 @@
 | `closeAfterFailure` (`apps/web/.../composition/close-after-failure.ts`) | new | `(report: (message: string) => void, steps: readonly CloseStep[]) => Promise<void>`; `CloseStep = { readonly name: string; run(): unknown }`; runs the steps in order, never rejects, prints `livespec: clean-up failed: <name>: <error message>` | no |
 | `InstanceDeps` (`apps/web/.../daemon/instance.ts`) | modified | gains `report: (message: string) => void` | no |
 | `releaseTakeoverLock` (same file) | modified | `(lock: string, owner: string, report: (message: string) => void) => Promise<void>`; never rejects | no |
-| `isMissing`, `realPathIfAny` (`packages/session-pool/src/missing-path.ts`) | new; `realPathIfAny` moves from `scratch/paths.ts` | `(error: unknown) => boolean`; `(path: string) => Promise<string \| undefined>` | no |
+| `isMissing`, `realPathIfAny` (`packages/session-pool/src/missing-path.ts`) | new; `realPathIfAny` moves from `scratch/paths.ts` | `(error: unknown) => boolean`; `(path: string) => Promise<string \| undefined>`. Deviation: also exports `unlessMissing: (error: unknown) => undefined`, shared by `realpath`, `lstat` and `stat` | no |
 | `createAgentSandbox` options | modified | gains `logger: Logger` | yes |
-| `CheckTarget` (`sandbox/check.ts`), `profileFiles`, `hostPaths` options | modified | gain `logger: Logger`; `profileFiles(dataDir: string, logger: Logger)` | no |
+| `CheckTarget` (`sandbox/check.ts`), `profileFiles`, `hostPaths` options | modified | gain `logger: Logger`; `profileFiles(dataDir: string, logger: Logger)`. Deviation: `check.ts` exports `failedUnexpectedly(logger, error): SandboxCheck` instead of `NOT_STARTED`, so both callers log the same entry | no |
 | `spawnConfined` deps | modified | `Pick<AcpAgentSessionsDeps, "sandbox" \| "spawner" \| "logger">` | no |
-| `sandboxOf` (`wire-sessions.ts`) | modified | `(dataDir, env, home, logger: Logger)` | no |
+| `sandboxOf` (`wire-sessions.ts`) | modified | `(dataDir, env, home, logger: Logger)`. Deviation: `bindSessions` also takes `logger` from `AppAdapters`, which it passes on | no |
 | `GitCliOptions` | modified | gains `readonly logger: Logger`; the constructor argument is required | yes |
 | `BunVerifyOptions` | modified | gains `readonly logger: Logger`; the constructor argument is required | yes |
 | `CloneReporter` | modified | `constructor(onProgress: (p: CloneProgress) => void, logger: Logger)` | no |
 | `OutputPump` | modified | fourth constructor argument `logger: Logger` | no |
 | `OutputThrottleOptions`, options of `createProgressThrottle` | modified | gain `readonly onError: (error: unknown) => void` | no |
 | `errorName` (`packages/repo-git/src/error-name.ts`) | new | `(error: unknown) => string` | no |
-| `isMissing` (`packages/repo-git/src/git-cli/fs-errors.ts`, `packages/skills/src/adapters/fs-util.ts`) | new | `(error: unknown) => boolean` | no |
+| `isMissing` (`packages/repo-git/src/git-cli/fs-errors.ts`, `packages/skills/src/adapters/fs-util.ts`) | new | `(error: unknown) => boolean`. Deviation: `fs-util.ts` also exports `whenMissing: <T>(fallback: T) => (error: unknown) => T`, shared by four callers | no |
+| `isAbsent` (`packages/repo-git/src/git-cli/paths.ts`) | renamed | Deviation: `isMissing(path)` of #414, renamed because `isMissing(error)` exists; same behaviour | no |
+| `holdsMergedWork` (`packages/repo-git/src/git-cli/merged-work.ts`) | modified | Deviation: third argument `logger: Logger`, for the folder that stays behind | no |
 | `pathExists` (`packages/repo-git/src/git-cli/paths.ts`) | removed | — | no |
 | `fsAgentSkillScanner` options | modified | gains `logger: Logger` | yes |
 | `sdkMcpProbe` | modified | `(options: { readonly logger: Logger; readonly timers?: Timers }) => McpProbe` | yes |
-| `killProcess` (`packages/mcp-library/src/adapters/sdk-probe-stdio.ts`) | new | `(pid: number, server: string, logger: Logger) => void` | no |
+| `killProcess` (`packages/mcp-library/src/adapters/sdk-probe-stdio.ts`) | new | `(pid: number, server: string, logger: Logger) => void`. Deviation: `openStdio(spec, logger)` takes the logger too | no |
 | `lint/exceptions.json` | modified | four entries of design D10: `{ file, rules: ["no-empty"], code: "} catch {}", reason, approvedBy }` | no |
 
 `public` means exported from a package entry point; no remote function, command line or stored format changes.

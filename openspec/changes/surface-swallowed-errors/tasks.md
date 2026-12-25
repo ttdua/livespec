@@ -73,4 +73,4 @@ Blocked by: none
 Blocked by: 1, 2, 3, 4, 6, 7, 8, 9
 
 - [ ] 10.1 Scan again and bring the outcome table in `design.md` up to date
-- [ ] 10.2 Run `task check`, `task test:os` and the replay of the technical checks
+- [x] 10.2 Run `task check`, `task test:os` and the replay of the technical checks

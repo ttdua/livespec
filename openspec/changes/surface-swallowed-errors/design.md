@@ -65,7 +65,7 @@ The adapter's log `agent process did not start` gains the error code, because it
 
 **D8. `sendMessage` needs no handler.** In the installed SvelteKit 3.6.0, `refresh()` on the server only schedules the query and returns a resolved promise. A failure of the query itself is sent to the client. The handler goes, and `void` marks the call as in the other remote functions.
 
-**D9. Silent sites lose their comments.** Four hooks move the work into a method and drop the rejection where it is called. `system-one-client.ts` runs the cancel through `Promise.try`, so one handler covers both of its sites. The two scripts get the same form. Sites whose `catch` is synchronous use D10.
+**D9. Silent sites lose their comments.** Four hooks drop the rejection at the call instead of inside the called method. `system-one-client.ts` runs the cancel through `Promise.try`, so one handler covers both of its sites. The two scripts get the same form. Sites whose `catch` is synchronous use D10.
 
 **D10. Four lint exceptions, proposed for the owner's approval.** Each covers the line `} catch {}` with the rule `no-empty`. The brainstorm expected five; D7 saves one.
 
@@ -118,6 +118,17 @@ Paths are shortened: `web/` is `apps/web/src/lib/`, and `<package>/` is `package
 ### Silent, approved by the owner (32)
 
 The table in `brainstorm.md` lists the sites with their reasons. 30 belong to the 90 sites of the scan. `telemetry/client.ts:81` and `inputs/server/session-chain.ts:21` do not.
+
+### Sites that came from `main` during the change (5)
+
+#415 and #414 were merged after the scan, so the 90 do not count them.
+
+| Site | Outcome |
+|---|---|
+| `web/features/settings/hooks/pool-mutations.ts:72`, `:74` | Silent, approved by the owner on 2026-12-25: group D, the page boundary shows a failed read and the next version tries again |
+| `repo-git/git-cli/merged-work.ts` (`discard`) | Changed: a folder that stays behind is logged; the answer does not change |
+| `shipping/server/change-queue.ts` | Left to #282: a queue tail |
+| `forge/gitea/context-glob.ts` | Kept: the constant is the answer, "not a valid range" |
 
 ### Left to #282 (20)
 
