@@ -98,9 +98,9 @@ async function dispatch(
 
 /**
  * Routes a user message once. While a question about it is open, only a typed answer (`answeredBy`)
- * routes it, as a redirect that settles the question. A message marked handed back gets a redirect (even to the same
- * decision); any other routed message answers `ok` with its record for the same decision,
- * target and named issues (a replay), else `already-routed`.
+ * routes it, as a redirect that settles the question. A message marked handed back gets a redirect
+ * (even to the same decision); any other routed message answers `ok` with its record for the same
+ * decision, target and named issues (a replay), else `already-routed`.
  */
 export function routeMessage(
   deps: OrchestratorDeps,

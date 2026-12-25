@@ -2,7 +2,6 @@ import { domainError, err, ok, type DomainError, type Result } from "@livespec/c
 import { defineTool, type AnyTool } from "@livespec/mcp";
 import * as v from "valibot";
 import type { RedirectTarget } from "../../domain/clarification.ts";
-import { isQuestion } from "../../domain/message.ts";
 import { askClarification } from "../ask-question.ts";
 import type { OrchestratorDeps } from "../deps.ts";
 import { SHAPING_TITLE_MAX } from "./open-shaping.ts";
@@ -66,10 +65,7 @@ export function askClarificationTool(deps: OrchestratorDeps): AnyTool {
         ...(args.issues === undefined ? {} : { issues: args.issues }),
       });
       if (!asked.ok) return asked;
-      return ok({
-        questionId: asked.value.id,
-        choices: isQuestion(asked.value) ? asked.value.question.choices : [],
-      });
+      return ok({ questionId: asked.value.id, choices: asked.value.question.choices });
     },
   });
 }

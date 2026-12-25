@@ -350,11 +350,17 @@ describe("route_message on a message with an open question", () => {
     expect(await settledOf(s)).toBeUndefined();
   });
 
-  test("A reply without answeredBy is refused while the question is open", async () => {
-    const s = await answered();
-    const r = await s.call("route_message", route("reply", ["limit"]));
-    expect(failedCode(r)).toBe("already-routed");
-  });
+  test.each(["reply", "command", "attach", "shape"])(
+    "%s without answeredBy is refused while the question is open",
+    async (decision) => {
+      const s = await answered();
+      const extra = { ...C1_TARGET, ...(decision === "shape" ? { target: undefined } : {}) };
+      const r = await s.call("route_message", route(decision, ["limit"], extra));
+      expect(failedCode(r)).toBe("already-routed");
+      expect(await redirectsOf(s)).toEqual([]);
+      expect(await settledOf(s)).toBeUndefined();
+    },
+  );
 
   test.each(["msg-2", "msg-9"])("answeredBy %s is no user message", async (answeredBy) => {
     const s = await answered();
@@ -396,6 +402,32 @@ describe("route_message on a message with an open question", () => {
     const [shaping] = s.shapings.all();
     expect(shaping && s.shapings.sourcesOf(shaping.id)[0]).toMatchObject({ tags: ["backend"] });
     expect(await redirectsOf(s)).toEqual(["shape"]);
+  });
+
+  test.each([
+    ["the typed answer names no issue", undefined, []],
+    ["asking stored no named issue", [], undefined],
+  ])("A typed shape sets the issue aside when %s", async (_name, asked, typedIssues) => {
+    const s = await setup();
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "Limit requests per IP" });
+    await s.user(
+      `limit the logins ${formatChip("#12", { kind: "issue", id: "12", version: 1 })}`,
+      "k1",
+    );
+    const question = await s.service.askClarification(P1, {
+      messageId: "msg-1",
+      question: "Where should this go?",
+      choices: [{ decision: "shape", title: "Limits" }, { decision: "reply" }],
+      ...(asked === undefined ? {} : { issues: asked }),
+    });
+    if (!question.ok) throw new Error(question.error.code);
+    await s.user("the first one", "k3");
+    const issues = typedIssues === undefined ? {} : { issues: typedIssues };
+    const r = await s.call("route_message", typed("shape", { title: "Limits", ...issues }));
+    expect(r.outcome).toBe("ok");
+    const [shaping] = s.shapings.all();
+    const kinds = shaping && s.shapings.sourcesOf(shaping.id).map((x) => x.kind);
+    expect(kinds).toEqual(["message", "reference"]);
   });
 
   test("A replayed typed answer returns the stored record", async () => {

@@ -23,8 +23,9 @@ export type RedirectExtras = Readonly<{
   issues?: readonly number[] | undefined;
 }>;
 
-const allChipsWhenNoneNamed = (named: readonly number[] | undefined) =>
-  named?.length === 0 ? undefined : named;
+/** For the user an empty list of named issues is no list; the orchestrator's sets every issue aside. */
+const sourceIssues = (named: readonly number[] | undefined, by: Settler) =>
+  by === "user" && named?.length === 0 ? undefined : named;
 
 /** The same for a replay with that title, and another one for any other title. */
 const newShapingKey = (message: ChatMessage, attempt: number, title: string): string =>
@@ -37,6 +38,7 @@ function outcomeOf(
   attempt: number,
   next: NextEntry,
   tags: readonly CapabilityTag[] | undefined,
+  by: Settler,
 ): Async<RouteOutcome, ServiceErrorCode> {
   if (target.decision === "attach") {
     return attachRouting(
@@ -50,7 +52,7 @@ function outcomeOf(
     "shapingId" in target
       ? { target: `ref:shaping/${target.shapingId}@1` }
       : { title: target.title, key: newShapingKey(message, attempt, target.title) };
-  const issues = allChipsWhenNoneNamed(next.issues);
+  const issues = sourceIssues(next.issues, by);
   return shapeRouting(deps, message, { mode: "redirect", issues, tags, ...destination });
 }
 
@@ -77,6 +79,7 @@ export async function applyRedirect(
       routingAttempt(record),
       next,
       extras.tags,
+      by,
     );
     if (!routed.ok) return routed;
     if ("record" in routed.value) return ok(routed.value.record);

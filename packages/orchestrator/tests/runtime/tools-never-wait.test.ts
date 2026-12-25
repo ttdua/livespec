@@ -68,6 +68,9 @@ test("Run ends after the tools return", async () => {
     ToolResultEntry.is(e),
   );
   expect(results).toHaveLength(calls.length);
+  expect((await kit.chat.unsettledQuestions(P1)).map((q) => q.question?.messageId)).toEqual([
+    "msg-2",
+  ]);
   const live = await kit.runtime.harness.snapshot(LiveDoc, c.id, ctx);
   expect(live?.run).toBeUndefined();
   expect(live?.runFailure).toBeUndefined();
