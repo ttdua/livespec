@@ -20,6 +20,7 @@
 
 - **Range**: `9bfc3d5e..1712fc5e` (this receipt follows it)
 - **Count**: `12`, lane merges included
+- **Merge of `main`**: `b56d1d95` brings in #415 and #414 before the code review gate. One conflict, in the R3 row of `30-platform.md` §7: both texts are kept. The change's own diff is `git diff origin/main...HEAD`
 
 ---
 
@@ -92,4 +93,4 @@ Dropped: four test-only minors (span read by position, resolver checked by throw
 
 ## Next step
 
-Run `/opsx-verify`, with `task check` on a quieter machine to close 5.1.
+Verified, see `verify.md`; finalize is at the code review gate. 5.1 stays open until `task check` passes in one run.

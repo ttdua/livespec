@@ -65,7 +65,16 @@ Change 'reviews-store-access' is valid
 
 **Scoped run by the verifier** (packages and composition tests of this change): exit 0; 563 pass, 0 fail.
 
-The failing test writes thousands of files. It passes alone in 9.6 s, and this change does not touch `packages/skills`. The load average was 130 to 305 on 10 cores.
+**After the merge of `main`** (`b56d1d95`, 18:26):
+
+| Command | Result |
+|---|---|
+| `LIVESPEC_TEST_WORKERS=4 task check` | exit 201; unit tests 12181 pass, 4 skip, 10 fail. Eight failed at their time limit of 30 or 120 s; two composition tests ("Iteration cap raises a stored Stuck request") failed after 5.0 and 5.4 s without a failed assertion in the log |
+| The files of those ten tests, with the tests of this change, limit 120 s | exit 0; 730 pass, 0 fail |
+| `LIVESPEC_TEST_WORKERS=4 task test:unit -- --timeout=180000` | exit 0; 12191 pass, 4 skip, 0 fail |
+| `task lint`, `test:rust`, `test:go`, `build:web` | exit 0 each |
+
+In the run before the merge, the failing test writes thousands of files. It passes alone in 9.6 s, and this change does not touch `packages/skills`. The load average was 130 to 305 on 10 cores.
 
 `T` is `packages/reviews/tests/server`, `W` is `tests/web/composition`, `in-unit` is `W/review-requests-in-unit.test.ts`.
 
@@ -118,7 +127,7 @@ The R3 row and the three `reviews` rows of `docs/design/workbench/30-platform.md
 
 - [x] Working tree is clean (`git status --porcelain` empty before this report)
 
-**Commit range**: `9bfc3d5e..1712fc5e` (12 commits); `61119c7d` and `013ed70a` after it change only `apply.md`
+**Commit range**: `9bfc3d5e..1712fc5e` (12 commits); `61119c7d` and `013ed70a` after it change only `apply.md`. `b56d1d95` merges `main` (#415, #414); the living "Composition root" requirement did not change there
 
 ---
 
@@ -138,7 +147,7 @@ The R3 row and the three `reviews` rows of `docs/design/workbench/30-platform.md
 4. The `byKey` test does not vary project, session and class. Low risk: the query uses the key only.
 5. `FakeFindingDecisions.withdraw` records a request that is already withdrawn or unknown, where the real operation does nothing.
 
-None is needed before the merge, because the behaviour itself is proven. Proposed for #322, which collects untested parts of scenarios.
+None is needed before the merge, because the behaviour itself is proven. Recorded in #322, which collects untested parts of scenarios.
 
 ---
 
