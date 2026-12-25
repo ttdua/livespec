@@ -2,20 +2,24 @@
 
 ## Purpose
 
-Defines the settings screens of the livespec web UI: the app settings page at `/settings` with the App tab (the `config.toml` form with the secret DSN, read-only values marked by source and a restart notice, plus the app settings followed live), the Skills tab (import, update and versions of shared skills) and the MCP servers tab (add, edit, remove and check library servers); and the project settings page at `/projects/<id>/settings` with the workflow pack switch and its holders, per-project skill state, MCP opt-ins with roles and phase kinds, the runtime deny list and the maintenance section; each page read by one query per store and each edit updating its page in the same request.
+Defines the settings screens of the livespec web UI: the app settings pages, each at its own path under one layout, with the App page at `/settings` (the `config.toml` form with the secret DSN, read-only values marked by source and a restart notice, plus the app settings followed live), the Skills page at `/settings/skills` (import, update and versions of shared skills) and the MCP servers page at `/settings/mcp` (add, edit, remove and check library servers), while `ui-settings-pools` defines the Pools and Deciders pages and the project `Models` section; and the project settings page at `/projects/<id>/settings` with the workflow pack switch and its holders, per-project skill state, MCP opt-ins with roles and phase kinds, the runtime deny list, the writable folders and the maintenance section; each page read by one query per store and each edit updating its page in the same request.
 
 ## Requirements
 
 ### Requirement: Settings areas
-The application SHALL have an app settings page at `/settings` with the tabs `App`, `Skills` and `MCP servers`, in that order, the tab kept in the URL (`?tab=app|skills|mcp`, `app` by default), and a project settings page at `/projects/<id>/settings` with the sections `Workflow pack`, `Skills`, `MCP servers`, `Runtime tools`, `Writable folders` and `Maintenance`, in that order. The home page MUST link to `/settings` and the project header MUST link to the project settings page, both with the text `Settings`. An unknown or malformed project id on the project settings page SHALL give a 404 "Project not found" page.
+The application SHALL have the app settings pages `App` (`/settings`), `Pools` (`/settings/pools`), `Deciders` (`/settings/deciders`), `Skills` (`/settings/skills`) and `MCP servers` (`/settings/mcp`), which this specification also calls tabs, each at its own path under one layout whose navigation links them in that order and marks the current one, and a project settings page at `/projects/<id>/settings` with the sections `Workflow pack`, `Models`, `Skills`, `MCP servers`, `Runtime tools`, `Writable folders` and `Maintenance`, in that order. The home page MUST link to `/settings` and the project header MUST link to the project settings page, both with the text `Settings`. An unknown or malformed project id on the project settings page SHALL give a 404 "Project not found" page.
 
 #### Scenario: Open the app settings
 - **WHEN** the user clicks `Settings` on the home page
-- **THEN** the URL is `/settings`, the tabs `App`, `Skills`, `MCP servers` are shown in that order and `App` is selected
+- **THEN** the URL is `/settings`, the navigation shows `App`, `Pools`, `Deciders`, `Skills`, `MCP servers` in that order and `App` is current
+
+#### Scenario: Switch the settings page
+- **WHEN** the user clicks `Skills` in the settings navigation
+- **THEN** the URL is `/settings/skills`, `Skills` is current, and after a reload the same page is shown
 
 #### Scenario: Open the project settings
 - **WHEN** the user clicks `Settings` in the header of a project
-- **THEN** the URL is `/projects/<id>/settings` and the sections `Workflow pack`, `Skills`, `MCP servers`, `Runtime tools`, `Writable folders`, `Maintenance` are shown in that order
+- **THEN** the URL is `/projects/<id>/settings` and the sections `Workflow pack`, `Models`, `Skills`, `MCP servers`, `Runtime tools`, `Writable folders`, `Maintenance` are shown in that order
 
 #### Scenario: Unknown project settings
 - **WHEN** `/projects/<id>/settings` is requested for an id with no project
