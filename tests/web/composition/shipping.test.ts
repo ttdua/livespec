@@ -22,10 +22,13 @@ import {
   ChangesToken,
   DurableDocsToken,
   EffectDispatcherToken,
+  ForgeItemsToken,
   ProjectsToken,
+  ReferenceSearchToken,
   ShippingToken,
   StoreToken,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
+import { startForgeItems } from "../../../apps/web/src/lib/server/composition/wire-forge-items.ts";
 import { startShipping } from "../../../apps/web/src/lib/server/composition/wire-shipping.ts";
 import { REPO, setup } from "./support/app-setup.ts";
 import { must, shippingWorld, TOKEN } from "./support/shipping-world.ts";
@@ -354,6 +357,48 @@ describe("shipping in the wired app", () => {
       await w.dispose();
       current = undefined;
     }
+  });
+});
+
+describe("shipping with the reference index and the forge items", () => {
+  test("a requirement added by a merged change is found by the reference search", async () => {
+    const w = await world();
+    const id = await w.shipReady({ delta: true });
+    await w.publish(id);
+    const search = () => w.app.resolve(ReferenceSearchToken).search(w.projectId, "req:per-ip");
+    expect(await search()).toEqual([]);
+
+    await w.merge(id);
+
+    expect((await search()).map((r) => [r.kind, r.title, r.path])).toEqual([
+      ["requirement", "Per-IP cap", "per-ip-cap-capability"],
+    ]);
+  });
+
+  test("a pull request merged on the forge is read again by the forge items", async () => {
+    const w = await world();
+    startForgeItems(w.app);
+    const id = await w.shipReady();
+    const { number, headSha } = await w.publish(id);
+    const items = w.app.resolve(ForgeItemsToken);
+    const pull = { kind: "pull-request", number } as const;
+    const storedState = async () => {
+      const [found] = await items.lookup(w.projectId, [pull]);
+      return found?.status === "known" ? found.item.state : found?.status;
+    };
+    await items.load(w.projectId, [pull], "now");
+    expect(await storedState()).toBe("open");
+    const merge = { expectedHeadSha: headSha, title: "merged by hand", message: "m" };
+    must(await w.forge.squashMerge(REPO, number, merge));
+    const reread = Promise.withResolvers<void>();
+    w.bus.subscribe("forge-item.changed", ({ payload }) => {
+      if (payload.number === number) reread.resolve();
+    });
+
+    await w.shipping.sync();
+    await reread.promise;
+
+    expect(await storedState()).toBe("merged");
   });
 });
 
