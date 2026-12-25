@@ -288,6 +288,17 @@ describe("closing issues after a merge", () => {
     expect(JSON.stringify(h.logger.logs)).not.toContain("s3cret");
   });
 
+  test("a caught value that is not an Error is rethrown as it was caught", async () => {
+    await h.addIssue(12);
+    link(CAP, 12);
+    await ship();
+    const odd: unknown = "odd";
+    h.shipForge.intercept("getIssue", async () => {
+      throw odd;
+    });
+    await expect(deliver("shipping.close-issues")).rejects.toBe("odd");
+  });
+
   test("One issue fails", async () => {
     await shipThreeIssues();
     h.forge.failNext("closeIssue", "unavailable");

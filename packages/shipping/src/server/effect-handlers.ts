@@ -121,7 +121,7 @@ async function forEachOpenIssue(
   const [first, ...further] = failures;
   if (first === undefined) return;
   for (const failure of further) warnIssueFailed(logger, change.id, failure);
-  throw first.error instanceof Error ? first.error : new Error("issue step failed");
+  throw first.error;
 }
 
 const linkedTo = async (deps: ShippingDeps, change: ShipChange): Promise<readonly number[]> =>
