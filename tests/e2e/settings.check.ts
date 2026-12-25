@@ -443,12 +443,38 @@ function modelsSection(screen: WebScreen) {
   };
 }
 
+const PLAIN_REPO = "github.com/acme/settings-a";
+const HELD_REPO = "github.com/acme/settings-held";
+const DEMO_REPO = "github.com/acme/demo";
+
+/** Opens the settings of `repo` from the project list shown on `screen`, by its links. */
+async function openSettingsOf(
+  { agent, screen }: Pick<PageFixtures, "agent" | "screen">,
+  repo: string,
+  path: string,
+): Promise<void> {
+  await agent.act("Click the project {repo} in the project list", { params: { repo } });
+  await expect(screen.getByRole("link", "Settings")).toBeVisible();
+  await agent.act("Click the Settings link in the project header");
+  await expect(screen).toHaveURL(path);
+  await whenLoaded(screen);
+}
+
+/** Returns from a project's settings to the project list, by the browser history. */
+async function backToProjects({ agent, screen }: Pick<PageFixtures, "agent" | "screen">) {
+  await agent.act("Go back in the browser history");
+  await expect(screen).toHaveURL(/\/projects\/[^/]+$/);
+  await agent.act("Go back in the browser history");
+  await expect(screen.getByRole("list", "Projects")).toBeVisible();
+}
+
 test("Model settings of one project stay out of another", async ({ agent, context, screen }) => {
   const seeded = await seedSettings(screen);
   const first = `/projects/${seeded.projectId}/settings`;
   const second = `/projects/${seeded.heldProjectId}/settings`;
   const { mode, frontier, save } = modelsSection(screen);
-  await openPage(screen, first);
+  await openPage(screen, "/");
+  await openSettingsOf({ agent, screen }, PLAIN_REPO, first);
   await expect(mode).toHaveValue("standard");
   await agent.act(SAVE_MODE, { params: { mode: "premium" } });
   await expect(mode).toHaveValue("premium");
@@ -457,8 +483,8 @@ test("Model settings of one project stay out of another", async ({ agent, contex
   await expect(frontier).toBeChecked();
   await expect(save).toBeEnabled();
 
-  await navigateInApp(screen, second);
-  await expect(screen).toHaveURL(second);
+  await backToProjects({ agent, screen });
+  await openSettingsOf({ agent, screen }, HELD_REPO, second);
   await expect(mode).toHaveValue("standard");
   await expect(frontier).not.toBeChecked();
   const requests = await remoteRequestsOf(
@@ -467,7 +493,8 @@ test("Model settings of one project stay out of another", async ({ agent, contex
     () => expect(save).toBeEnabled(),
   );
   expect(requests).toContain("saveProjectModels");
-  await openPage(screen, second);
+  await openPage(screen, "/");
+  await openSettingsOf({ agent, screen }, HELD_REPO, second);
   await expect(mode).toHaveValue("standard");
   await expect(frontier).toBeChecked();
 
@@ -475,8 +502,8 @@ test("Model settings of one project stay out of another", async ({ agent, contex
     params: { mode: "budget" },
   });
   await expect(mode).toHaveValue("budget");
-  await navigateInApp(screen, first);
-  await expect(screen).toHaveURL(first);
+  await backToProjects({ agent, screen });
+  await openSettingsOf({ agent, screen }, PLAIN_REPO, first);
   await expect(mode).toHaveValue("premium");
   await expect(frontier).toBeChecked();
 });
@@ -494,16 +521,15 @@ test("The pack choice of one project stays out of another", async ({ agent, scre
   const builtin = section.getByRole("radio", "agent-skills", { exact: false });
   const other = section.getByRole("radio", "fixture-pack", { exact: false });
   const button = section.getByRole("button", "Switch pack");
-  await openPage(screen, `/projects/${seeded.projectId}/settings`);
+  await openPage(screen, "/");
+  await openSettingsOf({ agent, screen }, PLAIN_REPO, `/projects/${seeded.projectId}/settings`);
   await expect(builtin).toBeChecked();
   await agent.act("Choose fixture-pack in the Workflow pack section and click Switch pack");
   await expect(button).toBeEnabled();
   await expect(other).toBeChecked();
 
-  await navigateInApp(screen, "/");
-  await expect(screen.getByRole("list", "Projects")).toBeVisible();
-  await navigateInApp(screen, second);
-  await expect(screen).toHaveURL(second);
+  await backToProjects({ agent, screen });
+  await openSettingsOf({ agent, screen }, DEMO_REPO, second);
   await expect(builtin).toBeChecked();
   await expect(other).not.toBeChecked();
   await openPage(screen, second);

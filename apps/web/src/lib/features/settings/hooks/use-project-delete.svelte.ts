@@ -10,7 +10,7 @@ export interface ProjectDeleteAction {
 
 /**
  * A form of its own per project. `onRefused` runs when the server answered with issues instead of
- * redirecting.
+ * redirecting. `projectId` is read once: the caller is remounted per project.
  */
 export function useProjectDelete(
   projectId: () => string,

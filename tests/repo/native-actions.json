@@ -258,25 +258,9 @@
   {
     "file": "tests/e2e/settings.check.ts",
     "line": "await navigateInApp(screen, second);",
-    "count": 3,
-    "test": "Model settings, pack choice and unsaved rows of one project stay out of another",
-    "kind": "not-expressible",
-    "reason": "Goes to another project's settings without a document load; the app renders no link from one project to another."
-  },
-  {
-    "file": "tests/e2e/settings.check.ts",
-    "line": "await navigateInApp(screen, first);",
     "count": 1,
-    "test": "Model settings of one project stay out of another",
+    "test": "Unsaved rows of one project stay out of another",
     "kind": "not-expressible",
-    "reason": "Returns to the first project's settings without a document load; the app renders no link from one project to another."
-  },
-  {
-    "file": "tests/e2e/settings.check.ts",
-    "line": "await navigateInApp(screen, \"/\");",
-    "count": 1,
-    "test": "The pack choice of one project stays out of another",
-    "kind": "not-expressible",
-    "reason": "Leaves for the project list without a document load, which detaches the form; a project's pages render no link to the list."
+    "reason": "Changes from one project's settings straight to another's, so that the page stays mounted; no link does that, and a recording attempt with agent.act found no link or history step that does."
   }
 ]

@@ -1,6 +1,6 @@
 import { beforeEach, test, type WebContext, type WebScreen } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { openPage, whenLoaded } from "../../e2e/pending.ts";
+import { whenLoaded } from "../../e2e/pending.ts";
 import { openLoaded, remoteRequestsOf } from "./support/loaded-screen.ts";
 import { scorePoolModel, seedPools } from "./support/pools-seed.ts";
 import { callRemote } from "./support/remote-bridge.ts";
@@ -365,7 +365,14 @@ test("A save of a closed runtime form keeps the reopened one", async ({
   screen,
 }) => {
   await seedPools(screen, PI);
-  await openPage(screen, "/settings/pools");
+  // Without the live streams, only the answer to the save can bring the list up to date.
+  const live = Promise.withResolvers<void>();
+  await context.route(LIVE_STREAMS, async (route) => {
+    await live.promise;
+    await route.abort();
+  });
+  await openLoaded(context, screen, "/settings/pools", ["getPoolsVersions"]);
+  await whenLoaded(screen);
   const runtime = screen.locator('li[aria-label="pi"]');
   const edit = screen.getByRole("form", "Edit pi");
   const limit = edit.getByLabel("Session limit");
@@ -383,7 +390,7 @@ test("A save of a closed runtime form keeps the reopened one", async ({
     await agent.act("Click Edit pi to close its form");
     await expect(edit).toHaveCount(0);
     await agent.act("Click Edit pi once; any value the form then shows is correct");
-    await expect(limit).toBeVisible();
+    await expect(limit).toHaveValue("1");
     await agent.act("In the Edit pi form, type {limit} into Session limit, without saving", {
       params: { limit: "9" },
     });
@@ -393,5 +400,6 @@ test("A save of a closed runtime form keeps the reopened one", async ({
     await expect(limit).toHaveValue("9");
   } finally {
     answer.release();
+    live.resolve();
   }
 });

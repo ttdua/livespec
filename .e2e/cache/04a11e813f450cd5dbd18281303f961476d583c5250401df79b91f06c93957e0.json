@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-25T02:08:55.871Z",
+  "createdAt": "2026-12-25T02:59:01.824Z",
   "payload": {
     "actions": [
       {
@@ -27,13 +27,10 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Edit pi once; the form reopened and shows the saved Session limit value of 6.",
+    "summary": "Clicked Edit pi once; the Edit pi form reopened and shows command pi-acp, skill delivery flag, and session limit 1.",
     "startPath": "/settings/pools",
     "endPath": "/settings/pools",
     "endAnchors": [
-      {
-        "text": "Limit: 6"
-      },
       {
         "role": "textbox",
         "name": "Command",
@@ -62,15 +59,14 @@
       {
         "role": "spinbutton",
         "name": "Session limit",
-        "value": "6"
-      }
-    ],
-    "goneAnchors": [
+        "value": "1"
+      },
       {
-        "text": "Limit: 1"
+        "role": "form",
+        "name": "Edit pi"
       }
     ],
-    "endWaitMs": 12503,
+    "endWaitMs": 13135,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
