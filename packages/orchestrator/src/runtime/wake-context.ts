@@ -37,6 +37,20 @@ async function startsRun(
 
 const stored = ({ eventId, type, ids }: NoticeFacts) => ({ eventId, type, ids: { ...ids } });
 
+/**
+ * The notices no answered request has held, oldest first, with the queued ones. The inbox is read
+ * first: a notice placed between the two reads is then in both, and never in none.
+ */
+async function unseenNotices(conversation: Conversation): Promise<readonly NoticeFacts[]> {
+  const queued = await conversation.commit(
+    async (tx) => queuedNotices((await tx.doc(InboxDoc, conversation.id)).items),
+    ctx,
+  );
+  const placed = await readUnseenNotices(conversation, ctx);
+  const placedIds = new Set(placed.map(({ eventId }) => eventId));
+  return [...placed, ...queued.filter(({ eventId }) => !placedIds.has(eventId))];
+}
+
 /** The parts of a new context from the records, each within its share, and the notices it holds. */
 async function readContextParts(
   deps: WakeContextDeps,
@@ -44,16 +58,12 @@ async function readContextParts(
   projectId: ProjectId,
   limits: ModelLimits,
 ) {
-  const [facts, snapshot, unseen, queued] = await Promise.all([
+  const [facts, snapshot, unseen] = await Promise.all([
     deps.service.conversationFacts(projectId),
     deps.service.statusSnapshot(projectId),
-    readUnseenNotices(conversation, ctx),
-    conversation.commit(
-      async (tx) => queuedNotices((await tx.doc(InboxDoc, conversation.id)).items),
-      ctx,
-    ),
+    unseenNotices(conversation),
   ]);
-  const notices = noticesSection([...unseen, ...queued], shareOf(limits, "notices"));
+  const notices = noticesSection(unseen, shareOf(limits, "notices"));
   const sections = [
     questionsSection(facts.questions, shareOf(limits, "questions")),
     conversationSection(facts.lines, shareOf(limits, "conversation")),

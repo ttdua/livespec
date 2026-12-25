@@ -7,6 +7,7 @@ import type {
 import { createModels } from "@earendil-works/pi-ai/models";
 import { fauxProvider, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai/utils/event-stream";
+import { getSystemMessageText } from "@earendil-works/pi-ai/utils/text";
 import { err, ok } from "@livespec/contracts";
 import { estimateTokens } from "../../src/domain/context-budget.ts";
 import { isolatedAuthContext } from "../../src/runtime/auth.ts";
@@ -32,10 +33,10 @@ export type RecordedRequests = Readonly<{
   recent: (readonly Message[])[];
 }>;
 
-/** The text of a message as the model reads it: content, tool calls and offered tool schemas. */
+/** The text of a message as the model reads it: content, prompt sections, tool calls and offered tool schemas. */
 export function messageText(message: Message): string {
   if (message.role === "system") {
-    return [JSON.stringify(message.content), JSON.stringify(message.toolsAdded ?? [])].join("\n");
+    return [getSystemMessageText(message), JSON.stringify(message.toolsAdded ?? [])].join("\n");
   }
   if (typeof message.content === "string") return message.content;
   return message.content

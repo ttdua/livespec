@@ -111,6 +111,71 @@ describe("fresh context of a wake", () => {
     expect(inputs).toHaveLength(1);
   });
 
+  /**
+   * `real`, whose queued writes are placed between the two reads of a new context (the history and
+   * the inbox, the second commit), whichever starts first: the second read waits for the placement.
+   */
+  function placesBetweenReads(real: Conversation): Conversation {
+    let placement: Promise<unknown> | undefined;
+    let commits = 0;
+    const place = () => {
+      const model = [{ role: "user" as const, content: "late summary", timestamp: 0 }];
+      return real.submit({ type: "write", entry: { kind: "test.late", model } }, ctx);
+    };
+    const read = async <T>(run: () => Promise<T>): Promise<T> => {
+      if (placement !== undefined) {
+        await placement;
+        return run();
+      }
+      const first = run();
+      placement = first.then(place);
+      const result = await first;
+      await placement;
+      return result;
+    };
+    const entriesOf: Conversation["entries"] = (...args) => read(() => real.entries(...args));
+    const commitOf: Conversation["commit"] = (...args) => {
+      commits += 1;
+      return commits === 2 ? read(() => real.commit(...args)) : real.commit(...args);
+    };
+    return new Proxy(real, {
+      get: (target, name) => {
+        if (name === "entries") return entriesOf;
+        if (name === "commit") return commitOf;
+        const value: unknown = Reflect.get(target, name);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  }
+
+  test("a queued notice placed between the reads of a new context is shown once", async () => {
+    const k = await start();
+    const working = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    k.model.faux.setResponses([
+      async () => {
+        working.resolve();
+        await release.promise;
+        return answer();
+      },
+      ...answers(3),
+    ]);
+    await k.post("one", "k1");
+    await working.promise;
+    await k.runtime.notice(P1, { eventId: "e1", type: "change.started", ids: { change: "c1" } });
+    const aborted = (await k.runtime.conversationFor(P1)).abort(ctx);
+    release.resolve();
+    await aborted;
+    await idle(k);
+    k.unlink();
+    const posted = await k.post("two", "k2");
+    const before = k.model.requests.sizes.length;
+    await wakeOf(k, placesBetweenReads).submitMessage(P1, posted, 1);
+    const c = await idle(k);
+    expect((await entries(c)).some((e) => e.kind === "test.late")).toBe(true);
+    expect(occurrences(promptText(k.requestAfter(before)), "[e1]")).toBe(1);
+  });
+
   test("Message during a run joins its context", async () => {
     const k = await start();
     k.model.faux.setResponses([
