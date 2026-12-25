@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, ok, type ProjectId } from "@livespec/contracts";
 import type { DocItem } from "@livespec/durable-docs";
 import { extractChips } from "@livespec/references";
+import type { AskInput } from "@livespec/orchestrator";
 import { P1, setupOrchestrator, type OrchestratorTestbed } from "@livespec/orchestrator/testing";
 import {
   setupChanges,
@@ -56,6 +57,7 @@ async function setup() {
   const requestsOpened: unknown[] = [];
   const docs: DocItem[] = [];
   const failed: string[] = [];
+  const asked: AskInput[] = [];
   const loads: { numbers: number[]; mode: string; states: string[]; readsFailed: boolean }[] = [];
   const copyStatus: { value: ForgeItemAnswer["status"] } = { value: "known" };
   const answerOf = (status: ForgeItemAnswer["status"]): ForgeItemAnswer =>
@@ -91,7 +93,19 @@ async function setup() {
         return items.map((): ForgeItemAnswer => answerOf(copyStatus.value));
       },
     },
-    steps: { changes: c.service, shapings: sh.service, gates, signals },
+    steps: {
+      changes: c.service,
+      shapings: sh.service,
+      gates: {
+        ...gates,
+        // The harness's change service reads its own gates, which a merge needs approved.
+        approve: (changeId) => {
+          gates.approve(changeId);
+          c.gates.approve(changeId, "ship", 1);
+        },
+      },
+      signals,
+    },
     docs: { living: async () => docs },
     requests: {
       open: async (raw) => {
@@ -108,6 +122,15 @@ async function setup() {
         return o.service.postUserMessage(input);
       },
       postOrchestratorMessage: (input) => o.service.postOrchestratorMessage(input),
+      askClarification: (projectId, input) => {
+        asked.push(input);
+        for (const choice of input.choices) {
+          if (choice.decision !== "attach") continue;
+          o.changes.add({ id: choice.changeId, projectId, stage: "started" });
+        }
+        const known = input.choices.filter((choice) => !("shapingId" in choice));
+        return o.service.askClarification(projectId, { ...input, choices: known });
+      },
     },
     routing: o.routing,
   };
@@ -117,6 +140,7 @@ async function setup() {
     connected,
     projectConnections,
     requestsOpened,
+    asked,
     docs,
     failed,
     loads,
@@ -274,6 +298,72 @@ describe("seedChatOn", () => {
     expect(connected).toEqual(["chat"]);
     expect(projectConnections).toEqual(["github:github.com:chat-fixture"]);
     expect(failed).toEqual(["github:github.com:chat-fixture"]);
+  });
+});
+
+describe("seeded questions", () => {
+  const QUESTION: ChatSeedInput = {
+    shapings: [{ title: "Rate limits" }],
+    messages: [
+      { author: "user", text: "limit the login too" },
+      {
+        author: "orchestrator",
+        text: "Where should this go?",
+        question: {
+          about: 1,
+          choices: [
+            { decision: "shape", shaping: "Rate limits" },
+            { decision: "shape", title: "Login limits" },
+            { decision: "reply" },
+          ],
+        },
+      },
+    ],
+  };
+
+  test("a question asks about an earlier message and leaves it waiting", async () => {
+    const { ports, asked: inputs } = await setup();
+    const seeded = await seedChatOn(ports, QUESTION);
+    expect(inputs).toEqual([
+      {
+        messageId: seeded.ids["message-1"] ?? "",
+        question: "Where should this go?",
+        choices: [
+          { decision: "shape", shapingId: idOf("shaping", seeded.ids["Rate limits"] ?? "") },
+          { decision: "shape", title: "Login limits" },
+          { decision: "reply" },
+        ],
+      },
+    ]);
+    const [asked, question] = await listed(seeded.projectId);
+    expect(asked?.waiting).toBe(true);
+    expect(question?.message.id).toBe(seeded.ids["message-2"] ?? "");
+    expect(question?.question).toMatchObject({
+      messageId: seeded.ids["message-1"] ?? "",
+      open: true,
+      choices: [{ decision: "shape", title: "Login limits" }, { decision: "reply" }],
+    });
+  });
+
+  test("mergeAfter merges the change once the question is asked", async () => {
+    const { ports } = await setup();
+    const seeded = await seedChatOn(ports, {
+      changes: [{ name: "per-ip-cap", start: true, mergeAfter: true }],
+      messages: [
+        { author: "user", text: "limit the login too" },
+        {
+          author: "orchestrator",
+          text: "Where should this go?",
+          question: {
+            about: 1,
+            choices: [{ decision: "attach", change: "per-ip-cap" }, { decision: "reply" }],
+          },
+        },
+      ],
+    });
+    const rows = await ch!.service.listChanges(seeded.projectId);
+    expect(rows[0]?.state).toMatchObject({ stage: "closed" });
+    expect((await listed(seeded.projectId))[1]?.question?.open).toBe(true);
   });
 });
 

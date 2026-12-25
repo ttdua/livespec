@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 import {
+  answerQuestionSchema,
   redirectSchema,
   searchArgSchema,
   sendSchema,
@@ -63,5 +64,15 @@ describe("search", () => {
     const search = (text: string) => v.safeParse(searchArgSchema, { projectId: "p1", text });
     expect(search("x".repeat(200)).success).toBe(true);
     expect(search("x".repeat(201)).success).toBe(false);
+  });
+});
+
+describe("answerQuestion", () => {
+  const answer = (choice: unknown) =>
+    v.safeParse(answerQuestionSchema, { projectId: "p1", questionId: "msg-1", choice }).success;
+
+  test("Pick a change: the choice is an index 0 to 3", () => {
+    expect([0, 1, 2, 3].map(answer)).toEqual([true, true, true, true]);
+    expect([-1, 4, 1.5, "0", undefined].map(answer)).toEqual([false, false, false, false, false]);
   });
 });

@@ -10,6 +10,7 @@ import {
   ProjectsToken,
 } from "#lib/server/composition/tokens.ts";
 import {
+  answerQuestionSchema,
   messagesArgSchema,
   redirectSchema,
   searchArgSchema,
@@ -100,4 +101,18 @@ export const redirectMessage = command(redirectSchema, async (input) => {
   await requested(getMessages, PAGES_LIMIT).refreshAll();
   await requested(watchChat, LIVE_LIMIT).reconnectAll();
   return redirected.value;
+});
+
+/** Settles a question with one of its choices; refreshes as `redirectMessage` does. */
+export const answerQuestion = command(answerQuestionSchema, async (input) => {
+  const s = scope();
+  const id = await projectOf(input.projectId, s.resolve(ProjectsToken));
+  const answered = await s.resolve(ChatServiceToken).answer(id, input.questionId, input.choice);
+  if (!answered.ok) {
+    const { code } = answered.error;
+    error(code === "question-not-found" ? 404 : 409, code);
+  }
+  await requested(getMessages, PAGES_LIMIT).refreshAll();
+  await requested(watchChat, LIVE_LIMIT).reconnectAll();
+  return answered.value;
 });

@@ -1,3 +1,5 @@
+import type { RedirectChoice } from "./redirect.ts";
+
 export type RoutingDecisionView = "reply" | "command" | "attach" | "shape";
 
 /** One routing of a message; `changeId` only for `attach`. */
@@ -22,6 +24,16 @@ export type ChatEntryView = {
   readonly message: ChatMessageView;
   /** `current` is the routing in force; `history` the earlier ones, oldest first. */
   readonly routing?: { readonly current: RoutingView; readonly history: readonly RoutingView[] };
+  /** On a user message whose question is open. */
+  readonly waiting?: true;
+  /** On a question of the orchestrator. */
+  readonly question?: {
+    readonly messageId: string;
+    readonly choices: readonly RedirectChoice[];
+    readonly open: boolean;
+    /** Index of the choice it was settled with; absent while open or when settled with none. */
+    readonly chosen?: number;
+  };
 };
 
 /** Newest first, as `listMessages`. */
