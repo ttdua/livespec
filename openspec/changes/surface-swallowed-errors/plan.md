@@ -369,7 +369,18 @@ rg -nU --pcre2 'catch\s*(\([^)]*\))?\s*\{\s*(//[^\n]*\s*)+\}' packages apps scri
 
 ## Scenario → test
 
-New and changed scenarios have a test of the same name.
+Most new and changed scenarios have a test of the same name. The others are:
+
+| Scenario | Test name |
+|---|---|
+| Every decider failed | `Every decider failed is logged with the failed entries` |
+| No decider is enabled | `No decider enabled is not logged` |
+| Output stream breaks | `a broken output stream keeps what was read and is logged without output` |
+| Throwing output listener | `a throwing output listener loses no output and is logged once` |
+| Failed output event | `an output event that cannot be built is logged and the run finishes` |
+| Failed progress event | `a progress event that cannot be built is logged and the next one is published` |
+| Throwing progress consumer | `a throwing onProgress does not break the clone` |
+| Cancelled clone cannot be removed | `a cancelled clone stays cancelled`; the outcome `cancelled` of the event: `abort while held: cancelled, no directory, retry works` |
 
 | Capability | Scenarios | Test |
 |---|---|---|

@@ -44,7 +44,7 @@ A list without enabled deciders answers with its rules and no failed entry. That
 | Skill links: the worktree directory; materialised folders | Rethrown |
 | Agent skill folders, read only for the collision warning | Logged with a code and a fixed label such as `.claude/skills`; the other folders and skills still count |
 | Dependency folders of a base run | Rethrown; the runner already ends the run as `cannot-run` |
-| Instance file | Rethrown; the caller reports it on stderr |
+| Instance file | Rethrown; the caller reports it on stderr. Here only `ENOENT` means missing, because the file lies directly in the data directory |
 | Takeover lock | Reported on stderr; a lock left behind is reaped after 5 seconds |
 | Target folder of a cancelled or failed clone | Logged by `GitCli.clone`, which keeps the result of the clone. A removal that fails there rejects today and loses that result |
 
