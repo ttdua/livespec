@@ -68,5 +68,5 @@ Blocked by: 5, 6, 7
 
 Blocked by: 5, 6, 7, 8
 
-- [ ] 9.1 Write one journey per user scenario, record them and commit the cache
-- [ ] 9.2 Replay both browser groups strictly and run `task check`
+- [x] 9.1 Write one journey per user scenario, record them and commit the cache
+- [x] 9.2 Replay both browser groups strictly and run `task check`
