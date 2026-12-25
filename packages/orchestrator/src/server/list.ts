@@ -1,13 +1,35 @@
 import { err, ok, type Async, type ProjectId } from "@livespec/contracts";
+import type { RoutingRecord } from "@livespec/inputs";
+import { awaitsAnswer, chosenIndex, isOpen, type ChatQuestion } from "../domain/clarification.ts";
 import { decodeCursor, encodeCursor, pageLimit } from "../domain/cursor.ts";
-import type { ChatThread } from "../domain/message.ts";
-import type { ChatEntry, ChatPage } from "../ports.ts";
+import type { ChatMessage, ChatThread } from "../domain/message.ts";
+import type { ChatEntry, ChatEntryQuestion, ChatPage } from "../ports.ts";
 import type { OrchestratorDeps } from "./deps.ts";
+
+type Records = ReadonlyMap<string, RoutingRecord | undefined>;
+
+function questionView(question: ChatQuestion, records: Records): ChatEntryQuestion {
+  const { messageId, choices } = question;
+  const open = isOpen(question, records.get(messageId));
+  const chosen = open ? undefined : chosenIndex(question);
+  return { messageId, choices, open, ...(chosen === undefined ? {} : { chosen }) };
+}
+
+function entryOf(message: ChatMessage, records: Records): ChatEntry {
+  if (message.question !== undefined) {
+    return { message, question: questionView(message.question, records) };
+  }
+  const routing = message.author === "user" ? records.get(message.id) : undefined;
+  if (routing === undefined) return { message };
+  const { clarifiedAttempt } = message;
+  const waiting = clarifiedAttempt !== undefined && awaitsAnswer(clarifiedAttempt, routing);
+  return { message, routing, ...(waiting ? { waiting } : {}) };
+}
 
 /**
  * Newest first, keyset by `seq`. Four store queries at most whatever the page size: the page with
  * one more row to tell whether another page exists, its references and widgets, and the routing
- * records (two queries) of its user messages.
+ * records (two queries) of its user messages and of the messages its questions ask about.
  */
 export async function listMessages(
   deps: OrchestratorDeps,
@@ -28,16 +50,17 @@ export async function listMessages(
     ...(opts.thread === undefined ? {} : { thread: opts.thread }),
   });
   const messages = rows.slice(0, limit.value);
-  const userMessages = messages.filter((m) => m.author === "user");
-  const records = await deps.routing.list(
-    projectId,
-    userMessages.map((m) => m.id),
-  );
-  const routed = new Map(userMessages.map((m, i) => [m.id, records[i]] as const));
-  const entries = messages.map((message): ChatEntry => {
-    const routing = routed.get(message.id);
-    return routing === undefined ? { message } : { message, routing };
-  });
+  const routedIds = [
+    ...new Set(
+      messages.flatMap((m) => {
+        if (m.question !== undefined) return [m.question.messageId];
+        return m.author === "user" ? [m.id] : [];
+      }),
+    ),
+  ];
+  const found = await deps.routing.list(projectId, routedIds);
+  const records = new Map(routedIds.map((id, i) => [id, found[i]] as const));
+  const entries = messages.map((message) => entryOf(message, records));
   const last = messages.at(-1);
   return ok({
     entries,

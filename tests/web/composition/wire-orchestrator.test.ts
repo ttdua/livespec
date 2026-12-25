@@ -43,6 +43,7 @@ import { MODULES } from "../support/app-modules.ts";
 import { verifyFakes } from "./verify-fakes.ts";
 
 const ORCHESTRATOR_TOOLS = [
+  "ask_clarification",
   "post_chat_message",
   "request_scope_decision",
   "route_message",

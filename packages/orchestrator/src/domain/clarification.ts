@@ -32,16 +32,15 @@ export function sameTarget(a: RedirectTarget, b: RedirectTarget): boolean {
   return a.decision === b.decision && destinationOf(a) === destinationOf(b);
 }
 
-/** True while `record`, the routing of the asked message, is still the `reply` that asking stored. */
-export function isOpen(
-  question: ChatQuestion,
-  record: { redirects: readonly unknown[]; current: { decision: string } } | undefined,
-): boolean {
-  return (
-    question.withdrawn !== true &&
-    record?.current.decision === "reply" &&
-    routingAttempt(record) === question.attempt
-  );
+type Routed = { redirects: readonly unknown[]; current: { decision: string } };
+
+/** True while `record` is still the `reply` that asking for the routing attempt `attempt` stored. */
+export const awaitsAnswer = (attempt: number, record: Routed | undefined): boolean =>
+  record?.current.decision === "reply" && routingAttempt(record) === attempt;
+
+/** True while the asked message, routed as `record`, awaits the answer and was not handed back. */
+export function isOpen(question: ChatQuestion, record: Routed | undefined): boolean {
+  return question.withdrawn !== true && awaitsAnswer(question.attempt, record);
 }
 
 /** Index of the choice the question was settled with; undefined when unsettled or not a choice. */

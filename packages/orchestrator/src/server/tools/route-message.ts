@@ -13,11 +13,13 @@ import type { Routing, RoutingRecord } from "@livespec/inputs";
 import { defineTool, type AnyTool } from "@livespec/mcp";
 import * as v from "valibot";
 import { routingAttempt } from "../../domain/attempt.ts";
+import { isOpen } from "../../domain/clarification.ts";
 import { parseTarget } from "../../domain/target.ts";
 import type { ChatMessage } from "../../domain/message.ts";
+import { latestQuestion } from "../claim.ts";
 import type { OrchestratorDeps } from "../deps.ts";
 import type { ForwardRouting } from "../forward.ts";
-import { NAMED_ISSUES_MAX, chipsHold } from "../named-issues.ts";
+import { chipsHold } from "../named-issues.ts";
 import type { ServiceErrorCode } from "../ports.ts";
 import { withSettledMessage } from "../settled-message.ts";
 import { routingRequest, storeRouting } from "../store-routing.ts";
@@ -25,22 +27,16 @@ import { SHAPING_TITLE_MAX } from "./open-shaping.ts";
 import { attachRouting } from "./route-attach.ts";
 import type { RouteOutcome } from "./route-outcome.ts";
 import { shapeRouting } from "./route-shape.ts";
-
-const text = (max: number) => v.pipe(v.string(), v.minLength(1), v.maxLength(max));
+import { issueList, messageIdArg, text } from "./schemas.ts";
+import { answerTyped, quotedMessage } from "./typed-answer.ts";
 
 const tagList = v.pipe(
   v.array(v.picklist(CAPABILITY_TAGS)),
   v.check((tags) => new Set(tags).size === tags.length, "must not repeat a tag"),
 );
 
-const issueList = v.pipe(
-  v.array(v.pipe(v.number(), v.integer(), v.minValue(1))),
-  v.maxLength(NAMED_ISSUES_MAX),
-  v.check((issues) => new Set(issues).size === issues.length, "must not repeat an issue"),
-);
-
 const routeArgs = v.strictObject({
-  messageId: v.pipe(v.string(), v.minLength(1), v.maxLength(100)),
+  messageId: messageIdArg,
   decision: v.picklist(["reply", "command", "attach", "shape"]),
   reason: text(500),
   evidence: v.pipe(v.array(text(500)), v.minLength(1), v.maxLength(10)),
@@ -48,6 +44,7 @@ const routeArgs = v.strictObject({
   title: v.optional(text(SHAPING_TITLE_MAX)),
   issues: v.optional(issueList),
   tags: v.optional(tagList),
+  answeredBy: v.optional(messageIdArg),
 });
 type RouteArgs = v.InferOutput<typeof routeArgs>;
 
@@ -100,9 +97,10 @@ async function dispatch(
 }
 
 /**
- * Routes a user message once. A message marked handed back gets a redirect (even to the same
- * decision); any other routed message answers `ok` with its record for the same decision,
- * target and named issues (a replay), else `already-routed`.
+ * Routes a user message once. While a question about it is open, only a typed answer (`answeredBy`)
+ * routes it, as a redirect that settles the question. A message marked handed back gets a redirect
+ * (even to the same decision); any other routed message answers `ok` with its record for the same
+ * decision, target and named issues (a replay), else `already-routed`.
  */
 export function routeMessage(
   deps: OrchestratorDeps,
@@ -120,7 +118,10 @@ async function routeSettled(
   args: RouteArgs,
 ): Async<RoutingRecord, ServiceErrorCode> {
   const { projectId } = message;
-  const missing = args.evidence.find((quote) => !message.text.includes(quote));
+  const question = await latestQuestion(deps, message);
+  const quoted = await quotedMessage(deps, message, question, args.answeredBy);
+  if (!quoted.ok) return quoted;
+  const missing = args.evidence.find((quote) => !quoted.value.text.includes(quote));
   if (missing !== undefined) {
     return fail("invalid-routing", "evidence must quote the message text");
   }
@@ -130,10 +131,19 @@ async function routeSettled(
   const existing = await deps.routing.get(projectId, message.id);
   if (!existing.ok && existing.error.code === "store-failed") return existing;
   const record = existing.ok ? existing.value : undefined;
+  if (record !== undefined && question !== undefined && isOpen(question.question, record)) {
+    return args.answeredBy === undefined
+      ? fail("already-routed", `message ${message.id} waits for the user's answer`)
+      : answerTyped(deps, message, record, question, args);
+  }
   const handedBack =
     record !== undefined &&
     (await deps.chat.isHandedBack(projectId, message.id, routingAttempt(record)));
-  if (record !== undefined && !handedBack) {
+  const unrouted = record === undefined || handedBack;
+  if (unrouted && args.answeredBy !== undefined) {
+    return fail("invalid-routing", "answeredBy needs an open question");
+  }
+  if (!unrouted) {
     return (await sameRouting(deps, message, record.current, args))
       ? ok(record)
       : fail("already-routed", `message ${message.id} is already routed`);
@@ -163,7 +173,7 @@ export function routeMessageTool(deps: OrchestratorDeps): AnyTool {
   return defineTool({
     name: "route_message",
     description:
-      "Record where one user message goes: reply, command, attach (target a change) or shape (target an open Shaping, or give a title). Quote the words you relied on.",
+      "Record where one user message goes: reply, command, attach (target a change) or shape (target an open Shaping, or give a title). Quote the words you relied on. When the user typed the answer to your question, give its id as answeredBy and quote that message.",
     roles: ["orchestrator"],
     args: routeArgs,
     async run(ctx, args) {

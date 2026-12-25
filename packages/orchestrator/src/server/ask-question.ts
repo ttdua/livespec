@@ -2,7 +2,12 @@ import { domainError, err, ok, type Async, type ProjectId } from "@livespec/cont
 import type { RoutingRecord } from "@livespec/inputs";
 import { routingAttempt } from "../domain/attempt.ts";
 import { sameTarget, type RedirectTarget } from "../domain/clarification.ts";
-import { validateOrchestratorPost, type ChatMessage } from "../domain/message.ts";
+import {
+  isQuestion,
+  validateOrchestratorPost,
+  type ChatMessage,
+  type QuestionMessage,
+} from "../domain/message.ts";
 import { ANSWER_REDIRECT_REASON } from "../domain/texts.ts";
 import { openQuestionAbout } from "./claim.ts";
 import type { OrchestratorDeps } from "./deps.ts";
@@ -94,13 +99,18 @@ async function needsRouting(
   return reason !== undefined && reason !== ANSWER_REDIRECT_REASON;
 }
 
+function asQuestion(message: ChatMessage): QuestionMessage {
+  if (!isQuestion(message)) throw new Error(`message ${message.id} holds no question`);
+  return message;
+}
+
 /** Validates the question, stores it for `attempt` and publishes its message. */
 async function postQuestion(
   deps: OrchestratorDeps,
   message: ChatMessage,
   { question, choices }: AskInput,
   attempt: number,
-): Async<ChatMessage, ServiceErrorCode> {
+): Async<QuestionMessage, ServiceErrorCode> {
   const post = validateOrchestratorPost({ text: question });
   if (!post.ok) return post;
   if (question.length > QUESTION_MAX) {
@@ -124,14 +134,14 @@ async function postQuestion(
     { messageId, attempt, choices },
   );
   if (stored.added) await publishPosted(deps, stored.message);
-  return ok(stored.message);
+  return ok(asQuestion(stored.message));
 }
 
 async function askAbout(
   deps: OrchestratorDeps,
   message: ChatMessage,
   input: AskInput,
-): Async<ChatMessage, ServiceErrorCode> {
+): Async<QuestionMessage, ServiceErrorCode> {
   const { projectId, id: messageId } = message;
   const found = await deps.routing.get(projectId, messageId);
   if (!found.ok && found.error.code === "store-failed") return found;
@@ -150,7 +160,9 @@ async function askAbout(
   const attempt = routingAttempt(record) + 1;
   const existing = await deps.chat.questionAbout(projectId, messageId, attempt);
   const question =
-    existing === undefined ? await postQuestion(deps, message, input, attempt) : ok(existing);
+    existing === undefined
+      ? await postQuestion(deps, message, input, attempt)
+      : ok(asQuestion(existing));
   if (!question.ok) return question;
   const request = await routingRequest(deps, record, {
     reason: REASON,
@@ -170,7 +182,7 @@ export function askClarification(
   deps: OrchestratorDeps,
   projectId: ProjectId,
   input: AskInput,
-): Async<ChatMessage, ServiceErrorCode> {
+): Async<QuestionMessage, ServiceErrorCode> {
   return withSettledMessage(deps, projectId, input.messageId, (message) =>
     askAbout(deps, message, input),
   );

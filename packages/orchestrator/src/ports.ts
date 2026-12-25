@@ -3,7 +3,23 @@ import type { RoutingRecord } from "@livespec/inputs";
 import type { ChatQuestion, RedirectTarget } from "./domain/clarification.ts";
 import type { ChatMessage, ChatThread, NewChatMessage } from "./domain/message.ts";
 
-export type ChatEntry = Readonly<{ message: ChatMessage; routing?: RoutingRecord }>;
+/** What a listed question shows next to its message. */
+export type ChatEntryQuestion = Readonly<{
+  messageId: string;
+  choices: readonly RedirectTarget[];
+  open: boolean;
+  /** Index of the choice it was settled with; absent while open or when settled with none of them. */
+  chosen?: number;
+}>;
+
+export type ChatEntry = Readonly<{
+  message: ChatMessage;
+  routing?: RoutingRecord;
+  /** On a user message whose question is open. */
+  waiting?: true;
+  /** On a question. */
+  question?: ChatEntryQuestion;
+}>;
 export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }>;
 
 export type PendingSubmission = Readonly<{ message: ChatMessage; attempt: number; note?: string }>;
