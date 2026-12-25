@@ -49,9 +49,9 @@ Blocked by: none
 
 Blocked by: 5
 
-- [ ] 7.1 Log agent skill folders and skills that cannot be read ("Unreadable agent skill folders")
-- [ ] 7.2 Tell an absent path from one that cannot be checked in links and materialised folders ("Project-dir preconditions")
-- [ ] 7.3 Log a probe process that cannot be killed ("Probe process that cannot be killed")
+- [x] 7.1 Log agent skill folders and skills that cannot be read ("Unreadable agent skill folders")
+- [x] 7.2 Tell an absent path from one that cannot be checked in links and materialised folders ("Project-dir preconditions")
+- [x] 7.3 Log a probe process that cannot be killed ("Probe process that cannot be killed")
 
 ## 8. Services: failed reads
 
