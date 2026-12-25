@@ -12,6 +12,7 @@ import {
 } from "./support/chat-dialog.ts";
 import {
   chatAnswerRequest,
+  chatAsk,
   chatCalls,
   chatForgeItem,
   chatMergeChange,
@@ -177,6 +178,20 @@ test("Routing arrives live", async ({ screen }) => {
   await chatRoute(screen, { projectId, messageId: ids["message-1"] ?? "", decision: "reply" });
   await expect(line).toContainText("→ answered");
   await expect(line).not.toContainText("routing…");
+});
+
+test("Question arrives live", async ({ screen }) => {
+  const { projectId, ids } = await seedChat(screen, {
+    messages: [{ author: "user", text: "limit the login too" }],
+  });
+  await openChat(screen, projectId);
+  await expect(message(screen, "limit the login too")).toContainText("routing…");
+  await chatAsk(screen, { projectId, messageId: ids["message-1"] ?? "" });
+  const choices = chatDialog(screen).getByRole("group", "Choices");
+  await expect(message(screen, "Where should this go?")).toBeVisible();
+  await expect(choices.getByRole("button", "Just answer")).toBeEnabled();
+  await expect(choices.getByRole("button", "Open a Shaping: Login limits")).toBeEnabled();
+  await expect(message(screen, "limit the login too")).toContainText("waiting for your choice");
 });
 
 test("Waiting list updates live", async ({ screen }) => {

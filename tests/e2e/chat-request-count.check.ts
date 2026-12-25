@@ -99,6 +99,60 @@ test("Chat read / One and thirty messages", async ({ launch, screen }) => {
   expect(large?.serviceCalls).toBe(small?.serviceCalls);
 });
 
+/** `count` questions, each about a message of its own, naming a change and a Shaping. */
+function questions(repo: string, count: number): ChatSeedArg {
+  return {
+    repo,
+    changes: [{ name: "alpha-change", start: true }],
+    shapings: [{ title: "Rate limits" }],
+    messages: Array.from({ length: count }, (_, n) => [
+      { author: "user" as const, text: `asked ${n + 1}` },
+      {
+        author: "orchestrator" as const,
+        text: `question ${n + 1}`,
+        question: {
+          about: n * 2 + 1,
+          choices: [
+            { decision: "attach" as const, change: "alpha-change" },
+            { decision: "shape" as const, shaping: "Rate limits" },
+          ],
+        },
+      },
+    ]).flat(),
+  };
+}
+
+test("Questions add no request", async ({ launch, screen }) => {
+  await resetFixture(screen);
+  const results = [];
+  for (const [repo, count] of [
+    ["one-question", 1],
+    ["ten-questions", 10],
+  ] as const) {
+    const { projectId } = await seedChat(screen, questions(repo, count));
+    results.push(
+      await measureRequests(launch, screen, {
+        path: `/?d=chat:${projectId}`,
+        ready: async (page) => {
+          const last = page.getByRole("group", "Choices").last();
+          await expect(last.getByRole("button", "Add to alpha-change")).toBeVisible();
+          await expect(last.getByRole("button", "Add to Rate limits")).toBeVisible();
+          await expect(page.getByRole("group", "Choices")).toHaveCount(count);
+        },
+        serviceCalls: async (setup) => {
+          const calls = await chatCalls(setup);
+          return calls.listMessages + calls.resolveMany + calls.related;
+        },
+      }),
+    );
+  }
+  const [small, large] = results;
+  expect(small?.requests).toBeGreaterThan(0);
+  expect(large?.requests).toBe(small?.requests);
+  expect(small?.serviceCalls).toBeGreaterThan(0);
+  expect(large?.serviceCalls).toBe(small?.serviceCalls);
+});
+
 test("Items without copies cost one refresh", async ({ context, screen }) => {
   await resetFixture(screen);
   const chips = FORGE_ITEMS.map(({ kind, number }) => `@[#${number}](ref:${kind}/${number}@1)`);
