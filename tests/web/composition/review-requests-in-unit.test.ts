@@ -1,3 +1,4 @@
+import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import type { FindingId, RequestId } from "@livespec/contracts";
 import {
@@ -38,9 +39,15 @@ const waitingOf = ({ w }: Planned) => w.app.resolve(RequestsToken).listWaiting(w
 const findingsOf = async ({ w, changeId }: Planned) =>
   (await w.app.resolve(ReviewsToken).listFindings(changeId)).flatMap((r) => r.findings);
 
-/** Everything the review commands write, on both sides of their transaction. */
+/** The review budget of every subject, read on a connection of its own. */
+function budgetsOf({ w }: Planned) {
+  using db = new Database(w.storePath);
+  return db.query("select * from review_budget order by subject_key").all();
+}
+
+/** The waiting requests, findings and review budgets. */
 async function stored(p: Planned) {
-  return { waiting: await waitingOf(p), findings: await findingsOf(p) };
+  return { waiting: await waitingOf(p), findings: await findingsOf(p), budgets: budgetsOf(p) };
 }
 
 const openRound = ({ w, changeId }: Planned) =>
@@ -191,6 +198,7 @@ describe("review requests in the command's transaction", () => {
         contentVersion: view.value.contentVersion,
       });
       expect(answered.ok).toBe(true);
+      expect((await findingsOf(p))[0]?.decisions.map((d) => d.state)).toEqual(["pending"]);
 
       const closed = await closeFixed(p, fix);
 
