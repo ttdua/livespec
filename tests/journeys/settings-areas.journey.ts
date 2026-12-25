@@ -53,6 +53,7 @@ test("Settings areas / Open the project settings", async ({ agent, screen }) => 
     "Skills",
     "MCP servers",
     "Runtime tools",
+    "Writable folders",
     "Maintenance",
   ]);
 });

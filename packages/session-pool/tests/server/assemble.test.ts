@@ -55,6 +55,7 @@ describe("assembly", () => {
       readOnly: "exclude",
       mode: () => undefined,
       env: () => ({}),
+      sandboxAccess: () => ({ write: [], writeFiles: [], read: [], keychain: false }),
       sessionMeta: () => undefined,
       runtimeReport: report,
     });
@@ -139,7 +140,7 @@ describe("assembly", () => {
     expect(bed.port.requestOf(id)?.preamble).toContain("## Focus: whole-change");
   });
 
-  test("Reviewer works in its copy", async () => {
+  test("Reviewer works in the worktree", async () => {
     bed = await createBed({ agent: { command: "opencode" }, tier: "broad" });
     const cwd = "/p/acme/app/.worktrees/add-login";
     const id = await openOk(
@@ -147,11 +148,10 @@ describe("assembly", () => {
       scoutRequest({ role: "reviewer", cwd, work: { kind: "reviewer", persona: "security" } }),
     );
     await launched(id);
-    const copy = `${cwd}/.copy`;
-    expect(bed.port.requestOf(id)?.cwd).toBe(copy);
+    expect(bed.port.requestOf(id)?.cwd).toBe(cwd);
     expect(bed.port.requestOf(id)?.confinement?.lockedPaths).toEqual(["/projects", "/data"]);
     expect(bed.skills.requests).toEqual([
-      expect.objectContaining({ delivery: "project-dir", worktreeDir: copy }),
+      expect.objectContaining({ delivery: "project-dir", worktreeDir: cwd }),
     ]);
     expect((await bed.repo.find(id))?.cwd).toBe(cwd);
   });

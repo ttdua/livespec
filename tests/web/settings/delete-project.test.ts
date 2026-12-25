@@ -72,6 +72,7 @@ const VIEW: ProjectSettingsView = {
     name: "acme/api",
     settingsVersion: 1,
     workflowPack: "superpowers",
+    writableFolders: [],
     clonePath: "/home/u/api",
     mode: "standard",
     frontier: false,

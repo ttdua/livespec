@@ -19,7 +19,12 @@ function sources(rows: number, holders: readonly Holder[] = []) {
           clonePath: "/home/u/ls_projects/acme/demo",
           settings: {
             version: 3,
-            value: { workflowPack: "agent-skills", mode: "premium", frontier: true },
+            value: {
+              workflowPack: "agent-skills",
+              mode: "premium",
+              frontier: true,
+              writableFolders: ["gen"],
+            },
           },
         } as never);
       },
@@ -115,6 +120,7 @@ test("call counts are equal for 1 and 20 rows with 2 agents", async () => {
     name: "acme/demo",
     settingsVersion: 3,
     workflowPack: "agent-skills",
+    writableFolders: ["gen"],
     clonePath: "/home/u/ls_projects/acme/demo",
     mode: "premium",
     frontier: true,

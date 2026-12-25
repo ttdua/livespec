@@ -193,7 +193,13 @@ export async function rig(
 
 function confinementUnder(dir: string) {
   const scratch = join(dir, "scratch");
-  return { lockedPaths: [dir], scratch, tmp: join(scratch, "tmp") };
+  return {
+    lockedPaths: [dir],
+    scratch,
+    tmp: join(scratch, "tmp"),
+    writablePaths: [],
+    writableFiles: [],
+  };
 }
 
 /** The session/prompt text blocks the fake received, one array per prompt. */

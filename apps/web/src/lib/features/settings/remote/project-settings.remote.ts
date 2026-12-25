@@ -1,6 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { form, getRequestEvent, query } from "$app/server";
-import { ok, parseId, type Async, type ProjectId } from "@livespec/contracts";
+import { ok, parseId, type Async, type DomainError, type ProjectId } from "@livespec/contracts";
 import { getProjects } from "#lib/features/projects/index.ts";
 import {
   McpLibraryToken,
@@ -9,6 +9,8 @@ import {
   SpecInitToken,
 } from "#lib/server/composition/tokens.ts";
 import { invalidFromDomain } from "#lib/server/remote/domain-error.ts";
+import { folderIssues, toFolders } from "../domain/folder-lines.ts";
+import { detailIssues } from "../domain/messages.ts";
 import { projectIdSchema } from "../schemas/project-id.schema.ts";
 import { projectModelsSchema } from "../schemas/project-models.schema.ts";
 import {
@@ -18,10 +20,12 @@ import {
   optInFormSchema,
   packSwitchFormSchema,
   skillSettingFormSchema,
+  writableFoldersFormSchema,
 } from "../schemas/project-settings.schema.ts";
 import { deleteProjectOutcome } from "../server/delete-project.ts";
 import { projectSettingsView } from "../server/project-settings.service.ts";
 import { projectSettingsSources } from "../server/scope-sources.ts";
+import { invalidIssues } from "./invalid-issues.ts";
 
 const scope = () => getRequestEvent().locals.scope;
 const NOT_FOUND = "Project not found";
@@ -43,12 +47,16 @@ export const getProjectSettings = query(projectIdSchema, async (raw) => viewOf(r
 /**
  * Runs an edit, then re-sets the page query with a fresh view: after a refusal too, because the row
  * may be gone (`server-not-found`, `skill-not-found`) or a holder may have appeared. A refusal is
- * then shown on the form.
+ * then shown on the form by `refuse`.
  */
-async function edit<T>(projectId: string, run: Async<T, string>): Promise<T> {
+async function edit<T>(
+  projectId: string,
+  run: Async<T, string>,
+  refuse: (error: DomainError<string>) => never = invalidFromDomain,
+): Promise<T> {
   const result = await run;
   getProjectSettings(projectId).set(await viewOf(projectId));
-  if (!result.ok) invalidFromDomain(result.error);
+  if (!result.ok) refuse(result.error);
   return result.value;
 }
 
@@ -67,6 +75,25 @@ export const saveProjectModels = form(
     const id = projectOf(projectId);
     const projects = scope().resolve(ProjectsToken);
     await edit(projectId, projects.changeSettings(id, expectedVersion, { mode, frontier }));
+  },
+);
+
+/** `setWritableFolders.for(projectId)`: replaces the list with the lines of `folders`. */
+export const setWritableFolders = form(
+  writableFoldersFormSchema,
+  async ({ projectId, expectedVersion, folders }) => {
+    const id = projectOf(projectId);
+    const projects = scope().resolve(ProjectsToken);
+    const writableFolders = toFolders(folders);
+    await edit(
+      projectId,
+      projects.changeSettings(id, expectedVersion, { writableFolders }),
+      (refusal) => {
+        const issues = folderIssues(writableFolders, detailIssues(refusal));
+        if (issues.length > 0) invalidIssues(issues);
+        invalidFromDomain(refusal);
+      },
+    );
   },
 );
 

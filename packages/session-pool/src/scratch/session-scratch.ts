@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, realpath, rm } from "node:fs/promises";
+import { chmod, mkdir, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   domainError,
@@ -12,6 +12,7 @@ import {
   type SessionRole,
 } from "@livespec/contracts";
 import { errorCode, errorName } from "../error-name.ts";
+import { isWithin } from "../sandbox/confinement.ts";
 import type { SessionRecord } from "../store/index.ts";
 import {
   existingHome,
@@ -29,17 +30,25 @@ import {
   OWNER_ONLY,
   ScratchRefused,
 } from "./folder.ts";
-import { requireOwnCopy } from "./own-copy.ts";
 import { realPaths, rootOf } from "./paths.ts";
 import { createLocator } from "./real-location.ts";
 import { REMOVING_PREFIX, removeSessionFolder } from "./removal.ts";
 import { removeTree } from "./remove-tree.ts";
 
-export type ScratchOwner = Pick<SessionRecord, "id" | "role" | "cwd">;
+export type ScratchOwner = Pick<SessionRecord, "id" | "role" | "cwd" | "projectId">;
 
 export type ScratchPlace = {
   readonly cwd: string;
   readonly confinement: SessionConfinement;
+  /** What the session's activity has to say about the folders that were not opened. */
+  readonly warnings: readonly string[];
+};
+
+/** What a session that builds may write besides its scratch folder; absolute, real and existing. */
+export type OpenedFolders = {
+  readonly paths: readonly string[];
+  readonly files: readonly string[];
+  readonly warnings: readonly string[];
 };
 
 /**
@@ -60,31 +69,41 @@ export type SessionScratchDeps = {
   /** The projects roots, as configured and stored; resolved on every call. */
   roots(): Promise<readonly string[]>;
   dataDir: string;
-  copyCheckout(from: string, to: string): Async<void, string>;
+  /**
+   * The folders opened for a `reviewer` or `verifier` whose `cwd` is its real checkout. Nothing
+   * outside the checkout that it answers may equal, hold or lie in one of `lockedPaths`;
+   * `checkoutRoots` are the ones of them that are projects roots holding the checkout. A rejection
+   * fails `prepare` or `reopen`.
+   */
+  openFolders(
+    s: ScratchOwner,
+    lockedPaths: readonly string[],
+    checkoutRoots: readonly string[],
+  ): Promise<OpenedFolders>;
   logger: Logger;
 };
 
-/** Roles that build and test, so they work in a copy of the checkout. */
-const COPY_ROLES: readonly SessionRole[] = ["reviewer", "verifier"];
+/** Roles that build and test, so they also write build folders and toolchain caches. */
+const BUILDING_ROLES: readonly SessionRole[] = ["reviewer", "verifier"];
+
+const NOTHING_OPENED: OpenedFolders = { paths: [], files: [], warnings: [] };
 
 const OUTSIDE_ROOTS = "the checkout is outside every projects root";
 
-/** The real checkout, `undefined` when it is gone. Throws when it lies where nothing is locked. */
-async function lockedCheckoutIfAny(cwd: string, area: Area): Promise<string | undefined> {
+/** The real checkout. Throws when it is gone or lies where nothing is locked. */
+async function lockedCheckout(cwd: string, area: Area) {
   const [checkout] = await realPaths([cwd]);
-  if (checkout !== undefined && rootOf(checkout, area.roots) === undefined) {
-    throw new ScratchRefused(OUTSIDE_ROOTS);
-  }
-  return checkout;
+  if (checkout === undefined) throw new ScratchRefused("the checkout is missing");
+  const root = rootOf(checkout, area.roots);
+  if (root === undefined) throw new ScratchRefused(OUTSIDE_ROOTS);
+  return { checkout, root };
 }
 
 /** The real checkout and the empty place for its session's folder. */
 async function placeFor(s: ScratchOwner, area: Area) {
-  const checkout = await realpath(s.cwd);
-  const root = rootOf(checkout, area.roots);
-  if (root === undefined) throw new ScratchRefused(OUTSIDE_ROOTS);
+  const { checkout, root } = await lockedCheckout(s.cwd, area);
   const home = homeUnder(root, area);
-  return { checkout, root, home, folder: join(home, s.id) };
+  return { checkout, home, folder: join(home, s.id), root };
 }
 
 /** Makes `tmp` inside the session's folder; anything else found under that name is unlinked. */
@@ -106,11 +125,6 @@ async function makeFolder(s: ScratchOwner, area: Area) {
   await mkdir(place.folder);
   return place;
 }
-
-const placeOf = (s: ScratchOwner, folder: string, area: Area): ScratchPlace => ({
-  cwd: COPY_ROLES.includes(s.role) ? join(folder, "work") : s.cwd,
-  confinement: { lockedPaths: area.locked, scratch: folder, tmp: join(folder, "tmp") },
-});
 
 const causeOf = (error: unknown) => ({
   error: errorName(error),
@@ -137,45 +151,49 @@ export function createSessionScratch(d: SessionScratchDeps): SessionScratch {
     );
   }
 
-  async function copyInto(s: ScratchOwner, checkout: string, work: string): Promise<void> {
-    const startedAt = performance.now();
-    const copied = await d.copyCheckout(checkout, work);
-    if (!copied.ok) throw new ScratchRefused(copied.error.message);
-    d.logger.info("working copy made", {
-      sessionId: s.id,
-      durationMs: Math.round(performance.now() - startedAt),
-    });
+  async function placeOf(
+    s: ScratchOwner,
+    checkout: string,
+    folder: string,
+    area: Area,
+  ): Promise<ScratchPlace> {
+    const opened = BUILDING_ROLES.includes(s.role)
+      ? await d.openFolders(
+          { ...s, cwd: checkout },
+          area.locked,
+          area.roots.filter((root) => isWithin(checkout, root)),
+        )
+      : NOTHING_OPENED;
+    return {
+      cwd: s.cwd,
+      confinement: {
+        lockedPaths: area.locked,
+        scratch: folder,
+        tmp: join(folder, "tmp"),
+        writablePaths: opened.paths,
+        writableFiles: opened.files,
+      },
+      warnings: opened.warnings,
+    };
   }
 
   async function create(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
     const { checkout, home, folder } = await makeFolder(s, area);
-    const place = placeOf(s, folder, area);
     try {
       await ensureTmp(folder);
-      if (COPY_ROLES.includes(s.role)) await copyInto(s, checkout, place.cwd);
+      return await placeOf(s, checkout, folder, area);
     } catch (error) {
       await discard(s.id, home);
       throw error;
     }
-    return place;
-  }
-
-  async function reuseCopy(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
-    const folder = await findFolder(s.id, area);
-    if (folder === undefined) throw new ScratchRefused("the working copy is missing");
-    await ensureTmp(folder);
-    await requireOwnCopy(join(folder, "work"));
-    return placeOf(s, folder, area);
   }
 
   async function reuse(s: ScratchOwner, area: Area): Promise<ScratchPlace> {
-    const checkout = await lockedCheckoutIfAny(s.cwd, area);
-    if (COPY_ROLES.includes(s.role)) return reuseCopy(s, area);
-    if (checkout === undefined) throw new ScratchRefused("the checkout is missing");
+    const { checkout } = await lockedCheckout(s.cwd, area);
     const folder = await findFolder(s.id, area);
     if (folder === undefined) return create(s, area);
     await ensureTmp(folder);
-    return placeOf(s, folder, area);
+    return placeOf(s, checkout, folder, area);
   }
 
   async function attempt(

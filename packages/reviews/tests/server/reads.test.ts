@@ -66,7 +66,7 @@ describe("listFindings", () => {
     const r2 = roundOf("r2", { number: 2, openedAt: new Date(2_000) });
     await h.repo().insertRound(r1);
     await h.repo().insertRound(r2);
-    const v = (verdict: "confirmed" | "refuted", reason: string) => ({
+    const v = (verdict: "confirmed" | "refuted" | "unclear", reason: string) => ({
       verdict,
       reason,
       sessionId: idOf("session", "s-v"),
@@ -77,7 +77,8 @@ describe("listFindings", () => {
       .insertFindings([
         findingOf("f1", r1, { verdicts: [v("confirmed", "a"), v("refuted", "b")] }),
         findingOf("f2", r1, { rebuttals: [{ evidence: "e", at: AT }] }),
-        findingOf("f3", r2),
+        findingOf("f3", r2, { verdicts: [v("refuted", "c"), v("unclear", "d")] }),
+        findingOf("f4", r2, { verdicts: [v("unclear", "e")] }),
       ]);
     const views = await h.service.listFindings(CHANGE);
     expect(views.map((r) => r.id)).toEqual([r1.id, r2.id]);
@@ -93,6 +94,7 @@ describe("listFindings", () => {
       disputed: false,
       rebuttals: [{ evidence: "e" }],
     });
+    expect(views[1]?.findings.map((f) => f.disputed)).toEqual([false, false]);
   });
 
   test("an unknown change gives an empty list", async () => {

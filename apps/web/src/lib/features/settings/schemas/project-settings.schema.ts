@@ -12,6 +12,8 @@ const limit = <const T extends readonly [string, ...string[]]>(values: T) =>
 const roles = limit(SESSION_ROLES);
 const phaseKinds = limit(PHASE_KINDS);
 
+const MAX_FOLDERS_TEXT = 60_000;
+
 const name = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
 
 export const skillSettingFormSchema = v.object({
@@ -47,6 +49,13 @@ export const packSwitchFormSchema = v.object({
   projectId: projectIdSchema,
   expectedVersion: shownVersion,
   packId: v.pipe(v.string(), v.minLength(1), v.maxLength(200)),
+});
+
+/** `folders` is one path per line. */
+export const writableFoldersFormSchema = v.object({
+  projectId: projectIdSchema,
+  expectedVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
+  folders: v.pipe(v.string(), v.maxLength(MAX_FOLDERS_TEXT)),
 });
 
 export const initSpecsFormSchema = v.object({ projectId: projectIdSchema });

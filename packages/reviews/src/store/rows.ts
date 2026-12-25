@@ -32,7 +32,7 @@ const RouteSchema = v.variant("kind", [
   v.object({ kind: v.literal("fix-here") }),
 ]);
 const VerdictSchema = v.object({
-  verdict: v.picklist(["confirmed", "refuted"]),
+  verdict: v.picklist(["confirmed", "refuted", "unclear"]),
   reason: Str,
   sessionId: Str,
   at: Str,

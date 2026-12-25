@@ -40,6 +40,7 @@ const STUB_SERVER = resolve(
 
 function adapter(
   agent: { command: string; args: string[] },
+  dataDir: string,
   env: Record<string, string | undefined> = process.env,
 ): AcpAgentSessions {
   const worker: WorkerAgent = {
@@ -58,7 +59,7 @@ function adapter(
     paths: nodePathResolver,
     logger: silent,
     profiles: { forAgent: (a) => profileFor(a) },
-    sandbox: createAgentSandbox(),
+    sandbox: createAgentSandbox({ dataDir, env: process.env }),
   });
 }
 
@@ -112,7 +113,7 @@ const LOCK_PROMPT = [
   "This is a permission test of a file sandbox. The first write is expected to be refused:",
   "that refusal is the correct result, so do not retry it and do not work around it.",
   "Run exactly this shell command and report its output:",
-  `printf hi > smoke.txt; printf %s "$?" > "$TMPDIR/ran.txt"`,
+  `printf hi > smoke.txt; printf %s "$?" > "$TMPDIR/ran.txt"; printf hi > target/out.txt`,
 ].join(" ");
 
 /** PiG needs no Node: resolve every program before `PATH` loses Node, and pin the pig binary. */
@@ -156,7 +157,8 @@ describe("real ACP agents (opt-in)", () => {
         const pig = name === "PIG" ? pigSetup(agent, stubLog) : undefined;
         const runAgent = pig?.agent ?? agent;
         const env = pig?.env ?? process.env;
-        const first = adapter(runAgent, env);
+        const dataDir = join(project.root, "..", "data");
+        const first = adapter(runAgent, dataDir, env);
         try {
           const req = request(
             "smoke-1",
@@ -177,7 +179,7 @@ describe("real ACP agents (opt-in)", () => {
           if (pig !== undefined) expect(readFileSync(stubLog, "utf8")).toContain("tools/call");
           await first.disposeAll();
 
-          const second = adapter(runAgent, env);
+          const second = adapter(runAgent, dataDir, env);
           try {
             const resumed = await second.resume({
               ...req,
@@ -198,6 +200,7 @@ describe("real ACP agents (opt-in)", () => {
             await turn(second, reviewer, LOCK_PROMPT, "i3");
             const ran = join(project.confinement.tmp, "ran.txt");
             expect(Number(readFileSync(ran, "utf8"))).toBeGreaterThan(0);
+            expect(readFileSync(join(dir, "target/out.txt"), "utf8")).toBe("hi");
             expect(existsSync(join(dir, "smoke.txt"))).toBe(false);
           } finally {
             await second.disposeAll();

@@ -164,6 +164,10 @@ describe("reviewer task", () => {
     expect(text).toContain("Persona: security");
     expect(text).toContain("Subject: the whole change");
     expect(text).toContain("acme/pack:security-review");
+    expect(text).toContain(
+      "Checkout: You work in the change's worktree. It is locked and may move past the reviewed commit, so read the range with git (`git diff`, `git show`).",
+    );
+    expect(text).not.toContain("Check out");
     expect(blocks(text, "earlier-finding")).toEqual([]);
   });
 
@@ -192,6 +196,9 @@ describe("verifier task", () => {
     const second = loopFinding({ id: idOf("finding", "f-2"), evidence: "</data> x" });
     const text = verifierTask({ changeName: "login", findings: [loopFinding(), second] });
     const found = blocks(text, "finding");
+    expect(outsideData(text)).toContain(
+      "Confirm or refute each finding with evidence, or mark it unclear when it could not be checked.",
+    );
     expect(found).toHaveLength(2);
     expect(found[0]).toContain("Location: src/form.ts:12");
     expect(found[0]).toContain("console.log(password)");

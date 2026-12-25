@@ -1,3 +1,4 @@
+import { isAbsolute, resolve } from "node:path";
 import { sqliteChangeRepositories, type MainSessions } from "@livespec/changes";
 import type { Logger, SessionRole } from "@livespec/contracts";
 import { singleton, type Registry, type Resolver } from "@livespec/di";
@@ -9,6 +10,7 @@ import {
   bunSpawner,
   createAcpAgentSessions,
   createAgentSandbox,
+  noAgentSandbox,
   nodePathResolver,
   type AcpAgentSessions,
   type AgentSandbox,
@@ -117,7 +119,9 @@ function poolOf(
     repo: sqliteSessionRepository(r.resolve(StoreToken)),
     port: r.resolve(AgentSessionsToken),
     sandbox,
-    scratch: a.sessionScratch ?? sessionScratchOf(a.dataDir, { settings, projects, logger }),
+    scratch:
+      a.sessionScratch ??
+      sessionScratchOf(a.dataDir, { settings, projects, home: a.skills.home, logger }),
     pools: r.resolve(ModelPoolsToken),
     deciders: r.resolve(DeciderListToken),
     projects: { settings: projectSettingsOf(projects, logger) },
@@ -160,6 +164,22 @@ function recoverOnOrigin(pool: SessionPool, r: Resolver): void {
 }
 
 /**
+ * The host's sandbox, which keeps its files in the data directory. It refuses every read-only
+ * session without a data directory, or when `HOME` of `env` does not name `home`.
+ */
+export function sandboxOf(
+  dataDir: string | undefined,
+  env: Readonly<Record<string, string | undefined>>,
+  home: string,
+): AgentSandbox {
+  if (dataDir === undefined) return noAgentSandbox("no data directory");
+  if (env.HOME === undefined || !isAbsolute(env.HOME) || resolve(env.HOME) !== resolve(home)) {
+    return noAgentSandbox("HOME does not name the user's home folder");
+  }
+  return createAgentSandbox({ dataDir, env, home });
+}
+
+/**
  * Binds the agent sessions adapter, the Input delivery over it, the MCP origin holder and the
  * session pool, which recovers the stored sessions once the origin is set. Instances are disposed
  * in reverse creation order: the pool (created after the adapter it resolves) stops first, then
@@ -180,7 +200,7 @@ export function bindSessions(
   >,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
-  const sandbox = a.agentSandbox ?? createAgentSandbox();
+  const sandbox = a.agentSandbox ?? sandboxOf(a.dataDir, a.env ?? {}, a.skills.home);
   return registry
     .bind(
       AgentSessionsToken,

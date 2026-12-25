@@ -65,7 +65,11 @@ const WorkSchema = v.variant("kind", [
     subject: SubjectSchema,
     persona: v.exactOptional(v.picklist(["security", "performance", "ui"])),
   }),
-  v.object({ kind: v.literal("verifier"), findingIds: v.array(idSchema("finding")) }),
+  v.object({
+    kind: v.literal("verifier"),
+    findingIds: v.array(idSchema("finding")),
+    headSha: v.exactOptional(Str),
+  }),
 ]);
 
 const ReviewStateSchema = v.variant("kind", [

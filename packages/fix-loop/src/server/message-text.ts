@@ -1,6 +1,6 @@
 import type { DomainError, FindingId } from "@livespec/contracts";
 import type { HaltReason } from "../domain/build.ts";
-import type { LoopFinding } from "../domain/facts.ts";
+import type { LoopFinding, LoopVerdict } from "../domain/facts.ts";
 import { oneLine, withData } from "./data-text.ts";
 
 export type MainMessage = { readonly class: "signal" | "notice"; readonly text: string };
@@ -68,14 +68,22 @@ function greenMessage(summary: string, end: Extract<BuildEnd, { kind: "green" }>
 }
 
 export type ReviewEnd =
-  | { readonly kind: "completed"; readonly round: number; readonly findings: number }
+  | {
+      readonly kind: "completed";
+      readonly round: number;
+      readonly findings: number;
+      /** The change moved past the reviewed commit. */
+      readonly outdated?: true;
+    }
   | {
       readonly kind: "verified";
       /** A finding closed before its verdict has none. */
       readonly verdicts: readonly {
         readonly findingId: FindingId;
-        readonly verdict?: "confirmed" | "refuted";
+        readonly verdict?: LoopVerdict;
       }[];
+      /** The change moved past the commit of the verifier's dispatch. */
+      readonly outdated?: true;
     }
   | {
       readonly kind: "cancelled" | "stopped";
@@ -89,17 +97,26 @@ const reviewName = (work: "reviewer" | "verifier", round: number | undefined): s
   return round === undefined ? "Review" : `Review round ${round}`;
 };
 
+const OUTDATED_REVIEW =
+  " The change moved on meanwhile, so this result is outdated: review again once its findings are closed.";
+const OUTDATED_VERDICTS =
+  " The change moved on meanwhile, so these verdicts are outdated: verify again.";
+
 /** The one message about a review or verifier dispatch that ended; a stop is a notice. */
 export function reviewEndMessage(end: ReviewEnd): MainMessage {
   if (end.kind === "completed") {
     const noun = end.findings === 1 ? "finding" : "findings";
-    return signal(`Review round ${end.round} is completed with ${end.findings} ${noun}.`);
+    const outdated = end.outdated ? OUTDATED_REVIEW : "";
+    return signal(
+      `Review round ${end.round} is completed with ${end.findings} ${noun}.${outdated}`,
+    );
   }
   if (end.kind === "verified") {
     const verdicts = end.verdicts.map(
       (v) => `${v.findingId} ${v.verdict ?? "closed without a verdict"}`,
     );
-    return signal(`Verification is done: ${verdicts.join(", ")}.`);
+    const outdated = end.outdated ? OUTDATED_VERDICTS : "";
+    return signal(`Verification is done: ${verdicts.join(", ")}.${outdated}`);
   }
   return {
     class: end.kind === "stopped" ? "notice" : "signal",

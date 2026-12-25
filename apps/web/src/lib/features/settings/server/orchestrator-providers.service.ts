@@ -8,10 +8,10 @@ import {
 } from "@livespec/model-pools";
 import type { ModelPools } from "@livespec/model-pools/server";
 import {
-  listedIssues,
+  detailIssues,
   providerIssues,
   type FormIssue,
-  type ListedIssue,
+  type SettingsIssue,
 } from "../domain/messages.ts";
 import { originChanged } from "../domain/provider-origin.ts";
 import type { ProviderForm } from "../schemas/orchestrator-provider.schema.ts";
@@ -95,7 +95,7 @@ function formPaths(path: string, form: ProviderForm): string[] {
 }
 
 function onFormRows(error: DomainError<string>, form: ProviderForm): DomainError<string> {
-  const issues: ListedIssue[] = listedIssues(error).flatMap(({ path, message }) =>
+  const issues: SettingsIssue[] = detailIssues(error).flatMap(({ path, message }) =>
     formPaths(path, form).map((formPath) => ({ path: formPath, message })),
   );
   return issues.length === 0 ? error : { ...error, details: { ...error.details, issues } };

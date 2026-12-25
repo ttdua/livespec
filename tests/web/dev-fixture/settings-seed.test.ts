@@ -341,6 +341,22 @@ describe("resetSettingsScenario", () => {
     await t.dispose();
   });
 
+  test("puts the writable folders of the seeded projects back to none", async () => {
+    const t = await setup();
+    const seeded = await t.seed();
+    const projectId = idOf("project", seeded.projectId);
+    const saved = await t.seedPorts.projects.changeSettings(projectId, 1, {
+      writableFolders: ["gen"],
+    });
+    expect(saved.ok).toBe(true);
+
+    await t.reset();
+
+    const projects = await t.seedPorts.projects.list();
+    expect(projects.map((p) => p.settings.value.writableFolders)).toEqual(projects.map(() => []));
+    await t.dispose();
+  });
+
   test("seeding after a reset works again", async () => {
     const t = await setup();
     await t.seed({ variant: "skills-imported" });

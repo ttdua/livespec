@@ -247,6 +247,18 @@ describe("submitVerdicts", () => {
     expect(f1?.itemVersion).toBe(1);
   });
 
+  test("Finding that could not be checked", async () => {
+    const { ids } = await roundWith(findingItem());
+    const reason = "the build may not write to gen/";
+    const answer = must(
+      await h.service.submitVerdicts(verifier, [{ findingId: ids[0], verdict: "unclear", reason }]),
+    );
+    expect(answer.refused).toEqual([]);
+    const stored = await h.repo().getFinding(idOf("finding", String(ids[0])));
+    expect(stored?.verdicts.map((v) => [v.verdict, v.reason])).toEqual([["unclear", reason]]);
+    expect(stored?.disposition).toBeUndefined();
+  });
+
   test("Verdicts in one batch", async () => {
     const { ids } = await roundWith(findingItem(), findingItem());
     const answer = must(

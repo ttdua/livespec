@@ -74,6 +74,9 @@ export type LoopUnit = {
   readonly receipts: readonly LoopReceipt[];
 };
 
+/** What a verifier found; `unclear` when it could not check the finding. */
+export type LoopVerdict = "confirmed" | "refuted" | "unclear";
+
 export type LoopFinding = {
   readonly id: FindingId;
   readonly title: string;
@@ -87,7 +90,7 @@ export type LoopFinding = {
   readonly disposition?: string;
   readonly verdicts: readonly {
     readonly sessionId: SessionId;
-    readonly verdict: "confirmed" | "refuted";
+    readonly verdict: LoopVerdict;
   }[];
 };
 

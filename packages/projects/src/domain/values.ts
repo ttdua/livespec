@@ -29,6 +29,7 @@ export type ProjectSettings = Readonly<{
   dependencyBlock: DependencyBlock;
   specConcurrency: SpecConcurrency;
   workflowPack: string;
+  writableFolders: readonly string[];
 }>;
 
 export type ProjectSettingName = keyof ProjectSettings;
@@ -42,6 +43,7 @@ export const DEFAULT_PROJECT_SETTINGS: Omit<ProjectSettings, "connection" | "orc
   dependencyBlock: "start",
   specConcurrency: "lock",
   workflowPack: "agent-skills",
+  writableFolders: [],
 };
 
 export type AppSettings = Readonly<{

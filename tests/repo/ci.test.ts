@@ -67,18 +67,21 @@ const ci = await load(".github/workflows/ci.yml");
 const e2e = await load(".github/workflows/e2e.yml");
 const release = await load(".github/workflows/pi-acp-release.yml");
 const browser = await load(".github/actions/chrome-headless-shell/action.yml");
+const setupNono = await load(".github/actions/setup-nono/action.yml");
 const setupBun = await load(".github/actions/setup-bun/action.yml");
 const setupTask = await load(".github/actions/setup-task/action.yml");
 const ciDoc = workflow(ci);
 const e2eDoc = workflow(e2e);
 const releaseDoc = workflow(release);
 const browserDoc = composite(browser);
+const setupNonoDoc = composite(setupNono);
 const setupBunDoc = composite(setupBun);
 const setupTaskDoc = composite(setupTask);
 
 const SETUP = "./.github/actions/setup-bun";
 const TASK = "./.github/actions/setup-task";
 const BROWSER = "./.github/actions/chrome-headless-shell";
+const NONO = "./.github/actions/setup-nono";
 const runs = (job: Job) => (job.steps ?? []).map((step) => step.run ?? "");
 const uses = (job: Job) => (job.steps ?? []).map((step) => step.uses ?? "");
 const needs = (job: Job) => [job.needs ?? []].flat();
@@ -113,9 +116,10 @@ test("Workflow shape", () => {
     uses(macos).findIndex((u) => u.startsWith("actions/checkout@")),
     uses(macos).indexOf(SETUP),
     uses(macos).indexOf(TASK),
+    uses(macos).indexOf(NONO),
     runs(macos).indexOf("task test:macos"),
   ];
-  expect(order).toEqual([0, 1, 2, 3]);
+  expect(order).toEqual([0, 1, 2, 3, 4]);
 
   const ok = jobOf(ciDoc, "ci-ok");
   const others = Object.keys(ciDoc.jobs).filter((name) => name !== "ci-ok");
@@ -406,6 +410,20 @@ test("browser action verifies a sha256 before unzip, checks libs and exports the
   expect(browser.text).toContain('ldd "$bin" | grep "not found"');
   expect(browser.text).toContain("CHROME_HEADLESS_SHELL_PATH");
   expect(browser.text).toContain("$GITHUB_ENV");
+});
+
+test("setup-nono verifies the pinned release before unpacking it and puts it on PATH", () => {
+  expect(setupNonoDoc.runs.using).toBe("composite");
+  const script = setupNonoDoc.runs.steps.map((step) => step.run ?? "").join("\n");
+  expect(script).toContain(
+    "https://github.com/nolabs-ai/nono/releases/download/v0.84.0/nono-v0.84.0-aarch64-apple-darwin.tar.gz",
+  );
+  expect(script).toContain("curl -fsSL");
+  const verify = script.indexOf("shasum -a 256 -c");
+  expect(script).toContain("7979b3eeb3d3c13338e55ddeb05a2a9208cd637567c4bc16be28c377cdc5527a");
+  expect(verify).toBeGreaterThanOrEqual(0);
+  expect(script.indexOf("tar -x")).toBeGreaterThan(verify);
+  expect(script).toContain("$GITHUB_PATH");
 });
 
 test("release archives pack the Go bridge", () => {

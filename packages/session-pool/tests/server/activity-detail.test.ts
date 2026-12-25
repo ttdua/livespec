@@ -51,13 +51,13 @@ describe("tool call detail", () => {
     });
   });
 
-  test("A reviewer's diff is relative to its working copy", async () => {
+  test("A reviewer's diff is relative to its worktree", async () => {
     bed = await createBed({ sqlite: true, tier: "broad" });
     const work = { kind: "reviewer", persona: "security" } as const;
     const id = await openIdle(bed, scoutRequest({ role: "reviewer", cwd: "/w", work }));
-    const diffs = ["/w/.copy/src/a.ts", "/w/src/b.ts"].map((path) => ({ path, newText: "two" }));
+    const diffs = ["/w/src/a.ts", "/elsewhere/src/b.ts"].map((path) => ({ path, newText: "two" }));
     await record(id, [completed({ diffs })]);
-    const shown = ["src/a.ts", "/w/src/b.ts"];
+    const shown = ["src/a.ts", "/elsewhere/src/b.ts"];
     expect((await bed.pool.activityDetail(id, 1))?.diffs.map((d) => d.path)).toEqual(shown);
     const [row] = await bed.pool.activity(id, { after: 0, limit: 5 });
     expect(row?.summary?.files.map((f) => f.path)).toEqual(shown);

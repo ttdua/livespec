@@ -4,12 +4,18 @@ import type { LoopSession } from "../domain/facts.ts";
 import { inputKeys } from "../domain/input-keys.ts";
 import type { ReviewDispatch } from "../domain/review-dispatch.ts";
 import { reviewStopFor } from "../domain/stops.ts";
-import { verification } from "../domain/verification.ts";
 import { closedReason, isOpen } from "./build-facts.ts";
 import { readRepo } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
 import { reviewReminder } from "./message-text.ts";
-import { cancelDispatch, closeDispatch, endCompleted, roundOf } from "./review-end.ts";
+import {
+  cancelDispatch,
+  endCompleted,
+  endVerified,
+  hasMovedPast,
+  roundOf,
+  verdictsOf,
+} from "./review-end.ts";
 import { isActive, replaceReview } from "./review-store.ts";
 
 type Running = ReviewDispatch & {
@@ -32,17 +38,21 @@ async function resultOf(
   if (d.work.kind === "reviewer") {
     const round = await roundOf(rt, d);
     if (round?.state !== "completed") return { roundCancelled: round?.state !== "open" };
-    return { end: () => endCompleted(rt, d, round), roundCancelled: false };
+    const end = async () =>
+      endCompleted(rt, d, round, await hasMovedPast(rt, d.changeId, round.headSha));
+    return { end, roundCancelled: false };
   }
-  const rounds = await rt.reviews.ofChange(d.changeId);
-  const verdicts = verification({
-    findingIds: d.work.findingIds,
-    findings: rounds.flatMap((r) => r.findings),
-    sessions: sessions.map((s) => s.id),
-  });
+  const ids = sessions.map((s) => s.id);
+  const verdicts = await verdictsOf(rt, d, ids);
   if (verdicts === undefined) return { roundCancelled: false };
-  const state = { kind: "ended", at: rt.clock.now() } as const;
-  const end = () => closeDispatch(rt, d, state, { kind: "verified", verdicts });
+  const { headSha } = d.work;
+  const end = async () =>
+    endVerified(
+      rt,
+      d,
+      verdicts,
+      headSha !== undefined && (await hasMovedPast(rt, d.changeId, headSha)),
+    );
   return { end, roundCancelled: false };
 }
 

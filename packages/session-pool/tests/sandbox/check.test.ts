@@ -1,65 +1,136 @@
-import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createAgentSandbox, type SandboxRunner } from "../../src/sandbox/sandbox.ts";
+import { FOUND, freshDataDir, prober, removeDataDirs } from "./support.ts";
 
-const found = () => "/usr/bin/bwrap";
+afterEach(removeDataDirs);
 
-/** A sandbox program that lets the probe write the folders named in `writes`. */
-function prober(writes: () => readonly ("locked" | "scratch")[], stderr = "") {
-  const calls: string[] = [];
-  const run: SandboxRunner = async ({ args }) => {
-    const [locked = "", scratch = ""] = args.slice(-2);
-    const folders = { locked, scratch };
-    calls.push(dirname(locked));
-    for (const name of writes()) writeFileSync(join(folders[name], "probe"), "x\n");
-    return { code: 0, stderr };
-  };
-  return { calls, run };
-}
+const sandboxOf = (o: Partial<Parameters<typeof createAgentSandbox>[0]> = {}) =>
+  createAgentSandbox({
+    dataDir: freshDataDir(),
+    platform: "linux",
+    which: FOUND,
+    gitConfigFiles: async () => [],
+    env: process.env,
+    ...o,
+  });
 
-const linux = (run: SandboxRunner) =>
-  createAgentSandbox({ platform: "linux", which: found, run }).check();
+const linux = (run: SandboxRunner) => sandboxOf({ run }).check();
+
+const NOT_STARTED = { ok: false, reason: "the sandbox did not start" } as const;
 
 describe("sandbox check", () => {
-  test("Linux without bwrap", async () => {
+  test.each(["darwin", "linux"] as const)("Host without nono on %s", async (platform) => {
     const p = prober(() => ["scratch"]);
-    const sandbox = createAgentSandbox({ platform: "linux", which: () => null, run: p.run });
-    expect(await sandbox.check()).toEqual({ ok: false, reason: "bwrap is not installed" });
-    expect(p.calls).toEqual([]);
+    const sandbox = sandboxOf({ platform, which: () => null, run: p.run });
+    expect(await sandbox.check()).toEqual({ ok: false, reason: "nono is not installed" });
+    expect(p.runs).toEqual([]);
+  });
+
+  test("nono is looked up on the PATH of the given environment", async () => {
+    const sandbox = createAgentSandbox({ dataDir: freshDataDir(), env: { PATH: "" } });
+    expect(await sandbox.check()).toEqual({ ok: false, reason: "nono is not installed" });
+  });
+
+  test("the probe reads the PATH of the given environment", async () => {
+    const onPath = freshDataDir();
+    const p = prober(() => ["scratch"]);
+    let profile = "";
+    const run: SandboxRunner = async (a) => {
+      const file = a.args[a.args.indexOf("--profile") + 1];
+      if (a.args.includes("--profile") && file !== undefined) profile = readFileSync(file, "utf8");
+      return p.run(a);
+    };
+    await sandboxOf({ run, env: { PATH: onPath } }).check();
+    expect(profile).toContain(onPath);
+  });
+
+  test("Untested version", async () => {
+    const p = prober(() => ["scratch"], { version: "nono 0.85.0\n" });
+    expect(await linux(p.run)).toEqual({
+      ok: false,
+      reason: "nono 0.85.0 is not supported, install 0.84.x",
+    });
+    expect(p.runs).toEqual([{ command: FOUND(), args: ["--version"] }]);
+  });
+
+  test("an output without a version is an unknown version", async () => {
+    const p = prober(() => ["scratch"], { version: "nono\n" });
+    expect(await linux(p.run)).toEqual({ ok: false, reason: "the version of nono is unknown" });
+    expect(p.runs).toHaveLength(1);
   });
 
   test("Unsupported platform", async () => {
     const p = prober(() => ["scratch"]);
-    const sandbox = createAgentSandbox({ platform: "win32", which: found, run: p.run });
-    expect(await sandbox.check()).toEqual({
+    expect(await sandboxOf({ platform: "win32", run: p.run }).check()).toEqual({
       ok: false,
       reason: "sandboxes are not supported on win32",
     });
-    expect(p.calls).toEqual([]);
+    expect(p.runs).toEqual([]);
   });
 
-  test("passes when only the scratch write worked, and removes its folder", async () => {
+  test("probes inside the data directory when only the scratch write works, and cleans up", async () => {
+    const dataDir = freshDataDir();
     const p = prober(() => ["scratch"]);
-    expect(await linux(p.run)).toEqual({ ok: true });
-    expect(existsSync(p.calls[0] ?? "")).toBe(false);
+    expect(await sandboxOf({ dataDir, run: p.run }).check()).toEqual({ ok: true });
+    expect(dirname(p.probed[0] ?? "")).toBe(join(dataDir, "sandbox"));
+    expect(existsSync(p.probed[0] ?? "")).toBe(false);
+  });
+
+  test("the first check removes leftover profiles", async () => {
+    const dataDir = freshDataDir();
+    const leftover = join(dataDir, "sandbox/x.json");
+    mkdirSync(dirname(leftover));
+    writeFileSync(leftover, "{}");
+    await sandboxOf({ dataDir, run: prober(() => ["scratch"]).run }).check();
+    expect(existsSync(leftover)).toBe(false);
+  });
+
+  test("a data directory in a temporary folder fails before the probe", async () => {
+    const dataDir = mkdtempSync(join(process.platform === "darwin" ? tmpdir() : "/tmp", "ls-"));
+    try {
+      const p = prober(() => ["scratch"]);
+      const sandbox = sandboxOf({
+        dataDir,
+        platform: process.platform === "darwin" ? "darwin" : "linux",
+        run: p.run,
+      });
+      expect(await sandbox.check()).toEqual({
+        ok: false,
+        reason: "the data directory lies in a temporary folder",
+      });
+      expect(p.probed).toEqual([]);
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 
   test("a probe folder that cannot be removed does not change the verdict", async () => {
     let stuck = "";
-    const run: SandboxRunner = async ({ args }) => {
-      const scratch = args.at(-1) ?? "";
-      writeFileSync(join(scratch, "probe"), "x\n");
-      stuck = join(dirname(scratch), "stuck");
-      mkdirSync(join(stuck, "kept"), { recursive: true });
-      chmodSync(stuck, 0o555);
-      return { code: 0, stderr: "" };
+    const p = prober(() => ["scratch"]);
+    const run: SandboxRunner = async (a) => {
+      const answer = await p.run(a);
+      if (a.args[0] !== "--version") {
+        stuck = join(p.probed[0] ?? "", "stuck");
+        mkdirSync(join(stuck, "kept"), { recursive: true });
+        chmodSync(stuck, 0o555);
+      }
+      return answer;
     };
     try {
       expect(await linux(run)).toEqual({ ok: true });
     } finally {
       chmodSync(stuck, 0o755);
-      rmSync(dirname(stuck), { recursive: true, force: true });
     }
   });
 
@@ -69,8 +140,8 @@ describe("sandbox check", () => {
   });
 
   test("a sandbox that does not start reports the first stderr line, cut", async () => {
-    const line = "bwrap: ".padEnd(300, "x");
-    const p = prober(() => [], `${line}\nsecond line\n`);
+    const line = "nono: ".padEnd(300, "x");
+    const p = prober(() => [], { stderr: `${line}\nsecond line\n` });
     expect(await linux(p.run)).toEqual({
       ok: false,
       reason: `the sandbox did not start: ${line.slice(0, 200)}`,
@@ -78,32 +149,24 @@ describe("sandbox check", () => {
   });
 
   test("a runner that rejects is a failed check", async () => {
-    const run: SandboxRunner = () => Promise.reject(new Error("secret"));
-    expect(await linux(run)).toEqual({ ok: false, reason: "the sandbox did not start" });
+    expect(await linux(() => Promise.reject(new Error("secret")))).toEqual(NOT_STARTED);
   });
 
   test("a probe folder that cannot be made is a failed check", async () => {
     const p = prober(() => ["scratch"]);
-    const before = process.env.TMPDIR;
-    process.env.TMPDIR = "/dev/null/no-such-folder";
-    try {
-      expect(await linux(p.run)).toEqual({ ok: false, reason: "the sandbox did not start" });
-    } finally {
-      if (before === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = before;
-    }
-    expect(p.calls).toEqual([]);
+    const sandbox = sandboxOf({ dataDir: "/dev/null/no-such-folder", run: p.run });
+    expect(await sandbox.check()).toEqual(NOT_STARTED);
+    expect(p.probed).toEqual([]);
   });
 
   test("a lookup that throws is a failed check, and is tried again", async () => {
     let broken = true;
-    const p = prober(() => ["scratch"]);
     const which = () => {
       if (broken) throw new Error("secret");
-      return found();
+      return FOUND();
     };
-    const sandbox = createAgentSandbox({ platform: "linux", which, run: p.run });
-    expect(await sandbox.check()).toEqual({ ok: false, reason: "the sandbox did not start" });
+    const sandbox = sandboxOf({ which, run: prober(() => ["scratch"]).run });
+    expect(await sandbox.check()).toEqual(NOT_STARTED);
     broken = false;
     expect(await sandbox.check()).toEqual({ ok: true });
   });
@@ -111,48 +174,29 @@ describe("sandbox check", () => {
   test("Fixed host is noticed", async () => {
     let fixed = false;
     const p = prober(() => (fixed ? ["scratch"] : []));
-    const sandbox = createAgentSandbox({ platform: "linux", which: found, run: p.run });
+    const sandbox = sandboxOf({ run: p.run });
     expect((await sandbox.check()).ok).toBe(false);
     fixed = true;
     expect(await sandbox.check()).toEqual({ ok: true });
     expect(await sandbox.check()).toEqual({ ok: true });
-    expect(p.calls).toHaveLength(2);
+    expect(p.runs).toHaveLength(4);
   });
 
-  test("a bwrap installed after a failed check is found", async () => {
+  test("a nono installed after a failed check is found", async () => {
     let installed = false;
-    const p = prober(() => ["scratch"]);
-    const sandbox = createAgentSandbox({
-      platform: "linux",
-      which: () => (installed ? found() : null),
-      run: p.run,
+    const sandbox = sandboxOf({
+      which: () => (installed ? FOUND() : null),
+      run: prober(() => ["scratch"]).run,
     });
     expect((await sandbox.check()).ok).toBe(false);
     installed = true;
     expect(await sandbox.check()).toEqual({ ok: true });
   });
 
-  test("sessions start through the program that passed the check", async () => {
-    let current = "/usr/bin/bwrap";
-    const p = prober(() => ["scratch"]);
-    const sandbox = createAgentSandbox({ platform: "linux", which: () => current, run: p.run });
-    const wrapped = () =>
-      sandbox.wrap(
-        { command: "agent", args: [] },
-        { lockedPaths: ["/locked"], scratch: "/scratch", tmp: "/scratch/tmp" },
-      ).command;
-    current = "/before/bwrap";
-    expect(wrapped()).toBe("/before/bwrap");
-    current = "/usr/bin/bwrap";
-    expect(await sandbox.check()).toEqual({ ok: true });
-    current = "/planted/bwrap";
-    expect(wrapped()).toBe("/usr/bin/bwrap");
-  });
-
   test("concurrent checks share one run", async () => {
     const p = prober(() => ["scratch"]);
-    const sandbox = createAgentSandbox({ platform: "linux", which: found, run: p.run });
+    const sandbox = sandboxOf({ run: p.run });
     await Promise.all([sandbox.check(), sandbox.check()]);
-    expect(p.calls).toHaveLength(1);
+    expect(p.runs).toHaveLength(2);
   });
 });

@@ -79,44 +79,73 @@ describe("recovery of read-only sessions", () => {
     const id = await openIdle(bed, scoutRequest());
     await queueUnread(bed, id);
     const next = await restart(bed, true);
-    next.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    next.sandbox.result = { ok: false, reason: "nono is not installed" };
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("failed");
     expect(next.port.requestOf(id)).toBeUndefined();
     expect(await textsOf(next, id)).toEqual([
-      "read-only roles cannot run here: bwrap is not installed",
+      "read-only roles cannot run here: nono is not installed",
     ]);
     expect(next.scratch.calls.some((c) => c.method === "reopen")).toBe(false);
     expect(await unreadOf(next, id)).toHaveLength(1);
     expect(removedIds(next)).toEqual([id]);
   });
 
+  test("Projects root below the temporary folder", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    next.sandbox.refusal = "the projects lie in a temporary folder";
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(next.port.requestOf(id)).toBeUndefined();
+    expect(await textsOf(next, id)).toEqual([
+      "read-only roles cannot run here: the projects lie in a temporary folder",
+    ]);
+    expect(await unreadOf(next, id)).toHaveLength(1);
+  });
+
+  test("A sandbox refusal at a resume is shown in the session", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await queueUnread(bed, id);
+    const next = await restart(bed, true);
+    const reason = "the agent's state folder is too wide";
+    next.port.resume = async () =>
+      err(domainError("unavailable", reason, { sandboxRefusal: true }));
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("failed");
+    expect(await textsOf(next, id)).toEqual([`read-only roles cannot run here: ${reason}`]);
+    expect(await unreadOf(next, id)).toHaveLength(1);
+  });
+
   test("A writing session resumes without a working sandbox", async () => {
     const { bed, id } = await started();
     const next = await restart(bed, true);
-    next.sandbox.result = { ok: false, reason: "bwrap is not installed" };
+    next.sandbox.result = { ok: false, reason: "nono is not installed" };
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("idle");
     expect(next.port.requestOf(id)).not.toHaveProperty("confinement");
   });
 
-  test("Missing copy", async () => {
+  test("A folder that cannot be made fails the resume", async () => {
     const bed = await createBed({ tier: "broad" });
     beds.push(bed);
     const id = await openIdle(bed, reviewerRequest());
     await queueUnread(bed, id);
     const next = await restart(bed, true);
-    next.scratch.failure = domainError("scratch-failed", "the working copy is missing");
+    next.scratch.failure = domainError("scratch-failed", "the checkout is missing");
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("failed");
-    expect(await textsOf(next, id)).toEqual([
-      "session folder not ready: the working copy is missing",
-    ]);
+    expect(await textsOf(next, id)).toEqual(["session folder not ready: the checkout is missing"]);
     expect(next.port.requestOf(id)).toBeUndefined();
     expect(await unreadOf(next, id)).toHaveLength(1);
   });
 
-  test("Same copy after a restart", async () => {
+  test("Same place after a restart", async () => {
     const bed = await createBed({ tier: "broad" });
     beds.push(bed);
     const id = await openIdle(bed, reviewerRequest());
@@ -125,12 +154,24 @@ describe("recovery of read-only sessions", () => {
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("idle");
     const resumed = next.port.requestOf(id);
-    expect(resumed?.cwd).toBe("/p/acme/app/.worktrees/add-login/.copy");
+    expect(resumed?.cwd).toBe("/p/acme/app/.worktrees/add-login");
     expect(resumed?.cwd).toBe(before?.cwd ?? "missing");
     expect(resumed?.confinement).toBeDefined();
     expect(resumed?.confinement).toEqual(before?.confinement);
     expect(next.scratch.calls.filter((c) => c.method === "prepare")).toHaveLength(1);
     expect(removedIds(next)).toEqual([]);
+  });
+
+  test("A resume names the folders that were not opened in one warning", async () => {
+    const NOT_OPENED = "writable folders not opened: src (not-ignored), gen (link)";
+    const bed = await createBed({ tier: "broad" });
+    beds.push(bed);
+    const id = await openIdle(bed, reviewerRequest());
+    const next = await restart(bed, true);
+    next.scratch.warnings = [NOT_OPENED];
+    await next.pool.recover(ORIGIN);
+    expect(await stateOf(next, id)).toBe("idle");
+    expect(await textsOf(next, id)).toEqual([NOT_OPENED]);
   });
 
   test("The folder of a session left starting is removed, not its successor's", async () => {

@@ -55,12 +55,12 @@ describe("renderRolePrompt", () => {
   });
 
   test("main starts with the version marker", () => {
-    expect(render("main").startsWith("<!-- livespec prompts v3 · role: main -->")).toBe(true);
+    expect(render("main").startsWith("<!-- livespec prompts v4 · role: main -->")).toBe(true);
   });
 
   test("read-only roles know what is locked", () => {
     const surveying = ["Project files are locked", "$TMPDIR"];
-    const checking = ["disposable copy", "sandbox"];
+    const checking = ["Source files are locked", "sandbox", "$TMPDIR"];
     const expected: Readonly<Record<SessionRole, readonly string[]>> = {
       orchestrator: [],
       shaping: surveying,
@@ -68,7 +68,7 @@ describe("renderRolePrompt", () => {
       scout: surveying,
       implementer: [],
       reviewer: checking,
-      verifier: checking,
+      verifier: [...checking, "unclear"],
     };
     for (const role of SESSION_ROLES) {
       const text = render(role, personaFor(role));
@@ -76,6 +76,8 @@ describe("renderRolePrompt", () => {
       if (expected[role].length === 0) {
         for (const phrase of [...surveying, ...checking]) expect(text).not.toContain(phrase);
       }
+      if (role !== "verifier") expect(text).not.toContain("unclear");
+      expect(text).not.toContain("disposable copy");
     }
   });
 

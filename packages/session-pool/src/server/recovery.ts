@@ -10,10 +10,13 @@ import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
+  appendPlaceWarnings,
   isReadOnly,
+  objectionTo,
   reopenPlace,
   warnFolderNotReady,
   warnNoSandbox,
+  warnRefusedStart,
   type SessionPlace,
 } from "./read-only.ts";
 import { reopen } from "./reopen.ts";
@@ -35,7 +38,13 @@ async function resumePlace(
     }
   }
   const place = await reopenPlace(core, rec);
-  if (!place.ok) await warnFolderNotReady(core, rec, place.error.message);
+  if (!place.ok) {
+    await warnFolderNotReady(core, rec, place.error.message);
+    return place;
+  }
+  const refused = await objectionTo(core, rec, place.value);
+  if (refused !== undefined) return err(domainError("no-sandbox", refused));
+  await appendPlaceWarnings(core, rec, place.value);
   return place;
 }
 
@@ -83,6 +92,7 @@ export async function resumeOne(
   );
   if (handle === "called-off") return handle;
   if (!handle.ok) {
+    await warnRefusedStart(core, rec, handle.error);
     await failResume(core, rec, handle.error.code);
     return "failed";
   }

@@ -16,6 +16,7 @@ import {
   type ReviewableChange,
   type Settle,
 } from "./open-review.ts";
+import { updateOpening } from "./review-store.ts";
 import { verifierTask } from "./task-text.ts";
 
 /** Most findings one verifier takes. */
@@ -51,6 +52,10 @@ async function check(rt: LoopRuntime, asked: VerifierAsked): Async<Checked, stri
 async function launch(rt: LoopRuntime, i: Checked, dispatch: ReviewDispatch): Promise<void> {
   const { change, findings } = i;
   const cwd = await rt.git.changeWorktree(change.id);
+  const headSha = await rt.git.head(change.id);
+  await updateOpening(rt, dispatch.sessionId, (current) =>
+    current.work.kind === "verifier" ? { ...current, work: { ...current.work, headSha } } : current,
+  );
   const model = await changeModel(rt, change.id, await rt.units.ofChange(change.id));
   const phase = await rt.pack.context(change.id, "verifier");
   const pack = await rt.pack.pin(change.id);

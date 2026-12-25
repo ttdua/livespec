@@ -278,7 +278,7 @@ Launching a session SHALL ask the global decider list for model and effort with 
 - **THEN** the session is created with effort `high` by rule `risk-floor`
 
 #### Scenario: Host without a sandbox keeps a reviewer pending
-- **WHEN** a reviewer session is launched while the sandbox check fails with reason `bwrap is not installed`, the launch is retried and fails the same way, and the check then passes at a third attempt
+- **WHEN** a reviewer session is launched while the sandbox check fails with reason `nono is not installed`, the launch is retried and fails the same way, and the check then passes at a third attempt
 - **THEN** the session stays `pending` through the first two attempts with exactly one warning holding that reason, the decider list is not asked, and the session is created at the third
 
 #### Scenario: Host without a sandbox still runs writing roles
@@ -296,41 +296,6 @@ Launching a session SHALL ask the global decider list for model and effort with 
 #### Scenario: Busy tier holds the launch
 - **WHEN** the same scout is launched while the only `basic` model is busy and a `broad` one is free, and the `basic` slot is then released
 - **THEN** the session stays `pending` until then and is created on the `basic` model
-
-### Requirement: Session assembly
-Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. The working directory of the request, and the folder the skills are prepared for, SHALL be the working copy of the `session-sandbox` capability for the roles `reviewer` and `verifier`, and the directory the session was opened with for every other role. Until the daemon's origin is known, a launch SHALL wait in `pending`.
-
-#### Scenario: Livespec server is added with a token
-- **WHEN** a main session is launched with origin `http://127.0.0.1:4321`
-- **THEN** the agent session request carries an HTTP server `livespec` at `http://127.0.0.1:4321/mcp` whose bearer token resolves to the session's binding
-
-#### Scenario: Launch waits for the origin
-- **WHEN** a session is opened before the daemon's origin is set, and the origin is then set
-- **THEN** the session stays `pending` until the origin is set and is created afterwards
-
-#### Scenario: Skipped server is a warning
-- **WHEN** the plan skips server `sentry` for `missing-variable`
-- **THEN** the session's activity shows a warning naming `sentry` and `missing-variable`
-
-#### Scenario: Runtime tools are reported before planning
-- **WHEN** a session is launched on an agent whose profile reports runtime tool `web_search`
-- **THEN** the MCP library receives the report before the session is planned; with the `pi` profile no report is sent
-
-#### Scenario: Flag and inline skills
-- **WHEN** a session is launched on an agent with command `goose` and delivery `flag` and another on an agent with command `goose` and delivery `inline`, each with skill `a`
-- **THEN** the first request's skill paths hold `a`'s materialised path and its preamble is the role prompt, and the second request's preamble is the role prompt followed by `a`'s text
-
-#### Scenario: Profile delivery wins over the agent row
-- **WHEN** a session is launched on an agent with command `opencode` whose row says delivery `inline`
-- **THEN** the skill library is asked for delivery `project-dir` and the preamble is the role prompt alone
-
-#### Scenario: Reviewer cannot write
-- **WHEN** a reviewer session is launched with a plan whose exclude list is `["web_search"]`
-- **THEN** the request's excluded tools are `web_search`, `edit` and `write`
-
-#### Scenario: Reviewer works in its copy
-- **WHEN** a reviewer session opened with directory `/p/acme/app/.worktrees/add-login` is launched on an agent with delivery `project-dir`
-- **THEN** the request's working directory and the folder given to the skill library are the session's working copy, and the stored session keeps `/p/acme/app/.worktrees/add-login`
 
 ### Requirement: Secrets stay out of logs
 The pool and the adapter MUST NOT write a resolved MCP environment value, header value or session token to any log entry, span attribute or activity row; they SHALL name servers only. In text an agent sends, they are removed as "Secrets are removed from activity" defines, which leaves values shorter than 8 characters alone.
@@ -651,7 +616,7 @@ When a profile names a session mode for the session's role, the adapter SHALL re
 - **THEN** no `session/set_mode` is sent, a warning names `bypassPermissions`, and the session opens
 
 ### Requirement: Read-only enforcement per agent
-For the roles `shaping`, `scout`, `reviewer` and `verifier`, a session SHALL be unable to complete a file edit, write, delete or move under a locked path of the `session-sandbox` capability, except in its own scratch folder, through any tool or shell command of the agent; that capability's sandbox SHALL enforce this for every agent. In addition, so that the model learns early that it cannot write, an agent whose profile enforces read-only (anything but `none`) SHALL be limited in its built-in tools: `pi` and `pig` by the excluded tools, `claude` by its deny list, `opencode` by permission requests the policy denies with `role-read-only` and records. Writing roles SHALL get no such limit.
+For the roles `shaping`, `scout`, `reviewer` and `verifier`, a session SHALL be unable to complete a file edit, write, delete or move under a locked path of the `session-sandbox` capability, except in the folders that capability opens, through any tool or shell command of the agent; that capability's sandbox SHALL enforce this for every agent. Work done by a process outside the sandbox, such as a background service the agent talks to, is not covered. In addition, so that the model learns early that it cannot write, an agent whose profile enforces read-only (anything but `none`) SHALL be limited in its built-in tools: `pi` and `pig` by the excluded tools, `claude` by its deny list, `opencode` by permission requests the policy denies with `role-read-only` and records. Writing roles SHALL get no such limit.
 
 #### Scenario: pi reviewer excludes write tools
 - **WHEN** a `pi` session is created for role `reviewer` with excluded tools `["edit", "write"]`
@@ -703,7 +668,7 @@ The `opencode` profile SHALL start read-only sessions with `OPENCODE_CONFIG_CONT
 - **THEN** the turn's `turn-ended` usage is input 1200, output 40, cache read 1000
 
 ### Requirement: Agent smoke tests
-`@livespec/session-pool` SHALL hold one smoke test per profile `pi`, `pig`, `opencode` and `claude` against the real adapter, run only when `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` are set and the binary resolves, else skipped with the reason (`<AGENT>` is `PI`, `PIG`, `OPENCODE` or `CLAUDE`). Each SHALL create a session in a temporary git worktree, run a turn, resume on a new adapter, run a turn, check input tokens in usage, and check, with the real sandbox, that a `reviewer` asked to create one file in the real checkout and one in its scratch folder through the shell leaves only the second. The `pig` test SHALL also start the adapter with no `node` on its `PATH` and give the first session a stub stdio MCP server whose tool the model is asked to call, and SHALL check that the stub received the call.
+`@livespec/session-pool` SHALL hold one smoke test per profile `pi`, `pig`, `opencode` and `claude` against the real adapter, run only when `SMOKE_<AGENT>_COMMAND` and `SMOKE_<AGENT>_MODEL` are set and the binary resolves, else skipped with the reason (`<AGENT>` is `PI`, `PIG`, `OPENCODE` or `CLAUDE`). Each SHALL create a session in a throwaway git worktree outside every temporary folder the sandbox opens, run a turn, resume on a new adapter, run a turn, check input tokens in usage, and check, with the real sandbox, that a `reviewer` asked to create one file beside the source, one in an opened build folder and one in its scratch folder through the shell leaves only the last two. The `pig` test SHALL also start the adapter with no `node` on its `PATH` and give the first session a stub stdio MCP server whose tool the model is asked to call, and SHALL check that the stub received the call.
 
 #### Scenario: Smoke test without the agent
 - **WHEN** the test suite runs without the opt-in variables for `claude`
@@ -714,8 +679,8 @@ The `opencode` profile SHALL start read-only sessions with `OPENCODE_CONFIG_CONT
 - **THEN** the `pig` smoke test is reported as skipped with the variable named, and the suite passes
 
 #### Scenario: Smoke reviewer cannot write through the shell
-- **WHEN** the smoke test of an agent asks a `reviewer` to run a shell command that writes `smoke.txt` into the real checkout and `ran.txt` into the scratch folder
-- **THEN** `ran.txt` exists, which shows that the command ran, and `smoke.txt` does not
+- **WHEN** the smoke test of an agent asks a `reviewer` to run a shell command that writes `smoke.txt` into the checkout, `target/out.txt` into its opened build folder and `ran.txt` into the scratch folder
+- **THEN** `ran.txt` exists, which shows that the command ran, `target/out.txt` exists, and `smoke.txt` does not
 
 ### Requirement: Known agent runtimes
 The `@livespec/session-pool` root SHALL export `knownRuntimes()` and the type `KnownRuntime`, derived only from the profiles: one entry per profile with a launch value, in profile order, holding profile name, label, command, arguments and skill delivery (the profile's, else `flag`). Profile order SHALL be `pi`, `pig`, `opencode`, `claude`, `default`. Every entry MUST select its own profile through agent profile selection. A profile added to the profile order with a launch value SHALL appear with no other change.
@@ -1413,3 +1378,38 @@ Before a waiting launch uses a model decided at an earlier attempt, that model S
 #### Scenario: Decided effort no longer offered
 - **WHEN** a launch was decided on `model-a` with effort `xhigh`, waits for a slot, and the model then offers up to `high` only
 - **THEN** the decider list is asked again
+
+### Requirement: Session request assembly
+Before creating the agent session, the pool SHALL report the runtime tools the agent profile knows, then plan the session with the MCP library, prepare its skills with the skill library using the profile's delivery method or, when the profile has none, the agent row's, materialise the role's core skill and render the role prompt as the preamble (followed by the inline skills' text for the `inline` method), issue a session token, and add the livespec MCP server (`transport` `http`, name `livespec`, URL `<origin>/mcp`, header `Authorization: Bearer <token>`) to the plan's servers. The excluded tools SHALL be the plan's exclude list plus, for the roles `shaping`, `scout`, `reviewer` and `verifier`, the built-in tools `edit` and `write`. Each server the plan skipped SHALL become a session warning naming the server and the reason. The working directory of the request, and the folder the skills are prepared for, SHALL be the directory the session was opened with, for every role. Until the daemon's origin is known, a launch SHALL wait in `pending`.
+
+#### Scenario: Livespec server is added with a token
+- **WHEN** a main session is launched with origin `http://127.0.0.1:4321`
+- **THEN** the agent session request carries an HTTP server `livespec` at `http://127.0.0.1:4321/mcp` whose bearer token resolves to the session's binding
+
+#### Scenario: Launch waits for the origin
+- **WHEN** a session is opened before the daemon's origin is set, and the origin is then set
+- **THEN** the session stays `pending` until the origin is set and is created afterwards
+
+#### Scenario: Skipped server is a warning
+- **WHEN** the plan skips server `sentry` for `missing-variable`
+- **THEN** the session's activity shows a warning naming `sentry` and `missing-variable`
+
+#### Scenario: Runtime tools are reported before planning
+- **WHEN** a session is launched on an agent whose profile reports runtime tool `web_search`
+- **THEN** the MCP library receives the report before the session is planned; with the `pi` profile no report is sent
+
+#### Scenario: Flag and inline skills
+- **WHEN** a session is launched on an agent with command `goose` and delivery `flag` and another on an agent with command `goose` and delivery `inline`, each with skill `a`
+- **THEN** the first request's skill paths hold `a`'s materialised path and its preamble is the role prompt, and the second request's preamble is the role prompt followed by `a`'s text
+
+#### Scenario: Profile delivery wins over the agent row
+- **WHEN** a session is launched on an agent with command `opencode` whose row says delivery `inline`
+- **THEN** the skill library is asked for delivery `project-dir` and the preamble is the role prompt alone
+
+#### Scenario: Reviewer cannot write
+- **WHEN** a reviewer session is launched with a plan whose exclude list is `["web_search"]`
+- **THEN** the request's excluded tools are `web_search`, `edit` and `write`
+
+#### Scenario: Reviewer works in the worktree
+- **WHEN** a reviewer session opened with directory `/p/acme/app/.worktrees/add-login` is launched on an agent with delivery `project-dir`
+- **THEN** the request's working directory and the folder given to the skill library are `/p/acme/app/.worktrees/add-login`

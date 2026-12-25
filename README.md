@@ -4,7 +4,7 @@ See [crates/pi-acp/README.md](crates/pi-acp/README.md) for `pi-acp`, an ACP adap
 
 ## Requirements
 
-On Linux, read-only agent roles (`shaping`, `scout`, `reviewer`, `verifier`) need `bwrap` (package `bubblewrap`) and permission to create user namespaces; see [the session-pool README](packages/session-pool/README.md#linux).
+On macOS and Linux, read-only agent roles (`shaping`, `scout`, `reviewer`, `verifier`) need [`nono`](https://github.com/nolabs-ai/nono) 0.84.x (`brew install nono`); see [the session-pool README](packages/session-pool/README.md#read-only-sandbox).
 
 ## Development
 

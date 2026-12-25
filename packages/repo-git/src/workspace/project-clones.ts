@@ -7,12 +7,13 @@ import {
   type GitPort,
   type ProjectId,
 } from "@livespec/contracts";
-import { PUSH_GUARD } from "../push-guard.ts";
 import { createCloneEmitter, type CloneEmitter, type CloneEventsDeps } from "./clone-events.ts";
 import { invalidName, type RepoWorkspaceErrorCode } from "./errors.ts";
 import { checkUrl, clonePath, isOwnerOrRepo, sameRepository } from "./names.ts";
 import type { Operation } from "./operation.ts";
 import type { ProjectClone, RepoRef } from "./refs.ts";
+
+const PUSH_GUARD = "disabled://agents-cannot-push";
 
 export type OpenProjectOptions = {
   readonly url: string;
