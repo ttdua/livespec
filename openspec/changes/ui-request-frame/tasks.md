@@ -25,10 +25,10 @@ Blocked by: 2
 
 Blocked by: 1, 3
 
-- [ ] 4.1 View model: header, evidence, claims, options, answer mode, outcome, earlier rounds
-- [ ] 4.2 Related groups
-- [ ] 4.3 Answer draft, choice encoding, form schema, refusal copy and issue paths
-- [ ] 4.4 Versions of the request item and what wakes it
+- [x] 4.1 View model: header, evidence, claims, options, answer mode, outcome, earlier rounds
+- [x] 4.2 Related groups
+- [x] 4.3 Answer draft, choice encoding, form schema, refusal copy and issue paths
+- [x] 4.4 Versions of the request item and what wakes it
 
 ## 5. Service, item source and wiring (`ui-request-frame`, `composition-root`)
 
