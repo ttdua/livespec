@@ -470,6 +470,49 @@ describe("RepoWorkspace with real git over authenticated HTTP", () => {
     expect(status(change.path)).toBe("");
   }, 30_000);
 
+  test("Fetch of a dirty clone on another branch", async () => {
+    gitSync(clone, env, "checkout", "-q", "-b", "work");
+    writeFileSync(join(clone, "README.md"), "staged\n");
+    gitSync(clone, env, "add", "README.md");
+    writeFileSync(join(clone, "README.md"), "edited\n");
+    writeFileSync(join(clone, "new.txt"), "new\n");
+    const seen = () => [
+      gitSync(clone, env, "symbolic-ref", "HEAD"),
+      gitSync(clone, env, "for-each-ref", "refs/heads"),
+      gitSync(clone, env, "ls-files", "--stage"),
+      status(clone),
+      readFileSync(join(clone, "README.md"), "utf8"),
+    ];
+    const before = seen();
+    const sha = await server.addCommit(`acme/${ref.repo}`, "main", { "b.txt": "b\n" });
+    expect((await git.readCommit(clone, sha)).ok).toBe(false);
+    must(await ws.fetchMain(ref, { auth }));
+    expect(must(await git.readCommit(clone, sha)).sha).toBe(sha);
+    expect(seen()).toEqual(before);
+  }, 30_000);
+
+  test("Fetch with a changed origin", async () => {
+    const asked: (string | null)[] = [];
+    const listener = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: (request) => {
+        asked.push(request.headers.get("authorization"));
+        return new Response("", { status: 401 });
+      },
+    });
+    try {
+      const at = `127.0.0.1:${listener.port}/x.git`;
+      for (const changed of [`ssh://${at}`, `http://eve:pw@${at}`]) {
+        gitSync(clone, env, "config", "remote.origin.url", changed);
+        expect(codeOf(await ws.fetchMain(ref, { auth }))).toBe("invalid-name");
+      }
+      expect(asked).toEqual([]);
+    } finally {
+      await listener.stop(true);
+    }
+  }, 30_000);
+
   test("stored origin holds no token", async () => {
     expect(must(await git.getConfig(clone, "remote.origin.url"))).toBe(url());
     expect(readTree(join(clone, ".git"))).not.toContain(TOKEN);

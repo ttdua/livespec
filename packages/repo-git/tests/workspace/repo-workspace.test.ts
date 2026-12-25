@@ -392,6 +392,35 @@ describe("RepoWorkspace", () => {
     must(await ws.fastForwardMain(REPO, { branch: "main", auth: AUTH }));
   });
 
+  test("a fetch of the main clone waits for the operation that runs on it", async () => {
+    const { git, ws } = await opened();
+    const order: string[] = [];
+    const { promise: held, resolve: letGo } = Promise.withResolvers<void>();
+    const fetch = git.fetch.bind(git);
+    let calls = 0;
+    git.fetch = async (...of) => {
+      const call = ++calls;
+      order.push(`start ${call}`);
+      if (call === 1) await held;
+      const done = await fetch(...of);
+      order.push(`end ${call}`);
+      return done;
+    };
+    const forward = ws.fastForwardMain(REPO, { branch: "main", auth: AUTH });
+    const fetched = ws.fetchMain(REPO, { auth: AUTH });
+    letGo();
+    must(await forward);
+    must(await fetched);
+    expect(order).toEqual(["start 1", "end 1", "start 2", "end 2"]);
+  });
+
+  test("a fetch for a repository name that is a path is refused", async () => {
+    const { ws } = await opened();
+    expect(code(await ws.fetchMain({ ...REPO, repo: "../x" }, { auth: AUTH }))).toBe(
+      "invalid-name",
+    );
+  });
+
   test("integration branch cannot be pushed", async () => {
     const { ws } = await opened();
     for (const branch of ["main", "livespec/x:main"]) {
