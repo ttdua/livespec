@@ -26,10 +26,10 @@ Blocked by: none
 
 Blocked by: 3
 
-- [ ] 4.1 Migration `202701080000_orchestrator_clarifications`, table types, `ChatMessage.question` and `ChatMessage.clarifiedAttempt`
-- [ ] 4.2 `ChatStore` question methods in SQLite and memory, covered by the repository contract
-- [ ] 4.3 `server/ask-question.ts`, `claim.ts`, `complete-claim.ts` and `answer-question.ts`; `server/message-lock.ts` around every operation that routes a message
-- [ ] 4.4 `redirectMessage` settles an open question; `answerQuestion` and `askClarification` on the service
+- [x] 4.1 Migration `202701080000_orchestrator_clarifications`, table types, `ChatMessage.question` and `ChatMessage.clarifiedAttempt`
+- [x] 4.2 `ChatStore` question methods in SQLite and memory, covered by the repository contract
+- [x] 4.3 `server/ask-question.ts`, `claim.ts`, `complete-claim.ts` and `answer-question.ts`; `server/message-lock.ts` around every operation that routes a message
+- [x] 4.4 `redirectMessage` settles an open question; `answerQuestion` and `askClarification` on the service
 
 ## 5. Orchestrator tools and chat list
 
