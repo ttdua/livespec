@@ -78,13 +78,17 @@ The last seen newest message is kept per project next to the scroll anchor. The 
 ### D7: A mutation names the pages it refreshes
 
 - A send names the newest loaded page, or no page when the newest one is not loaded. The server refreshes what was named, as `redirectMessage` does.
-- The window can change while a mutation runs. When it settles, successfully or not, the pages that should have been named but were not are read once. This also removes an optimistic routing that anchoring copied from a redirect that was then refused.
+- The window can change while a mutation runs. When it settles, successfully or not, the pages that should have been named but were not, or whose refresh failed, are read once. This also removes an optimistic routing that anchoring copied from a redirect that was then refused.
 - What a send reads afterwards is decided when it settles: the newest page when it is loaded and was not named, or `getNewestId` when it is not loaded.
 - `PAGES_LIMIT` of the remote becomes the window limit of 5.
 
 ### D8: Reopening reads cached pages again
 
-When the live panel mounts for a chat that was open before in this tab, it refreshes every page that is already in the cache, with a value or an error. The conversation is shown and its position restored only after that, so a chat closed at the bottom opens at its newest message however many arrived. When a page of the remembered window cannot be read, the chat opens with the newest page only. Pages that are not cached are read anyway, so no page is read twice. The first opening refreshes nothing, because its pages may come from the server-rendered response. Closing at the bottom forgets the window, so the next opening is a plain one.
+When the live panel mounts for a chat that was open before in this tab, it refreshes every page that is already in the cache, with a value or an error. The conversation is shown and its position restored only after that, so a chat closed at the bottom opens at its newest message however many arrived. When a page of the remembered window cannot be read, the chat opens with the newest page only. When that one cannot be read either, a copy read earlier stays shown while the browser still holds it, else the error text shows. Pages that are not cached are read anyway, so no page is read twice. The first opening refreshes nothing, because its pages may come from the server-rendered response. Closing at the bottom forgets the window, so the next opening is a plain one.
+
+### D10: A page that loads again reads its chips again
+
+Live changes refresh only the chips of the loaded messages, and a chip's cached value can outlive the page that showed it. When a page joins the window, the chips and forge copies it shows that are already cached are therefore read again, in one batch each and without a forge read.
 
 ### D9: Partial index for threads
 
@@ -101,7 +105,7 @@ When the live panel mounts for a chat that was open before in this tab, it refre
 
 ## Migration Plan
 
-One migration adds the index; no row changes. Rolling back the application leaves an unused index behind, which older code ignores.
+One migration adds the index; no row changes. Rolling back the application is not possible by installing the older version alone: at start the migrator refuses a database that holds a migration the application does not know. A rollback build must keep the migration `202701080000_orchestrator_chat_thread`, or the index and its row in the migration table are removed by hand first. This holds for every migration of the app store.
 
 ## Open Questions
 
