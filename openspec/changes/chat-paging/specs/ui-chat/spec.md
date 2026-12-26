@@ -124,7 +124,7 @@ The conversation SHALL list the project's messages oldest at the top and newest 
 - **THEN** the composer is empty, the message in view stays in view, and the control reads `New messages`; activating it shows `use 429` at the bottom
 
 ### Requirement: Chat remote functions
-The chat SHALL use only `features/chat/remote/` and the shared reference functions of `ui-shell-dialogs` (`resolveRef`, `resolveForgeItem`, `refreshForgeItems`): `getMessages` (`query`, at most 30 messages with routing: the newest ones, or those older or newer than a position), `getNewestId` (`query`, the id of the project's newest message), `watchChat` (`query.live`, versions only), `getRelated` (`query`), `searchRefs`, `searchForge` (`query` per text), `sendMessage` (`form`), `redirectMessage` (`command`). Each argument MUST have a Valibot schema; each call MUST check the project exists and SHALL be traced as `remote:<file>/<name>`.
+The chat SHALL use only `features/chat/remote/` and the shared reference functions of `ui-shell-dialogs` (`resolveRef`, `resolveForgeItem`, `refreshForgeItems`): `getMessages` (`query`, at most 30 messages with routing: the newest ones, or those older or newer than a position), `getNewestId` (`query`, the id of the project's newest message), `watchChat` (`query.live`, versions only), `getRelated` (`query`), `searchRefs`, `searchForge` (`query` per text), `sendMessage` (`form`), `redirectMessage` (`command`), `answerQuestion` (`command`, the question's message id and the index of the choice). Each argument MUST have a Valibot schema; each call MUST check the project exists and SHALL be traced as `remote:<file>/<name>`.
 
 #### Scenario: Unknown project is refused
 - **WHEN** `getMessages` is called with a project id that does not exist
@@ -142,8 +142,12 @@ The chat SHALL use only `features/chat/remote/` and the shared reference functio
 - **WHEN** a project has 70 messages, the client reads the newest page, the page before it, and then the messages newer than the `previous` position of the second page
 - **THEN** the third read returns the same 30 messages as the first
 
+#### Scenario: Unknown question is refused
+- **WHEN** `answerQuestion` is called with the id of a message that is not a question of the project
+- **THEN** the call fails with status 404 and no routing changes
+
 ### Requirement: Chat mutations declare their refreshes
-`sendMessage` SHALL refresh the newest loaded `getMessages` page the client names and reconnect `watchChat` in the same request; the client SHALL name no page when the newest page is not loaded. When the view is at the bottom and the message does not fit the named page, the page that follows it is read by one more request. `redirectMessage` SHALL apply an override of the message's routing on the client, refresh the loaded `getMessages` pages the client names and reconnect `watchChat`, in the same request. A page that took the place of a named page while the mutation ran SHALL be read once after it, also when the mutation was refused.
+`sendMessage` SHALL refresh the newest loaded `getMessages` page the client names and reconnect `watchChat` in the same request; the client SHALL name no page when the newest page is not loaded. When the view is at the bottom and the message does not fit the named page, the page that follows it is read by one more request. `redirectMessage` and `answerQuestion` SHALL each apply an override of the message's routing on the client, refresh the loaded `getMessages` pages the client names and reconnect `watchChat`, in the same request. A page that took the place of a named page while the mutation ran SHALL be read once after it, also when the mutation was refused.
 
 #### Scenario: Send refreshes in the same request
 - **WHEN** the client sends a message with `sendMessage` from a chat that was not scrolled up
@@ -156,6 +160,10 @@ The chat SHALL use only `features/chat/remote/` and the shared reference functio
 #### Scenario: Scroll up during a send
 - **WHEN** a send is running, the user scrolls to the top so that an older page loads, and the send then succeeds
 - **THEN** the message in view stays in view and the control reads `New messages`; activating it shows the sent message at the bottom, without a reload
+
+#### Scenario: Pick refreshes in the same request
+- **WHEN** the client picks a choice with `answerQuestion`
+- **THEN** the buttons are disabled before the response, and the response carries the refreshed pages holding the question and its message
 
 ### Requirement: Chat requests do not grow with content
 Rendering the chat SHALL make the same number of remote requests and the same number of service calls whether the page holds 1 message or 30, with or without chips, widgets and forge chips: one `getMessages` per loaded page (one page for a chat opened at its newest message, at most 5 for a chat opened again at a remembered position), at most one `getNewestId`, one `getRelated`, at most one reference resolution batch and at most one forge batch per render. Rendering MUST NOT read the forge. After the render, the items without a copy or with an old one SHALL be asked for in one refresh request per 100 items, each with one forge read. The chat MAY resolve its forge chips again after copies changed, without a forge read.

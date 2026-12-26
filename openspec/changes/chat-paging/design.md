@@ -80,7 +80,7 @@ The last seen newest message is kept per project next to the scroll anchor. The 
 - A send names the newest loaded page, or no page when the newest one is not loaded. The server refreshes what was named, as `redirectMessage` does.
 - The window can change while a mutation runs. When it settles, successfully or not, the pages that should have been named but were not, or whose refresh failed, are read once. This also removes an optimistic routing that anchoring copied from a redirect that was then refused.
 - What a send reads afterwards is decided when it settles: the newest page when it is loaded and was not named, or `getNewestId` when it is not loaded.
-- `PAGES_LIMIT` of the remote becomes the window limit of 5.
+- A redirect and a pick of a question's choice name every loaded page that holds the message or a question about it. The remote refreshes at most `WINDOW_PAGES` of them.
 
 ### D8: Reopening reads cached pages again
 
@@ -105,7 +105,7 @@ Live changes refresh only the chips of the loaded messages, and a chip's cached 
 
 ## Migration Plan
 
-One migration adds the index; no row changes. Rolling back the application is not possible by installing the older version alone: at start the migrator refuses a database that holds a migration the application does not know. A rollback build must keep the migration `202701080000_orchestrator_chat_thread`, or the index and its row in the migration table are removed by hand first. This holds for every migration of the app store.
+One migration adds the index; no row changes. Rolling back the application is not possible by installing the older version alone: at start the migrator refuses a database that holds a migration the application does not know. A rollback build must keep the migration `202701080001_orchestrator_chat_thread`, or the index and its row in the migration table are removed by hand first. This holds for every migration of the app store.
 
 ## Open Questions
 

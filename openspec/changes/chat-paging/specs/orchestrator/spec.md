@@ -10,7 +10,7 @@ Listing the messages of one thread MUST find them through an index over project,
 ## MODIFIED Requirements
 
 ### Requirement: Chat list read
-The service SHALL list a project's chat messages newest first, by page, from an optional cursor, a direction (`older` by default, or `newer`) and a limit of 1 to 100 (default 50), and only the messages of one change's or Shaping's thread when a thread is given. Each entry SHALL hold the message with its references and widgets and, for a user message, its routing record with redirects and current routing (`undefined` when not routed). A cursor returned by the same list names the position just before one message: an `older` read SHALL return the newest messages before that position, a `newer` read the oldest messages from it on, that message included, and both SHALL list them newest first. A read without a cursor SHALL start at the newest message, or at the oldest one for `newer`. The result SHALL carry `next`, the cursor at its old end, absent when no older message exists, and `previous`, the cursor at its new end, absent when the read reached the newest message. A cursor that does not decode MUST be refused with `invalid-cursor`, a limit out of range with `invalid-page`.
+The service SHALL list a project's chat messages newest first, by page, from an optional cursor, a direction (`older` by default, or `newer`) and a limit of 1 to 100 (default 50), and only the messages of one change's or Shaping's thread when a thread is given. Each entry SHALL hold the message with its references and widgets and, for a user message, its routing record with redirects and current routing (`undefined` when not routed) and whether its question is open. The entry of a question SHALL hold the id of the message it asks about, its choices, whether it is open and, when it was settled by a target among its choices, which one. A cursor returned by the same list names the position just before one message: an `older` read SHALL return the newest messages before that position, a `newer` read the oldest messages from it on, that message included, and both SHALL list them newest first. A read without a cursor SHALL start at the newest message, or at the oldest one for `newer`. The result SHALL carry `next`, the cursor at its old end, absent when no older message exists, and `previous`, the cursor at its new end, absent when the read reached the newest message. A cursor that does not decode MUST be refused with `invalid-cursor`, a limit out of range with `invalid-page`.
 
 #### Scenario: Two pages
 - **WHEN** project `p1` holds 30 messages and is listed with limit 20, then with the returned cursor
@@ -43,3 +43,7 @@ The service SHALL list a project's chat messages newest first, by page, from an 
 #### Scenario: Newer messages of one thread
 - **WHEN** a thread's 3 messages lie between other messages and the thread is listed with direction `newer` and limit 2, and then with the returned `previous` cursor
 - **THEN** the pages hold the oldest 2 and then the newest message of that thread, and no other message
+
+#### Scenario: Question in the list
+- **WHEN** a question about `msg-1` with 3 choices is listed, and listed again after the second choice was picked
+- **THEN** the question is first open and `msg-1` waits for a choice, and then it is settled with the second choice and `msg-1` waits for none

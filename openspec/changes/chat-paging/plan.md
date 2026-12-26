@@ -40,7 +40,7 @@
 | `ChatPage` (same file) | modified | gains `previous?: string` | yes |
 | `ChatStore.page` options (same file) | modified | `{ limit: number; thread?: ChatThread } & ({ beforeSeq?: number; fromSeq?: undefined } \| { fromSeq: number; beforeSeq?: undefined })`. `fromSeq` reads the oldest `limit` messages from that `seq` on. Both forms return newest first | yes |
 | `OrchestratorService.listMessages` options | modified | gains `direction?: PageDirection` | yes |
-| `orchestrator_chat_thread` | new | migration `202701080000_orchestrator_chat_thread`: index on `orchestrator_chat_messages (project_id, thread_kind, thread_id, seq) where thread_kind is not null` | no |
+| `orchestrator_chat_thread` | new | migration `202701080001_orchestrator_chat_thread`: index on `orchestrator_chat_messages (project_id, thread_kind, thread_id, seq) where thread_kind is not null` | no |
 | `ChatPageView` (`chat/domain/views.ts`) | modified | gains `previous?: string` | no |
 | `PagePosition` (same file) | new | `{ readonly cursor?: string; readonly direction?: "older" \| "newer" }` | no |
 | `ChatService.messages` | modified | `(projectId: ProjectId, at?: PagePosition) => Async<ChatPageView, "invalid-cursor">` | no |
@@ -73,6 +73,8 @@
 - An outdated fetch is found with a change counter instead of a mark that is cleared.
 - `usePageEnds` has one effect per end and starts loading 24 px (`BOTTOM_SLACK`) before the end is in view.
 - `rememberSeen` accepts `undefined`, for an empty chat.
+- After the merge of `orchestrator-context` (#261): `pagesHolding` is `pagesAbout` and `settleRedirect` is `settleRouting`, because a routing changes the pages of the message and of the questions about it. `PAGES_LIMIT` is replaced by `WINDOW_PAGES`. The migration is numbered after the one of #261.
+- `rereadChips` (`hooks/reread-chips.ts`) and `shownChips` (`domain/shown-chips.ts`) read the cached chips of a page again when it joins the window (design D10).
 - `ChatPages` and `PageLoader` gain `readonly isNewerUnread: boolean`: the next newer page could not be read, so the control shows at the end of the loaded pages.
 - A message counts as in view from 1 px on; with fractional row heights the remembered message could otherwise move up by one.
 
@@ -140,7 +142,7 @@
 
 - [ ] **Step 2: Write the failing tests.** `Thread page uses the index` in `chat-repository.test.ts`, with the `planFor` pattern of `Paged reads use the partial indexes` moved to a helper both tests use. For `{ thread, limit: 5, beforeSeq: 9 }` and `{ thread, limit: 5, fromSeq: 1 }` the plan of the message read names `orchestrator_chat_thread` and has no `USE TEMP B-TREE`. In `migrations.test.ts`, add the index name to the list of expected indexes.
 
-- [ ] **Step 3: Add the migration** `202701080000_orchestrator_chat_thread` as in Contracts. Check that `main` has no later or equal number. Run `bun test packages/orchestrator/tests/store`. Expected: PASS, including `Paged reads use the partial indexes`.
+- [ ] **Step 3: Add the migration** `202701080001_orchestrator_chat_thread` as in Contracts. Check that `main` has no later or equal number. Run `bun test packages/orchestrator/tests/store`. Expected: PASS, including `Paged reads use the partial indexes`.
 
 - [ ] **Step 4: Measure after** with the same script. Keep both outputs for the pull request text and for `apply.md`.
 
