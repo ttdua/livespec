@@ -9,7 +9,7 @@
 ## Misses
 
 - The first version of the write then exec scan took 6 to 9 times as long as a comparable guard. The task review asked for a measurement, and the parent made one only then.
-- The first acceptance script would have passed its series without looking at tests outside the change. Two such tests failed later in full runs and had to be added as task 6.
+- The plan covered only the tests named in #272. The first acceptance series and a later `task check` failed on two others, which became task 6.
 
 ## Plan deviations
 
