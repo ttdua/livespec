@@ -76,3 +76,14 @@ export async function driveRequestOn(
   await apply(ports, target, step);
   await ports.runEffects();
 }
+
+/** The stored rounds of a request, with the comments no view shows; throws for an unknown one. */
+export async function requestRoundsOn(ports: RequestSeedPorts, requestId: RequestId) {
+  const { rounds } = unwrap(await ports.requests.get(requestId));
+  return rounds.map(({ round, outcome, notes, comments }) => ({
+    round,
+    outcome,
+    notes: notes ?? "",
+    comments: comments ?? [],
+  }));
+}

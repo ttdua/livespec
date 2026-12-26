@@ -3,7 +3,7 @@
   import { plainText } from "#lib/features/references/domain.ts";
   import { LiveChip } from "#lib/features/references/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
-  import type { ShownEvidence } from "../domain.ts";
+  import { sessionDialog, type ShownEvidence } from "../domain.ts";
 
   interface Props {
     projectId: string;
@@ -17,11 +17,7 @@
 </script>
 
 {#if "sessionId" in item}
-  <Button
-    variant="outline"
-    size="xs"
-    onclick={() => dialogs.open({ kind: "session", id: item.sessionId })}
-  >
+  <Button variant="outline" size="xs" onclick={() => dialogs.open(sessionDialog(item.sessionId))}>
     Session
   </Button>
 {:else}

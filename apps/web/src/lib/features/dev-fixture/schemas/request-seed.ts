@@ -36,3 +36,5 @@ export const driveRequestSchema = object({
   requestId: text,
   step: requestStepSchema,
 });
+
+export const requestRoundsSchema = object({ requestId: text });

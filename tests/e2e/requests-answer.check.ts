@@ -2,7 +2,7 @@ import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect, type Agent } from "e2e";
 import { openPage } from "../../e2e/pending.ts";
 import { fixPlatform } from "../../e2e/platform.ts";
-import { getDraft } from "./support/dialogs-seed.ts";
+import { getDraft, saveDraft } from "./support/dialogs-seed.ts";
 import { inputLog, logInput } from "./support/input-log.ts";
 import { holdRoute } from "./support/hold-route.ts";
 import { openAnswered } from "./support/loaded-screen.ts";
@@ -19,7 +19,13 @@ import {
   requirementChip,
   submitButton,
 } from "./support/requests-dialog.ts";
-import { driveRequest, seedRequest, type SeededRequest } from "./support/requests-seed.ts";
+import {
+  driveRequest,
+  seedRequest,
+  storedRounds,
+  type SeededRequest,
+} from "./support/requests-seed.ts";
+import { ensureApp } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import {
   dialogList,
@@ -196,6 +202,28 @@ test("Failed message is forgotten at the next submit", async ({ agent, context, 
   await expect(messageBox(screen)).toHaveValue("again");
   await expect(refusal(screen, "Write a message first.")).toHaveCount(0);
   await expect(notSent).toHaveCount(0);
+});
+
+test("Draft comments are sent with the answer", async ({ agent, screen }) => {
+  const id = requestId(await seedRequest(screen, "gate"));
+  const comments = [
+    { target: "scenario:cap", text: "too wide" },
+    { target: "file:a.ts", text: "why here?" },
+  ];
+  await ensureApp(screen);
+  await saveDraft(screen, `request:${id}`, {
+    choice: "changes",
+    ownAnswer: "",
+    notes: "Split the scenario",
+    comments,
+  });
+  await openRequest(screen, id);
+  await expect(radio(screen, "Request changes")).toBeChecked();
+  await agent.act("Click the Submit answer button");
+  await expect(region(screen, "Waiting for a revision")).toContainText("Split the scenario");
+  expect(await storedRounds(screen, id)).toMatchObject([
+    { outcome: "changes-requested", notes: "Split the scenario", comments },
+  ]);
 });
 
 test("Submitted draft stays gone", async ({ agent, context, screen }) => {

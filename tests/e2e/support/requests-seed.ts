@@ -4,7 +4,7 @@ import type {
   RequestScenario,
   RequestStep,
 } from "../../../apps/web/src/lib/features/dev-fixture/schemas/request-seed.ts";
-import { seed } from "./remote-bridge.ts";
+import { REMOTE, callRemote, seed } from "./remote-bridge.ts";
 
 const seededRequestSchema = v.object({
   projectId: v.string(),
@@ -27,4 +27,9 @@ export async function driveRequest(
   input: { projectId: string; requestId: string; step: RequestStep },
 ): Promise<void> {
   await seed(screen, "driveRequest", input);
+}
+
+/** The stored rounds of a request, with the comments no view of the dialog shows. */
+export async function storedRounds(screen: WebScreen, requestId: string): Promise<unknown> {
+  return callRemote(screen, REMOTE, "requestRounds", { requestId });
 }

@@ -45,7 +45,11 @@ import {
   seedChatSchema,
   shapingOpenRequestSchema,
 } from "../schemas/chat-seed.ts";
-import { driveRequestSchema, seedRequestSchema } from "../schemas/request-seed.ts";
+import {
+  driveRequestSchema,
+  requestRoundsSchema,
+  seedRequestSchema,
+} from "../schemas/request-seed.ts";
 import { scorePoolModelSchema, seedPoolsSchema } from "../schemas/pools-seed.ts";
 import {
   addBoardChangeSchema,
@@ -74,7 +78,7 @@ import { mergeChange, unwrap } from "../server/board-seed-steps.ts";
 import { changeForgeItemOn, openQuestion, seedChatOn } from "../server/chat-seed.ts";
 import { chatSeedPorts, forgeItemChangePorts } from "../server/chat-seed-ports.ts";
 import { ensureFixtureModel, seedPoolModel } from "../server/fixture-model.ts";
-import { driveRequestOn } from "../server/request-drive.ts";
+import { driveRequestOn, requestRoundsOn } from "../server/request-drive.ts";
 import { seedRequestScenario } from "../server/request-seed.ts";
 import { requestSeedPorts } from "../server/request-seed-ports.ts";
 import { seedProjectsOn } from "../server/seed-projects.ts";
@@ -227,6 +231,13 @@ export const driveRequest = command(driveRequestSchema, async (input) => {
     requestId: requestId.value,
     step: input.step,
   });
+});
+
+/** The stored rounds of a request, with the comments no view shows. */
+export const requestRounds = command(requestRoundsSchema, async (input) => {
+  const requestId = parseId("request", input.requestId);
+  if (!requestId.ok) error(400, "Bad request id");
+  return requestRoundsOn(requestPorts(), requestId.value);
 });
 
 /** Whether a newly-waiting feed is open for the project (dev only: the lease-release check). */

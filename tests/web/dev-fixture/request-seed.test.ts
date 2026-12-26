@@ -16,7 +16,10 @@ import {
   devFixtureAdapters,
   fixtureHandles,
 } from "../../../apps/web/src/lib/features/dev-fixture/server/handles.ts";
-import { driveRequestOn } from "../../../apps/web/src/lib/features/dev-fixture/server/request-drive.ts";
+import {
+  driveRequestOn,
+  requestRoundsOn,
+} from "../../../apps/web/src/lib/features/dev-fixture/server/request-drive.ts";
 import { requestSeedPorts } from "../../../apps/web/src/lib/features/dev-fixture/server/request-seed-ports.ts";
 import {
   seedRequestScenario,
@@ -357,5 +360,15 @@ describe("resetFixture", () => {
     const kept = await db.selectFrom("dialog_drafts").select("key").execute();
     expect(kept).toEqual([{ key: "change:kept" }]);
     await drafts.clear("change:kept");
+  });
+});
+
+describe("requestRoundsOn", () => {
+  test("reads the stored rounds with their notes", async () => {
+    const seeded = await seed("gate-awaiting");
+    const id = idOf("request", seeded.ids["request"] ?? "");
+    expect(await requestRoundsOn(ports(), id)).toMatchObject([
+      { round: 1, outcome: "changes-requested", notes: "Split the scenario", comments: [] },
+    ]);
   });
 });
