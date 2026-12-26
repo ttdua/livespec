@@ -26,7 +26,10 @@ const ITEM =
 
 /** An item whose body is the block that closes it, or that ends at its own `;` when it has none. */
 const BLOCK_ITEM =
-  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|impl|trait|enum|union|extern|macro_rules)\b|unsafe\s+(?:fn|impl|trait|extern)\b|async\s+fn\b|const\s+fn\b)/u;
+  /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:(?:fn|mod|struct|impl|trait|enum|extern|macro_rules)\b|union\s+(?!(?:if|as)\b)[\p{XID_Start}_]|unsafe\s+(?:fn|impl|trait|extern)\b|async\s+fn\b|const\s+fn\b)/u;
+
+/** A `macro_rules` item up to the delimiter that opens its rules. */
+const MACRO_RULES = /^macro_rules\s*!\s*(?:r#)?\p{XID_Continue}+\s*(?=[([{])/u;
 
 /** An item whose expression may hold blocks, so only its `;` at depth 0 ends it. */
 const SEMICOLON_ITEM = /^(?:pub(?:\s*\([^)]*\))?\s*)?(?:const|static|type|use)\b/u;
@@ -110,20 +113,31 @@ function bodyStart(code: string, attributes: readonly Attribute[], index: number
   return attributesEnd + code.slice(attributesEnd).search(/\S|$/);
 }
 
-/** Whether the character at `index` is a `>` that closes a generic, not the end of a `->`. */
-function closesAngle(code: string, index: number): boolean {
-  return code.charAt(index) === ">" && code.charAt(index - 1) !== "-";
+/** The offset of the bracket that closes the one at `open`, or the length of `code` when none does. */
+function closerOf(code: string, open: number): number {
+  return constructEnd(code, open + 1, "", false);
+}
+
+/** How the character at `index` changes the generic depth; the `>` of `->` and `=>` changes nothing. */
+function angleStep(code: string, index: number): number {
+  const char = code.charAt(index);
+  if (char === "<") return 1;
+  return char === ">" && !"-=".includes(code.charAt(index - 1)) ? -1 : 0;
 }
 
 /** The offset past the generic parameters that start at `index`, or `index` when there are none. */
-function genericsEnd(rest: string, index: number): number {
-  if (rest.charAt(index) !== "<") return index;
+function genericsEnd(code: string, index: number): number {
+  if (code.charAt(index) !== "<") return index;
   let depth = 0;
-  for (let at = index; at < rest.length; at++) {
-    if (rest.charAt(at) === "<") depth++;
-    else if (closesAngle(rest, at) && --depth === 0) return at + 1;
+  for (let at = index; at < code.length; at++) {
+    if ("([{".includes(code.charAt(at))) {
+      at = closerOf(code, at);
+      continue;
+    }
+    depth += angleStep(code, at);
+    if (depth === 0) return at + 1;
   }
-  return rest.length;
+  return code.length;
 }
 
 /** Whether `rest` starts a tuple struct, whose fields are in parentheses and hold no block of their own. */
@@ -141,33 +155,43 @@ function bodyBlockEnd(code: string, body: number): number {
   let depth = 0;
   for (let index = body; index < code.length; index++) {
     const char = code.charAt(index);
-    if ("([<".includes(char)) depth++;
-    else if (")]".includes(char) || closesAngle(code, index)) depth--;
-    else if (char === "{") {
-      const end = constructEnd(code, index, "", true);
-      if (depth === 0) return end;
-      index = end - 1;
+    if ("([{".includes(char)) {
+      const close = closerOf(code, index);
+      if (char === "{" && depth === 0) return close + 1;
+      index = close;
     } else if (char === ";" && depth === 0) return index + 1;
+    else depth += angleStep(code, index);
   }
   return code.length;
 }
 
+/** The offset past the delimiter opened at `open` and the `;` after it, when there is one. */
+function delimitedEnd(code: string, open: number): number {
+  const end = closerOf(code, open) + 1;
+  return end + (/^\s*;/.exec(code.slice(end))?.[0].length ?? 0);
+}
+
 /**
- * The offset where the item that starts at `body` ends. A block item ends at the block that is its body:
- * the first `{` outside any `<>` generics or brackets of its header, closed. Any other item and every
- * non-item ends at the enclosing bracket or its own `;`.
+ * The offset where the item that starts at `body` ends. A `macro_rules` item ends with the delimiter of
+ * its rules. A tuple struct, `const`, `static`, `type` or `use` ends at its `;`. Any other block item,
+ * a braced struct included, ends with its body or its `;`. Everything else ends at its `;`, at the block
+ * that closes it when it is an item, or before the enclosing bracket.
  */
 function itemEnd(code: string, body: number): number {
   const rest = code.slice(body);
+  const macro = MACRO_RULES.exec(rest);
+  if (macro !== null) return delimitedEnd(code, body + macro[0].length);
+  if (SEMICOLON_ITEM.test(rest) && !BLOCK_ITEM.test(rest))
+    return constructEnd(code, body, ";", false);
+  if (isTupleStruct(rest)) return constructEnd(code, body, ";", false);
   if (BLOCK_ITEM.test(rest)) return bodyBlockEnd(code, body);
-  if (SEMICOLON_ITEM.test(rest) || isTupleStruct(rest)) return constructEnd(code, body, ";", false);
   const block = ITEM.test(rest) && !/^(?:unsafe|async)\b/.test(rest);
   return constructEnd(code, body, ";", block);
 }
 
 /**
- * The item that the `#[cfg(test)]` at `attributes[index]` marks. Its end deliberately stays at the older
- * rule (`;` or `,`, then the block of an item): a later end would hide production code after it.
+ * The item that the `#[cfg(test)]` at `attributes[index]` marks. It ends at the first `;` at depth 0
+ * (or `,` when it is not an item) or with the first block closed at depth 0.
  */
 function testItem(code: string, attributes: readonly Attribute[], index: number): TestItem {
   const start = groupStart(code, attributes, index);

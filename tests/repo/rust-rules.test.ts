@@ -211,6 +211,28 @@ test.each([
   expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
 });
 
+test.each([
+  ["a braced struct with a const default", "struct A<const N: usize = { 1 }> { f: u8 }"],
+  [
+    "a braced struct with a const block in its where clause",
+    "struct A where A<{ 1 }>: Tr { f: u8 }",
+  ],
+  [
+    "a tuple struct with a comparison in a const default",
+    "struct A<const B: bool = { 2 > 1 }>(u8);",
+  ],
+  ["a macro_rules in parentheses", "macro_rules! m (() => { a }; (x) => { b });"],
+  ["a macro_rules in brackets", "macro_rules! m [() => { a }; (x) => { b }];"],
+  ["a macro_rules in braces", "macro_rules! m { () => { a }; (x) => { b } }"],
+  ["a comparison in an array length", "fn f() -> [u8; (2 > 1) as usize + { 0 }] { body }"],
+  ["a match arm in a const block of its header", "fn f() -> A<{ match 1 { _ => 2 } }> { body }"],
+  ["a fat arrow among its generics", "fn f() -> A<m!(_ => 1), { 2 }> { body }"],
+  ["a variable named union", "union = S { a: 1 }.get(2);"],
+])("the item of %s ends at its own end", (_name, item) => {
+  const source = `#[expect(x)]\n${item}\nfn z(){}`;
+  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
+});
+
 describe("lintAttributes covers the whole item", () => {
   // [name, source, edited token (in the item), its replacement]
   const shapes: readonly (readonly [string, string, string, string])[] = [

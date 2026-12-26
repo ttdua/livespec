@@ -135,8 +135,12 @@ test("a production module below a test folder stays production", async () => {
     "crates/a/src/lib.rs": '#[cfg(test)]\nmod x;\n#[path = "x/p.rs"]\nmod p;\n',
     "crates/a/src/x/p.rs": "mod y;\n",
     "crates/a/src/x/p/y.rs": EXPECTED,
+    "crates/a/src/x/y.rs": EXPECTED,
   });
-  expect(findings).toEqual([{ file: "crates/a/src/x/p/y.rs", line: 1, content: EXPECTED_ITEM }]);
+  expect(findings).toEqual([
+    { file: "crates/a/src/x/p/y.rs", line: 1, content: EXPECTED_ITEM },
+    { file: "crates/a/src/x/y.rs", line: 1, content: EXPECTED_ITEM },
+  ]);
 });
 
 const TEST_FILE_MODULE = {
@@ -166,6 +170,50 @@ test("the answer does not depend on the order of the files", () => {
   );
   const deep = "crates/a/src/x/tests/deep.rs";
   expect([testFileOf(files)(deep), testFileOf(files.toReversed())(deep)]).toEqual([true, true]);
+});
+
+test.each([
+  [
+    "a child of a file loaded through a path lies in that file's folder",
+    {
+      "crates/a/src/lib.rs": '#[cfg(test)]\nmod x;\n#[path = "x/p.rs"]\nmod p;\n',
+      "crates/a/src/x/p.rs": "pub mod y;\n",
+      "crates/a/src/x/y.rs": EXPECTED,
+    },
+    "crates/a/src/x/y.rs",
+  ],
+  [
+    "a child of a file loaded through a nested path lies in that file's folder",
+    {
+      "crates/a/src/lib.rs": '#[cfg(test)]\nmod x;\nmod a { #[path = "../x/p.rs"] mod p; }\n',
+      "crates/a/src/x/p.rs": "pub mod y;\n",
+      "crates/a/src/x/y.rs": EXPECTED,
+    },
+    "crates/a/src/x/y.rs",
+  ],
+  [
+    "a nested name is production below a test module of another name",
+    {
+      "crates/a/src/lib.rs":
+        "#[cfg(test)]\nmod x;\n#[cfg(not(test))]\nmod x {\n    pub mod y;\n}\n",
+      "crates/a/src/x/y.rs": EXPECTED,
+    },
+    "crates/a/src/x/y.rs",
+  ],
+  [
+    "a nested name is production for the files below its folder",
+    {
+      "crates/a/src/lib.rs": "#[cfg(test)]\nmod x;\nmod x {\n    pub mod y;\n}\n",
+      "crates/a/src/x/y/z.rs": EXPECTED,
+    },
+    "crates/a/src/x/y/z.rs",
+  ],
+])("%s, in any file order", (_name, sources, production) => {
+  const files = Object.entries(sources).map(([path, source]) => ({ path, source }));
+  expect([testFileOf(files)(production), testFileOf(files.toReversed())(production)]).toEqual([
+    false,
+    false,
+  ]);
 });
 
 test("the repository has no lint attribute in production Rust", () => {
