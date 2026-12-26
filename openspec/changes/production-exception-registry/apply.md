@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `production-exception-registry`
-**Iteration**: `3`
-**Applied at**: `2026-12-26 23:15`
+**Iteration**: `4`
+**Applied at**: `2026-12-27 00:25`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviews `superspec.task-reviewer`)
 
 ---
@@ -18,10 +18,11 @@
 
 ## Commits
 
-- **Range**: `239f432a..9be7d42b` (this receipt follows it)
-- **Count**: `53` commits of this change, without those that came from `main`
+- **Range**: `239f432a..ce2d747b` (this receipt follows it)
+- **Count**: `60` commits of this change, without those that came from `main`
 - **Iteration 2**: `13243c37..64dcea32`; it ends with a merge of `main` at `f36d7e3d`, without conflicts
 - **Iteration 3**: `5fe5f735..9be7d42b`
+- **Iteration 4**: `05aa858e..ce2d747b`
 
 ---
 
@@ -34,9 +35,28 @@
 
 ## Validation
 
-- `task check` on `9be7d42b`: exit 0; 12967 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass. A run on the same commit just before failed in `recorded_exchange_matches_pi_acp` after 30 s, the known problem of #314: this change does not touch `crates/`, and the test passed five times alone.
+- `task check` on `ce2d747b`: exit 0; 13030 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass.
 - Every acceptance criterion of #280 tried by hand with the checker on `73bac97e`; tests in `check.test.ts` cover each.
-- Whole-branch review in iteration 1; a review with re-review in iterations 2 and 3.
+- Whole-branch review in iteration 1; a review with re-review in iterations 2, 3 and 4.
+
+---
+
+## Iteration 4
+
+The verify of iteration 3 passed with warnings. The owner chose the strict reading of its W1: an approval covers a whole statement.
+
+| Issue of `verify.md` | Result |
+|---|---|
+| W1 | `f962824d`, `ce2d747b`: a directive is refused unless its covered line holds the whole statement or element, judged from the text of the line; every doubt refuses |
+| W2 | `f962824d`: a production file name with `.min.`, `-min.` or `_min.` is refused |
+| W3 | `f962824d`: `excludeFiles` is part of the content of an override |
+| W4 | #439 |
+| S1 | `f962824d`: `noUncheckedSideEffectImports: false` is reported. Leaving it out is not looser: TypeScript 7.1 turns it on by default, checked with `bun check` |
+| S2 | Deferred, see below |
+| S3 | #431 |
+| S4 | Kept: it only asks for approval more often |
+
+A trial with TypeScript's parser found no line that counts as whole while its statement goes on, except the surrounding code that D4 names. `ce2d747b` changes no result: 200000 generated sources, 0 differences.
 
 ---
 
@@ -104,6 +124,8 @@ The first implementer of Task 4 ended with an error in fix round 2. The owner ag
 
 | Finding | Why it stays | Trigger |
 |---|---|---|
+| What surrounds a whole line may change under its approval, such as an `else` below it | Limit of D4: the silenced code itself is on the line | A real case shows harm |
+| `prettier-ignore` in `.pcss`, `.postcss`, `.wxss`, `.xhtml`, `.mjml` and `.vue` is not read | No such file is tracked | The first one |
 | A plain word after a rule name, as in `no-console because`, counts as a rule name | The directive still names its rule, and the entry holds the whole line | None |
 | No test for "Lint result does not depend on an earlier typecheck" | Older than this change | #439 |
 | `#![warn(warnings)]` and `#[cfg(not(clippy))]` escape the Clippy run (verified) | None exists in `crates/`; tracked in #431, as the owner decided | #431 |
