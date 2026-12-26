@@ -58,12 +58,12 @@ describe("a question waiting in the chat", () => {
 
 test("Request header / Question header", async ({ screen }) => {
   await open(screen, "question");
-  const dialog = topDialog(screen);
-  await expect(dialog.getByText("Question", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", /^change per-ip-cap/).first()).toBeVisible();
-  await expect(dialog.getByText("Build", { exact: true })).toBeVisible();
-  await expect(dialog.getByText(/^asked (just now|.+ ago)$/)).toBeVisible();
-  await expect(dialog.getByText("Blocking", { exact: true })).toBeVisible();
+  const header = topDialog(screen).getByRole("group", { name: "Request header", exact: true });
+  await expect(header.getByText("Question", { exact: true })).toBeVisible();
+  await expect(header.getByRole("button", /^change per-ip-cap/)).toBeVisible();
+  await expect(header.getByText("Build", { exact: true })).toBeVisible();
+  await expect(header.getByText(/^asked (just now|.+ ago)$/)).toBeVisible();
+  await expect(header.getByText("Blocking", { exact: true })).toBeVisible();
   await expect(ask(screen)).toHaveText(HEADER_ASK);
   await expect(region(screen, "Why now")).toContainText("The limiter needs the client address");
 });

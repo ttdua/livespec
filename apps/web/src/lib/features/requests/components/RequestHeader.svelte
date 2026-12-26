@@ -19,7 +19,11 @@
   const since = $derived(formatSince(header.openedAt, now));
 </script>
 
-<div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+<div
+  role="group"
+  aria-label="Request header"
+  class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+>
   <span class="font-medium text-foreground">{REQUEST_KIND_LABELS[kind]}</span>
   <ShownItem {projectId} item={header.subject} {live} />
   {#if header.phase !== undefined}<span>{header.phase}</span>{/if}
