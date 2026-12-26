@@ -95,6 +95,21 @@ describe("core skills", () => {
     }
   });
 
+  test("Routing skill covers unclear messages", () => {
+    const text = textOf("livespec-routing");
+    for (const word of [
+      "ask_clarification",
+      "## Unclear messages",
+      "## Shortened texts",
+      "answeredBy",
+      "project-status",
+      "characters left out",
+    ]) {
+      expect(text).toContain(word);
+    }
+    expect(text).not.toContain("reply and let the chat's small actions");
+  });
+
   test("Routing skill routes issues by content", () => {
     const text = textOf("livespec-routing");
     for (const word of [

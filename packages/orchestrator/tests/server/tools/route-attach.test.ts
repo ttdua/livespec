@@ -30,7 +30,7 @@ describe("route_message attach", () => {
     expect(inputs[0]).toMatchObject({
       class: "instruction",
       text: "please cap it",
-      idempotencyKey: "chat:p1:msg-1:1",
+      idempotencyKey: "chat:p1:msg-1:1:c1",
     });
     const stored = await s.routing.get(P1, "msg-1");
     expect(stored.ok && stored.value.current).toMatchObject({
@@ -60,7 +60,7 @@ describe("route_message attach", () => {
       sessionId: idOf("session", "s1"),
       class: "instruction",
       text: m.text,
-      idempotencyKey: "chat:p1:msg-1:1",
+      idempotencyKey: "chat:p1:msg-1:1:c1",
     });
     await s.call("route_message", attach("ref:change/c1@1"));
     expect(await s.queue.list({ sessionId: idOf("session", "s1") })).toHaveLength(1);
@@ -106,7 +106,10 @@ describe("route_message attach", () => {
     expect((await s.call("route_message", args("ref:change/c2@1"))).outcome).toBe("ok");
     const inputs = await s.queue.list({ sessionId: idOf("session", "s2") });
     expect(inputs).toHaveLength(1);
-    expect(inputs[0]).toMatchObject({ text: "please cap it", idempotencyKey: "chat:p1:msg-4:2" });
+    expect(inputs[0]).toMatchObject({
+      text: "please cap it",
+      idempotencyKey: "chat:p1:msg-4:2:c2",
+    });
     const stored = await s.routing.get(P1, "msg-4");
     expect(stored.ok && stored.value.current).toMatchObject({ decision: "attach", changeId: "c2" });
   });
@@ -148,7 +151,7 @@ describe("route_message attach with named issues", () => {
       sessionId: idOf("session", "s1"),
       class: "instruction",
       text: m.text,
-      idempotencyKey: "chat:p1:msg-1:1",
+      idempotencyKey: "chat:p1:msg-1:1:c1",
     });
     expect((await s.call("route_message", named("ref:change/c1@1"))).outcome).toBe("ok");
     const inputs = await s.queue.list({ sessionId: idOf("session", "s1") });

@@ -43,6 +43,7 @@ import { MODULES } from "../support/app-modules.ts";
 import { verifyFakes } from "./verify-fakes.ts";
 
 const ORCHESTRATOR_TOOLS = [
+  "ask_clarification",
   "post_chat_message",
   "request_scope_decision",
   "route_message",
@@ -71,7 +72,7 @@ const orchestratorBinding = (projectId: ProjectId) => ({
 });
 
 describe("orchestrator registry wiring", () => {
-  test("the registry lists the four orchestrator tools and resolving it opens no harness", async () => {
+  test("the registry lists the orchestrator tools and resolving it opens no harness", async () => {
     await using ts = await createTestStore<AppDatabase>({
       modules: [...MODULES, orchestratorMigrations],
     });

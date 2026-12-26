@@ -4,7 +4,7 @@ import { formatChip } from "@livespec/references";
 import type { ChatMessage } from "../../src/domain/message.ts";
 import { seedRouted, storeUser } from "../testing/seed-history.ts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
-import { resumePending } from "../../src/server/thread.ts";
+import { dispatchUserMessage, resumePending } from "../../src/server/thread.ts";
 
 let current: OrchestratorTestbed | undefined;
 const setup = async () => (current = await setupOrchestrator());
@@ -185,7 +185,7 @@ describe("thread replies", () => {
         sessionId: idOf("session", "s1"),
         class: "instruction",
         text: "hello",
-        idempotencyKey: `chat:p1:${stored.message.id}:1`,
+        idempotencyKey: `chat:p1:${stored.message.id}:1:c1`,
       }),
     );
     await s.service.start();
@@ -285,6 +285,35 @@ describe("thread replies with an issue", () => {
     expect(s.shapings.sourcesOf(sh.id)).toHaveLength(2);
     expect(s.forge.resolutions).toBe(0);
   });
+});
+
+test("a thread reply routed while its dispatch waited is not forwarded again", async () => {
+  const s = await setup();
+  const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+  const reply = await storeUser(s, P1, "r", { kind: "change", id: c1 });
+  const holding = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const held = s.deps.messageLock(P1, reply.id, async () => {
+    holding.resolve();
+    await release.promise;
+    const routing = { decision: "reply" };
+    const evidence = [reply.text];
+    must(
+      await s.routing.record({
+        projectId: P1,
+        messageId: reply.id,
+        routing,
+        reason: "r",
+        evidence,
+      }),
+    );
+  });
+  await holding.promise;
+  const dispatched = dispatchUserMessage(s.deps, reply);
+  release.resolve();
+  await Promise.all([held, dispatched]);
+  expect(await s.queue.list({ projectId: P1 })).toEqual([]);
+  expect(s.conversation.submissions).toEqual([]);
 });
 
 async function resumeCost(s: OrchestratorTestbed): Promise<number> {

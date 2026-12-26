@@ -42,12 +42,21 @@ export type ChatService = {
     messageId: string,
     target: RedirectTarget,
   ): Async<RoutingView, ServiceErrorCode>;
+  /** Settles the question `questionId` with its choice at `choice`; the routing then in force. */
+  answer(
+    projectId: ProjectId,
+    questionId: string,
+    choice: number,
+  ): Async<RoutingView, ServiceErrorCode>;
   searchRefs(projectId: ProjectId, text: string): Promise<readonly SearchResult[]>;
   searchForge(projectId: ProjectId, text: string): Promise<ForgeSearchResult>;
 };
 
 export type ChatServiceDeps = {
-  orchestrator: Pick<OrchestratorService, "listMessages" | "postUserMessage" | "redirectMessage">;
+  orchestrator: Pick<
+    OrchestratorService,
+    "listMessages" | "postUserMessage" | "redirectMessage" | "answerQuestion"
+  >;
   requests: Pick<RequestsService, "listWaiting">;
   changes: Pick<ChangesService, "listChanges">;
   shapings: Pick<ShapingsService, "listShapings">;
@@ -64,6 +73,16 @@ const withoutQualifiers = (text: string): string =>
 
 export function createChatService(deps: ChatServiceDeps): ChatService {
   const { orchestrator, logger } = deps;
+  const currentOf = async (
+    routed: ReturnType<OrchestratorService["redirectMessage"]>,
+    refused: string,
+    ids: Readonly<Record<string, string>>,
+  ): Async<RoutingView, ServiceErrorCode> => {
+    const result = await routed;
+    if (result.ok) return ok(routingViews(result.value).current);
+    logger.info(refused, { ...ids, code: result.error.code });
+    return result;
+  };
   return {
     async messages(projectId, cursor) {
       const page = await orchestrator.listMessages(projectId, {
@@ -104,18 +123,18 @@ export function createChatService(deps: ChatServiceDeps): ChatService {
       return ok({ message: messageView(posted.value) });
     },
 
-    async redirect(projectId, messageId, target) {
-      const redirected = await orchestrator.redirectMessage(projectId, messageId, target);
-      if (!redirected.ok) {
-        logger.info("chat redirect refused", {
-          "project.id": projectId,
-          "message.id": messageId,
-          code: redirected.error.code,
-        });
-        return redirected;
-      }
-      return ok(routingViews(redirected.value).current);
-    },
+    redirect: (projectId, messageId, target) =>
+      currentOf(
+        orchestrator.redirectMessage(projectId, messageId, target),
+        "chat redirect refused",
+        { "project.id": projectId, "message.id": messageId },
+      ),
+
+    answer: (projectId, questionId, choice) =>
+      currentOf(orchestrator.answerQuestion(projectId, questionId, choice), "chat answer refused", {
+        "project.id": projectId,
+        "question.id": questionId,
+      }),
 
     searchRefs: (projectId, text) =>
       deps.search.search(projectId, text, { limit: REF_SEARCH_LIMIT }),

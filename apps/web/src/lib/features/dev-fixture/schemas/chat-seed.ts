@@ -25,6 +25,22 @@ const route = object({ decision, change: optional(slug) });
 
 const itemNumber = pipe(number(), integer(), minValue(1), maxValue(100_000));
 
+const choice = object({
+  decision: picklist(["reply", "attach", "shape"]),
+  /** Name of a seeded change, for `attach`. */
+  change: optional(slug),
+  /** Title of a seeded Shaping, for a `shape` into it. */
+  shaping: optional(line),
+  /** Title of the new Shaping a `shape` without `shaping` opens. */
+  title: optional(line),
+});
+
+/** Makes the message the orchestrator's question about the message at the 1-based `about`. */
+const question = object({
+  about: pipe(number(), integer(), minValue(1)),
+  choices: pipe(array(choice), minLength(2), maxLength(4)),
+});
+
 const message = object({
   author: picklist(["user", "orchestrator"]),
   /** May hold `{change:<name>}`, `{request:<ask>}` and `{requirement:<name>}`, which become chips. */
@@ -34,6 +50,7 @@ const message = object({
   thread: optional(pipe(string(), maxLength(200))),
   routing: optional(route),
   redirects: optional(pipe(array(route), maxLength(10))),
+  question: optional(question),
 });
 
 export const seedChatSchema = object({
@@ -54,6 +71,8 @@ export const seedChatSchema = object({
           advanceTo: optional(slug),
           abandon: optional(boolean()),
           merge: optional(boolean()),
+          /** Merged after the messages, so a question asked about it can still name it. */
+          mergeAfter: optional(boolean()),
         }),
       ),
       maxLength(20),
@@ -100,6 +119,7 @@ export const chatRouteSchema = object({
   decision: picklist(["reply", "command", "shape"]),
 });
 
+export const chatAskSchema = object({ projectId: id, messageId: id });
 export const chatAnswerRequestSchema = object({ projectId: id, requestId: id });
 export const chatOpenRequestSchema = object({ projectId: id, change: slug });
 export const shapingOpenRequestSchema = object({ projectId: id, shapingId: id, changeId: id });

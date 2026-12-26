@@ -202,6 +202,40 @@ export function describeChangeRepositoryContract(label: string, setup: Setup): v
       ]);
     });
 
+    test("closedSince returns closed changes from the time on, last closed first", async () => {
+      const closedAt = (
+        raw: string,
+        name: string,
+        outcome: "merged" | "abandoned",
+        at: number,
+        projectId = P1,
+      ) =>
+        changeOf(raw, name, {
+          projectId,
+          state: {
+            stage: "closed",
+            outcome: outcome === "merged" ? { kind: "merged", sha: "abc" } : { kind: "abandoned" },
+            closedAt: new Date(at),
+          },
+        });
+      await repo.insert(changeOf("a", "open"));
+      await repo.insert(closedAt("y", "early", "abandoned", 10));
+      await repo.insert(closedAt("x", "mid", "abandoned", 20));
+      await repo.insert(closedAt("m", "late", "merged", 30));
+      await repo.insert(closedAt("o", "other", "merged", 40, idOf("project", "p2")));
+      await repo.insert(closedAt("z", "tie-z", "merged", 30));
+      await repo.insert(closedAt("k", "tie-k", "abandoned", 30));
+      const closed = await repo.closedSince(P1, new Date(20));
+      expect(closed.map((c) => c.id)).toEqual([id("k"), id("m"), id("z"), id("x")]);
+      expect(closed.map((c) => [c.name, c.outcome, c.closedAt.getTime()])).toEqual([
+        ["tie-k", "abandoned", 30],
+        ["late", "merged", 30],
+        ["tie-z", "merged", 30],
+        ["mid", "abandoned", 20],
+      ]);
+      expect(await repo.closedSince(idOf("project", "nobody"), new Date(0))).toEqual([]);
+    });
+
     test("lastStepAt and stepsOfKind with openOnly skip closed changes", async () => {
       await repo.insert(changeOf("a", "alpha"));
       await repo.insert(closedOf("m", "merged", { kind: "merged", sha: "abc" }, 1));

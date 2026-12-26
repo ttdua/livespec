@@ -5,6 +5,7 @@ import type { ToolCalls, ToolRegistry } from "@livespec/mcp";
 import type { ChatStore } from "../ports.ts";
 import type { OrchestratorService } from "../server/orchestrator-service.ts";
 import type { ConversationPort, ProjectsPort } from "../server/ports.ts";
+import { compactionHook } from "./compaction-hook.ts";
 import { createConversations, type Conversations } from "./conversations.ts";
 import { livespecExtension } from "./extension.ts";
 import { openOrchestratorHarness } from "./harness.ts";
@@ -12,6 +13,7 @@ import type { OrchestratorModelSource } from "./model-source.ts";
 import { orchestratorPrompt } from "./prompt.ts";
 import { reconcileFailures } from "./reconcile.ts";
 import { createRelays } from "./relays.ts";
+import { resultLimitHook } from "./result-limit.ts";
 import { routingHooks } from "./routing-hooks.ts";
 import { createRunWatch, type RunWatch } from "./run-watch.ts";
 import { bridgeTools } from "./tool-bridge.ts";
@@ -59,7 +61,8 @@ export async function openOrchestratorRuntime(
   const extension = livespecExtension({
     prompt: orchestratorPrompt(),
     tools: bridgeTools({ registry: deps.registry, calls: deps.calls }),
-    ...routing,
+    tasks: routing.tasks,
+    hooks: [...routing.hooks, resultLimitHook(), compactionHook(deps)],
   });
   const opened = await openOrchestratorHarness({
     piDbPath: deps.piDbPath,
@@ -86,6 +89,7 @@ export async function openOrchestratorRuntime(
     chat: deps.chat,
     service: deps.service,
     conversations,
+    clock: deps.clock,
     logger: deps.logger,
     tracer: deps.tracer,
   });

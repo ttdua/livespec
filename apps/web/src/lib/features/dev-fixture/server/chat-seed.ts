@@ -8,7 +8,7 @@ import {
 import type { DurableDocs } from "@livespec/durable-docs";
 import type { ForgeItemsService } from "@livespec/forge-items";
 import type { RoutingLog } from "@livespec/inputs";
-import type { OrchestratorService } from "@livespec/orchestrator";
+import type { OrchestratorService, RedirectTarget } from "@livespec/orchestrator";
 import { formatChip, formatReference, type Reference } from "@livespec/references";
 import type { RequestErrorCode } from "@livespec/requests";
 import type { InferOutput } from "valibot";
@@ -71,7 +71,10 @@ export type ChatSeedPorts = {
   requests: {
     open(raw: unknown): Async<{ id: RequestId; version: number }, RequestErrorCode>;
   };
-  orchestrator: Pick<OrchestratorService, "postUserMessage" | "postOrchestratorMessage">;
+  orchestrator: Pick<
+    OrchestratorService,
+    "postUserMessage" | "postOrchestratorMessage" | "askClarification"
+  >;
   routing: Pick<RoutingLog, "record" | "redirect">;
 };
 
@@ -143,6 +146,13 @@ function changeIdOf(ctx: Ctx, name: string): ChangeId {
   const id = ctx.ids[name];
   if (id === undefined) throw new Error(`seed: no change named ${name}`);
   return idOf("change", id);
+}
+
+/** Merges the changes with `mergeAfter` once the messages are posted: a pick of them is refused. */
+async function mergeChangesAfter(ctx: Ctx, input: ChatSeedInput): Promise<void> {
+  for (const spec of input.changes ?? []) {
+    if (spec.mergeAfter === true) await mergeChange(ctx.step, changeIdOf(ctx, spec.name));
+  }
 }
 
 async function seedRequests(ctx: Ctx, input: ChatSeedInput): Promise<void> {
@@ -227,8 +237,39 @@ const routingOf = (ctx: Ctx, route: Route) =>
 
 type SeededMessage = ChatSeedInput["messages"][number];
 
+type SeededChoice = NonNullable<SeededMessage["question"]>["choices"][number];
+
+function targetOf(ctx: Ctx, choice: SeededChoice): RedirectTarget {
+  if (choice.decision === "reply") return { decision: "reply" };
+  if (choice.decision === "attach") {
+    return { decision: "attach", changeId: changeIdOf(ctx, choice.change ?? "") };
+  }
+  if (choice.shaping === undefined) return { decision: "shape", title: choice.title ?? "" };
+  const id = ctx.ids[choice.shaping];
+  if (id === undefined) throw new Error(`seed: no Shaping titled ${choice.shaping}`);
+  return { decision: "shape", shapingId: idOf("shaping", id) };
+}
+
+async function askQuestion(
+  ctx: Ctx,
+  projectId: ProjectId,
+  text: string,
+  { about, choices }: NonNullable<SeededMessage["question"]>,
+) {
+  const messageId = ctx.ids[`message-${about}`];
+  if (messageId === undefined) throw new Error(`seed: no message ${about} to ask about`);
+  return unwrap(
+    await ctx.ports.orchestrator.askClarification(projectId, {
+      messageId,
+      question: text,
+      choices: choices.map((choice) => targetOf(ctx, choice)),
+    }),
+  );
+}
+
 async function postMessage(ctx: Ctx, projectId: ProjectId, n: number, spec: SeededMessage) {
   const text = await expand(ctx, spec.text, "chip");
+  if (spec.question !== undefined) return askQuestion(ctx, projectId, text, spec.question);
   const key = `chat:${projectId}:${n}`;
   const posted =
     spec.author === "user"
@@ -319,6 +360,7 @@ export async function seedChatOn(ports: ChatSeedPorts, input: ChatSeedInput): Pr
   await seedShapings(ctx, input);
   await seedMessages(ctx, input);
   await advanceChanges(ctx, input);
+  await mergeChangesAfter(ctx, input);
   return { projectId, ids: ctx.ids };
 }
 

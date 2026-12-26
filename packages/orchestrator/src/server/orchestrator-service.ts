@@ -2,8 +2,13 @@ import type { Async, ChangeId, ProjectId } from "@livespec/contracts";
 import { traced } from "@livespec/contracts/app";
 import type { RoutingRecord } from "@livespec/inputs";
 import type { SubjectStatus } from "@livespec/mcp";
+import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
+import type { StatusSnapshot } from "../domain/status-snapshot.ts";
 import type { ChatPage } from "../ports.ts";
+import { answerQuestion } from "./answer-question.ts";
+import { askClarification, type AskInput } from "./ask-question.ts";
+import { conversationFacts, statusSnapshot, type ConversationFacts } from "./context-facts.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import type { ServiceErrorCode } from "./ports.ts";
 import { reportRelay } from "./event-routing.ts";
@@ -18,7 +23,8 @@ import {
 } from "./post.ts";
 import type { ChatThread } from "../domain/message.ts";
 import { projectStatus } from "./project-status.ts";
-import { redirectMessage, type RedirectTarget } from "./redirect.ts";
+import { redirectMessage } from "./redirect.ts";
+import { completeClaims } from "./settled-message.ts";
 import { redeliverUndelivered } from "./subscribe-events.ts";
 import { resumePending } from "./thread.ts";
 
@@ -44,6 +50,17 @@ export interface OrchestratorService {
     opts?: Readonly<{ cursor?: string; limit?: number; thread?: ChatThread }>,
   ): Async<ChatPage, "invalid-cursor" | "invalid-page">;
   projectStatus(projectId: ProjectId): Async<SubjectStatus, "project-not-found">;
+  /**
+   * The open items of the project and its changes closed in the last `CLOSED_DAYS` days, read now;
+   * undefined for an unknown project.
+   */
+  statusSnapshot(projectId: ProjectId): Promise<StatusSnapshot | undefined>;
+  /**
+   * The open questions of the project and, of its `RECENT_READ` newest messages, those that are not
+   * an input: a user message without a routing record or marked handed back is left out. Writes
+   * nothing.
+   */
+  conversationFacts(projectId: ProjectId): Promise<ConversationFacts>;
   routeFallback(
     projectId: ProjectId,
     messageId: string,
@@ -58,7 +75,21 @@ export interface OrchestratorService {
     messageId: string,
     target: RedirectTarget,
   ): Async<RoutingRecord, ServiceErrorCode>;
-  /** Routes pending thread replies and submits pending messages; call after the link is filled. */
+  /**
+   * Asks the user where a message goes and routes it `reply` until they answer. A question already
+   * open about the message is returned instead.
+   */
+  askClarification(projectId: ProjectId, input: AskInput): Async<ChatMessage, ServiceErrorCode>;
+  /**
+   * Redirects the message a question asks about to the choice at index `choice`. Repeating the
+   * choice a question was settled with returns the current record and changes nothing.
+   */
+  answerQuestion(
+    projectId: ProjectId,
+    questionId: string,
+    choice: number,
+  ): Async<RoutingRecord, ServiceErrorCode>;
+  /** Completes interrupted picks, routes pending thread replies and submits pending messages; call after the link is filled. */
   start(): Promise<void>;
 }
 
@@ -91,14 +122,27 @@ export function createOrchestratorService(deps: OrchestratorDeps): OrchestratorS
       ),
     listMessages: (p, opts = {}) => span("list-messages", p, () => listMessages(deps, p, opts)),
     projectStatus: (p) => span("project-status", p, () => projectStatus(deps, p)),
+    statusSnapshot: (p) =>
+      deps.tracer.span("orchestrator.status-snapshot", () => statusSnapshot(deps, p), {
+        "project.id": p,
+      }),
+    conversationFacts: (p) =>
+      deps.tracer.span("orchestrator.conversation-facts", () => conversationFacts(deps, p), {
+        "project.id": p,
+      }),
     routeFallback: (p, messageId, reason) =>
       span("route-fallback", p, () => routeFallback(deps, p, messageId, reason)),
     redirectMessage: (p, messageId, target) =>
       span("redirect-message", p, () => redirectMessage(deps, p, messageId, target)),
+    askClarification: (p, input) =>
+      span("ask-clarification", p, () => askClarification(deps, p, input)),
+    answerQuestion: (p, questionId, choice) =>
+      span("answer-question", p, () => answerQuestion(deps, p, questionId, choice)),
     start: () =>
       deps.tracer.span("orchestrator.start", async () => {
         // No open is in flight at start, so a mark left by a crash would only suppress relays.
         await deps.chat.clearPendingScopeDecisions();
+        await completeClaims(deps);
         await resumePending(deps);
         await redeliverUndelivered(deps);
       }),

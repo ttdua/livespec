@@ -1,7 +1,9 @@
 import { domainError, err, ok, type Async, type ProjectId } from "@livespec/contracts";
 import { routingAttempt } from "../domain/attempt.ts";
+import type { ChatMessage } from "../domain/message.ts";
 import type { OrchestratorDeps } from "./deps.ts";
 import { markRecordRouted } from "./routed-marker.ts";
+import { withSettledMessage } from "./settled-message.ts";
 import { submitToConversation } from "./submit.ts";
 
 type Code = "message-not-found" | "not-attached" | "invalid-message" | "store-failed";
@@ -19,10 +21,17 @@ export async function handBack(
   if (typeof reason !== "string" || reason.trim() === "") {
     return err(domainError("invalid-message", "reason must not be blank", { issue: "reason" }));
   }
-  const message = await deps.chat.get(projectId, messageId);
-  if (message === undefined || message.author !== "user") {
-    return err(domainError("message-not-found", `message ${messageId} not found`, { messageId }));
-  }
+  return withSettledMessage(deps, projectId, messageId, (message) =>
+    handBackSettled(deps, message, reason),
+  );
+}
+
+async function handBackSettled(
+  deps: OrchestratorDeps,
+  message: ChatMessage,
+  reason: string,
+): Async<undefined, Code> {
+  const { projectId, id: messageId } = message;
   const found = await deps.routing.get(projectId, messageId);
   if (!found.ok && found.error.code === "store-failed") {
     return err(domainError("store-failed", found.error.message, { messageId }));
@@ -36,7 +45,6 @@ export async function handBack(
   ) {
     return err(domainError("not-attached", `message ${messageId} is not attached`, { messageId }));
   }
-  // The record is known here, so the marker catches up with the log.
   await markRecordRouted(deps, record);
   const marked = await deps.chat.markHandedBack(
     projectId,

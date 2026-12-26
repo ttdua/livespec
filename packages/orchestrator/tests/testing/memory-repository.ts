@@ -1,5 +1,6 @@
 import type { ProjectId } from "@livespec/contracts";
-import type { ChatMessage } from "../../src/domain/message.ts";
+import type { ChatQuestion } from "../../src/domain/clarification.ts";
+import type { ChatMessage, NewChatMessage } from "../../src/domain/message.ts";
 import type { ChatStore, Conversation, PageOf, PageRequest } from "../../src/ports.ts";
 
 type Stored = {
@@ -9,11 +10,22 @@ type Stored = {
   handedBack?: number;
   reason?: string;
   routed?: number;
+  clarified?: number;
+};
+
+type StoredQuestion = {
+  projectId: ProjectId;
+  /** Id of the message that asks. */
+  id: string;
+  asks: Pick<ChatQuestion, "messageId" | "attempt" | "choices">;
+  claim?: Pick<NonNullable<ChatQuestion["settled"]>, "target" | "by">;
+  done: boolean;
 };
 
 /** In-memory `ChatStore` that passes the same contract as the SQLite one. */
 export function inMemoryChatStore(): ChatStore {
   const rows = new Map<ProjectId, Stored[]>();
+  const questions: StoredQuestion[] = [];
   const conversations = new Map<ProjectId, { conversationId: string; wakes: number }>();
   const ownRequests = new Set<string>();
   const undelivered: { projectId: ProjectId; eventId: string; route: string; attempts: number }[] =
@@ -26,8 +38,56 @@ export function inMemoryChatStore(): ChatStore {
   const attemptOf = (s: Stored): number => s.handedBack ?? 1;
   const all = () => [...rows.entries()].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
+  const questionOf = (q: StoredQuestion): ChatQuestion => ({
+    ...q.asks,
+    ...(find(q.projectId, q.asks.messageId)?.handedBack === q.asks.attempt
+      ? { withdrawn: true }
+      : {}),
+    ...(q.claim === undefined ? {} : { settled: { ...q.claim, done: q.done } }),
+  });
+  /** The message as the store returns it: with its question and clarified attempt. */
+  const view = (s: Stored): ChatMessage => {
+    const { projectId, id } = s.message;
+    const asking = questions.find((q) => q.projectId === projectId && q.id === id);
+    return {
+      ...s.message,
+      ...(asking === undefined ? {} : { question: questionOf(asking) }),
+      ...(s.clarified === undefined || s.clarified === s.handedBack
+        ? {}
+        : { clarifiedAttempt: s.clarified }),
+    };
+  };
+  const viewOf = (p: ProjectId, id: string) => {
+    const s = find(p, id);
+    return s === undefined ? undefined : view(s);
+  };
+  const findQuestion = (p: ProjectId, messageId: string, attempt: number) =>
+    questions.find(
+      (q) => q.projectId === p && q.asks.messageId === messageId && q.asks.attempt === attempt,
+    );
+
+  const insert = (m: NewChatMessage): { message: ChatMessage; added: boolean } => {
+    const list = of(m.projectId);
+    const existing = list.find((s) => s.key === m.key);
+    if (existing !== undefined) return { message: view(existing), added: false };
+    const message: ChatMessage = {
+      id: `msg-${list.length + 1}`,
+      projectId: m.projectId,
+      seq: list.length + 1,
+      author: m.author,
+      text: m.text,
+      at: m.at,
+      references: m.references,
+      widgets: m.widgets,
+      ...(m.thread === undefined ? {} : { thread: m.thread }),
+      ...(m.replyTo === undefined ? {} : { replyTo: m.replyTo }),
+    };
+    rows.set(m.projectId, [...list, { message, key: m.key, submitted: 0 }]);
+    return { message, added: true };
+  };
+
   const pendingOf = (s: Stored) => ({
-    message: s.message,
+    message: view(s),
     attempt: attemptOf(s),
     ...(s.reason === undefined ? {} : { note: s.reason }),
   });
@@ -58,31 +118,61 @@ export function inMemoryChatStore(): ChatStore {
   };
 
   return {
-    async insert(m) {
-      const list = of(m.projectId);
-      const existing = list.find((s) => s.key === m.key);
-      if (existing !== undefined) return { message: existing.message, added: false };
-      const message: ChatMessage = {
-        id: `msg-${list.length + 1}`,
-        projectId: m.projectId,
-        seq: list.length + 1,
-        author: m.author,
-        text: m.text,
-        at: m.at,
-        references: m.references,
-        widgets: m.widgets,
-        ...(m.thread === undefined ? {} : { thread: m.thread }),
-        ...(m.replyTo === undefined ? {} : { replyTo: m.replyTo }),
-      };
-      rows.set(m.projectId, [...list, { message, key: m.key, submitted: 0 }]);
-      return { message, added: true };
+    insert: async (m) => insert(m),
+    async insertQuestion(m, asks) {
+      const { message, added } = insert(m);
+      if (!added) return { message, added };
+      questions.push({ projectId: m.projectId, id: message.id, asks, done: false });
+      const asked = find(m.projectId, asks.messageId);
+      if (asked !== undefined) asked.clarified = asks.attempt;
+      return { message: viewOf(m.projectId, message.id) ?? message, added };
     },
-    async get(p, id) {
-      return find(p, id)?.message;
+    async questionAbout(p, messageId, attempt) {
+      const q = findQuestion(p, messageId, attempt);
+      return q === undefined ? undefined : viewOf(p, q.id);
+    },
+    async unsettledQuestions(p) {
+      const superseded = (q: StoredQuestion) =>
+        q.asks.attempt < (find(q.projectId, q.asks.messageId)?.routed ?? 0);
+      const open = new Set(
+        questions.filter((q) => !q.done && !superseded(q)).map((q) => `${q.projectId}/${q.id}`),
+      );
+      return all()
+        .filter(([project]) => project === p)
+        .flatMap(([, list]) => list.toReversed())
+        .filter((s) => open.has(`${s.message.projectId}/${s.message.id}`))
+        .map(view);
+    },
+    async claimedQuestions() {
+      return questions
+        .filter((q) => !q.done && q.claim !== undefined)
+        .map((q) => ({ projectId: q.projectId, messageId: q.asks.messageId, questionId: q.id }));
+    },
+    async claimQuestion(p, messageId, attempt, target, by) {
+      const q = findQuestion(p, messageId, attempt);
+      if (q === undefined || q.done || q.claim !== undefined) return false;
+      q.claim = { target, by };
+      return true;
+    },
+    async releaseQuestion(p, messageId, attempt) {
+      const q = findQuestion(p, messageId, attempt);
+      if (q !== undefined && !q.done) delete q.claim;
+    },
+    async finishQuestions(p, items) {
+      for (const { messageId, attempt } of items) {
+        const q = findQuestion(p, messageId, attempt);
+        if (q !== undefined) q.done = true;
+      }
+    },
+    get: async (p, id) => viewOf(p, id),
+    async many(p, ids) {
+      return of(p)
+        .filter((s) => ids.includes(s.message.id))
+        .map(view);
     },
     async page(p, { beforeSeq, limit, thread }) {
       return of(p)
-        .map((s) => s.message)
+        .map(view)
         .filter((m) => beforeSeq === undefined || m.seq < beforeSeq)
         .filter(
           (m) =>
@@ -104,6 +194,10 @@ export function inMemoryChatStore(): ChatStore {
     },
     async isHandedBack(p, id, currentAttempt) {
       return find(p, id)?.handedBack === currentAttempt;
+    },
+    async handedBackReason(p, id, attempt) {
+      const s = find(p, id);
+      return s?.handedBack === attempt ? (s.reason ?? "") : undefined;
     },
     async pendingSubmissions(p) {
       return all()
@@ -156,7 +250,7 @@ export function inMemoryChatStore(): ChatStore {
             s.handedBack === undefined,
         );
       const { items, next } = pageOf(replies, page);
-      return { items: items.map((s) => s.message), ...(next === undefined ? {} : { next }) };
+      return { items: items.map(view), ...(next === undefined ? {} : { next }) };
     },
     async rememberUndelivered(p, eventId, route) {
       if (!undelivered.some((u) => u.projectId === p && u.eventId === eventId)) {

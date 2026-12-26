@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { FakeMainSessions } from "@livespec/changes/fakes";
+import { FakeGateStatus, FakeMainSessions } from "@livespec/changes/fakes";
 import { idOf, type ChangeId, type DomainEvent, type ProjectId } from "@livespec/contracts";
 import {
   InMemoryEventBus,
@@ -40,8 +40,10 @@ type Setup = Readonly<{
   bus: InMemoryEventBus;
   port: ChangesPort;
   queries: () => number;
+  clock: ManualClock;
   projectId: ProjectId;
   changeId: ChangeId;
+  gates: FakeGateStatus;
 }>;
 
 let current: Setup | undefined;
@@ -57,6 +59,9 @@ async function setup(): Promise<Setup> {
   });
   const bus = new InMemoryEventBus();
   let queries = 0;
+  const clock = new ManualClock(new Date(0));
+  const gates = new FakeGateStatus();
+  const noExitIssues = { issues: async () => [] };
   const app = wireApp({
     bus,
     store: ts.db.withPlugin({
@@ -66,7 +71,7 @@ async function setup(): Promise<Setup> {
       },
       transformResult: async (args) => args.result,
     }),
-    clock: new ManualClock(new Date(0)),
+    clock,
     ids: new SequentialIdGenerator(),
     logger: noopLogger,
     tracer: noopTracer,
@@ -77,6 +82,9 @@ async function setup(): Promise<Setup> {
     agentProbe: new ScriptedAgentProbe({}),
     modelRegistry: new StaticModelRegistry([]),
     mainSessions: new FakeMainSessions(),
+    gateStatus: gates,
+    unitsExitCheck: noExitIssues,
+    reviewsExitCheck: noExitIssues,
   });
   await app.resolve(AppSettingsToken).ensure("/home/u");
   await installBundledPacks(app.resolve(PacksToken));
@@ -97,8 +105,10 @@ async function setup(): Promise<Setup> {
     bus,
     port: app.resolve(OrchestratorDepsToken).changes,
     queries: () => queries,
+    clock,
     projectId: added.value.id,
     changeId: created.value.id,
+    gates,
   };
   return current;
 }
@@ -118,6 +128,20 @@ const notesOf = async (s: Setup) => {
   const change = await s.app.resolve(ChangesToken).get(s.changeId);
   if (!change.ok) throw new Error(change.error.code);
   return change.value.context.notes;
+};
+
+/** Starts the change and approves each gate until it is in its ship phase with that gate approved. */
+const startToShip = async (s: Setup) => {
+  const changes = s.app.resolve(ChangesToken);
+  let step = await changes.start(s.changeId, "user");
+  for (;;) {
+    if (!step.ok) throw new Error(step.error.code);
+    const { state } = step.value;
+    if (state.stage !== "started") throw new Error(state.stage);
+    s.gates.approve(s.changeId, state.phase.phaseId, state.phase.iteration);
+    if (state.phase.kind === "ship") return;
+    step = await changes.nextPhase(s.changeId, "agent");
+  }
 };
 
 const typesAfter = (s: Setup, from: number) => s.bus.published.slice(from).map((e) => e.type);
@@ -309,6 +333,7 @@ describe("orchestrator ports over the app services", () => {
     const changes = s.app.resolve(ChangesToken);
     const started = await changes.start(s.changeId, "user");
     if (!started.ok) throw new Error(started.error.code);
+    s.clock.set(new Date(1000));
     const shaping = await s.app.resolve(ShapingsToken).open(
       {
         projectId: s.projectId,
@@ -323,6 +348,7 @@ describe("orchestrator ports over the app services", () => {
       "application",
     );
     if (!shaping.ok) throw new Error(shaping.error.code);
+    s.clock.set(new Date(2000));
     const question = await s.app.resolve(RequestsToken).open({
       projectId: s.projectId,
       kind: "question",
@@ -355,6 +381,61 @@ describe("orchestrator ports over the app services", () => {
     expect(status.value.units.every((u) => u.status !== "")).toBe(true);
     expect(status.value.units.map((u) => u.issues)).toEqual([undefined, [12, 15]]);
     expect(status.value.openRequests.map((r) => r.id)).toEqual([question.value.id]);
+
+    const snapshot = await s.app.resolve(OrchestratorToken).statusSnapshot(s.projectId);
+    expect(snapshot?.open.map((item) => [item.kind, item.openedAt.getTime()])).toEqual([
+      ["request", 2000],
+      ["change", 0],
+      ["shaping", 1000],
+    ]);
+  });
+
+  test("the status snapshot holds recently closed changes in a fixed number of queries", async () => {
+    const s = await setup();
+    const changes = s.app.resolve(ChangesToken);
+    const abandon = async (base: string) => {
+      const created = await changes.create(
+        { projectId: s.projectId, base, context: { summary: base } },
+        "user",
+      );
+      if (!created.ok) throw new Error(created.error.code);
+      const closed = await changes.abandon(created.value.id, "user");
+      if (!closed.ok) throw new Error(closed.error.code);
+      return created.value.id;
+    };
+    const orchestrator = s.app.resolve(OrchestratorToken);
+    const measure = async () => {
+      const before = s.queries();
+      const snapshot = await orchestrator.statusSnapshot(s.projectId);
+      return { snapshot, queries: s.queries() - before };
+    };
+    await abandon("too-old");
+    s.clock.set(new Date(30 * 86_400_000));
+    const closedAt = s.clock.now();
+    const recent = await abandon("recent-0");
+    const few = await measure();
+    for (let n = 1; n <= 49; n++) await abandon(`recent-${n}`);
+    const many = await measure();
+    expect(few.snapshot?.closed).toStrictEqual([
+      { id: recent, name: "recent-0", outcome: "abandoned", closedAt },
+    ]);
+    expect(few.snapshot?.open).toMatchObject([
+      { kind: "change", id: s.changeId, openedAt: new Date(0) },
+    ]);
+    expect(many.snapshot?.closed).toHaveLength(50);
+    expect(many.queries).toBe(few.queries);
+  });
+
+  test("the status snapshot holds a merged change with its outcome", async () => {
+    const s = await setup();
+    await startToShip(s);
+    s.clock.set(new Date(1000));
+    const merged = await s.app.resolve(ChangesToken).recordMerge(s.changeId, "abc");
+    if (!merged.ok) throw new Error(merged.error.code);
+    const snapshot = await s.app.resolve(OrchestratorToken).statusSnapshot(s.projectId);
+    expect(snapshot?.closed).toStrictEqual([
+      { id: s.changeId, name: "per-ip-cap", outcome: "merged", closedAt: new Date(1000) },
+    ]);
   });
 
   test("projects port answers the repository and the orchestrator model", async () => {

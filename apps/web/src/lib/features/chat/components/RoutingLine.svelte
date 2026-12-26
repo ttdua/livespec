@@ -14,7 +14,7 @@
   }
 
   let { projectId, entry, related, refusal, onRedirect }: Props = $props();
-  const line = $derived(routingLine(entry.routing));
+  const line = $derived(routingLine(entry.routing, entry.waiting));
   const label = $derived(
     line.changeId === undefined ? "" : (related?.changes[line.changeId]?.name ?? line.changeId),
   );
@@ -34,7 +34,13 @@
     <span title={line.tooltip.join("\n")}>redirected</span>
   {/if}
   {#if line.canRedirect && entry.routing !== undefined}
-    <RedirectMenu {projectId} current={entry.routing.current} {related} {onRedirect} />
+    <RedirectMenu
+      {projectId}
+      current={entry.routing.current}
+      waiting={entry.waiting}
+      {related}
+      {onRedirect}
+    />
   {/if}
   {#if refusal !== undefined}
     <span role="alert" class="text-destructive">{refusal}</span>

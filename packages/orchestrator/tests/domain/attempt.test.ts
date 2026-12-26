@@ -22,7 +22,7 @@ test("routed attempts pair ids that have a record, in order", () => {
   expect(routedAttempts([], [])).toEqual([]);
 });
 
-test("keys name project, message and attempt", () => {
-  expect(chatInputKey("p1", "msg-2", 3)).toBe("chat:p1:msg-2:3");
+test("keys name project, message and attempt, and an Input key its change", () => {
+  expect(chatInputKey("p1", "msg-2", 3, "c1")).toBe("chat:p1:msg-2:3:c1");
   expect(chatRequestId("p1", "msg-2", 3)).toBe("chat:p1:msg-2:3");
 });

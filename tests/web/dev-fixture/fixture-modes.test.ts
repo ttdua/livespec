@@ -503,6 +503,16 @@ describe("dev fixture chat", () => {
       .insertInto("orchestrator_undelivered_events")
       .values({ project_id: seeded.projectId, event_id: "e1", route: "{}" })
       .execute();
+    await store
+      .insertInto("orchestrator_clarifications")
+      .values({
+        project_id: seeded.projectId,
+        message_id: "msg-1",
+        attempt: 2,
+        question_id: "msg-2",
+        choices: "[]",
+      })
+      .execute();
     await resetFixtureState(scope, handles);
     const db = scope.resolve(StoreToken);
     for (const table of [
@@ -511,6 +521,7 @@ describe("dev fixture chat", () => {
       "orchestrator_pending_scope_decisions",
       "orchestrator_undelivered_events",
       "orchestrator_issue_labels",
+      "orchestrator_clarifications",
       "routing_records",
       "routing_issue_links",
     ] as const) {

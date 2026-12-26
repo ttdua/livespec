@@ -122,7 +122,9 @@ export function changesPortOf(deps: ChangesPortDeps): ChangesPort {
         id: row.id,
         title: row.name,
         status: row.status.status,
+        openedAt: row.createdAt,
       })),
+    listClosedSince: (projectId, since) => changes.listClosedSince(projectId, since),
   };
 }
 
@@ -147,7 +149,12 @@ export function shapingsPortOf(shapings: ShapingsService): ShapingsPort {
       (await shapings.listShapings(projectId))
         .filter((row) => row.state.stage !== "approved" && row.state.stage !== "declined")
         .map((row) => {
-          const unit = { id: row.id, title: row.title, status: row.status };
+          const unit = {
+            id: row.id,
+            title: row.title,
+            status: row.status,
+            openedAt: row.openedAt,
+          };
           const numbers = row.sources.flatMap((s) => (s.kind === "issue" ? [s.number] : []));
           const issues = [...new Set(numbers)].toSorted((a, b) => a - b);
           return issues.length === 0 ? unit : { ...unit, issues };
@@ -167,6 +174,7 @@ export function requestsPortOf(requests: RequestsService): RequestsPort {
         id: row.id,
         kind: row.kind,
         title: row.ask,
+        openedAt: row.openedAt,
       })),
   };
 }

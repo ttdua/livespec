@@ -10,12 +10,14 @@ import {
   ProjectsToken,
 } from "#lib/server/composition/tokens.ts";
 import {
+  answerQuestionSchema,
   messagesArgSchema,
   redirectSchema,
   searchArgSchema,
   sendSchema,
 } from "../schemas/chat.schema.ts";
 import { redirectTargetOf, threadOf } from "../server/chat-input.ts";
+import type { ChatService } from "../server/chat.service.ts";
 import { redirectStatus } from "../server/chat-status.ts";
 
 /** Live streams of one chat per page. */
@@ -89,6 +91,17 @@ export const sendMessage = form(sendSchema, async (input, issue) => {
   return { id: sent.value.message.id };
 });
 
+/**
+ * The routing in force after `routed`, with the loaded pages refreshed and the live stream
+ * reconnected in this response. A refusal throws an HTTP error with its code as the message.
+ */
+async function refreshedRouting(routed: Awaited<ReturnType<ChatService["redirect"]>>) {
+  if (!routed.ok) error(redirectStatus(routed.error.code), routed.error.code);
+  await requested(getMessages, PAGES_LIMIT).refreshAll();
+  await requested(watchChat, LIVE_LIMIT).reconnectAll();
+  return routed.value;
+}
+
 /** Redirects a routed message; the client overrides the line, the response refreshes the loaded pages. */
 export const redirectMessage = command(redirectSchema, async (input) => {
   const s = scope();
@@ -96,8 +109,13 @@ export const redirectMessage = command(redirectSchema, async (input) => {
   const target = redirectTargetOf(input.target);
   if (!target.ok) error(404, target.error.message);
   const redirected = await s.resolve(ChatServiceToken).redirect(id, input.messageId, target.value);
-  if (!redirected.ok) error(redirectStatus(redirected.error.code), redirected.error.code);
-  await requested(getMessages, PAGES_LIMIT).refreshAll();
-  await requested(watchChat, LIVE_LIMIT).reconnectAll();
-  return redirected.value;
+  return refreshedRouting(redirected);
+});
+
+/** Settles a question with one of its choices; refreshes as `redirectMessage` does. */
+export const answerQuestion = command(answerQuestionSchema, async (input) => {
+  const s = scope();
+  const id = await projectOf(input.projectId, s.resolve(ProjectsToken));
+  const answered = await s.resolve(ChatServiceToken).answer(id, input.questionId, input.choice);
+  return refreshedRouting(answered);
 });

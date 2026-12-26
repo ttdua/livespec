@@ -66,7 +66,7 @@ async function enqueueInstruction(
     sessionId: session,
     class: "instruction",
     text: message.text,
-    idempotencyKey: chatInputKey(message.projectId, message.id, attempt),
+    idempotencyKey: chatInputKey(message.projectId, message.id, attempt, changeId),
   });
   if (!queued.ok) return queued;
   return ok({ inputId: queued.value.input.id });

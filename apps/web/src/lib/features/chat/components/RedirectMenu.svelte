@@ -10,18 +10,19 @@
   interface Props {
     projectId: string;
     current: RoutingView;
+    waiting: boolean | undefined;
     related: RelatedView | undefined;
     onRedirect: (choice: RedirectChoice) => void;
   }
 
-  let { projectId, current, related, onRedirect }: Props = $props();
+  let { projectId, current, waiting, related, onRedirect }: Props = $props();
 
   const menu = useRedirectMenu(
     () => projectId,
     () => related,
     (choice) => onRedirect(choice),
   );
-  const options = $derived(redirectOptions(current));
+  const options = $derived(redirectOptions(current, waiting));
 </script>
 
 <DropdownMenu.Root>
