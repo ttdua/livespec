@@ -222,6 +222,8 @@ describe("Shaping review wiring", () => {
         details: { code: "amend-not-allowed", details: { changeId } },
       },
     });
+    if (refused.ok) throw new Error("expected a refusal");
+    expect(refused.error.message).toBe("change add-login cannot be amended");
     expect((await reviewOf(w.app, w.shapingId)).state.stage).toBe("open");
     expect((await changes.listChanges(w.projectId)).map((c) => c.name)).toEqual(["add-login"]);
   });

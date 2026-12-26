@@ -13,10 +13,10 @@ import { Rollback, type Prepared, type ShapingResult, type UnitCtx } from "./run
 
 type Stages = ReadonlyMap<ChangeId, ChangeStageOf | "missing">;
 
-const refusedBy = (step: string, code: string) =>
+const refusedBy = (step: string, action: string, code: string) =>
   new Rollback({
     code: "change-refused",
-    message: `the changes service refused ${step}: ${code}`,
+    message: `the changes service refused to ${action}: ${code}`,
     details: { step, code },
   });
 
@@ -33,9 +33,9 @@ function checkNamed(brief: Brief, stages: Stages): ShapingResult<never> | undefi
   for (const a of brief.amendments) {
     const found = stages.get(a.changeId);
     if (found === undefined || found === "missing" || found.stage !== "not-started") {
-      return refuse("amend-not-allowed", `change ${a.changeId} cannot be amended`, {
-        changeId: a.changeId,
-      });
+      const named =
+        found === undefined || found === "missing" ? "the change" : `change ${found.name}`;
+      return refuse("amend-not-allowed", `${named} cannot be amended`, { changeId: a.changeId });
     }
   }
   const issues: ShapingIssue[] = [];
@@ -82,7 +82,7 @@ async function createAll<DB extends ShapingsDb>(
         step: `create:${index}`,
         code: created.error.code,
       });
-      throw refusedBy(`create:${index}`, created.error.code);
+      throw refusedBy(`create:${index}`, `create ${proposed.base}`, created.error.code);
     }
     made.set(index, created.value);
   }
@@ -97,6 +97,8 @@ async function amendAll<DB extends ShapingsDb>(
 ): Promise<ShapingOutcome["amended"]> {
   const amended: { id: ChangeId; name: string }[] = [];
   for (const a of brief.amendments) {
+    const found = stages.get(a.changeId);
+    const name = found === undefined || found === "missing" ? "" : found.name;
     const done = await ctx.deps.changes.appendNote(ctx.uow, a.changeId, a.note);
     if (!done.ok) {
       ctx.deps.logger.warn("change amendment refused", {
@@ -104,13 +106,13 @@ async function amendAll<DB extends ShapingsDb>(
         step: `amend:${a.changeId}`,
         code: done.error.code,
       });
-      throw refusedBy(`amend:${a.changeId}`, done.error.code);
+      throw refusedBy(
+        `amend:${a.changeId}`,
+        `amend ${name === "" ? "the change" : name}`,
+        done.error.code,
+      );
     }
-    const found = stages.get(a.changeId);
-    amended.push({
-      id: a.changeId,
-      name: found === undefined || found === "missing" ? "" : found.name,
-    });
+    amended.push({ id: a.changeId, name });
   }
   return amended;
 }
