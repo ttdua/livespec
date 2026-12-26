@@ -1,23 +1,19 @@
 import { describe, expect, test } from "bun:test";
-import { isAnswerBlocked } from "../../../apps/web/src/lib/features/requests/domain.ts";
+import { isAnswerOutdated } from "../../../apps/web/src/lib/features/requests/domain.ts";
 
-const free = { stale: false, viewVersion: "v", itemVersion: "v", sending: false };
+const free = { stale: false, viewVersion: "v", itemVersion: "v" };
 
-describe("answer state", () => {
-  test("a current view can be answered", () => {
-    expect(isAnswerBlocked(free)).toBe(false);
+describe("outdated answer", () => {
+  test("a current view is not outdated", () => {
+    expect(isAnswerOutdated(free)).toBe(false);
   });
 
-  test("blocked when stale", () => {
-    expect(isAnswerBlocked({ ...free, stale: true })).toBe(true);
+  test("outdated when stale", () => {
+    expect(isAnswerOutdated({ ...free, stale: true })).toBe(true);
   });
 
-  test("blocked while the view lags the item", () => {
-    expect(isAnswerBlocked({ ...free, itemVersion: "w" })).toBe(true);
-    expect(isAnswerBlocked({ ...free, itemVersion: "v#3" })).toBe(false);
-  });
-
-  test("blocked while sending", () => {
-    expect(isAnswerBlocked({ ...free, sending: true })).toBe(true);
+  test("outdated while the view lags the item", () => {
+    expect(isAnswerOutdated({ ...free, itemVersion: "w" })).toBe(true);
+    expect(isAnswerOutdated({ ...free, itemVersion: "v#3" })).toBe(false);
   });
 });

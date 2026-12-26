@@ -3,7 +3,7 @@ import type { Attachment } from "svelte/attachments";
 import { on } from "svelte/events";
 import { activeWatches, dialogMutations } from "#lib/features/dialogs/index.ts";
 import {
-  isAnswerBlocked,
+  isAnswerOutdated,
   REFUSAL_COPY,
   submitWithStack,
   type AnswerField,
@@ -87,11 +87,10 @@ class AnswerFormState implements AnswerForm {
   }
 
   get outdated(): boolean {
-    return isAnswerBlocked({
+    return isAnswerOutdated({
       stale: this.#input.stale(),
       viewVersion: this.#input.view().version,
       itemVersion: this.#input.itemVersion(),
-      sending: false,
     });
   }
 

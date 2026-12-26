@@ -4,6 +4,7 @@ import { openPage } from "../../e2e/pending.ts";
 import { fixPlatform } from "../../e2e/platform.ts";
 import { getDraft } from "./support/dialogs-seed.ts";
 import { inputLog, logInput } from "./support/input-log.ts";
+import { holdRoute } from "./support/hold-route.ts";
 import { openAnswered } from "./support/loaded-screen.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import {
@@ -106,6 +107,29 @@ test("Failed submit keeps the input", async ({ agent, context, screen }) => {
   await expect(radio(screen, "X-Real-IP")).toBeChecked();
   await expect(notesBox(screen)).toHaveValue("behind Nginx");
   await expect(region(screen, "Answered")).toHaveCount(0);
+});
+
+test("Second submit while sending is ignored", async ({ agent, context, screen }) => {
+  await fixPlatform(context);
+  await logInput(context);
+  await open(screen);
+  await choose(agent, screen, "X-Real-IP");
+  const tracker = await trackRemote(context);
+  const held = await holdRoute(context, "answerRequest");
+  await agent.act(
+    "Type {text} into the Notes field, then press Control+Enter twice there with the key press action. The app is expected to show no result yet; press no other key and click no button",
+    { params: { text: "pressed twice" } },
+  );
+  await held.reached;
+  await expect(notesBox(screen)).toHaveValue("pressed twice");
+  await expect(submitButton(screen)).toHaveAttribute("aria-disabled", "true");
+  await quietFor(NOTHING_HAPPENS_MS, "the second submit sends nothing");
+  const enters = (await inputLog(screen)).filter((line) => line.includes("Enter"));
+  expect(enters).toEqual(["Control+Enter on no control", "Control+Enter on no control"]);
+  expect(remoteNames(tracker).filter((name) => name === "answerRequest")).toHaveLength(1);
+  held.release();
+  await expect(region(screen, "Answered")).toContainText("X-Real-IP");
+  expect(remoteNames(tracker).filter((name) => name === "answerRequest")).toHaveLength(1);
 });
 
 test("Failed answer is forgotten at the next submit", async ({ agent, context, screen }) => {

@@ -1,9 +1,8 @@
 import { itemVersion } from "#lib/features/dialogs/domain.ts";
 
-/** Whether Submit is disabled: stale content, a view behind the item, or an answer on its way. */
-export const isAnswerBlocked = (s: {
+/** Whether the shown content is outdated: stale, or a view behind the item. */
+export const isAnswerOutdated = (s: {
   stale: boolean;
   viewVersion: string;
   itemVersion: string;
-  sending: boolean;
-}): boolean => s.stale || s.sending || itemVersion(s.viewVersion) !== itemVersion(s.itemVersion);
+}): boolean => s.stale || itemVersion(s.viewVersion) !== itemVersion(s.itemVersion);
