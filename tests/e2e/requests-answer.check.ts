@@ -125,7 +125,7 @@ test("Second submit while sending is ignored", async ({ agent, context, screen }
   await expect(submitButton(screen)).toHaveAttribute("aria-disabled", "true");
   await quietFor(NOTHING_HAPPENS_MS, "the second submit sends nothing");
   const enters = (await inputLog(screen)).filter((line) => line.includes("Enter"));
-  expect(enters).toEqual(["Control+Enter on no control", "Control+Enter on no control"]);
+  expect(enters).toEqual(["Control+Enter on Notes", "Control+Enter on Notes"]);
   expect(remoteNames(tracker).filter((name) => name === "answerRequest")).toHaveLength(1);
   held.release();
   await expect(region(screen, "Answered")).toContainText("X-Real-IP");
@@ -157,7 +157,7 @@ test("Shortcut in the message box", async ({ agent, context, screen }) => {
   );
   await expect(messageBox(screen)).toHaveValue("why not the socket address?");
   await quietFor(NOTHING_HAPPENS_MS, "the shortcut in the message box answers nothing");
-  expect(await inputLog(screen)).toContain("Control+Enter on no control");
+  expect(await inputLog(screen)).toContain("Control+Enter on Message to the agent");
   await expect(answerGroup(screen)).toBeVisible();
   await expect(region(screen, "Answered")).toHaveCount(0);
   // The same keys in the notes answer, so the shortcut was live above.
@@ -166,7 +166,7 @@ test("Shortcut in the message box", async ({ agent, context, screen }) => {
   );
   await expect(region(screen, "Answered")).toContainText("X-Real-IP");
   const enters = (await inputLog(screen)).filter((line) => line.includes("Enter"));
-  expect(enters).toEqual(["Control+Enter on no control", "Control+Enter on no control"]);
+  expect(enters).toEqual(["Control+Enter on Message to the agent", "Control+Enter on Notes"]);
 });
 
 test("Blank message is refused", async ({ agent, context, screen }) => {

@@ -105,7 +105,7 @@ test("Submit shortcut / Submit with the keyboard", async ({ agent, screen, conte
   );
   await expect(region(screen, "Answered")).toContainText("X-Real-IP");
   const log = await inputLog(screen);
-  expect(log).toContain("Control+Enter on no control");
+  expect(log).toContain("Control+Enter on Notes");
   expect(log).not.toContain("click on Submit answer");
 });
 
