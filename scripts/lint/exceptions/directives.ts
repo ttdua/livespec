@@ -59,7 +59,7 @@ function refusalOf(name: string, rest: string): string | undefined {
   return named && !rules.includes("all") ? undefined : RULES;
 }
 
-/** Whether the comment opened in `prefix` also closes in `rest`, the row after the directive name. */
+/** Whether the comment opened in `prefix` also closes in `rest`, the row after the name. */
 function staysOnRow(prefix: string, rest: string): boolean {
   if (prefix.includes("/*")) return rest.includes("*/");
   if (prefix.includes("<!--")) return rest.includes("-->");

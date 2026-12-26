@@ -555,6 +555,13 @@ test.each(["/* z *//* ", "f(/[//]/); /* z *//* "])(
   },
 );
 
+test("a block comment row that also holds code is the covered row", () => {
+  const source = "// oxlint-disable-next-line no-debugger\n/* x */ debugger;\ng();";
+  expect(directiveFindings("a.ts", source).map(shape)).toEqual([
+    { content: "// oxlint-disable-next-line no-debugger\n/* x */ debugger;" },
+  ]);
+});
+
 test("the reported line is the 1-based line of the directive", () => {
   const [finding] = directiveFindings("a.ts", "a();\n// @ts-ignore\nf();");
   expect(finding?.line).toBe(2);

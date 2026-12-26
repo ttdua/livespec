@@ -215,7 +215,10 @@ function testItemsOf(code: string, attributes: readonly Attribute[]): TestItem[]
 const LINT_ATTRIBUTE =
   /\b(?:allow|expect)\s*\(|\brustfmt\s*::\s*(?:r#)?skip\b|\b(?:r#)?rustfmt_skip\b/;
 
-/** What brings another file under an attribute: `mod x;`, a macro's `$name` included, or `include!`. */
+/**
+ * What brings another file under an attribute: `mod x;`, a macro's `$name` included, or
+ * `include!`.
+ */
 const OTHER_FILE = /\bmod\s+(?:r#|\$)?\p{XID_Continue}+\s*;|\binclude\s*!/u;
 
 /** Why no entry can approve the attribute `text` that covers `covered`, or `undefined`. */
