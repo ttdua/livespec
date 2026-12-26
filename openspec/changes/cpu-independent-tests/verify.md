@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `cpu-independent-tests`
-**Verified at**: `2026-12-26 12:38`
+**Verified at**: `2026-12-26 14:51`
 **Iteration**: `2`
-**Verifier**: parent session (test runs, receipt) and `superspec.verifier` (independent evidence for checks 1 to 6)
+**Verifier**: parent session (test runs, receipt) and `superspec.verifier` (independent evidence for checks 1 to 6, collected on `3f1919d4`; only `apply.md` and this file changed since)
 
 ---
 
@@ -23,7 +23,7 @@ Change 'cpu-independent-tests' is valid
 
 - [x] Every box is ticked, or each open box has a recorded reason
 
-14 of 14 are ticked. Tasks 5.1 and 5.2 rest on the runs recorded in `apply.md` for `1f901d82`; they were not repeated here. The `task check` part of 5.3 failed in this run, see check 4.
+14 of 14 are ticked. Tasks 5.1 and 5.2 rest on the runs recorded in `apply.md` for `1f901d82`; they were not repeated here. The `task check` part of 5.3 passed in this run, see check 4.
 
 ---
 
@@ -46,21 +46,14 @@ The baseline has 18 scenarios for this requirement and the delta 28. None was dr
 ## 4. Scenario Coverage
 
 - [x] Every scenario maps to a test
-- [x] The project test command was run fresh in this step, and **failed**
+- [x] The project test command was run fresh in this step
 
-**Test command**: `task check` on `3f1919d4`, load average 121 at the start
-**Result**: exit 201 after 740 s. Unit tests: 12332 pass, **1 fail**, 4 skip. Rust: 268 pass, 0 fail. Go: pass. The `build:web` step after the tests did not run; `test:unit` builds the web app itself.
+**Test command**: `task check` on `60e9a1ff`, load average 10 at the start and 95 at the end, nothing else started beside it
+**Result**: exit 0 in 263 s. Unit tests: 12333 pass, 0 fail, 4 skip. Rust: 268 pass, 0 fail. Go: pass.
 
-Also run: `task test:os`, exit 0, 35 pass, 0 fail, 2 skip. The two guard test files alone: 144 pass, 0 fail.
+Also run: `task test:os`, exit 0, 35 pass, 0 fail, 2 skip.
 
-**The failure**: "Merged on the forge during a push (squash)" (`tests/web/composition/shipping-real-git.e2e.test.ts`) was stopped at the 30 s limit. No assertion failed.
-
-- The branch does not change this test or the code it runs.
-- One run of the test starts about 331 git processes. Alone, at a load of about 50, it passed 3 of 3 times in 8.6 to 10.4 s.
-- The whole suite was slow: 700 s, against 175 to 447 s in the runs of `apply.md`. The test took 11.0 to 16.4 s in six of those runs.
-- Other tests came close to the limit in this run: the rebase case of the same test (28.8 s), "Work of a merged head" (28.5 s), the web type check (24.5 s).
-
-This points to starvation, the class of #272, and not to a hang. That is not proven, because the run does not show where the time went.
+**An earlier run failed.** On the same code (`3f1919d4`), at a load average of 121, `task check` gave 12332 pass and 1 fail: "Merged on the forge during a push (squash)" (`tests/web/composition/shipping-real-git.e2e.test.ts`) was stopped at the 30 s limit, with no failed assertion. The branch changes neither this test nor the code it runs. Starvation is the likely cause, not proven: one run of the test starts about 331 git processes. It passed in this run, but took 21.5 s, so it can fail again on a busy machine. Tracked in #441. The user chose to run verify again instead of changing this test here.
 
 Scenarios of the delta, all in `tests/repo/`. "TD" is `test-determinism.test.ts`, "ES" is `executable-scan.test.ts`.
 
@@ -102,11 +95,11 @@ All entries of the Contracts table match in name, signature and environment vari
 
 ## Issues
 
-**CRITICAL**
+**CRITICAL**: none.
 
-1. The fresh `task check` failed (check 4). It is not caused by this branch, but a failed run is never a pass. Recommendation: the user chooses between running verify again when the machine is less busy, and making the real-git tests cheaper in this change.
+**WARNING**
 
-**WARNING**: none.
+1. "Merged on the forge during a push" can still stop a push on a busy machine (check 4). Not caused by this branch. Recommendation: do #441.
 
 **SUGGESTION**
 
@@ -118,8 +111,8 @@ All entries of the Contracts table match in name, signature and environment vari
 
 ## Overall Decision
 
-- [ ] PASS: proceed with `/opsx-continue` to finalize
-- [ ] PASS_WITH_WARNINGS
-- [x] FAIL: the fresh `task check` failed
+- [ ] PASS
+- [x] PASS_WITH_WARNINGS: proceed, noting: a real-git test outside this change is close to its time limit (#441)
+- [ ] FAIL
 
-**Next step**: the user decides on CRITICAL 1. No code was changed in this step.
+**Next step**: run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`. `main` is one commit ahead (`79dec8f4`); a trial merge has no conflict.
