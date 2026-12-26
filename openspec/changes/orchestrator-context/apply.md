@@ -18,7 +18,7 @@
 
 ## Commits
 
-- **Range**: `f0716a9a..6d7ca653`, followed by the commit of this receipt
+- **Range**: `f0716a9a..6d7ca653`, followed by the commit of this receipt, the verify receipts, and the corrections after the first verify (`707fc8ff..0383969e`, tests and artifacts only)
 - **Count**: `50`
 
 ---
@@ -62,10 +62,12 @@ Behaviour that stays as it is, for the owner to confirm:
 - An interrupted typed answer is completed without its tags and named issues (design D8).
 - An Input stored by the previous version, whose routing was lost in a crash right before the upgrade, is sent once more after it.
 
-Deferred, without an issue yet:
+Tracked: #435 (round limit with a backlog), #436 (relay in a summary), #437 (relay after its notice), #262 (chat entries that left the first page).
 
-- Chat entries that left the first page get no optimistic update or refresh; now also question buttons. Fits #262.
-- A relay written as a notice while the model was unavailable cannot be delivered again as an input: pi-durable refuses it. Older than this change; no production path found.
+Deferred:
+
+- Chat entries that left the first page get no optimistic update or refresh; now also question buttons: #262.
+- A relay written as a notice while the model was unavailable cannot be delivered again as an input: pi-durable refuses it. Older than this change; no production path found: #437.
 - No end-to-end test for a pick refused with `change-not-found` or `shaping-not-found`.
 - Double type imports in `ports.ts`, `apply-redirect.ts` and `complete-claim.ts`.
 

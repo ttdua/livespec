@@ -1,11 +1,11 @@
 # Verification Report
 
 **Change**: `orchestrator-context`
-**Verified at**: `2026-12-26 09:28`
+**Verified at**: `2026-12-26 13:15`
 **Iteration**: `1`
 **Verifier**: parent session; evidence for checks 3 to 5 collected by `superspec.verifier` and spot-checked by the parent
 
-All commands ran in `/Users/naicoi/Projects/oss/livespec.orchestrator-context` at `14a2e402`.
+Second run, at `0383969e`. The first run, at `14a2e402`, ended with PASS_WITH_WARNINGS; its warnings W1 and W2 and two tests of W3 were then fixed. Since that run only `openspec/` and three test files changed, so its evidence for checks 3 and 5 still holds. Every command below ran again.
 
 ---
 
@@ -31,11 +31,11 @@ exit 0
 
 ## 3. Requirement Evidence
 
-- [x] ADDED / MODIFIED: implementation evidence for all 48 requirements
+- [x] ADDED / MODIFIED: implementation evidence for all 49 requirements
 - REMOVED: not applicable, the change removes none
 - RENAMED: not applicable, the change renames none
 
-The parent checked by script that the table holds every requirement of the four delta specs and that all 120 line references exist, and read the referenced lines.
+The parent checked by script that the table holds every requirement of the four delta specs and that all 120 line references of the first run exist, and read the referenced lines. The row *When compaction thresholds are set* was added in the second run.
 
 | Requirement | Operation | Status | Evidence (file:line) |
 |---|---|---|---|
@@ -50,6 +50,7 @@ The parent checked by script that the table holds every requirement of the four 
 | Status snapshot over its limit | ADDED | Pass | `packages/orchestrator/src/domain/status-snapshot.ts:41,74` |
 | Limits of what a run reads | ADDED | Pass | `packages/orchestrator/src/runtime/wake.ts:96-99`; `packages/orchestrator/src/runtime/result-limit.ts:15,32`; `packages/orchestrator/src/domain/context-budget.ts:89` |
 | Compaction thresholds | ADDED | Pass | `packages/orchestrator/src/domain/context-budget.ts:137`; `packages/orchestrator/src/runtime/wake.ts:125`; `packages/orchestrator/src/runtime/wake-context.ts:81` |
+| When compaction thresholds are set | ADDED | Pass | `packages/orchestrator/src/runtime/wake.ts:125`; `packages/orchestrator/src/runtime/wake-context.ts:81` |
 | Recent context kept by a compaction | ADDED | Pass | `packages/orchestrator/src/domain/context-budget.ts:137` |
 | Compaction from records | ADDED | Pass | `packages/orchestrator/src/runtime/compaction-hook.ts:130` (catches every error, always returns a summary) |
 | Parts of a compaction summary | ADDED | Pass | `packages/orchestrator/src/runtime/compaction-hook.ts:46,82,96` |
@@ -92,19 +93,20 @@ The parent checked by script that the table holds every requirement of the four 
 
 ## 4. Scenario Coverage
 
-- [x] Every scenario maps to a test: 160 of 160, every named file exists
+- [x] Every scenario maps to a test: 163 of 163, every named file exists
 - [x] The project test commands were run fresh in this step
 
 | Command | Result |
 |---|---|
 | `task check` | exit 0; 12 508 pass, 4 skip, 0 fail |
-| `task e2e` (strict replay) | exit 0; technical 261 of 261, journeys 274 of 274 |
+| Technical checks, strict replay (`task e2e`) | 261 of 261 |
+| Journeys, strict replay (`task e2e:journeys:replay`) | exit 0; 274 of 274 |
 | `task test:os` | exit 0; 35 pass, 2 skip, 0 fail |
 
-**Failed runs before these, on the same commit.** The load average of the machine was between 90 and 130, with other worktrees running tests.
+**Failed runs.** They are listed because the same commands passed later without a code change.
 
-- `task check`, run 1: exit 201. One Rust test failed, `steer_running_turn_is_injected` (`crates/pi-acp/tests/steering.rs:90`, answers in another order). The change does not touch `crates/`. A rerun of `task test:rust` passed, and so did run 2 of `task check`. Open issue: #314.
-- `task e2e`, runs 1 and 2: `APP_UNREACHABLE`, the dev server did not answer within 60 s. No test ran. Run 3 at a load of 23 passed.
+- `task check`, first run at `14a2e402`: one Rust test failed, `steer_running_turn_is_injected` (`crates/pi-acp/tests/steering.rs:90`, answers in another order). The change does not touch `crates/`. It passed in every later run. Open issue: #314.
+- Browser replay, three times `APP_UNREACHABLE` (twice at `14a2e402`, once for the journeys at `0383969e`, so `task e2e` itself ended with an error there): the dev server did not answer within 60 s and no test ran. A probe at a load average of about 46, with 17.6 of 18.4 GB swap in use, measured 44 s for the first request and 0.04 s for the second. Whether this change made the first request slower than on `main` was not measured. The journeys passed at a load of 13.
 
 | Scenario | Test |
 |---|---|
@@ -130,6 +132,9 @@ The parent checked by script that the table holds every requirement of the four 
 | Limits of what a run reads › Parallel tool results | `packages/orchestrator/tests/runtime/result-limit.test.ts` |
 | Compaction thresholds › Thresholds follow the model | `packages/orchestrator/tests/domain/context-budget.test.ts` |
 | Compaction thresholds › Model without a window | `packages/orchestrator/tests/domain/context-budget.test.ts` |
+| When compaction thresholds are set › Joining message keeps the thresholds | `packages/orchestrator/tests/runtime/wake.test.ts` |
+| When compaction thresholds are set › Model changed during a run | `packages/orchestrator/tests/runtime/wake.test.ts` |
+| When compaction thresholds are set › Conversation without thresholds | `packages/orchestrator/tests/runtime/wake.test.ts` |
 | Recent context kept by a compaction › Maximum output as large as the window | `packages/orchestrator/tests/runtime/long-history.test.ts` |
 | Compaction from records › No model call | `packages/orchestrator/tests/runtime/compaction-hook.test.ts` |
 | Compaction from records › Status is not summarised | `packages/orchestrator/tests/runtime/compaction-hook.test.ts` |
@@ -274,7 +279,7 @@ The parent checked by script that the table holds every requirement of the four 
 ## 5. Design and Contract Coherence (warning only)
 
 - [x] Decisions D1 to D12 of design.md match the code
-- [x] Contracts of plan.md match the code, except the entry in W1
+- [x] Contracts of plan.md match the code
 
 Matched, compared with the files under `packages/changes/src`, `packages/prompts/src`, `packages/orchestrator/src` and `apps/web/src`:
 
@@ -287,7 +292,7 @@ Matched, compared with the files under `packages/changes/src`, `packages/prompts
 
 Not verified: none.
 
-**Drift warnings** (non-blocking): W1 and W2 below.
+**Drift warnings** (non-blocking): none. The two of the first run are fixed.
 
 ---
 
@@ -295,7 +300,7 @@ Not verified: none.
 
 - [x] Working tree is clean before and after the runs
 
-**Commit range**: `f0716a9a..14a2e402`, followed by the commit of this report. `origin/main` is at `f0716a9a`.
+**Commit range**: `f0716a9a..0383969e`, followed by the commit of this report. `origin/main` is at `f0716a9a`.
 
 ---
 
@@ -307,13 +312,9 @@ None.
 
 ### WARNING
 
-- **W1. plan.md lags behind the code.** `plan.md:324` still gives `withPick(page, questionId, index, at)`; the code takes the entry of the question (`apps/web/src/lib/features/chat/domain/question.ts:28`). The extra files `settled-message.ts`, `store-routing.ts`, `named-issues.ts`, `question-repository.ts` and `message-queries.ts` are in no list of plan.md or design D12, although apply.md says that every deviation is recorded in plan.md. Recommendation: correct the line and add the files to D12 before archive.
-- **W2. "Compaction thresholds" says more than the code does.** The spec says that each wake sets the thresholds. A wake that joins a run with the same model keeps the ones it finds (`packages/orchestrator/src/runtime/wake.ts:125`), as plan Task 7 intends. Recommendation: say in the delta "each wake that starts a new context or changes the model" before archive.
-- **W3. Some tests assert less than their scenario.**
-  - `Question about a long message`: does not assert the `attach` choice (`context-sections.test.ts:95`).
-  - `Other title after a refused completion`: does not assert the message as a source of Shaping `B`; the next test does for the declined case (`clarification.test.ts:411`).
-  - `Pick refreshes in the same request`: the question and its message are on one page, so a refresh of two pages is not shown (`chat-remote.check.ts`).
-  - Recommendation: add the first two assertions with the next edit of the files, the third with #262.
+- **W1.** `Pick refreshes in the same request` has the question and its message on one page, so the refresh of two pages is not shown (`tests/e2e/chat-remote.check.ts`). Recommendation: covered by #262, which changes how pages are kept.
+
+Fixed since the first run: the old signature and the missing files in plan.md and design D12; the wording of when thresholds are set, now its own requirement with three scenarios; the assertions of `Question about a long message` and `Other title after a refused completion`.
 
 ### SUGGESTION
 
@@ -326,7 +327,7 @@ None.
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting W1 to W3
+- [x] PASS_WITH_WARNINGS: proceed, noting W1
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**: run `/opsx-continue` in this worktree to create the finalize artifact, then `/opsx-archive`.
