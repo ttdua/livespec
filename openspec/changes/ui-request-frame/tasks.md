@@ -65,10 +65,10 @@ Blocked by: 5
 
 Blocked by: 7, 8
 
-- [ ] 9.1 Content changed, own answer, stale submit, failed submit, answered in another tab, same request twice in the stack
-- [ ] 9.2 Live discussion, blank message, shortcut in the message box, submitted draft
-- [ ] 9.3 Remote refusals, single-flight answer, request budget
-- [ ] 9.4 Rendering checks: closed, blocking, changed evidence, missing request
+- [x] 9.1 Content changed, own answer, stale submit, failed submit, answered in another tab, same request twice in the stack
+- [x] 9.2 Live discussion, blank message, shortcut in the message box, submitted draft
+- [x] 9.3 Remote refusals, single-flight answer, request budget
+- [x] 9.4 Rendering checks: closed, blocking, changed evidence, missing request
 
 ## 10. User journeys, docs and the full gate
 
