@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `aa369937..594278c3` (this receipt follows it)
-- **Count**: `34` listed by `git rev-list --count`, including two commits of `main`; it was merged twice, up to `f36d7e3d`
+- **Range**: `aa369937..26ef2444` (`594278c3`, this receipt, then `26ef2444`, which changes one text of a test guard)
+- **Count**: `36` listed by `git rev-list --count`, including two commits of `main`; it was merged twice, up to `f36d7e3d`
 - Nothing is pushed.
 
 ---
@@ -116,17 +116,13 @@ All internal; the details are in `plan.md`, "Deviations made during apply".
 
 ## Open points
 
-Needs the owner before the pull request:
+The owner approved the wider use of `scrollChatTo` in `tests/repo/native-actions.json`; its reason was updated in `26ef2444`.
 
-- `tests/repo/native-actions.json`: the moved entry of `scrollChatTo` now also covers a scroll to the bottom and to a given message, but its reason speaks only of the top.
+Tracked in issues, each blocked by #262:
 
-Not tracked in an issue yet:
-
-- A routing that lands while a send runs is taken as seen, so other loaded pages can show the old routing or an open question until the next routing change. `main` has it too; pages of a scrolled chat make it slightly easier to reach. From reading the code.
-- A reopened chat whose reads all fail shows `Chat could not be loaded` when the browser has already dropped the earlier copy. When the copy is there, the control can read `Jump to latest` although a newer message exists.
-- The loading text of an end stays after its page failed to load. The control loses the keyboard focus when it goes away, and its change of label is not announced.
-- Chips of a message that arrives in a loaded page, and those under `Running now` and `Waiting for you` after reopening, can show a cached older state. From reading the code.
-- Cached pages keep 2 more query proxies after each reopening. The old code grows too; the cause is unknown.
+- #445 `chat-stale-reads`: a routing that lands during a send, and cached chips of a new message or of the related panel, can show an older state.
+- #446 `chat-read-failure-states`: the loading text after a failed page, a chat opened again whose reads all fail, and the focus and announcement of the control.
+- #447 `chat-query-proxy-growth`: cached pages keep 2 more query proxies after each reopening.
 
 Left as they are, to change when the file is next touched: the double test of `direction` in `list.ts`, the empty needle in `chat-repository.test.ts`, the parameter name `window` in `domain/window.ts`, and the reference listing that `shown-chips.ts` shares in part with `related.ts`.
 
