@@ -12,17 +12,18 @@
  *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
  *   only inside an object that is an argument of `test`, `it`, `describe` or a hook; a trailing
  *   number counts only for those calls.
- * - R6 (`injectedDeadlines`) sees a `timeoutMs: <numeric literal>` written inside the test case, only
- *   when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter of a
- *   helper declared in the same file (`function name(` or `const name = (`), whatever the case
- *   asserts. It also sees a numeric `probeTimeoutMs` or `checkTimeoutMs` in a case that calls
+ * - R6 (`injectedDeadlines`) sees a `timeoutMs: <numeric literal>` written inside the test case,
+ *   only when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter
+ *   of a helper declared in the same file (`function name(` or `const name = (`), whatever the
+ *   case asserts. It also sees a numeric `probeTimeoutMs` or `checkTimeoutMs` in a case that calls
  *   `createAcpProbe(` or `sdkMcpProbe(`, unless the case has a `ManualTimers`. A deadline or limit
  *   from a const, a spread, a parameter default, an options object of a helper, a helper in another
- *   file or a probe made by a helper outside the case is not seen. A parameter not named exactly `timeoutMs` is not seen, a
- *   comparison (`<`, `>`) inside an argument shifts the position, and `ManualTimers` is matched by
- *   its text only. A test case is the text from one `test(`/`it(` call to the next, so a helper
- *   defined between tests belongs to the test before it, and a `ManualTimers` created in a hook or
- *   at describe level is not seen (a false positive: inline it or list it).
+ *   file or a probe made by a helper outside the case is not seen. A parameter not named exactly
+ *   `timeoutMs` is not seen, a comparison (`<`, `>`) inside an argument shifts the position, and
+ *   `ManualTimers` is matched by its text only. A test case is the text from one `test(`/`it(` call
+ *   to the next, so a helper defined between tests belongs to the test before it, and a
+ *   `ManualTimers` created in a hook or at describe level is not seen (a false positive: inline it
+ *   or list it).
  * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
  *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
  *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
@@ -322,8 +323,7 @@ function helperDeadlines(source: string): number[] {
  * parameter whatever it asserts. It also reports a numeric `probeTimeoutMs` or `checkTimeoutMs`
  * literal in a test case that calls `createAcpProbe(` or `sdkMcpProbe(`, whatever it asserts: a
  * real probe must succeed, so its deadline must not fire. A loaded host can expire such a deadline
- * before the agent, server or side effect the test reads has started. A deadline or limit from a
- * const, or a probe made by a helper outside the test case, is not seen.
+ * before the agent, server or side effect the test reads has started.
  */
 export function injectedDeadlines(_file: string, source: string): number[] {
   const code = codeOnly(source);
