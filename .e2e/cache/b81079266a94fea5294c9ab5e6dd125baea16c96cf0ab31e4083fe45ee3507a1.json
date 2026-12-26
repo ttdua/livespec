@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-25T23:49:24.712Z",
+  "createdAt": "2026-12-26T03:57:20.991Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"change per-ip-cap phase build\" in \"Which header is trusted?\"",
+        "summary": "tap button \"change per-ip-cap phase build\" in \"Question\"",
         "target": {
           "role": "button",
           "name": "change per-ip-cap phase build",
-          "within": "Which header is trusted?"
+          "within": "Question"
         }
       }
     ],
@@ -29,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked the per-ip-cap change chip in the request header. The change detail dialog for per-ip-cap is now open.",
-    "startPath": "/?d=request:01a2af9b-74a2-7438-b47d-2bf1ce582e9e",
-    "endPath": "/?d=request%3A01a2af9b-74a2-7438-b47d-2bf1ce582e9e&d=change%3A01a2af9b-7474-70e8-ba18-ffceee7d6817",
+    "summary": "Clicked the per-ip-cap change chip in the request header; the per-ip-cap change details dialog is now open.",
+    "startPath": "/?d=request:01a2b07e-9bf7-726a-9224-c3e5ce5f0fdf",
+    "endPath": "/?d=request%3A01a2b07e-9bf7-726a-9224-c3e5ce5f0fdf&d=change%3A01a2b07e-9bc8-7754-8ad9-4db2e5feaf3f",
     "endAnchors": [
       {
         "role": "heading",
@@ -91,7 +91,7 @@
         "text": "Blocking"
       }
     ],
-    "endWaitMs": 12330,
+    "endWaitMs": 12588,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
