@@ -1,0 +1,63 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:15:41.630Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap radio \"Write my own answer\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "radio",
+          "name": "Write my own answer",
+          "within": "Which header is trusted?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-answer.journey.ts::Question%20answers%20%2F%20Own%20answer",
+      "targetId": "journeys",
+      "instructionDigest": "3d3d9bb2a4296535ac735f64b40ab681e74af38fc12f340054a5097a9e35f720",
+      "paramsDigest": "14c3d1e0a6d9af7653e4e2382a9d4fd2e487c79a1f70083b8cc44438b9fea92f",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the “Write my own answer” radio button. The radio is checked and a “Your answer” textbox is visible; no button was clicked.",
+    "startPath": "/?d=request:01a2b021-8780-7697-a16c-05f39bd2bac7",
+    "endPath": "/?d=request:01a2b021-8780-7697-a16c-05f39bd2bac7",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "Write my own answer",
+        "states": ["checked"]
+      },
+      {
+        "role": "textbox",
+        "name": "Your answer"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "radio",
+        "name": "Write my own answer"
+      }
+    ],
+    "endWaitMs": 12180,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

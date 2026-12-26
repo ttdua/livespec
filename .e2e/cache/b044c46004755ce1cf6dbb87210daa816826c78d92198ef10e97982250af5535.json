@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:16:36.064Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"check the proxy\" into textbox \"Notes\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Which header is trusted?"
+        },
+        "value": "check the proxy"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-answer.journey.ts::a%20question%20opened%20from%20the%20chat::Draft%20answer%20%2F%20Draft%20answer%20survives%20closing",
+      "targetId": "journeys",
+      "instructionDigest": "a3ca9dc151c09b5f00701a55f9810c51c60a36502f3cadad3d912963b85120a6",
+      "paramsDigest": "2f99fda88f70834b0edf4beeeb570499020868f90f81a03390e0c97691323c65",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “check the proxy” into the Notes field.",
+    "startPath": "/projects/01a2b022-416a-716a-98a1-794ac7348e0c?d=chat%3A01a2b022-416a-716a-98a1-794ac7348e0c&d=request%3A01a2b022-423f-75b0-ba23-fe61dd6bd636",
+    "endPath": "/projects/01a2b022-416a-716a-98a1-794ac7348e0c?d=chat%3A01a2b022-416a-716a-98a1-794ac7348e0c&d=request%3A01a2b022-423f-75b0-ba23-fe61dd6bd636",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "check the proxy"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes"
+      }
+    ],
+    "endWaitMs": 13867,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

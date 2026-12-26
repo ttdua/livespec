@@ -1,0 +1,59 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:14:55.518Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap radio \"X-Real-IP\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "radio",
+          "name": "X-Real-IP",
+          "within": "Which header is trusted?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-answer.journey.ts::Answering%20in%20the%20dialog%20%2F%20Answer%20a%20question",
+      "targetId": "journeys",
+      "instructionDigest": "3d3d9bb2a4296535ac735f64b40ab681e74af38fc12f340054a5097a9e35f720",
+      "paramsDigest": "bb872f1e7acce90504b8f9977f2a02286193f375052844a6f720da6f6580ac6f",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the X-Real-IP radio button; no button was clicked.",
+    "startPath": "/projects/01a2b020-f572-753c-bd7b-1dbb9cf5160c?d=request:01a2b020-f66e-7047-b997-978ca768ef98",
+    "endPath": "/projects/01a2b020-f572-753c-bd7b-1dbb9cf5160c?d=request:01a2b020-f66e-7047-b997-978ca768ef98",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "X-Real-IP",
+        "states": ["checked"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "radio",
+        "name": "X-Real-IP"
+      }
+    ],
+    "endWaitMs": 12059,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

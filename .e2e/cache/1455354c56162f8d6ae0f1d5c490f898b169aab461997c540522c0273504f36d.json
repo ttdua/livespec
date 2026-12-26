@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:14:38.933Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Submit answer\" in \"Fix the header check in this change?\"",
+        "target": {
+          "role": "button",
+          "name": "Submit answer",
+          "within": "Fix the header check in this change?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-answer.journey.ts::Answer%20options%20%2F%20Option%20that%20needs%20notes",
+      "targetId": "journeys",
+      "instructionDigest": "f97e4d8e0cf8208e6eb6479f95411587c66c49c975af50fa71e4646e7b3049bc",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Submit answer. The application displayed “This answer needs notes.”",
+    "startPath": "/?d=request:01a2b020-c583-73f0-81bc-97e1b90d77a1",
+    "endPath": "/?d=request:01a2b020-c583-73f0-81bc-97e1b90d77a1",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "This answer needs notes."
+      },
+      {
+        "text": "This answer needs notes."
+      }
+    ],
+    "endWaitMs": 12800,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
