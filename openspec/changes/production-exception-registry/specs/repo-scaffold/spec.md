@@ -64,12 +64,16 @@ The checker SHALL report every directive that switches a check off in a producti
 - **WHEN** a production `.ts` file holds `// prettier-ignore` or a production `.css` file holds `/* prettier-ignore */`
 - **THEN** the checker reports it
 
+#### Scenario: Every formatted file type is read
+- **WHEN** a production `.htm`, `.scss` or `.less` file holds a `prettier-ignore` comment
+- **THEN** the checker reports it
+
 #### Scenario: Text about a directive passes
 - **WHEN** a comment mentions a directive in the middle of a sentence, such as ``/** Finds `oxlint-disable` comments. */``
 - **THEN** the checker does not report it
 
 ### Requirement: Directives that cannot be approved
-A directive without a fixed end or without a named rule MUST be refused, whether or not an entry exists for it: `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file; `prettier-ignore*` and `svelte-ignore`; and `*-disable-line`, `*-disable-next-line` or `nolint` that names no rule or names `all`. The message SHALL say why.
+A directive without a fixed end or without a named rule MUST be refused, whether or not an entry exists for it: `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file; `prettier-ignore*` and `svelte-ignore`; and `*-disable-line`, `*-disable-next-line` or `nolint` that names no rule or names `all`; and `*-disable-line` in a comment over several lines. The message SHALL say why.
 
 #### Scenario: Whole-file directive cannot be approved
 - **WHEN** a production file holds `/* oxlint-disable no-console */` or `// @ts-nocheck` and the registry holds an entry with that content
@@ -78,6 +82,10 @@ A directive without a fixed end or without a named rule MUST be refused, whether
 #### Scenario: Directive without a rule cannot be approved
 - **WHEN** a production file holds `// oxlint-disable-next-line` without a rule name, `// oxlint-disable-next-line --why` or `//nolint:all`, and the registry holds an entry with that content
 - **THEN** the checker still reports the directive and says that it must name its rules
+
+#### Scenario: Line directive over several lines cannot be approved
+- **WHEN** a production file holds `f(); /* oxlint-disable-line no-console,` with ` no-debugger */` on the next line, or `f(); /*` with ` oxlint-disable-line no-console */` on the next line, and the registry holds an entry for it
+- **THEN** the checker still reports the directive and says that the comment must stay on one line
 
 ### Requirement: Recorded strict level
 `lint/strict-level.json` SHALL record how strict the configuration of the checks must be at least: every lint rule at level `error` with its options, the lint plugins and categories, the strict type check settings, the folders each type check covers, and the Clippy settings. A repository test MUST fail when `.oxlintrc.json` enables a rule that the strict level does not hold.
@@ -98,7 +106,7 @@ The checker SHALL report every setting that is looser than the strict level, eac
 - **THEN** the command exits with a non-zero status and names the pattern
 
 #### Scenario: Loosened type check fails
-- **WHEN** a `tsconfig*.json` outside test code loses a strict setting, sets one to `false`, turns `skipLibCheck` or `noCheck` on, gains an `exclude` pattern or no longer includes a required folder, without an entry, and `task lint` runs
+- **WHEN** a `tsconfig*.json` outside test code loses a strict setting, sets one to `false`, turns `skipLibCheck` or `noCheck` on, sets `outDir` or `declarationDir`, gains an `exclude` pattern or no longer includes a required folder, without an entry, and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file and the setting
 
 #### Scenario: Loosened Clippy settings fail
@@ -224,7 +232,7 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 - **THEN** it names `lint/exceptions.json` and `lint/strict-level.json`, and says that an agent proposes an entry and waits for the owner's approval
 
 ### Requirement: Lint attributes in Rust production code
-`task lint` SHALL report every attribute that switches a check off in production Rust code: `allow`, `expect` and `rustfmt::skip`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. An outer `expect` or `rustfmt::skip` can be approved in the registry; its covered content is the attribute with the item it marks. `allow` and every inner attribute MUST be refused, whether or not an entry exists. No entry lifts "No unwrap or expect in Rust production code". Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block, or that is also declared without `#[cfg(test)]`, counts as production code, so that the check can report too much but never skips a production file.
+`task lint` SHALL report every attribute that switches a check off in production Rust code: `allow`, `expect` and `rustfmt::skip`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. An outer `expect` or `rustfmt::skip` can be approved in the registry; its covered content is the attribute with the item it marks. `allow`, every inner attribute and every attribute on an out-of-line `mod x;` MUST be refused, whether or not an entry exists. No entry lifts "No unwrap or expect in Rust production code". Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block, or that is also declared without `#[cfg(test)]`, counts as production code, so that the check can report too much but never skips a production file.
 
 #### Scenario: Lint attribute in production code fails lint
 - **WHEN** a production Rust file holds `#[allow(dead_code)]`, `#![allow(dead_code)]`, `#[expect(dead_code)]` or `#[cfg_attr(unix, allow(dead_code))]`, the registry has no entry for it, and `task lint` runs
@@ -246,8 +254,12 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 - **WHEN** a production file holds `#[allow(dead_code)]` or `#![expect(dead_code)]` and the registry holds an entry with that content
 - **THEN** the checker still reports it and says that it cannot be approved
 
+#### Scenario: Attribute on a module file cannot be approved
+- **WHEN** a production file holds `#[expect(dead_code)] mod child;` or `#[rustfmt::skip] mod child;` and the registry holds an entry with that content
+- **THEN** the checker still reports it and says that it covers a whole file
+
 #### Scenario: Skipped formatting in Rust fails
-- **WHEN** a production item holds `#[rustfmt::skip]`, the registry has no entry for it, and `task lint` runs
+- **WHEN** a production item holds `#[rustfmt::skip]`, `#[rustfmt::r#skip]` or `#[cfg_attr(rustfmt, rustfmt_skip)]`, the registry has no entry for it, and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file, the line and the attribute
 
 #### Scenario: Module declared for tests and for production

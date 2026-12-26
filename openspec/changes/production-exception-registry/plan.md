@@ -343,7 +343,7 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 - Approved exception passes; Entry that matches nothing fails; Changed code drops the approval; An edit elsewhere keeps the approval; A copy needs its own entry → `registry.test.ts`, the `compare` table
 - Malformed entry fails → `registry.test.ts`, `parseEntries`; `check.test.ts`
 - Test code suppresses checks freely; Script is production code → `check.test.ts`
-- Suppression without an entry fails; Type check directive in any comment form; Suppression in component markup; Formatter directive; Text about a directive passes; Whole-file directive cannot be approved; Directive without a rule cannot be approved → `directives.test.ts`; that no entry lifts a refusal → `registry.test.ts`
+- Suppression without an entry fails; Type check directive in any comment form; Suppression in component markup; Formatter directive; Every formatted file type is read; Text about a directive passes; Whole-file directive cannot be approved; Line directive over several lines cannot be approved; Directive without a rule cannot be approved → `directives.test.ts`; that no entry lifts a refusal → `registry.test.ts`
 - New rule must join the strict level → `lint-config.test.ts`, the strict level holds every configured rule
 - Rule turned off fails; Rule turned off under another spelling fails; Rule enabled by a category turned off fails; Rule relaxed for production files fails; New test pattern fails; Plugin or category lowered fails; Unknown lint key fails; New rule with options must join the strict level; Tightening needs no approval; Rule relaxed for test code passes → `lint-config.test.ts`
 - New exclusion fails → `lint-config.test.ts`, `format-config.test.ts`
@@ -358,7 +358,7 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 - Generated and local files stay untracked; Example env file is not ignored → existing `gitignore.test.ts`
 - AGENTS.md names the commands; AGENTS.md names layout and conventions; Flaky test rule; Test location rule → existing `agents-md.test.ts`
 - Exception rule → `agents-md.test.ts`, new
-- Lint attribute in production code fails lint; Lint attribute in test code passes; Text that mentions an attribute passes; Approved expect passes; Allow and inner attributes cannot be approved; Skipped formatting in Rust fails; Module declared for tests and for production; Cast in a test list element → `rust-rules.test.ts`, `exceptions/rust.test.ts`
+- Lint attribute in production code fails lint; Lint attribute in test code passes; Text that mentions an attribute passes; Approved expect passes; Allow and inner attributes cannot be approved; Attribute on a module file cannot be approved; Skipped formatting in Rust fails; Module declared for tests and for production; Cast in a test list element → `rust-rules.test.ts`, `exceptions/rust.test.ts`
 - Scripts follow the production rules → `lint-rules.test.ts`, new
 - Stray configuration file is refused; Lint section in bunfig.toml is refused; Unnamed exclusion is refused → `format-config.test.ts`, `lint-config.test.ts`
 - Unformatted file fails format check; Docs and license are not format-checked; Unformatted component fails format check; Format command writes components; Vendored pack text is not format-checked; Format command leaves excluded files alone → existing `format-scope.test.ts`

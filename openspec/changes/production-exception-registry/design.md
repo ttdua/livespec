@@ -62,9 +62,11 @@ The cost is that a string which looks like a directive is reported. The scan fou
 
 ### D4. What the content of a suppression is
 
+The content holds everything the tool reads: the directive with all its rule names, and all the code it covers. Where that cannot be guaranteed, the directive is refused.
+
 | Directive | Content |
 |---|---|
-| `oxlint-disable-line`, `eslint-disable-line` | The line that holds the directive, code included |
+| `oxlint-disable-line`, `eslint-disable-line` | The line that holds the whole comment, code included |
 | `*-disable-next-line`, `@ts-ignore`, `@ts-expect-error`, Go `nolint` before code | From the directive to the first line after the comment that is neither blank nor a comment |
 | Go `nolint` after code | That line |
 | Rust `#[expect]` or `#[rustfmt::skip]` on an item, also through `cfg_attr` | The attribute and the whole item, with white space collapsed |
@@ -74,10 +76,11 @@ Refused, because the covered content has no end the checker can see or the direc
 - `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file.
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
 - `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
-- Rust inner attributes `#![…]`, which cover a module or a crate.
+- `*-disable-line` in a comment over several lines. The linter reads rule names from every line of it, and covers the line where the comment opens.
+- Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute on `mod x;`, which covers the file of that module.
 - Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
 
-Production code has none of these today. Markdown and YAML also honour `prettier-ignore`, but they are documents and configuration files, not production code. `#[rustfmt::skip]` is not named in #280; it is the Rust counterpart of `prettier-ignore` and costs one more word in the attribute check.
+Production code has none of these today. `.htm`, `.scss` and `.less` files are read like `.html` and `.css`. The legacy name `rustfmt_skip` and raw names such as `r#skip` count like `rustfmt::skip`. Markdown and YAML also honour `prettier-ignore`, but they are documents and configuration files, not production code. `#[rustfmt::skip]` is not named in #280; it is the Rust counterpart of `prettier-ignore` and costs one more word in the attribute check.
 
 ### D5. The strict level lists requirements, not a copy of the files
 
@@ -92,6 +95,7 @@ Production code has none of these today. Markdown and YAML also honour `prettier
 | Lint override | It relaxes a rule, or holds anything except `files`, `excludeFiles` and `rules`, for a pattern that is not in `testFiles` |
 | Unknown top-level lint key, such as `extends` | Always: its effect cannot be compared |
 | `tsconfig` strict flags | Missing or different where the level requires them; a flag of the strict family set to `false`, `skipLibCheck` or `noCheck` set to `true`, in any `tsconfig*.json` outside test code |
+| `tsconfig` `outDir`, `declarationDir` | Always: without an `exclude`, the compiler leaves that folder out of the check |
 | `tsconfig*.json` that the level does not name | Always, and refused: the level must name it |
 | `tsconfig` `exclude` | Every pattern |
 | `tsconfig` `include`, `extends`, `contentMappers` | A required folder is missing, or the other two differ |
@@ -132,6 +136,7 @@ The pre-commit hook runs `task lint`, so every commit must pass it. The kinds ar
 - [The Svelte warning check reads only the Vite and Svelte configurations of `apps/web`; a filter imported from another file, or a flag in the `typecheck` script, passes it] → A repository test pins the script, and #279 adds the owner's review of rule changes.
 - [`skipLibCheck` is also on for `apps/web`, through the `tsconfig` that SvelteKit generates] → The checker reads only files in the repository. The approved entry 28 names the root file; the generated value is recorded here so that it is known.
 - [Rust: `#![warn(warnings)]` lowers `-D warnings` for a crate, and `#[cfg(not(clippy))]` hides an item from Clippy, `unwrap` included; the checker reports neither] → No such attribute exists in `crates/`. #431 takes them, as the owner decided.
+- [A macro can produce `allow` or `expect` from a parameter, such as `#[$level(dead_code)]`; neither Clippy nor the checker reports it] → No such macro exists in `crates/`; tracked in #431.
 - [Go `nolint` has no effect today, because the repository runs only `gofmt` and `go vet`] → It is checked because #280 asks for it, so that adding a Go linter later opens no gap.
 - [An approved `#[expect]` on a long item must be approved again after every edit of that item] → Intended: it pushes the attribute onto the smallest item.
 - [Parallel changes edit `.oxlintrc.json`, `Taskfile.yml`, `AGENTS.md` and the spec] → Rebase on `main` before the final check, as #275 asks.
