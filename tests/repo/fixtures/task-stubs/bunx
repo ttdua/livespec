@@ -1,0 +1,3 @@
+#!/bin/sh
+for d in data tmp; do if [ -d ".e2e/run/journeys/$d" ] && [ -z "$(ls -A ".e2e/run/journeys/$d")" ]; then echo "EMPTY_$d=1"; else echo "EMPTY_$d=0"; fi; done
+printf "TMPDIR=%s\nCI=%s\nARGS=%s\n" "$TMPDIR" "${CI:-}" "$*"
