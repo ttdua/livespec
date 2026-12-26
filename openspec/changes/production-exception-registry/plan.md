@@ -347,7 +347,7 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 - New rule must join the strict level → `lint-config.test.ts`, the strict level holds every configured rule
 - Rule turned off fails; Rule turned off under another spelling fails; Rule enabled by a category turned off fails; Rule relaxed for production files fails; New test pattern fails; Plugin or category lowered fails; Unknown lint key fails; New rule with options must join the strict level; Tightening needs no approval; Rule relaxed for test code passes → `lint-config.test.ts`
 - New exclusion fails → `lint-config.test.ts`, `format-config.test.ts`
-- Loosened type check fails → `typecheck-config.test.ts`
+- Loosened type check fails; Unnamed type check configuration is refused → `typecheck-config.test.ts`
 - Loosened Clippy settings fail; Extra tool configuration fails; Svelte warning filter is refused → `tool-config.test.ts`
 - Ignored tracked file is refused → `project.test.ts`, `format-config.test.ts`
 

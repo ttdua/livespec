@@ -145,14 +145,21 @@ In `.oxlintrc.json`, the checker SHALL also count as looser: a rule outside the 
 - **THEN** the command exits with a non-zero status and names the rule
 
 ### Requirement: Configuration outside the known files
-A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL need a registry entry whose content is the text of the file. `task lint` MUST refuse, whether or not an entry exists: a tracked file that a git ignore rule matches, because `bun lint` and `bun fmt` skip it silently, and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in `apps/web/vite.config.ts`.
+A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL need a registry entry whose content is the text of the file.
 
 #### Scenario: Extra tool configuration fails
 - **WHEN** a second `clippy.toml`, a `.clippy.toml`, a `rustfmt.toml`, a `.cargo/config.toml` or a `.golangci.yml` is added without an entry and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
+### Requirement: Configuration that cannot be approved
+`task lint` MUST refuse, whether or not an entry exists: a tracked file that a git ignore rule matches, which `bun lint` and `bun fmt` skip silently; a `tsconfig*.json` outside test code that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
+
 #### Scenario: Ignored tracked file is refused
 - **WHEN** a tracked file is matched by a pattern in a `.gitignore` and `task lint` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Unnamed type check configuration is refused
+- **WHEN** `packages/<name>/src/tsconfig.json` is added, `lint/strict-level.json` does not name it, and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
 #### Scenario: Svelte warning filter is refused
