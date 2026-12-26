@@ -232,7 +232,7 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 - **THEN** it names `lint/exceptions.json` and `lint/strict-level.json`, and says that an agent proposes an entry and waits for the owner's approval
 
 ### Requirement: Lint attributes in Rust production code
-`task lint` SHALL report every attribute that switches a check off in production Rust code: `allow`, `expect` and `rustfmt::skip`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. An outer `expect` or `rustfmt::skip` can be approved in the registry; its covered content is the attribute with the item it marks. `allow`, every inner attribute and every attribute on an out-of-line `mod x;` MUST be refused, whether or not an entry exists. No entry lifts "No unwrap or expect in Rust production code". Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block, or that is also declared without `#[cfg(test)]`, counts as production code, so that the check can report too much but never skips a production file.
+`task lint` SHALL report every attribute that switches a check off in production Rust code: `allow`, `expect` and `rustfmt::skip`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. An outer `expect` or `rustfmt::skip` can be approved in the registry; its covered content is the attribute with the item it marks. `allow`, every inner attribute and every attribute whose item brings in another file, through an out-of-line `mod x;` or `include!`, MUST be refused, whether or not an entry exists. No entry lifts "No unwrap or expect in Rust production code". Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block, or that is also declared without `#[cfg(test)]`, counts as production code, so that the check can report too much but never skips a production file.
 
 #### Scenario: Lint attribute in production code fails lint
 - **WHEN** a production Rust file holds `#[allow(dead_code)]`, `#![allow(dead_code)]`, `#[expect(dead_code)]` or `#[cfg_attr(unix, allow(dead_code))]`, the registry has no entry for it, and `task lint` runs
@@ -255,7 +255,7 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 - **THEN** the checker still reports it and says that it cannot be approved
 
 #### Scenario: Attribute on a module file cannot be approved
-- **WHEN** a production file holds `#[expect(dead_code)] mod child;` or `#[rustfmt::skip] mod child;` and the registry holds an entry with that content
+- **WHEN** a production file holds `#[expect(dead_code)] mod child;`, `#[rustfmt::skip] mod child;` or `#[expect(dead_code)] mod a { mod child; }` and the registry holds an entry with that content
 - **THEN** the checker still reports it and says that it covers a whole file
 
 #### Scenario: Skipped formatting in Rust fails

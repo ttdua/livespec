@@ -77,7 +77,7 @@ Refused, because the covered content has no end the checker can see or the direc
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
 - `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
 - `*-disable-line` in a comment over several lines. The linter reads rule names from every line of it, and covers the line where the comment opens.
-- Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute on `mod x;`, which covers the file of that module.
+- Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute whose item brings in another file, through `mod x;` or `include!`, also inside an inline module: it covers that whole file.
 - Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
 
 Production code has none of these today. `.htm`, `.scss` and `.less` files are read like `.html` and `.css`. The legacy name `rustfmt_skip` and raw names such as `r#skip` count like `rustfmt::skip`. Markdown and YAML also honour `prettier-ignore`, but they are documents and configuration files, not production code. `#[rustfmt::skip]` is not named in #280; it is the Rust counterpart of `prettier-ignore` and costs one more word in the attribute check.
