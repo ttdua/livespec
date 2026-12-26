@@ -111,7 +111,7 @@ The text of a user message given as input SHALL be shortened to 10 % of the cont
 - **THEN** the 5 results together take at most 15 % of the window in the next request and each says how much was left out
 
 ### Requirement: Compaction thresholds
-Each wake SHALL set the compaction thresholds of the conversation from the limits of the model it runs. The room kept for the answer SHALL be the model's maximum output plus 5 % of the context window, and up to 25 % more for text that is not ASCII, at most 40 % of the window together. Background compaction SHALL start at 50 % of the window. A model without a context window SHALL be treated as one of 32 000 tokens.
+A wake SHALL set the compaction thresholds from the limits of its model when it starts a new context, when the model changed, or when none are set; a wake that joins a run otherwise keeps them. The room kept for the answer SHALL be the model's maximum output plus 5 % of the context window, and up to 25 % more for text that is not ASCII, at most 40 % of the window together. Background compaction SHALL start at 50 % of the window. A model without a context window SHALL be treated as one of 32 000 tokens.
 
 #### Scenario: Thresholds follow the model
 - **WHEN** a project is woken with a model of window 32 000 and maximum output 4 000, and then with one of window 1 000 000 and maximum output 64 000

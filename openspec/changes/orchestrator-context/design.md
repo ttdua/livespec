@@ -90,7 +90,7 @@ The blocking threshold is at least 60 %, and `K` is always at least 45 % below i
 
 pi-durable itself keeps using 3.5 characters per token for what it keeps in a compaction and for messages newer than the last answer. With Chinese text that is too low by a factor of up to 3.5. `densityOf` compares the two estimates for every part of the wake and takes the highest ratio, and D5 corrects both effects with it. The ratio is measured once, at the wake. A run that starts with ASCII text and then reads much Chinese text can exceed the estimate; pi-durable then compacts and retries once when the provider rejects the request.
 
-### D5. Thresholds are set on the conversation at each wake
+### D5. Thresholds are set on the conversation by the wake
 
 `compactionFor({ contextWindow, maxTokens }, density)` returns, with `density` 1 for ASCII text:
 
@@ -165,6 +165,12 @@ The page query joins the question row and the hand-back mark of the message aske
 | `server/ask-question.ts` | validate and store a question |
 | `server/complete-claim.ts` | complete what a stop or a store failure left |
 | `server/answer-question.ts` | turn a pick into a redirect |
+| `server/settled-message.ts` | take the lock and complete a claim before an operation |
+| `server/apply-redirect.ts` | send a message to a target and store the redirect |
+| `server/store-routing.ts` | store a record or a redirect |
+| `server/named-issues.ts` | check named issues against the message |
+| `store/question-repository.ts` | the question methods of `ChatStore` |
+| `store/message-queries.ts` | message queries both repositories share |
 | `server/context-facts.ts` | read status, questions and conversation |
 | `runtime/context-sections.ts` | turn selected facts into text blocks |
 | `runtime/notices.ts` | find unseen notices |

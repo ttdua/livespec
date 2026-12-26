@@ -321,7 +321,7 @@ Paths are in `packages/orchestrator/src` unless another package is named. Nothin
 
 **Interfaces:**
 - Consumes: `ChatEntry.waiting`, `ChatEntry.question`, `answerQuestion`, `askClarification`
-- Produces: `choiceLabel(choice, related): string` and `withPick(page, questionId, index, at): ChatPageView` in `chat/domain/question.ts`
+- Produces: `choiceLabel(choice, related): string` and `withPick(page, asking: ChatEntryView, index, at): ChatPageView` in `chat/domain/question.ts`
 
 - [ ] **Step 1:** Unit tests:
   - labels, exact: `Add to per-ip-cap`, `Add to Rate limits`, `Open a Shaping: Login limits`, `Just answer`; an unknown item falls back to its id;
