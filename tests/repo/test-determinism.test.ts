@@ -253,6 +253,22 @@ describe("injectedDeadlines", () => {
     const source = `test("a", () => {\n  re.test(x);\n  run({ timeoutMs: 200 });\n  expect(c).toBe("timeout");\n});`;
     expect(injectedDeadlines("a.test.ts", source)).toEqual([3]);
   });
+  test("flags a numeric limit of a real agent probe", () => {
+    const source = `test("a", async () => {\n  createModelPools({ probe: createAcpProbe(), probeTimeoutMs: 10_000 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([2]);
+  });
+  test("flags a numeric limit of a real MCP probe", () => {
+    const source = `test("a", async () => {\n  setup({ probe: sdkMcpProbe({ logger }), checkTimeoutMs: 8000 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([2]);
+  });
+  test("accepts a real probe on manual timers", () => {
+    const source = `test("a", async () => {\n  createModelPools({ probe: createAcpProbe({ timers: new ManualTimers() }), probeTimeoutMs: 10_000 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([]);
+  });
+  test("accepts a limit forwarded to a fake probe", () => {
+    const source = `test("a", async () => {\n  createModelPools({ probe: scriptedProbe(), probeTimeoutMs: 1234 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([]);
+  });
 });
 
 describe("a test.step", () => {

@@ -104,6 +104,7 @@ async function startOnFake(
   app: Scope;
   session: SessionId;
   projectId: Awaited<ReturnType<typeof seedProject>>["projectId"];
+  changeId: Awaited<ReturnType<typeof startChange>>;
 }> {
   const app = wireSessions(w);
   apps.push(app);
@@ -117,7 +118,7 @@ async function startOnFake(
   const changeId = await startChange(app, projectId);
   const session = await mainSessionOf(app, changeId);
   if (session === undefined) throw new Error("no main session stored");
-  return { app, session, projectId };
+  return { app, session, projectId, changeId };
 }
 
 describe("session pool acceptance (real ACP adapter, fake agent)", () => {
@@ -196,7 +197,7 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       sessionId: "agent-session-7",
       turns: [{ hold: true }],
     });
-    const { app, session, projectId } = await startOnFake(world, scenario);
+    const { app, session, projectId, changeId } = await startOnFake(world, scenario);
     await until(() => received(first, "session/prompt").length === 1, "first prompt", 2000);
     const oldBearer = bearerIn(received(first, "session/new")[0]?.params);
     // No steering: an Input sent while the turn runs is held, delivered but not read.
@@ -226,8 +227,14 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
     const restarted = wireSessions(world);
     apps.push(restarted);
     restarted.resolve(McpOriginToken).set(ORIGIN);
-    await until(() => received(second, "session/prompt").length > 0, "prompt after resume", 5000);
-    await Bun.sleep(100);
+    await until(
+      async () =>
+        (await inputState(restarted, held.value.id)) === "read" &&
+        (await inputState(restarted, queued.value.input.id)) === "read" &&
+        (await restarted.resolve(SessionPoolToken).listSessions({ changeId }))[0]?.state === "idle",
+      "both Inputs read and the session idle",
+      5000,
+    );
 
     const resumed = received(second, "session/resume");
     expect(resumed).toHaveLength(1);

@@ -15,7 +15,9 @@
  * - R6 (`injectedDeadlines`) sees a `timeoutMs: <numeric literal>` written inside the test case, only
  *   when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter of a
  *   helper declared in the same file (`function name(` or `const name = (`), whatever the case
- *   asserts. A deadline from a const, a spread, a parameter default, an options object of a helper or
+ *   asserts. It also sees a numeric `probeTimeoutMs` or `checkTimeoutMs` in a case that calls
+ *   `createAcpProbe(` or `sdkMcpProbe(`, unless the case has a `ManualTimers`; a limit in a const or
+ *   a probe made by a helper outside the case is not seen. A deadline from a const, a spread, a parameter default, an options object of a helper or
  *   a helper in another file is not seen. A parameter not named exactly `timeoutMs` is not seen, a
  *   comparison (`<`, `>`) inside an argument shifts the position, and `ManualTimers` is matched by
  *   its text only. A test case is the text from one `test(`/`it(` call to the next, so a helper
@@ -317,8 +319,11 @@ function helperDeadlines(source: string): number[] {
 /**
  * R6: a test case without a `ManualTimers` that passes a numeric `timeoutMs` literal and asserts a
  * timeout outcome (`"timeout"` or `timedOut`), or passes a numeric deadline through a helper
- * parameter whatever it asserts. A loaded host can expire such a deadline before the agent, server
- * or side effect the test reads has started.
+ * parameter whatever it asserts. It also reports a numeric `probeTimeoutMs` or `checkTimeoutMs`
+ * literal in a test case that calls `createAcpProbe(` or `sdkMcpProbe(`, whatever it asserts: a
+ * real probe must succeed, so its deadline must not fire. A loaded host can expire such a deadline
+ * before the agent, server or side effect the test reads has started. A limit in a constant, or a
+ * probe made by a helper outside the test case, is not seen.
  */
 export function injectedDeadlines(_file: string, source: string): number[] {
   const code = codeOnly(source);
@@ -332,6 +337,11 @@ export function injectedDeadlines(_file: string, source: string): number[] {
     const offsets = throughHelper.filter((at) => at >= start && at < end);
     if (/["']timeout["']|\btimedOut\b/.test(source.slice(start, end))) {
       for (const m of testCase.matchAll(/\btimeoutMs:\s*\d/g)) offsets.push(start + m.index);
+    }
+    if (/\b(?:createAcpProbe|sdkMcpProbe)\(/.test(testCase)) {
+      for (const m of testCase.matchAll(/\b(?:probeTimeoutMs|checkTimeoutMs):\s*\d/g)) {
+        offsets.push(start + m.index);
+      }
     }
     lines.push(...offsets.map((at) => lineAt(source, at)));
   });
