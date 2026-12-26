@@ -4,6 +4,7 @@ import { openPage } from "../../e2e/pending.ts";
 import {
   chatDialog,
   chatMessages,
+  holdRequest,
   holdRoute,
   openLoadedChat,
   settled,
@@ -688,6 +689,66 @@ test("Anchoring reads no chip again", async ({ context, screen }) => {
   await expect(filler(screen, 1)).toBeAttached();
   await settled(() => tracker.count);
   expect(chipReads(tracker)).toEqual([]);
+});
+
+/** `count` messages of which the oldest is a routed user message. */
+const redirectableOld = (count: number) => ({
+  messages: [
+    {
+      author: "user" as const,
+      text: "route me somewhere",
+      routing: { decision: "command" as const },
+    },
+    ...fillers(count).slice(1),
+  ],
+});
+
+/** Posts `filler <n>` while a redirect of the message in view is on its way to the server. */
+async function postDuringRedirect(
+  { context, screen, agent }: { context: WebContext; screen: WebScreen; agent: Agent },
+  projectId: string,
+  n: number,
+): Promise<void> {
+  const held = await holdRequest(context, "redirectMessage");
+  await agent.act("Open Redirect on the message route me somewhere and choose Just answer");
+  await held.reached;
+  await chatPost(screen, { projectId, author: "orchestrator", text: `filler ${n}` });
+  held.release();
+}
+
+test("Message arrives during a redirect of an old page", async ({ agent, context, screen }) => {
+  const { projectId } = await seedChat(screen, redirectableOld(45));
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 45)).toBeInViewport();
+  await scrollChatTo(screen, "top");
+  await expect(routedLine(screen)).toBeAttached();
+  await scrollChatTo(screen, "top");
+  await expect(routedLine(screen)).toBeInViewport();
+  await expect(control(screen, "Jump to latest")).toBeVisible();
+  await postDuringRedirect({ context, screen, agent }, projectId, 46);
+  await expect(control(screen, "New messages")).toBeVisible();
+  await scrollChatTo(screen, "bottom");
+  await expect(filler(screen, 46)).toBeInViewport();
+});
+
+test("Message arrives during a redirect while the newest page is not loaded", async ({
+  agent,
+  context,
+  screen,
+}) => {
+  const { projectId } = await seedChat(screen, redirectableOld(200));
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 200)).toBeInViewport();
+  await loadOlder(screen, 5);
+  await scrollChatTo(screen, "top");
+  await expect(routedLine(screen)).toBeAttached();
+  await scrollChatTo(screen, "top");
+  await expect(routedLine(screen)).toBeInViewport();
+  await expect(filler(screen, 200)).toHaveCount(0);
+  await expect(control(screen, "Jump to latest")).toBeVisible();
+  await postDuringRedirect({ context, screen, agent }, projectId, 201);
+  await expect(control(screen, "New messages")).toBeVisible();
+  await expect(routedLine(screen)).toBeInViewport();
 });
 
 /** 3 fillers and a message with a widget of a started change. */

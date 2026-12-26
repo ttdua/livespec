@@ -43,9 +43,14 @@ export interface ChatPages {
   settleSend(named: readonly PagePosition[]): Promise<void>;
   /**
    * After a redirect: reads the loaded pages holding `messageId` that are not in `named` or whose
-   * refresh failed. Never rejects.
+   * refresh failed. With `isPosted`, a message arrived while it ran: the newest page is read too
+   * when it is loaded and not named, or the newest id when it is not loaded. Never rejects.
    */
-  settleRedirect(messageId: string, named: readonly PagePosition[]): Promise<void>;
+  settleRedirect(
+    messageId: string,
+    named: readonly PagePosition[],
+    isPosted: boolean,
+  ): Promise<void>;
   /** A message was posted: reads the newest loaded page, or only the newest id. */
   refreshNewest(): Promise<void>;
   /** Refreshes every loaded page. */
@@ -117,9 +122,18 @@ class ChatPagesState implements ChatPages {
     ]);
   };
 
-  settleRedirect = async (messageId: string, named: readonly PagePosition[]): Promise<void> => {
+  settleRedirect = async (
+    messageId: string,
+    named: readonly PagePosition[],
+    isPosted: boolean,
+  ): Promise<void> => {
     this.#loader.outdate();
-    await Promise.allSettled([this.#refreshMissed(named, this.pagesHolding(messageId))]);
+    const holding = this.pagesHolding(messageId);
+    const arrived = isPosted ? missedPages(holding, this.newestPages()) : [];
+    await Promise.allSettled([
+      this.#refreshMissed(named, [...holding, ...arrived]),
+      isPosted ? this.#newestId.refresh() : undefined,
+    ]);
   };
 
   refreshNewest = async (): Promise<void> => {

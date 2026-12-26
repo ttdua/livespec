@@ -119,6 +119,8 @@ class ChatState implements ChatHook {
     const overrides = this.pages
       .queriesOf(named)
       .map((page) => page.withOverride((current) => withRouting(current, messageId, to)));
+    const latestBefore = watchChat(projectId).current?.latest;
+    let isPosted = false;
     try {
       await chatMutations.run(
         projectId,
@@ -129,10 +131,11 @@ class ChatState implements ChatHook {
           ),
         () => watchChat(projectId).current,
       );
+      isPosted = watchChat(projectId).current?.latest !== latestBefore;
     } catch (cause) {
       this.#refusals = { ...this.#refusals, [messageId]: reasonOf(cause) };
     } finally {
-      await this.pages.settleRedirect(messageId, named);
+      await this.pages.settleRedirect(messageId, named, isPosted);
     }
   };
 }

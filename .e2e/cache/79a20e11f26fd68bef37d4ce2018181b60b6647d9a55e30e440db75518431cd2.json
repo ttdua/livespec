@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T08:33:08.370Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Just answer\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Just answer"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-paging.check.ts::Message%20arrives%20during%20a%20redirect%20while%20the%20newest%20page%20is%20not%20loaded",
+      "targetId": "technical",
+      "instructionDigest": "67e4b8efde414a9e7ae3581adb86506806c6bd26da1a8f6dcbcbde1c34c534a5",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened the Redirect menu for “route me somewhere” and selected “Just answer”; the message now shows answered with command “redirected”.",
+    "startPath": "/?d=chat:01a2b17b-51ac-75d1-ba8d-59aba0dfc00f",
+    "endPath": "/?d=chat:01a2b17b-51ac-75d1-ba8d-59aba0dfc00f",
+    "endAnchors": [
+      {
+        "name": "→ command",
+        "text": "→ answered"
+      },
+      {
+        "name": "→ command",
+        "text": "redirected"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "→ command"
+      }
+    ],
+    "endWaitMs": 12883,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
