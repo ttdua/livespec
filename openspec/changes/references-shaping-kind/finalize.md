@@ -11,7 +11,7 @@
 - **Branch**: `change/references-shaping-kind`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: `pending`
+- **PR URL**: `https://github.com/ttdua/livespec/pull/440`
 
 The worktree branch was merged with a fast-forward to `2e086ed4`.
 
@@ -26,7 +26,7 @@ The worktree branch was merged with a fast-forward to `2e086ed4`.
 
 ## PR comment
 
-- **PR comment status**: `pending`
+- **PR comment status**: `posted`
 
 ---
 
