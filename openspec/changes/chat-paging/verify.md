@@ -1,7 +1,7 @@
 # Verification Report
 
 **Change**: `chat-paging`
-**Verified at**: `2026-12-27 00:30` (+07:00)
+**Verified at**: `2026-12-27 01:07` (+07:00)
 **Iteration**: `1`
 **Verifier**: `superspec.verifier` for the reading of code and tests (checks 1 to 6); the parent session ran every test command and spot-checked the cited lines
 
@@ -68,8 +68,10 @@ Paths start at `apps/web/src/lib/features/chat/` or `packages/orchestrator/src/`
 | `task check`, run 2 | `b2b07f67` | 0 | 12601 unit tests pass, 0 fail, 4 skipped; lint, Rust, Go and the web build pass |
 | `task e2e` | `26ef2444` | 0 | technical checks 294 of 294, journeys 285 of 285, strict replay |
 | `task test:os` | `26ef2444` | 0 | 35 pass, 2 skipped |
+| `task check`, run 3 | `8709771a` | 0 | 12601 unit tests pass, 0 fail, 4 skipped |
+| `task e2e` | `8709771a` | 0 | technical checks 295 of 295, journeys 285 of 285, strict replay |
 
-- Commits after `26ef2444` change only documents of this change.
+- After `26ef2444` only documents of this change, one technical check and its recording changed; `task test:os` was not run again for them.
 - The failed test is in `shipping-real-git.e2e.test.ts`, which this branch does not touch. Its file and two more passed 3 of 3 times afterwards (52 of 52, 9 to 11 s for that test). Issue #441 is about the number of git processes it starts.
 
 | Scenario | Test |
@@ -84,7 +86,7 @@ Paths start at `apps/web/src/lib/features/chat/` or `packages/orchestrator/src/`
 | Message arrives while the newest page loads | chat-paging.check.ts:259 |
 | Jump to latest after reading history | chat-paging.journey.ts:43 |
 | Jump while the newest page is not loaded | chat-paging.journey.ts:64 |
-| No control at the bottom | chat-paging.check.ts:563, chat-paging.journey.ts:43 |
+| No control at the bottom | chat-paging.check.ts:587, chat-paging.journey.ts:43 |
 | Draft survives closing | chat-open.journey.ts:61 |
 | Scroll position survives closing | chat-open.journey.ts:192 |
 | Message arrives while the chat is closed | chat-paging.check.ts:96 |
@@ -140,7 +142,7 @@ Compared: the types and options in `ports.ts`, `list.ts` and `orchestrator-servi
 
 - [x] Working tree is clean before this report
 
-**Commit range**: `aa369937..b2b07f67`
+**Commit range**: `aa369937..8709771a`
 
 - The merge base with `origin/main` is its head, `f36d7e3d`.
 - No recording of `main` is changed or deleted. No new dependency, no new entry in `lint/exceptions.json`, no test under `src/`, no comment other than JSDoc added to production code.
@@ -154,7 +156,8 @@ Compared: the types and options in `ports.ts`, `list.ts` and `orchestrator-servi
 **WARNING**
 
 1. `task check` failed once in two runs, on a test outside this change that is slow under load. The pre-push hook runs the same tests, so push while the machine is quiet. Follow #441.
-2. One sentence of `Chat mutations declare their refreshes` has no test: a message sent at the bottom that does not fit the full newest page is read with one more request. `chat-paging.check.ts:489` covers the same path for messages that arrive, not for a send. Recommendation: add a check that sends from a full anchored page, before the pull request or with #445, which changes the send path.
+
+Resolved during this verify: a send that does not fit the full newest page had no test. `8709771a` adds `Send past a full page`; with the bottom end no longer watched it fails, because the recorded step does not reach its end state.
 
 **SUGGESTION**
 
@@ -166,7 +169,7 @@ Compared: the types and options in `ports.ts`, `list.ts` and `orchestrator-servi
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: one untested sentence of a requirement, and a test outside this change that can time out under load
+- [x] PASS_WITH_WARNINGS: proceed, noting: a test outside this change can time out under load, and six scenarios are covered in part
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
 **Next step**:

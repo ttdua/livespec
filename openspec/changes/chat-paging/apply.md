@@ -18,8 +18,8 @@
 
 ## Commits
 
-- **Range**: `aa369937..26ef2444` (`594278c3`, this receipt, then `26ef2444`, which changes one text of a test guard)
-- **Count**: `36` listed by `git rev-list --count`, including four commits of `main` (`f0716a9a`, `79dec8f4`, `86f25a80`, `f36d7e3d`), which was merged in two steps
+- **Range**: `aa369937..8709771a`; documents, one text of a test guard (`26ef2444`) and the check `Send past a full page` (`8709771a`) came after the first receipt
+- **Count**: `40` listed by `git rev-list --count`, including four commits of `main` (`f0716a9a`, `79dec8f4`, `86f25a80`, `f36d7e3d`), which was merged in two steps
 - Nothing is pushed.
 
 ---
@@ -43,7 +43,7 @@
 | Journeys, strict replay | `594278c3` | 285 of 285 passed |
 | `task test:os` | `594278c3` | 35 pass, 2 skip, 0 fail |
 
-There is no single fully green run of all technical checks on the final commit yet.
+During verify, `task check` and all of `task e2e` (295 technical checks, 285 journeys) passed on `8709771a`; see `verify.md`.
 
 ---
 
@@ -130,4 +130,4 @@ Left as they are, to change when the file is next touched: the double test of `d
 
 ## Next step
 
-Run `/opsx-verify`.
+Verified. The finalize step waits for the code review of the owner.
