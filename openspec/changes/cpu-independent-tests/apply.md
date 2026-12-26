@@ -76,7 +76,7 @@ None needs a change before merge. Each says when to take it up.
 - The scans miss the forms listed in the header of `tests/repo/executable-scan.ts`: when a test uses one.
 - `arr.push(["cargo", ...])` would be reported: when one appears; list it.
 - "Restart delivers unread Inputs once" does not see a second copy sent after its wait ends: when an Input is ever sent twice. The test of the same name in `packages/session-pool/tests/server/recovery.test.ts` checks this on a scripted port.
-- No guard refuses a fixed sleep in a unit test (about 60 lines have one), and some tests of the probes pass a limit of 8 or 10 s and must succeed: when one fails under load. No issue tracks this yet; one is proposed to the user.
+- No guard refuses a fixed sleep in a unit test (about 60 lines have one), and some tests of the probes pass a limit of 8 or 10 s and must succeed: when one fails under load. Tracked in #438.
 
 ---
 
