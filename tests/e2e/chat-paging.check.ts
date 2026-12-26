@@ -503,6 +503,30 @@ test("Follows past a full page", async ({ screen }) => {
   await expect(control(screen, "Jump to latest")).toHaveCount(0);
 });
 
+test("Send past a full page", async ({ agent, context, screen }) => {
+  // With the notice of the user message, the newest page holds 30 messages once it is anchored.
+  const { projectId } = await seedChat(screen, {
+    messages: [...fillers(44), { author: "user", text: "filler 45" }],
+  });
+  await openLoadedChat(screen, projectId);
+  const notice = chatMessages(screen).filter({ hasText: NOTICE });
+  await expect(notice).toBeInViewport();
+  await scrollToOldest(screen);
+  await scrollChatTo(screen, "bottom");
+  await expect(notice).toBeInViewport();
+  await expect(control(screen, "Jump to latest")).toHaveCount(0);
+  const tracker = await trackRemote(context);
+  await agent.act("Type {text} in the Message box, then click Send", {
+    params: { text: "sent past a full page" },
+  });
+  await expect(chatMessages(screen).last()).toContainText("sent past a full page");
+  await expect(chatMessages(screen).last()).toBeInViewport();
+  await settled(() => tracker.count);
+  expect(remoteNames(tracker).filter((n) => n === "getMessages")).toHaveLength(1);
+  await expect(control(screen, "New messages")).toHaveCount(0);
+  await expect(control(screen, "Jump to latest")).toHaveCount(0);
+});
+
 test("Jump during a load wins", async ({ agent, context, screen }) => {
   const { projectId } = await seedChat(screen, { messages: fillers(45) });
   await openLoadedChat(screen, projectId);
