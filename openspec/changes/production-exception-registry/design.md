@@ -15,6 +15,9 @@ Trials on Bun 1.5.0 that shaped the decisions:
 | `[lint.rules]` in `bunfig.toml` turns a rule off | Takes effect, `.oxlintrc.json` is overridden |
 | `// oxfmt-ignore`, `/* eslint rule: off */` | Have no effect |
 | `/* @ts-ignore */`, `/** @ts-expect-error */`, `/// @ts-ignore`, and the directive on a later line of a block comment | All silence the type checker |
+| `// @TS-NOCHECK` | Switches the type check off; other directives in capitals have no effect |
+| Nested `tsconfig.json` in a package folder | Type-aware `bun lint` reads the nearest one, so its findings change |
+| Override pattern without a slash, `e2e.config.ts` | Matches at any depth in `bun lint`; `./e2e.config.ts` matches the root file only |
 | Scan of the 1950 production files for directives after a comment opener or at a line start | 0.5 s; exactly the six known suppressions, no false report |
 
 ## Goals / Non-Goals
@@ -89,6 +92,7 @@ Production code has none of these today. Markdown and YAML also honour `prettier
 | Lint override | It relaxes a rule, or holds anything except `files`, `excludeFiles` and `rules`, for a pattern that is not in `testFiles` |
 | Unknown top-level lint key, such as `extends` | Always: its effect cannot be compared |
 | `tsconfig` strict flags | Missing or different where the level requires them; a flag of the strict family set to `false`, `skipLibCheck` or `noCheck` set to `true`, in any `tsconfig*.json` outside test code |
+| `tsconfig*.json` that the level does not name | Always, and refused: the level must name it |
 | `tsconfig` `exclude` | Every pattern |
 | `tsconfig` `include`, `extends`, `contentMappers` | A required folder is missing, or the other two differ |
 | `clippy.toml` | A required value differs, or a key the level does not know is present |
@@ -127,6 +131,7 @@ The pre-commit hook runs `task lint`, so every commit must pass it. The kinds ar
 - [The strict level repeats the rule list of `.oxlintrc.json`, and a new rule must be added there too] → A repository test fails and names the rule that is missing.
 - [The Svelte warning check reads only `apps/web/vite.config.ts`; a filter imported from another file, or a flag in the `typecheck` script, passes it] → A repository test pins the script, and #279 adds the owner's review of rule changes.
 - [`skipLibCheck` is also on for `apps/web`, through the `tsconfig` that SvelteKit generates] → The checker reads only files in the repository. The approved entry 28 names the root file; the generated value is recorded here so that it is known.
+- [Rust: `#![warn(warnings)]` lowers `-D warnings` for a crate, and `#[cfg(not(clippy))]` hides an item from Clippy, `unwrap` included; the checker reports neither] → No such attribute exists in `crates/`. The owner decides whether #431 takes them.
 - [Go `nolint` has no effect today, because the repository runs only `gofmt` and `go vet`] → It is checked because #280 asks for it, so that adding a Go linter later opens no gap.
 - [An approved `#[expect]` on a long item must be approved again after every edit of that item] → Intended: it pushes the attribute onto the smallest item.
 - [Parallel changes edit `.oxlintrc.json`, `Taskfile.yml`, `AGENTS.md` and the spec] → Rebase on `main` before the final check, as #275 asks.

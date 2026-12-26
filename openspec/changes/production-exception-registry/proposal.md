@@ -14,7 +14,7 @@ The rule that checks suppression comments runs inside `bun lint`, so a comment c
 - From: `file`, `rules`, `code`, `reason`, `approvedBy`, for lint suppressions only
 - To: `kind`, `file`, `content`, `reason`, `approvedBy`, for every kind
 - Reason: later changes add a kind without changing the shape
-- Impact: the six existing entries are rewritten with their reasons unchanged; 22 configuration entries are added. The owner approved all 28 on 2026-12-26
+- Impact: the ten existing entries, four of them added by #428, are rewritten with their reasons unchanged; 22 configuration entries are added. The owner approved all 32 on 2026-12-26
 
 **Loosened configuration**
 - From: exclusions and test patterns are compared in `task test`; nothing protects rule levels

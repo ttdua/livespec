@@ -138,6 +138,8 @@ The issue has a comment from #277 listing what the current Rust check misses. Th
 
 **Known limit until #279.** The checker stops exceptions that are not recorded. It cannot tell who wrote `approvedBy`, who lowered the strict level, or who edited the checker itself. #279 closes that by requiring the owner's review for `lint/**` and `scripts/lint/**`.
 
+**Added during apply.** #428 put four `no-empty` suppressions into the registry after this list was approved. The owner confirmed them in the new form on 2026-12-26, which makes 32 entries.
+
 ## Open Questions
 
 None. Both open questions of #280 are answered by decisions 1 and 2.
