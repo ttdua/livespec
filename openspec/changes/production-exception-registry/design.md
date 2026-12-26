@@ -82,8 +82,20 @@ Refused, because the covered content has no end the checker can see or the direc
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
 - `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
 - `*-disable-line` and `*-disable-next-line` in a comment over several lines. The linter reads rule names from every line of it.
+- A directive whose covered line does not hold the whole statement or element. Otherwise the rest, on later lines, could change under the same approval. The owner decided this on 2026-12-26, after verify iteration 3.
 - Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute whose item brings in another file, through `mod x;` or `include!`, also inside an inline module: it covers that whole file.
 - Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
+
+Whether a covered line is whole is judged from its text alone, and every doubt refuses it:
+
+| Condition | Why |
+|---|---|
+| It ends in `;` or `,`, or is exactly `} catch {}` with an optional binding. In Go it ends in a word, a literal, a closing bracket or `,` | A line that ends in `}` or a name can go on with `.x`, `\| …` or `as …` |
+| Every bracket it opens is closed on it, in the right order; for a line that ends in `,` also `<` and `>`. Closing brackets of earlier lines are fine | An open bracket goes on below |
+| It holds no `/` and no backquote | They may start a comment, a regular expression or a template that hides a bracket |
+| No quoted text holds a bracket, and every quote is closed | The same |
+
+For `*-disable-line` the covered line is the text outside the comment. An exception therefore has to be written as one short line, if needed by naming a part of the expression first.
 
 Production code has none of these today. `.htm`, `.scss` and `.less` files are read like `.html` and `.css`. The legacy name `rustfmt_skip` and raw names such as `r#skip` count like `rustfmt::skip`. Markdown and YAML also honour `prettier-ignore`, but they are documents and configuration files, not production code. `#[rustfmt::skip]` is not named in #280; it is the Rust counterpart of `prettier-ignore` and costs one more word in the attribute check.
 
@@ -97,9 +109,9 @@ Production code has none of these today. `.htm`, `.scss` and `.less` files are r
 | Lint rule outside the level | `off`, because it may be on through a category; or any options, because an option such as `varsIgnorePattern` can empty the rule. A new rule with options is added to the level as well |
 | Lint plugins and categories | One from the level is missing or lowered |
 | Lint and format `ignorePatterns`, `testFiles` | Every pattern |
-| Lint override | It relaxes a rule, or holds anything except `files`, `excludeFiles` and `rules`, for a pattern that is not in `testFiles` |
+| Lint override | It relaxes a rule, or holds anything except `files`, `excludeFiles` and `rules`, for a pattern that is not in `testFiles`. Its `excludeFiles` are part of the content |
 | Unknown top-level lint key, such as `extends` | Always: its effect cannot be compared |
-| `tsconfig` strict flags | Missing or different where the level requires them; a flag of the strict family set to `false`, `skipLibCheck` or `noCheck` set to `true`, in any `tsconfig*.json` outside test code |
+| `tsconfig` strict flags | Missing or different where the level requires them; a flag of the strict family or `noUncheckedSideEffectImports` set to `false`, `skipLibCheck` or `noCheck` set to `true`, in any `tsconfig*.json` outside test code |
 | `tsconfig` `outDir`, `declarationDir` | Always: without an `exclude`, the compiler leaves that folder out of the check |
 | `tsconfig*.json` that the level does not name | Always, and refused: the level must name it |
 | `tsconfig` `exclude` | Every pattern |
@@ -115,6 +127,7 @@ A looser setting becomes a finding whose content is `<setting>: <value>`, for ex
 
 - A second configuration of `bun lint` or `bun fmt`, a `[lint]` section in `bunfig.toml` and a `prettier` key in a `package.json` are refused, as `repo-scaffold` already demands. The check moves from a repository test into the checker, because all of them take effect in `task lint` before any test runs.
 - A tracked file that git ignores is refused, because both tools skip it. The answer comes from git itself (`git ls-files --cached --ignored --exclude-standard`).
+- A production file whose name holds `.min.`, `-min.` or `_min.` is refused: `bun lint` skips it without a word, whatever the configuration says.
 - `warningFilter` and `onwarn` in a Vite or Svelte configuration of `apps/web` are refused: both are code that hides Svelte warnings, so no level can be compared.
 - An extra `clippy.toml`, `.clippy.toml`, `rustfmt.toml`, `.rustfmt.toml`, `.cargo/config.toml` or golangci configuration is a finding whose content is the text of the file, so a later edit drops the approval.
 
