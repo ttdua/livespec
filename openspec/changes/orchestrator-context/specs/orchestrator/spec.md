@@ -111,7 +111,7 @@ The text of a user message given as input SHALL be shortened to 10 % of the cont
 - **THEN** the 5 results together take at most 15 % of the window in the next request and each says how much was left out
 
 ### Requirement: Compaction thresholds
-A wake SHALL set the compaction thresholds from the limits of its model when it starts a new context, when the model changed, or when none are set; a wake that joins a run otherwise keeps them. The room kept for the answer SHALL be the model's maximum output plus 5 % of the context window, and up to 25 % more for text that is not ASCII, at most 40 % of the window together. Background compaction SHALL start at 50 % of the window. A model without a context window SHALL be treated as one of 32 000 tokens.
+The compaction thresholds SHALL follow the limits of the model a wake runs. The room kept for the answer SHALL be the model's maximum output plus 5 % of the context window, and up to 25 % more for text that is not ASCII, at most 40 % of the window together. Background compaction SHALL start at 50 % of the window. A model without a context window SHALL be treated as one of 32 000 tokens.
 
 #### Scenario: Thresholds follow the model
 - **WHEN** a project is woken with a model of window 32 000 and maximum output 4 000, and then with one of window 1 000 000 and maximum output 64 000
@@ -120,6 +120,21 @@ A wake SHALL set the compaction thresholds from the limits of its model when it 
 #### Scenario: Model without a window
 - **WHEN** a project is woken with a model whose context window is 0
 - **THEN** the thresholds are those of a window of 32 000 tokens
+
+### Requirement: When compaction thresholds are set
+A wake SHALL set the compaction thresholds of the conversation when it starts a new context, when the model changed, or when the conversation has none. A wake that joins a run MUST otherwise keep them.
+
+#### Scenario: Joining message keeps the thresholds
+- **WHEN** a run works with the thresholds of an ASCII text and the user posts a message of 2 000 Chinese characters that joins it
+- **THEN** the thresholds do not change
+
+#### Scenario: Model changed during a run
+- **WHEN** the project's model changes from a window of 32 000 to one of 1 000 000 tokens while a run works, and the user posts a message
+- **THEN** the recent context is 250 000 tokens at once
+
+#### Scenario: Conversation without thresholds
+- **WHEN** a run of a conversation without thresholds works on a model of window 32 000 and maximum output 4 000, and the user posts a message
+- **THEN** the answer room is 5 600 tokens
 
 ### Requirement: Recent context kept by a compaction
 A compaction SHALL keep 25 % of the context window as recent context, or less when the blocking threshold is below 70 % of the window, so that the kept part is at least 45 % of the window below that threshold. The kept part SHALL be smaller in proportion when the text of the wake has more tokens per character than ASCII text.
