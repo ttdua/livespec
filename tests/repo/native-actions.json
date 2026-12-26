@@ -141,7 +141,7 @@
     "count": 1,
     "test": "scrollChatTo",
     "kind": "not-replayable",
-    "reason": "Recording the goal \"Scroll the message list of the chat all the way up to the top\" passed, but the report entry of the step reads cache mode missed, reason no-entry, write no-change (3 model calls, 2026-12-24), so strict replay could not repeat it."
+    "reason": "Jumps in one step to the top, to the bottom or to a given message, so a check loads exactly one page or starts from an exact position; no user goal names such a jump, and a scroll goal goes on while further pages load. For the top, recording the goal \"Scroll the message list of the chat all the way up to the top\" passed, but the report entry of the step reads cache mode missed, reason no-entry, write no-change (3 model calls, 2026-12-24), so strict replay could not repeat it."
   },
   {
     "file": "tests/e2e/support/chat-scroll.ts",
