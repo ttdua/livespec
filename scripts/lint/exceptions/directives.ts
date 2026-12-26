@@ -47,14 +47,24 @@ function literalEnd(text: string, start: number): number {
   return -1;
 }
 
-/** Whether a quote at `start` opens a literal: it closes on `text`, and an apostrophe is not after a letter or digit. */
-function opensLiteral(text: string, start: number): boolean {
-  if (literalEnd(text, start) < 0) return false;
-  return text.charAt(start) !== "'" || !/[\p{L}\p{Nd}]/u.test(text.charAt(start - 1));
+/**
+ * Whether a quote at `start` opens a literal to skip. It must close on `text`, not follow a letter
+ * or digit when it is an apostrophe, and not be a markup text (`<!--` inside it). It must also have
+ * no `/` in the code before it on the row: a regular expression starts with `/`, so a quote inside
+ * one then never hides a comment opener.
+ */
+function opensLiteral(text: string, start: number, slashBefore: boolean): boolean {
+  const end = literalEnd(text, start);
+  if (end < 0 || slashBefore) return false;
+  if (text.charAt(start) === "'" && /[\p{L}\p{Nd}]/u.test(text.charAt(start - 1))) return false;
+  return !text.slice(start, end).includes("<!--");
 }
 
-/** The next comment opener or literal from `from`; a quote that opens no literal is skipped. */
-function nextToken(text: string, from: number): Token | undefined {
+/**
+ * The next comment opener or literal from `from`. `codeSeen` is the code before `from` on the row,
+ * outside literals and comments. A quote that opens no literal is skipped.
+ */
+function nextToken(text: string, from: number, codeSeen: string): Token | undefined {
   const pattern = new RegExp(TOKEN.source, "g");
   pattern.lastIndex = from;
   for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
@@ -62,7 +72,8 @@ function nextToken(text: string, from: number): Token | undefined {
     if (marker !== "'" && marker !== '"' && marker !== "`") {
       return { marker, index: match.index, end: match.index + marker.length };
     }
-    if (opensLiteral(text, match.index)) {
+    const slashBefore = (codeSeen + text.slice(from, match.index)).includes("/");
+    if (opensLiteral(text, match.index, slashBefore)) {
       return { marker, index: match.index, end: literalEnd(text, match.index) };
     }
   }
@@ -79,6 +90,7 @@ function scanRow(text: string, open: Close): Scan {
   let state = open;
   let index = 0;
   let code = "";
+  let bare = "";
   for (;;) {
     if (state !== undefined) {
       const end = text.indexOf(state, index);
@@ -86,9 +98,11 @@ function scanRow(text: string, open: Close): Scan {
       index = end + state.length;
       state = undefined;
     } else {
-      const token = nextToken(text, index);
+      const token = nextToken(text, index, bare);
       if (token === undefined) return { open: undefined, code: code + text.slice(index) };
-      code += text.slice(index, token.index);
+      const outside = text.slice(index, token.index);
+      code += outside;
+      bare += outside;
       if (token.marker === "//") return { open: undefined, code };
       if (token.marker === "/*" || token.marker === "<!--") {
         state = token.marker === "/*" ? "*/" : "-->";
@@ -153,7 +167,8 @@ function codeAfter(rows: readonly Row[]): string[] {
     const line = text.trim();
     if (line === "") continue;
     out.push(line);
-    if (scanRow(text, open).code.trim() !== "") break;
+    const scan = scanRow(text, open);
+    if (scan.code.trim() !== "" && scan.open === undefined) break;
   }
   return out;
 }

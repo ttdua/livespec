@@ -397,6 +397,35 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();" }],
   ],
   [
+    "a regex with a quote does not hide the comment opened after it",
+    "a.ts",
+    "// @ts-ignore\nx = /'/; /* a '\n b */\nf();",
+    [{ content: "// @ts-ignore\nx = /'/; /* a '\nb */\nf();" }],
+  ],
+  [
+    "a regex with a double quote and a class of quotes keeps the comment after it",
+    "a.ts",
+    "// @ts-ignore\nx = /[\"']/; /* c\n */ f();\ng();",
+    [{ content: "// @ts-ignore\nx = /[\"']/; /* c\n*/ f();" }],
+  ],
+  [
+    "a negated class of a quote does not hide the comment after it",
+    "a.ts",
+    "// @ts-ignore\nx = /[^']/; /* c\n */ f();\ng();",
+    [{ content: "// @ts-ignore\nx = /[^']/; /* c\n*/ f();" }],
+  ],
+  [
+    "a quote in markup text does not hide the comment after it",
+    "a.html",
+    '<!-- oxlint-disable-next-line no-debugger -- why\n<p>" <!-- a "\n-->\n<div></div>',
+    [
+      {
+        content:
+          '<!-- oxlint-disable-next-line no-debugger -- why\n<p>" <!-- a "\n-->\n<div></div>',
+      },
+    ],
+  ],
+  [
     "an apostrophe after a letter opens no string, so the block comment opened after it still covers the code",
     "a.ts",
     "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();",
