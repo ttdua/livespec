@@ -43,6 +43,6 @@ Blocked by: 4
 
 Blocked by: 2, 5
 
-- [ ] 6.1 Technical checks of paging, live changes, mutations and failures
-- [ ] 6.2 Journeys of the user-facing scenarios
-- [ ] 6.3 Record, replay strictly and run the full gate
+- [x] 6.1 Technical checks of paging, live changes, mutations and failures
+- [x] 6.2 Journeys of the user-facing scenarios
+- [x] 6.3 Record, replay strictly and run the full gate
