@@ -1,20 +1,44 @@
-import { beforeEach, test, type WebFixtures, type WebScreen } from "@e2e-dev/web";
+import {
+  beforeEach,
+  test,
+  type TrackedRequest,
+  type WebFixtures,
+  type WebScreen,
+} from "@e2e-dev/web";
 import { expect } from "e2e";
-import { chatCalls } from "./support/chat-seed.ts";
+import { chatMessages, chipMarkup, openQuietChat } from "./support/chat-dialog.ts";
+import { chatCalls, chatMergeChange, chatPost } from "./support/chat-seed.ts";
 import { openAnswered } from "./support/loaded-screen.ts";
+import { quietFor } from "./support/quiet-window.ts";
 import { discussionList, region, requirementChip } from "./support/requests-dialog.ts";
 import { seedRequest } from "./support/requests-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { topDialog } from "./support/timelines-dialog.ts";
-import { remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
+import { failAll, gateRequests, topDialog } from "./support/timelines-dialog.ts";
+import {
+  keptRequests,
+  remoteName,
+  remoteNames,
+  trackRemote,
+  untilQuiet,
+} from "./support/tracking.ts";
 
 /** The reference batch, the forge batch and the refresh of shown forge items: at most one of each. */
 const BATCHES = ["resolveRef", "resolveForgeItem", "refreshForgeItems"];
 const READS = ["getItem", "getRequest", "getDiscussion", "getDraft", "resolveRef"];
 
+const VERSIONS_MS = 2000;
+
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
 });
+
+/** The issue numbers the `resolveForgeItem` batches asked for. */
+const forgeNumbers = (requests: readonly TrackedRequest[]): number[] =>
+  requests
+    .filter((r) => remoteName(r.url) === "resolveForgeItem")
+    .flatMap((r) => JSON.parse(r.postData ?? "{}").payloads as string[])
+    .flatMap((payload) => /"issue",(\d+)/.exec(atob(payload))?.[1] ?? [])
+    .map(Number);
 
 /** Opens a request in a fresh session; returns what it asked for once the page is quiet. */
 async function measure(
@@ -67,4 +91,54 @@ test("Small and large request", async ({ launch, screen }) => {
   }
   // Only the large request cites issues; their copies are fresh, so no refresh is due.
   expect(large.batches).toEqual({ resolveRef: 1, resolveForgeItem: 1, refreshForgeItems: 0 });
+});
+
+test("Request over a page that shows some of its chips", async ({ agent, context, screen }) => {
+  const { projectId, ids } = await seedRequest(screen, "large");
+  await chatPost(screen, {
+    projectId,
+    author: "orchestrator",
+    text: `Look at ${chipMarkup("#12", "issue", 12)} of ${chipMarkup("per-ip-cap", "change", ids["per-ip-cap"] ?? "")}`,
+  });
+  const tracker = await openQuietChat(context, screen, projectId);
+  await expect(chatMessages(screen).getByRole("link", /#12/)).toBeVisible();
+  const fromClick = tracker.count;
+  // The live versions of the new stack arrive after its chips, the order that sends the most.
+  const versions = await gateRequests(context, "watchItems");
+  await agent.act("Click the question Which header is trusted? in the Waiting for you list");
+  await expect(region(screen, "Why now")).toBeVisible();
+  const evidence = topDialog(screen).getByRole("list", { name: "Evidence", exact: true });
+  await expect(evidence.getByRole("link", /Issue 116/)).toBeVisible();
+  await untilQuiet(() => tracker.count);
+  versions.release();
+  await quietFor(VERSIONS_MS, "the late versions of the stack have been followed");
+  await untilQuiet(() => tracker.count);
+  const names = remoteNames(tracker).slice(fromClick);
+  const sent = Object.fromEntries(
+    BATCHES.map((batch) => [batch, names.filter((name) => name === batch).length]),
+  );
+  expect(sent).toEqual({ resolveRef: 1, resolveForgeItem: 1, refreshForgeItems: 0 });
+  // The one forge batch reads the issue the chat already showed, not only the new ones.
+  expect(forgeNumbers(keptRequests(tracker).slice(fromClick))).toContain(12);
+});
+
+test("Chip the page already held shows the current state", async ({ agent, context, screen }) => {
+  const { projectId, ids } = await seedRequest(screen, "small");
+  const changeId = ids["per-ip-cap"] ?? "";
+  await chatPost(screen, {
+    projectId,
+    author: "orchestrator",
+    text: `Look at ${chipMarkup("per-ip-cap", "change", changeId)}`,
+  });
+  // A chat that hears of no change, so it keeps what it resolved.
+  await failAll(context, "watchChat");
+  await openQuietChat(context, screen, projectId);
+  const inChat = chatMessages(screen).getByRole("button", /per-ip-cap/);
+  await expect(inChat).toContainText("build");
+  await chatMergeChange(screen, { projectId, changeId });
+  await quietFor(VERSIONS_MS, "the chat stays behind the merge");
+  await expect(inChat).toContainText("build");
+  await agent.act("Click the question Which header is trusted? in the Waiting for you list");
+  const header = topDialog(screen).getByRole("group", { name: "Request header", exact: true });
+  await expect(header.getByRole("button", /per-ip-cap/)).toContainText("merged");
 });

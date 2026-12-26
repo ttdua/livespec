@@ -1,0 +1,106 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T16:09:49.201Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"request Which header is trusted? open\" in \"Waiting for you\"",
+        "target": {
+          "role": "button",
+          "name": "request Which header is trusted? open",
+          "within": "Waiting for you"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-request-count.check.ts::Chip%20the%20page%20already%20held%20shows%20the%20current%20state",
+      "targetId": "technical",
+      "instructionDigest": "205c912afbec5d8409dffc531af2b7fc29cb2035a6600d53c723aaaf6e015ea4",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the “Which header is trusted?” question in the Waiting for you list; its request details are now open.",
+    "startPath": "/?d=chat:01a2b31d-4cd0-7514-ab49-b8fd7d872159",
+    "endPath": "/?d=chat%3A01a2b31d-4cd0-7514-ab49-b8fd7d872159&d=request%3A01a2b31d-4d67-7180-b031-2b749185b92a",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Which header is trusted?"
+      },
+      {
+        "role": "link",
+        "name": "Which header is trusted?"
+      },
+      {
+        "text": "Question"
+      },
+      {
+        "text": "merged"
+      },
+      {
+        "text": "Build"
+      },
+      {
+        "text": "asked just now"
+      },
+      {
+        "text": "Blocking"
+      },
+      {
+        "role": "heading",
+        "name": "Why now"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "text": "Orchestrator"
+      },
+      {
+        "text": "phase build"
+      },
+      {
+        "text": "changed"
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "text": "request"
+      }
+    ],
+    "endWaitMs": 19795,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
