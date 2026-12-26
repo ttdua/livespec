@@ -23,6 +23,7 @@ const MUST_BE_ON: ReadonlySet<string> = new Set([
   "noImplicitOverride",
   "noFallthroughCasesInSwitch",
   "noImplicitReturns",
+  "noUncheckedSideEffectImports",
 ]);
 /** Options that loosen the check unless they are `false`, when a file sets them. */
 const MUST_BE_OFF: ReadonlySet<string> = new Set(["skipLibCheck", "noCheck"]);

@@ -187,14 +187,20 @@ function overrideFindings(
   const record = v.safeParse(RECORD, item);
   const files = v.safeParse(STRINGS, record.success ? record.output["files"] : undefined);
   if (!record.success || !files.success) return [loose(`overrides: ${text(item)}`)];
-  const label = files.output.join(",");
+  const excluded = v.safeParse(STRINGS, record.output["excludeFiles"] ?? []);
+  const except = excluded.success ? excluded.output.join(",") : "";
+  const label = `${files.output.join(",")}${except === "" ? "" : ` except ${except}`}`;
   const exempt =
     files.output.length > 0 && files.output.every((file) => isTestOnly(file, testFiles));
   if (exempt) return [];
   const unknownKeys = Object.entries(record.output)
     .filter(([key]) => !OVERRIDE_KEYS.includes(key))
     .map(([key, setting]) => loose(`overrides[${label}].${key}: ${text(setting)}`));
+  const malformed = excluded.success
+    ? []
+    : [loose(`overrides[${label}].excludeFiles: ${text(record.output["excludeFiles"])}`)];
   return [
+    ...malformed,
     ...unknownKeys,
     ...overrideRuleFindings(label, record.output["rules"] ?? {}, levelOptions),
   ];

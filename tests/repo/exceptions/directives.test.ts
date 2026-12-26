@@ -15,6 +15,7 @@ const LATE = "it covers the rest of the file";
 const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
 const ONE_LINE = "the comment must stay on one line";
+const WHOLE = "the covered line must hold the whole statement";
 
 const cases: readonly (readonly [string, string, string, readonly Expected[]])[] = [
   [
@@ -81,7 +82,7 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "a block comment row after the directive ends the content",
     "a.ts",
     "// @ts-ignore\n/* why\n   more */\nf();",
-    [{ content: "// @ts-ignore\n/* why" }],
+    [{ content: "// @ts-ignore\n/* why", refusal: WHOLE }],
   ],
   [
     "a markup comment over several rows is refused",
@@ -104,7 +105,7 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "a row that closes a block comment ends the content",
     "a.ts",
     "/* a\n @ts-ignore\n*/ /* b */\nf();",
-    [{ content: "@ts-ignore\n*/ /* b */" }],
+    [{ content: "@ts-ignore\n*/ /* b */", refusal: WHOLE }],
   ],
   [
     "a block comment closed on a row with code still covers the next code row",
@@ -128,13 +129,13 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "a block comment row that also holds code is the code row",
     "a.ts",
     "// @ts-ignore\n/* b */ f();\ng();",
-    [{ content: "// @ts-ignore\n/* b */ f();" }],
+    [{ content: "// @ts-ignore\n/* b */ f();", refusal: WHOLE }],
   ],
   [
     "@ts-ignore on line 3 of a block comment",
     "a.ts",
     "/*\n * a\n * @ts-ignore\n */\nf();",
-    [{ content: "* @ts-ignore\n*/" }],
+    [{ content: "* @ts-ignore\n*/", refusal: WHOLE }],
   ],
   [
     "@ts-ignore as a prefix of another word is still reported",
@@ -259,8 +260,8 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
   [
     "go nolint before code covers the code line",
     "a.go",
-    "//nolint:errcheck\nfunc f() {",
-    [{ content: "//nolint:errcheck\nfunc f() {" }],
+    "//nolint:errcheck\nf()",
+    [{ content: "//nolint:errcheck\nf()" }],
   ],
   [
     "a documented directive name is not a directive",
@@ -363,8 +364,8 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
   [
     "a go nolint list of two rules is approvable",
     "a.go",
-    "//nolint:errcheck,gosec // why\nfunc f() {",
-    [{ content: "//nolint:errcheck,gosec // why\nfunc f() {" }],
+    "//nolint:errcheck,gosec // why\nf()",
+    [{ content: "//nolint:errcheck,gosec // why\nf()" }],
   ],
   [
     "a glob in a string does not open a comment",
@@ -394,19 +395,19 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "the row after the directive ends the content whatever quotes it holds",
     "a.ts",
     "// @ts-ignore\nreturn' ' /*'\nz */ f();",
-    [{ content: "// @ts-ignore\nreturn' ' /*'" }],
+    [{ content: "// @ts-ignore\nreturn' ' /*'", refusal: WHOLE }],
   ],
   [
     "quotes on the row before the directive do not change the content",
     "a.ts",
-    "return' ' /*'\n// @ts-ignore\nk\n*/ b();\nc();",
-    [{ content: "// @ts-ignore\nk" }],
+    "return' ' /*'\n// @ts-ignore\nk;\n*/ b();\nc();",
+    [{ content: "// @ts-ignore\nk;" }],
   ],
   [
     "a regex with a class of quotes does not change the content",
     "a.ts",
     "// @ts-ignore\nx = /[\"']/; /* c\n */ f();\ng();",
-    [{ content: "// @ts-ignore\nx = /[\"']/; /* c" }],
+    [{ content: "// @ts-ignore\nx = /[\"']/; /* c", refusal: WHOLE }],
   ],
   [
     "a markup directive whose comment closes on a later row is refused",
@@ -423,7 +424,7 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "blank and line comment rows are passed up to a block comment row",
     "a.ts",
     "// @ts-ignore\n\n// more\n/* x */\nf();",
-    [{ content: "// @ts-ignore\n// more\n/* x */" }],
+    [{ content: "// @ts-ignore\n// more\n/* x */", refusal: WHOLE }],
   ],
   [
     "a directive with no fixed end keeps its row only",
@@ -434,20 +435,25 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
   [
     "a markup comment on one row is approvable",
     "a.html",
-    "<!-- oxlint-disable-next-line no-debugger -->\n<p/>",
-    [{ content: "<!-- oxlint-disable-next-line no-debugger -->\n<p/>" }],
+    "<!-- oxlint-disable-next-line no-debugger -->\nf();",
+    [{ content: "<!-- oxlint-disable-next-line no-debugger -->\nf();" }],
   ],
   [
     "slashes on a later row of a block comment read as a line comment",
     "a.ts",
     "f(); /*\n// oxlint-disable-line a */",
-    [{ content: "// oxlint-disable-line a */" }],
+    [{ content: "// oxlint-disable-line a */", refusal: WHOLE }],
   ],
   [
     "a row that closes a block comment opened before the directive is the code row",
     "a.ts",
     "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();",
-    [{ content: "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();" }],
+    [
+      {
+        content: "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();",
+        refusal: WHOLE,
+      },
+    ],
   ],
 ];
 
@@ -530,9 +536,13 @@ test.each(["/* a */ // ", "// "])(
   "%sstarts a line comment, so a directive after it ends on its row",
   (opener) => {
     for (const name of ["oxlint-disable-next-line a", "oxlint-disable-line a"]) {
-      const source = `${opener}${name}\nf();\ng();`;
-      const covered = name.includes("next-line") ? `${opener}${name}\nf();` : `${opener}${name}`;
-      expect(directiveFindings("a.ts", source).map(shape)).toEqual([{ content: covered }]);
+      const next = name.includes("next-line");
+      const row = next ? `${opener}${name}` : `f(); ${opener}${name}`;
+      const content = next ? `${row}\nf();` : row;
+      const refused = !next && opener.includes("/*");
+      expect(directiveFindings("a.ts", `${row}\nf();\ng();`).map(shape)).toEqual([
+        refused ? { content, refusal: WHOLE } : { content },
+      ]);
     }
   },
 );
@@ -551,14 +561,16 @@ test.each(["/* z *//* ", "f(/[//]/); /* z *//* "])(
     }
 
     const single = `${opener}oxlint-disable-line a */`;
-    expect(directiveFindings("a.ts", single).map(shape)).toEqual([{ content: single }]);
+    expect(directiveFindings("a.ts", single).map(shape)).toEqual([
+      { content: single, refusal: WHOLE },
+    ]);
   },
 );
 
 test("a block comment row that also holds code is the covered row", () => {
   const source = "// oxlint-disable-next-line no-debugger\n/* x */ debugger;\ng();";
   expect(directiveFindings("a.ts", source).map(shape)).toEqual([
-    { content: "// oxlint-disable-next-line no-debugger\n/* x */ debugger;" },
+    { content: "// oxlint-disable-next-line no-debugger\n/* x */ debugger;", refusal: WHOLE },
   ]);
 });
 

@@ -1,4 +1,5 @@
 import type { Finding } from "./registry.ts";
+import { isWholeLine, SEPARATOR } from "./whole-line.ts";
 
 /** Pattern that matches `name` in every mix of upper and lower case. */
 const anyCase = (name: string): string =>
@@ -30,6 +31,7 @@ const LATE = "it covers the rest of the file";
 const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
 const ONE_LINE = "the comment must stay on one line";
+const WHOLE = "the covered line must hold the whole statement";
 const RULE_NAME = /^(?:@[\w-]+\/)?[A-Za-z][\w/-]*$/;
 
 /**
@@ -75,6 +77,43 @@ function throughCode(rows: readonly string[]): readonly string[] {
   return end < 0 ? rows : rows.slice(0, end + 1);
 }
 
+/** What closes the comment that holds the end of `prefix`, `undefined` for a line comment. */
+function closerOf(prefix: string): string | undefined {
+  const opener = /\/\/|\/\*|<!--/g;
+  for (let match = opener.exec(prefix); match !== null; match = opener.exec(prefix)) {
+    if (match[0] === "//") return undefined;
+    const closer = match[0] === "/*" ? "*/" : "-->";
+    const end = prefix.indexOf(closer, opener.lastIndex);
+    if (end < 0) return closer;
+    opener.lastIndex = end + closer.length;
+  }
+  return undefined;
+}
+
+/** The row without the directive's comment, which starts at `start` and is named at `column`. */
+function outsideComment(row: string, start: number, column: number): string {
+  const before = row.slice(0, start);
+  const closer = closerOf(row.slice(start, column));
+  if (closer === undefined) return before;
+  const end = row.indexOf(closer, column);
+  return end < 0 ? before : before + row.slice(end + closer.length);
+}
+
+/**
+ * Whether the line a directive covers holds the whole statement: the last of the rows `after` the
+ * directive's row for a directive about later code, else `own`, its row without the comment.
+ */
+function coversWholeLine(
+  own: string,
+  beside: string,
+  after: readonly string[] | undefined,
+  go: boolean,
+): boolean {
+  if ([beside, ...(after ?? [])].some((text) => SEPARATOR.test(text))) return false;
+  const covered = after === undefined ? own : after.at(-1);
+  return covered !== undefined && isWholeLine(covered, go);
+}
+
 function directiveAt(
   file: string,
   rows: readonly string[],
@@ -91,13 +130,18 @@ function directiveAt(
     name === "@ts-expect-error" ||
     name.endsWith("next-line") ||
     (name === "nolint" && row.slice(0, start).trim() === "");
-  const after = extend ? throughCode(rows.slice(index + 1)) : [];
-  const content = [row, ...after]
+  const after = extend ? throughCode(rows.slice(index + 1)) : undefined;
+  const content = [row, ...(after ?? [])]
     .map((text) => text.trim())
     .filter((text) => text !== "")
     .join("\n");
   const split = name.endsWith("line") && !staysOnRow(row.slice(start, column), rest);
-  const refusal = refusalOf(name, rest) ?? (split ? ONE_LINE : undefined);
+  const go = name === "nolint";
+  const own = go ? row.slice(0, start) : outsideComment(row, start, column);
+  const partial = coversWholeLine(own, after === undefined ? row : rest, after, go)
+    ? undefined
+    : WHOLE;
+  const refusal = refusalOf(name, rest) ?? (split ? ONE_LINE : partial);
   const found = { file, line: index + 1, content };
   return refusal === undefined ? found : { ...found, refusal };
 }
@@ -106,8 +150,9 @@ function directiveAt(
  * Finds the suppression directives in `source`, the text of `file`. Each finding covers the
  * directive's row and, for a directive about later code, the rows up to the first one that is
  * neither blank nor a `//` comment. A directive with no fixed end, no named rule or, for a line
- * directive, a comment over several rows carries a `refusal`. Go files are read for `nolint` only,
- * every other file for the rest. Only `@ts-nocheck` is matched in any case.
+ * directive, a comment over several rows, or a covered line that does not hold the whole statement,
+ * carries a `refusal`. Go files are read for `nolint` only, every other file for the rest. Only
+ * `@ts-nocheck` is matched in any case.
  */
 export function directiveFindings(file: string, source: string): readonly Finding[] {
   const rows = source.split(/\r\n|\r|\n/);

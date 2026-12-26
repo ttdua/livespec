@@ -305,3 +305,17 @@ test("the strict level holds every configured rule", async () => {
 
   expect(unheldRules(config, new Set(Object.keys(level.rules)))).toEqual([]);
 });
+
+test.each([
+  [["p/a/**", "p/b/**"], ["overrides[p/** except p/a/**,p/b/**].rules.no-console: off"]],
+  [[], ["overrides[p/**].rules.no-console: off"]],
+  ["p/a/**", ['overrides[p/**].excludeFiles: "p/a/**"', "overrides[p/**].rules.no-console: off"]],
+  [[1], ["overrides[p/**].excludeFiles: [1]", "overrides[p/**].rules.no-console: off"]],
+])("an override is labelled with its excludeFiles: %j", (excludeFiles, expected) => {
+  expect(
+    contents({
+      ...BASE,
+      overrides: [{ files: ["p/**"], excludeFiles, rules: { "eslint/no-console": "off" } }],
+    }),
+  ).toEqual(expected);
+});

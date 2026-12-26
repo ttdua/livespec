@@ -194,3 +194,14 @@ test.each([[["nothing"]], [[]]])(
     ).toEqual([{ file: "tsconfig.check.json", content: `include: ${JSON.stringify(include)}` }]);
   },
 );
+
+test.each([false, "true", null])("noUncheckedSideEffectImports set to %p is reported", (value) => {
+  const compilerOptions = { noUncheckedSideEffectImports: value };
+  expect(contents({ compilerOptions })).toEqual([
+    `compilerOptions.noUncheckedSideEffectImports: ${JSON.stringify(value)}`,
+  ]);
+});
+
+test("noUncheckedSideEffectImports set to true passes", () => {
+  expect(contents({ compilerOptions: { noUncheckedSideEffectImports: true } })).toEqual([]);
+});

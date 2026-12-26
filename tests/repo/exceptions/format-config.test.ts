@@ -155,3 +155,24 @@ test("a malformed manifest is named in the error", async () => {
   const project = openProject(root);
   expect(() => strayConfigFindings(project)).toThrow("packages/a/package.json: SyntaxError");
 });
+
+test("a production file whose name bun lint skips is refused", async () => {
+  const skipped = ["packages/a/src/a.min.ts", "packages/a/src/find-min.ts", "scripts/x_min.js"];
+  const read = [
+    "packages/a/src/min.ts",
+    "packages/a/src/admin.ts",
+    "packages/a/src/a-MIN.ts",
+    "packages/a/src/find-min/a.ts",
+    "packages/a/tests/find-min.ts",
+  ];
+  const root = await temporaryProject(
+    Object.fromEntries([...skipped, ...read].map((file) => [file, ""])),
+  );
+  expect(strayConfigFindings(openProject(root))).toEqual(
+    skipped.map((file) => ({
+      file,
+      content: file,
+      refusal: "bun lint skips a file with this name",
+    })),
+  );
+});

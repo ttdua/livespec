@@ -19,6 +19,7 @@ const CONFIG_PREFIXES: readonly string[] = [
 ];
 const ROOT_ONLY = "the root configuration is the only one";
 const PRINT_WIDTH = 100;
+const SKIPPED_NAME = /[._-]min\./;
 
 const formatPatterns = v.array(v.string());
 
@@ -72,8 +73,8 @@ function hasPrettierKey(file: string, project: Project): boolean {
 
 /**
  * Findings for configuration outside the two root files, which `bun lint` or `bun fmt` would
- * read: stray configuration files, a `prettier` key in a `package.json`, and tracked files that
- * git ignores, because both tools skip them.
+ * read: stray configuration files, a `prettier` key in a `package.json`, tracked files that git
+ * ignores, because both tools skip them, and production files that `bun lint` skips by name.
  */
 export function strayConfigFindings(project: Project): readonly Finding[] {
   const strays = project.files
@@ -87,5 +88,12 @@ export function strayConfigFindings(project: Project): readonly Finding[] {
     content: file,
     refusal: "bun lint and bun fmt skip a file that git ignores",
   }));
-  return [...strays, ...prettier, ...ignored];
+  const skipped = project.production
+    .filter((file) => SKIPPED_NAME.test(basename(file)))
+    .map((file): Finding => ({
+      file,
+      content: file,
+      refusal: "bun lint skips a file with this name",
+    }));
+  return [...strays, ...prettier, ...ignored, ...skipped];
 }
