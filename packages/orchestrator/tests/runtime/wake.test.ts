@@ -395,7 +395,7 @@ describe("compaction thresholds and input size", () => {
     expect(set?.keepRecentTokens).toBeLessThan(8000);
   });
 
-  test("a message that joins a run keeps the thresholds of the run", async () => {
+  test("Joining message keeps the thresholds", async () => {
     kit = await setupRuntime({ models: [SMALL] });
     const k = kit;
     k.model.faux.setResponses([
@@ -409,7 +409,7 @@ describe("compaction thresholds and input size", () => {
     expect((await thresholds(k))?.keepRecentTokens).toBe(8000);
   });
 
-  test("a message that joins a run sets the thresholds of a conversation that has none", async () => {
+  test("Conversation without thresholds", async () => {
     kit = await setupRuntime({ models: [SMALL] });
     const k = kit;
     k.model.faux.setResponses([
@@ -423,7 +423,7 @@ describe("compaction thresholds and input size", () => {
     expect((await thresholds(k))?.reserveTokens).toBe(5600);
   });
 
-  test("a model change while a run works changes the thresholds at once", async () => {
+  test("Model changed during a run", async () => {
     kit = await setupRuntime({ models: [SMALL, LARGE] });
     const k = kit;
     k.model.faux.setResponses([
