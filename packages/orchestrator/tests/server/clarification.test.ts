@@ -418,6 +418,11 @@ describe("a pick interrupted by a stop", () => {
     const redirected = must(await s.service.redirectMessage(P1, id, OTHER));
     expect(redirected.redirects.map((r) => r.decision)).toEqual(["shape"]);
     expect(titles(s)).toEqual(["Login limits", "Other limits"]);
+    const opened = s.shapings.all()[1]?.id ?? idOf("shaping", "none");
+    expect(s.shapings.sourcesOf(opened)).toMatchObject([
+      { kind: "message", messageId: id },
+      { kind: "issue", number: 12 },
+    ]);
     expect(await settled(s, question)).toEqual({ target: OTHER, by: "user", done: true });
   });
 

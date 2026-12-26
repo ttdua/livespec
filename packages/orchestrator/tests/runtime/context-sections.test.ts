@@ -96,7 +96,14 @@ describe("open questions section", () => {
     const asked = user(1, `start ${"x".repeat(20_000)} end`);
     const text = questionsSection([question(2, asked)], shareOf(SMALL, "questions"));
     fits(text, SMALL, "questions");
-    for (const part of ["Where should this go?", '"Login limits"', "reply", "start ", " end"]) {
+    for (const part of [
+      "Where should this go?",
+      "attach change c1",
+      '"Login limits"',
+      "reply",
+      "start ",
+      " end",
+    ]) {
       expect(text).toContain(part);
     }
     expect(text).toContain("characters left out");
