@@ -99,6 +99,12 @@ test("a rule under another plugin that is off is reported with its own missing r
   ).toEqual(["rules.consistent-type-assertions: missing", "rules.consistent-type-assertions: off"]);
 });
 
+test("a level rule turned off under its own name is reported", () => {
+  expect(contents(withRules({ "typescript/consistent-type-assertions": "off" }))).toEqual([
+    "rules.consistent-type-assertions: off",
+  ]);
+});
+
 test("a rule set to warn with options reports its options", () => {
   expect(contents(withRules({ "eslint/no-console": ["warn", { allow: ["x"] }] }))).toEqual([
     'rules.no-console: ["warn",{"allow":["x"]}]',

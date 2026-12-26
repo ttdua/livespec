@@ -170,8 +170,8 @@ function overrideRuleFindings(
 }
 
 /**
- * Whether an override pattern counts as test code: it holds a slash and, without a leading `./`,
- * equals an entry of `testFiles`.
+ * Whether an override pattern counts as test code: true when it holds a slash and, once a leading
+ * `./` is removed, equals an entry of `testFiles`.
  */
 function isTestOnly(pattern: string, testFiles: readonly string[]): boolean {
   if (!pattern.includes("/")) return false;
