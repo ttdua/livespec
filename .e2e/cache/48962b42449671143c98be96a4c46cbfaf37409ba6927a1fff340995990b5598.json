@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T15:12:18.618Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Send message\" in \"Discussion\"",
+        "target": {
+          "role": "button",
+          "name": "Send message",
+          "within": "Discussion"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-answer.check.ts::Too%20long%20message%20is%20refused",
+      "targetId": "technical",
+      "instructionDigest": "58b75dd016a0c15f39441a396d8a6927c96d5a4ac6b48b2db9cb81f9868559c8",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Send message; the alert “The message is too long.” is displayed, confirming the oversized message was refused.",
+    "startPath": "/?d=request:01a2b2e8-cea1-7331-bc22-1f4e5cf573ab",
+    "endPath": "/?d=request:01a2b2e8-cea1-7331-bc22-1f4e5cf573ab",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "The message is too long."
+      }
+    ],
+    "endWaitMs": 12999,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

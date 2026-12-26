@@ -278,5 +278,13 @@
     "test": "Notes too large to save",
     "kind": "not-expressible",
     "reason": "Fills 70000 characters, over the 64 KiB draft limit; a recording holds at most 4096 typed characters, so no agent step can enter them."
+  },
+  {
+    "file": "tests/e2e/requests-answer.check.ts",
+    "line": "await messageBox(screen).fill(message);",
+    "count": 1,
+    "test": "Too long message is refused",
+    "kind": "not-expressible",
+    "reason": "Inserts 20001 characters; a recording holds at most 4096 typed characters, so no agent step can enter them."
   }
 ]

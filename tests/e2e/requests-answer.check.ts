@@ -41,6 +41,8 @@ import type { RequestScenario } from "../../apps/web/src/lib/features/dev-fixtur
 const NOTHING_HAPPENS_MS = 1500;
 /** Over the 64 KiB draft limit. */
 const OVERSIZED_NOTES = 70_000;
+/** One over the limit of a message. */
+const MESSAGE_TOO_LONG = 20_001;
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -101,6 +103,26 @@ test("Content changed at submit", async ({ agent, context, screen }) => {
   held.release();
   await expect(banner(screen)).toBeVisible();
   await expect(requirementChip(screen)).toContainText("changed");
+});
+
+test("Chosen option removed before the submit", async ({ agent, context, screen }) => {
+  const held = await gateRequests(context, "watchItems");
+  const { id, projectId } = await open(screen);
+  await held.reached;
+  await choose(agent, screen, "X-Real-IP");
+  await typeNotes(agent, screen, "behind Nginx");
+  const step = { kind: "remove-option", optionId: "x-real-ip" } as const;
+  await driveRequest(screen, { projectId, requestId: id, step });
+  await expect(banner(screen)).toHaveCount(0);
+  await agent.act("Click the Submit answer button");
+  await expect(
+    refusal(screen, "This answer is no longer offered. Reload to see the new options."),
+  ).toBeVisible();
+  await expect(answerGroup(screen)).toBeVisible();
+  await expect(notesBox(screen)).toHaveValue("behind Nginx");
+  await expect(region(screen, "Answered")).toHaveCount(0);
+  held.release();
+  await expect(banner(screen)).toBeVisible();
 });
 
 test("Failed submit keeps the input", async ({ agent, context, screen }) => {
@@ -186,6 +208,31 @@ test("Blank message is refused", async ({ agent, context, screen }) => {
   await quietFor(NOTHING_HAPPENS_MS, "a blank message is not sent");
   expect(remoteNames(tracker)).not.toContain("sendDiscussion");
   await expect(discussionList(screen)).toHaveCount(0);
+});
+
+test("Too long message is refused", async ({ agent, context, screen }) => {
+  await open(screen);
+  const tracker = await trackRemote(context);
+  const message = "x".repeat(MESSAGE_TOO_LONG);
+  await messageBox(screen).fill(message);
+  await agent.act("Click the Send message button");
+  await expect(refusal(screen, "The message is too long.")).toBeVisible();
+  await expect(messageBox(screen)).toHaveValue(message);
+  await quietFor(NOTHING_HAPPENS_MS, "a too long message is not sent");
+  expect(remoteNames(tracker)).not.toContain("sendDiscussion");
+  await expect(discussionList(screen)).toHaveCount(0);
+});
+
+test("Request changes without notes", async ({ agent, context, screen }) => {
+  await open(screen, "gate");
+  await choose(agent, screen, "Request changes");
+  const tracker = await trackRemote(context);
+  await agent.act("Click the Submit answer button");
+  await expect(refusal(screen, "Say what should change.")).toBeVisible();
+  await quietFor(NOTHING_HAPPENS_MS, "changes without notes are not sent");
+  expect(remoteNames(tracker)).not.toContain("answerRequest");
+  await expect(answerGroup(screen)).toBeVisible();
+  await expect(region(screen, "Waiting for a revision")).toHaveCount(0);
 });
 
 test("Failed message is forgotten at the next submit", async ({ agent, context, screen }) => {
