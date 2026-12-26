@@ -24,6 +24,7 @@ import {
   type ShapingBody,
 } from "../../../apps/web/src/lib/features/timelines/domain.ts";
 import { itemVersion, type ItemView } from "../../../apps/web/src/lib/features/dialogs/domain.ts";
+import { createTimelineStamps } from "../../../apps/web/src/lib/features/timelines/server/timeline-stamps.ts";
 import { scenario } from "../specs/support.ts";
 import { inputOf, poolSession, setupTimelines, type TimelinesHarness } from "./service-support.ts";
 import { at, receipt, requestOf, roundOf, surveyOf, unitOf, unitSubject } from "./support.ts";
@@ -37,6 +38,12 @@ async function setup(...args: Parameters<typeof setupTimelines>): Promise<Timeli
   h = await setupTimelines(...args);
   return h;
 }
+
+const globalCap = {
+  claim: "The cap is global",
+  status: "confirmed",
+  evidence: [{ kind: "file", path: "src/limits/check.ts", line: 12 }],
+};
 
 type Bodies = { change: ChangeBody; shaping: ShapingBody; session: SessionBody };
 
@@ -180,6 +187,43 @@ describe("version", () => {
     const { body, version } = await itemOf(t, "change", change.id);
     expect(body.actions).toContain("resume");
     expect(version).toBe((await t.service.version({ kind: "change", id: change.id })) ?? "");
+    await t.dispose();
+  });
+
+  test("the item of a change and of a Shaping has the version of its reference", async () => {
+    const t = await setup();
+    const change = await started(t.ch, "per-ip-cap");
+    const { version } = must(await t.ch.service.get(change.id));
+    expect(version).toBeGreaterThan(1);
+    expect((await itemOf(t, "change", change.id)).itemVersion).toBe(version);
+    const shaping = await open(t.sh);
+    must(await t.sh.service.recordFindings(shaping.id, [globalCap], "agent"));
+    expect((await itemOf(t, "shaping", shaping.id)).itemVersion).toBe(2);
+  });
+
+  test("a Shaping that moves while it is read gives the version of the data shown", async () => {
+    const { sh } = await setup();
+    const stamps = createTimelineStamps(sh.bus, "e");
+    const shaping = await open(sh);
+    let recordAfterRead = true;
+    const t = await setupTimelines({
+      shapings: {
+        ...sh.service,
+        get: async (id) => {
+          const found = await sh.service.get(id);
+          if (recordAfterRead) {
+            recordAfterRead = false;
+            must(await sh.service.recordFindings(id, [globalCap], "agent"));
+          }
+          return found;
+        },
+      },
+      stamps,
+    });
+    const item = await itemOf(t, "shaping", shaping.id);
+    expect(item.body.findings.map((f) => f.claim)).toEqual([globalCap.claim]);
+    expect(item.itemVersion).toBe(2);
+    stamps.dispose();
     await t.dispose();
   });
 
@@ -574,19 +618,7 @@ describe("Shaping", () => {
   test("Shaping dialog opens", async () => {
     const t = await setup();
     const shaping = await open(t.sh);
-    must(
-      await t.sh.service.recordFindings(
-        shaping.id,
-        [
-          {
-            claim: "The cap is global",
-            status: "confirmed",
-            evidence: [{ kind: "file", path: "src/limits/check.ts", line: 12 }],
-          },
-        ],
-        "agent",
-      ),
-    );
+    must(await t.sh.service.recordFindings(shaping.id, [globalCap], "agent"));
     t.data.sessions = [
       poolSession("sh-s", {
         role: "shaping",

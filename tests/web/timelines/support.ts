@@ -295,6 +295,7 @@ export const shapingOf = (over: Partial<ShapingDetail> = {}): ShapingDetail => (
   related: [],
   findings: [],
   status: "investigating",
+  referenceVersion: 1,
   ...over,
 });
 

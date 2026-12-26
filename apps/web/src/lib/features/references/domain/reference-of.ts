@@ -4,18 +4,18 @@ import { parseSpecDialogId } from "#lib/features/specs/domain/spec-dialog-id.ts"
 import type { DialogRef } from "#lib/features/dialogs/domain.ts";
 import { DIALOG_DOCUMENT_TYPES } from "./dialog-document-types.ts";
 
-/** The version of kinds without a dialog version, and of a spec dialog that shows none. */
+/** The version of a dialog that shows none. */
 const FIRST_VERSION = 1;
 
 const DIRECT_KINDS = ["request", "change", "shaping", "unit"] as const;
 
 /**
  * The reference of the item a dialog shows; `undefined` for a kind without one. `version` is the
- * item version the dialog shows; only spec kinds use it, other kinds reference version 1.
+ * item version the dialog shows.
  */
 export function referenceOf(ref: DialogRef, version = FIRST_VERSION): Reference | undefined {
   const direct = DIRECT_KINDS.find((k) => k === ref.kind);
-  if (direct !== undefined) return { kind: direct, id: ref.id, version: FIRST_VERSION };
+  if (direct !== undefined) return { kind: direct, id: ref.id, version };
   const spec = parseSpecDialogId(ref.id);
   if (spec === null) return undefined;
   if (ref.kind === "spec-requirement" || ref.kind === "spec-capability") {

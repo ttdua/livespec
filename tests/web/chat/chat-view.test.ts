@@ -26,7 +26,10 @@ import { draftAction } from "../../../apps/web/src/lib/features/chat/domain/comp
 import {
   openChangeHits,
   openShapings,
+  redirectEmptyText,
   redirectReason,
+  redirectSearchText,
+  shapingChoices,
 } from "../../../apps/web/src/lib/features/chat/domain/redirect.ts";
 import { redirectStatus } from "../../../apps/web/src/lib/features/chat/server/chat-status.ts";
 import {
@@ -290,6 +293,47 @@ describe("redirect helpers", () => {
   test("openShapings keeps open ones", () => {
     expect(openShapings(related)).toEqual([{ id: "s1", title: "Open", status: "active" }]);
     expect(openShapings(undefined)).toEqual([]);
+  });
+  test("redirectSearchText searches changes always and Shapings only for a text", () => {
+    expect(redirectSearchText("change", "")).toBe("chg:");
+    expect(redirectSearchText("change", "cap")).toBe("chg:cap");
+    expect(redirectSearchText("add-shaping", " rate ")).toBe("sh:rate");
+    expect(redirectSearchText("add-shaping", "")).toBeUndefined();
+    expect(redirectSearchText("add-shaping", "  ")).toBeUndefined();
+    expect(redirectSearchText("new-shaping", "x")).toBeUndefined();
+    expect(redirectSearchText(undefined, "x")).toBeUndefined();
+  });
+  const twoOpen: RelatedView = {
+    ...related,
+    shapings: { ...related.shapings, s3: { title: "Other", status: "active", open: true } },
+  };
+  const open = { id: "s1", title: "Open", status: "active" };
+  const other = { id: "s3", title: "Other", status: "active" };
+  const found = [
+    hit("s3", "shaping"),
+    hit("s2", "shaping"),
+    hit("s1", "shaping"),
+    hit("zz", "shaping"),
+    hit("s1"),
+  ];
+  test("shapingChoices lists every open Shaping for a blank text", () => {
+    expect(shapingChoices("", [], twoOpen)).toEqual([open, other]);
+    expect(shapingChoices("  ", found, twoOpen)).toEqual([open, other]);
+  });
+  test("shapingChoices keeps the open Shapings among the hits, in search order", () => {
+    expect(shapingChoices("o", found, twoOpen)).toEqual([other, open]);
+  });
+  test("shapingChoices lists nothing before the related read", () => {
+    expect(shapingChoices("", found, undefined)).toEqual([]);
+    expect(shapingChoices("o", found, undefined)).toEqual([]);
+  });
+  test("redirectEmptyText tells a running and a failed search from an empty answer", () => {
+    expect(redirectEmptyText("change", "running")).toBe("Searching…");
+    expect(redirectEmptyText("add-shaping", "running")).toBe("Searching…");
+    expect(redirectEmptyText("change", "failed")).toBe("Search unavailable");
+    expect(redirectEmptyText("add-shaping", "failed")).toBe("Search unavailable");
+    expect(redirectEmptyText("change", "settled")).toBe("No open change");
+    expect(redirectEmptyText("add-shaping", "settled")).toBe("No open Shaping");
   });
   test("redirectReason and redirectStatus", () => {
     expect(redirectReason("change-closed")).toBe("change closed");
