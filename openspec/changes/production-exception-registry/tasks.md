@@ -53,8 +53,8 @@ Blocked by: 5
 
 Blocked by: 3, 4, 6
 
-- [ ] 7.1 Change the Taskfile tests for the leaf `lint:exceptions` and see them fail
-- [ ] 7.2 Rewrite `lint/exceptions.json` with exactly the 32 approved entries (28 of `brainstorm.md`, 4 of #428)
-- [ ] 7.3 Replace `check-exceptions.ts`, add the leaf, and remove `check-rust-attributes.ts` and `livespec/approved-exceptions` with their fixtures and tests
-- [ ] 7.4 Describe the registry in `AGENTS.md`, with its repository test
-- [ ] 7.5 Run `task check` and show each acceptance criterion of #280 on a deliberate violation
+- [x] 7.1 Change the Taskfile tests for the leaf `lint:exceptions` and see them fail
+- [x] 7.2 Rewrite `lint/exceptions.json` with exactly the 32 approved entries (28 of `brainstorm.md`, 4 of #428)
+- [x] 7.3 Replace `check-exceptions.ts`, add the leaf, and remove `check-rust-attributes.ts` and `livespec/approved-exceptions` with their fixtures and tests
+- [x] 7.4 Describe the registry in `AGENTS.md`, with its repository test
+- [x] 7.5 Run `task check` and show each acceptance criterion of #280 on a deliberate violation
