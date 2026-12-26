@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T23:47:49.322Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"stored note\" into textbox \"Notes\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Which header is trusted?"
+        },
+        "value": "stored note"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-answer.check.ts::Draft%20cannot%20be%20read",
+      "targetId": "technical",
+      "instructionDigest": "a3ca9dc151c09b5f00701a55f9810c51c60a36502f3cadad3d912963b85120a6",
+      "paramsDigest": "549b39bc05d6f1b92bda47cf0911549318829b2a6ddfde8371ec0f3b1d8b27ed",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “stored note” into the Notes field; the field now shows value=\"stored note\".",
+    "startPath": "/?d=request:01a2af9a-4bec-74c2-a65b-46f07f8da93c",
+    "endPath": "/?d=request:01a2af9a-4bec-74c2-a65b-46f07f8da93c",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "stored note"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes"
+      }
+    ],
+    "endWaitMs": 12270,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
