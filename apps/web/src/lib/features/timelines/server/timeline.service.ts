@@ -72,7 +72,8 @@ async function changeItem(
   if (read === undefined) return null;
   const { value: facts, version } = read;
   const surroundings = await readChangeSurroundings(deps, facts);
-  return itemView(ref, facts.change.name, version, changeBody({ facts, ...surroundings }));
+  const body = changeBody({ facts, ...surroundings });
+  return { ...itemView(ref, facts.change.name, version, body), itemVersion: facts.change.version };
 }
 
 async function shapingItem(
@@ -83,7 +84,11 @@ async function shapingItem(
   if (read === undefined) return null;
   const { value: detail, version } = read;
   const surroundings = await readShapingSurroundings(deps, detail);
-  return itemView(ref, plainText(detail.title), version, shapingBody({ detail, ...surroundings }));
+  const body = shapingBody({ detail, ...surroundings });
+  return {
+    ...itemView(ref, plainText(detail.title), version, body),
+    itemVersion: detail.referenceVersion,
+  };
 }
 
 async function sessionItem(

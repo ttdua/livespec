@@ -1,6 +1,6 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { resetFixture, seedChat } from "./support/seed.ts";
+import { resetFixture, seedBoard, seedChat } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
 
 beforeEach(async ({ screen }) => {
@@ -113,5 +113,45 @@ describe("a message already routed to a Shaping", () => {
     await expect(screen.getByRole("menuitem", "Open a Shaping")).toBeDisabled();
     await expect(screen.getByRole("menuitem", "Add to Shaping…")).toBeDisabled();
     await expect(screen.getByRole("menuitem", "Just answer")).toBeEnabled();
+  });
+});
+
+describe("a reply to a message, two open Shapings and a declined one", () => {
+  beforeEach(async ({ screen }) => {
+    await seedBoard(screen, "shapings");
+    const { projectId } = await seedChat(screen, {
+      repo: "board-shapings",
+      messages: [{ author: "user", text: "what about bursts?", routing: { decision: "reply" } }],
+    });
+    await openPage(screen, `/?d=chat:${projectId}`);
+  });
+
+  test("Redirect a message / Blank search lists every open Shaping", async ({ agent, screen }) => {
+    await agent.act("Open Redirect on the message what about bursts? and choose Add to Shaping…");
+    const line = screen.getByRole("listitem").filter({ hasText: "what about bursts?" });
+    await expect(line.getByRole("button", "Rate limits")).toBeVisible();
+    await expect(line.getByRole("button", "Login review")).toBeVisible();
+    await expect(line.getByRole("button", "Old idea")).toHaveCount(0);
+  });
+
+  test("Redirect a message / Search the open Shapings", async ({ agent, screen }) => {
+    await agent.act("Open Redirect on the message what about bursts? and choose Add to Shaping…");
+    await agent.act("Type {text} in the Search Shapings box", { params: { text: "rate limts" } });
+    const line = screen.getByRole("listitem").filter({ hasText: "what about bursts?" });
+    await expect(line.getByRole("button", "Rate limits")).toBeVisible();
+    await expect(line.getByRole("button", "Login review")).toHaveCount(0);
+    await agent.act("Click the button Rate limits in the list of open Shapings");
+    await expect(line).toContainText("→ Shaping");
+    await expect(line).toContainText("redirected");
+  });
+
+  test("Redirect a message / Closed Shaping is not found", async ({ agent, screen }) => {
+    await agent.act("Open Redirect on the message what about bursts? and choose Add to Shaping…");
+    await agent.act("Type {text} in the Search Shapings box", { params: { text: "idea" } });
+    const line = screen.getByRole("listitem").filter({ hasText: "what about bursts?" });
+    await expect(line).toContainText("No open Shaping");
+    await expect(line.getByRole("button", "Rate limits")).toHaveCount(0);
+    await expect(line.getByRole("button", "Login review")).toHaveCount(0);
+    await expect(line.getByRole("button", "Old idea")).toHaveCount(0);
   });
 });

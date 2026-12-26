@@ -62,6 +62,8 @@ Under each user message the chat SHALL show where the message went, from its cur
 ### Requirement: Redirect a message
 Each routed user message SHALL offer `Redirect`: `Send to change…` (changes not closed), `Open a Shaping` (title), `Add to Shaping…` (open Shapings), `Just answer`; an option equal to the current routing is disabled, except `Just answer` while the question about the message is open. Choosing one SHALL show the new routing at once and send the orchestrator's user redirect; on refusal the line returns to the stored routing with the reason. An unrouted message offers no `Redirect`; a redirect undoes no earlier Input or command.
 
+`Add to Shaping…` SHALL offer a search box above its list. While the box is blank the list SHALL hold every open Shaping of the project; with a text it SHALL hold the open Shapings among the first 20 results of the reference search for Shapings, in their order. It MUST NOT offer a closed Shaping.
+
 #### Scenario: Redirect to a change
 - **WHEN** the user redirects a message routed `reply` with `Send to change…` to started change `per-ip-cap`
 - **THEN** the routing line reads `→ per-ip-cap` and `redirected`
@@ -85,6 +87,18 @@ Each routed user message SHALL offer `Redirect`: `Send to change…` (changes no
 #### Scenario: Refused redirect
 - **WHEN** a redirect to a change is sent after that change was merged
 - **THEN** the routing line shows the stored routing again with the reason `change closed`
+
+#### Scenario: Blank search lists every open Shaping
+- **WHEN** a project has open Shapings `Rate limits` and `Login review` and declined Shaping `Old idea`, and the user chooses `Add to Shaping…` on a message routed `reply`
+- **THEN** `Rate limits` and `Login review` are listed and `Old idea` is not
+
+#### Scenario: Search the open Shapings
+- **WHEN** a project has open Shapings `Rate limits` and `Login review`, and the user chooses `Add to Shaping…` on a message routed `reply` and types `rate limts`
+- **THEN** only `Rate limits` is listed, and choosing it makes the routing line read `→ Shaping` and `redirected`
+
+#### Scenario: Closed Shaping is not found
+- **WHEN** a project has declined Shaping `Old idea` and open Shapings that do not match, and the user chooses `Add to Shaping…` on a message routed `reply` and types `idea`
+- **THEN** no Shaping is listed and the menu reads `No open Shaping`
 
 #### Scenario: Just answer while a question is open
 - **WHEN** the user opens `Redirect` on a message whose question is open and chooses `Just answer`

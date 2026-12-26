@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T19:56:05.813Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap option \"shaping Rate limits active\" in \"Chat\"",
+        "target": {
+          "role": "option",
+          "name": "shaping Rate limits active",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::a%20Shaping%20Rate%20limits::Livespec%20references%20in%20the%20composer%20%2F%20Choose%20a%20Shaping",
+      "targetId": "journeys",
+      "instructionDigest": "43653bf1c98e7785bd198efa8539c05218ef4a1115c49c2ab327a088f5ed4695",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the shaping Rate limits reference from the picker; the References listbox closed and “Rate limits” was inserted into the Message composer.",
+    "startPath": "/?d=chat:01a2aec6-3581-74e0-a9d1-5d95f06eef86",
+    "endPath": "/?d=chat:01a2aec6-3581-74e0-a9d1-5d95f06eef86",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message",
+        "value": "Rate limits"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "active"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "@sh:rate",
+        "value": "@sh:rate"
+      },
+      {
+        "role": "listbox",
+        "name": "References"
+      },
+      {
+        "role": "option",
+        "name": "shaping Rate limits active",
+        "states": ["selected"]
+      }
+    ],
+    "endWaitMs": 12267,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

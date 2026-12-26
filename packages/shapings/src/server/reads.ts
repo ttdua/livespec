@@ -1,4 +1,5 @@
 import { ok, type Async, type ChangeId, type ProjectId, type ShapingId } from "@livespec/contracts";
+import { referenceVersion } from "../domain/reference-version.ts";
 import { deriveShapingStatus } from "../domain/status.ts";
 import type {
   Finding,
@@ -19,6 +20,8 @@ export type ShapingDetail = Shaping &
     related: readonly RelatedIssue[];
     findings: readonly Finding[];
     status: ShapingStatus;
+    /** The version a reference to the Shaping carries; `version` counts every write instead. */
+    referenceVersion: number;
   }>;
 
 /** A source as listed: the text of the source is left out, its kind is kept. */
@@ -51,6 +54,7 @@ export async function getShaping<DB extends ShapingsDb>(
   const shaping = await repo.get(id);
   if (shaping === undefined) return notFound(id);
   const pending = await deps.signals.pending(shaping.projectId);
+  const steps = await repo.timeline(id);
   const [sources, related, findings] = await Promise.all([
     repo.sourcesOf([id]),
     repo.related(id),
@@ -60,7 +64,14 @@ export async function getShaping<DB extends ShapingsDb>(
     findings: findings.length,
     pending: pending.has(id),
   });
-  return ok({ ...shaping, sources: sources.get(id) ?? [], related, findings, status });
+  return ok({
+    ...shaping,
+    sources: sources.get(id) ?? [],
+    related,
+    findings,
+    status,
+    referenceVersion: referenceVersion(steps),
+  });
 }
 
 /** A fixed number of queries and one signals call, whatever the number of Shapings. */

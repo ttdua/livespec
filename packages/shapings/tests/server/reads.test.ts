@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
+import { sqliteShapingRepositories } from "../../src/store/index.ts";
+import type { ShapingRepositoryFactory } from "../../src/server/ports.ts";
 import {
   P1,
   approveReview,
@@ -134,6 +136,57 @@ describe("get and timeline", () => {
     expect(detail.brief?.changes).toHaveLength(1);
     expect(detail.status).toBe("waiting-for-you");
     expect(codeOf(await hh.service.get(idOf("shaping", "nope")))).toBe("shaping-not-found");
+  });
+
+  test("get returns the reference version", async () => {
+    const hh = (h = await setupShapings());
+    const s = await open(hh);
+    const read = async () => must(await hh.service.get(s.id));
+    expect((await read()).referenceVersion).toBe(1);
+    must(await hh.service.recordFindings(s.id, [finding], "agent"));
+    const found = await read();
+    expect(found.referenceVersion).toBe(2);
+    must(await hh.service.recordProgress(s.id, "surveyed the rate limiter", "agent"));
+    const progressed = await read();
+    expect(progressed.referenceVersion).toBe(2);
+    expect(progressed.version).toBeGreaterThan(found.version);
+  });
+
+  test("get reads the timeline before the data, so the version is never newer", async () => {
+    const events: string[] = [];
+    const repos: ShapingRepositoryFactory = (db) => {
+      const real = sqliteShapingRepositories(db);
+      return {
+        ...real,
+        timeline: async (id) => {
+          const steps = await real.timeline(id);
+          events.push("timeline");
+          return steps;
+        },
+        sourcesOf: (ids) => {
+          events.push("sourcesOf");
+          return real.sourcesOf(ids);
+        },
+        related: (id) => {
+          events.push("related");
+          return real.related(id);
+        },
+        findings: (id) => {
+          events.push("findings");
+          return real.findings(id);
+        },
+      };
+    };
+    const hh = (h = await setupShapings({ repos }));
+    const s = await open(hh);
+    events.length = 0;
+    must(await hh.service.get(s.id));
+    const timeline = events.indexOf("timeline");
+    expect(timeline).not.toBe(-1);
+    for (const data of ["sourcesOf", "related", "findings"]) {
+      expect(events).toContain(data);
+      expect(events.indexOf(data)).toBeGreaterThan(timeline);
+    }
   });
 
   test("sources returns every version with its number", async () => {
