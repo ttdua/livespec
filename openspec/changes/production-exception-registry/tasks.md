@@ -27,9 +27,9 @@ Blocked by: 2
 
 Blocked by: 2
 
-- [ ] 4.1 Write failing tests for the covered item, for `rustfmt::skip`, and for refused `allow` and inner attributes
-- [ ] 4.2 Write failing tests for a module declared for tests and for production, a production `path` to a test file, and `union as T`
-- [ ] 4.3 Extend the attribute reader and add the findings for Rust files
+- [x] 4.1 Write failing tests for the covered item, for `rustfmt::skip`, and for refused `allow` and inner attributes
+- [x] 4.2 Write failing tests for a module declared for tests and for production, a production `path` to a test file, and `union as T`
+- [x] 4.3 Extend the attribute reader and add the findings for Rust files
 
 ## 5. Strict level, lint and format configuration
 
