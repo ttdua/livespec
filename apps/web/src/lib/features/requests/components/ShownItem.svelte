@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getDialogStack, type LiveItem } from "#lib/features/dialogs/index.ts";
   import { plainText } from "#lib/features/references/domain.ts";
-  import { LiveChip, ReferenceChip } from "#lib/features/references/index.ts";
+  import { LiveChip } from "#lib/features/references/index.ts";
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import type { ShownEvidence } from "../domain.ts";
 
@@ -24,13 +24,6 @@
   >
     Session
   </Button>
-{:else if item.reference.kind === "issue" || item.reference.kind === "pull-request"}
-  <ReferenceChip
-    {projectId}
-    label={plainText(item.label)}
-    reference={item.reference}
-    trackVersion={false}
-  />
 {:else}
   <LiveChip
     {projectId}

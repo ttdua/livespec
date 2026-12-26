@@ -1,8 +1,11 @@
-import { formatReference, type Reference } from "@livespec/references";
+import { forgeItemOf, formatReference, type Reference } from "@livespec/references";
 import { useLiveRefresh, useVersionAtOpen, type LiveItem } from "#lib/features/dialogs/index.ts";
-import { resolveRef } from "../remote/references.remote.ts";
+import { resolveForgeItem, resolveRef } from "../remote/references.remote.ts";
 
-/** Keeps the title and state of a livespec chip current with the live item it is shown in. */
+/**
+ * Keeps the title and state of a chip current with the live item it is shown in. A forge chip reads
+ * the stored copy again, not the forge.
+ */
 export function useChipRefresh(
   projectId: () => string,
   reference: () => Reference,
@@ -10,7 +13,12 @@ export function useChipRefresh(
 ): void {
   const ref = () => formatReference(reference());
   const subject = () => `${projectId()}:${ref()}`;
-  const query = $derived(resolveRef({ projectId: projectId(), ref: ref() }));
+  const query = $derived.by(() => {
+    const forgeItem = forgeItemOf(reference());
+    return forgeItem === undefined
+      ? resolveRef({ projectId: projectId(), ref: ref() })
+      : resolveForgeItem({ projectId: projectId(), ...forgeItem });
+  });
   useLiveRefresh({
     subject,
     query: () => query,

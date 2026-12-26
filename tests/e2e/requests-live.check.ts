@@ -1,5 +1,6 @@
 import { beforeEach, test, type WebScreen } from "@e2e-dev/web";
 import { expect, type Agent } from "e2e";
+import { chatForgeItem } from "./support/chat-seed.ts";
 import { getDraft } from "./support/dialogs-seed.ts";
 import { quietFor } from "./support/quiet-window.ts";
 import {
@@ -38,7 +39,7 @@ async function open(screen: WebScreen, scenario: RequestScenario) {
   await openRequest(screen, id);
   const drive = (step: RequestStep) =>
     driveRequest(screen, { projectId: seeded.projectId, requestId: id, step });
-  return { id, drive };
+  return { id, projectId: seeded.projectId, drive };
 }
 
 async function choose(agent: Agent, screen: WebScreen, option: string): Promise<void> {
@@ -69,6 +70,19 @@ test("Evidence changes while open", async ({ agent, screen }) => {
   await expect(submitButton(screen)).toBeEnabled();
   await expect(radio(screen, "X-Real-IP")).toBeChecked();
   await submit(agent, screen);
+});
+
+test("Cited issue follows its stored copy", async ({ agent, screen }) => {
+  const { projectId } = await open(screen, "question");
+  const cited = topDialog(screen)
+    .getByRole("list", { name: "Evidence", exact: true })
+    .getByRole("link", /Issue 12/);
+  await expect(cited).toContainText("open");
+  await chatForgeItem(screen, { projectId, number: 12, state: "closed", load: true });
+  await expect(banner(screen)).toBeVisible();
+  await expect(cited).toContainText("closed");
+  await reload(agent, screen);
+  await expect(cited).toContainText("closed");
 });
 
 test("Awaited revision arrives", async ({ agent, screen }) => {
