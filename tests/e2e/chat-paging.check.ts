@@ -9,7 +9,13 @@ import {
   settled,
 } from "./support/chat-dialog.ts";
 import { messageTop, scrollChatTo } from "./support/chat-scroll.ts";
-import { chatMergeChange, chatPost, chatRoute, seedChat } from "./support/chat-seed.ts";
+import {
+  chatForgeItem,
+  chatMergeChange,
+  chatPost,
+  chatRoute,
+  seedChat,
+} from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { keptRequests, remoteName, remoteNames, trackRemote } from "./support/tracking.ts";
 
@@ -69,6 +75,21 @@ async function reopenChat(screen: WebScreen, agent: Agent): Promise<void> {
   await agent.act("Click the Chat button");
   await expect(screen.getByRole("dialog")).toHaveCount(1);
 }
+
+/**
+ * Keeps the copies of closed pages: SvelteKit drops one once the engine has collected its query,
+ * which may or may not have happened by the time the chat opens again.
+ */
+const keptCopies = (context: WebContext) =>
+  context.addInitScript(() => {
+    window.FinalizationRegistry = class {
+      register(): void {}
+      unregister(): boolean {
+        return false;
+      }
+      readonly [Symbol.toStringTag] = "FinalizationRegistry";
+    };
+  });
 
 test("Message arrives while the chat is closed", async ({ agent, screen }) => {
   const { projectId } = await seedChat(screen, { messages: fillers(45) });
@@ -515,21 +536,6 @@ test("Message arrives while the jump is read", async ({ agent, context, screen }
   await expect(control(screen, "New messages")).toHaveCount(0);
 });
 
-/**
- * Keeps the copies of closed pages: SvelteKit drops one once the engine has collected its query,
- * which may or may not have happened by the time the chat opens again.
- */
-const keptCopies = (context: WebContext) =>
-  context.addInitScript(() => {
-    window.FinalizationRegistry = class {
-      register(): void {}
-      unregister(): boolean {
-        return false;
-      }
-      readonly [Symbol.toStringTag] = "FinalizationRegistry";
-    };
-  });
-
 test("Reopened while no page can be read", async ({ agent, context, screen }) => {
   await keptCopies(context);
   const { projectId } = await seedChat(screen, { messages: fillers(45) });
@@ -562,4 +568,148 @@ test("Short chat shows no control", async ({ agent, context, screen }) => {
   await expect(control(screen, "Jump to latest")).toHaveCount(0);
   await expect(control(screen, "New messages")).toHaveCount(0);
   expect(remoteNames(tracker).filter((name) => name === "getMessages")).toHaveLength(1);
+});
+
+/** A change and an open issue, and after `count` fillers a message with a chip of each. */
+const chipped = (count: number) => ({
+  changes: [{ name: "auth-refresh", start: true }],
+  forgeItems: [
+    {
+      number: 1,
+      kind: "issue" as const,
+      title: "First issue",
+      state: "open" as const,
+      copy: "open" as const,
+    },
+  ],
+  messages: [
+    ...fillers(count),
+    {
+      author: "orchestrator" as const,
+      text: "chips {change:auth-refresh} @[#1](ref:issue/1@1)",
+    },
+  ],
+});
+
+function chipsOf(screen: WebScreen) {
+  const message = chatMessages(screen).filter({ hasText: "chips" });
+  return {
+    change: message.getByRole("button", "auth-refresh", { exact: false }),
+    issue: message.getByRole("link", "First issue", { exact: false }),
+  };
+}
+
+async function expectOldChips(screen: WebScreen): Promise<void> {
+  await expect(chipsOf(screen).change).not.toContainText("merged");
+  await expect(chipsOf(screen).issue).toContainText("open");
+}
+
+async function expectNewChips(screen: WebScreen): Promise<void> {
+  await expect(chipsOf(screen).change).toContainText("merged");
+  await expect(chipsOf(screen).issue).toContainText("closed");
+}
+
+/** Merges the change and closes the issue of `chipped`. */
+async function changeChipped(
+  screen: WebScreen,
+  projectId: string,
+  changeId: string,
+): Promise<void> {
+  await chatMergeChange(screen, { projectId, changeId });
+  await chatForgeItem(screen, { projectId, number: 1, state: "closed", load: true });
+}
+
+test("Chips of a page loaded again are current", async ({ context, screen }) => {
+  await keptCopies(context);
+  const { projectId, ids } = await seedChat(screen, chipped(199));
+  await openLoadedChat(screen, projectId);
+  await expectOldChips(screen);
+  await loadOlder(screen, OLDER_PAGE_MARKS.length);
+  await expect(chatMessages(screen).filter({ hasText: "chips" })).toHaveCount(0);
+  const tracker = await trackRemote(context);
+  await changeChipped(screen, projectId, ids["auth-refresh"] ?? "");
+  await settled(() => tracker.count);
+  await scrollChatTo(screen, "bottom");
+  await expect(filler(screen, 170)).toBeAttached();
+  await settled(() => tracker.count);
+  tracker.clear();
+  await scrollChatTo(screen, "bottom");
+  await expect(chatMessages(screen).filter({ hasText: "chips" })).toBeAttached();
+  await expectNewChips(screen);
+  await settled(() => tracker.count);
+  expect(chipReads(tracker)).toEqual(["resolveForgeItem", "resolveRef"]);
+});
+
+test("Chips of a reopened chat are current", async ({ agent, context, screen }) => {
+  await keptCopies(context);
+  const { projectId, ids } = await seedChat(screen, chipped(3));
+  await openPage(screen, `/projects/${projectId}`);
+  await agent.act("Click the Chat button");
+  await expectOldChips(screen);
+  await closeChat(screen, agent);
+  await changeChipped(screen, projectId, ids["auth-refresh"] ?? "");
+  // A chip that was never shown shares the batch with the cached ones.
+  const unseen = `@[unseen](ref:change/${ids["auth-refresh"] ?? ""}@9)`;
+  await chatPost(screen, { projectId, author: "orchestrator", text: `later ${unseen}` });
+  const tracker = await trackRemote(context);
+  await reopenChat(screen, agent);
+  await expectNewChips(screen);
+  await settled(() => tracker.count);
+  expect(chipReads(tracker)).toEqual(["resolveForgeItem", "resolveRef"]);
+});
+
+/** The remote requests that resolve chips, sorted. */
+const chipReads = (tracker: Parameters<typeof remoteNames>[0]): string[] =>
+  remoteNames(tracker)
+    .filter((name) => name.startsWith("resolve"))
+    .toSorted();
+
+test("Chips of a page shown first cost one batch each", async ({ context, screen }) => {
+  const chips = chipped(0);
+  const { projectId } = await seedChat(screen, {
+    ...chips,
+    messages: [...chips.messages, ...fillers(44)],
+  });
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 44)).toBeInViewport();
+  const tracker = await trackRemote(context);
+  await scrollChatTo(screen, "top");
+  await expectOldChips(screen);
+  await settled(() => tracker.count);
+  expect(chipReads(tracker)).toEqual(["resolveForgeItem", "resolveRef"]);
+});
+
+test("Anchoring reads no chip again", async ({ context, screen }) => {
+  const { projectId } = await seedChat(screen, chipped(44));
+  await openLoadedChat(screen, projectId);
+  await expectOldChips(screen);
+  const tracker = await trackRemote(context);
+  await scrollChatTo(screen, "top");
+  await expect(filler(screen, 1)).toBeAttached();
+  await settled(() => tracker.count);
+  expect(chipReads(tracker)).toEqual([]);
+});
+
+/** 3 fillers and a message with a widget of a started change. */
+const carded = () => ({
+  changes: [{ name: "auth-refresh", start: true }],
+  messages: [
+    ...fillers(3),
+    { author: "orchestrator" as const, text: "carded", widgets: ["{change:auth-refresh}"] },
+  ],
+});
+
+const changeCard = (screen: WebScreen) =>
+  screen.locator('[data-card="change"]', { within: chatDialog(screen) });
+
+test("Card of a reopened chat is current", async ({ agent, context, screen }) => {
+  await keptCopies(context);
+  const { projectId, ids } = await seedChat(screen, carded());
+  await openPage(screen, `/projects/${projectId}`);
+  await agent.act("Click the Chat button");
+  await expect(changeCard(screen)).toContainText("phase define");
+  await closeChat(screen, agent);
+  await chatMergeChange(screen, { projectId, changeId: ids["auth-refresh"] ?? "" });
+  await reopenChat(screen, agent);
+  await expect(changeCard(screen)).toContainText("merged");
 });

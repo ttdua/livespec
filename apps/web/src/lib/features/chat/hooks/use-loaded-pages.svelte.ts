@@ -1,7 +1,8 @@
 import type { ChatEntryView, ChatPageView, PagePosition } from "../domain/views.ts";
 import { anchorOf, isFollowing, type PageWindow } from "../domain/window.ts";
 import { getMessages } from "../remote/chat.remote.ts";
-import { pageWindow, setPageWindow } from "./chat-memory.svelte.ts";
+import { isReopening, pageWindow, setPageWindow } from "./chat-memory.svelte.ts";
+import { rereadChips } from "./reread-chips.ts";
 
 export type PageQuery = ReturnType<typeof getMessages>;
 
@@ -20,7 +21,10 @@ export interface LoadedPages {
   holding(messageId: string): readonly PagePosition[];
   /** Fixes the newest page to its position; does nothing when already fixed or not read yet. */
   anchor(): void;
-  /** Makes `pages` the loaded ones; read their queries first, or the conversation has a gap. */
+  /**
+   * Makes `pages` the loaded ones; read their queries first, or the conversation has a gap. Cached
+   * chips of the messages that join are read again, except while the chat reopens.
+   */
   show(pages: PageWindow): void;
 }
 
@@ -66,7 +70,14 @@ class LoadedPagesState implements LoadedPages {
     this.show([at]);
   };
 
-  show = (pages: PageWindow): void => setPageWindow(this.#id(), pages);
+  show = (pages: PageWindow): void => {
+    const projectId = this.#id();
+    if (!isReopening(projectId)) {
+      const joining = pages.flatMap((at) => this.queryOf(at).current?.entries ?? []);
+      rereadChips(projectId, joining, this.entries);
+    }
+    setPageWindow(projectId, pages);
+  };
 }
 
 /** The loaded pages of one chat; every panel of the chat shares them while the tab is open. */
