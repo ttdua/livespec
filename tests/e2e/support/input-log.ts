@@ -4,8 +4,8 @@ const LOG = "__inputLog";
 
 /**
  * Notes, in every document the context loads from now on, each pointer click and each Enter press,
- * with its modifiers as in `Control+Enter`, and the text of the control it reached. A recording can reach its goal in more than one way;
- * the log proves the way the check is about.
+ * with its modifiers as in `Control+Enter`, and the text of the control it reached. A recording can
+ * reach its goal in more than one way; the log proves the way the check is about.
  */
 export async function logInput(context: WebContext): Promise<void> {
   await context.addInitScript((key: string) => {

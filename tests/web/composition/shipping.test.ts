@@ -518,7 +518,7 @@ describe("shipping in the dev fixture", () => {
   test("seeded merges and abandons leave no failed effect and make no network call", async () => {
     const dir = await mkdtemp(join(tmpdir(), "livespec-shipping-fixture-"));
     const network = spyOn(globalThis, "fetch");
-    const { attention: _attention, ...adapters } = devFixtureAdapters({
+    const adapters = devFixtureAdapters({
       LIVESPEC_DATA_DIR: dir,
       LIVESPEC_DEV_FIXTURE: "1",
     });

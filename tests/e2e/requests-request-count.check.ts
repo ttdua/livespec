@@ -35,10 +35,10 @@ async function measure(
       const dialog = topDialog(session.screen);
       const evidence = dialog.getByRole("list", { name: "Evidence", exact: true });
       await expect(evidence.getByRole("listitem")).toHaveCount(20);
-      // Each claim of the large request cites one reference, in its own list.
-      await expect(dialog.getByRole("list", { name: "Claim evidence", exact: true })).toHaveCount(
-        10,
-      );
+      // Ten lists with ten items in all: each claim cites one reference.
+      const claims = dialog.getByRole("list", { name: "Claim evidence", exact: true });
+      await expect(claims).toHaveCount(10);
+      await expect(claims.getByRole("listitem")).toHaveCount(10);
     }
     await untilQuiet(() => tracker.count);
     const names = remoteNames(tracker);

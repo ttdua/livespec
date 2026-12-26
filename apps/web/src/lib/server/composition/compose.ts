@@ -12,7 +12,6 @@ import { desktopNotifierFor } from "#lib/features/notifications/server/desktop-n
 import type { WaitingRequests } from "#lib/features/notifications/server/ports.ts";
 import type { NotificationAdapters } from "./wire-notifications.ts";
 import { openBrowser, spawnDetached } from "../daemon/browser.ts";
-import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import {
   changesMigrations,
   type GateStatus,
@@ -124,7 +123,6 @@ import { startTimelines } from "./wire-timelines.ts";
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
-  attention?: AttentionSource;
   /** Effect handlers after those of the modules. */
   effectHandlers?: readonly EffectHandlerContribution[];
   waitingRequests?: WaitingRequests;
@@ -352,7 +350,6 @@ export async function composeApp(
       ...(deps.ui?.waitingRequests === undefined
         ? {}
         : { waitingRequests: deps.ui.waitingRequests }),
-      ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
       ...(deps.ui?.decorateWaitingRequests === undefined
         ? {}
         : { decorateWaitingRequests: deps.ui.decorateWaitingRequests }),
