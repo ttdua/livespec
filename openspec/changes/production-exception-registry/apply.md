@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `production-exception-registry`
-**Iteration**: `2`
-**Applied at**: `2026-12-26 21:52`
+**Iteration**: `3`
+**Applied at**: `2026-12-26 23:15`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviews `superspec.task-reviewer`)
 
 ---
@@ -18,9 +18,10 @@
 
 ## Commits
 
-- **Range**: `239f432a..64dcea32` (this receipt follows it)
-- **Count**: `44` commits of this change, without those that came from `main`
+- **Range**: `239f432a..9be7d42b` (this receipt follows it)
+- **Count**: `53` commits of this change, without those that came from `main`
 - **Iteration 2**: `13243c37..64dcea32`; it ends with a merge of `main` at `f36d7e3d`, without conflicts
+- **Iteration 3**: `5fe5f735..9be7d42b`
 
 ---
 
@@ -33,10 +34,27 @@
 
 ## Validation
 
-- `task check` on `64dcea32`, after the merge of `main`: exit 0; 12882 unit tests pass, 4 skipped, 0 fail.
-- Every acceptance criterion of #280 tried by hand with the checker on `73bac97e`: each violation is reported, the suppression in a test file is not.
-- Final whole-branch review in iteration 1: two major findings, both fixed in `0909eeed`; the re-review passed.
-- Iteration 2: review, one fix round, re-review PASS.
+- `task check` on `9be7d42b`: exit 0; 12967 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass. A run on the same commit just before failed in `recorded_exchange_matches_pi_acp` after 30 s, the known problem of #314: this change does not touch `crates/`, and the test passed five times alone.
+- Every acceptance criterion of #280 tried by hand with the checker on `73bac97e`; tests in `check.test.ts` cover each.
+- Whole-branch review in iteration 1; a review with re-review in iterations 2 and 3.
+
+---
+
+## Iteration 3
+
+**Root cause of C1 and W1:** the content of a finding did not hold everything the tool reads, so an approved entry could be widened. Review then found the same defect in a third form: the reader followed comments and literals across lines, and a regular expression could lead it astray. That tracking is gone; each line is judged on its own, and a directive that does not fit is refused.
+
+| Issue of `verify.md` | Result |
+|---|---|
+| C1 | `28f76b70`, `148dcf5e`: a linter directive must open and close its comment on one line, both forms |
+| W1 | `3a11e328`: an attribute whose item brings in another file is refused, `include!` and nested `mod x;` included |
+| W2 | `3a11e328` |
+| W3 | #431 corrected; limit recorded in `design.md` |
+| W4, W5, S1 | `28f76b70` |
+| W6 | #439 |
+| S2 | `28f76b70` |
+
+Trials against the real tools after `148dcf5e`: 27063 generated files with `bun lint` and 4665 with `bun check` by the implementer, and 912 parsable ones by the parent. No directive that silences more than its content shows can be approved.
 
 ---
 
@@ -91,7 +109,7 @@ The first implementer of Task 4 ended with an error in fix round 2. The owner ag
 | `#![warn(warnings)]` and `#[cfg(not(clippy))]` escape the Clippy run (verified) | None exists in `crates/`; tracked in #431, as the owner decided | #431 |
 | A `pub async unsafe fn` with a const block in its header is covered too short | Contrived input | With #431 |
 | `checkJs: false` in `apps/web` is not reported | No JavaScript file there | The first one |
-| Go `nolint` above a declaration covers its first line | No Go linter runs | One is added |
+| Go `nolint` above a declaration: the content holds its first line, golangci-lint may cover all of it | No Go linter runs | One is added |
 | A Svelte warning filter in an imported helper is not seen | Known limit in `design.md`; #279 adds the owner's review | None |
 | Submodule folders are listed as files; a root inside another repository reads the outer one | The repository has no submodule, the task runs at the root | A submodule is added |
 | `Project.root` is unread, `isRecord` and `strayConfigFindings` sit in modules named for other things, repository tests repeat registry entries | Clean-up without effect on behaviour | #284 adds the next kind |
