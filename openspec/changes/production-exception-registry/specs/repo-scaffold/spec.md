@@ -73,7 +73,7 @@ The checker SHALL report every directive that switches a check off in a producti
 - **THEN** the checker does not report it
 
 ### Requirement: Directives that cannot be approved
-A directive without a fixed end or without a named rule MUST be refused, whether or not an entry exists for it: `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file; `prettier-ignore*` and `svelte-ignore`; and `*-disable-line`, `*-disable-next-line` or `nolint` that names no rule or names `all`; and `*-disable-line` in a comment over several lines. The message SHALL say why.
+A directive without a fixed end or without a named rule MUST be refused, whether or not an entry exists for it: `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file; `prettier-ignore*` and `svelte-ignore`; and `*-disable-line`, `*-disable-next-line` or `nolint` that names no rule or names `all`; and `*-disable-line` or `*-disable-next-line` in a comment over several lines. The message SHALL say why.
 
 #### Scenario: Whole-file directive cannot be approved
 - **WHEN** a production file holds `/* oxlint-disable no-console */` or `// @ts-nocheck` and the registry holds an entry with that content
@@ -83,8 +83,8 @@ A directive without a fixed end or without a named rule MUST be refused, whether
 - **WHEN** a production file holds `// oxlint-disable-next-line` without a rule name, `// oxlint-disable-next-line --why` or `//nolint:all`, and the registry holds an entry with that content
 - **THEN** the checker still reports the directive and says that it must name its rules
 
-#### Scenario: Line directive over several lines cannot be approved
-- **WHEN** a production file holds `f(); /* oxlint-disable-line no-console,` with ` no-debugger */` on the next line, or `f(); /*` with ` oxlint-disable-line no-console */` on the next line, and the registry holds an entry for it
+#### Scenario: Directive over several lines cannot be approved
+- **WHEN** a production file holds `f(); /* oxlint-disable-line no-console,` with ` no-debugger */` on the next line, `f(); /*` with ` oxlint-disable-line no-console */` on the next line, or `/* oxlint-disable-next-line no-console,` with ` no-debugger */` on the next line, and the registry holds an entry for it
 - **THEN** the checker still reports the directive and says that the comment must stay on one line
 
 ### Requirement: Recorded strict level

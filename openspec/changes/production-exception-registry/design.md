@@ -58,7 +58,12 @@ The checker looks for a directive right after `//`, `/*` or `<!--`, or at the st
 | TypeScript parser and Svelte compiler | The Svelte compiler is a dependency of `apps/web` only, so the root would need a new dependency. Any place where the two parsers and the tools disagree about what a comment is becomes a gap |
 | Rules inside `bun lint` | A comment can disable them |
 
-The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test. For the extent of the covered code, a comment opener inside a quoted literal is not a comment. A quote opens no literal when it does not close on its line, holds `<!--`, is an apostrophe after a letter or digit, or follows a `/`, which may start a regular expression. After such a quote or `/`, the rest of the line has no literals. In doubt the content is therefore too long, never too short.
+The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test.
+
+The checker judges each line on its own and never tracks comments or literals across lines. Three versions that tried to do so could each be led astray by a string or a regular expression, and then recorded too little. Two facts of the tools, checked on Bun 1.5.0, make it unnecessary:
+
+- The linter honours a directive only at the start of its comment. A directive whose comment opens and closes on one line is therefore read completely; every other one is refused.
+- The type checker covers the first line after the directive that is neither blank nor a `//` comment. A block comment in between ends the search.
 
 ### D4. What the content of a suppression is
 
@@ -66,8 +71,8 @@ The content holds everything the tool reads: the directive with all its rule nam
 
 | Directive | Content |
 |---|---|
-| `oxlint-disable-line`, `eslint-disable-line` | The line that holds the whole comment, code included |
-| `*-disable-next-line`, `@ts-ignore`, `@ts-expect-error`, Go `nolint` before code | From the directive to the first line after the comment that is neither blank nor a comment |
+| `oxlint-disable-line`, `eslint-disable-line` | The line that holds the comment, code included |
+| `*-disable-next-line`, `@ts-ignore`, `@ts-expect-error`, Go `nolint` before code | From the line of the directive to the first later line that is neither blank nor starts with `//` |
 | Go `nolint` after code | That line |
 | Rust `#[expect]` or `#[rustfmt::skip]` on an item, also through `cfg_attr` | The attribute and the whole item, with white space collapsed |
 
@@ -76,7 +81,7 @@ Refused, because the covered content has no end the checker can see or the direc
 - `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file.
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
 - `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
-- `*-disable-line` in a comment over several lines. The linter reads rule names from every line of it, and covers the line where the comment opens.
+- `*-disable-line` and `*-disable-next-line` in a comment over several lines. The linter reads rule names from every line of it.
 - Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute whose item brings in another file, through `mod x;` or `include!`, also inside an inline module: it covers that whole file.
 - Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
 
