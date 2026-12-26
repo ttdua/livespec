@@ -82,10 +82,10 @@ function includeFindings(value: unknown, level: Level | undefined): readonly str
 /**
  * Findings for one `tsconfig*.json` against what `level` requires of it, `undefined` for a file
  * the strict level does not name: a required option missing or different, a strict option not
- * `true`, `skipLibCheck` or `noCheck` not `false`, `outDir` or `declarationDir`, each `exclude` pattern, a required
- * `include` pattern that is absent, any own `include` where the level expects the inherited
- * one, and an `extends` or `contentMappers` other than the required one. `config` is the
- * parsed file.
+ * `true`, `skipLibCheck` or `noCheck` not `false`, `outDir` or `declarationDir`, each `exclude`
+ * pattern, a required `include` pattern that is absent, any own `include` where the level expects
+ * the inherited one, and an `extends` or `contentMappers` other than the required one. `config` is
+ * the parsed file.
  */
 export function typecheckFindings(
   file: string,

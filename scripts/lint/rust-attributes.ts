@@ -225,7 +225,10 @@ function refusalOf(text: string, outer: boolean, covered: string): string | unde
   return OTHER_FILE.test(covered) ? "it covers a whole file" : undefined;
 }
 
-/** The attributes of `source` outside test code that hold `allow`, `expect`, `rustfmt::skip` or `rustfmt_skip`. */
+/**
+ * The attributes of `source` outside test code that hold `allow`, `expect`, `rustfmt::skip` or
+ * `rustfmt_skip`.
+ */
 export function lintAttributes(source: string): LintAttribute[] {
   const code = blankNonCode(source);
   const attributes = attributesOf(code);

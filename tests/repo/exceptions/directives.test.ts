@@ -42,10 +42,10 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "f(); // eslint-disable-line no-console" }],
   ],
   [
-    "block comment directive runs through the comment and the next code line",
+    "a next-line comment over several rows is refused",
     "a.ts",
     "/* oxlint-disable-next-line no-console\n   more */\nf();",
-    [{ content: "/* oxlint-disable-next-line no-console\nmore */\nf();" }],
+    [{ content: "/* oxlint-disable-next-line no-console\nmore */", refusal: ONE_LINE }],
   ],
   [
     "@ts-ignore after a line comment",
@@ -78,22 +78,21 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "/** @ts-expect-error */\nf();" }],
   ],
   [
-    "a block comment that continues after the directive keeps the code line",
+    "a block comment row after the directive ends the content",
     "a.ts",
     "// @ts-ignore\n/* why\n   more */\nf();",
-    [{ content: "// @ts-ignore\n/* why\nmore */\nf();" }],
+    [{ content: "// @ts-ignore\n/* why" }],
   ],
   [
-    "a markup comment that closes with code covers the next code row",
+    "a markup comment over several rows is refused",
     "a.html",
     "<!-- oxlint-disable-next-line no-debugger\n b --> <div></div>\n<p/>",
-    [{ content: "<!-- oxlint-disable-next-line no-debugger\nb --> <div></div>\n<p/>" }],
-  ],
-  [
-    "a comment after the close does not hide the covered code",
-    "a.ts",
-    "// @ts-ignore\n/* why\n*/ // more\nf();",
-    [{ content: "// @ts-ignore\n/* why\n*/ // more\nf();" }],
+    [
+      {
+        content: "<!-- oxlint-disable-next-line no-debugger\nb --> <div></div>",
+        refusal: ONE_LINE,
+      },
+    ],
   ],
   [
     "a directive after a closed block and a line comment keeps the code",
@@ -102,10 +101,10 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "*/ // @ts-ignore\nf();" }],
   ],
   [
-    "a closed block comment and a second block after the directive keep the code",
+    "a row that closes a block comment ends the content",
     "a.ts",
     "/* a\n @ts-ignore\n*/ /* b */\nf();",
-    [{ content: "@ts-ignore\n*/ /* b */\nf();" }],
+    [{ content: "@ts-ignore\n*/ /* b */" }],
   ],
   [
     "a block comment closed on a row with code still covers the next code row",
@@ -132,16 +131,10 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "// @ts-ignore\n/* b */ f();" }],
   ],
   [
-    "code after the close of a block comment ends the content",
-    "a.ts",
-    "// @ts-ignore\n/* why\n   more */ f();\ng();",
-    [{ content: "// @ts-ignore\n/* why\nmore */ f();" }],
-  ],
-  [
     "@ts-ignore on line 3 of a block comment",
     "a.ts",
     "/*\n * a\n * @ts-ignore\n */\nf();",
-    [{ content: "* @ts-ignore\n*/\nf();" }],
+    [{ content: "* @ts-ignore\n*/" }],
   ],
   [
     "@ts-ignore as a prefix of another word is still reported",
@@ -392,57 +385,69 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "// oxlint-disable-next-line no-debugger -- why\nf();" }],
   ],
   [
-    "a line opener in a string does not end the row before a block opener after it",
+    "a directive on a later row of a block comment is refused",
     "a.ts",
     'const s = "a//b"; /* open\noxlint-disable-next-line no-debugger -- why\n*/ f();\ng();',
-    [{ content: "oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();" }],
+    [{ content: "oxlint-disable-next-line no-debugger -- why\n*/ f();", refusal: ONE_LINE }],
   ],
   [
-    "a quote after a letter that opens no literal does not let a later quote hide the comment",
+    "the row after the directive ends the content whatever quotes it holds",
     "a.ts",
     "// @ts-ignore\nreturn' ' /*'\nz */ f();",
-    [{ content: "// @ts-ignore\nreturn' ' /*'\nz */ f();" }],
+    [{ content: "// @ts-ignore\nreturn' ' /*'" }],
   ],
   [
-    "a quote that opens no literal on the row before the directive does not hide the comment",
+    "quotes on the row before the directive do not change the content",
     "a.ts",
     "return' ' /*'\n// @ts-ignore\nk\n*/ b();\nc();",
-    [{ content: "// @ts-ignore\nk\n*/ b();\nc();" }],
+    [{ content: "// @ts-ignore\nk" }],
   ],
   [
-    "a regex with a quote does not hide the comment opened after it",
-    "a.ts",
-    "// @ts-ignore\nx = /'/; /* a '\n b */\nf();",
-    [{ content: "// @ts-ignore\nx = /'/; /* a '\nb */\nf();" }],
-  ],
-  [
-    "a regex with a double quote and a class of quotes keeps the comment after it",
+    "a regex with a class of quotes does not change the content",
     "a.ts",
     "// @ts-ignore\nx = /[\"']/; /* c\n */ f();\ng();",
-    [{ content: "// @ts-ignore\nx = /[\"']/; /* c\n*/ f();" }],
+    [{ content: "// @ts-ignore\nx = /[\"']/; /* c" }],
   ],
   [
-    "a negated class of a quote does not hide the comment after it",
-    "a.ts",
-    "// @ts-ignore\nx = /[^']/; /* c\n */ f();\ng();",
-    [{ content: "// @ts-ignore\nx = /[^']/; /* c\n*/ f();" }],
-  ],
-  [
-    "a quote in markup text does not hide the comment after it",
+    "a markup directive whose comment closes on a later row is refused",
     "a.html",
     '<!-- oxlint-disable-next-line no-debugger -- why\n<p>" <!-- a "\n-->\n<div></div>',
     [
       {
-        content:
-          '<!-- oxlint-disable-next-line no-debugger -- why\n<p>" <!-- a "\n-->\n<div></div>',
+        content: '<!-- oxlint-disable-next-line no-debugger -- why\n<p>" <!-- a "',
+        refusal: ONE_LINE,
       },
     ],
   ],
   [
-    "an apostrophe after a letter opens no string, so the block comment opened after it still covers the code",
+    "blank and line comment rows are passed up to a block comment row",
+    "a.ts",
+    "// @ts-ignore\n\n// more\n/* x */\nf();",
+    [{ content: "// @ts-ignore\n// more\n/* x */" }],
+  ],
+  [
+    "a directive with no fixed end keeps its row only",
+    "a.ts",
+    "/* oxlint-disable no-console\n*/\nf();",
+    [{ content: "/* oxlint-disable no-console", refusal: LATE }],
+  ],
+  [
+    "a markup comment on one row is approvable",
+    "a.html",
+    "<!-- oxlint-disable-next-line no-debugger -->\n<p/>",
+    [{ content: "<!-- oxlint-disable-next-line no-debugger -->\n<p/>" }],
+  ],
+  [
+    "slashes on a later row of a block comment read as a line comment",
+    "a.ts",
+    "f(); /*\n// oxlint-disable-line a */",
+    [{ content: "// oxlint-disable-line a */" }],
+  ],
+  [
+    "a row that closes a block comment opened before the directive is the code row",
     "a.ts",
     "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();",
-    [{ content: "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();" }],
+    [{ content: "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();" }],
   ],
 ];
 
@@ -472,7 +477,6 @@ const severalRows: readonly (readonly [string, (tool: string) => string])[] = [
   ["closes on a later row", (tool) => `f(); /* ${tool}-disable-line a,\n b */`],
   ["opens on an earlier row", (tool) => `f(); /*\n ${tool}-disable-line a */`],
   ["opens on an earlier row at a star", (tool) => `f(); /*\n * ${tool}-disable-line a */`],
-  ["opens on an earlier row at slashes", (tool) => `f(); /*\n// ${tool}-disable-line a */`],
 ];
 
 for (const tool of ["oxlint", "eslint"]) {
@@ -514,12 +518,15 @@ test.each([
     "on the row that opens the comment",
     "f(/[//]/); /*\n oxlint-disable-next-line a,\n b,\n c */\ng();",
   ],
-])("a next-line comment after a regex with slashes %s keeps every rule row", (_name, source) => {
-  const [finding] = directiveFindings("a.ts", source);
-  expect(finding?.content).toContain("b,\nc */\ng();");
+  [
+    "that closes another before opening its own",
+    "f(/[//]/); /* a\n*//* oxlint-disable-next-line no-empty,\n no-console,\n no-debugger */\ng();",
+  ],
+])("a next-line comment over rows after a regex with slashes %s is refused", (_name, source) => {
+  expect(directiveFindings("a.ts", source).map((found) => found.refusal)).toEqual([ONE_LINE]);
 });
 
-test.each(["//* ", "/* a */ // ", "/**/ // "])(
+test.each(["/* a */ // ", "// "])(
   "%sstarts a line comment, so a directive after it ends on its row",
   (opener) => {
     for (const name of ["oxlint-disable-next-line a", "oxlint-disable-line a"]) {
@@ -530,14 +537,18 @@ test.each(["//* ", "/* a */ // ", "/**/ // "])(
   },
 );
 
+test.each(["//* ", "/**/ // "])("%sholds a block opener, so it must close on its row", (opener) => {
+  const source = `${opener}oxlint-disable-line a\nf();`;
+  expect(directiveFindings("a.ts", source).map((found) => found.refusal)).toEqual([ONE_LINE]);
+});
+
 test.each(["/* z *//* ", "f(/[//]/); /* z *//* "])(
   "%sopens a block comment right after another closes",
   (opener) => {
-    const several = `${opener}oxlint-disable-line a,\n b */\ng();`;
-    expect(directiveFindings("a.ts", several).map((found) => found.refusal)).toEqual([ONE_LINE]);
-
-    const next = `${opener}oxlint-disable-next-line a,\n b,\n c */\ng();`;
-    expect(directiveFindings("a.ts", next)[0]?.content).toContain("b,\nc */\ng();");
+    for (const name of ["oxlint-disable-line", "oxlint-disable-next-line"]) {
+      const several = `${opener}${name} a,\n b */\ng();`;
+      expect(directiveFindings("a.ts", several).map((found) => found.refusal)).toEqual([ONE_LINE]);
+    }
 
     const single = `${opener}oxlint-disable-line a */`;
     expect(directiveFindings("a.ts", single).map(shape)).toEqual([{ content: single }]);
