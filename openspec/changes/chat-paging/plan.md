@@ -73,7 +73,7 @@
 - An outdated fetch is found with a change counter instead of a mark that is cleared.
 - `usePageEnds` has one effect per end and starts loading 24 px (`BOTTOM_SLACK`) before the end is in view.
 - `rememberSeen` accepts `undefined`, for an empty chat.
-- After the merge of `orchestrator-context` (#261): `pagesHolding` is `pagesAbout` and `settleRedirect` is `settleRouting`, because a routing changes the pages of the message and of the questions about it. `PAGES_LIMIT` is replaced by `WINDOW_PAGES`. The migration is numbered after the one of #261.
+- After the merge of `orchestrator-context` (#261): `pagesHolding` is `pagesAbout` and `settleRedirect` is `settleRouting`, because a routing changes the pages of the message and of the questions about it. `settleRouting(messageId, named, isPosted)` has a third parameter: when a message arrived while the mutation ran, it also reads the newest page when that is loaded and not named, or the newest id when it is not loaded. `PAGES_LIMIT` is replaced by `WINDOW_PAGES`. The migration is numbered after the one of #261.
 - `rereadChips` (`hooks/reread-chips.ts`) and `shownChips` (`domain/shown-chips.ts`) read the cached chips of a page again when it joins the window (design D10).
 - `ChatPages` and `PageLoader` gain `readonly isNewerUnread: boolean`: the next newer page could not be read, so the control shows at the end of the loaded pages.
 - A message counts as in view from 1 px on; with fractional row heights the remembered message could otherwise move up by one.
@@ -404,6 +404,7 @@ export interface ChatScroll {
 - Send a message, Blank message is refused, Too long message is refused → `chat-compose.journey.ts` (existing)
 - Newer messages from a position → `chat.service.test.ts` (Task 3)
 - Unknown project is refused → `chat-remote.check.ts` (existing)
+- Unknown question is refused, Pick refreshes in the same request → `chat-remote.check.ts` (from #261)
 - Live stream yields versions only, Live stream stops on disconnect → `chat-live.check.ts` (existing)
 - Send refreshes in the same request, Redirect refreshes in the same request → `chat-remote.check.ts` (existing)
 - Scroll up during a send → `chat-paging.check.ts`
@@ -413,5 +414,6 @@ export interface ChatScroll {
 **orchestrator**
 
 - Thread page uses the index → `chat-repository.test.ts` (Task 2)
+- Question in the list → `list.test.ts` (from #261)
 - Two pages, Routing in the list equals the routing log, Bad cursor and limit, Messages of one thread → `list.test.ts` (existing)
 - Pages on both sides of a cursor meet, Newer pages reach the newest message, Newer page fills up, Newer messages of one thread → `list.test.ts` (Task 1)

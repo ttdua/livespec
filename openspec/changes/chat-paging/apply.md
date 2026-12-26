@@ -19,7 +19,7 @@
 ## Commits
 
 - **Range**: `aa369937..26ef2444` (`594278c3`, this receipt, then `26ef2444`, which changes one text of a test guard)
-- **Count**: `36` listed by `git rev-list --count`, including two commits of `main`; it was merged twice, up to `f36d7e3d`
+- **Count**: `36` listed by `git rev-list --count`, including four commits of `main` (`f0716a9a`, `79dec8f4`, `86f25a80`, `f36d7e3d`), which was merged in two steps
 - Nothing is pushed.
 
 ---
@@ -78,7 +78,7 @@ All internal; the details are in `plan.md`, "Deviations made during apply".
 
 - `ChatPages`: split over `useLoadedPages`, `usePageLoader` and `useReopening`; gains `isNewerUnread`. `WindowChange` lives with the loader.
 - `ChatScroll`: stores the position while scrolling, not on detach.
-- `settleRedirect` and `pagesHolding`: now `settleRouting` and `pagesAbout`, because #261 lets a routing change a question on another page.
+- `settleRedirect` and `pagesHolding`: now `settleRouting` and `pagesAbout`, because #261 lets a routing change a question on another page. `settleRouting` takes a third parameter, `isPosted`, and then also reads a message that arrived during the mutation.
 - `PAGES_LIMIT`: replaced by `WINDOW_PAGES`.
 - `rememberSeen`: accepts `undefined`.
 - `rereadChips` and `shownChips`: new, for design D10.
