@@ -58,7 +58,7 @@ The checker looks for a directive right after `//`, `/*` or `<!--`, or at the st
 | TypeScript parser and Svelte compiler | The Svelte compiler is a dependency of `apps/web` only, so the root would need a new dependency. Any place where the two parsers and the tools disagree about what a comment is becomes a gap |
 | Rules inside `bun lint` | A comment can disable them |
 
-The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test. For the extent of the covered code, a comment opener inside a quoted literal that closes on its line is not a comment; an apostrophe within a word opens no literal, so that markup text cannot hide a comment.
+The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test. For the extent of the covered code, a comment opener inside a quoted literal is not a comment. A quote opens no literal when it does not close on its line, holds `<!--`, is an apostrophe after a letter or digit, or follows a `/`, which may start a regular expression. After such a quote or `/`, the rest of the line has no literals. In doubt the content is therefore too long, never too short.
 
 ### D4. What the content of a suppression is
 
