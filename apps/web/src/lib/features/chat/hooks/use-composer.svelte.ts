@@ -21,15 +21,10 @@ import {
 } from "../domain/picker-items.ts";
 import { pickerReducer, type PickerKey } from "../domain/picker.ts";
 import { detectTrigger, type Trigger } from "../domain/triggers.ts";
-import {
-  getMessages,
-  searchForge,
-  searchRefs,
-  sendMessage,
-  watchChat,
-} from "../remote/chat.remote.ts";
+import { searchForge, searchRefs, sendMessage, watchChat } from "../remote/chat.remote.ts";
 import { composerDraftSchema } from "../schemas/chat.schema.ts";
 import { chatMutations } from "./chat-mutations.ts";
+import type { ChatPages } from "./use-chat-pages.svelte.ts";
 
 type HitsQuery =
   | { readonly kind: "refs"; readonly query: ReturnType<typeof searchRefs> }
@@ -93,6 +88,7 @@ const isPickerKey = (key: string): key is PickerKey => PICKER_KEYS.has(key);
 class ComposerState implements ComposerHook {
   readonly #projectId: () => string;
   readonly #below: () => BelowDialog;
+  readonly #pages: ChatPages;
   readonly #draft: ReturnType<typeof useDialogDraft<ComposerDraft>>;
   /** What is being composed; set at once, saved by the draft's debounce (and not at all while only a prefill). */
   #local = $state<ComposerDraft | undefined>();
@@ -108,9 +104,10 @@ class ComposerState implements ComposerHook {
   /** The query of the open picker, derived so one proxy lives while it is shown: a proxy nobody holds is collected and its cache entry evicted. */
   readonly #hits: HitsQuery | undefined;
 
-  constructor(projectId: () => string, below: () => BelowDialog) {
+  constructor(projectId: () => string, below: () => BelowDialog, pages: ChatPages) {
     this.#projectId = projectId;
     this.#below = below;
+    this.#pages = pages;
     this.#draft = useDialogDraft(() => `chat:${projectId()}`, composerDraftSchema);
     this.#hits = $derived.by(() => {
       const trigger = this.#trigger;
@@ -200,12 +197,12 @@ class ComposerState implements ComposerHook {
       const projectId = this.#projectId();
       this.#pending = true;
       this.#failure = undefined;
+      const named = this.#pages.newestPages();
       try {
-        // The response carries the refreshed first page and the reconnected live stream.
         const sentText = this.text;
         const sent = await chatMutations.run(
           projectId,
-          () => form.submit().updates(getMessages({ projectId }), watchChat(projectId)),
+          () => form.submit().updates(...this.#pages.queriesOf(named), watchChat(projectId)),
           () => watchChat(projectId).current,
         );
         if (sent) this.#sent(sentText);
@@ -214,6 +211,7 @@ class ComposerState implements ComposerHook {
         this.#failure = cause instanceof Error ? cause.message : "The message was not sent";
       } finally {
         this.#pending = false;
+        await this.#pages.settleSend(named);
       }
     });
   }
@@ -299,6 +297,11 @@ class ComposerState implements ComposerHook {
   };
 }
 
-export function useComposer(projectId: () => string, below: () => BelowDialog): ComposerHook {
-  return new ComposerState(projectId, below);
+/** The composer of a chat; a send refreshes the newest loaded page of `pages`. */
+export function useComposer(
+  projectId: () => string,
+  below: () => BelowDialog,
+  pages: ChatPages,
+): ComposerHook {
+  return new ComposerState(projectId, below, pages);
 }

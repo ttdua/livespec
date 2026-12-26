@@ -1,16 +1,6 @@
 import { BOTTOM_SLACK } from "#lib/shared/domain/scroll-end.ts";
 
 /**
- * Whether the `New messages` control shows: a message newer than the one last seen arrived while
- * the user is not at the bottom.
- */
-export const showNewMessages = (
-  bottom: boolean,
-  newestId: string | undefined,
-  seenId: string | undefined,
-): boolean => !bottom && newestId !== undefined && newestId !== seenId;
-
-/**
  * The control under the conversation: none at the bottom; away from it `new` when the chat holds a
  * newer message than the one last seen, else `latest`.
  */

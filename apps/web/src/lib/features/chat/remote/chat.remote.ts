@@ -20,9 +20,9 @@ import { redirectStatus } from "../server/chat-status.ts";
 
 /** Live streams of one chat per page. */
 const LIVE_LIMIT = 1;
-/** Loaded pages of one chat: the first plus the older ones the user scrolled to. */
-const PAGES_LIMIT = 50;
-/** A send changes the newest page only. */
+/** `getMessages` pages one redirect refreshes at most: the loaded window. */
+const PAGES_LIMIT = 5;
+/** `getMessages` pages one send refreshes at most. */
 const NEWEST_LIMIT = 1;
 
 const scope = () => getRequestEvent().locals.scope;
@@ -81,8 +81,8 @@ export const searchForge = query(searchArgSchema, async ({ projectId, text }) =>
 });
 
 /**
- * Stores the message; the response carries the newest `getMessages` page, refreshed, when the client
- * names it, and a reconnected live stream. A failed refresh does not fail the send.
+ * Stores the message, refreshes the one `getMessages` page the client names and reconnects the live
+ * stream; further pages fail on the client. A failed refresh does not fail the send.
  */
 export const sendMessage = form(sendSchema, async (input, issue) => {
   const s = scope();

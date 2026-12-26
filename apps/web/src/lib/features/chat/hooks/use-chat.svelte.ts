@@ -54,7 +54,7 @@ class ChatState implements ChatHook {
 
   constructor(id: () => string, live: boolean) {
     this.#id = id;
-    this.pages = useChatPages(id);
+    this.pages = useChatPages(id, live);
     this.#related = $derived(getRelated(id()));
     if (live) this.#follow(id);
   }
@@ -65,8 +65,6 @@ class ChatState implements ChatHook {
     $effect(() => {
       const versions = live.current;
       if (versions === undefined) return;
-      // The first value only says where the counters stand: the reads that ran with it are current.
-      // A mutation's own response carries the refreshed page and the reconnected versions.
       this.#apply(this.#follower.observe(versions, chatMutations.covered(this.#id())));
     });
     $effect(() =>
@@ -96,13 +94,15 @@ class ChatState implements ChatHook {
   }
 
   /**
-   * A new message or routing refreshes the pages, a changed forge copy the forge chips, and an item
-   * event the related read and the livespec chips.
+   * A new routing refreshes every loaded page and a new message the newest one, a changed forge
+   * copy the forge chips, and an item event the related read and the livespec chips.
    */
   #refreshChanged(before: ChatVersions, now: ChatVersions): void {
     const projectId = this.#id();
-    if (!sameVersion(before, now, "routing")) settle(this.pages.refreshAll());
-    else if (!sameVersion(before, now, "latest")) settle(this.pages.refreshFirst());
+    const isRouted = !sameVersion(before, now, "routing");
+    const isPosted = !sameVersion(before, now, "latest");
+    if (isRouted) settle(this.pages.refreshAll());
+    if (isPosted && (!isRouted || this.pages.hasNewer)) settle(this.pages.refreshNewest());
     if (!sameVersion(before, now, "forge")) this.#refreshForge();
     if (sameVersion(before, now, "items")) return;
     settle(getRelated(projectId).refresh());
@@ -115,8 +115,9 @@ class ChatState implements ChatHook {
     const { [messageId]: _cleared, ...rest } = this.#refusals;
     this.#refusals = rest;
     const to = routingOfChoice(choice, new Date().toISOString());
+    const named = this.pages.pagesHolding(messageId);
     const overrides = this.pages
-      .pagesHolding(messageId)
+      .queriesOf(named)
       .map((page) => page.withOverride((current) => withRouting(current, messageId, to)));
     try {
       await chatMutations.run(
@@ -130,6 +131,8 @@ class ChatState implements ChatHook {
       );
     } catch (cause) {
       this.#refusals = { ...this.#refusals, [messageId]: reasonOf(cause) };
+    } finally {
+      await this.pages.settleRedirect(messageId, named);
     }
   };
 }

@@ -75,10 +75,7 @@ export function createChatService(deps: ChatServiceDeps): ChatService {
   const { orchestrator, logger } = deps;
   return {
     async messages(projectId, at) {
-      const page = await orchestrator.listMessages(projectId, {
-        limit: PAGE_SIZE,
-        ...at,
-      });
+      const page = await orchestrator.listMessages(projectId, { ...at, limit: PAGE_SIZE });
       if (!page.ok) {
         return err(domainError("invalid-cursor", "the cursor is not a message page"));
       }

@@ -5,7 +5,7 @@
   import { useChat } from "../hooks/use-chat.svelte.ts";
   import { useChatScroll } from "../hooks/use-chat-scroll.svelte.ts";
   import { useComposer } from "../hooks/use-composer.svelte.ts";
-  import { useOlderPages } from "../hooks/use-older-pages.svelte.ts";
+  import { usePageEnds } from "../hooks/use-page-ends.svelte.ts";
   import Composer from "./Composer.svelte";
   import MessageItem from "./MessageItem.svelte";
 
@@ -18,13 +18,13 @@
   const composer = useComposer(
     () => projectId,
     () => below.below,
+    pages,
   );
-  /** Oldest first for display; the pages are newest first. */
   const shown = $derived(pages.entries.toReversed());
   const scroll = useChatScroll(
     () => projectId,
-    () => pages.entries[0]?.message.id,
-    () => chat.ready && list !== undefined,
+    pages,
+    () => chat.ready,
   );
   const replyLabel = $derived.by(() => {
     const thread = composer.reply?.thread;
@@ -37,12 +37,13 @@
 
   let list = $state<HTMLElement>();
   let top = $state<HTMLElement>();
+  let bottom = $state<HTMLElement>();
 
-  // Attached once per list element; the position is restored when the first messages are rendered.
   $effect(() => (list === undefined ? undefined : scroll.attach(list)));
-  useOlderPages(
+  usePageEnds(
     () => list,
     () => top,
+    () => bottom,
     pages,
     scroll,
   );
@@ -73,11 +74,17 @@
           <li class="py-8 text-center text-sm text-muted-foreground">No messages yet.</li>
         {/each}
       </ul>
+      <div bind:this={bottom} class="h-px"></div>
+      {#if pages.hasNewer}
+        <p class="py-2 text-center text-xs text-muted-foreground">Loading newer messages…</p>
+      {/if}
     {/if}
   </div>
-  {#if scroll.newMessages}
+  {#if scroll.control !== undefined}
     <div class="absolute bottom-24 left-1/2 -translate-x-1/2">
-      <Button size="sm" onclick={scroll.toBottom}>New messages</Button>
+      <Button size="sm" onclick={scroll.jump}>
+        {scroll.control === "new" ? "New messages" : "Jump to latest"}
+      </Button>
     </div>
   {/if}
   <Composer {projectId} {composer} {replyLabel} />
