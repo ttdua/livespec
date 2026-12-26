@@ -85,6 +85,7 @@ describe("200 messages", () => {
     screen,
   }) => {
     await scrollToOldest(agent, screen);
+    await expect(control(screen, "New messages")).toHaveCount(0);
     await agent.act("Type {text} in the Message box, then press Enter", {
       params: { text: "use 429" },
     });

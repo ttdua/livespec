@@ -336,6 +336,7 @@ test("Scroll away while a page loads", async ({ context, screen }) => {
   await expect(filler(screen, 200)).toBeInViewport();
   const tracker = await trackRemote(context);
   held.release();
+  await held.delivered;
   await settled(() => tracker.count);
   await expect(filler(screen, 200)).toBeInViewport();
   await expect(filler(screen, 50)).toHaveCount(0);
@@ -398,6 +399,8 @@ test("Scroll up during a send", async ({ agent, context, screen }) => {
   });
   await held.reached;
   await scrollToOldest(screen);
+  await expect(control(screen, "Jump to latest")).toBeVisible();
+  await expect(control(screen, "New messages")).toHaveCount(0);
   held.release();
   await expect(control(screen, "New messages")).toBeVisible();
   await expect(filler(screen, 1)).toBeInViewport();
@@ -439,6 +442,7 @@ test("Refused redirect after scrolling up", async ({ agent, context, screen }) =
   await agent.act("Click the auth-refresh button under the message route me somewhere, once");
   await held.reached;
   await scrollToOldest(screen);
+  await expect(line).toContainText("redirected");
   held.release();
   await expect(line.getByRole("alert")).toHaveText("change closed");
   await expect(line).toContainText("→ answered");
@@ -487,6 +491,7 @@ test("Jump during a load wins", async ({ agent, context, screen }) => {
   await expect(control(screen, "Jump to latest")).toHaveCount(0);
   const tracker = await trackRemote(context);
   held.release();
+  await held.delivered;
   await settled(() => tracker.count);
   await expect(filler(screen, 45)).toBeInViewport();
   await expect(filler(screen, 1)).toHaveCount(0);
@@ -505,9 +510,7 @@ test("Message arrives while the jump is read", async ({ agent, context, screen }
     await postUnloaded(context, screen, projectId, 47);
     held.release();
   };
-  const arrived = arriveWhileHeld();
-  await agent.act("Click the New messages button in the chat");
-  await arrived;
+  await Promise.all([agent.act("Click the New messages button in the chat"), arriveWhileHeld()]);
   await expect(filler(screen, 47)).toBeInViewport();
   await expect(control(screen, "New messages")).toHaveCount(0);
 });
