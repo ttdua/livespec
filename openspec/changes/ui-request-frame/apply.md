@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-request-frame`
-**Iteration**: `1`
-**Applied at**: `2026-12-26 11:26`
+**Iteration**: `2`
+**Applied at**: `2026-12-27 01:13`
 **Executor**: `subagent-driven-development` (`superspec.implementer`, `superspec.task-reviewer`)
 
 ---
@@ -12,14 +12,14 @@
 - **Worktree path**: `/Users/naicoi/Projects/oss/livespec.ui-request-frame`
 - **Worktree branch**: `ui-request-frame`
 - **Feature branch**: `change/ui-request-frame`
-- **Base branch**: `main` (at `f0716a9a`)
+- **Base branch**: `main` (merged up to `f36d7e3d`)
 
 ---
 
 ## Commits
 
-- **Range**: `c3297a7d..2092d60b` (this receipt is committed on top)
-- **Count**: `44`
+- **Range**: `c3297a7d..34262167` (iteration 1 ended at `0adb2b3e`; this receipt is committed on top)
+- **Count**: `54`, of which `3` came with the merge of `main` at `f36d7e3d`
 
 ---
 
@@ -32,13 +32,24 @@
 
 ## Gates
 
-On `82dacf4d`, the last commit that changes code; later commits change only `openspec/`. Reported by the implementer of the fix wave.
+Run by the parent session on `34262167`, the last commit that changes code.
 
 | Command | Result |
 |---|---|
-| `task check` | exit 0; unit tests 12473 pass, 4 skip, 0 fail |
-| `task e2e:technical:replay` | 292 pass |
-| `task e2e:journeys:replay` | 288 pass |
+| `task check` | exit 0; unit tests 12766 pass, 4 skip, 0 fail |
+| `task test:os` | exit 0; 35 pass, 2 skip |
+| `task e2e:technical:replay` | 305 of 305 pass |
+| `task e2e:journeys:replay` | 300 of 300 pass |
+
+---
+
+## Iteration 2
+
+Verify of iteration 1 passed with three warnings; the user chose to fix them before finalize.
+
+- **W2, a real defect.** Opening a request over a chat that already showed some of its chips sent 2 `resolveRef` and 4 `resolveForgeItem` requests when the chips resolved before the first live version; the spec allows one batch of each. Now 1 and 1. Two causes: data the page already held was read again only when the live version arrived, and SvelteKit sends an extra empty request for each repeated refresh of one query.
+- **W1, W3.** Technical checks added: the removed option leads to "Content changed", and refused texts send nothing.
+- **Merge of `main`.** Two conflicts in test support: `holdRoute`, moved here and extended on `main`; both kept in `tests/e2e/support/hold-route.ts`.
 
 ---
 
@@ -53,6 +64,7 @@ No public contract changed its shape. All entries are internal and are recorded 
 - `isAnswerOutdated` replaces `isAnswerBlocked`: the submit lock covers sending.
 - `useDialogDraft`: drops its local copy once saved, and writes one at a time, so two dialogs of one request follow one draft and a cleared draft stays gone.
 - `useVersionAtOpen` / `useFirstLoad`: a chip that joins a read in flight does not read again. Without this the dialog sent two reference batches.
+- `useChipRefresh`: reads data the page already held at the mount, also for timeline chips; `createOncePerFlush` shares a read among the chips of one query.
 - `LiveChip`: gains `trackVersion` and also follows issues and pull requests.
 - Composition: `decorateWaitingRequests` and `decorateAttention` added, `UiAdapters.attention` removed. The first version of the fixture hung the dev server on a data directory that already held a project.
 - `writeSpecDelta` (dev fixture): its text holds `SHALL`, as the docs service requires.
@@ -77,6 +89,8 @@ Outside the planned files: refusal messages of `packages/shapings` name the chan
 | 9 | sequential | `35c07439..0fb01181` | approved after 1 fix round | — |
 | 10 | sequential | `f156c2dc..9f6fbf92` | fixed in the final wave | — |
 | Final fix wave | sequential | `9f6fbf92..82dacf4d` | ready to merge | — |
+| Iteration 2 | sequential | `41837f2b..17e1d804` | approved after 1 fix round | — |
+| Merge of `main` | sequential | `17e1d804..34262167` | approved | `34262167` |
 
 ---
 
@@ -122,7 +136,8 @@ R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/request-answer
 | A finding chip opens no dialog | #429 |
 | The write queue is per dialog: a save started by another dialog of the same request, a hung save, or a tab closed while a save waits can still lose or bring back a draft | #409 |
 | The `Session` button is proven only by a unit test of its target; no seed has a request that cites a real session | #54, whose requests cite sessions |
-| A request opened over a page that already shows some of its forge chips may send a second forge batch (read from the code, not reproduced) | when a request count exceeds the budget |
+| The request budget is not measured for a chip whose stored forge copy is old, where one `refreshForgeItems` is added | when a request count exceeds the budget |
+| Only unit tests protect the sharing of a chip read; `requests-request-count.check.ts` stays green without it | when that hook changes |
 | Fixture gates still resolve the app scope lazily | when an app-start step reads gates |
 
 ---

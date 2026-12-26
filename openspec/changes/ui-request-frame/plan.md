@@ -69,7 +69,7 @@
 | `requestKind` | new | `DialogKind` `{ kind: "request", groups: [], Main: RequestMain, Related: RequestRelated, fill: true }` | no |
 | `RequestViewsToken` | new | `token<RequestViewsService>("RequestViews")` | no |
 | `seedRequest` / `driveRequest` | new (dev fixture) | Task 8 | no |
-| Added during apply (deviations, internal) | new | `requests/domain`: `ShownEvidence`, `AnswerChoice`, `AnswerField`, `answerChoices`, `answerDraftKey`, `shownDraft`, `submittedAnswerRefusal`, `messageRefusal`, `refusalTarget`, `submitWithStack`, `relatedRows`, `liveItem`, `outcomeLabel`, `correctedIssues`, `sessionDialog`; `isAnswerOutdated` in place of `isAnswerBlocked`, because the submit lock covers sending. Hooks: `useRequestReads`, `useSubmitLock`, `usePreflightIssues`, `useRefusalFocus`, `useOutcomeFocus`. `dialogs/domain`: `createWriteQueue`, `editAfterSave`. `LiveChip` gains `trackVersion` and also follows issues and pull requests | no |
+| Added during apply (deviations, internal) | new | `requests/domain`: `ShownEvidence`, `AnswerChoice`, `AnswerField`, `answerChoices`, `answerDraftKey`, `shownDraft`, `submittedAnswerRefusal`, `messageRefusal`, `refusalTarget`, `submitWithStack`, `relatedRows`, `liveItem`, `outcomeLabel`, `correctedIssues`, `sessionDialog`; `isAnswerOutdated` in place of `isAnswerBlocked`, because the submit lock covers sending. Hooks: `useRequestReads`, `useSubmitLock`, `usePreflightIssues`, `useRefusalFocus`, `useOutcomeFocus`. `dialogs/domain`: `createWriteQueue`, `editAfterSave`. `LiveChip` gains `trackVersion` and also follows issues and pull requests. `references/domain`: `createOncePerFlush`; `useChipRefresh` reads data the page already held at the mount | no |
 | Composition seams (deviation, internal) | new | `decorateWaitingRequests`, `decorateAttention` in `NotificationAdapters`; `UiAdapters.attention` removed; `createFixtureWaiting().decorate` in place of `createFixtureWaiting(stored?)`: the fixture must not resolve the app scope while it is composed | no |
 
 ---
@@ -350,7 +350,7 @@ Journeys: R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/requ
 - Message does not answer → A
 - Reply arrives live → `requests-live.check.ts`
 - Blank message is refused → `requests-answer.check.ts`, `answer-schema.test.ts`
-- Too long message is refused → `answer-schema.test.ts`
+- Too long message is refused → `requests-answer.check.ts`, `answer-schema.test.ts`
 - Closed request has no message box → `requests-render.check.ts`
 - Recommended option is not chosen → R
 - Submit without a choice → A
@@ -366,7 +366,7 @@ Journeys: R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/requ
 - Blocking question → `requests-render.check.ts`, `answer-mode.test.ts`
 - Request changes on a gate → A
 - Gate that awaits a revision → R
-- Request changes without notes → `answer-schema.test.ts`
+- Request changes without notes → `requests-answer.check.ts`, `answer-schema.test.ts`
 - Where it is offered → `answer-mode.test.ts`
 - Evidence changes while open → `requests-live.check.ts`
 - Answered in another tab → `requests-live.check.ts`
@@ -376,7 +376,7 @@ Journeys: R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/requ
 - Awaited revision arrives → `requests-live.check.ts`
 - Revision waits for the reload → `requests-live.check.ts`
 - Content changed at submit → `requests-answer.check.ts`, `request-views.service.test.ts`
-- Chosen option removed before the submit → `request-views.service.test.ts`, `refusal.test.ts`
+- Chosen option removed before the submit → `requests-answer.check.ts`, `request-views.service.test.ts`, `refusal.test.ts`
 - Draft answer survives closing → A
 - Option removed by a revision → `requests-live.check.ts`, `answer-draft.test.ts`
 - Draft cannot be read → `requests-answer.check.ts`

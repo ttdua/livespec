@@ -83,6 +83,7 @@ Key `request:<id>`, value `{ choice, ownAnswer, notes, comments }`.
 ### D8. Chips
 
 - Chips follow the live version, not the shown one, so a chip marks at once which evidence changed while the ask, options and rounds wait for Reload.
+- A chip whose data the page already holds reads it again at the mount, not when the first live version arrives, so it goes with the batch of the chips that load for the first time. Chips of one query share that read only while its request is not sent (`createOncePerFlush`): SvelteKit sends one more, empty, batch request for each repeat of its only query.
 - Livespec evidence chips compare versions, except a `change`, whose version moves with every step. Issue and pull request chips have no `changed` mark today; what their versions mean is open in #405, so this change does not add one.
 - A missing item shows its kind in words, not its id.
 - A session is a button, not a chip: sessions are not in the reference index (#354).
