@@ -25,7 +25,7 @@ class DialogItemState implements DialogItem {
   readonly #query: ReturnType<typeof getItem>;
   #reloading = $state(false);
   #shown = $state(false);
-  // Bumped by what `#follow` and `#judge` cannot track: a released cover and a passed retry delay.
+  /** Bumped by what `#follow` and `#judge` cannot track: a released cover and a passed retry delay. */
   #wakes = $state(0);
   #tried: LiveAttempt | undefined;
   #retry: ReturnType<typeof setTimeout> | undefined;

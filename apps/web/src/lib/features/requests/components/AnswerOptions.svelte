@@ -8,7 +8,7 @@
   import * as RadioGroup from "#lib/shared/components/ui/radio-group/index.ts";
   import { Textarea } from "#lib/shared/components/ui/textarea/index.ts";
   import { answerChoices, type AnswerMode, type RequestDialogView } from "../domain.ts";
-  import type { AnswerDraftHook } from "../hooks/use-answer-draft.svelte.ts";
+  import type { AnswerDraftHook } from "../requests.types.ts";
   import { useAnswerForm } from "../hooks/use-answer-form.svelte.ts";
   import { useRefusalFocus } from "../hooks/use-refusal-focus.svelte.ts";
   import type { SubmitLock } from "../hooks/use-submit-lock.svelte.ts";

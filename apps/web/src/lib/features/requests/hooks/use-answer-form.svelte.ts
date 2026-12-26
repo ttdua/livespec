@@ -11,7 +11,7 @@ import {
 } from "../domain.ts";
 import { answerRequest } from "../remote/requests.remote.ts";
 import { answerFailures, answerPreflightSchema } from "../schemas/answer.schema.ts";
-import type { AnswerDraftHook } from "./use-answer-draft.svelte.ts";
+import type { AnswerDraftHook } from "../requests.types.ts";
 import { usePreflightIssues } from "./use-preflight-issues.svelte.ts";
 import type { SubmitLock } from "./use-submit-lock.svelte.ts";
 

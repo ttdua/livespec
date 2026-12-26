@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { RequestDialogView } from "../domain.ts";
-  import type { AnswerDraftHook } from "../hooks/use-answer-draft.svelte.ts";
+  import type { AnswerDraftHook } from "../requests.types.ts";
   import { useOutcomeFocus } from "../hooks/use-outcome-focus.svelte.ts";
   import type { SubmitLock } from "../hooks/use-submit-lock.svelte.ts";
   import AnswerOptions from "./AnswerOptions.svelte";

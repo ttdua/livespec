@@ -3,7 +3,11 @@ import type { Component } from "svelte";
 import type { RequestDialogView } from "./domain.ts";
 import type { AnswerDraftHook } from "./requests.types.ts";
 
-/** What the main view of a request kind is given. */
+/**
+ * What the main view of a request kind is given. `Main` stays mounted when the request is closed or
+ * awaits a revision, so it looks at `view.answer.kind`. It is shown outside the answer form: an
+ * editor in it needs its own `<form>`, or the submit shortcut sends the answer while it has focus.
+ */
 export type RequestViewProps = {
   view: RequestDialogView;
   /** The answer being written, with its comments. */

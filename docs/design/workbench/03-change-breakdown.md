@@ -1,6 +1,6 @@
 ---
 title: livespec workbench — change breakdown
-summary: The modules split into 55 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
+summary: The modules split into 72 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
 ---
 
 Status: **approved design reference** (2026-12-06, revised 2026-12-07: D29–D31). Each OpenSpec change cites the sections it implements.

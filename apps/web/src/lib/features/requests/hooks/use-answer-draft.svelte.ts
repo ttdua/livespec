@@ -3,8 +3,6 @@ import { answerDraftKey, shownDraft, type AnswerDraft, type AnswerMode } from ".
 import type { AnswerDraftHook } from "../requests.types.ts";
 import { answerDraftSchema } from "../schemas/answer.schema.ts";
 
-export type { AnswerDraftHook };
-
 /** The answer draft of request `id`; edit it only once the stored draft was read. */
 export function useAnswerDraft(
   id: () => string,

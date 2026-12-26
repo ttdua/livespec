@@ -532,7 +532,7 @@ without one is shown as unsupported.
 - **Evidence:** every reference as a chip; a click opens that item's own dialog
   on top (section 5), and closing it returns to the request as it was.
 - **Answer later** is offered on a non-blocking question only. A blocking
-  request says what stays blocked instead.
+  question says what stays blocked instead.
 - **Discuss:** the user can ask the agent about the request in place. The
   question is an Input to the session that asked; the reply appears here. It
   never answers the request.
