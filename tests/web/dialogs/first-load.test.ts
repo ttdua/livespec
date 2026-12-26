@@ -8,6 +8,7 @@ import {
 const fresh = { ready: false, failed: false, inFlight: false };
 const cached = { ...fresh, ready: true };
 const earlier = { ...fresh, inFlight: true };
+const joined = { ...earlier, startedAt: "6" };
 const failed = { ...fresh, failed: true };
 
 describe("data without a version of its own", () => {
@@ -17,7 +18,10 @@ describe("data without a version of its own", () => {
   test("a cached copy has no known version", () => {
     expect(firstLoadVersion(cached, "7")).toBeUndefined();
   });
-  test("a request of an earlier mount still in flight has none", () => {
+  test("a request of another mount still in flight is read at the version it started at", () => {
+    expect(firstLoadVersion(joined, "7")).toBe("6");
+  });
+  test("a request of an earlier mount still in flight, started at no known version, has none", () => {
     expect(firstLoadVersion(earlier, "7")).toBeUndefined();
   });
   test("a first load that failed has none", () => {
@@ -34,6 +38,9 @@ describe("the detail of a row that is final when it is expanded", () => {
   });
   test("the answer to a request from before it turned final is not", () => {
     expect(isLastRead(earlier, true)).toBe(false);
+  });
+  test("nor is one that started at a known version", () => {
+    expect(isLastRead(joined, true)).toBe(false);
   });
   test("a first load that failed is not", () => {
     expect(isLastRead(failed, true)).toBe(false);
@@ -55,6 +62,16 @@ describe("requests in flight", () => {
     call.resolve();
     await settled;
     expect(requests.has("a")).toBe(false);
+  });
+
+  test("the version a request started at is known as long as the request", async () => {
+    const requests = createRequestsInFlight();
+    const call = Promise.withResolvers<void>();
+    const settled = requests.track("a", call.promise, "3");
+    expect(requests.startedAt("a")).toBe("3");
+    call.resolve();
+    await settled;
+    expect(requests.startedAt("a")).toBeUndefined();
   });
 
   test("a failed request is forgotten as well", async () => {

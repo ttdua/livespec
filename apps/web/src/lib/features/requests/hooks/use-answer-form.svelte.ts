@@ -113,7 +113,10 @@ class AnswerFormState implements AnswerForm {
     this.#preflight.shown(this.form.fields[path].issues()?.map(({ message }) => message) ?? []);
 
   submits = (form: HTMLFormElement): (() => void) =>
-    on(form, "submit", () => this.#preflight.submitted(this.#failures()));
+    on(form, "submit", () => {
+      this.#failedAt = undefined;
+      this.#preflight.submitted(this.#failures());
+    });
 
   /** What the preflight misses in the draft. */
   #failures(): readonly string[] {
@@ -126,7 +129,6 @@ class AnswerFormState implements AnswerForm {
   readonly #submit = async (form: Submitted): Promise<void> => {
     if (this.blocked) return;
     const { version } = this.#input.view();
-    this.#failedAt = undefined;
     const outcome = await this.#input.lock.hold("answer", () =>
       submitWithStack(form, { mutations: dialogMutations, watches: activeWatches }),
     );

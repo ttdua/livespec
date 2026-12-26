@@ -3,9 +3,9 @@ import { firstLoadVersion } from "../domain.ts";
 import { useFirstLoad } from "./use-first-load.svelte.ts";
 
 /**
- * The version data without one of its own was read at: that of the item its panel opened with.
- * `undefined` until the data has loaded, for data an earlier mount requested and for another
- * subject.
+ * The version data without one of its own was read at: that of the item its panel opened with, or
+ * the one its read in flight started at. `undefined` until the data has loaded, for data an earlier
+ * mount already had and for another subject.
  */
 export function useVersionAtOpen(
   name: string,
@@ -13,7 +13,7 @@ export function useVersionAtOpen(
   query: () => RemoteQuery<unknown>,
   version: () => string,
 ): () => string | undefined {
-  const first = useFirstLoad(name, subject, query);
+  const first = useFirstLoad(name, subject, query, version);
   const readAt = firstLoadVersion(first.load, version());
   return () => (subject() === first.subject && query().ready ? readAt : undefined);
 }

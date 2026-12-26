@@ -67,7 +67,10 @@ class DiscussionState implements Discussion {
   };
 
   submits = (form: HTMLFormElement): (() => void) =>
-    on(form, "submit", () => this.#preflight.submitted(this.#failures()));
+    on(form, "submit", () => {
+      this.#failed = false;
+      this.#preflight.submitted(this.#failures());
+    });
 
   #failures(): readonly string[] {
     return messageFailures({ id: this.#id(), text: this.#text });
@@ -76,7 +79,6 @@ class DiscussionState implements Discussion {
   readonly #submit = async (form: Submitted): Promise<void> => {
     if (this.blocked) return;
     const sentText = this.#text;
-    this.#failed = false;
     const outcome = await this.#lock.hold("message", () =>
       submitWithStack(form, { mutations: dialogMutations, watches: activeWatches }),
     );
