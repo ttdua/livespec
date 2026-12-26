@@ -58,13 +58,13 @@ The checker looks for a directive right after `//`, `/*` or `<!--`, or at the st
 | TypeScript parser and Svelte compiler | The Svelte compiler is a dependency of `apps/web` only, so the root would need a new dependency. Any place where the two parsers and the tools disagree about what a comment is becomes a gap |
 | Rules inside `bun lint` | A comment can disable them |
 
-The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test.
+The cost is that a string which looks like a directive is reported. The scan found none; such text can be split or moved to a test. For the extent of the covered code, a comment opener inside a quoted literal that closes on its line is not a comment; an apostrophe within a word opens no literal, so that markup text cannot hide a comment.
 
 ### D4. What the content of a suppression is
 
 | Directive | Content |
 |---|---|
-| `oxlint-disable-line`, `eslint-disable-line` | The lines of the comment, code included |
+| `oxlint-disable-line`, `eslint-disable-line` | The line that holds the directive, code included |
 | `*-disable-next-line`, `@ts-ignore`, `@ts-expect-error`, Go `nolint` before code | From the directive to the first line after the comment that is neither blank nor a comment |
 | Go `nolint` after code | That line |
 | Rust `#[expect]` or `#[rustfmt::skip]` on an item, also through `cfg_attr` | The attribute and the whole item, with white space collapsed |
@@ -73,7 +73,7 @@ Refused, because the covered content has no end the checker can see or the direc
 
 - `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file.
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
-- `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`.
+- `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
 - Rust inner attributes `#![…]`, which cover a module or a crate.
 - Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
 
@@ -106,7 +106,7 @@ A looser setting becomes a finding whose content is `<setting>: <value>`, for ex
 
 - A second configuration of `bun lint` or `bun fmt`, a `[lint]` section in `bunfig.toml` and a `prettier` key in a `package.json` are refused, as `repo-scaffold` already demands. The check moves from a repository test into the checker, because all of them take effect in `task lint` before any test runs.
 - A tracked file that git ignores is refused, because both tools skip it. The answer comes from git itself (`git ls-files --cached --ignored --exclude-standard`).
-- `warningFilter` and `onwarn` in `apps/web/vite.config.ts` are refused: both are code that hides Svelte warnings, so no level can be compared.
+- `warningFilter` and `onwarn` in a Vite or Svelte configuration of `apps/web` are refused: both are code that hides Svelte warnings, so no level can be compared.
 - An extra `clippy.toml`, `.clippy.toml`, `rustfmt.toml`, `.rustfmt.toml`, `.cargo/config.toml` or golangci configuration is a finding whose content is the text of the file, so a later edit drops the approval.
 
 ### D7. What counts as production
@@ -129,7 +129,7 @@ The pre-commit hook runs `task lint`, so every commit must pass it. The kinds ar
 ## Risks / Trade-offs
 
 - [The strict level repeats the rule list of `.oxlintrc.json`, and a new rule must be added there too] → A repository test fails and names the rule that is missing.
-- [The Svelte warning check reads only `apps/web/vite.config.ts`; a filter imported from another file, or a flag in the `typecheck` script, passes it] → A repository test pins the script, and #279 adds the owner's review of rule changes.
+- [The Svelte warning check reads only the Vite and Svelte configurations of `apps/web`; a filter imported from another file, or a flag in the `typecheck` script, passes it] → A repository test pins the script, and #279 adds the owner's review of rule changes.
 - [`skipLibCheck` is also on for `apps/web`, through the `tsconfig` that SvelteKit generates] → The checker reads only files in the repository. The approved entry 28 names the root file; the generated value is recorded here so that it is known.
 - [Rust: `#![warn(warnings)]` lowers `-D warnings` for a crate, and `#[cfg(not(clippy))]` hides an item from Clippy, `unwrap` included; the checker reports neither] → No such attribute exists in `crates/`. #431 takes them, as the owner decided.
 - [Go `nolint` has no effect today, because the repository runs only `gofmt` and `go vet`] → It is checked because #280 asks for it, so that adding a Go linter later opens no gap.

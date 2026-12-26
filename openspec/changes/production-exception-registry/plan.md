@@ -353,7 +353,8 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 
 **`repo-scaffold`, modified**
 
-- Clean clone passes check; Any failing step fails check; Later steps do not run after a failure; No root package scripts → existing tests in `scripts.test.ts`; `task check` in Task 7 Step 9
+- Clean clone passes check → `task check` in Task 7 Step 9
+- Any failing step fails check; Later steps do not run after a failure; No root package scripts → existing `scripts.test.ts`; the first two by the order of the steps and a failing fixture
 - Generated and local files stay untracked; Example env file is not ignored → existing `gitignore.test.ts`
 - AGENTS.md names the commands; AGENTS.md names layout and conventions; Flaky test rule; Test location rule → existing `agents-md.test.ts`
 - Exception rule → `agents-md.test.ts`, new
@@ -362,7 +363,9 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 - Stray configuration file is refused; Lint section in bunfig.toml is refused; Unnamed exclusion is refused → `format-config.test.ts`, `lint-config.test.ts`
 - Unformatted file fails format check; Docs and license are not format-checked; Unformatted component fails format check; Format command writes components; Vendored pack text is not format-checked; Format command leaves excluded files alone → existing `format-scope.test.ts`
 - Lint error fails lint; Lint error in a component script fails lint; Promise nobody awaits in a component script fails lint; Handled calls in a component script pass lint; Every configured rule runs; A file name does not relax the rules; Test file in a production folder is refused; Test runner import in a production folder is refused; Test code stays free in its own folder → existing `lint-rules.test.ts`
-- No oxc packages; Lint result does not depend on an earlier typecheck; Commit with a test in a production folder is stopped → existing repository tests (`versions.test.ts`, `scripts.test.ts`, `hooks.test.ts`), unchanged by this change
+- No oxc packages → existing `versions.test.ts`
+- Commit with a test in a production folder is stopped → `hooks.test.ts` checks the hook configuration only
+- Lint result does not depend on an earlier typecheck → no test; the scenario is older than this change and has its own issue
 
 **`ci-pipeline`, modified**
 

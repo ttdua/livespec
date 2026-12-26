@@ -76,7 +76,7 @@ A directive without a fixed end or without a named rule MUST be refused, whether
 - **THEN** the checker still reports the directive and says that it cannot be approved
 
 #### Scenario: Directive without a rule cannot be approved
-- **WHEN** a production file holds `// oxlint-disable-next-line` without a rule name or `//nolint:all`, and the registry holds an entry with that content
+- **WHEN** a production file holds `// oxlint-disable-next-line` without a rule name, `// oxlint-disable-next-line --why` or `//nolint:all`, and the registry holds an entry with that content
 - **THEN** the checker still reports the directive and says that it must name its rules
 
 ### Requirement: Recorded strict level
@@ -129,7 +129,7 @@ In `.oxlintrc.json`, the checker SHALL also count as looser: a rule outside the 
 - **THEN** the command exits with a non-zero status and names the pattern and the rule
 
 #### Scenario: Plugin or category lowered fails
-- **WHEN** a plugin is removed from `.oxlintrc.json` or a category is set below `error`, without an entry, and `task lint` runs
+- **WHEN** a plugin is removed from `.oxlintrc.json` or a category of the strict level is set below `error`, without an entry, and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the plugin or category
 
 #### Scenario: Unknown lint key fails
