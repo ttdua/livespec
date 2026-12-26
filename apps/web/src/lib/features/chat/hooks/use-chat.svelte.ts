@@ -19,7 +19,7 @@ export interface ChatHook {
   /** The related read; `undefined` while it loads. */
   readonly related: RelatedView | undefined;
   /**
-   * The first page and the related read have both arrived (or the related read failed). Chips
+   * Every loaded page and the related read have arrived (or one of them failed). Chips
    * render only then, so those of the messages and of the related panel share one batch.
    */
   readonly ready: boolean;

@@ -3,6 +3,7 @@ import { command, form, getRequestEvent, query, requested } from "$app/server";
 import type { ProjectId } from "@livespec/contracts";
 import { boardProject } from "#lib/features/board/server/board-guard.ts";
 import { projectIdSchema } from "#lib/features/shell/domain.ts";
+import { WINDOW_PAGES } from "../domain/window.ts";
 import { appScope } from "#lib/server/composition/app-scope.ts";
 import {
   ChatServiceToken,
@@ -20,8 +21,6 @@ import { redirectStatus } from "../server/chat-status.ts";
 
 /** Live streams of one chat per page. */
 const LIVE_LIMIT = 1;
-/** `getMessages` pages one redirect refreshes at most: the loaded window. */
-const PAGES_LIMIT = 5;
 /** `getMessages` pages one send refreshes at most. */
 const NEWEST_LIMIT = 1;
 
@@ -111,7 +110,7 @@ export const redirectMessage = command(redirectSchema, async (input) => {
   if (!target.ok) error(404, target.error.message);
   const redirected = await s.resolve(ChatServiceToken).redirect(id, input.messageId, target.value);
   if (!redirected.ok) error(redirectStatus(redirected.error.code), redirected.error.code);
-  await requested(getMessages, PAGES_LIMIT).refreshAll();
+  await requested(getMessages, WINDOW_PAGES).refreshAll();
   await requested(watchChat, LIVE_LIMIT).reconnectAll();
   return redirected.value;
 });
