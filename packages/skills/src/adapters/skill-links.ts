@@ -2,8 +2,9 @@ import { lstat, mkdir, readlink, stat, symlink, unlink } from "node:fs/promises"
 import { dirname, join, resolve, sep } from "node:path";
 import type { LinkResult, SkillLinkSpec } from "../domain/values.ts";
 import type { LinkState, SkillLinks } from "../ports.ts";
+import { whenMissing } from "./fs-util.ts";
 
-const info = (path: string) => lstat(path).catch(() => null);
+const info = (path: string) => lstat(path).catch(whenMissing(null));
 
 /** Parent folders between the worktree and the link, derived from `excludePattern`. */
 function parentsOf(spec: SkillLinkSpec): string[] {
@@ -12,7 +13,7 @@ function parentsOf(spec: SkillLinkSpec): string[] {
   return segments.slice(0, -1).map((_, i) => join(worktree, ...segments.slice(0, i + 1)));
 }
 
-const inspectIn =
+const placeState =
   (versionsDir: string) =>
   async (spec: SkillLinkSpec): Promise<LinkState> => {
     for (const parent of parentsOf(spec)) {
@@ -22,7 +23,7 @@ const inspectIn =
     const leaf = await info(spec.linkPath);
     if (!leaf) return "free";
     if (leaf.isSymbolicLink()) {
-      const current = await readlink(spec.linkPath).catch(() => null);
+      const current = await readlink(spec.linkPath).catch(whenMissing(null));
       if (current === spec.target) return "ours";
       // A link into the pinned versions folder was left by livespec for an earlier version.
       if (
@@ -33,6 +34,12 @@ const inspectIn =
     }
     return "occupied";
   };
+
+/** The state of the link's place; `blocked` when the place cannot be checked. */
+const inspectIn = (versionsDir: string) => {
+  const state = placeState(versionsDir);
+  return (spec: SkillLinkSpec): Promise<LinkState> => state(spec).catch(() => "blocked");
+};
 
 const linkIn =
   (inspect: (spec: SkillLinkSpec) => Promise<LinkState>) =>
@@ -63,11 +70,7 @@ const linkIn =
 export function fsSkillLinks(skillsRoot: string): SkillLinks {
   const inspect = inspectIn(join(resolve(skillsRoot), "v"));
   return {
-    isDirectory: (path) =>
-      stat(path).then(
-        (s) => s.isDirectory(),
-        () => false,
-      ),
+    isDirectory: (path) => stat(path).then((s) => s.isDirectory(), whenMissing(false)),
     inspect,
     link: linkIn(inspect),
   };

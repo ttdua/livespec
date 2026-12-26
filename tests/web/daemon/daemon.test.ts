@@ -28,6 +28,11 @@ beforeEach(async () => {
 afterEach(() => rm(dir, { recursive: true, force: true }));
 
 const instanceFile = () => join(dir, "instance.json");
+/** A folder in its place makes reading the file fail with `EISDIR`. */
+const replaceInstanceFileByFolder = () => {
+  rmSync(instanceFile());
+  mkdirSync(instanceFile());
+};
 const exists = (p: string) =>
   stat(p).then(
     () => true,
@@ -338,8 +343,7 @@ describe("runDaemon", () => {
     const base = t.deps.serve;
     t.deps.serve = (port, fetch) => {
       // Make the final rename fail: instance.json becomes a directory.
-      rmSync(instanceFile());
-      mkdirSync(instanceFile());
+      replaceInstanceFileByFolder();
       return base(port, fetch);
     };
     await runDaemon(t.deps);
@@ -347,6 +351,81 @@ describe("runDaemon", () => {
     expect(t.calls.exit).toEqual([1]);
     expect(t.calls.out).toHaveLength(0);
   });
+
+  test("Server cannot be stopped", async () => {
+    const t = setup({
+      serve: (port) => ({
+        port,
+        stop: async () => {
+          throw new Error("stop refused");
+        },
+      }),
+      setOrigin: () => {
+        throw new Error("E");
+      },
+      compose: async () =>
+        fakeScope(() => {
+          throw new Error("dispose refused");
+        }),
+    });
+    await runDaemon(t.deps);
+    expect(t.calls.err).toEqual([
+      "livespec: clean-up failed: server: stop refused",
+      "livespec: clean-up failed: app container: dispose refused",
+      "E",
+    ]);
+    expect(await exists(instanceFile())).toBe(false);
+    expect(t.calls.exit).toEqual([1]);
+  });
+
+  test("Instance file cannot be read", async () => {
+    const t = setup({
+      serve: () => {
+        replaceInstanceFileByFolder();
+        throw new Error("E");
+      },
+    });
+    await runDaemon(t.deps);
+    expect(t.calls.err).toHaveLength(2);
+    expect(t.calls.err[0]).toStartWith("livespec: clean-up failed: instance file: EISDIR");
+    expect(t.calls.err[1]).toBe("E");
+    expect(t.calls.exit).toEqual([1]);
+  });
+
+  test("Instance file cannot be read at shutdown", async () => {
+    const t = setup();
+    await runDaemon(t.deps);
+    replaceInstanceFileByFolder();
+    t.signal("SIGTERM");
+    await t.exited;
+    expect(t.calls.err).toHaveLength(1);
+    expect(t.calls.err[0]).toStartWith("Shutdown cleanup failed: EISDIR");
+    expect(t.calls.exit).toEqual([0]);
+  });
+
+  test.skipIf(process.getuid?.() === 0)(
+    "Takeover lock cannot be read: reported and the launch goes on",
+    async () => {
+      await Bun.write(instanceFile(), JSON.stringify({ pid: 1, port: 4400 }));
+      let umask: number | undefined;
+      const t = setup({
+        // Runs just before the takeover: the lock is then created without read permission.
+        isAlive: () => {
+          umask ??= process.umask(0o400);
+          return false;
+        },
+      });
+      try {
+        await runDaemon(t.deps);
+      } finally {
+        if (umask !== undefined) process.umask(umask);
+      }
+      expect(t.calls.err).toHaveLength(1);
+      expect(t.calls.err[0]).toStartWith("livespec: clean-up failed: takeover lock: EACCES");
+      expect(t.calls.out).toContain("Listening on http://127.0.0.1:4317/");
+      expect(t.calls.exit).toEqual([]);
+    },
+  );
 
   test("signal during start-up releases the instance and exits 0", async () => {
     const t = setup();

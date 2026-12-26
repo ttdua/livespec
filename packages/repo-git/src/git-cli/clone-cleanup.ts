@@ -1,6 +1,6 @@
 import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { errnoCode } from "./fs-errors.ts";
+import { errnoCode, isMissing } from "./fs-errors.ts";
 
 const SWEEPS = 3;
 const SWEEP_DELAY_MS = 50;
@@ -13,8 +13,9 @@ async function removeEntries(target: string, keepRoot: boolean): Promise<void> {
   let names: string[] = [];
   try {
     names = await readdir(target);
-  } catch {
-    return;
+  } catch (error) {
+    if (isMissing(error)) return;
+    throw error;
   }
   await Promise.all(names.map((name) => rm(join(target, name), { recursive: true, force: true })));
 }
@@ -33,7 +34,7 @@ export async function targetState(target: string): Promise<TargetState> {
 /**
  * Removes what a cancelled clone wrote: the whole directory when the call created it, the
  * content of a directory that was empty before, and nothing in anything else. Sweeps repeat
- * briefly because an orphaned child may still write.
+ * briefly because an orphaned child may still write. Rejects when something cannot be removed.
  */
 export async function discardClone(target: string, before: TargetState): Promise<void> {
   if (before === "occupied") return;

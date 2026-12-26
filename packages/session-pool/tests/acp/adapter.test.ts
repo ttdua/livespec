@@ -2,11 +2,13 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { idOf, type SessionUpdate } from "@livespec/contracts";
 import * as v from "valibot";
 import { profileFor } from "../../src/domain/profiles.ts";
+import { spawnConfined } from "../../src/acp/confined-spawn.ts";
 import { bunSpawner } from "../../src/acp/process.ts";
 import type { AgentProcess, AgentSpawner } from "../../src/acp/protocol.ts";
-import { rig, until, type Rig } from "./test-support.ts";
+import { recordingLogger, rig, until, type LogLine, type Rig } from "./test-support.ts";
 import { SandboxRefusal } from "../../src/sandbox/refusal.ts";
 import { passThroughSandbox } from "../fakes/agent-sandbox.ts";
+import { NO_SANDBOX_ACCESS } from "../../src/domain/sandbox-access.ts";
 
 const rigs: Rig[] = [];
 afterEach(async () => {
@@ -811,5 +813,80 @@ describe("ACP adapter: sandbox", () => {
     expect(await r.spawned[0]?.proc.exited).toBe(127);
     const state = await r.sessions.state(S1);
     expect(!state.ok && state.error.code).toBe("not-found");
+  });
+});
+
+describe("ACP adapter: failures that are logged", () => {
+  const S1 = idOf("session", "s1");
+  const warned = (lines: readonly LogLine[]) =>
+    lines.filter((l) => l.level === "warn").map(({ msg, fields }) => ({ msg, fields }));
+
+  test("State folder that cannot be checked", async () => {
+    const error = Object.assign(new Error("/home/u/.claude"), { code: "EACCES" });
+    const r = await open(
+      { configOptions: MODEL_OPTIONS },
+      { sandbox: { wrap: () => Promise.reject(error) } },
+    );
+    const created = await r.sessions.create(r.request("s1", { role: "scout" }));
+    expect(!created.ok && created.error.code).toBe("unavailable");
+    expect(r.spawned).toEqual([]);
+    expect(warned(r.logs)).toEqual([
+      { msg: "agent process did not start", fields: { error: "Error", code: "EACCES" } },
+    ]);
+    expect(JSON.stringify(r.logs)).not.toContain("/home/u");
+  });
+
+  test("Process end cannot be observed", async () => {
+    const sandbox = passThroughSandbox();
+    const lines: LogLine[] = [];
+    const exited = Promise.withResolvers<number | null>();
+    const proc: AgentProcess = {
+      stdin: new WritableStream(),
+      stdout: new ReadableStream(),
+      exited: exited.promise,
+      stderrTail: () => "",
+      kill: async () => {},
+    };
+    await spawnConfined(
+      { sandbox, spawner: { spawn: () => proc }, logger: recordingLogger(lines) },
+      {
+        own: { command: "agent", args: [] },
+        cwd: "/w",
+        env: {},
+        confinement: {
+          lockedPaths: ["/w"],
+          scratch: "/s",
+          tmp: "/s/tmp",
+          writablePaths: [],
+          writableFiles: [],
+        },
+        access: NO_SANDBOX_ACCESS,
+        ended: () => false,
+        spawned: () => {},
+      },
+    );
+    exited.reject(new TypeError("no status of /w"));
+    expect(await until(() => sandbox.releases === 1)).toBe(true);
+    expect(warned(lines)).toEqual([
+      { msg: "agent process end not observed", fields: { error: "TypeError" } },
+    ]);
+  });
+
+  test.each([
+    ["Agent refuses the close", { closeError: true }, { error: "AcpRequestError" }],
+    ["Agent does not answer the close", { silentOn: ["session/close"] }, { code: "timeout" }],
+  ])("%s", async (_name, scenario, fields) => {
+    const r = await open({
+      configOptions: MODEL_OPTIONS,
+      capabilities: { close: true },
+      ...scenario,
+    });
+    await r.sessions.create(r.request("s1"));
+    expect(await r.sessions.close(S1)).toEqual({ ok: true, value: undefined });
+    await r.spawned[0]?.proc.exited;
+    expect(r.received("session/close")).toHaveLength(1);
+    expect(warned(r.logs)).toEqual([
+      { msg: "agent session not closed", fields: { sessionId: S1, ...fields } },
+    ]);
   });
 });

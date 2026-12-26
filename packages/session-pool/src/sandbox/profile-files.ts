@@ -1,5 +1,7 @@
 import { chmod, mkdir, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { Logger } from "@livespec/contracts";
+import { errorCode } from "../error-name.ts";
 import type { NonoProfile } from "./profile.ts";
 
 export type ProfileFiles = {
@@ -10,19 +12,21 @@ export type ProfileFiles = {
   folder(): Promise<string>;
   /** Writes `profile` to a new file only the owner can read and answers its path. */
   write(profile: NonoProfile): Promise<string>;
-  /** Removes a written file; never rejects. */
+  /** Removes a written file; never rejects, and logs a failure. */
   remove(file: string): Promise<void>;
 };
 
 const OWNER_FOLDER = 0o700;
 const OWNER_FILE = 0o600;
 
-const removeIfPossible = (path: string) =>
-  rm(path, { recursive: true, force: true }).catch(() => undefined);
-
 /** The profile files below `<dataDir>/sandbox`, which no confined process may write. */
-export function profileFiles(dataDir: string): ProfileFiles {
+export function profileFiles(dataDir: string, logger: Logger): ProfileFiles {
   let cleared: Promise<void> | undefined;
+
+  const removeIfPossible = (path: string) =>
+    rm(path, { recursive: true, force: true }).catch((error: unknown) => {
+      logger.warn("sandbox profile not removed", { code: errorCode(error) });
+    });
 
   async function make(): Promise<string> {
     const path = join(dataDir, "sandbox");

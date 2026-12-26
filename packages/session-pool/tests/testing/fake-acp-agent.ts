@@ -95,12 +95,13 @@ const scenarioSchema = v.object({
   /** Session modes the agent answers with; `session/set_mode` changes the current one. */
   modes: v.optional(v.object({ current: v.string(), available: v.array(v.string()) })),
   setModeError: v.optional(v.boolean()),
+  closeError: v.optional(v.boolean()),
   sessionId: v.optional(v.string()),
   turns: v.optional(v.array(turnSchema)),
   defaultTurn: v.optional(turnSchema),
   replay: v.optional(v.array(v.string())),
   exitDuring: v.optional(v.string()),
-  /** Session setup methods that are recorded and never answered. */
+  /** Session setup and close methods that are recorded and never answered. */
   silentOn: v.optional(v.array(v.string())),
   steeringError: v.optional(v.number()),
   /** Raw answer returned during a turn instead of `injected`. */
@@ -447,8 +448,10 @@ function sessionHandlers(state: FakeAgentState): AgentApp {
       }
       return { configOptions: state.configOptions() };
     })
-    .onRequest("session/close", ({ params }) => {
+    .onRequest("session/close", async ({ params }) => {
       state.record({ method: "session/close", params });
+      await state.answering("session/close");
+      if (scenario.closeError === true) throw RequestError.internalError(undefined, "no close");
       return {};
     });
 }

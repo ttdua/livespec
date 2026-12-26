@@ -1,6 +1,9 @@
-import { realpath, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import type { Logger } from "@livespec/contracts";
 import { TOOLCHAIN_READS } from "../domain/toolchains.ts";
+import { errorCode, errorName } from "../error-name.ts";
+import { realPathIfAny, unlessMissing } from "../missing-path.ts";
 import { existingPaths, expandHome, readablePaths } from "./existing-paths.ts";
 import { isTooWide, sharedFolders } from "./width.ts";
 
@@ -16,6 +19,7 @@ export type HostPaths = {
 };
 
 const GIT_TIMEOUT_MS = 10_000;
+const GIT_FILE_LEFT_OUT = "git file left out of the sandbox";
 const FILE_ORIGIN = "file:";
 const INCLUDE_KEY = /^include(?:if\..*)?\.path$/s;
 /** The settings that name the user's own ignore and attributes files, as git lists them. */
@@ -86,14 +90,34 @@ export async function listGitConfigFiles(
   return [...new Set([...filesOf(listing, env.HOME ?? ""), ...defaultUserFiles(env)])];
 }
 
-async function only(paths: readonly string[], kind: "isFile" | "isDirectory") {
+/** Whether `path` leads to a `kind`; a missing path does not. */
+async function isA(path: string, kind: "isFile" | "isDirectory"): Promise<boolean> {
+  const info = await stat(path).catch(unlessMissing);
+  return info?.[kind]() === true;
+}
+
+/** Warns with `msg` about an entry that cannot be checked, which is then left out. */
+function leaveOut(logger: Logger, msg: string, error: unknown): readonly string[] {
+  logger.warn(msg, { code: errorCode(error) });
+  return [];
+}
+
+/**
+ * What `namesOf` answers for all the entries, each once. An entry it rejects for is left out with
+ * a warning `msg`, and the others still count.
+ */
+async function eachOnItsOwn(
+  entries: readonly string[],
+  namesOf: (entry: string) => Promise<readonly string[]>,
+  msg: string,
+  logger: Logger,
+): Promise<readonly string[]> {
   const found = await Promise.all(
-    paths.map(async (path) => {
-      const info = await stat(path).catch(() => undefined);
-      return info?.[kind]() === true ? path : undefined;
-    }),
+    [...new Set(entries)].map((entry) =>
+      namesOf(entry).catch((error: unknown) => leaveOut(logger, msg, error)),
+    ),
   );
-  return found.filter((path) => path !== undefined);
+  return [...new Set(found.flat())];
 }
 
 /** The folder that holds the installation of the program whose real file is `file`. */
@@ -118,6 +142,13 @@ async function installations(
   return files.map((file) => installationOf(file, o.home, shared));
 }
 
+/** The names of the git file, none when there is no such file. */
+async function gitFileNames(file: string, home: string): Promise<readonly string[]> {
+  const names = await readablePaths([file], home);
+  const areFiles = await Promise.all(names.map((name) => isA(name, "isFile")));
+  return names.filter((_name, index) => areFiles[index] === true);
+}
+
 /** The names of the folders, leaving out every one that either name shows to be too wide. */
 async function openable(
   folders: readonly string[],
@@ -137,36 +168,74 @@ async function linkedCommand(command: string): Promise<readonly string[]> {
 
 /**
  * Git's configuration file below `.config`, when a link leads there and the file is missing: git
- * stops unless it may follow that link to find that there is nothing.
+ * stops unless it may follow that link to find that there is nothing. Rejects when the way there
+ * cannot be checked.
  */
 async function missingBehindLink(home: string): Promise<readonly string[]> {
   const file = join(home, ".config/git/config");
   for (let found = file; found !== home; found = dirname(found)) {
-    const real = await realpath(found).catch(() => undefined);
+    const real = await realPathIfAny(found);
     if (real !== undefined) return found === file || real === found ? [] : [file];
   }
   return [];
 }
 
+/** The names of the folders of `path` that may be opened. */
+const pathFolders = (
+  path: string,
+  home: string,
+  shared: readonly string[],
+  logger: Logger,
+): Promise<readonly string[]> =>
+  eachOnItsOwn(
+    path.split(":").filter(isAbsolute),
+    async (folder) => ((await isA(folder, "isDirectory")) ? openable([folder], home, shared) : []),
+    "folder of PATH left out of the sandbox",
+    logger,
+  );
+
+/** The names of git's files that exist, and of its configuration file a link leads away from. */
+async function gitFiles(
+  home: string,
+  gitConfigFiles: () => Promise<readonly string[]>,
+  logger: Logger,
+): Promise<readonly string[]> {
+  const listed = await gitConfigFiles().catch((error: unknown): readonly string[] => {
+    logger.warn("git files left out of the sandbox", { error: errorName(error) });
+    return [];
+  });
+  const found = await eachOnItsOwn(
+    listed,
+    (file) => gitFileNames(file, home),
+    GIT_FILE_LEFT_OUT,
+    logger,
+  );
+  const behindLink = await missingBehindLink(home).catch((error: unknown) =>
+    leaveOut(logger, GIT_FILE_LEFT_OUT, error),
+  );
+  return [...found, ...behindLink];
+}
+
 /**
  * The folders of `path`, the installations of `command` and of `node`, the toolchain folders and
- * git's files that `gitConfigFiles` names, as far as they exist. `home` must be real.
+ * git's files that `gitConfigFiles` names, as far as they exist. `home` must be real. A folder of
+ * `path` or a git file that cannot be checked is left out with a warning, and so are all git files
+ * when they cannot be listed. Rejects when any other path cannot be checked.
  */
 export async function hostPaths(o: {
   home: string;
   path: string;
   command: string;
   gitConfigFiles(): Promise<readonly string[]>;
+  logger: Logger;
 }): Promise<HostPaths> {
-  const onPath = await only(o.path.split(":").filter(isAbsolute), "isDirectory");
   const shared = await sharedFolders(o.home, SHARED_FOLDERS);
+  const onPath = await pathFolders(o.path, o.home, shared, o.logger);
   const installed = await installations([o.command, "node"], o, shared);
   const toolchains = TOOLCHAIN_READS.map((path) => expandHome(path, o.home));
-  const opened = await openable([...onPath, ...installed, ...toolchains], o.home, shared);
-  const gitFiles = await o.gitConfigFiles().catch((): readonly string[] => []);
-  const configs = await only(await readablePaths(gitFiles, o.home), "isFile");
+  const opened = await openable([...installed, ...toolchains], o.home, shared);
   return {
-    read: [...new Set([...(await linkedCommand(o.command)), ...opened])],
-    readFiles: [...configs, ...(await missingBehindLink(o.home))],
+    read: [...new Set([...(await linkedCommand(o.command)), ...onPath, ...opened])],
+    readFiles: await gitFiles(o.home, () => o.gitConfigFiles(), o.logger),
   };
 }

@@ -9,12 +9,8 @@ export interface SpecsHook {
 
 /** Refreshes the query when its view was read at a different docs version than `live`. */
 async function refreshIfStale(query: ReturnType<typeof getSpecs>, live: string): Promise<void> {
-  try {
-    const view = await query;
-    if (viewIsStale(view.version, live)) await query.refresh();
-  } catch {
-    // An unknown project rejects `loaded()` already; nothing to refresh.
-  }
+  const view = await query;
+  if (viewIsStale(view.version, live)) await query.refresh();
 }
 
 class SpecsState implements SpecsHook {
@@ -27,7 +23,7 @@ class SpecsState implements SpecsHook {
     $effect(() => {
       const live = this.#live.current;
       if (live === undefined) return;
-      void refreshIfStale(getSpecs(id()), live);
+      void refreshIfStale(getSpecs(id()), live).catch(() => undefined);
     });
   }
 

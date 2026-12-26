@@ -2,7 +2,12 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { idOf, isRecord } from "@livespec/contracts";
-import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  SequentialIdGenerator,
+  noopLogger,
+} from "@livespec/contracts/fakes";
 import { GitCli, RepoWorkspace, bunCommandRunner, type CommandRunner } from "../src/index.ts";
 import { cliSubject } from "./support/subject.ts";
 import { recordingLogger, recordingTracer, type LogEntry } from "./support/recording.ts";
@@ -56,7 +61,7 @@ test("opening a project over authenticated http publishes events without the tok
   const entries: LogEntry[] = [];
   const tracer = recordingTracer();
   const ws = new RepoWorkspace({
-    git: new GitCli({ env: isolatedGitEnv(home) }),
+    git: new GitCli({ logger: noopLogger, env: isolatedGitEnv(home) }),
     logger: recordingLogger(entries),
     tracer,
     schemes: ["http:"],

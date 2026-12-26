@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { Stats } from "node:fs";
 import { join } from "node:path";
+import { closeAfterFailure } from "../composition/close-after-failure.ts";
 
 const POLL_MS = 25;
 const STALE_LOCK_MS = 5000;
@@ -21,6 +22,8 @@ export type InstanceDeps = {
   pid: number;
   isAlive: (pid: number) => boolean;
   probe: (port: number) => Promise<boolean>;
+  /** Receives one line when the takeover lock cannot be released; the launch goes on. */
+  report: (message: string) => void;
   waitMs?: number;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -34,6 +37,16 @@ type Verdict =
   | { kind: "gone" };
 
 const isCode = (error: unknown, code: string): boolean => isRecord(error) && error.code === code;
+
+/** The text of `path`, or null when it is absent; any other failure rejects. */
+const readIfPresent = async (path: string): Promise<string | null> => {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if (isCode(error, "ENOENT")) return null;
+    throw error;
+  }
+};
 
 const parseRecord = (raw: string): InstanceRecord | null => {
   try {
@@ -68,13 +81,8 @@ const createExclusive = async (path: string, content: string): Promise<boolean> 
 };
 
 const classify = async (file: string, deps: InstanceDeps): Promise<Verdict> => {
-  let raw: string;
-  try {
-    raw = await readFile(file, "utf8");
-  } catch (error) {
-    if (isCode(error, "ENOENT")) return { kind: "gone" };
-    throw error;
-  }
+  const raw = await readIfPresent(file);
+  if (raw === null) return { kind: "gone" };
   const record = parseRecord(raw);
   if (record === null || !deps.isAlive(record.pid)) return { kind: "stale", raw };
   if (record.port === null) return { kind: "starting" };
@@ -112,20 +120,30 @@ const reapStaleLock = async (lock: string, nowMs: number): Promise<void> => {
 
 /**
  * Releases our takeover lock only while it still holds our content (same
- * accepted read-then-rm window as `removeStaleLock`).
+ * accepted read-then-rm window as `removeStaleLock`). A lock that cannot be read
+ * or removed is reported in one line; the promise never rejects.
  * @internal exported for tests
  */
-export const releaseTakeoverLock = async (lock: string, owner: string): Promise<void> => {
-  const held = await readFile(lock, "utf8").catch(() => null);
-  if (held === owner) await rm(lock, { force: true });
+export const releaseTakeoverLock = async (
+  lock: string,
+  owner: string,
+  report: (message: string) => void,
+): Promise<void> => {
+  await closeAfterFailure(report, [
+    {
+      name: "takeover lock",
+      run: async () => {
+        if ((await readIfPresent(lock)) === owner) await rm(lock, { force: true });
+      },
+    },
+  ]);
 };
 
 /** Replaces the stale instance file; false when the attempt must restart. */
 const takeOver = async (
-  dir: string,
+  { dir, pid, report }: InstanceDeps,
   staleRaw: string,
   content: string,
-  pid: number,
   nowMs: number,
 ): Promise<boolean> => {
   const file = join(dir, "instance.json");
@@ -136,18 +154,13 @@ const takeOver = async (
     return false;
   }
   try {
-    let current: string;
-    try {
-      current = await readFile(file, "utf8");
-    } catch (error) {
-      if (!isCode(error, "ENOENT")) throw error;
-      return await createExclusive(file, content);
-    }
+    const current = await readIfPresent(file);
+    if (current === null) return await createExclusive(file, content);
     if (current !== staleRaw) return false;
     await rm(file, { force: true });
     return await createExclusive(file, content);
   } finally {
-    await releaseTakeoverLock(lock, owner);
+    await releaseTakeoverLock(lock, owner, report);
   }
 };
 
@@ -164,8 +177,8 @@ const makeLock = (file: string, pid: number): InstanceResult => ({
     }
   },
   async release() {
-    const record = parseRecord(await readFile(file, "utf8").catch(() => ""));
-    if (record?.pid === pid) await rm(file, { force: true });
+    const raw = await readIfPresent(file);
+    if (raw !== null && parseRecord(raw)?.pid === pid) await rm(file, { force: true });
   },
 });
 
@@ -187,8 +200,7 @@ export const acquireInstance = async (deps: InstanceDeps): Promise<InstanceResul
     const verdict = await classify(file, deps);
     if (verdict.kind === "running") return verdict;
     if (verdict.kind === "stale") {
-      if (await takeOver(deps.dir, verdict.raw, fresh, deps.pid, now()))
-        return makeLock(file, deps.pid);
+      if (await takeOver(deps, verdict.raw, fresh, now())) return makeLock(file, deps.pid);
     }
     if (!(await wait())) {
       throw new Error(`Another livespec instance is starting or holds the lock in ${deps.dir}`);

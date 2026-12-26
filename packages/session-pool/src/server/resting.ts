@@ -1,6 +1,6 @@
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
 import { isLive, isOver } from "../domain/session.ts";
-import { errorName } from "../error-name.ts";
+import { errorCode, errorName } from "../error-name.ts";
 import type { SessionRecord } from "../store/index.ts";
 import type { PoolCore } from "./context.ts";
 import { isCalledOff } from "./opening.ts";
@@ -72,6 +72,7 @@ async function resumeResting(
     core.deps.logger.warn("session reattach threw", {
       sessionId: rec.id,
       error: errorName(error),
+      code: errorCode(error),
     });
     if (isCalledOff(core, rec.id)) await abandonResume(core, rec);
     else await failBroken(core, rec.id, (state) => !isOver(state));

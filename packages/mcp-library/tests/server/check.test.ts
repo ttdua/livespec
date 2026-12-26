@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
+import { noopLogger } from "@livespec/contracts/fakes";
 import { join } from "node:path";
 import type { VariableResolution } from "../../src/domain/values.ts";
 import type { McpProbe } from "../../src/ports.ts";
@@ -171,7 +172,7 @@ describe("check", () => {
 
   test("checks through the SDK probe", async () => {
     const slow = await setup({
-      probe: sdkMcpProbe(),
+      probe: sdkMcpProbe({ logger: noopLogger }),
       checkTimeoutMs: 8000,
       values: { FIXTURE_TOKEN: "t" },
     });

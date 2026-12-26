@@ -2,7 +2,12 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Change } from "@livespec/changes";
 import { idOf, ok, type ChangeId, type GitAuth, type Result } from "@livespec/contracts";
-import { InMemoryEventBus, ManualClock, SequentialIdGenerator } from "@livespec/contracts/fakes";
+import {
+  InMemoryEventBus,
+  ManualClock,
+  noopLogger,
+  SequentialIdGenerator,
+} from "@livespec/contracts/fakes";
 import { DEFAULT_PROJECT_SETTINGS, type Project } from "@livespec/projects";
 import { changePath, GitCli, RepoWorkspace, SpecsExport } from "@livespec/repo-git";
 import { shipRepoOf } from "../../../../apps/web/src/lib/server/composition/ship-repo.ts";
@@ -74,7 +79,7 @@ export async function openRealGit(o: {
   const { root, name, url, auth, env, changeId } = o;
   const logger = recordingLogger();
   const tracer = recordingTracer();
-  const git = new GitCli({ env });
+  const git = new GitCli({ logger: noopLogger, env });
   const workspace = new RepoWorkspace({ git, logger, tracer, schemes: ["http:"] });
   const ref = { root, owner: "acme", repo: name, change: CHANGE };
   const clone = must(await workspace.openProject(ref, { url, auth })).path;

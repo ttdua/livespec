@@ -213,6 +213,31 @@ describe("System One client", () => {
     expect(watch.n).toBe(1);
   });
 
+  test.each([
+    [
+      "throws",
+      (): Promise<void> => {
+        throw new Error("cancel");
+      },
+    ],
+    ["rejects", (): Promise<void> => Promise.reject(new Error("cancel"))],
+  ])("a cancel that %s does not change the outcome", async (_, fail) => {
+    let cancels = 0;
+    const response = new Response("x", { status: 500 });
+    Object.defineProperty(response, "body", {
+      value: {
+        cancel: () => {
+          cancels++;
+          return fail();
+        },
+      },
+    });
+    const { decider } = setup(() => response);
+    const r = await decider.decideEffort(req);
+    expect(!r.ok && r.error.code).toBe("unavailable");
+    expect(cancels).toBe(1);
+  });
+
   test("body is cancelled on a timeout", async () => {
     const watch = cancelWatch();
     const stalled = new ReadableStream<Uint8Array>({

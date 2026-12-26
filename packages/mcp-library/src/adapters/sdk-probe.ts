@@ -1,5 +1,5 @@
 import { domainError, err, ok } from "@livespec/contracts";
-import type { Async, McpServerSpec, TimerHandle, Timers } from "@livespec/contracts";
+import type { Async, Logger, McpServerSpec, TimerHandle, Timers } from "@livespec/contracts";
 import { systemTimers } from "@livespec/contracts/system";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -127,13 +127,16 @@ async function run(
 }
 
 /** MCP start check through the official SDK client (stdio and streamable HTTP). */
-export function sdkMcpProbe(options: { readonly timers?: Timers } = {}): McpProbe {
+export function sdkMcpProbe(options: {
+  readonly logger: Logger;
+  readonly timers?: Timers;
+}): McpProbe {
   const timers = options.timers ?? systemTimers;
   return {
     async listTools(spec, o): Async<readonly ToolInfo[], Code> {
       try {
         if (spec.transport === "stdio") {
-          const s = openStdio(spec);
+          const s = openStdio(spec, options.logger);
           return ok(await run(spec, s.transport, s.stderrTail, s.kill, o.timeoutMs, timers));
         }
         const transport = new StreamableHTTPClientTransport(new URL(spec.url), {

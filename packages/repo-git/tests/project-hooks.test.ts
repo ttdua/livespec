@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import { noopLogger } from "@livespec/contracts/fakes";
 import {
   appendFileSync,
   chmodSync,
@@ -41,7 +42,7 @@ function setUp() {
     setupEnv,
     remote,
     clone,
-    git: new GitCli({ env }),
+    git: new GitCli({ logger: noopLogger, env }),
     mark: join(root, "ran"),
     plantedMark: join(root, "planted-ran"),
   };

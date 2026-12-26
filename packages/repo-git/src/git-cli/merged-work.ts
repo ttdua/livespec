@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { domainError, err, ok } from "@livespec/contracts";
+import { domainError, err, ok, type Logger } from "@livespec/contracts";
 import { asFailed, type GitExec, type GitResult } from "./exec.ts";
+import { errnoCode } from "./fs-errors.ts";
 
 /** Two commits of a repository, by sha, and where its objects are. */
 export type MergedWorkQuery = Readonly<{
@@ -150,18 +151,25 @@ async function repeatsMerge(
   return again.ok ? ok(again.value === tree) : again;
 }
 
-/** Removes the folder as far as that is possible; one that stays behind is no failure. */
-const discard = (dir: string): Promise<void> =>
-  rm(dir, { recursive: true, force: true }).catch(() => undefined);
+/**
+ * Removes the folder as far as that is possible; one that stays behind is no failure and is logged
+ * as a warning with the error code.
+ */
+const discard = (dir: string, logger: Logger): Promise<void> =>
+  rm(dir, { recursive: true, force: true }).catch((error: unknown) => {
+    logger.warn("merge check folder not removed", { code: errnoCode(error) });
+  });
 
 /**
  * Whether merging `head` again where `commit` was merged gives the files of `commit`. Runs in a
  * temporary repository that borrows the objects, so no configuration or attribute of the repository
- * counts and nothing is written to it. `exec` has to run with `unconfiguredEnv`.
+ * counts and nothing is written to it. `exec` has to run with `unconfiguredEnv`. A temporary folder
+ * that cannot be removed is logged to `logger` and does not change the answer.
  */
 export async function holdsMergedWork(
   exec: GitExec,
   query: MergedWorkQuery,
+  logger: Logger,
 ): Promise<GitResult<boolean>> {
   let scratch: string | undefined;
   try {
@@ -176,6 +184,6 @@ export async function holdsMergedWork(
   } catch (error) {
     return err(domainError("failed", `cannot check a merged head: ${String(error)}`));
   } finally {
-    if (scratch !== undefined) await discard(scratch);
+    if (scratch !== undefined) await discard(scratch, logger);
   }
 }

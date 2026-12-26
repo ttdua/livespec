@@ -1,9 +1,11 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, onTestFinished, spyOn, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ManualTimers } from "@livespec/contracts/fakes";
+import type { Logger, VerifyRequest } from "@livespec/contracts";
+import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { describeVerifyContract } from "@livespec/contracts/testing";
 import { BunVerify } from "../src/verify/bun-verify.ts";
+import { recordingLogger } from "./support/recording.ts";
 import { cleanupTemp, makeTemp } from "./support/temp.ts";
 
 afterAll(cleanupTemp);
@@ -11,7 +13,7 @@ afterAll(cleanupTemp);
 const quote = (text: string) => text.replaceAll("'", "'\\''");
 
 describeVerifyContract("BunVerify", () => ({
-  verify: new BunVerify({ killGraceMs: 100 }),
+  verify: new BunVerify({ logger: noopLogger, killGraceMs: 100 }),
   cwd: makeTemp(),
   commands: {
     pass: "true",
@@ -52,8 +54,93 @@ async function untilStarted(cwd: string, timers: ManualTimers, files: string[]):
   throw new Error("process did not start in time");
 }
 
+/** Gives the first chunk of `source`, then fails the read. */
+function failingAfterFirstChunk(source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> {
+  const reader = source.getReader();
+  let delivered = false;
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      if (delivered) {
+        controller.error(new RangeError("pipe broke"));
+        return;
+      }
+      delivered = true;
+      const { value } = await reader.read();
+      if (value !== undefined) controller.enqueue(value);
+    },
+  });
+}
+
+/**
+ * Runs a command under a deadline that never fires. When the test finishes, passed or not, the run
+ * is cancelled and waited for, so no shell is left.
+ */
+function runWithinTest(
+  logger: Logger,
+  request: Pick<VerifyRequest, "command" | "cwd" | "onOutput">,
+) {
+  const controller = new AbortController();
+  const running = new BunVerify({ logger, timers: new ManualTimers() }).run({
+    ...request,
+    timeoutMs: 600_000,
+    secrets: [],
+    signal: controller.signal,
+  });
+  onTestFinished(async () => {
+    controller.abort();
+    await running;
+  });
+  return running;
+}
+
+describe("BunVerify lost output", () => {
+  test("Output stream breaks", async () => {
+    const logger = recordingLogger();
+    const breaking = new Proxy(Bun.spawn, {
+      apply(spawn, self, args) {
+        const child: Bun.Subprocess = Reflect.apply(spawn, self, args);
+        if (!(child.stdout instanceof ReadableStream)) throw new Error("stdout is not piped");
+        Object.defineProperty(child, "stdout", { value: failingAfterFirstChunk(child.stdout) });
+        return child;
+      },
+    });
+    const spy = spyOn(Bun, "spawn").mockImplementation(breaking);
+    onTestFinished(() => {
+      spy.mockRestore();
+    });
+    const outcome = await runWithinTest(logger, { command: "printf first-chunk", cwd: makeTemp() });
+    expect(outcome).toMatchObject({ kind: "green", exitCode: 0, outputTail: "first-chunk" });
+    expect(logger.entries).toEqual([
+      { level: "warn", msg: "verify output not read", fields: { error: "RangeError" } },
+    ]);
+  });
+
+  test.each([
+    { exitCode: 0, kind: "green" },
+    { exitCode: 1, kind: "red" },
+  ])("Throwing output listener ($kind)", async ({ exitCode, kind }) => {
+    const logger = recordingLogger();
+    const cwd = makeTemp();
+    let calls = 0;
+    const outcome = await runWithinTest(logger, {
+      command: `mkfifo ack; exec 3<>ack; echo a; read _ <&3; echo b; read _ <&3; echo c; exit ${exitCode}`,
+      cwd,
+      onOutput: () => {
+        calls++;
+        if (calls < 3) writeFileSync(join(cwd, "ack"), "\n", { flag: "r+" });
+        throw new RangeError("listener bug");
+      },
+    });
+    expect(outcome).toMatchObject({ kind, exitCode, outputTail: "a\nb\nc\n" });
+    expect(calls).toBe(3);
+    expect(logger.entries).toEqual([
+      { level: "warn", msg: "verify output listener failed", fields: { error: "RangeError" } },
+    ]);
+  });
+});
+
 describe("BunVerify specifics", () => {
-  const verify = new BunVerify({ killGraceMs: 100 });
+  const verify = new BunVerify({ logger: noopLogger, killGraceMs: 100 });
 
   test("Parent environment stays out", async () => {
     process.env.LIVESPEC_TEST_SECRET = "s3cret";
@@ -75,7 +162,7 @@ describe("BunVerify specifics", () => {
   test("Descendants are stopped on timeout", async () => {
     const cwd = makeTemp();
     const timers = new ManualTimers();
-    const manual = new BunVerify({ killGraceMs: 100, timers });
+    const manual = new BunVerify({ logger: noopLogger, killGraceMs: 100, timers });
     const running = manual.run({
       command: "(sleep 30 & echo $! > grandchild.pid; wait) & sleep 30",
       cwd,
@@ -111,7 +198,7 @@ describe("BunVerify specifics", () => {
   test("a process ignoring TERM is killed and the pipe abandoned", async () => {
     const cwd = makeTemp();
     const timers = new ManualTimers();
-    const manual = new BunVerify({ killGraceMs: 100, timers });
+    const manual = new BunVerify({ logger: noopLogger, killGraceMs: 100, timers });
     const running = manual.run({
       command:
         "trap '' TERM; (trap '' TERM; echo $$ > gc.pid; sleep 30) & echo $$ > leader.pid; wait",

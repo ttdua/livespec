@@ -19,6 +19,7 @@ function setup() {
       published.push(tail);
       if (gate) await gate;
     },
+    onError: () => {},
   });
   const fire = () => {
     for (const t of timers.splice(0)) if (!t.cancelled) t.fn();
@@ -88,4 +89,24 @@ test("publishes are chained in order", async () => {
   s.unblock();
   await flushed;
   expect(s.published).toEqual(["a", "b"]);
+});
+
+test("a failed publish is reported and the next tail is still published", async () => {
+  const published: string[] = [];
+  const errors: unknown[] = [];
+  const failure = new Error("no event");
+  const throttle = createOutputThrottle({
+    intervalMs: 1000,
+    schedule: () => () => {},
+    publish: async (tail) => {
+      if (tail === "a") throw failure;
+      published.push(tail);
+    },
+    onError: (error) => errors.push(error),
+  });
+  throttle.push("a");
+  throttle.push("b");
+  await throttle.flush();
+  expect(errors).toEqual([failure]);
+  expect(published).toEqual(["b"]);
 });

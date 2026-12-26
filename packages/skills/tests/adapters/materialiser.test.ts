@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeWritable } from "../testing/make-writable.ts";
@@ -100,6 +100,19 @@ describe("materialiser locked winner", () => {
 });
 
 describe("materialiser reuse", () => {
+  test.skipIf(asRoot)("a version folder that cannot be checked rejects ensure", async () => {
+    const closed = join(root, "v", "h1");
+    await mkdir(closed, { recursive: true });
+    await chmod(closed, 0o000);
+    try {
+      await expect(
+        createMaterialiser(root).ensure({ name: "x", contentHash: "h1", files }),
+      ).rejects.toMatchObject({ code: "EACCES" });
+    } finally {
+      await chmod(closed, 0o755);
+    }
+  });
+
   test.skipIf(asRoot)("an existing unlocked folder is locked by ensure", async () => {
     await mkdir(join(root, "v", "h1", "x"), { recursive: true });
     await writeFile(join(root, "v", "h1", "x", "SKILL.md"), "hello");

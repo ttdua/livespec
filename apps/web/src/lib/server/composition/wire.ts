@@ -794,6 +794,7 @@ export function wireApp(a: AppAdapters): Scope {
                 home: a.skills.home,
                 skillsRoot: a.skills.root,
                 codec: bunSkillCodec,
+                logger: r.resolve(LoggerToken),
               }),
             pack: a.skills.pack ?? createPackSkills(packsRepo),
             codec: bunSkillCodec,
@@ -812,7 +813,7 @@ export function wireApp(a: AppAdapters): Scope {
           createMcpLibrary({
             db: r.resolve(StoreToken),
             secrets: a.mcpLibrary?.secrets ?? new InMemorySecretSource({}),
-            probe: a.mcpLibrary?.probe ?? sdkMcpProbe(),
+            probe: a.mcpLibrary?.probe ?? sdkMcpProbe({ logger: r.resolve(LoggerToken) }),
             projects: { exists: async (id) => (await r.resolve(ProjectsToken).get(id)).ok },
             clock: r.resolve(ClockToken),
             logger: r.resolve(LoggerToken),

@@ -33,7 +33,7 @@ class BoardState implements BoardHook {
       const token = this.#live.current;
       if (token === undefined) return;
       this.#latest = { id: id(), token };
-      if (this.#running === 0) void this.#check(token);
+      if (this.#running === 0) void this.#check(token).catch(() => undefined);
     });
   }
 
@@ -52,12 +52,8 @@ class BoardState implements BoardHook {
   /** Re-reads the board when `token` shows it is behind; the stamp is the same on both sides. */
   async #check(token: string): Promise<void> {
     const query = getBoard(this.#id());
-    try {
-      const board = await query;
-      if (isStale(board.version, token)) await query.refresh();
-    } catch {
-      // An unknown project rejects `loaded()` already; a failed refresh retries on the next token.
-    }
+    const board = await query;
+    if (isStale(board.version, token)) await query.refresh();
   }
 
   async #run(changeId: string, action: BoardAction): Promise<void> {
@@ -78,7 +74,8 @@ class BoardState implements BoardHook {
     } finally {
       this.#running--;
       const latest = this.#latest;
-      if (this.#running === 0 && latest?.id === this.#id()) void this.#check(latest.token);
+      if (this.#running === 0 && latest?.id === this.#id())
+        void this.#check(latest.token).catch(() => undefined);
     }
   }
 }

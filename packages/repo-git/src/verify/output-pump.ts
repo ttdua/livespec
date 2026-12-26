@@ -1,14 +1,18 @@
+import type { Logger } from "@livespec/contracts";
+import { errorName } from "../error-name.ts";
 import type { OutputBuffer } from "./output-buffer.ts";
 
 /** Reads a child's stdout into an `OutputBuffer`; stops cleanly once closed. */
 export class OutputPump {
   #closed = false;
+  #listenerFailed = false;
   readonly #reader: ReadableStreamDefaultReader<Uint8Array>;
 
   constructor(
     stream: ReadableStream<Uint8Array>,
     private readonly buffer: OutputBuffer,
     private readonly onOutput: ((tail: string) => void) | undefined,
+    private readonly logger: Logger,
   ) {
     this.#reader = stream.getReader();
   }
@@ -22,8 +26,8 @@ export class OutputPump {
         this.buffer.append(value);
         this.#notify();
       }
-    } catch {
-      // A broken stream keeps what was read; the exit code still decides the outcome.
+    } catch (error) {
+      this.logger.warn("verify output not read", { error: errorName(error) });
     }
   }
 
@@ -41,8 +45,10 @@ export class OutputPump {
   #notify(): void {
     try {
       this.onOutput?.(this.buffer.tail());
-    } catch {
-      // A failing progress listener must not affect the run.
+    } catch (error) {
+      if (this.#listenerFailed) return;
+      this.#listenerFailed = true;
+      this.logger.warn("verify output listener failed", { error: errorName(error) });
     }
   }
 }

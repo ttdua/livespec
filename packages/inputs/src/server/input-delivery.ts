@@ -59,10 +59,11 @@ function createPendingPublishes(): PendingPublishes {
       const set = pending.get(s) ?? new Set<Promise<void>>();
       pending.set(s, set);
       set.add(p);
-      void p.finally(() => {
+      const release = () => {
         set.delete(p);
         if (set.size === 0 && pending.get(s) === set) pending.delete(s);
-      });
+      };
+      void p.then(release, release);
     },
     async settled(s) {
       const set = pending.get(s);

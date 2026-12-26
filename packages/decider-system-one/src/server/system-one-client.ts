@@ -42,11 +42,7 @@ function createGuard(): Guard {
   const cancels: (() => Promise<unknown> | void)[] = [];
   let closed = false;
   const run = (cancel: () => Promise<unknown> | void) => {
-    try {
-      void Promise.resolve(cancel()).catch(() => {});
-    } catch {
-      // cancelling is best effort
-    }
+    void Promise.try(cancel).catch(() => {});
   };
   return {
     register(cancel) {

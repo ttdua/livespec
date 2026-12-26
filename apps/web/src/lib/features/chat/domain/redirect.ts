@@ -1,3 +1,4 @@
+import type { RedirectOptionId } from "./redirect-options.ts";
 import type { ChatEntryView, ChatPageView, RelatedView, RoutingView } from "./views.ts";
 
 /** What a redirect asks for, as the remote command carries it. */
@@ -34,10 +35,10 @@ export function withRouting(page: ChatPageView, messageId: string, to: RoutingVi
 /** The reasons shown on the line when a redirect is refused. */
 export const REDIRECT_FALLBACK_REASON = "redirect refused";
 
-type ChangeHit = { readonly kind: string; readonly id: string; readonly title: string };
+export type RedirectHit = { readonly kind: string; readonly id: string; readonly title: string };
 
 /** The changes of a `chg:` search that are not closed, per the related read. */
-export function openChangeHits<T extends ChangeHit>(
+export function openChangeHits<T extends RedirectHit>(
   hits: readonly T[],
   related: RelatedView | undefined,
 ): readonly T[] {
@@ -48,13 +49,61 @@ export function openChangeHits<T extends ChangeHit>(
   });
 }
 
+export type OpenShaping = {
+  readonly id: string;
+  readonly title: string;
+  readonly status: string;
+};
+
 /** The open Shapings of the related read, in their order. */
-export function openShapings(
-  related: RelatedView | undefined,
-): readonly { readonly id: string; readonly title: string; readonly status: string }[] {
+export function openShapings(related: RelatedView | undefined): readonly OpenShaping[] {
   return Object.entries(related?.shapings ?? {})
     .filter(([, s]) => s.open)
     .map(([id, s]) => ({ id, title: s.title, status: s.status }));
+}
+
+/**
+ * The text to search for the step: the changes for any `text`, the Shapings for a non-blank one.
+ * `undefined` when the step searches nothing.
+ */
+export function redirectSearchText(
+  step: RedirectOptionId | undefined,
+  text: string,
+): string | undefined {
+  if (step === "change") return `chg:${text}`;
+  const wanted = text.trim();
+  return step === "add-shaping" && wanted !== "" ? `sh:${wanted}` : undefined;
+}
+
+/**
+ * The Shapings to offer: every open one for a blank `text`, else the open ones among `hits`, in
+ * search order. Titles and statuses are those of the related read; empty before it arrives.
+ */
+export function shapingChoices(
+  text: string,
+  hits: readonly RedirectHit[],
+  related: RelatedView | undefined,
+): readonly OpenShaping[] {
+  const open = openShapings(related);
+  if (text.trim() === "") return open;
+  const byId = new Map(open.map((shaping) => [shaping.id, shaping]));
+  return hits.flatMap((hit) => {
+    const shaping = hit.kind === "shaping" ? byId.get(hit.id) : undefined;
+    return shaping === undefined ? [] : [shaping];
+  });
+}
+
+/** The search of an open step; `settled` when nothing is searched. */
+export type RedirectSearchState = "running" | "failed" | "settled";
+
+/** The text of an empty list of the step. */
+export function redirectEmptyText(
+  step: "change" | "add-shaping",
+  state: RedirectSearchState,
+): string {
+  if (state === "running") return "Searching…";
+  if (state === "failed") return "Search unavailable";
+  return step === "change" ? "No open change" : "No open Shaping";
 }
 
 /** The reason shown on the routing line for a refusal, e.g. `change-closed` → `change closed`. */

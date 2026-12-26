@@ -171,12 +171,13 @@ export function sandboxOf(
   dataDir: string | undefined,
   env: Readonly<Record<string, string | undefined>>,
   home: string,
+  logger: Logger,
 ): AgentSandbox {
   if (dataDir === undefined) return noAgentSandbox("no data directory");
   if (env.HOME === undefined || !isAbsolute(env.HOME) || resolve(env.HOME) !== resolve(home)) {
     return noAgentSandbox("HOME does not name the user's home folder");
   }
-  return createAgentSandbox({ dataDir, env, home });
+  return createAgentSandbox({ dataDir, env, home, logger });
 }
 
 /**
@@ -197,10 +198,11 @@ export function bindSessions(
     | "dataDir"
     | "agentSandbox"
     | "sessionScratch"
+    | "logger"
   >,
   inputsDepsOf: (r: Resolver) => InputsDeps,
 ): Registry {
-  const sandbox = a.agentSandbox ?? sandboxOf(a.dataDir, a.env ?? {}, a.skills.home);
+  const sandbox = a.agentSandbox ?? sandboxOf(a.dataDir, a.env ?? {}, a.skills.home, a.logger);
   return registry
     .bind(
       AgentSessionsToken,

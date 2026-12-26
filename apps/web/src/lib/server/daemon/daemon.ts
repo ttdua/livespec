@@ -1,6 +1,7 @@
 import { ConfigError, type AppConfig } from "@livespec/config";
 import type { Scope } from "@livespec/di";
 import { installApp } from "../composition/app-holder.ts";
+import { closeAfterFailure } from "../composition/close-after-failure.ts";
 import { openBrowser, type Spawner } from "./browser";
 import { ensureDataDir } from "./data-dir";
 import { guard, type FetchHandler } from "./guard";
@@ -138,9 +139,11 @@ async function serveFresh(
     notifyListening(deps, app, origin);
     await instance.record(bound);
   } catch (error) {
-    await server?.stop(true).catch(() => undefined);
-    await disposeComposed(composing).catch(() => undefined);
-    await instance.release();
+    await closeAfterFailure(deps.err, [
+      { name: "server", run: () => server?.stop(true) },
+      { name: "app container", run: () => disposeComposed(composing) },
+      { name: "instance file", run: () => instance.release() },
+    ]);
     throw error;
   }
   if (isStopping()) return;
@@ -155,6 +158,7 @@ async function acquire(config: AppConfig, deps: DaemonDeps): Promise<InstanceRes
     pid: deps.pid,
     isAlive: deps.isAlive,
     probe: deps.probe,
+    report: deps.err,
     ...(deps.instanceWaitMs === undefined ? {} : { waitMs: deps.instanceWaitMs }),
   });
 }

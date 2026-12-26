@@ -1,4 +1,4 @@
-import { errorName } from "../error-name.ts";
+import { errorCode, errorName } from "../error-name.ts";
 import { domainError, err, ok, type Async, type SessionId } from "@livespec/contracts";
 import { isLive, isOver } from "../domain/session.ts";
 import type { PoolSessionState } from "../domain/values.ts";
@@ -178,7 +178,11 @@ function recoverLogged(core: PoolCore, s: SessionId, origin: string): Promise<vo
     try {
       await recoverOne(core, s, origin);
     } catch (error) {
-      core.deps.logger.warn("session recovery failed", { sessionId: s, error: errorName(error) });
+      core.deps.logger.warn("session recovery failed", {
+        sessionId: s,
+        error: errorName(error),
+        code: errorCode(error),
+      });
       if (!broughtUp && !isCalledOff(core, s)) await failBroken(core, s, isLive);
     }
   });

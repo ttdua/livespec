@@ -50,14 +50,10 @@ async function startOnce(): Promise<Start> {
     const deadline = began + 15_000;
     let healthy: number | undefined;
     while (performance.now() < deadline) {
-      try {
-        const res = await fetch(`http://127.0.0.1:${port}/_livespec/health`);
-        if (res.status === 200) {
-          healthy = performance.now() - began;
-          break;
-        }
-      } catch {
-        // not listening yet
+      const res = await fetch(`http://127.0.0.1:${port}/_livespec/health`).catch(() => undefined);
+      if (res?.status === 200) {
+        healthy = performance.now() - began;
+        break;
       }
       await Bun.sleep(5);
     }

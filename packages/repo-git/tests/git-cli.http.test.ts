@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { noopLogger } from "@livespec/contracts/fakes";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import type { DomainError, GitErrorCode, Result } from "@livespec/contracts";
@@ -34,7 +35,7 @@ beforeAll(async () => {
   mkdirSync(home);
   work = join(root, "work");
   mkdirSync(work);
-  git = new GitCli({ env: isolatedGitEnv(home) });
+  git = new GitCli({ logger: noopLogger, env: isolatedGitEnv(home) });
   server = await startGitServer({ root: join(root, "srv"), username: USER, token: TOKEN });
   await server.seed("acme/app", { "README.md": "# app\n" });
 });

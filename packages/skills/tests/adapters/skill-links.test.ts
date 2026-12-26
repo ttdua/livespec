@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SkillLinkSpec } from "../../src/domain/values.ts";
@@ -83,6 +83,30 @@ describe("fsSkillLinks", () => {
     expect(await links.inspect(spec())).toBe("blocked");
     expect(await links.link(spec())).toBe("link-failed");
     expect(await readdir(outside)).toEqual([]);
+  });
+
+  test.skipIf(process.getuid?.() === 0)("Place that cannot be checked", async () => {
+    const closed = join(wt, ".agents");
+    await mkdir(closed);
+    await chmod(closed, 0o000);
+    try {
+      const links = fsSkillLinks(join(dir, "store"));
+      expect(await links.inspect(spec())).toBe("blocked");
+      expect(await links.link(spec())).toBe("link-failed");
+    } finally {
+      await chmod(closed, 0o755);
+    }
+  });
+
+  test.skipIf(process.getuid?.() === 0)("Worktree that cannot be checked", async () => {
+    await mkdir(join(wt, "below"));
+    await chmod(wt, 0o000);
+    try {
+      const links = fsSkillLinks(join(dir, "store"));
+      await expect(links.isDirectory(join(wt, "below"))).rejects.toMatchObject({ code: "EACCES" });
+    } finally {
+      await chmod(wt, 0o755);
+    }
   });
 
   test("isDirectory is true for a folder, false for a missing path or a file", async () => {

@@ -935,15 +935,39 @@ describe("BuildModeAdvisor", () => {
     unitCount: 1,
   } as const;
   const session = { model: MAIN_MODEL } as unknown as SessionRecord;
+  const ids = { projectId: P1, changeId: C1, unitId: U1 };
+  const MSG = "build mode decider failed, using the rules";
+  const fallback = { buildMode: "inline" as const, source: "rules" as const };
+
+  function recordingWarn() {
+    const logs: { msg: string; fields?: unknown }[] = [];
+    return { logs, warn: (msg: string, fields?: unknown) => logs.push({ msg, fields }) };
+  }
+
+  function answering(failedEntries: readonly string[]) {
+    return {
+      decideBuildMode: async () =>
+        ok({
+          value: { buildMode: "inline" as const, reason: "rules: x" },
+          source: "rules" as const,
+          entry: "rules",
+          failedEntries,
+          recordId: "d1",
+        }),
+    };
+  }
 
   function deps(
     answer: "decider" | "fail",
     change: Change = changeAt("plan", { mainSession: S1 }),
   ) {
     const calls: { req: unknown; ctx: DecisionContext; rules: () => unknown }[] = [];
+    const logger = recordingWarn();
     return {
       calls,
+      logs: logger.logs,
       deps: {
+        logger,
         deciders: {
           decideBuildMode: async (
             r: Parameters<
@@ -1024,6 +1048,57 @@ describe("BuildModeAdvisor", () => {
       buildMode: "subagent",
       source: "rules",
     });
+  });
+
+  test("Failing decider is logged", async () => {
+    const d = deps("decider");
+    const advisor = buildModeAdvisorOf({
+      ...d.deps,
+      deciders: {
+        decideBuildMode: async () => {
+          throw new Error("s3cret");
+        },
+      },
+    });
+    expect(await advisor.decide({ ...req, difficulty: "high" })).toEqual({
+      buildMode: "subagent",
+      source: "rules",
+    });
+    expect(d.logs).toEqual([{ msg: MSG, fields: { ...ids, code: "threw", error: "Error" } }]);
+    expect(JSON.stringify(d.logs)).not.toContain("s3cret");
+  });
+
+  test("Refused decision is logged", async () => {
+    const d = deps("fail");
+    expect(await buildModeAdvisorOf(d.deps).decide(req)).toEqual(fallback);
+    expect(d.logs).toEqual([{ msg: MSG, fields: { ...ids, code: "store-failed" } }]);
+  });
+
+  test("Refused project is logged", async () => {
+    const d = deps("decider");
+    const advisor = buildModeAdvisorOf({
+      ...d.deps,
+      projects: { get: async () => err(domainError("project-not-found", "x")) },
+    });
+    expect(await advisor.decide(req)).toEqual(fallback);
+    expect(d.calls).toEqual([]);
+    expect(d.logs).toEqual([{ msg: MSG, fields: { ...ids, code: "project-not-found" } }]);
+  });
+
+  test("Every decider failed is logged with the failed entries", async () => {
+    const d = deps("decider");
+    const advisor = buildModeAdvisorOf({ ...d.deps, deciders: answering(["e1", "e2"]) });
+    expect(await advisor.decide(req)).toEqual(fallback);
+    expect(d.logs).toEqual([
+      { msg: MSG, fields: { ...ids, code: "no-answer", failedEntries: ["e1", "e2"] } },
+    ]);
+  });
+
+  test("No decider enabled is not logged", async () => {
+    const d = deps("decider");
+    const advisor = buildModeAdvisorOf({ ...d.deps, deciders: answering([]) });
+    expect(await advisor.decide(req)).toEqual(fallback);
+    expect(d.logs).toEqual([]);
   });
 });
 

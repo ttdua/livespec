@@ -59,7 +59,7 @@ function adapter(
     paths: nodePathResolver,
     logger: silent,
     profiles: { forAgent: (a) => profileFor(a) },
-    sandbox: createAgentSandbox({ dataDir, env: process.env }),
+    sandbox: createAgentSandbox({ dataDir, env: process.env, logger: silent }),
   });
 }
 

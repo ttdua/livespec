@@ -1,17 +1,22 @@
-import type { CloneProgress } from "@livespec/contracts";
+import type { CloneProgress, Logger } from "@livespec/contracts";
+import { errorName } from "../error-name.ts";
 import { createProgressParser } from "./clone-progress.ts";
 
 /**
- * Parses git stderr into progress reports for one clone call. A throwing consumer is
- * swallowed so the clone continues; nothing is reported after `close`.
+ * Parses git stderr into progress reports for one clone call. A throwing consumer does not stop
+ * the clone and its first failure is logged; nothing is reported after `close`.
  */
 export class CloneReporter {
   #last: CloneProgress | undefined;
   #closed = false;
+  #consumerFailed = false;
   readonly #parser: ReturnType<typeof createProgressParser>;
   readonly #onProgress: (p: CloneProgress) => void;
 
-  constructor(onProgress: (p: CloneProgress) => void) {
+  readonly #logger: Logger;
+
+  constructor(onProgress: (p: CloneProgress) => void, logger: Logger) {
+    this.#logger = logger;
     this.#onProgress = onProgress;
     this.#parser = createProgressParser((p) => this.#emit(p));
   }
@@ -39,8 +44,10 @@ export class CloneReporter {
     if (this.#closed) return;
     try {
       this.#onProgress(p);
-    } catch {
-      // A consumer bug must not abort the clone; the error text is not logged.
+    } catch (error) {
+      if (this.#consumerFailed) return;
+      this.#consumerFailed = true;
+      this.#logger.warn("clone progress consumer failed", { error: errorName(error) });
     }
   }
 }

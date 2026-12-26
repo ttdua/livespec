@@ -55,14 +55,39 @@ describe("createForwardingLogger", () => {
     expect(await lines()).toHaveLength(1);
   });
 
-  test("throwing SDK still writes the file", async () => {
+  const forwardingWarnings = async () =>
+    (await lines())
+      .map((line): unknown => JSON.parse(line))
+      .filter((entry) => JSON.stringify(entry).includes("telemetry log forwarding failed"));
+
+  test("Forwarding failure is swallowed", async () => {
     const sentry = createRecordingSentry();
     sentry.log.info = () => {
       throw new Error("sdk");
     };
     const logger = createForwardingLogger(file, sentry, { logs: true, level: "info" });
-    expect(() => logger.info("i")).not.toThrow();
-    expect(await lines()).toHaveLength(1);
+    logger.info("one");
+    logger.child({ module: "store" }).info("two");
+    logger.info("three");
+    expect(await lines()).toHaveLength(4);
+    expect(await forwardingWarnings()).toEqual([
+      expect.objectContaining({ level: "warn", error: "Error" }),
+    ]);
+  });
+
+  test("Forwarding fails again after it recovered", async () => {
+    const sentry = createRecordingSentry();
+    let down = true;
+    sentry.log.info = () => {
+      if (down) throw new Error("sdk");
+    };
+    const logger = createForwardingLogger(file, sentry, { logs: true, level: "info" });
+    logger.info("one");
+    down = false;
+    logger.info("two");
+    down = true;
+    logger.info("three");
+    expect(await forwardingWarnings()).toHaveLength(2);
   });
 
   test("fields are scrubbed", () => {

@@ -1,4 +1,4 @@
-import type { DomainError, ForgeIssue, Result } from "@livespec/contracts";
+import type { ChangeId, DomainError, ForgeIssue, Logger, Result } from "@livespec/contracts";
 import type { EffectHandler } from "@livespec/store";
 import { changeBranch } from "../domain/branch.ts";
 import { isClosed, shippingEffect, type ShippingEffectKind } from "../domain/effects.ts";
@@ -15,6 +15,16 @@ import { saveShipment } from "./write.ts";
 /** One delivery of an effect: its change as it is now, and the key its comments are found by. */
 type Delivery = Readonly<{ kind: ShippingEffectKind; key: string; change: ShipChange }>;
 
+/** A step that failed, by its operation and code. */
+class StepFailed extends Error {
+  constructor(
+    readonly operation: string,
+    readonly code: string,
+  ) {
+    super(`${operation} failed: ${code}`);
+  }
+}
+
 /** What a failed step is reported as; a step whose target is gone did not fail. */
 function failureOf(r: Result<unknown, DomainError<string>>, op: string): string | undefined {
   return r.ok || r.error.code === "not-found" ? undefined : `${op} failed: ${r.error.code}`;
@@ -22,14 +32,14 @@ function failureOf(r: Result<unknown, DomainError<string>>, op: string): string 
 
 /** The value of a step, or `undefined` when its target is gone; every other failure throws. */
 function doneOr<T>(r: Result<T, DomainError<string>>, op: string): T | undefined {
-  const failure = failureOf(r, op);
-  if (failure !== undefined) throw new Error(failure);
-  return r.ok ? r.value : undefined;
+  if (r.ok) return r.value;
+  if (r.error.code === "not-found") return undefined;
+  throw new StepFailed(op, r.error.code);
 }
 
 /** The value of a step; every failure throws, also `not-found`. */
 function valueOf<T>(r: Result<T, DomainError<string>>, op: string): T {
-  if (!r.ok) throw new Error(`${op} failed: ${r.error.code}`);
+  if (!r.ok) throw new StepFailed(op, r.error.code);
   return r.value;
 }
 
@@ -72,30 +82,46 @@ async function commentOnce(
   await goneOr(target, await forge.comment(repo, issue.number, `${line}\n\n${markers}`), "comment");
 }
 
+/** What was caught while the step of issue `issue` ran. */
+type IssueFailure = Readonly<{ issue: number; error: unknown }>;
+
+function warnIssueFailed(logger: Logger, changeId: ChangeId, { issue, error }: IssueFailure): void {
+  const failed =
+    error instanceof StepFailed
+      ? { operation: error.operation, code: error.code }
+      : { error: error instanceof Error ? error.name : typeof error };
+  logger.warn("issue step failed", { changeId, issue, ...failed });
+}
+
 /**
- * Runs `step` for every open issue of `change`, also after one failed.
+ * Runs `step` for every open issue of `change`, also after one failed. Once every issue was tried,
+ * each failure after the first is logged as a warning with the issue number and the failed
+ * operation and code, or else the error name.
  *
- * @throws the first failure, once every issue was tried.
+ * @throws the first failure.
  */
 async function forEachOpenIssue(
+  logger: Logger,
   target: ForgeTarget,
   change: ShipChange,
   linked: readonly number[],
   step: (issue: ForgeIssue) => Promise<void>,
 ): Promise<void> {
   const numbers = valueOf(await issueNumbersOf(target, change, linked), "listOpenIssues");
-  const failures: Error[] = [];
+  const failures: IssueFailure[] = [];
   for (const number of numbers) {
     try {
       const read = await target.forge.getIssue(target.repo, number);
       const issue = await goneOr(target, read, "getIssue");
       if (issue?.state === "open") await step(issue);
     } catch (error) {
-      failures.push(error instanceof Error ? error : new Error("issue step failed"));
+      failures.push({ issue: number, error });
     }
   }
-  const [first] = failures;
-  if (first !== undefined) throw first;
+  const [first, ...further] = failures;
+  if (first === undefined) return;
+  for (const failure of further) warnIssueFailed(logger, change.id, failure);
+  throw first.error;
 }
 
 const linkedTo = async (deps: ShippingDeps, change: ShipChange): Promise<readonly number[]> =>
@@ -130,7 +156,7 @@ async function closeIssues(deps: ShippingDeps, delivery: Delivery): Promise<void
   if (pull === undefined || !mayHaveIssues(change, linked)) return;
   const target = await targetOf(deps, delivery);
   if (target === undefined) return;
-  await forEachOpenIssue(target, change, linked, async (issue) => {
+  await forEachOpenIssue(deps.logger, target, change, linked, async (issue) => {
     const closing = await closedBy(deps, change, issue);
     if (closing.length === 0) return;
     const line = `Merged in #${pull.number}: ${closing.map((c) => c.name).join(", ")}.`;
@@ -211,7 +237,7 @@ async function release(deps: ShippingDeps, delivery: Delivery): Promise<void> {
   if (target === undefined) return;
   if (shipment !== undefined) await closePulls(target, change, shipment);
   const label = changeLabel(change.name);
-  await forEachOpenIssue(target, change, linked, async (issue) => {
+  await forEachOpenIssue(deps.logger, target, change, linked, async (issue) => {
     await commentOnce(target, key, issue, `Change ${change.name} was abandoned.`);
     if (!issue.labels.includes(label)) return;
     const removed = await target.forge.removeLabel(target.repo, issue.number, label);

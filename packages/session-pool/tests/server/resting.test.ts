@@ -120,11 +120,17 @@ describe("resting a session", () => {
     const resume = bed.port.resume.bind(bed.port);
     bed.port.resume = async (r) => {
       await resume(r);
-      throw new Error("agent crashed");
+      throw Object.assign(new Error("/home/u/x"), { code: "EACCES" });
     };
     expect(codeOf(await bed.pool.reattach(id))).toBe("unavailable");
     expect(await stateOf(bed, id)).toBe("failed");
     expect(await bed.port.state(id)).toEqual({ ok: true, value: "closed" });
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "session reattach threw",
+      fields: { sessionId: id, error: "Error", code: "EACCES" },
+    });
+    expect(JSON.stringify(bed.logger.logs)).not.toContain("/home/u");
   });
 
   test("Reattach without an origin leaves it resting", async () => {

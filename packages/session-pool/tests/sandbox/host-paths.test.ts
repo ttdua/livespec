@@ -3,10 +3,15 @@ import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { listGitConfigFiles, hostPaths } from "../../src/sandbox/host-paths.ts";
+import { recordingLogger } from "../testing/testbed.ts";
+
+const asRoot = process.getuid?.() === 0;
 
 let home: string;
+let logger: ReturnType<typeof recordingLogger>;
 
 beforeEach(async () => {
+  logger = recordingLogger();
   home = await realpath(await mkdtemp(join(tmpdir(), "host-paths-")));
 });
 afterEach(() => rm(home, { recursive: true, force: true }));
@@ -45,6 +50,7 @@ const found = (
     path: (o.path ?? []).join(":"),
     command: o.command ?? "no-such-agent",
     gitConfigFiles: o.git ?? (async () => []),
+    logger,
   });
 
 describe("hostPaths", () => {
@@ -141,8 +147,59 @@ describe("hostPaths", () => {
   });
 
   test("goes without git's files when they cannot be listed", async () => {
-    const paths = await found({ git: () => Promise.reject(new Error("no git")) });
+    const paths = await found({ git: () => Promise.reject(new TypeError(`no git in ${home}`)) });
     expect(paths.readFiles).toEqual([]);
+    expect(logger.logs).toEqual([
+      { level: "warn", msg: "git files left out of the sandbox", fields: { error: "TypeError" } },
+    ]);
+  });
+});
+
+/** Runs `check` while the folder at `path` may not be entered. */
+async function whileClosed(path: string, check: () => Promise<void>): Promise<void> {
+  await chmod(at(path), 0o000);
+  try {
+    await check();
+  } finally {
+    await chmod(at(path), 0o755);
+  }
+}
+
+const leftOut = (msg: string) => ({ level: "warn", msg, fields: { code: "EACCES" } });
+const GIT_FILE_LEFT_OUT = leftOut("git file left out of the sandbox");
+
+describe("hostPaths and an entry that cannot be checked", () => {
+  test.skipIf(asRoot)("PATH folder that cannot be checked", async () => {
+    const good = await folder("tools");
+    const bad = await folder("closed/tools");
+    await whileClosed("closed", async () => {
+      expect((await found({ path: [bad, good, bad] })).read).toEqual([good]);
+    });
+    expect(logger.logs).toEqual([leftOut("folder of PATH left out of the sandbox")]);
+  });
+
+  test.skipIf(asRoot)("Git file that cannot be checked", async () => {
+    const good = await file(".gitconfig");
+    const bad = await file("closed/ignore");
+    await whileClosed("closed", async () => {
+      expect((await found({ git: async () => [bad, good, bad] })).readFiles).toEqual([good]);
+    });
+    expect(logger.logs).toEqual([GIT_FILE_LEFT_OUT]);
+  });
+
+  test.skipIf(asRoot)("a closed ~/.config is a git file that cannot be checked", async () => {
+    await folder(".config");
+    await whileClosed(".config", async () => {
+      expect((await found()).readFiles).toEqual([]);
+    });
+    expect(logger.logs).toEqual([GIT_FILE_LEFT_OUT]);
+  });
+
+  test.skipIf(asRoot)("a toolchain folder that cannot be checked fails", async () => {
+    await folder(".cargo/bin");
+    await whileClosed(".cargo", async () => {
+      await expect(found()).rejects.toMatchObject({ code: "EACCES" });
+    });
   });
 });
 

@@ -40,5 +40,33 @@
     "code": "return binding as Binding<T> | undefined;",
     "reason": "Token-keyed map whose value type depends on each token's phantom T. TypeScript has no such map type; identity comparison does not narrow T (TS2367/TS2322). Single erasure point, written only by set<T>.",
     "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/logging/src/file-logger.ts",
+    "rules": ["no-empty"],
+    "code": "} catch {}",
+    "reason": "The error callback of the logger itself failed. No channel is left to report it, and logging must never throw.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "apps/web/src/lib/server/composition/request.ts",
+    "rules": ["no-empty"],
+    "code": "} catch {}",
+    "reason": "The last log line about a failed request could not be written. Kit's error response must not depend on it.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/telemetry/src/client.ts",
+    "rules": ["no-empty"],
+    "code": "} catch {}",
+    "reason": "Reporting a browser error failed. Throwing from the client error hook would cause another error.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "file": "packages/store/src/commit-listeners.ts",
+    "rules": ["no-empty"],
+    "code": "} catch {}",
+    "reason": "A listener's error callback failed after the commit. Throwing would report a committed unit as failed.",
+    "approvedBy": "ttdua"
   }
 ]

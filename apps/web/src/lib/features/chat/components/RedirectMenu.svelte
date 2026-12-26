@@ -1,11 +1,11 @@
 <script lang="ts">
   import { Button } from "#lib/shared/components/ui/button/index.ts";
   import * as DropdownMenu from "#lib/shared/components/ui/dropdown-menu/index.ts";
-  import type { RedirectChoice } from "../domain/redirect.ts";
+  import { redirectEmptyText, type RedirectChoice } from "../domain/redirect.ts";
   import { redirectOptions } from "../domain/redirect-options.ts";
   import type { RelatedView, RoutingView } from "../domain/views.ts";
   import { useRedirectMenu } from "../hooks/use-redirect-menu.svelte.ts";
-  import { MAX_TITLE } from "../schemas/chat.schema.ts";
+  import { MAX_REDIRECT_SEARCH, MAX_TITLE } from "../schemas/chat.schema.ts";
 
   interface Props {
     projectId: string;
@@ -45,6 +45,7 @@
       class="border-input rounded border bg-transparent px-2 py-1"
       aria-label="Search changes"
       placeholder="Search changes"
+      maxlength={MAX_REDIRECT_SEARCH}
       bind:value={menu.text}
     />
     {#each menu.changes as change (change.id)}
@@ -56,11 +57,20 @@
         {change.title}
       </Button>
     {:else}
-      <p class="text-xs text-muted-foreground">No open change</p>
+      <p class="text-xs text-muted-foreground">
+        {redirectEmptyText(menu.step, menu.searchState)}
+      </p>
     {/each}
   </div>
 {:else if menu.step === "add-shaping"}
   <div class="flex flex-col gap-1 rounded-md border p-2 text-sm">
+    <input
+      class="border-input rounded border bg-transparent px-2 py-1"
+      aria-label="Search Shapings"
+      placeholder="Search Shapings"
+      maxlength={MAX_REDIRECT_SEARCH}
+      bind:value={menu.text}
+    />
     {#each menu.shapings as shaping (shaping.id)}
       <Button
         variant="ghost"
@@ -70,7 +80,9 @@
         {shaping.title}
       </Button>
     {:else}
-      <p class="text-xs text-muted-foreground">No open Shaping</p>
+      <p class="text-xs text-muted-foreground">
+        {redirectEmptyText(menu.step, menu.searchState)}
+      </p>
     {/each}
   </div>
 {:else if menu.step === "new-shaping"}

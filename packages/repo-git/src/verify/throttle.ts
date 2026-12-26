@@ -3,6 +3,8 @@ export type OutputThrottleOptions = {
   /** Starts a one-shot timer and returns its cancel function. */
   readonly schedule: (fn: () => void, ms: number) => () => void;
   readonly publish: (tail: string) => Promise<void>;
+  /** Told of each publish that rejects; later tails are still published. */
+  readonly onError: (error: unknown) => void;
 };
 
 export interface OutputThrottle {
@@ -21,7 +23,7 @@ export function createOutputThrottle(options: OutputThrottleOptions): OutputThro
   let closed = false;
 
   const send = (tail: string): void => {
-    chain = chain.then(() => options.publish(tail)).catch(() => {});
+    chain = chain.then(() => options.publish(tail)).catch(options.onError);
   };
 
   const openWindow = (): void => {

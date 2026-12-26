@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { parseRecord } from "../support/helpers.ts";
-import { mkdtemp, readdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -17,11 +28,15 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 
 const file = () => join(dir, "instance.json");
 const read = async () => parseRecord(await readFile(file(), "utf8"));
+const unexpectedReport = (message: string) => {
+  throw new Error(`unexpected report: ${message}`);
+};
 const base = (over: Partial<Parameters<typeof acquireInstance>[0]> = {}) => ({
   dir,
   pid: 1,
   isAlive: () => false,
   probe: async () => false,
+  report: unexpectedReport,
   sleep: async () => {},
   ...over,
 });
@@ -119,7 +134,13 @@ describe("acquireInstance", () => {
     await writeFile(file(), JSON.stringify({ pid: 42, port: 4317 }));
     const alive = (pid: number) => pid === 1 || pid === 2;
     const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 3)));
-    const shared = { isAlive: alive, probe: async () => true, sleep, waitMs: 3000 };
+    const shared = {
+      isAlive: alive,
+      probe: async () => true,
+      report: unexpectedReport,
+      sleep,
+      waitMs: 3000,
+    };
     const a = acquireInstance({ dir, pid: 1, ...shared });
     const b = acquireInstance({ dir, pid: 2, ...shared });
     const winner = await Promise.race([
@@ -164,11 +185,34 @@ describe("acquireInstance", () => {
   test("releaseTakeoverLock removes only a lock that still holds our content", async () => {
     const lock = join(dir, "takeover.lock");
     await writeFile(lock, "1:abc");
-    await releaseTakeoverLock(lock, "9:zzz");
+    await releaseTakeoverLock(lock, "9:zzz", unexpectedReport);
     expect(await readFile(lock, "utf8")).toBe("1:abc");
-    await releaseTakeoverLock(lock, "1:abc");
+    await releaseTakeoverLock(lock, "1:abc", unexpectedReport);
     expect(await Bun.file(lock).exists()).toBe(false);
-    await releaseTakeoverLock(lock, "1:abc");
+    await releaseTakeoverLock(lock, "1:abc", unexpectedReport);
+  });
+
+  test("Takeover lock cannot be read", async () => {
+    const lock = join(dir, "takeover.lock");
+    await mkdir(lock);
+    const lines: string[] = [];
+    await releaseTakeoverLock(lock, "1:abc", (line) => lines.push(line));
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toStartWith("livespec: clean-up failed: takeover lock: EISDIR");
+  });
+
+  test.skipIf(process.getuid?.() === 0)("Takeover lock cannot be removed", async () => {
+    const lock = join(dir, "takeover.lock");
+    await writeFile(lock, "1:abc");
+    const lines: string[] = [];
+    await chmod(dir, 0o500);
+    try {
+      await releaseTakeoverLock(lock, "1:abc", (line) => lines.push(line));
+    } finally {
+      await chmod(dir, 0o700);
+    }
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toStartWith("livespec: clean-up failed: takeover lock: EACCES");
   });
 
   test("fresh takeover.lock makes acquisition wait", async () => {
@@ -222,7 +266,13 @@ describe("acquireInstance", () => {
     await utimes(lock, old, old);
     const alive = (pid: number) => pid === 1 || pid === 2;
     const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.min(ms, 3)));
-    const shared = { isAlive: alive, probe: async () => true, sleep, waitMs: 3000 };
+    const shared = {
+      isAlive: alive,
+      probe: async () => true,
+      report: unexpectedReport,
+      sleep,
+      waitMs: 3000,
+    };
     const a = acquireInstance({ dir, pid: 1, ...shared });
     const b = acquireInstance({ dir, pid: 2, ...shared });
     const winner = await Promise.race([

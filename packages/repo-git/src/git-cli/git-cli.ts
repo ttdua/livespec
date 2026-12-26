@@ -12,20 +12,23 @@ import {
   type GitErrorCode,
   type GitPort,
   type GitStatus,
+  type Logger,
   type MergeOutcome,
   type Trailer,
   type WorkingFile,
   type WorktreeInfo,
 } from "@livespec/contracts";
 import type { Async } from "@livespec/contracts";
+import { errorName } from "../error-name.ts";
 import { plainArgs } from "./args.ts";
 import { discardClone, targetState, type TargetState } from "./clone-cleanup.ts";
 import { CloneReporter } from "./clone-reporter.ts";
 import { isKnownAncestor, resolveCommit } from "./commits.ts";
 import { appendExcludes } from "./exclude-file.ts";
 import { asFailed, GitExec, type GitResult } from "./exec.ts";
+import { errnoCode } from "./fs-errors.ts";
 import { holdsMergedWork, unconfiguredEnv } from "./merged-work.ts";
-import { canonicalPath, isMissing } from "./paths.ts";
+import { canonicalPath, isAbsent } from "./paths.ts";
 import { parseCommit, parseNumstat, parseStatus, parseWorktrees } from "./parse.ts";
 import { projectHooksPath } from "./project-hooks.ts";
 import { commonGitDir, repositoryRoot } from "./repo.ts";
@@ -34,6 +37,8 @@ import { hasSymlinkedAncestor, isFileOrLink, isSymlink, parseNulPaths } from "./
 import type { CommandRunner } from "./runner.ts";
 
 export type GitCliOptions = {
+  /** Receives the failures that do not change the result of a call. */
+  readonly logger: Logger;
   readonly runner?: CommandRunner;
   readonly env?: Readonly<Record<string, string>>;
   /** Timeout of local commands; default 60 000. */
@@ -49,8 +54,10 @@ export class GitCli implements GitPort {
   readonly #exec: GitExec;
   /** Runs git without the configuration of the user, the system or the caller. */
   readonly #unconfigured: GitExec;
+  readonly #logger: Logger;
 
-  constructor(opts: GitCliOptions = {}) {
+  constructor(opts: GitCliOptions) {
+    this.#logger = opts.logger;
     this.#exec = new GitExec(opts);
     this.#unconfigured = new GitExec({ ...opts, env: unconfiguredEnv(opts.env) });
   }
@@ -61,7 +68,8 @@ export class GitCli implements GitPort {
     const target = await canonicalPath(dir);
     const before = await targetState(target);
     const { signal, onProgress } = opts;
-    const reporter = onProgress === undefined ? undefined : new CloneReporter(onProgress);
+    const reporter =
+      onProgress === undefined ? undefined : new CloneReporter(onProgress, this.#logger);
     const args = ["clone", "--origin", "origin"];
     if (reporter !== undefined) args.push("--progress");
     // A field, not a `let`: the callback assigns it during the awaited call, which flow analysis cannot see.
@@ -88,10 +96,20 @@ export class GitCli implements GitPort {
     }
   }
 
-  /** Cancel: undo what git wrote. Other failure: remove only a directory this call created. */
+  /**
+   * Cancel: undo what git wrote. Other failure: remove only a directory this call created. A
+   * removal that fails is logged, so the caller keeps the result of the clone.
+   */
   async #discardClone(target: string, before: TargetState, cancelled: boolean): Promise<void> {
-    if (cancelled) await discardClone(target, before);
-    else if (before === "absent") await rm(target, { recursive: true, force: true });
+    try {
+      if (cancelled) await discardClone(target, before);
+      else if (before === "absent") await rm(target, { recursive: true, force: true });
+    } catch (error) {
+      this.#logger.warn("clone clean-up failed", {
+        code: errnoCode(error),
+        error: errorName(error),
+      });
+    }
   }
 
   async getConfig(repoDir: string, key: string): G<string | null> {
@@ -186,7 +204,7 @@ export class GitCli implements GitPort {
     if (index < 0) return err(domainError("not-found", `no worktree at ${path}`));
     if (index === 0) return err(domainError("failed", "the main worktree cannot be removed"));
     const force = opts?.force === true;
-    if (!force && !(await isMissing(target))) {
+    if (!force && !(await isAbsent(target))) {
       const status = await this.status(target);
       if (!status.ok) {
         const { code, message, details } = status.error;
@@ -318,12 +336,13 @@ export class GitCli implements GitPort {
     const read = await this.#exec.run(args, { cwd: cwd.value });
     if (!read.ok) return asFailed(read.error);
     const [objectFormat = "", ...path] = read.value.stdout.replace(/\n$/, "").split("\n");
-    return holdsMergedWork(this.#unconfigured, {
+    const query = {
       objectsDir: resolve(cwd.value, path.join("\n")),
       objectFormat,
       commit: merged.value,
       head: theirs.value,
-    });
+    };
+    return holdsMergedWork(this.#unconfigured, query, this.#logger);
   }
 
   async mergeBase(dir: string, a: string, b: string): G<string> {

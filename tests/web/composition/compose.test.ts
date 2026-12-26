@@ -11,6 +11,7 @@ import { noopTracer, systemClock } from "@livespec/contracts/system";
 import type { Scope } from "@livespec/di";
 import { fakeSentryBunModule } from "@livespec/telemetry/testing";
 import { defined } from "../support/helpers.ts";
+import { ScriptedAcpSessions } from "../support/sessions.ts";
 import { noopPropagator, noopWebTelemetry, type SentryBunModule } from "@livespec/telemetry";
 import {
   createKnownTokens,
@@ -790,6 +791,30 @@ describe("composeApp", () => {
     const probe = new Database(join(dir, "livespec.db"));
     expect(() => probe.run("pragma journal_mode = delete")).not.toThrow();
     probe.close();
+  });
+
+  test("Failed clean-up is reported", async () => {
+    const messages: string[] = [];
+    const agentSessions = new ScriptedAcpSessions();
+    agentSessions.disposeAll = async () => {
+      throw new Error("agents still run");
+    };
+    const failing: EffectHandlerContribution = {
+      module: "test",
+      handlers: (r) => {
+        r.resolve(AgentSessionsToken);
+        throw new Error("boom");
+      },
+    };
+    await expect(
+      compose(config(), {
+        err: (m) => messages.push(m),
+        ui: { agentSessions, effectHandlers: [failing] },
+      }),
+    ).rejects.toThrow(/^boom$/);
+    expect(messages).toEqual([
+      "livespec: clean-up failed: app container: scope disposal failed: agents still run",
+    ]);
   });
 
   test("the journal-mode probe detects a connection left open", async () => {

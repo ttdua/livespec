@@ -1,19 +1,8 @@
 import { createHash } from "node:crypto";
-import { realpath } from "node:fs/promises";
-import { errorCode } from "../error-name.ts";
+import { realPathIfAny } from "../missing-path.ts";
 import { isWithin } from "../sandbox/confinement.ts";
 
 const INSTALLATION_ID_LENGTH = 8;
-
-/** The codes that mean a path is not there. */
-const MISSING_CODES: readonly unknown[] = ["ENOENT", "ENOTDIR"];
-
-/** The real location of `path`, `undefined` when it is not there. */
-export const realPathIfAny = (path: string) =>
-  realpath(path).catch((error: unknown) => {
-    if (MISSING_CODES.includes(errorCode(error))) return undefined;
-    throw error;
-  });
 
 /** The real location of each path that exists, in the given order, each once. */
 export async function realPaths(paths: readonly string[]): Promise<readonly string[]> {

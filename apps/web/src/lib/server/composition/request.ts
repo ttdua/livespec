@@ -1,5 +1,6 @@
 import { isRecord } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
+import { errorName } from "@livespec/session-pool";
 import { remoteSpanName, type WebTelemetry } from "@livespec/telemetry";
 import { parseRemoteCall } from "./remote-call.ts";
 import { LoggerToken, WebTelemetryToken } from "./tokens.ts";
@@ -19,6 +20,14 @@ export interface ResolveOptions {
 const TELEMETRY_PLACEHOLDER = "%livespec.telemetry%";
 
 const statusOf = (result: Response): number => result.status;
+
+/** Runs `step` and drops whatever it throws. */
+function bestEffort(step: () => void): void {
+  try {
+    step();
+    // oxlint-disable-next-line eslint/no-empty
+  } catch {}
+}
 
 /**
  * Kit answers a failing remote call with a 200 JSON body, so the response status says nothing;
@@ -61,6 +70,7 @@ async function traceRemote(
  * Builds a `handle` that gives every request its own `request` scope, disposed after the response,
  * and runs `resolve` inside the request span of the bound web telemetry. A remote call (identified
  * through `remoteFiles`, hash → file) runs in its own span; its event-stream body gets a stream span.
+ * When the handler throws, its error wins over a failed disposal, which is logged as a warning.
  */
 export function createHandle(
   getApp: () => Scope | Promise<Scope>,
@@ -70,7 +80,9 @@ export function createHandle(
     event: E;
     resolve: (event: E, opts?: ResolveOptions) => Response | Promise<Response>;
   }): Promise<Response> => {
-    const scope = (await getApp()).createScope("request");
+    const app = await getApp();
+    const logger = app.resolve(LoggerToken);
+    const scope = app.createScope("request");
     const { event } = input;
     event.locals.scope = scope;
     let result: Response;
@@ -90,8 +102,14 @@ export function createHandle(
         statusOf,
       );
     } catch (error) {
-      // The handler error wins; a disposal failure here has no logger to go to and must not mask it.
-      await scope.dispose().catch(() => undefined);
+      await scope.dispose().catch((disposal: unknown) =>
+        bestEffort(() =>
+          logger.warn("request scope not disposed", {
+            route: event.route.id,
+            error: errorName(disposal),
+          }),
+        ),
+      );
       throw error;
     }
     await scope.dispose();
@@ -141,7 +159,7 @@ function failureStatus(caught: ServerErrorLike): number | undefined {
 
 /** One `debug` line naming the call and the failing field paths; never values or messages. */
 function logValidationFailure(caught: ServerErrorLike): void {
-  try {
+  bestEffort(() => {
     const scope = caught.event.locals.scope;
     if (scope === undefined) return;
     const { file, name } = caught.remote ?? {};
@@ -149,9 +167,33 @@ function logValidationFailure(caught: ServerErrorLike): void {
       file !== undefined && name !== undefined ? `${file}/${name}` : caught.event.route.id;
     const issues = (caught.issues ?? []).slice(0, MAX_ISSUES).map((issue) => fieldPath(issue.path));
     scope.resolve(LoggerToken).debug("remote validation failed", { call, issues });
-  } catch {
-    // Logging is best effort; the 400 response must not depend on it.
-  }
+  });
+}
+
+/** Captures the error in telemetry; a failed capture is logged as a warning. */
+function captureServerError(scope: Scope, caught: ServerErrorLike, status?: number): void {
+  bestEffort(() => {
+    try {
+      scope.resolve(WebTelemetryToken).captureError(caught.error, status);
+    } catch (error) {
+      scope.resolve(LoggerToken).warn("server error not captured", {
+        route: caught.event.route.id,
+        error: errorName(error),
+      });
+    }
+  });
+}
+
+function logServerError(scope: Scope, caught: ServerErrorLike, status?: number): void {
+  bestEffort(() => {
+    const message =
+      caught.error instanceof Error
+        ? caught.error.message
+        : String((isRecord(caught.error) ? caught.error.message : undefined) ?? caught.error);
+    scope
+      .resolve(LoggerToken)
+      .error("unexpected server error", { status, route: caught.event.route.id, message });
+  });
 }
 
 /**
@@ -164,22 +206,14 @@ export function reportServerError(caught: ServerErrorLike): void {
   if (failure !== undefined) caught.event.locals.remoteFailure = { status: failure };
   if (caught.kind === "validation") return logValidationFailure(caught);
   if (caught.kind === "app") return;
-  try {
+  bestEffort(() => {
     const scope = caught.event.locals.scope;
-    if (scope === undefined) return; // before the handle created the request scope
+    if (scope === undefined) return;
     const errorStatus = isRecord(caught.error) ? caught.error.status : undefined;
     const status =
       caught.kind === "unknown" || typeof errorStatus !== "number" ? undefined : errorStatus;
     if (status !== undefined && status < 500) return;
-    scope.resolve(WebTelemetryToken).captureError(caught.error, status);
-    const message =
-      caught.error instanceof Error
-        ? caught.error.message
-        : String((isRecord(caught.error) ? caught.error.message : undefined) ?? caught.error);
-    scope
-      .resolve(LoggerToken)
-      .error("unexpected server error", { status, route: caught.event.route.id, message });
-  } catch {
-    // Reporting is best effort; kit's error response must not depend on it.
-  }
+    captureServerError(scope, caught, status);
+    logServerError(scope, caught, status);
+  });
 }

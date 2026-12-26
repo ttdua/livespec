@@ -5,11 +5,13 @@ import type {
   InputDelivery,
   Logger,
   McpServerSpec,
+  SessionId,
   SessionState,
   SessionUpdate,
 } from "@livespec/contracts";
 import type { TracePropagator } from "@livespec/telemetry";
 import { accepts, type AgentProfile } from "../domain/profiles.ts";
+import { errorName } from "../error-name.ts";
 import { effortStep, modeStep, modelStep, type OptionStep } from "./config.ts";
 import { answerPermission } from "./permissions.ts";
 import {
@@ -67,8 +69,18 @@ function beforeExit<T>(proc: AgentProcess, p: Promise<T>): Promise<T> {
   return Promise.race([p, exited]);
 }
 
-const withTimeout = (p: Promise<void>, ms: number) =>
-  Promise.race([p.catch(() => {}), Bun.sleep(ms)]);
+/** Why `closing` did not succeed within `ms`, as log fields; `undefined` when it did. */
+const closeFailure = (
+  closing: Promise<void>,
+  ms: number,
+): Promise<{ error: string } | { code: "timeout" } | undefined> =>
+  Promise.race([
+    closing.then(
+      () => undefined,
+      (error: unknown) => ({ error: errorName(error) }),
+    ),
+    Bun.sleep(ms).then(() => ({ code: "timeout" as const })),
+  ]);
 
 /** One live agent session: its process, connection, turns and subscribers. */
 export class LiveSession {
@@ -78,6 +90,7 @@ export class LiveSession {
   readonly #deps: RuntimeDeps;
   readonly #toolCalls = new ToolCalls();
   #info: AgentInfo | undefined;
+  #sessionId: SessionId | undefined;
   #agentSessionId = "";
   #options: readonly ConfigOption[] = [];
   #modes: SessionModes | undefined;
@@ -98,6 +111,7 @@ export class LiveSession {
 
   /** initialize, session/new (or resume/load), model and effort; throws `SetupFailure`. */
   async open(plan: SessionPlan): Promise<void> {
+    this.#sessionId = plan.req.sessionId;
     try {
       const cwd = await this.#deps.paths.realpathOfDeepestExisting(plan.req.cwd);
       this.#listen(plan, cwd);
@@ -138,9 +152,16 @@ export class LiveSession {
     this.#closed = true;
     this.#turns?.close();
     if (this.#info?.close === true && this.#agentSessionId !== "") {
-      await withTimeout(this.#acp.close(this.#agentSessionId), CLOSE_TIMEOUT_MS);
+      await this.#closeAgentSession();
     }
     await this.stop();
+  }
+
+  /** Asks the agent to close its session; a refusal or no answer in time is logged. */
+  async #closeAgentSession(): Promise<void> {
+    const failure = await closeFailure(this.#acp.close(this.#agentSessionId), CLOSE_TIMEOUT_MS);
+    if (failure === undefined) return;
+    this.#deps.logger.warn("agent session not closed", { sessionId: this.#sessionId, ...failure });
   }
 
   /** Stops the process without closing the agent session (failed setup). */

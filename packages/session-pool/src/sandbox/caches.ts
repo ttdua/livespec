@@ -9,7 +9,7 @@ import { isTooWide, reachesProgramFolder, sharedFolders } from "./width.ts";
  * `~/` stands for `home`. A link among the files is left out, and so is, without a report, anything
  * that equals, holds or lies in one of `lockedPaths` or a program folder, or is, or holds, the home
  * folder or `~/.local`.
- * Rejects when `home` does not exist.
+ * Rejects when `home` does not exist or a path cannot be checked.
  */
 export async function openableCaches(
   caches: ToolchainCaches,

@@ -79,7 +79,6 @@ export async function startBrowserTelemetry(
     started = sentry;
     return true;
   } catch {
-    // Telemetry must never break hydration.
     return false;
   }
 }
@@ -88,7 +87,6 @@ export async function startBrowserTelemetry(
 export function browserHandleError(error: unknown): void {
   try {
     started?.captureException(error);
-  } catch {
-    // Reporting is best effort.
-  }
+    // oxlint-disable-next-line eslint/no-empty
+  } catch {}
 }

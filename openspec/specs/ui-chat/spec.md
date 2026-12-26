@@ -39,7 +39,7 @@ The `Chat` action on the project board, the `Chat` dialog action and the global 
 - **WHEN** the user types in the composer and presses `Ctrl+J`
 - **THEN** the chat stays the top dialog and the typed text is kept
 ### Requirement: Composer prefilled from the dialog below
-When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A chip of a spec item SHALL reference the item version the dialog shows. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
+When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A chip of a spec item, a change or a Shaping SHALL reference the item version the dialog shows. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
 
 #### Scenario: Prefilled chip
 - **WHEN** the user opens the chat from the dialog of requirement `Per-IP cap` with an empty draft
@@ -56,6 +56,14 @@ When the chat opens on top of a dialog whose item maps to a reference and the co
 #### Scenario: Prefilled spec chip is current
 - **WHEN** the user opens the chat from the dialog of requirement `Per-IP cap`, which is at version 2, and sends the message
 - **THEN** the message's `Per-IP cap` chip shows state `living` and does not say `changed`
+
+#### Scenario: Prefilled Shaping chip is current
+- **WHEN** the user opens the chat from the dialog of open Shaping `Rate limits`, which has a recorded finding, and sends the message
+- **THEN** until it is routed, the message's `Rate limits` chip shows state `active` and does not say `changed`
+
+#### Scenario: Prefilled change chip is current
+- **WHEN** the user opens the chat from the dialog of change `per-ip-cap`, which moved on to phase `define`, and sends the message
+- **THEN** until it is routed, the message's `per-ip-cap` chip shows state `phase define` and does not say `changed`
 ### Requirement: Chat state is kept
 The composer draft SHALL be saved as a dialog draft under the key `chat:<projectId>` and restored when the chat opens again, also after a reload. When the draft is too large to save, the composer SHALL keep the text and say the draft is not saved. The conversation's scroll position SHALL be kept per project while the tab is open, also when the chat is closed and opened again. Sending a message SHALL clear the draft.
 
@@ -144,6 +152,10 @@ Typing `@` at the start of a word SHALL open a picker that searches the project'
 #### Scenario: Issue found with its prefix
 - **WHEN** issue 12 `Rate limit bug` has a stored copy and the user types `@is:rate` and chooses it
 - **THEN** the composer shows the chip `#12 Rate limit bug`
+
+#### Scenario: Choose a Shaping
+- **WHEN** the user types `@sh:rate` in a project with Shaping `Rate limits` and chooses it in the picker
+- **THEN** the composer shows a `Rate limits` chip in place of the typed text
 ### Requirement: Forge references in the composer
 Typing `#` at a word start SHALL open a picker of the repository's issues and pull requests: no text or digits list the open items filtered by number, other text searches the forge. Results SHALL show `#<number>`, `issue` or `PR`, title and state. A chosen result SHALL become a chip with kind `issue` or `pull-request`, the number as id, version 1, label `#<number> <title>`; typed `#<number>` stays text. Without a usable forge connection the picker SHALL say `Forge not connected`.
 
@@ -217,6 +229,8 @@ Under each user message the chat SHALL show where the message went, from its cur
 ### Requirement: Redirect a message
 Each routed user message SHALL offer `Redirect`: `Send to change…` (changes not closed), `Open a Shaping` (title), `Add to Shaping…` (open Shapings), `Just answer`; an option equal to the current routing is disabled. Choosing one SHALL show the new routing at once and send the orchestrator's user redirect; on refusal the line returns to the stored routing with the reason. An unrouted message offers no `Redirect`; a redirect undoes no earlier Input or command.
 
+`Add to Shaping…` SHALL offer a search box above its list. While the box is blank the list SHALL hold every open Shaping of the project; with a text it SHALL hold the open Shapings among the first 20 results of the reference search for Shapings, in their order. It MUST NOT offer a closed Shaping.
+
 #### Scenario: Redirect to a change
 - **WHEN** the user redirects a message routed `reply` with `Send to change…` to started change `per-ip-cap`
 - **THEN** the routing line reads `→ per-ip-cap` and `redirected`
@@ -240,6 +254,18 @@ Each routed user message SHALL offer `Redirect`: `Send to change…` (changes no
 #### Scenario: Refused redirect
 - **WHEN** a redirect to a change is sent after that change was merged
 - **THEN** the routing line shows the stored routing again with the reason `change closed`
+
+#### Scenario: Blank search lists every open Shaping
+- **WHEN** a project has open Shapings `Rate limits` and `Login review` and declined Shaping `Old idea`, and the user chooses `Add to Shaping…` on a message routed `reply`
+- **THEN** `Rate limits` and `Login review` are listed and `Old idea` is not
+
+#### Scenario: Search the open Shapings
+- **WHEN** a project has open Shapings `Rate limits` and `Login review`, and the user chooses `Add to Shaping…` on a message routed `reply` and types `rate limts`
+- **THEN** only `Rate limits` is listed, and choosing it makes the routing line read `→ Shaping` and `redirected`
+
+#### Scenario: Closed Shaping is not found
+- **WHEN** a project has declined Shaping `Old idea` and open Shapings that do not match, and the user chooses `Add to Shaping…` on a message routed `reply` and types `idea`
+- **THEN** no Shaping is listed and the menu reads `No open Shaping`
 ### Requirement: Related panel
 The related panel SHALL show, live: `Waiting for you`, requests waiting for the user (ask, why now); `Running now`, started open changes and open Shapings with their status line; and `In this conversation`, every item referenced by a chip, widget or change thread of the loaded messages, once, grouped by kind, as reference chips. Rows of the first two groups SHALL show the title and status read with the panel and open the item's dialog when its kind has one. An empty group reads `None`.
 
@@ -338,3 +364,14 @@ After a message with issue or pull request chips is sent, those chips SHALL show
 #### Scenario: Send with an unreadable forge
 - **WHEN** a message with the chip of issue 12 is sent and the forge cannot be read
 - **THEN** the message is stored and its chip shows what is known about issue 12
+
+### Requirement: Redirect search states
+While a search of `Send to change…` or `Add to Shaping…` has no answer yet, the menu SHALL read `Searching…`; when the search fails it SHALL read `Search unavailable`. It SHALL read `No open change` or `No open Shaping` only when there is an answer, or no search was needed, and nothing is left to offer.
+
+#### Scenario: Redirect search is running
+- **WHEN** the user types a text in the search box of `Add to Shaping…` and the answer has not arrived
+- **THEN** the menu reads `Searching…` and not `No open Shaping`
+
+#### Scenario: Redirect search fails
+- **WHEN** the user chooses `Send to change…` and the search request fails
+- **THEN** the menu reads `Search unavailable` and not `No open change`

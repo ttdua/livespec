@@ -1,15 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { chmod, lstat, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { errnoCode, makeWritable } from "./fs-util.ts";
+import { errnoCode, makeWritable, whenMissing } from "./fs-util.ts";
 import type { SnapshotFile } from "../domain/values.ts";
 import type { Materialiser } from "../ports.ts";
 
-const exists = (path: string) =>
-  lstat(path).then(
-    () => true,
-    () => false,
-  );
+const exists = (path: string) => lstat(path).then(() => true, whenMissing(false));
 
 async function writeFiles(dir: string, files: readonly SnapshotFile[]): Promise<void> {
   for (const f of files) {

@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   existingOwnFiles,
   existingPaths,
   readablePaths,
+  withoutReplaced,
 } from "../../src/sandbox/existing-paths.ts";
+
+const asRoot = process.getuid?.() === 0;
 
 let home: string;
 
@@ -55,5 +58,49 @@ describe("existingOwnFiles", () => {
     expect(await existingOwnFiles(["~/linked-folder/lock"], home)).toEqual([
       join(home, "folder/lock"),
     ]);
+  });
+});
+
+/** Runs `check` while `folder` may not be entered. */
+async function whileClosed(folder: string, check: () => Promise<void>): Promise<void> {
+  await chmod(folder, 0o000);
+  try {
+    await check();
+  } finally {
+    await chmod(folder, 0o755);
+  }
+}
+
+describe.each([
+  ["existingPaths", existingPaths],
+  ["readablePaths", readablePaths],
+  ["existingOwnFiles", existingOwnFiles],
+] as const)("%s and a path that cannot be checked", (_name, collect) => {
+  test.skipIf(asRoot)("rejects for a path in a folder that cannot be entered", async () => {
+    await writeFile(join(home, "folder/lock"), "");
+    await whileClosed(join(home, "folder"), async () => {
+      await expect(collect(["~/folder/lock"], home)).rejects.toMatchObject({ code: "EACCES" });
+    });
+  });
+
+  test("drops a path below a regular file", async () => {
+    expect(await collect(["~/file/below"], home)).toEqual([]);
+  });
+});
+
+describe("withoutReplaced", () => {
+  test.skipIf(asRoot)("rejects for a writable folder that cannot be checked", async () => {
+    const writable = join(home, "folder/build");
+    await mkdir(writable);
+    const confinement = {
+      lockedPaths: [],
+      scratch: home,
+      tmp: home,
+      writablePaths: [writable],
+      writableFiles: [],
+    };
+    await whileClosed(join(home, "folder"), async () => {
+      await expect(withoutReplaced(confinement)).rejects.toMatchObject({ code: "EACCES" });
+    });
   });
 });
