@@ -272,8 +272,8 @@ function atTopLevel(code: string, offset: number): boolean {
 /**
  * The module declarations of `source` outside test code. `names` has every `mod x;` without a `path`
  * attribute, with its name; `paths` has the value of every `path` attribute on such a declaration. Both
- * carry `nested`, true inside a block: that module's file is not where its name says, so the caller
- * matches it by base name, which can only report too much.
+ * carry `nested`, true inside a block, where the value does not locate the module's file: the caller
+ * matches its base name against file names and folder names alike.
  */
 export function productionModules(source: string): {
   names: readonly { value: string; nested: boolean }[];

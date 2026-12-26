@@ -60,6 +60,7 @@ const CONTRACT = [
   "lint:format",
   "lint:rust",
   "lint:go",
+  "lint:exceptions",
   "test:unit",
   "test:rust",
   "test:go",
@@ -167,6 +168,7 @@ test("umbrellas fan out to their leaves", () => {
     "lint:format",
     "lint:rust",
     "lint:go",
+    "lint:exceptions",
   ]);
   expect(depNames(taskOf("test"))).toEqual(["test:unit", "test:rust", "test:go"]);
   expect(taskOf("e2e").cmds).toEqual([
@@ -202,10 +204,7 @@ test("warnings fail lint and web typecheck", async () => {
 });
 
 test("lint and format run on Bun's own tools", () => {
-  expect(cmdText(taskOf("lint:ts")).split("\n")).toEqual([
-    "bun lint --no-script --type-aware --deny-warnings",
-    "bun scripts/lint/check-exceptions.ts",
-  ]);
+  expect(cmdText(taskOf("lint:ts"))).toBe("bun lint --no-script --type-aware --deny-warnings");
   expect(cmdText(taskOf("lint:format"))).toBe("bun fmt --no-script --check");
   expect(cmdText(taskOf("fmt:ts"))).toBe("bun fmt --no-script");
 });
@@ -215,8 +214,13 @@ test("lint:rust runs the production rules", () => {
     "cargo fmt --all -- --check",
     "cargo clippy --workspace --all-targets -- -D warnings",
     "cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes",
-    "bun scripts/lint/check-rust-attributes.ts",
   ]);
+});
+
+test("lint:exceptions runs the exception checker", () => {
+  const exceptions = taskOf("lint:exceptions");
+  expect(cmdText(exceptions)).toBe("bun scripts/lint/check-exceptions.ts");
+  expect(depNames(exceptions)).toEqual(["deps:node"]);
 });
 
 test("lint:types fans out to four project leaves and stops at the first failure", () => {

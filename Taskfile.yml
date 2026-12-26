@@ -75,7 +75,7 @@ tasks:
   lint:
     desc: Typecheck, lint and check formatting for every language
     failfast: true
-    deps: [lint:types, lint:ts, lint:format, lint:rust, lint:go]
+    deps: [lint:types, lint:ts, lint:format, lint:rust, lint:go, lint:exceptions]
 
   lint:types:
     desc: Type check the root project, design scripts, pi-acp and the web app
@@ -159,11 +159,10 @@ tasks:
       - bun run --cwd apps/web typecheck
 
   lint:ts:
-    desc: Lint TypeScript with bun lint (warnings fail) and check lint exceptions
+    desc: Lint TypeScript with bun lint (warnings fail)
     deps: [deps:node, web:sync]
     cmds:
       - bun lint --no-script --type-aware --deny-warnings
-      - bun scripts/lint/check-exceptions.ts
 
   lint:format:
     desc: Check formatting with bun fmt
@@ -172,13 +171,12 @@ tasks:
       - bun fmt --no-script --check
 
   lint:rust:
-    desc: Check Rust formatting, run clippy and apply the production rules
+    desc: Check Rust formatting and run clippy
     deps: [deps:node]
     cmds:
       - cargo fmt --all -- --check
       - cargo clippy --workspace --all-targets -- -D warnings
       - cargo clippy --workspace -- -D warnings -F clippy::unwrap_used -F clippy::expect_used -F clippy::allow_attributes
-      - bun scripts/lint/check-rust-attributes.ts
 
   lint:go:
     desc: Check Go formatting and run go vet
@@ -186,6 +184,12 @@ tasks:
     cmds:
       - test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - go vet ./...
+
+  lint:exceptions:
+    desc: Check every exception to a check against lint/exceptions.json
+    deps: [deps:node]
+    cmds:
+      - bun scripts/lint/check-exceptions.ts
 
   # --- test ---
   test:

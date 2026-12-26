@@ -130,6 +130,17 @@ test("Rust production rules", () => {
   }
 });
 
+test("Exception rule", () => {
+  for (const text of [
+    "lint/exceptions.json",
+    "lint/strict-level.json",
+    "task lint:exceptions",
+    "waits for the owner's approval",
+  ]) {
+    expect(agents).toContain(text);
+  }
+});
+
 test("names the lint and format configuration", () => {
   expect(agents).toContain("bunfig.toml");
   expect(agents).not.toContain(".oxfmtrc");

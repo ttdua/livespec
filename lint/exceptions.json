@@ -1,72 +1,226 @@
 [
   {
+    "kind": "suppression",
     "file": "packages/contracts/src/kernel/ids.ts",
-    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
-    "code": "return ok(raw as Id<K>);",
+    "content": "// oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- the only place a validated string is branded\nreturn ok(raw as Id<K>);",
     "reason": "Brands a validated string as Id<K>. A branded type has no runtime value, so the one smart constructor must assert; removing it means dropping branded ids.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/store/src/transaction.ts",
-    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
-    "code": "trx as unknown as Transaction<OutboxTables>,",
+    "content": "// oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- unresolved generic DB vs OutboxTables in Kysely's conditional types\ntrx as unknown as Transaction<OutboxTables>,",
     "reason": "transact is generic over DB; Kysely's conditional types cannot relate an unresolved DB extends OutboxTables to OutboxTables (TS2322). The alternative, raw SQL for the outbox insert, loses Kysely's column checks.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/store/src/projectors.ts",
-    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
-    "code": "return [...list] as readonly Projector<DB, E>[];",
+    "content": "// oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- heterogeneous WeakMap keyed by db handle\nreturn [...list] as readonly Projector<DB, E>[];",
     "reason": "WeakMap keyed by db handle; Projector is contravariant in DB, so handles share no stored type (TS2345). The alternative changes the public transact API (~50 call sites).",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/contracts/src/system/event-bus.ts",
-    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
-    "code": "return this.#subscriptions.subscribe(type, h as EventHandler<BusEvent>);",
+    "content": "// oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- TS #30581: a correlated type-to-handler union cannot be expressed. Without the cast: with `h: EventHandler<never>` tsc reports TS2345 (EventHandler<never> is not assignable to EventHandler<BusEvent>); widening `h` to EventHandler<BusEvent> reports TS2394 (overload signature is not compatible with its implementation)\nreturn this.#subscriptions.subscribe(type, h as EventHandler<BusEvent>);",
     "reason": "The overloads tie each event type to its handler type, which TypeScript cannot express inside the implementation (TS #30581). Without the cast: TS2345; a wider implementation signature: TS2394; a type predicate: TS2677.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/durable-docs/src/decode/decode.ts",
-    "rules": ["no-thenable"],
-    "code": "then: v.array(line),",
+    "content": "// oxlint-disable-next-line unicorn/no-thenable -- Scenario.then is part of the contract\nthen: v.array(line),",
     "reason": "Scenario.then is the domain's WHEN/THEN term and the stored JSON key; it is an array, never callable, so it is not thenable. Renaming needs a data migration.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/di/src/binding-map.ts",
-    "rules": ["consistent-type-assertions", "no-unsafe-type-assertion"],
-    "code": "return binding as Binding<T> | undefined;",
+    "content": "// oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- heterogeneous map keyed by phantom-typed tokens\nreturn binding as Binding<T> | undefined;",
     "reason": "Token-keyed map whose value type depends on each token's phantom T. TypeScript has no such map type; identity comparison does not narrow T (TS2367/TS2322). Single erasure point, written only by set<T>.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/logging/src/file-logger.ts",
-    "rules": ["no-empty"],
-    "code": "} catch {}",
+    "content": "// oxlint-disable-next-line eslint/no-empty\n} catch {}",
     "reason": "The error callback of the logger itself failed. No channel is left to report it, and logging must never throw.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "apps/web/src/lib/server/composition/request.ts",
-    "rules": ["no-empty"],
-    "code": "} catch {}",
+    "content": "// oxlint-disable-next-line eslint/no-empty\n} catch {}",
     "reason": "The last log line about a failed request could not be written. Kit's error response must not depend on it.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/telemetry/src/client.ts",
-    "rules": ["no-empty"],
-    "code": "} catch {}",
+    "content": "// oxlint-disable-next-line eslint/no-empty\n} catch {}",
     "reason": "Reporting a browser error failed. Throwing from the client error hook would cause another error.",
     "approvedBy": "ttdua"
   },
   {
+    "kind": "suppression",
     "file": "packages/store/src/commit-listeners.ts",
-    "rules": ["no-empty"],
-    "code": "} catch {}",
+    "content": "// oxlint-disable-next-line eslint/no-empty\n} catch {}",
     "reason": "A listener's error callback failed after the commit. Throwing would report a committed unit as failed.",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "ignorePatterns: packages/adapter-bun/**",
+    "reason": "Fork of an outside project",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "ignorePatterns: tests/repo/fixtures/remote-files/**",
+    "reason": "Deliberately broken test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "ignorePatterns: tests/repo/fixtures/lint/**",
+    "reason": "Deliberately broken test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "ignorePatterns: tests/repo/fixtures/typecheck-error/**",
+    "reason": "Deliberately broken test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: docs/**",
+    "reason": "Documents, not code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: openspec/**",
+    "reason": "Documents, not code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: LICENSE.md",
+    "reason": "Must match the license text byte for byte",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: packages/adapter-bun/**",
+    "reason": "Fork of an outside project",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: packages/packs/bundled/**",
+    "reason": "Vendored text",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: packages/durable-docs/tests/domain/fixtures/**",
+    "reason": "Test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: packages/forge/tests/fixtures/**",
+    "reason": "Test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: tests/repo/fixtures/remote-files/**",
+    "reason": "Test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "bunfig.toml",
+    "content": "fmt.ignorePatterns: tests/repo/fixtures/typecheck-error/**",
+    "reason": "Test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "settings.livespec.testFiles: packages/*/tests/**",
+    "reason": "Test code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "settings.livespec.testFiles: tests/**",
+    "reason": "Test code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "settings.livespec.testFiles: e2e/**",
+    "reason": "Test code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "settings.livespec.testFiles: e2e.config.ts",
+    "reason": "Test code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": ".oxlintrc.json",
+    "content": "settings.livespec.testFiles: crates/*/tests/**",
+    "reason": "Test code",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "tsconfig.json",
+    "content": "exclude: tests/repo/fixtures/remote-files",
+    "reason": "Test input",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "tsconfig.json",
+    "content": "exclude: tests/repo/fixtures/typecheck-error",
+    "reason": "Holds a deliberate type error",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "apps/web/tsconfig.check.json",
+    "content": "exclude: src/svelte-shim.d.ts",
+    "reason": "The file exists only for lint",
+    "approvedBy": "ttdua"
+  },
+  {
+    "kind": "configuration",
+    "file": "tsconfig.json",
+    "content": "compilerOptions.skipLibCheck: true",
+    "reason": "Turning it off reports errors inside the declarations of `bun-types`, `gaxios` and `vite`",
     "approvedBy": "ttdua"
   }
 ]

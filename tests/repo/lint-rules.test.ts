@@ -44,66 +44,6 @@ test("the repository lint config enables the bun:test rule", async () => {
   });
 });
 
-/** Lints `files` with `config`; returns `<line> <rule>` per finding. */
-async function findings(config: string, files: readonly string[]): Promise<string[]> {
-  const proc = Bun.spawn(
-    ["bun", "lint", "--no-script", "-f", "unix", "-c", config, "--no-ignore", ...files],
-    {
-      cwd: ROOT,
-      stdout: "pipe",
-      stderr: "pipe",
-    },
-  );
-  const out = await new Response(proc.stdout).text();
-  await proc.exited;
-  return out
-    .split("\n")
-    .map((line) => /^[^:]+:(\d+):\d+: .*\[\w+\/([^\]]+)\]$/.exec(line))
-    .filter((m) => m !== null)
-    .map((m) => `${m[1] ?? ""} ${m[2] ?? ""}`);
-}
-
-const PROD_CONFIG = "tests/repo/fixtures/lint-config/production.oxlintrc.json";
-
-test("production code may only disable rules through an approved exception", async () => {
-  expect(
-    await findings(PROD_CONFIG, ["tests/repo/fixtures/lint/production/unapproved.ts"]),
-  ).toEqual([
-    "1 livespec(approved-exceptions)",
-    "5 livespec(approved-exceptions)",
-    "7 livespec(approved-exceptions)",
-  ]);
-});
-
-test("test code may disable rules without an approved exception", async () => {
-  expect(await findings(PROD_CONFIG, ["tests/repo/fixtures/lint/testing/allowed.ts"])).toEqual([]);
-});
-
-test("every approved exception still matches a suppression in production code", async () => {
-  const proc = Bun.spawn(["bun", "scripts/lint/check-exceptions.ts"], {
-    cwd: ROOT,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  expect(await new Response(proc.stderr).text()).toBe("");
-  expect(await proc.exited).toBe(0);
-});
-
-test("an approved exception whose suppression is gone is reported as stale", async () => {
-  const proc = Bun.spawn(
-    [
-      "bun",
-      "scripts/lint/check-exceptions.ts",
-      "tests/repo/fixtures/lint-config/stale-exceptions.json",
-    ],
-    { cwd: ROOT, stdout: "pipe", stderr: "pipe" },
-  );
-  expect(await new Response(proc.stderr).text()).toContain(
-    "no suppression of no-console above `gone();`",
-  );
-  expect(await proc.exited).toBe(1);
-});
-
 const dirs: string[] = [];
 
 afterAll(async () => {
@@ -166,7 +106,6 @@ async function lintTree(
   const dir = await realpath(await mkdtemp(join(tmpdir(), "lint-tree-")));
   dirs.push(dir);
   await Bun.write(join(dir, ".oxlintrc.json"), JSON.stringify(config));
-  await Bun.write(join(dir, "lint/exceptions.json"), "[]");
   for (const [path, content] of Object.entries(files)) {
     await Bun.write(join(dir, path), content);
   }
@@ -296,7 +235,10 @@ test("no lint pattern can turn a file in src into test code", async () => {
   expect(config.overrides).toHaveLength(1);
   const overrideFiles = config.overrides[0]?.files ?? [];
   expect(testFiles).toEqual(TEST_FILE_PATTERNS);
-  expect(overrideFiles).toEqual(TEST_FILE_PATTERNS);
+  // `bun lint` matches a pattern without a slash at any depth, so the override roots it with `./`.
+  expect(overrideFiles).toEqual(
+    TEST_FILE_PATTERNS.map((pattern) => (pattern.includes("/") ? pattern : `./${pattern}`)),
+  );
 
   const production = [
     "packages/a/src/x.test.ts",
@@ -311,6 +253,19 @@ test("no lint pattern can turn a file in src into test code", async () => {
     [...testFiles, ...overrideFiles].some((pattern) => matchesGlob(file, pattern)),
   );
   expect(matched).toEqual([]);
+});
+
+test("a file named e2e.config.ts below the root follows the production rules", async () => {
+  const config = await readJson(".oxlintrc.json", lintConfig);
+  const source = 'const m = new Map<string, string>();\nexport const x = m.get("a")!;\n';
+
+  const lines = await lintTree(
+    { ...config, jsPlugins: (config.jsPlugins ?? []).map((plugin) => join(ROOT, plugin)) },
+    { "packages/a/src/e2e.config.ts": source, "e2e.config.ts": source },
+  );
+
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("packages/a/src/e2e.config.ts:");
 });
 
 test("scripts follow the production rules", async () => {

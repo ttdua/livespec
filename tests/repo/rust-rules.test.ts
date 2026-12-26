@@ -366,47 +366,6 @@ describe("testModules leaves in production", () => {
   });
 });
 
-describe("check-rust-attributes", () => {
-  const SCRIPT = resolve(ROOT, "scripts/lint/check-rust-attributes.ts");
-  const ALLOWED = "#![allow(dead_code)]";
-
-  test("skips test code and reports binaries and build scripts", async () => {
-    const root = await temporary();
-    await writeFiles(root, {
-      "crates/a/src/main.rs": "#[cfg(test)]\nmod helpers;",
-      "crates/a/src/helpers.rs": ALLOWED,
-      "crates/a/src/helpers/deep.rs": ALLOWED,
-      "crates/a/tests/t.rs": ALLOWED,
-      "crates/a/tests/common/mod.rs": ALLOWED,
-    });
-    expect(await run(["bun", SCRIPT, root], ROOT)).toMatchObject({ code: 0, stderr: "" });
-
-    await writeFiles(root, {
-      "crates/a/src/bin/tool.rs": ALLOWED,
-      "crates/a/build.rs": "#[allow(dead_code)]\nfn main() {}",
-    });
-    expect(await run(["bun", SCRIPT, root], ROOT)).toMatchObject({
-      code: 1,
-      stderr:
-        "crates/a/build.rs:1: lint attribute in production code: #[allow(dead_code)]\n" +
-        "crates/a/src/bin/tool.rs:1: lint attribute in production code: #![allow(dead_code)]\n",
-    });
-  });
-
-  test("finds the test module of a file beside its folder, from the working directory", async () => {
-    const root = await temporary();
-    await writeFiles(root, {
-      "crates/a/src/foo.rs": "#[cfg(test)]\nmod x;",
-      "crates/a/src/foo/x.rs": ALLOWED,
-      "crates/a/src/foo/y.rs": ALLOWED,
-    });
-    expect(await run(["bun", SCRIPT], root)).toMatchObject({
-      code: 1,
-      stderr: "crates/a/src/foo/y.rs:1: lint attribute in production code: #![allow(dead_code)]\n",
-    });
-  });
-});
-
 const taskfile = v.object({
   tasks: v.object({ "lint:rust": v.object({ cmds: v.array(v.string()) }) }),
 });

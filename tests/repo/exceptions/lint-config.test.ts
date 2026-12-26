@@ -94,9 +94,9 @@ test("a rule under another plugin that is off is reported with its own missing r
   expect(
     contents({
       ...BASE,
-      rules: { "eslint/no-console": "error", "typescript/consistent-type-assertions": "off" },
+      rules: { "eslint/no-console": "error", "eslint/consistent-type-assertions": "off" },
     }),
-  ).toEqual(["rules.consistent-type-assertions: off"]);
+  ).toEqual(["rules.consistent-type-assertions: missing", "rules.consistent-type-assertions: off"]);
 });
 
 test("a rule set to warn with options reports its options", () => {
@@ -208,8 +208,8 @@ test("a top-level key the checker does not know is reported", () => {
 });
 
 test("a settings key other than testFiles is reported", () => {
-  expect(contents({ ...BASE, settings: { livespec: { exceptions: "x" } } })).toEqual([
-    'settings.livespec.exceptions: "x"',
+  expect(contents({ ...BASE, settings: { livespec: { report: "x" } } })).toEqual([
+    'settings.livespec.report: "x"',
   ]);
 });
 
@@ -226,32 +226,7 @@ test("findings name .oxlintrc.json", () => {
 });
 
 test("the repository's lint configuration loosens exactly entries 7 to 10 and 20 to 24", async () => {
-  const file = v.parse(
-    v.looseObject({
-      rules: v.record(v.string(), v.unknown()),
-      overrides: v.array(
-        v.looseObject({ files: v.array(v.string()), rules: v.record(v.string(), v.unknown()) }),
-      ),
-      settings: v.looseObject({ livespec: v.looseObject({ testFiles: v.array(v.string()) }) }),
-    }),
-    JSON.parse(await Bun.file(join(ROOT, ".oxlintrc.json")).text()),
-  );
-  const withoutApproved = (rules: Config): Config =>
-    Object.fromEntries(
-      Object.entries(rules).filter(([key]) => !key.endsWith("approved-exceptions")),
-    );
-  const config = {
-    ...file,
-    rules: withoutApproved(file.rules),
-    overrides: file.overrides.map((item) => ({
-      ...item,
-      files: item.files.map((pattern) =>
-        pattern === "e2e.config.ts" ? "./e2e.config.ts" : pattern,
-      ),
-      rules: withoutApproved(item.rules),
-    })),
-    settings: { livespec: { testFiles: file.settings.livespec.testFiles } },
-  };
+  const config: unknown = JSON.parse(await Bun.file(join(ROOT, ".oxlintrc.json")).text());
   const level = readStrictLevel(openProject(ROOT)).lint;
 
   expect(lintConfigFindings(config, level).map((finding) => finding.content)).toEqual([
@@ -280,7 +255,6 @@ test("the strict level holds every configured rule", async () => {
     held.has(name) || (!name.includes("/") && held.has(`eslint/${name}`));
 
   const missing = Object.entries(file.rules)
-    .filter(([key]) => !key.endsWith("approved-exceptions"))
     .filter(([, value]) => {
       const severity = Array.isArray(value) ? value[0] : value;
       return !OFF_SPELLINGS.includes(severity);

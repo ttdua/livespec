@@ -170,9 +170,8 @@ function overrideRuleFindings(
 }
 
 /**
- * Whether an override pattern matches only test files. Oxlint reads a pattern without a slash at
- * any depth, so only a `./`-prefixed pattern can equal a root `testFiles` entry; a pattern without
- * any slash is never test-only.
+ * Whether an override pattern counts as test code: it holds a slash and, without a leading `./`,
+ * equals an entry of `testFiles`.
  */
 function isTestOnly(pattern: string, testFiles: readonly string[]): boolean {
   if (!pattern.includes("/")) return false;

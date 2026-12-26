@@ -7,7 +7,7 @@ import type { Finding } from "./registry.ts";
 type RustFile = { readonly path: string; readonly source: string };
 
 /** The folder that holds the out-of-line modules of the Rust file `path`. */
-export function moduleFolder(path: string): string {
+function moduleFolder(path: string): string {
   const folder = dirname(path);
   const name = basename(path, ".rs");
   const isRoot = ["main", "lib", "mod"].includes(name) || /(?:^|\/)src\/bin$/.test(folder);

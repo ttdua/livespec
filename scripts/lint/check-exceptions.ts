@@ -1,58 +1,23 @@
 /**
- * Checks `lint/exceptions.json`: every approved exception must still match a
- * suppression comment in production code, so a stale approval cannot linger
- * and later cover different code. `--report` prints the approved list.
+ * `check-exceptions.ts [root]`, default the working directory: compares every exception to a
+ * check in the repository at `root` with `lint/exceptions.json`. Writes one problem per line to
+ * stderr, with line breaks of a content written as `\n`, and exits 1 when there is any. A
+ * registry with an invalid entry reports only its invalid entries.
  */
-import { readFileSync } from "node:fs";
-import { coveredCode, readExceptions, suppressionOf } from "./livespec-plugin.ts";
+import { kinds } from "./exceptions/kinds.ts";
+import { openProject, parseConfig } from "./exceptions/project.ts";
+import { compare, parseEntries } from "./exceptions/registry.ts";
 
-const REGISTRY = process.argv.find((arg) => arg.endsWith(".json")) ?? "lint/exceptions.json";
-
-/** Line comments of `text` with their position; enough for suppression directives. */
-function lineComments(text: string) {
-  return text.split("\n").flatMap((line, index) => {
-    const column = line.indexOf("//");
-    if (column < 0) return [];
-    const loc = {
-      start: { line: index + 1, column },
-      end: { line: index + 1, column: line.length },
-    };
-    return [{ type: "Line", value: line.slice(column + 2), loc }];
-  });
+function problemsOf(root: string): readonly string[] {
+  const project = openProject(root);
+  const raw = parseConfig(project, "lint/exceptions.json", (text) => JSON.parse(text));
+  const names = kinds.map((kind) => kind.name);
+  const { entries, problems } = parseEntries(raw, names);
+  if (problems.length > 0) return problems;
+  const findings = new Map(kinds.map((kind) => [kind.name, kind.findings(project)]));
+  return compare(findings, entries);
 }
 
-function stale(): string[] {
-  const problems: string[] = [];
-  for (const exception of readExceptions(REGISTRY)) {
-    let text: string;
-    try {
-      text = readFileSync(exception.file, "utf8");
-    } catch {
-      problems.push(`${exception.file}: file not found`);
-      continue;
-    }
-    const lines = text.split("\n");
-    const found = lineComments(text).some((comment) => {
-      const suppression = suppressionOf(comment);
-      return (
-        suppression !== undefined &&
-        coveredCode(lines, comment) === exception.code &&
-        suppression.rules.length === exception.rules.length &&
-        suppression.rules.every((rule) => exception.rules.includes(rule))
-      );
-    });
-    if (!found)
-      problems.push(
-        `${exception.file}: no suppression of ${exception.rules.join(", ")} above \`${exception.code}\``,
-      );
-  }
-  return problems;
-}
-
-if (process.argv.includes("--report")) {
-  const raw: unknown = JSON.parse(readFileSync(REGISTRY, "utf8"));
-  process.stdout.write(`${JSON.stringify(raw, null, 2)}\n`);
-}
-const problems = stale();
-for (const problem of problems) process.stderr.write(`stale exception: ${problem}\n`);
+const problems = problemsOf(process.argv[2] ?? process.cwd());
+for (const problem of problems) process.stderr.write(`${problem.replaceAll("\n", "\\n")}\n`);
 process.exitCode = problems.length === 0 ? 0 : 1;
