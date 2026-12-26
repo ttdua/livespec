@@ -95,6 +95,8 @@ Whether a covered line is whole is judged from its text alone, and every doubt r
 | It holds no `/` and no backquote | They may start a comment, a regular expression or a template that hides a bracket |
 | No quoted text holds a bracket, and every quote is closed | The same |
 
+Whole means the smallest statement or element that ends on the line. What surrounds it may still change, such as a further declarator after `const a = raw as T,` or an `else` after the line: the silenced code itself cannot.
+
 For `*-disable-line` the covered line is the text outside the comment. An exception therefore has to be written as one short line, if needed by naming a part of the expression first.
 
 Production code has none of these today. `.htm`, `.scss` and `.less` files are read like `.html` and `.css`. The legacy name `rustfmt_skip` and raw names such as `r#skip` count like `rustfmt::skip`. Markdown and YAML also honour `prettier-ignore`, but they are documents and configuration files, not production code. `#[rustfmt::skip]` is not named in #280; it is the Rust counterpart of `prettier-ignore` and costs one more word in the attribute check.
