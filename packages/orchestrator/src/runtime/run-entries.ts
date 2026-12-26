@@ -23,23 +23,18 @@ export const RouteNudgeEntry = defineEntry<{ messageIds: string[] }>(ROUTE_NUDGE
 /** The user messages of a run, in order and without repeats, and the ones it was nudged about. */
 export type RunMessages = Readonly<{ messageIds: readonly string[]; nudged: ReadonlySet<string> }>;
 
+/** Entries from `first` to `last`, or to the newest without `last`. */
+type EntryRange = Readonly<{ first: EntryId; last?: EntryId }>;
+
 const PAGE = 200;
 
-function collect(items: readonly EntryRecord[], ids: Set<string>, nudged: Set<string>): void {
-  for (const entry of items) {
-    if (ChatUserEntry.is(entry)) ids.add(entry.data.messageId);
-    else if (RouteNudgeEntry.is(entry)) for (const id of entry.data.messageIds) nudged.add(id);
-  }
-}
-
-/** Reads the run's entries from `first` to `last` (to the newest without `last`). */
-export async function readRunMessages(
+/** The raw entries of `range`, oldest first. */
+export async function readEntries(
   api: Pick<HookApi, "entries">,
-  range: Readonly<{ first: EntryId; last?: EntryId }>,
+  range: EntryRange,
   context: Context,
-): Promise<RunMessages> {
-  const ids = new Set<string>();
-  const nudged = new Set<string>();
+): Promise<readonly EntryRecord[]> {
+  const entries: EntryRecord[] = [];
   const query = {
     minEntryId: range.first,
     ...(range.last === undefined ? {} : { maxEntryId: range.last }),
@@ -48,10 +43,48 @@ export async function readRunMessages(
   let cursor: Cursor | undefined;
   do {
     const page = await api.entries(query, PAGE, cursor, context);
-    collect(page.items, ids, nudged);
+    entries.push(...page.items);
     cursor = page.next;
   } while (cursor !== undefined);
+  return entries;
+}
+
+/** Reads which user messages the entries of `range` hold and which ones were nudged. */
+export async function readRunMessages(
+  api: Pick<HookApi, "entries">,
+  range: EntryRange,
+  context: Context,
+): Promise<RunMessages> {
+  const ids = new Set<string>();
+  const nudged = new Set<string>();
+  for (const entry of await readEntries(api, range, context)) {
+    if (ChatUserEntry.is(entry)) ids.add(entry.data.messageId);
+    else if (RouteNudgeEntry.is(entry)) for (const id of entry.data.messageIds) nudged.add(id);
+  }
   return { messageIds: [...ids], nudged };
+}
+
+const inputText = (entry: EntryRecord): string => {
+  const message = entry.model?.[0];
+  return message?.role === "user" && typeof message.content === "string" ? message.content : "";
+};
+
+/**
+ * The run's user messages by id, in order of their first entry, each with its newest entry and the
+ * text the model read there, with the hand-back reason when it has one.
+ */
+export async function readRunTexts(
+  api: Pick<HookApi, "entries">,
+  range: EntryRange,
+  context: Context,
+): Promise<ReadonlyMap<string, Readonly<{ entryId: EntryId; text: string }>>> {
+  const texts = new Map<string, { entryId: EntryId; text: string }>();
+  for (const entry of await readEntries(api, range, context)) {
+    if (ChatUserEntry.is(entry)) {
+      texts.set(entry.data.messageId, { entryId: entry.id, text: inputText(entry) });
+    }
+  }
+  return texts;
 }
 
 /** The messages among `ids` with no routing record or marked handed back, in order. */

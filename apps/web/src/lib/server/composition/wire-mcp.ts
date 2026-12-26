@@ -32,7 +32,7 @@ import { OrchestratorDepsToken } from "./wire-orchestrator.ts";
 import type { AppAdapters } from "./wire.ts";
 
 /**
- * Binds the MCP services: the shared read tools and the four orchestrator tools. `get_status` of a
+ * Binds the MCP services: the shared read tools and the orchestrator tools. `get_status` of a
  * project subject answers the orchestrator's project status; an unwired status reader (other
  * subjects) answers `unavailable`. `read_forge` uses the bound project forge and `read_item`
  * loads issues and pull requests through the forge items service. Resolving the registry never

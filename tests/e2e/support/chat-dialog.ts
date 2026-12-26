@@ -83,11 +83,13 @@ export async function holdRequest(context: WebContext, name: string): Promise<He
 /**
  * Holds the response of the next request of the remote `name`: the server handles the request at
  * once, the client gets the answer after `release()`. `reached` resolves when the request was
- * handled and is held, `delivered` when the answer was handed to the client.
+ * handled and is held, `delivered` when the answer was handed to the client. `beforeHandled` runs
+ * while the request has not reached the server yet.
  */
 export async function holdRoute(
   context: WebContext,
   name: string,
+  beforeHandled?: () => Promise<unknown>,
 ): Promise<Held & { delivered: Promise<void> }> {
   const released = Promise.withResolvers<void>();
   const reached = Promise.withResolvers<void>();
@@ -95,6 +97,7 @@ export async function holdRoute(
   await context.route(
     remoteUrl(name),
     async (route) => {
+      await beforeHandled?.();
       const response = await route.fetch();
       reached.resolve();
       await released.promise;

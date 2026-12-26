@@ -1,3 +1,4 @@
+import { aboutMessage } from "../domain/question.ts";
 import type { ChatEntryView, PagePosition } from "../domain/views.ts";
 import { missedPages, newerThan, olderThan, type PageWindow } from "../domain/window.ts";
 import { isReopening } from "./chat-memory.svelte.ts";
@@ -34,7 +35,8 @@ export interface ChatPages {
   toNewest(): Promise<boolean>;
   /** The page to name in a send; empty while the newest page is not loaded. */
   newestPages(): readonly PagePosition[];
-  pagesHolding(messageId: string): readonly PagePosition[];
+  /** The loaded pages holding the message `messageId` or a question about it. */
+  pagesAbout(messageId: string): readonly PagePosition[];
   queriesOf(pages: readonly PagePosition[]): readonly PageQuery[];
   /**
    * After a send that named the pages `named`: reads the newest page when it is loaded and was not
@@ -42,11 +44,12 @@ export interface ChatPages {
    */
   settleSend(named: readonly PagePosition[]): Promise<void>;
   /**
-   * After a redirect: reads the loaded pages holding `messageId` that are not in `named` or whose
-   * refresh failed. With `isPosted`, a message arrived while it ran: the newest page is read too
-   * when it is loaded and not named, or the newest id when it is not loaded. Never rejects.
+   * After a redirect of the message `messageId` or a pick for it: reads the loaded pages holding it
+   * or a question about it that are not in `named` or whose refresh failed. With `isPosted`, a
+   * message arrived while it ran: the newest page is read too when it is loaded and not named, or
+   * the newest id when it is not loaded. Never rejects.
    */
-  settleRedirect(
+  settleRouting(
     messageId: string,
     named: readonly PagePosition[],
     isPosted: boolean,
@@ -109,7 +112,9 @@ class ChatPagesState implements ChatPages {
 
   newestPages = (): readonly PagePosition[] => (this.hasNewer ? [] : this.window.slice(0, 1));
 
-  pagesHolding = (messageId: string): readonly PagePosition[] => this.#loaded.holding(messageId);
+  pagesAbout = (messageId: string): readonly PagePosition[] => [
+    ...new Set(aboutMessage(this.entries, messageId).flatMap((id) => this.#loaded.holding(id))),
+  ];
 
   queriesOf = (pages: readonly PagePosition[]): readonly PageQuery[] =>
     pages.map((at) => this.#loaded.queryOf(at));
@@ -122,13 +127,13 @@ class ChatPagesState implements ChatPages {
     ]);
   };
 
-  settleRedirect = async (
+  settleRouting = async (
     messageId: string,
     named: readonly PagePosition[],
     isPosted: boolean,
   ): Promise<void> => {
     this.#loader.outdate();
-    const holding = this.pagesHolding(messageId);
+    const holding = this.pagesAbout(messageId);
     const arrived = isPosted ? missedPages(holding, this.newestPages()) : [];
     await Promise.allSettled([
       this.#refreshMissed(named, [...holding, ...arrived]),

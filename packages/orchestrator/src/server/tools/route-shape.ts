@@ -14,9 +14,8 @@ import type { OrchestratorDeps } from "../deps.ts";
 import type { ForwardMode } from "../forward.ts";
 import type { ServiceErrorCode } from "../ports.ts";
 import { shapeSources } from "../shape-sources.ts";
+import { isShapingTitle, openShapingOf } from "./open-shaping.ts";
 import type { RouteOutcome } from "./route-outcome.ts";
-
-const TITLE_MAX = 120;
 
 /**
  * Where a `shape` goes: the open Shaping `target` names, or one opened with `title` and `key`
@@ -59,12 +58,9 @@ async function addToOpenShaping(
   route: ShapeRoute,
 ): Async<RouteOutcome, ServiceErrorCode> {
   const shapingId = idOf("shaping", id);
-  const shaping = await deps.shapings.get(shapingId);
-  const open =
-    shaping?.projectId === message.projectId &&
-    shaping.state.stage !== "approved" &&
-    shaping.state.stage !== "declined";
-  if (!open) return err(domainError("shaping-not-found", `shaping ${id} is not open here`));
+  const shaping = await openShapingOf(deps, message.projectId, shapingId);
+  if (shaping === undefined)
+    return err(domainError("shaping-not-found", `shaping ${id} is not open here`));
   const added = await addMessageSources(deps, message, shapingId, route);
   return added.ok ? ok({ routing: { decision: "shape" } }) : added;
 }
@@ -92,7 +88,7 @@ export async function shapeRouting(
     }
     return addToOpenShaping(deps, message, parsed.id, route);
   }
-  if (title === undefined || title.trim() === "" || title.length > TITLE_MAX) {
+  if (title === undefined || !isShapingTitle(title)) {
     return err(domainError("invalid-routing", "shape without a target needs a title"));
   }
   const sources = await shapeSources(deps, message, route);

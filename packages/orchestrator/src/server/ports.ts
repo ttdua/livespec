@@ -1,4 +1,4 @@
-import type { Change, ChangeErrorCode } from "@livespec/changes";
+import type { Change, ChangeErrorCode, ClosedChange } from "@livespec/changes";
 import type {
   Async,
   ChangeId,
@@ -60,6 +60,8 @@ export interface ChangesPort {
   setPriority(id: ChangeId, priority: Priority): Async<Change, ChangeErrorCode>;
   /** Changes of the project that are not closed, with their derived status. */
   listOpen(projectId: ProjectId): Promise<readonly OpenUnit[]>;
+  /** Changes of the project closed at or after `since`, last closed first. */
+  listClosedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
 }
 
 export type OpenUnit = Readonly<{
@@ -68,6 +70,7 @@ export type OpenUnit = Readonly<{
   status: string;
   /** Issue numbers it handles, distinct and ascending; absent when none. */
   issues?: readonly number[];
+  openedAt: Date;
 }>;
 
 /** The issue numbers of each change of a project, from routing links and approved Shapings. */
@@ -100,7 +103,7 @@ export interface ShapingsPort {
   listOpen(projectId: ProjectId): Promise<readonly OpenUnit[]>;
 }
 
-export type WaitingRequest = Readonly<{ id: string; kind: string; title: string }>;
+export type WaitingRequest = Readonly<{ id: string; kind: string; title: string; openedAt: Date }>;
 
 export interface RequestsPort {
   open(raw: unknown): Async<{ id: string }, RequestErrorCode>;

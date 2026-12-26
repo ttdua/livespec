@@ -68,6 +68,7 @@
             related={chat.related}
             refusal={chat.refusal(entry.message.id)}
             onRedirect={(choice) => void chat.redirect(entry.message.id, choice)}
+            onPick={(index) => void chat.pick(entry, index)}
             onReply={composer.setReply}
           />
         {:else}

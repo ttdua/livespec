@@ -49,7 +49,7 @@ describe("forwarding to a started change", () => {
     expect(inputs[0]).toMatchObject({
       class: "instruction",
       text,
-      idempotencyKey: "chat:p1:msg-4:1",
+      idempotencyKey: "chat:p1:msg-4:1:c1",
     });
     expect(r.inputId).toBe(inputs[0]?.id);
     expect(r.record).toBeUndefined();
@@ -63,6 +63,17 @@ describe("forwarding to a started change", () => {
     const b = must(await forward(s.deps, m, c1, ATTACH));
     expect(b.inputId).toBe(a.inputId);
     expect(await s.queue.list({ sessionId: idOf("session", "s1") })).toHaveLength(1);
+  });
+
+  test("A replay after the change got a new main session enqueues no second Input", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const m = await post(s, P1, "hello");
+    const first = must(await forward(s.deps, m, c1, ATTACH));
+    s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1-next" });
+    const replay = must(await forward(s.deps, m, c1, ATTACH));
+    expect(replay.inputId).toBe(first.inputId);
+    expect(await s.queue.list({ projectId: P1 })).toHaveLength(1);
   });
 
   test("ensureMainSession refusal is returned with its code", async () => {
@@ -137,7 +148,7 @@ describe("forwarding a handed-back message", () => {
       await forward(s.deps, m, c2, { ...ATTACH, mode: "redirect", keepLinks: false }),
     );
     const inputs = await s.queue.list({ sessionId: idOf("session", "s2") });
-    expect(inputs.map((i) => i.idempotencyKey)).toEqual(["chat:p1:msg-1:2"]);
+    expect(inputs.map((i) => i.idempotencyKey)).toEqual(["chat:p1:msg-1:2:c2"]);
     expect(second.inputId).toBe(inputs[0]?.id);
   });
 

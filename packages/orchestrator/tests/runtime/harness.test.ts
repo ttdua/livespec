@@ -23,7 +23,8 @@ const YIELD_EVERY = 2;
 const RUN_BUDGET_MS = 4000;
 const TEST_TIMEOUT_MS = 30_000;
 
-const EIGHT_TOOLS = [
+const NINE_TOOLS = [
+  "ask_clarification",
   "get_status",
   "post_chat_message",
   "read_forge",
@@ -144,8 +145,8 @@ describe("orchestrator harness", () => {
     const conversation = await kit.runtime.conversationFor(P1);
     const agent = await conversation.agent(ctx);
 
-    expect(agent.tools.map((t) => t.name).toSorted()).toEqual(EIGHT_TOOLS);
-    expect(agent.callable.map((t) => t.name).toSorted()).toEqual(EIGHT_TOOLS);
+    expect(agent.tools.map((t) => t.name).toSorted()).toEqual(NINE_TOOLS);
+    expect(agent.callable.map((t) => t.name).toSorted()).toEqual(NINE_TOOLS);
     for (const name of ["bash", "read", "write", "edit"]) {
       expect(agent.tools.map((t) => t.name)).not.toContain(name);
     }

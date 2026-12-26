@@ -40,7 +40,7 @@ function issuePaths(r: TaskPacketRequest): string[] {
 describe("renderTaskPacket", () => {
   test("marker, wrapper, determinism", () => {
     const text = render(req());
-    expect(text.startsWith('<task version="4">')).toBe(true);
+    expect(text.startsWith('<task version="5">')).toBe(true);
     expect(text.endsWith("</task>")).toBe(true);
     expect(text).toBe(render(req()));
   });
@@ -81,7 +81,7 @@ describe("renderTaskPacket", () => {
 
   test("no phase", () => {
     expect(render({ goal: "g", facts: [], doneWhen: "d", data: [] })).toBe(
-      '<task version="4">\n## Task\nGoal: g\nDone when: d\n</task>',
+      '<task version="5">\n## Task\nGoal: g\nDone when: d\n</task>',
     );
   });
 

@@ -1065,13 +1065,12 @@ describe("composeApp", () => {
     ),
   };
 
-  // Only the chat thread index is missing: it is newer than the fix loop and shipping tables.
-  const orchestratorBeforeChatThread = {
+  // The clarifications (202701080000) and chat thread (202701080001) migrations are newer than
+  // every other module's tables.
+  const orchestratorBeforeClarifications = {
     ...orchestratorMigrations,
     migrations: Object.fromEntries(
-      Object.entries(orchestratorMigrations.migrations).filter(
-        ([name]) => name !== "202701080000_orchestrator_chat_thread",
-      ),
+      Object.entries(orchestratorMigrations.migrations).filter(([name]) => name < "202701080000"),
     ),
   };
 
@@ -1112,7 +1111,7 @@ describe("composeApp", () => {
       reviewsMigrations,
       scoutsMigrations,
       fixLoopMigrations,
-      orchestratorBeforeChatThread,
+      orchestratorBeforeClarifications,
     ]);
     const at = "2026-12-24T00:00:00.000Z";
     for (const insert of [
@@ -1315,7 +1314,7 @@ describe("composeApp", () => {
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      orchestratorBeforeChatThread,
+      orchestratorBeforeClarifications,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1437,12 +1436,20 @@ describe("composeApp", () => {
       reviewsMigrations,
       scoutsMigrations,
       fixLoopMigrations,
-      orchestratorBeforeChatThread,
+      orchestratorBeforeClarifications,
     ]);
     await store.destroy();
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("shipment").selectAll().execute();
     expect(rows).toEqual([]);
+    const questions = app.resolve(StoreToken).selectFrom("orchestrator_clarifications");
+    expect(await questions.selectAll().execute()).toEqual([]);
+    const index = await app
+      .resolve(StoreToken)
+      .executeQuery(
+        rawQuery("select name from sqlite_master where name = 'orchestrator_chat_thread'"),
+      );
+    expect(index.rows).toHaveLength(1);
   });
 
   test("composeApp starts the shipping synchronisations", async () => {

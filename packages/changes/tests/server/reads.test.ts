@@ -296,6 +296,55 @@ const merge = async (h: Harness, base: string) => {
   return change;
 };
 
+describe("Recently closed changes read", () => {
+  const DAY = 86_400_000;
+  const now = Date.UTC(2026, 11, 26);
+
+  test("Only changes closed in the period", async () => {
+    const h = await setup();
+    const at = (ms: number) => h.clock.set(new Date(ms));
+    at(now - 30 * DAY);
+    await merge(h, "merged-30");
+    at(now - 14 * DAY);
+    must(await h.service.abandon((await create(h, "abandoned-14")).id, "user"));
+    at(now - 5 * DAY);
+    must(await h.service.abandon((await create(h, "abandoned-5")).id, "user"));
+    at(now - 3 * DAY);
+    await merge(h, "merged-3");
+    await create(h, "open");
+    at(now);
+    const closed = await h.service.listClosedSince(P1, new Date(now - 14 * DAY));
+    expect(closed.map((c) => [c.name, c.outcome, c.closedAt.getTime()])).toEqual([
+      ["merged-3", "merged", now - 3 * DAY],
+      ["abandoned-5", "abandoned", now - 5 * DAY],
+      ["abandoned-14", "abandoned", now - 14 * DAY],
+    ]);
+  });
+
+  test("Older closed changes add no query", async () => {
+    const counting = countingRepos();
+    const h = await setup({ repos: counting.repos });
+    const at = (ms: number) => h.clock.set(new Date(ms));
+    at(now);
+    await merge(h, "recent");
+    at(now - 30 * DAY);
+    must(await h.service.abandon((await create(h, "older-0")).id, "user"));
+    const measure = async () => {
+      const before = counting.count();
+      const rows = await h.service.listClosedSince(P1, new Date(now - 14 * DAY));
+      return { rows, queries: counting.count() - before };
+    };
+    const one = await measure();
+    for (let n = 1; n <= 49; n++) {
+      must(await h.service.abandon((await create(h, `older-${n}`)).id, "user"));
+    }
+    const fifty = await measure();
+    expect(one.rows).toHaveLength(1);
+    expect(fifty.rows).toEqual(one.rows);
+    expect(fifty.queries).toBe(one.queries);
+  });
+});
+
 describe("Open change list read", () => {
   test("Same rows as the full list", async () => {
     const h = await setup();

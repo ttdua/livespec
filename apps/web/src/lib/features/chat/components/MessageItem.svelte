@@ -6,6 +6,7 @@
   import type { RedirectChoice } from "../domain/redirect.ts";
   import type { ChatEntryView, RelatedView } from "../domain/views.ts";
   import type { ReplyTarget } from "../hooks/use-composer.svelte.ts";
+  import QuestionChoices from "./QuestionChoices.svelte";
   import RoutingLine from "./RoutingLine.svelte";
   import ChangeCard from "./widgets/ChangeCard.svelte";
   import ForgeCard from "./widgets/ForgeCard.svelte";
@@ -17,10 +18,11 @@
     related: RelatedView | undefined;
     refusal: string | undefined;
     onRedirect: (choice: RedirectChoice) => void;
+    onPick: (index: number) => void;
     onReply: (target: ReplyTarget) => void;
   }
 
-  let { projectId, entry, related, refusal, onRedirect, onReply }: Props = $props();
+  let { projectId, entry, related, refusal, onRedirect, onPick, onReply }: Props = $props();
   const { message } = $derived(entry);
   const widgets = $derived(widgetReferences(message.widgets));
   const thread = $derived(message.thread);
@@ -55,6 +57,9 @@
     {/if}
   </div>
   <p class="text-sm"><RichText {projectId} text={message.text} /></p>
+  {#if entry.question !== undefined}
+    <QuestionChoices question={entry.question} {related} {refusal} {onPick} />
+  {/if}
   {#each widgets as widget (widget.kind + "/" + widget.id)}
     {#if cardKind(widget) === "change"}
       <ChangeCard {projectId} reference={widget} {related} />

@@ -22,11 +22,24 @@ test("Migrations create the tables", async () => {
     "orchestrator_pending_scope_decisions",
     "orchestrator_undelivered_events",
     "orchestrator_issue_labels",
+    "orchestrator_clarifications",
   ]) {
     expect(names).toContain(t);
   }
   const done = await sql<{ name: string }>`select name from kysely_migration`.execute(store.db);
   expect(done.rows.map((r) => r.name)).toContain("202612260000_orchestrator_create_tables");
+  expect(done.rows.map((r) => r.name)).toContain("202701080000_orchestrator_clarifications");
+  const columns = await sql<{
+    name: string;
+  }>`pragma table_info(orchestrator_chat_messages)`.execute(store.db);
+  expect(columns.rows.map((r) => r.name)).toContain("clarified_attempt");
+  const indexes = await sql<{
+    name: string;
+    partial: number;
+  }>`pragma index_list(orchestrator_clarifications)`.execute(store.db);
+  expect(indexes.rows).toContainEqual(
+    expect.objectContaining({ name: "orchestrator_clarifications_unsettled", partial: 1 }),
+  );
 });
 
 test("The routed attempt column and its indexes exist, and reads use them", async () => {

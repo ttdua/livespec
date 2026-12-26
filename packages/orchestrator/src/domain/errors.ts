@@ -10,4 +10,6 @@ export type OrchestratorErrorCode =
   | "not-started"
   | "shaping-not-found"
   | "invalid-routing"
-  | "already-routed";
+  | "already-routed"
+  | "question-not-found"
+  | "question-closed";

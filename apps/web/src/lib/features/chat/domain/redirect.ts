@@ -17,18 +17,30 @@ export function routingOfChoice(choice: RedirectChoice, at: string): RoutingView
 
 const redirected = (entry: ChatEntryView, to: RoutingView): ChatEntryView => {
   if (entry.routing === undefined) return entry;
+  const { waiting: _settled, ...rest } = entry;
   return {
-    ...entry,
+    ...rest,
     routing: { current: to, history: [...entry.routing.history, entry.routing.current] },
   };
 };
 
-/** The page with `messageId` shown as redirected to `to`; the same page when it holds no routed such message. */
+const closed = (entry: ChatEntryView): ChatEntryView =>
+  entry.question === undefined ? entry : { ...entry, question: { ...entry.question, open: false } };
+
+/**
+ * The page with `messageId` shown as redirected to `to`, no longer waiting, and the open question
+ * about it closed; the same page when it holds neither a routed such message nor such a question.
+ */
 export function withRouting(page: ChatPageView, messageId: string, to: RoutingView): ChatPageView {
-  if (!page.entries.some((e) => e.message.id === messageId && e.routing !== undefined)) return page;
+  const routed = (e: ChatEntryView) => e.message.id === messageId && e.routing !== undefined;
+  const asks = (e: ChatEntryView) => e.question?.messageId === messageId && e.question.open;
+  if (!page.entries.some((e) => routed(e) || asks(e))) return page;
   return {
     ...page,
-    entries: page.entries.map((e) => (e.message.id === messageId ? redirected(e, to) : e)),
+    entries: page.entries.map((e) => {
+      if (routed(e)) return redirected(e, to);
+      return asks(e) ? closed(e) : e;
+    }),
   };
 }
 

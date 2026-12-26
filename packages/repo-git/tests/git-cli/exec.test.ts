@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { GitExec, type ExecOptions } from "../../src/git-cli/exec.ts";
+import { installMarkingHooks } from "../support/hooks.ts";
 import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "../support/temp.ts";
 
 afterEach(cleanupTemp);
@@ -71,9 +72,7 @@ describe("GitExec and hooks", () => {
     const mark = join(root, "ran");
     const env = isolatedGitEnv(root);
     gitSync(root, env, "init", "-q", "--template=", repo);
-    mkdirSync(hooks);
-    writeFileSync(join(hooks, "pre-commit"), `#!/bin/sh\necho ran > '${mark}'\n`);
-    chmodSync(join(hooks, "pre-commit"), 0o755);
+    installMarkingHooks(hooks, mark, ["pre-commit"]);
     const args = ["commit", "--allow-empty", "-m", "x"];
     const result = await new GitExec({ env }).run(args, { ...opts(hooks), cwd: repo });
     expect(result.ok).toBe(true);
