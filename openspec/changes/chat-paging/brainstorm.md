@@ -13,10 +13,11 @@
 - **Reopening is exact.** Closing and opening the chat in the same tab returns to the same message with no message missing in between, and the label is right.
 - **Fast threads.** Reading a thread page uses an index and does not search the rest of the chat.
 
-**Two existing defects this change fixes**
+**Defects of reopening the chat that this change fixes** (revised during apply, after trying to reproduce them through the UI)
 
-- **Missing messages.** If older pages were loaded, the chat was closed, and a message arrived before it was opened again, a message between the pages is missing. Reproduced in the page-merging function: of 46 messages, message 16 was lost. Not yet reproduced through the UI.
-- **Wrong label.** From reading the code, reopening the chat at a scrolled-up position shows `New messages` although nothing arrived. Not yet reproduced.
+- **Lost position.** Confirmed through the UI: after scrolling to an old message, closing the chat, a new message and opening it again, the chat did not return to that message in 4 of 4 runs. The existing requirement already asks for it.
+- **Missing messages.** If older pages were loaded, the chat was closed, and a message arrived before it was opened again, a message between the pages is missing. Reproduced in the page-merging function only: of 46 messages, message 16 was lost. The UI test stopped earlier, at the lost position.
+- **Wrong label.** Not reproduced. Reading the code suggested that reopening at a scrolled-up position shows `New messages` although nothing arrived; no run showed it. The right label stays a requirement of the new control.
 
 **Existing requirements involved**
 

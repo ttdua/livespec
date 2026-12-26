@@ -282,11 +282,11 @@ export interface ChatScroll {
 }
 ```
 
-- [ ] **Step 1: Reproduce both defects through the UI.** Create `tests/e2e/support/chat-scroll.ts` with `scrollChatTo(screen, end: "top" | "bottom")`; move `scrollChatToTop` of `chat-live.check.ts` into it and move its entry in `native-actions.json` to the new file and line, reason kept. Write in `tests/e2e/chat-paging.check.ts`:
+- [ ] **Step 1: Reproduce the lost position through the UI.** Create `tests/e2e/support/chat-scroll.ts` with `scrollChatTo(screen, end: "top" | "bottom")`; move `scrollChatToTop` of `chat-live.check.ts` into it and move its entry in `native-actions.json` to the new file and line, reason kept. Write in `tests/e2e/chat-paging.check.ts`:
   - `Message arrives while the chat is closed`: 45 orchestrator messages (a user message makes the fixture post a notice); scroll to the top; `filler 1` attached; close with `agent.act("Press Escape to close the chat")`; `chatPost`; open with `agent.act("Click the Chat button")`. The message in view is the one from before and `New messages` shows; after scrolling to the bottom, all 46 messages are shown once and in order.
-  - `Reopened without a new message`: scroll up, close, open. Wait until the message from before is in view and requests are quiet (`settled`), then expect no `New messages` button. Step 8 adds the assertion that `Jump to latest` shows; it cannot be part of the reproduction, because the old code has no such button.
+  - `Reopened without a new message`: 45 messages; load both pages, then scroll so that `filler 20` is the first message in view; close; open. Wait until requests are quiet (`settled`), then expect `filler 20` in view and no `New messages` button. A position at the very top proves nothing: a new list starts there. Step 8 adds the assertion that `Jump to latest` shows; the old code has no such button.
 
-  Start from `/projects/<id>` so that closing leaves a page with the `Chat` button. Run `task e2e:technical:record -- tests/e2e/chat-paging.check.ts`. Expected: both FAIL on their last assertion. Record the output in `apply.md`. If one passes, stop and report: the brainstorm's claim is then wrong.
+  Start from `/projects/<id>` so that closing leaves a page with the `Chat` button. Run `task e2e:technical:record -- tests/e2e/chat-paging.check.ts`. Expected: both FAIL because the message from before is not in view. The missing message is proven at function level only, and the wrong label was never reproduced; `apply.md` says so. If one passes, stop and report.
 
 - [ ] **Step 2: Memory and pages.** Replace the cursors by the window in `chat-memory.svelte.ts` and implement `ChatPages`:
   - Keep the query proxies of the window in one `$derived` array; a proxy nobody holds loses its cache entry.

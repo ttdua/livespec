@@ -32,7 +32,7 @@ Blocked by: 3
 
 Blocked by: 4
 
-- [ ] 5.1 Reproduce the missing message and the wrong label through the UI ("Chat state is kept")
+- [ ] 5.1 Reproduce the lost position through the UI ("Chat state is kept")
 - [ ] 5.2 Keep the window in the tab's memory and load, drop and refresh pages through it ("Bounded conversation pages", "View while pages load", "Live changes read loaded pages only", design D2, D3, D8)
 - [ ] 5.3 Watch both ends of the conversation ("Bounded conversation pages", design D4)
 - [ ] 5.4 Decide bottom, follow and control from the window ("Conversation", "Way back to the newest message", design D5, D6)

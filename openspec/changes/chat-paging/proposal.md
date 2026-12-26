@@ -1,6 +1,6 @@
 ## Why
 
-The project chat slows down as it grows. Every older page the user loads stays in the page, so after 20 pages 600 messages are rendered and each routing change reads all 20 pages again. After scrolling up there is no way back to the newest message until another one arrives. Reading one thread searches the project's whole chat: 66 ms in a simulated chat of 100 000 messages. Two defects belong to the same code: a message can be missing after the chat is closed and opened again, and the `New messages` control can show when nothing arrived. Bounding the loaded pages would make the missing message more frequent, so both are fixed here.
+The project chat slows down as it grows. Every older page the user loads stays in the page, so after 20 pages 600 messages are rendered and each routing change reads all 20 pages again. After scrolling up there is no way back to the newest message until another one arrives. Reading one thread searches the project's whole chat: 66 ms in a simulated chat of 100 000 messages. Two defects belong to the same code: a chat that is closed and opened again can lose the reading position, and its pages can be merged with a message missing. Bounding the loaded pages would make the missing message more frequent, so both are fixed here.
 
 ## What Changes
 
@@ -23,7 +23,7 @@ The project chat slows down as it grows. Every older page the user loads stays i
 - Impact: visible change of behaviour, approved by the owner.
 
 **Reopening the chat**
-- From: a message can be missing between pages, and the control can show without a new message.
+- From: the reading position can be lost, and a message can be missing between pages.
 - To: the same message is in view, no message is missing, and the control is right.
 - Reason: defect fixes.
 - Impact: non-breaking.
