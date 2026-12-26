@@ -28,7 +28,7 @@
 
 - **The user types into the form while the stored draft is still loading.** The form is not shown before the draft settled, so stored notes are never overwritten. Owner: Task 9 (`requests-answer.check.ts` "Form waits for the draft").
 - **Two request dialogs in one stack, of different requests or of the same one.** Different requests never show each other's input. The same request shares one draft, where the last edit wins, and nothing throws. Owner: Task 9 (`requests-answer.check.ts` "Two requests keep their own input", "Same request twice in the stack").
-- **Double click on Submit.** One answer is sent; the second click does nothing. Owner: Task 4 (`answer-state.test.ts` "blocked while sending").
+- **Double click on Submit.** One answer is sent; the second click does nothing. Owner: Task 9 (`requests-answer.check.ts` "Second submit while sending is ignored").
 - **Right after Reload the item is new but the view is still old.** Submit stays disabled until the view has the item's version. Owner: Task 4 (`answer-state.test.ts` "blocked while the view lags the item").
 - **An agent names its options `changes` or `option:x`.** The choice stays an option and never becomes Request changes. Owner: Task 4 (`choice.test.ts`).
 
@@ -69,6 +69,8 @@
 | `requestKind` | new | `DialogKind` `{ kind: "request", groups: [], Main: RequestMain, Related: RequestRelated, fill: true }` | no |
 | `RequestViewsToken` | new | `token<RequestViewsService>("RequestViews")` | no |
 | `seedRequest` / `driveRequest` | new (dev fixture) | Task 8 | no |
+| Added during apply (deviations, internal) | new | `requests/domain`: `ShownEvidence`, `AnswerChoice`, `AnswerField`, `answerChoices`, `answerDraftKey`, `shownDraft`, `submittedAnswerRefusal`, `messageRefusal`, `refusalTarget`, `submitWithStack`, `relatedRows`, `liveItem`, `outcomeLabel`, `correctedIssues`, `sessionDialog`; `isAnswerOutdated` in place of `isAnswerBlocked`, because the submit lock covers sending. Hooks: `useRequestReads`, `useSubmitLock`, `usePreflightIssues`, `useRefusalFocus`, `useOutcomeFocus`. `dialogs/domain`: `createWriteQueue`, `editAfterSave`. `LiveChip` gains `trackVersion` and also follows issues and pull requests | no |
+| Composition seams (deviation, internal) | new | `decorateWaitingRequests`, `decorateAttention` in `NotificationAdapters`; `UiAdapters.attention` removed; `createFixtureWaiting().decorate` in place of `createFixtureWaiting(stored?)`: the fixture must not resolve the app scope while it is composed | no |
 
 ---
 

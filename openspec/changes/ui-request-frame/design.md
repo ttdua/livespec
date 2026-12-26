@@ -56,7 +56,7 @@ The source signals on every `request.*`, `shaping.*`, `doc.version-created`, `un
 
 ### D5. One form for every answer
 
-`answerRequest` is one `form`, used as `answerRequest.for(<request id>@<dialog instance>)`. The issue names `for(requestId)`, but the stack may hold a request twice (question → its change → the same question), and SvelteKit throws when one instance is attached to two `<form>` elements. The request id travels in a hidden field. Its field `choice` is `option:<id>`, `own` or `changes`. The prefix keeps an agent's option id from ever meaning Request changes.
+`answerRequest` is one `form`, used as `answerRequest.for(<request id>@<dialog instance>@<view version>)`; the version makes the issues of a refusal go with the Reload. The issue names `for(requestId)`, but the stack may hold a request twice (question → its change → the same question), and SvelteKit throws when one instance is attached to two `<form>` elements. The request id travels in a hidden field. Its field `choice` is `option:<id>`, `own` or `changes`. The prefix keeps an agent's option id from ever meaning Request changes.
 
 - Visible controls belong to the draft; hidden inputs feed the form, as in the chat composer. SvelteKit prefers its own kept input over a new default, which would show one request's input in another (#409).
 - The preflight schema is built from the request: a choice is required, `own` needs its text, `changes` and an option marked `requiresNotes` need notes. The server checks again through the domain.

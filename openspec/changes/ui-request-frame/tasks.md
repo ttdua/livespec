@@ -74,9 +74,9 @@ Blocked by: 7, 8
 
 Blocked by: 7, 8, 9
 
-- [ ] 10.1 Journeys: opening, header, evidence, briefing, options, related groups, rounds
-- [ ] 10.2 Journeys: answering, own answer, answer later, Request changes, draft, discussion, kind without a view
-- [ ] 10.3 Update the notification link journey; repair journeys and checks that relied on an unregistered `request` kind
-- [ ] 10.4 Record with `--workers 1`, commit `.e2e/cache/`, replay strictly
-- [ ] 10.5 Update the design docs where this change settled something else
-- [ ] 10.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:technical:replay`, `task e2e:journeys:replay`
+- [x] 10.1 Journeys: opening, header, evidence, briefing, options, related groups, rounds
+- [x] 10.2 Journeys: answering, own answer, answer later, Request changes, draft, discussion, kind without a view
+- [x] 10.3 Update the notification link journey; repair journeys and checks that relied on an unregistered `request` kind
+- [x] 10.4 Record with `--workers 1`, commit `.e2e/cache/`, replay strictly
+- [x] 10.5 Update the design docs where this change settled something else
+- [x] 10.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:technical:replay`, `task e2e:journeys:replay`
