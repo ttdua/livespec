@@ -1040,6 +1040,16 @@ describe("composeApp", () => {
     ),
   };
 
+  // Only the chat thread index is missing: it is newer than the fix loop and shipping tables.
+  const orchestratorBeforeChatThread = {
+    ...orchestratorMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(orchestratorMigrations.migrations).filter(
+        ([name]) => name !== "202701080000_orchestrator_chat_thread",
+      ),
+    ),
+  };
+
   // Only the detail migration is missing: a filter by date could drop one that already shipped.
   const sessionsBeforeDetail = {
     ...sessionsMigrations,
@@ -1077,7 +1087,7 @@ describe("composeApp", () => {
       reviewsMigrations,
       scoutsMigrations,
       fixLoopMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeChatThread,
     ]);
     const at = "2026-12-24T00:00:00.000Z";
     for (const insert of [
@@ -1280,7 +1290,7 @@ describe("composeApp", () => {
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeChatThread,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1402,7 +1412,7 @@ describe("composeApp", () => {
       reviewsMigrations,
       scoutsMigrations,
       fixLoopMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeChatThread,
     ]);
     await store.destroy();
     app = await compose(config());
