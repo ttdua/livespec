@@ -110,13 +110,18 @@ function bodyStart(code: string, attributes: readonly Attribute[], index: number
   return attributesEnd + code.slice(attributesEnd).search(/\S|$/);
 }
 
+/** Whether the character at `index` is a `>` that closes a generic, not the end of a `->`. */
+function closesAngle(code: string, index: number): boolean {
+  return code.charAt(index) === ">" && code.charAt(index - 1) !== "-";
+}
+
 /** The offset past the generic parameters that start at `index`, or `index` when there are none. */
 function genericsEnd(rest: string, index: number): number {
   if (rest.charAt(index) !== "<") return index;
   let depth = 0;
   for (let at = index; at < rest.length; at++) {
     if (rest.charAt(at) === "<") depth++;
-    else if (rest.charAt(at) === ">" && --depth === 0) return at + 1;
+    else if (closesAngle(rest, at) && --depth === 0) return at + 1;
   }
   return rest.length;
 }
@@ -128,15 +133,21 @@ function isTupleStruct(rest: string): boolean {
   return /^\s*\(/.test(rest.slice(genericsEnd(rest, head[0].length)));
 }
 
-/** The offset past the `}` closing the first `{` of the header at `body`, outside brackets. */
+/**
+ * The offset past the `}` closing the first `{` of the header at `body` that is outside brackets and
+ * generics, or past its `;` there. A block inside them is part of the header.
+ */
 function bodyBlockEnd(code: string, body: number): number {
   let depth = 0;
   for (let index = body; index < code.length; index++) {
     const char = code.charAt(index);
     if ("([<".includes(char)) depth++;
-    else if (")]>".includes(char)) depth--;
-    else if (char === "{" && depth === 0) return constructEnd(code, index, "", true);
-    else if (char === ";" && depth === 0) return index + 1;
+    else if (")]".includes(char) || closesAngle(code, index)) depth--;
+    else if (char === "{") {
+      const end = constructEnd(code, index, "", true);
+      if (depth === 0) return end;
+      index = end - 1;
+    } else if (char === ";" && depth === 0) return index + 1;
   }
   return code.length;
 }

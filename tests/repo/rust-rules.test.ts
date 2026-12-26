@@ -202,6 +202,15 @@ test("productionModules keeps a plain module declared inside a block by name", (
   expect(productionModules("mod a { mod x; }").names).toEqual([{ value: "x", nested: true }]);
 });
 
+test.each([
+  ["a lifetime named like a keyword", `fn a() -> &'static str { "}" }`],
+  ["a return type", "fn a() -> u8 { 1 }"],
+  ["a const block in an array length", "fn a() -> [u8; { 1 }] { g() }"],
+])("a fn with %s ends at its body", (_name, item) => {
+  const source = `#[expect(x)]\n${item}\nfn z(){}`;
+  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
+});
+
 describe("lintAttributes covers the whole item", () => {
   // [name, source, edited token (in the item), its replacement]
   const shapes: readonly (readonly [string, string, string, string])[] = [
@@ -261,6 +270,30 @@ describe("lintAttributes covers the whole item", () => {
       `#[expect(x)]\nfn a() where T: Fn() -> u8 {\n    b();\n}`,
       "b();",
       "c();",
+    ],
+    [
+      "a fn returning a generic with a const block",
+      `#[expect(x)]\nfn f() -> A<{ 1 }> { g() }`,
+      "g()",
+      "h()",
+    ],
+    [
+      "an impl for a generic with a const block",
+      `#[expect(x)]\nimpl T<{ 1 }> for B { h }`,
+      "{ h }",
+      "{ k }",
+    ],
+    [
+      "a fn with a comparison in a const block of its header",
+      `#[expect(x)]\nfn f() -> A<{ 2 > 1 }, { 3 }> { g() }`,
+      "g()",
+      "h()",
+    ],
+    [
+      "a tuple struct with a function bound and a const default",
+      `#[expect(x)]\nstruct A<F: Fn() -> u8, const N: usize = { 1 }>(F);`,
+      "(F)",
+      "(G)",
     ],
     [
       "a fn with a const generic default",

@@ -19,20 +19,24 @@ function moduleKey(path: string): string {
   return path.replace(/\/mod\.rs$/, "").replace(/\.rs$/, "");
 }
 
+/** The module declarations one file makes outside its test code. */
+type DeclaringFile = {
+  readonly path: string;
+  readonly modules: ReturnType<typeof productionModules>;
+};
+
 /**
- * Predicate for the test files among `files`. Each module declaration gives a key (its path without
- * `.rs`). The longest key that covers a file decides it, and a production key wins a tie; so a
- * production declaration keeps its file and everything below it, unless a more specific test
- * declaration follows. A nested declaration matches any key of the same base name.
+ * Predicate for the test files, given the keys of the test declarations and the files whose other
+ * declarations count as production ones.
  */
-export function testFileOf(files: readonly RustFile[]): (path: string) => boolean {
-  const tests: string[] = [];
+function judge(
+  tests: readonly string[],
+  declaring: readonly DeclaringFile[],
+): (path: string) => boolean {
   const productions: string[] = [];
   const nestedNames = new Set<string>();
-  for (const { path, source } of files) {
+  for (const { path, modules } of declaring) {
     const folder = moduleFolder(path);
-    for (const name of testModules(source)) tests.push(join(folder, name));
-    const modules = productionModules(source);
     for (const { value, nested } of modules.names) {
       if (nested) nestedNames.add(value);
       else productions.push(join(folder, value));
@@ -53,6 +57,28 @@ export function testFileOf(files: readonly RustFile[]): (path: string) => boolea
     );
     return covering?.test ?? false;
   };
+}
+
+/**
+ * Predicate for the test files among `files`, independent of their order. Each module declaration
+ * gives a key (its path without `.rs`). The longest key that covers a file decides it, and a
+ * production key wins a tie; so a production declaration keeps its file and everything below it,
+ * unless a more specific test declaration follows. A declaration is a production one only when it is
+ * outside `#[cfg(test)]` and its file is production. A nested declaration matches any key of the same
+ * base name.
+ */
+export function testFileOf(files: readonly RustFile[]): (path: string) => boolean {
+  const tests = files.flatMap(({ path, source }) =>
+    testModules(source).map((name) => join(moduleFolder(path), name)),
+  );
+  const declaring = files.map(({ path, source }) => ({ path, modules: productionModules(source) }));
+  let production: readonly DeclaringFile[] = [];
+  for (;;) {
+    const isTest = judge(tests, production);
+    const next = declaring.filter(({ path }) => !isTest(path));
+    if (next.length === production.length) return isTest;
+    production = next;
+  }
 }
 
 /** Lint attributes in the production Rust files of `project`. */

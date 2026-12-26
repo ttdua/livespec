@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { cleanupTemp } from "../../../packages/repo-git/tests/support/temp.ts";
 import { openProject } from "../../../scripts/lint/exceptions/project.ts";
-import { rustFindings } from "../../../scripts/lint/exceptions/rust.ts";
+import { rustFindings, testFileOf } from "../../../scripts/lint/exceptions/rust.ts";
 import { ROOT } from "../helpers.ts";
 import { temporaryProject } from "./support.ts";
 
@@ -137,6 +137,35 @@ test("a production module below a test folder stays production", async () => {
     "crates/a/src/x/p/y.rs": EXPECTED,
   });
   expect(findings).toEqual([{ file: "crates/a/src/x/p/y.rs", line: 1, content: EXPECTED_ITEM }]);
+});
+
+const TEST_FILE_MODULE = {
+  "crates/a/src/x.rs": "#[cfg(test)]\nmod tests;\n",
+  "crates/a/src/x/tests.rs": "mod deep;\n",
+  "crates/a/src/x/tests/deep.rs": EXPECTED,
+};
+
+test("a module declared in a test file is test code", async () => {
+  const findings = await findingsOf({ "crates/a/src/lib.rs": "mod x;\n", ...TEST_FILE_MODULE });
+  expect(findings).toEqual([]);
+});
+
+test("a test file's module stays production when production also declares it", async () => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": 'mod x;\n#[path = "x/tests/deep.rs"]\nmod d;\n',
+    ...TEST_FILE_MODULE,
+  });
+  expect(findings).toEqual([
+    { file: "crates/a/src/x/tests/deep.rs", line: 1, content: EXPECTED_ITEM },
+  ]);
+});
+
+test("the answer does not depend on the order of the files", () => {
+  const files = Object.entries({ "crates/a/src/lib.rs": "mod x;\n", ...TEST_FILE_MODULE }).map(
+    ([path, source]) => ({ path, source }),
+  );
+  const deep = "crates/a/src/x/tests/deep.rs";
+  expect([testFileOf(files)(deep), testFileOf(files.toReversed())(deep)]).toEqual([true, true]);
 });
 
 test("the repository has no lint attribute in production Rust", () => {
