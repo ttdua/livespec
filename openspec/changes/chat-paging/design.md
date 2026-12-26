@@ -50,7 +50,7 @@ A chat window is a list of 1 to 5 keys, newest first. It has two forms:
 
 A page is fetched while the old window stays. Then the first visible message is measured, the window changes in one step (one page added, the far one dropped), and the scroll position is corrected by how far that message moved. Measuring after the fetch keeps scrolling done during the fetch. A follow to a new message that the same change triggers waits until the correction is done; otherwise the correction would undo it. A swap is discarded when the window changed meanwhile, or when a message in view is on the page to be dropped. One fetch runs at a time. A request for the opposite end is remembered and runs when the current one is done, because a discarded swap does not create the observers again; a jump replaces the window and so discards a running load.
 
-A live change or a mutation that settles while a page is being fetched marks that fetch as outdated, and the page is read once more before the swap. Without this, a message posted between the read and the swap would stay hidden, because the fetched page is not part of the window yet. A jump follows the same rule.
+A live change or a mutation that settles while a page is being fetched marks that fetch as outdated, and the page is read once more before the swap. A change during that second read refreshes the page after the swap, so a busy chat cannot hold a page back. Without this, a message posted between the read and the swap would stay hidden, because the fetched page is not part of the window yet. A jump follows the same rule.
 
 A fetched page can still be cached from an earlier visit, with an old routing or end. Every fetch therefore calls `refresh()`, which costs one request in all cases.
 
@@ -96,7 +96,7 @@ When the live panel mounts for a chat that was open before in this tab, it refre
 - [A message arrives after a scroll the app has not handled, while the newest page is still read without a cursor] → The top message of that page can leave. It returns with the next older page, and the view decision itself still reads the real position.
 - [Every 30th message at the bottom of an anchored window costs one more read] → Accepted; a chat that was never scrolled up has no such read.
 - [Reopening waits for one round of reads instead of showing cached messages at once] → Accepted; the position is restored once, on current messages.
-- [Loading a page fails] → The conversation stays. Scrolling away from the end and back tries again.
+- [Loading a page fails] → The conversation stays. Scrolling away from the end and back tries again. When the page that failed holds a message that arrived at the bottom, the control shows.
 - [Another branch adds a migration with the same number] → The number is checked against `main` before merging.
 
 ## Migration Plan

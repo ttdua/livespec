@@ -73,6 +73,8 @@
 - An outdated fetch is found with a change counter instead of a mark that is cleared.
 - `usePageEnds` has one effect per end and starts loading 24 px (`BOTTOM_SLACK`) before the end is in view.
 - `rememberSeen` accepts `undefined`, for an empty chat.
+- `ChatPages` and `PageLoader` gain `readonly isNewerUnread: boolean`: the next newer page could not be read, so the control shows at the end of the loaded pages.
+- A message counts as in view from 1 px on; with fractional row heights the remembered message could otherwise move up by one.
 
 ---
 
