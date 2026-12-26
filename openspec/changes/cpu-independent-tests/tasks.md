@@ -38,6 +38,6 @@ Blocked by: 1, 2, 3, 4, 6
 
 Blocked by: 4
 
-- [ ] 6.1 "Restart delivers unread Inputs once" waits until both Inputs are read and the session is idle
-- [ ] 6.2 The `model-pools` end to end test and the MCP check test run their real probe on `ManualTimers`
-- [ ] 6.3 The deadline guard refuses a numeric limit for a real probe
+- [x] 6.1 "Restart delivers unread Inputs once" waits until both Inputs are sent and read and the session is idle
+- [x] 6.2 The `model-pools` end to end test and the MCP check test run their real probe on `ManualTimers`
+- [x] 6.3 The deadline guard refuses a numeric limit for a real probe

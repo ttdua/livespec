@@ -14,6 +14,7 @@ The guards live in `tests/repo/test-determinism.test.ts`. They are lexical scans
 **Non-Goals:**
 - Hooks that `lefthook install` writes. The two Lefthook tests check that real program.
 - A guard against fixed sleeps in unit tests. About 60 lines have one, and each needs its own look; the review convention in *Tests wait on observable signals* covers them until then.
+- Tests of the probes themselves that pass a generous `timeoutMs` (8 or 10 s) and expect success, in `acp-probe.test.ts` and `sdk-probe.test.ts`. None was seen to fail; take them up when one does.
 - The rest of #327: retries of a Shaping and cut turns after a restart.
 - A type-aware scan. A path or command built in another file stays unseen, and the header of the scan says so.
 
@@ -38,9 +39,9 @@ The guards live in `tests/repo/test-determinism.test.ts`. They are lexical scans
 
 **8. The stream reader becomes a support helper with its own tests** (`tests/web/support/stream-watch.ts`). It keeps how the stream ended: `ended` when the server closed it, `failed` with the error when the connection broke, each with the time since the start. The failure message adds the exit code or signal of the server process and its error output, built by `serverState`, a pure function with its own test.
 
-**9. "Restart delivers unread Inputs once" waits for both Inputs to be read and the session to be idle.** Under load the first prompt after the resume carries only the phase entry, and the held Inputs come in the next one; the test read too early. In 480 runs under load 10 were late and no Input was lost, so the product is right. When the session is idle nothing is left to send, so an Input sent twice still fails the test. Alternative: wait for the text of both Inputs. Rejected, because a second copy could still be on its way.
+**9. "Restart delivers unread Inputs once" waits until both Inputs are read, both texts are recorded by the agent and the session is idle.** Under load the first prompt after the resume carries only the phase entry, and the held Inputs come in the next one; the test read too early. In 480 runs under load 10 were late and no Input was lost, so the product is right. The stored state can still be idle while an Input is handed over, so the recorded texts are part of the condition. An Input sent twice still fails the test when the second copy is recorded before the wait ends; before this change the same held for 100 ms. That the pool hands an Input over once is tested in `packages/session-pool/tests/server`. Alternative: wait for the text of both Inputs. Rejected, because a second copy could still be on its way.
 
-**10. Real probes that must succeed get `ManualTimers`.** Their deadline then never fires; the limit of the test case stops a hang. The deadline scan (R6) also reports a numeric `probeTimeoutMs` or `checkTimeoutMs` in a test case that calls `createAcpProbe` or `sdkMcpProbe` without `ManualTimers`. It asks for a real probe because the same options are only stored or forwarded in tests with a fake one.
+**10. The two tests that pass a real probe a limit through the service and must succeed get `ManualTimers`.** Their deadline then never fires; the limit of the test case stops a hang. The deadline scan (R6) also reports a numeric `probeTimeoutMs` or `checkTimeoutMs` in a test case that calls `createAcpProbe` or `sdkMcpProbe` without `ManualTimers`. It asks for a real probe because the same options are only stored or forwarded in tests with a fake one.
 
 ## Risks / Trade-offs
 

@@ -7,7 +7,7 @@ The pre-push hook runs `task test:unit`, so a test that runs out of time on a bu
 - The release preflight, project hook and journey task tests use helper scripts committed to the repository instead of writing one per case. So does the hook test of `packages/repo-git/tests/git-cli/exec.test.ts`, which the wider guard would refuse.
 - The release preflight tests use a fake `cargo` and one git repository for all cases.
 - The idle stream tests report how a stream closed, and the state of the server, when they fail.
-- "Restart delivers unread Inputs once" waits until both Inputs are read and the session is idle, instead of 100 ms.
+- "Restart delivers unread Inputs once" waits until both Inputs are sent and read and the session is idle, instead of 100 ms.
 - The `model-pools` end to end test and the MCP check test run their real probe on a manual clock.
 
 **Write then exec guard**
@@ -42,6 +42,6 @@ None.
 
 ## Impact
 
-- Tests: `tests/repo/`, `tests/web/live/`, `tests/web/support/`, `packages/repo-git/tests/`, `packages/model-pools/tests/`, `packages/mcp-library/tests/`.
+- Tests: `tests/repo/`, `tests/web/live/`, `tests/web/support/`, `tests/web/session-pool-acceptance.test.ts`, `packages/repo-git/tests/`, `packages/model-pools/tests/`, `packages/mcp-library/tests/`.
 - No production code, API, dependency or `Taskfile.yml` change.
 - #359 (web type check test) needs no code change; the acceptance runs check it.
