@@ -189,6 +189,9 @@ function itemEnd(code: string, body: number): number {
   return constructEnd(code, body, ";", block);
 }
 
+/** A closure that starts with keywords which otherwise open an item. */
+const CLOSURE = /^(?:(?:static|async|move)\b\s*)+\|/;
+
 /**
  * The item that the `#[cfg(test)]` at `attributes[index]` marks. It ends at the first `;` at depth 0
  * (or `,` when it is not an item) or with the first block closed at depth 0.
@@ -196,7 +199,8 @@ function itemEnd(code: string, body: number): number {
 function testItem(code: string, attributes: readonly Attribute[], index: number): TestItem {
   const start = groupStart(code, attributes, index);
   const body = bodyStart(code, attributes, index);
-  const terminators = ITEM.test(code.slice(body)) ? ";" : ";,";
+  const rest = code.slice(body);
+  const terminators = ITEM.test(rest) && !CLOSURE.test(rest) ? ";" : ";,";
   return { start, body, end: constructEnd(code, body, terminators, true) };
 }
 
@@ -208,9 +212,20 @@ function testItemsOf(code: string, attributes: readonly Attribute[]): TestItem[]
 }
 
 /** Attributes that switch a lint off or skip formatting, also through `cfg_attr`. */
-const LINT_ATTRIBUTE = /\b(?:allow|expect)\s*\(|\brustfmt\s*::\s*skip\b/;
+const LINT_ATTRIBUTE =
+  /\b(?:allow|expect)\s*\(|\brustfmt\s*::\s*(?:r#)?skip\b|\b(?:r#)?rustfmt_skip\b/;
 
-/** The attributes of `source` outside test code that hold `allow`, `expect` or `rustfmt::skip`. */
+/** What brings another file under an attribute: `mod x;`, a macro's `$name` included, or `include!`. */
+const OTHER_FILE = /\bmod\s+(?:r#|\$)?\p{XID_Continue}+\s*;|\binclude\s*!/u;
+
+/** Why no entry can approve the attribute `text` that covers `covered`, or `undefined`. */
+function refusalOf(text: string, outer: boolean, covered: string): string | undefined {
+  if (/\ballow\s*\(/.test(text)) return "use `#[expect]`";
+  if (!outer) return "it covers a whole module";
+  return OTHER_FILE.test(covered) ? "it covers a whole file" : undefined;
+}
+
+/** The attributes of `source` outside test code that hold `allow`, `expect`, `rustfmt::skip` or `rustfmt_skip`. */
 export function lintAttributes(source: string): LintAttribute[] {
   const code = blankNonCode(source);
   const attributes = attributesOf(code);
@@ -222,11 +237,7 @@ export function lintAttributes(source: string): LintAttribute[] {
       return [];
     const itemStart = outer ? groupStart(code, attributes, index) : start;
     const coveredEnd = outer ? itemEnd(code, bodyStart(code, attributes, index)) : end;
-    const refusal = /\ballow\s*\(/.test(text)
-      ? "use `#[expect]`"
-      : outer
-        ? undefined
-        : "it covers a whole module";
+    const refusal = refusalOf(text, outer, code.slice(itemStart, coveredEnd));
     return [
       {
         line: source.slice(0, start).split("\n").length,

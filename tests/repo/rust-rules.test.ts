@@ -453,3 +453,65 @@ describe("lint:rust Clippy runs", () => {
     expect(result).toMatchObject({ code: 0 });
   });
 });
+
+const refusalsOf = (source: string) => lintAttributes(source).map((found) => found.refusal);
+
+describe("lintAttributes refuses an attribute that covers a module file", () => {
+  const forms: readonly (readonly [string, string])[] = [
+    ["a private module", "mod child;"],
+    ["a public module", "pub mod child;"],
+    ["a module visible in a path", "pub(in crate::a) mod child;"],
+    ["a raw name", "mod r#type;"],
+    ["further attributes", '#[path = "x.rs"]\nmod child;'],
+    ["a macro visibility and name", "$v mod $name;"],
+    ["an inline module that declares one", "mod a {\n    pub mod child;\n}"],
+    ["an inline module that includes one", 'mod a {\n    include!("child.rs");\n}'],
+    ["a function that includes one", 'fn f() {\n    include! ("child.rs");\n}'],
+  ];
+  const attributes = [
+    "#[expect(dead_code)]",
+    "#[rustfmt::skip]",
+    "#[cfg_attr(unix, expect(dead_code))]",
+    "#[cfg_attr(rustfmt, rustfmt::skip)]",
+  ];
+
+  for (const [name, item] of forms) {
+    test.each(attributes)(`%s on ${name}`, (attribute) => {
+      expect(refusalsOf(`${attribute}\n${item}`)).toEqual(["it covers a whole file"]);
+    });
+  }
+
+  test("an inline module with its body stays approvable", () => {
+    expect(refusalsOf('#[expect(dead_code)]\nmod a {\n    fn f() { "mod x;"; }\n}')).toEqual([
+      undefined,
+    ]);
+  });
+
+  test("allow keeps its own refusal", () => {
+    expect(refusalsOf("#[allow(dead_code)]\nmod child;")).toEqual(["use `#[expect]`"]);
+  });
+});
+
+test.each([
+  "#[rustfmt::r#skip]",
+  "#[r#rustfmt::r#skip]",
+  "#[rustfmt ::\n skip]",
+  "#[rustfmt_skip]",
+  "#[r#rustfmt_skip]",
+  "#[cfg_attr(rustfmt, rustfmt_skip)]",
+  "#[cfg_attr(rustfmt, rustfmt::r#skip)]",
+])("lintAttributes reports %s", (attribute) => {
+  expect(lintAttributes(`${attribute}\nfn f() {}`)).toHaveLength(1);
+});
+
+test.each(["async", "async move", "static", "static move", "static async move", "move"])(
+  "a test closure after %s ends at its comma in a list",
+  (keywords) => {
+    for (const parameters of ["|x: u8|", "||"]) {
+      const source = `fn f() { [#[cfg(test)] ${keywords} ${parameters} x, #[expect(clippy::identity_op)] (b + 0)] }`;
+      expect(lintAttributes(source).map((found) => found.text)).toEqual([
+        "#[expect(clippy::identity_op)]",
+      ]);
+    }
+  },
+);
