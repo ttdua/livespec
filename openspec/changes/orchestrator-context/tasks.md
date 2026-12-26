@@ -77,4 +77,4 @@ Blocked by: 5
 
 Blocked by: 1, 2, 3, 4, 5, 6, 7, 8, 9
 
-- [ ] 10.1 `task check` passes, and both browser groups replay
+- [x] 10.1 `task check` passes, and both browser groups replay
