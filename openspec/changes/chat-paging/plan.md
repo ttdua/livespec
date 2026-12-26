@@ -57,13 +57,22 @@
 | `missedPages` (same file) | new | `(named: readonly PagePosition[], wanted: readonly PagePosition[]) => readonly PagePosition[]`; wanted ones not named | no |
 | `scrollControl` (`chat/domain/scroll.ts`) | new, replaces `showNewMessages` | `(bottom: boolean, newestId: string \| undefined, seenId: string \| undefined) => "latest" \| "new" \| undefined` | no |
 | `followsArrival` (same file) | modified | `followedId: string \| null \| undefined`; `null` never follows | no |
-| Chat memory (`chat-memory.svelte.ts`) | modified | `pageWindow(projectId): PageWindow` (default `[NEWEST_PAGE]`), `setPageWindow(projectId, window)`, `seenId(projectId)`, `rememberSeen(projectId, id)`, `wasOpen(projectId)`, `markOpened(projectId)`, and the reactive `isReopening(projectId)` and `setReopening(projectId, value)`; `loadedCursors` and `rememberCursor` are removed | no |
-| `WindowChange` (`use-chat-pages.svelte.ts`) | new | `{ readonly keeps: (messageId: string) => boolean; readonly apply: () => void }` | no |
+| Chat memory (`chat-memory.svelte.ts`) | modified | `pageWindow(projectId): PageWindow` (default `[NEWEST_PAGE]`), `setPageWindow(projectId, window)`, `seenId(projectId)`, `rememberSeen(projectId, id \| undefined)`, `wasOpen(projectId)`, `markOpened(projectId)`, and the reactive `isReopening(projectId)` and `setReopening(projectId, value)`; `loadedCursors` and `rememberCursor` are removed | no |
+| `WindowChange` (`use-page-loader.svelte.ts`) | new | `{ readonly keeps: (messageId: string) => boolean; readonly apply: () => void }` | no |
 | `useChatPages` (same file) | modified | `(id: () => string, live: boolean) => ChatPages`; only a live one reopens and reads the newest id | no |
 | `NewestId`, `useNewestId` (`use-newest-id.svelte.ts`) | new | `{ readonly current: string \| undefined; refresh(): Promise<void> }`; `(id: () => string, wanted: () => boolean) => NewestId` | no |
 | `usePageEnds` (`use-page-ends.svelte.ts`) | new | `(list: () => HTMLElement \| undefined, top: () => HTMLElement \| undefined, bottom: () => HTMLElement \| undefined, pages: ChatPages, scroll: ChatScroll) => void` | no |
+| `LoadedPages`, `useLoadedPages` (`use-loaded-pages.svelte.ts`); `PageLoader`, `usePageLoader` (`use-page-loader.svelte.ts`); `useReopening` (`use-reopening.svelte.ts`); `rowOf`, `messagesInView` (`chat/message-rows.ts`) | new | parts of `ChatPages` and `ChatScroll`; see Deviations | no |
 | `ChatPages` (`use-chat-pages.svelte.ts`) | modified | see Task 5 | no |
 | `ChatScroll` (`use-chat-scroll.svelte.ts`) | modified | see Task 5 | no |
+
+### Deviations made during apply (all internal)
+
+- The reading position is stored while scrolling, not on detach: the list has left the DOM when the hook detaches, which was the cause of the lost position. Leaving the bottom has already anchored the window, so detach only resets it at the bottom.
+- `ChatPages` is split over `useLoadedPages`, `usePageLoader` and `useReopening`, one responsibility each, and the row lookups are in `message-rows.ts`.
+- An outdated fetch is found with a change counter instead of a mark that is cleared.
+- `usePageEnds` has one effect per end and starts loading 24 px (`BOTTOM_SLACK`) before the end is in view.
+- `rememberSeen` accepts `undefined`, for an empty chat.
 
 ---
 
