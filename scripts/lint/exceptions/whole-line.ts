@@ -1,4 +1,4 @@
-/** A line end of TypeScript and JavaScript that does not split the rows of a file. */
+/** U+2028 or U+2029: ends a line for the type checker, but does not split this checker's rows. */
 export const SEPARATOR = /[\u2028\u2029]/;
 
 const CATCH = /^\} catch (?:\([\p{ID_Start}$_][\p{ID_Continue}$]*\) )?\{\}$/u;

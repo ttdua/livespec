@@ -99,19 +99,48 @@ function outsideComment(row: string, start: number, column: number): string {
   return end < 0 ? before : before + row.slice(end + closer.length);
 }
 
+/** A directive found in a row of a file. */
+type Directive = {
+  readonly name: string;
+  readonly row: string;
+  /** Index in `row` of the match: the comment opener or line separator before the name. */
+  readonly start: number;
+  /** Index in `row` of the name. */
+  readonly column: number;
+  /** The rows covered after `row`; `undefined` for a directive about its own row only. */
+  readonly after: readonly string[] | undefined;
+};
+
+/** Whether the directive called `name`, with `before` ahead of it on its row, covers later rows. */
+function coversLaterRows(name: string, before: string): boolean {
+  if (name === "nolint") return before.trim() === "";
+  return name === "@ts-ignore" || name === "@ts-expect-error" || name.endsWith("next-line");
+}
+
 /**
- * Whether the line a directive covers holds the whole statement: the last of the rows `after` the
- * directive's row for a directive about later code, else `own`, its row without the comment.
+ * Whether the covered line holds the whole statement: the last row of `after` or, without `after`,
+ * `row` outside the directive's comment. False when `after` is empty, and when a line separator
+ * stands in a row of `after` or behind the name, or anywhere in `row` without `after`.
  */
-function coversWholeLine(
-  own: string,
-  beside: string,
-  after: readonly string[] | undefined,
-  go: boolean,
-): boolean {
-  if ([beside, ...(after ?? [])].some((text) => SEPARATOR.test(text))) return false;
-  const covered = after === undefined ? own : after.at(-1);
-  return covered !== undefined && isWholeLine(covered, go);
+function holdsWholeStatement({ name, row, start, column, after }: Directive): boolean {
+  const go = name === "nolint";
+  if (after === undefined) {
+    const own = go ? row.slice(0, start) : outsideComment(row, start, column);
+    return !SEPARATOR.test(row) && isWholeLine(own, go);
+  }
+  const covered = after.at(-1);
+  const read = [row.slice(column + name.length), ...after];
+  return covered !== undefined && !read.some((t) => SEPARATOR.test(t)) && isWholeLine(covered, go);
+}
+
+/** Why the directive cannot be approved, `undefined` when it can. */
+function refusalFor(directive: Directive): string | undefined {
+  const { name, row, start, column } = directive;
+  const rest = row.slice(column + name.length);
+  const refusal = refusalOf(name, rest);
+  if (refusal !== undefined) return refusal;
+  if (name.endsWith("line") && !staysOnRow(row.slice(start, column), rest)) return ONE_LINE;
+  return holdsWholeStatement(directive) ? undefined : WHOLE;
 }
 
 function directiveAt(
@@ -124,24 +153,14 @@ function directiveAt(
   const row = rows[index] ?? "";
   const start = match.index ?? 0;
   const column = start + match[0].length - name.length;
-  const rest = row.slice(column + name.length);
-  const extend =
-    name === "@ts-ignore" ||
-    name === "@ts-expect-error" ||
-    name.endsWith("next-line") ||
-    (name === "nolint" && row.slice(0, start).trim() === "");
-  const after = extend ? throughCode(rows.slice(index + 1)) : undefined;
+  const after = coversLaterRows(name, row.slice(0, start))
+    ? throughCode(rows.slice(index + 1))
+    : undefined;
   const content = [row, ...(after ?? [])]
     .map((text) => text.trim())
     .filter((text) => text !== "")
     .join("\n");
-  const split = name.endsWith("line") && !staysOnRow(row.slice(start, column), rest);
-  const go = name === "nolint";
-  const own = go ? row.slice(0, start) : outsideComment(row, start, column);
-  const partial = coversWholeLine(own, after === undefined ? row : rest, after, go)
-    ? undefined
-    : WHOLE;
-  const refusal = refusalOf(name, rest) ?? (split ? ONE_LINE : partial);
+  const refusal = refusalFor({ name, row, start, column, after });
   const found = { file, line: index + 1, content };
   return refusal === undefined ? found : { ...found, refusal };
 }

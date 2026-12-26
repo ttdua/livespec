@@ -96,3 +96,8 @@ test("a line end of the type check after a line directive cannot be approved", (
   expect(refusals("a.ts", "f(); // oxlint-disable-line a -- r\u2028x = {")).toEqual([WHOLE]);
   expect(refusals("a.ts", "f(a);\u2028// oxlint-disable-line a")).toEqual([WHOLE]);
 });
+
+test("an element that ends in a slash and a bracket cannot be approved in svelte markup", () => {
+  const source = "<!-- oxlint-disable-next-line a -->\n<p/>";
+  expect(refusals("a.svelte", source)).toEqual([WHOLE]);
+});
