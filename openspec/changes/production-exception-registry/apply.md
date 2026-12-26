@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `production-exception-registry`
-**Iteration**: `1`
-**Applied at**: `2026-12-26 09:20`
+**Iteration**: `2`
+**Applied at**: `2026-12-26 21:52`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviews `superspec.task-reviewer`)
 
 ---
@@ -18,8 +18,9 @@
 
 ## Commits
 
-- **Range**: `239f432a..86f713fb` (this receipt follows it)
-- **Count**: `34`
+- **Range**: `239f432a..64dcea32` (this receipt follows it)
+- **Count**: `44` commits of this change, without those that came from `main`
+- **Iteration 2**: `13243c37..64dcea32`; it ends with a merge of `main` at `f36d7e3d`, without conflicts
 
 ---
 
@@ -32,9 +33,25 @@
 
 ## Validation
 
-- `task check` on `0909eeed`, the last commit that changes code: exit 0; 12555 unit tests pass, 4 skipped, 0 fail. Later commits change only `openspec/`.
+- `task check` on `64dcea32`, after the merge of `main`: exit 0; 12882 unit tests pass, 4 skipped, 0 fail.
 - Every acceptance criterion of #280 tried by hand with the checker on `73bac97e`: each violation is reported, the suppression in a test file is not.
-- Final whole-branch review: two major findings, both fixed in `0909eeed`; the re-review passed.
+- Final whole-branch review in iteration 1: two major findings, both fixed in `0909eeed`; the re-review passed.
+- Iteration 2: review, one fix round, re-review PASS.
+
+---
+
+## Iteration 2
+
+| Issue of `verify.md` | Cause | Result |
+|---|---|---|
+| C1 | Any text after a directive counted as a rule name | `700c43e1`: only tokens shaped like a rule name count, and one that starts with `-` begins the reason. 23 forms compared with `bun lint` for each tool: none that silences every rule can be approved |
+| C2 | Machine load; the code had not changed | `task check` passes on `b65c71bd` and on `64dcea32` |
+| W1 | The reader did not know string literals | `700c43e1`, `b65c71bd`, `92eeb20d`. 888,880 generated inputs on `b65c71bd` and 496,128 on `92eeb20d`: no shortened content misses the covered code |
+| W2 | No test since the scenario was written | Map in `plan.md` corrected; #439 tracks the test |
+| S1, S2, S3 | Wording of design and spec | `26c781fa` |
+| S4, S5 | Wording of `AGENTS.md`; missing test | `700c43e1`, `92eeb20d` |
+
+The implementer session ended with an error in the fix round. The owner agreed to a fresh implementer, which finished and committed the work.
 
 ---
 
@@ -69,6 +86,8 @@ The first implementer of Task 4 ended with an error in fix round 2. The owner ag
 
 | Finding | Why it stays | Trigger |
 |---|---|---|
+| A plain word after a rule name, as in `no-console because`, counts as a rule name | The directive still names its rule, and the entry holds the whole line | None |
+| No test for "Lint result does not depend on an earlier typecheck" | Older than this change | #439 |
 | `#![warn(warnings)]` and `#[cfg(not(clippy))]` escape the Clippy run (verified) | None exists in `crates/`; tracked in #431, as the owner decided | #431 |
 | A `pub async unsafe fn` with a const block in its header is covered too short | Contrived input | With #431 |
 | `checkJs: false` in `apps/web` is not reported | No JavaScript file there | The first one |
