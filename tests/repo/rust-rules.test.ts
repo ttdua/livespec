@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import * as v from "valibot";
-import { lintAttributes, testModules } from "../../scripts/lint/rust-attributes";
+import { lintAttributes, productionModules, testModules } from "../../scripts/lint/rust-attributes";
 import { ROOT } from "./helpers";
 
 const temporaries: string[] = [];
@@ -141,8 +141,205 @@ describe("lintAttributes", () => {
   ];
 
   test.each(cases)("reads %s", (_name, source, expected) => {
-    expect(lintAttributes(source)).toEqual(expected);
+    expect(lintAttributes(source)).toMatchObject(expected);
   });
+});
+
+describe("lintAttributes items and refusals", () => {
+  const cases: readonly (readonly [string, string, { item: string; refusal?: string }])[] = [
+    [
+      "an expect over a function",
+      `#[expect(dead_code)]\nfn a() {\n    b();\n}`,
+      { item: "#[expect(dead_code)] fn a() { b(); }" },
+    ],
+    [
+      "an expect with a second attribute",
+      `#[expect(dead_code)]\n#[inline]\nfn a() {}`,
+      { item: "#[expect(dead_code)] #[inline] fn a() {}" },
+    ],
+    [
+      "an expect through cfg_attr over a struct",
+      `#[cfg_attr(unix, expect(dead_code))]\nstruct A;`,
+      { item: "#[cfg_attr(unix, expect(dead_code))] struct A;" },
+    ],
+    ["rustfmt skip", `#[rustfmt::skip]\nfn a() {}`, { item: "#[rustfmt::skip] fn a() {}" }],
+    [
+      "an allow",
+      `#[allow(dead_code)]\nfn a() {}`,
+      { item: "#[allow(dead_code)] fn a() {}", refusal: "use `#[expect]`" },
+    ],
+    [
+      "an inner expect",
+      `#![expect(dead_code)]`,
+      { item: "#![expect(dead_code)]", refusal: "it covers a whole module" },
+    ],
+    [
+      "an inner rustfmt skip",
+      `#![rustfmt::skip]`,
+      { item: "#![rustfmt::skip]", refusal: "it covers a whole module" },
+    ],
+  ];
+
+  test.each(cases)("reports %s", (_name, source, expected) => {
+    const [found] = lintAttributes(source);
+    expect(found).toMatchObject(expected);
+    if (expected.refusal === undefined) expect(found?.refusal).toBeUndefined();
+  });
+});
+
+test("productionModules reads production modules and their path values", () => {
+  const source = `#[cfg(not(test))]\nmod x;\n#[cfg(test)]\nmod x;\n#[path = "p.rs"]\nmod y;\n#[cfg(test)]\nmod z;\nmod a { #[path = "q.rs"] mod b; }`;
+  expect(productionModules(source)).toEqual({
+    names: [{ value: "x", nested: false }],
+    paths: [
+      { value: "p.rs", nested: false },
+      { value: "q.rs", nested: true },
+    ],
+  });
+});
+
+test("productionModules keeps a plain module declared inside a block by name", () => {
+  expect(productionModules("mod a { mod x; }").names).toEqual([{ value: "x", nested: true }]);
+});
+
+test.each([
+  ["a lifetime named like a keyword", `fn a() -> &'static str { "}" }`],
+  ["a return type", "fn a() -> u8 { 1 }"],
+  ["a const block in an array length", "fn a() -> [u8; { 1 }] { g() }"],
+])("a fn with %s ends at its body", (_name, item) => {
+  const source = `#[expect(x)]\n${item}\nfn z(){}`;
+  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
+});
+
+test.each([
+  ["a braced struct with a const default", "struct A<const N: usize = { 1 }> { f: u8 }"],
+  [
+    "a braced struct with a const block in its where clause",
+    "struct A where A<{ 1 }>: Tr { f: u8 }",
+  ],
+  [
+    "a tuple struct with a comparison in a const default",
+    "struct A<const B: bool = { 2 > 1 }>(u8);",
+  ],
+  ["a macro_rules in parentheses", "macro_rules! m (() => { a }; (x) => { b });"],
+  ["a macro_rules in brackets", "macro_rules! m [() => { a }; (x) => { b }];"],
+  ["a macro_rules in braces", "macro_rules! m { () => { a }; (x) => { b } }"],
+  ["a comparison in an array length", "fn f() -> [u8; (2 > 1) as usize + { 0 }] { body }"],
+  ["a match arm in a const block of its header", "fn f() -> A<{ match 1 { _ => 2 } }> { body }"],
+  ["a fat arrow among its generics", "fn f() -> A<m!(_ => 1), { 2 }> { body }"],
+  ["a variable named union", "union = S { a: 1 }.get(2);"],
+])("the item of %s ends at its own end", (_name, item) => {
+  const source = `#[expect(x)]\n${item}\nfn z(){}`;
+  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
+});
+
+describe("lintAttributes covers the whole item", () => {
+  // [name, source, edited token (in the item), its replacement]
+  const shapes: readonly (readonly [string, string, string, string])[] = [
+    [
+      "a let with an if",
+      `fn f(b: bool) {\n    #[expect(x)]\n    let a = if b { 1 } else { 2 };\n}`,
+      "{ 2 }",
+      "{ 3 }",
+    ],
+    [
+      "a const with a struct literal call",
+      `#[expect(x)]\nconst A: u8 = S { a: 1 }.get(2);`,
+      "get(2)",
+      "get(3)",
+    ],
+    ["a const with a block sum", `#[expect(x)]\nconst A: u8 = { 1 } + 2;`, "+ 2", "+ 3"],
+    ["a const with an array type", `#[expect(x)]\nconst A: [u8; 2] = [1, 2];`, "[1, 2]", "[1, 3]"],
+    [
+      "a match arm with a struct pattern",
+      `fn f(v: u8) -> u8 {\n    match v {\n        #[expect(x)]\n        A { b } => c(1),\n        _ => 0,\n    }\n}`,
+      "c(1)",
+      "c(2)",
+    ],
+    [
+      "a tuple struct with a const default",
+      `#[expect(x)]\nstruct A<const N: usize = { 1 }>(u8);`,
+      "(u8)",
+      "(u16)",
+    ],
+    [
+      "a statement starting with unsafe",
+      `fn f() -> u8 {\n    #[expect(x)]\n    unsafe { a() }.b(3)\n}`,
+      "b(3)",
+      "b(4)",
+    ],
+    [
+      "a let with a generic type",
+      `fn f() {\n    #[expect(x)]\n    let m: HashMap<K, V> = f();\n}`,
+      "f();",
+      "g();",
+    ],
+    ["a closure", `fn f() {\n    #[expect(x)]\n    let c = |a, b| a;\n}`, "|a, b|", "|a, c|"],
+    [
+      "a struct field with a generic type",
+      `struct S {\n    #[expect(x)]\n    m: HashMap<K, V>,\n    n: u8,\n}`,
+      "V>,",
+      "W>,",
+    ],
+    [
+      "a match arm with a turbofish call",
+      `fn f(v: Option<u8>) -> u8 {\n    match v {\n        #[expect(x)]\n        Some(x) => f::<A, B>(x),\n        None => 0,\n    }\n}`,
+      "B>(x)",
+      "C>(x)",
+    ],
+    [
+      "a fn with a where clause",
+      `#[expect(x)]\nfn a() where T: Fn() -> u8 {\n    b();\n}`,
+      "b();",
+      "c();",
+    ],
+    [
+      "a fn returning a generic with a const block",
+      `#[expect(x)]\nfn f() -> A<{ 1 }> { g() }`,
+      "g()",
+      "h()",
+    ],
+    [
+      "an impl for a generic with a const block",
+      `#[expect(x)]\nimpl T<{ 1 }> for B { h }`,
+      "{ h }",
+      "{ k }",
+    ],
+    [
+      "a fn with a comparison in a const block of its header",
+      `#[expect(x)]\nfn f() -> A<{ 2 > 1 }, { 3 }> { g() }`,
+      "g()",
+      "h()",
+    ],
+    [
+      "a tuple struct with a function bound and a const default",
+      `#[expect(x)]\nstruct A<F: Fn() -> u8, const N: usize = { 1 }>(F);`,
+      "(F)",
+      "(G)",
+    ],
+    [
+      "a fn with a const generic default",
+      `#[expect(x)]\nfn a<const N: usize = { 1 }>() -> u8 {\n    2\n}`,
+      "2",
+      "3",
+    ],
+  ];
+
+  test.each(shapes)("%s", (_name, source, token, replacement) => {
+    expect(source.split(token)).toHaveLength(2);
+    const [before] = lintAttributes(source);
+    const [after] = lintAttributes(source.replace(token, replacement));
+    expect(before?.item).toContain(token);
+    expect(after).toBeDefined();
+    expect(after?.item).not.toBe(before?.item);
+  });
+});
+
+test("lintAttributes reports an expect after a union used as a cast in a list", () => {
+  const source = "fn f() -> [T; 2] { [#[cfg(test)] union as T, #[expect(dead_code)] b] }";
+  expect(lintAttributes(source).map((attribute) => attribute.text)).toEqual([
+    "#[expect(dead_code)]",
+  ]);
 });
 
 test("testModules names the out-of-line test modules", () => {
