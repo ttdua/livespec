@@ -32,8 +32,7 @@ class ChatScrollState implements ChatScroll {
   #node = $state.raw<HTMLElement | undefined>();
   #bottom = $state(true);
   #restored = false;
-  /** The newest message while the view follows it; `null` once the view left the loaded end. */
-  #followed: string | null | undefined;
+  #followedId: string | null | undefined;
   #isSwapping = false;
   #isJumping = false;
 
@@ -46,18 +45,19 @@ class ChatScrollState implements ChatScroll {
     $effect(() => {
       const newest = pages.entries[0]?.message.id;
       const { hasNewer } = pages;
-      untrack(() => this.#arrive(newest, hasNewer));
+      untrack(() => this.#followOrStay(newest, hasNewer));
     });
   }
 
   get control(): "latest" | "new" | undefined {
-    return scrollControl(this.#bottom, this.#pages.newestId, seenId(this.#projectId()));
+    const isAtNewest = this.#bottom && !this.#pages.isNewerUnread;
+    return scrollControl(isAtNewest, this.#pages.newestId, seenId(this.#projectId()));
   }
 
   attach = (node: HTMLElement): (() => void) => {
     const projectId = this.#projectId();
     this.#node = node;
-    const onScroll = (): void => this.#measure();
+    const onScroll = (): void => this.#recordPosition();
     node.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       if (this.#restored && this.#bottom) setPageWindow(projectId, [NEWEST_PAGE]);
@@ -77,8 +77,8 @@ class ChatScrollState implements ChatScroll {
     );
     if (target.kind === "anchor") rowOf(node, target.id)?.scrollIntoView({ block: "start" });
     else node.scrollTop = node.scrollHeight;
-    this.#followed = this.#pages.hasNewer ? null : this.#pages.entries[0]?.message.id;
-    this.#measure();
+    this.#followedId = this.#pages.hasNewer ? null : this.#pages.entries[0]?.message.id;
+    this.#recordPosition();
   };
 
   jump = async (): Promise<void> => {
@@ -88,7 +88,7 @@ class ChatScrollState implements ChatScroll {
     await tick();
     this.#isJumping = false;
     if (isShown) this.#toBottom();
-    else this.#measure();
+    else this.#recordPosition();
   };
 
   swap = async (change: WindowChange): Promise<void> => {
@@ -103,55 +103,52 @@ class ChatScrollState implements ChatScroll {
     await tick();
     node.scrollTop += (first?.getBoundingClientRect().top ?? 0) - top;
     this.#isSwapping = false;
-    this.#arrive(this.#pages.entries[0]?.message.id, this.#pages.hasNewer);
-    this.#measure();
+    this.#followOrStay(this.#pages.entries[0]?.message.id, this.#pages.hasNewer);
+    this.#recordPosition();
   };
 
-  /** The position says nothing before it is restored, and while the loaded pages are replaced. */
   get #settledNode(): HTMLElement | undefined {
     return this.#restored && !this.#isSwapping && !this.#isJumping ? this.#node : undefined;
   }
 
-  /** Decides from the position now, read from the node, not from the last handled scroll event. */
-  #arrive(newest: string | undefined, hasNewer: boolean): void {
+  #followOrStay(newest: string | undefined, hasNewer: boolean): void {
     const node = this.#settledNode;
     if (node === undefined || newest === undefined) return;
-    if (newest === this.#followed) {
-      if (hasNewer) this.#measure();
+    if (newest === this.#followedId) {
+      if (hasNewer) this.#recordPosition();
       return;
     }
     const follows = followsArrival(
       this.#followedRow(node)?.getBoundingClientRect(),
       node.getBoundingClientRect(),
       newest,
-      this.#followed,
+      this.#followedId,
     );
-    this.#followed = follows || !hasNewer ? newest : null;
+    this.#followedId = follows || !hasNewer ? newest : null;
     if (follows) this.#toBottom();
-    else this.#measure();
+    else this.#recordPosition();
   }
 
-  /** Records where the user reads: at the bottom, or at a message whose pages must stay. */
-  #measure(): void {
+  #recordPosition(): void {
     const node = this.#settledNode;
     if (node === undefined) return;
     const { hasNewer, entries } = this.#pages;
     if (hasNewer ? this.#showsFollowed(node) : atBottom(node)) {
       if (hasNewer) return;
       this.#bottom = true;
-      this.#followed = entries[0]?.message.id;
-      rememberSeen(this.#projectId(), this.#followed);
+      this.#followedId = entries[0]?.message.id;
+      rememberSeen(this.#projectId(), this.#followedId);
       rememberAnchor(this.#projectId(), undefined);
       return;
     }
     this.#bottom = false;
-    if (hasNewer) this.#followed = null;
+    if (hasNewer) this.#followedId = null;
     this.#pages.anchor();
     rememberAnchor(this.#projectId(), messagesInView(node)[0]?.id);
   }
 
   #followedRow(node: HTMLElement): HTMLElement | undefined {
-    return typeof this.#followed === "string" ? rowOf(node, this.#followed) : undefined;
+    return typeof this.#followedId === "string" ? rowOf(node, this.#followedId) : undefined;
   }
 
   #showsFollowed(node: HTMLElement): boolean {
@@ -165,7 +162,7 @@ class ChatScrollState implements ChatScroll {
     const node = this.#node;
     if (node === undefined) return;
     node.scrollTop = node.scrollHeight;
-    this.#measure();
+    this.#recordPosition();
   }
 }
 

@@ -5,6 +5,7 @@ import {
   olderThan,
   withNewer,
   withOlder,
+  type PageWindow,
 } from "../domain/window.ts";
 import type { LoadedPages, PageQuery } from "./use-loaded-pages.svelte.ts";
 
@@ -21,6 +22,8 @@ export interface WindowChange {
 export type Swap = (change: WindowChange) => Promise<void>;
 
 export interface PageLoader {
+  /** The page after the loaded ones could not be read, and the loaded pages are still the same. */
+  readonly isNewerUnread: boolean;
   /**
    * Reads the next page at `end`, then hands the change to `swap`; a failed read changes nothing.
    * One page loads at a time: a call for the other end meanwhile runs afterwards, one for the same
@@ -29,7 +32,10 @@ export interface PageLoader {
   load(end: PageEnd, swap: Swap): Promise<void>;
   /** Replaces the loaded pages by the newest one, read fresh; `false` when it could not be read. */
   toNewest(): Promise<boolean>;
-  /** The chat changed: a page being read now is read once more before it is shown. */
+  /**
+   * The chat changed: a page being read now is read once more before it is shown, and again
+   * afterwards when the chat changed during that second read too.
+   */
   outdate(): void;
 }
 
@@ -38,9 +44,14 @@ class PageLoaderState implements PageLoader {
   #loading: PageEnd | undefined;
   #queued: { readonly end: PageEnd; readonly swap: Swap } | undefined;
   #changes = 0;
+  #unreadAfter = $state.raw<PageWindow | undefined>();
 
   constructor(loaded: LoadedPages) {
     this.#loaded = loaded;
+  }
+
+  get isNewerUnread(): boolean {
+    return this.#unreadAfter === this.#loaded.window;
   }
 
   load = async (end: PageEnd, swap: Swap): Promise<void> => {
@@ -60,9 +71,12 @@ class PageLoaderState implements PageLoader {
   };
 
   toNewest = async (): Promise<boolean> => {
-    if (!(await this.#read(this.#loaded.queryOf(NEWEST_PAGE)))) return false;
+    const newest = this.#loaded.queryOf(NEWEST_PAGE);
+    const covered = await this.#read(newest);
+    if (covered === undefined) return false;
     this.#queued = undefined;
     this.#loaded.show([NEWEST_PAGE]);
+    this.#catchUp(newest, covered);
     return true;
   };
 
@@ -76,24 +90,37 @@ class PageLoaderState implements PageLoader {
     if (at === undefined) return;
     loaded.anchor();
     const started = loaded.window;
-    if (!(await this.#read(loaded.queryOf(at))) || loaded.window !== started) return;
+    const query = loaded.queryOf(at);
+    const covered = await this.#read(query);
+    if (covered === undefined && end === "newer") this.#unreadAfter = started;
+    if (covered === undefined || loaded.window !== started) return;
     const next = end === "older" ? withOlder(started, at) : withNewer(started, at);
     const dropped = missedPages(next, started);
     await swap({
       keeps: (messageId) => missedPages(dropped, loaded.holding(messageId)).length > 0,
-      apply: () => loaded.show(next),
+      apply: () => {
+        loaded.show(next);
+        this.#catchUp(query, covered);
+      },
     });
   }
 
-  /** Reads `query` until no change came in between; `false` when a read failed. */
-  async #read(query: PageQuery): Promise<boolean> {
-    const changes = this.#changes;
+  /** Returns the number of changes the page covers; `undefined` when it could not be read. */
+  async #read(query: PageQuery): Promise<number | undefined> {
+    const covered = this.#changes;
     try {
       await query.refresh();
+      if (covered === this.#changes) return covered;
+      const coveredAgain = this.#changes;
+      await query.refresh();
+      return coveredAgain;
     } catch {
-      return false;
+      return undefined;
     }
-    return changes === this.#changes || this.#read(query);
+  }
+
+  #catchUp(shown: PageQuery, covered: number): void {
+    if (covered !== this.#changes) shown.refresh().catch(() => undefined);
   }
 }
 

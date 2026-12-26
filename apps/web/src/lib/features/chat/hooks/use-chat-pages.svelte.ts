@@ -22,6 +22,8 @@ export interface ChatPages {
   readonly hasOlder: boolean;
   /** The chat holds messages newer than the loaded ones. */
   readonly hasNewer: boolean;
+  /** The page after the loaded ones could not be read, and the loaded pages are still the same. */
+  readonly isNewerUnread: boolean;
   /** The newest message of the chat, loaded or not; `undefined` while unknown. */
   readonly newestId: string | undefined;
   /** Fetches the next page, then hands the window change to `swap`. A failure changes nothing. */
@@ -36,10 +38,13 @@ export interface ChatPages {
   queriesOf(pages: readonly PagePosition[]): readonly PageQuery[];
   /**
    * After a send that named the pages `named`: reads the newest page when it is loaded and was not
-   * named, or the newest id when it is not loaded. Never rejects.
+   * named or its refresh failed, or the newest id when it is not loaded. Never rejects.
    */
   settleSend(named: readonly PagePosition[]): Promise<void>;
-  /** After a redirect: reads the loaded pages holding `messageId` that are not in `named`. Never rejects. */
+  /**
+   * After a redirect: reads the loaded pages holding `messageId` that are not in `named` or whose
+   * refresh failed. Never rejects.
+   */
   settleRedirect(messageId: string, named: readonly PagePosition[]): Promise<void>;
   /** A message was posted: reads the newest loaded page, or only the newest id. */
   refreshNewest(): Promise<void>;
@@ -87,6 +92,10 @@ class ChatPagesState implements ChatPages {
     return this.hasNewer ? this.#newestId.current : this.entries[0]?.message.id;
   }
 
+  get isNewerUnread(): boolean {
+    return this.#loader.isNewerUnread;
+  }
+
   load = (direction: PageEnd, swap: Swap): Promise<void> => this.#loader.load(direction, swap);
 
   anchor = (): void => this.#loaded.anchor();
@@ -103,14 +112,14 @@ class ChatPagesState implements ChatPages {
   settleSend = async (named: readonly PagePosition[]): Promise<void> => {
     this.#loader.outdate();
     await Promise.allSettled([
-      this.#refresh(missedPages(named, this.newestPages())),
+      this.#refreshMissed(named, this.newestPages()),
       this.#newestId.refresh(),
     ]);
   };
 
   settleRedirect = async (messageId: string, named: readonly PagePosition[]): Promise<void> => {
     this.#loader.outdate();
-    await Promise.allSettled([this.#refresh(missedPages(named, this.pagesHolding(messageId)))]);
+    await Promise.allSettled([this.#refreshMissed(named, this.pagesHolding(messageId))]);
   };
 
   refreshNewest = async (): Promise<void> => {
@@ -122,6 +131,15 @@ class ChatPagesState implements ChatPages {
     this.#loader.outdate();
     await this.#refresh(this.window);
   };
+
+  async #refreshMissed(
+    named: readonly PagePosition[],
+    wanted: readonly PagePosition[],
+  ): Promise<void> {
+    const failed = wanted.filter((at) => this.#loaded.queryOf(at).error !== undefined);
+    const refreshed = missedPages(failed, named);
+    await this.#refresh(missedPages(refreshed, wanted));
+  }
 
   async #refresh(pages: readonly PagePosition[]): Promise<void> {
     await Promise.all(this.queriesOf(pages).map((query) => query.refresh()));

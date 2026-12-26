@@ -26,7 +26,6 @@ export interface LoadedPages {
 
 class LoadedPagesState implements LoadedPages {
   readonly #id: () => string;
-  /** One array holds the proxies: a proxy nobody holds is collected and its cache entry evicted. */
   readonly queries: readonly PageQuery[];
   readonly entries: readonly ChatEntryView[];
 
