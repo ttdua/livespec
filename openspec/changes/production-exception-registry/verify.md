@@ -1,11 +1,11 @@
 # Verification Report
 
 **Change**: `production-exception-registry`
-**Verified at**: `2026-12-26 12:34`
-**Iteration**: `1`
+**Verified at**: `2026-12-26 22:10`
+**Iteration**: `2`
 **Verifier**: parent session, with independent evidence from `superspec.verifier`
 
-**Outcome: FAIL.** A directive that names no rule can be approved (C1), and the fresh `task check` did not pass (C2).
+**Outcome: FAIL.** The fresh tests pass, but an approved `-disable-line` directive can silence more rules later without a new approval (C1).
 
 ---
 
@@ -28,145 +28,135 @@ Change 'production-exception-registry' is valid   (exit 0)
 
 ## 3. Requirement Evidence
 
-- [ ] ADDED / MODIFIED: one requirement fails (C1)
+- [ ] ADDED / MODIFIED: "Suppression directives need approval" fails (C1); the Rust requirement misses unusual inputs (W1, W2, W3)
 - [x] REMOVED: not applicable, no requirement is removed
 - [x] RENAMED: behaviour kept under the new name
 
 Paths are under `scripts/lint/` unless shown otherwise.
 
-| Requirement | Status | Evidence |
+| Requirement | Status | Implementation |
 |---|---|---|
-| Exception registry | Pass | `check-exceptions.ts:11-23`, `exceptions/registry.ts:103`, `exceptions/kinds.ts:34` |
-| Registry entries | Pass | `exceptions/registry.ts:26-91`, one entry per occurrence at `:103` onward |
-| Scope of the exception check | Pass | `exceptions/project.ts:20-34, 78-118`, `exceptions/rust.ts:112` |
-| Suppression directives need approval | Pass (see W1, S1) | `exceptions/directives.ts:11-28, 119-163`, `exceptions/kinds.ts:11` |
-| Directives that cannot be approved | **Fail** | `exceptions/directives.ts:78-97` (C1) |
-| Recorded strict level | Pass | `lint/strict-level.json`, `exceptions/strict-level.ts:4-32`, test in `lint-config.test.ts` |
-| Loosened configuration needs approval | Pass | `exceptions/lint-config.ts:126`, `format-config.ts:30`, `typecheck-config.ts:87-143`, `tool-config.ts:25-73` |
-| Looser lint settings | Pass (see S3) | `exceptions/lint-config.ts:36-243` |
+| Exception registry | Pass | `check-exceptions.ts:11-23`, `exceptions/registry.ts:103-137`, `exceptions/kinds.ts:11-36` |
+| Registry entries | Pass | `exceptions/registry.ts:26-91`; one entry per occurrence at `:103-137` |
+| Scope of the exception check | Pass | `exceptions/project.ts:20-34, 78-118`; `exceptions/rust.ts:96-127` |
+| Suppression directives need approval | **Fail** (C1; also W4, W5) | `exceptions/directives.ts:11-28, 154-198` |
+| Directives that cannot be approved | Pass | `exceptions/directives.ts:29-33, 106-128` |
+| Recorded strict level | Pass | `lint/strict-level.json`, `exceptions/strict-level.ts:4-32`, `tests/repo/exceptions/lint-config.test.ts:302` |
+| Loosened configuration needs approval | Pass (S1) | `exceptions/lint-config.ts:126-148`, `format-config.ts:30-58`, `typecheck-config.ts:54-101`, `tool-config.ts:25-73` |
+| Looser lint settings | Pass | `exceptions/lint-config.ts:36-243` |
 | Configuration outside the known files | Pass | `exceptions/tool-config.ts:10-20, 75-81` |
-| Configuration that cannot be approved | Pass | `format-config.ts:78-91`, `typecheck-config.ts:109-130`, `tool-config.ts:83-100` |
-| Single quality command | Pass (static) | `Taskfile.yml:19, 75-78, 188`; no `scripts` in root `package.json` (`SC` test) |
-| Contributor conventions | Pass (see S4) | `AGENTS.md:54-70`, `.gitignore:1-7` |
-| Lint attributes in Rust production code (RENAMED, MODIFIED) | Pass | `rust-attributes.ts:214`, `exceptions/rust.ts:96-127`, `Taskfile.yml` `lint:rust` |
-| Lint and format checks | Pass | `.oxlintrc.json`, `bunfig.toml`, `lint/exceptions.json`, `exceptions/format-config.ts` |
+| Configuration that cannot be approved | Pass | `exceptions/format-config.ts:78-91`, `typecheck-config.ts:109-127`, `tool-config.ts:83-100` |
+| Single quality command (MODIFIED) | Pass (static) | `Taskfile.yml:19-24, 75-78, 188-192`; `scripts.test.ts:415` |
+| Contributor conventions (MODIFIED) | Pass | `AGENTS.md:54-55, 67-70`, `.gitignore` |
+| Lint attributes in Rust production code (RENAMED, MODIFIED) | **Fail** on unusual inputs (W2, W3; also W1) | `rust-attributes.ts:203-239`, `exceptions/rust.ts:96-127`, `Taskfile.yml:173-180` |
+| Lint and format checks (MODIFIED) | Pass | `.oxlintrc.json`, `bunfig.toml`, `lint/exceptions.json`, `exceptions/format-config.ts:30-91` |
+| Grouped task names (`ci-pipeline`, MODIFIED) | Pass | `Taskfile.yml:75-78, 188-192` |
 
-**Renamed requirement:** the old behaviour is kept. `allow` and `expect`, inner or through `cfg_attr`, are still reported and test code is still free. As modified, `expect` and `rustfmt::skip` can be approved, the report moved to `lint:exceptions` inside `task lint`, and every production `.rs` file is read, not only `crates/`.
+**Renamed requirement:** the old behaviour is kept under the new name, as modified.
+- `allow` and `expect`, outer, inner or through `cfg_attr`, are still reported, and test code is still free.
+- The report moved from `lint:rust` to `lint:exceptions` inside `task lint`.
+- Outer `expect` and `rustfmt::skip` are now approvable.
+- Every production `.rs` file is read.
 
 ---
 
 ## 4. Scenario Coverage
 
-- [ ] Every scenario maps to a test: 77 scenarios, one without a test (W2)
-- [ ] The project test command was run fresh in this step: it failed (C2)
+- [ ] Every scenario maps to a test: 77 scenarios, one without a test (W6, #439)
+- [x] The project test command was run fresh in this step
 
-**Test command**: `task check` on `3bd40777`, clean tree
-**Result**: exit 201. Unit tests: 12548 pass, 4 skip, 7 fail. Rust: 268 passed, 0 failed, 3 ignored. Go: ok, cached. Lint passed. The web build did not run as a step of its own, because `task check` stops at the first failure.
+**Test command**: `task check` on `40ceb115`, clean tree
+**Result**: exit 0. Unit tests: 12882 pass, 4 skip, 0 fail. Rust: 268 passed, 0 failed, 3 ignored. Go: ok, cached. Load average 38 to 75 during the run.
 
-The seven failures all ended at the 30 s limit, at a load average of 57 to 95:
+The checker alone, `bun scripts/lint/check-exceptions.ts`: exit 0, no output.
 
-| Test | Failed run | Green run on `0909eeed` | Alone, load 63 |
-|---|---|---|---|
-| `rust-rules`: refuses unwrap | 30.0 s | 1.7 s | 4.6 s |
-| `scripts`: test workers default to half the cores | 30.1 s | 5.5 s | 19.9 s |
-| `web-typecheck`: component and import errors | 30.0 s | 4.0 s | 15.2 s |
-| `shipping-real-git`: during a push (squash) | 30.0 s | 12.4 s | 17.7 s |
-| `shipping-real-git`: during a push (rebase) | 30.0 s | 11.5 s | 19.9 s |
-| `shipping-real-git`: merged on the forge (squash) | 30.0 s | 6.9 s | 10.5 s |
-| `shipping-real-git`: merged on the forge (rebase) | 30.0 s | 6.1 s | 11.0 s |
+**Count:** `repo-scaffold` 75 (34 added, 41 modified or renamed); `ci-pipeline` 2.
 
-The code is the same as on `0909eeed`: later commits change only `openspec/`. The four files run on their own pass, 120 of 120. This points to the shared-resource class that #272 tracks.
+**Files:** `tests/repo/exceptions/`: `CK` check, `RG` registry, `DR` directives, `LC` lint-config, `FC` format-config, `TC` typecheck-config, `TL` tool-config, `RS` rust (each `.test.ts`). `tests/repo/`: `RR` rust-rules, `LR` lint-rules, `SC` scripts, `AG` agents-md, `FS` format-scope, `GI` gitignore, `VS` versions, `HK` hooks (each `.test.ts`).
 
-**Legend:** ✅ covered, ◐ partial or structural, ✗ no test.
+**Legend:** ✅ covered, ◐ partial, composed or structural, ✗ no test.
 
-**Files:** `CK`, `RG`, `DR`, `LC`, `FC`, `TC`, `TL`, `RS` are `tests/repo/exceptions/{check,registry,directives,lint-config,format-config,typecheck-config,tool-config,rust}.test.ts`. `RR`, `LR`, `SC`, `AG`, `FS`, `GI`, `VS`, `HK` are `tests/repo/{rust-rules,lint-rules,scripts,agents-md,format-scope,gitignore,versions,hooks}.test.ts`.
-
-#### `repo-scaffold`: added requirements (34)
+#### `repo-scaffold`
 
 | # | Scenario | Test | |
 |---|---|---|---|
-| 1 | Disabling the old rule does not help | CK "the acceptance example fails" | ✅ |
+| 1 | Disabling the old rule does not help | CK "the acceptance example fails" | ◐ |
 | 2 | Approved exception passes | RG "compare: a finding with its entry is approved" | ✅ |
 | 3 | Entry that matches nothing fails | CK "an entry that matches nothing fails" | ✅ |
-| 4 | Changed code drops the approval | RG "compare: changed content leaves both … unmatched" | ✅ |
-| 5 | An edit elsewhere keeps the approval | RG "compare: the line number does not affect approval" | ◐ (W1) |
+| 4 | Changed code drops the approval | RG "compare: changed content leaves both the finding and the entry unmatched" | ✅ (not for C1) |
+| 5 | An edit elsewhere keeps the approval | RG "compare: the line number does not affect approval" | ✅ |
 | 6 | A copy needs its own entry | RG "compare: two findings need two entries" | ✅ |
-| 7 | Malformed entry fails | RG "parseEntries reports …" (4 tests); CK "a malformed entry fails" | ✅ |
+| 7 | Malformed entry fails | RG "parseEntries reports a missing reason", "parseEntries reports a blank approvedBy", "parseEntries reports an unknown field", "parseEntries reports a kind that is not registered"; CK "a malformed entry fails" | ✅ |
 | 8 | Test code suppresses checks freely | CK "the same example in a test file passes" | ✅ |
 | 9 | Script is production code | CK "a script is checked" | ✅ |
-| 10 | Suppression without an entry fails | DR table; CK "a script is checked" | ✅ |
-| 11 | Type check directive in any comment form | DR "@ts-ignore after a line comment", "… triple slash", "… JSDoc", "… line 3 of a block comment" | ✅ |
-| 12 | Suppression in component markup | DR "svelte-ignore in markup …", "prettier-ignore in svelte markup …" | ✅ |
-| 13 | Formatter directive | DR "prettier-ignore in ts …", "… in css …" | ✅ |
+| 10 | Suppression without an entry fails | CK "a script is checked", "content over several lines is reported on one line, escaped as in the registry" | ✅ |
+| 11 | Type check directive in any comment form | DR "@ts-ignore after a line comment", "@ts-expect-error after a triple slash", "@ts-ignore inside a one-line block comment", "@ts-expect-error inside a JSDoc comment", "@ts-ignore on line 3 of a block comment" | ✅ |
+| 12 | Suppression in component markup | DR "svelte-ignore in markup has no fixed end", "prettier-ignore in svelte markup has no fixed end" | ✅ |
+| 13 | Formatter directive | DR "prettier-ignore in ts has no fixed end", "prettier-ignore in css has no fixed end" | ✅ |
 | 14 | Text about a directive passes | DR "a documented directive name is not a directive" | ✅ |
-| 15 | Whole-file directive cannot be approved | DR "whole-file …", "@ts-nocheck …"; RG "compare: a refused finding is reported even with its entry" | ✅ |
-| 16 | Directive without a rule cannot be approved | DR "next-line directive without a rule name", "go nolint naming all"; same RG test | ◐ (C1 untested) |
+| 15 | Whole-file directive cannot be approved | DR "whole-file oxlint-disable covers the rest of the file", "@ts-nocheck covers the rest of the file"; RG "compare: a refused finding is reported even with its entry" | ✅ |
+| 16 | Directive without a rule cannot be approved | DR "next-line directive without a rule name", `oxlint-disable-next-line with "--why" names no rule`, "go nolint naming all"; same RG test | ✅ |
 | 17 | New rule must join the strict level | LC "the strict level holds every configured rule" | ✅ |
-| 18 | New exclusion fails | CK "an ignore pattern fails without an entry …", "a [fmt] exclusion fails …" | ✅ |
-| 19 | New test pattern fails | CK "a test pattern fails without an entry …" | ✅ |
-| 20 | Loosened type check fails | TC "against a level: %s", "%s is reported when it is loose …" | ✅ |
+| 18 | New exclusion fails | CK "an ignore pattern fails without an entry and passes with one", "a [fmt] exclusion fails and names the file" | ✅ |
+| 19 | New test pattern fails | CK "a test pattern fails without an entry and passes with one" | ✅ |
+| 20 | Loosened type check fails | TC "against a level: %s", "%s is reported when it is loose, with and without a level" | ✅ |
 | 21 | Loosened Clippy settings fail | TL "clippy.toml: %s", "Cargo.toml: %j" | ✅ |
-| 22 | Tightening needs no approval | LC "a rule outside the level set to %p without options is accepted" (rule half only) | ◐ |
-| 23 | Rule turned off fails | LC "the rule set to %p is off/warn", "a rule removed …", "… other options …"; CK "a rule turned off …" | ✅ |
-| 24 | Turned off under another spelling | LC "a second spelling of a rule set to off is reported" | ✅ |
-| 25 | Rule enabled by a category turned off | LC "a rule enabled only by a category is reported when it is turned off" | ✅ |
-| 26 | Rule relaxed for production files | LC "an override for a pattern outside testFiles that turns a rule off is reported" | ✅ |
-| 27 | Plugin or category lowered | LC "a missing plugin is reported", "a category lowered below the level is reported" | ✅ |
+| 22 | Tightening needs no approval | LC "a rule outside the level set to %p without options is accepted"; CK "an ignore pattern removed with its entry passes" | ◐ |
+| 23 | Rule turned off fails | LC "the rule set to %p is off", "the rule set to %p is warn", "a rule removed from the configuration is missing", "a rule with other options is reported with its value" | ✅ |
+| 24 | Rule turned off under another spelling fails | LC "a second spelling of a rule set to off is reported" | ✅ |
+| 25 | Rule enabled by a category turned off fails | LC "a rule enabled only by a category is reported when it is turned off" | ✅ |
+| 26 | Rule relaxed for production files fails | LC "an override for a pattern outside testFiles that turns a rule off is reported" | ✅ |
+| 27 | Plugin or category lowered fails | LC "a missing plugin is reported", "a category lowered below the level is reported" | ✅ |
 | 28 | Unknown lint key fails | LC "a top-level key the checker does not know is reported" | ✅ |
 | 29 | Rule relaxed for test code passes | LC "an override for a pattern in testFiles that turns rules off is accepted" | ✅ |
-| 30 | New rule with options must join | LC "a rule outside the level with options is reported with its value" | ✅ |
+| 30 | New rule with options must join the strict level | LC "a rule outside the level with options is reported with its value" | ✅ |
 | 31 | Extra tool configuration fails | TL "a further configuration file is reported with its text: %s" | ✅ |
 | 32 | Ignored tracked file is refused | FC "a tracked file that git ignores is refused" | ✅ |
-| 33 | Unnamed type check configuration | TC "a nested tsconfig the strict level does not name is refused" | ✅ |
+| 33 | Unnamed type check configuration is refused | TC "a nested tsconfig the strict level does not name is refused" | ✅ |
 | 34 | Svelte warning filter is refused | TL "a Svelte warning filter is refused: %s" | ✅ |
-
-#### `repo-scaffold`: modified requirements (41)
-
-| # | Scenario | Test | |
-|---|---|---|---|
 | 35 | Clean clone passes check | command `task check` (parent); no clean-clone test | ◐ |
-| 36 | Any failing step fails check | SC "a failing leaf fails its umbrella and is named" (fixture Taskfile), "check runs lint, test and build:web in order" | ◐ |
+| 36 | Any failing step fails check | SC "a failing leaf fails its umbrella and is named", "check runs lint, test and build:web in order" | ◐ |
 | 37 | Later steps do not run after a failure | SC "check runs lint, test and build:web in order" | ◐ |
 | 38 | No root package scripts | SC "root package.json declares no scripts" | ✅ |
 | 39 | Generated and local files stay untracked | GI "generated and local files are ignored" | ✅ |
 | 40 | Example env file is not ignored | GI "example env file is not ignored" | ✅ |
-| 41 | AGENTS.md names the commands | AG "names the commands" (omits `lint:go`, `test:rust`, `test:go`) | ◐ |
+| 41 | AGENTS.md names the commands | AG "names the commands" | ◐ |
 | 42 | AGENTS.md names layout and conventions | AG "names layout and conventions" | ✅ |
 | 43 | Flaky test rule | AG "Flaky test rule" | ✅ |
 | 44 | Test location rule | AG "Test location rule" | ✅ |
 | 45 | Exception rule | AG "Exception rule" | ✅ |
-| 46 | Lint attribute in production code fails | CK "a Rust lint attribute fails and names the file"; RR "reads an outer allow" etc. | ✅ |
+| 46 | Lint attribute in production code fails lint | CK "a Rust lint attribute fails and names the file"; RR "lintAttributes > reads an outer allow", "lintAttributes > reads an allow through cfg_attr" | ✅ |
 | 47 | Lint attribute in test code passes | RS "skips test code and reports binaries and build scripts" | ✅ |
-| 48 | Text that mentions an attribute passes | RR "reads text in a line comment", "… in a string" | ✅ |
-| 49 | Approved expect passes | RR "lintAttributes covers the whole item" plus RG compare (composed, no single test) | ◐ |
-| 50 | Allow and inner attributes cannot be approved | RR "lintAttributes items and refusals"; RG refused test | ✅ |
-| 51 | Skipped formatting in Rust fails | RR "reports rustfmt skip" | ✅ |
-| 52 | Module declared for tests and production | RS "a file of a test module declared again in its parent is production" | ✅ |
+| 48 | Text that mentions an attribute passes | RR "lintAttributes > reads text in a line comment", "lintAttributes > reads text in a string" | ✅ |
+| 49 | Approved expect passes | RR "lintAttributes covers the whole item > a let with an if" (and the other shapes), with the RG compare tests | ◐ |
+| 50 | Allow and inner attributes cannot be approved | RR "lintAttributes items and refusals > reports an allow", "lintAttributes items and refusals > reports an inner expect"; RG refused test | ✅ |
+| 51 | Skipped formatting in Rust fails | RR "lintAttributes items and refusals > reports rustfmt skip" | ✅ (W2) |
+| 52 | Module declared for tests and for production | RS "a file of a test module declared again in its parent is production" | ✅ |
 | 53 | Cast in a test list element | RR "lintAttributes reports an expect after a union used as a cast in a list" | ✅ |
-| 54 | Lint error fails lint | LR "a file name does not relax the rules" (finding, not `task lint:ts` exit status) | ◐ |
+| 54 | Lint error fails lint | LR "a file name does not relax the rules" (asserts the finding, not the exit status) | ◐ |
 | 55 | Unformatted file fails format check | FS "bun fmt covers components and leaves excluded files alone" | ✅ |
 | 56 | Docs and license are not format-checked | same FS test | ✅ |
-| 57 | Lint error in a component script | LR "a lint error in a component script is reported" | ✅ |
-| 58 | Promise nobody awaits | LR "a call whose result is dropped in a component script is refused" | ✅ |
-| 59 | Handled calls pass | LR "a handled call in a component script is accepted" | ✅ |
-| 60 | Unformatted component fails | FS, same test | ✅ |
-| 61 | Format command writes components | FS, same test (`bun fmt`, not `task fmt`) | ✅ |
-| 62 | Vendored pack text is not format-checked | FS, same test | ✅ |
-| 63 | Stray configuration file is refused | FC "stray configuration files are refused"; CK "a stray formatter configuration fails …" | ✅ |
-| 64 | Lint section in bunfig.toml is refused | FC "a [lint] section is refused …", "a prettier key in a manifest is refused" | ✅ |
-| 65 | Unnamed exclusion is refused | CK "an ignore pattern fails …", "a [fmt] exclusion fails …" | ✅ |
-| 66 | Format command leaves excluded files alone | FS, same test | ✅ |
+| 57 | Lint error in a component script fails lint | LR "a lint error in a component script is reported" | ✅ |
+| 58 | Promise nobody awaits in a component script fails lint | LR "a call whose result is dropped in a component script is refused" | ✅ |
+| 59 | Handled calls in a component script pass lint | LR "a handled call in a component script is accepted" | ✅ |
+| 60 | Unformatted component fails format check | same FS test | ✅ |
+| 61 | Format command writes components | same FS test (runs `bun fmt`, not `task fmt`) | ◐ |
+| 62 | Vendored pack text is not format-checked | same FS test | ✅ |
+| 63 | Stray configuration file is refused | FC "stray configuration files are refused"; CK "a stray formatter configuration fails and names the file" | ✅ |
+| 64 | Lint section in bunfig.toml is refused | FC "a [lint] section is refused because it overrides .oxlintrc.json", "a prettier key in a manifest is refused" | ✅ |
+| 65 | Unnamed exclusion is refused | CK "an ignore pattern fails without an entry and passes with one", "a [fmt] exclusion fails and names the file" | ✅ |
+| 66 | Format command leaves excluded files alone | same FS test | ✅ |
 | 67 | No oxc packages | VS "no oxc packages" | ✅ |
 | 68 | Every configured rule runs | LR "every configured rule runs" | ✅ |
-| 69 | Lint result does not depend on earlier typecheck | **no test** | ✗ |
+| 69 | Lint result does not depend on an earlier typecheck | **no test** (#439) | ✗ |
 | 70 | A file name does not relax the rules | LR "a file name does not relax the rules" | ✅ |
-| 71 | Test file in a production folder | LR "test code in a production folder is refused with the folder it belongs in" | ✅ |
-| 72 | Test runner import in a production folder | LR "a bun:test import in a production folder is refused" | ✅ |
-| 73 | Commit with a test in a production folder | HK "hooks run the local gate" (configuration only) | ◐ |
+| 71 | Test file in a production folder is refused | LR "test code in a production folder is refused with the folder it belongs in" | ✅ |
+| 72 | Test runner import in a production folder is refused | LR "a bun:test import in a production folder is refused" | ✅ |
+| 73 | Commit with a test in a production folder is stopped | HK "hooks run the local gate" (configuration only) | ◐ |
 | 74 | Test code stays free in its own folder | LR "ordinary names and test folders are not reported", "a file name does not relax the rules" | ✅ |
 | 75 | Scripts follow the production rules | LR "scripts follow the production rules" | ✅ |
 
-#### `ci-pipeline` (2)
+#### `ci-pipeline`
 
 | # | Scenario | Test | |
 |---|---|---|---|
@@ -177,44 +167,47 @@ The code is the same as on `0909eeed`: later commits change only `openspec/`. Th
 
 ## 5. Design and Contract Coherence (warning only)
 
-- [ ] Decisions in design.md match the code: D4 and D6 differ
+- [x] Decisions in design.md match the code; the row of D4 for `-disable-line` describes the unsafe behaviour of C1
 - [x] Contracts in plan.md, with the Contract deviations recorded in apply.md, match the code
 
-| Decision | Result | Compared |
+| Decision | Result | Files compared |
 |---|---|---|
 | D1 one command, list of kinds | Matched | `check-exceptions.ts`, `kinds.ts`, `Taskfile.yml` |
-| D2 exact content, one entry each | Matched | `registry.ts` `compare` |
-| D3 directives found in text | Matched | `directives.ts:26-28, 155-163` |
-| D4 content and refusals | **Mismatch** | `directives.ts` (C1, W1, S1); the Rust rows match `rust-attributes.ts` |
-| D5 strict level lists requirements | Matched; a few cases are stricter (`warn` outside the level, any non-reporting Cargo lint setting) | `lint-config.ts`, `typecheck-config.ts`, `tool-config.ts`, `strict-level.json` |
-| D6 extra configuration files | **Mismatch, stricter and recorded** (S2) | `format-config.ts`, `tool-config.ts` |
+| D2 exact content, one entry per occurrence | Matched | `registry.ts` |
+| D3 directives found in text | Matched, including the literal rules | `directives.ts:26-90` |
+| D4 content and refusals | Matched as reworded, but the `-line` row is unsafe (C1) | `directives.ts`, `rust-attributes.ts` |
+| D5 strict level lists requirements | Matched; stricter in places (`warn` outside the level, any non-reporting Cargo setting) | `lint-config.ts`, `typecheck-config.ts`, `tool-config.ts`, `strict-level.json` |
+| D6 extra configuration files | Matched | `format-config.ts`, `tool-config.ts` |
 | D7 what counts as production | Matched | `project.ts`, `exceptions/rust.ts`, `rust-attributes.ts` |
 | D8 order of work | Matched by commit order only | `git log main..HEAD`: modules first, switch in `73bac97e` |
 
 | Contract row | Result |
 |---|---|
-| `lint/exceptions.json` shape | Matched; 32 entries as the deviation records |
-| `lint/strict-level.json` shape | Matched (`strict-level.ts:4-22`) |
-| `Finding`, `Kind` | Matched literally |
+| `lint/exceptions.json` | Matched; 32 entries (10 suppression, 22 configuration), as the deviation records. Blank strings are also refused |
+| `lint/strict-level.json` | Matched (`strict-level.ts:4-22`) |
+| `Finding` | Matched literally |
+| `Kind` | Matched literally |
 | `Entry`, `parseEntries` | Matched literally |
 | `compare` | Matched literally |
-| `Project`, `openProject`, `parseConfig` | Matched |
-| `directiveFindings` | Signature matched; behaviour see C1 |
-| `LintAttribute` (`item`, `refusal?`) | Matched |
-| `productionModules` (`{ value, nested }`) | Matched, including the deviation |
-| `rustFindings`, `testFileOf` | Matched; `testFileOf` exported, `moduleFolder` no longer exported |
+| `Project`, `openProject` | Matched |
+| `directiveFindings` | Signature matched; behaviour in C1 |
+| `LintAttribute` | Matched (`item`, `refusal?`) |
+| `productionModules` | Matched literally (`{ value, nested }`) |
+| `rustFindings` | Matched; `testFileOf` exported (recorded), `moduleFolder` no longer exported |
 | `StrictLevel`, `readStrictLevel` | Matched |
-| `lintConfigFindings` | Matched literally |
+| `lintConfigFindings` | Matched |
 | `formatConfigFindings`, `strayConfigFindings` | Matched literally |
-| `typecheckFindings`, `typecheckProjectFindings` | Matched literally |
+| `typecheckFindings` | Matched |
+| `typecheckProjectFindings` | Matched; also refuses unnamed files (recorded) |
 | `toolConfigFindings` | Matched literally |
 | `kinds` | Matched |
 | `check-exceptions.ts` CLI | Matched |
-| `lint:exceptions`, `lint:ts`, `lint:rust` | Matched |
-| `.oxlintrc.json` | Matched, including `./e2e.config.ts` |
-| Messages | Matched (`registry.ts:103` onward); newlines in content are printed as `\n` |
-| Deviation: `isRecord` exported from `registry.ts` | Matched |
-| Deviation: unnamed `tsconfig` refused, Svelte filter in all web configurations | Matched |
+| `lint:exceptions` | Matched |
+| `lint:ts`, `lint:rust` | Matched |
+| `.oxlintrc.json` | Matched; `./e2e.config.ts` recorded |
+| Messages | Matched (`registry.ts:43-137`); newlines print as `\n` |
+| Deviation: `parseConfig`, `isRecord` exported | Matched |
+| Deviation: unnamed `tsconfig` refused, Svelte filter in all web configs | Matched |
 
 ---
 
@@ -222,29 +215,33 @@ The code is the same as on `0909eeed`: later commits change only `openspec/`. Th
 
 - [x] Working tree is clean
 
-**Commit range**: `239f432a..3bd40777` (36 commits)
+**Commit range**: `239f432a..40ceb115`
 
 ---
 
 ## Issues
 
+Issues of iteration 1: C1, C2, W1 and S2 to S5 are resolved. W2 is tracked in #439. S1 was closed by changing the wording of D4 to match the code, which was wrong: the behaviour itself is the defect C1 below.
+
+The parent repeated C1, W1, W2, W3 and W5 with the real tools. W4 rests on the verifier's run.
+
 **CRITICAL**
 
-- **C1. A directive that names no rule can be approved** (`scripts/lint/exceptions/directives.ts`, `ruleText`). `// oxlint-disable-next-line --why` and `---`, also with `eslint-`, switch every rule off in `bun lint`. The checker reads `--why` as a rule name and accepts an entry for it; it must refuse it. Without an entry the directive is still reported. Fix: end the rule list at any token that starts with `--`, and add the forms to the table in `directives.test.ts`.
-- **C2. The fresh test run failed**, as section 4 shows. Fix: none in this change; run `task check` again after C1, when the machine is less busy. If a test still fails, treat it as a real failure.
+- **C1. Rules on a later line of a `-disable-line` comment need no approval** (`scripts/lint/exceptions/directives.ts`, `directiveAt`). `bun lint` reads the rule names of `/* oxlint-disable-line no-console,` / ` no-debugger */` from both lines; the content holds only the first. Once the first line is approved, a second line silences more rules, and both `lint:exceptions` and `bun lint` pass. The same holds for `eslint-disable-line`, with or without the comma. The `-next-line` form is safe: its content holds the whole comment. Fix: refuse a `-line` directive whose block comment does not close on its own line, state it in the spec and in D4, and test both tools.
 
 **WARNING**
 
-- **W1. A string that holds `/*` widens the covered content** (`directives.ts`, `scanRow`). After `const g = "src/**";` the content of a later directive runs on to the next `*/` or the end of the file, so an unrelated edit below drops the approval. It covers too much, never too little. Fix: do not read a comment opener inside a string or template literal, without missing any directive found today.
-- **W2. One scenario has no test**: "Lint result does not depend on an earlier typecheck". "Commit with a test in a production folder is stopped" and "Later steps do not run after a failure" are checked by configuration only. All three are older than this change, and `plan.md` claims too much for them. Fix: correct the map in `plan.md`. No issue tracks the missing test yet; the owner decides whether to open one.
+- **W1. An outer attribute on `mod child;` approves a whole file** (`scripts/lint/rust-attributes.ts`). The content is `#[expect(dead_code)] mod child;` while the attribute covers all of `child.rs`, now and later; `#[rustfmt::skip]` likewise. An inner attribute with the same reach is refused. Fix: refuse both on an out-of-line `mod x;`.
+- **W2. Rust forms the checker does not see**: `#[rustfmt::r#skip]` and the legacy `rustfmt_skip` through `cfg_attr` skip formatting; an `async |x|` closure under `#[cfg(test)]` in a list hides a later production attribute. Fix: match the two names, read `async |` and `async move |` as expressions, one test each.
+- **W3. A macro can produce `allow` unseen**: `#[$l(dead_code)]` with `m!(allow)` passes Clippy, although #431 says that Clippy reports a produced `allow`. Fix: correct #431 and list the limit in `design.md`.
+- **W4. `.htm`, `.scss` and `.less` files are not read**, although `bun fmt` honours `prettier-ignore` in them. None is tracked today. Fix: add the extensions in `project.ts`.
+- **W5. A type check directive after U+2028 or U+2029 in a block comment is missed.** `bun check` honours it. `task lint` still fails through `no-irregular-whitespace`, whose own suppression would need an entry. Fix: treat both as line starts when looking for directives.
+- **W6. One scenario has no test**: "Lint result does not depend on an earlier typecheck". Older than this change, tracked in #439.
 
 **SUGGESTION**
 
-- **S1.** A block comment with `-disable-line` over several lines records only its first line, while D4 says "the lines of the comment". Align D4 with the code.
-- **S2.** D6 names only `apps/web/vite.config.ts`; the code reads every Vite and Svelte configuration there. Update `design.md`.
-- **S3.** The scenario "Plugin or category lowered fails" should say "a category of the strict level", as D5 does.
-- **S4.** `AGENTS.md` lists `svelte-ignore` and `prettier-ignore` among directives that need an entry, then says they can never be approved. Remove them from the first list.
-- **S5.** Add a test that an exclusion can be removed together with its entry.
+- **S1.** `compilerOptions.outDir` in a configuration without `exclude` can leave a source folder out of the type check. Report `outDir` and `declarationDir` as looser settings.
+- **S2.** Assertions that show only part of a scenario: assert the directive text in the acceptance example, add `lint:go`, `test:rust` and `test:go` to the `AGENTS.md` test, and add an end-to-end test of an approved `#[expect]` whose item then changes.
 
 ---
 
@@ -252,6 +249,6 @@ The code is the same as on `0909eeed`: later commits change only `openspec/`. Th
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
 - [ ] PASS_WITH_WARNINGS: proceed
-- [x] FAIL: fix the cause, then re-apply (iteration 2)
+- [x] FAIL: fix the cause, then re-apply (iteration 3)
 
-**Next step**: run `/opsx-apply`, which starts fix iteration 2 of at most 5, then `/opsx-verify`.
+**Next step**: run `/opsx-apply`, which starts fix iteration 3 of at most 5, then `/opsx-verify`.
