@@ -30,9 +30,10 @@ async function reopen(
 }
 
 /**
- * Reads the remembered pages of a chat, and its cached related read and chips, again when it was open before in this tab; `isReopening`
- * holds meanwhile, from before the first render. When one of them cannot be read, only the newest
- * page is loaded; a copy of it read earlier stays when it cannot be read either.
+ * Reads the remembered pages of a chat, and its cached related read and chips, again when it was
+ * open before in this tab; `isReopening` holds meanwhile, from before the first render. When a page
+ * cannot be read, only the newest page is loaded; a copy of it read earlier stays when it cannot be
+ * read either.
  */
 export function useReopening(id: () => string, loaded: LoadedPages): void {
   $effect.pre(() => {
