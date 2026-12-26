@@ -133,12 +133,16 @@ test("Shortcut in the message box", async ({ agent, context, screen }) => {
   );
   await expect(messageBox(screen)).toHaveValue("why not the socket address?");
   await quietFor(NOTHING_HAPPENS_MS, "the shortcut in the message box answers nothing");
-  expect(await inputLog(screen)).toContain("Enter on no control");
+  expect(await inputLog(screen)).toContain("Control+Enter on no control");
   await expect(answerGroup(screen)).toBeVisible();
   await expect(region(screen, "Answered")).toHaveCount(0);
   // The same keys in the notes answer, so the shortcut was live above.
-  await agent.act("Click into the Notes field, then press Control+Enter");
+  await agent.act(
+    "Click into the Notes field, then press Control+Enter once. Press no other key, in particular not Enter alone",
+  );
   await expect(region(screen, "Answered")).toContainText("X-Real-IP");
+  const enters = (await inputLog(screen)).filter((line) => line.includes("Enter"));
+  expect(enters).toEqual(["Control+Enter on no control", "Control+Enter on no control"]);
 });
 
 test("Blank message is refused", async ({ agent, context, screen }) => {
@@ -170,14 +174,17 @@ test("Failed message is forgotten at the next submit", async ({ agent, context, 
   await expect(notSent).toHaveCount(0);
 });
 
-test("Submitted draft stays gone", async ({ agent, screen }) => {
+test("Submitted draft stays gone", async ({ agent, context, screen }) => {
   const { id } = await open(screen);
   await choose(agent, screen, "X-Real-IP");
   await expect.poll(() => storedDraft(screen, id)).toMatchObject({ choice: "option:x-real-ip" });
-  await agent.act("Type {text} into the Notes field, then click Submit answer", {
-    params: { text: "behind Nginx" },
-  });
+  const held = await gateRequests(context, "saveDraft");
+  await typeNotes(agent, screen, "behind Nginx");
+  await held.reached;
+  // The save of the notes is still on its way when the answer is accepted.
+  await agent.act("Click the Submit answer button");
   await expect(region(screen, "Answered")).toContainText("behind Nginx");
+  held.release();
   await quietFor(NOTHING_HAPPENS_MS, "no delayed save brings the draft back");
   expect(await storedDraft(screen, id)).toBeNull();
 });

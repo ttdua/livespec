@@ -5,6 +5,7 @@ import { openAnswered } from "./support/loaded-screen.ts";
 import { discussionList, region, requirementChip } from "./support/requests-dialog.ts";
 import { seedRequest } from "./support/requests-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
+import { topDialog } from "./support/timelines-dialog.ts";
 import { remoteNames, trackRemote, untilQuiet } from "./support/tracking.ts";
 
 /** The reference batch, the forge batch and the refresh of shown forge items: at most one of each. */
@@ -31,6 +32,13 @@ async function measure(
     await expect(requirementChip(session.screen)).toBeVisible();
     if (scenario === "large") {
       await expect(discussionList(session.screen).getByRole("listitem")).toHaveCount(20);
+      const dialog = topDialog(session.screen);
+      const evidence = dialog.getByRole("list", { name: "Evidence", exact: true });
+      await expect(evidence.getByRole("listitem")).toHaveCount(20);
+      // Each claim of the large request cites one reference, in its own list.
+      await expect(dialog.getByRole("list", { name: "Claim evidence", exact: true })).toHaveCount(
+        10,
+      );
     }
     await untilQuiet(() => tracker.count);
     const names = remoteNames(tracker);

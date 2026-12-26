@@ -3,8 +3,8 @@ import type { WebContext, WebScreen } from "@e2e-dev/web";
 const LOG = "__inputLog";
 
 /**
- * Notes, in every document the context loads from now on, each pointer click and each Enter press
- * with the text of the control it reached. A recording can reach its goal in more than one way;
+ * Notes, in every document the context loads from now on, each pointer click and each Enter press,
+ * with its modifiers as in `Control+Enter`, and the text of the control it reached. A recording can reach its goal in more than one way;
  * the log proves the way the check is about.
  */
 export async function logInput(context: WebContext): Promise<void> {
@@ -18,7 +18,15 @@ export async function logInput(context: WebContext): Promise<void> {
     addEventListener(
       "keydown",
       (event) => {
-        if (Reflect.get(event, "key") === "Enter") note("Enter", event.target);
+        if (Reflect.get(event, "key") !== "Enter") return;
+        const modifiers = [
+          ["ctrlKey", "Control+"],
+          ["metaKey", "Meta+"],
+          ["altKey", "Alt+"],
+          ["shiftKey", "Shift+"],
+        ] as const;
+        const held = modifiers.filter(([flag]) => Reflect.get(event, flag) === true);
+        note(`${held.map(([, prefix]) => prefix).join("")}Enter`, event.target);
       },
       true,
     );

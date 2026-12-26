@@ -29,7 +29,10 @@ class DialogDraftState<T> implements DialogDraft<T> {
   readonly #stored: ReturnType<typeof getDraft>;
   readonly #buffer = new DraftBuffer<T>();
   readonly #writes = createWriteQueue();
-  /** The edit not yet stored; raw, because `editAfterSave` compares the entry itself. */
+  /**
+   * The edit not yet stored; raw, because `editAfterSave` compares the entry itself. A successful
+   * `saveDraft` has put the value into `getDraft` by the time the edit is dropped.
+   */
   #local = $state.raw<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #failed = $state(false);
@@ -84,7 +87,6 @@ class DialogDraftState<T> implements DialogDraft<T> {
     try {
       await this.#writes.run(async () => saveDraft({ key: entry.key, value: entry.value }));
       this.#failed = false;
-      // The response of `saveDraft` has already put the value into `getDraft`.
       this.#local = editAfterSave(this.#local, entry);
     } catch {
       this.#failed = true;

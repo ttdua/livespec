@@ -1,18 +1,8 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-25T23:47:33.972Z",
+  "createdAt": "2026-12-26T00:39:54.844Z",
   "payload": {
     "actions": [
-      {
-        "name": "type",
-        "summary": "type \"behind Nginx\" into textbox \"Notes\" in \"Which header is trusted?\"",
-        "target": {
-          "role": "textbox",
-          "name": "Notes",
-          "within": "Which header is trusted?"
-        },
-        "value": "behind Nginx"
-      },
       {
         "name": "tap",
         "summary": "tap button \"Submit answer\" in \"Which header is trusted?\"",
@@ -30,8 +20,8 @@
     "recordedFor": {
       "testId": "tests/e2e/requests-answer.check.ts::Submitted%20draft%20stays%20gone",
       "targetId": "technical",
-      "instructionDigest": "61f440de347b64acb4b86ceefbf07fbf553757b083b3ea9452439d9cb0d441b0",
-      "paramsDigest": "5c19f698d7665294b7953e0a80592a6db6803397d8f7e6b28300c2ace6172409",
+      "instructionDigest": "f97e4d8e0cf8208e6eb6479f95411587c66c49c975af50fa71e4646e7b3049bc",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
     },
@@ -39,9 +29,9 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Entered “behind Nginx” in the Notes field and clicked Submit answer. The screen now shows an Answered region with the submitted notes.",
-    "startPath": "/?d=request:01a2af9a-1536-76d3-a62b-b9100432dcd9",
-    "endPath": "/?d=request:01a2af9a-1536-76d3-a62b-b9100432dcd9",
+    "summary": "Clicked Submit answer. The answer was submitted and the draft form is gone; an Answered section now shows X-Real-IP with notes “behind Nginx”.",
+    "startPath": "/?d=request:01a2afca-00fa-7529-a7e1-4ca6e408680d",
+    "endPath": "/?d=request:01a2afca-00fa-7529-a7e1-4ca6e408680d",
     "endAnchors": [
       {
         "role": "heading",
@@ -90,7 +80,7 @@
         "text": "The limiter reads the forwarded list"
       }
     ],
-    "endWaitMs": 13237,
+    "endWaitMs": 13043,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

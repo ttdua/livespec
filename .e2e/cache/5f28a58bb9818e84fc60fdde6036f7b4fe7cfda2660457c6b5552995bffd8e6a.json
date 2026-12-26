@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-25T23:46:44.005Z",
+  "createdAt": "2026-12-26T00:39:34.980Z",
   "payload": {
     "actions": [
       {
@@ -11,16 +11,6 @@
           "name": "Notes",
           "within": "Which header is trusted?"
         }
-      },
-      {
-        "name": "press",
-        "summary": "press \"Enter\" on textbox \"Notes\" in \"Which header is trusted?\"",
-        "target": {
-          "role": "textbox",
-          "name": "Notes",
-          "within": "Which header is trusted?"
-        },
-        "key": "Enter"
       },
       {
         "name": "press",
@@ -40,7 +30,7 @@
     "recordedFor": {
       "testId": "tests/e2e/requests-answer.check.ts::Shortcut%20in%20the%20message%20box",
       "targetId": "technical",
-      "instructionDigest": "558420487c06b9f95eee9f124211d7ca7e7f01a31ddf3ecb52dd1492118e874a",
+      "instructionDigest": "431e3bf9c2cd925a93b9ec44221287cb235c019ca4847d20e287ef3a66677c82",
       "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
       "callIndex": 0,
       "agent": "default"
@@ -49,17 +39,13 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked into the Notes field and pressed Control+Enter once. The app submitted the answer and now shows an Answered region with X-Real-IP and a Notes heading.",
-    "startPath": "/?d=request:01a2af99-1751-7719-b7a4-b60dbac36aed",
-    "endPath": "/?d=request:01a2af99-1751-7719-b7a4-b60dbac36aed",
+    "summary": "Clicked into the Notes field and pressed Control+Enter exactly once, with no other key presses.",
+    "startPath": "/?d=request:01a2afc9-b06b-7543-b186-475e1b68dd60",
+    "endPath": "/?d=request:01a2afc9-b06b-7543-b186-475e1b68dd60",
     "endAnchors": [
       {
         "role": "heading",
         "name": "Answered"
-      },
-      {
-        "role": "heading",
-        "name": "Notes"
       },
       {
         "role": "region",
@@ -98,7 +84,7 @@
         "text": "The limiter reads the forwarded list"
       }
     ],
-    "endWaitMs": 12428,
+    "endWaitMs": 15369,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
