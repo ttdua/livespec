@@ -120,8 +120,8 @@ R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/request-answer
 | A unit reference changes whenever any unit of its change records something, so the banner shows too often | #433, before #54 |
 | Comments given with an answer do not reach the agent; a view cannot show stored comments; the public view props do not tell that an answer is being sent | #53, the first change that writes comments |
 | A finding chip opens no dialog | #429 |
-| The write queue is per dialog: a save started by another dialog of the same request, a hung save, or a tab closed while a save waits can still lose or bring back a draft | proposed for #409 |
-| The `Session` button is proven only by a unit test of its target; no seed has a request that cites a real session | proposed for #54, whose requests cite sessions |
+| The write queue is per dialog: a save started by another dialog of the same request, a hung save, or a tab closed while a save waits can still lose or bring back a draft | #409 |
+| The `Session` button is proven only by a unit test of its target; no seed has a request that cites a real session | #54, whose requests cite sessions |
 | A request opened over a page that already shows some of its forge chips may send a second forge batch (read from the code, not reproduced) | when a request count exceeds the budget |
 | Fixture gates still resolve the app scope lazily | when an app-start step reads gates |
 
