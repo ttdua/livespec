@@ -62,12 +62,22 @@ function git(root: string, args: readonly string[]): string[] {
     .filter((entry) => entry !== "");
 }
 
+/** Runs `parse` on `content`; throws an `Error` that starts with `name` when it refuses. */
+function parseNamed(name: string, content: string, parse: (text: string) => unknown): unknown {
+  try {
+    return parse(content);
+  } catch (error) {
+    throw new Error(`${name}: ${String(error)}`, { cause: error });
+  }
+}
+
 /**
  * Opens the git repository at `root` and reads its lint configuration. Throws with git's
  * message when git fails; the `GIT_*` environment of a hook is ignored.
  */
 export function openProject(root: string): Project {
-  const raw: unknown = JSON.parse(readFileSync(join(root, ".oxlintrc.json"), "utf8"));
+  const configFile = join(root, ".oxlintrc.json");
+  const raw = parseNamed(configFile, readFileSync(configFile, "utf8"), (text) => JSON.parse(text));
   const parsed = v.safeParse(lintConfig, raw);
   if (!parsed.success) throw new Error(`${root}/.oxlintrc.json: ${v.summarize(parsed.issues)}`);
   const testFiles = parsed.output.settings.livespec.testFiles;
@@ -114,10 +124,5 @@ export function parseConfig(
   file: string,
   parse: (text: string) => unknown,
 ): unknown {
-  const content = project.read(file);
-  try {
-    return parse(content);
-  } catch (error) {
-    throw new Error(`${file}: ${String(error)}`, { cause: error });
-  }
+  return parseNamed(file, project.read(file), parse);
 }

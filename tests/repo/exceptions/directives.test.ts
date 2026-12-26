@@ -209,6 +209,24 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "// @ts-nocheck", refusal: LATE }],
   ],
   [
+    "@TS-NOCHECK in capitals covers the rest of the file",
+    "a.ts",
+    "// @TS-NOCHECK\nf();",
+    [{ content: "// @TS-NOCHECK", refusal: LATE }],
+  ],
+  [
+    "@Ts-NoCheck in mixed case covers the rest of the file",
+    "a.ts",
+    "// @Ts-NoCheck\nf();",
+    [{ content: "// @Ts-NoCheck", refusal: LATE }],
+  ],
+  [
+    "another directive in capitals has no effect and is not reported",
+    "a.ts",
+    "// @TS-IGNORE\n// OXLINT-DISABLE\n// PRETTIER-IGNORE\nf();",
+    [],
+  ],
+  [
     "next-line directive without a rule name",
     "a.ts",
     "// oxlint-disable-next-line\nf();",

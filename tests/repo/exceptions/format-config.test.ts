@@ -149,3 +149,9 @@ test("a tracked file that git ignores is refused", async () => {
 test("the repository has no stray configuration and no ignored tracked file", () => {
   expect(strayConfigFindings(openProject(ROOT))).toEqual([]);
 });
+
+test("a malformed manifest is named in the error", async () => {
+  const root = await temporaryProject({ "packages/a/package.json": "{" });
+  const project = openProject(root);
+  expect(() => strayConfigFindings(project)).toThrow("packages/a/package.json: SyntaxError");
+});

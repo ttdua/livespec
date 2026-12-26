@@ -133,3 +133,33 @@ test("content over several lines is reported on one line, escaped as in the regi
     "packages/a/src/c.ts:1: suppression without an approved entry in lint/exceptions.json: // oxlint-disable-next-line no-empty\\n} catch {}\n",
   );
 });
+
+test.each([
+  ["a Rust lint attribute", "crates/a/src/lib.rs", "#[expect(dead_code)]\nfn f() {}\n"],
+  ["a stray formatter configuration", ".prettierrc", "{}\n"],
+  ["a [fmt] exclusion", "bunfig.toml", '[fmt]\nignorePatterns = ["a/**"]\n'],
+  ["a loosened tsconfig", "tsconfig.json", '{ "compilerOptions": { "strict": false } }\n'],
+  ["a further tool configuration", "rustfmt.toml", "max_width = 200\n"],
+])("%s fails and names the file", async (_name, file, content) => {
+  const { stderr, code } = await check({ files: { [file]: content } });
+
+  expect(code).toBe(1);
+  expect(stderr).toMatch(new RegExp(`^${file.replaceAll(".", "\\.")}(:\\d+)?: `, "m"));
+});
+
+test.each(["lint/exceptions.json", "lint/strict-level.json"])(
+  "a missing %s fails and is named",
+  async (missing) => {
+    const present = {
+      "lint/exceptions.json": "[]",
+      "lint/strict-level.json": JSON.stringify(LEVEL),
+    };
+    const root = await temporaryProject(
+      Object.fromEntries(Object.entries(present).filter(([file]) => file !== missing)),
+    );
+    const { stderr, code } = await run(root);
+
+    expect(code).toBe(1);
+    expect(stderr).toMatch(new RegExp(`ENOENT.*${missing}`));
+  },
+);

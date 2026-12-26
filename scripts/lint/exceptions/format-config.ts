@@ -1,6 +1,6 @@
 import { basename } from "node:path";
 import * as v from "valibot";
-import type { Project } from "./project.ts";
+import { parseConfig, type Project } from "./project.ts";
 import { isRecord, type Finding } from "./registry.ts";
 
 const ALLOWED_CONFIGS: ReadonlySet<string> = new Set(["bunfig.toml", ".oxlintrc.json"]);
@@ -66,7 +66,7 @@ function isStrayConfig(file: string): boolean {
 /** Whether a manifest configures Prettier, which `bun fmt` reads. */
 function hasPrettierKey(file: string, project: Project): boolean {
   if (basename(file) !== "package.json") return false;
-  const manifest: unknown = JSON.parse(project.read(file));
+  const manifest = parseConfig(project, file, (text) => JSON.parse(text));
   return isRecord(manifest) && "prettier" in manifest;
 }
 

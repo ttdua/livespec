@@ -250,23 +250,58 @@ test("the repository's lint configuration loosens exactly entries 7 to 10 and 20
 
 const OFF_SPELLINGS: readonly unknown[] = ["off", "allow", 0, "0"];
 
-test("the strict level holds every configured rule", async () => {
-  const file = v.parse(
-    v.looseObject({ rules: v.record(v.string(), v.unknown()) }),
-    JSON.parse(await Bun.file(join(ROOT, ".oxlintrc.json")).text()),
-  );
-  const level = readStrictLevel(openProject(ROOT)).lint;
-  const held = new Set(Object.keys(level.rules));
+const ruleTable = v.record(v.string(), v.unknown());
+const lintFile = v.looseObject({
+  rules: ruleTable,
+  settings: v.optional(
+    v.looseObject({ livespec: v.looseObject({ testFiles: v.array(v.string()) }) }),
+  ),
+  overrides: v.optional(
+    v.array(v.looseObject({ files: v.array(v.string()), rules: v.optional(ruleTable, {}) })),
+    [],
+  ),
+});
+
+/** Rules that `config` turns on for production code and `held` does not name. */
+function unheldRules(config: unknown, held: ReadonlySet<string>): readonly string[] {
+  const file = v.parse(lintFile, config);
+  const testFiles = file.settings?.livespec.testFiles ?? [];
+  const isTestOnly = (pattern: string): boolean =>
+    pattern.includes("/") && testFiles.includes(pattern.replace(/^\.\//, ""));
+  const production = file.overrides.filter((item) => !item.files.every(isTestOnly));
   const ownedBy = (name: string): boolean =>
     held.has(name) || (!name.includes("/") && held.has(`eslint/${name}`));
 
-  const missing = Object.entries(file.rules)
+  return [file, ...production]
+    .flatMap((item) => Object.entries(item.rules))
     .filter(([, value]) => {
       const severity = Array.isArray(value) ? value[0] : value;
       return !OFF_SPELLINGS.includes(severity);
     })
     .map(([key]) => key)
     .filter((key) => !ownedBy(key));
+}
 
-  expect(missing).toEqual([]);
+test("a rule enabled only by an override for production code is not held", () => {
+  const config = {
+    rules: { "eslint/no-console": "error" },
+    settings: { livespec: { testFiles: ["tests/**"] } },
+    overrides: [
+      { files: ["packages/**"], rules: { "eslint/no-debugger": "error", "no-empty": "off" } },
+      { files: ["./tests/**"], rules: { "eslint/no-alert": "error" } },
+      { files: ["tests/**", "apps/**"], rules: { "eslint/no-var": ["warn"] } },
+    ],
+  };
+
+  expect(unheldRules(config, new Set(["eslint/no-console"]))).toEqual([
+    "eslint/no-debugger",
+    "eslint/no-var",
+  ]);
+});
+
+test("the strict level holds every configured rule", async () => {
+  const config: unknown = JSON.parse(await Bun.file(join(ROOT, ".oxlintrc.json")).text());
+  const level = readStrictLevel(openProject(ROOT)).lint;
+
+  expect(unheldRules(config, new Set(Object.keys(level.rules)))).toEqual([]);
 });

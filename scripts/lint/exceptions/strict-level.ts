@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import type { Project } from "./project.ts";
+import { parseConfig, type Project } from "./project.ts";
 
 const strictLevel = v.strictObject({
   lint: v.strictObject({
@@ -25,7 +25,7 @@ export type StrictLevel = v.InferOutput<typeof strictLevel>;
 
 /** Reads `lint/strict-level.json`; throws with the schema problem when the file does not match. */
 export function readStrictLevel(project: Project): StrictLevel {
-  const raw: unknown = JSON.parse(project.read("lint/strict-level.json"));
+  const raw = parseConfig(project, "lint/strict-level.json", (text) => JSON.parse(text));
   const parsed = v.safeParse(strictLevel, raw);
   if (!parsed.success) throw new Error(`lint/strict-level.json: ${v.summarize(parsed.issues)}`);
   return parsed.output;

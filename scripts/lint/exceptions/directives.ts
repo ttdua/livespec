@@ -4,6 +4,10 @@ type Close = string | undefined;
 
 type Row = { readonly number: number; readonly text: string; readonly open: Close };
 
+/** Pattern that matches `name` in every mix of upper and lower case. */
+const anyCase = (name: string): string =>
+  name.replace(/[a-z]/g, (letter) => `[${letter}${letter.toUpperCase()}]`);
+
 const DISABLE_NAMES = [
   "oxlint-disable-next-line",
   "oxlint-disable-line",
@@ -13,7 +17,7 @@ const DISABLE_NAMES = [
   "eslint-disable",
   "@ts-ignore",
   "@ts-expect-error",
-  "@ts-nocheck",
+  anyCase("@ts-nocheck"),
   "svelte-ignore",
   "prettier-ignore-start",
   "prettier-ignore",
@@ -82,7 +86,7 @@ function ruleText(name: string, rest: string): string {
 }
 
 function refusalOf(name: string, rest: string): string | undefined {
-  if (LATE_NAMES.includes(name)) return LATE;
+  if (LATE_NAMES.includes(name.toLowerCase())) return LATE;
   if (name === "svelte-ignore" || name.startsWith("prettier-ignore")) return NO_END;
   if (name !== "nolint" && !name.endsWith("line")) return undefined;
   const rules = ruleText(name, rest)
@@ -146,6 +150,7 @@ function directiveAt(
  * Finds the suppression directives in `source`, the text of `file`. Each finding covers the
  * directive with the code it applies to; a directive that has no fixed end or names no rule
  * carries a `refusal`. Go files are read for `nolint` only, every other file for the rest.
+ * Only `@ts-nocheck` is matched in any case, because the type checker reads it so.
  */
 export function directiveFindings(file: string, source: string): readonly Finding[] {
   const rows = rowsOf(source);

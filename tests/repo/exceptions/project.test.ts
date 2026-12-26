@@ -74,3 +74,8 @@ test("openProject throws git's message outside a repository", () => {
   writeFileSync(join(root, ".oxlintrc.json"), CONFIG);
   expect(() => openProject(root)).toThrow("git ls-files failed");
 });
+
+test("openProject names .oxlintrc.json when it is malformed", async () => {
+  const root = await temporaryProject({ ".oxlintrc.json": "{" });
+  expect(() => openProject(root)).toThrow(`${root}/.oxlintrc.json: SyntaxError`);
+});
