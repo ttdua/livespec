@@ -69,7 +69,7 @@ The first implementer of Task 4 ended with an error in fix round 2. The owner ag
 
 | Finding | Why it stays | Trigger |
 |---|---|---|
-| `#![warn(warnings)]` and `#[cfg(not(clippy))]` escape the Clippy run (verified) | None exists in `crates/`; proposed for #431, the owner decides | Now |
+| `#![warn(warnings)]` and `#[cfg(not(clippy))]` escape the Clippy run (verified) | None exists in `crates/`; tracked in #431, as the owner decided | #431 |
 | A `pub async unsafe fn` with a const block in its header is covered too short | Contrived input | With #431 |
 | `checkJs: false` in `apps/web` is not reported | No JavaScript file there | The first one |
 | Go `nolint` above a declaration covers its first line | No Go linter runs | One is added |
