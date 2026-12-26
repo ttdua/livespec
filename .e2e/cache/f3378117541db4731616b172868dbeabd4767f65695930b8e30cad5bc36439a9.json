@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T17:51:48.966Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Add to Shaping…\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Add to Shaping…"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-remote.check.ts::Redirect%20search%20is%20running",
+      "targetId": "technical",
+      "instructionDigest": "7175fac6952bfb6ab23ea74816c533d5c01bd68e75f97a15541da7a4c0addf02",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened Redirect on “what about bursts?” and chose “Add to Shaping…”. The Add to Shaping search field is open, showing “Rate limits”.",
+    "startPath": "/?d=chat:01a2ae54-5fad-7051-acd1-b5ca797c8a42",
+    "endPath": "/?d=chat:01a2ae54-5fad-7051-acd1-b5ca797c8a42",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Search Shapings",
+        "placeholder": "Search Shapings"
+      },
+      {
+        "role": "button",
+        "name": "Rate limits"
+      }
+    ],
+    "endWaitMs": 14152,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
