@@ -15,11 +15,12 @@ import {
   reconcile,
   timeoutOverrides,
   trimmedLine,
-  writeThenExec,
   type Allowed,
   type Keyed,
 } from "./determinism-scan";
 import { DEADLINE_ALLOWED } from "./deadline-allow-list";
+import { CARGO_ALLOWED, WRITTEN_PROGRAM_ALLOWED } from "./executable-allow-list";
+import { callsCargo, cargoRuns, writeThenExec } from "./executable-scan";
 import { ROOT, repoFiles } from "./helpers";
 import { TIMER_ALLOWED } from "./timer-allow-list";
 
@@ -72,23 +73,6 @@ describe("freedPortCalls identifiers", () => {
   test("treats a `$` in the server name literally", () => {
     const source = `const $s = Bun.serve({ hostname: "127.0.0.1" });\n$s.stop();\nawait fetch($s.url);`;
     expect(freedPortCalls("a.test.ts", source)).toEqual([2]);
-  });
-});
-
-describe("writeThenExec", () => {
-  test("flags chmod 0o755 followed by a spawn of the same path", () => {
-    const source = [
-      `await writeFile(script, "#!/bin/sh");`,
-      `await chmod(script, 0o755);`,
-      `Bun.spawn([script]);`,
-    ].join("\n");
-    expect(writeThenExec("a.test.ts", source)).toEqual([2]);
-  });
-  test("accepts a non-executable mode", () => {
-    expect(writeThenExec("a.ts", `await chmod(file, 0o600);\nBun.spawn([file]);`)).toEqual([]);
-  });
-  test("accepts an executable file that is never run", () => {
-    expect(writeThenExec("a.ts", `await chmod(file, 0o755);\nBun.spawn([other]);`)).toEqual([]);
   });
 });
 
@@ -268,6 +252,22 @@ describe("injectedDeadlines", () => {
   test("does not treat re.test( as a test case", () => {
     const source = `test("a", () => {\n  re.test(x);\n  run({ timeoutMs: 200 });\n  expect(c).toBe("timeout");\n});`;
     expect(injectedDeadlines("a.test.ts", source)).toEqual([3]);
+  });
+  test("flags a numeric limit of a real agent probe", () => {
+    const source = `test("a", async () => {\n  createModelPools({ probe: createAcpProbe(), probeTimeoutMs: 10_000 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([2]);
+  });
+  test("flags a numeric limit of a real MCP probe", () => {
+    const source = `test("a", async () => {\n  setup({ probe: sdkMcpProbe({ logger }), checkTimeoutMs: 8000 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([2]);
+  });
+  test("accepts a real probe on manual timers", () => {
+    const source = `test("a", async () => {\n  createModelPools({ probe: createAcpProbe({ timers: new ManualTimers() }), probeTimeoutMs: 10_000 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([]);
+  });
+  test("accepts a limit forwarded to a fake probe", () => {
+    const source = `test("a", async () => {\n  createModelPools({ probe: scriptedProbe(), probeTimeoutMs: 1234 });\n});`;
+    expect(injectedDeadlines("a.test.ts", source)).toEqual([]);
   });
 });
 
@@ -587,7 +587,11 @@ describe("repository rules", () => {
 
   test("R3: no write-then-exec in tests", async () => {
     const sources = await load(SHARED_SOURCES);
-    expect(offences(sources, writeThenExec)).toEqual([]);
+    const { unlisted, stale } = reconcile(
+      offences(sources, writeThenExec),
+      WRITTEN_PROGRAM_ALLOWED,
+    );
+    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
   });
 
   test("R4: timeout overrides carry a reason or sit in the baseline", async () => {
@@ -659,5 +663,15 @@ describe("repository rules", () => {
   test("R11: journeys open a page through openPage", async () => {
     const sources = await load(["tests/journeys/**/*.ts"]);
     expect(offences(sources, bareNavigations)).toEqual([]);
+  });
+
+  test("R14: tests in tests/repo run no cargo", async () => {
+    const scripts = await load(["scripts/**/*.sh"]);
+    const cargoScripts = scripts.filter(({ text }) => callsCargo(text)).map(({ file }) => file);
+    expect(cargoScripts).toContain("scripts/release-preflight.sh");
+    const sources = await load(["tests/repo/**/*.ts"]);
+    const found = offences(sources, (_file, text) => cargoRuns(text, cargoScripts));
+    const { unlisted, stale } = reconcile(found, CARGO_ALLOWED);
+    expect({ unlisted, stale }).toEqual({ unlisted: [], stale: [] });
   });
 });

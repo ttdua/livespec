@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isRecord, type InputId, type SessionId } from "@livespec/contracts";
+import { isRecord, type ChangeId, type InputId, type SessionId } from "@livespec/contracts";
 import type { Scope } from "@livespec/di";
 import {
   fakeAcpAgentCommand,
@@ -95,6 +95,29 @@ async function inputState(app: Scope, id: InputId) {
   return found.ok ? found.value.state : undefined;
 }
 
+/**
+ * True once both Inputs are `read`, the session is `idle` and the fake agent recorded both texts.
+ * Each alone is not enough: `read` is stored before the prompt is recorded, and `idle` holds before
+ * the Inputs are handed over, so all three are needed.
+ */
+async function restartDelivered(
+  app: Scope,
+  w: {
+    changeId: ChangeId;
+    session: SessionId;
+    inputs: readonly InputId[];
+    texts: readonly string[];
+    record: string;
+  },
+): Promise<boolean> {
+  const states = await Promise.all(w.inputs.map((id) => inputState(app, id)));
+  if (!states.every((s) => s === "read")) return false;
+  const sessions = await app.resolve(SessionPoolToken).listSessions({ changeId: w.changeId });
+  if (sessions.find((s) => s.id === w.session)?.state !== "idle") return false;
+  const sent = sentTexts(w.record).join("\n");
+  return w.texts.every((t) => sent.includes(t));
+}
+
 /** Wires the real ACP adapter, seeds a project whose pool agent is the fake, starts a change. */
 async function startOnFake(
   w: SessionWorld,
@@ -104,6 +127,7 @@ async function startOnFake(
   app: Scope;
   session: SessionId;
   projectId: Awaited<ReturnType<typeof seedProject>>["projectId"];
+  changeId: Awaited<ReturnType<typeof startChange>>;
 }> {
   const app = wireSessions(w);
   apps.push(app);
@@ -117,7 +141,7 @@ async function startOnFake(
   const changeId = await startChange(app, projectId);
   const session = await mainSessionOf(app, changeId);
   if (session === undefined) throw new Error("no main session stored");
-  return { app, session, projectId };
+  return { app, session, projectId, changeId };
 }
 
 describe("session pool acceptance (real ACP adapter, fake agent)", () => {
@@ -196,7 +220,7 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
       sessionId: "agent-session-7",
       turns: [{ hold: true }],
     });
-    const { app, session, projectId } = await startOnFake(world, scenario);
+    const { app, session, projectId, changeId } = await startOnFake(world, scenario);
     await until(() => received(first, "session/prompt").length === 1, "first prompt", 2000);
     const oldBearer = bearerIn(received(first, "session/new")[0]?.params);
     // No steering: an Input sent while the turn runs is held, delivered but not read.
@@ -226,8 +250,18 @@ describe("session pool acceptance (real ACP adapter, fake agent)", () => {
     const restarted = wireSessions(world);
     apps.push(restarted);
     restarted.resolve(McpOriginToken).set(ORIGIN);
-    await until(() => received(second, "session/prompt").length > 0, "prompt after resume", 5000);
-    await Bun.sleep(100);
+    await until(
+      () =>
+        restartDelivered(restarted, {
+          changeId,
+          session,
+          inputs: [held.value.id, queued.value.input.id],
+          texts: ["first held", "second queued"],
+          record: second,
+        }),
+      "both Inputs read and the session idle",
+      2000,
+    );
 
     const resumed = received(second, "session/resume");
     expect(resumed).toHaveLength(1);

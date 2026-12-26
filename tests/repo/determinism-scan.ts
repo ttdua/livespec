@@ -7,23 +7,23 @@
  * - R2 (`freedPortCalls`) follows only `const|let|var name = Bun.serve(` and a later
  *   `name.stop(` then `fetch(... name.url|port|hostname)` before the next `test(`/`it(` in the
  *   same file; an aliased, returned or helper-wrapped server is not seen.
- * - R3 (`writeThenExec`) pairs `chmod`/`writeFile` mode to a spawn/exec call by the same
- *   identifier or member path after it in the file; a path built by a function or reached through
- *   another variable is not seen, and a call in another file is not seen.
  * - R4 (`timeoutOverrides`) reads numeric literals, module `const NAME = <number>` and sums of
  *   them (an unresolved identifier in a sum counts as 0, so the sum is a lower bound); a value from
  *   a function call, a `const` in another file or an object spread is not seen. `timeout:` counts
  *   only inside an object that is an argument of `test`, `it`, `describe` or a hook; a trailing
  *   number counts only for those calls.
- * - R6 (`injectedDeadlines`) sees a `timeoutMs: <numeric literal>` written inside the test case, only
- *   when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter of a
- *   helper declared in the same file (`function name(` or `const name = (`), whatever the case
- *   asserts. A deadline from a const, a spread, a parameter default, an options object of a helper or
- *   a helper in another file is not seen. A parameter not named exactly `timeoutMs` is not seen, a
- *   comparison (`<`, `>`) inside an argument shifts the position, and `ManualTimers` is matched by
- *   its text only. A test case is the text from one `test(`/`it(` call to the next, so a helper
- *   defined between tests belongs to the test before it, and a `ManualTimers` created in a hook or
- *   at describe level is not seen (a false positive: inline it or list it).
+ * - R6 (`injectedDeadlines`) sees a `timeoutMs: <numeric literal>` written inside the test case,
+ *   only when the case asserts a timeout, and a numeric literal passed for a `timeoutMs` parameter
+ *   of a helper declared in the same file (`function name(` or `const name = (`), whatever the
+ *   case asserts. It also sees a numeric `probeTimeoutMs` or `checkTimeoutMs` in a case that calls
+ *   `createAcpProbe(` or `sdkMcpProbe(`, unless the case has a `ManualTimers`. A deadline or limit
+ *   from a const, a spread, a parameter default, an options object of a helper, a helper in another
+ *   file or a probe made by a helper outside the case is not seen. A parameter not named exactly
+ *   `timeoutMs` is not seen, a comparison (`<`, `>`) inside an argument shifts the position, and
+ *   `ManualTimers` is matched by its text only. A test case is the text from one `test(`/`it(` call
+ *   to the next, so a helper defined between tests belongs to the test before it, and a
+ *   `ManualTimers` created in a hook or at describe level is not seen (a false positive: inline it
+ *   or list it).
  * - R7 (`ownWebBuilds`, `nestedWebBuilds`) reads only a literal argv array passed to `spawn` or
  *   `spawnSync`; a command built from variables, a shell string or `Bun.$` is not seen.
  *   `nestedWebBuilds` accepts a whole file once it calls `requirePreparedWebBuild(` anywhere.
@@ -84,31 +84,6 @@ export function freedPortCalls(_file: string, source: string): number[] {
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const EXECUTABLE_BITS = 0o111;
-
-/** R3: a file gets an executable mode and the same file then passes the path to a spawn or exec call. */
-export function writeThenExec(_file: string, source: string): number[] {
-  const text = codeOnly(source);
-  const lines: number[] = [];
-  const marks: { index: number; path: string }[] = [];
-  for (const m of text.matchAll(/\bchmod(?:Sync)?\s*\(\s*([\w$.]+)\s*,\s*(0[oO][0-7]+)/g)) {
-    if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
-  }
-  for (const m of text.matchAll(
-    /\bwriteFile(?:Sync)?\s*\(\s*([\w$.]+)\s*,[^;]*?\bmode:\s*(0[oO][0-7]+)/g,
-  )) {
-    if ((Number(m[2]) & EXECUTABLE_BITS) !== 0) marks.push({ index: m.index, path: m[1] ?? "" });
-  }
-  for (const { index, path } of marks) {
-    const escaped = escapeRegExp(path);
-    const exec = new RegExp(
-      `\\b(?:spawn|spawnSync|execFile|execFileSync|exec|execSync)\\s*\\([^;]*?(?<![\\w$.])${escaped}(?![\\w$])`,
-    );
-    if (exec.test(text.slice(index))) lines.push(lineAt(source, index));
-  }
-  return lines;
 }
 
 const TIMEOUT_FLOOR_MS = 5000;
@@ -188,7 +163,7 @@ const TEST_CALLEES = new Set([
 ]);
 
 /** Index of the nearest `open` token before `before` that no `close` token before `before` has closed; -1 if none. */
-function enclosingOpen(
+export function enclosingOpen(
   tokens: readonly Token[],
   before: number,
   open: string,
@@ -345,8 +320,10 @@ function helperDeadlines(source: string): number[] {
 /**
  * R6: a test case without a `ManualTimers` that passes a numeric `timeoutMs` literal and asserts a
  * timeout outcome (`"timeout"` or `timedOut`), or passes a numeric deadline through a helper
- * parameter whatever it asserts. A loaded host can expire such a deadline before the agent, server
- * or side effect the test reads has started.
+ * parameter whatever it asserts. It also reports a numeric `probeTimeoutMs` or `checkTimeoutMs`
+ * literal in a test case that calls `createAcpProbe(` or `sdkMcpProbe(`, whatever it asserts.
+ * A check that must succeed reports a timeout when such a deadline fires; a loaded host can
+ * expire it before the agent, server or side effect the test reads has started.
  */
 export function injectedDeadlines(_file: string, source: string): number[] {
   const code = codeOnly(source);
@@ -360,6 +337,11 @@ export function injectedDeadlines(_file: string, source: string): number[] {
     const offsets = throughHelper.filter((at) => at >= start && at < end);
     if (/["']timeout["']|\btimedOut\b/.test(source.slice(start, end))) {
       for (const m of testCase.matchAll(/\btimeoutMs:\s*\d/g)) offsets.push(start + m.index);
+    }
+    if (/\b(?:createAcpProbe|sdkMcpProbe)\(/.test(testCase)) {
+      for (const m of testCase.matchAll(/\b(?:probeTimeoutMs|checkTimeoutMs):\s*\d/g)) {
+        offsets.push(start + m.index);
+      }
     }
     lines.push(...offsets.map((at) => lineAt(source, at)));
   });
