@@ -8,18 +8,20 @@ Requires `git` 2.38 or later on `PATH`; older versions make every call fail with
 ## API
 
 ```ts
+import { noopLogger } from "@livespec/contracts/system";
 import { GitCli } from "@livespec/repo-git";
 
-const git = new GitCli();
+const git = new GitCli({ logger: noopLogger });
 await git.clone("https://example.com/o/r.git", "/data/o/r", { username: "u", token });
 ```
 
-| Option             | Default | Meaning                                             |
-| ------------------ | ------- | --------------------------------------------------- |
-| `runner`           | Bun     | Spawns `git`; replace it to record or fake commands |
-| `env`              | none    | Extra environment for every command                 |
-| `localTimeoutMs`   | 60 000  | Timeout of local commands                           |
-| `networkTimeoutMs` | 600 000 | Timeout of `clone`, `fetch` and `push`              |
+| Option             | Default  | Meaning                                              |
+| ------------------ | -------- | ---------------------------------------------------- |
+| `logger`           | required | Receives the failures that keep the result of a call |
+| `runner`           | Bun      | Spawns `git`; replace it to record or fake commands  |
+| `env`              | none     | Extra environment for every command                  |
+| `localTimeoutMs`   | 60 000   | Timeout of local commands                            |
+| `networkTimeoutMs` | 600 000  | Timeout of `clone`, `fetch` and `push`               |
 
 ## Clone progress and cancel
 

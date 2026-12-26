@@ -20,17 +20,12 @@ export function useNotificationPermission(): NotificationPermissionState {
     };
     let status: PermissionStatus | undefined;
     let disposed = false;
-    // A change in the browser settings updates the state; failures are ignored.
     const watch = async () => {
-      try {
-        status = await navigator.permissions.query({ name: "notifications" });
-        if (disposed) return;
-        status.addEventListener("change", sync);
-      } catch {
-        // Permissions API unavailable: the state still updates through request().
-      }
+      status = await navigator.permissions.query({ name: "notifications" });
+      if (disposed) return;
+      status.addEventListener("change", sync);
     };
-    void watch();
+    void watch().catch(() => undefined);
     return () => {
       disposed = true;
       status?.removeEventListener("change", sync);

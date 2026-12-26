@@ -1,10 +1,11 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CloneProgress } from "@livespec/contracts";
 import type { CommandRunner } from "../src/index.ts";
 import { bunCommandRunner } from "../src/git-cli/runner.ts";
 import { recordingCommandRunner } from "./testing.ts";
+import { recordingLogger } from "./support/recording.ts";
 import { cliSubject } from "./support/subject.ts";
 import { cleanupTemp } from "./support/temp.ts";
 
@@ -34,8 +35,9 @@ const target = (args: readonly string[]) => args.at(-1) ?? "";
 
 function setup(script: Script) {
   const runner = fakeRunner(script);
-  const s = cliSubject({ runner });
-  return { s, runner, dir: join(s.workDir, "c") };
+  const logger = recordingLogger();
+  const s = cliSubject({ runner, logger });
+  return { s, runner, logger, dir: join(s.workDir, "c") };
 }
 
 /** Never-ending clone: creates the target and `.git`, resolves when aborted. */
@@ -128,7 +130,7 @@ describe("GitCli.clone progress", () => {
   });
 
   test("a throwing onProgress does not break the clone", async () => {
-    const { s, dir } = setup(async (_a, opts) => {
+    const { s, logger, dir } = setup(async (_a, opts) => {
       opts.onStderr?.("Receiving objects: 10% (1/10)\nReceiving objects: 20% (2/10)\n");
       return done;
     });
@@ -141,6 +143,10 @@ describe("GitCli.clone progress", () => {
     });
     expect(result.ok).toBe(true);
     expect(calls).toBeGreaterThanOrEqual(3);
+    expect(logger.entries).toEqual([
+      { level: "warn", msg: "clone progress consumer failed", fields: { error: "Error" } },
+    ]);
+    expect(JSON.stringify(logger.entries)).not.toContain("consumer bug");
   });
 
   test("failure without progress does not force a final report", async () => {
@@ -225,6 +231,88 @@ describe("GitCli.clone cancel", () => {
     expect(!result.ok && result.error.details?.cancelled).toBe(true);
     expect(runner.calls).toEqual([]);
     expect(existsSync(dir)).toBe(false);
+  });
+});
+
+describe("GitCli.clone clean-up that fails", () => {
+  const asRoot = process.getuid?.() === 0;
+  const warning = {
+    level: "warn",
+    msg: "clone clean-up failed",
+    fields: { code: expect.any(String), error: "Error" },
+  } as const;
+
+  /** Leaves a file in the target and takes away the right to remove it. */
+  const lock = (dir: string) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "partial"), "x");
+    chmodSync(dir, 0o500);
+  };
+
+  /** A clone that runs `prepare` on the target and ends only when aborted; `ready` says when. */
+  const heldClone = (prepare: (dir: string) => void) => {
+    const ready = Promise.withResolvers<void>();
+    const script: Script = async (args, opts) => {
+      prepare(target(args));
+      const aborted = new Promise<void>((r) => opts.signal?.addEventListener("abort", () => r()));
+      ready.resolve();
+      await aborted;
+      return { code: null, stdout: "", stderr: "", timedOut: false, aborted: true };
+    };
+    return { script, ready: ready.promise };
+  };
+
+  const cancelWhenReady = async ({ s, dir }: ReturnType<typeof setup>, ready: Promise<void>) => {
+    const controller = new AbortController();
+    const pending = s.git.clone(s.remoteUrl, dir, undefined, { signal: controller.signal });
+    await ready;
+    controller.abort();
+    return pending;
+  };
+
+  test.skipIf(asRoot)("a cancelled clone stays cancelled", async () => {
+    const held = heldClone(lock);
+    const run = setup(held.script);
+    try {
+      const result = await cancelWhenReady(run, held.ready);
+      expect(!result.ok && result.error.code).toBe("failed");
+      expect(!result.ok && result.error.details?.cancelled).toBe(true);
+      expect(run.logger.entries).toEqual([warning]);
+      expect(JSON.stringify(run.logger.entries)).not.toContain(run.s.workDir);
+    } finally {
+      chmodSync(run.dir, 0o700);
+    }
+  });
+
+  test.skipIf(asRoot)("an empty folder that cannot be read after a cancel is logged", async () => {
+    const held = heldClone((dir) => chmodSync(dir, 0o000));
+    const run = setup(held.script);
+    mkdirSync(run.dir);
+    try {
+      const result = await cancelWhenReady(run, held.ready);
+      expect(!result.ok && result.error.code).toBe("failed");
+      expect(!result.ok && result.error.details?.cancelled).toBe(true);
+      expect(run.logger.entries).toEqual([
+        { ...warning, fields: { code: "EACCES", error: "Error" } },
+      ]);
+    } finally {
+      chmodSync(run.dir, 0o700);
+    }
+  });
+
+  test.skipIf(asRoot)("a failed clone keeps its own error", async () => {
+    const { s, logger, dir } = setup(async (args) => {
+      lock(target(args));
+      return { ...done, code: 128, stderr: "fatal: nope" };
+    });
+    try {
+      const result = await s.git.clone(s.remoteUrl, dir);
+      expect(!result.ok && result.error.message).toContain("nope");
+      expect(logger.entries).toEqual([warning]);
+      expect(JSON.stringify(logger.entries)).not.toContain(s.workDir);
+    } finally {
+      chmodSync(dir, 0o700);
+    }
   });
 });
 

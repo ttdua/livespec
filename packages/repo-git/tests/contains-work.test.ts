@@ -1,7 +1,9 @@
+import { noopLogger } from "@livespec/contracts/fakes";
 import { afterAll, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { GitCli, bunCommandRunner, type CommandRunner } from "../src/index.ts";
+import { recordingLogger } from "./support/recording.ts";
 import { cleanupTemp, gitSync, isolatedGitEnv, makeTemp } from "./support/temp.ts";
 
 afterAll(cleanupTemp);
@@ -66,7 +68,11 @@ function world(objectFormat = "sha1") {
       return run("rev-parse", "HEAD");
     },
   } as const;
-  const holds = async (commitSha: string, head: string, git = new GitCli({ env })) => {
+  const holds = async (
+    commitSha: string,
+    head: string,
+    git = new GitCli({ logger: noopLogger, env }),
+  ) => {
     const answer = await git.containsWork(dir, commitSha, head);
     if (!answer.ok) throw new Error(`${answer.error.code}: ${answer.error.message}`);
     return answer.value;
@@ -144,7 +150,11 @@ describe("GitCli containsWork", () => {
     w.land.squash(w.c2);
     const linked = join(w.root, "linked");
     w.run("worktree", "add", "-q", linked, "x");
-    const answer = await new GitCli({ env: w.env }).containsWork(linked, "main", "HEAD");
+    const answer = await new GitCli({ logger: noopLogger, env: w.env }).containsWork(
+      linked,
+      "main",
+      "HEAD",
+    );
     expect(answer).toEqual({ ok: true, value: true });
   });
 });
@@ -359,7 +369,7 @@ describe("GitCli containsWork reads no configuration", () => {
     ],
   ])("%s", async (_name, arrange) => {
     const w = rebased();
-    const git = new GitCli({ env: { ...w.env, ...arrange(w) } });
+    const git = new GitCli({ logger: noopLogger, env: { ...w.env, ...arrange(w) } });
     expect(await w.holds(w.merged, w.c2, git)).toBe(true);
   });
 
@@ -416,31 +426,42 @@ describe("GitCli containsWork leaves nothing behind", () => {
     return { runner, folders };
   };
 
-  test("a folder that cannot be removed does not replace the answer", async () => {
-    const w = world();
-    w.moveMain();
-    const merged = w.land.squash(w.c2);
-    const locked: string[] = [];
-    const runner: CommandRunner = async (args, opts) => {
-      const result = await bunCommandRunner(args, opts);
-      if (args[0] !== "merge-tree") return result;
-      const folder = join(opts.cwd ?? "", "locked");
-      mkdirSync(folder);
-      writeFileSync(join(folder, "file"), "");
-      chmodSync(folder, 0o000);
-      locked.push(folder);
-      return result;
-    };
-    try {
-      expect(await w.holds(merged, w.c2, new GitCli({ env: w.env, runner }))).toBe(true);
-      expect(locked).toHaveLength(1);
-    } finally {
-      for (const folder of locked) {
-        chmodSync(folder, 0o755);
-        rmSync(dirname(folder), { recursive: true });
+  test.skipIf(process.getuid?.() === 0)(
+    "a folder that cannot be removed is logged and does not replace the answer",
+    async () => {
+      const w = world();
+      w.moveMain();
+      const merged = w.land.squash(w.c2);
+      const locked: string[] = [];
+      const runner: CommandRunner = async (args, opts) => {
+        const result = await bunCommandRunner(args, opts);
+        if (args[0] !== "merge-tree") return result;
+        const folder = join(opts.cwd ?? "", "locked");
+        mkdirSync(folder);
+        writeFileSync(join(folder, "file"), "");
+        chmodSync(folder, 0o000);
+        locked.push(folder);
+        return result;
+      };
+      const logger = recordingLogger();
+      try {
+        expect(await w.holds(merged, w.c2, new GitCli({ logger, env: w.env, runner }))).toBe(true);
+        expect(locked).toHaveLength(1);
+        expect(logger.entries).toEqual([
+          {
+            level: "warn",
+            msg: "merge check folder not removed",
+            fields: { code: expect.any(String) },
+          },
+        ]);
+      } finally {
+        for (const folder of locked) {
+          chmodSync(folder, 0o755);
+          rmSync(dirname(folder), { recursive: true });
+        }
       }
-    }
-  });
+    },
+  );
 
   test.each([
     ["another exit code", { code: 128, stdout: "", stderr: "fatal: broken" }],
@@ -450,7 +471,11 @@ describe("GitCli containsWork leaves nothing behind", () => {
     w.moveMain();
     const merged = w.land.squash(w.c1);
     const { runner, folders } = failingMerge(reply);
-    const answer = await new GitCli({ env: w.env, runner }).containsWork(w.dir, merged, w.c2);
+    const answer = await new GitCli({ logger: noopLogger, env: w.env, runner }).containsWork(
+      w.dir,
+      merged,
+      w.c2,
+    );
     expect(answer.ok ? "ok" : answer.error.code).toBe("failed");
     const [folder = ""] = folders;
     expect(folder.split("/").some(isScratch)).toBe(true);
@@ -473,7 +498,9 @@ describe("GitCli containsWork never takes a failure for an unknown commit", () =
       if (args[0] !== "--version") calls += 1;
       return bunCommandRunner(args, opts);
     };
-    expect(await w.holds(merged, w.c2, new GitCli({ env: w.env, runner }))).toBe(true);
+    expect(
+      await w.holds(merged, w.c2, new GitCli({ logger: noopLogger, env: w.env, runner })),
+    ).toBe(true);
     return calls;
   };
 
@@ -501,7 +528,7 @@ describe("GitCli containsWork never takes a failure for an unknown commit", () =
         if (args[0] !== "--version") calls += 1;
         return calls === failing ? reply : bunCommandRunner(args, opts);
       };
-      const git = new GitCli({ env: w.env, runner });
+      const git = new GitCli({ logger: noopLogger, env: w.env, runner });
       expect([failing, await codeOf(git, w.dir, merged, w.c2)]).toEqual([failing, "failed"]);
     }
   });
@@ -514,7 +541,9 @@ describe("GitCli containsWork never takes a failure for an unknown commit", () =
     const file = join(w.dir, ".git", "objects", sha.slice(0, 2), sha.slice(2));
     chmodSync(file, 0o644);
     writeFileSync(file, "garbage");
-    expect(await codeOf(new GitCli({ env: w.env }), w.dir, merged, w.c2)).toBe("failed");
+    expect(await codeOf(new GitCli({ logger: noopLogger, env: w.env }), w.dir, merged, w.c2)).toBe(
+      "failed",
+    );
   });
 
   test("a damaged pack", async () => {
@@ -527,7 +556,9 @@ describe("GitCli containsWork never takes a failure for an unknown commit", () =
       chmodSync(join(packs, name), 0o644);
       writeFileSync(join(packs, name), "");
     }
-    expect(await codeOf(new GitCli({ env: w.env }), w.dir, merged, w.c2)).toBe("failed");
+    expect(await codeOf(new GitCli({ logger: noopLogger, env: w.env }), w.dir, merged, w.c2)).toBe(
+      "failed",
+    );
   });
 
   test("a parent that is missing below the head", async () => {
@@ -535,7 +566,9 @@ describe("GitCli containsWork never takes a failure for an unknown commit", () =
     w.moveMain();
     const merged = w.land.squash(w.c2);
     rmSync(join(w.dir, ".git", "objects", w.c1.slice(0, 2), w.c1.slice(2)));
-    expect(await codeOf(new GitCli({ env: w.env }), w.dir, merged, w.c2)).toBe("failed");
+    expect(await codeOf(new GitCli({ logger: noopLogger, env: w.env }), w.dir, merged, w.c2)).toBe(
+      "failed",
+    );
   });
 
   test.each(["", "warning: unable to access '/home/x/.config/git/config'\n"])(
@@ -546,7 +579,7 @@ describe("GitCli containsWork never takes a failure for an unknown commit", () =
         const result = await bunCommandRunner(args, opts);
         return { ...result, stderr: noise + result.stderr };
       };
-      const git = new GitCli({ env: w.env, runner });
+      const git = new GitCli({ logger: noopLogger, env: w.env, runner });
       expect(await codeOf(git, w.dir, UNKNOWN, w.c1)).toBe("not-found");
       expect(await codeOf(git, w.dir, w.c1, UNKNOWN)).toBe("not-found");
     },

@@ -7,6 +7,7 @@ import {
   ManualClock,
   SequentialIdGenerator,
   noopTracer,
+  noopLogger,
 } from "@livespec/contracts/fakes";
 import type { Connection } from "@livespec/forge";
 import { recordingLogger } from "@livespec/forge/testing";
@@ -81,7 +82,7 @@ test("Token stays on the server", async () => {
   const { logger, records } = recordingLogger();
   const env = isolatedGitEnv(join(temp, "home"));
   const workspace = new RepoWorkspace({
-    git: new GitCli({ env }),
+    git: new GitCli({ logger: noopLogger, env }),
     schemes: ["http:"],
     bus,
     clock: new ManualClock(new Date(0)),

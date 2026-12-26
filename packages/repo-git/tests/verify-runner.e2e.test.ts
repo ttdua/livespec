@@ -41,7 +41,7 @@ async function subject() {
   const env = isolatedGitEnv(home);
   const remote = seedBareRemote(root, env);
   const ws = new RepoWorkspace({
-    git: new GitCli({ env }),
+    git: new GitCli({ logger: noopLogger, env }),
     logger: noopLogger,
     tracer: noopTracer,
     schemes: ["file:"],
@@ -60,7 +60,7 @@ async function subject() {
   const runner = createVerifyRunner({
     db: store.db,
     workspace: ws,
-    verify: new BunVerify({ killGraceMs: 100 }),
+    verify: new BunVerify({ logger: noopLogger, killGraceMs: 100 }),
     linker: fsDependencyLinker,
     bus,
     clock: systemClock,

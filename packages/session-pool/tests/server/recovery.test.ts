@@ -422,10 +422,18 @@ describe("recovery", () => {
     const resume = next.port.resume.bind(next.port);
     next.port.resume = async (r) => {
       const resumed = await resume(r);
-      if (next.port.requestOf(broken) === r) throw new Error("agent crashed");
+      if (next.port.requestOf(broken) === r) {
+        throw Object.assign(new Error("/home/u/x"), { code: "EACCES" });
+      }
       return resumed;
     };
     await next.pool.recover(ORIGIN);
+    expect(next.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "session recovery failed",
+      fields: { sessionId: broken, error: "Error", code: "EACCES" },
+    });
+    expect(JSON.stringify(next.logger.logs)).not.toContain("/home/u");
     expect(await stateOf(next, broken)).toBe("failed");
     expect(endedReasons(next, broken)).toEqual(["failed"]);
     expect(await next.port.state(broken)).toEqual({ ok: true, value: "closed" });

@@ -894,6 +894,30 @@ describe("RepoWorkspace clone events", () => {
     expect(JSON.stringify(entries)).not.toContain(AUTH.token);
   });
 
+  test("Failed progress event", async () => {
+    const ids = new SequentialIdGenerator();
+    const next = ids.next.bind(ids);
+    let failures = 1;
+    ids.next = (kind) => {
+      if (failures-- > 0) throw new TypeError("no id");
+      return next(kind);
+    };
+    const { git, bus, ws, entries } = evented({ ids });
+    git.scriptCloneProgress(URL_, [10, 50, 100]);
+    const clone = must(await ws.openProject(REPO, { url: URL_, auth: AUTH, events: EVENTS }));
+    expect(clone).toMatchObject({ path: CLONE, reused: false });
+    expect(entries.filter((e) => e.level === "warn")).toEqual([
+      {
+        level: "warn",
+        msg: "clone progress event failed",
+        fields: { projectId: "project-1", error: "TypeError" },
+      },
+    ]);
+    expect(types(bus)).toEqual(["project.clone-progress", "project.clone-finished"]);
+    expect(payloads(bus)[0]).toMatchObject({ phase: "resolving", percent: 100 });
+    expect(payloads(bus)[1]).toMatchObject({ outcome: "succeeded" });
+  });
+
   test("a throwing git clone closes the throttle and rethrows", async () => {
     const git = new InMemoryGit();
     git.createRemote(URL_, { "README.md": "x" }, AUTH);

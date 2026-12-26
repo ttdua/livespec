@@ -382,6 +382,51 @@ describe("redirectMessage to an answer", () => {
     expect(submissionsOf(s, id).filter((x) => x.attempt === 3)).toHaveLength(1);
   });
 
+  test("Answer completed twice at once", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const id = await post(s, 13);
+    await route(s, id, { decision: "attach", changeId: c1 });
+    must(await s.routing.redirect(P1, id, { decision: "reply" }));
+    const bothArrived = Promise.withResolvers<void>();
+    let arrived = 0;
+    const chat = {
+      ...s.chat,
+      markHandedBack: async (...args: Parameters<typeof s.chat.markHandedBack>) => {
+        arrived += 1;
+        if (arrived === 2) bothArrived.resolve();
+        await bothArrived.promise;
+        return s.chat.markHandedBack(...args);
+      },
+    };
+    const service = createOrchestratorService({ ...s.deps, chat });
+    const results = await Promise.all([
+      service.redirectMessage(P1, id, { decision: "reply" }),
+      service.redirectMessage(P1, id, { decision: "reply" }),
+    ]);
+    expect(results.map((r) => must(r).redirects.length)).toEqual([1, 1]);
+    expect(submissionsOf(s, id).filter((x) => x.attempt === 3)).toHaveLength(1);
+  });
+
+  test("Answer overtaken by a later redirect", async () => {
+    const s = await setup();
+    const c1 = s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const id = await post(s, 14);
+    await route(s, id, { decision: "attach", changeId: c1 });
+    const chat = {
+      ...s.chat,
+      markHandedBack: async (...args: Parameters<typeof s.chat.markHandedBack>) => {
+        must(await s.routing.redirect(P1, id, { decision: "reply" }));
+        await s.chat.markHandedBack(P1, id, 4, s.deps.clock.now(), ANSWER_REDIRECT_REASON);
+        return s.chat.markHandedBack(...args);
+      },
+    };
+    const overtaken = createOrchestratorService({ ...s.deps, chat });
+    const record = must(await overtaken.redirectMessage(P1, id, { decision: "reply" }));
+    expect(record.redirects).toHaveLength(2);
+    expect(submissionsOf(s, id).filter((x) => x.attempt === 3)).toHaveLength(0);
+  });
+
   test("Answer redirect after a restart", async () => {
     const s = await setup();
     const id = await post(s, 2);

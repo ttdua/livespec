@@ -1,17 +1,24 @@
 import { lstat, symlink } from "node:fs/promises";
 import { join } from "node:path";
+import { isMissing } from "../git-cli/fs-errors.ts";
 
 export const DEPENDENCY_FOLDERS = ["node_modules", ".venv", "vendor"] as const;
 
 export interface DependencyLinker {
-  /** Symlinks `to/<name>` to `from/<name>` when present in `from` and absent in `to`. */
+  /**
+   * Symlinks `to/<name>` to `from/<name>` when present in `from` and absent in `to`. Rejects
+   * when a folder cannot be checked for another reason than being absent.
+   */
   link(from: string, to: string, names: readonly string[]): Promise<readonly string[]>;
 }
 
 const exists = (path: string): Promise<boolean> =>
   lstat(path).then(
     () => true,
-    () => false,
+    (error: unknown) => {
+      if (isMissing(error)) return false;
+      throw error;
+    },
   );
 
 export const fsDependencyLinker: DependencyLinker = {

@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
-import { lstat, mkdir, mkdtemp, readlink, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, mkdtemp, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -46,4 +46,24 @@ test("recording linker records and links nothing", async () => {
   const linker = new RecordingDependencyLinker();
   expect(await linker.link("/a", "/b", NAMES)).toEqual([]);
   expect(linker.calls).toEqual([{ from: "/a", to: "/b", names: NAMES }]);
+});
+
+test.skipIf(process.getuid?.() === 0)(
+  "a dependency folder that cannot be checked rejects",
+  async () => {
+    const { from, to } = await setup();
+    await chmod(from, 0o000);
+    try {
+      await expect(fsDependencyLinker.link(from, to, NAMES)).rejects.toMatchObject({
+        code: "EACCES",
+      });
+    } finally {
+      await chmod(from, 0o700);
+    }
+  },
+);
+
+test("a missing source folder links nothing", async () => {
+  const { from, to } = await setup();
+  expect(await fsDependencyLinker.link(join(from, "gone"), to, NAMES)).toEqual([]);
 });

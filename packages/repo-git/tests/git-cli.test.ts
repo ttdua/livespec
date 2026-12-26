@@ -227,7 +227,7 @@ describe("environment and version", () => {
 
   test("git older than 2.38 is refused", async () => {
     const seen = { env: [] };
-    const git = new GitCli({ runner: spawnLike("git version 2.37.9\n", seen) });
+    const git = new GitCli({ logger: noopLogger, runner: spawnLike("git version 2.37.9\n", seen) });
     const result = await git.getConfig(makeTemp(), "a.b");
     expect(!result.ok && result.error).toEqual(
       domainError("failed", "git 2.38 or later is required"),
@@ -237,7 +237,7 @@ describe("environment and version", () => {
   test("the version is checked once", async () => {
     const seen = { env: [] };
     const runner = recordingCommandRunner(spawnLike("git version 2.40.0\n", seen));
-    const git = new GitCli({ runner });
+    const git = new GitCli({ logger: noopLogger, runner });
     await git.getConfig(makeTemp(), "a.b");
     await git.getConfig(makeTemp(), "a.b");
     expect(runner.calls.filter((c) => c.args[0] === "--version")).toHaveLength(1);
@@ -245,7 +245,7 @@ describe("environment and version", () => {
 
   test("prompts are disabled in every command environment", async () => {
     const seen: { env: Readonly<Record<string, string>>[] } = { env: [] };
-    const git = new GitCli({ runner: spawnLike("git version 2.40.0\n", seen) });
+    const git = new GitCli({ logger: noopLogger, runner: spawnLike("git version 2.40.0\n", seen) });
     await git.getConfig(makeTemp(), "a.b");
     expect(seen.env.length).toBeGreaterThan(0);
     for (const env of seen.env) {
@@ -257,7 +257,7 @@ describe("environment and version", () => {
     const runner: CommandRunner = async () => {
       throw new Error("spawn exploded");
     };
-    const result = await new GitCli({ runner }).getConfig(makeTemp(), "a.b");
+    const result = await new GitCli({ logger: noopLogger, runner }).getConfig(makeTemp(), "a.b");
     expect(result).toEqual(err(domainError("failed", "git is not available: spawn exploded")));
   });
 });
@@ -286,7 +286,7 @@ describe("hardening", () => {
     const runner = recordingCommandRunner(
       stub(() => ({ code: 0, stdout: "git version 2.40.0\n" })),
     );
-    const git = new GitCli({ runner });
+    const git = new GitCli({ logger: noopLogger, runner });
     const dir = makeTemp();
     const bad = "--upload-pack=x";
     const results = await Promise.all([
@@ -322,7 +322,7 @@ describe("hardening", () => {
         ? { code: 0, stdout: "git version 2.40.0\n" }
         : { code: 0, stdout: "/definitely/missing/top\n" },
     );
-    const result = await new GitCli({ runner }).status(dir);
+    const result = await new GitCli({ logger: noopLogger, runner }).status(dir);
     expect(!result.ok && result.error.code).toBe("not-found");
   });
 
@@ -335,7 +335,7 @@ describe("hardening", () => {
         ? { code: null, timedOut: true }
         : { code: 0, stdout: "git version 2.40.0\n" };
     });
-    const git = new GitCli({ runner });
+    const git = new GitCli({ logger: noopLogger, runner });
     const first = await git.getConfig(makeTemp(), "a.b");
     expect(!first.ok && first.error.message).toContain("timed out");
     expect(!first.ok && first.error.message).not.toContain("or later is required");
@@ -345,7 +345,7 @@ describe("hardening", () => {
 
   test("a failing version check reports its stderr", async () => {
     const runner = stub(() => ({ code: 127, stderr: "git: command not found" }));
-    const result = await new GitCli({ runner }).getConfig(makeTemp(), "a.b");
+    const result = await new GitCli({ logger: noopLogger, runner }).getConfig(makeTemp(), "a.b");
     expect(!result.ok && result.error.message).toContain("command not found");
   });
 
@@ -355,7 +355,7 @@ describe("hardening", () => {
       calls++;
       return { code: 0, stdout: "git version 2.37.9\n" };
     });
-    const git = new GitCli({ runner });
+    const git = new GitCli({ logger: noopLogger, runner });
     await git.getConfig(makeTemp(), "a.b");
     await git.getConfig(makeTemp(), "a.b");
     expect(calls).toBe(1);
@@ -404,6 +404,7 @@ describe("GitCli credentialed commands", () => {
     const a = await mk("a", "a");
     await mk("b", "b");
     const noIdentity = new GitCli({
+      logger: noopLogger,
       env: {
         GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_NOSYSTEM: "1",
@@ -420,6 +421,7 @@ describe("GitCli credentialed commands", () => {
     const status = await noIdentity.status(a);
     expect(status.ok && status.value.clean).toBe(true);
     const withId = new GitCli({
+      logger: noopLogger,
       env: {
         GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_NOSYSTEM: "1",
