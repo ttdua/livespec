@@ -16,6 +16,7 @@ import {
   chatPost,
   chatRoute,
   seedChat,
+  type ChatSeedArg,
 } from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
 import { keptRequests, remoteName, remoteNames, trackRemote } from "./support/tracking.ts";
@@ -773,4 +774,111 @@ test("Card of a reopened chat is current", async ({ agent, context, screen }) =>
   await chatMergeChange(screen, { projectId, changeId: ids["auth-refresh"] ?? "" });
   await reopenChat(screen, agent);
   await expect(changeCard(screen)).toContainText("merged");
+});
+
+const ASKED = "limit the login too";
+const QUESTION = "Where should this go?";
+/** Messages between the asked one and its question that make 151 with the notice: 6 pages. */
+const PAST_THE_WINDOW = 148;
+/** `filler <n>` shown after 1 to 4 older pages of `askedFarBack(PAST_THE_WINDOW)` were loaded. */
+const ASKED_PAGE_MARKS = [90, 60, 30, 1] as const;
+
+/**
+ * A question about the oldest message, `between` fillers newer than it and older than the question,
+ * and the next `after` fillers newer than the question.
+ */
+const askedFarBack = (between: number, after = 0): ChatSeedArg => ({
+  changes: [{ name: "auth-refresh", start: true, mergeAfter: true }],
+  messages: [
+    { author: "user", text: ASKED },
+    ...fillers(between),
+    {
+      author: "orchestrator",
+      text: QUESTION,
+      question: {
+        about: 1,
+        choices: [{ decision: "attach", change: "auth-refresh" }, { decision: "reply" }],
+      },
+    },
+    ...fillers(between + after).slice(between),
+  ],
+});
+
+const askedLine = (screen: WebScreen) => chatMessages(screen).filter({ hasText: ASKED });
+const questionLine = (screen: WebScreen) => chatMessages(screen).filter({ hasText: QUESTION });
+const justAnswer = (screen: WebScreen) =>
+  chatDialog(screen).getByRole("group", "Choices").getByRole("button", "Just answer");
+
+/** Opens the chat of `askedFarBack(between)` without live versions: only mutations read pages. */
+async function openAskedFarBack(context: WebContext, screen: WebScreen, between: number) {
+  const { projectId } = await seedChat(screen, askedFarBack(between));
+  await context.route(WATCH_REQUEST, (route) => route.abort());
+  await openLoadedChat(screen, projectId);
+  await expect(questionLine(screen)).toBeInViewport();
+}
+
+/** Scrolls up until the message asked about is loaded and the question's page is dropped. */
+async function scrollToAsked(screen: WebScreen): Promise<void> {
+  for (const mark of ASKED_PAGE_MARKS) {
+    await scrollChatTo(screen, "top");
+    await expect(filler(screen, mark)).toBeAttached();
+  }
+  await scrollChatTo(screen, "top");
+  await expect(askedLine(screen)).toBeInViewport();
+  await expect(questionLine(screen)).toHaveCount(0);
+}
+
+/** `filler <n>` shown after 1 to 6 older pages of `askedFarBack(PAST_THE_WINDOW, 40)` were loaded. */
+const OLD_QUESTION_PAGE_MARKS = [130, 100, 70, 40, 10, 1] as const;
+
+test("Question page loads during a redirect", async ({ agent, context, screen }) => {
+  const { projectId } = await seedChat(screen, askedFarBack(PAST_THE_WINDOW, 40));
+  // Without live versions, only the redirect itself can read the question's page again.
+  await context.route(WATCH_REQUEST, (route) => route.abort());
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 188)).toBeInViewport();
+  // The page of the question is the second newest, so it is dropped with the newest one.
+  for (const mark of OLD_QUESTION_PAGE_MARKS) {
+    await scrollChatTo(screen, "top");
+    await expect(filler(screen, mark)).toBeAttached();
+  }
+  await scrollChatTo(screen, "top");
+  await expect(askedLine(screen)).toBeInViewport();
+  await expect(questionLine(screen)).toHaveCount(0);
+  // The server gets the redirect only after the question's page was read again.
+  const held = await holdRequest(context, "redirectMessage");
+  await agent.act(`Open Redirect on the message ${ASKED} and choose Just answer`);
+  await held.reached;
+  await scrollChatTo(screen, "bottom");
+  await expect(justAnswer(screen)).toBeEnabled();
+  held.release();
+  await expect(justAnswer(screen)).toBeDisabled();
+});
+
+test("Redirect clears the refusal of a dropped question", async ({ agent, context, screen }) => {
+  await openAskedFarBack(context, screen, PAST_THE_WINDOW);
+  await agent.act("Click the Add to auth-refresh button under the orchestrator's question, once");
+  await expect(questionLine(screen).getByRole("alert")).toHaveText("change closed");
+  await scrollToAsked(screen);
+  await agent.act(`Open Redirect on the message ${ASKED} and choose Just answer`);
+  await expect(askedLine(screen)).toContainText("redirected");
+  await scrollChatTo(screen, "bottom");
+  await expect(questionLine(screen)).toBeAttached();
+  await expect(questionLine(screen).getByRole("alert")).toHaveCount(0);
+});
+
+test("Pick while the page of its message loads", async ({ agent, context, screen }) => {
+  await openAskedFarBack(context, screen, 40);
+  const older = await holdRoute(context, "getMessages");
+  await scrollChatTo(screen, "top");
+  await older.reached;
+  const tracker = await trackRemote(context);
+  const answered = context.waitForResponse((r) => remoteName(r.url) === "answerQuestion");
+  await agent.act("Click the Just answer button under the orchestrator's question");
+  await answered;
+  await settled(() => tracker.count);
+  await expect(justAnswer(screen)).toHaveAttribute("aria-pressed", "true");
+  older.release();
+  await expect(askedLine(screen)).toContainText("→ answered");
+  await expect(askedLine(screen)).not.toContainText("waiting for your choice");
 });

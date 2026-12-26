@@ -319,11 +319,13 @@ describe("chat list", () => {
       }
     }
     for (let i = 1; i <= 5; i++) await askedMessage(s, `q${i}`);
-    s.storeQueries.reset();
-    const page = must(await s.service.listMessages(P1, { limit: 20 }));
-    expect(s.storeQueries.count).toBeLessThanOrEqual(4);
-    expect(page.entries.filter((e) => e.question?.open === true)).toHaveLength(5);
-    expect(page.entries.filter((e) => e.waiting === true)).toHaveLength(5);
+    for (const direction of ["older", "newer"] as const) {
+      s.storeQueries.reset();
+      const page = must(await s.service.listMessages(P1, { limit: 100, direction }));
+      expect(s.storeQueries.count).toBeLessThanOrEqual(4);
+      expect(page.entries.filter((e) => e.question?.open === true)).toHaveLength(5);
+      expect(page.entries.filter((e) => e.waiting === true)).toHaveLength(5);
+    }
     expect(s.tracer.spans.some((x) => x.name === "orchestrator.list-messages")).toBe(true);
   });
 });
