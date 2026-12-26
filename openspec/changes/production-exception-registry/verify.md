@@ -236,7 +236,7 @@ The code is the same as on `0909eeed`: later commits change only `openspec/`. Th
 **WARNING**
 
 - **W1. A string that holds `/*` widens the covered content** (`directives.ts`, `scanRow`). After `const g = "src/**";` the content of a later directive runs on to the next `*/` or the end of the file, so an unrelated edit below drops the approval. It covers too much, never too little. Fix: do not read a comment opener inside a string or template literal, without missing any directive found today.
-- **W2. One scenario has no test**: "Lint result does not depend on an earlier typecheck". "Commit with a test in a production folder is stopped" and "Later steps do not run after a failure" are checked by configuration only. All three are older than this change, and `plan.md` claims too much for them. Fix: correct the map in `plan.md`; the missing test belongs to #290.
+- **W2. One scenario has no test**: "Lint result does not depend on an earlier typecheck". "Commit with a test in a production folder is stopped" and "Later steps do not run after a failure" are checked by configuration only. All three are older than this change, and `plan.md` claims too much for them. Fix: correct the map in `plan.md`. No issue tracks the missing test yet; the owner decides whether to open one.
 
 **SUGGESTION**
 
