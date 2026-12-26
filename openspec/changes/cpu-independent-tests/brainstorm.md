@@ -24,8 +24,7 @@ Issue: #272 (includes #359).
 2. The release preflight tests no longer run the real `cargo`, and build their git repository once.
 3. The determinism guard refuses a test in `tests/repo` that runs `cargo`, and a test that writes a script and makes it executable, however the script is started. Exceptions are listed with a reason.
 4. The idle stream tests report why a stream closed. Today they drop the error, so a failure cannot be traced to the server or the test.
-
-5. Added on 2026-12-26, after the acceptance runs, with the user's approval: two tests that failed in those runs wait for what they check instead of for a time. "Restart delivers unread Inputs once" (#327) waits until both Inputs are read; the `model-pools` end to end test gets a manual clock. The guard for deadlines refuses the second pattern. It also found the MCP check test named in a comment of #272, which gets the same fix.
+5. Added on 2026-12-26, after the acceptance runs, with the user's approval: two tests that failed in those runs wait for what they check instead of for a time. "Restart delivers unread Inputs once" (#327) waits until both Inputs are sent and read and the session is idle; the `model-pools` end to end test gets a manual clock. The guard for deadlines refuses the second pattern. It also found the MCP check test named in a comment of #272, which gets the same fix.
 
 **Specified behaviour affected.** This change alters the requirement *Test determinism guards* of `test-determinism`: it adds the `cargo` rule and widens the "write then exec" rule, which today sees only a script the test starts itself, and extends the deadline rule to the real agent and MCP probes. *Test worker cap* and *Fakes, seeds and fixtures carry no meaning in timers* stay as they are.
 
@@ -38,7 +37,7 @@ Issue: #272 (includes #359).
 ## Alternatives Considered
 
 ### Alternative A: Remove the first run of new executables
-- **Approach**: the four changes above.
+- **Approach**: changes 1 to 4 above. Change 5 was added later.
 - **Pros**: removes the largest cost that was measured; the guard keeps it from coming back.
 - **Cons**: touches more test files; some existing tests need a listed exception.
 

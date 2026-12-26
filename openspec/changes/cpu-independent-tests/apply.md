@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `cpu-independent-tests`
-**Iteration**: `1`
-**Applied at**: `2026-12-26T03:11:05+0700`
+**Iteration**: `2`
+**Applied at**: `2026-12-26T09:07:34+0700`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`; task and final review `superspec.task-reviewer`)
 
 ---
@@ -18,38 +18,39 @@
 
 ## Commits
 
-- **Range**: `a8cfdcc0..376961f0` (the commit of this receipt follows)
-- **Count**: `15`, lane merges included
-- **Final review** of `a8cfdcc0..97280f02`: no blocking finding, five minor ones. Fixed in `eb667979` and `376961f0`, and in `design.md` and `plan.md` with this receipt. The re-review of `eb667979` found two untrue header lines; `376961f0` corrects them (comment only, checked by the parent, not reviewed again).
+- **Range**: `a8cfdcc0..f9b85fcb` (the commit of this receipt follows)
+- **Count**: `22`, lane merges included
+- **Iteration 1**: `a8cfdcc0..376961f0` (tasks 1 to 5). **Iteration 2**: `069f9baf..f9b85fcb` (task 6, added with the user's approval, and task 5 again)
+- **Final review** of `a8cfdcc0..1f901d82`: no blocking finding, four minor ones. Two were fixed (`f9b85fcb`, comment only, and `brainstorm.md`); the other two are under "Accepted limits".
 
 ---
 
 ## Tasks
 
-- **Completed**: `10 of 11` checkboxes in tasks.md flipped to `- [x]`
-- **Remaining**: `5.3`: `task check` has not passed on the final commit
+- **Completed**: `14 of 14` checkboxes in tasks.md flipped to `- [x]`
+- **Remaining**: `none`
 
 ---
 
 ## Validation
 
-| Run | Commit | Load average | Result |
-|---|---|---|---|
-| Series 1, unit run 1 | `f2782ffa` | 103 | 12329 pass |
-| Series 1, unit run 2 | `f2782ffa` | 173 | **1 fail**: "Restart delivers unread Inputs once" |
-| Series 2, unit runs 1 to 3 | `f2782ffa` | 151, 203, 199 | 12329 pass, 0 fail, each |
-| Series 2, web type check, 20 runs | `f2782ffa` | 146 at the end | 20 pass, 4.4 to 9.2 s |
-| `task check` | `f2782ffa` | 155 to 199 | exit 0 in 467 s |
-| `task check` | `376961f0` | 68 to 70 | **exit 201**: Rust `recorded_exchange_matches_pi_acp`, 30 s frame timeout |
-| `task check` | `376961f0` | 55 to 69 | **exit 201**: "discovers, edits and limits slots against a fake ACP agent" |
+On `1f901d82`; the only later code change is a comment (`f9b85fcb`).
 
-Both series had 20 CPU jobs beside them. Between `f2782ffa` and `376961f0` only a comment, the file pattern of rule R14 and `tasks.md` changed. The diff adds no line with a timeout or a retry, and changes no production code, dependency or `Taskfile.yml`.
+| Run | Load average | Result |
+|---|---|---|
+| `task test:unit`, 3 in a row beside 20 CPU jobs | 61, 145, 134 at the start | 12333 pass, 0 fail, each |
+| Web type check, 20 in a row beside 20 CPU jobs | 135 at the end | 20 pass, 4.3 to 8.7 s |
+| `task check`, twice | 131 and 79 at the start | exit 0 in 265 s and 185 s |
 
-The three failures are in tests this branch does not change:
+The change raises no timeout and adds no retry, and changes no production code, dependency or `Taskfile.yml`.
 
-- **"Restart delivers unread Inputs once"** (`tests/web/session-pool-acceptance.test.ts`, #327): the test reads what was sent 100 ms after the first prompt, but under load the held Inputs come in the second prompt. In 480 more runs under load 10 were late, all by at most 156 ms more, and no Input was lost.
-- **"discovers, edits and limits slots against a fake ACP agent"** (`packages/model-pools/tests/server/model-pools.e2e.test.ts`): stopped after 10.2 s, and the test gives the agent check a wall-clock limit of 10 s (`probeTimeoutMs`), so that limit is the likely cause. The error code was not recorded. It passed 25 of 25 times alone in 0.4 to 1.6 s. No issue names this test.
-- **`recorded_exchange_matches_pi_acp`** (#314): known, cause not established.
+**Failures in iteration 1**, in tests the branch had not changed then:
+
+- **"Restart delivers unread Inputs once"** (part of #327), 1 of 5 unit runs under load. Cause: the test read what was sent 100 ms after the first prompt, but under load the held Inputs come in the next prompt. In 480 runs under load 10 were late, by at most 156 ms more, and no Input was lost. Fixed in task 6. A prototype of the fix passed 320 of 320 runs under load; the final version waits for one more condition.
+- **"discovers, edits and limits slots against a fake ACP agent"**, 1 of 2 `task check` runs on `376961f0`. Likely cause: the wall-clock limit of 10 s that the test gave the agent check; it stopped after 10.2 s, and the error code was not recorded. Fixed in task 6; a failure now prints its code. The prototype passed 320 of 320 runs under load.
+- **`recorded_exchange_matches_pi_acp`** (Rust, #314), 1 of 2 `task check` runs on `376961f0`: cause not established, not part of this change. It can still fail a push.
+
+**Not reproduced, cause unknown:** the failures of `idle-stream.test.ts`, `project-hooks.test.ts` and "Pool and adapter use the same sandbox" listed in #272. This change does not claim to fix them.
 
 ---
 
@@ -61,6 +62,7 @@ All are internal.
 - `callsCargo`: also sees `/usr/bin/cargo` and `"cargo"`. Same reason.
 - `enclosingOpen` (`tests/repo/determinism-scan.ts`): now exported, so the new scan reuses it.
 - `writeThenExec`: a write counts only for a later `chmod` in the same or an enclosing block. Changed in `plan.md` and `design.md` before step 0, after the final gate, because #428 added a test that would have been refused although it only restores the access to a folder.
+- `injectedDeadlines`: signature as planned; it also sees a numeric limit for a real probe (task 6).
 
 ---
 
@@ -73,6 +75,8 @@ None needs a change before merge. Each says when to take it up.
 - The hook links are absolute: when a test runs a committed hooks folder on another machine.
 - The scans miss the forms listed in the header of `tests/repo/executable-scan.ts`: when a test uses one.
 - `arr.push(["cargo", ...])` would be reported: when one appears; list it.
+- "Restart delivers unread Inputs once" does not see a second copy sent after its wait ends: when an Input is ever sent twice. The test of the same name in `packages/session-pool/tests/server/recovery.test.ts` checks this on a scripted port.
+- No guard refuses a fixed sleep in a unit test (about 60 lines have one), and some tests of the probes pass a limit of 8 or 10 s and must succeed: when one fails under load. No issue tracks this yet; one is proposed to the user.
 
 ---
 
@@ -84,10 +88,11 @@ None needs a change before merge. Each says when to take it up.
 | Task 2 | `cpu-independent-tests--task-2` | `a8cfdcc0..e288c7c4` | PASS | `4b35cde7` |
 | Task 3 | `cpu-independent-tests--task-3` | `a8cfdcc0..653ba112` | PASS | `303354c9` |
 | Task 4 | `sequential` | `315e01fa..4713f5a0` | PASS after three fix rounds | - |
-| Task 5 | `sequential` | no code | - | - |
+| Task 6 | `sequential` | `069f9baf..0c220d2f` | PASS after two fix rounds | - |
+| Task 5 | `sequential` | no code; repeated after task 6 | - | - |
 
 ---
 
 ## Next step
 
-The user decides whether the two tests with a known or likely time cause are fixed in this change. Then `task check` must pass on the final commit, before or in `/opsx-verify`.
+Run `/opsx-verify`.
