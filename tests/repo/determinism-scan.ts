@@ -321,9 +321,9 @@ function helperDeadlines(source: string): number[] {
  * R6: a test case without a `ManualTimers` that passes a numeric `timeoutMs` literal and asserts a
  * timeout outcome (`"timeout"` or `timedOut`), or passes a numeric deadline through a helper
  * parameter whatever it asserts. It also reports a numeric `probeTimeoutMs` or `checkTimeoutMs`
- * literal in a test case that calls `createAcpProbe(` or `sdkMcpProbe(`, whatever it asserts: a
- * real probe must succeed, so its deadline must not fire. A loaded host can expire such a deadline
- * before the agent, server or side effect the test reads has started.
+ * literal in a test case that calls `createAcpProbe(` or `sdkMcpProbe(`, whatever it asserts.
+ * A check that must succeed reports a timeout when such a deadline fires; a loaded host can
+ * expire it before the agent, server or side effect the test reads has started.
  */
 export function injectedDeadlines(_file: string, source: string): number[] {
   const code = codeOnly(source);
