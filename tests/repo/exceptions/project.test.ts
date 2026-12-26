@@ -24,6 +24,9 @@ test("production is the source files that are not test code, vendored code or Go
       "src/gone.ts": "",
       "src/new.ts": "",
       "x.css": "",
+      "p.htm": "",
+      "s.scss": "",
+      "l.less": "",
       "m.go": "",
       "m_test.go": "",
       "tests/t.ts": "",
@@ -35,7 +38,16 @@ test("production is the source files that are not test code, vendored code or Go
   );
   rmSync(join(root, "src/gone.ts"));
   const project = openProject(root);
-  expect(project.production).toEqual(["m.go", "src/a.ts", "src/new.ts", "src/ü b.svelte", "x.css"]);
+  expect(project.production).toEqual([
+    "l.less",
+    "m.go",
+    "p.htm",
+    "s.scss",
+    "src/a.ts",
+    "src/new.ts",
+    "src/ü b.svelte",
+    "x.css",
+  ]);
   expect(project.files).not.toContain("src/gone.ts");
   expect(project.read("src/ü b.svelte")).toBe("");
 });

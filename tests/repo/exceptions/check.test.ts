@@ -59,6 +59,7 @@ test("the acceptance example fails", async () => {
   expect(code).toBe(1);
   expect(stderr).toContain("packages/a/src/c.ts:1: suppression cannot be approved");
   expect(stderr).toContain("it covers the rest of the file");
+  expect(stderr).toContain("oxlint-disable livespec/approved-exceptions");
 });
 
 test("the same example in a test file passes", async () => {
@@ -172,3 +173,20 @@ test.each(["lint/exceptions.json", "lint/strict-level.json"])(
     expect(stderr).toMatch(new RegExp(`ENOENT.*${missing}`));
   },
 );
+
+test("an approved expect passes, and fails once its item changes", async () => {
+  const file = "crates/a/src/lib.rs";
+  const approved = "#[expect(dead_code)] fn f() {}";
+  const entries = [approval(approved, file, "suppression")];
+  const source = (body: string) => ({ [file]: `#[expect(dead_code)]\nfn f() {${body}}\n` });
+
+  expect(await check({ entries, files: source("") })).toEqual({ stderr: "", code: 0 });
+
+  const changed = "#[expect(dead_code)] fn f() { g(); }";
+  expect(await check({ entries, files: source(" g(); ") })).toEqual({
+    stderr:
+      `${file}:1: suppression without an approved entry in lint/exceptions.json: ${changed}\n` +
+      `lint/exceptions.json[0]: matches no suppression in ${file}: ${approved}\n`,
+    code: 1,
+  });
+});

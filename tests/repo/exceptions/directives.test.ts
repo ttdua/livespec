@@ -14,6 +14,7 @@ const shape = (finding: Finding): Expected =>
 const LATE = "it covers the rest of the file";
 const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
+const ONE_LINE = "the comment must stay on one line";
 
 const cases: readonly (readonly [string, string, string, readonly Expected[]])[] = [
   [
@@ -466,6 +467,82 @@ for (const [name, file, source, expected] of cases) {
     expect(directiveFindings(file, source).map(shape)).toEqual([...expected]);
   });
 }
+
+const severalRows: readonly (readonly [string, (tool: string) => string])[] = [
+  ["closes on a later row", (tool) => `f(); /* ${tool}-disable-line a,\n b */`],
+  ["opens on an earlier row", (tool) => `f(); /*\n ${tool}-disable-line a */`],
+  ["opens on an earlier row at a star", (tool) => `f(); /*\n * ${tool}-disable-line a */`],
+  ["opens on an earlier row at slashes", (tool) => `f(); /*\n// ${tool}-disable-line a */`],
+];
+
+for (const tool of ["oxlint", "eslint"]) {
+  for (const file of ["a.ts", "a.svelte"]) {
+    for (const [shapeName, source] of severalRows) {
+      test(`${tool}-disable-line in ${file} is refused when its comment ${shapeName}`, () => {
+        const text = file === "a.svelte" ? `<script>\n${source(tool)}\n</script>` : source(tool);
+        expect(directiveFindings(file, text).map((finding) => finding.refusal)).toEqual([ONE_LINE]);
+      });
+    }
+    test(`${tool}-disable-line in ${file} is approvable in a comment on one line`, () => {
+      expect(directiveFindings(file, `f(); /* ${tool}-disable-line a */`).map(shape)).toEqual([
+        { content: `f(); /* ${tool}-disable-line a */` },
+      ]);
+    });
+  }
+}
+
+test.each([
+  ["U+2028", "\u2028", "@ts-ignore"],
+  ["U+2029", "\u2029", "@ts-expect-error"],
+])("a directive after %s, a line end of the type check, is found", (_point, end, name) => {
+  const source = `a();\n/* a${end} ${name} */\nf();\ng();`;
+  expect(directiveFindings("a.ts", source)).toEqual([
+    { file: "a.ts", line: 2, content: `/* a${end} ${name} */\nf();` },
+  ]);
+});
+
+test.each(["a.htm", "a.scss", "a.less"])("prettier-ignore in %s is reported", (file) => {
+  const comment = file.endsWith(".htm") ? "<!-- prettier-ignore -->" : "// prettier-ignore";
+  expect(directiveFindings(file, `${comment}\nx`).map(shape)).toEqual([
+    { content: comment, refusal: NO_END },
+  ]);
+});
+
+test.each([
+  ["on the directive row", "f(/[//]/); /* oxlint-disable-next-line a,\n b,\n c */\ng();"],
+  [
+    "on the row that opens the comment",
+    "f(/[//]/); /*\n oxlint-disable-next-line a,\n b,\n c */\ng();",
+  ],
+])("a next-line comment after a regex with slashes %s keeps every rule row", (_name, source) => {
+  const [finding] = directiveFindings("a.ts", source);
+  expect(finding?.content).toContain("b,\nc */\ng();");
+});
+
+test.each(["//* ", "/* a */ // ", "/**/ // "])(
+  "%sstarts a line comment, so a directive after it ends on its row",
+  (opener) => {
+    for (const name of ["oxlint-disable-next-line a", "oxlint-disable-line a"]) {
+      const source = `${opener}${name}\nf();\ng();`;
+      const covered = name.includes("next-line") ? `${opener}${name}\nf();` : `${opener}${name}`;
+      expect(directiveFindings("a.ts", source).map(shape)).toEqual([{ content: covered }]);
+    }
+  },
+);
+
+test.each(["/* z *//* ", "f(/[//]/); /* z *//* "])(
+  "%sopens a block comment right after another closes",
+  (opener) => {
+    const several = `${opener}oxlint-disable-line a,\n b */\ng();`;
+    expect(directiveFindings("a.ts", several).map((found) => found.refusal)).toEqual([ONE_LINE]);
+
+    const next = `${opener}oxlint-disable-next-line a,\n b,\n c */\ng();`;
+    expect(directiveFindings("a.ts", next)[0]?.content).toContain("b,\nc */\ng();");
+
+    const single = `${opener}oxlint-disable-line a */`;
+    expect(directiveFindings("a.ts", single).map(shape)).toEqual([{ content: single }]);
+  },
+);
 
 test("the reported line is the 1-based line of the directive", () => {
   const [finding] = directiveFindings("a.ts", "a();\n// @ts-ignore\nf();");

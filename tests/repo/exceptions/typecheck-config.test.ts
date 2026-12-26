@@ -124,6 +124,13 @@ test.each([
   expect(contents({ compilerOptions })).toEqual([expected]);
 });
 
+test.each(["outDir", "declarationDir"])("%s is reported, with and without a level", (option) => {
+  const compilerOptions = { strict: true, [option]: "src" };
+  const expected = [`compilerOptions.${option}: "src"`];
+  expect(contents({ ...STRICT_CONFIG, compilerOptions }, LEVEL)).toEqual(expected);
+  expect(contents({ compilerOptions })).toEqual(expected);
+});
+
 test("without a level an extends is reported", () => {
   expect(contents({ extends: ["./a.json"] })).toEqual(['extends: ["./a.json"]']);
 });

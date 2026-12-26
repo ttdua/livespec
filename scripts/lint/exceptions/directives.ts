@@ -24,12 +24,16 @@ const DISABLE_NAMES = [
 ];
 
 const PREFIX = String.raw`(?:^|\/\/|\/\*|<!--)[\s\u0085\/*]*`;
-const DISABLE = new RegExp(`${PREFIX}(${DISABLE_NAMES.join("|")})`, "g");
+const DISABLE = new RegExp(
+  String.raw`(?:${PREFIX}|[\u2028\u2029][\s\u0085\/*]*)(${DISABLE_NAMES.join("|")})`,
+  "g",
+);
 const NOLINT = new RegExp(`${PREFIX}(nolint)`, "g");
 const LATE_NAMES: readonly string[] = ["oxlint-disable", "eslint-disable", "@ts-nocheck"];
 const LATE = "it covers the rest of the file";
 const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
+const ONE_LINE = "the comment must stay on one line";
 const RULE_NAME = /^(?:@[\w-]+\/)?[A-Za-z][\w/-]*$/;
 const TOKEN = /\/\/|\/\*|<!--|["'`]/g;
 const WORD_CHARACTER = /[\p{L}\p{Nd}]/u;
@@ -126,6 +130,22 @@ function refusalOf(name: string, rest: string): string | undefined {
   return named && !rules.includes("all") ? undefined : RULES;
 }
 
+type Comment = { readonly close: Close; readonly oneRow: boolean };
+
+/**
+ * The comment that holds a directive: `close` ends a block comment and is `undefined` for a line
+ * comment; `oneRow` says that the comment opens and closes on the directive's row. `prefix` is what
+ * matched before the directive name, its first `/` left out when that one closes a block comment,
+ * `before` the row up to the name and `rest` the row after it.
+ */
+function commentOf(prefix: string, before: string, rest: string, open: Close): Comment {
+  const opened = scanRow(prefix, undefined).open;
+  const state = scanRow(before, open).open ?? opened;
+  const close = state ?? (/\/\/|\/\*|<!--/.test(prefix) ? undefined : "*/");
+  const oneRow = close === undefined || (/\/\*|<!--/.test(prefix) && rest.includes(close));
+  return { close, oneRow };
+}
+
 /** Offset in `block` of the row that closes the comment, 0 when the comment ends on its own row. */
 function commentEnd(block: readonly Row[], column: number, state: Close): number {
   if (state === undefined) return 0;
@@ -168,15 +188,19 @@ function directiveAt(
     name.endsWith("next-line") ||
     (name === "nolint" && !codeBefore);
   const block = [row, ...after];
-  const before = scanRow(row.text.slice(0, column), row.open).open;
-  const end = extend ? commentEnd(block, column, before) : 0;
+  const matchedPrefix = row.text.slice(start, column);
+  const closesBlock = row.text.charAt(start - 1) === "*" && matchedPrefix.startsWith("//");
+  const prefix = closesBlock ? matchedPrefix.slice(1) : matchedPrefix;
+  const holder = commentOf(prefix, row.text.slice(0, column), rest, row.open);
+  const end = extend ? commentEnd(block, column, holder.close) : 0;
   const comment = block.slice(0, end + 1).map((item) => item.text);
   const code = extend ? codeAfter(block.slice(end + 1)) : [];
   const content = [...comment, ...code]
     .map((text) => text.trim())
     .filter((text) => text !== "")
     .join("\n");
-  const refusal = refusalOf(name, rest);
+  const oneLine = name.endsWith("-disable-line") && !holder.oneRow ? ONE_LINE : undefined;
+  const refusal = refusalOf(name, rest) ?? oneLine;
   const found = { file, line: row.number, content };
   return refusal === undefined ? found : { ...found, refusal };
 }

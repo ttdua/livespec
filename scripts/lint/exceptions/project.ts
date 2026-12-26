@@ -29,6 +29,9 @@ const SOURCE_EXTENSIONS: readonly string[] = [
   ".svelte",
   ".css",
   ".html",
+  ".htm",
+  ".scss",
+  ".less",
   ".go",
   ".rs",
 ];
