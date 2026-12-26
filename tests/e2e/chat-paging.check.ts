@@ -8,14 +8,25 @@ import {
   openLoadedChat,
   settled,
 } from "./support/chat-dialog.ts";
-import { scrollChatTo } from "./support/chat-scroll.ts";
-import { chatPost, seedChat } from "./support/chat-seed.ts";
+import { messageTop, scrollChatTo } from "./support/chat-scroll.ts";
+import { chatMergeChange, chatPost, chatRoute, seedChat } from "./support/chat-seed.ts";
 import { resetFixture } from "./support/reset-fixture.ts";
-import { keptRequests, remoteName, trackRemote } from "./support/tracking.ts";
+import { keptRequests, remoteName, remoteNames, trackRemote } from "./support/tracking.ts";
 
 const MESSAGES_REQUEST = /\/_app\/remote\/[^/]+\/getMessages(?![A-Za-z])/;
 const NEWEST_ID_REQUEST = /\/_app\/remote\/[^/]+\/getNewestId(?![A-Za-z])/;
 const SEND_REQUEST = /\/_app\/remote\/[^/]+\/sendMessage(?![A-Za-z])/;
+const WATCH_REQUEST = /\/_app\/remote\/[^/]+\/watchChat(?![A-Za-z])/;
+const REDIRECT_REQUEST = /\/_app\/remote\/[^/]+\/redirectMessage(?![A-Za-z])/;
+/** The message the fixture posts after the first user message of a chat; later ones post none. */
+const NOTICE = /The orchestrator is unavailable/;
+/** How far a message may move when the loaded pages change, in pixels. */
+const STILL_PX = 2;
+/**
+ * `filler <n>` shown after 1 to 6 older pages of 200 messages were loaded, also when one more
+ * message follows them.
+ */
+const OLDER_PAGE_MARKS = [142, 112, 82, 52, 22, 1] as const;
 
 beforeEach(async ({ screen }) => {
   await resetFixture(screen);
@@ -123,15 +134,22 @@ async function expectFiller20First(screen: WebScreen): Promise<void> {
   await expect(filler(screen, 19)).not.toBeInViewport();
 }
 
-/** Posts `filler <n>` while the newest page is not loaded; resolves once the page heard of it. */
+/** Posts `filler <n>` while the newest page is not loaded; resolves once the page read its id. */
 async function postUnloaded(
   context: WebContext,
   screen: WebScreen,
   projectId: string,
   n: number,
 ): Promise<void> {
-  const heard = context.waitForRequest(NEWEST_ID_REQUEST);
-  await chatPost(screen, { projectId, author: "orchestrator", text: `filler ${n}` });
+  const posted = Promise.withResolvers<string>();
+  const heard = context.waitForResponse(
+    async (response) =>
+      NEWEST_ID_REQUEST.test(response.url) &&
+      new TextDecoder().decode(await response.body()).includes(await posted.promise),
+  );
+  posted.resolve(
+    await chatPost(screen, { projectId, author: "orchestrator", text: `filler ${n}` }),
+  );
   await heard;
 }
 
@@ -150,7 +168,7 @@ test("Remembered pages cannot be read again", async ({ agent, context, screen })
   await expect(filler(screen, 46)).toBeInViewport();
 });
 
-test("Reopening reads each page and the newest id once", async ({ agent, context, screen }) => {
+test("Reopening reads each page once", async ({ agent, context, screen }) => {
   const { projectId } = await seedChat(screen, { messages: fillers(45) });
   await openFromProject(screen, agent, projectId);
   await readFromFiller20(screen);
@@ -215,7 +233,7 @@ test("Next page of an arrival cannot be read", async ({ agent, context, screen }
   await expect(control(screen, "New messages")).toHaveCount(0);
 });
 
-test("Messages keep arriving while a page loads", async ({ agent, context, screen }) => {
+test("Message arrives while the newest page loads", async ({ agent, context, screen }) => {
   const { projectId } = await seedChat(screen, { messages: fillers(45) });
   await openFromProject(screen, agent, projectId);
   await readFromFiller20(screen);
@@ -235,16 +253,310 @@ test("Messages keep arriving while a page loads", async ({ agent, context, scree
   await expect(filler(screen, 48)).toHaveCount(0);
   third.release();
   await expect(filler(screen, 48)).toBeAttached();
+  await expect(chatMessages(screen).getByText(/^filler 4[6-8]$/)).toHaveText([
+    "filler 46",
+    "filler 47",
+    "filler 48",
+  ]);
 });
 
 test("Page of a send could not be refreshed", async ({ agent, context, screen }) => {
-  const { projectId } = await seedChat(screen, { messages: fillers(3) });
+  // The notice of this user message is the only one: the send under test posts none.
+  const { projectId } = await seedChat(screen, {
+    messages: [...fillers(3), { author: "user", text: "an earlier question" }],
+  });
+  // Without live versions, only the send itself can read the page again.
+  await context.route(WATCH_REQUEST, (route) => route.abort());
   await openLoadedChat(screen, projectId);
-  await expect(filler(screen, 3)).toBeInViewport();
+  await expect(chatMessages(screen).filter({ hasText: NOTICE })).toBeInViewport();
   await context.route(SEND_REQUEST, answerWithoutRefreshes, { times: 1 });
   await agent.act("Type {text} in the Message box, then click Send", {
     params: { text: "sent without a refresh" },
   });
-  // The fixture answers with a notice, so the sent message need not be the last one.
   await expect(chatMessages(screen).filter({ hasText: "sent without a refresh" })).toBeInViewport();
+});
+
+/** Loads `pages` older pages of 200 messages, one scroll each. */
+async function loadOlder(screen: WebScreen, pages: number): Promise<void> {
+  for (const mark of OLDER_PAGE_MARKS.slice(0, pages)) {
+    await scrollChatTo(screen, "top");
+    await expect(filler(screen, mark)).toBeAttached();
+  }
+}
+
+/** Scrolls an open chat of 200 messages to `filler 1`; the newest page is then not loaded. */
+async function scrollToOldestOf200(screen: WebScreen): Promise<void> {
+  await expect(filler(screen, 200)).toBeInViewport();
+  await loadOlder(screen, OLDER_PAGE_MARKS.length);
+  await scrollChatTo(screen, "top");
+  await expect(filler(screen, 1)).toBeInViewport();
+}
+
+/** Opens a chat of 200 messages with 5 pages loaded and holds the read of the sixth. */
+async function holdSixthPage(context: WebContext, screen: WebScreen) {
+  const { projectId } = await seedChat(screen, { messages: fillers(200) });
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 200)).toBeInViewport();
+  await loadOlder(screen, 4);
+  const held = await holdRoute(context, "getMessages");
+  await scrollChatTo(screen, "top");
+  await held.reached;
+  return held;
+}
+
+async function expectStill(screen: WebScreen, text: string, before: number): Promise<void> {
+  expect(Math.abs((await messageTop(screen, text)) - before)).toBeLessThan(STILL_PX);
+}
+
+test("View stays while a page is dropped", async ({ context, screen }) => {
+  const older = await holdSixthPage(context, screen);
+  await expect(filler(screen, 52)).toBeInViewport();
+  const topOfOldest = await messageTop(screen, "filler 52");
+  older.release();
+  await expect(filler(screen, 22)).toBeAttached();
+  await expectStill(screen, "filler 52", topOfOldest);
+  await expect(filler(screen, 200)).toHaveCount(0);
+  expect(await chatMessages(screen).count()).toBeLessThanOrEqual(150);
+  // Towards newer: the page dropped now is above the view.
+  const newer = await holdRoute(context, "getMessages");
+  await scrollChatTo(screen, "bottom");
+  await newer.reached;
+  await expect(filler(screen, 170)).toBeInViewport();
+  const topOfNewest = await messageTop(screen, "filler 170");
+  newer.release();
+  await expect(filler(screen, 171)).toBeAttached();
+  await expectStill(screen, "filler 170", topOfNewest);
+  await expect(filler(screen, 22)).toHaveCount(0);
+  expect(await chatMessages(screen).count()).toBeLessThanOrEqual(150);
+});
+
+test("Scroll away while a page loads", async ({ context, screen }) => {
+  const held = await holdSixthPage(context, screen);
+  await scrollChatTo(screen, "bottom");
+  await expect(filler(screen, 200)).toBeInViewport();
+  const tracker = await trackRemote(context);
+  held.release();
+  await settled(() => tracker.count);
+  await expect(filler(screen, 200)).toBeInViewport();
+  await expect(filler(screen, 50)).toHaveCount(0);
+});
+
+test("Routing change refreshes loaded pages only", async ({ context, screen }) => {
+  const { projectId, ids } = await seedChat(screen, {
+    messages: [...fillers(199), { author: "user", text: "filler 200" }],
+  });
+  await openLoadedChat(screen, projectId);
+  await expect(chatMessages(screen).filter({ hasText: NOTICE })).toBeInViewport();
+  await scrollToOldestOf200(screen);
+  const tracker = await trackRemote(context);
+  await settled(() => tracker.count);
+  tracker.clear();
+  await chatRoute(screen, { projectId, messageId: ids["message-200"] ?? "", decision: "reply" });
+  await settled(() => tracker.count);
+  const reads = remoteNames(tracker).filter((name) => name === "getMessages").length;
+  expect(reads).toBeGreaterThanOrEqual(1);
+  expect(reads).toBeLessThanOrEqual(5);
+});
+
+test("New message while reading history", async ({ context, screen }) => {
+  const { projectId } = await seedChat(screen, { messages: fillers(200) });
+  await openLoadedChat(screen, projectId);
+  await scrollToOldestOf200(screen);
+  const tracker = await trackRemote(context);
+  await chatPost(screen, { projectId, author: "orchestrator", text: "filler 201" });
+  await expect(control(screen, "New messages")).toBeVisible();
+  await settled(() => tracker.count);
+  await expect(filler(screen, 1)).toBeInViewport();
+  expect(remoteNames(tracker)).not.toContain("getMessages");
+});
+
+test("Page cannot be read", async ({ context, screen }) => {
+  const { projectId } = await seedChat(screen, { messages: fillers(45) });
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 45)).toBeInViewport();
+  await context.route(MESSAGES_REQUEST, (route) => route.abort(), { times: 1 });
+  const tracker = await trackRemote(context);
+  await scrollChatTo(screen, "top");
+  await settled(() => tracker.count);
+  await expect(chatMessages(screen)).toHaveCount(30);
+  await scrollChatTo(screen, "bottom");
+  await expect(filler(screen, 45)).toBeInViewport();
+  await scrollChatTo(screen, "top");
+  await expect(chatMessages(screen)).toHaveCount(45);
+});
+
+test("Scroll up during a send", async ({ agent, context, screen }) => {
+  // The notice of this user message is the only one: nothing but the send changes the chat.
+  const { projectId } = await seedChat(screen, {
+    messages: [...fillers(44), { author: "user", text: "filler 45" }],
+  });
+  await openLoadedChat(screen, projectId);
+  await expect(chatMessages(screen).filter({ hasText: NOTICE })).toBeInViewport();
+  const held = await holdRoute(context, "sendMessage");
+  await agent.act("Type {text} in the Message box, then click Send", {
+    params: { text: "sent before scrolling up" },
+  });
+  await held.reached;
+  await scrollToOldest(screen);
+  held.release();
+  await expect(control(screen, "New messages")).toBeVisible();
+  await expect(filler(screen, 1)).toBeInViewport();
+  await agent.act("Click the New messages button in the chat");
+  await expect(
+    chatMessages(screen).filter({ hasText: "sent before scrolling up" }),
+  ).toBeInViewport();
+});
+
+/** 44 messages and a routed user message, the newest, with the change it can be sent to. */
+const redirectable = () => ({
+  changes: [{ name: "auth-refresh", start: true }],
+  messages: [
+    ...fillers(44),
+    {
+      author: "user" as const,
+      text: "route me somewhere",
+      routing: { decision: "reply" as const },
+    },
+  ],
+});
+
+const routedLine = (screen: WebScreen) =>
+  chatMessages(screen).filter({ hasText: "route me somewhere" });
+
+test("Refused redirect after scrolling up", async ({ agent, context, screen }) => {
+  const { projectId, ids } = await seedChat(screen, redirectable());
+  await openLoadedChat(screen, projectId);
+  await expect(chatMessages(screen).filter({ hasText: NOTICE })).toBeInViewport();
+  const line = routedLine(screen);
+  await agent.act(
+    "Open Redirect on the message route me somewhere and choose Send to change…, then stop without choosing a change",
+  );
+  await expect(line.getByRole("button", "auth-refresh", { exact: false })).toBeVisible();
+  // Hold back the related refresh, so the closed change is still offered when it is chosen.
+  await context.route(/getRelated/, (route) => route.abort());
+  await chatMergeChange(screen, { projectId, changeId: ids["auth-refresh"] ?? "" });
+  const held = await holdRoute(context, "redirectMessage");
+  await agent.act("Click the auth-refresh button under the message route me somewhere, once");
+  await held.reached;
+  await scrollToOldest(screen);
+  held.release();
+  await expect(line.getByRole("alert")).toHaveText("change closed");
+  await expect(line).toContainText("→ answered");
+  await expect(line).not.toContainText("redirected");
+});
+
+test("Page of a redirect could not be refreshed", async ({ agent, context, screen }) => {
+  const { projectId } = await seedChat(screen, redirectable());
+  // Without live versions, only the redirect itself can read the page again.
+  await context.route(WATCH_REQUEST, (route) => route.abort());
+  await openLoadedChat(screen, projectId);
+  await expect(chatMessages(screen).filter({ hasText: NOTICE })).toBeInViewport();
+  const line = routedLine(screen);
+  await context.route(REDIRECT_REQUEST, answerWithoutRefreshes, { times: 1 });
+  const tracker = await trackRemote(context);
+  await agent.act("Open Redirect on the message route me somewhere and choose Shape it");
+  await settled(() => tracker.count);
+  await expect(line).toContainText("redirected");
+});
+
+test("Follows past a full page", async ({ screen }) => {
+  const { projectId } = await seedChat(screen, { messages: fillers(31) });
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 31)).toBeInViewport();
+  await scrollChatTo(screen, "top");
+  await expect(filler(screen, 1)).toBeAttached();
+  await scrollChatTo(screen, "bottom");
+  await expect(filler(screen, 31)).toBeInViewport();
+  await expect(control(screen, "Jump to latest")).toHaveCount(0);
+  for (let n = 32; n <= 62; n += 1) {
+    await chatPost(screen, { projectId, author: "orchestrator", text: `filler ${n}` });
+  }
+  await expect(filler(screen, 62)).toBeInViewport();
+  await expect(control(screen, "New messages")).toHaveCount(0);
+  await expect(control(screen, "Jump to latest")).toHaveCount(0);
+});
+
+test("Jump during a load wins", async ({ agent, context, screen }) => {
+  const { projectId } = await seedChat(screen, { messages: fillers(45) });
+  await openLoadedChat(screen, projectId);
+  await expect(filler(screen, 45)).toBeInViewport();
+  const held = await holdRoute(context, "getMessages");
+  await scrollChatTo(screen, "top");
+  await held.reached;
+  await agent.act("Click the Jump to latest button in the chat");
+  await expect(control(screen, "Jump to latest")).toHaveCount(0);
+  const tracker = await trackRemote(context);
+  held.release();
+  await settled(() => tracker.count);
+  await expect(filler(screen, 45)).toBeInViewport();
+  await expect(filler(screen, 1)).toHaveCount(0);
+  await expect(chatMessages(screen)).toHaveCount(30);
+});
+
+test("Message arrives while the jump is read", async ({ agent, context, screen }) => {
+  const { projectId } = await seedChat(screen, { messages: fillers(45) });
+  await openFromProject(screen, agent, projectId);
+  await scrollToOldest(screen);
+  await postUnloaded(context, screen, projectId, 46);
+  const held = await holdRoute(context, "getMessages");
+  // Posted and released while the step runs: a click whose read stays held changes nothing on screen.
+  const arriveWhileHeld = async () => {
+    await held.reached;
+    await postUnloaded(context, screen, projectId, 47);
+    held.release();
+  };
+  const arrived = arriveWhileHeld();
+  await agent.act("Click the New messages button in the chat");
+  await arrived;
+  await expect(filler(screen, 47)).toBeInViewport();
+  await expect(control(screen, "New messages")).toHaveCount(0);
+});
+
+/**
+ * Keeps the copies of closed pages: SvelteKit drops one once the engine has collected its query,
+ * which may or may not have happened by the time the chat opens again.
+ */
+const keptCopies = (context: WebContext) =>
+  context.addInitScript(() => {
+    window.FinalizationRegistry = class {
+      register(): void {}
+      unregister(): boolean {
+        return false;
+      }
+      readonly [Symbol.toStringTag] = "FinalizationRegistry";
+    };
+  });
+
+test("Reopened while no page can be read", async ({ agent, context, screen }) => {
+  await keptCopies(context);
+  const { projectId } = await seedChat(screen, { messages: fillers(45) });
+  await openFromProject(screen, agent, projectId);
+  await readFromFiller20(screen);
+  await closeChat(screen, agent);
+  await chatPost(screen, { projectId, author: "orchestrator", text: "filler 46" });
+  await context.route(MESSAGES_REQUEST, (route) => route.abort());
+  const tracker = await trackRemote(context);
+  await reopenChat(screen, agent);
+  await expect(filler(screen, 20)).toBeInViewport();
+  await settled(() => tracker.count);
+  // The copy of the newest page read at the first opening: `filler 16` to `filler 45`.
+  await expect(chatMessages(screen)).toHaveCount(30);
+  await expect(filler(screen, 45)).toBeAttached();
+  await expectFiller20First(screen);
+  await expect(chatDialog(screen).getByText("Chat could not be loaded")).toHaveCount(0);
+  await context.unroute(MESSAGES_REQUEST);
+  await agent.act("Click the Jump to latest button in the chat");
+  await expect(filler(screen, 46)).toBeInViewport();
+});
+
+test("Short chat shows no control", async ({ agent, context, screen }) => {
+  const { projectId } = await seedChat(screen, { messages: fillers(2) });
+  await openPage(screen, `/projects/${projectId}`);
+  const tracker = await trackRemote(context);
+  await agent.act("Click the Chat button");
+  await expect(filler(screen, 2)).toBeInViewport();
+  await settled(() => tracker.count);
+  await expect(control(screen, "Jump to latest")).toHaveCount(0);
+  await expect(control(screen, "New messages")).toHaveCount(0);
+  expect(remoteNames(tracker).filter((name) => name === "getMessages")).toHaveLength(1);
 });

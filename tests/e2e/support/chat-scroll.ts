@@ -19,3 +19,15 @@ export const scrollChatTo = (screen: WebScreen, target: ScrollTarget) =>
     }
     return null;
   }, target);
+
+/** The top of the loaded message `text` relative to the top of the topmost chat's list, in pixels. */
+export const messageTop = (screen: WebScreen, text: string): Promise<number> =>
+  screen.evaluate((wanted: string) => {
+    const list = [...document.querySelectorAll("[data-chat-list]")].at(-1);
+    if (list === undefined) throw new Error("no chat list");
+    const row = [...list.querySelectorAll("[data-message-id]")].find(
+      (el) => el.querySelector("p")?.textContent === wanted,
+    );
+    if (row === undefined) throw new Error(`no loaded message ${wanted}`);
+    return row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  }, text);
