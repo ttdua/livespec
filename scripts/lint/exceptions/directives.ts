@@ -32,49 +32,18 @@ const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
 const RULE_NAME = /^(?:@[\w-]+\/)?[A-Za-z][\w/-]*$/;
 const TOKEN = /\/\/|\/\*|<!--|["'`]/g;
+const WORD_CHARACTER = /[\p{L}\p{Nd}]/u;
 
-type Token = { readonly marker: string; readonly index: number; readonly end: number };
-
-/** Index just after the quote that closes the literal opened at `start` on `text`, or -1. */
-function literalEnd(text: string, start: number): number {
+/**
+ * Index just after the literal that the quote at `start` opens on `text`. A quote opens none when it
+ * does not close on `text`, holds `<!--`, or is an apostrophe after a letter or digit.
+ */
+function literalEnd(text: string, start: number): number | undefined {
   const quote = text.charAt(start);
-  let index = start + 1;
-  while (index < text.length) {
-    const char = text.charAt(index);
-    if (char === quote) return index + 1;
-    index += char === "\\" ? 2 : 1;
-  }
-  return -1;
-}
-
-/**
- * Whether a quote at `start` opens a literal to skip. It must close on `text`, not follow a letter
- * or digit when it is an apostrophe, and not be a markup text (`<!--` inside it). It must also have
- * no `/` in the code before it on the row: a regular expression starts with `/`, so a quote inside
- * one then never hides a comment opener.
- */
-function opensLiteral(text: string, start: number, slashBefore: boolean): boolean {
-  const end = literalEnd(text, start);
-  if (end < 0 || slashBefore) return false;
-  if (text.charAt(start) === "'" && /[\p{L}\p{Nd}]/u.test(text.charAt(start - 1))) return false;
-  return !text.slice(start, end).includes("<!--");
-}
-
-/**
- * The next comment opener or literal from `from`. `codeSeen` is the code before `from` on the row,
- * outside literals and comments. A quote that opens no literal is skipped.
- */
-function nextToken(text: string, from: number, codeSeen: string): Token | undefined {
-  const pattern = new RegExp(TOKEN.source, "g");
-  pattern.lastIndex = from;
-  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
-    const marker = match[0];
-    if (marker !== "'" && marker !== '"' && marker !== "`") {
-      return { marker, index: match.index, end: match.index + marker.length };
-    }
-    const slashBefore = (codeSeen + text.slice(from, match.index)).includes("/");
-    if (opensLiteral(text, match.index, slashBefore)) {
-      return { marker, index: match.index, end: literalEnd(text, match.index) };
+  if (quote === "'" && WORD_CHARACTER.test(text.charAt(start - 1))) return undefined;
+  for (let index = start + 1; index < text.length; index += text.charAt(index) === "\\" ? 2 : 1) {
+    if (text.charAt(index) === quote) {
+      return text.slice(start, index).includes("<!--") ? undefined : index + 1;
     }
   }
   return undefined;
@@ -83,14 +52,15 @@ function nextToken(text: string, from: number, codeSeen: string): Token | undefi
 type Scan = { readonly open: Close; readonly code: string };
 
 /**
- * Scans `text`, given the block comment still open before it: returns the block still open after
- * it and the text outside every comment. A line comment ends the scan.
+ * Scans `text`, given the block comment still open before it. Returns the block still open after
+ * the row and the code outside every comment; a line comment ends the scan. No comment opens inside
+ * a literal. After a `/` in the code, or a quote that opens no literal, the row has no more literals.
  */
 function scanRow(text: string, open: Close): Scan {
   let state = open;
   let index = 0;
   let code = "";
-  let bare = "";
+  let literals = true;
   for (;;) {
     if (state !== undefined) {
       const end = text.indexOf(state, index);
@@ -98,18 +68,23 @@ function scanRow(text: string, open: Close): Scan {
       index = end + state.length;
       state = undefined;
     } else {
-      const token = nextToken(text, index, bare);
-      if (token === undefined) return { open: undefined, code: code + text.slice(index) };
-      const outside = text.slice(index, token.index);
+      TOKEN.lastIndex = index;
+      const match = TOKEN.exec(text);
+      if (match === null) return { open: undefined, code: code + text.slice(index) };
+      const [marker] = match;
+      const outside = text.slice(index, match.index);
       code += outside;
-      bare += outside;
-      if (token.marker === "//") return { open: undefined, code };
-      if (token.marker === "/*" || token.marker === "<!--") {
-        state = token.marker === "/*" ? "*/" : "-->";
-      } else {
-        code += text.slice(token.index, token.end);
+      literals &&= !outside.includes("/");
+      index = match.index + marker.length;
+      if (marker === "//") return { open: undefined, code };
+      if (marker === "/*") state = "*/";
+      else if (marker === "<!--") state = "-->";
+      else {
+        const end: number | undefined = literals ? literalEnd(text, match.index) : undefined;
+        literals = end !== undefined;
+        code += text.slice(match.index, end ?? index);
+        index = end ?? index;
       }
-      index = token.end;
     }
   }
 }
@@ -160,7 +135,10 @@ function commentEnd(block: readonly Row[], column: number, state: Close): number
   return offset < 0 ? block.length - 1 : offset;
 }
 
-/** Rows from the first row after a comment up to and including the first row that holds code. */
+/**
+ * The non-blank rows after a comment, up to and including the first one that holds code and leaves no
+ * block comment open.
+ */
 function codeAfter(rows: readonly Row[]): string[] {
   const out: string[] = [];
   for (const { text, open } of rows) {
@@ -205,9 +183,9 @@ function directiveAt(
 
 /**
  * Finds the suppression directives in `source`, the text of `file`. Each finding covers the
- * directive with the code it applies to; a directive that has no fixed end or names no rule
- * carries a `refusal`. Go files are read for `nolint` only, every other file for the rest.
- * Only `@ts-nocheck` is matched in any case, because the type checker reads it so.
+ * directive and the code it applies to; a directive with no fixed end or no named rule carries a
+ * `refusal`. Go files are read for `nolint` only, every other file for the rest. Only
+ * `@ts-nocheck` is matched in any case.
  */
 export function directiveFindings(file: string, source: string): readonly Finding[] {
   const rows = rowsOf(source);

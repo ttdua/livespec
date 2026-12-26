@@ -397,6 +397,18 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();" }],
   ],
   [
+    "a quote after a letter that opens no literal does not let a later quote hide the comment",
+    "a.ts",
+    "// @ts-ignore\nreturn' ' /*'\nz */ f();",
+    [{ content: "// @ts-ignore\nreturn' ' /*'\nz */ f();" }],
+  ],
+  [
+    "a quote that opens no literal on the row before the directive does not hide the comment",
+    "a.ts",
+    "return' ' /*'\n// @ts-ignore\nk\n*/ b();\nc();",
+    [{ content: "// @ts-ignore\nk\n*/ b();\nc();" }],
+  ],
+  [
     "a regex with a quote does not hide the comment opened after it",
     "a.ts",
     "// @ts-ignore\nx = /'/; /* a '\n b */\nf();",

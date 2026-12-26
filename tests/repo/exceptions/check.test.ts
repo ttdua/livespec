@@ -92,8 +92,8 @@ test.each([
 test("an ignore pattern removed with its entry passes", async () => {
   const config = { ignorePatterns: ["a/**"] };
   const approved = approval("ignorePatterns: a/**");
-  const withBoth = await check({ config, entries: [approved] });
-  expect(withBoth).toEqual({ stderr: "", code: 0 });
+  const withConfigAndEntry = await check({ config, entries: [approved] });
+  expect(withConfigAndEntry).toEqual({ stderr: "", code: 0 });
 
   expect(await check({ entries: [] })).toEqual({ stderr: "", code: 0 });
 });
