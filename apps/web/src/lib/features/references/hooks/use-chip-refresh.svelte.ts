@@ -1,16 +1,14 @@
 import { forgeItemOf, formatReference, type Reference } from "@livespec/references";
 import { untrack } from "svelte";
 import { useLiveRefresh, useVersionAtOpen, type LiveItem } from "#lib/features/dialogs/index.ts";
-import { createOncePerTask } from "../domain/once-per-task.ts";
+import { createOncePerFlush } from "../domain/once-per-flush.ts";
 import { resolveForgeItem, resolveRef } from "../remote/references.remote.ts";
 
 /**
  * Chips of one query ask together. Without this a `query.batch` of kit sends one more, empty, request
  * for each repeat of its only query.
  */
-const oncePerTask = createOncePerTask((next) => {
-  setTimeout(next, 0);
-});
+const oncePerFlush = createOncePerFlush();
 
 /**
  * Keeps the title and state of a chip current with the live item it is shown in. A forge chip reads
@@ -45,7 +43,7 @@ export function useChipRefresh(
       return {
         ready,
         error,
-        refresh: () => oncePerTask(queryKey(), () => query.refresh()),
+        refresh: () => oncePerFlush(queryKey(), () => query.refresh()),
       };
     },
     latest: () => {
