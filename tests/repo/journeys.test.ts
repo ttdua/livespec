@@ -8,6 +8,7 @@ import {
   readdir,
   realpath,
   rm,
+  symlink,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,10 +150,7 @@ test("the run directory is emptied of read-only materialised skills", async () =
   });
 });
 
-async function writeExecutable(path: string, script: string): Promise<void> {
-  await writeFile(path, `#!/bin/sh\n${script}\n`);
-  await chmod(path, 0o755);
-}
+const STUBS = resolve(ROOT, "tests/repo/fixtures/task-stubs");
 
 /**
  * Runs a journey task on a copy of the Taskfile in `root`, with a `bunx` that only prints what it
@@ -161,8 +159,7 @@ async function writeExecutable(path: string, script: string): Promise<void> {
 async function runStubbed(root: string, task: string, env: Record<string, string>) {
   await copyFile(resolve(ROOT, "Taskfile.yml"), join(root, "Taskfile.yml"));
   await mkdir(join(root, "node_modules/.bin"), { recursive: true });
-  await mkdir(join(root, "stubs"), { recursive: true });
-  await writeExecutable(join(root, "node_modules/.bin/e2e"), "exit 0");
+  await symlink(join(STUBS, "e2e"), join(root, "node_modules/.bin/e2e"));
   // Stale leftovers of a previous run, read-only where a real run leaves them.
   const stale = join(root, ".e2e/run/journeys/data/skills/v/h1");
   await mkdir(stale, { recursive: true });
@@ -173,22 +170,9 @@ async function runStubbed(root: string, task: string, env: Record<string, string
   await writeFile(join(root, ".e2e/run/journeys/tmp/leftover"), "x");
   await mkdir(join(root, ".task/tmp"), { recursive: true });
   await writeFile(join(root, ".task/tmp/compile-cache"), "x");
-  // The stub records whether each run dir is empty when the runner starts.
-  await writeExecutable(
-    join(root, "stubs/bunx"),
-    [
-      'for d in data tmp; do if [ -d ".e2e/run/journeys/$d" ] && [ -z "$(ls -A ".e2e/run/journeys/$d")" ]; then echo "EMPTY_$d=1"; else echo "EMPTY_$d=0"; fi; done',
-      'printf "TMPDIR=%s\\nCI=%s\\nARGS=%s\\n" "$TMPDIR" "${CI:-}" "$*"',
-    ].join("\n"),
-  );
-  // The web build of the technical tasks; it only prints where it would put temporary files.
-  await writeExecutable(
-    join(root, "stubs/bun"),
-    'if [ -d "$TMPDIR" ]; then printf "BUILD_TMPDIR=%s\\nBUILD_TMP_ENTRIES=%s\\n" "$TMPDIR" "$(ls -A "$TMPDIR" | wc -l | tr -d " ")"; fi',
-  );
   const proc = Bun.spawn(["task", task, "--", "one.journey.ts"], {
     cwd: root,
-    env: { ...process.env, ...env, PWD: root, PATH: `${join(root, "stubs")}:${process.env.PATH}` },
+    env: { ...process.env, ...env, PWD: root, PATH: `${STUBS}:${process.env.PATH}` },
     stdout: "pipe",
     stderr: "pipe",
   });

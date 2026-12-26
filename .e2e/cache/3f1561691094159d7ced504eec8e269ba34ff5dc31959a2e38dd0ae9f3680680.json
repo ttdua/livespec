@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T19:56:05.807Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"@sh:rate\" into textbox \"Message\" in \"Chat\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message",
+          "within": "Chat"
+        },
+        "value": "@sh:rate"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-compose.journey.ts::a%20Shaping%20Rate%20limits::Livespec%20references%20in%20the%20composer%20%2F%20Choose%20a%20Shaping",
+      "targetId": "journeys",
+      "instructionDigest": "ca5aedaabcd6d4bc8950ea9119b29d74c4ae83127818a1f661c305bfa7249818",
+      "paramsDigest": "64a4c9d3fd96011fddf8c1b778c85ef7b489d8450a91d8a4deecd04caa9823c4",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed @sh:rate into the Message box; the References listbox appeared with the shaping Rate limits reference selected.",
+    "startPath": "/?d=chat:01a2aec6-3581-74e0-a9d1-5d95f06eef86",
+    "endPath": "/?d=chat:01a2aec6-3581-74e0-a9d1-5d95f06eef86",
+    "endAnchors": [
+      {
+        "text": "active"
+      },
+      {
+        "role": "textbox",
+        "name": "Message",
+        "text": "@sh:rate",
+        "value": "@sh:rate"
+      },
+      {
+        "role": "listbox",
+        "name": "References"
+      },
+      {
+        "role": "option",
+        "name": "shaping Rate limits active",
+        "states": ["selected"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message"
+      }
+    ],
+    "endWaitMs": 13284,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

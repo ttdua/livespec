@@ -1065,6 +1065,14 @@ describe("composeApp", () => {
     ),
   };
 
+  // The clarifications migration (202701080000) is newer than every other module's tables.
+  const orchestratorBeforeClarifications = {
+    ...orchestratorMigrations,
+    migrations: Object.fromEntries(
+      Object.entries(orchestratorMigrations.migrations).filter(([name]) => name < "202701080000"),
+    ),
+  };
+
   // Only the detail migration is missing: a filter by date could drop one that already shipped.
   const sessionsBeforeDetail = {
     ...sessionsMigrations,
@@ -1102,7 +1110,7 @@ describe("composeApp", () => {
       reviewsMigrations,
       scoutsMigrations,
       fixLoopMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeClarifications,
     ]);
     const at = "2026-12-24T00:00:00.000Z";
     for (const insert of [
@@ -1305,7 +1313,7 @@ describe("composeApp", () => {
       unitsMigrations,
       reviewsMigrations,
       scoutsMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeClarifications,
     ]);
     await store.destroy();
     app = await compose(config());
@@ -1427,12 +1435,14 @@ describe("composeApp", () => {
       reviewsMigrations,
       scoutsMigrations,
       fixLoopMigrations,
-      orchestratorMigrations,
+      orchestratorBeforeClarifications,
     ]);
     await store.destroy();
     app = await compose(config());
     const rows = await app.resolve(StoreToken).selectFrom("shipment").selectAll().execute();
     expect(rows).toEqual([]);
+    const questions = app.resolve(StoreToken).selectFrom("orchestrator_clarifications");
+    expect(await questions.selectAll().execute()).toEqual([]);
   });
 
   test("composeApp starts the shipping synchronisations", async () => {

@@ -1,33 +1,17 @@
 import type { ProjectId } from "@livespec/contracts";
 import { storedId } from "@livespec/store";
-import { sql, type Kysely, type Selectable, type SelectQueryBuilder } from "kysely";
-import type { ChatMessage, NewChatMessage } from "../domain/message.ts";
+import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
+import type { ChatMessage } from "../domain/message.ts";
 import type { ChatStore, PendingCursor } from "../ports.ts";
-import { rowToMessage } from "./rows.ts";
-import type { ChatMessagesTable, ChatRefsTable, OrchestratorDb } from "./schema.ts";
-
-type MessageRow = Selectable<ChatMessagesTable>;
-type RefRow = Selectable<ChatRefsTable>;
-
-async function withRefs(
-  db: Kysely<OrchestratorDb>,
-  rows: readonly MessageRow[],
-): Promise<ChatMessage[]> {
-  const first = rows[0];
-  if (first === undefined) return [];
-  const refs = await db
-    .selectFrom("orchestrator_chat_refs")
-    .selectAll()
-    .where("project_id", "in", [...new Set(rows.map((r) => r.project_id))])
-    .where(
-      "message_id",
-      "in",
-      rows.map((r) => r.id),
-    )
-    .execute();
-  const byMessage = Map.groupBy(refs, (r: RefRow) => `${r.project_id}/${r.message_id}`);
-  return rows.map((row) => rowToMessage(row, byMessage.get(`${row.project_id}/${row.id}`) ?? []));
-}
+import {
+  asksNothing,
+  insertMessage,
+  messagesWithQuestions,
+  withRefs,
+  type MessageRow,
+} from "./message-queries.ts";
+import { questionMethods } from "./question-repository.ts";
+import type { OrchestratorDb } from "./schema.ts";
 
 type Messages = SelectQueryBuilder<OrchestratorDb, "orchestrator_chat_messages", MessageRow>;
 
@@ -82,20 +66,6 @@ async function readBranches(
   };
 }
 
-function refValues(m: NewChatMessage, id: string) {
-  const rows = (role: string, refs: NewChatMessage["references"]) =>
-    refs.map((ref, position) => ({
-      project_id: m.projectId,
-      message_id: id,
-      position,
-      role,
-      kind: ref.kind,
-      ref_id: ref.id,
-      version: ref.version,
-    }));
-  return [...rows("chip", m.references), ...rows("widget", m.widgets)];
-}
-
 export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
   const find = (p: ProjectId, id: string) =>
     db
@@ -104,6 +74,20 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       .where("project_id", "=", p)
       .where("id", "=", id)
       .executeTakeFirst();
+
+  const get = async (p: ProjectId, id: string): Promise<ChatMessage | undefined> => {
+    const rows = await messagesWithQuestions(db)
+      .where("m.project_id", "=", p)
+      .where("m.id", "=", id)
+      .execute();
+    return (await withRefs(db, rows))[0];
+  };
+
+  const stored = async (p: ProjectId, id: string): Promise<ChatMessage> => {
+    const message = await get(p, id);
+    if (message === undefined) throw new Error("unreachable: stored message vanished");
+    return message;
+  };
 
   const attemptOf = (row: MessageRow): number => row.handed_back_attempt ?? 1;
 
@@ -134,7 +118,7 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
   };
 
   const toPending = async (rows: readonly MessageRow[]) => {
-    const messages = await withRefs(db, rows);
+    const messages = await withRefs(db, rows.map(asksNothing));
     return messages.map((message, i) => {
       const row = rows[i];
       const note = row?.handed_back_reason;
@@ -148,65 +132,31 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
 
   return {
     async insert(m) {
-      const { row, added } = await db.transaction().execute(async (trx) => {
-        const byKey = await trx
-          .selectFrom("orchestrator_chat_messages")
-          .selectAll()
-          .where("project_id", "=", m.projectId)
-          .where("idempotency_key", "=", m.key)
-          .executeTakeFirst();
-        if (byKey !== undefined) return { row: byKey, added: false };
-        const next = await trx
-          .selectFrom("orchestrator_chat_messages")
-          .select(sql<number>`coalesce(max(seq), 0) + 1`.as("seq"))
-          .where("project_id", "=", m.projectId)
-          .executeTakeFirstOrThrow();
-        const id = `msg-${next.seq}`;
-        const inserted = await trx
-          .insertInto("orchestrator_chat_messages")
-          .values({
-            project_id: m.projectId,
-            seq: next.seq,
-            id,
-            author: m.author,
-            text: m.text,
-            thread_kind: m.thread?.kind ?? null,
-            thread_id: m.thread?.id ?? null,
-            reply_to: m.replyTo ?? null,
-            idempotency_key: m.key,
-            submitted_attempt: 0,
-            handed_back_attempt: null,
-            handed_back_at: null,
-            handed_back_reason: null,
-            created_at: m.at.getTime(),
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-        const refs = refValues(m, id);
-        if (refs.length > 0) await trx.insertInto("orchestrator_chat_refs").values(refs).execute();
-        return { row: inserted, added: true };
-      });
-      const [message] = await withRefs(db, [row]);
-      if (message === undefined) throw new Error("unreachable: stored message vanished");
-      return { message, added };
+      const { id, added } = await db.transaction().execute((trx) => insertMessage(trx, m));
+      return { message: await stored(m.projectId, id), added };
     },
 
-    async get(p, id) {
-      const row = await find(p, id);
-      if (row === undefined) return undefined;
-      return (await withRefs(db, [row]))[0];
+    ...questionMethods(db, stored),
+
+    get,
+
+    async many(p, ids) {
+      if (ids.length === 0) return [];
+      const rows = await messagesWithQuestions(db)
+        .where("m.project_id", "=", p)
+        .where("m.id", "in", ids)
+        .orderBy("m.seq")
+        .execute();
+      return withRefs(db, rows);
     },
 
     async page(p, { beforeSeq, limit, thread }) {
-      let query = db
-        .selectFrom("orchestrator_chat_messages")
-        .selectAll()
-        .where("project_id", "=", p);
-      if (beforeSeq !== undefined) query = query.where("seq", "<", beforeSeq);
+      let query = messagesWithQuestions(db).where("m.project_id", "=", p);
+      if (beforeSeq !== undefined) query = query.where("m.seq", "<", beforeSeq);
       if (thread !== undefined) {
-        query = query.where("thread_kind", "=", thread.kind).where("thread_id", "=", thread.id);
+        query = query.where("m.thread_kind", "=", thread.kind).where("m.thread_id", "=", thread.id);
       }
-      const rows = await query.orderBy("seq", "desc").limit(limit).execute();
+      const rows = await query.orderBy("m.seq", "desc").limit(limit).execute();
       return withRefs(db, rows);
     },
 
@@ -240,6 +190,11 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
     async isHandedBack(p, id, currentAttempt) {
       const row = await find(p, id);
       return row?.handed_back_attempt === currentAttempt;
+    },
+
+    async handedBackReason(p, id, attempt) {
+      const row = await find(p, id);
+      return row?.handed_back_attempt === attempt ? (row.handed_back_reason ?? "") : undefined;
     },
 
     async pendingSubmissions(p) {
@@ -335,7 +290,10 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
         ],
         page,
       );
-      return { items: await withRefs(db, rows), ...(next === undefined ? {} : { next }) };
+      return {
+        items: await withRefs(db, rows.map(asksNothing)),
+        ...(next === undefined ? {} : { next }),
+      };
     },
 
     async rememberUndelivered(p, eventId, route) {

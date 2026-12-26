@@ -5,7 +5,7 @@ import { slotOrder as orderSlots } from "../domain/slot-order.ts";
 import { deriveStatus, type StatusContext } from "../domain/status.ts";
 import type { ChangeRow } from "./changes-service.ts";
 import { readRepo, type ChangesServiceDeps } from "./deps.ts";
-import type { ChangeRepository, StepReadOptions } from "./ports.ts";
+import type { ChangeRepository, ClosedChange, StepReadOptions } from "./ports.ts";
 import { notFound } from "./run-command.ts";
 
 type DependencyState = "open" | "merged" | "abandoned";
@@ -103,6 +103,13 @@ export async function listOpenChanges(
   const open = await readRepo(deps).openByProject(projectId);
   return rowsOf(deps, projectId, open, { openOnly: true });
 }
+
+/** The project's changes closed at or after `since`; a fixed number of queries, no dependency reads. */
+export const listClosedSince = (
+  deps: ChangesServiceDeps,
+  projectId: ProjectId,
+  since: Date,
+): Promise<readonly ClosedChange[]> => readRepo(deps).closedSince(projectId, since);
 
 export const timeline = (
   deps: ChangesServiceDeps,

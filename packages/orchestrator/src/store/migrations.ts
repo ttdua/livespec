@@ -119,5 +119,31 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701080000_orchestrator_clarifications": {
+      up: async (trx) => {
+        await sql`
+          create table orchestrator_clarifications (
+            project_id text not null,
+            message_id text not null,
+            attempt integer not null,
+            question_id text not null,
+            choices text not null,
+            settled_target text,
+            settled_by text,
+            settled_done integer not null default 0,
+            primary key (project_id, message_id, attempt),
+            unique (project_id, question_id)
+          )
+        `.execute(trx);
+        await sql`
+          alter table orchestrator_chat_messages add column clarified_attempt integer
+        `.execute(trx);
+        await sql`
+          create index orchestrator_clarifications_unsettled
+            on orchestrator_clarifications (project_id)
+            where settled_done = 0
+        `.execute(trx);
+      },
+    },
   },
 };

@@ -251,6 +251,7 @@ export type ChatSeed = {
     advanceTo?: string;
     abandon?: boolean;
     merge?: boolean;
+    mergeAfter?: boolean;
   }[];
   requests?: { change: string; ask: string; whyNow: string }[];
   shapings?: { title: string }[];
@@ -268,6 +269,16 @@ export type ChatSeed = {
     thread?: string;
     routing?: { decision: "reply" | "command" | "attach" | "shape"; change?: string };
     redirects?: { decision: "reply" | "command" | "attach" | "shape"; change?: string }[];
+    /** The orchestrator's question about the message at the 1-based `about`; `text` asks it. */
+    question?: {
+      about: number;
+      choices: {
+        decision: "reply" | "attach" | "shape";
+        change?: string;
+        shaping?: string;
+        title?: string;
+      }[];
+    };
   }[];
 };
 

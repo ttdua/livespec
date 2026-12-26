@@ -149,6 +149,29 @@ describe("a started change define-gate with a waiting request", () => {
   });
 });
 
+describe("a Shaping Rate limits", () => {
+  beforeEach(async ({ screen }) => {
+    const { projectId } = await seedChat(screen, {
+      shapings: [{ title: "Rate limits" }],
+      messages: [],
+    });
+    await openPage(screen, `/?d=chat:${projectId}`);
+  });
+
+  test("Livespec references in the composer / Choose a Shaping", async ({ agent, screen }) => {
+    await agent.act("Type {text} in the Message box", { params: { text: "@sh:rate" } });
+    const picker = screen.getByRole("listbox", "References");
+    await expect(picker.getByRole("option")).toHaveCount(1);
+    await expect(picker.getByRole("option")).toContainText("shaping");
+    await expect(picker.getByRole("option")).toContainText("Rate limits");
+    await agent.act("Choose the Shaping Rate limits in the picker");
+    await expect(picker).toHaveCount(0);
+    const composer = screen.getByRole("textbox", "Message");
+    await expect(composer).toContainText("Rate limits");
+    await expect(composer).not.toContainText("@sh:");
+  });
+});
+
 describe("an issue 12 and a pull request 30", () => {
   beforeEach(async ({ screen }) => {
     const { projectId } = await seedChat(screen, {

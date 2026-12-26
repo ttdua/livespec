@@ -21,3 +21,9 @@ test("option labels", () => {
     "Just answer",
   ]);
 });
+
+test("Just answer while a question is open", () => {
+  const waiting = redirectOptions({ decision: "reply", at }, true);
+  expect(waiting.filter((o) => o.disabled)).toEqual([]);
+  expect(disabled("reply")).toEqual(["answer"]);
+});

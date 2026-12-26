@@ -1,6 +1,6 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { Change, StepKind, TimelineStep } from "../../src/domain/change.ts";
-import type { ChangeRepository, StepReadOptions } from "../../src/server/ports.ts";
+import type { ChangeRepository, ClosedChange, StepReadOptions } from "../../src/server/ports.ts";
 
 const isOpen = (change: Change) => change.state.stage !== "closed";
 
@@ -25,6 +25,23 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
     },
     async openByProject(projectId) {
       return (await repo.byProject(projectId)).filter(isOpen);
+    },
+    async closedSince(projectId, since) {
+      const closed: ClosedChange[] = [];
+      for (const c of changes.values()) {
+        if (c.projectId !== projectId || c.state.stage !== "closed") continue;
+        if (c.state.closedAt < since) continue;
+        closed.push({
+          id: c.id,
+          name: c.name,
+          outcome: c.state.outcome.kind,
+          closedAt: c.state.closedAt,
+        });
+      }
+      return closed.toSorted(
+        (a, b) =>
+          b.closedAt.getTime() - a.closedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
     },
     async byIds(ids) {
       return ids.flatMap((id) => changes.get(id) ?? []);

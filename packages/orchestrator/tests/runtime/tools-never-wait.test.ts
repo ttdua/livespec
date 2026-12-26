@@ -33,6 +33,14 @@ const calls: readonly (readonly [string, Parameters<typeof fauxToolCall>[1]])[] 
     "route_message",
     { messageId: "msg-1", decision: "command", reason: "pause", evidence: ["pause c1"] },
   ],
+  [
+    "ask_clarification",
+    {
+      messageId: "msg-2",
+      question: "Where should this go?",
+      choices: [{ decision: "attach", target: "ref:change/c1@1" }, { decision: "reply" }],
+    },
+  ],
 ];
 
 test("Run ends after the tools return", async () => {
@@ -51,6 +59,7 @@ test("Run ends after the tools return", async () => {
     fauxAssistantMessage("done"),
   ]);
   await kit.post("pause c1", "k1");
+  await kit.post("limit the logins", "k2");
   const c = await kit.runtime.conversationFor(P1);
   await c.waitForIdle(ctx);
 
@@ -59,6 +68,9 @@ test("Run ends after the tools return", async () => {
     ToolResultEntry.is(e),
   );
   expect(results).toHaveLength(calls.length);
+  expect((await kit.chat.unsettledQuestions(P1)).map((q) => q.question?.messageId)).toEqual([
+    "msg-2",
+  ]);
   const live = await kit.runtime.harness.snapshot(LiveDoc, c.id, ctx);
   expect(live?.run).toBeUndefined();
   expect(live?.runFailure).toBeUndefined();

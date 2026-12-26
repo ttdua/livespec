@@ -38,3 +38,9 @@ test("redirect history is redirected with a tooltip", () => {
   expect(line.redirected).toBe(true);
   expect(line.tooltip).toEqual(["→ answered", "→ Shaping"]);
 });
+
+test("Waiting for a choice", () => {
+  const line = routingLine({ current: view("reply"), history: [] }, true);
+  expect(line).toMatchObject({ text: "→ waiting for your choice", canRedirect: true });
+  expect(line.changeId).toBeUndefined();
+});

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, idOf } from "@livespec/contracts";
 import { formatChip } from "@livespec/references";
 import { ANSWER_REDIRECT_REASON } from "../../src/domain/texts.ts";
+import { createMessageLock } from "../../src/server/message-lock.ts";
 import { createOrchestratorService } from "../../src/server/orchestrator-service.ts";
-import type { RedirectTarget } from "../../src/server/redirect.ts";
+import type { RedirectTarget } from "../../src/domain/clarification.ts";
 import { routeMessage } from "../../src/server/tools/route-message.ts";
 import { P1, P2, setupOrchestrator, type OrchestratorTestbed } from "../testing/testbed.ts";
 
@@ -189,7 +190,7 @@ describe("redirectMessage to the same target", () => {
     const record = must(await s.service.redirectMessage(P1, id, change("c1")));
     expect(record.redirects).toHaveLength(1);
     const inputs = await inputsOf(s, "s1");
-    expect(inputs.map((i) => i.idempotencyKey)).toEqual([`chat:p1:${id}:2`]);
+    expect(inputs.map((i) => i.idempotencyKey)).toEqual([`chat:p1:${id}:2:c1`]);
     expect(await s.chat.isHandedBack(P1, id, 3)).toBe(false);
   });
 
@@ -213,7 +214,7 @@ describe("redirectMessage effects", () => {
     must(await s.service.redirectMessage(P1, id, change("c1")));
     const inputs = await inputsOf(s, "s1");
     expect(inputs.map((i) => [i.class, i.text, i.idempotencyKey])).toEqual([
-      ["instruction", "do the thing", "chat:p1:msg-3:2"],
+      ["instruction", "do the thing", "chat:p1:msg-3:2:c1"],
     ]);
     expect(await current_(s, id)).toMatchObject({ decision: "attach", changeId: "c1" });
   });
@@ -254,7 +255,7 @@ describe("redirectMessage effects", () => {
       return open(input);
     };
     must(await s.service.redirectMessage(P1, id, newShaping("T")));
-    expect(keys).toEqual(["redirect:p1:msg-5:2"]);
+    expect(keys).toEqual(["redirect:p1:msg-5:2:e632b7095b0bf32c"]);
   });
 
   test("Redirect to an open Shaping", async () => {
@@ -399,11 +400,14 @@ describe("redirectMessage to an answer", () => {
         return s.chat.markHandedBack(...args);
       },
     };
-    const service = createOrchestratorService({ ...s.deps, chat });
-    const results = await Promise.all([
-      service.redirectMessage(P1, id, { decision: "reply" }),
-      service.redirectMessage(P1, id, { decision: "reply" }),
-    ]);
+    // Each call has its own lock, so only the mark decides between them.
+    const answerWithOwnLock = () =>
+      createOrchestratorService({
+        ...s.deps,
+        chat,
+        messageLock: createMessageLock(),
+      }).redirectMessage(P1, id, { decision: "reply" });
+    const results = await Promise.all([answerWithOwnLock(), answerWithOwnLock()]);
     expect(results.map((r) => must(r).redirects.length)).toEqual([1, 1]);
     expect(submissionsOf(s, id).filter((x) => x.attempt === 3)).toHaveLength(1);
   });
@@ -628,5 +632,59 @@ describe("redirectMessage and the named issues", () => {
     expect(s.shapings.sourcesOf(sh)).toContainEqual(
       expect.objectContaining({ kind: "issue", number: 12 }),
     );
+  });
+});
+
+describe("redirectMessage while a question is open", () => {
+  const reply: RedirectTarget = { decision: "reply" };
+  async function asked(s: OrchestratorTestbed) {
+    s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+    const id = await post(s, 1);
+    const question = must(
+      await s.service.askClarification(P1, {
+        messageId: id,
+        question: "Where should this go?",
+        choices: [change("c1"), reply],
+      }),
+    );
+    return { id, question: question.id };
+  }
+  const settledOf = async (s: OrchestratorTestbed, question: string) =>
+    (await s.chat.get(P1, question))?.question?.settled;
+
+  test("Redirect while a pick is applied", async () => {
+    const s = await setup();
+    const { id, question } = await asked(s);
+    const enqueuing = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const inputs: typeof s.deps.inputs = {
+      ...s.deps.inputs,
+      enqueue: async (...args) => {
+        enqueuing.resolve();
+        await release.promise;
+        return s.deps.inputs.enqueue(...args);
+      },
+    };
+    const service = createOrchestratorService({ ...s.deps, inputs });
+    const pick = service.answerQuestion(P1, question, 0);
+    await enqueuing.promise;
+    const redirect = service.redirectMessage(P1, id, newShaping("Per-user limits"));
+    release.resolve();
+    must(await pick);
+    expect(must(await redirect).redirects.map((x) => x.decision)).toEqual(["attach", "shape"]);
+    expect(await settledOf(s, question)).toEqual({ target: change("c1"), by: "user", done: true });
+  });
+
+  test("Answer while a question is open", async () => {
+    const s = await setup();
+    const { id, question } = await asked(s);
+    const before = s.conversation.submissions.length;
+    const record = must(await s.service.redirectMessage(P1, id, reply));
+    expect(record.routing.decision).toBe("reply");
+    expect(record.redirects.map((x) => x.decision)).toEqual(["reply"]);
+    expect(s.conversation.submissions.slice(before)).toEqual([
+      { projectId: P1, messageId: id, attempt: 3, note: ANSWER_REDIRECT_REASON },
+    ]);
+    expect(await settledOf(s, question)).toEqual({ target: reply, by: "user", done: true });
   });
 });

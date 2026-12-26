@@ -7,7 +7,7 @@ import { fakeProjectUnits } from "@livespec/projects/fakes";
 import { systemClock, systemIdGenerator, noopTracer } from "@livespec/contracts/system";
 import { InMemoryEventBus, noopLogger } from "@livespec/contracts/fakes";
 import { openStore, type OutboxTables } from "@livespec/store";
-import { bodyOf } from "../support/helpers.ts";
+import { serverState, watchStream } from "../support/stream-watch.ts";
 import { IDLE_TIMEOUT_SECONDS } from "../../../apps/web/src/lib/server/daemon/serve-options.ts";
 import { HEARTBEAT_INTERVAL_MS } from "../../../apps/web/src/lib/server/daemon/stream-heartbeat.ts";
 import { launchServer, remoteUrl } from "../../support/web-binary.ts";
@@ -22,29 +22,6 @@ const CHAT = "src/lib/features/chat/remote/chat.remote.ts";
 /** devalue for `{ slot: "t/0", gen: 1, refs: [{ kind: "unknown", id: "a" }] }`. */
 const REFS = [{ slot: 1, gen: 2, refs: 3 }, "t/0", 1, [4], { kind: 5, id: 6 }, "unknown", "a"];
 
-/** Reads a live stream in the background, counting SSE frames (split on a blank line). */
-function watch(response: Response) {
-  const seen = { data: 0, comments: 0, closed: false };
-  const reader = bodyOf(response).getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  void (async () => {
-    for (;;) {
-      const chunk = await reader.read().catch(() => ({ done: true, value: undefined }));
-      if (chunk.done) break;
-      buffer += decoder.decode(chunk.value, { stream: true });
-      const frames = buffer.split("\n\n");
-      buffer = frames.pop() ?? "";
-      for (const frame of frames) {
-        if (frame.startsWith(": ")) seen.comments += 1;
-        else if (frame.startsWith("data: ")) seen.data += 1;
-      }
-    }
-    seen.closed = true;
-  })();
-  return { seen, cancel: () => reader.cancel().catch(() => undefined) };
-}
-
 /**
  * The compiled binary registers no dialog kind and no attention source, and no HTTP path
  * publishes a `request.opened` event or changes an item, so a data change cannot be caused from
@@ -58,15 +35,17 @@ test.concurrent("live streams stay open and alive past the connection idle timeo
     const abort = new AbortController();
     const open = (url: URL) =>
       fetch(url, { headers: { accept: "text/event-stream" }, signal: abort.signal });
-    const waiting = watch(await open(remoteUrl(server.base, ATTENTION, "waitingForYou", ["p1"])));
-    const items = watch(await open(remoteUrl(server.base, ITEM, "watchItems", REFS)));
+    const waiting = watchStream(
+      await open(remoteUrl(server.base, ATTENTION, "waitingForYou", ["p1"])),
+    );
+    const items = watchStream(await open(remoteUrl(server.base, ITEM, "watchItems", REFS)));
 
     await Bun.sleep(IDLE_MS);
 
     const minHeartbeats = Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1;
     for (const stream of [waiting, items]) {
+      expect(stream.seen.end, serverState(server.proc, server.out.stderr)).toBeUndefined();
       expect(stream.seen.data).toBeGreaterThanOrEqual(1);
-      expect(stream.seen.closed).toBe(false);
       expect(stream.seen.comments).toBeGreaterThanOrEqual(minHeartbeats);
     }
     abort.abort();
@@ -123,7 +102,7 @@ test.concurrent(
       const known = await fetch(remoteUrl(server.base, SPECS, "getSpecs", arg));
       expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
       const abort = new AbortController();
-      const specs = watch(
+      const specs = watchStream(
         await fetch(remoteUrl(server.base, SPECS, "watchSpecs", arg), {
           headers: { accept: "text/event-stream" },
           signal: abort.signal,
@@ -132,8 +111,8 @@ test.concurrent(
 
       await Bun.sleep(IDLE_MS);
 
+      expect(specs.seen.end, serverState(server.proc, server.out.stderr)).toBeUndefined();
       expect(specs.seen.data).toBeGreaterThanOrEqual(1);
-      expect(specs.seen.closed).toBe(false);
       expect(specs.seen.comments).toBeGreaterThanOrEqual(
         Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
       );
@@ -157,7 +136,7 @@ test.concurrent(
       expect(`seeded project: ${known.status}`).toBe("seeded project: 200");
       await known.arrayBuffer();
       const abort = new AbortController();
-      const chat = watch(
+      const chat = watchStream(
         await fetch(remoteUrl(server.base, CHAT, "watchChat", arg), {
           headers: { accept: "text/event-stream" },
           signal: abort.signal,
@@ -166,8 +145,8 @@ test.concurrent(
 
       await Bun.sleep(IDLE_MS);
 
+      expect(chat.seen.end, serverState(server.proc, server.out.stderr)).toBeUndefined();
       expect(chat.seen.data).toBeGreaterThanOrEqual(1);
-      expect(chat.seen.closed).toBe(false);
       expect(chat.seen.comments).toBeGreaterThanOrEqual(
         Math.floor(IDLE_MS / HEARTBEAT_INTERVAL_MS) - 1,
       );
