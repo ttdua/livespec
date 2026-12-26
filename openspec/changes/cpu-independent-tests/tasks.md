@@ -28,8 +28,16 @@ Blocked by: 1, 2
 
 ## 5. Acceptance under load
 
-Blocked by: 1, 2, 3, 4
+Blocked by: 1, 2, 3, 4, 6
 
-- [x] 5.1 `task test:unit` passes three times in a row beside a CPU-heavy job
-- [x] 5.2 `tests/repo/web-typecheck.test.ts` passes 20 times in a row beside a CPU-heavy job
+- [ ] 5.1 `task test:unit` passes three times in a row beside a CPU-heavy job
+- [ ] 5.2 `tests/repo/web-typecheck.test.ts` passes 20 times in a row beside a CPU-heavy job
 - [ ] 5.3 `task check` passes, and the diff raises no timeout and adds no retry
+
+## 6. Tests that failed in the acceptance runs
+
+Blocked by: 4
+
+- [ ] 6.1 "Restart delivers unread Inputs once" waits until both Inputs are read and the session is idle
+- [ ] 6.2 The `model-pools` end to end test and the MCP check test run their real probe on `ManualTimers`
+- [ ] 6.3 The deadline guard refuses a numeric limit for a real probe

@@ -47,6 +47,7 @@ All are test support; none is public.
 | `watchStream` | new | `(response: Response) => WatchedStream` | no |
 | `serverState` | new | `(proc: Pick<Bun.Subprocess, "exitCode" \| "signalCode">, stderr: string) => string` | no |
 | `writeThenExec` | modified (moved, wider) | `(_file: string, source: string) => number[]` | no |
+| `injectedDeadlines` | modified (sees more) | `(_file: string, source: string) => number[]` | no |
 | `callsCargo` | new | `(shell: string) => boolean` | no |
 | `cargoRuns` | new | `(source: string, cargoScripts: readonly string[]) => number[]` | no |
 | `WRITTEN_PROGRAM_ALLOWED`, `CARGO_ALLOWED` | new | `readonly Reasoned[]` | no |
@@ -313,7 +314,7 @@ const ADDS_EXECUTE =
 
 **Covers:** 5.1, 5.2, 5.3
 **Difficulty:** Easy
-**Blocked by:** Task 1, Task 2, Task 3, Task 4
+**Blocked by:** Task 1, Task 2, Task 3, Task 4, Task 6
 
 **Files:** none in the repository; the results go to `apply.md`.
 
@@ -345,6 +346,40 @@ echo "ALL PASSED"
 
 ---
 
+## Task 6: Tests that failed in the acceptance runs — implements 6
+
+**Covers:** 6.1, 6.2, 6.3
+**Difficulty:** Normal
+**Blocked by:** Task 4
+
+Added after the first acceptance runs, with the user's approval. It runs before Task 5, which is then repeated.
+
+**Files:**
+- Modify: `tests/web/session-pool-acceptance.test.ts`, `packages/model-pools/tests/server/model-pools.e2e.test.ts`, `packages/mcp-library/tests/server/check.test.ts`
+- Modify: `tests/repo/determinism-scan.ts` (`injectedDeadlines` and the R6 lines of the header)
+- Test: `tests/repo/test-determinism.test.ts` (`describe("injectedDeadlines")`)
+
+- [ ] **Step 1: Write the failing scan tests**
+
+| Case | Test case body | Expected |
+|---|---|---|
+| flags a numeric limit of a real agent probe | `createModelPools({ probe: createAcpProbe(), probeTimeoutMs: 10_000 });` | its line |
+| flags a numeric limit of a real MCP probe | `setup({ probe: sdkMcpProbe({ logger }), checkTimeoutMs: 8000 });` | its line |
+| accepts a real probe on manual timers | `createModelPools({ probe: createAcpProbe({ timers: new ManualTimers() }), probeTimeoutMs: 10_000 });` | `[]` |
+| accepts a limit forwarded to a fake probe | `createModelPools({ probe: scriptedProbe(), probeTimeoutMs: 1234 });` | `[]` |
+
+- [ ] **Step 2:** Run `bun test --timeout=30000 ./tests/repo/test-determinism.test.ts`. Expected: the two "flags" cases fail.
+- [ ] **Step 3: Extend `injectedDeadlines`.** In a test case without `ManualTimers` that calls `createAcpProbe(` or `sdkMcpProbe(`, it reports each `probeTimeoutMs:` or `checkTimeoutMs:` followed by a digit, whatever the case asserts. Say so in the R6 lines of the header, and that a limit in a constant or a probe made by a helper outside the test case is not seen.
+- [ ] **Step 4:** Run it. Expected: the new cases pass, and R6 fails naming exactly `model-pools.e2e.test.ts` (`probeTimeoutMs: 10_000,`) and `check.test.ts` (`checkTimeoutMs: 8000,`). Do not list them.
+- [ ] **Step 5: Fix both.** `model-pools.e2e.test.ts`: `createAcpProbe({ timers: new ManualTimers() })`, no `probeTimeoutMs`, and `expect(checked).toMatchObject({ ok: true, value: { ok: true } })`, so a failure prints its code. `check.test.ts`, "checks through the SDK probe": the library that must succeed gets `sdkMcpProbe({ logger: noopLogger, timers: new ManualTimers() })` and no `checkTimeoutMs`. The one for the silent server keeps 200 ms and gets its own `sdkMcpProbe({ logger: noopLogger })`, because that deadline must fire.
+- [ ] **Step 6: Change "Restart delivers unread Inputs once".** `startOnFake` also returns `changeId`. Replace the wait for the first prompt and the `Bun.sleep(100)` by one `until(..., "both Inputs read and the session idle", 5000)`. Its condition: `inputState` of both Inputs is `read`, and `listSessions({ changeId })` shows the session `idle`. All assertions after it stay.
+- [ ] **Step 7:** Run the four test files. Expected: all pass, R6 included.
+- [ ] **Step 8:** Check that an Input sent twice still fails: in the test only, append a second `session/prompt` record with the text `first held` to the `second` record file after the wait; expect the length assertion to fail; remove it.
+- [ ] **Step 9:** Run `task lint`. Expected: exit 0.
+- [ ] **Step 10: Commit** `test: wait for what the restart, model pool and MCP tests check`
+
+---
+
 ## Scenario → test
 
 All in `tests/repo/`. "R*n*" is the repository rule in `test-determinism.test.ts`, "scan" the named case in `executable-scan.test.ts`.
@@ -360,6 +395,8 @@ New or changed:
 - Cargo in a repository test is refused → scan "cargo as the program"; R14
 - Cargo through a repository script is refused → scan "a script that runs cargo"; R14
 - Listed cargo run is accepted → R14 with `CARGO_ALLOWED`; `reconcile` "names a stale entry"
+- Wall-clock limit of a real probe is refused → `injectedDeadlines` "flags a numeric limit of a real agent probe", "... of a real MCP probe"; R6
+- Limit forwarded to a fake probe is accepted → `injectedDeadlines` "accepts a limit forwarded to a fake probe"
 
 Unchanged, covered by existing tests, in `test-determinism.test.ts` unless named:
 

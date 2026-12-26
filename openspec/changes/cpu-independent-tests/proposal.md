@@ -7,6 +7,8 @@ The pre-push hook runs `task test:unit`, so a test that runs out of time on a bu
 - The release preflight, project hook and journey task tests use helper scripts committed to the repository instead of writing one per case. So does the hook test of `packages/repo-git/tests/git-cli/exec.test.ts`, which the wider guard would refuse.
 - The release preflight tests use a fake `cargo` and one git repository for all cases.
 - The idle stream tests report how a stream closed, and the state of the server, when they fail.
+- "Restart delivers unread Inputs once" waits until both Inputs are read and the session is idle, instead of 100 ms.
+- The `model-pools` end to end test and the MCP check test run their real probe on a manual clock.
 
 **Write then exec guard**
 - From: refuses a script that a test writes, makes executable and starts itself.
@@ -20,6 +22,12 @@ The pre-push hook runs `task test:unit`, so a test that runs out of time on a bu
 - Reason: a real `cargo` run in a unit test competes with the other test workers.
 - Impact: tests only.
 
+**Deadline guard**
+- From: does not see a deadline passed as `probeTimeoutMs` or `checkTimeoutMs`.
+- To: refuses a number there when the test case uses a real probe without a manual clock.
+- Reason: a busy machine can use up such a limit before the probed process has started.
+- Impact: tests only.
+
 No timeout is raised and no retry is added.
 
 ## Capabilities
@@ -30,10 +38,10 @@ None.
 
 ### Modified Capabilities
 
-- `test-determinism`: the requirement *Test determinism guards* gets the wider write then exec rule and the new `cargo` rule.
+- `test-determinism`: the requirement *Test determinism guards* gets the wider write then exec rule, the new `cargo` rule and the wider deadline rule.
 
 ## Impact
 
-- Tests: `tests/repo/`, `tests/web/live/`, `tests/web/support/`, `packages/repo-git/tests/`.
+- Tests: `tests/repo/`, `tests/web/live/`, `tests/web/support/`, `packages/repo-git/tests/`, `packages/model-pools/tests/`, `packages/mcp-library/tests/`.
 - No production code, API, dependency or `Taskfile.yml` change.
 - #359 (web type check test) needs no code change; the acceptance runs check it.

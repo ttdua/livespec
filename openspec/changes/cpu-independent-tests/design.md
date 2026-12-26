@@ -13,7 +13,8 @@ The guards live in `tests/repo/test-determinism.test.ts`. They are lexical scans
 
 **Non-Goals:**
 - Hooks that `lefthook install` writes. The two Lefthook tests check that real program.
-- `packages/mcp-library/tests/server/check.test.ts`, "checks through the SDK probe" (named in a comment of #272): it took 0.5 s under load against its limit of 8 s and was never seen to fail. Take it up when it does.
+- A guard against fixed sleeps in unit tests. About 60 lines have one, and each needs its own look; the review convention in *Tests wait on observable signals* covers them until then.
+- The rest of #327: retries of a Shaping and cut turns after a restart.
 - A type-aware scan. A path or command built in another file stays unseen, and the header of the scan says so.
 
 ## Decisions
@@ -36,6 +37,10 @@ The guards live in `tests/repo/test-determinism.test.ts`. They are lexical scans
 **7. What the `cargo` rule (R14) reports in `tests/repo`:** `cargo` as the program of an argument list or of a spawn or exec call, a `cargo` shell template, a `cargo` command picked by its prefix (as `rust-rules.test.ts` picks from `Taskfile.yml`), and the path of a script in `scripts/` that calls `cargo`, when it is run or its path is built. The last form is how the preflight tests ran it. Two places are listed: the Clippy tests, and the preflight script, which gets the fake.
 
 **8. The stream reader becomes a support helper with its own tests** (`tests/web/support/stream-watch.ts`). It keeps how the stream ended: `ended` when the server closed it, `failed` with the error when the connection broke, each with the time since the start. The failure message adds the exit code or signal of the server process and its error output, built by `serverState`, a pure function with its own test.
+
+**9. "Restart delivers unread Inputs once" waits for both Inputs to be read and the session to be idle.** Under load the first prompt after the resume carries only the phase entry, and the held Inputs come in the next one; the test read too early. In 480 runs under load 10 were late and no Input was lost, so the product is right. When the session is idle nothing is left to send, so an Input sent twice still fails the test. Alternative: wait for the text of both Inputs. Rejected, because a second copy could still be on its way.
+
+**10. Real probes that must succeed get `ManualTimers`.** Their deadline then never fires; the limit of the test case stops a hang. The deadline scan (R6) also reports a numeric `probeTimeoutMs` or `checkTimeoutMs` in a test case that calls `createAcpProbe` or `sdkMcpProbe` without `ManualTimers`. It asks for a real probe because the same options are only stored or forwarded in tests with a fake one.
 
 ## Risks / Trade-offs
 
