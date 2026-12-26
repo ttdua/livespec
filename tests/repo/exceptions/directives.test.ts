@@ -318,7 +318,107 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "//\u200boxlint-disable-next-line no-debugger\nf();",
     [],
   ],
+  [
+    "a reason after the rule list is approvable",
+    "a.ts",
+    "// oxlint-disable-next-line no-debugger -- why\nf();",
+    [{ content: "// oxlint-disable-next-line no-debugger -- why\nf();" }],
+  ],
+  [
+    "a reason glued to the dashes still ends the rule list",
+    "a.ts",
+    "// oxlint-disable-next-line no-debugger --why\nf();",
+    [{ content: "// oxlint-disable-next-line no-debugger --why\nf();" }],
+  ],
+  [
+    "a list of scoped names with a reason is approvable",
+    "a.ts",
+    "// oxlint-disable-next-line typescript/a, typescript/b -- why\nf();",
+    [{ content: "// oxlint-disable-next-line typescript/a, typescript/b -- why\nf();" }],
+  ],
+  [
+    "a list of a comma and a space names no rule",
+    "a.ts",
+    "// oxlint-disable-next-line , \nf();",
+    [{ content: "// oxlint-disable-next-line ,\nf();", refusal: RULES }],
+  ],
+  [
+    "a list of a period names no rule",
+    "a.ts",
+    "// oxlint-disable-next-line .\nf();",
+    [{ content: "// oxlint-disable-next-line .\nf();", refusal: RULES }],
+  ],
+  [
+    "a list of a word with punctuation names no rule",
+    "a.ts",
+    "// oxlint-disable-next-line because!\nf();",
+    [{ content: "// oxlint-disable-next-line because!\nf();", refusal: RULES }],
+  ],
+  [
+    "a go nolint with only a dash names no rule",
+    "a.go",
+    "//nolint:--why\nfunc f() {",
+    [{ content: "//nolint:--why\nfunc f() {", refusal: RULES }],
+  ],
+  [
+    "a go nolint with a list of a period names no rule",
+    "a.go",
+    "//nolint:.\nfunc f() {",
+    [{ content: "//nolint:.\nfunc f() {", refusal: RULES }],
+  ],
+  [
+    "a go nolint list of two rules is approvable",
+    "a.go",
+    "//nolint:errcheck,gosec // why\nfunc f() {",
+    [{ content: "//nolint:errcheck,gosec // why\nfunc f() {" }],
+  ],
+  [
+    "a glob in a string does not open a comment",
+    "a.ts",
+    'const g = "src/**";\n// oxlint-disable-next-line no-debugger -- why\nf();\ng();',
+    [{ content: "// oxlint-disable-next-line no-debugger -- why\nf();" }],
+  ],
+  [
+    "a single-quoted glob does not open a comment",
+    "a.ts",
+    "const g = 'a/*';\n// oxlint-disable-next-line no-debugger -- why\nf();\ng();",
+    [{ content: "// oxlint-disable-next-line no-debugger -- why\nf();" }],
+  ],
+  [
+    "an escaped quote keeps the string open over a comment opener",
+    "a.ts",
+    'const g = "\\"/*";\n// oxlint-disable-next-line no-debugger -- why\nf();\ng();',
+    [{ content: "// oxlint-disable-next-line no-debugger -- why\nf();" }],
+  ],
+  [
+    "a line opener in a string does not end the row before a block opener after it",
+    "a.ts",
+    'const s = "a//b"; /* open\noxlint-disable-next-line no-debugger -- why\n*/ f();\ng();',
+    [{ content: "oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();" }],
+  ],
+  [
+    "an apostrophe after a letter opens no string, so the block comment opened after it still covers the code",
+    "a.ts",
+    "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();",
+    [{ content: "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();\ng();" }],
+  ],
 ];
+
+for (const tool of ["oxlint", "eslint"]) {
+  for (const line of ["next-line", "line"]) {
+    for (const form of ["--why", "---", "- why", "-- why"]) {
+      test(`${tool}-disable-${line} with "${form}" names no rule`, () => {
+        const source =
+          line === "line"
+            ? `f(); // ${tool}-disable-line ${form}`
+            : `// ${tool}-disable-next-line ${form}\nf();`;
+        expect(directiveFindings("a.ts", source).map((finding) => finding.refusal)).toEqual([
+          RULES,
+        ]);
+      });
+    }
+  }
+}
 
 for (const [name, file, source, expected] of cases) {
   test(name, () => {

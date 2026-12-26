@@ -30,12 +30,43 @@ const LATE_NAMES: readonly string[] = ["oxlint-disable", "eslint-disable", "@ts-
 const LATE = "it covers the rest of the file";
 const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
-const OPENER = /\/\/|\/\*|<!--/;
+const RULE_NAME = /^(?:@[\w-]+\/)?[A-Za-z][\w/-]*$/;
+const TOKEN = /\/\/|\/\*|<!--|["'`]/g;
 
-function nextOpener(text: string, from: number): { marker: string; index: number } | undefined {
-  const found = OPENER.exec(text.slice(from));
-  if (found === null) return undefined;
-  return { marker: found[0], index: from + found.index };
+type Token = { readonly marker: string; readonly index: number; readonly end: number };
+
+/** Index just after the quote that closes the literal opened at `start` on `text`, or -1. */
+function literalEnd(text: string, start: number): number {
+  const quote = text.charAt(start);
+  let index = start + 1;
+  while (index < text.length) {
+    const char = text.charAt(index);
+    if (char === quote) return index + 1;
+    index += char === "\\" ? 2 : 1;
+  }
+  return -1;
+}
+
+/** Whether a quote at `start` opens a literal: it closes on `text`, and an apostrophe is not after a letter or digit. */
+function opensLiteral(text: string, start: number): boolean {
+  if (literalEnd(text, start) < 0) return false;
+  return text.charAt(start) !== "'" || !/[\p{L}\p{Nd}]/u.test(text.charAt(start - 1));
+}
+
+/** The next comment opener or literal from `from`; a quote that opens no literal is skipped. */
+function nextToken(text: string, from: number): Token | undefined {
+  const pattern = new RegExp(TOKEN.source, "g");
+  pattern.lastIndex = from;
+  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+    const marker = match[0];
+    if (marker !== "'" && marker !== '"' && marker !== "`") {
+      return { marker, index: match.index, end: match.index + marker.length };
+    }
+    if (opensLiteral(text, match.index)) {
+      return { marker, index: match.index, end: literalEnd(text, match.index) };
+    }
+  }
+  return undefined;
 }
 
 type Scan = { readonly open: Close; readonly code: string };
@@ -55,12 +86,16 @@ function scanRow(text: string, open: Close): Scan {
       index = end + state.length;
       state = undefined;
     } else {
-      const opener = nextOpener(text, index);
-      if (opener === undefined) return { open: undefined, code: code + text.slice(index) };
-      code += text.slice(index, opener.index);
-      if (opener.marker === "//") return { open: undefined, code };
-      state = opener.marker === "/*" ? "*/" : "-->";
-      index = opener.index + opener.marker.length;
+      const token = nextToken(text, index);
+      if (token === undefined) return { open: undefined, code: code + text.slice(index) };
+      code += text.slice(index, token.index);
+      if (token.marker === "//") return { open: undefined, code };
+      if (token.marker === "/*" || token.marker === "<!--") {
+        state = token.marker === "/*" ? "*/" : "-->";
+      } else {
+        code += text.slice(token.index, token.end);
+      }
+      index = token.end;
     }
   }
 }
@@ -75,24 +110,31 @@ function rowsOf(source: string): Row[] {
   return rows;
 }
 
-function ruleText(name: string, rest: string): string {
+/**
+ * The rule names a directive lists. A list ends at a token that starts with `-`, which begins the
+ * reason; a Go `nolint` list is the one word after the colon.
+ */
+function ruleNames(name: string, rest: string): string[] {
   if (name === "nolint") {
-    if (!rest.startsWith(":")) return "";
-    const [list = ""] = rest.slice(1).trim().split(/\s/);
-    return list;
+    if (!rest.startsWith(":")) return [];
+    const [list = ""] = rest.slice(1).split(/\s/);
+    return list.split(",").filter((rule) => rule !== "");
   }
-  const [head = ""] = rest.replace(/(\*\/|-->).*$/, "").split(/\s*--(?:\s|$)/);
-  return head;
+  const words = rest
+    .replace(/(\*\/|-->).*$/, "")
+    .split(/[\s,]+/)
+    .filter((word) => word !== "");
+  const reason = words.findIndex((word) => word.startsWith("-"));
+  return reason < 0 ? words : words.slice(0, reason);
 }
 
 function refusalOf(name: string, rest: string): string | undefined {
   if (LATE_NAMES.includes(name.toLowerCase())) return LATE;
   if (name === "svelte-ignore" || name.startsWith("prettier-ignore")) return NO_END;
   if (name !== "nolint" && !name.endsWith("line")) return undefined;
-  const rules = ruleText(name, rest)
-    .split(/[\s,]+/)
-    .filter((rule) => rule !== "");
-  return rules.length === 0 || rules.includes("all") ? RULES : undefined;
+  const rules = ruleNames(name, rest);
+  const named = rules.length > 0 && rules.every((rule) => RULE_NAME.test(rule));
+  return named && !rules.includes("all") ? undefined : RULES;
 }
 
 /** Offset in `block` of the row that closes the comment, 0 when the comment ends on its own row. */

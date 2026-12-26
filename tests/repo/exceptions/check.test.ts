@@ -89,6 +89,15 @@ test.each([
   expect(await check({ config, entries: [approval(content)] })).toEqual({ stderr: "", code: 0 });
 });
 
+test("an ignore pattern removed with its entry passes", async () => {
+  const config = { ignorePatterns: ["a/**"] };
+  const approved = approval("ignorePatterns: a/**");
+  const withBoth = await check({ config, entries: [approved] });
+  expect(withBoth).toEqual({ stderr: "", code: 0 });
+
+  expect(await check({ entries: [] })).toEqual({ stderr: "", code: 0 });
+});
+
 test("an entry that matches nothing fails", async () => {
   const { stderr, code } = await check({
     entries: [approval("} catch {}", "packages/a/src/c.ts", "suppression")],
