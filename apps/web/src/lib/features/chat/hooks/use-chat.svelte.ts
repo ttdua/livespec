@@ -9,7 +9,7 @@ import {
   withRouting,
 } from "../domain/redirect.ts";
 import type { RedirectChoice } from "../domain/redirect.ts";
-import { aboutMessage, withoutRefusals, withPick } from "../domain/question.ts";
+import { withoutRefusals, withPick } from "../domain/question.ts";
 import type { ChatEntryView, ChatPageView, ChatVersions, RelatedView } from "../domain/views.ts";
 import {
   answerQuestion,
@@ -45,6 +45,9 @@ function settle(refresh: Promise<unknown>): void {
   refresh.catch(() => undefined);
 }
 
+/** A refused routing mutation and the message it would have routed. */
+type Refusal = { readonly messageId: string; readonly reason: string };
+
 type PageOverride = ReturnType<ReturnType<typeof getMessages>["withOverride"]>;
 
 class ChatState implements ChatHook {
@@ -52,7 +55,7 @@ class ChatState implements ChatHook {
   readonly #id: () => string;
   readonly #related: ReturnType<typeof getRelated>;
   readonly #follower = createVersionFollower();
-  #refusals = $state<Readonly<Record<string, string>>>({});
+  #refusals = $state<Readonly<Record<string, Refusal>>>({});
   /** Reads the stored copies of the loaded forge chips again; the forge is not read. */
   readonly #refreshForge = coalesced(() => {
     const projectId = this.#id();
@@ -98,7 +101,7 @@ class ChatState implements ChatHook {
     return this.#related.current;
   }
 
-  refusal = (messageId: string): string | undefined => this.#refusals[messageId];
+  refusal = (messageId: string): string | undefined => this.#refusals[messageId]?.reason;
 
   #apply(change: VersionChange | undefined): void {
     if (change !== undefined) this.#refreshChanged(change.before, change.now);
@@ -165,7 +168,10 @@ class ChatState implements ChatHook {
     send: (overrides: readonly PageOverride[]) => Promise<unknown>,
   ): Promise<void> {
     const projectId = this.#id();
-    this.#refusals = withoutRefusals(this.#refusals, aboutMessage(this.pages.entries, messageId));
+    const refused = Object.keys(this.#refusals).filter(
+      (at) => this.#refusals[at]?.messageId === messageId,
+    );
+    this.#refusals = withoutRefusals(this.#refusals, refused);
     const named = this.pages.pagesAbout(messageId);
     const overrides = this.pages.queriesOf(named).map((page) => page.withOverride(change));
     const latestBefore = watchChat(projectId).current?.latest;
@@ -178,7 +184,7 @@ class ChatState implements ChatHook {
       );
       isPosted = watchChat(projectId).current?.latest !== latestBefore;
     } catch (cause) {
-      this.#refusals = { ...this.#refusals, [key]: reasonOf(cause) };
+      this.#refusals = { ...this.#refusals, [key]: { messageId, reason: reasonOf(cause) } };
     } finally {
       await this.pages.settleRouting(messageId, named, isPosted);
     }
