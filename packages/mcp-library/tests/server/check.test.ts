@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { domainError, err, ok } from "@livespec/contracts";
-import { noopLogger } from "@livespec/contracts/fakes";
+import { ManualTimers, noopLogger } from "@livespec/contracts/fakes";
 import { join } from "node:path";
 import type { VariableResolution } from "../../src/domain/values.ts";
 import type { McpProbe } from "../../src/ports.ts";
@@ -18,9 +18,6 @@ async function setup(over: Parameters<typeof buildLibrary>[0] = {}): Promise<Bui
   return b;
 }
 const fixture = (name: string) => join(import.meta.dir, "../fixtures", name);
-
-const buildSibling = (b: Built, checkTimeoutMs: number) =>
-  createMcpLibrary({ ...b.deps, checkTimeoutMs });
 
 describe("check", () => {
   test("A definition updated during the probe leaves no stale check", async () => {
@@ -172,12 +169,15 @@ describe("check", () => {
 
   test("checks through the SDK probe", async () => {
     const slow = await setup({
-      probe: sdkMcpProbe({ logger: noopLogger }),
-      checkTimeoutMs: 8000,
+      probe: sdkMcpProbe({ logger: noopLogger, timers: new ManualTimers() }),
       values: { FIXTURE_TOKEN: "t" },
     });
     const { library } = slow;
-    const quick = buildSibling(slow, 200);
+    const quick = createMcpLibrary({
+      ...slow.deps,
+      probe: sdkMcpProbe({ logger: noopLogger }),
+      checkTimeoutMs: 200,
+    });
     const bun = process.execPath;
     const stdio = (file: string, variables: string[]) => ({
       kind: "stdio" as const,

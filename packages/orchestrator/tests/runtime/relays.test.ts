@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { fauxAssistantMessage, type FauxResponseStep } from "@earendil-works/pi-ai/providers/faux";
+import {
+  fauxAssistantMessage,
+  fauxToolCall,
+  type FauxResponseStep,
+} from "@earendil-works/pi-ai/providers/faux";
 import { UserEntry, type Conversation, type EntryRecord } from "@earendil-works/pi-durable";
 import {
   idOf,
@@ -11,8 +15,9 @@ import {
 } from "@livespec/contracts";
 import { subscribeOrchestratorEvents } from "../../src/server/subscribe-events.ts";
 import { P1, P2 } from "../testing/testbed.ts";
-import { setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
-import { NOTICE_ENTRY } from "../../src/runtime/relays.ts";
+import { promptText } from "../testing/faux-model-source.ts";
+import { ROUTER_1, setupRuntime, type RuntimeKit } from "../testing/runtime-kit.ts";
+import { NOTICE_ENTRY, NoticeEntry, WAKE_CONTEXT_ENTRY } from "../../src/runtime/notices.ts";
 
 let kit: RuntimeKit | undefined;
 let unsubscribe: (() => void) | undefined;
@@ -28,8 +33,11 @@ const answers = (n: number): FauxResponseStep[] =>
 const C1 = idOf("change", "c1");
 const C2 = idOf("change", "c2");
 
-async function start(script: readonly FauxResponseStep[] = []): Promise<RuntimeKit> {
-  const k = (kit = await setupRuntime({ script }));
+async function start(
+  script: readonly FauxResponseStep[] = [],
+  options: Parameters<typeof setupRuntime>[0] = {},
+): Promise<RuntimeKit> {
+  const k = (kit = await setupRuntime({ ...options, script }));
   unsubscribe = subscribeOrchestratorEvents(k.bus, {
     chat: k.chat,
     conversation: k.link,
@@ -109,6 +117,7 @@ describe("relays", () => {
     const c = await idleConversation(k);
     expect(await relayInputs(c)).toEqual(["Relay change-merged: change c1."]);
     expect(k.model.faux.state.callCount).toBe(1);
+    expect((await entries(c)).filter((e) => e.kind === WAKE_CONTEXT_ENTRY)).toHaveLength(1);
   });
 
   test("Report relay", async () => {
@@ -241,5 +250,121 @@ describe("notices", () => {
     const k = await start();
     await k.bus.publish([event("change.interrupted", { changeId: C1 })]);
     expect(await k.chat.conversationOf(P1)).toBeUndefined();
+  });
+});
+
+const started = (id: string) => event("change.started", { changeId: C1 }, id);
+const SMALL = { id: ROUTER_1, contextWindow: 32_000, maxTokens: 4000 };
+
+/** Posts a message, waits for its run and returns what the first request of it held. */
+async function firstRequest(k: RuntimeKit, text: string): Promise<string> {
+  const before = k.model.requests.sizes.length;
+  await k.post(text, text);
+  await idleConversation(k);
+  return promptText(k.requestAfter(before));
+}
+
+const noticeLines = (text: string): readonly string[] => text.match(/^Notice change\..*$/gm) ?? [];
+
+describe("notices in a new context", () => {
+  test("Notice is carried into the new context", async () => {
+    const k = await start(answers(2 * USER_RUN));
+    await k.bus.publish([started("e1")]);
+    const first = await firstRequest(k, "one");
+    expect(noticeLines(first)).toEqual(["Notice change.started: change c1. [e1]"]);
+    expect(first).toMatch(/<data source="notices">\nNotice change\.started/);
+    expect(noticeLines(await firstRequest(k, "two"))).toEqual([]);
+  });
+
+  test("Notice survives a failed run", async () => {
+    const failure = fauxAssistantMessage("", { stopReason: "error", errorMessage: "boom" });
+    const k = await start([failure, ...answers(USER_RUN)]);
+    await k.bus.publish([started("e1")]);
+    expect(noticeLines(await firstRequest(k, "one"))).toHaveLength(1);
+    expect(noticeLines(await firstRequest(k, "two"))).toEqual([
+      "Notice change.started: change c1. [e1]",
+    ]);
+  });
+
+  test("Notices over their limit", async () => {
+    const k = await start(answers(2 * USER_RUN), { models: [SMALL] });
+    for (let i = 0; i < 300; i += 1) await k.bus.publish([started(`e${i}`)]);
+    const first = noticeLines(await firstRequest(k, "one"));
+    const text = promptText(k.requestAfter(0));
+    expect(first[0]).toContain("[e0]");
+    expect(text).toContain(`${300 - first.length} more notices are not shown.`);
+    const second = noticeLines(await firstRequest(k, "two"));
+    expect(second[0]).toContain(`[e${first.length}]`);
+  });
+
+  test("a notice left in the inbox by an aborted run is carried into the new context", async () => {
+    const k = await start();
+    const working = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    k.model.faux.setResponses([
+      async () => {
+        working.resolve();
+        await release.promise;
+        return fauxAssistantMessage("ok");
+      },
+      ...answers(2 * USER_RUN),
+    ]);
+    await k.post("one", "k1");
+    await working.promise;
+    await k.bus.publish([started("e1")]);
+    const c = await k.runtime.conversationFor(P1);
+    const aborted = c.abort(ctx);
+    release.resolve();
+    await aborted;
+    await idleConversation(k);
+    expect(await notices(c)).toEqual([]);
+
+    expect(noticeLines(await firstRequest(k, "two"))).toEqual([
+      "Notice change.started: change c1. [e1]",
+    ]);
+    expect(await notices(c)).toHaveLength(1);
+    expect(noticeLines(await firstRequest(k, "three"))).toEqual([]);
+  });
+
+  test("Relay starts a new context", async () => {
+    const k = await start([
+      fauxAssistantMessage(fauxToolCall("get_status", {}), { stopReason: "toolUse" }),
+      ...answers(4),
+    ]);
+    await k.post("hello", "k1");
+    await idleConversation(k);
+    k.changes.setClosed(P1, [
+      { id: C1, name: "Rate limits", outcome: "merged", closedAt: k.clock.now() },
+    ]);
+    const before = k.model.requests.sizes.length;
+    await k.bus.publish([event("change.merged", { changeId: C1, sha: "abc" })]);
+    await idleConversation(k);
+    const request = k.requestAfter(before);
+    expect(promptText(request)).toContain("closed change c1 [merged] Rate limits");
+    expect(promptText(request)).toContain("Relay change-merged: change c1.");
+    expect(request.filter((m) => m.role === "toolResult")).toEqual([]);
+  });
+
+  test("old notices before the first context entry are not carried when answered", async () => {
+    const k = await start(answers(1 + USER_RUN));
+    const c = await k.runtime.conversationFor(P1);
+    const write = (eventId: string) =>
+      c.submit(
+        {
+          type: "write",
+          entry: {
+            kind: NoticeEntry.kind,
+            data: { eventId, type: "change.started", ids: { change: "c1" } },
+            model: [{ role: "user", content: `Notice old [${eventId}]`, timestamp: 0 }],
+          },
+        },
+        ctx,
+      );
+    await write("old");
+    await k.wake(P1, "before the upgrade");
+    await write("new");
+    expect(noticeLines(await firstRequest(k, "one"))).toEqual([
+      "Notice change.started: change c1. [new]",
+    ]);
   });
 });

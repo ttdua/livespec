@@ -55,6 +55,7 @@ export async function clearBoardData(db: Pick<Store, "deleteFrom">): Promise<voi
 /** Dev-only deletes of the chat: messages with their references, conversations and routing records. */
 export async function clearChatData(db: Pick<Store, "deleteFrom">): Promise<void> {
   for (const table of [
+    "orchestrator_clarifications",
     "orchestrator_chat_refs",
     "orchestrator_chat_messages",
     "orchestrator_conversations",

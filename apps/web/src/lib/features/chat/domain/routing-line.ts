@@ -1,7 +1,7 @@
 import type { ChatEntryView, RoutingView } from "./views.ts";
 
 export type RoutingLine = {
-  /** `→ answered`, `→ command`, `→ Shaping`, `routing…`, or `→` before the change chip. */
+  /** `→ answered`, `→ command`, `→ Shaping`, `routing…`, the waiting text, or `→` before the chip. */
   readonly text: string;
   /** Set for `attach`: the chip of the change follows `text`. */
   readonly changeId?: string;
@@ -13,6 +13,7 @@ export type RoutingLine = {
 };
 
 export const ROUTING_PENDING = "routing…";
+const ROUTING_WAITING = "→ waiting for your choice";
 
 const FIXED_TEXT: Readonly<Record<Exclude<RoutingView["decision"], "attach">, string>> = {
   reply: "→ answered",
@@ -27,14 +28,16 @@ export function routingText(routing: RoutingView): string {
     : FIXED_TEXT[routing.decision];
 }
 
-export function routingLine(routing: ChatEntryView["routing"]): RoutingLine {
+/** The line under a user message; `waiting` while the question about it is open. */
+export function routingLine(routing: ChatEntryView["routing"], waiting = false): RoutingLine {
   if (routing === undefined) {
     return { text: ROUTING_PENDING, redirected: false, tooltip: [], canRedirect: false };
   }
   const { current, history } = routing;
-  const changeId = current.decision === "attach" ? current.changeId : undefined;
+  const changeId = !waiting && current.decision === "attach" ? current.changeId : undefined;
+  const settledText = changeId === undefined ? routingText(current) : "→";
   return {
-    text: changeId === undefined ? routingText(current) : "→",
+    text: waiting ? ROUTING_WAITING : settledText,
     ...(changeId === undefined ? {} : { changeId }),
     redirected: history.length > 0,
     tooltip: history.map(routingText),

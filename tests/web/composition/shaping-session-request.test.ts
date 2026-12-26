@@ -55,6 +55,7 @@ const detail = (over: Partial<ShapingDetail> = {}): ShapingDetail => ({
   related: [{ number: 9, title: "Old cap", state: "closed", reason: "same endpoint" }],
   findings: [],
   status: "investigating",
+  referenceVersion: 1,
   ...over,
 });
 

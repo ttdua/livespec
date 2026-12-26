@@ -1,10 +1,11 @@
-import { afterAll, expect, test } from "bun:test";
-import { chmod, mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./helpers";
 
 const SCRIPT = join(ROOT, "scripts/release-preflight.sh");
+const FAKES = join(ROOT, "tests/repo/fixtures/release-preflight");
 
 type CheckRun = { status: string; conclusion: string | null; completed_at: string | null };
 type Options = {
@@ -50,18 +51,6 @@ async function run(cmd: string[], cwd: string, env: Record<string, string>) {
   return { stdout, stderr, code };
 }
 
-async function writeFakeGh(bin: string, runs: CheckRun[]) {
-  await mkdir(bin, { recursive: true });
-  const payload = join(bin, "check-runs.json");
-  await writeFile(payload, JSON.stringify({ check_runs: runs }));
-  const fake = join(bin, "gh");
-  await writeFile(
-    fake,
-    `#!/usr/bin/env bash\necho "$*" >> "${join(bin, "gh.log")}"\ncat "${payload}"\n`,
-  );
-  await chmod(fake, 0o755);
-}
-
 async function git(dir: string, args: string[]) {
   const result = await run(
     [
@@ -85,37 +74,41 @@ async function git(dir: string, args: string[]) {
   return result.stdout.trim();
 }
 
-/** Temp repo with a minimal `pi-acp` crate, an `origin/main` ref and a fake `gh` on PATH. */
-async function fixture(options: Options): Promise<Outcome> {
-  const { crateVersion = "0.2.0", onMain = true, checkRuns = success } = options;
-  const { tag = `pi-acp-v${crateVersion}`, parentEnv = {} } = options;
+/** Shared repo: `main` and `origin/main` at the first commit, `side` one commit ahead of it. */
+let repo: { dir: string; mainSha: string; sideSha: string };
+beforeAll(async () => {
   const dir = await mkdtemp(join(tmpdir(), "preflight-"));
   tempDirs.push(dir);
-  await mkdir(join(dir, "src"));
-  await writeFile(
-    join(dir, "Cargo.toml"),
-    `[package]\nname = "pi-acp"\nversion = "${crateVersion}"\nedition = "2021"\n`,
-  );
-  await writeFile(join(dir, "src/lib.rs"), "");
   await git(dir, ["init"]);
-  await git(dir, ["add", "."]);
-  await git(dir, ["commit", "-m", "init"]);
-  await git(dir, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
-  if (!onMain) {
-    await git(dir, ["checkout", "-b", "side"]);
-    await git(dir, ["commit", "--allow-empty", "-m", "side"]);
-  }
-  const sha = await git(dir, ["rev-parse", "HEAD"]);
-  const bin = join(dir, "bin");
-  await writeFakeGh(bin, checkRuns);
-  const outputFile = join(dir, "github-output");
+  await git(dir, ["commit", "--allow-empty", "-m", "init"]);
+  const mainSha = await git(dir, ["rev-parse", "HEAD"]);
+  await git(dir, ["update-ref", "refs/remotes/origin/main", mainSha]);
+  await git(dir, ["checkout", "-b", "side"]);
+  await git(dir, ["commit", "--allow-empty", "-m", "side"]);
+  repo = { dir, mainSha, sideSha: await git(dir, ["rev-parse", "HEAD"]) };
+});
+
+/** Runs the preflight on the shared repo; the fake `gh` and `cargo` on PATH answer from the options. */
+async function preflight(options: Options): Promise<Outcome> {
+  const { crateVersion = "0.2.0", onMain = true, checkRuns = success } = options;
+  const { tag = `pi-acp-v${crateVersion}`, parentEnv = {} } = options;
+  const work = await mkdtemp(join(tmpdir(), "preflight-run-"));
+  tempDirs.push(work);
+  const checkRunsFile = join(work, "check-runs.json");
+  await writeFile(checkRunsFile, JSON.stringify({ check_runs: checkRuns }));
+  const ghLogFile = join(work, "gh.log");
+  const outputFile = join(work, "github-output");
   await writeFile(outputFile, "");
+  const sha = onMain ? repo.mainSha : repo.sideSha;
   const result = await run(
     ["bash", SCRIPT, tag, sha],
-    dir,
+    repo.dir,
     scrubbedEnv(
       {
-        PATH: `${bin}:${process.env.PATH ?? ""}`,
+        PATH: `${FAKES}:${process.env.PATH ?? ""}`,
+        FAKE_CRATE_VERSION: crateVersion,
+        FAKE_GH_CHECK_RUNS: checkRunsFile,
+        FAKE_GH_LOG: ghLogFile,
         GITHUB_OUTPUT: outputFile,
         GITHUB_REPOSITORY: "owner/repo",
         GH_TOKEN: "t",
@@ -123,7 +116,7 @@ async function fixture(options: Options): Promise<Outcome> {
       { ...process.env, ...parentEnv },
     ),
   );
-  const ghLog = await readFile(join(bin, "gh.log"), "utf8").catch(() => "");
+  const ghLog = await readFile(ghLogFile, "utf8").catch(() => "");
   return {
     code: result.code,
     stderr: result.stderr,
@@ -133,7 +126,7 @@ async function fixture(options: Options): Promise<Outcome> {
 }
 
 test("accepts a verified stable tag", async () => {
-  const outcome = await fixture({});
+  const outcome = await preflight({});
   expect(outcome.stderr).toBe("");
   expect(outcome.code).toBe(0);
   expect(outcome.output).toContain("prerelease=false");
@@ -143,25 +136,25 @@ test("accepts a verified stable tag", async () => {
 });
 
 test("marks a suffixed tag as a pre-release", async () => {
-  const outcome = await fixture({ crateVersion: "0.2.0-rc.1" });
+  const outcome = await preflight({ crateVersion: "0.2.0-rc.1" });
   expect(outcome.code).toBe(0);
   expect(outcome.output).toContain("prerelease=true");
 });
 
 test("rejects a malformed tag", async () => {
-  const outcome = await fixture({ tag: "v0.2.0" });
+  const outcome = await preflight({ tag: "v0.2.0" });
   expect(outcome.code).toBe(1);
   expect(outcome.stderr).toContain("preflight: tag-format failed");
 });
 
 test("rejects a commit not on main", async () => {
-  const outcome = await fixture({ onMain: false });
+  const outcome = await preflight({ onMain: false });
   expect(outcome.code).toBe(1);
   expect(outcome.stderr).toContain("preflight: on-main failed");
 });
 
 test("rejects a tag that differs from the crate version", async () => {
-  const outcome = await fixture({ tag: "pi-acp-v0.3.0" });
+  const outcome = await preflight({ tag: "pi-acp-v0.3.0" });
   expect(outcome.code).toBe(1);
   expect(outcome.stderr).toContain("preflight: crate-version failed");
 });
@@ -174,14 +167,21 @@ test("rejects a missing, pending or failed e2e-ok", async () => {
     [done("2026-01-01T00:00:00Z", "success"), done("2026-01-02T00:00:00Z", "failure")],
   ];
   for (const checkRuns of unverified) {
-    const outcome = await fixture({ checkRuns });
+    const outcome = await preflight({ checkRuns });
     expect(outcome.code).toBe(1);
     expect(outcome.stderr).toContain("preflight: e2e-ok failed");
   }
 });
 
+test("the fake cargo refuses arguments the script does not use", async () => {
+  const env = scrubbedEnv({ FAKE_CRATE_VERSION: "0.2.0" });
+  const { code, stderr } = await run([join(FAKES, "cargo"), "metadata"], ROOT, env);
+  expect(code).toBe(64);
+  expect(stderr).toContain("unexpected arguments: metadata");
+});
+
 test("ignores git variables inherited from a hook", async () => {
-  const outcome = await fixture({ parentEnv: { GIT_DIR: "/nonexistent" } });
+  const outcome = await preflight({ parentEnv: { GIT_DIR: "/nonexistent" } });
   expect(outcome.stderr).toBe("");
   expect(outcome.code).toBe(0);
   expect(scrubbedEnv({}, { GIT_DIR: "/nonexistent", KEEP: "1" })).toEqual({ KEEP: "1" });

@@ -4,6 +4,7 @@ import { ISSUE_LINK_EFFECT, type InputsDeps } from "@livespec/inputs";
 import type { ConversationLink, OrchestratorDeps } from "@livespec/orchestrator";
 import {
   createConversationLink,
+  createMessageLock,
   createOrchestratorService,
   orchestratorEffectHandlers,
   sqliteChatStore,
@@ -48,7 +49,7 @@ import type { AppAdapters } from "./wire.ts";
 /** The service's conversation, filled with the runtime by `startOrchestrator`. */
 const ConversationLinkToken = token<ConversationLink>("OrchestratorConversationLink");
 
-/** The orchestrator service's deps, shared by the service and the four orchestrator tools. */
+/** The orchestrator service's deps, shared by the service and the orchestrator tools. */
 export const OrchestratorDepsToken = token<OrchestratorDeps>("OrchestratorDeps");
 
 function orchestratorDeps(
@@ -76,6 +77,7 @@ function orchestratorDeps(
     labels: sqliteIssueLabelStore(r.resolve(StoreToken)),
     timers: systemTimers,
     conversation: r.resolve(ConversationLinkToken),
+    messageLock: createMessageLock(),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),

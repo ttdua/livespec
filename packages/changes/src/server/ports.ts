@@ -24,12 +24,22 @@ import type { ChangesDb, ChangesTables } from "../store/schema.ts";
 /** `openOnly` leaves out the steps of closed changes. */
 export type StepReadOptions = Readonly<{ openOnly?: boolean }>;
 
+/** A closed change as the recently-closed read returns it: no pin, phase or dependencies. */
+export type ClosedChange = Readonly<{
+  id: ChangeId;
+  name: string;
+  outcome: "merged" | "abandoned";
+  closedAt: Date;
+}>;
+
 /** Plain API bound to an executor; the service wraps calls in one `transact` unit. */
 export type ChangeRepository = {
   get(id: ChangeId): Promise<Change | undefined>;
   byProject(projectId: ProjectId): Promise<readonly Change[]>;
   /** The project's changes that are not closed, in the order of `byProject`. */
   openByProject(projectId: ProjectId): Promise<readonly Change[]>;
+  /** The project's changes closed at or after `since`, last closed first, ties by id. */
+  closedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
   byIds(ids: readonly ChangeId[]): Promise<readonly Change[]>;
   byKey(projectId: ProjectId, key: string): Promise<Change | undefined>;
   /** Every name ever used in the project, closed changes included. */

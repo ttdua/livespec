@@ -12,6 +12,7 @@ import {
 } from "./support/chat-dialog.ts";
 import {
   chatAnswerRequest,
+  chatAsk,
   chatCalls,
   chatForgeItem,
   chatMergeChange,
@@ -179,6 +180,20 @@ test("Routing arrives live", async ({ screen }) => {
   await expect(line).not.toContainText("routing…");
 });
 
+test("Question arrives live", async ({ screen }) => {
+  const { projectId, ids } = await seedChat(screen, {
+    messages: [{ author: "user", text: "limit the login too" }],
+  });
+  await openChat(screen, projectId);
+  await expect(message(screen, "limit the login too")).toContainText("routing…");
+  await chatAsk(screen, { projectId, messageId: ids["message-1"] ?? "" });
+  const choices = chatDialog(screen).getByRole("group", "Choices");
+  await expect(message(screen, "Where should this go?")).toBeVisible();
+  await expect(choices.getByRole("button", "Just answer")).toBeEnabled();
+  await expect(choices.getByRole("button", "Open a Shaping: Login limits")).toBeEnabled();
+  await expect(message(screen, "limit the login too")).toContainText("waiting for your choice");
+});
+
 test("Waiting list updates live", async ({ screen }) => {
   const { projectId } = await seedChat(screen, {
     changes: [{ name: "auth-refresh" }],
@@ -216,6 +231,53 @@ test("Refused redirect", async ({ agent, context, screen }) => {
   await expect(line.getByRole("alert")).toHaveText("change closed");
   await expect(line).toContainText("→ answered");
   await expect(line).not.toContainText("redirected");
+});
+
+test("A redirect clears the refusal under the question", async ({ agent, context, screen }) => {
+  const { projectId, ids } = await seedChat(screen, {
+    changes: [{ name: "auth-refresh", start: true }],
+    messages: [
+      { author: "user", text: "limit the login too" },
+      {
+        author: "orchestrator",
+        text: "Where should this go?",
+        question: {
+          about: 1,
+          choices: [{ decision: "reply" }, { decision: "attach", change: "auth-refresh" }],
+        },
+      },
+    ],
+  });
+  await openLoadedChat(screen, projectId);
+  const choices = chatDialog(screen).getByRole("group", "Choices");
+  await expect(choices.getByRole("button", "Add to auth-refresh")).toBeEnabled();
+  // Hold back the related refresh, so the closed change is still offered when it is picked.
+  await context.route(/getRelated/, (route) => route.abort());
+  await chatMergeChange(screen, { projectId, changeId: ids["auth-refresh"] ?? "" });
+  await agent.act("Click the Add to auth-refresh button under the orchestrator's question, once");
+  const refusal = message(screen, "Where should this go?").getByRole("alert");
+  await expect(refusal).toHaveText("change closed");
+  await agent.act("Open Redirect on the message limit the login too and choose Just answer");
+  await expect(message(screen, "limit the login too")).toContainText("redirected");
+  await expect(refusal).toHaveCount(0);
+});
+
+test("A choice with the longest title stays inside its group", async ({ screen }) => {
+  const title = "x".repeat(120);
+  const { projectId } = await seedChat(screen, {
+    messages: [
+      { author: "user", text: "limit the login too" },
+      {
+        author: "orchestrator",
+        text: "Where should this go?",
+        question: { about: 1, choices: [{ decision: "reply" }, { decision: "shape", title }] },
+      },
+    ],
+  });
+  await openChat(screen, projectId);
+  const choices = chatDialog(screen).getByRole("group", "Choices");
+  // Ratio 1: no part of the button is clipped by the scrolling list around the group.
+  await expect(choices.getByRole("button", title, { exact: false })).toBeInViewport({ ratio: 1 });
 });
 
 /** The data frames of a stream the page opened; each one is the text after `data: `. */

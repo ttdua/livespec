@@ -6,6 +6,7 @@ import { idOf, type ModelRef } from "@livespec/contracts";
 import {
   InMemoryEventBus,
   ManualClock,
+  ManualTimers,
   noopLogger,
   noopTracer,
   SequentialIdGenerator,
@@ -54,7 +55,7 @@ describe("model pools end to end", () => {
     );
     const pools = createModelPools({
       repo: sqlitePoolsRepository(store.db),
-      probe: createAcpProbe(),
+      probe: createAcpProbe({ timers: new ManualTimers() }),
       registry: piModelRegistry(),
       limits: async () => ({ totalSessions: 8, shapingSessions: 2 }),
       clock: new ManualClock(new Date("2026-12-01T10:00:00Z")),
@@ -66,7 +67,6 @@ describe("model pools end to end", () => {
       catalog: httpProviderModelCatalog(),
       usage: staticModelUsage(),
       builtin: piBuiltinCatalog(),
-      probeTimeoutMs: 10_000,
     });
     const { command, args } = fakeAgentCommand(scenario);
     const added = await pools.addAgent({
@@ -79,7 +79,7 @@ describe("model pools end to end", () => {
     expect(added.ok).toBe(true);
 
     const checked = await pools.checkAgent(PI);
-    expect(checked.ok && checked.value.ok).toBe(true);
+    expect(checked).toMatchObject({ ok: true, value: { ok: true } });
     const models = await pools.listModels(PI);
     expect(models.map((m) => m.ref.modelId).toSorted()).toEqual([OPUS.modelId, SONNET.modelId]);
     expect(models.find((m) => m.ref.modelId === OPUS.modelId)?.breaksCache).toBe(false);

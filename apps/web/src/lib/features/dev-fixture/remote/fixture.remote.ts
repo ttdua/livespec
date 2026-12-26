@@ -36,6 +36,7 @@ import {
 } from "#lib/server/composition/tokens.ts";
 import {
   chatAnswerRequestSchema,
+  chatAskSchema,
   chatForgeItemSchema,
   chatMergeChangeSchema,
   chatOpenRequestSchema,
@@ -402,6 +403,22 @@ export const shapingOpenRequest = command(shapingOpenRequestSchema, async (input
       key: `fixture:shaping:${shaping.value}`,
     });
   return unwrap(opened).id;
+});
+
+/**
+ * Asks where a user message goes, with `Just answer` and a new Shaping `Login limits` as choices;
+ * returns the id of the question.
+ */
+export const chatAsk = command(chatAskSchema, async ({ projectId, messageId }) => {
+  requireFixtures();
+  const asked = await getRequestEvent()
+    .locals.scope.resolve(OrchestratorToken)
+    .askClarification(projectIdOf(projectId), {
+      messageId,
+      question: "Where should this go?",
+      choices: [{ decision: "reply" }, { decision: "shape", title: "Login limits" }],
+    });
+  return unwrap(asked).id;
 });
 
 /** Records the routing of a user message, as the orchestrator's `route_message` would. */

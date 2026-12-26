@@ -20,6 +20,7 @@ import type {
 import * as commands from "./commands.ts";
 import type { ChangesServiceDeps } from "./deps.ts";
 import * as phases from "./phases.ts";
+import type { ClosedChange } from "./ports.ts";
 import * as reads from "./reads.ts";
 import * as sessions from "./start.ts";
 
@@ -66,6 +67,8 @@ export type ChangesService = {
   listChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>;
   /** Rows of the project's changes that are not closed. */
   listOpenChanges(projectId: ProjectId): Promise<readonly ChangeRow[]>;
+  /** Changes closed at or after `since`, last closed first, ties by id. */
+  listClosedSince(projectId: ProjectId, since: Date): Promise<readonly ClosedChange[]>;
   timeline(id: ChangeId): Promise<readonly TimelineStep[]>;
   boardVersion(projectId: ProjectId): Promise<number>;
   slotOrder(projectId: ProjectId): Promise<readonly ChangeId[]>;
@@ -139,6 +142,10 @@ function readsOf(deps: ChangesServiceDeps) {
     listOpenChanges: (projectId: ProjectId) =>
       read("listOpenChanges", { "project.id": projectId }, () =>
         reads.listOpenChanges(deps, projectId),
+      ),
+    listClosedSince: (projectId: ProjectId, since: Date) =>
+      read("listClosedSince", { "project.id": projectId }, () =>
+        reads.listClosedSince(deps, projectId, since),
       ),
     timeline: (id: ChangeId) =>
       read("timeline", { "change.id": id }, () => reads.timeline(deps, id)),

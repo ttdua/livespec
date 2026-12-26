@@ -7,6 +7,12 @@
       "count": 2
     },
     {
+      "file": "packages/orchestrator/tests/runtime/long-history.test.ts",
+      "line": "}, 120_000);",
+      "ms": 120000,
+      "count": 1
+    },
+    {
       "file": "packages/repo-git/tests/acceptance.e2e.test.ts",
       "line": "}, 30_000);",
       "ms": 30000,

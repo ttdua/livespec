@@ -4,6 +4,8 @@ import { projectIdSchema } from "#lib/features/shell/domain.ts";
 import { composerError, storedLength, type ComposerDraft } from "../domain/composer.ts";
 
 export const MAX_SEARCH_TEXT = 200;
+/** The longest text of a redirect search box: with its kind prefix it still fits the search. */
+export const MAX_REDIRECT_SEARCH = MAX_SEARCH_TEXT - "chg:".length;
 export const MAX_TITLE = 120;
 export const MAX_KEY = 200;
 
@@ -55,6 +57,12 @@ export const redirectSchema = v.object({
   projectId: projectIdSchema,
   messageId: idSchema,
   target: redirectTargetSchema,
+});
+
+export const answerQuestionSchema = v.object({
+  projectId: projectIdSchema,
+  questionId: idSchema,
+  choice: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(3)),
 });
 
 export type SendInput = v.InferOutput<typeof sendSchema>;

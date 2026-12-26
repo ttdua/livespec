@@ -1,0 +1,113 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T17:40:52.447Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Chat\" in \"per-ip-cap\"",
+        "target": {
+          "role": "button",
+          "name": "Chat",
+          "within": "per-ip-cap"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-prefill.journey.ts::Composer%20prefilled%20from%20the%20dialog%20below%20%2F%20Prefilled%20change%20chip%20is%20current",
+      "targetId": "journeys",
+      "instructionDigest": "5a7ee10ed0e53b94cfda766ab1c049c94d9a77d2aefb8de297f6849ea67769ef",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Chat action in the top dialog. The Chat dialog opened with the composer prefilled with “per-ip-cap ” and the current change chip visible.",
+    "startPath": "/projects/01a2ae4a-64ce-7272-8b16-b2d9a7bfda00?d=change:01a2ae4a-64da-7103-957b-e5e3291a8df8",
+    "endPath": "/projects/01a2ae4a-64ce-7272-8b16-b2d9a7bfda00?d=change%3A01a2ae4a-64da-7103-957b-e5e3291a8df8&d=chat%3A01a2ae4a-64ce-7272-8b16-b2d9a7bfda00",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "role": "link",
+        "name": "Chat"
+      },
+      {
+        "role": "listitem",
+        "name": "No messages yet."
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Running now",
+        "states": ["expanded"]
+      },
+      {
+        "text": "change"
+      },
+      {
+        "text": "phase define"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "per-ip-cap"
+      },
+      {
+        "role": "button",
+        "name": "Pause"
+      },
+      {
+        "role": "button",
+        "name": "New session"
+      },
+      {
+        "role": "heading",
+        "name": "Timeline"
+      },
+      {
+        "role": "button",
+        "name": "Created"
+      },
+      {
+        "text": "you · just now"
+      },
+      {
+        "role": "button",
+        "name": "Started"
+      },
+      {
+        "role": "button",
+        "name": "Define"
+      }
+    ],
+    "endWaitMs": 12676,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

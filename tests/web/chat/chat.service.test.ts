@@ -89,6 +89,7 @@ async function setup(opts: { forge?: "down" | "up" | "failing"; waiting?: Reques
       },
       postUserMessage: (i) => orch!.service.postUserMessage(i),
       redirectMessage: (p, m, t) => orch!.service.redirectMessage(p, m, t),
+      answerQuestion: (p, q, c) => orch!.service.answerQuestion(p, q, c),
     },
     requests: {
       listWaiting: async () => {
@@ -263,6 +264,51 @@ describe("redirect", () => {
     const m = must(await o.service.postUserMessage({ projectId: P1, text: "hi", key: "k" }));
     const r = await service.redirect(project(), m.id, { decision: "reply" });
     expect(r.ok ? "ok" : r.error.code).toBe("routing-not-found");
+  });
+});
+
+async function asked() {
+  const { service, orch: o } = await setup();
+  const m = must(await o.service.postUserMessage({ projectId: P1, text: "hi", key: "k" }));
+  const question = must(
+    await o.service.askClarification(P1, {
+      messageId: m.id,
+      question: "Where should this go?",
+      choices: [{ decision: "reply" }, { decision: "shape", title: "Login limits" }],
+    }),
+  );
+  return { service, message: m, question };
+}
+
+const entryOfId = async (service: Awaited<ReturnType<typeof asked>>["service"], id: string) =>
+  must(await service.messages(project())).entries.find((e) => e.message.id === id);
+
+describe("questions", () => {
+  test("Waiting for a choice: the entries carry waiting and the open question", async () => {
+    const { service, message, question } = await asked();
+    expect((await entryOfId(service, message.id))?.waiting).toBe(true);
+    expect((await entryOfId(service, question.id))?.question).toEqual({
+      messageId: message.id,
+      choices: [{ decision: "reply" }, { decision: "shape", title: "Login limits" }],
+      open: true,
+    });
+  });
+
+  test("Pick a new Shaping: a pick answers the current routing and marks the choice", async () => {
+    const { service, message, question } = await asked();
+    const picked = must(await service.answer(project(), question.id, 1));
+    expect(picked.decision).toBe("shape");
+    expect((await entryOfId(service, question.id))?.question).toMatchObject({
+      open: false,
+      chosen: 1,
+    });
+    expect((await entryOfId(service, message.id))?.waiting).toBeUndefined();
+  });
+
+  test("Unknown question is refused", async () => {
+    const { service, message } = await asked();
+    const refused = await service.answer(project(), message.id, 0);
+    expect(refused.ok ? "ok" : refused.error.code).toBe("question-not-found");
   });
 });
 

@@ -287,3 +287,196 @@ describe("route_message named issues", () => {
     expect(await linksOfP1(s)).toEqual({});
   });
 });
+
+/** `msg-1` with an open question `msg-2`, then the user's `msg-3`; `c1` is started, `c3` closed. */
+async function answered() {
+  const s = await setup();
+  s.changes.add({ id: "c1", projectId: P1, stage: "started", mainSession: "s1" });
+  s.changes.add({ id: "c3", projectId: P1, stage: "closed" });
+  await s.user("limit the logins", "k1");
+  const asked = await s.service.askClarification(P1, {
+    messageId: "msg-1",
+    question: "Where should this go?",
+    choices: [{ decision: "attach", changeId: idOf("change", "c1") }, { decision: "reply" }],
+  });
+  if (!asked.ok) throw new Error(asked.error.code);
+  await s.user("the first one", "k3");
+  return s;
+}
+
+const typed = (decision: string, extra: object = {}) =>
+  route(decision, ["the first one"], { answeredBy: "msg-3", ...extra });
+const C1_TARGET = { target: "ref:change/c1@1" };
+
+async function redirectsOf(s: ToolKit, id = "msg-1") {
+  const found = await s.routing.get(P1, id);
+  if (!found.ok) throw new Error(found.error.code);
+  return found.value.redirects.map((r) => r.decision);
+}
+const settledOf = async (s: ToolKit) => (await s.chat.get(P1, "msg-2"))?.question?.settled;
+const sessionTexts = async (s: ToolKit) =>
+  (await s.queue.list({ sessionId: idOf("session", "s1") })).map((i) => i.text);
+const submitted = (s: ToolKit) =>
+  s.conversation.submissions.filter((x) => x.messageId === "msg-1").length;
+
+describe("route_message on a message with an open question", () => {
+  test("Typed answer routes the original message", async () => {
+    const s = await answered();
+    const r = await s.call("route_message", typed("attach", C1_TARGET));
+    expect(r.outcome).toBe("ok");
+    const own = await s.call("route_message", {
+      ...route("reply", ["first"]),
+      messageId: "msg-3",
+    });
+    expect(own.outcome).toBe("ok");
+    expect(await sessionTexts(s)).toEqual(["limit the logins"]);
+    const record = await s.routing.get(P1, "msg-1");
+    expect(record.ok && record.value.routing.decision).toBe("reply");
+    expect(await redirectsOf(s)).toEqual(["attach"]);
+    expect(await redirectsOf(s, "msg-3")).toEqual([]);
+    expect(await settledOf(s)).toMatchObject({ by: "orchestrator", done: true });
+  });
+
+  test("Orchestrator cannot answer its own question", async () => {
+    const s = await answered();
+    const bare = await s.call("route_message", route("attach", ["limit"], C1_TARGET));
+    expect(failedCode(bare)).toBe("already-routed");
+    const early = await s.call(
+      "route_message",
+      route("attach", ["limit"], { ...C1_TARGET, answeredBy: "msg-1" }),
+    );
+    expect(failedCode(early)).toBe("invalid-routing");
+    expect(await redirectsOf(s)).toEqual([]);
+    expect(await settledOf(s)).toBeUndefined();
+  });
+
+  test.each(["reply", "command", "attach", "shape"])(
+    "%s without answeredBy is refused while the question is open",
+    async (decision) => {
+      const s = await answered();
+      const extra = { ...C1_TARGET, ...(decision === "shape" ? { target: undefined } : {}) };
+      const r = await s.call("route_message", route(decision, ["limit"], extra));
+      expect(failedCode(r)).toBe("already-routed");
+      expect(await redirectsOf(s)).toEqual([]);
+      expect(await settledOf(s)).toBeUndefined();
+    },
+  );
+
+  test.each(["msg-2", "msg-9"])("answeredBy %s is no user message", async (answeredBy) => {
+    const s = await answered();
+    const r = await s.call("route_message", route("reply", ["Where"], { answeredBy }));
+    expect(failedCode(r)).toBe("invalid-routing");
+    expect(await redirectsOf(s)).toEqual([]);
+  });
+
+  test("Evidence of a typed answer must quote the answer", async () => {
+    const s = await answered();
+    const r = await s.call(
+      "route_message",
+      route("reply", ["limit the logins"], { answeredBy: "msg-3" }),
+    );
+    expect(failedCode(r)).toBe("invalid-routing");
+    expect(await redirectsOf(s)).toEqual([]);
+  });
+
+  test("command with answeredBy is refused", async () => {
+    const s = await answered();
+    expect(failedCode(await s.call("route_message", typed("command")))).toBe("invalid-routing");
+    expect(await redirectsOf(s)).toEqual([]);
+  });
+
+  test("A typed reply stores a redirect and submits nothing", async () => {
+    const s = await answered();
+    const before = submitted(s);
+    expect((await s.call("route_message", typed("reply"))).outcome).toBe("ok");
+    expect(await redirectsOf(s)).toEqual(["reply"]);
+    expect(submitted(s)).toBe(before);
+    expect(await settledOf(s)).toMatchObject({ by: "orchestrator", done: true });
+  });
+
+  test("A typed answer can open a tagged Shaping", async () => {
+    const s = await answered();
+    const r = await s.call("route_message", typed("shape", { title: "Limits", tags: ["backend"] }));
+    expect(r.outcome).toBe("ok");
+    expect(s.shapings.all().map((x) => x.title)).toEqual(["Limits"]);
+    const [shaping] = s.shapings.all();
+    expect(shaping && s.shapings.sourcesOf(shaping.id)[0]).toMatchObject({ tags: ["backend"] });
+    expect(await redirectsOf(s)).toEqual(["shape"]);
+  });
+
+  test.each([
+    ["the typed answer names no issue", undefined, []],
+    ["asking stored no named issue", [], undefined],
+  ])("A typed shape sets the issue aside when %s", async (_name, asked, typedIssues) => {
+    const s = await setup();
+    s.forge.setIssue(12, { title: "Per-IP cap", body: "Limit requests per IP" });
+    await s.user(
+      `limit the logins ${formatChip("#12", { kind: "issue", id: "12", version: 1 })}`,
+      "k1",
+    );
+    const question = await s.service.askClarification(P1, {
+      messageId: "msg-1",
+      question: "Where should this go?",
+      choices: [{ decision: "shape", title: "Limits" }, { decision: "reply" }],
+      ...(asked === undefined ? {} : { issues: asked }),
+    });
+    if (!question.ok) throw new Error(question.error.code);
+    await s.user("the first one", "k3");
+    const issues = typedIssues === undefined ? {} : { issues: typedIssues };
+    const r = await s.call("route_message", typed("shape", { title: "Limits", ...issues }));
+    expect(r.outcome).toBe("ok");
+    const [shaping] = s.shapings.all();
+    const kinds = shaping && s.shapings.sourcesOf(shaping.id).map((x) => x.kind);
+    expect(kinds).toEqual(["message", "reference"]);
+  });
+
+  test("A replayed typed answer returns the stored record", async () => {
+    const s = await answered();
+    const first = await s.call("route_message", typed("attach", C1_TARGET));
+    const again = await s.call("route_message", typed("attach", C1_TARGET), P1, "t2");
+    expect(again).toEqual(first);
+    expect(await redirectsOf(s)).toEqual(["attach"]);
+    expect(await sessionTexts(s)).toHaveLength(1);
+  });
+
+  test("A refused typed answer keeps the question open", async () => {
+    const s = await answered();
+    const closed = await s.call("route_message", typed("attach", { target: "ref:change/c3@1" }));
+    expect(failedCode(closed)).toBe("change-closed");
+    expect(failedCode(await s.call("route_message", typed("attach")))).toBe("change-not-found");
+    expect(await settledOf(s)).toBeUndefined();
+    expect((await s.call("route_message", typed("reply"))).outcome).toBe("ok");
+  });
+
+  test("answeredBy without a question is refused", async () => {
+    const s = await setup();
+    await s.user("limit the logins", "k1");
+    await s.user("the first one", "k2");
+    const r = await s.call("route_message", typed("reply", { answeredBy: "msg-2" }));
+    expect(failedCode(r)).toBe("invalid-routing");
+  });
+
+  test("answeredBy on a question that never opened is refused", async () => {
+    const s = await answered();
+    await s.user("limit the sessions", "k4");
+    await s.chat.insertQuestion(
+      {
+        projectId: P1,
+        author: "orchestrator",
+        text: "Where?",
+        references: [],
+        widgets: [],
+        key: "q",
+        at: new Date(1000),
+      },
+      { messageId: "msg-4", attempt: 2, choices: [{ decision: "reply" }] },
+    );
+    await s.user("the first one", "k6");
+    const r = await s.call("route_message", {
+      ...route("reply", ["the first one"], { answeredBy: "msg-6" }),
+      messageId: "msg-4",
+    });
+    expect(failedCode(r)).toBe("invalid-routing");
+    expect((await s.routing.get(P1, "msg-4")).ok).toBe(false);
+  });
+});

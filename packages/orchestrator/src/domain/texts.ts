@@ -69,9 +69,11 @@ export const NOT_ROUTED_REASON = "not routed by the orchestrator";
 /** Routing reason of a message whose run failed. */
 export const RUN_FAILED_REASON = "orchestrator run failed";
 
-/** The continuation that asks the model, once per run, to route the messages it left unrouted. */
+/** The continuation that asks the model, once per run, to route or ask about the messages it left unrouted. */
 export function routeNudgeText(messageIds: readonly string[]): string {
-  return messageIds.map((id) => `Route message ${id} with route_message.`).join(" ");
+  return messageIds
+    .map((id) => `Route message ${id} with route_message, or ask with ask_clarification.`)
+    .join(" ");
 }
 
 /** Hand-back reason of a message the user redirected to an answer. */

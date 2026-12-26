@@ -9,8 +9,15 @@ import {
   withRouting,
 } from "../domain/redirect.ts";
 import type { RedirectChoice } from "../domain/redirect.ts";
-import type { ChatVersions, RelatedView } from "../domain/views.ts";
-import { getRelated, redirectMessage, watchChat } from "../remote/chat.remote.ts";
+import { aboutMessage, withoutRefusals, withPick } from "../domain/question.ts";
+import type { ChatEntryView, ChatPageView, ChatVersions, RelatedView } from "../domain/views.ts";
+import {
+  answerQuestion,
+  getMessages,
+  getRelated,
+  redirectMessage,
+  watchChat,
+} from "../remote/chat.remote.ts";
 import { chatMutations } from "./chat-mutations.ts";
 import { useChatPages, type ChatPages } from "./use-chat-pages.svelte.ts";
 
@@ -23,9 +30,11 @@ export interface ChatHook {
    * render only then, so those of the messages and of the related panel share one batch.
    */
   readonly ready: boolean;
-  /** Why the last redirect of a message was refused. */
+  /** Why the last redirect of a message, or the last pick of a question, was refused. */
   refusal(messageId: string): string | undefined;
   redirect(messageId: string, choice: RedirectChoice): Promise<void>;
+  /** Answers the question `entry` with its choice at `index`. */
+  pick(entry: ChatEntryView, index: number): Promise<void>;
 }
 
 const sameVersion = (a: ChatVersions, b: ChatVersions, field: keyof ChatVersions): boolean =>
@@ -35,6 +44,8 @@ const sameVersion = (a: ChatVersions, b: ChatVersions, field: keyof ChatVersions
 function settle(refresh: Promise<unknown>): void {
   refresh.catch(() => undefined);
 }
+
+type PageOverride = ReturnType<ReturnType<typeof getMessages>["withOverride"]>;
 
 class ChatState implements ChatHook {
   readonly pages: ChatPages;
@@ -110,28 +121,64 @@ class ChatState implements ChatHook {
       settle(resolveRef({ projectId, ref }).refresh());
   }
 
-  redirect = async (messageId: string, choice: RedirectChoice): Promise<void> => {
+  redirect = (messageId: string, choice: RedirectChoice): Promise<void> => {
     const projectId = this.#id();
-    const { [messageId]: _cleared, ...rest } = this.#refusals;
-    this.#refusals = rest;
     const to = routingOfChoice(choice, new Date().toISOString());
-    const overrides = this.pages
-      .pagesHolding(messageId)
-      .map((page) => page.withOverride((current) => withRouting(current, messageId, to)));
+    return this.#mutate(
+      messageId,
+      messageId,
+      (page) => withRouting(page, messageId, to),
+      (updates) =>
+        redirectMessage({ projectId, messageId, target: choice }).updates(
+          ...updates,
+          watchChat(projectId),
+        ),
+    );
+  };
+
+  pick = async (entry: ChatEntryView, index: number): Promise<void> => {
+    const { question, message } = entry;
+    if (question?.choices[index] === undefined) return;
+    const projectId = this.#id();
+    const at = new Date().toISOString();
+    await this.#mutate(
+      message.id,
+      question.messageId,
+      (page) => withPick(page, entry, index, at),
+      (updates) =>
+        answerQuestion({ projectId, questionId: message.id, choice: index }).updates(
+          ...updates,
+          watchChat(projectId),
+        ),
+    );
+  };
+
+  /**
+   * Runs one routing mutation of the message `messageId`: it clears the refusals about that message,
+   * `change` overrides the pages holding it or a question about it until the response refreshes
+   * them, and a refusal is kept under `key`.
+   */
+  async #mutate(
+    key: string,
+    messageId: string,
+    change: (page: ChatPageView) => ChatPageView,
+    send: (overrides: readonly PageOverride[]) => Promise<unknown>,
+  ): Promise<void> {
+    const projectId = this.#id();
+    const about = aboutMessage(this.pages.entries, messageId);
+    this.#refusals = withoutRefusals(this.#refusals, about);
+    const pages = new Set(about.flatMap((id) => this.pages.pagesHolding(id)));
+    const overrides = [...pages].map((page) => page.withOverride(change));
     try {
       await chatMutations.run(
         projectId,
-        () =>
-          redirectMessage({ projectId, messageId, target: choice }).updates(
-            ...overrides,
-            watchChat(projectId),
-          ),
+        () => send(overrides),
         () => watchChat(projectId).current,
       );
     } catch (cause) {
-      this.#refusals = { ...this.#refusals, [messageId]: reasonOf(cause) };
+      this.#refusals = { ...this.#refusals, [key]: reasonOf(cause) };
     }
-  };
+  }
 }
 
 function reasonOf(cause: unknown): string {

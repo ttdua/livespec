@@ -1,8 +1,26 @@
 import type { ChangeId, ProjectId } from "@livespec/contracts";
 import type { RoutingRecord } from "@livespec/inputs";
+import type { ChatQuestion, RedirectTarget } from "./domain/clarification.ts";
 import type { ChatMessage, ChatThread, NewChatMessage } from "./domain/message.ts";
+import type { Settler } from "./domain/clarification.ts";
 
-export type ChatEntry = Readonly<{ message: ChatMessage; routing?: RoutingRecord }>;
+/** What a listed question shows next to its message. */
+export type ChatEntryQuestion = Readonly<{
+  messageId: string;
+  choices: readonly RedirectTarget[];
+  open: boolean;
+  /** Index of the choice it was settled with; absent while open or when settled with none of them. */
+  chosen?: number;
+}>;
+
+export type ChatEntry = Readonly<{
+  message: ChatMessage;
+  routing?: RoutingRecord;
+  /** On a user message whose question is open. */
+  waiting?: true;
+  /** On a question. */
+  question?: ChatEntryQuestion;
+}>;
 export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }>;
 
 export type PendingSubmission = Readonly<{ message: ChatMessage; attempt: number; note?: string }>;
@@ -17,11 +35,59 @@ export type PageRequest = Readonly<{ after?: PendingCursor; limit: number }>;
 
 export type Conversation = Readonly<{ conversationId: string; wakes: number }>;
 
+/** What a question stores next to its message. */
+export type NewQuestion = Pick<ChatQuestion, "messageId" | "attempt" | "choices">;
+
+/** The question `questionId` about the message `messageId`, whose claim is not done. */
+export type ClaimedQuestion = Readonly<{
+  projectId: ProjectId;
+  messageId: string;
+  questionId: string;
+}>;
+
 /** Storage of chat messages and the conversation bookkeeping. Messages are never changed or deleted. */
 export interface ChatStore {
   /** `added` is `false` when the project already holds a message with `m.key`. */
   insert(m: NewChatMessage): Promise<{ message: ChatMessage; added: boolean }>;
+  /**
+   * Stores the message `m` with its question `q` and sets the clarified attempt of the message
+   * asked about, all or nothing. `added` is `false`, and nothing is stored, when the project already
+   * holds a message with `m.key`.
+   */
+  insertQuestion(
+    m: NewChatMessage,
+    q: NewQuestion,
+  ): Promise<{ message: ChatMessage; added: boolean }>;
   get(p: ProjectId, id: string): Promise<ChatMessage | undefined>;
+  /** The stored messages among `ids`, oldest first. */
+  many(p: ProjectId, ids: readonly string[]): Promise<readonly ChatMessage[]>;
+  /** The question asked about the message for its routing attempt `attempt`. */
+  questionAbout(p: ProjectId, messageId: string, attempt: number): Promise<ChatMessage | undefined>;
+  /**
+   * Questions whose settlement is not done, newest first within a project. A question whose
+   * `attempt` is below the routed attempt of the message it asks about is left out.
+   */
+  unsettledQuestions(p: ProjectId): Promise<readonly ChatMessage[]>;
+  /**
+   * Questions of every project claimed and not done, oldest first. Only ids are read, so a question
+   * whose content is corrupt is listed too.
+   */
+  claimedQuestions(): Promise<readonly ClaimedQuestion[]>;
+  /** Claims the question for `target`; `false`, changing nothing, when it is already claimed. */
+  claimQuestion(
+    p: ProjectId,
+    messageId: string,
+    attempt: number,
+    target: RedirectTarget,
+    by: Settler,
+  ): Promise<boolean>;
+  /** Clears the claim of a question unless it is done. */
+  releaseQuestion(p: ProjectId, messageId: string, attempt: number): Promise<void>;
+  /** Marks the settlement of each question done. */
+  finishQuestions(
+    p: ProjectId,
+    items: readonly Readonly<{ messageId: string; attempt: number }>[],
+  ): Promise<void>;
   /**
    * Newest first, messages older than `beforeSeq` when given, only those of `thread` when given;
    * references and widgets included.
@@ -47,6 +113,8 @@ export interface ChatStore {
   ): Promise<boolean>;
   /** True while the mark was made at `currentAttempt`; a redirect raises the attempt and so clears it. */
   isHandedBack(p: ProjectId, id: string, currentAttempt: number): Promise<boolean>;
+  /** The reason of the hand-back made at `attempt` (empty when none was kept); undefined when not marked at it. */
+  handedBackReason(p: ProjectId, id: string, attempt: number): Promise<string | undefined>;
   /**
    * User messages not yet submitted at their attempt, oldest first: top-level ones and, whatever
    * their thread, the ones marked handed back (a plain thread reply is routed by the application).

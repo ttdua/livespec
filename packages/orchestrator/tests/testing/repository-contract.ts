@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
 import type { Reference } from "@livespec/references";
+import type { RedirectTarget } from "../../src/domain/clarification.ts";
 import type { NewChatMessage } from "../../src/domain/message.ts";
 import type { ChatStore } from "../../src/ports.ts";
 
@@ -22,6 +23,21 @@ export function newMessage(key: string, over: Partial<NewChatMessage> = {}): New
     ...over,
   };
 }
+
+const ATTACH: RedirectTarget = { decision: "attach", changeId: C1 };
+const CHOICES: readonly RedirectTarget[] = [
+  ATTACH,
+  { decision: "shape", shapingId: idOf("shaping", "sh-1") },
+  { decision: "shape", title: "Login limits" },
+  { decision: "reply" },
+];
+
+/** Asks about `messageId` for `attempt` with every kind of choice. */
+const ask = (store: ChatStore, messageId: string, attempt = 2, projectId = P1) =>
+  store.insertQuestion(
+    newMessage(`clarify:${messageId}:${attempt}`, { projectId, author: "orchestrator" }),
+    { messageId, attempt, choices: CHOICES },
+  );
 
 export function describeChatStoreContract(label: string, setup: Setup): void {
   describe(`chat store contract: ${label}`, () => {
@@ -329,6 +345,134 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.handedBackAmong(P1, items)).toEqual(new Set([b.id]));
       expect(await store.handedBackAmong(P1, [{ id: b.id, attempt: 3 }])).toEqual(new Set());
       expect(await store.handedBackAmong(P1, [])).toEqual(new Set());
+    });
+
+    test("a question is read back through every read", async () => {
+      const asked = (await store.insert(newMessage("a"))).message;
+      expect(asked.clarifiedAttempt).toBeUndefined();
+      const { message, added } = await ask(store, asked.id);
+      expect(added).toBe(true);
+      expect(message).toMatchObject({ id: "msg-2", author: "orchestrator" });
+      expect(message.question).toEqual({ messageId: asked.id, attempt: 2, choices: CHOICES });
+      expect(await store.get(P1, message.id)).toEqual(message);
+      expect(await store.questionAbout(P1, asked.id, 2)).toEqual(message);
+      const waiting = { ...asked, clarifiedAttempt: 2 };
+      expect(await store.page(P1, { limit: 10 })).toEqual([message, waiting]);
+      expect(await store.many(P1, [message.id, "msg-9", asked.id])).toEqual([waiting, message]);
+      expect(await store.many(P1, [])).toEqual([]);
+      expect(await store.many(P2, [message.id])).toEqual([]);
+      expect(await store.questionAbout(P1, asked.id, 3)).toBeUndefined();
+      expect(await store.questionAbout(P2, asked.id, 2)).toBeUndefined();
+      expect((await store.pendingSubmissions(P1)).map((x) => x.message)).toEqual([waiting]);
+    });
+
+    test("a second question with the same key returns the first", async () => {
+      const asked = (await store.insert(newMessage("a"))).message;
+      const first = await ask(store, asked.id);
+      expect(await store.claimQuestion(P1, asked.id, 2, ATTACH, "user")).toBe(true);
+      const again = await ask(store, asked.id);
+      expect(again.added).toBe(false);
+      expect(again.message.id).toBe(first.message.id);
+      expect(again.message.question?.settled?.target).toEqual(ATTACH);
+      expect(await store.page(P1, { limit: 10 })).toHaveLength(2);
+    });
+
+    test("a question is claimed once, and a release opens it again", async () => {
+      const asked = (await store.insert(newMessage("a"))).message;
+      await ask(store, asked.id);
+      const settled = async () => (await store.questionAbout(P1, asked.id, 2))?.question?.settled;
+      expect(await store.claimQuestion(P1, asked.id, 3, ATTACH, "user")).toBe(false);
+      expect(await store.claimQuestion(P1, asked.id, 2, ATTACH, "user")).toBe(true);
+      expect(await store.claimQuestion(P1, asked.id, 2, { decision: "reply" }, "user")).toBe(false);
+      expect(await settled()).toEqual({ target: ATTACH, by: "user", done: false });
+      await store.releaseQuestion(P1, asked.id, 2);
+      expect(await settled()).toBeUndefined();
+      const reply: RedirectTarget = { decision: "reply" };
+      expect(await store.claimQuestion(P1, asked.id, 2, reply, "orchestrator")).toBe(true);
+      await store.finishQuestions(P1, [{ messageId: asked.id, attempt: 2 }]);
+      await store.releaseQuestion(P1, asked.id, 2);
+      expect(await settled()).toEqual({ target: reply, by: "orchestrator", done: true });
+      expect(await store.claimQuestion(P1, asked.id, 2, ATTACH, "user")).toBe(false);
+    });
+
+    test("unsettled questions are newest first and skip finished ones", async () => {
+      const ids: string[] = [];
+      for (const key of ["a", "b", "c"]) ids.push((await store.insert(newMessage(key))).message.id);
+      const [a = "", b = "", c = ""] = ids;
+      for (const id of [a, b, c]) await ask(store, id);
+      const other = (await store.insert(newMessage("d", { projectId: P2 }))).message;
+      await ask(store, other.id, 2, P2);
+      await store.claimQuestion(P1, a, 2, ATTACH, "user");
+      await store.finishQuestions(P1, []);
+      await store.finishQuestions(P1, [{ messageId: b, attempt: 2 }]);
+      const about = async (p: typeof P1) =>
+        (await store.unsettledQuestions(p)).map((m) => [m.projectId, m.question?.messageId]);
+      expect(await about(P1)).toEqual([
+        [P1, c],
+        [P1, a],
+      ]);
+      expect(await about(P2)).toEqual([[P2, other.id]]);
+    });
+
+    test("a superseded question is left out of the unsettled ones", async () => {
+      const ids: string[] = [];
+      for (const key of ["a", "b", "c", "d"]) {
+        ids.push((await store.insert(newMessage(key))).message.id);
+      }
+      const [unmarked = "", lagging = "", current = "", superseded = ""] = ids;
+      for (const id of ids) await ask(store, id);
+      await store.markRouted(P1, [
+        { id: lagging, attempt: 1 },
+        { id: current, attempt: 2 },
+        { id: superseded, attempt: 3 },
+      ]);
+      const about = async (p: typeof P1) =>
+        (await store.unsettledQuestions(p)).map((m) => m.question?.messageId);
+      expect(await about(P1)).toEqual([current, lagging, unmarked]);
+    });
+
+    test("claimed questions are the claimed ones that are not done", async () => {
+      const ids: string[] = [];
+      for (const key of ["a", "b", "c"]) ids.push((await store.insert(newMessage(key))).message.id);
+      const [open = "", claimed = "", done = ""] = ids;
+      for (const id of ids) await ask(store, id);
+      const other = (await store.insert(newMessage("d", { projectId: P2 }))).message;
+      const asking = await ask(store, other.id, 2, P2);
+      for (const id of [claimed, done]) await store.claimQuestion(P1, id, 2, ATTACH, "user");
+      await store.claimQuestion(P2, other.id, 2, ATTACH, "orchestrator");
+      await store.finishQuestions(P1, [{ messageId: done, attempt: 2 }]);
+      const claims = await store.claimedQuestions();
+      expect(claims.map((c) => [c.projectId, c.messageId])).toEqual([
+        [P1, claimed],
+        [P2, other.id],
+      ]);
+      expect(claims[1]?.questionId).toBe(asking.message.id);
+      await store.releaseQuestion(P1, claimed, 2);
+      expect(await store.claimedQuestions()).toHaveLength(1);
+      expect(open).toBe("msg-1");
+    });
+
+    test("a question is withdrawn while its message is handed back at its attempt", async () => {
+      const asked = (await store.insert(newMessage("a"))).message;
+      await store.markHandedBack(P1, asked.id, 2, new Date(5), "not here");
+      const { message } = await ask(store, asked.id, 3);
+      expect(message.question?.withdrawn).toBeUndefined();
+      expect((await store.get(P1, asked.id))?.clarifiedAttempt).toBe(3);
+      await store.markHandedBack(P1, asked.id, 3, new Date(6), "answer");
+      expect((await store.get(P1, message.id))?.question?.withdrawn).toBe(true);
+      expect((await store.get(P1, asked.id))?.clarifiedAttempt).toBeUndefined();
+      await store.markHandedBack(P1, asked.id, 4, new Date(7), "later");
+      expect((await store.get(P1, message.id))?.question?.withdrawn).toBeUndefined();
+      expect((await store.get(P1, asked.id))?.clarifiedAttempt).toBe(3);
+    });
+
+    test("the hand-back reason is that of the given attempt", async () => {
+      const asked = (await store.insert(newMessage("a"))).message;
+      expect(await store.handedBackReason(P1, asked.id, 2)).toBeUndefined();
+      await store.markHandedBack(P1, asked.id, 2, new Date(5), "not here");
+      expect(await store.handedBackReason(P1, asked.id, 2)).toBe("not here");
+      expect(await store.handedBackReason(P1, asked.id, 3)).toBeUndefined();
+      expect(await store.handedBackReason(P1, "msg-9", 2)).toBeUndefined();
     });
 
     test("the conversation mapping is unique per project and counts wakes", async () => {
