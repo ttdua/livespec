@@ -73,7 +73,7 @@ The checker SHALL report every directive that switches a check off in a producti
 - **THEN** the checker does not report it
 
 ### Requirement: Directives that cannot be approved
-A directive without a fixed end or without a named rule MUST be refused, whether or not an entry exists for it: `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file; `prettier-ignore*` and `svelte-ignore`; and `*-disable-line`, `*-disable-next-line` or `nolint` that names no rule or names `all`; and `*-disable-line` or `*-disable-next-line` in a comment over several lines. The message SHALL say why.
+A directive without a fixed end or without a named rule MUST be refused, whether or not an entry exists for it: `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file; `prettier-ignore*` and `svelte-ignore`; and `*-disable-line`, `*-disable-next-line` or `nolint` that names no rule or names `all`; and `*-disable-line`, `*-disable-next-line` or `nolint` in a comment over several lines. The message SHALL say why.
 
 #### Scenario: Whole-file directive cannot be approved
 - **WHEN** a production file holds `/* oxlint-disable no-console */` or `// @ts-nocheck` and the registry holds an entry with that content
@@ -88,7 +88,7 @@ A directive without a fixed end or without a named rule MUST be refused, whether
 - **THEN** the checker still reports the directive and says that the comment must stay on one line
 
 ### Requirement: Approved directives cover a whole statement
-A directive whose covered line does not hold the whole statement or element MUST be refused, whether or not an entry exists for it, so that code on later lines cannot change under the same approval. A line of which the checker cannot tell SHALL be refused as well. A directive about later code MUST also be refused unless its comment stands alone on its line.
+A directive whose covered line does not hold the whole statement or element MUST be refused, whether or not an entry exists for it, so that code on later lines cannot change under the same approval. A line of which the checker cannot tell SHALL be refused as well. A directive about later code MUST also be refused unless its comment stands alone on its line, and a Go `nolint` after code unless it is a `//` comment.
 
 #### Scenario: Statement over several lines cannot be approved
 - **WHEN** a production file holds `// oxlint-disable-next-line typescript/consistent-type-assertions` above `export const x = raw as {`, with the rest of the type on later lines, and the registry holds an entry for it

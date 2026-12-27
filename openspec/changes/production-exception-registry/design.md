@@ -81,7 +81,7 @@ Refused, because the covered content has no end the checker can see or the direc
 - `oxlint-disable`, `eslint-disable` and `@ts-nocheck`, which cover the rest of a file.
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
 - `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
-- `*-disable-line` and `*-disable-next-line` in a comment over several lines. The linter reads rule names from every line of it.
+- `*-disable-line`, `*-disable-next-line` and `nolint` in a comment over several lines. The linter reads rule names from every line of it.
 - A directive about later code whose comment does not stand alone on its line. The linter also applies a `*-disable-next-line` to code behind it on its own line, so that line and the next would both have to be judged. One accepted form is simpler and leaves no such case: a line that is exactly one comment, `// …`, `/* … */` or `<!-- … -->`. Go `nolint` follows the same rule; after code it counts only as a `//` comment.
 - A directive whose covered line does not hold the whole statement or element. Otherwise the rest, on later lines, could change under the same approval. The owner decided this on 2026-12-26, after verify iteration 3.
 - Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute whose item brings in another file, through `mod x;` or `include!`, also inside an inline module: it covers that whole file.
