@@ -164,7 +164,7 @@ In `.oxlintrc.json`, the checker SHALL also count as looser: a rule outside the 
 - **THEN** the command exits with a non-zero status and names the rule
 
 ### Requirement: Configuration outside the known files
-A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL need a registry entry whose content is the text of the file.
+A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL need a registry entry whose content is the text of the file. The names of all configuration files SHALL be compared without regard to letter case.
 
 #### Scenario: Extra tool configuration fails
 - **WHEN** a second `clippy.toml`, a `.clippy.toml`, a `rustfmt.toml`, a `.cargo/config.toml` or a `.golangci.yml` is added without an entry and `task lint` runs
@@ -181,11 +181,22 @@ A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL n
 - **WHEN** a production file `find-min.ts`, `a.min.ts` or `a.TS` is added and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
+### Requirement: Code that the checks do not read is refused
+`task lint` MUST refuse, whether or not an entry exists: a component `<script>` with a `type` attribute or a `lang` other than `ts`, which `bun fmt` skips; and in production Rust `include!` and a `path` attribute that names anything but a production `.rs` file, whose code the checker would not read.
+
+#### Scenario: Script block that the formatter skips is refused
+- **WHEN** a production component holds `<script type="text/foo">` or `<script lang="coffee">` and `task lint` runs
+- **THEN** the command exits with a non-zero status and names the file
+
+#### Scenario: Rust code from another file is refused
+- **WHEN** a production Rust file holds `include!("x.inc");` or `#[path = "x.inc"] mod x;` and `task lint` runs
+- **THEN** the command exits with a non-zero status and names the file
+
 ### Requirement: Configuration that cannot be approved
-`task lint` MUST refuse, whether or not an entry exists: a `tsconfig*.json` outside test code, in any letter case, that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
+`task lint` MUST refuse, whether or not an entry exists: a `tsconfig*.json` or `jsconfig*.json` outside test code that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
 
 #### Scenario: Unnamed type check configuration is refused
-- **WHEN** `packages/<name>/src/tsconfig.json` is added, `lint/strict-level.json` does not name it, and `task lint` runs
+- **WHEN** `packages/<name>/src/tsconfig.json` or `packages/<name>/src/jsconfig.json` is added, `lint/strict-level.json` does not name it, and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
 #### Scenario: Svelte warning filter is refused
@@ -250,7 +261,7 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 - **THEN** it names `lint/exceptions.json` and `lint/strict-level.json`, and says that an agent proposes an entry and waits for the owner's approval
 
 ### Requirement: Lint attributes in Rust production code
-`task lint` SHALL report every attribute that switches a check off in production Rust code: `allow`, `expect` and `rustfmt::skip`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. An outer `expect` or `rustfmt::skip` can be approved in the registry; its covered content is the attribute with the item it marks. `allow`, every inner attribute and every attribute whose item brings in another file, through an out-of-line `mod x;` or `include!`, MUST be refused, whether or not an entry exists. No entry lifts "No unwrap or expect in Rust production code". Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block, or that is also declared without `#[cfg(test)]`, counts as production code, so that the check can report too much but never skips a production file.
+`task lint` SHALL report every attribute that switches a check off in production Rust code: `allow`, `expect` and `rustfmt::skip`, as an outer or inner attribute, also through `cfg_attr` whatever its condition. An outer `expect` or `rustfmt::skip` can be approved in the registry; its covered content is the attribute with the item it marks, exactly as written. `allow`, every inner attribute and every attribute whose item brings in another file, through an out-of-line `mod x;`, MUST be refused, whether or not an entry exists. No entry lifts "No unwrap or expect in Rust production code". Test code, including the files of a `#[cfg(test)]` module, SHALL stay free of the rule. The file of a `#[cfg(test)]` module that has a `path` attribute or is declared inside a block, or that is also declared without `#[cfg(test)]`, counts as production code, so that the check can report too much but never skips a production file.
 
 #### Scenario: Lint attribute in production code fails lint
 - **WHEN** a production Rust file holds `#[allow(dead_code)]`, `#![allow(dead_code)]`, `#[expect(dead_code)]` or `#[cfg_attr(unix, allow(dead_code))]`, the registry has no entry for it, and `task lint` runs
@@ -271,6 +282,10 @@ The repository root SHALL contain an `AGENTS.md` that states the install, setup 
 #### Scenario: Allow and inner attributes cannot be approved
 - **WHEN** a production file holds `#[allow(dead_code)]` or `#![expect(dead_code)]` and the registry holds an entry with that content
 - **THEN** the checker still reports it and says that it cannot be approved
+
+#### Scenario: Line break in a covered item drops the approval
+- **WHEN** an approved `#[expect(dead_code)]` item holds `// then: g();` and the text after `// then:` moves to a line of its own
+- **THEN** the checker reports the attribute again
 
 #### Scenario: Attribute on a module file cannot be approved
 - **WHEN** a production file holds `#[expect(dead_code)] mod child;`, `#[rustfmt::skip] mod child;` or `#[expect(dead_code)] mod a { mod child; }` and the registry holds an entry with that content
@@ -297,7 +312,7 @@ The approved exclusions are these, and each SHALL have an approved entry as "Loo
 - lint only: the test inputs `tests/repo/fixtures/lint/`;
 - format only: `docs/`, `openspec/`, `LICENSE.md`, the vendored `packages/packs/bundled/`, and the test inputs `packages/durable-docs/tests/domain/fixtures/` and `packages/forge/tests/fixtures/`.
 
-They SHALL be declared only in the root configuration: `.oxlintrc.json` for lint and `bunfig.toml` for format. The root `bunfig.toml` MUST hold a `[fmt]` section and no `[lint]` section, which would override `.oxlintrc.json`. The repository MUST NOT contain another file that configures or narrows either check: a second `bunfig.toml`, a second oxlint configuration, any oxfmt configuration, a Prettier configuration (also as a `prettier` key in a `package.json`), `.prettierignore` or `.eslintignore`. The repository uses neither Prettier nor ESLint; these files are refused only because `bun lint` and `bun fmt` read them. `.editorconfig` is allowed: it can change style but cannot skip a file. The configurations under `tests/repo/fixtures/lint-config/` are allowed: repository tests pass them explicitly, and no check discovers them. `task lint` SHALL refuse every other such file, a `prettier` key and a `[lint]` section, and no registry entry lifts that.
+They SHALL be declared only in the root configuration: `.oxlintrc.json` for lint and `bunfig.toml` for format. The root `bunfig.toml` MUST hold a `[fmt]` section and no `[lint]` section, which would override `.oxlintrc.json`. The repository MUST NOT contain another file that configures or narrows either check: a second `bunfig.toml`, a second oxlint configuration, any oxfmt configuration, a Prettier configuration (also as a `prettier` key in a `package.json`), a `package.yaml`, `.prettierignore` or `.eslintignore`, each in any letter case. The repository uses neither Prettier nor ESLint; these files are refused only because `bun lint` and `bun fmt` read them. `.editorconfig` is allowed: it can change style but cannot skip a file. The configurations under `tests/repo/fixtures/lint-config/` are allowed: repository tests pass them explicitly, and no check discovers them. `task lint` SHALL refuse every other such file, a `prettier` key and a `[lint]` section, and no registry entry lifts that.
 
 Every rule in the lint configuration MUST run: a configured rule that the linter does not support fails the repository tests. The lint result MUST NOT depend on whether a typecheck or a build ran before. The repository MUST NOT depend on `oxlint`, `oxlint-tsgolint` or `oxfmt`.
 

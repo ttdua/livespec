@@ -350,6 +350,8 @@ lint/exceptions.json[<index>]: <what is wrong with the entry>
 - Loosened type check fails; Unnamed type check configuration is refused → `typecheck-config.test.ts`
 - Loosened Clippy settings fail; Extra tool configuration fails; Svelte warning filter is refused → `tool-config.test.ts`
 - File name that lint skips is refused → `format-config.test.ts`
+- Script block that the formatter skips is refused → `format-config.test.ts`
+- Rust code from another file is refused; Line break in a covered item drops the approval → `rust-rules.test.ts`, `exceptions/rust.test.ts`, `check.test.ts`
 - Ignored tracked file is refused → `project.test.ts`, `format-config.test.ts`
 
 **`repo-scaffold`, modified**
