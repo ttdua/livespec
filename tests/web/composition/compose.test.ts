@@ -1065,7 +1065,8 @@ describe("composeApp", () => {
     ),
   };
 
-  // The clarifications migration (202701080000) is newer than every other module's tables.
+  // The clarifications (202701080000) and chat thread (202701080001) migrations are newer than
+  // every other module's tables.
   const orchestratorBeforeClarifications = {
     ...orchestratorMigrations,
     migrations: Object.fromEntries(
@@ -1443,6 +1444,12 @@ describe("composeApp", () => {
     expect(rows).toEqual([]);
     const questions = app.resolve(StoreToken).selectFrom("orchestrator_clarifications");
     expect(await questions.selectAll().execute()).toEqual([]);
+    const index = await app
+      .resolve(StoreToken)
+      .executeQuery(
+        rawQuery("select name from sqlite_master where name = 'orchestrator_chat_thread'"),
+      );
+    expect(index.rows).toHaveLength(1);
   });
 
   test("composeApp starts the shipping synchronisations", async () => {

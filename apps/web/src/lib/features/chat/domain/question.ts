@@ -51,9 +51,9 @@ export function aboutMessage(
 }
 
 /** `refusals`, keyed by message id, without those of `messageIds`. */
-export function withoutRefusals(
-  refusals: Readonly<Record<string, string>>,
+export function withoutRefusals<T>(
+  refusals: Readonly<Record<string, T>>,
   messageIds: readonly string[],
-): Readonly<Record<string, string>> {
+): Readonly<Record<string, T>> {
   return Object.fromEntries(Object.entries(refusals).filter(([id]) => !messageIds.includes(id)));
 }

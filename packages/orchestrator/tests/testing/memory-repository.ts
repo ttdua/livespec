@@ -170,16 +170,18 @@ export function inMemoryChatStore(): ChatStore {
         .filter((s) => ids.includes(s.message.id))
         .map(view);
     },
-    async page(p, { beforeSeq, limit, thread }) {
-      return of(p)
+    async page(p, { beforeSeq, fromSeq, limit, thread }) {
+      const inRange = of(p)
         .map(view)
         .filter((m) => beforeSeq === undefined || m.seq < beforeSeq)
+        .filter((m) => fromSeq === undefined || m.seq >= fromSeq)
         .filter(
           (m) =>
             thread === undefined || (m.thread?.kind === thread.kind && m.thread.id === thread.id),
-        )
-        .toReversed()
-        .slice(0, limit);
+        );
+      return fromSeq === undefined
+        ? inRange.toReversed().slice(0, limit)
+        : inRange.slice(0, limit).toReversed();
     },
     async markSubmitted(p, id, attempt) {
       const s = find(p, id);

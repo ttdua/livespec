@@ -150,14 +150,19 @@ export function sqliteChatStore(db: Kysely<OrchestratorDb>): ChatStore {
       return withRefs(db, rows);
     },
 
-    async page(p, { beforeSeq, limit, thread }) {
+    async page(p, { beforeSeq, fromSeq, limit, thread }) {
       let query = messagesWithQuestions(db).where("m.project_id", "=", p);
       if (beforeSeq !== undefined) query = query.where("m.seq", "<", beforeSeq);
+      if (fromSeq !== undefined) query = query.where("m.seq", ">=", fromSeq);
       if (thread !== undefined) {
         query = query.where("m.thread_kind", "=", thread.kind).where("m.thread_id", "=", thread.id);
       }
-      const rows = await query.orderBy("m.seq", "desc").limit(limit).execute();
-      return withRefs(db, rows);
+      const rows = await query
+        .orderBy("m.seq", fromSeq === undefined ? "desc" : "asc")
+        .limit(limit)
+        .execute();
+      const messages = await withRefs(db, rows);
+      return fromSeq === undefined ? messages : messages.toReversed();
     },
 
     async markSubmitted(p, id, attempt) {

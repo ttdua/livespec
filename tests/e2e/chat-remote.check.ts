@@ -172,6 +172,7 @@ test("Unknown project is refused", async ({ screen }) => {
   await expect
     .poll(() => statusOf(screen, CHAT_REMOTE, "getMessages", { projectId: "no-such-project" }))
     .toBe(404);
+  expect(await statusOf(screen, CHAT_REMOTE, "getNewestId", "no-such-project")).toBe(404);
   expect((await chatCalls(screen)).listMessages).toBe(before.listMessages);
 });
 

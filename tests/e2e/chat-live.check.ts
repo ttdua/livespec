@@ -10,6 +10,7 @@ import {
   openQuietChat,
   settled,
 } from "./support/chat-dialog.ts";
+import { scrollChatTo } from "./support/chat-scroll.ts";
 import {
   chatAnswerRequest,
   chatAsk,
@@ -50,24 +51,16 @@ test("New message arrives live", async ({ screen }) => {
   await expect(chatMessages(screen).last()).toContainText("second message");
 });
 
-/** Scrolls the conversation of the chat to its very top. */
-const scrollChatToTop = (screen: WebScreen) =>
-  screen.evaluate(() => {
-    const list = [...document.querySelectorAll("[data-chat-list]")].at(-1);
-    if (list === undefined) throw new Error("no chat list");
-    list.scrollTop = 0;
-    return null;
-  });
-
 test("New messages control", async ({ agent, screen }) => {
   const { projectId } = await seedChat(screen, { messages: longMessages() });
   await openLoadedChat(screen, projectId);
   await expect(message(screen, "filler 25")).toBeInViewport();
-  await scrollChatToTop(screen);
+  await scrollChatTo(screen, "top");
   await expect(message(screen, "filler 25")).not.toBeInViewport();
   const control = newMessages(screen);
   // Start state only: the app reads the position when the message arrives, so no wait is needed.
   await expect(control).toHaveCount(0);
+  await expect(chatDialog(screen).getByRole("button", "Jump to latest")).toBeVisible();
   await chatPost(screen, { projectId, author: "orchestrator", text: "arrived while scrolled up" });
   await expect(control).toBeVisible();
   await expect(message(screen, "arrived while scrolled up")).not.toBeInViewport();

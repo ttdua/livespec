@@ -1,0 +1,68 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T15:14:45.266Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Just answer\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Just answer"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-paging.check.ts::Question%20page%20loads%20during%20a%20redirect",
+      "targetId": "technical",
+      "instructionDigest": "75c8945891fdc7d914b5e494d76c56b6501f96e43ad4b55e099ec9443479748d",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened Redirect for “limit the login too” and selected “Just answer”; the message now shows “answered” with “redirected”.",
+    "startPath": "/?d=chat:01a2b2ea-efff-708f-bbb2-4081ac5401ea",
+    "endPath": "/?d=chat:01a2b2ea-efff-708f-bbb2-4081ac5401ea",
+    "endAnchors": [
+      {
+        "name": "→ answered"
+      },
+      {
+        "name": "→ answered",
+        "text": "redirected"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "→ waiting for your choice"
+      }
+    ],
+    "endWaitMs": 17650,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

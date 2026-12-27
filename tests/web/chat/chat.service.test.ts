@@ -143,9 +143,37 @@ describe("messages", () => {
     expect(calls.lastLimit).toBe(30);
     expect(calls.listMessages).toBe(1);
     expect(page.next).toBeDefined();
-    const older = must(await service.messages(project(), page.next));
+    const older = must(await service.messages(project(), { cursor: page.next! }));
     expect(older.entries).toHaveLength(5);
     expect(older.next).toBeUndefined();
+  });
+
+  test("Newer messages from a position", async () => {
+    const { service, orch: o } = await setup();
+    for (let i = 1; i <= 70; i += 1) {
+      must(await o.service.postUserMessage({ projectId: P1, text: `m${i}`, key: `k${i}` }));
+    }
+    const first = must(await service.messages(project()));
+    const second = must(await service.messages(project(), { cursor: first.next! }));
+    expect(second.previous).toBe(first.next);
+    const third = must(
+      await service.messages(project(), { cursor: second.previous!, direction: "newer" }),
+    );
+    expect(third.entries).toHaveLength(PAGE_SIZE);
+    expect(third.entries).toEqual(first.entries);
+    expect(third.next).toBe(first.next);
+    expect(third.previous).toBeUndefined();
+  });
+
+  test("newestId is the last posted message, and null for an empty chat", async () => {
+    const { service, calls, orch: o } = await setup();
+    expect(await service.newestId(project())).toBeNull();
+    must(await o.service.postUserMessage({ projectId: P1, text: "m1", key: "k1" }));
+    const last = must(await o.service.postUserMessage({ projectId: P1, text: "m2", key: "k2" }));
+    calls.listMessages = 0;
+    expect(await service.newestId(project())).toBe(last.id);
+    expect(calls.listMessages).toBe(1);
+    expect(calls.lastLimit).toBe(1);
   });
 
   test("routing and redirects reach the entry", async () => {
@@ -169,7 +197,7 @@ describe("messages", () => {
 
   test("a bad cursor is invalid-cursor", async () => {
     const { service } = await setup();
-    const r = await service.messages(project(), "garbage");
+    const r = await service.messages(project(), { cursor: "garbage" });
     expect(r.ok ? "ok" : r.error.code).toBe("invalid-cursor");
   });
 });

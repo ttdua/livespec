@@ -120,6 +120,24 @@ export function describeChatStoreContract(label: string, setup: Setup): void {
       expect(await store.page(P2, { limit: 20 })).toEqual([]);
     });
 
+    test("page from a position towards newer messages", async () => {
+      const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
+      const reference = { kind: "change", id: "c1", version: 1 } as const;
+      await store.insert(newMessage("a"));
+      await store.insert(newMessage("b", { thread }));
+      await store.insert(newMessage("c"));
+      await store.insert(newMessage("d", { thread, references: [reference] }));
+      await store.insert(newMessage("e"));
+      const seqs = (page: readonly { seq: number }[]) => page.map((m) => m.seq);
+      const from2 = await store.page(P1, { fromSeq: 2, limit: 3 });
+      expect(seqs(from2)).toEqual([4, 3, 2]);
+      expect(from2[0]?.references).toEqual([reference]);
+      expect(seqs(await store.page(P1, { fromSeq: 1, limit: 10 }))).toEqual([5, 4, 3, 2, 1]);
+      expect(await store.page(P1, { fromSeq: 6, limit: 3 })).toEqual([]);
+      expect(seqs(await store.page(P1, { fromSeq: 1, limit: 1, thread }))).toEqual([2]);
+      expect(seqs(await store.page(P1, { fromSeq: 3, limit: 2, thread }))).toEqual([4]);
+    });
+
     test("page of one thread", async () => {
       const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
       const reference = { kind: "change", id: "c1", version: 1 } as const;
