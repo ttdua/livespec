@@ -20,7 +20,7 @@ const DISABLE_NAMES = [
   "prettier-ignore",
 ];
 
-const PREFIX = String.raw`(?:^|\/\/|\/\*|<!--)[\s\u0085\/*]*`;
+const PREFIX = String.raw`(?:^|\/\/|\/\*|<!--|-->)[\s\u0085\/*]*`;
 const DISABLE = new RegExp(
   String.raw`(?:${PREFIX}|[\u2028\u2029][\s\u0085\/*]*)(${DISABLE_NAMES.join("|")})`,
   "g",
@@ -149,6 +149,7 @@ function refusalFor(directive: Directive): string | undefined {
   const refusal = refusalOf(name, rest);
   if (refusal !== undefined) return refusal;
   const prefix = row.slice(start, column);
+  if (prefix.startsWith("-->")) return ALONE;
   if ((name.endsWith("line") || name === "nolint") && !staysOnRow(prefix, rest)) return ONE_LINE;
   const block = prefix.includes("/*");
   if ((after !== undefined || (name === "nolint" && block)) && !isOneComment(row)) return ALONE;

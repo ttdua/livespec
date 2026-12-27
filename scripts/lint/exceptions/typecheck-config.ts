@@ -81,12 +81,12 @@ function includeFindings(value: unknown, level: Level | undefined): readonly str
 }
 
 /**
- * Findings for one `tsconfig*.json` against what `level` requires of it, `undefined` for a file
- * the strict level does not name: a required option missing or different, a strict option not
- * `true`, `skipLibCheck` or `noCheck` not `false`, `outDir` or `declarationDir`, each `exclude`
- * pattern, a required `include` pattern that is absent, any own `include` where the level expects
- * the inherited one, and an `extends` or `contentMappers` other than the required one. `config` is
- * the parsed file.
+ * Findings for one `tsconfig*.json` or `jsconfig*.json` against what `level` requires of it,
+ * `undefined` for a file the strict level does not name: a required option missing or different, a
+ * strict option not `true`, `skipLibCheck` or `noCheck` not `false`, `outDir` or `declarationDir`,
+ * each `exclude` pattern, a required `include` pattern that is absent, any own `include` where the
+ * level expects the inherited one, and an `extends` or `contentMappers` other than the required
+ * one. `config` is the parsed file.
  */
 export function typecheckFindings(
   file: string,
@@ -104,10 +104,7 @@ export function typecheckFindings(
   ].map((content) => ({ file, content }));
 }
 
-const isTsconfig = (file: string): boolean => {
-  const name = basename(file).toLowerCase();
-  return name.startsWith("tsconfig") && name.endsWith(".json");
-};
+const isTypecheckConfig = (file: string): boolean => /^[tj]sconfig.*\.json$/iu.test(basename(file));
 
 /** Findings for one file of the project, with a refused one when `level` does not name it. */
 function fileFindings(
@@ -129,16 +126,16 @@ function fileFindings(
 }
 
 /**
- * Findings for every `tsconfig*.json` outside test code and lint exclusions, a refused one for
- * each that `level` does not name, and `missing` for each file that `level` names and the
- * project lacks. Throws when a file cannot be parsed.
+ * Findings for every `tsconfig*.json` and `jsconfig*.json`, in any letter case, outside test code
+ * and lint exclusions, a refused one for each that `level` does not name, and `missing` for each
+ * file that `level` names and the project lacks. Throws when a file cannot be parsed.
  */
 export function typecheckProjectFindings(
   project: Project,
   level: StrictLevel["typecheck"],
 ): readonly Finding[] {
   const found = project.files
-    .filter((file) => isTsconfig(file) && !project.isExempt(file))
+    .filter((file) => isTypecheckConfig(file) && !project.isExempt(file))
     .flatMap((file) => fileFindings(project, file, level));
   const missing = Object.keys(level)
     .filter((file) => !project.files.includes(file))

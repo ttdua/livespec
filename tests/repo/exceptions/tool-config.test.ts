@@ -118,3 +118,31 @@ test.each(["clippy.toml", "Cargo.toml"])(
     expect(() => toolConfigFindings(openProject(root), LEVEL)).toThrow(`${file}: `);
   },
 );
+
+test.each([
+  "crates/a/Clippy.toml",
+  ".Clippy.toml",
+  "RustFmt.toml",
+  "crates/a/.RUSTFMT.toml",
+  ".Cargo/config.toml",
+  "crates/a/.cargo/Config",
+  ".GolangCI.yml",
+])("a further configuration is found in any letter case: %s", async (file) => {
+  expect(await findings({ [file]: "a = 1\n" })).toEqual([{ file, content: "a = 1" }]);
+});
+
+test("a manifest is read in any letter case", async () => {
+  const file = "crates/a/cargo.TOML";
+  expect(await findings({ [file]: '[lints.rust]\ndead_code = "allow"\n' })).toEqual([
+    { file, content: "lints.rust.dead_code: allow" },
+  ]);
+});
+
+test.each(["apps/web/Vite.Config.ts", "apps/web/SVELTE.config.js"])(
+  "a Svelte warning filter is refused in %s",
+  async (file) => {
+    expect(await findings({ [file]: "export default { onwarn: 1 };\n" })).toEqual([
+      { file, content: "onwarn", refusal: "it hides Svelte warnings" },
+    ]);
+  },
+);

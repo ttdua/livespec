@@ -678,3 +678,28 @@ test("the repository holds exactly the approved suppressions", () => {
     ].toSorted(),
   );
 });
+
+test.each([
+  ["a.js", "--> oxlint-disable no-console", "it covers the rest of the file"],
+  ["a.js", "--> oxlint-disable-line no-console", "the comment must stand alone on its line"],
+  [
+    "a.js",
+    "f(); /* a */ --> eslint-disable-line no-console",
+    "the comment must stand alone on its line",
+  ],
+  [
+    "a.js",
+    "--> oxlint-disable-next-line no-console\nf();",
+    "the comment must stand alone on its line",
+  ],
+  ["a.js", "  --> @ts-ignore\nf();", "the comment must stand alone on its line"],
+  ["a.js", "--> oxlint-disable-next-line\nf();", "it must name its rules"],
+  ["a.go", "--> nolint:errcheck", "the comment must stand alone on its line"],
+  ["a.go", "f() --> nolint:errcheck", "the comment must stand alone on its line"],
+])("in %s a directive after --> is refused: %j", (file, source, refusal) => {
+  expect(directiveFindings(file, source)).toMatchObject([{ refusal }]);
+});
+
+test("--> in ordinary code is no directive", () => {
+  expect(directiveFindings("a.js", "while (i --> 0) f(i);\n--> done\n")).toEqual([]);
+});

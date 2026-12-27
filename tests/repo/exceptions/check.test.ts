@@ -207,3 +207,14 @@ test("a line break that brings a commented call to life drops the approval", asy
   expect(edited.stderr).toContain("suppression without an approved entry");
   expect(edited.stderr).toContain("lint/exceptions.json[0]: matches no suppression");
 });
+
+test("a component script block that bun fmt skips fails and names the file", async () => {
+  const { stderr, code } = await check({
+    files: { "apps/web/src/a.svelte": '<script lang="coffee">\n</script>\n' },
+  });
+
+  expect(code).toBe(1);
+  expect(stderr).toBe(
+    'apps/web/src/a.svelte:1: suppression cannot be approved (bun fmt skips this script block): <script lang="coffee">\n',
+  );
+});

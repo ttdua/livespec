@@ -116,8 +116,9 @@ export function testFileOf(files: readonly RustFile[]): (path: string) => boolea
 const UNREAD = "the checker does not read that code";
 
 /**
- * Predicate for a `path` value of the file `file` that names a production `.rs` file. A value that is
- * not `resolvable` is judged by base name: every `.rs` file of that name must be a production one.
+ * Predicate for a `path` value of the file `file` that names a production `.rs` file. A value that
+ * is not `resolvable` is judged by base name: every `.rs` file of that name must be a production
+ * one.
  */
 function readsPath(
   project: Project,

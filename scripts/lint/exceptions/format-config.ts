@@ -17,6 +17,8 @@ const CONFIG_PREFIXES: readonly string[] = [
   ".prettierrc",
   "prettier.config.",
 ];
+/** Manifest files of other package managers that `bun fmt` reads a `prettier` key from. */
+const FOREIGN_MANIFEST = "package.yaml";
 const ROOT_ONLY = "the root configuration is the only one";
 const PRINT_WIDTH = 100;
 const SKIPPED_NAME = /[._-]min\./;
@@ -60,13 +62,13 @@ export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
 
 function isStrayConfig(file: string): boolean {
   if (ALLOWED_CONFIGS.has(file)) return false;
-  const name = basename(file);
+  const name = basename(file).toLowerCase();
   return CONFIG_NAMES.has(name) || CONFIG_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
 
 /** Whether a manifest configures Prettier, which `bun fmt` reads. */
 function hasPrettierKey(file: string, project: Project): boolean {
-  if (basename(file) !== "package.json") return false;
+  if (basename(file).toLowerCase() !== "package.json") return false;
   const manifest = parseConfig(project, file, (text) => JSON.parse(text));
   return isRecord(manifest) && "prettier" in manifest;
 }
@@ -88,9 +90,11 @@ function skippedByName(project: Project): readonly string[] {
 }
 
 /**
- * Findings for configuration outside the two root files, which `bun lint` or `bun fmt` would
- * read: stray configuration files, a `prettier` key in a `package.json`, tracked files that git
- * ignores, because both tools skip them, and production files that `bun lint` skips by name.
+ * Findings for configuration outside the two root files, which `bun lint` or `bun fmt` would read:
+ * stray configuration files, a `prettier` key in a `package.json`, a `package.yaml`, tracked files
+ * that git ignores, because both tools skip them, and production files that `bun lint` skips by
+ * name. Configuration names are compared without regard to letter case; only the two root files are
+ * accepted, in exactly their spelling.
  */
 export function strayConfigFindings(project: Project): readonly Finding[] {
   const strays = project.files
@@ -99,6 +103,9 @@ export function strayConfigFindings(project: Project): readonly Finding[] {
   const prettier = project.files
     .filter((file) => hasPrettierKey(file, project))
     .map((file): Finding => ({ file, content: "prettier", refusal: "bun fmt reads it" }));
+  const manifests = project.files
+    .filter((file) => basename(file).toLowerCase() === FOREIGN_MANIFEST)
+    .map((file): Finding => ({ file, content: file, refusal: "bun fmt reads it" }));
   const ignored = project.gitIgnored.map((file): Finding => ({
     file,
     content: file,
@@ -109,5 +116,5 @@ export function strayConfigFindings(project: Project): readonly Finding[] {
     content: file,
     refusal: "bun lint skips a file with this name",
   }));
-  return [...strays, ...prettier, ...ignored, ...skipped];
+  return [...strays, ...prettier, ...manifests, ...ignored, ...skipped];
 }

@@ -4,7 +4,7 @@ import { isRecord, type Finding } from "./registry.ts";
 import type { StrictLevel } from "./strict-level.ts";
 
 const CLIPPY_FILE = "clippy.toml";
-const WEB_CONFIG = /^apps\/web\/(?:vite|svelte)\.config\.[^/]+$/u;
+const WEB_CONFIG = /^apps\/web\/(?:vite|svelte)\.config\.[^/]+$/iu;
 const SVELTE_FILTERS: readonly string[] = ["warningFilter", "onwarn"];
 const STRICT_LEVELS: readonly unknown[] = ["warn", "deny", "forbid"];
 const FURTHER_CONFIGS: ReadonlySet<string> = new Set([
@@ -17,7 +17,9 @@ const FURTHER_CONFIGS: ReadonlySet<string> = new Set([
   ".golangci.toml",
   ".golangci.json",
 ]);
-const CARGO_CONFIG = /(?:^|\/)\.cargo\/config(?:\.toml)?$/u;
+const CARGO_CONFIG = /(?:^|\/)\.cargo\/config(?:\.toml)?$/iu;
+
+const nameOf = (file: string): string => basename(file).toLowerCase();
 
 const readToml = (project: Project, file: string): unknown =>
   parseConfig(project, file, (text) => Bun.TOML.parse(text));
@@ -73,7 +75,7 @@ function manifestFindings(project: Project, file: string): readonly Finding[] {
 }
 
 const isFurtherConfig = (file: string): boolean =>
-  file !== CLIPPY_FILE && (FURTHER_CONFIGS.has(basename(file)) || CARGO_CONFIG.test(file));
+  file !== CLIPPY_FILE && (FURTHER_CONFIGS.has(nameOf(file)) || CARGO_CONFIG.test(file));
 
 const textFinding = (project: Project, file: string): Finding => ({
   file,
@@ -97,7 +99,8 @@ function svelteFilterFindings(project: Project): readonly Finding[] {
  * Findings for the tools without a module of their own: the root `clippy.toml` against `clippy`,
  * each lint of any `Cargo.toml` that does not report, the text of every further Clippy, rustfmt,
  * Cargo or golangci configuration, and a refused Svelte warning filter in any Vite or Svelte
- * configuration of the web app. Throws when a file cannot be parsed.
+ * configuration of the web app. File names are found in any letter case. Throws when a file cannot
+ * be parsed.
  */
 export function toolConfigFindings(
   project: Project,
@@ -106,7 +109,7 @@ export function toolConfigFindings(
   return [
     ...clippyFindings(project, clippy),
     ...project.files
-      .filter((file) => basename(file) === "Cargo.toml")
+      .filter((file) => nameOf(file) === "cargo.toml")
       .flatMap((file) => manifestFindings(project, file)),
     ...project.files.filter(isFurtherConfig).map((file) => textFinding(project, file)),
     ...svelteFilterFindings(project),

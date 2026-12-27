@@ -207,3 +207,16 @@ test.each([false, "true", null])("noUncheckedSideEffectImports set to %p is repo
 test("noUncheckedSideEffectImports set to true passes", () => {
   expect(contents({ compilerOptions: { noUncheckedSideEffectImports: true } })).toEqual([]);
 });
+
+test.each([
+  "jsconfig.json",
+  "packages/a/src/JSConfig.json",
+  "jsconfig.build.json",
+  "TSConfig.json",
+])("an unnamed %s is read and refused", async (file) => {
+  const root = await temporaryProject({ [file]: '{ "compilerOptions": { "strict": false } }' });
+  expect(typecheckProjectFindings(openProject(root), {})).toEqual([
+    { file, content: "compilerOptions.strict: false" },
+    { file, content: "not in lint/strict-level.json", refusal: "the strict level must name it" },
+  ]);
+});

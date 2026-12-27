@@ -1,7 +1,7 @@
 /**
- * An attribute that switches a lint off. `line` is 1-based; `text` has its whitespace collapsed; `item` is
- * the attribute with the item it marks, or the attribute alone when inner, as written with CRLF read as
- * LF and both ends trimmed; `refusal` says why no entry can approve it.
+ * An attribute that switches a lint off. `line` is 1-based; `text` has its whitespace collapsed;
+ * `item` is the attribute with the item it marks, or the attribute alone when inner, as written
+ * with CRLF read as LF and both ends trimmed; `refusal` says why no entry can approve it.
  */
 export type LintAttribute = {
   readonly line: number;
@@ -264,9 +264,9 @@ const PATH_ATTRIBUTE = /^#\s*!?\s*\[\s*(?:r#)?(?:path|cfg_attr)\b/;
 const PLAIN_STRING = /^\s*"([^"\\]*)"/;
 
 /**
- * A `path` attribute. `values` has one element per `path =` in it, `undefined` for a value that is not
- * a string literal without escapes. `resolvable` is false inside a block and through `cfg_attr`,
- * where a value does not locate its file from the folder of the source file.
+ * A `path` attribute. `values` has one element per `path =` in it, `undefined` for a value that is
+ * not a string literal without escapes. `resolvable` is false inside a block and through
+ * `cfg_attr`, where a value does not locate its file from the folder of the source file.
  */
 type PathAttribute = {
   readonly line: number;
@@ -279,8 +279,8 @@ const lineOf = (source: string, offset: number): number =>
   source.slice(0, offset).split("\n").length;
 
 /**
- * What brings other source into `source` outside test code: the trimmed line of each `include!`, and
- * each `path` attribute.
+ * What brings other source into `source` outside test code: the trimmed line of each `include!`,
+ * and each `path` attribute.
  */
 export function sourceReferences(source: string): {
   includes: readonly { line: number; text: string }[];

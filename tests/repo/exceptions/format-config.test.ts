@@ -184,3 +184,42 @@ test("a production file whose name bun lint skips is refused", async () => {
     })),
   );
 });
+
+test.each([
+  "Bunfig.toml",
+  ".Prettierrc",
+  "packages/a/.PrettierIgnore",
+  "packages/a/Prettier.config.js",
+  "packages/a/BUNFIG.toml",
+  "packages/a/.ESLintIgnore",
+  "OXFMT.config.ts",
+])("a configuration name in any letter case is refused: %s", async (file) => {
+  const root = await temporaryProject({ [file]: "{}\n" }, { untracked: [] });
+  const found = strayConfigFindings(openProject(root));
+  expect(found).toContainEqual({ file, content: file, refusal: ROOT_ONLY });
+});
+
+test.each([".OxlintRC.json", "BunFig.toml"])(
+  "the root %s is not the root configuration in that spelling",
+  async (file) => {
+    const project = openProject(await temporaryProject({}));
+    expect(strayConfigFindings({ ...project, files: [file] })).toEqual([
+      { file, content: file, refusal: ROOT_ONLY },
+    ]);
+  },
+);
+
+test("a prettier key in Package.JSON is refused", async () => {
+  const file = "packages/a/Package.JSON";
+  const root = await temporaryProject({ [file]: '{ "prettier": {} }' });
+  expect(strayConfigFindings(openProject(root))).toEqual([
+    { file, content: "prettier", refusal: "bun fmt reads it" },
+  ]);
+});
+
+test.each(["package.yaml", "packages/a/Package.YAML"])("%s is refused", async (file) => {
+  const root = await temporaryProject({ [file]: "name: a\n" });
+  expect(strayConfigFindings(openProject(root))).toEqual([
+    { file, content: file, refusal: "bun fmt reads it" },
+  ]);
+});

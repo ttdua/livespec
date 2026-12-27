@@ -1,3 +1,4 @@
+import { componentScriptFindings } from "./component-script.ts";
 import { directiveFindings } from "./directives.ts";
 import { formatConfigFindings, strayConfigFindings } from "./format-config.ts";
 import { lintConfigFindings } from "./lint-config.ts";
@@ -12,7 +13,7 @@ function suppressionFindings(project: Project): readonly Finding[] {
   const directives = project.production
     .filter((file) => !file.endsWith(".rs"))
     .flatMap((file) => directiveFindings(file, project.read(file)));
-  return [...directives, ...rustFindings(project)];
+  return [...directives, ...componentScriptFindings(project), ...rustFindings(project)];
 }
 
 function configurationFindings(project: Project): readonly Finding[] {
