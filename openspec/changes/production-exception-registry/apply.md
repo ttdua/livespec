@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `production-exception-registry`
-**Iteration**: `4`
-**Applied at**: `2026-12-27 00:25`
+**Iteration**: `5`
+**Applied at**: `2026-12-27 08:37`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviews `superspec.task-reviewer`)
 
 ---
@@ -18,11 +18,12 @@
 
 ## Commits
 
-- **Range**: `239f432a..ce2d747b` (this receipt follows it)
-- **Count**: `60` commits of this change, without those that came from `main`
+- **Range**: `239f432a..8cd22870` (this receipt follows it)
+- **Count**: `69` commits of this change, without those that came from `main`
 - **Iteration 2**: `13243c37..64dcea32`; it ends with a merge of `main` at `f36d7e3d`, without conflicts
 - **Iteration 3**: `5fe5f735..9be7d42b`
 - **Iteration 4**: `05aa858e..ce2d747b`
+- **Iteration 5**: `b7d3f4d9..8cd22870`
 
 ---
 
@@ -35,9 +36,24 @@
 
 ## Validation
 
-- `task check` on `ce2d747b`: exit 0; 13030 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass.
+- `task check` on `8cd22870`: exit 0; 13060 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass. A run on `0906801c` failed in one test, `Lefthook hooks run` in `packages/repo-git`, which hit its 30 s limit at a load average of 44 to 57. This change does not touch that package, and the test passed three times alone in 3 to 6 s.
 - Every acceptance criterion of #280 tried by hand with the checker on `73bac97e`; tests in `check.test.ts` cover each.
-- Whole-branch review in iteration 1; a review with re-review in iterations 2, 3 and 4.
+- Whole-branch review in iteration 1; a review with re-review in iterations 2 to 5.
+
+---
+
+## Iteration 5
+
+C1 was the fourth form of one defect: an approved entry that could be widened. Instead of closing one more case, a directive about later code is now accepted in a single form, alone on its line. The owner chose this.
+
+| Issue of `verify.md` | Result |
+|---|---|
+| C1 | `5f9768d2`: `*-disable-next-line`, `@ts-ignore` and `@ts-expect-error` are refused unless their comment stands alone on its line. `0906801c`: Go `nolint` follows the same rule |
+| W1 | #439 |
+| S1, S2 | `5f9768d2` |
+| S3 | `whole-line.ts` is listed under "Contract deviations" |
+
+Trials with `bun lint`: the implementer placed directives at every row of 21 programs, 2664 files; 64 were silenced and approvable, and none of the 248 rows outside their content belonged to the flagged statement. The parent repeated its own sweep of 348 files: 116 silenced, none approvable. Both cover `.ts` only.
 
 ---
 
@@ -99,6 +115,8 @@ The implementer session ended with an error in the fix round. The owner agreed t
 - `productionModules`: `names` are `{ value, nested }` instead of strings. A nested name was resolved against the wrong folder, which skipped a production file.
 - `parseConfig` and `isRecord`: exported from `exceptions/project.ts` and `exceptions/registry.ts`, shared by several modules.
 - `testFileOf`: exported from `exceptions/rust.ts` for its tests.
+- `exceptions/whole-line.ts`: new internal module with `isWholeLine(line: string, go: boolean): boolean` and `SEPARATOR`; not planned, added in iteration 4.
+- `SOURCE_EXTENSIONS`: exported from `exceptions/project.ts`, used by `exceptions/format-config.ts`.
 - `.oxlintrc.json`: the override names `./e2e.config.ts`, because `bun lint` matches a pattern without a slash at any depth.
 - Stricter than the approved spec, now written into it: a `tsconfig*.json` that the strict level does not name is refused, and the Svelte warning filter is looked for in every Vite and Svelte configuration of `apps/web`.
 
@@ -124,6 +142,7 @@ The first implementer of Task 4 ended with an error in fix round 2. The owner ag
 
 | Finding | Why it stays | Trigger |
 |---|---|---|
+| `Lefthook hooks run` in `packages/repo-git` can hit 30 s on a busy machine | Not part of this change; #272 is closed, no open issue names this test | The owner decides whether to open one |
 | What surrounds a whole line may change under its approval, such as an `else` below it | Limit of D4: the silenced code itself is on the line | A real case shows harm |
 | `prettier-ignore` in `.pcss`, `.postcss`, `.wxss`, `.xhtml`, `.mjml` and `.vue` is not read | No such file is tracked | The first one |
 | A plain word after a rule name, as in `no-console because`, counts as a rule name | The directive still names its rule, and the entry holds the whole line | None |
