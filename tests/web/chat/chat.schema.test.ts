@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import * as v from "valibot";
 import {
   answerQuestionSchema,
+  messagesArgSchema,
   redirectSchema,
   searchArgSchema,
   sendSchema,
@@ -35,6 +36,25 @@ describe("send", () => {
 
   test("a thread is change:<id> or shaping:<id>", () => {
     expect(send({ thread: "request:r1" }).success).toBe(false);
+  });
+});
+
+describe("messages", () => {
+  const messages = (over: Record<string, unknown>) =>
+    v.safeParse(messagesArgSchema, { projectId: "p1", ...over });
+
+  test("both directions and none are accepted", () => {
+    expect(messages({}).output).toEqual({ projectId: "p1" });
+    expect(messages({ cursor: "c", direction: "older" }).output).toMatchObject({
+      direction: "older",
+    });
+    expect(messages({ cursor: "c", direction: "newer" }).output).toMatchObject({
+      direction: "newer",
+    });
+  });
+
+  test("another direction is refused", () => {
+    expect(messages({ direction: "sideways" }).success).toBe(false);
   });
 });
 

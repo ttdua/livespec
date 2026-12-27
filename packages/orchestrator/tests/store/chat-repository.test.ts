@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { idOf } from "@livespec/contracts";
-import { CompiledQuery } from "kysely";
+import { CompiledQuery, type Kysely } from "kysely";
 import { migrateToLatest, openStore, storeMigrations } from "@livespec/store";
 import { createTestStore } from "@livespec/store/testing";
 import { describeChatStoreContract, newMessage } from "../testing/repository-contract.ts";
@@ -54,37 +54,39 @@ test("a page runs two queries, and a restart keeps messages", async () => {
   }
 });
 
+/** A chat store over `db` that reports the query plan lines of the selects one call runs. */
+function planRecorder(db: Kysely<OrchestratorDb>) {
+  const explained: Promise<{ rows: unknown[] }>[] = [];
+  const recording = db.withPlugin({
+    transformQuery: (a) => {
+      const compiled = db.getExecutor().compileQuery(a.node, a.queryId);
+      if (compiled.sql.startsWith("select")) {
+        explained.push(
+          db.executeQuery(
+            CompiledQuery.raw(`explain query plan ${compiled.sql}`, [...compiled.parameters]),
+          ),
+        );
+      }
+      return a.node;
+    },
+    transformResult: async (a) => a.result,
+  });
+  const planFor = async (run: () => Promise<unknown>, needle: string) => {
+    explained.length = 0;
+    await run();
+    const details = (await Promise.all(explained))
+      .flatMap((r) => r.rows as { detail: string }[])
+      .map((r) => r.detail);
+    return details.filter((d) => d.includes(needle));
+  };
+  return { chat: sqliteChatStore(recording), planFor };
+}
+
 test("Paged reads use the partial indexes", async () => {
   const store = await createTestStore<OrchestratorDb>({ modules: [orchestratorMigrations] });
   try {
-    const plans: string[] = [];
-    const db = store.db.withPlugin({
-      transformQuery: (a) => {
-        const compiled = store.db.getExecutor().compileQuery(a.node, a.queryId);
-        if (compiled.sql.startsWith("select")) {
-          plans.push(compiled.sql);
-          explained.push(
-            store.db.executeQuery(
-              CompiledQuery.raw(`explain query plan ${compiled.sql}`, [...compiled.parameters]),
-            ),
-          );
-        }
-        return a.node;
-      },
-      transformResult: async (a) => a.result,
-    });
-    const explained: Promise<{ rows: unknown[] }>[] = [];
-    const chat = sqliteChatStore(db);
+    const { chat, planFor } = planRecorder(store.db);
     const p = idOf("project", "p1");
-    const planFor = async (run: () => Promise<unknown>, needle: string) => {
-      plans.length = 0;
-      explained.length = 0;
-      await run();
-      const details = (await Promise.all(explained))
-        .flatMap((r) => r.rows as { detail: string }[])
-        .map((r) => r.detail);
-      return details.filter((d) => d.includes(needle));
-    };
     const page = { limit: 5, after: { projectId: p, seq: 1 } };
     expect(
       await planFor(() => chat.pendingThreadRepliesPage(page), "orchestrator_chat_unrouted"),
@@ -109,6 +111,24 @@ test("Paged reads use the partial indexes", async () => {
           d.includes("orchestrator_chat_handed_back"),
       ),
     ).toBe(true);
+  } finally {
+    await store.dispose();
+  }
+});
+
+test("Thread page uses the index", async () => {
+  const store = await createTestStore<OrchestratorDb>({ modules: [orchestratorMigrations] });
+  try {
+    const { chat, planFor } = planRecorder(store.db);
+    const p = idOf("project", "p1");
+    const thread = { kind: "shaping", id: idOf("shaping", "sh-1") } as const;
+    const towardsOlder = { thread, limit: 5, beforeSeq: 9 };
+    const towardsNewer = { thread, limit: 5, fromSeq: 1 };
+    for (const options of [towardsOlder, towardsNewer]) {
+      const plan = await planFor(() => chat.page(p, options), "");
+      expect(plan.join("\n")).toContain("orchestrator_chat_thread");
+      expect(plan.join("\n")).not.toContain("USE TEMP B-TREE");
+    }
   } finally {
     await store.dispose();
   }

@@ -14,6 +14,7 @@ const idSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64));
 export const messagesArgSchema = v.object({
   projectId: projectIdSchema,
   cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(200))),
+  direction: v.optional(v.picklist(["older", "newer"])),
 });
 
 export const searchArgSchema = v.object({

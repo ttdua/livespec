@@ -3,6 +3,7 @@ import { command, form, getRequestEvent, query, requested } from "$app/server";
 import type { ProjectId } from "@livespec/contracts";
 import { boardProject } from "#lib/features/board/server/board-guard.ts";
 import { projectIdSchema } from "#lib/features/shell/domain.ts";
+import { WINDOW_PAGES } from "../domain/window.ts";
 import { appScope } from "#lib/server/composition/app-scope.ts";
 import {
   ChatServiceToken,
@@ -22,8 +23,8 @@ import { redirectStatus } from "../server/chat-status.ts";
 
 /** Live streams of one chat per page. */
 const LIVE_LIMIT = 1;
-/** Loaded pages of one chat: the first plus the older ones the user scrolled to. */
-const PAGES_LIMIT = 50;
+/** `getMessages` pages one send refreshes at most. */
+const NEWEST_LIMIT = 1;
 
 const scope = () => getRequestEvent().locals.scope;
 
@@ -37,12 +38,21 @@ async function projectOf(
   return id;
 }
 
-export const getMessages = query(messagesArgSchema, async ({ projectId, cursor }) => {
+export const getMessages = query(messagesArgSchema, async ({ projectId, cursor, direction }) => {
   const s = scope();
   const id = await projectOf(projectId, s.resolve(ProjectsToken));
-  const page = await s.resolve(ChatServiceToken).messages(id, cursor);
+  const page = await s.resolve(ChatServiceToken).messages(id, {
+    ...(cursor === undefined ? {} : { cursor }),
+    ...(direction === undefined ? {} : { direction }),
+  });
   if (!page.ok) error(400, page.error.message);
   return page.value;
+});
+
+/** The id of the project's newest message; `null` for an empty chat. */
+export const getNewestId = query(projectIdSchema, async (raw) => {
+  const s = scope();
+  return s.resolve(ChatServiceToken).newestId(await projectOf(raw, s.resolve(ProjectsToken)));
 });
 
 /** Live versions of the chat; the page refreshes what each version covers. Never message content. */
@@ -71,7 +81,10 @@ export const searchForge = query(searchArgSchema, async ({ projectId, text }) =>
   return s.resolve(ChatServiceToken).searchForge(id, text);
 });
 
-/** Stores the message; the response carries the refreshed first page and a reconnected live stream. */
+/**
+ * Stores the message, refreshes the one `getMessages` page the client names and reconnects the live
+ * stream; further pages fail on the client. A failed refresh does not fail the send.
+ */
 export const sendMessage = form(sendSchema, async (input, issue) => {
   const s = scope();
   const id = await projectOf(input.projectId, s.resolve(ProjectsToken));
@@ -86,7 +99,7 @@ export const sendMessage = form(sendSchema, async (input, issue) => {
     if (sent.error.details?.["issue"] === "text") invalid(issue.text(sent.error.message));
     error(400, sent.error.message);
   }
-  void getMessages({ projectId: input.projectId }).refresh();
+  await requested(getMessages, NEWEST_LIMIT).refreshAll();
   await requested(watchChat, LIVE_LIMIT).reconnectAll();
   return { id: sent.value.message.id };
 });
@@ -97,7 +110,7 @@ export const sendMessage = form(sendSchema, async (input, issue) => {
  */
 async function refreshedRouting(routed: Awaited<ReturnType<ChatService["redirect"]>>) {
   if (!routed.ok) error(redirectStatus(routed.error.code), routed.error.code);
-  await requested(getMessages, PAGES_LIMIT).refreshAll();
+  await requested(getMessages, WINDOW_PAGES).refreshAll();
   await requested(watchChat, LIVE_LIMIT).reconnectAll();
   return routed.value;
 }

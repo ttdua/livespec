@@ -21,7 +21,12 @@ export type ChatEntry = Readonly<{
   /** On a question. */
   question?: ChatEntryQuestion;
 }>;
-export type ChatPage = Readonly<{ entries: readonly ChatEntry[]; next?: string }>;
+export type PageDirection = "older" | "newer";
+export type ChatPage = Readonly<{
+  entries: readonly ChatEntry[];
+  next?: string;
+  previous?: string;
+}>;
 
 export type PendingSubmission = Readonly<{ message: ChatMessage; attempt: number; note?: string }>;
 
@@ -89,12 +94,15 @@ export interface ChatStore {
     items: readonly Readonly<{ messageId: string; attempt: number }>[],
   ): Promise<void>;
   /**
-   * Newest first, messages older than `beforeSeq` when given, only those of `thread` when given;
-   * references and widgets included.
+   * Newest first, only those of `thread` when given; references and widgets included. Without
+   * `fromSeq`, the newest `limit` messages older than `beforeSeq` when given. With `fromSeq`, the
+   * oldest `limit` messages from `fromSeq` on.
    */
   page(
     p: ProjectId,
-    opts: { beforeSeq?: number; limit: number; thread?: ChatThread },
+    opts: { limit: number; thread?: ChatThread } & (
+      { beforeSeq?: number; fromSeq?: undefined } | { fromSeq: number; beforeSeq?: undefined }
+    ),
   ): Promise<readonly ChatMessage[]>;
   /** Raises the submitted attempt of a message; never lowers it. */
   markSubmitted(p: ProjectId, id: string, attempt: number): Promise<void>;

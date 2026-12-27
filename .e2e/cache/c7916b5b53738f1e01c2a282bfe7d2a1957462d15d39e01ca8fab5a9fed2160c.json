@@ -1,0 +1,79 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T04:13:53.978Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "press",
+        "summary": "press \"Escape\" on dialog \"Chat\"",
+        "target": {
+          "role": "dialog",
+          "name": "Chat"
+        },
+        "key": "Escape"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-paging.journey.ts::45%20messages::Chat%20state%20is%20kept%20%2F%20Reopened%20without%20a%20new%20message",
+      "targetId": "journeys",
+      "instructionDigest": "6f1aaa628f2b533daa6e9d00ba7577461de02082053f1624fee337b4d239a440",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Pressed Escape and the Chat dialog closed, returning to the project page with the Chat button focused.",
+    "startPath": "/projects/01a2b08d-e3e3-76de-ad16-60650dd77aa2?d=chat%3A01a2b08d-e3e3-76de-ad16-60650dd77aa2",
+    "endPath": "/projects/01a2b08d-e3e3-76de-ad16-60650dd77aa2",
+    "endAnchors": [
+      {
+        "text": "livespec"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "role": "link",
+        "name": "Chat"
+      },
+      {
+        "text": "Orchestrator"
+      },
+      {
+        "text": "filler 1"
+      },
+      {
+        "text": "filler 2"
+      },
+      {
+        "text": "filler 3"
+      },
+      {
+        "text": "filler 4"
+      },
+      {
+        "text": "filler 5"
+      }
+    ],
+    "endWaitMs": 12182,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

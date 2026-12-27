@@ -55,6 +55,7 @@ test("The routed attempt column and its indexes exist, and reads use them", asyn
     "orchestrator_chat_unrouted",
     "orchestrator_chat_handed_back",
     "orchestrator_chat_unsubmitted",
+    "orchestrator_chat_thread",
   ]) {
     expect(indexes.rows.map((r) => r.name)).toContain(name);
   }

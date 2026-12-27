@@ -5,7 +5,7 @@ import type { SubjectStatus } from "@livespec/mcp";
 import type { RedirectTarget } from "../domain/clarification.ts";
 import type { ChatMessage } from "../domain/message.ts";
 import type { StatusSnapshot } from "../domain/status-snapshot.ts";
-import type { ChatPage } from "../ports.ts";
+import type { ChatPage, PageDirection } from "../ports.ts";
 import { answerQuestion } from "./answer-question.ts";
 import { askClarification, type AskInput } from "./ask-question.ts";
 import { conversationFacts, statusSnapshot, type ConversationFacts } from "./context-facts.ts";
@@ -47,7 +47,12 @@ export interface OrchestratorService {
   relay(projectId: ProjectId, report: ReportRelay): Promise<void>;
   listMessages(
     projectId: ProjectId,
-    opts?: Readonly<{ cursor?: string; limit?: number; thread?: ChatThread }>,
+    opts?: Readonly<{
+      cursor?: string;
+      limit?: number;
+      thread?: ChatThread;
+      direction?: PageDirection;
+    }>,
   ): Async<ChatPage, "invalid-cursor" | "invalid-page">;
   projectStatus(projectId: ProjectId): Async<SubjectStatus, "project-not-found">;
   /**

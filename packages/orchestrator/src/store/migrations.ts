@@ -145,5 +145,14 @@ export const orchestratorMigrations: ModuleMigrations = {
         `.execute(trx);
       },
     },
+    "202701080001_orchestrator_chat_thread": {
+      up: async (trx) => {
+        await sql`
+          create index orchestrator_chat_thread
+            on orchestrator_chat_messages (project_id, thread_kind, thread_id, seq)
+            where thread_kind is not null
+        `.execute(trx);
+      },
+    },
   },
 };

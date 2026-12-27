@@ -4,7 +4,6 @@ import {
   composerNodes,
   nodeLength,
 } from "../../../apps/web/src/lib/features/chat/domain/composer-nodes.ts";
-import { mergeEntries, nextCursor } from "../../../apps/web/src/lib/features/chat/domain/pages.ts";
 import { messageTime } from "../../../apps/web/src/lib/shared/domain/message-time.ts";
 import {
   cardKind,
@@ -39,7 +38,7 @@ import {
 import {
   followsArrival,
   restoreTarget,
-  showNewMessages,
+  scrollControl,
 } from "../../../apps/web/src/lib/features/chat/domain/scroll.ts";
 import type { RelatedView } from "../../../apps/web/src/lib/features/chat/domain/views.ts";
 import { atBottom, BOTTOM_SLACK } from "../../../apps/web/src/lib/shared/domain/scroll-end.ts";
@@ -150,12 +149,18 @@ describe("cards and scroll", () => {
     expect(cardKind({ kind: "unit", id: "u", version: 1 })).toBe("chip");
   });
 
-  test("the control shows when a newer message arrived off the bottom", () => {
+  test("the bottom reaches down to the slack", () => {
     expect(atBottom({ scrollTop: 90, clientHeight: 100, scrollHeight: 200 })).toBe(true);
     expect(atBottom({ scrollTop: 0, clientHeight: 100, scrollHeight: 200 })).toBe(false);
-    expect(showNewMessages(false, "m2", "m1")).toBe(true);
-    expect(showNewMessages(true, "m2", "m1")).toBe(false);
-    expect(showNewMessages(false, "m1", "m1")).toBe(false);
+  });
+
+  test.each([
+    [true, "m2", "m1", undefined],
+    [false, "m2", "m1", "new"],
+    [false, "m1", "m1", "latest"],
+    [false, undefined, "m1", "latest"],
+  ] as const)("scrollControl(%p, %p, %p) is %p", (bottom, newest, seen, control) => {
+    expect(scrollControl(bottom, newest, seen)).toBe(control);
   });
 });
 
@@ -178,45 +183,9 @@ describe("composer nodes", () => {
   });
 });
 
-describe("paging", () => {
-  const e = (id: string) => entry(id, id);
-  test("a first page that moved on leaves no gap before the older page", () => {
-    // m5..m3 were the first page; m6 arrived, so the first page is now m6..m4 and the older page starts at m2.
-    const first = { entries: [e("m6"), e("m5"), e("m4")], next: "c4" };
-    const carry = [e("m5"), e("m4"), e("m3")];
-    const older = [{ entries: [e("m2"), e("m1")] }];
-    expect(mergeEntries(first, carry, older).map((x) => x.message.id)).toEqual([
-      "m6",
-      "m5",
-      "m4",
-      "m3",
-      "m2",
-      "m1",
-    ]);
-  });
-
-  test("the next cursor is the last loaded page's", () => {
-    expect(nextCursor({ entries: [], next: "a" }, [])).toBe("a");
-    expect(nextCursor({ entries: [], next: "a" }, [{ entries: [], next: "b" }])).toBe("b");
-    expect(nextCursor({ entries: [], next: "a" }, [{ entries: [] }])).toBeUndefined();
-    expect(nextCursor(undefined, [])).toBeUndefined();
-  });
-});
-
 describe("message time", () => {
   test("UTC minutes, same on server and client", () => {
     expect(messageTime("2026-01-01T12:34:56.000Z")).toBe("2026-01-01 12:34");
-  });
-});
-
-describe("paging copies", () => {
-  test("a fresh copy replaces the carried one", () => {
-    const merged = mergeEntries(
-      { entries: [entry("m4", "m4")] },
-      [entry("m3", "old")],
-      [{ entries: [entry("m3", "new")] }],
-    );
-    expect(merged.map((x) => x.message.text)).toEqual(["m4", "new"]);
   });
 });
 
@@ -253,6 +222,10 @@ describe("scroll decisions", () => {
     });
     test("nothing shown before (empty chat) follows the first message", () => {
       expect(followsArrival(undefined, viewport, "m1", undefined)).toBe(true);
+    });
+    test("a cleared followed message never follows", () => {
+      expect(followsArrival(anchor(0), viewport, "m2", null)).toBe(false);
+      expect(followsArrival(undefined, viewport, "m2", null)).toBe(false);
     });
     test("no newer message does not follow", () => {
       expect(followsArrival(anchor(0), viewport, "m2", "m2")).toBe(false);

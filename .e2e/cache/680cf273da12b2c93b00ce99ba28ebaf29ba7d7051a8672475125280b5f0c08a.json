@@ -1,0 +1,98 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T04:11:55.930Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"New messages\" in \"Chat\"",
+        "target": {
+          "role": "button",
+          "name": "New messages",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-paging.journey.ts::200%20messages::Sending%20a%20message%20%2F%20Send%20while%20the%20newest%20page%20is%20not%20loaded",
+      "targetId": "journeys",
+      "instructionDigest": "6b70b38c8597547a67ccbe2ad2daea5f2a99b9cef56820537e5395bf63799026",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the New messages button; the conversation loaded the newest messages, including filler 200 and the sent “use 429” message with the orchestrator response.",
+    "startPath": "/?d=chat:01a2b08b-e7c0-7495-8297-30839bba9c07",
+    "endPath": "/?d=chat:01a2b08b-e7c0-7495-8297-30839bba9c07",
+    "endAnchors": [
+      {
+        "text": "Loading older messages…"
+      },
+      {
+        "text": "filler 173"
+      },
+      {
+        "text": "filler 174"
+      },
+      {
+        "text": "filler 175"
+      },
+      {
+        "text": "filler 176"
+      },
+      {
+        "text": "filler 177"
+      },
+      {
+        "text": "filler 178"
+      },
+      {
+        "text": "filler 179"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "filler 1"
+      },
+      {
+        "text": "filler 2"
+      },
+      {
+        "text": "filler 3"
+      },
+      {
+        "text": "filler 4"
+      },
+      {
+        "text": "filler 5"
+      },
+      {
+        "text": "filler 6"
+      },
+      {
+        "text": "filler 7"
+      },
+      {
+        "text": "filler 8"
+      }
+    ],
+    "endWaitMs": 14004,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

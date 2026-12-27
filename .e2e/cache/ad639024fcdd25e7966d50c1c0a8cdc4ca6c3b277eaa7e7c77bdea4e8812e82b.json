@@ -1,0 +1,89 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T04:03:00.263Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Redirect\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Redirect",
+          "within": "You"
+        }
+      },
+      {
+        "name": "tap",
+        "summary": "tap menuitem \"Open a Shaping\"",
+        "target": {
+          "role": "menuitem",
+          "name": "Open a Shaping"
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"Shape it\" into textbox \"Shaping title\" in \"You\"",
+        "target": {
+          "role": "textbox",
+          "name": "Shaping title",
+          "placeholder": "Shaping title",
+          "within": "You"
+        },
+        "value": "Shape it"
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Open\" in \"You\"",
+        "target": {
+          "role": "button",
+          "name": "Open",
+          "within": "You"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-paging.check.ts::Page%20of%20a%20redirect%20could%20not%20be%20refreshed",
+      "targetId": "technical",
+      "instructionDigest": "23ce67450c991d9bd9e3a5f1fc68573be5a81dbd9e1dc22032839aa0ee4c4a3d",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Opened the Redirect menu on the “route me somewhere” message, selected “Open a Shaping,” entered “Shape it,” and opened it. The message now shows Shaping redirected.",
+    "startPath": "/?d=chat:01a2b083-fc95-77b1-8a02-1a430bd10633",
+    "endPath": "/?d=chat:01a2b083-fc95-77b1-8a02-1a430bd10633",
+    "endAnchors": [
+      {
+        "name": "→ answered",
+        "text": "→ Shaping"
+      },
+      {
+        "name": "→ answered",
+        "text": "redirected"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "→ answered"
+      }
+    ],
+    "endWaitMs": 13391,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
