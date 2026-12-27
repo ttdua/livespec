@@ -1,5 +1,10 @@
-import { basename, dirname, join } from "node:path";
-import { lintAttributes, productionModules, testModules } from "../rust-attributes.ts";
+import { basename, dirname, isAbsolute, join } from "node:path";
+import {
+  lintAttributes,
+  productionModules,
+  sourceReferences,
+  testModules,
+} from "../rust-attributes.ts";
 import type { Project } from "./project.ts";
 import type { Finding } from "./registry.ts";
 
@@ -108,20 +113,62 @@ export function testFileOf(files: readonly RustFile[]): (path: string) => boolea
   }
 }
 
-/** Lint attributes in the production Rust files of `project`. */
+const UNREAD = "the checker does not read that code";
+
+/**
+ * Predicate for a `path` value of the file `file` that names a production `.rs` file. A value that is
+ * not `resolvable` is judged by base name: every `.rs` file of that name must be a production one.
+ */
+function readsPath(
+  project: Project,
+): (file: string, value: string, resolvable: boolean) => boolean {
+  const production = new Set(project.production.filter((path) => path.endsWith(".rs")));
+  const all = project.files.filter((path) => path.endsWith(".rs"));
+  return (file, value, resolvable) => {
+    if (!value.endsWith(".rs") || isAbsolute(value)) return false;
+    if (resolvable) return production.has(join(dirname(file), value));
+    const namesakes = all.filter((path) => basename(path) === basename(value));
+    return namesakes.length > 0 && namesakes.every((path) => production.has(path));
+  };
+}
+
+/** Refused findings for code that the Rust file `file` brings in and the checker does not read. */
+function unreadFindings(
+  { path: file, source }: RustFile,
+  reads: ReturnType<typeof readsPath>,
+): readonly Finding[] {
+  const { includes, paths } = sourceReferences(source);
+  const unread = paths.filter(({ values, resolvable }) =>
+    values.some((value) => value === undefined || !reads(file, value, resolvable)),
+  );
+  return [...includes, ...unread].map(({ line, text }) => ({
+    file,
+    line,
+    content: text,
+    refusal: UNREAD,
+  }));
+}
+
+function attributeFindings({ path, source }: RustFile): readonly Finding[] {
+  return lintAttributes(source).map(({ line, item, refusal }) => ({
+    file: path,
+    line,
+    content: item,
+    ...(refusal === undefined ? {} : { refusal }),
+  }));
+}
+
+/**
+ * Lint attributes in the production Rust files of `project`, and a refused finding for each
+ * `include!` or `path` attribute in them that brings in anything but a production `.rs` file.
+ */
 export function rustFindings(project: Project): readonly Finding[] {
   const files = project.production
     .filter((path) => path.endsWith(".rs"))
     .map((path) => ({ path, source: project.read(path) }));
   const isTest = testFileOf(files);
+  const reads = readsPath(project);
   return files
     .filter(({ path }) => !isTest(path))
-    .flatMap(({ path, source }) =>
-      lintAttributes(source).map(({ line, item, refusal }) => ({
-        file: path,
-        line,
-        content: item,
-        ...(refusal === undefined ? {} : { refusal }),
-      })),
-    );
+    .flatMap((file) => [...attributeFindings(file), ...unreadFindings(file, reads)]);
 }

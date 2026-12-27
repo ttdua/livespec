@@ -10,7 +10,7 @@ afterAll(() => {
 });
 
 const EXPECTED = "#[expect(dead_code)]\nfn f() {}\n";
-const EXPECTED_ITEM = "#[expect(dead_code)] fn f() {}";
+const EXPECTED_ITEM = "#[expect(dead_code)]\nfn f() {}";
 
 async function findingsOf(files: Readonly<Record<string, string>>) {
   const root = await temporaryProject(files);
@@ -105,7 +105,7 @@ test("a refused allow is reported with its refusal", async () => {
     {
       file: "crates/a/src/lib.rs",
       line: 1,
-      content: "#[allow(dead_code)] fn f() {}",
+      content: "#[allow(dead_code)]\nfn f() {}",
       refusal: "use `#[expect]`",
     },
   ]);
@@ -214,6 +214,61 @@ test.each([
     false,
     false,
   ]);
+});
+
+const UNREAD = "the checker does not read that code";
+
+test.each([
+  ['include!("x.inc");', 'include!("x.inc");'],
+  ['std::include! ("y.rs");', 'std::include! ("y.rs");'],
+  ['fn f() {\n    ::core::include!{"x.inc"}\n}', '::core::include!{"x.inc"}'],
+  [
+    'macro_rules! m { () => { include!("x.inc"); } }',
+    'macro_rules! m { () => { include!("x.inc"); } }',
+  ],
+  ['#[path = "x.inc"]\nmod x;', '#[path = "x.inc"]'],
+  ['#[path = "absent.rs"]\nmod x;', '#[path = "absent.rs"]'],
+  ['#[path = "../tests/t.rs"]\nmod x;', '#[path = "../tests/t.rs"]'],
+  ['#[path = "/y.rs"]\nmod x;', '#[path = "/y.rs"]'],
+  ['#[path = r"y.rs"]\nmod x;', '#[path = r"y.rs"]'],
+  ['#[path = "\\x79.rs"]\nmod x;', '#[path = "\\x79.rs"]'],
+  ['#[path = "sub"]\nmod a {\n    mod b;\n}', '#[path = "sub"]'],
+  ['#[cfg_attr(unix, path = "x.inc")]\nmod x;', '#[cfg_attr(unix, path = "x.inc")]'],
+  [
+    '#[cfg_attr(unix, path = "y.rs", path = "x.inc")]\nmod x;',
+    '#[cfg_attr(unix, path = "y.rs", path = "x.inc")]',
+  ],
+  ['mod a {\n    #[path = "x.inc"]\n    mod x;\n}', '#[path = "x.inc"]'],
+  ['mod a {\n    #[path = "t.rs"]\n    mod x;\n}', '#[path = "t.rs"]'],
+  ['mod a {\n    #[path = "both.rs"]\n    mod x;\n}', '#[path = "both.rs"]'],
+])("refuses code from another file: %j", async (source, content) => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": source,
+    "crates/a/src/y.rs": "",
+    "crates/a/src/x.inc": "",
+    "crates/a/src/both.rs": "",
+    "crates/a/tests/both.rs": "",
+    "crates/a/tests/t.rs": "",
+  });
+  expect(findings).toMatchObject([{ file: "crates/a/src/lib.rs", content, refusal: UNREAD }]);
+});
+
+test.each([
+  '#[path = "y.rs"]\nmod x;',
+  '#[cfg_attr(unix, path = "y.rs")]\nmod x;',
+  'mod a {\n    #[path = "../y.rs"]\n    mod x;\n}',
+  '#[cfg(test)]\n#[path = "x.inc"]\nmod x;',
+  '#[cfg(test)]\nmod t {\n    include!("x.inc");\n}',
+  'const A: &str = include_str!("x.inc");\nconst B: &[u8] = include_bytes!("x.inc");',
+  '// include!("x.inc");\nconst A: &str = "#[path = \\"x.inc\\"]";',
+  "fn f(include: u8) -> bool { include != 0 }",
+  '#[serde(rename = "a", path = "x.inc")]\nstruct A;',
+])("accepts %j", async (source) => {
+  const findings = await findingsOf({
+    "crates/a/src/lib.rs": source,
+    "crates/a/src/y.rs": "",
+  });
+  expect(findings).toEqual([]);
 });
 
 test("the repository has no lint attribute in production Rust", () => {

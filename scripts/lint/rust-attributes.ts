@@ -1,7 +1,7 @@
 /**
  * An attribute that switches a lint off. `line` is 1-based; `text` has its whitespace collapsed; `item` is
- * the attribute with the item it marks, or the attribute alone when inner; `refusal` says why no entry can
- * approve it.
+ * the attribute with the item it marks, or the attribute alone when inner, as written with CRLF read as
+ * LF and both ends trimmed; `refusal` says why no entry can approve it.
  */
 export type LintAttribute = {
   readonly line: number;
@@ -246,13 +246,71 @@ export function lintAttributes(source: string): LintAttribute[] {
     const refusal = refusalOf(text, outer, code.slice(itemStart, coveredEnd));
     return [
       {
-        line: source.slice(0, start).split("\n").length,
+        line: lineOf(source, start),
         text: source.slice(start, end).replaceAll(/\s+/g, " "),
-        item: source.slice(itemStart, coveredEnd).replaceAll(/\s+/g, " ").trim(),
+        item: source.slice(itemStart, coveredEnd).replaceAll("\r\n", "\n").trim(),
         ...(refusal === undefined ? {} : { refusal }),
       },
     ];
   });
+}
+
+/** A use of `include!`, whatever path stands before it; the `!=` operator is none. */
+const INCLUDE = /\binclude\s*!(?!=)/g;
+
+/** An attribute that is, or may through `cfg_attr` become, a `path` attribute. */
+const PATH_ATTRIBUTE = /^#\s*!?\s*\[\s*(?:r#)?(?:path|cfg_attr)\b/;
+
+const PLAIN_STRING = /^\s*"([^"\\]*)"/;
+
+/**
+ * A `path` attribute. `values` has one element per `path =` in it, `undefined` for a value that is not
+ * a string literal without escapes. `resolvable` is false inside a block and through `cfg_attr`,
+ * where a value does not locate its file from the folder of the source file.
+ */
+type PathAttribute = {
+  readonly line: number;
+  readonly text: string;
+  readonly values: readonly (string | undefined)[];
+  readonly resolvable: boolean;
+};
+
+const lineOf = (source: string, offset: number): number =>
+  source.slice(0, offset).split("\n").length;
+
+/**
+ * What brings other source into `source` outside test code: the trimmed line of each `include!`, and
+ * each `path` attribute.
+ */
+export function sourceReferences(source: string): {
+  includes: readonly { line: number; text: string }[];
+  paths: readonly PathAttribute[];
+} {
+  const code = blankNonCode(source);
+  const attributes = attributesOf(code);
+  const tests = testItemsOf(code, attributes);
+  const inTest = (offset: number) =>
+    tests.some((item) => offset >= item.start && offset < item.end);
+  const lines = source.split("\n");
+  const includes = Array.from(code.matchAll(INCLUDE))
+    .filter((match) => !inTest(match.index))
+    .map((match) => {
+      const line = lineOf(source, match.index);
+      return { line, text: (lines[line - 1] ?? "").trim() };
+    });
+  const paths = attributes.flatMap(({ start, end }): readonly PathAttribute[] => {
+    const attribute = code.slice(start, end);
+    if (inTest(start) || !PATH_ATTRIBUTE.test(attribute)) return [];
+    const values = Array.from(
+      attribute.matchAll(/\bpath\s*=/g),
+      (match) => PLAIN_STRING.exec(source.slice(start + match.index + match[0].length, end))?.[1],
+    );
+    if (values.length === 0) return [];
+    const resolvable = atTopLevel(code, start) && !/\bcfg_attr\b/.test(attribute);
+    const text = source.slice(start, end).replaceAll(/\s+/g, " ");
+    return [{ line: lineOf(source, start), text, values, resolvable }];
+  });
+  return { includes, paths };
 }
 
 const MODULE_DECLARATION = /\bmod\s+(?:r#)?(\w+)\s*;/g;

@@ -176,17 +176,34 @@ test.each(["lint/exceptions.json", "lint/strict-level.json"])(
 
 test("an approved expect passes, and fails once its item changes", async () => {
   const file = "crates/a/src/lib.rs";
-  const approved = "#[expect(dead_code)] fn f() {}";
+  const approved = "#[expect(dead_code)]\nfn f() {}";
   const entries = [approval(approved, file, "suppression")];
   const source = (body: string) => ({ [file]: `#[expect(dead_code)]\nfn f() {${body}}\n` });
 
   expect(await check({ entries, files: source("") })).toEqual({ stderr: "", code: 0 });
 
-  const changed = "#[expect(dead_code)] fn f() { g(); }";
+  const changed = "#[expect(dead_code)]\\nfn f() { g(); }";
   expect(await check({ entries, files: source(" g(); ") })).toEqual({
     stderr:
       `${file}:1: suppression without an approved entry in lint/exceptions.json: ${changed}\n` +
-      `lint/exceptions.json[0]: matches no suppression in ${file}: ${approved}\n`,
+      `lint/exceptions.json[0]: matches no suppression in ${file}: #[expect(dead_code)]\\nfn f() {}\n`,
     code: 1,
   });
+});
+
+test("a line break that brings a commented call to life drops the approval", async () => {
+  const file = "crates/a/src/lib.rs";
+  const item = (body: string) => `#[expect(dead_code)]\nfn f() {\n    ${body}\n}`;
+  const approved = item('// then: println!("b");');
+  const entries = [approval(approved, file, "suppression")];
+
+  expect(await check({ entries, files: { [file]: approved } })).toEqual({ stderr: "", code: 0 });
+
+  const edited = await check({
+    entries,
+    files: { [file]: item('// then:\n    println!("b");') },
+  });
+  expect(edited.code).toBe(1);
+  expect(edited.stderr).toContain("suppression without an approved entry");
+  expect(edited.stderr).toContain("lint/exceptions.json[0]: matches no suppression");
 });

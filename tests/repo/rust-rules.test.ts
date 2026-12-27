@@ -150,23 +150,23 @@ describe("lintAttributes items and refusals", () => {
     [
       "an expect over a function",
       `#[expect(dead_code)]\nfn a() {\n    b();\n}`,
-      { item: "#[expect(dead_code)] fn a() { b(); }" },
+      { item: "#[expect(dead_code)]\nfn a() {\n    b();\n}" },
     ],
     [
       "an expect with a second attribute",
       `#[expect(dead_code)]\n#[inline]\nfn a() {}`,
-      { item: "#[expect(dead_code)] #[inline] fn a() {}" },
+      { item: "#[expect(dead_code)]\n#[inline]\nfn a() {}" },
     ],
     [
       "an expect through cfg_attr over a struct",
       `#[cfg_attr(unix, expect(dead_code))]\nstruct A;`,
-      { item: "#[cfg_attr(unix, expect(dead_code))] struct A;" },
+      { item: "#[cfg_attr(unix, expect(dead_code))]\nstruct A;" },
     ],
-    ["rustfmt skip", `#[rustfmt::skip]\nfn a() {}`, { item: "#[rustfmt::skip] fn a() {}" }],
+    ["rustfmt skip", `#[rustfmt::skip]\nfn a() {}`, { item: "#[rustfmt::skip]\nfn a() {}" }],
     [
       "an allow",
       `#[allow(dead_code)]\nfn a() {}`,
-      { item: "#[allow(dead_code)] fn a() {}", refusal: "use `#[expect]`" },
+      { item: "#[allow(dead_code)]\nfn a() {}", refusal: "use `#[expect]`" },
     ],
     [
       "an inner expect",
@@ -208,7 +208,7 @@ test.each([
   ["a const block in an array length", "fn a() -> [u8; { 1 }] { g() }"],
 ])("a fn with %s ends at its body", (_name, item) => {
   const source = `#[expect(x)]\n${item}\nfn z(){}`;
-  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
+  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)]\n${item}`);
 });
 
 test.each([
@@ -230,7 +230,7 @@ test.each([
   ["a variable named union", "union = S { a: 1 }.get(2);"],
 ])("the item of %s ends at its own end", (_name, item) => {
   const source = `#[expect(x)]\n${item}\nfn z(){}`;
-  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)] ${item}`);
+  expect(lintAttributes(source)[0]?.item).toBe(`#[expect(x)]\n${item}`);
 });
 
 describe("lintAttributes covers the whole item", () => {
@@ -333,6 +333,23 @@ describe("lintAttributes covers the whole item", () => {
     expect(after).toBeDefined();
     expect(after?.item).not.toBe(before?.item);
   });
+});
+
+test.each([
+  [
+    "a comment whose text moves to the next line",
+    'fn f() {\n    // then: println!("b");\n}',
+    'fn f() {\n    // then:\n    println!("b");\n}',
+  ],
+  ["white space inside a string", 'fn f() { g("a  b"); }', 'fn f() { g("a b"); }'],
+])("the item of an attribute changes with %s", (_name, before, after) => {
+  const items = [before, after].map((body) => lintAttributes(`#[expect(x)]\n${body}`)[0]?.item);
+  expect(items[1]).not.toBe(items[0]);
+});
+
+test("the item reads CRLF as LF and is trimmed at both ends only", () => {
+  const source = "  #[expect(x)]\r\n  fn f() {\r\n      g();\r\n  }\r\n";
+  expect(lintAttributes(source)[0]?.item).toBe("#[expect(x)]\n  fn f() {\n      g();\n  }");
 });
 
 test("lintAttributes reports an expect after a union used as a cast in a list", () => {
