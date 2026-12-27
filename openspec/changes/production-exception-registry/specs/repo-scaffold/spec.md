@@ -182,7 +182,7 @@ A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL n
 - **THEN** the command exits with a non-zero status and names the file
 
 ### Requirement: Code that the checks do not read is refused
-`task lint` MUST refuse, whether or not an entry exists: a component `<script>` with a `type` attribute or a `lang` other than `ts`, which `bun fmt` skips; and in production Rust `include!` and a `path` attribute that names anything but a production `.rs` file, whose code the checker would not read.
+`task lint` MUST refuse, whether or not an entry exists: a component `<script>` with a `type` attribute or a `lang` other than `ts`, which `bun fmt` skips; and in production Rust any `include!`, and a `path` attribute that names anything but a production `.rs` file, whose code the checker would not read.
 
 #### Scenario: Script block that the formatter skips is refused
 - **WHEN** a production component holds `<script type="text/foo">` or `<script lang="coffee">` and `task lint` runs
