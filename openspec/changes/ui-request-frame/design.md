@@ -106,6 +106,10 @@ Payload `{ requestId, author }`, with `author` `user` or `agent`, published by `
 - `seedRequest({ scenario })` stores requests through the real services and returns ids by name. `driveRequest` replies, revises, edits the cited requirement, answers or withdraws while a dialog is open.
 - The fixture's waiting source lists its fake rows and then the project's stored requests, so the badge follows a real answer.
 
+### D13. The request item gives its version
+
+`ItemView.itemVersion` of a request is `request.version`, the version the reference index holds. Without it the chat, opened from a request dialog, prefills a chip of version 1, which reads `changed` as soon as it is sent. Requested in a comment on #249 after #232 did the same for changes and Shapings.
+
 ## Risks / Trade-offs
 
 - [A request that cites a unit goes stale whenever any unit of the change records something, because units are indexed at their plan's version] → Specified behaviour of `units-and-evidence` and `requests`, not changed here. The draft and the form survive Reload. A follow-up issue is proposed at the final gate.

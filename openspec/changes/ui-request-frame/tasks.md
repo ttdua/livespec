@@ -80,3 +80,10 @@ Blocked by: 7, 8, 9
 - [x] 10.4 Record with `--workers 1`, commit `.e2e/cache/`, replay strictly
 - [x] 10.5 Update the design docs where this change settled something else
 - [x] 10.6 Scenario ↔ journey matrix in `apply.md`; `task check`, `task e2e:technical:replay`, `task e2e:journeys:replay`
+
+## 11. Version of the prefilled request chip (`ui-chat`)
+
+Blocked by: 5, 8, 10
+
+- [ ] 11.1 The `request` item source sets `itemVersion` to the request's version
+- [ ] 11.2 Journey `Prefilled request chip is current`

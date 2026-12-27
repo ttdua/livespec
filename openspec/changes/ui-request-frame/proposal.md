@@ -38,6 +38,7 @@ livespec already asks the user for decisions: questions, gates, Stuck reports, a
 - `requests`: "Discussion does not answer": a stored message publishes an event; "Request reference items": the index does not follow it.
 - `domain-contracts`: "Domain event catalog": the type `request.message-posted`.
 - `ui-shell-dialogs`: "Content changed banner": panel-only changes and own commands raise no banner.
+- `ui-chat`: "Composer prefilled from the dialog below": a chip prefilled from a request dialog carries the version the dialog shows.
 - `notifications`: "Notification links": the link opens the request's dialog.
 - `user-journeys`: "Seeding outside the agent": the allowlist gains `seedRequest`.
 - `composition-root`: the item source of the dialog kind `request`.

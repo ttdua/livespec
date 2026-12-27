@@ -333,6 +333,22 @@ expect([panelVersion("a#2"), panelVersion("a"), panelVersion(null)]).toEqual(["2
 
 ---
 
+## Task 11: Version of the prefilled request chip — implements 11
+
+**Covers:** 11.1, 11.2
+**Difficulty:** Easy
+**Blocked by:** Task 5, Task 8, Task 10
+
+**Files:**
+- Modify: `apps/web/src/lib/features/requests/server/request-views.service.ts`, `tests/journeys/chat-prefill.journey.ts`
+- Test: `tests/web/requests/request-item-source.test.ts`
+
+- [ ] **Step 1:** Failing test: `load` of an answered question gives `itemVersion` equal to the stored request's `version`, which is above 1; a discussion message leaves it unchanged.
+- [ ] **Step 2:** `itemOf` sets `itemVersion: r.version`.
+- [ ] **Step 3:** Journey `Composer prefilled from the dialog below / Prefilled request chip is current` in the pattern of its siblings, seeded with `seedRequest("answered")`. Seen failing without Step 2. Record, replay. Commit `fix(web): prefill the chat with the request version the dialog shows`.
+
+---
+
 ## Scenario → test
 
 ### ui-request-frame
@@ -424,6 +440,11 @@ Journeys: R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/requ
 - Seed does not operate the UI · Usage is seeded through the fixture · Settings data is seeded through the fixture · Waiting requests are seeded through the fixture · Chat is seeded through the fixture · Timelines are seeded through the fixture · Pools are seeded through the fixture → *existing* `tests/repo/journeys.test.ts`
 - Clone progress is held by the fixture → *existing* `tests/journeys/connections-projects.journey.ts`
 - Requests are seeded through the fixture → `tests/repo/journeys.test.ts`, `tests/web/dev-fixture/request-seed.test.ts`
+
+### ui-chat
+
+- Prefilled chip · Draft is kept · Untouched prefill is replaced · Prefilled spec chip is current · Prefilled Shaping chip is current · Prefilled change chip is current → *existing* journeys `Composer prefilled from the dialog below / …`
+- Prefilled request chip is current → `tests/journeys/chat-prefill.journey.ts`, `tests/web/requests/request-item-source.test.ts`
 
 ### composition-root
 
