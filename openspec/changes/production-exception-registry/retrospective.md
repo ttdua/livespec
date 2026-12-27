@@ -24,7 +24,7 @@
 - `main` was merged, not rebased, and no git hook was bypassed.
 - Two implementer sessions ended with an error. Each time the owner agreed to a fresh implementer.
 - The last two clean-up commits (`f9d1a2e5`, `4f2ed210`) had no separate reviewer.
-- A verifier probe wrote into the wrong worktree after a failed `cd` and overwrote `bunfig.toml` there. It was restored from the commit; that worktree had no other change.
+- A verifier probe wrote into the wrong worktree after a failed `cd` and overwrote `bunfig.toml` there. It was restored from the commit. An uncommitted edit of that file would have been lost; none was known.
 - Several commands ran while an agent was still writing to the same worktree, so one test run had to be discarded.
 
 ## Surprises
