@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T04:13:28.521Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "scrollUntil",
+        "summary": "scroll down on list until \"filler 200\" shows (3 screens)",
+        "text": "filler 200",
+        "direction": "down",
+        "target": {
+          "role": "list"
+        },
+        "spans": 0.55
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/chat-paging.journey.ts::200%20messages::Bounded%20conversation%20pages%20%2F%20Dropped%20pages%20load%20again",
+      "targetId": "journeys",
+      "instructionDigest": "5d6d50b31a4f26331bf61937033f48759ec0df84f2b68712db6b7fcaabace443",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Scrolled the conversation down to filler 200 at the bottom.",
+    "startPath": "/?d=chat:01a2b08d-78df-7055-915d-7668db53509b",
+    "endPath": "/?d=chat:01a2b08d-78df-7055-915d-7668db53509b",
+    "endAnchors": [
+      {
+        "text": "Loading older messages…"
+      },
+      {
+        "text": "filler 141"
+      },
+      {
+        "text": "filler 142"
+      },
+      {
+        "text": "filler 143"
+      },
+      {
+        "text": "filler 144"
+      },
+      {
+        "text": "filler 145"
+      },
+      {
+        "text": "filler 146"
+      },
+      {
+        "text": "filler 147"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "filler 1"
+      },
+      {
+        "text": "filler 2"
+      },
+      {
+        "text": "filler 3"
+      },
+      {
+        "text": "filler 4"
+      },
+      {
+        "text": "filler 5"
+      },
+      {
+        "text": "filler 6"
+      },
+      {
+        "text": "filler 7"
+      },
+      {
+        "text": "filler 8"
+      }
+    ],
+    "endWaitMs": 12957,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

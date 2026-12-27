@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T08:41:06.465Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Chat\"",
+        "target": {
+          "role": "button",
+          "name": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-paging.check.ts::Card%20of%20a%20reopened%20chat%20is%20current",
+      "targetId": "technical",
+      "instructionDigest": "dbdefa7084c6be764be19ce8119b12775b93a8afe1dab145e281b3ff29226a61",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 1,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Chat button; the Chat dialog opened showing the current conversation and its card details.",
+    "startPath": "/projects/01a2b182-6c39-71c2-b2d4-debd847b7f49",
+    "endPath": "/projects/01a2b182-6c39-71c2-b2d4-debd847b7f49?d=chat%3A01a2b182-6c39-71c2-b2d4-debd847b7f49",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "role": "link",
+        "name": "Chat"
+      },
+      {
+        "text": "Orchestrator"
+      },
+      {
+        "text": "filler 1"
+      },
+      {
+        "text": "filler 2"
+      },
+      {
+        "text": "filler 3"
+      },
+      {
+        "text": "carded"
+      },
+      {
+        "text": "change"
+      }
+    ],
+    "endWaitMs": 12389,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

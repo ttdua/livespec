@@ -1,70 +1,66 @@
-import { untrack } from "svelte";
-import { atBottom } from "#lib/shared/domain/scroll-end.ts";
-import { followsArrival, restoreTarget, showNewMessages } from "../domain/scroll.ts";
-import { rememberAnchor, scrollAnchor } from "./chat-memory.svelte.ts";
+import { tick, untrack } from "svelte";
+import { atBottom, BOTTOM_SLACK } from "#lib/shared/domain/scroll-end.ts";
+import { followsArrival, restoreTarget, scrollControl } from "../domain/scroll.ts";
+import { isFollowing, NEWEST_PAGE } from "../domain/window.ts";
+import {
+  rememberAnchor,
+  rememberSeen,
+  scrollAnchor,
+  seenId,
+  setPageWindow,
+} from "./chat-memory.svelte.ts";
+import { messagesInView, rowOf } from "../message-rows.ts";
+import type { ChatPages } from "./use-chat-pages.svelte.ts";
+import type { WindowChange } from "./use-page-loader.svelte.ts";
 
 export interface ChatScroll {
-  /** The `New messages` control shows. */
-  readonly newMessages: boolean;
+  /** What the control back to the newest message says; `undefined` at the bottom, where none shows. */
+  readonly control: "latest" | "new" | undefined;
   /** The element that scrolls the conversation; call once when it exists. Returns the detach. */
   attach(node: HTMLElement): () => void;
   /** Restores the remembered position once the first messages are rendered. */
   restoreOnce(): void;
-  /** Scrolls to the newest message. */
-  toBottom(): void;
-  /** Keeps the view while older messages are added above it. */
-  keepView(add: () => Promise<void>): Promise<void>;
+  /** Shows the newest message and keeps only the newest page. */
+  jump(): Promise<void>;
+  /** Applies a window change without moving the view; does nothing when a message in view would be dropped. */
+  swap(change: WindowChange): Promise<void>;
 }
 
 class ChatScrollState implements ChatScroll {
   readonly #projectId: () => string;
-  readonly #newest: () => string | undefined;
-  readonly #ready: () => boolean;
-  #node: HTMLElement | undefined;
+  readonly #pages: ChatPages;
+  #node = $state.raw<HTMLElement | undefined>();
   #bottom = $state(true);
-  #seen = $state<string | undefined>();
   #restored = false;
-  #followed: string | undefined;
+  #followedId: string | null | undefined;
+  #isSwapping = false;
+  #isJumping = false;
 
-  constructor(projectId: () => string, newest: () => string | undefined, ready: () => boolean) {
+  constructor(projectId: () => string, pages: ChatPages, ready: () => boolean) {
     this.#projectId = projectId;
-    this.#newest = newest;
-    this.#ready = ready;
-    // The first rendered list restores the remembered position, once.
+    this.#pages = pages;
     $effect(() => {
-      if (this.#ready()) untrack(() => this.restoreOnce());
+      if (this.#node !== undefined && ready()) untrack(() => this.restoreOnce());
     });
-    // A newer message follows the user only when they were at the bottom as it arrived.
     $effect(() => {
-      const id = this.#newest();
-      untrack(() => this.#arrive(id));
+      const newest = pages.entries[0]?.message.id;
+      const { hasNewer } = pages;
+      untrack(() => this.#followOrStay(newest, hasNewer));
     });
   }
 
-  /** Decides from the position now, read from the node, not from the last handled scroll event. */
-  #arrive(id: string | undefined): void {
-    const node = this.#node;
-    if (!this.#restored || node === undefined || id === undefined || id === this.#followed) return;
-    const followed = this.#followed;
-    const anchor = followed === undefined ? undefined : this.#find(node, followed);
-    if (
-      followsArrival(anchor?.getBoundingClientRect(), node.getBoundingClientRect(), id, followed)
-    ) {
-      this.#followed = id;
-      queueMicrotask(() => this.toBottom());
-    } else this.#bottom = false;
-  }
-
-  get newMessages(): boolean {
-    return showNewMessages(this.#bottom, this.#newest(), this.#seen);
+  get control(): "latest" | "new" | undefined {
+    const isAtNewest = this.#bottom && !this.#pages.isNewerUnread;
+    return scrollControl(isAtNewest, this.#pages.newestId, seenId(this.#projectId()));
   }
 
   attach = (node: HTMLElement): (() => void) => {
+    const projectId = this.#projectId();
     this.#node = node;
-    const onScroll = (): void => this.#measure(node);
+    const onScroll = (): void => this.#recordPosition();
     node.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      if (this.#restored) this.#remember(node);
+      if (this.#restored && this.#bottom) setPageWindow(projectId, [NEWEST_PAGE]);
       node.removeEventListener("scroll", onScroll);
       this.#node = undefined;
       this.#restored = false;
@@ -77,58 +73,104 @@ class ChatScrollState implements ChatScroll {
     this.#restored = true;
     const target = restoreTarget(
       scrollAnchor(this.#projectId()),
-      (id) => this.#find(node, id) !== null,
+      (id) => rowOf(node, id) !== undefined,
     );
-    if (target.kind === "anchor") this.#find(node, target.id)?.scrollIntoView({ block: "start" });
+    if (target.kind === "anchor") rowOf(node, target.id)?.scrollIntoView({ block: "start" });
     else node.scrollTop = node.scrollHeight;
-    this.#followed = this.#newest();
-    this.#measure(node);
+    this.#followedId = this.#pages.hasNewer ? null : this.#pages.entries[0]?.message.id;
+    this.#recordPosition();
   };
 
-  #find(node: HTMLElement, id: string): Element | null {
-    return node.querySelector(`[data-message-id="${CSS.escape(id)}"]`);
+  jump = async (): Promise<void> => {
+    if (this.#isJumping) return;
+    this.#isJumping = true;
+    const isShown = isFollowing(this.#pages.window) || (await this.#pages.toNewest());
+    await tick();
+    this.#isJumping = false;
+    if (isShown) this.#toBottom();
+    else this.#recordPosition();
+  };
+
+  swap = async (change: WindowChange): Promise<void> => {
+    const node = this.#node;
+    if (node === undefined || !this.#restored || this.#isJumping) return;
+    const inView = messagesInView(node);
+    if (!inView.every(({ id }) => change.keeps(id))) return;
+    const first = inView[0]?.row;
+    const top = first?.getBoundingClientRect().top ?? 0;
+    this.#isSwapping = true;
+    change.apply();
+    await tick();
+    node.scrollTop += (first?.getBoundingClientRect().top ?? 0) - top;
+    this.#isSwapping = false;
+    this.#followOrStay(this.#pages.entries[0]?.message.id, this.#pages.hasNewer);
+    this.#recordPosition();
+  };
+
+  get #settledNode(): HTMLElement | undefined {
+    return this.#restored && !this.#isSwapping && !this.#isJumping ? this.#node : undefined;
   }
 
-  #measure(node: HTMLElement): void {
-    const bottom = atBottom(node);
-    if (bottom !== this.#bottom) this.#bottom = bottom;
-    if (!bottom) return;
-    // Back at the bottom: the newest message is the one in view, so the next arrival anchors on it.
-    const newest = untrack(() => this.#newest());
-    this.#seen = newest;
-    this.#followed = newest;
-  }
-
-  /** On close: the first message in view, or nothing when the user is at the bottom. */
-  #remember(node: HTMLElement): void {
-    if (atBottom(node)) return rememberAnchor(this.#projectId(), undefined);
-    const top = node.getBoundingClientRect().top;
-    const first = Array.from(node.querySelectorAll<HTMLElement>("[data-message-id]")).find(
-      (el) => el.getBoundingClientRect().bottom > top,
+  #followOrStay(newest: string | undefined, hasNewer: boolean): void {
+    const node = this.#settledNode;
+    if (node === undefined || newest === undefined) return;
+    if (newest === this.#followedId) {
+      if (hasNewer) this.#recordPosition();
+      return;
+    }
+    const follows = followsArrival(
+      this.#followedRow(node)?.getBoundingClientRect(),
+      node.getBoundingClientRect(),
+      newest,
+      this.#followedId,
     );
-    rememberAnchor(this.#projectId(), first?.dataset["messageId"]);
+    this.#followedId = follows || !hasNewer ? newest : null;
+    if (follows) this.#toBottom();
+    else this.#recordPosition();
   }
 
-  toBottom = (): void => {
+  #recordPosition(): void {
+    const node = this.#settledNode;
+    if (node === undefined) return;
+    const { hasNewer, entries } = this.#pages;
+    if (hasNewer ? this.#showsFollowed(node) : atBottom(node)) {
+      if (hasNewer) return;
+      this.#bottom = true;
+      this.#followedId = entries[0]?.message.id;
+      rememberSeen(this.#projectId(), this.#followedId);
+      rememberAnchor(this.#projectId(), undefined);
+      return;
+    }
+    this.#bottom = false;
+    if (hasNewer) this.#followedId = null;
+    this.#pages.anchor();
+    rememberAnchor(this.#projectId(), messagesInView(node)[0]?.id);
+  }
+
+  #followedRow(node: HTMLElement): HTMLElement | undefined {
+    return typeof this.#followedId === "string" ? rowOf(node, this.#followedId) : undefined;
+  }
+
+  #showsFollowed(node: HTMLElement): boolean {
+    const row = this.#followedRow(node);
+    if (row === undefined) return false;
+    const below = row.getBoundingClientRect().bottom - node.getBoundingClientRect().bottom;
+    return below <= BOTTOM_SLACK;
+  }
+
+  #toBottom(): void {
     const node = this.#node;
     if (node === undefined) return;
     node.scrollTop = node.scrollHeight;
-    this.#measure(node);
-  };
-
-  keepView = async (add: () => Promise<void>): Promise<void> => {
-    const node = this.#node;
-    const before = node === undefined ? 0 : node.scrollHeight - node.scrollTop;
-    await add();
-    await Promise.resolve();
-    if (node !== undefined) node.scrollTop = node.scrollHeight - before;
-  };
+    this.#recordPosition();
+  }
 }
 
+/** Keeps the view of the conversation in place while `pages` change, and at its newest message at the bottom. */
 export function useChatScroll(
   projectId: () => string,
-  newest: () => string | undefined,
+  pages: ChatPages,
   ready: () => boolean,
 ): ChatScroll {
-  return new ChatScrollState(projectId, newest, ready);
+  return new ChatScrollState(projectId, pages, ready);
 }

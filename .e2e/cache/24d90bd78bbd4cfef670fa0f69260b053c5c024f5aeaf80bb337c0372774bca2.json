@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T06:08:49.902Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Jump to latest\" in \"Chat\"",
+        "target": {
+          "role": "button",
+          "name": "Jump to latest",
+          "within": "Chat"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/chat-paging.check.ts::Reopened%20while%20no%20page%20can%20be%20read",
+      "targetId": "technical",
+      "instructionDigest": "8872f4ba15c421c8d8c3a31446fdea3a2e90019f9a637c437b8944f6fcb9225d",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Jump to latest; the chat advanced to the latest message, with filler 46 added and the Jump to latest button removed.",
+    "startPath": "/projects/01a2b0f6-e29f-7501-b4ee-a9cd0bd84881?d=chat%3A01a2b0f6-e29f-7501-b4ee-a9cd0bd84881",
+    "endPath": "/projects/01a2b0f6-e29f-7501-b4ee-a9cd0bd84881?d=chat%3A01a2b0f6-e29f-7501-b4ee-a9cd0bd84881",
+    "endAnchors": [
+      {
+        "text": "filler 46"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "text": "filler 16"
+      },
+      {
+        "role": "button",
+        "name": "Jump to latest"
+      }
+    ],
+    "endWaitMs": 12751,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
