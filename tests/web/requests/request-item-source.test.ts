@@ -65,6 +65,32 @@ describe("request item source", () => {
     }
   });
 
+  test("loads the stored request version as the item version, unmoved by a message", async () => {
+    const h = await setupRequests();
+    try {
+      const answers = createUserAnswers(h.deps);
+      const source = createRequestItemSource(
+        createRequestViews({ requests: h.service, answers }),
+        h.bus,
+      );
+      const id: RequestId = must(await h.service.open(question())).id;
+      const opened = await source.load(id);
+
+      must(await answers.discuss(id, "Does the proxy set it?"));
+      const discussed = await source.load(id);
+      const { contentVersion } = must(await h.service.get(id));
+      must(await answers.answer(id, { optionId: "a", notes: "", contentVersion }));
+      const answered = await source.load(id);
+
+      const stored = must(await h.service.get(id)).version;
+      expect(discussed?.itemVersion).toBe(opened?.itemVersion);
+      expect(stored).toBeGreaterThan(1);
+      expect(answered?.itemVersion).toBe(stored);
+    } finally {
+      await h.dispose();
+    }
+  });
+
   test.each(["request/", "", "nope"])("the id %p is not found", async (id) => {
     const h = await setupRequests();
     try {

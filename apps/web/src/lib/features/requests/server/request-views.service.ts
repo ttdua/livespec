@@ -55,6 +55,7 @@ function itemOf(r: RequestView): ItemView {
     ref: { kind: "request", id: r.id },
     title: plainText(r.content.ask),
     version: requestVersion(r, digestOf),
+    itemVersion: r.version,
     related: {},
     body: null,
   };

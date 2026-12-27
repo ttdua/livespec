@@ -70,6 +70,7 @@ describe("request views reads", () => {
       ref: { kind: "request", id },
       title: "Which address?",
       version,
+      itemVersion: 1,
       related: {},
       body: null,
     });
