@@ -1,6 +1,6 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
 import { expect } from "e2e";
-import { resetFixture, seedProject, seedWaitingRequest } from "./support/seed.ts";
+import { resetFixture, seedProject, seedRequest, seedWaitingRequest } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
 
 let projectId = "";
@@ -21,13 +21,15 @@ test("Notification links / Opening a notification link opens the request dialog"
   agent,
   screen,
 }) => {
-  await openPage(screen, `/projects/${projectId}?d=request:r-a`);
+  const seeded = await seedRequest(screen, "question");
+  const requestId = seeded.ids["request"] ?? "";
+  await openPage(screen, `/projects/${seeded.projectId}?d=request:${requestId}`);
   await expect(screen.getByRole("dialog")).toHaveCount(1);
-  await expect(screen.getByRole("dialog")).toContainText("request");
-  await expect(screen.getByRole("dialog")).toContainText("r-a");
+  await expect(screen).toHaveURL(new RegExp(`d=request(:|%3A)${requestId}`));
+  await expect(screen.getByRole("dialog")).toContainText("Which header is trusted?");
   await agent.act("Close the open dialog with its close control");
   await expect(screen.getByRole("dialog")).toHaveCount(0);
-  await expect(screen.getByRole("heading", "acme/demo")).toBeVisible();
+  await expect(screen.getByRole("heading", "acme/requests-question")).toBeVisible();
 });
 
 test("Notification permission control / Blocked by the browser", async ({ agent, screen }) => {

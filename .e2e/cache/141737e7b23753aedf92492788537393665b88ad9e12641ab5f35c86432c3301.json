@@ -1,15 +1,15 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:53:09.818Z",
+  "createdAt": "2026-12-26T02:19:44.938Z",
   "payload": {
     "actions": [
       {
         "name": "tap",
-        "summary": "tap button \"Close\" in \"r-a\"",
+        "summary": "tap button \"Close\" in \"Which header is trusted?\"",
         "target": {
           "role": "button",
           "name": "Close",
-          "within": "r-a"
+          "within": "Which header is trusted?"
         }
       }
     ],
@@ -29,41 +29,38 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Closed the open request dialog using its Close control; the dialog is no longer present.",
-    "startPath": "/projects/01a2a3d2-1850-7435-8df5-071d035c2af3?d=request:r-a",
-    "endPath": "/projects/01a2a3d2-1850-7435-8df5-071d035c2af3",
+    "summary": "Closed the request dialog using its Close control; the dialog is no longer visible.",
+    "startPath": "/projects/01a2b025-7d9f-73e7-a0a2-a3a205078d69?d=request:01a2b025-8053-7608-a431-3271de04449a",
+    "endPath": "/projects/01a2b025-7d9f-73e7-a0a2-a3a205078d69",
     "goneAnchors": [
       {
         "role": "heading",
-        "name": "r-a"
-      },
-      {
-        "text": "Details of request r-a"
+        "name": "Which header is trusted?"
       },
       {
         "role": "link",
-        "name": "r-a"
+        "name": "Which header is trusted?"
       },
       {
-        "role": "heading",
-        "name": "Not found"
+        "text": "Question"
       },
       {
-        "text": "request: r-a"
+        "text": "change"
       },
       {
-        "text": "Close"
+        "text": "phase build"
       },
       {
-        "role": "dialog",
-        "name": "r-a"
+        "text": "Build"
       },
       {
-        "role": "navigation",
-        "name": "breadcrumb"
+        "text": "asked just now"
+      },
+      {
+        "text": "Blocking"
       }
     ],
-    "endWaitMs": 12408,
+    "endWaitMs": 12418,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

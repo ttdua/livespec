@@ -76,8 +76,8 @@ async function closePoolSessions(scope: Scope): Promise<void> {
 
 /**
  * Ends every pool session through the pool, then deletes what the timeline seeds store: sessions,
- * Inputs, units, reviews, requests, surveys, fix-loop rows and the fixture agent. Call it while the changes and
- * Shapings are still stored.
+ * Inputs, units, reviews, requests and their drafts, surveys, fix-loop rows and the fixture agent.
+ * Call it while the changes and Shapings are still stored.
  */
 export async function clearTimelineData(
   scope: Scope,
@@ -89,6 +89,7 @@ export async function clearTimelineData(
   await closePoolSessions(scope);
   const db = scope.resolve(StoreToken);
   for (const table of TIMELINE_TABLES) await db.deleteFrom(table).execute();
+  await db.deleteFrom("dialog_drafts").where("key", "like", "request:%").execute();
   await db.deleteFrom("pool_agents").where("id", "=", FIXTURE_AGENT_ID).execute();
   handles.sessions.clear();
   await handles.agent.disposeAll();

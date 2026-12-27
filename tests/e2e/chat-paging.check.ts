@@ -1,14 +1,8 @@
 import { beforeEach, test, type WebContext, type WebRoute, type WebScreen } from "@e2e-dev/web";
 import { expect, type Agent } from "e2e";
 import { openPage } from "../../e2e/pending.ts";
-import {
-  chatDialog,
-  chatMessages,
-  holdRequest,
-  holdRoute,
-  openLoadedChat,
-  settled,
-} from "./support/chat-dialog.ts";
+import { chatDialog, chatMessages, openLoadedChat, settled } from "./support/chat-dialog.ts";
+import { holdRequest, holdRoute } from "./support/hold-route.ts";
 import { messageTop, scrollChatTo } from "./support/chat-scroll.ts";
 import {
   chatForgeItem,

@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:10:29.888Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"request Which header is trusted? open\" in \"Orchestrator\"",
+        "target": {
+          "role": "button",
+          "name": "request Which header is trusted? open",
+          "within": "Orchestrator"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-read.journey.ts::a%20question%20waiting%20in%20the%20chat::Request%20dialog%20%2F%20Request%20opens%20from%20the%20chat",
+      "targetId": "journeys",
+      "instructionDigest": "8e33168d17aa7ee0d3071d61a93691f9ead68783b363857faf7d6ac73a1821b0",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the “Which header is trusted?” Request card inside the conversation messages. The request dialog is open and shows the question details and answer options.",
+    "startPath": "/projects/01a2b01d-0053-747b-95af-5f92c11805c1?d=chat:01a2b01d-0053-747b-95af-5f92c11805c1",
+    "endPath": "/projects/01a2b01d-0053-747b-95af-5f92c11805c1?d=chat%3A01a2b01d-0053-747b-95af-5f92c11805c1&d=request%3A01a2b01d-0107-7204-80dc-44e466ca787c",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Which header is trusted?"
+      },
+      {
+        "role": "link",
+        "name": "Which header is trusted?"
+      },
+      {
+        "text": "Question"
+      },
+      {
+        "text": "Build"
+      },
+      {
+        "text": "asked just now"
+      },
+      {
+        "text": "Blocking"
+      },
+      {
+        "role": "heading",
+        "name": "Why now"
+      },
+      {
+        "role": "heading",
+        "name": "Evidence"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Chat"
+      },
+      {
+        "text": "Orchestrator"
+      },
+      {
+        "text": "A question waits for you"
+      },
+      {
+        "text": "request"
+      },
+      {
+        "role": "textbox",
+        "name": "Message"
+      },
+      {
+        "role": "button",
+        "name": "Send"
+      },
+      {
+        "role": "button",
+        "name": "Waiting for you",
+        "states": ["expanded"]
+      },
+      {
+        "role": "button",
+        "name": "Running now",
+        "states": ["expanded"]
+      }
+    ],
+    "endWaitMs": 13496,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

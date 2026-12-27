@@ -1,6 +1,6 @@
 import { SvelteSet } from "svelte/reactivity";
 import type { TimelineRef, TimelineView } from "../domain.ts";
-import type { LiveItem } from "./use-live-refresh.svelte.ts";
+import type { LiveItem } from "#lib/features/dialogs/index.ts";
 import { useTimeline, type Timeline } from "./use-timeline.svelte.ts";
 
 export interface TimelinePanel extends Timeline {

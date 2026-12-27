@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T23:49:24.715Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Close\" in \"per-ip-cap\"",
+        "target": {
+          "role": "button",
+          "name": "Close",
+          "within": "per-ip-cap"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-answer.check.ts::Same%20request%20twice%20in%20the%20stack%3A%20the%20last%20edit%20wins",
+      "targetId": "technical",
+      "instructionDigest": "ad5bec65eee3e6ed3c0b24670ac922c5da0a2ac99d11e80410af19fe113fef08",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 1,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the Close button exactly once; the topmost per-ip-cap dialog closed and the underlying “Which header is trusted?” request dialog is now visible.",
+    "startPath": "/?d=request%3A01a2af9b-74a2-7438-b47d-2bf1ce582e9e&d=change%3A01a2af9b-7474-70e8-ba18-ffceee7d6817",
+    "endPath": "/?d=request:01a2af9b-74a2-7438-b47d-2bf1ce582e9e",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Which header is trusted?"
+      },
+      {
+        "text": "Question"
+      },
+      {
+        "text": "change"
+      },
+      {
+        "text": "per-ip-cap"
+      },
+      {
+        "text": "phase build"
+      },
+      {
+        "text": "Build"
+      },
+      {
+        "text": "asked just now"
+      },
+      {
+        "text": "Blocking"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "per-ip-cap"
+      },
+      {
+        "role": "link",
+        "name": "per-ip-cap"
+      },
+      {
+        "text": "waiting-for-you · Which header is trusted?"
+      },
+      {
+        "role": "button",
+        "name": "Pause"
+      },
+      {
+        "role": "button",
+        "name": "New session"
+      },
+      {
+        "role": "heading",
+        "name": "Timeline"
+      },
+      {
+        "role": "button",
+        "name": "Created"
+      },
+      {
+        "text": "you · just now"
+      }
+    ],
+    "endWaitMs": 12414,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

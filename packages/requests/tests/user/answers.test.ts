@@ -27,6 +27,7 @@ afterEach(() => h.dispose());
 const versionOf = async (id: RequestId) => must(await h.service.get(id)).contentVersion;
 const stored = async (id: RequestId) => present(await h.repo().get(id), "request");
 const answered = () => h.eventTypes().filter((t) => t === "request.answered");
+const posted = () => h.bus.published.filter((e) => e.type === "request.message-posted");
 
 describe("answer", () => {
   test("moves the request, queues one answer input and clears the draft", async () => {
@@ -333,5 +334,26 @@ describe("discuss", () => {
     ]);
     expect(await stored(r.id)).toEqual(r);
     expect(h.drafts.cleared).toEqual([]);
+  });
+
+  test("Discuss keeps the request open", async () => {
+    const r = must(await h.service.open(question()));
+    must(await user.discuss(r.id, "why not use the socket address?"));
+    must(await h.service.reply(r.id, S1, "because"));
+    await h.runInputs();
+    expect(h.inputs.inputs).toHaveLength(1);
+    expect(posted().map((e) => e.payload)).toEqual([
+      { requestId: r.id, author: "user" },
+      { requestId: r.id, author: "agent" },
+    ]);
+    expect(await stored(r.id)).toEqual(r);
+  });
+
+  test("Refused message publishes nothing", async () => {
+    const r = must(await h.service.open(question()));
+    must(await user.answer(r.id, { optionId: "a", contentVersion: await versionOf(r.id) }));
+    expect(codeOf(await user.discuss(r.id, "too late"))).toBe("request-closed");
+    expect(codeOf(await h.service.reply(r.id, S1, "too late"))).toBe("request-closed");
+    expect(posted()).toEqual([]);
   });
 });

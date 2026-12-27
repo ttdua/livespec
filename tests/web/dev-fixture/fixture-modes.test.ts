@@ -113,7 +113,7 @@ const boardSeams = ({
 
 async function composeWith(env: Record<string, string>): Promise<Scope> {
   const adapters = devFixtureAdapters(env);
-  const { dialogItemSources, attention } = adapters;
+  const { dialogItemSources, decorateAttention, decorateWaitingRequests } = adapters;
   const { forge, forgeFactories, git, clock, environment, modelRegistry } = adapters;
   const { wrapProjects } = adapters;
   app = await composeApp(config(), {
@@ -123,7 +123,8 @@ async function composeWith(env: Record<string, string>): Promise<Scope> {
     keychain: new InMemoryKeychain(),
     ui: {
       dialogItemSources,
-      ...(attention === undefined ? {} : { attention }),
+      ...(decorateAttention === undefined ? {} : { decorateAttention }),
+      ...(decorateWaitingRequests === undefined ? {} : { decorateWaitingRequests }),
       ...boardSeams(adapters),
     },
     ...(forge === undefined ? {} : { forge }),
@@ -190,8 +191,8 @@ describe("fixture modes", () => {
       "agentProbe",
       "agentSandbox",
       "agentSessions",
-      "attention",
       "clock",
+      "decorateAttention",
       "decorateBoardService",
       "decorateChatService",
       "decorateChatVersions",
@@ -199,6 +200,7 @@ describe("fixture modes", () => {
       "decorateSettingsServices",
       "decorateTimelineService",
       "decorateUsageReports",
+      "decorateWaitingRequests",
       "dialogItemSources",
       "effectHandlers",
       "environment",
@@ -219,7 +221,6 @@ describe("fixture modes", () => {
       "specInit",
       "statusSignals",
       "unitsExitCheck",
-      "waitingRequests",
       "wrapProjects",
     ]);
   });

@@ -1,19 +1,8 @@
 import { beforeEach, describe, test } from "@e2e-dev/web";
-import type { WebContext } from "@e2e-dev/web";
 import { expect } from "e2e";
 import { resetFixture, seedChat, seedSpecs, SPECS_REPO } from "./support/seed.ts";
 import { openPage } from "../../e2e/pending.ts";
-
-/**
- * The shortcut is `Ctrl+J` off macOS: fix the platform so a replay does not depend on the host.
- * This `context.addInitScript` platform pin is owner-approved, as `screen.evaluate` in
- * `support/seed.ts` is: it is setup, not a UI operation.
- */
-async function fixPlatform(context: WebContext): Promise<void> {
-  await context.addInitScript(() =>
-    Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" }),
-  );
-}
+import { fixPlatform } from "../../e2e/platform.ts";
 
 beforeEach(async ({ screen }) => {
   await openPage(screen, "/");

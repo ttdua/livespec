@@ -39,7 +39,7 @@ The `Chat` action on the project board, the `Chat` dialog action and the global 
 - **WHEN** the user types in the composer and presses `Ctrl+J`
 - **THEN** the chat stays the top dialog and the typed text is kept
 ### Requirement: Composer prefilled from the dialog below
-When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A chip of a spec item, a change or a Shaping SHALL reference the item version the dialog shows. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
+When the chat opens on top of a dialog whose item maps to a reference and the composer is empty, the composer SHALL hold one `@` chip of that item followed by a space. A chip of a spec item, a change, a Shaping or a request SHALL reference the item version the dialog shows. A prefilled chip MUST NOT be saved as the draft until the user edits the composer, so opening the chat later over another dialog prefills that dialog's item instead. Returning to a chat already in the stack SHALL NOT prefill.
 
 #### Scenario: Prefilled chip
 - **WHEN** the user opens the chat from the dialog of requirement `Per-IP cap` with an empty draft
@@ -64,6 +64,11 @@ When the chat opens on top of a dialog whose item maps to a reference and the co
 #### Scenario: Prefilled change chip is current
 - **WHEN** the user opens the chat from the dialog of change `per-ip-cap`, which moved on to phase `define`, and sends the message
 - **THEN** until it is routed, the message's `per-ip-cap` chip shows state `phase define` and does not say `changed`
+
+#### Scenario: Prefilled request chip is current
+- **WHEN** the user opens the chat from the dialog of an answered question and sends the message
+- **THEN** the message's chip of the question shows state `answered` and does not say `changed`
+
 ### Requirement: Chat state is kept
 The composer draft SHALL be saved as a dialog draft under the key `chat:<projectId>` and restored when the chat opens again, also after a reload. When the draft is too large to save, the composer SHALL keep the text and say the draft is not saved. The conversation's scroll position SHALL be kept per project while the tab is open, also when the chat is closed and opened again: opening it again SHALL bring the same message into view with every message between the loaded pages shown, also when messages arrived while it was closed. Sending a message SHALL clear the draft.
 

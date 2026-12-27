@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T23:51:20.807Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"Submit answer\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "button",
+          "name": "Submit answer",
+          "within": "Which header is trusted?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-live.check.ts::Evidence%20changes%20while%20open",
+      "targetId": "technical",
+      "instructionDigest": "f97e4d8e0cf8208e6eb6479f95411587c66c49c975af50fa71e4646e7b3049bc",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked Submit answer. The dialog now shows an Answered section with the submitted answer “X-Real-IP”.",
+    "startPath": "/?d=request:01a2af9d-891c-72fd-9b8a-097209ef4278",
+    "endPath": "/?d=request:01a2af9d-891c-72fd-9b8a-097209ef4278",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "Answered"
+      },
+      {
+        "role": "region",
+        "name": "Answered"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Message to the agent"
+      },
+      {
+        "role": "button",
+        "name": "Send message"
+      },
+      {
+        "role": "radio",
+        "name": "X-Real-IP",
+        "states": ["checked"]
+      },
+      {
+        "text": "recommended"
+      },
+      {
+        "text": "The limiter reads the header Nginx sets"
+      },
+      {
+        "role": "radio",
+        "name": "X-Forwarded-For"
+      },
+      {
+        "text": "X-Forwarded-For"
+      },
+      {
+        "text": "The limiter reads the forwarded list"
+      }
+    ],
+    "endWaitMs": 12583,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

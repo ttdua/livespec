@@ -4,12 +4,12 @@ import { whenHydrated } from "../../e2e/pending.ts";
 import {
   chatDialog,
   chatMessages,
-  holdRoute,
   openChat,
   openLoadedChat,
   openQuietChat,
   settled,
 } from "./support/chat-dialog.ts";
+import { holdRoute } from "./support/hold-route.ts";
 import { chatCalls, chatPost, seedChat, type ChatSeedArg } from "./support/chat-seed.ts";
 import { statusOf } from "./support/remote-bridge.ts";
 import { resetFixture } from "./support/reset-fixture.ts";

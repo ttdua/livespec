@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T23:49:24.713Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"from the top\" into textbox \"Notes\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Which header is trusted?"
+        },
+        "value": "from the top"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-answer.check.ts::Same%20request%20twice%20in%20the%20stack%3A%20the%20last%20edit%20wins",
+      "targetId": "technical",
+      "instructionDigest": "a143cb38051291e9a334d3de9e7d302dae7128ec6411d64b7d40382abcc07c83",
+      "paramsDigest": "f6e117e0fa7437a6b196f78b421b4fcd67fa7250dd0ae8775500eae3801b4f68",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Replaced the Notes field text with “from the top”.",
+    "startPath": "/?d=request%3A01a2af9b-74a2-7438-b47d-2bf1ce582e9e&d=change%3A01a2af9b-7474-70e8-ba18-ffceee7d6817&d=request%3A01a2af9b-74a2-7438-b47d-2bf1ce582e9e",
+    "endPath": "/?d=request%3A01a2af9b-74a2-7438-b47d-2bf1ce582e9e&d=change%3A01a2af9b-7474-70e8-ba18-ffceee7d6817&d=request%3A01a2af9b-74a2-7438-b47d-2bf1ce582e9e",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "from the top"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "from the first"
+      }
+    ],
+    "endWaitMs": 11822,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

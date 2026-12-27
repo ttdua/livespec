@@ -1,5 +1,4 @@
-import type { DialogRef } from "#lib/features/dialogs/domain.ts";
-import { firstReadsSettled, type FirstRead } from "../domain.ts";
+import { firstReadsSettled, type DialogRef, type FirstRead } from "#lib/features/dialogs/domain.ts";
 import {
   getActivity,
   getSessionInputs,

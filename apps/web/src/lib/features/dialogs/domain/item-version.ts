@@ -13,3 +13,7 @@ export function itemVersion(version: string | null | undefined): string | null |
 export function itemVersion(version: string | null | undefined): string | null | undefined {
   return version?.split(PANEL_MARK, 1)[0] ?? version;
 }
+
+/** The part of a live version that only panels show; `undefined` without one. */
+export const panelVersion = (version: string | null | undefined): string | undefined =>
+  version?.split(PANEL_MARK, 2)[1];

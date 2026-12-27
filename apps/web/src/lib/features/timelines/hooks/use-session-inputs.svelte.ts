@@ -1,7 +1,6 @@
 import type { InputView } from "../domain.ts";
 import { getSessionInputs } from "../remote/timelines.remote.ts";
-import { useLiveRefresh, type LiveItem } from "./use-live-refresh.svelte.ts";
-import { useVersionAtOpen } from "./use-version-at-open.svelte.ts";
+import { useLiveRefresh, type LiveItem, useVersionAtOpen } from "#lib/features/dialogs/index.ts";
 
 export interface SessionInputs {
   /** In order; `undefined` until loaded. A failed refresh keeps the shown ones. */

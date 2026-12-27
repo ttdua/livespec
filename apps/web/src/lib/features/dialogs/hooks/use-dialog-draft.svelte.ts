@@ -1,16 +1,23 @@
 import type * as v from "valibot";
-import { DraftBuffer, type DraftEntry } from "../domain.ts";
+import { createWriteQueue, DraftBuffer, editAfterSave, type DraftEntry } from "../domain.ts";
 import { clearDraft, getDraft, saveDraft } from "../remote/draft.remote.ts";
 import { readStoredDraft } from "../schemas/stored-draft.ts";
 
 export interface DialogDraft<T> {
-  /** The draft being edited; `undefined` when none exists. */
+  /**
+   * The draft being edited, or else the stored one, which another dialog of the key may have
+   * saved; `undefined` when none exists.
+   */
   readonly value: T | undefined;
   /** `false` until the stored draft has been read; before that `value` says nothing. */
   readonly ready: boolean;
   /** The last save was refused or failed; the edit stays in `value`. */
   readonly saveFailed: boolean;
   set(value: T): void;
+  /**
+   * Drops the draft, after a save already on its way has ended; an edit made meanwhile is kept and
+   * saved afterwards. Rejects when the stored draft could not be cleared.
+   */
   clear(): Promise<void>;
 }
 
@@ -21,7 +28,12 @@ class DialogDraftState<T> implements DialogDraft<T> {
   readonly #schema: v.GenericSchema<unknown, T>;
   readonly #stored: ReturnType<typeof getDraft>;
   readonly #buffer = new DraftBuffer<T>();
-  #local = $state<DraftEntry<T> | undefined>();
+  readonly #writes = createWriteQueue();
+  /**
+   * The edit not yet stored; raw, because `editAfterSave` compares the entry itself. A successful
+   * `saveDraft` has put the value into `getDraft` by the time the edit is dropped.
+   */
+  #local = $state.raw<DraftEntry<T> | undefined>();
   #timer: ReturnType<typeof setTimeout> | undefined;
   #failed = $state(false);
 
@@ -48,9 +60,10 @@ class DialogDraftState<T> implements DialogDraft<T> {
 
   set = (value: T): void => {
     const key = this.#key();
-    this.#local = { key, value };
+    const entry = { key, value };
+    this.#local = entry;
     // The key changed with a save still pending: save the old key's edit now.
-    void this.#save(this.#buffer.set(key, value));
+    void this.#save(this.#buffer.set(entry));
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => this.#flush(), SAVE_DEBOUNCE_MS);
   };
@@ -61,7 +74,7 @@ class DialogDraftState<T> implements DialogDraft<T> {
     const pending = this.#buffer.take();
     if (pending?.key !== key) void this.#save(pending);
     this.#local = undefined;
-    await clearDraft(key);
+    await this.#writes.run(async () => clearDraft(key));
   };
 
   #flush(): void {
@@ -72,8 +85,9 @@ class DialogDraftState<T> implements DialogDraft<T> {
   async #save(entry: DraftEntry<T> | undefined): Promise<void> {
     if (entry === undefined) return;
     try {
-      await saveDraft({ key: entry.key, value: entry.value });
+      await this.#writes.run(async () => saveDraft({ key: entry.key, value: entry.value }));
       this.#failed = false;
+      this.#local = editAfterSave(this.#local, entry);
     } catch {
       this.#failed = true;
     }

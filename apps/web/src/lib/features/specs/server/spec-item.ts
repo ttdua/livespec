@@ -16,7 +16,7 @@ import {
   type SpecItemBody,
   type SpecKind,
 } from "../domain.ts";
-import { digestOf } from "./digest.ts";
+import { digestOf } from "#lib/server/digest.ts";
 
 export type Badges = ReadonlyMap<DocId, readonly Badge[]>;
 

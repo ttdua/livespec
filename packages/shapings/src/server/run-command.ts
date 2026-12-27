@@ -50,7 +50,7 @@ export const unitCtxOf = <DB extends ShapingsDb>(
 ): UnitCtx<DB> => ({ deps, uow, repo: unitRepo(deps, uow), f: factsOf(deps, actor), limit });
 
 export const notFound = (id: ShapingId): Result<never, DomainError<"shaping-not-found">> =>
-  err(domainError("shaping-not-found", `shaping ${id} not found`, { shapingId: id }));
+  err(domainError("shaping-not-found", "the shaping was not found", { shapingId: id }));
 
 /** What a command decided and the writes it adds to the Shaping row and its rows. */
 export type Prepared = Readonly<{
