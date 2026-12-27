@@ -250,7 +250,8 @@ test.each([
     "crates/a/tests/both.rs": "",
     "crates/a/tests/t.rs": "",
   });
-  expect(findings).toMatchObject([{ file: "crates/a/src/lib.rs", content, refusal: UNREAD }]);
+  const line = source.slice(0, source.indexOf(content)).split("\n").length;
+  expect(findings).toMatchObject([{ file: "crates/a/src/lib.rs", line, content, refusal: UNREAD }]);
 });
 
 test.each([

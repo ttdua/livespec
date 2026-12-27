@@ -680,24 +680,26 @@ test("the repository holds exactly the approved suppressions", () => {
 });
 
 test.each([
-  ["a.js", "--> oxlint-disable no-console", "it covers the rest of the file"],
-  ["a.js", "--> oxlint-disable-line no-console", "the comment must stand alone on its line"],
+  ["a.js", "--> oxlint-disable no-console", "--> oxlint-disable no-console", LATE],
+  ["a.js", "--> oxlint-disable-line no-console", "--> oxlint-disable-line no-console", ALONE],
   [
     "a.js",
     "f(); /* a */ --> eslint-disable-line no-console",
-    "the comment must stand alone on its line",
+    "f(); /* a */ --> eslint-disable-line no-console",
+    ALONE,
   ],
   [
     "a.js",
     "--> oxlint-disable-next-line no-console\nf();",
-    "the comment must stand alone on its line",
+    "--> oxlint-disable-next-line no-console\nf();",
+    ALONE,
   ],
-  ["a.js", "  --> @ts-ignore\nf();", "the comment must stand alone on its line"],
-  ["a.js", "--> oxlint-disable-next-line\nf();", "it must name its rules"],
-  ["a.go", "--> nolint:errcheck", "the comment must stand alone on its line"],
-  ["a.go", "f() --> nolint:errcheck", "the comment must stand alone on its line"],
-])("in %s a directive after --> is refused: %j", (file, source, refusal) => {
-  expect(directiveFindings(file, source)).toMatchObject([{ refusal }]);
+  ["a.js", "  --> @ts-ignore\nf();", "--> @ts-ignore\nf();", ALONE],
+  ["a.js", "--> oxlint-disable-next-line\nf();", "--> oxlint-disable-next-line\nf();", RULES],
+  ["a.go", "--> nolint:errcheck", "--> nolint:errcheck", ALONE],
+  ["a.go", "f() --> nolint:errcheck", "f() --> nolint:errcheck", ALONE],
+])("in %s a directive after --> is refused: %j", (file, source, content, refusal) => {
+  expect(directiveFindings(file, source)).toMatchObject([{ content, refusal }]);
 });
 
 test("--> in ordinary code is no directive", () => {

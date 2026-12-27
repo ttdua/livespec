@@ -1,6 +1,6 @@
 import { basename, extname } from "node:path";
 import * as v from "valibot";
-import { parseConfig, SOURCE_EXTENSIONS, type Project } from "./project.ts";
+import { nameOf, parseConfig, SOURCE_EXTENSIONS, type Project } from "./project.ts";
 import { isRecord, type Finding } from "./registry.ts";
 
 const ALLOWED_CONFIGS: ReadonlySet<string> = new Set(["bunfig.toml", ".oxlintrc.json"]);
@@ -62,13 +62,13 @@ export function formatConfigFindings(bunfig: unknown): readonly Finding[] {
 
 function isStrayConfig(file: string): boolean {
   if (ALLOWED_CONFIGS.has(file)) return false;
-  const name = basename(file).toLowerCase();
+  const name = nameOf(file);
   return CONFIG_NAMES.has(name) || CONFIG_PREFIXES.some((prefix) => name.startsWith(prefix));
 }
 
 /** Whether a manifest configures Prettier, which `bun fmt` reads. */
 function hasPrettierKey(file: string, project: Project): boolean {
-  if (basename(file).toLowerCase() !== "package.json") return false;
+  if (nameOf(file) !== "package.json") return false;
   const manifest = parseConfig(project, file, (text) => JSON.parse(text));
   return isRecord(manifest) && "prettier" in manifest;
 }
@@ -104,7 +104,7 @@ export function strayConfigFindings(project: Project): readonly Finding[] {
     .filter((file) => hasPrettierKey(file, project))
     .map((file): Finding => ({ file, content: "prettier", refusal: "bun fmt reads it" }));
   const manifests = project.files
-    .filter((file) => basename(file).toLowerCase() === FOREIGN_MANIFEST)
+    .filter((file) => nameOf(file) === FOREIGN_MANIFEST)
     .map((file): Finding => ({ file, content: file, refusal: "bun fmt reads it" }));
   const ignored = project.gitIgnored.map((file): Finding => ({
     file,

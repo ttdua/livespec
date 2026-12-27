@@ -1,3 +1,5 @@
+import { lineOf } from "./exceptions/registry.ts";
+
 /**
  * An attribute that switches a lint off. `line` is 1-based; `text` has its whitespace collapsed;
  * `item` is the attribute with the item it marks, or the attribute alone when inner, as written
@@ -211,6 +213,11 @@ function testItemsOf(code: string, attributes: readonly Attribute[]): TestItem[]
   });
 }
 
+/** Whether `offset` lies in one of the `#[cfg(test)]` items. */
+function inTestItem(tests: readonly TestItem[], offset: number): boolean {
+  return tests.some((item) => offset >= item.start && offset < item.end);
+}
+
 /** Attributes that switch a lint off or skip formatting, also through `cfg_attr`. */
 const LINT_ATTRIBUTE =
   /\b(?:allow|expect)\s*\(|\brustfmt\s*::\s*(?:r#)?skip\b|\b(?:r#)?rustfmt_skip\b/;
@@ -239,8 +246,7 @@ export function lintAttributes(source: string): LintAttribute[] {
   return attributes.flatMap((attribute, index) => {
     const { start, end, outer } = attribute;
     const text = code.slice(start, end);
-    if (!LINT_ATTRIBUTE.test(text) || tests.some((item) => start >= item.start && start < item.end))
-      return [];
+    if (!LINT_ATTRIBUTE.test(text) || inTestItem(tests, start)) return [];
     const itemStart = outer ? groupStart(code, attributes, index) : start;
     const coveredEnd = outer ? itemEnd(code, bodyStart(code, attributes, index)) : end;
     const refusal = refusalOf(text, outer, code.slice(itemStart, coveredEnd));
@@ -275,9 +281,6 @@ type PathAttribute = {
   readonly resolvable: boolean;
 };
 
-const lineOf = (source: string, offset: number): number =>
-  source.slice(0, offset).split("\n").length;
-
 /**
  * What brings other source into `source` outside test code: the trimmed line of each `include!`,
  * and each `path` attribute.
@@ -289,18 +292,16 @@ export function sourceReferences(source: string): {
   const code = blankNonCode(source);
   const attributes = attributesOf(code);
   const tests = testItemsOf(code, attributes);
-  const inTest = (offset: number) =>
-    tests.some((item) => offset >= item.start && offset < item.end);
   const lines = source.split("\n");
   const includes = Array.from(code.matchAll(INCLUDE))
-    .filter((match) => !inTest(match.index))
+    .filter((match) => !inTestItem(tests, match.index))
     .map((match) => {
       const line = lineOf(source, match.index);
       return { line, text: (lines[line - 1] ?? "").trim() };
     });
   const paths = attributes.flatMap(({ start, end }): readonly PathAttribute[] => {
     const attribute = code.slice(start, end);
-    if (inTest(start) || !PATH_ATTRIBUTE.test(attribute)) return [];
+    if (inTestItem(tests, start) || !PATH_ATTRIBUTE.test(attribute)) return [];
     const values = Array.from(
       attribute.matchAll(/\bpath\s*=/g),
       (match) => PLAIN_STRING.exec(source.slice(start + match.index + match[0].length, end))?.[1],
@@ -361,7 +362,7 @@ export function productionModules(source: string): {
   const paths: { value: string; nested: boolean }[] = [];
   for (const match of code.matchAll(MODULE_DECLARATION)) {
     const offset = match.index;
-    if (tests.some((item) => offset >= item.start && offset < item.end)) continue;
+    if (inTestItem(tests, offset)) continue;
     const group = attributesBefore(code, attributes, offset);
     const nested = !atTopLevel(code, offset);
     const relocated = group.some((attribute) =>

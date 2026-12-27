@@ -1,5 +1,4 @@
-import { basename } from "node:path";
-import { parseConfig, type Project } from "./project.ts";
+import { nameOf, parseConfig, type Project } from "./project.ts";
 import { isRecord, type Finding } from "./registry.ts";
 import type { StrictLevel } from "./strict-level.ts";
 
@@ -18,8 +17,6 @@ const FURTHER_CONFIGS: ReadonlySet<string> = new Set([
   ".golangci.json",
 ]);
 const CARGO_CONFIG = /(?:^|\/)\.cargo\/config(?:\.toml)?$/iu;
-
-const nameOf = (file: string): string => basename(file).toLowerCase();
 
 const readToml = (project: Project, file: string): unknown =>
   parseConfig(project, file, (text) => Bun.TOML.parse(text));

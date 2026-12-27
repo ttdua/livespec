@@ -1,5 +1,5 @@
 import type { Project } from "./project.ts";
-import type { Finding } from "./registry.ts";
+import { lineOf, type Finding } from "./registry.ts";
 
 const SKIPS = "bun fmt skips this script block";
 
@@ -48,8 +48,7 @@ function fileFindings(file: string, source: string): readonly Finding[] {
   return Array.from(source.matchAll(SCRIPT_TAG)).flatMap((match) => {
     const content = skippedTag(source, match.index, match.index + match[0].length);
     if (content === undefined) return [];
-    const line = source.slice(0, match.index).split("\n").length;
-    return [{ file, line, content, refusal: SKIPS }];
+    return [{ file, line: lineOf(source, match.index), content, refusal: SKIPS }];
   });
 }
 

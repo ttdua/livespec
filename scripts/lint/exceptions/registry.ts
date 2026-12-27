@@ -29,6 +29,10 @@ type Parsed = { readonly entry: Entry } | { readonly problem: string };
 type Text = { readonly text: string } | { readonly problem: string };
 
 /** Whether the value is a plain object, not `null` and not an array. */
+/** The 1-based line of the character at `offset` in `source`. */
+export const lineOf = (source: string, offset: number): number =>
+  source.slice(0, offset).split("\n").length;
+
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 

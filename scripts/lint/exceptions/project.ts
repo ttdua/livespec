@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { extname, join, matchesGlob } from "node:path";
+import { basename, extname, join, matchesGlob } from "node:path";
 import * as v from "valibot";
 
 /** The repository as the exception checks see it. */
@@ -118,6 +118,9 @@ export function openProject(root: string): Project {
     read: (file) => readFileSync(join(root, file), "utf8"),
   };
 }
+
+/** The base name of `file` in lower case, which configuration and manifest names are matched by. */
+export const nameOf = (file: string): string => basename(file).toLowerCase();
 
 /**
  * Parses the content of `file` with `parse`; throws an `Error` that starts with the file name
