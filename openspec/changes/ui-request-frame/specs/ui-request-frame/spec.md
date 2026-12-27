@@ -1,3 +1,7 @@
+## Purpose
+
+The one dialog every request to the user opens in: what is asked and why, the evidence, the discussion, and the form that records the answer. It keeps an answer from being given on content the user has not read, and gives each request kind a place for its own view.
+
 ## ADDED Requirements
 
 ### Requirement: Request dialog

@@ -49,7 +49,7 @@ Every notification SHALL open the dialog of the item it is about through the she
 
 #### Scenario: Opening a notification link opens the request dialog
 - **WHEN** the user opens the link of a notification for a waiting request of a project
-- **THEN** the project screen is shown with exactly one dialog open, for kind `request` and that request's id (the shell's "Not found" dialog naming them while no `request` dialog kind is registered)
+- **THEN** the project screen is shown with exactly one dialog open, for kind `request` and that request's id, showing its ask
 
 ### Requirement: Desktop notifications on macOS
 On macOS the desktop notification SHALL run `osascript` with a fixed script that receives the ask and the why-now line as separate arguments after the script, never inside the script text, and shows a dialog titled `livespec` with the ask, the why-now line and the buttons `Later` and `Open` (default `Open`), giving up after 120 seconds. Choosing `Open` SHALL open the notification's link with the configured browser command; anything else MUST do nothing. Sending MUST NOT wait for the user's choice.
