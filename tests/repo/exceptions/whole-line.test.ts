@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { directiveFindings } from "../../../scripts/lint/exceptions/directives.ts";
 
 const WHOLE = "the covered line must hold the whole statement";
+const ALONE = "the comment must stand alone on its line";
 
 const refusals = (file: string, source: string): (string | undefined)[] =>
   directiveFindings(file, source).map((finding) => finding.refusal);
@@ -72,7 +73,6 @@ test.each([
   ["a.ts", "/* oxlint-disable-line a */"],
   ["a.ts", "f(x) //* oxlint-disable-line a */ ;"],
   ["a.ts", "f(x) /**/ // oxlint-disable-line a */ ;"],
-  ["a.ts", "// @ts-ignore\u2028x = {\nf();"],
   ["a.go", "f( //nolint:errcheck"],
 ])("in %s the covered line of %j is not whole", (file, source) => {
   expect(refusals(file, source)).toEqual([WHOLE]);
@@ -82,10 +82,20 @@ test.each([
   ["a.ts", "f(); // oxlint-disable-line a -- see { below"],
   ["a.ts", "/* oxlint-disable-line a */ f();"],
   ["a.ts", "f(a, /* oxlint-disable-line a */ b);"],
-  ["a.ts", "x = { // oxlint-disable-next-line a\nf();"],
   ["a.go", "f() //nolint:errcheck // {"],
 ])("in %s the covered line of %j is whole", (file, source) => {
   expect(refusals(file, source)).toEqual([undefined]);
+});
+
+test.each(["// @ts-ignore\u2028x = {\nf();", "x = { // oxlint-disable-next-line a\nf();"])(
+  "a directive beside code is refused before its covered line is judged: %j",
+  (source) => {
+    expect(refusals("a.ts", source)).toEqual([ALONE]);
+  },
+);
+
+test("a line end of the type check behind the name in a block comment cannot be approved", () => {
+  expect(refusals("a.ts", "/* @ts-ignore\u2028x */\nf();")).toEqual([WHOLE]);
 });
 
 test("code after a comment glued to the end of another is part of the covered line", () => {

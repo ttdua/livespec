@@ -32,6 +32,7 @@ const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
 const ONE_LINE = "the comment must stay on one line";
 const WHOLE = "the covered line must hold the whole statement";
+const ALONE = "the comment must stand alone on its line";
 const RULE_NAME = /^(?:@[\w-]+\/)?[A-Za-z][\w/-]*$/;
 
 /**
@@ -117,6 +118,14 @@ function coversLaterRows(name: string, before: string): boolean {
   return name === "@ts-ignore" || name === "@ts-expect-error" || name.endsWith("next-line");
 }
 
+/** Whether `row`, trimmed, is exactly one comment: `//`, a block comment or a markup comment. */
+function isOneComment(row: string): boolean {
+  const line = row.trim();
+  if (line.startsWith("//")) return !SEPARATOR.test(line);
+  const closer = line.startsWith("/*") ? "*/" : line.startsWith("<!--") ? "-->" : undefined;
+  return closer !== undefined && line.indexOf(closer) === line.length - closer.length;
+}
+
 /**
  * Whether the covered line holds the whole statement: the last row of `after` or, without `after`,
  * `row` outside the directive's comment. False when `after` is empty, and when a line separator
@@ -135,11 +144,12 @@ function holdsWholeStatement({ name, row, start, column, after }: Directive): bo
 
 /** Why the directive cannot be approved, `undefined` when it can. */
 function refusalFor(directive: Directive): string | undefined {
-  const { name, row, start, column } = directive;
+  const { name, row, start, column, after } = directive;
   const rest = row.slice(column + name.length);
   const refusal = refusalOf(name, rest);
   if (refusal !== undefined) return refusal;
   if (name.endsWith("line") && !staysOnRow(row.slice(start, column), rest)) return ONE_LINE;
+  if (after !== undefined && name !== "nolint" && !isOneComment(row)) return ALONE;
   return holdsWholeStatement(directive) ? undefined : WHOLE;
 }
 
@@ -169,8 +179,9 @@ function directiveAt(
  * Finds the suppression directives in `source`, the text of `file`. Each finding covers the
  * directive's row and, for a directive about later code, the rows up to the first one that is
  * neither blank nor a `//` comment. A directive with no fixed end, no named rule or, for a line
- * directive, a comment over several rows, or a covered line that does not hold the whole statement,
- * carries a `refusal`. Go files are read for `nolint` only, every other file for the rest. Only
+ * directive, a comment over several rows, for a directive about later code a comment that does not
+ * stand alone on its row, or a covered line that does not hold the whole statement, carries a
+ * `refusal`. Go files are read for `nolint` only, every other file for the rest. Only
  * `@ts-nocheck` is matched in any case.
  */
 export function directiveFindings(file: string, source: string): readonly Finding[] {

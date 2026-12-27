@@ -105,7 +105,7 @@ export function typecheckFindings(
 }
 
 const isTsconfig = (file: string): boolean => {
-  const name = basename(file);
+  const name = basename(file).toLowerCase();
   return name.startsWith("tsconfig") && name.endsWith(".json");
 };
 

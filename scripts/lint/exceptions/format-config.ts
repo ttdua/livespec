@@ -1,6 +1,6 @@
-import { basename } from "node:path";
+import { basename, extname } from "node:path";
 import * as v from "valibot";
-import { parseConfig, type Project } from "./project.ts";
+import { parseConfig, SOURCE_EXTENSIONS, type Project } from "./project.ts";
 import { isRecord, type Finding } from "./registry.ts";
 
 const ALLOWED_CONFIGS: ReadonlySet<string> = new Set(["bunfig.toml", ".oxlintrc.json"]);
@@ -71,6 +71,22 @@ function hasPrettierKey(file: string, project: Project): boolean {
   return isRecord(manifest) && "prettier" in manifest;
 }
 
+/** Whether the file has a source extension that is not written in lower case, such as `a.TS`. */
+function hasCapitalExtension(file: string): boolean {
+  const extension = extname(file);
+  const lower = extension.toLowerCase();
+  return extension !== lower && SOURCE_EXTENSIONS.includes(lower);
+}
+
+/** Files that count as production code by folder and that `bun lint` skips by name, sorted. */
+function skippedByName(project: Project): readonly string[] {
+  const minified = project.production.filter((file) => SKIPPED_NAME.test(basename(file)));
+  const capitals = project.files.filter(
+    (file) => hasCapitalExtension(file) && !project.isExempt(file),
+  );
+  return [...minified, ...capitals].toSorted();
+}
+
 /**
  * Findings for configuration outside the two root files, which `bun lint` or `bun fmt` would
  * read: stray configuration files, a `prettier` key in a `package.json`, tracked files that git
@@ -88,12 +104,10 @@ export function strayConfigFindings(project: Project): readonly Finding[] {
     content: file,
     refusal: "bun lint and bun fmt skip a file that git ignores",
   }));
-  const skipped = project.production
-    .filter((file) => SKIPPED_NAME.test(basename(file)))
-    .map((file): Finding => ({
-      file,
-      content: file,
-      refusal: "bun lint skips a file with this name",
-    }));
+  const skipped = skippedByName(project).map((file): Finding => ({
+    file,
+    content: file,
+    refusal: "bun lint skips a file with this name",
+  }));
   return [...strays, ...prettier, ...ignored, ...skipped];
 }

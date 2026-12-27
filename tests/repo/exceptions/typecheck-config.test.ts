@@ -160,11 +160,13 @@ test("every tsconfig outside test code is read, and a comment gives nothing", as
   ]);
 });
 
-test("a nested tsconfig the strict level does not name is refused", async () => {
-  const file = "packages/x/src/tsconfig.json";
-  const root = await temporaryProject({ [file]: "{}\n" });
-  expect(typecheckProjectFindings(openProject(root), {})).toEqual([unnamed(file)]);
-});
+test.each(["packages/x/src/tsconfig.json", "packages/x/src/TSConfig.json"])(
+  "a nested %s the strict level does not name is refused",
+  async (file) => {
+    const root = await temporaryProject({ [file]: "{}\n" });
+    expect(typecheckProjectFindings(openProject(root), {})).toEqual([unnamed(file)]);
+  },
+);
 
 test("a tsconfig the parser refuses is a clear error", async () => {
   const root = await temporaryProject({ "tsconfig.json": "{\n" });

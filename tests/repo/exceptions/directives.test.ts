@@ -16,6 +16,7 @@ const NO_END = "it has no fixed end";
 const RULES = "it must name its rules";
 const ONE_LINE = "the comment must stay on one line";
 const WHOLE = "the covered line must hold the whole statement";
+const ALONE = "the comment must stand alone on its line";
 
 const cases: readonly (readonly [string, string, string, readonly Expected[]])[] = [
   [
@@ -96,34 +97,40 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     ],
   ],
   [
-    "a directive after a closed block and a line comment keeps the code",
+    "a directive behind a closed block comment is not alone",
     "a.ts",
     "/* a\n*/ // @ts-ignore\nf();",
-    [{ content: "*/ // @ts-ignore\nf();" }],
+    [{ content: "*/ // @ts-ignore\nf();", refusal: ALONE }],
+  ],
+  [
+    "a directive on the row after a closed block comment keeps the code",
+    "a.ts",
+    "/* a\n*/\n// @ts-ignore\nf();",
+    [{ content: "// @ts-ignore\nf();" }],
   ],
   [
     "a row that closes a block comment ends the content",
     "a.ts",
-    "/* a\n @ts-ignore\n*/ /* b */\nf();",
-    [{ content: "@ts-ignore\n*/ /* b */", refusal: WHOLE }],
+    "// @ts-ignore\n*/ /* b */\nf();",
+    [{ content: "// @ts-ignore\n*/ /* b */", refusal: WHOLE }],
   ],
   [
-    "a block comment closed on a row with code still covers the next code row",
+    "a directive behind a closing row and code is not alone",
     "a.ts",
     "/* a\n*/ f(); // oxlint-disable-next-line no-debugger\ndebugger;",
-    [{ content: "*/ f(); // oxlint-disable-next-line no-debugger\ndebugger;" }],
+    [{ content: "*/ f(); // oxlint-disable-next-line no-debugger\ndebugger;", refusal: ALONE }],
   ],
   [
-    "a directive whose comment closes after code covers the next code row",
+    "a directive whose comment closes before code is not alone",
     "a.ts",
     "/* a\n @ts-ignore */ f();\ng();",
-    [{ content: "@ts-ignore */ f();\ng();" }],
+    [{ content: "@ts-ignore */ f();\ng();", refusal: ALONE }],
   ],
   [
-    "a line directive after code keeps the next row when the directive is not a block comment",
+    "a next-line directive behind code is not alone",
     "a.ts",
     "f(); // oxlint-disable-next-line no-debugger\ng();",
-    [{ content: "f(); // oxlint-disable-next-line no-debugger\ng();" }],
+    [{ content: "f(); // oxlint-disable-next-line no-debugger\ng();", refusal: ALONE }],
   ],
   [
     "a block comment row that also holds code is the code row",
@@ -135,7 +142,7 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     "@ts-ignore on line 3 of a block comment",
     "a.ts",
     "/*\n * a\n * @ts-ignore\n */\nf();",
-    [{ content: "* @ts-ignore\n*/", refusal: WHOLE }],
+    [{ content: "* @ts-ignore\n*/", refusal: ALONE }],
   ],
   [
     "@ts-ignore as a prefix of another word is still reported",
@@ -451,7 +458,7 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [
       {
         content: "don't /* x' // oxlint-disable-next-line no-debugger -- why\n*/ f();",
-        refusal: WHOLE,
+        refusal: ALONE,
       },
     ],
   ],
@@ -539,9 +546,9 @@ test.each(["/* a */ // ", "// "])(
       const next = name.includes("next-line");
       const row = next ? `${opener}${name}` : `f(); ${opener}${name}`;
       const content = next ? `${row}\nf();` : row;
-      const refused = !next && opener.includes("/*");
+      const refusal = next ? ALONE : WHOLE;
       expect(directiveFindings("a.ts", `${row}\nf();\ng();`).map(shape)).toEqual([
-        refused ? { content, refusal: WHOLE } : { content },
+        opener.includes("/*") ? { content, refusal } : { content },
       ]);
     }
   },
@@ -571,6 +578,41 @@ test("a block comment row that also holds code is the covered row", () => {
   const source = "// oxlint-disable-next-line no-debugger\n/* x */ debugger;\ng();";
   expect(directiveFindings("a.ts", source).map(shape)).toEqual([
     { content: "// oxlint-disable-next-line no-debugger\n/* x */ debugger;", refusal: WHOLE },
+  ]);
+});
+
+const BESIDE: readonly (readonly [string, string])[] = [
+  ["a.ts", "/* oxlint-disable-next-line a */ const b = raw as {\n  k: string;"],
+  ["a.ts", "/* eslint-disable-next-line a */ const b = raw as {\n  k: string;"],
+  ["a.ts", "/* oxlint-disable-next-line a */ f();\ng();"],
+  ["a.ts", "/* eslint-disable-next-line a */ f();\ng();"],
+  ["a.ts", "f(); // oxlint-disable-next-line a\ng();"],
+  ["a.ts", "f(); // @ts-ignore\ng();"],
+  ["a.ts", "f(); // @ts-expect-error\ng();"],
+  ["a.ts", "/* @ts-ignore */ f();\ng();"],
+  ["a.ts", "/*\n * @ts-ignore */\ng();"],
+  ["a.ts", "/* @ts-ignore */ /* b */\ng();"],
+  ["a.ts", "/* a */ /* oxlint-disable-next-line a */\ng();"],
+  ["a.ts", "// a\u2028/* oxlint-disable-next-line a */ f();\ng();"],
+  ["a.svelte", "{/* @ts-ignore */}\ng();"],
+  ["a.svelte", "<!-- oxlint-disable-next-line a --> <p>\ng();"],
+  ["a.html", "<!--> <!-- oxlint-disable-next-line a -->\ng();"],
+];
+
+test.each(BESIDE)("in %s a comment beside other text cannot be approved: %j", (file, source) => {
+  expect(directiveFindings(file, source).map((found) => found.refusal)).toEqual([ALONE]);
+});
+
+test.each([
+  "// oxlint-disable-next-line a",
+  "/* eslint-disable-next-line a */",
+  "<!-- oxlint-disable-next-line a -->",
+  "// @ts-ignore",
+  "/* @ts-ignore */",
+  "<!-- @ts-expect-error -->",
+])("a directive alone on its line above a whole line can be approved: %s", (comment) => {
+  expect(directiveFindings("a.ts", `  ${comment}  \n  f();`).map(shape)).toEqual([
+    { content: `${comment}\nf();` },
   ]);
 });
 

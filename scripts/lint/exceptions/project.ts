@@ -17,7 +17,8 @@ export type Project = {
   read(file: string): string;
 };
 
-const SOURCE_EXTENSIONS: readonly string[] = [
+/** File extensions, in lower case, of the files that can be production code. */
+export const SOURCE_EXTENSIONS: readonly string[] = [
   ".ts",
   ".tsx",
   ".mts",
