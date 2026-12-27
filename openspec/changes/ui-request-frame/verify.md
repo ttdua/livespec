@@ -1,7 +1,7 @@
 # Verification Report
 
 **Change**: `ui-request-frame`
-**Verified at**: `2026-12-27 13:16`
+**Verified at**: `2026-12-27 18:26`
 **Iteration**: `3`
 **Verifier**: `superspec.verifier` (requirement, scenario and contract evidence, collected in iteration 1), `superspec.task-reviewer` (Task 11) and the parent session (all runs below; in iteration 2 it checked again that every cited line and test title exists, compared the cited files with iteration 1, and read the code and checks of iteration 2; in iteration 3 it read the diff of Task 11 and did not collect the other evidence again)
 
@@ -72,14 +72,14 @@ The parent checked by script that every cited `file:line` exists. Of the cited f
 ## 4. Scenario Coverage
 
 - [x] Every scenario of the delta specs maps to a test or, for one, to the typecheck; clauses that no test asserts are listed under Findings
-- [x] The project test commands were run fresh: `task check` on `e09536cc`, the other three on `4b1cf90e`, after which only one assertion of a unit test changed
+- [x] The project test commands were run fresh on `aa41cd54`, the last commit that changes code
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | unit tests 12767 pass, 4 skip, 0 fail; lint, Rust, Go and web build pass |
+| `task check` | 0 | unit tests 12798 pass, 4 skip, 0 fail; lint, Rust, Go and web build pass |
 | `task test:os` | 0 | 35 pass, 2 skip, 0 fail |
-| `task e2e:technical:replay` | 0 | 305 of 305 pass, 373 steps replayed |
-| `task e2e:journeys:replay` | 0 | 301 of 301 pass, 394 steps replayed |
+| `task e2e:technical:replay` | 0 | 337 of 337 pass, 422 steps replayed |
+| `task e2e:journeys:replay` | 0 | 306 of 306 pass, 407 steps replayed |
 
 All four passed at the first attempt.
 
@@ -255,7 +255,7 @@ Scans of iteration 1: no comment that is not a doc comment, no `{@html}`, no new
 
 - [x] Working tree is clean
 
-**Commit range**: `c3297a7d..e09536cc`, merge of `main` at `f36d7e3d` included. The apply receipt and this report are committed on top and change only `openspec/`.
+**Commit range**: `c3297a7d..aa41cd54`, merges of `main` at `f36d7e3d` and `eea190bb` included. The apply receipt and this report are committed on top and change only `openspec/`.
 
 ---
 
