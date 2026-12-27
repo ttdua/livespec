@@ -1,8 +1,8 @@
 # Verification Report
 
 **Change**: `ui-request-frame`
-**Verified at**: `2026-12-27 01:14`
-**Iteration**: `2`
+**Verified at**: `2026-12-27 13:16`
+**Iteration**: `3`
 **Verifier**: `superspec.verifier` (requirement, scenario and contract evidence, collected in iteration 1) and the parent session (all runs below; in this run it checked again that every cited line and test title exists, compared the cited files with iteration 1, and read the code and checks of iteration 2)
 
 Path shorthand, under `apps/web/src/lib/` unless noted: `F/` = `features/requests/`; `R`, `A` = `tests/journeys/request-{read,answer}.journey.ts`; `EA`, `EL`, `ER`, `EM`, `EC` = `tests/e2e/requests-{answer,live,render,remote,request-count}.check.ts`; `LIVE` = `tests/e2e/live.check.ts`; `W/` = `tests/web/`; `CAT` = `packages/contracts/tests/events/catalog.test.ts`; `J` = `tests/repo/journeys.test.ts`.
@@ -22,7 +22,7 @@ Change 'ui-request-frame' is valid        (exit 0)
 
 ## 2. Task Completion
 
-- [x] Every box is ticked: 33 ticked, 0 open. The verifier found the work of a sample of each group in the code.
+- [x] Every box is ticked: 35 ticked, 0 open. The verifier found the work of a sample of each group in the code.
 
 ---
 
@@ -32,7 +32,7 @@ Change 'ui-request-frame' is valid        (exit 0)
 - [x] REMOVED: not applicable, none
 - [x] RENAMED: not applicable, none
 
-The parent checked by script that every cited `file:line` exists. Of the cited files, only `use-chip-refresh.svelte.ts`, `reference-of.ts` and the dev fixture changed since iteration 1. `main` was merged at `f36d7e3d`; it left all six MODIFIED requirements of this change as they were.
+The parent checked by script that every cited `file:line` exists. Of the cited files, only `use-chip-refresh.svelte.ts`, `reference-of.ts` and the dev fixture changed since iteration 1. `main` was merged at `f36d7e3d`; it left the six requirements modified at that time as they were; the seventh, of `ui-chat`, was taken from the merged spec.
 
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
@@ -60,6 +60,7 @@ The parent checked by script that every cited `file:line` exists. Of the cited f
 | Request dialog budget | ADDED | Pass | `RequestMain.svelte:33`; `RequestRelated.svelte:16`; `use-version-at-open` and `first-load.ts`; `features/references/hooks/use-chip-refresh.svelte.ts`; `domain/once-per-flush.ts` |
 | Request dialog wiring | ADDED | Pass | `wire-request-dialog.ts:7-16`; `wire.ts:875-876`; `request-item-source.ts:17-27` |
 | Domain event catalog | MODIFIED | Pass | `catalog.ts:184,252`; `reviews/src/server/rounds.ts:311-323`; `units/src/domain/evidence.ts:262`; `decider-system-one/src/server/decision-events.ts:73` |
+| Composer prefilled from the dialog below | MODIFIED | Pass | `request-views.service.ts:58` (`itemVersion`); `use-below-dialog.svelte.ts:25`; `reference-of.ts:16` |
 | Notification links | MODIFIED | Pass | `features/notifications/domain/link.ts:4`; `request-notifier.ts:81` |
 | Discussion does not answer | MODIFIED | Pass | `packages/requests/src/domain/thread.ts:12-44`; `server/run-command.ts:101` |
 | Request reference items | MODIFIED | Pass | `packages/requests/src/server/item-source.ts:7-48` |
@@ -71,14 +72,14 @@ The parent checked by script that every cited `file:line` exists. Of the cited f
 ## 4. Scenario Coverage
 
 - [x] Every scenario of the delta specs maps to a test or, for one, to the typecheck; clauses that no test asserts are listed under Findings
-- [x] The project test commands were run fresh on `34262167`, the last commit that changes code
+- [x] The project test commands were run fresh: `task check` on `e09536cc`, the other three on `4b1cf90e`, after which only one assertion of a unit test changed
 
 | Command | Exit | Result |
 |---|---|---|
-| `task check` | 0 | unit tests 12766 pass, 4 skip, 0 fail; lint, Rust, Go and web build pass |
+| `task check` | 0 | unit tests 12767 pass, 4 skip, 0 fail; lint, Rust, Go and web build pass |
 | `task test:os` | 0 | 35 pass, 2 skip, 0 fail |
 | `task e2e:technical:replay` | 0 | 305 of 305 pass, 373 steps replayed |
-| `task e2e:journeys:replay` | 0 | 300 of 300 pass, 392 steps replayed |
+| `task e2e:journeys:replay` | 0 | 301 of 301 pass, 394 steps replayed |
 
 All four passed at the first attempt.
 
@@ -161,6 +162,8 @@ All four passed at the first attempt.
 | Forge item changed event | CAT: "Forge item changed event" | asserted |
 | Shipment changed event | CAT: "Shipment changed event" | asserted |
 | Request message event | CAT: "Request message event" | asserted |
+| Prefilled chip · Draft is kept · Untouched prefill is replaced · Prefilled spec chip is current · Prefilled Shaping chip is current · Prefilled change chip is current | existing journeys `Composer prefilled from the dialog below / …`, unchanged and replayed in this run | not re-read |
+| Prefilled request chip is current | `tests/journeys/chat-prefill.journey.ts`: "Composer prefilled from the dialog below / Prefilled request chip is current"; `W/requests/request-item-source.test.ts` | asserted, seen failing before the fix |
 | Link of a request | `W/notifications/link.test.ts`: "Link of a request" | asserted |
 | Opening a notification link opens the request dialog | `tests/journeys/notifications.journey.ts`: "Notification links / Opening a notification link opens the request dialog" | asserted |
 | Discuss keeps the request open | `packages/requests/tests/user/answers.test.ts`: same title | thread order not asserted |
@@ -252,7 +255,7 @@ Scans of iteration 1: no comment that is not a doc comment, no `{@html}`, no new
 
 - [x] Working tree is clean
 
-**Commit range**: `c3297a7d..34262167`, merge of `main` included. The apply receipt and this report are committed on top and change only `openspec/`.
+**Commit range**: `c3297a7d..e09536cc`, merge of `main` at `f36d7e3d` included. The apply receipt and this report are committed on top and change only `openspec/`.
 
 ---
 

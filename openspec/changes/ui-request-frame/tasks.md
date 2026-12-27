@@ -85,5 +85,5 @@ Blocked by: 7, 8, 9
 
 Blocked by: 5, 8, 10
 
-- [ ] 11.1 The `request` item source sets `itemVersion` to the request's version
-- [ ] 11.2 Journey `Prefilled request chip is current`
+- [x] 11.1 The `request` item source sets `itemVersion` to the request's version
+- [x] 11.2 Journey `Prefilled request chip is current`

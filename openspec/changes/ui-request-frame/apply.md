@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `ui-request-frame`
-**Iteration**: `2`
-**Applied at**: `2026-12-27 01:13`
+**Iteration**: `3`
+**Applied at**: `2026-12-27 13:16`
 **Executor**: `subagent-driven-development` (`superspec.implementer`, `superspec.task-reviewer`)
 
 ---
@@ -18,28 +18,28 @@
 
 ## Commits
 
-- **Range**: `c3297a7d..34262167` (iteration 1 ended at `0adb2b3e`; this receipt is committed on top)
-- **Count**: `54`, of which `3` came with the merge of `main` at `f36d7e3d`
+- **Range**: `c3297a7d..e09536cc` (iteration 1 ended at `0adb2b3e`, iteration 2 at `c74629a4`; this receipt is committed on top)
+- **Count**: `59`, of which `3` came with the merge of `main` at `f36d7e3d`
 
 ---
 
 ## Tasks
 
-- **Completed**: `33 of 33` checkboxes in tasks.md
+- **Completed**: `35 of 35` checkboxes in tasks.md
 - **Remaining**: none
 
 ---
 
 ## Gates
 
-Run by the parent session on `34262167`, the last commit that changes code.
+Run by the parent session. `task check` on `e09536cc`; the other three on `4b1cf90e`, after which only one assertion of a unit test changed.
 
 | Command | Result |
 |---|---|
-| `task check` | exit 0; unit tests 12766 pass, 4 skip, 0 fail |
+| `task check` | exit 0; unit tests 12767 pass, 4 skip, 0 fail |
 | `task test:os` | exit 0; 35 pass, 2 skip |
 | `task e2e:technical:replay` | 305 of 305 pass |
-| `task e2e:journeys:replay` | 300 of 300 pass |
+| `task e2e:journeys:replay` | 301 of 301 pass |
 
 ---
 
@@ -50,6 +50,12 @@ Verify of iteration 1 passed with three warnings; the user chose to fix them bef
 - **W2, a real defect.** Opening a request over a chat that already showed some of its chips sent 2 `resolveRef` and 4 `resolveForgeItem` requests when the chips resolved before the first live version; the spec allows one batch of each. Now 1 and 1. Two causes: data the page already held was read again only when the live version arrived, and SvelteKit sends an extra empty request for each repeated refresh of one query.
 - **W1, W3.** Technical checks added: the removed option leads to "Content changed", and refused texts send nothing.
 - **Merge of `main`.** Two conflicts in test support: `holdRoute`, moved here and extended on `main`; both kept in `tests/e2e/support/hold-route.ts`.
+
+---
+
+## Iteration 3
+
+Found during finalize, before anything was pushed: a comment on #249, written after the plan was made, asks that the chat opened from a request dialog prefills a chip with the request's version. Reproduced: the chip just sent read `answered changed`. Added as Task 11 with a delta for `ui-chat`; the owner's code review had covered `c74629a4`, so the gate is opened again for this addition.
 
 ---
 
@@ -91,6 +97,7 @@ Outside the planned files: refusal messages of `packages/shapings` name the chan
 | Final fix wave | sequential | `9f6fbf92..82dacf4d` | ready to merge | — |
 | Iteration 2 | sequential | `41837f2b..17e1d804` | approved after 1 fix round | — |
 | Merge of `main` | sequential | `17e1d804..34262167` | approved | `34262167` |
+| 11 | sequential | `6eeb8609..e09536cc` | approved, one test assertion tightened afterwards | — |
 
 ---
 
@@ -121,6 +128,7 @@ R = `tests/journeys/request-read.journey.ts`, A = `tests/journeys/request-answer
 | Request changes in the dialog / Request changes on a gate | A |
 | Main view per request kind / Kind without a view | A |
 | Notification links / Opening a notification link opens the request dialog | N |
+| Composer prefilled from the dialog below / Prefilled request chip is current | `tests/journeys/chat-prefill.journey.ts` |
 
 - The notification journey changed its expectation: the link now opens a stored request and shows its ask. Before, it opened a placeholder id and showed "Not found".
 - `ui-shell-dialogs` "Reload clears the banner" is an existing scenario, still covered by `tests/e2e/live.check.ts`.
