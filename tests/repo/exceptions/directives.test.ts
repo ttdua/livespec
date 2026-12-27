@@ -271,6 +271,42 @@ const cases: readonly (readonly [string, string, string, readonly Expected[]])[]
     [{ content: "//nolint:errcheck\nf()" }],
   ],
   [
+    "go nolint in a line comment alone above code is approvable",
+    "a.go",
+    "//nolint:errcheck // why\nf()",
+    [{ content: "//nolint:errcheck // why\nf()" }],
+  ],
+  [
+    "go nolint in a block comment alone above code is approvable",
+    "a.go",
+    "/*nolint:errcheck */\nf()",
+    [{ content: "/*nolint:errcheck */\nf()" }],
+  ],
+  [
+    "go nolint in a block comment with code before it must stand alone",
+    "a.go",
+    "/*nolint:errcheck */ x := f(\na,",
+    [{ content: "/*nolint:errcheck */ x := f(\na,", refusal: ALONE }],
+  ],
+  [
+    "go nolint in a block comment that does not close on its row is refused",
+    "a.go",
+    "/*nolint:errcheck\nf()",
+    [{ content: "/*nolint:errcheck\nf()", refusal: ONE_LINE }],
+  ],
+  [
+    "go nolint in a block comment after code is refused",
+    "a.go",
+    "f() /*nolint:errcheck */ + g(",
+    [{ content: "f() /*nolint:errcheck */ + g(", refusal: ALONE }],
+  ],
+  [
+    "go nolint in a line comment after code is approvable",
+    "a.go",
+    "f() //nolint:errcheck",
+    [{ content: "f() //nolint:errcheck" }],
+  ],
+  [
     "a documented directive name is not a directive",
     "a.ts",
     "/** Finds `oxlint-disable` comments. */",

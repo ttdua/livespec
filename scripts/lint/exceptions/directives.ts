@@ -148,8 +148,10 @@ function refusalFor(directive: Directive): string | undefined {
   const rest = row.slice(column + name.length);
   const refusal = refusalOf(name, rest);
   if (refusal !== undefined) return refusal;
-  if (name.endsWith("line") && !staysOnRow(row.slice(start, column), rest)) return ONE_LINE;
-  if (after !== undefined && name !== "nolint" && !isOneComment(row)) return ALONE;
+  const prefix = row.slice(start, column);
+  if ((name.endsWith("line") || name === "nolint") && !staysOnRow(prefix, rest)) return ONE_LINE;
+  const block = prefix.includes("/*");
+  if ((after !== undefined || (name === "nolint" && block)) && !isOneComment(row)) return ALONE;
   return holdsWholeStatement(directive) ? undefined : WHOLE;
 }
 
@@ -176,13 +178,11 @@ function directiveAt(
 }
 
 /**
- * Finds the suppression directives in `source`, the text of `file`. Each finding covers the
- * directive's row and, for a directive about later code, the rows up to the first one that is
- * neither blank nor a `//` comment. A directive with no fixed end, no named rule or, for a line
- * directive, a comment over several rows, for a directive about later code a comment that does not
- * stand alone on its row, or a covered line that does not hold the whole statement, carries a
- * `refusal`. Go files are read for `nolint` only, every other file for the rest. Only
- * `@ts-nocheck` is matched in any case.
+ * Finds the suppression directives in `source`, the text of `file`.
+ * The content of a finding is the directive's row. A directive about later code adds the rows up
+ * to the first one that is neither blank nor a `//` comment.
+ * A directive that cannot be approved carries a `refusal` with the reason.
+ * Go files are read for `nolint` only, other files for the rest.
  */
 export function directiveFindings(file: string, source: string): readonly Finding[] {
   const rows = source.split(/\r\n|\r|\n/);
