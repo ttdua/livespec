@@ -88,11 +88,15 @@ A directive without a fixed end or without a named rule MUST be refused, whether
 - **THEN** the checker still reports the directive and says that the comment must stay on one line
 
 ### Requirement: Approved directives cover a whole statement
-A directive whose covered line does not hold the whole statement or element MUST be refused, whether or not an entry exists for it, so that code on later lines cannot change under the same approval. A line of which the checker cannot tell SHALL be refused as well.
+A directive whose covered line does not hold the whole statement or element MUST be refused, whether or not an entry exists for it, so that code on later lines cannot change under the same approval. A line of which the checker cannot tell SHALL be refused as well. A directive about later code MUST also be refused unless its comment stands alone on its line.
 
 #### Scenario: Statement over several lines cannot be approved
 - **WHEN** a production file holds `// oxlint-disable-next-line typescript/consistent-type-assertions` above `export const x = raw as {`, with the rest of the type on later lines, and the registry holds an entry for it
 - **THEN** the checker still reports the directive and says that the covered line must hold the whole statement
+
+#### Scenario: Directive beside code cannot be approved
+- **WHEN** a production file holds `/* oxlint-disable-next-line typescript/consistent-type-assertions */ const b = raw as {` or `f(); // @ts-ignore`, and the registry holds an entry for it
+- **THEN** the checker still reports the directive and says that the comment must stand alone on its line
 
 ### Requirement: Recorded strict level
 `lint/strict-level.json` SHALL record how strict the configuration of the checks must be at least: every lint rule at level `error` with its options, the lint plugins and categories, the strict type check settings, the folders each type check covers, and the Clippy settings. A repository test MUST fail when `.oxlintrc.json` enables a rule that the strict level does not hold.
@@ -167,14 +171,14 @@ A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL n
 - **THEN** the command exits with a non-zero status and names the file
 
 ### Requirement: Configuration that cannot be approved
-`task lint` MUST refuse, whether or not an entry exists: a tracked file that a git ignore rule matches, which `bun lint` and `bun fmt` skip silently; a production file whose name holds `.min.`, `-min.` or `_min.`, which `bun lint` skips silently; a `tsconfig*.json` outside test code that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
+`task lint` MUST refuse, whether or not an entry exists: a tracked file that a git ignore rule matches, which `bun lint` and `bun fmt` skip silently; a production file whose name holds `.min.`, `-min.` or `_min.` or whose extension is not in lower case, which `bun lint` skips silently; a `tsconfig*.json` outside test code that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
 
 #### Scenario: Ignored tracked file is refused
 - **WHEN** a tracked file is matched by a pattern in a `.gitignore` and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
 #### Scenario: File name that lint skips is refused
-- **WHEN** a production file `find-min.ts` or `a.min.ts` is added and `task lint` runs
+- **WHEN** a production file `find-min.ts`, `a.min.ts` or `a.TS` is added and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
 #### Scenario: Unnamed type check configuration is refused

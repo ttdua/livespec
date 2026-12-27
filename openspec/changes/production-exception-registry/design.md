@@ -82,6 +82,7 @@ Refused, because the covered content has no end the checker can see or the direc
 - `prettier-ignore` (also its range form) and `svelte-ignore`, which cover the next node of the tree, however long it is.
 - `*-disable-line`, `*-disable-next-line` and `nolint` without a rule name, or with the name `all`. A token that starts with `-` begins the reason, and only a token shaped like a rule name counts as one: in the linter, `--why`, `---` and `- why` all switch every rule off.
 - `*-disable-line` and `*-disable-next-line` in a comment over several lines. The linter reads rule names from every line of it.
+- A directive about later code whose comment does not stand alone on its line. The linter also applies a `*-disable-next-line` to code behind it on its own line, so that line and the next would both have to be judged. One accepted form is simpler and leaves no such case: a line that is exactly one comment, `// …`, `/* … */` or `<!-- … -->`.
 - A directive whose covered line does not hold the whole statement or element. Otherwise the rest, on later lines, could change under the same approval. The owner decided this on 2026-12-26, after verify iteration 3.
 - Rust inner attributes `#![…]`, which cover a module or a crate, and any attribute whose item brings in another file, through `mod x;` or `include!`, also inside an inline module: it covers that whole file.
 - Rust `#[allow]`. The production Clippy run forbids it (`-F clippy::allow_attributes`), and `#[expect]` does the same job and reports itself once it is no longer needed. Dropping the Clippy flag would loosen a check only to permit the weaker form.
@@ -129,7 +130,8 @@ A looser setting becomes a finding whose content is `<setting>: <value>`, for ex
 
 - A second configuration of `bun lint` or `bun fmt`, a `[lint]` section in `bunfig.toml` and a `prettier` key in a `package.json` are refused, as `repo-scaffold` already demands. The check moves from a repository test into the checker, because all of them take effect in `task lint` before any test runs.
 - A tracked file that git ignores is refused, because both tools skip it. The answer comes from git itself (`git ls-files --cached --ignored --exclude-standard`).
-- A production file whose name holds `.min.`, `-min.` or `_min.` is refused: `bun lint` skips it without a word, whatever the configuration says.
+- A production file whose name holds `.min.`, `-min.` or `_min.`, or whose extension is not in lower case, such as `a.TS`, is refused: `bun lint` skips it without a word, whatever the configuration says.
+- The name `tsconfig*.json` is compared without regard to case, because a case-insensitive file system lets type-aware lint read `TSConfig.json`.
 - `warningFilter` and `onwarn` in a Vite or Svelte configuration of `apps/web` are refused: both are code that hides Svelte warnings, so no level can be compared.
 - An extra `clippy.toml`, `.clippy.toml`, `rustfmt.toml`, `.rustfmt.toml`, `.cargo/config.toml` or golangci configuration is a finding whose content is the text of the file, so a later edit drops the approval.
 
