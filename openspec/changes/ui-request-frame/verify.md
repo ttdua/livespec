@@ -3,7 +3,7 @@
 **Change**: `ui-request-frame`
 **Verified at**: `2026-12-27 13:16`
 **Iteration**: `3`
-**Verifier**: `superspec.verifier` (requirement, scenario and contract evidence, collected in iteration 1) and the parent session (all runs below; in this run it checked again that every cited line and test title exists, compared the cited files with iteration 1, and read the code and checks of iteration 2)
+**Verifier**: `superspec.verifier` (requirement, scenario and contract evidence, collected in iteration 1), `superspec.task-reviewer` (Task 11) and the parent session (all runs below; in iteration 2 it checked again that every cited line and test title exists, compared the cited files with iteration 1, and read the code and checks of iteration 2; in iteration 3 it read the diff of Task 11 and did not collect the other evidence again)
 
 Path shorthand, under `apps/web/src/lib/` unless noted: `F/` = `features/requests/`; `R`, `A` = `tests/journeys/request-{read,answer}.journey.ts`; `EA`, `EL`, `ER`, `EM`, `EC` = `tests/e2e/requests-{answer,live,render,remote,request-count}.check.ts`; `LIVE` = `tests/e2e/live.check.ts`; `W/` = `tests/web/`; `CAT` = `packages/contracts/tests/events/catalog.test.ts`; `J` = `tests/repo/journeys.test.ts`.
 
@@ -42,7 +42,7 @@ The parent checked by script that every cited `file:line` exists. Of the cited f
 | Agent briefing | ADDED | Pass | `Briefing.svelte:24-40`; `RequestMain.svelte:75` |
 | Discussion in the dialog | ADDED | Pass | `Discussion.svelte:23-70`; `schemas/discussion.schema.ts:8-15`; `view.ts:62-70`; `use-request-panel.svelte.ts:30-35` |
 | Answer options | ADDED | Pass | `AnswerArea.svelte:23`; `AnswerOptions.svelte:75-108`; `schemas/answer.schema.ts:38-73` |
-| Answering in the dialog | ADDED | Pass | `AnswerOptions.svelte:61-72`; `request-views.service.ts:63-73`; `requests.remote.ts:39-50` |
+| Answering in the dialog | ADDED | Pass | `AnswerOptions.svelte:61-72`; `request-views.service.ts:64-74`; `requests.remote.ts:39-50` |
 | Refused submit | ADDED | Pass | `F/domain/refusal.ts:45-59`; `use-answer-form.svelte.ts:128-140` |
 | Submit shortcut | ADDED | Pass | `use-submit-shortcut.svelte.ts:19-28`; `domain/submit-shortcut.ts:5` |
 | Question answers | ADDED | Pass | `domain/answer-choices.ts:30`; `AnswerOptions.svelte:156-171`; `answer-mode.ts:53` |
@@ -198,7 +198,7 @@ All four passed at the first attempt.
 
 | Decision | Result | Where |
 |---|---|---|
-| D1 feature over the requests service | matched | `request-views.service.ts:40-94` |
+| D1 feature over the requests service | matched | `request-views.service.ts:40-95` |
 | D2 three reads | matched | `use-request-panel.svelte.ts:24-35`; `request-version.ts:18-30` |
 | D3 banner | matched | `staleness.ts:13-28` |
 | D4 wake events | matched | `request-version.ts:5-16` |
