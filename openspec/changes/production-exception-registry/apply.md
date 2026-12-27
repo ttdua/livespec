@@ -51,7 +51,7 @@ The loop allows five iterations. The owner allowed this one more on 2026-12-27, 
 |---|---|
 | C1 | `5c4c9ba8`: the content of a Rust attribute is the item exactly as written, CRLF read as LF |
 | C2 | `6ae915cd`: `jsconfig*.json` is treated like `tsconfig*.json` |
-| W1 | `6ae915cd`: configuration names count in any letter case. A trial of 45 names found no further one that `bun lint` or `bun fmt` reads |
+| W1 | `6ae915cd`: configuration names count in any letter case. A trial of 44 names found no further one that `bun lint` or `bun fmt` reads |
 | W2 | `6ae915cd`: `package.yaml` is refused |
 | W3 | `5c4c9ba8`: any `include!`, and a `path` to anything but a production `.rs` file, is refused |
 | W4 | `6ae915cd`: a component script block with a `type` attribute or a `lang` other than `ts` is refused |

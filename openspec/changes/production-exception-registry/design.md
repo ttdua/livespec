@@ -132,7 +132,7 @@ A looser setting becomes a finding whose content is `<setting>: <value>`, for ex
 - A tracked file that git ignores is refused, because both tools skip it. The answer comes from git itself (`git ls-files --cached --ignored --exclude-standard`).
 - A production file whose name holds `.min.`, `-min.` or `_min.`, or whose extension is not in lower case, such as `a.TS`, is refused: `bun lint` skips it without a word, whatever the configuration says.
 - Type-aware lint reads the nearest `tsconfig.json` or `jsconfig.json`, so `jsconfig*.json` is treated like `tsconfig*.json`.
-- The names of all these configuration files are compared without regard to case, because the tools find `.OxlintRC.json` on a case-insensitive file system. A trial of 45 names, in the root and in a folder, found no further name that `bun lint` or `bun fmt` reads.
+- The names of all these configuration files are compared without regard to case, because the tools find `.OxlintRC.json` on a case-insensitive file system. A trial of 44 names, in the root and in a folder, found no further name that `bun lint` or `bun fmt` reads.
 - `package.yaml` is refused: `bun fmt` reads its `prettier` key, and a Bun workspace has no use for the file.
 - A component `<script>` with a `type` attribute, or with a `lang` other than `ts`, is refused: `bun fmt` skips such a block.
 - In production Rust, `include!` and a `path` attribute that names anything but a production `.rs` file are refused: the checker would not read that code.
