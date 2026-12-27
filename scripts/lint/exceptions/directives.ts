@@ -183,6 +183,7 @@ function directiveAt(
  * to the first one that is neither blank nor a `//` comment.
  * A directive that cannot be approved carries a `refusal` with the reason.
  * Go files are read for `nolint` only, other files for the rest.
+ * Only `@ts-nocheck` is matched in any case.
  */
 export function directiveFindings(file: string, source: string): readonly Finding[] {
   const rows = source.split(/\r\n|\r|\n/);
