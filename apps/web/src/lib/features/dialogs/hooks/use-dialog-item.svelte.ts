@@ -1,4 +1,5 @@
-import { isStale, itemVersion, type DialogRef, type ItemView } from "../domain.ts";
+import { untrack } from "svelte";
+import { itemVersion, showsStale, type DialogRef, type ItemView } from "../domain.ts";
 import { retryDelay } from "#lib/shared/domain/retry-delay.ts";
 import { liveStep, type LiveAttempt } from "../domain/live-item.ts";
 import { getItem } from "../remote/item.remote.ts";
@@ -9,7 +10,10 @@ export interface DialogItem {
   readonly ready: boolean;
   /** `null` when the kind is unknown or the item is gone. */
   readonly item: ItemView | null;
-  /** The live version differs from the rendered one; never for a live kind. */
+  /**
+   * The item changed since it was rendered, judged outside the page's own commands; never for a
+   * live kind.
+   */
   readonly stale: boolean;
   reload(): Promise<void>;
 }
@@ -20,7 +24,8 @@ class DialogItemState implements DialogItem {
   readonly #live: () => boolean;
   readonly #query: ReturnType<typeof getItem>;
   #reloading = $state(false);
-  // Bumped by what `#follow` cannot track itself: a released cover and a passed retry delay.
+  #shown = $state(false);
+  /** Bumped by what `#follow` and `#judge` cannot track: a released cover and a passed retry delay. */
   #wakes = $state(0);
   #tried: LiveAttempt | undefined;
   #retry: ReturnType<typeof setTimeout> | undefined;
@@ -36,6 +41,7 @@ class DialogItemState implements DialogItem {
       }),
     );
     $effect(() => this.#follow());
+    $effect.pre(() => this.#judge());
     // On destroy only: the effect reads nothing reactive.
     $effect(() => () => this.#forget());
   }
@@ -48,9 +54,8 @@ class DialogItemState implements DialogItem {
     return this.#query.current ?? null;
   }
 
-  // `latest` is `undefined` while the stream has not delivered the item's first version.
   get stale(): boolean {
-    return !this.#live() && isStale(this.#query.current?.version, this.#latest());
+    return !this.#live() && this.#shown;
   }
 
   reload = async (): Promise<void> => {
@@ -73,6 +78,21 @@ class DialogItemState implements DialogItem {
     const attempt = { value: latest, failures: this.#tried?.failures ?? 0, waited: false };
     this.#tried = attempt;
     void this.#reloadOnce(attempt);
+  }
+
+  /**
+   * Stores whether the banner shows, before the panels render the new `latest`. `latest` is
+   * `undefined` until the stream delivered the item's first version; `covered` is not reactive, so a
+   * release re-runs this through `#wakes`.
+   */
+  #judge(): void {
+    void this.#wakes;
+    this.#shown = showsStale({
+      rendered: this.#query.current?.version,
+      latest: this.#latest(),
+      covered: dialogMutations.covered("stack"),
+      shown: untrack(() => this.#shown),
+    });
   }
 
   async #reloadOnce(attempt: LiveAttempt): Promise<void> {

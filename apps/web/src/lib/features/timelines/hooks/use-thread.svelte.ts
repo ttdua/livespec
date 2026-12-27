@@ -1,6 +1,6 @@
 import { withNewestMessages, withOlderMessages, type ThreadPage } from "../domain.ts";
 import { getThread } from "../remote/timelines.remote.ts";
-import type { LiveItem } from "./use-live-refresh.svelte.ts";
+import type { LiveItem } from "#lib/features/dialogs/index.ts";
 import { usePagedLog, type PagedLog } from "./use-paged-log.svelte.ts";
 
 export type Thread = PagedLog<ThreadPage>;

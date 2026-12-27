@@ -328,3 +328,59 @@ describe("forge effects planned at approval", () => {
     expect(effects[0]?.payload).toContain("already fixed by add-login");
   });
 });
+
+describe("refusal messages hold no internal id", () => {
+  const seed = (hh: Harness, stage: "started" | "not-started") =>
+    hh.changes.seed(hh.store.db, {
+      projectId: P1,
+      id: changeId("c-1"),
+      name: "add-login",
+      stage,
+    });
+  const amending = brief({ changes: [], amendments: [{ changeId: "c-1", note: "n", covers: [] }] });
+  const messageOf = (r: Awaited<ReturnType<typeof approveReview>>) => (r.ok ? "" : r.error.message);
+
+  test("a change that cannot be amended is named", async () => {
+    const hh = await setup();
+    await seed(hh, "started");
+    const s = await inReview(hh, amending);
+    expect(messageOf(await approveReview(hh.deps, s.id))).toBe(
+      "change add-login cannot be amended",
+    );
+  });
+
+  test("a missing amended change is not named by its id", async () => {
+    const hh = await setup();
+    await seed(hh, "not-started");
+    const s = await inReview(hh, amending);
+    await hh.store.db.deleteFrom("shapingfake_change").execute();
+    expect(messageOf(await approveReview(hh.deps, s.id))).toBe("the change cannot be amended");
+  });
+
+  test("a refused amendment names its change", async () => {
+    const hh = await setup();
+    await seed(hh, "not-started");
+    const s = await inReview(hh, amending);
+    hh.changes.refuseNoteOn(changeId("c-1"), "note-refused");
+    expect(messageOf(await approveReview(hh.deps, s.id))).toBe(
+      "the changes service refused to amend add-login: note-refused",
+    );
+  });
+
+  test("a refused creation names the proposed change", async () => {
+    const hh = await setup();
+    const s = await inReview(hh, brief({ changes: [proposed("rate-limit", { covers: [12] })] }));
+    hh.changes.refuseOn(0, "invalid-change");
+    expect(messageOf(await approveReview(hh.deps, s.id))).toBe(
+      "the changes service refused to create rate-limit: invalid-change",
+    );
+  });
+
+  test("an unknown Shaping is not named by its id", async () => {
+    const hh = await setup();
+    const ghost = idOf("shaping", "shaping_ghost");
+    const refused = await approveReview(hh.deps, ghost);
+    expect(messageOf(refused)).toBe("the shaping was not found");
+    expect(refused.ok ? undefined : refused.error.details).toEqual({ shapingId: ghost });
+  });
+});

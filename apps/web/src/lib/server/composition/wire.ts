@@ -31,6 +31,7 @@ import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import { createChatItemSource } from "#lib/features/chat/server/chat-item-source.ts";
 import type { ChatService } from "#lib/features/chat/server/chat.service.ts";
 import type { ChatVersionCounters } from "#lib/features/chat/server/chat-version.ts";
+import { createRequestItemSource } from "#lib/features/requests/server/request-item-source.ts";
 import { createTimelineSources } from "#lib/features/timelines/server/item-sources.ts";
 import type { TimelineService } from "#lib/features/timelines/server/timeline.service.ts";
 import {
@@ -173,6 +174,7 @@ import {
   PacksToken,
   ProjectsToken,
   ReferenceSearchToken,
+  RequestViewsToken,
   RepoWorkspaceToken,
   RetentionSweepToken,
   SpecsExportToken,
@@ -212,6 +214,7 @@ import { bindMcp } from "./wire-mcp.ts";
 import { bindForgeItems } from "./wire-forge-items.ts";
 import { bindSettings, decorated, type SettingsDecorators } from "./wire-settings.ts";
 import { bindRequests, requestAdaptersOf } from "./wire-requests.ts";
+import { bindRequestDialog } from "./wire-request-dialog.ts";
 import { bindSessions, poolMainSessionsOf } from "./wire-sessions.ts";
 import { bindNotifications, type NotificationAdapters } from "./wire-notifications.ts";
 import { bindScouts } from "./wire-scouts.ts";
@@ -868,11 +871,15 @@ export function wireApp(a: AppAdapters): Scope {
             ...(a.dialogItemSources ?? []),
             ...createSpecDialogSources(r.resolve(SpecsServiceToken), r.resolve(EventBusToken)),
             ["chat", createChatItemSource(r.resolve(ProjectsToken), r.resolve(EventBusToken))],
+            [
+              "request",
+              createRequestItemSource(r.resolve(RequestViewsToken), r.resolve(EventBusToken)),
+            ],
             ...createTimelineSources(r.resolve(TimelinesToken), r.resolve(TimelineStampsToken)),
           ]),
       ),
     );
-  const services = bindFixLoop(registry, a);
+  const services = bindRequestDialog(bindFixLoop(registry, a));
   const scope = bindEffects(
     bindTimelines(
       bindChat(

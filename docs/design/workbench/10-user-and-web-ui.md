@@ -362,7 +362,7 @@ one comment with the reason and leaves the issue open for the user.
 |---|---|---|---|
 | Question | what does the agent need to know? | the question, blocking or not, 2–4 candidate answers with descriptions | a candidate · write my own · answer later (non-blocking) |
 | Stuck | how do we get past this? | the stuck unit, attempt history with failure output, the agent's hypothesis, 2–3 options | choose an option (restarts the attempt budget) · dismiss (does not restart it) |
-| Amendment | may a locked unit change? | old and new unit side by side, affected dependent units | approve · request changes · dismiss |
+| Amendment | may a locked unit change? | old and new unit side by side, affected dependent units | approve · reject |
 | New dependency | add this dependency? | the change, the reason, the dependency graph after adding it | add · refuse |
 
 ## Review screen: Ship gate and merge
@@ -502,40 +502,37 @@ without one is shown as unsupported.
 ```text
 (example layout)
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ ❓ Question Q2 · per-ip-cap · Build · U3 · asked 12m ago · blocking U3    │
+│ ❓ Question · per-ip-cap · Build · U3 · asked 12m ago · blocking         │
 │ Which header should be trusted for the client IP?                        │
 ├───────────────────────────────────────────┬──────────────────────────────┤
-│ WHY NOW                                   │ PEEK                          │
-│ U3 cannot finish; U1, U2 continue.        │ (opens the item clicked on    │
-│                                           │  the left, in place)          │
-│ CONTEXT                    [expand all]   │                               │
-│ ▸ Requirement  Per-IP cap › Client IP     │ src/net/client-ip.ts  L12-40  │
-│ ▸ Unit         U3 Read client IP          │ ─────────────────────────────│
-│ ▸ Code         src/net/client-ip.ts:12    │ 12  export function clientIp( │
-│ ▸ Shaping      decision: "behind Nginx"   │ 13    req: Request …          │
-│ ▸ Attempt log  U3 attempt 1 (failed)      │                               │
-│                                           │ [open in change page]         │
-│ AGENT BRIEFING (advisory)                 │                               │
-│ Nginx sets X-Real-IP [Code:nginx.conf:8]; │                               │
-│ X-Forwarded-For can be spoofed [Doc…]     │                               │
-│ Recommended: A, because …                 │                               │
-│                                           │                               │
-│ DISCUSS (does not answer)                 │                               │
-│ > why not use the socket address?         │                               │
-│ < behind Nginx it is always 127.0.0.1 …   │                               │
-├───────────────────────────────────────────┴──────────────────────────────┤
-│ ○ A X-Real-IP (recommended)  → U3 uses it; agent adds a test for spoof   │
-│ ○ B X-Forwarded-For, first hop → U3 …                                    │
-│ ○ C Write my own answer                                                  │
-│ ○ Answer later  → U3 stays blocked; other units continue                 │
-│ Notes [                                     ]           [Submit]          │
-└──────────────────────────────────────────────────────────────────────────┘
+│ WHY NOW                                   │ RELATED                      │
+│ U3 cannot finish; U1, U2 continue.        │ ▾ Spec                       │
+│                                           │   Per-IP cap                 │
+│ EVIDENCE                                  │ ▾ Work                       │
+│ [Per-IP cap] [U3] [#12]                   │   per-ip-cap                 │
+│                                           │   U3 Read client IP          │
+│ AGENT BRIEFING (advice, not a decision)   │ ▾ Code                       │
+│ Nginx sets X-Real-IP [Per-IP cap]         │   None                       │
+│ X-Forwarded-For can be spoofed            │ ▾ Review                     │
+│   (unsupported)                           │   None                       │
+│                                           │ ▾ Origin                     │
+│ DISCUSSION (does not answer)              │   Issue #12                  │
+│ > why not use the socket address?         │ ▾ History                    │
+│ < behind Nginx it is always 127.0.0.1 …   │   None                       │
+├───────────────────────────────────────────┤                              │
+│ ○ X-Real-IP (recommended) → U3 uses it    │                              │
+│ ○ X-Forwarded-For → U3 …                  │                              │
+│ ○ Write my own answer                     │                              │
+│ Notes [                       ]           │                              │
+│ If not answered: U3 stays blocked         │                              │
+│                          [Submit answer]  │                              │
+└───────────────────────────────────────────┴──────────────────────────────┘
 ```
 
-- **Context list:** every reference as a row; a click opens it in the **peek
-  panel** on the right (requirement text, unit contract, file excerpt with the
-  lines highlighted, log tail, diff, earlier answer), without leaving the screen.
-  "Open in change page" goes to the full view.
+- **Evidence:** every reference as a chip; a click opens that item's own dialog
+  on top (section 5), and closing it returns to the request as it was.
+- **Answer later** is offered on a non-blocking question only. A blocking
+  question says what stays blocked instead.
 - **Discuss:** the user can ask the agent about the request in place. The
   question is an Input to the session that asked; the reply appears here. It
   never answers the request.
@@ -636,7 +633,7 @@ Related groups per kind (first proposal):
 
 | Item | Related groups |
 |---|---|
-| Request | Spec (requirements, scenarios it concerns) · Work (units, attempts, sessions) · Code (files and lines) · Review (findings) · Origin (Shaping, issues, the user's messages) · History (earlier rounds) |
+| Request | Spec (requirements, capabilities, scenarios, documents) · Work (changes, units, sessions) · Code (pull requests) · Review (findings) · Origin (Shapings, issues) · History (cited requests, earlier rounds) |
 | Change | Spec delta · Units · Requests (open first) · Review · Sessions · Origin · Dependencies (depends on, depended on by) · Cost |
 | Shaping | Sources · Related issues · Findings · Sessions · Changes |
 | Session | Change or Shaping it works for |
@@ -645,7 +642,8 @@ Related groups per kind (first proposal):
 | Finding | Location (file, unit) · Verifier verdict · Rebuttal · Resulting request or reopened unit |
 
 The groups above are a first proposal; each dialog's groups are settled when it
-is implemented.
+is implemented. Settled: **Request** (all six groups, always in this order; an
+empty one reads `None`).
 
 ### 7. The project chat is a dialog (decided)
 

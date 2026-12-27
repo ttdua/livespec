@@ -11,7 +11,7 @@ import {
   type SpecsView,
 } from "../domain.ts";
 import type { ChangeNames, SpecsDocs } from "./ports.ts";
-import { digestOf } from "./digest.ts";
+import { digestOf } from "#lib/server/digest.ts";
 import { assembleItem, historyIds } from "./spec-item.ts";
 
 export interface SpecsService {

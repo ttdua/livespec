@@ -10,8 +10,8 @@ import {
 } from "#lib/features/notifications/server/command-runner.ts";
 import { desktopNotifierFor } from "#lib/features/notifications/server/desktop-notifier.ts";
 import type { WaitingRequests } from "#lib/features/notifications/server/ports.ts";
+import type { NotificationAdapters } from "./wire-notifications.ts";
 import { openBrowser, spawnDetached } from "../daemon/browser.ts";
-import type { AttentionSource } from "#lib/features/shell/server/attention.ts";
 import {
   changesMigrations,
   type GateStatus,
@@ -123,10 +123,11 @@ import { startTimelines } from "./wire-timelines.ts";
 /** Adapters the dev server adds on top of the real ones; absent (and absent in the binary) → none. */
 export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
-  attention?: AttentionSource;
   /** Effect handlers after those of the modules. */
   effectHandlers?: readonly EffectHandlerContribution[];
   waitingRequests?: WaitingRequests;
+  decorateWaitingRequests?: NotificationAdapters["decorateWaitingRequests"];
+  decorateAttention?: NotificationAdapters["decorateAttention"];
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
   decorateBoardService?: (service: BoardService) => BoardService;
   decorateChatService?: (service: ChatService) => ChatService;
@@ -349,7 +350,12 @@ export async function composeApp(
       ...(deps.ui?.waitingRequests === undefined
         ? {}
         : { waitingRequests: deps.ui.waitingRequests }),
-      ...(deps.ui?.attention === undefined ? {} : { attention: deps.ui.attention }),
+      ...(deps.ui?.decorateWaitingRequests === undefined
+        ? {}
+        : { decorateWaitingRequests: deps.ui.decorateWaitingRequests }),
+      ...(deps.ui?.decorateAttention === undefined
+        ? {}
+        : { decorateAttention: deps.ui.decorateAttention }),
       ...(deps.ui?.effectHandlers === undefined ? {} : { effectHandlers: deps.ui.effectHandlers }),
       ...(deps.ui?.specInit === undefined ? {} : { specInit: deps.ui.specInit }),
       ...(deps.ui?.agentProbe === undefined ? {} : { agentProbe: deps.ui.agentProbe }),

@@ -1,20 +1,9 @@
 import type { RequestKind } from "@livespec/contracts";
 import { formatReference } from "@livespec/references";
 import type { RequestRow } from "@livespec/requests";
+import { REQUEST_KIND_LABELS } from "#lib/shared/domain/request-kind-label.ts";
 import { requestKey } from "./row-keys.ts";
 import type { RowActor, TimelineRow } from "./types.ts";
-
-const TITLES: Readonly<Record<RequestKind, string>> = {
-  "shaping-review": "Shaping review",
-  "define-gate": "Define gate",
-  "plan-gate": "Plan gate",
-  "ship-gate": "Ship gate",
-  question: "Question",
-  stuck: "Stuck",
-  amendment: "Amendment",
-  "new-dependency": "New dependency",
-  "scope-decision": "Scope decision",
-};
 
 const OUTCOMES = {
   open: "current",
@@ -50,7 +39,7 @@ export function requestRow(request: RequestRow): TimelineRow {
   return {
     key: requestKey(request.id),
     kind: "request",
-    title: TITLES[request.kind],
+    title: REQUEST_KIND_LABELS[request.kind],
     outcome: OUTCOMES[request.state],
     note: noteOf(request),
     actor: actorOf(request),

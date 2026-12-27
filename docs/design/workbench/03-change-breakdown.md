@@ -1,6 +1,6 @@
 ---
 title: livespec workbench — change breakdown
-summary: The modules split into 55 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
+summary: The modules split into 72 OpenSpec changes, one GitHub issue each, with dependencies and parallel waves.
 ---
 
 Status: **approved design reference** (2026-12-06, revised 2026-12-07: D29–D31). Each OpenSpec change cites the sections it implements.
@@ -144,6 +144,7 @@ same wave are independent of each other.
 | `ui-review-plan-build` | 12 | Plan gate, stuck, amendment, scope decision and unit dialogs | `ui-request-frame`, `ui-shell-dialogs`, `requests`, `units-and-evidence`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `ui-review-new-dependency` | 12 | New dependency dialog with the dependency graph before and after | `ui-request-frame`, `mcp-tools-change`, `user-journeys` |
 | `ui-review-ship` | 12 | Ship gate dialog and merge | `ui-request-frame`, `ui-shell-dialogs`, `requests`, `review-findings`, `ship-and-merge`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
+| `ui-finding-dialog` (#429) | next | Dialog for a review finding, opened from its chips | `ui-request-frame` |
 | `ui-timelines` | 10 | Change and Shaping timelines, live session activity, pause and interrupt | `ui-shell-dialogs`, `change-lifecycle`, `session-pool`, `inputs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys`, `shaping`, `units-and-evidence`, `ui-usage` |
 | `ui-specs-view` | 8 | Specs view of the durable docs | `ui-shell-dialogs`, `durable-docs`, `durable-docs-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |
 | `ui-settings-pools` | 8 | Pools, models, deciders settings | `ui-shell-dialogs`, `decider-system-one`, `model-pools-remote-ready`, `ui-shell-dialogs-remote-ready`, `user-journeys` |

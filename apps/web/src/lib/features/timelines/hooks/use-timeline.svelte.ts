@@ -1,7 +1,7 @@
 import { useNow, type Now } from "#lib/shared/hooks/use-now.svelte.ts";
 import type { TimelineRef, TimelineView } from "../domain.ts";
 import { getTimeline } from "../remote/timelines.remote.ts";
-import { useLiveRefresh, type LiveItem } from "./use-live-refresh.svelte.ts";
+import { useLiveRefresh, type LiveItem } from "#lib/features/dialogs/index.ts";
 
 export interface Timeline extends Now {
   /** `undefined` until loaded; a failed refresh keeps the shown one. */

@@ -1,7 +1,7 @@
 import type { WebScreen } from "@e2e-dev/web";
 import * as v from "valibot";
 import { whenHydrated } from "../../../e2e/pending.ts";
-import { REMOTE, callRemote } from "./remote-bridge.ts";
+import { REMOTE, callRemote, type RemoteArg } from "./remote-bridge.ts";
 
 const ITEM = "/src/lib/features/dialogs/remote/item.remote.ts";
 
@@ -10,7 +10,7 @@ const DRAFT = "/src/lib/features/dialogs/remote/draft.remote.ts";
 const HOOK = "/src/lib/features/dialogs/hooks/use-stack-versions.svelte.ts";
 
 /** The fields of a stored draft. */
-type DraftValue = Record<string, string | number>;
+type DraftValue = Record<string, RemoteArg>;
 
 export async function setRelatedRows(screen: WebScreen, id: string, count: number): Promise<void> {
   await callRemote(screen, REMOTE, "setRelatedRows", { id, count });
@@ -22,6 +22,10 @@ export async function fixtureLoads(screen: WebScreen): Promise<number> {
 
 export async function bumpFixture(screen: WebScreen, id: string): Promise<void> {
   await callRemote(screen, REMOTE, "bumpFixture", id);
+}
+
+export async function bumpFixturePanel(screen: WebScreen, id: string): Promise<void> {
+  await callRemote(screen, REMOTE, "bumpFixturePanel", id);
 }
 
 export async function removeFixture(screen: WebScreen, id: string): Promise<void> {

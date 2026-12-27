@@ -1,0 +1,105 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T03:56:56.575Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap button \"change per-ip-cap phase build\" in \"Question\"",
+        "target": {
+          "role": "button",
+          "name": "change per-ip-cap phase build",
+          "within": "Question"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-answer.check.ts::Same%20request%20twice%20in%20the%20stack",
+      "targetId": "technical",
+      "instructionDigest": "8e2e45eb7c45ff79f0ebd6bcf5ac9040c6a4f90e4c67e4e0d654de1e6df542d6",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Clicked the per-ip-cap change chip in the request header; the per-ip-cap change details opened.",
+    "startPath": "/?d=request:01a2b07e-4221-703d-bf1b-47d4f3dfd09a",
+    "endPath": "/?d=request%3A01a2b07e-4221-703d-bf1b-47d4f3dfd09a&d=change%3A01a2b07e-41e0-71f1-aa2d-ad5e4c4193ed",
+    "endAnchors": [
+      {
+        "role": "heading",
+        "name": "per-ip-cap"
+      },
+      {
+        "role": "link",
+        "name": "per-ip-cap"
+      },
+      {
+        "text": "waiting-for-you · Which header is trusted?"
+      },
+      {
+        "role": "button",
+        "name": "Pause"
+      },
+      {
+        "role": "button",
+        "name": "New session"
+      },
+      {
+        "role": "heading",
+        "name": "Timeline"
+      },
+      {
+        "role": "button",
+        "name": "Created"
+      },
+      {
+        "text": "you · just now"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "heading",
+        "name": "Which header is trusted?"
+      },
+      {
+        "text": "Question"
+      },
+      {
+        "text": "change"
+      },
+      {
+        "text": "per-ip-cap"
+      },
+      {
+        "text": "phase build"
+      },
+      {
+        "text": "Build"
+      },
+      {
+        "text": "asked just now"
+      },
+      {
+        "text": "Blocking"
+      }
+    ],
+    "endWaitMs": 12579,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

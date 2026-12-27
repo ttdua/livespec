@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:16:36.062Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap radio \"X-Forwarded-For\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "radio",
+          "name": "X-Forwarded-For",
+          "within": "Which header is trusted?"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-answer.journey.ts::a%20question%20opened%20from%20the%20chat::Draft%20answer%20%2F%20Draft%20answer%20survives%20closing",
+      "targetId": "journeys",
+      "instructionDigest": "3d3d9bb2a4296535ac735f64b40ab681e74af38fc12f340054a5097a9e35f720",
+      "paramsDigest": "2e5da2c0f8b099335d4acc5d6fffbc99ccfb85555c9de5abcdeef749d2a74fa8",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Selected the X-Forwarded-For radio button; no button was clicked.",
+    "startPath": "/projects/01a2b022-416a-716a-98a1-794ac7348e0c?d=chat%3A01a2b022-416a-716a-98a1-794ac7348e0c&d=request%3A01a2b022-423f-75b0-ba23-fe61dd6bd636",
+    "endPath": "/projects/01a2b022-416a-716a-98a1-794ac7348e0c?d=chat%3A01a2b022-416a-716a-98a1-794ac7348e0c&d=request%3A01a2b022-423f-75b0-ba23-fe61dd6bd636",
+    "endAnchors": [
+      {
+        "role": "radio",
+        "name": "X-Forwarded-For",
+        "states": ["checked"]
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "radio",
+        "name": "X-Forwarded-For"
+      },
+      {
+        "role": "tooltip",
+        "name": "rate-limit"
+      },
+      {
+        "role": "button",
+        "name": "requirement Per-IP cap living rate-limit"
+      }
+    ],
+    "endWaitMs": 12400,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

@@ -3,22 +3,36 @@ import type { WebContext, WebScreen } from "@e2e-dev/web";
 const LOG = "__inputLog";
 
 /**
- * Notes, in every document the context loads from now on, each pointer click and each Enter press
- * with the text of the control it reached. A recording can reach its goal in more than one way;
- * the log proves the way the check is about.
+ * Notes, in every document the context loads from now on, each pointer click and each Enter press,
+ * with its modifiers as in `Control+Enter`, and what it reached: the text of a button or link, the
+ * label of a text field, else `no control`. A recording can reach its goal in more than one way; the
+ * log proves the way the check is about.
  */
 export async function logInput(context: WebContext): Promise<void> {
   await context.addInitScript((key: string) => {
     const log: string[] = [];
     Reflect.set(window, key, log);
     const note = (action: string, target: EventTarget | null): void => {
-      const control = target instanceof Element ? target.closest("button, a") : null;
-      log.push(`${action} on ${control?.textContent.replace(/\s+/g, " ").trim() ?? "no control"}`);
+      const control =
+        target instanceof Element ? target.closest("button, a, input, textarea") : null;
+      const isField = control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement;
+      const text = isField
+        ? (control.getAttribute("aria-label") ?? control.labels?.[0]?.textContent)
+        : control?.textContent;
+      log.push(`${action} on ${text?.replace(/\s+/g, " ").trim() ?? "no control"}`);
     };
     addEventListener(
       "keydown",
       (event) => {
-        if (Reflect.get(event, "key") === "Enter") note("Enter", event.target);
+        if (Reflect.get(event, "key") !== "Enter") return;
+        const modifiers = [
+          ["ctrlKey", "Control+"],
+          ["metaKey", "Meta+"],
+          ["altKey", "Alt+"],
+          ["shiftKey", "Shift+"],
+        ] as const;
+        const held = modifiers.filter(([flag]) => Reflect.get(event, flag) === true);
+        note(`${held.map(([, prefix]) => prefix).join("")}Enter`, event.target);
       },
       true,
     );

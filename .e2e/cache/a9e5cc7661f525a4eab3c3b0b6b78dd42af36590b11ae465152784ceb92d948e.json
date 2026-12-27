@@ -1,0 +1,60 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-26T02:12:49.279Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "type",
+        "summary": "type \"check the proxy\" into textbox \"Notes\" in \"Which header is trusted?\"",
+        "target": {
+          "role": "textbox",
+          "name": "Notes",
+          "within": "Which header is trusted?"
+        },
+        "value": "check the proxy"
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/journeys/request-read.journey.ts::Request%20evidence%20%2F%20Evidence%20opens%20on%20top",
+      "targetId": "journeys",
+      "instructionDigest": "341f01a1eb55282ef7c5f6677c1b12acc6495948103737ebb61ddb8f253aed16",
+      "paramsDigest": "79040855f0ac24ba8e6f9f73890be565bdcecc0603695dec209b51722b256dbf",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Typed “check the proxy” into the Notes field.",
+    "startPath": "/?d=request:01a2b01f-0569-77c2-b3bf-71645e14b7ab",
+    "endPath": "/?d=request:01a2b01f-0569-77c2-b3bf-71645e14b7ab",
+    "endAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes",
+        "value": "check the proxy"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "textbox",
+        "name": "Notes"
+      }
+    ],
+    "endWaitMs": 13350,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

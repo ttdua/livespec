@@ -36,6 +36,7 @@ import type { RepositorySearch } from "#lib/features/projects/server/repository-
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 import type { DialogDraftsTables } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
+import type { RequestViewsService } from "#lib/features/requests/server/request-views.service.ts";
 import type { SpecInit } from "#lib/features/settings/server/spec-init.ts";
 import type { BoardStamps } from "#lib/features/board/server/board-stamps.ts";
 import type { PoolsStamps } from "#lib/features/settings/server/pools-stamps.ts";
@@ -183,6 +184,7 @@ export const SessionPoolToken = token<SessionPool>("SessionPool");
 export const ShapingSessionsToken = token<ShapingSessions>("ShapingSessions");
 export const RequestsToken = token<RequestsService>("Requests");
 export const UserAnswersToken = token<UserAnswers>("UserAnswers");
+export const RequestViewsToken = token<RequestViewsService>("RequestViews");
 /** Change-event subscriptions of the requests service; disposal unsubscribes. */
 export const RequestLifecycleToken = token<{ stop(): void }>("RequestLifecycle");
 export const UnitsToken = token<UnitsService>("Units");

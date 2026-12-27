@@ -1,10 +1,9 @@
 <script lang="ts">
   import { dialogKind, getDialogStack } from "#lib/features/dialogs/index.ts";
   import { plainText } from "#lib/features/references/domain.ts";
-  import { ReferenceChip } from "#lib/features/references/index.ts";
+  import { LiveChip, ReferenceChip } from "#lib/features/references/index.ts";
   import { referenceView, type LabelledReference } from "../domain.ts";
-  import type { LiveItem } from "../hooks/use-live-refresh.svelte.ts";
-  import LiveChip from "./LiveChip.svelte";
+  import type { LiveItem } from "#lib/features/dialogs/index.ts";
 
   interface Props {
     projectId: string;

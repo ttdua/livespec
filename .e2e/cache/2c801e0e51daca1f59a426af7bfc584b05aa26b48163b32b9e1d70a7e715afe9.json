@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "trace-1",
+  "createdAt": "2026-12-25T23:47:20.092Z",
+  "payload": {
+    "actions": [
+      {
+        "name": "tap",
+        "summary": "tap textbox \"Message to the agent\" in \"Discussion\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message to the agent",
+          "within": "Discussion"
+        }
+      },
+      {
+        "name": "type",
+        "summary": "type \"\" into textbox \"Message to the agent\" in \"Discussion\"",
+        "target": {
+          "role": "textbox",
+          "name": "Message to the agent",
+          "within": "Discussion"
+        },
+        "value": ""
+      },
+      {
+        "name": "tap",
+        "summary": "tap button \"Send message\" in \"Discussion\"",
+        "target": {
+          "role": "button",
+          "name": "Send message",
+          "within": "Discussion"
+        }
+      }
+    ],
+    "executor": {
+      "name": "e2e-default-agent",
+      "version": "2"
+    },
+    "recordedFor": {
+      "testId": "tests/e2e/requests-answer.check.ts::Failed%20message%20is%20forgotten%20at%20the%20next%20submit",
+      "targetId": "technical",
+      "instructionDigest": "5266c83af1e1a09f54777a31cbb57ca9e23939b886f667a63d1ba9d782321e37",
+      "paramsDigest": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "callIndex": 0,
+      "agent": "default"
+    },
+    "recordedBy": {
+      "provider": "e2e-model.chat",
+      "model": "gpt-6-luna"
+    },
+    "summary": "Cleared the Message to the agent box and clicked Send message; the app displayed “Write a message first.”",
+    "startPath": "/?d=request:01a2af99-a959-700a-a9e9-7e4aa954afe7",
+    "endPath": "/?d=request:01a2af99-a959-700a-a9e9-7e4aa954afe7",
+    "endAnchors": [
+      {
+        "role": "alert",
+        "name": "Write a message first."
+      },
+      {
+        "role": "textbox",
+        "name": "Message to the agent"
+      }
+    ],
+    "goneAnchors": [
+      {
+        "role": "alert",
+        "name": "Your message was not sent. Try again."
+      },
+      {
+        "role": "textbox",
+        "name": "Message to the agent",
+        "value": "why this header?"
+      }
+    ],
+    "endWaitMs": 12221,
+    "keyedBy": {
+      "cacheSchema": "trace-1",
+      "policyVersion": "conservative/6",
+      "project": "89de7bdb8503d1ab2da5d101cd6fc0a119b0db8923831329d9803954591ec6fa",
+      "platform": "web",
+      "engineName": "web",
+      "appIdentity": "afde02faee466e9ac13b7ae1302c61d1184b14ec8a3d4d4b131a8c7ab6d94b87",
+      "agentContextDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
