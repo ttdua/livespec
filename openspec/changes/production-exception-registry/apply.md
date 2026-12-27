@@ -1,8 +1,8 @@
 # Apply Receipt
 
 **Change**: `production-exception-registry`
-**Iteration**: `5`
-**Applied at**: `2026-12-27 08:37`
+**Iteration**: `6`
+**Applied at**: `2026-12-27 18:20`
 **Executor**: `subagent-driven-development` (implementer `superspec.implementer`, reviews `superspec.task-reviewer`)
 
 ---
@@ -18,12 +18,13 @@
 
 ## Commits
 
-- **Range**: `239f432a..8cd22870` (this receipt follows it)
-- **Count**: `69` commits of this change, without those that came from `main`
+- **Range**: `239f432a..4f2ed210` (this receipt follows it)
+- **Count**: `79` commits of this change, without those that came from `main`
 - **Iteration 2**: `13243c37..64dcea32`; it ends with a merge of `main` at `f36d7e3d`, without conflicts
 - **Iteration 3**: `5fe5f735..9be7d42b`
 - **Iteration 4**: `05aa858e..ce2d747b`
 - **Iteration 5**: `b7d3f4d9..8cd22870`
+- **Iteration 6**: `11e4a3bc..4f2ed210`; it holds a merge of `main` at `eea190bb`, without conflicts
 
 ---
 
@@ -36,9 +37,28 @@
 
 ## Validation
 
-- `task check` on `8cd22870`: exit 0; 13060 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass. A run on `0906801c` failed in one test, `Lefthook hooks run` in `packages/repo-git`, which hit its 30 s limit at a load average of 44 to 57. This change does not touch that package, and the test passed three times alone in 3 to 6 s.
+- `task check` on `4f2ed210`, after the merge of `main`: exit 0; 13179 unit tests pass, 4 skipped, 0 fail; 268 Rust tests pass. An earlier run started while an implementer was still editing files; its three failures do not count.
 - Every acceptance criterion of #280 tried by hand with the checker on `73bac97e`; tests in `check.test.ts` cover each.
-- Whole-branch review in iteration 1; a review with re-review in iterations 2 to 5.
+- Whole-branch review in iteration 1; a review with re-review in iterations 2 to 5, a review in iteration 6. The parent read the diff of the last clean-up (`f9d1a2e5`, `4f2ed210`), which no reviewer saw.
+
+---
+
+## Iteration 6
+
+The loop allows five iterations. The owner allowed this one more on 2026-12-27, with the rule that a rare gap which the repository does not have goes to an issue afterwards.
+
+| Issue of `verify.md` | Result |
+|---|---|
+| C1 | `5c4c9ba8`: the content of a Rust attribute is the item exactly as written, CRLF read as LF |
+| C2 | `6ae915cd`: `jsconfig*.json` is treated like `tsconfig*.json` |
+| W1 | `6ae915cd`: configuration names count in any letter case. A trial of 45 names found no further one that `bun lint` or `bun fmt` reads |
+| W2 | `6ae915cd`: `package.yaml` is refused |
+| W3 | `5c4c9ba8`: any `include!`, and a `path` to anything but a production `.rs` file, is refused |
+| W4 | `6ae915cd`: a component script block with a `type` attribute or a `lang` other than `ts` is refused |
+| W5 | #439 |
+| S1 | `6ae915cd`: `-->` counts as a comment opener |
+
+`f9d1a2e5` and `4f2ed210` only share helpers and correct comments.
 
 ---
 
@@ -116,7 +136,9 @@ The implementer session ended with an error in the fix round. The owner agreed t
 - `parseConfig` and `isRecord`: exported from `exceptions/project.ts` and `exceptions/registry.ts`, shared by several modules.
 - `testFileOf`: exported from `exceptions/rust.ts` for its tests.
 - `exceptions/whole-line.ts`: new internal module with `isWholeLine(line: string, go: boolean): boolean` and `SEPARATOR`; not planned, added in iteration 4.
-- `SOURCE_EXTENSIONS`: exported from `exceptions/project.ts`, used by `exceptions/format-config.ts`.
+- `SOURCE_EXTENSIONS` and `nameOf`: exported from `exceptions/project.ts`; `lineOf` from `exceptions/registry.ts`.
+- `exceptions/component-script.ts`: new internal module with `componentScriptFindings(project: Project): readonly Finding[]`, added in iteration 6.
+- `sourceReferences` in `rust-attributes.ts`: new, reads `include!` and `path` attributes. `LintAttribute.item` is the text as written, not with white space collapsed as planned.
 - `.oxlintrc.json`: the override names `./e2e.config.ts`, because `bun lint` matches a pattern without a slash at any depth.
 - Stricter than the approved spec, now written into it: a `tsconfig*.json` that the strict level does not name is refused, and the Svelte warning filter is looked for in every Vite and Svelte configuration of `apps/web`.
 
@@ -142,7 +164,8 @@ The first implementer of Task 4 ended with an error in fix round 2. The owner ag
 
 | Finding | Why it stays | Trigger |
 |---|---|---|
-| `Lefthook hooks run` in `packages/repo-git` can hit 30 s on a busy machine | Not part of this change; #272 is closed, no open issue names this test | The owner decides whether to open one |
+| `Lefthook hooks run` in `packages/repo-git` can hit 30 s on a busy machine | Not part of this change | #449 |
+| `include!` under another name, and a `path =` inside a `cfg_attr` that is no module path | Absent from `crates/` | #431 |
 | What surrounds a whole line may change under its approval, such as an `else` below it | Limit of D4: the silenced code itself is on the line | A real case shows harm |
 | `prettier-ignore` in `.pcss`, `.postcss`, `.wxss`, `.xhtml`, `.mjml` and `.vue` is not read | No such file is tracked | The first one |
 | A plain word after a rule name, as in `no-console because`, counts as a rule name | The directive still names its rule, and the entry holds the whole line | None |
