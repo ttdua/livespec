@@ -242,7 +242,7 @@ The parent repeated C1, C2 and the `.OxlintRC.json` case of W1 with the real too
 
 **CRITICAL**
 
-- **C1. The content of an approved Rust `#[expect]` does not show where a line ends** (`scripts/lint/rust-attributes.ts`, `lintAttributes`). White space is collapsed, line breaks included, and a line break ends a `//` comment. `// then: std::process::exit(1);` can become `// then:` and a live `std::process::exit(1);` on the next line: same content, no new approval. No Rust entry exists today. Fix: keep the line breaks in `item`, trim each line, and test both sources.
+- **C1. The content of an approved Rust `#[expect]` does not show where a line ends** (`scripts/lint/rust-attributes.ts`, `lintAttributes`). White space is collapsed, line breaks included, and a line break ends a `//` comment. `// then: println!("b");` can become `// then:` and a live `println!("b");` on the next line: same content, no new approval, and Clippy and `cargo fmt --check` pass on both. Clippy may still stop a given line for another reason, as it did for `std::process::exit(1);` before more code. No Rust entry exists today. Fix: keep the line breaks in `item`, trim each line, and test both sources.
 - **C2. A nested `jsconfig.json` loosens type-aware lint unseen** (`scripts/lint/exceptions/typecheck-config.ts`, `isTsconfig`). `bun lint --type-aware` reads it like a `tsconfig.json`: with `{"compilerOptions":{"strict":true},"include":["*"]}` beside a file, the finding of `strict-boolean-expressions` on `if (a[0])` disappears. The checker looks only at `tsconfig*.json`. The repository has no such file. Fix: treat `jsconfig*.json` the same way, in any letter case.
 
 **WARNING**
