@@ -170,8 +170,8 @@ A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL n
 - **WHEN** a second `clippy.toml`, a `.clippy.toml`, a `rustfmt.toml`, a `.cargo/config.toml` or a `.golangci.yml` is added without an entry and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
 
-### Requirement: Configuration that cannot be approved
-`task lint` MUST refuse, whether or not an entry exists: a tracked file that a git ignore rule matches, which `bun lint` and `bun fmt` skip silently; a production file whose name holds `.min.`, `-min.` or `_min.` or whose extension is not in lower case, which `bun lint` skips silently; a `tsconfig*.json` outside test code that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
+### Requirement: Files that the tools skip are refused
+`task lint` MUST refuse, whether or not an entry exists, a file that `bun lint` or `bun fmt` skips silently: a tracked file that a git ignore rule matches, and a production file whose name holds `.min.`, `-min.` or `_min.` or whose extension is not in lower case.
 
 #### Scenario: Ignored tracked file is refused
 - **WHEN** a tracked file is matched by a pattern in a `.gitignore` and `task lint` runs
@@ -180,6 +180,9 @@ A further configuration file for Clippy, `rustfmt`, Cargo or a Go linter SHALL n
 #### Scenario: File name that lint skips is refused
 - **WHEN** a production file `find-min.ts`, `a.min.ts` or `a.TS` is added and `task lint` runs
 - **THEN** the command exits with a non-zero status and names the file
+
+### Requirement: Configuration that cannot be approved
+`task lint` MUST refuse, whether or not an entry exists: a `tsconfig*.json` outside test code, in any letter case, that `lint/strict-level.json` does not name, since type-aware lint reads the nearest one; and a filter for Svelte compiler warnings (`warningFilter` or `onwarn`) in a Vite or Svelte configuration of `apps/web`.
 
 #### Scenario: Unnamed type check configuration is refused
 - **WHEN** `packages/<name>/src/tsconfig.json` is added, `lint/strict-level.json` does not name it, and `task lint` runs
