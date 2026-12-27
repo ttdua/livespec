@@ -83,7 +83,7 @@ describe("request item source", () => {
       const answered = await source.load(id);
 
       const stored = must(await h.service.get(id)).version;
-      expect(discussed?.itemVersion).toBe(opened?.itemVersion);
+      expect([opened?.itemVersion, discussed?.itemVersion]).toEqual([1, 1]);
       expect(stored).toBeGreaterThan(1);
       expect(answered?.itemVersion).toBe(stored);
     } finally {
