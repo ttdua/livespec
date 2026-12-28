@@ -213,7 +213,7 @@ export async function seedBoard(
 /** Stores a waiting request through the fixture and announces it as opened. */
 export async function seedWaitingRequest(
   screen: WebScreen,
-  row: { projectId: string; requestId: string; ask: string; whyNow: string; round?: number },
+  row: { projectId: string; requestId: string },
 ): Promise<void> {
   await callFixture(screen, "seedWaitingRequest", row);
 }

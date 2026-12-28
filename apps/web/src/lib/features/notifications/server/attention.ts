@@ -4,13 +4,7 @@ import type { WaitingRequests } from "./ports.ts";
 
 export function waitingRequestsOf(requests: Pick<RequestsService, "listWaiting">): WaitingRequests {
   return {
-    list: async (projectId) =>
-      (await requests.listWaiting(projectId)).map(({ id, round, ask, whyNow }) => ({
-        id,
-        round,
-        ask,
-        whyNow,
-      })),
+    list: async (projectId) => (await requests.listWaiting(projectId)).map(({ id }) => ({ id })),
   };
 }
 
