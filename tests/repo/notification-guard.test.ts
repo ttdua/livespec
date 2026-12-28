@@ -15,7 +15,7 @@ const REFUSED: readonly (readonly [string, RegExp])[] = [
   ["notify-send", /\bnotify-send\b/],
   ["Notification", /\bNotification\b/],
   ["showNotification", /\bshowNotification\b/],
-  ["notifications permission", /\bname\s*:\s*(["'`])notifications\1/],
+  ["notifications permission", /\bname["']?\s*:\s*(["'`])notifications\1/],
 ];
 
 function withoutComments(source: string): string {
@@ -45,6 +45,7 @@ describe("notification guard", () => {
       "class A extends\n  Notification {}",
       'registration.showNotification("x")',
       'navigator.permissions.query({ name: "notifications" })',
+      'navigator.permissions.query({ "name": "notifications" })',
       'const g = "**/*.ts"; run("osascript");',
     ]) {
       expect(notificationCalls(source), source).not.toEqual([]);
