@@ -2,12 +2,12 @@
 
 Blocked by: none
 
-- [ ] 1.1 Add the notification call guard with its detector tests; it fails on the current code
-- [ ] 1.2 Remove the desktop service, its notifiers, the system problem feed and their wiring
-- [ ] 1.3 Remove the browser notifications, the newly-waiting feed, the permission control and the feed check of the dev fixture
-- [ ] 1.4 Reduce `WaitingRequest` to its id, also in the dev fixture and its seeds
-- [ ] 1.5 Remove the tests of the removed code and keep the attention tests
-- [ ] 1.6 Give the notification checks, the request count check and the journeys their final content, and remove dead native action entries
+- [x] 1.1 Add the notification call guard with its detector tests; it fails on the current code
+- [x] 1.2 Remove the desktop service, its notifiers, the system problem feed and their wiring
+- [x] 1.3 Remove the browser notifications, the newly-waiting feed, the permission control and the feed check of the dev fixture
+- [x] 1.4 Reduce `WaitingRequest` to its id, also in the dev fixture and its seeds
+- [x] 1.5 Remove the tests of the removed code and keep the attention tests
+- [x] 1.6 Give the notification checks, the request count check and the journeys their final content, and remove dead native action entries
 
 ## 2. Remove the setting
 
