@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-23T16:55:56.493Z",
+  "createdAt": "2026-12-28T04:09:27.301Z",
   "payload": {
     "actions": [
       {
@@ -38,8 +38,8 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked Delete project and Confirm delete. The app returned to the Projects list, where acme/settings-a is no longer listed.",
-    "startPath": "/projects/01a2a3d4-98bb-722e-8922-18ed46a6c41a/settings",
+    "summary": "Clicked Delete project and then Confirm delete. The app returned to the Projects list, and the deleted acme/settings-a project is no longer listed; only settings-held remains.",
+    "startPath": "/projects/01a2bad6-a880-778a-8d49-779242ca2d8d/settings",
     "endPath": "/",
     "endAnchors": [
       {
@@ -79,9 +79,6 @@
         "name": "acme/settings-a"
       },
       {
-        "text": "Notifications blocked by the browser"
-      },
-      {
         "role": "link",
         "name": "Shapings"
       },
@@ -103,9 +100,14 @@
       },
       {
         "text": "Workflow pack"
+      },
+      {
+        "role": "radio",
+        "name": "agent-skills version 1 (current)",
+        "states": ["checked"]
       }
     ],
-    "endWaitMs": 12653,
+    "endWaitMs": 12963,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

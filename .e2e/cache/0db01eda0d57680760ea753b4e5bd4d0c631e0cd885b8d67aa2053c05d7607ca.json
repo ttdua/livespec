@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-25T02:50:27.778Z",
+  "createdAt": "2026-12-28T04:12:56.988Z",
   "payload": {
     "actions": [
       {
@@ -28,16 +28,13 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Clicked project github.com/acme/settings-a; the project page for acme/settings-a is displayed.",
+    "summary": "Clicked github.com/acme/settings-a in the project list; the project page for acme/settings-a is open.",
     "startPath": "/",
-    "endPath": "/projects/01a2ab19-8cf9-741b-8b12-db217541f4d4",
+    "endPath": "/projects/01a2bad9-8658-739d-89dc-e82be8612341",
     "endAnchors": [
       {
         "role": "heading",
         "name": "acme/settings-a"
-      },
-      {
-        "text": "Notifications blocked by the browser"
       },
       {
         "role": "link",
@@ -61,6 +58,10 @@
       {
         "role": "document",
         "name": "livespec"
+      },
+      {
+        "role": "navigation",
+        "name": "Project views"
       }
     ],
     "goneAnchors": [
@@ -95,7 +96,7 @@
         "name": "github.com/acme/settings-held"
       }
     ],
-    "endWaitMs": 15032,
+    "endWaitMs": 12355,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",

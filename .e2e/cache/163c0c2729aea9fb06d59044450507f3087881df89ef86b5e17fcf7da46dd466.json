@@ -1,6 +1,6 @@
 {
   "schemaVersion": "trace-1",
-  "createdAt": "2026-12-25T02:55:02.241Z",
+  "createdAt": "2026-12-28T04:12:56.990Z",
   "payload": {
     "actions": [
       {
@@ -24,8 +24,8 @@
       "provider": "e2e-model.chat",
       "model": "gpt-6-luna"
     },
-    "summary": "Went back in browser history; the projects list is displayed at /.",
-    "startPath": "/projects/01a2ab1d-bcf5-7505-96f2-4b838ce01782",
+    "summary": "Went back in browser history; the Projects list is displayed at /.",
+    "startPath": "/projects/01a2bad9-8658-739d-89dc-e82be8612341",
     "endPath": "/",
     "endAnchors": [
       {
@@ -65,9 +65,6 @@
         "name": "acme/settings-a"
       },
       {
-        "text": "Notifications blocked by the browser"
-      },
-      {
         "role": "link",
         "name": "Shapings"
       },
@@ -91,7 +88,7 @@
         "name": "Project views"
       }
     ],
-    "endWaitMs": 12857,
+    "endWaitMs": 12709,
     "keyedBy": {
       "cacheSchema": "trace-1",
       "policyVersion": "conservative/6",
