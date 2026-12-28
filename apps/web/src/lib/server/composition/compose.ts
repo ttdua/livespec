@@ -4,7 +4,6 @@ import { bunEnvironmentProbe } from "#lib/features/environment/server/bun-probe.
 import type { EnvironmentProbe } from "#lib/features/environment/server/probe.ts";
 import { dialogsMigrations } from "#lib/features/dialogs/server/drafts.store.ts";
 import type { DialogItemSources } from "#lib/features/dialogs/server/item-source.ts";
-import type { WaitingRequests } from "#lib/features/notifications/server/ports.ts";
 import type { NotificationAdapters } from "./wire-notifications.ts";
 import {
   changesMigrations,
@@ -118,7 +117,6 @@ export type UiAdapters = {
   dialogItemSources?: DialogItemSources;
   /** Effect handlers after those of the modules. */
   effectHandlers?: readonly EffectHandlerContribution[];
-  waitingRequests?: WaitingRequests;
   decorateWaitingRequests?: NotificationAdapters["decorateWaitingRequests"];
   decorateAttention?: NotificationAdapters["decorateAttention"];
   decorateUsageReports?: (reports: UsageReports) => UsageReports;
@@ -324,9 +322,6 @@ export async function composeApp(
       ...(deps.ui?.dialogItemSources === undefined
         ? {}
         : { dialogItemSources: deps.ui.dialogItemSources }),
-      ...(deps.ui?.waitingRequests === undefined
-        ? {}
-        : { waitingRequests: deps.ui.waitingRequests }),
       ...(deps.ui?.decorateWaitingRequests === undefined
         ? {}
         : { decorateWaitingRequests: deps.ui.decorateWaitingRequests }),
