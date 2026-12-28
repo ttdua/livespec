@@ -21,13 +21,13 @@ Blocked by: 1
 
 Blocked by: 2
 
-- [ ] 3.1 Delete the recordings of removed tests and the stale ones
-- [ ] 3.2 Record the stale ones again
-- [ ] 3.3 Replay both groups strictly
+- [x] 3.1 Delete the recordings of removed tests and the stale ones
+- [x] 3.2 Record the stale ones again
+- [x] 3.3 Replay both groups strictly
 
 ## 4. Documents
 
 Blocked by: 1
 
-- [ ] 4.1 Change the notification passages of the workbench design
-- [ ] 4.2 Change the Purpose line of the living spec `notifications`, which a delta cannot edit
+- [x] 4.1 Change the notification passages of the workbench design
+- [x] 4.2 Change the Purpose line of the living spec `notifications`, which a delta cannot edit
