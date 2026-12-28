@@ -32,7 +32,7 @@
 | Name | new / modified | Shape | public |
 |---|---|---|---|
 | `WaitingRequest` | modified | `Readonly<{ id: RequestId }>` | no |
-| `NotificationAdapters` | modified | `{ waitingRequests?: WaitingRequests; decorateWaitingRequests?: (real: WaitingRequests) => WaitingRequests; decorateAttention?: (real: AttentionSource) => AttentionSource }` | no |
+| `NotificationAdapters` | modified | `{ decorateWaitingRequests?: (real: WaitingRequests) => WaitingRequests; decorateAttention?: (real: AttentionSource) => AttentionSource }` (changed during apply: the `waitingRequests` override goes too, because only the removed desktop service tests passed it) | no |
 | `composeApp` deps | modified | without `runCommand` | no |
 | `AppConfig` | modified | without `notifications` | yes |
 | `Section`, `SECTIONS` | modified | without `"notifications"` | yes |
