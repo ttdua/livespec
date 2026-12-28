@@ -1,9 +1,9 @@
 # Verification Report
 
 **Change**: `webapp-only-notifications`
-**Verified at**: `2026-12-28 12:47`
-**Iteration**: `1`
-**Verifier**: `superspec.verifier` (requirement, scenario, design and contract evidence, read-only) and the parent session (all test runs, validation, a script check of the scenario names, the search for native calls and the guard probe)
+**Verified at**: `2026-12-28 16:19`
+**Iteration**: `2`
+**Verifier**: `superspec.verifier` (requirement, scenario, design and contract evidence, read-only) and the parent session (all test runs, validation, a script check of the scenario names, the search for native calls and the guard probes). The verifier worked in iteration 1. Iteration 2 changed only `tests/repo/notification-guard.test.ts` and the new `tests/repo/comment-ranges.ts` outside `openspec/`, so its other evidence stands; the parent checked again by script that every cited file and line exists, and ran every command again
 
 Path shorthand: `C/` = `apps/web/src/lib/server/composition/`, `F/` = `apps/web/src/lib/features/`, `P/` = `packages/config/`, `WC/` = `tests/web/composition/`, `G` = `tests/repo/notification-guard.test.ts`, `N` = `tests/e2e/notifications.check.ts`.
 
@@ -37,8 +37,8 @@ With `--strict` the same warning makes the command exit 1. The text is the livin
 
 | Requirement | Operation | Status | Evidence |
 |---|---|---|---|
-| Attention stays in the web app | ADDED | Pass | `F/notifications/server/attention.ts:9-17`; `F/shell/components/ProjectHeader.svelte:10,15-17` |
-| Notification call guard | ADDED | Pass, see W1 | `G:6-32,65-78` |
+| Attention stays in the web app | ADDED | Pass | `F/notifications/server/attention.ts:5-13`; `F/shell/components/ProjectHeader.svelte:10,15-17` |
+| Notification call guard | ADDED | Pass | `G:6-31,90-103`; `tests/repo/comment-ranges.ts:84-88` |
 | Setting value rules | ADDED | Pass | `P/src/fields.ts`; `P/tests/load.test.ts:98-143` |
 | App container composition | ADDED | Pass | `C/compose.ts:182`; `C/wire.ts:890`; `C/wire-notifications.ts:19-38` |
 | AppConfig value | MODIFIED | Pass | `P/src/app-config.ts:5-18,26`; `P/src/load.ts:38` |
@@ -62,7 +62,7 @@ A search of `apps/web/src`, `packages`, `crates`, `tests` and `e2e` for `osascri
 ## 4. Scenario Coverage
 
 - [x] Every scenario maps to a test
-- [x] The project test commands were run fresh in this step, on `d4894268`
+- [x] The project test commands were run fresh in this step, on `e59c1763`, the last commit that changes code
 
 | Command | Exit | Result |
 |---|---|---|
@@ -79,9 +79,9 @@ New in this change; the verifier read these tests against their THEN clauses:
 |---|---|---|
 | Waiting request is shown in the page | `N:12` | title and header asserted; "without a reload" follows from the test not navigating, see S1 |
 | Header offers no notification control | `N:22` | asserted |
-| Repository holds no notification call | `G:65` | asserted |
+| Repository holds no notification call | `G:90` | asserted |
 | Notification call is refused | `G:34` | asserted |
-| Similar words are accepted | `G:55` | asserted |
+| Similar words are accepted | `G:68` | asserted |
 | Removed notification setting is ignored | `P/tests/load.test.ts:132` | asserted |
 
 Carried over; mapped by title, their bodies were not read again:
@@ -113,9 +113,9 @@ Carried over; mapped by title, their bodies were not read again:
 | `[notifications] desktop`, `LIVESPEC_NOTIFICATIONS_DESKTOP` | matched, `P/tests/load.test.ts:132` |
 | `seedWaitingRequest` | matched, `F/dev-fixture/schemas/seed.ts` |
 | `newlyWaiting`, `leaveNewlyWaiting`, `feedActive` | matched, removed |
-| `notificationCalls` | matched, `G:28` |
+| `notificationCalls`, with the deviation (takes the path) | matched, `G:28` |
 
-**Drift warnings** (non-blocking): W1.
+**Drift warnings** (non-blocking): none.
 
 ---
 
@@ -123,7 +123,7 @@ Carried over; mapped by title, their bodies were not read again:
 
 - [x] Working tree is clean (`git status --porcelain` empty after the test runs)
 
-**Commit range**: `7b6bf216..b59a2e0c` (12 commits); `d4894268` adds only apply.md
+**Commit range**: `7b6bf216..e59c1763` (17 commits); `19167134` changes only apply.md
 
 ---
 
@@ -131,14 +131,15 @@ Carried over; mapped by title, their bodies were not read again:
 
 **CRITICAL**: none
 
-**WARNING**
+**WARNING**: none
 
-- **W1, the guard can miss a call.** `tests/repo/notification-guard.test.ts:21-25` finds comments with a TypeScript tokenizer. The parent probed it: `new Notification("x")` after the text `http://a` on one line of Svelte markup, and `osascript` after a `//` line inside a multi-line Rust string, are taken for comments and not reported. The requirement exempts only real comments. A plain search finds no such call today. Recommendation: blank comments by file type and add both cases to "Notification call is refused", or let the owner accept the limit in an issue.
+**Resolved in iteration 2**: W1 of the first verification, the guard could miss a call because it read Svelte and Rust as TypeScript. Comments are now found with the Svelte compiler and with Rust rules (`tests/repo/comment-ranges.ts`). Both probes of W1 are cases of "Notification call is refused", and a component that does not parse fails the test. The parent also probed raw strings, char literals, nested block comments, byte and C strings and comment marks in attributes: only the real comments were found.
 
 **SUGGESTION**
 
 - **S1.** `N:12-20` does not assert "without a reload" itself. Recommendation: set a marker on `window` before the seed and expect it afterwards.
 - **S2.** The guard refuses the plain word `Notification` in strings and markup, which is stricter than the requirement. Recommendation: leave it until it gets in the way.
+- **S4.** `tests/repo/comment-ranges.ts:23-25,59-69` copies the Rust rules of `scripts/lint/rust-attributes.ts`. Recommendation: export and share them at the next change of that script.
 - **S3.** `docs/design/workbench/00-overview.md:102` lists "notifications" among the parts of the web app. Recommendation: leave it as the capability name, or write "waiting count".
 
 ---
@@ -146,7 +147,7 @@ Carried over; mapped by title, their bodies were not read again:
 ## Overall Decision
 
 - [ ] PASS: proceed with `/opsx-continue` to finalize
-- [x] PASS_WITH_WARNINGS: proceed, noting: W1, and one point not verified (no recording edited by hand)
+- [x] PASS_WITH_WARNINGS: proceed, noting: one point is not verified (that no recording was edited by hand, which git cannot show), and four suggestions stay open
 - [ ] FAIL: fix the cause, then re-apply (iteration N+1)
 
-**Next step**: the owner decides on W1 (fix now or accept), then `/opsx-continue` in this worktree creates the finalize artifact, then `/opsx-archive`.
+**Next step**: `/opsx-continue` in this worktree creates the finalize artifact, then `/opsx-archive`.
