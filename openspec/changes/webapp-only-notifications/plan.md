@@ -40,7 +40,7 @@
 | `config.toml` `[notifications] desktop`, `LIVESPEC_NOTIFICATIONS_DESKTOP` | modified | removed; ignored when present | yes |
 | `seedWaitingRequest` (dev fixture) | modified | `{ projectId: string; requestId: string }` | no |
 | `newlyWaiting`, `leaveNewlyWaiting`, `feedActive` remote functions | modified | removed | no |
-| `notificationCalls` | new | `(source: string) => string[]`, the names of the refused calls found in a source text; local to the guard test | no |
+| `notificationCalls` | new | `(path: string, source: string) => string[]`, the names of the refused calls found in a source text; local to the guard test (changed in iteration 2: the path is needed, because comments are found by file type, W1 of verify.md) | no |
 
 ---
 
