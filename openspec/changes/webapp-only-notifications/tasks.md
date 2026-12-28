@@ -13,9 +13,9 @@ Blocked by: none
 
 Blocked by: 1
 
-- [ ] 2.1 Remove the `notifications` section and the `desktop` field from `@livespec/config`
-- [ ] 2.2 Show with a test that a leftover value is ignored
-- [ ] 2.3 Remove `LIVESPEC_NOTIFICATIONS_DESKTOP` from the browser test server and the setting from the README
+- [x] 2.1 Remove the `notifications` section and the `desktop` field from `@livespec/config`
+- [x] 2.2 Show with a test that a leftover value is ignored
+- [x] 2.3 Remove `LIVESPEC_NOTIFICATIONS_DESKTOP` from the browser test server and the setting from the README
 
 ## 3. Recordings
 
