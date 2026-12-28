@@ -557,8 +557,8 @@ without one is shown as unsupported.
 
 ### 4. Notifications and chat carry the ask
 
-The chat widget and the review screen show **the ask line and the "why now"
-line**, so the user knows what it is about before opening the screen.
+The chat widget and the waiting-for-you list show **the ask line and the "why now"
+line**, so the user knows what it is about before opening the review screen.
 
 ### 5. Dialog stack (decided; supersedes the peek panel)
 
@@ -584,8 +584,8 @@ dialog opens as **another dialog stacked on top**. Nothing navigates away.
 - **Live content.** A dialog showing an item that changes (for example the unit
   reopened while the user reads) shows "Content changed" and a reload action;
   the request dialog disables its answer buttons as the shared rules say.
-- **Deep links.** Every dialog stack has a URL, so it can be reopened, shared
-  between tabs and opened from a shared link.
+- **Deep links.** Every dialog stack has a URL, so it can be reopened and shared
+  between tabs.
 
 ### 6. One dialog layout for every item (decided)
 
