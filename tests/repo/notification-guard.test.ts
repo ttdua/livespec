@@ -7,11 +7,13 @@ const SELF = "tests/repo/notification-guard.test.ts";
 const BUILD_OUTPUT = /(^|\/)(build|dist|target|\.svelte-kit)\//;
 const SOURCE_ROOTS = ["apps/web/src", "packages", "crates", "tests", "e2e"];
 
-/** A Rust path (`Incoming::Notification`) or a variant declared on its own line is not the browser's. */
+/** pi-acp's `Incoming` enum has a variant of the same name: its path and its declaration. */
+const RUST_VARIANT = /\bIncoming::Notification\b|\bNotification \{ method: String\b/g;
+
 const REFUSED: readonly (readonly [string, RegExp])[] = [
   ["osascript", /\bosascript\b/],
   ["notify-send", /\bnotify-send\b/],
-  ["Notification", /(?<!::|^[ \t]*)\bNotification\b|^[ \t]*Notification\b(?![ \t]*\{)/m],
+  ["Notification", /\bNotification\b/],
   ["showNotification", /\bshowNotification\b/],
   ["notifications permission", /\bname\s*:\s*(["'`])notifications\1/],
 ];
@@ -24,7 +26,7 @@ function withoutComments(source: string): string {
 
 /** The names of the refused calls found in `source`, comments aside. */
 function notificationCalls(source: string): string[] {
-  const code = withoutComments(source);
+  const code = withoutComments(source).replace(RUST_VARIANT, " ");
   return REFUSED.filter(([, pattern]) => pattern.test(code)).map(([name]) => name);
 }
 
@@ -38,6 +40,9 @@ describe("notification guard", () => {
       "globalThis.Notification.permission",
       'new window.Notification("x")',
       "class Note extends Notification {}",
+      'web_sys::Notification::new("x")',
+      "web_sys::Notification::request_permission()",
+      "class A extends\n  Notification {}",
       'registration.showNotification("x")',
       'navigator.permissions.query({ name: "notifications" })',
       'const g = "**/*.ts"; run("osascript");',
