@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
+import { commentRanges } from "./comment-ranges.ts";
 import { repoFiles, ROOT } from "./helpers.ts";
-import { scanSource } from "./source-tokens.ts";
 
 const SELF = "tests/repo/notification-guard.test.ts";
 const BUILD_OUTPUT = /(^|\/)(build|dist|target|\.svelte-kit)\//;
@@ -18,21 +18,21 @@ const REFUSED: readonly (readonly [string, RegExp])[] = [
   ["notifications permission", /\bname["']?\s*:\s*(["'`])notifications\1/],
 ];
 
-function withoutComments(source: string): string {
+function withoutComments(path: string, source: string): string {
   const chars = source.split("");
-  for (const { start, end } of scanSource(source).comments) chars.fill(" ", start, end);
+  for (const { start, end } of commentRanges(path, source)) chars.fill(" ", start, end);
   return chars.join("");
 }
 
-/** The names of the refused calls found in `source`, comments aside. */
-function notificationCalls(source: string): string[] {
-  const code = withoutComments(source).replace(RUST_VARIANT, " ");
+/** The names of the refused calls found in `source`, the text of the file `path`, comments aside. */
+function notificationCalls(path: string, source: string): string[] {
+  const code = withoutComments(path, source).replace(RUST_VARIANT, " ");
   return REFUSED.filter(([, pattern]) => pattern.test(code)).map(([name]) => name);
 }
 
 describe("notification guard", () => {
   test("Notification call is refused", () => {
-    for (const source of [
+    const typeScript = [
       'run("osascript", [])',
       'spawn("notify-send")',
       'new Notification("x")',
@@ -40,24 +40,47 @@ describe("notification guard", () => {
       "globalThis.Notification.permission",
       'new window.Notification("x")',
       "class Note extends Notification {}",
-      'web_sys::Notification::new("x")',
-      "web_sys::Notification::request_permission()",
       "class A extends\n  Notification {}",
       'registration.showNotification("x")',
       'navigator.permissions.query({ name: "notifications" })',
       'navigator.permissions.query({ "name": "notifications" })',
       'const g = "**/*.ts"; run("osascript");',
-    ]) {
-      expect(notificationCalls(source), source).not.toEqual([]);
-    }
+    ].map((source) => ["a.ts", source] as const);
+    const cases = [
+      ...typeScript,
+      ["a.rs", 'web_sys::Notification::new("x")'],
+      ["a.rs", "web_sys::Notification::request_permission()"],
+      ["a.svelte", '<a href=x>http://a</a> <b onclick={() => new Notification("x")}/>'],
+      ["a.svelte", '<p>it\'s //</p> <b onclick={() => new Notification("x")}/>'],
+      ["a.svelte", '<p>src/*</p> <b onclick={() => new Notification("x")}/>'],
+      ["a.svelte", '<style>p::after { content: "osascript"; }</style>'],
+      ["a.rs", 'let s = "a\n// b"; run("osascript");'],
+      ["a.rs", 'let s = r#"say "hi" /* "#; run("osascript");'],
+      ["a.rs", 'let u = "http://a"; run("osascript");'],
+    ] as const;
+    expect(cases.filter(([path, source]) => notificationCalls(path, source).length === 0)).toEqual(
+      [],
+    );
   });
 
   test("Similar words are accepted", () => {
-    const source =
-      '// osascript\nconst a: NotificationAdapters = {}; client.onNotification("x"); "notifications" in config;';
-    expect(notificationCalls(source)).toEqual([]);
-    expect(notificationCalls("Incoming::Notification { method }")).toEqual([]);
-    expect(notificationCalls("enum Incoming {\n    Notification { method: String },\n}")).toEqual(
+    const cases = [
+      [
+        "a.ts",
+        '// osascript\nconst a: NotificationAdapters = {}; client.onNotification("x"); "notifications" in config;',
+      ],
+      ["a.rs", "Incoming::Notification { method }"],
+      ["a.rs", "enum Incoming {\n    Notification { method: String },\n}"],
+      ["a.svelte", "<!-- osascript, new Notification() -->\n<p>ok</p>"],
+      ["a.svelte", '<script lang="ts">\n  // osascript\n  /* notify-send */\n</script>'],
+      ["a.svelte", "<p>{/* new Notification() */ 1}</p>"],
+      ["a.svelte", "<style>\n  /* osascript */\n  p { color: red; }\n</style>"],
+      ["a.svelte", "\uFEFF<!-- osascript -->"],
+      ["a.rs", "// osascript"],
+      ["a.rs", "/* a /* b */ osascript */"],
+      ["a.rs", "fn f(a: &'static str) {} // osascript"],
+    ] as const;
+    expect(cases.filter(([path, source]) => notificationCalls(path, source).length > 0)).toEqual(
       [],
     );
   });
@@ -68,7 +91,7 @@ describe("notification guard", () => {
       files
         .filter((path) => path !== SELF && !BUILD_OUTPUT.test(path))
         .map(async (path) =>
-          notificationCalls(await Bun.file(resolve(ROOT, path)).text()).map(
+          notificationCalls(path, await Bun.file(resolve(ROOT, path)).text()).map(
             (call) => `${path}: ${call}`,
           ),
         ),
