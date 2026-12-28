@@ -22,11 +22,15 @@ The repository root SHALL contain a `Taskfile.yml` (go-task, `version: '3'`) tha
 - **THEN** a repository test asserts the umbrella and leaf task names, that each has a `desc` or is `internal`, the strict shell settings, and that no step of `e2e.yml` runs `bun run`, `bun test`, `bunx`, `cargo` or `go` directly
 
 ### Requirement: Grouped task names
-Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint`, `test`, `e2e` and `build` SHALL run their leaves: `fmt:ts`, `fmt:rust`, `fmt:go`; `lint:types`, `lint:ts`, `lint:format`, `lint:rust`, `lint:go`; `test:unit`, `test:rust`, `test:go`; `e2e:technical:replay`, `e2e:journeys:replay`; `build:web`, `build:pi-acp`. The Taskfile SHALL also provide `test:os`, `test:macos`, `e2e:journeys:record`, `e2e:technical:record`, `test:smoke`, `dev:web`, `check`, `setup` and a `default` task that lists the tasks.
+Task names SHALL be grouped with `:` by purpose. The umbrella tasks `fmt`, `lint`, `test`, `e2e` and `build` SHALL run their leaves: `fmt:ts`, `fmt:rust`, `fmt:go`; `lint:types`, `lint:ts`, `lint:format`, `lint:rust`, `lint:go`, `lint:exceptions`; `test:unit`, `test:rust`, `test:go`; `e2e:technical:replay`, `e2e:journeys:replay`; `build:web`, `build:pi-acp`. The Taskfile SHALL also provide `test:os`, `test:macos`, `e2e:journeys:record`, `e2e:technical:record`, `test:smoke`, `dev:web`, `check`, `setup` and a `default` task that lists the tasks.
 
 #### Scenario: Leaves are callable on their own
 - **WHEN** a contributor runs `task lint:rust`
-- **THEN** only the Rust format check, Clippy and the check for lint attributes in Rust production code run
+- **THEN** only the Rust format check and Clippy run
+
+#### Scenario: Exception check is its own leaf
+- **WHEN** a contributor runs `task lint:exceptions`
+- **THEN** only the check of `lint/exceptions.json` runs, for every language
 
 ### Requirement: Parallel unit tests
 `task test:unit` SHALL build the web app once before the tests and then run `bun test --parallel`, so test files run in parallel worker processes. Tests that need the compiled server SHALL use that build. Independent long-waiting cases in one file MAY run with `test.concurrent`; no test is skipped, moved out of `task test` or shortened to gain speed.
