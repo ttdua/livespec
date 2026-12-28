@@ -14,8 +14,13 @@ test("names the commands", () => {
     "task lint:types",
     "task lint:ts",
     "task lint:format",
+    "task lint:rust",
+    "task lint:go",
+    "task lint:exceptions",
     "task test",
     "task test:unit",
+    "task test:rust",
+    "task test:go",
     "task build:web",
     "go-task",
     "lefthook",
@@ -126,6 +131,17 @@ test("documents the user-journey commands and rule", () => {
 
 test("Rust production rules", () => {
   for (const text of ["unwrap", "#[cfg(test)]", "task lint:rust"]) {
+    expect(agents).toContain(text);
+  }
+});
+
+test("Exception rule", () => {
+  for (const text of [
+    "lint/exceptions.json",
+    "lint/strict-level.json",
+    "task lint:exceptions",
+    "waits for the owner's approval",
+  ]) {
     expect(agents).toContain(text);
   }
 });

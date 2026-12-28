@@ -7,7 +7,7 @@ Guide for coding agents and contributors working in the livespec monorepo (a Bun
 Commands are go-task tasks in `Taskfile.yml` (run `task` to list them). Install once: `bun install` (use `bun install --frozen-lockfile` in CI), then `brew install go-task lefthook` and `task setup` (installs the git hooks). On macOS also `brew install nono`: `task test:os`, which the pre-push hook runs, needs `nono` 0.84 on `PATH` (check `nono --version`; the session-pool README names the release archive).
 
 - `task check`: the full gate, stops at the first failing step:
-  1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `bun lint --type-aware --deny-warnings`; `task lint:format`: `bun fmt --check`; `task lint:rust`; `task lint:go`)
+  1. `task lint` (runs `task lint:types`: `bun check` for the root project, `scripts/design` and pi-acp, plus `svelte-check` for `apps/web`; `task lint:ts`: `bun lint --type-aware --deny-warnings`; `task lint:format`: `bun fmt --check`; `task lint:rust`; `task lint:go`; `task lint:exceptions`: the exception check, `bun scripts/lint/check-exceptions.ts`)
   2. `task test` (runs `task test:unit`: `bun test --parallel` on half the cores, `LIVESPEC_TEST_WORKERS=<n>` overrides; `task test:rust`; `task test:go`)
   3. `task build:web`: web app build
 - `task fmt`: write formatting (`bun fmt`, `cargo fmt`, `gofmt`)
@@ -35,7 +35,8 @@ When GitHub gives `test-macos` no runner (quota or capacity: the job ends with 0
 - `.e2e/cache/`: recorded cache of both browser test groups, committed; the rest of `.e2e/` is ignored output
 - `tests/e2e`: technical checks (`*.check.ts`, e2e Army), not journeys
 - `scripts/design`: design helper scripts, type-checked by their own tsconfig
-- `scripts/lint`: lint JS plugin with `bun:test` rules `bun lint` lacks, plus the repository's own rules such as `livespec/no-test-code-in-src`
+- `scripts/lint`: lint JS plugin with `bun:test` rules `bun lint` lacks, plus the repository's own rules such as `livespec/no-test-code-in-src`, and the exception checker (`check-exceptions.ts`, `exceptions/`)
+- `lint`: the registry of approved exceptions (`exceptions.json`) and the strict level of the checks (`strict-level.json`)
 
 ## Adding a package
 
@@ -61,9 +62,12 @@ When GitHub gives `test-macos` no runner (quota or capacity: the job ends with 0
 - Routes: pages with different functions have their own path under a shared layout with a navigation; the query string is only for filters and views of the same data, and `?d=` for the dialog stack.
 - GET requests never have side effects; mutations go through SvelteKit `command`/`form` (POST).
 - Pin exact versions; no ranges.
-- `bun lint` reads `.oxlintrc.json` and `bun fmt` reads `[fmt]` in `bunfig.toml`; always pass `--no-script`. Exclusions live only in these two root files and need the owner's approval; `packages/adapter-bun` is exempt from both checks. Editors show no inline lint findings yet, so run `task lint:ts`.
-- Lint is strict for production code and relaxed for test code; test code is selected by folder (`testFiles` in `.oxlintrc.json`), never by file name. In production code every suppression (`oxlint-disable*`, `eslint-disable*`, `@ts-expect-error`, `@ts-ignore`) needs an owner-approved entry in `lint/exceptions.json` (`file`, `rules`, the covered `code` line, `reason`, `approvedBy`); propose the fix first and ask before adding an entry. `task lint` also fails on stale entries.
-- Rust: `task lint:rust` refuses `unwrap`, `expect` and lint attributes (`#[allow]`, `#[expect]`, also through `cfg_attr`) in production code: `crates/*/src/` and `build.rs`. Items under `#[cfg(test)]` and `crates/*/tests/` are free.
+- `bun lint` reads `.oxlintrc.json` and `bun fmt` reads `[fmt]` in `bunfig.toml`; always pass `--no-script`. Exclusions live only in these two root files and need an approved entry; `packages/adapter-bun` is exempt from both checks. Editors show no inline lint findings yet, so run `task lint:ts`.
+- Lint is strict for production code and relaxed for test code; test code is selected by folder (`testFiles` in `.oxlintrc.json`), never by file name. `scripts/**` and `packages/*/scripts/**` are production code.
+- Exceptions: every suppression directive in production code (`oxlint-disable-next-line`, `oxlint-disable-line`, `eslint-disable-next-line`, `eslint-disable-line`, each with rule names, `@ts-expect-error`, `@ts-ignore`, `nolint`, Rust `#[expect]` and `#[rustfmt::skip]`) and every loosened setting (lint, format, type check or Clippy) needs an owner-approved entry in `lint/exceptions.json` (`kind`, `file`, `content`, `reason`, `approvedBy`). Fix the code first; if that is impossible, an agent proposes an entry and waits for the owner's approval. `task lint:exceptions` also fails on an entry that matches nothing.
+- Strict level: `lint/strict-level.json` records the minimum the configuration must meet; a new lint rule goes into both `.oxlintrc.json` and that file.
+- Never approvable: a directive with no fixed end or no named rule (`oxlint-disable`, `eslint-disable`, `@ts-nocheck`, `svelte-ignore`, `prettier-ignore`, `-line` forms and `nolint` without a rule), a directive whose comment spans several lines (`-line`, `-next-line` and `nolint`), a directive whose covered line does not hold the whole statement, a directive about later code whose comment does not stand alone on its line, a `nolint` after code that is not a `//` comment, Rust `#[allow]`, inner attributes and any attribute whose item brings in another file (`mod x;` or `include!`), any Rust `include!`, a `path` to anything but a production `.rs` file, a `tsconfig*.json` or `jsconfig*.json` that the strict level does not name, a component script block with a `type` attribute or another `lang` than `ts`, a `package.yaml`, a second lint or format configuration (names in any letter case), a `[lint]` section in `bunfig.toml`, a `prettier` key in a `package.json`, a tracked file that git ignores, a file name with `.min.`, `-min.` or `_min.`, a file extension not in lower case, and a Svelte warning filter.
+- Rust: `task lint:rust` refuses `unwrap` and `expect` in production code (`crates/*/src/` and `build.rs`), and no entry lifts that. `task lint:exceptions` reports lint attributes (`#[allow]`, `#[expect]`, `rustfmt::skip`, also through `cfg_attr`) there. Items under `#[cfg(test)]` and `crates/*/tests/` are free.
 - Use `#lib` imports instead of `$lib` in `apps/web`.
 - License: PolyForm Strict 1.0.0 (`LICENSE.md`); every `package.json` uses `"license": "SEE LICENSE IN LICENSE.md"`.
 

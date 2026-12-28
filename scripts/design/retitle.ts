@@ -13,4 +13,4 @@ for (const [id, b] of Object.entries(briefs)) {
   await $`gh issue edit ${issueNumber(id)} --repo ttdua/livespec --title ${title}`.quiet();
   process.stdout.write(".");
 }
-console.log(" done");
+process.stdout.write(" done\n");

@@ -6,14 +6,11 @@
   },
   "settings": {
     "livespec": {
-      "exceptions": "lint/exceptions.json",
       "testFiles": [
         "packages/*/tests/**",
-        "packages/*/scripts/**",
         "tests/**",
         "e2e/**",
         "e2e.config.ts",
-        "scripts/**",
         "crates/*/tests/**"
       ]
     }
@@ -80,7 +77,6 @@
     "eslint/no-unmodified-loop-condition": "error",
     "eslint/no-new": "error",
     "livespec/await-async-expect": "error",
-    "livespec/approved-exceptions": "error",
     "livespec/no-test-code-in-src": "error",
     "livespec/no-dropped-call-in-component": "error",
     "eslint/no-console": "error",
@@ -105,16 +101,13 @@
     {
       "files": [
         "packages/*/tests/**",
-        "packages/*/scripts/**",
         "tests/**",
         "e2e/**",
-        "e2e.config.ts",
-        "scripts/**",
+        "./e2e.config.ts",
         "crates/*/tests/**"
       ],
       "rules": {
         "typescript/await-thenable": "off",
-        "livespec/approved-exceptions": "off",
         "eslint/no-console": "off",
         "eslint/no-promise-executor-return": "off",
         "typescript/strict-void-return": "off",

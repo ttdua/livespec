@@ -10,7 +10,7 @@ const w = (id: string): number => {
   wave.set(id, v);
   return v;
 };
-rows.forEach((r) => w(r[1]));
+for (const r of rows) w(r[1]);
 const out: string[] = [];
 out.push(`---
 title: livespec workbench — change breakdown
@@ -49,4 +49,4 @@ for (const m of mods) {
       );
   out.push("");
 }
-console.log(out.join("\n"));
+process.stdout.write(`${out.join("\n")}\n`);

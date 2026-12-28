@@ -15,9 +15,9 @@ const w = (id: string, seen = new Set<string>()): number => {
   wave.set(id, v);
   return v;
 };
-rows.forEach((r) => w(r[1]));
+for (const r of rows) w(r[1]);
 const by = new Map<number, string[]>();
 for (const [id, v] of wave) by.set(v, [...(by.get(v) ?? []), id]);
 for (const [v, l] of [...by].toSorted((a, b) => a[0] - b[0]))
-  console.log(`wave ${v} (${l.length}): ${l.join(", ")}`);
-console.log("total", rows.length);
+  process.stdout.write(`wave ${v} (${l.length}): ${l.join(", ")}\n`);
+process.stdout.write(`total ${rows.length}\n`);

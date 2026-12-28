@@ -90,4 +90,4 @@ const result = {
 const outIndex = process.argv.indexOf("--out");
 const out = outIndex >= 0 ? process.argv[outIndex + 1] : undefined;
 if (out !== undefined && out !== "") await writeFile(out, `${JSON.stringify(result, null, 2)}\n`);
-console.log(JSON.stringify(result));
+process.stdout.write(`${JSON.stringify(result)}\n`);
