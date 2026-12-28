@@ -57,10 +57,12 @@ describe("notification guard", () => {
       ["a.rs", 'let s = "a\n// b"; run("osascript");'],
       ["a.rs", 'let s = r#"say "hi" /* "#; run("osascript");'],
       ["a.rs", 'let u = "http://a"; run("osascript");'],
+      ["a.rs", 'let c = \'"\'; let u = "//"; run("osascript");'],
     ] as const;
     expect(cases.filter(([path, source]) => notificationCalls(path, source).length === 0)).toEqual(
       [],
     );
+    expect(() => notificationCalls("a.svelte", "<b {")).toThrow("a.svelte does not parse");
   });
 
   test("Similar words are accepted", () => {
