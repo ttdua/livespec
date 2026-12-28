@@ -389,12 +389,12 @@ PR, or updates the open one. **Merge happens in the app** (rules in
 
 ## Notifications
 
-Desktop notifications from the app itself (`osascript` on macOS, `notify-send`
-on Linux), even with no tab open, plus a tab badge and browser notifications
-while a tab is open. Clicking a notification opens the matching review screen.
-**Only items that need the user's answer** notify (gates, questions, stuck
-reports, amendments, triage, new dependencies, blocking system problems).
-Finished workers or passing CI do not.
+Attention stays inside the web app. The tab title and the waiting-for-you badge
+carry the count of requests that need the user's answer, live, without a reload.
+**Only items that need the user's answer** count (gates, questions, stuck
+reports, amendments, triage, new dependencies). Finished workers or passing CI
+change nothing there. No native dialog, desktop notification or browser
+notification: the workbench sends none (owner decision, 2026-12-28, #453).
 
 ## Durable docs (project knowledge)
 
@@ -557,7 +557,7 @@ without one is shown as unsupported.
 
 ### 4. Notifications and chat carry the ask
 
-A notification and the chat widget show **the ask line and the "why now"
+The chat widget and the review screen show **the ask line and the "why now"
 line**, so the user knows what it is about before opening the screen.
 
 ### 5. Dialog stack (decided; supersedes the peek panel)
@@ -567,7 +567,7 @@ the current view (board, chat, change page), and every item opened from a
 dialog opens as **another dialog stacked on top**. Nothing navigates away.
 
 - **Review screens are dialogs**: a gate, question, stuck report, etc. opens as
-  a dialog from a notification, the chat, the board or the change page.
+  a dialog from the waiting list, the chat, the board or the change page.
 - **Every reference opens a stacked dialog**: requirement, unit, file excerpt,
   log, diff, finding, earlier answer, issue, Shaping, another change. Items
   inside that dialog open further dialogs the same way.
@@ -585,7 +585,7 @@ dialog opens as **another dialog stacked on top**. Nothing navigates away.
   reopened while the user reads) shows "Content changed" and a reload action;
   the request dialog disables its answer buttons as the shared rules say.
 - **Deep links.** Every dialog stack has a URL, so it can be reopened, shared
-  between tabs and opened from a desktop notification.
+  between tabs and opened from a shared link.
 
 ### 6. One dialog layout for every item (decided)
 

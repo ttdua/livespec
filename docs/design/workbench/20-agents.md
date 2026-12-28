@@ -175,7 +175,7 @@ User ──message+refs──► Orchestrator ──route──┬─ answer in 
 
 Main agent ──ack──────────────► chat (one line under the user's message)
            ──progress─────────► timeline only
-           ──request──────────► review screen + notification   (keeps working)
+           ──request──────────► review screen + waiting count   (keeps working)
            ──ready/blocked────► Orchestrator ──► short chat message + widget
 
 User answers on review screen ──► Input ──► Main agent (woken)
@@ -731,7 +731,7 @@ use and for reviewing other people's PRs.
   or adjusted); a bar with what waits for the user.
 - **Links both ways:** a change's first timeline row links to its Shaping; the
   Shaping lists its changes; issues link to both.
-- Chat widget, the "waiting for you" list and desktop notifications cover
+- Chat widget, the "waiting for you" list and the waiting count cover
   Shapings as they cover changes.
 - **No Start and no priority:** a Shaping runs as soon as it is opened (it is
   read-only and mostly a conversation). A per-app limit on concurrent shaping

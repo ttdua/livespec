@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how the livespec workbench tells the user that an answer is needed, and only then: desktop notifications from the server (an `osascript` dialog on macOS, `notify-send` on Linux) for requests that start waiting for the user and for blocking system problems, read from a `SystemProblemFeed` port; browser notifications from a per-project newly-waiting live feed while a project tab is open and permission is granted, with a permission control; a `(<n>)` tab-title badge; deep links that open the item's dialog; no desktop notification while a tab of the project listens; and quiet failure when a notification cannot be shown.
+Defines how the livespec workbench tells the user that an answer is needed: only inside its own pages, through a `(<n>)` tab-title badge next to the waiting-for-you badge of the shell, and never through a native dialog, a desktop notification or a browser notification.
 
 ## Requirements
 
