@@ -39,7 +39,6 @@ export function appOptions(group: Group): {
     env: {
       LIVESPEC_DATA_DIR: path.join(ROOT, runDir, "data"),
       LIVESPEC_DEV_FIXTURE: "1",
-      LIVESPEC_NOTIFICATIONS_DESKTOP: "0",
     },
     log: path.join(runDir, "app.log"),
     autoStart: false,

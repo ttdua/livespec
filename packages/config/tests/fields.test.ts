@@ -27,7 +27,6 @@ describe("env names", () => {
       "LIVESPEC_TELEMETRY_LOGS",
       "LIVESPEC_LOG_LEVEL",
       "LIVESPEC_FORGE_TEA_CONFIG",
-      "LIVESPEC_NOTIFICATIONS_DESKTOP",
     ]);
   });
 
@@ -50,7 +49,6 @@ describe("settings field names", () => {
       ["telemetry.logs", "logs"],
       ["log.level", "level"],
       ["forge.tea_config", "teaConfig"],
-      ["notifications.desktop", "desktop"],
     ]);
   });
 
@@ -75,10 +73,9 @@ describe("settings field names", () => {
       "logs",
       "level",
       "teaConfig",
-      "desktop",
     ];
     expect(SETTING_FIELDS).toEqual(names);
-    expect(new Set(SETTING_FIELDS).size).toBe(12);
+    expect(new Set(SETTING_FIELDS).size).toBe(11);
     expect(SETTING_FIELDS).toEqual(FIELDS.flatMap((f) => (f.name ? [f.name] : [])));
   });
 });
@@ -117,12 +114,6 @@ describe("fromString", () => {
   test("forge.tea_config is a non-empty string", () => {
     expect(accepts("forge.tea_config", "")).toBe(false);
     expect(accepts("forge.tea_config", "/etc/tea.yml")).toBe(true);
-  });
-
-  test("notifications.desktop is a boolean", () => {
-    for (const raw of ["true", "false", "1", "0"])
-      expect(accepts("notifications.desktop", raw)).toBe(true);
-    expect(accepts("notifications.desktop", "off")).toBe(false);
   });
 
   test("log level", () => {
