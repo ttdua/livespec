@@ -39,7 +39,10 @@ async function closeLateStart(
   started: Async<SessionHandle, AgentSessionErrorCode>,
 ): Promise<void> {
   try {
-    if ((await started).ok) await core.deps.port.close(s);
+    if (!(await started).ok) return;
+    const closed = await core.deps.port.close(s);
+    if (closed.ok || closed.error.code === "not-found") return;
+    core.deps.logger.warn("late agent start not closed", { sessionId: s, code: closed.error.code });
   } catch (error) {
     core.deps.logger.warn("late agent start failed", { sessionId: s, error: errorName(error) });
   }

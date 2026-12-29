@@ -85,7 +85,7 @@ function setup(
   return { request, opened };
 }
 
-const ask = { projectId: PROJECT, changeId: CHANGE, generation: 2 };
+const ask = { projectId: PROJECT, changeId: CHANGE };
 
 describe("mainSessionRequest", () => {
   test("a started change gets a main request in its worktree", async () => {
@@ -97,7 +97,6 @@ describe("mainSessionRequest", () => {
       cwd: "/home/u/ls_projects/acme/api/.worktrees/per-ip-cap",
       work: { kind: "main", phase: "specify", areas: [], ui: false },
       phaseKind: "specify",
-      generation: 2,
       taskId: `change:${CHANGE}`,
       priority: "high",
       pack: { versionId: "v2", phaseId: "define" },

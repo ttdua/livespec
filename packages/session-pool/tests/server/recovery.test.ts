@@ -563,6 +563,35 @@ describe("recovery", () => {
     expect(views.length).toBeGreaterThanOrEqual(1);
   });
 
+  test("Replaced session is not resumed", async () => {
+    const { bed, id } = await started();
+    const old = await bed.repo.find(id);
+    if (old === undefined) throw new Error("no session");
+    const next = idOf("session", "s-next");
+    await bed.repo.insert({ ...old, id: next, generation: 2, createdAt: bed.clock.now() });
+    const after = await restart(bed, true);
+    await after.pool.recover(ORIGIN);
+    expect(await stateOf(after, id)).toBe("closed");
+    expect(endedReasons(after, id)).toEqual(["closed"]);
+    expect(after.port.requestOf(id)).toBeUndefined();
+    await until(async () => (await stateOf(after, next)) === "idle");
+  });
+
+  test("a resting session that was replaced is closed", async () => {
+    const bed = await createBed();
+    beds.push(bed);
+    const id = await openIdle(bed, scoutRequest());
+    await bed.pool.rest(id);
+    const old = await bed.repo.find(id);
+    if (old === undefined) throw new Error("no session");
+    const next = idOf("session", "s-next");
+    await bed.repo.insert({ ...old, id: next, createdAt: bed.clock.now() });
+    const after = await restart(bed, true);
+    await after.pool.recover(ORIGIN);
+    expect(await stateOf(after, id)).toBe("closed");
+    await until(async () => (await stateOf(after, next)) === "idle");
+  });
+
   test("Successor stored before the starting session fails", async () => {
     const bed = await createBed();
     beds.push(bed);

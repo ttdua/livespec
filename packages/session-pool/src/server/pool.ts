@@ -1,6 +1,7 @@
 import { errorName } from "../error-name.ts";
 import type { PoolCore } from "./context.ts";
 import type { SessionPool, SessionPoolDeps } from "./deps.ts";
+import { scheduleDelivery } from "./delivery.ts";
 import { enqueueInput } from "./enqueue.ts";
 import { subscribeChangeEvents } from "./change-events.ts";
 import { createActivityPublisher, createSessionEvents } from "./events.ts";
@@ -28,7 +29,7 @@ import { recoverSessions } from "./recovery.ts";
 import { createRemovals } from "./removals.ts";
 import { replaceSession } from "./replace.ts";
 import { createScheduler } from "./scheduler.ts";
-import { createSessionSerial } from "./serial.ts";
+import { createKeyedSerial, createSessionSerial } from "./serial.ts";
 import { tracedCommand } from "./traced.ts";
 import { slotOrderOf } from "./slot-order.ts";
 import { serveWake } from "./wake.ts";
@@ -40,6 +41,8 @@ function createCore(deps: SessionPoolDeps): PoolCore {
     serial: createSessionSerial(),
     interrupts: createSessionSerial(),
     stops: new Set(),
+    replacements: createKeyedSerial(),
+    gathers: new Set(),
     scheduler: createScheduler(
       deps.clock,
       deps.logger,
@@ -64,8 +67,18 @@ function createCore(deps: SessionPoolDeps): PoolCore {
         deps.logger.warn("session scheduling failed", { error: errorName(error) });
       });
     },
+    deliverSoon: (s) => void scheduleDelivery(core, s),
   };
   return core;
+}
+
+/** Resolves once no chain, scheduler run or gather is left, those they start in turn included. */
+async function drain(core: PoolCore): Promise<void> {
+  do {
+    await core.serial.idle();
+    await core.scheduler.idle();
+    await Promise.all(core.gathers);
+  } while (core.serial.busy() || core.gathers.size > 0);
 }
 
 /** The facade: composes the units; holds no state of its own. */
@@ -101,9 +114,9 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
       tracedCommand(deps.tracer, "interrupt", { "session.id": s }, () => interruptSession(core, s)),
     close: (s) =>
       tracedCommand(deps.tracer, "close", { "session.id": s }, () => stopSession(core, s)),
-    replace: (s, generation) =>
-      tracedCommand(deps.tracer, "replace", { "session.id": s, generation }, () =>
-        replaceSession(core, s, generation),
+    replace: (s, o) =>
+      tracedCommand(deps.tracer, "replace", { "session.id": s }, () =>
+        replaceSession(core, s, o?.inheritWait === true),
       ),
     listSessions: (q) => listSessions(deps.repo, q),
     session: (s) => readSession(deps.repo, s),
@@ -136,8 +149,8 @@ export function createSessionPool(deps: SessionPoolDeps): SessionPool {
         await core.interrupts.idle();
         // After the interrupts, which start them; before the chains, which they add work to.
         await Promise.all(core.stops);
-        await core.serial.idle();
-        await core.scheduler.idle();
+        await core.replacements.idle();
+        await drain(core);
         await core.removals.idle();
       } finally {
         // Only now: a row still being written needs its session's secrets.

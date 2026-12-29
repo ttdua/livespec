@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import type { SessionId } from "@livespec/contracts";
+import { domainError, err, type SessionId } from "@livespec/contracts";
 import { AGENT, createBed, ORIGIN, type Bed } from "../testing/index.ts";
 import {
   enqueueOk,
   mainRequest,
   openIdle,
   openOk,
+  replaceOk,
   scoutRequest,
   settled,
   stateOf,
@@ -139,12 +140,11 @@ describe("an agent that is silent while it is created", () => {
     const release = bed.port.holdStarts();
     const id = await openOk(bed, mainRequest());
     await until(() => bed.port.isStarting(id));
-    const next = await bed.pool.replace(id, 2);
-    expect(next.ok).toBe(true);
+    const next = await replaceOk(bed, id);
     expect(await stateOf(bed, id)).toBe("closed");
     release();
-    // The handoff instruction reaches the successor, so its launch went through.
-    if (next.ok) await until(() => bed.port.delivered(next.value).length === 1);
+    // The handoff reaches the successor, so its launch went through.
+    await until(() => bed.port.delivered(next).length === 1);
   });
 
   test("Dispose settles and keeps the session starting", async () => {
@@ -282,6 +282,29 @@ describe("agent start limit", () => {
       return state.ok && state.value === "closed";
     });
     expect(await stateOf(bed, id)).toBe("failed");
+  });
+
+  test("A late start whose close is refused is logged by code", async () => {
+    const bed = await newBed();
+    const release = bed.port.holdStarts();
+    const id = await openOk(bed, scoutRequest());
+    await until(() => bed.port.isStarting(id));
+    let closes = 0;
+    bed.port.close = async () => {
+      closes += 1;
+      return closes === 1
+        ? { ok: true, value: undefined }
+        : err(domainError("failed", "secret path"));
+    };
+    bed.timers.tick(LIMIT_MS);
+    await until(async () => (await stateOf(bed, id)) === "failed");
+    release();
+    await until(() => bed.logger.logs.some((l) => l.msg === "late agent start not closed"));
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "late agent start not closed",
+      fields: { sessionId: id, code: "failed" },
+    });
   });
 
   test("Disposing during a start leaves no timer", async () => {

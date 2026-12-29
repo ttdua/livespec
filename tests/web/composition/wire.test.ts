@@ -2105,7 +2105,6 @@ describe("Shaping agent tools in the app", () => {
       subject: { kind: "shaping", id: t.shapingId },
       cwd: "/w",
       work: { kind: "shaping" },
-      generation: 1,
       taskId: `shaping:${t.shapingId}`,
       projectId: t.projectId,
     });
@@ -2135,7 +2134,6 @@ describe("Shaping agent tools in the app", () => {
       subject: { kind: "shaping", id: t.shapingId },
       cwd: "/w",
       work: { kind: "shaping" },
-      generation: 1,
       taskId: `shaping:${t.shapingId}`,
       projectId: t.projectId,
     });
@@ -2199,7 +2197,6 @@ describe("Scout results in the app", () => {
       subject: { kind: "shaping", id: shapingId },
       cwd: changeWorktreeOf(world),
       work: { kind: "shaping" },
-      generation: 1,
       taskId: `shaping:${shapingId}`,
       projectId,
     });

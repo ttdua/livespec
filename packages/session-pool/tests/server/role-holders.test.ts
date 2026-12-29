@@ -10,7 +10,7 @@ import {
 } from "../../src/store/index.ts";
 import type { NewSession } from "../../src/store/records.ts";
 import { createBed, PROJECT, type Bed } from "../testing/index.ts";
-import { CHANGE, mainRequest, SHAPING } from "../testing/support.ts";
+import { CHANGE, mainRequest, openOk, replaceOk, SHAPING } from "../testing/support.ts";
 
 const beds: Bed[] = [];
 afterEach(async () => {
@@ -101,6 +101,16 @@ for (const sqlite of [true, false]) {
       expect((await holders.ofSubject(subject))?.id).toBe(next.id);
     });
 
+    test("the holder of a Shaping is its Shaping session stored last, not a scout", async () => {
+      const bed = await newBed(sqlite);
+      const shaping = { kind: "shaping", id: SHAPING } as const;
+      const main = { subject: shaping, role: "shaping", taskId: `shaping:${SHAPING}` } as const;
+      await bed.repo.insert(session("s-1", { ...main, generation: 1 }));
+      const { session: next } = await bed.repo.insert(session("s-2", { ...main, generation: 2 }));
+      await bed.repo.insert(session("s-3", { subject: shaping, role: "scout" }));
+      expect((await createRoleHolders(bed.repo).ofSubject(shaping))?.id).toBe(next.id);
+    });
+
     test("an unknown session and a subject without a session have no holder", async () => {
       const bed = await newBed(sqlite);
       const holders = createRoleHolders(bed.repo);
@@ -112,17 +122,15 @@ for (const sqlite of [true, false]) {
   describe(`Role holder reads: ${sqlite ? "SQLite" : "in memory"}`, () => {
     test("Successor holds the role", async () => {
       const bed = await newBed(sqlite);
-      const opened = await bed.pool.open(mainRequest());
-      if (!opened.ok) throw new Error(opened.error.code);
-      const replaced = await bed.pool.replace(opened.value, 2);
-      if (!replaced.ok) throw new Error(replaced.error.code);
+      const first = await openOk(bed, mainRequest());
+      const next = await replaceOk(bed, first);
       const holders = createRoleHolders(bed.repo);
-      expect((await holders.of(opened.value))?.id).toBe(replaced.value);
-      expect((await holders.of(replaced.value))?.id).toBe(replaced.value);
-      expect((await holders.ofSubject(subject))?.id).toBe(replaced.value);
-      expect(await currentOf(bed)).toEqual([replaced.value]);
-      expect((await bed.pool.session(opened.value))?.current).toBe(false);
-      expect((await bed.pool.session(replaced.value))?.current).toBe(true);
+      expect((await holders.of(first))?.id).toBe(next);
+      expect((await holders.of(next))?.id).toBe(next);
+      expect((await holders.ofSubject(subject))?.id).toBe(next);
+      expect(await currentOf(bed)).toEqual([next]);
+      expect((await bed.pool.session(first))?.current).toBe(false);
+      expect((await bed.pool.session(next))?.current).toBe(true);
     });
   });
 }

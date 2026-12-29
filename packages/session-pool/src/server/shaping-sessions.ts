@@ -1,10 +1,17 @@
-import type { Clock, Logger, SessionId, ShapingId } from "@livespec/contracts";
+import {
+  ok,
+  type Async,
+  type Clock,
+  type Logger,
+  type SessionId,
+  type ShapingId,
+} from "@livespec/contracts";
 import type { InputQueue, NewInput } from "@livespec/inputs";
 import { planReplacement } from "../domain/replacement-budget.ts";
 import { errorName } from "../error-name.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
 import { createDelayedRuns, type DelayedRuns } from "./delayed-runs.ts";
-import type { OpenSessionRequest, PoolTimers, SessionPool } from "./deps.ts";
+import type { OpenSessionRequest, PoolTimers, SessionPool, SessionPoolErrorCode } from "./deps.ts";
 
 /** A Shaping session is replaced after failures without a finished turn only up to this run. */
 export const SHAPING_FAILURE_CAP = 3;
@@ -37,7 +44,7 @@ type ShapingSessionAnswer = {
 /** What the pool knows of a Shaping: its session's open request, context text and sources. */
 export type ShapingSessionSource = {
   /** `undefined` when the Shaping cannot have a session (not active, project unreadable). */
-  read(shapingId: ShapingId, generation: number): Promise<ShapingSessionAnswer | undefined>;
+  read(shapingId: ShapingId): Promise<ShapingSessionAnswer | undefined>;
 };
 
 type EnsureOutcome = "opened" | "live" | "none";
@@ -105,7 +112,7 @@ function coveredBy(shapingId: ShapingId, keys: readonly string[]): number | unde
 
 /**
  * Gives `session` the context once, then every source numbered above what its context covers.
- * Without a context no source is sent: the next ensure sends both.
+ * Without a context no source is sent: the next ensure sends both. Does not wait for the agent.
  */
 async function deliverSources(
   deps: Pick<ShapingSessionsDeps, "pool" | "queue" | "logger">,
@@ -115,7 +122,9 @@ async function deliverSources(
 ): Promise<void> {
   const held = (await deps.queue.list({ sessionId: session })).map((i) => i.idempotencyKey);
   const send = (input: Pick<NewInput, "class" | "text" | "idempotencyKey">) =>
-    deps.pool.enqueue(session, { projectId: answer.request.projectId, ...input });
+    deps.pool.enqueue(session, { projectId: answer.request.projectId, ...input }, undefined, {
+      delivery: "background",
+    });
 
   let covers = coveredBy(shapingId, held);
   if (covers === undefined) {
@@ -198,6 +207,15 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     });
   }
 
+  async function openOrReplace(
+    request: OpenSessionRequest,
+    latest: SessionId | undefined,
+  ): Async<SessionId, SessionPoolErrorCode> {
+    if (latest === undefined) return pool.open(request);
+    const replaced = await pool.replace(latest);
+    return replaced.ok ? ok(replaced.value.session) : replaced;
+  }
+
   async function openNext(
     id: ShapingId,
     rows: readonly SessionRecord[],
@@ -212,13 +230,9 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
       return "none";
     }
     const latest = rows.at(-1);
-    const generation = Math.max(0, ...rows.map((r) => r.generation ?? 0)) + 1;
-    const answer = await source.read(id, generation);
+    const answer = await source.read(id);
     if (answer === undefined) return "none";
-    const opened =
-      latest === undefined
-        ? await pool.open(answer.request)
-        : await pool.replace(latest.id, generation);
+    const opened = await openOrReplace(answer.request, latest?.id);
     if (!opened.ok) {
       logger.warn("shaping session not opened", { shapingId: id, error: opened.error.code });
       return "none";
@@ -234,7 +248,7 @@ export function createShapingSessions(deps: ShapingSessionsDeps): ShapingSession
     delayed.cancel(id);
     const live = rows.findLast(isLive);
     if (live === undefined) return openNext(id, rows, retry);
-    const answer = await source.read(id, live.generation ?? 1);
+    const answer = await source.read(id);
     if (answer !== undefined) await deliverSources(deps, id, live.id, answer);
     return "live";
   }

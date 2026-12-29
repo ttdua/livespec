@@ -44,7 +44,7 @@ export function createFixtureSessions(pool: () => Promise<Pool>): FixtureSession
       projects.clear();
       pooled.clear();
     },
-    async open({ projectId, changeId, generation }) {
+    async open({ projectId, changeId }) {
       if (!projects.has(projectId)) return nextFake();
       const opened = await (
         await pool()
@@ -55,15 +55,14 @@ export function createFixtureSessions(pool: () => Promise<Pool>): FixtureSession
         cwd: fixtureWorktree(changeId),
         work: { kind: "main", phase: "specify", areas: [], ui: false },
         phaseKind: "specify",
-        generation,
         taskId: `change:${changeId}`,
       });
       return opened.ok ? remembered(opened.value) : unavailable(opened.error.message);
     },
-    async replace({ from, generation }) {
+    async replace({ from }) {
       if (!pooled.has(from)) return nextFake();
-      const replaced = await (await pool()).replace(from, generation);
-      return replaced.ok ? remembered(replaced.value) : unavailable(replaced.error.message);
+      const replaced = await (await pool()).replace(from);
+      return replaced.ok ? remembered(replaced.value.session) : unavailable(replaced.error.message);
     },
     async interrupt(session) {
       if (!pooled.has(session)) return ok(undefined);

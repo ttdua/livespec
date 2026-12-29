@@ -113,7 +113,6 @@ describe("createShapingSessions", () => {
     const { sessions } = setup(bed);
     await sessions.ensure(SHAPING);
     const first = (await rows(bed))[0]!;
-    await until(async () => (await stateOf(bed, first.id)) === "idle");
     await until(async () => (await stateOf(bed, first.id)) === "running");
     bed.port.finishTurn(first.id);
     await until(async () => (await bed.repo.find(first.id))?.warmUntil !== null);
@@ -177,7 +176,6 @@ describe("createShapingSessions", () => {
     const { sessions } = setup(bed);
     await sessions.ensure(SHAPING);
     const first = (await rows(bed))[0]!;
-    await until(async () => (await stateOf(bed, first.id)) === "idle");
     await until(async () => (await stateOf(bed, first.id)) === "running");
     bed.port.finishTurn(first.id);
     await until(async () => (await bed.repo.find(first.id))?.warmUntil !== null);
@@ -205,12 +203,37 @@ describe("createShapingSessions", () => {
     expect(contexts).toHaveLength(1);
   });
 
+  test("Ensuring does not wait for the agent", async () => {
+    bed = await createBed(BED);
+    const { sessions, answers } = setup(bed);
+    await sessions.ensure(SHAPING);
+    const id = (await rows(bed))[0]!.id;
+    await contextRead(bed, id);
+    await until(async () => (await stateOf(bed, id)) === "running");
+    bed.port.holdDeliveries();
+    const asked = Promise.withResolvers<void>();
+    const deliver = bed.port.deliver.bind(bed.port);
+    bed.port.deliver = (s, input) => {
+      asked.resolve();
+      return deliver(s, input);
+    };
+    addSource(answers);
+    expect(await sessions.ensure(SHAPING)).toBe("live");
+    await asked.promise;
+    const before = bed.timers.pending();
+    const closing = sessions.close(SHAPING);
+    await until(() => bed.timers.pending() > before);
+    bed.timers.tick(10_000);
+    await closing;
+    expect(await stateOf(bed, id)).toBe("closed");
+  });
+
   test("closing stops the Shaping session and its scouts", async () => {
     bed = await createBed(BED);
     const { sessions } = setup(bed);
     await sessions.ensure(SHAPING);
     const main = (await rows(bed))[0]!;
-    await until(async () => (await stateOf(bed, main.id)) === "idle");
+    await until(async () => (await stateOf(bed, main.id)) === "running");
     const scoutAt = (taskId: string): OpenSessionRequest =>
       scoutRequest({ subject: { kind: "shaping", id: SHAPING }, taskId });
     const scout = await openIdle(bed, scoutAt("t1"));
@@ -227,7 +250,7 @@ describe("createShapingSessions", () => {
     const { sessions: opener } = setup(bed);
     await opener.ensure(SHAPING);
     const main = (await rows(bed))[0]!;
-    await until(async () => (await stateOf(bed, main.id)) === "idle");
+    await until(async () => (await stateOf(bed, main.id)) === "running");
     const scout = await openIdle(
       bed,
       scoutRequest({ subject: { kind: "shaping", id: SHAPING }, taskId: "t1" }),
@@ -469,10 +492,10 @@ describe("failed source delivery", () => {
     open: bed.pool.open,
     replace: bed.pool.replace,
     close: bed.pool.close,
-    enqueue: async (s, input, trigger) =>
+    enqueue: async (s, input, trigger, options) =>
       refused.has(input.text)
         ? err(domainError("invalid-input", `refused ${input.text}`))
-        : bed.pool.enqueue(s, input, trigger),
+        : bed.pool.enqueue(s, input, trigger, options),
   });
 
   test("failed context holds the sources back", async () => {

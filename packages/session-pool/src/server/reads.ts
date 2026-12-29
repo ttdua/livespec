@@ -4,7 +4,7 @@ import type { ActivityRow } from "../domain/values.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
 import type { SessionRecord, SessionRepository } from "../store/index.ts";
 import type { SessionView } from "./deps.ts";
-import { createRoleHolders, holderIds } from "./role-holders.ts";
+import { holderIds } from "./role-holders.ts";
 
 export async function listSessions(
   repo: SessionRepository,
@@ -23,8 +23,8 @@ export async function readSession(
 ): Promise<SessionView | undefined> {
   const record = await repo.find(s);
   if (record === undefined) return undefined;
-  const holder = await createRoleHolders(repo).of(s);
-  return viewOf(record, holder?.id === record.id);
+  const holders = holderIds(await repo.listBySubject(record.subject));
+  return viewOf(record, holders.has(s));
 }
 
 function viewOf(r: SessionRecord, current: boolean): SessionView {

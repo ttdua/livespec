@@ -11,7 +11,11 @@ describeSessionRepositoryContract("SQLite", async () => {
   const store = await createTestStore<OutboxTables & SessionsTables>({
     modules: [sessionsMigrations],
   });
-  return { repo: sqliteSessionRepository(store.db), dispose: () => store.dispose() };
+  return {
+    repo: sqliteSessionRepository(store.db),
+    trx: store.db,
+    dispose: () => store.dispose(),
+  };
 });
 
 test("A stored brief that is not a WorkBrief fails parsing", async () => {
