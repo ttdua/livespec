@@ -128,7 +128,7 @@ async function givePhaseEntry(
   return sent.ok ? ok(undefined) : unavailable();
 }
 
-/** A failure is logged only: the context and phase entry are delivered already. */
+/** A failure is logged only, so that it does not fail a briefing for what was delivered. */
 async function giveIncoming(deps: ChangesServiceDeps, change: Change): Promise<void> {
   try {
     await deps.incoming.handOver(change.id);
@@ -145,13 +145,14 @@ async function giveLacking(deps: ChangesServiceDeps, id: ChangeId): Promise<Step
   const context = await giveContext(deps, change, session);
   if (!context.ok) return context;
   const entry = await givePhaseEntry(deps, change, session);
-  if (entry.ok) await giveIncoming(deps, change);
+  await giveIncoming(deps, change);
   return entry;
 }
 
 /**
- * Gives the change's current main session what it lacks: the context, then the current phase entry,
- * then the incoming findings. Idempotent; a failure is logged and leaves the rest to a later call.
+ * Gives the change's current main session what it lacks: the context, then the current phase entry.
+ * Once the context is given, the incoming findings are handed over, also when the phase entry
+ * failed. Idempotent; a failure is logged and leaves the rest to a later call.
  */
 export type BriefMainSession = (id: ChangeId) => Promise<Step>;
 

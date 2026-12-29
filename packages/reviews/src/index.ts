@@ -44,3 +44,4 @@ export type {
   ReviewsUnitReviews,
 } from "./server/adapters.ts";
 export { findingItemSource } from "./server/item-source.ts";
+export { findingOfHandoffKey, handoffKey } from "./domain/handoff-key.ts";

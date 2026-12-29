@@ -474,6 +474,15 @@ describe("Incoming findings", () => {
     );
   });
 
+  test("a failing phase entry after the context still hands the incoming findings over", async () => {
+    const h = await setup();
+    const change = await create(h, "x");
+    h.phaseEntries.failNext();
+    must(await h.service.start(change.id, "user"));
+    expect(h.incoming.handedOver).toEqual([change.id]);
+    expect(h.inputs.inputs.map((i) => i.key)).toEqual([`change:${change.id}:context`]);
+  });
+
   test("a failing incoming read keeps Start committed and is retried", async () => {
     const h = await setup();
     const change = await create(h, "x");

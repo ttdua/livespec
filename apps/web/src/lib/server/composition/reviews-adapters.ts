@@ -9,29 +9,29 @@ import {
   domainError,
   err,
   ok,
-  parseId,
   type Async,
   type ChangeId,
-  type FindingId,
   type GitPort,
   type ProjectId,
 } from "@livespec/contracts";
-import type { InputQueue } from "@livespec/inputs";
+import { TRANSFERABLE_STATES, type Input, type InputQueue } from "@livespec/inputs";
 import type { PackRepository } from "@livespec/packs";
 import { parseReference } from "@livespec/references";
 import type { ReferenceSearch } from "@livespec/references/server";
 import { changeBranch, changePath, type RepoWorkspace } from "@livespec/repo-git";
-import type {
-  ChangeFact,
-  ChangeFacts,
-  ChangeHeads,
-  FixEvidence,
-  FollowUpWork,
-  HandoffInputs,
-  ReviewLimits,
-  ShapingFacts,
-  UnitFiles,
+import {
+  findingOfHandoffKey,
+  type ChangeFact,
+  type ChangeFacts,
+  type ChangeHeads,
+  type FixEvidence,
+  type FollowUpWork,
+  type HandoffInputs,
+  type ReviewLimits,
+  type ShapingFacts,
+  type UnitFiles,
 } from "@livespec/reviews";
+import type { SessionView } from "@livespec/session-pool/server";
 import type { ShapingsService } from "@livespec/shapings";
 import type { Receipt, UnitRepository } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
@@ -286,35 +286,40 @@ export function followUpWorkOf(deps: {
   };
 }
 
-const HANDOFF_KEY = /^finding:(.+):handoff$/;
+/** The pool's listing, as far as it names a change's main sessions. */
+type MainSessionList = {
+  listSessions(filter: {
+    changeId: ChangeId;
+  }): Promise<readonly Pick<SessionView, "id" | "role">[]>;
+};
 
-function handedOff(keys: readonly string[]): ReadonlySet<FindingId> {
-  const ids = keys.flatMap((key) => {
-    const parsed = parseId("finding", HANDOFF_KEY.exec(key)?.[1] ?? "");
-    return parsed.ok ? [parsed.value] : [];
-  });
-  return new Set(ids);
-}
+const isUnread = (input: Input): boolean => TRANSFERABLE_STATES.includes(input.state);
 
 /**
- * Handoff Inputs through the Input queue. What the main session holds is one read of its Inputs:
- * its context Input is the one with the change's context key, or that key followed by a session id.
+ * Handoff Inputs through the Input queue. The main session holds its own Inputs and the unread ones
+ * of the change's earlier main sessions, which are on their way to it; both are one read of the
+ * Inputs. A context Input is one with the change's context key, or that key followed by a session id.
  */
 export function handoffInputsOf(
   queue: Pick<InputQueue, "enqueue" | "list">,
   mains: MainSessionReader,
+  pool: () => MainSessionList,
 ): HandoffInputs {
   return {
     held: async (changeId) => {
       const session = await mains.current(changeId);
       if (session === undefined) return undefined;
-      const inputs = await queue.list({ sessionId: session });
+      const sessions = await pool().listSessions({ changeId });
+      const earlier = sessions.filter((s) => s.role === "main" && s.id !== session);
+      const stored = await queue.list({ sessionIds: [session, ...earlier.map((s) => s.id)] });
+      const inputs = stored.filter((i) => i.sessionId === session || isUnread(i));
       const key = `change:${changeId}:context`;
       const contexts = inputs.filter((i) => `${i.idempotencyKey}:`.startsWith(`${key}:`));
+      const handoffs = inputs.flatMap((i) => findingOfHandoffKey(i.idempotencyKey) ?? []);
       return {
         session,
         ...(contexts.length === 0 ? {} : { context: contexts.map((i) => i.text).join("\n\n") }),
-        handoffs: handedOff(inputs.map((i) => i.idempotencyKey)),
+        handoffs: new Set(handoffs),
       };
     },
     enqueue: async ({ projectId, sessionId, key, text }) => {

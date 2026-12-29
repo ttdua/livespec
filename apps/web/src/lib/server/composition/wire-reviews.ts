@@ -46,6 +46,7 @@ import {
   RequestsToken,
   ReviewsLifecycleToken,
   ReviewsToken,
+  SessionPoolToken,
   ShapingsToken,
   StoreToken,
   TracerToken,
@@ -95,7 +96,9 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
       shapings: () => r.resolve(ShapingsToken),
     }),
     shapings: shapingFactsOf(() => r.resolve(ShapingsToken)),
-    handoff: handoffInputsOf(r.resolve(InputQueueToken), mainSessionReaderOf(r)),
+    handoff: handoffInputsOf(r.resolve(InputQueueToken), mainSessionReaderOf(r), () =>
+      r.resolve(SessionPoolToken),
+    ),
     clock: r.resolve(ClockToken),
     ids: r.resolve(IdGeneratorToken),
     bus: r.resolve(EventBusToken),

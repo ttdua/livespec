@@ -218,6 +218,11 @@ describe("reviewLimitsOf", () => {
   });
 });
 
+/** The pool's listing of the change's main sessions. */
+const sessionsOf =
+  (...ids: SessionId[]) =>
+  () => ({ listSessions: async () => ids.map((id) => ({ id, role: "main" as const })) });
+
 describe("handoffInputsOf", () => {
   const handoffSetup = async () => {
     const store = await createTestStore({ modules: [inputsMigrations] });
@@ -252,6 +257,14 @@ describe("handoffInputsOf", () => {
       store,
       queue,
       enqueue,
+      /** The session got the Input of the key, and has read it when `read`. */
+      deliver: async (key: string, read: boolean) => {
+        const input = await queue.byKey(key);
+        if (input === undefined) throw new Error(`no input ${key}`);
+        const inputs = sqliteInputsRepositories(store.db).inputs;
+        await inputs.markDelivered(input.id, input.sessionId, "started", new Date(0));
+        if (read) await inputs.markRead([input.id], input.sessionId, new Date(0));
+      },
       queries: () => queries,
       reset: () => {
         queries = 0;
@@ -263,7 +276,7 @@ describe("handoffInputsOf", () => {
     const s = await handoffSetup();
     try {
       for (let n = 1; n <= 20; n++) await s.enqueue(`k-${n}`, idOf("session", `other-${n}`));
-      const inputs = handoffInputsOf(s.queue, { current: async () => MAIN });
+      const inputs = handoffInputsOf(s.queue, { current: async () => MAIN }, sessionsOf(MAIN));
       s.reset();
       expect(await inputs.held(C)).toEqual({ session: MAIN, handoffs: new Set() });
       expect(s.queries()).toBe(1);
@@ -287,10 +300,43 @@ describe("handoffInputsOf", () => {
     const s = await handoffSetup();
     try {
       await s.enqueue(`change:${C}:context:${MAIN}`);
-      const held = await handoffInputsOf(s.queue, { current: async () => MAIN }).held(C);
+      const held = await handoffInputsOf(
+        s.queue,
+        { current: async () => MAIN },
+        sessionsOf(MAIN),
+      ).held(C);
       expect(held?.context).toBe("t");
-      const none = handoffInputsOf(s.queue, { current: async () => undefined });
+      const none = handoffInputsOf(s.queue, { current: async () => undefined }, sessionsOf());
       expect(await none.held(C)).toBeUndefined();
+    } finally {
+      await s.store.dispose();
+    }
+  });
+  test("unread Inputs of earlier main sessions are on their way to the holder", async () => {
+    const s = await handoffSetup();
+    try {
+      const earlier = idOf("session", "earlier");
+      await s.enqueue(`change:${C}:context`, earlier);
+      await s.enqueue("finding:f-1:handoff", earlier);
+      await s.enqueue("finding:f-2:handoff", earlier);
+      await s.enqueue("finding:f-3:handoff", earlier);
+      await s.deliver("finding:f-2:handoff", false);
+      await s.deliver("finding:f-3:handoff", true);
+      const inputs = handoffInputsOf(
+        s.queue,
+        { current: async () => MAIN },
+        sessionsOf(earlier, MAIN),
+      );
+      s.reset();
+      expect(await inputs.held(C)).toEqual({
+        session: MAIN,
+        context: "t",
+        handoffs: new Set([idOf("finding", "f-1"), idOf("finding", "f-2")]),
+      });
+      expect(s.queries()).toBe(1);
+
+      await s.deliver(`change:${C}:context`, true);
+      expect((await inputs.held(C))?.context).toBeUndefined();
     } finally {
       await s.store.dispose();
     }

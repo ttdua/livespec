@@ -159,7 +159,7 @@ export type ShapingFacts = {
   ofProject(projectId: ProjectId): Promise<readonly ShapingFact[]>;
 };
 
-/** What the current main session of a change holds. */
+/** What the current main session of a change holds, or has on its way from an earlier one. */
 export type HeldHandoffs = {
   session: SessionId;
   /** The text of the session's context Input; absent while it has none. */

@@ -1,6 +1,7 @@
-import type { ChangeId, FindingId } from "@livespec/contracts";
+import type { ChangeId } from "@livespec/contracts";
 import type { NewEffect } from "@livespec/store";
 import type { Finding, FindingLocation } from "../domain/finding.ts";
+import { handoffKey } from "../domain/handoff-key.ts";
 import type { ReviewsServiceDeps } from "./deps.ts";
 
 export const HANDOFF_EFFECT = "reviews.handoff";
@@ -20,8 +21,6 @@ export const handoffEffects = (findings: readonly Finding[]): NewEffect[] =>
       idempotencyKey: handoffKey(f.id),
       payload: { findingId: f.id },
     }));
-
-const handoffKey = (id: FindingId) => `finding:${id}:handoff`;
 
 const locationText = (loc: FindingLocation): string =>
   loc.kind === "file"

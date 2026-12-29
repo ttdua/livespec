@@ -492,47 +492,39 @@ describe("moved findings and the pool's main sessions", () => {
     }
   }
 
-  test(
-    "Handoff to an interrupted session",
-    () =>
+  test("Handoff to an interrupted session", () =>
+    withPool(async (world, app, port) => {
+      const c = await pooled(world, app, port);
+      await c.readEverything();
+      await until(async () => {
+        const done = await app.resolve(ChangesToken).interrupt(c.target, "user");
+        return done.ok;
+      }, "interrupted");
+      await move(app, c.origin, c.finding, c.target);
+      await runEffects(app);
+      const inputs = await mainInputs(app, c.target);
+      expect(inputs.at(-1)).toMatchObject({
+        idempotencyKey: `finding:${c.finding}:handoff`,
+        class: "signal",
+        state: "queued",
+      });
+      expect(await c.state()).toBe("idle");
+    }));
+
+  for (const read of [true, false]) {
+    test(`Successor learns of an earlier finding once, its handoff ${read ? "read" : "unread"}`, () =>
       withPool(async (world, app, port) => {
         const c = await pooled(world, app, port);
         await c.readEverything();
-        await until(async () => {
-          const done = await app.resolve(ChangesToken).interrupt(c.target, "user");
-          return done.ok;
-        }, "interrupted");
+        if (!read) must(await app.resolve(ChangesToken).interrupt(c.target, "user"));
         await move(app, c.origin, c.finding, c.target);
         await runEffects(app);
-        const inputs = await mainInputs(app, c.target);
-        expect(inputs.at(-1)).toMatchObject({
-          idempotencyKey: `finding:${c.finding}:handoff`,
-          class: "signal",
-          state: "queued",
-        });
-        expect(await c.state()).toBe("idle");
-      }),
-    10_000,
-  );
-
-  for (const read of [true, false]) {
-    test(
-      `Successor learns of an earlier finding once, its handoff ${read ? "read" : "unread"}`,
-      () =>
-        withPool(async (world, app, port) => {
-          const c = await pooled(world, app, port);
-          await c.readEverything();
-          if (!read) must(await app.resolve(ChangesToken).interrupt(c.target, "user"));
-          await move(app, c.origin, c.finding, c.target);
-          await runEffects(app);
-          if (read) await c.readEverything();
-          must(await app.resolve(ChangesToken).replaceMainSession(c.target, "user"));
-          await runEffects(app);
-          expect(await mainSessionOf(app, c.target)).not.toBe(c.session);
-          expect(await received(app, c.target, c.finding)).toEqual(read ? LISTED : HANDED);
-        }),
-      10_000,
-    );
+        if (read) await c.readEverything();
+        must(await app.resolve(ChangesToken).replaceMainSession(c.target, "user"));
+        await runEffects(app);
+        expect(await mainSessionOf(app, c.target)).not.toBe(c.session);
+        expect(await received(app, c.target, c.finding)).toEqual(read ? LISTED : HANDED);
+      }));
   }
 });
 
