@@ -9,6 +9,7 @@ export interface SessionsTable {
   role: string;
   generation: number | null;
   task_id: string;
+  role_key: Generated<string>;
   cwd: string;
   work: string;
   phase_kind: string | null;

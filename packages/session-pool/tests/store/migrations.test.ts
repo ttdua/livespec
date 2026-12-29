@@ -34,6 +34,7 @@ test("The migration is named for the sessions module", () => {
     "202701030000_sessions_turns",
     "202701040000_sessions_dispatch_facts",
     "202701040002_sessions_detail_and_hold",
+    "202701090000_sessions_role_key",
   ]);
 });
 
@@ -115,6 +116,34 @@ test("A session stored before the dispatch facts reads with their defaults", asy
     await migrateToLatest(store.db, [storeMigrations, sessionsMigrations]);
     const found = await sqliteSessionRepository(store.db).find(idOf("session", "s-1"));
     expect(found).toMatchObject({ unitId: null, attempt: 1, triedModels: [], pin: null });
+  } finally {
+    await store.dispose();
+  }
+});
+
+test("Older sessions get the role key of their role or task", async () => {
+  const store = await createTestStore<OutboxTables & SessionsTables>({
+    modules: [before("202701090000")],
+  });
+  try {
+    for (const [id, role] of [
+      ["s-1", "main"],
+      ["s-2", "shaping"],
+      ["s-3", "scout"],
+    ]) {
+      await sql`
+        insert into sessions
+          (id, project_id, subject_kind, subject_id, role, task_id, cwd, work, state, created_at)
+        values (${id}, 'p-1', 'change', 'c-1', ${role}, 't-1', '/w', '{"kind":"scout"}', 'idle',
+          '2026-12-15T10:00:00.000Z')
+      `.execute(store.db);
+    }
+    await migrateToLatest(store.db, [storeMigrations, sessionsMigrations]);
+    const stored = await sqliteSessionRepository(store.db).listBySubject({
+      kind: "change",
+      id: idOf("change", "c-1"),
+    });
+    expect(stored.map((s) => s.roleKey)).toEqual(["main", "shaping", "t-1"]);
   } finally {
     await store.dispose();
   }

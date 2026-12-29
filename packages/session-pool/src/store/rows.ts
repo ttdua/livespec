@@ -176,6 +176,7 @@ export function rowToSession(r: Selectable<SessionsTable>): SessionRecord {
     role: pick(SESSION_ROLES, owner, "role", r.role),
     generation: r.generation,
     taskId: r.task_id,
+    roleKey: r.role_key,
     cwd: r.cwd,
     work: parseStoredJson(workSchema, r.work, `${owner} work`),
     phaseKind: r.phase_kind === null ? null : pick(PHASE_KINDS, owner, "phase kind", r.phase_kind),

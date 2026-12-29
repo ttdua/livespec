@@ -1,4 +1,5 @@
 import { isMilestoneKind, type InputId, type SessionId } from "@livespec/contracts";
+import { roleKeyOf } from "../../src/domain/role.ts";
 import { isLive } from "../../src/domain/session.ts";
 import type { TurnRecord } from "../../src/domain/turn-record.ts";
 import type { ActivityRow } from "../../src/domain/values.ts";
@@ -46,6 +47,7 @@ export function inMemorySessionRepository(): SessionRepository {
     triedModels: [],
     pin: null,
     ...s,
+    roleKey: s.roleKey ?? roleKeyOf(s.role, s.taskId),
     decisionId: null,
     agentId: null,
     model: null,
@@ -113,9 +115,9 @@ export function inMemorySessionRepository(): SessionRepository {
       for (const s of all()) if (sameSubject(s, subject)) update(s.id, { paused });
     },
     async listBySubject(subject) {
-      return ordered(
-        all().filter((s) => s.subject.kind === subject.kind && s.subject.id === subject.id),
-      );
+      return all()
+        .filter((s) => sameSubject(s, subject))
+        .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
     },
     listLive: async () => ordered(all().filter((s) => isLive(s.state))),
     listByStates: async (states) => ordered(all().filter((s) => states.includes(s.state))),

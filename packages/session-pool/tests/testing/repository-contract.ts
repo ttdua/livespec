@@ -72,6 +72,7 @@ export function describeSessionRepositoryContract(
           triedModels: [],
           pin: null,
           ...s,
+          roleKey: "main",
           decisionId: null,
           agentId: null,
           model: null,
@@ -266,6 +267,31 @@ export function describeSessionRepositoryContract(
         const b = await repo.insert(newSession({ role: "implementer", generation: null }));
         const ids = (await repo.listBySubject(change("c1"))).map((s) => s.id);
         expect(ids).toEqual([a.session.id, b.session.id]);
+      }));
+
+    test("sessions stored at the same instant are listed in insertion order", () =>
+      withRepo(async (repo) => {
+        const createdAt = at(1);
+        for (const [n, id] of ["s-b", "s-a"].entries()) {
+          await repo.insert(newSession({ id: idOf("session", id), generation: n + 1, createdAt }));
+        }
+        const ids = (await repo.listBySubject(change("c1"))).map((s) => s.id);
+        expect(ids).toEqual([idOf("session", "s-b"), idOf("session", "s-a")]);
+      }));
+
+    test("the role key is the role for a main or Shaping session, else the task", () =>
+      withRepo(async (repo) => {
+        const main = await repo.insert(newSession());
+        const shapingRole = await repo.insert(
+          newSession({ subject: shaping("sh1"), role: "shaping" }),
+        );
+        const scout = await repo.insert(newSession({ role: "scout", generation: null }));
+        const follower = await repo.insert(
+          newSession({ role: "implementer", generation: null, roleKey: "task-0" }),
+        );
+        const stored = [main, shapingRole, scout, follower].map((r) => r.session.id);
+        const keys = await Promise.all(stored.map(async (id) => (await repo.find(id))?.roleKey));
+        expect(keys).toEqual(["main", "shaping", "task-1", "task-0"]);
       }));
 
     test("listLive holds starting, idle and running only", () =>
