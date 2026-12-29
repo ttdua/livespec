@@ -58,7 +58,7 @@ export function changeRow(
         iteration: 1,
       },
       paused: where.paused ?? false,
-      sessionGeneration: 1,
+      mainSessionOpened: false,
       startedAt: at(100),
       changeIterations: 0,
       leftPlan: false,

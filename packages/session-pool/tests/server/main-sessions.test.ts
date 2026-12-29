@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { idOf, ok } from "@livespec/contracts";
+import { idOf, ok, type SessionId } from "@livespec/contracts";
 import { createBed, PROJECT, type Bed } from "../testing/index.ts";
 import { poolMainSessions } from "../../src/server/main-sessions.ts";
 import {
@@ -24,41 +24,149 @@ afterEach(async () => {
 const adapter = () =>
   poolMainSessions(bed.pool, async (r) => (r.changeId === CHANGE ? mainRequest() : undefined));
 
-describe("poolMainSessions", () => {
-  test("open opens the main session of the generation", async () => {
+const ask = { projectId: PROJECT, changeId: CHANGE };
+
+const sessionsOf = async () => bed.pool.listSessions({ changeId: CHANGE });
+
+/** A main session that is open and idle on the scripted agent. */
+async function opened(main: ReturnType<typeof adapter>): Promise<SessionId> {
+  const answer = await main.open(ask);
+  if (!answer.ok) throw new Error(answer.error.code);
+  await until(async () => (await stateOf(bed, answer.value)) === "idle");
+  return answer.value;
+}
+
+async function replacedBy(
+  answer: ReturnType<ReturnType<typeof adapter>["replace"]>,
+): Promise<{ session: SessionId; replaced: boolean }> {
+  const value = await answer;
+  if (!value.ok) throw new Error(value.error.code);
+  return value.value;
+}
+
+describe("Main sessions for changes", () => {
+  test("open opens the main session once", async () => {
     bed = await createBed({ tier: "deep" });
-    const opened = await adapter().open({ projectId: PROJECT, changeId: CHANGE, generation: 1 });
-    expect(opened.ok).toBe(true);
-    if (!opened.ok) return;
-    await until(async () => (await stateOf(bed, opened.value)) === "idle");
+    const main = adapter();
+    const first = await opened(main);
+    expect(await main.open(ask)).toEqual(ok(first));
+    expect(await main.current(CHANGE)).toBe(first);
+    expect(await sessionsOf()).toHaveLength(1);
   });
 
   test("an unknown change is unavailable", async () => {
     bed = await createBed({ tier: "deep" });
-    const opened = await adapter().open({
-      projectId: PROJECT,
-      changeId: idOf("change", "other"),
-      generation: 1,
-    });
-    expect(!opened.ok && opened.error.code).toBe("unavailable");
+    const changeId = idOf("change", "other");
+    const answer = await adapter().open({ projectId: PROJECT, changeId });
+    expect(!answer.ok && answer.error.code).toBe("unavailable");
+    expect(await adapter().current(changeId)).toBeUndefined();
+    const interrupted = await adapter().interrupt(changeId);
+    expect(!interrupted.ok && interrupted.error.code).toBe("unavailable");
   });
 
-  test("replace, interrupt and close answer through the pool", async () => {
+  test("open replaces a session that has ended", async () => {
     bed = await createBed({ tier: "deep" });
     const main = adapter();
-    const opened = await main.open({ projectId: PROJECT, changeId: CHANGE, generation: 1 });
-    if (!opened.ok) throw new Error("open failed");
-    await until(async () => (await stateOf(bed, opened.value)) === "idle");
-    await enqueueOk(bed, opened.value, "notice", "unread");
-    const replaced = await main.replace({ changeId: CHANGE, from: opened.value, generation: 2 });
-    expect(replaced.ok).toBe(true);
-    await until(async () => (await stateOf(bed, opened.value)) === "closed");
-    if (!replaced.ok) return;
-    expect((await main.interrupt(replaced.value)).ok).toBe(true);
-    await main.close(replaced.value);
-    await until(async () => (await stateOf(bed, replaced.value)) === "closed");
-    const missing = await main.interrupt(idOf("session", "nope"));
-    expect(!missing.ok && missing.error.code).toBe("unavailable");
+    const first = await opened(main);
+    await bed.pool.close(first);
+    const next = await main.open(ask);
+    expect(next.ok && next.value).not.toBe(first);
+    expect(await main.current(CHANGE)).toBe(next.ok ? next.value : undefined);
+  });
+
+  test("replace takes over and replaceEnded keeps a live session", async () => {
+    bed = await createBed({ tier: "deep" });
+    const main = adapter();
+    const first = await opened(main);
+    await enqueueOk(bed, first, "notice", "unread");
+    const next = await replacedBy(main.replace(CHANGE));
+    expect(next.replaced).toBe(true);
+    await until(async () => (await stateOf(bed, first)) === "closed");
+    expect(await replacedBy(main.replaceEnded(CHANGE))).toEqual({ ...next, replaced: false });
+  });
+
+  test("replaceEnded opens the session of a change without one", async () => {
+    bed = await createBed({ tier: "deep" });
+    const answer = await replacedBy(adapter().replaceEnded(CHANGE));
+    expect(answer.replaced).toBe(false);
+    expect((await sessionsOf()).map((s) => s.id)).toEqual([answer.session]);
+  });
+
+  test("App start meets New session", async () => {
+    bed = await createBed({ tier: "deep" });
+    const main = adapter();
+    const first = await opened(main);
+    await bed.pool.close(first);
+    const [user, start] = await Promise.all([
+      replacedBy(main.replace(CHANGE)),
+      replacedBy(main.replaceEnded(CHANGE)),
+    ]);
+    expect(start).toEqual({ session: user.session, replaced: false });
+    expect(await sessionsOf()).toHaveLength(2);
+  });
+
+  test("a replace never joins a replaceEnded", async () => {
+    bed = await createBed({ tier: "deep" });
+    const main = adapter();
+    const first = await opened(main);
+    await bed.pool.close(first);
+    await bed.repo.setHold(first, 1);
+    const [start, user] = await Promise.all([
+      replacedBy(main.replaceEnded(CHANGE)),
+      replacedBy(main.replace(CHANGE)),
+    ]);
+    expect(user.replaced).toBe(true);
+    expect(user.session).not.toBe(start.session);
+    expect((await bed.repo.find(start.session))?.holdAfter).toBe(1);
+    expect((await bed.repo.find(user.session))?.holdAfter).toBeNull();
+    expect(await sessionsOf()).toHaveLength(3);
+  });
+
+  test("Two replacements of a change at once", async () => {
+    bed = await createBed({ tier: "deep" });
+    const main = adapter();
+    await opened(main);
+    const [one, two] = await Promise.all([
+      replacedBy(main.replace(CHANGE)),
+      replacedBy(main.replace(CHANGE)),
+    ]);
+    expect(two).toEqual({ session: one.session, replaced: false });
+    expect(one.replaced).toBe(true);
+    expect(await sessionsOf()).toHaveLength(2);
+  });
+
+  test("Interrupt reaches the successor", async () => {
+    bed = await createBed({ tier: "deep" });
+    const main = adapter();
+    await opened(main);
+    const { session } = await replacedBy(main.replace(CHANGE));
+    await until(async () => (await stateOf(bed, session)) === "running");
+    const ends: string[] = [];
+    bed.port.subscribe(session, (u) => {
+      if (u.kind === "turn-ended") ends.push(u.reason);
+    });
+    expect((await main.interrupt(CHANGE)).ok).toBe(true);
+    await until(async () => (await stateOf(bed, session)) === "idle");
+    expect(ends).toEqual(["interrupted"]);
+  });
+
+  test("close stops every main session that has not ended", async () => {
+    bed = await createBed({ tier: "deep" });
+    const main = adapter();
+    const first = await opened(main);
+    const rec = await bed.repo.find(first);
+    // A replacement cut after its insert leaves two sessions that have not ended.
+    const { session } = await bed.repo.insert({
+      ...rec!,
+      id: idOf("session", "s-next"),
+      generation: 2,
+      holdAfter: null,
+    });
+    await main.close(CHANGE);
+    expect([await stateOf(bed, first), await stateOf(bed, session.id)]).toEqual([
+      "closed",
+      "closed",
+    ]);
   });
 });
 

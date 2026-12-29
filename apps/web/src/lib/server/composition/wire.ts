@@ -150,6 +150,7 @@ import {
   AccountDirectoryToken,
   AppSettingsToken,
   ChangesToken,
+  MainSessionsToken,
   ShapingsToken,
   CloneJobsToken,
   ClockToken,
@@ -421,7 +422,7 @@ export function wireApp(a: AppAdapters): Scope {
       shippingExitCheck(r),
       ...(a.phaseExitChecks ?? []),
     ],
-    sessions: a.mainSessions ?? poolMainSessionsOf(r),
+    sessions: r.resolve(MainSessionsToken),
     inputs: inputSinkOf(r.resolve(InputQueueToken), () => r.resolve(SessionPoolToken)),
     incoming: incomingFindingsOf(r),
     phaseEntries:
@@ -495,6 +496,10 @@ export function wireApp(a: AppAdapters): Scope {
           }),
         ),
       ),
+    )
+    .bind(
+      MainSessionsToken,
+      singleton((r) => a.mainSessions ?? poolMainSessionsOf(r)),
     )
     .bind(
       ChangesToken,

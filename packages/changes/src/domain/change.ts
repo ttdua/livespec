@@ -4,7 +4,6 @@ import type {
   PhaseKind,
   Priority,
   ProjectId,
-  SessionId,
   ShapingId,
 } from "@livespec/contracts";
 
@@ -36,8 +35,8 @@ export type ChangeState =
       pin: PackPin;
       phase: PhasePosition;
       paused: boolean;
-      mainSession?: SessionId;
-      sessionGeneration: number;
+      /** Whether the change's first main session was opened; the sessions themselves are not stored. */
+      mainSessionOpened: boolean;
       startedAt: Date;
       changeIterations: number;
       leftPlan: boolean;

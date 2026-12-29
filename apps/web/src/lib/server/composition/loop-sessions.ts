@@ -5,10 +5,12 @@ import type { WorkerModel } from "@livespec/model-pools";
 import type { ModelPools } from "@livespec/model-pools/server";
 import type { SessionRecord, SessionRepository } from "@livespec/session-pool";
 import type { OpenSessionRequest, SessionPool } from "@livespec/session-pool/server";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
 
 export type LoopSessionsDeps = {
   readonly repo: Pick<SessionRepository, "find" | "listBySubject">;
   readonly changes: Pick<ChangeRepository, "get">;
+  readonly mains: MainSessionReader;
   readonly models: () => Pick<ModelPools, "listModels">;
   readonly pool: () => Pick<
     SessionPool,
@@ -82,8 +84,9 @@ async function sessionsOfTask(
 
 async function mainModelOf(d: LoopSessionsDeps, changeId: ChangeId): Promise<ModelRef | undefined> {
   const change = await d.changes.get(changeId);
-  if (change?.state.stage !== "started" || change.state.mainSession === undefined) return undefined;
-  return (await d.repo.find(change.state.mainSession))?.model ?? undefined;
+  if (change?.state.stage !== "started") return undefined;
+  const main = await d.mains.current(changeId);
+  return main === undefined ? undefined : ((await d.repo.find(main))?.model ?? undefined);
 }
 
 const openRequestOf = ({ changeId, ...rest }: LoopOpenRequest): OpenSessionRequest => ({

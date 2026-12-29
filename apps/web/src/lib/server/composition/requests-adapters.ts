@@ -21,6 +21,7 @@ import {
   type RequestInputs,
   type RequestQueries,
 } from "@livespec/requests";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
 import type { DialogDrafts } from "#lib/features/dialogs/server/drafts.repository.ts";
 
 /** `change` references against the stored changes of the project; others `missing`. */
@@ -125,12 +126,15 @@ export function requestInputsOf(
   };
 }
 
-/** The change's stored main session, read through the repository, never the changes service. */
-export function mainSessionOf(changes: Pick<ChangeRepository, "get">): Pick<MainSessionOf, "of"> {
+/** The session that holds a started change's main role, never read through the changes service. */
+export function mainSessionOf(
+  changes: Pick<ChangeRepository, "get">,
+  mains: MainSessionReader,
+): Pick<MainSessionOf, "of"> {
   return {
     of: async (changeId) => {
       const change = await changes.get(changeId);
-      return change?.state.stage === "started" ? change.state.mainSession : undefined;
+      return change?.state.stage === "started" ? mains.current(changeId) : undefined;
     },
   };
 }

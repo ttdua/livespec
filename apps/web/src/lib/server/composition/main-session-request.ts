@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 import type { Change, ChangeRepository } from "@livespec/changes";
-import type { ChangeId, Logger, ProjectId } from "@livespec/contracts";
+import type { ChangeId, Logger } from "@livespec/contracts";
 import { workBrief } from "@livespec/decider";
 import type { Project, ProjectService } from "@livespec/projects";
 import type { RepoWorkspace } from "@livespec/repo-git";
@@ -15,7 +15,6 @@ export type MainSessionRequestDeps = {
 };
 
 export type MainSessionRequest = (r: {
-  projectId: ProjectId;
   changeId: ChangeId;
 }) => Promise<OpenSessionRequest | undefined>;
 
@@ -50,12 +49,12 @@ function requestOf(change: Change, state: Started, cwd: string): OpenSessionRequ
  * project's integration branch. Any failure → `undefined`, so the change keeps waiting for it.
  */
 export function mainSessionRequest(deps: MainSessionRequestDeps): MainSessionRequest {
-  return async ({ projectId, changeId }) => {
+  return async ({ changeId }) => {
     const change = await deps.changes.get(changeId);
     if (change === undefined) return undefined;
     const state = change.state;
     if (state.stage !== "started") return undefined;
-    const project = await deps.projects.get(projectId);
+    const project = await deps.projects.get(change.projectId);
     if (!project.ok) return undefined;
     const opened = await deps.workspace.openChange(changeRef(project.value, change), {
       from: project.value.integrationBranch,

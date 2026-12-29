@@ -29,7 +29,7 @@ const started: Change = {
     pin: { packId: "pk", versionId: "v-1", number: 1 },
     phase: { phaseId: "build", kind: "build", iteration: 4 },
     paused: false,
-    sessionGeneration: 1,
+    mainSessionOpened: false,
     startedAt: new Date(0),
     changeIterations: 3,
     leftPlan: true,

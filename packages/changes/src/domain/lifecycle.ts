@@ -56,7 +56,7 @@ export function decideStart(change: Change, input: StartInput, f: Facts): Decisi
     pin: input.pin,
     phase: { phaseId: first.id, kind: first.kind, iteration: 1 },
     paused: false,
-    sessionGeneration: 1,
+    mainSessionOpened: false,
     startedAt: f.now,
     changeIterations: 0,
     leftPlan: false,
@@ -103,7 +103,7 @@ export const decideResume = (change: Change, f: Facts): Decision => setPaused(ch
 export function decideInterrupt(change: Change, f: Facts): Decision {
   const started = requireStarted(change);
   if (!started.ok) return started;
-  if (!started.value.mainSession)
+  if (!started.value.mainSessionOpened)
     return refuse("no-main-session", "the change has no main session");
   return ok({
     change,
@@ -184,12 +184,12 @@ export function decideDependencies(
   });
 }
 
-export function decideSessionOpened(change: Change, session: SessionId, f: Facts): Decision {
+export function decideSessionOpened(change: Change, f: Facts): Decision {
   const started = requireStarted(change);
   if (!started.ok) return started;
-  if (started.value.mainSession) return noop(change);
+  if (started.value.mainSessionOpened) return noop(change);
   return ok({
-    change: advance(change, { state: { ...started.value, mainSession: session } }),
+    change: advance(change, { state: { ...started.value, mainSessionOpened: true } }),
     steps: [makeStep(change, "session-opened", f)],
     events: [
       makeEvent(f, change, "change.step-recorded", { changeId: change.id, step: "session-opened" }),
@@ -200,15 +200,10 @@ export function decideSessionOpened(change: Change, session: SessionId, f: Facts
 export function decideSessionReplaced(change: Change, session: SessionId, f: Facts): Decision {
   const started = requireStarted(change);
   if (!started.ok) return started;
-  if (!started.value.mainSession)
+  if (!started.value.mainSessionOpened)
     return refuse("no-main-session", "the change has no main session");
-  const state = {
-    ...started.value,
-    mainSession: session,
-    sessionGeneration: started.value.sessionGeneration + 1,
-  };
   return ok({
-    change: advance(change, { state }),
+    change: advance(change, {}),
     steps: [makeStep(change, "session-replaced", f)],
     events: [
       makeEvent(f, change, "change.session-replaced", { changeId: change.id, sessionId: session }),

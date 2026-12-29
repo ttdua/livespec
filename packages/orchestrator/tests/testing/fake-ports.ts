@@ -71,8 +71,7 @@ function changeOf(
             pin: PIN,
             phase: { phaseId: "build", kind: "build", iteration: 1 },
             paused: false,
-            ...(mainSession === undefined ? {} : { mainSession }),
-            sessionGeneration: 1,
+            mainSessionOpened: mainSession !== undefined,
             startedAt: AT,
             changeIterations: 0,
             leftPlan: false,
@@ -131,6 +130,7 @@ export function fakeChanges(routing: RoutingLog): FakeChanges {
       closed.set(projectId, changes);
     },
     get: async (id) => view(id),
+    mainSession: async (id) => rows.get(id)?.session,
     ensureMainSession: async (id) => {
       const row = rows.get(id);
       const change = view(id);

@@ -26,7 +26,6 @@ import type {
   PackFlows,
   PhaseEntries,
   PhaseExitCheck,
-  PhaseTrigger,
   ProjectRuleValues,
   ProjectRules,
   SpecDeltas,
@@ -120,82 +119,113 @@ export class FakeStatusSignals implements StatusSignalSource {
 }
 
 export class FakeMainSessions implements MainSessions {
-  readonly opened: { projectId: ProjectId; changeId: ChangeId; generation: number }[] = [];
-  readonly replaced: { changeId: ChangeId; from: SessionId; generation: number }[] = [];
-  readonly interrupts: SessionId[] = [];
+  readonly opened: { projectId: ProjectId; changeId: ChangeId }[] = [];
+  readonly replaced: ChangeId[] = [];
+  readonly interrupts: ChangeId[] = [];
+  /** The session that was current when its change's sessions were closed. */
   readonly closed: SessionId[] = [];
-  private readonly bySlot = new Map<string, SessionId>();
+  private readonly history = new Map<ChangeId, SessionId[]>();
+  private readonly ended = new Set<SessionId>();
   private failures = 0;
   private counter = 0;
 
-  /** The next `open` or `replace` fails with `unavailable`, once. */
+  /** The next `open`, `replace`, `replaceEnded` or `interrupt` fails with `unavailable`, once. */
   failNext(): void {
     this.failures += 1;
+  }
+  /** Marks the current session of the change as ended. */
+  end(changeId: ChangeId): void {
+    const session = this.holderOf(changeId);
+    if (session !== undefined) this.ended.add(session);
+  }
+  /** Every session of the change, oldest first. */
+  sessionsOf(changeId: ChangeId): readonly SessionId[] {
+    return this.history.get(changeId) ?? [];
+  }
+  private holderOf(changeId: ChangeId): SessionId | undefined {
+    return this.history.get(changeId)?.at(-1);
   }
   private fails(): boolean {
     if (this.failures === 0) return false;
     this.failures -= 1;
     return true;
   }
-  private fresh(): SessionId {
+  private add(changeId: ChangeId): SessionId {
     this.counter += 1;
-    return idOf("session", `main-session-${this.counter}`);
+    const session = idOf("session", `main-session-${this.counter}`);
+    this.history.set(changeId, [...this.sessionsOf(changeId), session]);
+    return session;
   }
-  async open(req: { projectId: ProjectId; changeId: ChangeId; generation: number }) {
-    if (this.fails()) return err(domainError("unavailable", "session unavailable"));
-    const slot = `${req.changeId}|${req.generation}`;
-    let session = this.bySlot.get(slot);
-    if (session === undefined) {
-      session = this.fresh();
-      this.bySlot.set(slot, session);
-      this.opened.push(req);
-    }
-    return ok(session);
+  private unavailable() {
+    return err(domainError("unavailable", "session unavailable"));
   }
-  async replace(req: { changeId: ChangeId; from: SessionId; generation: number }) {
-    if (this.fails()) return err(domainError("unavailable", "session unavailable"));
-    const slot = `${req.changeId}|${req.generation}`;
-    let session = this.bySlot.get(slot);
-    if (session === undefined) {
-      session = this.fresh();
-      this.bySlot.set(slot, session);
-      this.replaced.push(req);
-    }
-    return ok(session);
+  async open(req: { projectId: ProjectId; changeId: ChangeId }) {
+    if (this.fails()) return this.unavailable();
+    const holder = this.holderOf(req.changeId);
+    if (holder !== undefined && !this.ended.has(holder)) return ok(holder);
+    this.opened.push(req);
+    return ok(this.add(req.changeId));
   }
-  async interrupt(session: SessionId) {
-    if (this.fails()) return err(domainError("unavailable", "session unavailable"));
-    this.interrupts.push(session);
+  async current(id: ChangeId) {
+    return this.holderOf(id);
+  }
+  async replace(id: ChangeId) {
+    if (this.fails()) return this.unavailable();
+    const replaced = this.holderOf(id) !== undefined;
+    if (replaced) this.replaced.push(id);
+    return ok({ session: this.add(id), replaced });
+  }
+  async replaceEnded(id: ChangeId) {
+    const holder = this.holderOf(id);
+    if (holder === undefined || this.ended.has(holder)) return this.replace(id);
+    return ok({ session: holder, replaced: false });
+  }
+  async interrupt(id: ChangeId) {
+    if (this.fails()) return this.unavailable();
+    this.interrupts.push(id);
     return ok(undefined);
   }
-  async close(session: SessionId) {
-    this.closed.push(session);
+  async close(id: ChangeId) {
+    const holder = this.holderOf(id);
+    if (holder !== undefined) this.closed.push(holder);
   }
 }
 
 export class FakeInputSink implements InputSink {
-  readonly inputs: {
-    projectId: ProjectId;
-    sessionId: SessionId;
-    key: string;
-    text: string;
-    trigger?: PhaseTrigger;
-  }[] = [];
+  readonly inputs: Parameters<InputSink["enqueue"]>[0][] = [];
+  private readonly consumed = new Set<string>();
   private failures = 0;
+
+  /** `mains` tells `given` which sessions a change had; without it every stored key is held. */
+  constructor(private readonly mains?: Pick<FakeMainSessions, "sessionsOf">) {}
 
   /** The next `enqueue` is refused with `invalid-input`, once. */
   failNext(): void {
     this.failures += 1;
+  }
+  /** The session has read every Input it holds now. */
+  read(sessionId: SessionId): void {
+    for (const i of this.inputs) if (i.sessionId === sessionId) this.consumed.add(i.key);
   }
   async enqueue(req: Parameters<InputSink["enqueue"]>[0]) {
     if (this.failures > 0) {
       this.failures -= 1;
       return err(domainError("invalid-input", "input refused"));
     }
-    if (!this.inputs.some((i) => i.sessionId === req.sessionId && i.key === req.key)) {
-      this.inputs.push(req);
-    }
+    if (!this.inputs.some((i) => i.key === req.key)) this.inputs.push(req);
     return ok(undefined);
+  }
+  async given({ changeId, key }: Parameters<InputSink["given"]>[0]) {
+    const sessions = this.mains?.sessionsOf(changeId);
+    const holding = this.inputs.filter(
+      (i) => i.key === key || (sessions ?? []).some((s) => i.key === `${key}:${s}`),
+    );
+    if (holding.length === 0) return "none";
+    const holder = sessions?.at(-1);
+    const held = holding.some(
+      (i) => holder === undefined || i.sessionId === holder || !this.consumed.has(i.key),
+    );
+    return held ? "held" : "earlier";
   }
 }
 
@@ -310,11 +340,15 @@ export class FakeChangeUnits implements ChangeUnits {
 
 export class FakeIncomingFindings implements IncomingFindings {
   private readonly byChange = new Map<ChangeId, readonly IncomingFinding[]>();
+  readonly handedOver: ChangeId[] = [];
 
   set(changeId: ChangeId, findings: readonly IncomingFinding[]): void {
     this.byChange.set(changeId, findings);
   }
   async of(changeId: ChangeId) {
     return this.byChange.get(changeId) ?? [];
+  }
+  async handOver(changeId: ChangeId) {
+    this.handedOver.push(changeId);
   }
 }

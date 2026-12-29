@@ -53,7 +53,7 @@ describe("decideStart", () => {
       pin: PIN,
       phase: { phaseId: "define", kind: "specify", iteration: 1 },
       paused: false,
-      sessionGeneration: 1,
+      mainSessionOpened: false,
       changeIterations: 0,
       leftPlan: false,
       phaseIterations: { define: 1 },
@@ -232,25 +232,25 @@ describe("decideDependencies", () => {
 });
 
 describe("main session decisions", () => {
-  const s1 = idOf("session", "s-1");
   const s2 = idOf("session", "s-2");
-  test("session opened is stored once", () => {
+  test("session opened is recorded once", () => {
     const rest = withoutMainSession(startedAt("define"));
     const bare = notStarted({ state: rest });
-    const v = value(decideSessionOpened(bare, s1, facts()));
-    expect(v.change.state).toMatchObject({ mainSession: s1 });
+    const v = value(decideSessionOpened(bare, facts()));
+    expect(v.change.state).toMatchObject({ mainSessionOpened: true });
     expect(v.steps.map((s) => s.kind)).toEqual(["session-opened"]);
     expect(v.events[0]).toMatchObject({
       type: "change.step-recorded",
       payload: { step: "session-opened" },
     });
-    expect(value(decideSessionOpened(v.change, s1, facts())).steps).toEqual([]);
-    expect(code(decideSessionOpened(notStarted(), s1, facts()))).toBe("not-started");
+    expect(value(decideSessionOpened(v.change, facts())).steps).toEqual([]);
+    expect(code(decideSessionOpened(notStarted(), facts()))).toBe("not-started");
   });
 
-  test("session replaced bumps the generation", () => {
-    const v = value(decideSessionReplaced(startedAt("define"), s2, facts()));
-    expect(v.change.state).toMatchObject({ mainSession: s2, sessionGeneration: 2 });
+  test("session replaced records the new session", () => {
+    const before = startedAt("define");
+    const v = value(decideSessionReplaced(before, s2, facts()));
+    expect(v.change.state).toEqual(before.state);
     expect(v.steps.map((s) => s.kind)).toEqual(["session-replaced"]);
     expect(v.events[0]).toMatchObject({
       type: "change.session-replaced",

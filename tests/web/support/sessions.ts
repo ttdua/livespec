@@ -289,7 +289,7 @@ export const STARTED: Extract<Change["state"], { stage: "started" }> = {
   pin: { packId: "agent-skills", versionId: "v1", number: 1 },
   phase: { phaseId: "build", kind: "build", iteration: 1 },
   paused: false,
-  sessionGeneration: 1,
+  mainSessionOpened: false,
   startedAt: new Date("2026-12-20T09:00:00Z"),
   changeIterations: 0,
   leftPlan: true,
@@ -336,11 +336,9 @@ export async function startChange(
   return created.value.id;
 }
 
-/** The main session the change stored, if any. */
+/** The session that holds the change's main role, if any. */
 export async function mainSessionOf(app: Scope, changeId: ChangeId) {
-  const change = await app.resolve(ChangesToken).get(changeId);
-  if (!change.ok || change.value.state.stage !== "started") return undefined;
-  return change.value.state.mainSession;
+  return app.resolve(ChangesToken).mainSession(changeId);
 }
 
 /** The bearer token the pool gave the session's `livespec` MCP server. */

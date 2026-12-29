@@ -26,6 +26,13 @@ export function inMemoryChangeRepositories(): () => ChangeRepository {
     async openByProject(projectId) {
       return (await repo.byProject(projectId)).filter(isOpen);
     },
+    async started() {
+      return [...changes.values()]
+        .filter((c) => c.state.stage === "started")
+        .toSorted(
+          (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1),
+        );
+    },
     async closedSince(projectId, since) {
       const closed: ClosedChange[] = [];
       for (const c of changes.values()) {

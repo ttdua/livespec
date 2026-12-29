@@ -53,7 +53,7 @@ function changeReasons(change: Change, ctx: StatusContext): readonly StatusReaso
   return [
     ...deps,
     ...(change.state.paused ? [{ code: "paused" } as const] : []),
-    ...(change.state.mainSession ? [] : [{ code: "main-session-missing" } as const]),
+    ...(change.state.mainSessionOpened ? [] : [{ code: "main-session-missing" } as const]),
   ];
 }
 

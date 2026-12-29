@@ -81,11 +81,10 @@ const messageOf = (r: { ok: true } | { ok: false; error: { message: string } }):
 /** A started change whose main session the pool reports in `state`. */
 async function runningChange(t: Awaited<ReturnType<typeof setup>>, state: SessionView["state"]) {
   const change = await started(t.ch, "per-ip-cap");
-  if (change.state.stage !== "started" || change.state.mainSession === undefined) {
-    throw new Error("no main session");
-  }
-  t.world.sessions = [poolSession(change.state.mainSession, { state })];
-  return { id: change.id, main: change.state.mainSession };
+  const main = await t.ch.service.mainSession(change.id);
+  if (main === undefined) throw new Error("no main session");
+  t.world.sessions = [poolSession(main, { state })];
+  return { id: change.id, main };
 }
 
 describe("change", () => {
@@ -116,9 +115,9 @@ describe("change", () => {
 
   test("Interrupt stops the turn", async () => {
     const t = await setup();
-    const { id, main } = await runningChange(t, "running");
+    const { id } = await runningChange(t, "running");
     must(await t.actions.run(ref(id), "interrupt"));
-    expect(t.ch.sessions.interrupts).toEqual([main]);
+    expect(t.ch.sessions.interrupts).toEqual([id]);
     expect(await lastStep(t.ch, id)).toMatchObject({ kind: "interrupted", actor: "user" });
   });
 
@@ -133,11 +132,35 @@ describe("change", () => {
     expect(kinds).not.toContain("interrupted");
   });
 
+  test("Interrupt of a replaced main session", async () => {
+    const t = await setup();
+    const { id, main } = await runningChange(t, "closed");
+    t.ch.sessions.end(id);
+    const successor = must(await t.ch.sessions.replaceEnded(id)).session;
+    t.world.sessions = [
+      poolSession(main, { state: "closed", current: false }),
+      poolSession(successor, { state: "running" }),
+    ];
+    must(await t.actions.run(ref(id), "interrupt"));
+    expect(t.ch.sessions.interrupts).toEqual([id]);
+  });
+
+  test("New session of a replaced main session", async () => {
+    const t = await setup();
+    const { id } = await runningChange(t, "idle");
+    t.ch.sessions.end(id);
+    must(await t.ch.sessions.replaceEnded(id));
+    must(await t.actions.run(ref(id), "new-session"));
+    expect(t.ch.sessions.sessionsOf(id)).toHaveLength(3);
+    expect(await lastStep(t.ch, id)).toMatchObject({ kind: "session-replaced", actor: "user" });
+  });
+
   test("Main session is replaced", async () => {
     const t = await setup();
     const { id, main } = await runningChange(t, "idle");
     must(await t.actions.run(ref(id), "new-session"));
-    expect(t.ch.sessions.replaced).toEqual([{ changeId: id, from: main, generation: 2 }]);
+    expect(t.ch.sessions.replaced).toEqual([id]);
+    expect(await t.ch.service.mainSession(id)).not.toBe(main);
     expect(await lastStep(t.ch, id)).toMatchObject({ kind: "session-replaced", actor: "user" });
   });
 

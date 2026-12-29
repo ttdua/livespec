@@ -103,8 +103,7 @@ function changeAt(
       pin: { packId: "pack", versionId: "v1", number: 1 },
       phase: { phaseId, kind: phase.kind, iteration: 2 },
       paused: patch.paused ?? false,
-      ...(patch.mainSession === undefined ? {} : { mainSession: patch.mainSession }),
-      sessionGeneration: 1,
+      mainSessionOpened: patch.mainSession !== undefined,
       startedAt: new Date(0),
       changeIterations: 0,
       leftPlan: false,
@@ -988,6 +987,10 @@ describe("BuildModeAdvisor", () => {
           },
         },
         changes: changesOf(change),
+        mains: {
+          current: async () =>
+            change.state.stage === "started" && change.state.mainSessionOpened ? S1 : undefined,
+        },
         projects: projectsOf(),
         sessions: { find: async (id: typeof S1) => (id === S1 ? session : undefined) },
         pools: { offeredEfforts: async () => ["low", "high"] as const },

@@ -18,6 +18,7 @@ import { packFlowsOf } from "./changes-adapters.ts";
 import { changeRefsOf } from "./change-refs.ts";
 import { requestUnitDepsOf } from "./request-unit-deps.ts";
 import type { EffectHandlerContribution } from "./wire-effects.ts";
+import { mainSessionReaderOf } from "./main-sessions-reader.ts";
 import { findingDecisionsOf, reviewRequestsOf } from "./review-requests.ts";
 import {
   changeFactsOf,
@@ -70,6 +71,7 @@ function reviewsDeps(r: Resolver): ReviewsServiceDeps {
       changes,
       listing: () => r.resolve(ChangesToken),
       flows: packFlowsOf(r.resolve(PacksToken), sqlitePacksRepository(store)),
+      mains: mainSessionReaderOf(r),
     }),
     heads: changeHeadsOf(refs, r.resolve(RepoWorkspaceToken)),
     unitFiles: unitFilesOf(units),
@@ -170,5 +172,8 @@ export function unitReviewsOf(r: Resolver): UnitReviews {
 
 /** The incoming findings the changes service delivers at Start, resolved on first use. */
 export function incomingFindingsOf(r: Resolver): IncomingFindings {
-  return { of: (changeId) => r.resolve(ReviewsToken).incomingFindings(changeId) };
+  return {
+    of: (changeId) => r.resolve(ReviewsToken).incomingFindings(changeId),
+    handOver: async () => undefined,
+  };
 }

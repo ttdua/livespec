@@ -206,10 +206,9 @@ describe("Interrupt", () => {
   test("Interrupt keeps the phase", async () => {
     const h = await setup();
     const change = await started(h, "i");
-    const inBuild = await moveTo(h, change.id, "build");
-    const session = inBuild.state.stage === "started" ? inBuild.state.mainSession : undefined;
+    await moveTo(h, change.id, "build");
     const after = must(await h.service.interrupt(change.id, "user"));
-    expect(h.sessions.interrupts).toEqual([present(session, "the main session")]);
+    expect(h.sessions.interrupts).toEqual([change.id]);
     expect(phaseOf(after)).toEqual({ phaseId: "build", kind: "build", iteration: 1 });
     expect((await kinds(h, change.id)).at(-1)).toBe("interrupted");
     expect(h.eventTypes().at(-1)).toBe("change.interrupted");
@@ -248,12 +247,21 @@ describe("Abandon", () => {
   test("abandoning a started change closes its main session after commit", async () => {
     const h = await setup();
     const change = await started(h, "x");
-    const session = change.state.stage === "started" ? change.state.mainSession : undefined;
+    const session = await h.service.mainSession(change.id);
     const closed = must(await h.service.abandon(change.id, "user"));
     expect(closed.state).toMatchObject({ stage: "closed", outcome: { kind: "abandoned" } });
     expect(h.sessions.closed).toEqual([present(session, "the main session")]);
     expect(codeOf(await h.service.abandon(change.id, "user"))).toBe("change-closed");
     expect(h.closing.calls).toEqual([{ kind: "abandoned", projectId: P1, changeId: change.id }]);
+  });
+
+  test("Abandon closes the successor", async () => {
+    const h = await setup();
+    const change = await started(h, "x");
+    h.sessions.end(change.id);
+    const successor = must(await h.sessions.replaceEnded(change.id)).session;
+    must(await h.service.abandon(change.id, "user"));
+    expect(h.sessions.closed).toEqual([successor]);
   });
 
   test("Abandon during a merge", async () => {

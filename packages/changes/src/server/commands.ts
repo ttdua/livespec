@@ -13,7 +13,7 @@ import {
 import { validateNewChange, type NewChange } from "../domain/validate-change.ts";
 import { factsOf, readRepo, type ChangesServiceDeps } from "./deps.ts";
 import { InsertConflict, appendContextInUnit, createValidatedInUnit } from "./in-unit.ts";
-import { closeMainSession, logPortFailure, mainSessionOf } from "./port-effects.ts";
+import { closeMainSession, logPortFailure } from "./port-effects.ts";
 import {
   fromDecision,
   mergeInProgress,
@@ -168,11 +168,7 @@ export async function interrupt(deps: ChangesServiceDeps, span: Span, id: Change
   span.setAttribute("project.id", read.projectId);
   const checked = decideInterrupt(read, factsOf(deps, actor));
   if (!checked.ok) return checked;
-  const session = mainSessionOf(read);
-  if (session === undefined) {
-    return err(domainError("no-main-session", "the change has no main session"));
-  }
-  const interrupted = await deps.sessions.interrupt(session);
+  const interrupted = await deps.sessions.interrupt(id);
   if (!interrupted.ok) {
     logPortFailure(deps, "MainSessions.interrupt", read, interrupted.error.code);
     return err(domainError("session-unavailable", "the main session is unavailable"));

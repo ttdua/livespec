@@ -40,8 +40,7 @@ const started = (over: { mainSession?: SessionId; versionId?: string } = {}): Ch
     pin: { packId: "pk", versionId: over.versionId ?? "v-1", number: 1 },
     phase: { phaseId: "review", kind: "review", iteration: 2 },
     paused: false,
-    ...(over.mainSession === undefined ? {} : { mainSession: over.mainSession }),
-    sessionGeneration: 1,
+    mainSessionOpened: over.mainSession !== undefined,
     startedAt: new Date(0),
     changeIterations: 0,
     leftPlan: true,
@@ -56,6 +55,7 @@ describe("changeFactsOf", () => {
   test("a started change reports its phase checks from the pinned flow", async () => {
     const facts = changeFactsOf({
       changes: changesOf(started({ mainSession: MAIN })),
+      mains: { current: async () => MAIN },
       listing: () => {
         throw new Error("get must not list");
       },

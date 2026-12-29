@@ -55,9 +55,7 @@ async function missedContinue(options: Parameters<typeof buildWorld>[0]): Promis
 }
 
 async function mainSessionOfChange({ w, changeId }: Planned): Promise<SessionId> {
-  const change = await w.app.resolve(ChangesToken).get(changeId);
-  if (!change.ok || change.value.state.stage !== "started") throw new Error("not started");
-  const { mainSession } = change.value.state;
+  const mainSession = await w.app.resolve(ChangesToken).mainSession(changeId);
   if (mainSession === undefined) throw new Error("no main session");
   return mainSession;
 }

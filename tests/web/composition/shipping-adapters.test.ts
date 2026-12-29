@@ -69,7 +69,7 @@ const startedIn = (kind: "build" | "ship"): ChangeState => ({
   pin: { packId: "pk", versionId: "v-1", number: 1 },
   phase: { phaseId: `${kind}-1`, kind, iteration: 2 },
   paused: false,
-  sessionGeneration: 1,
+  mainSessionOpened: false,
   startedAt: new Date(0),
   changeIterations: 0,
   leftPlan: true,

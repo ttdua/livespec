@@ -33,6 +33,7 @@ import type {
 import type { ShapingsService } from "@livespec/shapings";
 import type { Receipt, UnitRepository } from "@livespec/units";
 import type { ChangeRefs } from "./change-refs.ts";
+import type { MainSessionReader } from "./main-sessions-reader.ts";
 
 const DEFAULT_REVIEW_ROUNDS = 3;
 
@@ -62,10 +63,11 @@ async function phaseOf(
 async function factOf(
   change: StoredChange,
   status: string,
-  flows: Pick<PackFlows, "flow">,
+  { flows, mains }: { flows: Pick<PackFlows, "flow">; mains: MainSessionReader },
 ): Promise<ChangeFact> {
   const state = change.state;
   const phase = await phaseOf(change, flows);
+  const mainSession = state.stage === "started" ? await mains.current(change.id) : undefined;
   return {
     id: change.id,
     projectId: change.projectId,
@@ -75,9 +77,7 @@ async function factOf(
     ...(phase === undefined ? {} : { phase }),
     status,
     priority: change.priority,
-    ...(state.stage === "started" && state.mainSession !== undefined
-      ? { mainSession: state.mainSession }
-      : {}),
+    ...(mainSession === undefined ? {} : { mainSession }),
   };
 }
 
@@ -89,15 +89,16 @@ export function changeFactsOf(deps: {
   changes: Pick<ChangeRepository, "get">;
   listing: () => Pick<ChangesService, "listChanges">;
   flows: Pick<PackFlows, "flow">;
+  mains: MainSessionReader;
 }): ChangeFacts {
   return {
     get: async (id) => {
       const change = await deps.changes.get(id);
-      return change === undefined ? undefined : factOf(change, plainStatus(change), deps.flows);
+      return change === undefined ? undefined : factOf(change, plainStatus(change), deps);
     },
     ofProject: async (projectId) => {
       const rows = await deps.listing().listChanges(projectId);
-      return Promise.all(rows.map((row) => factOf(row, row.status.status, deps.flows)));
+      return Promise.all(rows.map((row) => factOf(row, row.status.status, deps)));
     },
   };
 }
