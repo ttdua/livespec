@@ -11,7 +11,7 @@
 - **Branch**: `change/webapp-only-notifications`
 - **Base branch**: `main`
 - **Final state**: `pr-open`
-- **PR URL**: added after the push
+- **PR URL**: `https://github.com/ttdua/livespec/pull/471`
 
 ---
 
@@ -24,7 +24,7 @@
 
 ## PR comment
 
-- **PR comment status**: added after the push
+- **PR comment status**: `posted`
 
 ---
 
