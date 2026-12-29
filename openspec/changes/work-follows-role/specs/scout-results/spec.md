@@ -30,3 +30,14 @@ The result delivery effect and its Input SHALL both have the key `scout-result:<
 #### Scenario: Closed session of an open Shaping
 - **WHEN** the dispatching session `s-1` of an active Shaping is `closed`, the survey is delivered, and `s-1` is then replaced by `s-3`
 - **THEN** `s-3` receives the result Input once
+
+### Requirement: Scout session closed after submit
+The scout close effect SHALL have the idempotency key `scout-close:<survey id>`. Its handler SHALL close, through the scout sessions port, every session of the survey's task that is not `closed`, and SHALL treat a task with no such session as done. A scout session that is still open when the app starts after its survey ended is closed by the session pool's recovery (`session-pool` "Stored sessions of closed work").
+
+#### Scenario: Scout closed after submit
+- **WHEN** a survey whose scout session is `idle` is submitted and the effects run
+- **THEN** the scout session is `closed`
+
+#### Scenario: Scout resumed after submit is closed
+- **WHEN** a survey is submitted, the app stops before the close effect runs, and on the next start the pool recovers and the effects run
+- **THEN** the scout session is `closed` without having been resumed, and the dispatching session holds exactly one result Input

@@ -46,7 +46,7 @@ None.
 - `change-lifecycle`: the main session is addressed by its change (Main session, Interrupt, Abandon, Merge recorded, Phase entry Input, Status reasons); adds the main session at app start.
 - `requests`: the holder of the asker's role counts as the asker (Revising a request, Discussion does not answer, Inputs reach the asker).
 - `inputs`: a transfer can leave Inputs behind and carry a write (Unread Inputs move to a replacement session).
-- `scout-results`: a result for open work is kept for the successor (Result delivery).
+- `scout-results`: a result for open work is kept for the successor (Result delivery); a scout whose survey ended is closed at start, not resumed (Scout session closed after submit).
 - `review-findings`: durable handoff (Incoming findings).
 - `fix-loop`: Session, model and effort per round; Lost implementer session; Implementer task; Stopping builds; End of a review dispatch.
 - `composition-root`: adds the open work wiring; the start passes run after the pool's recovery and the dialogs follow the holder (Timelines wiring, Shaping sessions wiring, Shaping sessions at start, Shaping session request, App container composition).
