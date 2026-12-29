@@ -23,12 +23,12 @@ Blocked by: none
 
 Blocked by: 1, 2, 3
 
-- [ ] 4.1 Unread Inputs and open triggers are gathered by the holder
-- [ ] 4.2 A session that lost its role gets no further Input
-- [ ] 4.3 The pool numbers generations; `open` takes `follows`; `replace` takes no generation
-- [ ] 4.4 `replace` stores, stops, gathers, then hands off with a `signal`; the wait can be inherited
-- [ ] 4.5 Recovery closes superseded sessions and gathers before a resume or launch
-- [ ] 4.6 Shaping sessions do not wait for the agent
+- [x] 4.1 Unread Inputs and open triggers are gathered by the holder
+- [x] 4.2 A session that lost its role gets no further Input
+- [x] 4.3 The pool numbers generations; `open` takes `follows`; `replace` takes no generation
+- [x] 4.4 `replace` stores, stops, gathers, then hands off with a `signal`; the wait can be inherited
+- [x] 4.5 Recovery closes superseded sessions and gathers before a resume or launch
+- [x] 4.6 Shaping sessions do not wait for the agent
 
 ## 5. Session pool: closed work and cut turns
 
