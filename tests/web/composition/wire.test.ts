@@ -2351,21 +2351,18 @@ describe("Scout results in the app", () => {
     // Disposed before the effects run: the scout stays stored as live.
     await t.app.dispose();
     const repo = (app: T["app"]) => sqliteSessionRepository(app.resolve(StoreToken));
-    // A new agent process: the stored agent session is resumed through the pool.
     const fresh = new ScriptedAcpSessions();
     const second = wireSessions(t.world, { agentSessions: fresh });
     const stored = await repo(second).find(scoutId);
     expect(stored?.state === "idle" || stored?.state === "running").toBe(true);
     expect(stored?.agentSessionId).not.toBeNull();
     second.resolve(McpOriginToken).set("http://127.0.0.1:4321");
-    // A close that comes before the resume prevents it, so the effects start after it.
-    await until(() => fresh.requestOf(scoutId) !== undefined, "scout resumed");
+    await second.resolve(SessionPoolToken).recovered();
+    // Its survey has ended, so the recovery closes the scout in place of a resume.
+    expect((await repo(second).find(scoutId))?.state).toBe("closed");
+    expect(fresh.requestOf(scoutId)).toBeUndefined();
     await startEffects(second);
-    // The rest of the recovery is not awaited: the effects run again until the scout is closed.
-    await until(async () => {
-      await second.resolve(EffectDispatcherToken).runDue();
-      return (await repo(second).find(scoutId))?.state === "closed";
-    }, "scout closed");
+    await second.resolve(EffectDispatcherToken).runDue();
     const results = (await signalsOf(second, t.parent)).filter((i) => i.text.includes("SUMMARY-1"));
     expect(results).toHaveLength(1);
     await second.dispose();

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { changesMigrations } from "@livespec/changes";
+import { changesMigrations, sqliteChangeRepositories, type Change } from "@livespec/changes";
 import {
   idOf,
   ok,
@@ -60,6 +60,7 @@ import {
   SessionPoolToken,
   ShapingsToken,
   type AppDatabase,
+  type Store,
 } from "../../../apps/web/src/lib/server/composition/tokens.ts";
 import { startRequests } from "../../../apps/web/src/lib/server/composition/wire-requests.ts";
 import { bindScoutEvents } from "../../../apps/web/src/lib/server/composition/wire-scouts.ts";
@@ -281,6 +282,41 @@ export async function seedProject(
 /** Where the change `per-ip-cap` of the seeded project is opened. */
 export const changeWorktreeOf = (world: SessionWorld): string =>
   join(world.dir, "ls_projects", "acme", "api", ".worktrees", "per-ip-cap");
+
+/** The state of a change in its build phase. */
+export const STARTED: Extract<Change["state"], { stage: "started" }> = {
+  stage: "started",
+  pin: { packId: "agent-skills", versionId: "v1", number: 1 },
+  phase: { phaseId: "build", kind: "build", iteration: 1 },
+  paused: false,
+  sessionGeneration: 1,
+  startedAt: new Date("2026-12-20T09:00:00Z"),
+  changeIterations: 0,
+  leftPlan: true,
+  phaseIterations: {},
+};
+
+/** Stores a change without its service, so nothing opens a session for it; returns its id. */
+export async function seedChange(
+  store: Store,
+  projectId: ProjectId,
+  id: string,
+  state: Change["state"] = STARTED,
+): Promise<ChangeId> {
+  const changeId = idOf("change", id);
+  await sqliteChangeRepositories(store).insert({
+    id: changeId,
+    projectId,
+    name: id,
+    createdAt: new Date("2026-12-20T09:00:00Z"),
+    priority: "normal",
+    dependsOn: [],
+    context: { summary: "s", references: [], notes: [] },
+    state,
+    version: 1,
+  });
+  return changeId;
+}
 
 /** Creates and starts a change; returns its id. */
 export async function startChange(

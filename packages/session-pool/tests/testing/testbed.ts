@@ -200,6 +200,8 @@ export type BedOptions = {
   /** Resolves working directories; defaults to the path as given. */
   readonly paths?: SessionPoolDeps["paths"];
   readonly sqlite?: boolean;
+  /** Whether the work of a session is open; defaults to always. */
+  readonly openWork?: SessionPoolDeps["openWork"];
   /** Share the store, agent port and ids of an earlier bed (its `shared`) to simulate a restart. */
   readonly continueFrom?: Shared;
 };
@@ -394,6 +396,7 @@ export async function createBed(options: BedOptions = {}) {
     repo,
     port,
     sandbox,
+    openWork: options.openWork ?? (async () => true),
     scratch,
     pools,
     deciders,

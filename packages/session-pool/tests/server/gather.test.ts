@@ -314,6 +314,50 @@ describe("Inputs follow the role", () => {
     expect(await unreadOf(bed, first)).toEqual(["late"]);
   });
 
+  test("a predecessor whose Inputs cannot be moved does not hold back the others", async () => {
+    const bed = await newBed();
+    const first = await openIdle(bed, mainRequest());
+    const second = await replaceOk(bed, first);
+    const third = await replaceOk(bed, second);
+    const next = await replaceOk(bed, third);
+    await until(async () => (await stateOf(bed, next)) === "running");
+    await leave(bed, first, "one");
+    await leave(bed, second, "two");
+    await leave(bed, third, "three");
+    const transfer = bed.delivery.transfer.bind(bed.delivery);
+    bed.delivery.transfer = async (from, to, opts) => {
+      if (from === second) throw new TypeError("secret text");
+      return transfer(from, to, opts);
+    };
+    await enqueueOk(bed, third, "answer", "late");
+    await until(() => texts(bed, next).includes("late"));
+    expect(texts(bed, next).slice(-3)).toEqual(["one", "three", "late"]);
+    expect(await unreadOf(bed, second)).toEqual(["two"]);
+    expect(bed.logger.logs).toContainEqual({
+      level: "warn",
+      msg: "unread inputs not gathered",
+      fields: { sessionId: second, error: "TypeError" },
+    });
+  });
+
+  test("Inputs already moved are delivered while a later move has not ended", async () => {
+    const bed = await newBed();
+    const first = await openIdle(bed, mainRequest());
+    const second = await replaceOk(bed, first);
+    const next = await replaceOk(bed, second);
+    await until(async () => (await stateOf(bed, next)) === "running");
+    await leave(bed, second, "two");
+    const held = heldGate();
+    const transfer = bed.delivery.transfer.bind(bed.delivery);
+    bed.delivery.transfer = async (from, to, opts) => {
+      if (from === second) await held.opened;
+      return transfer(from, to, opts);
+    };
+    await enqueueOk(bed, first, "answer", "late");
+    await until(() => texts(bed, next).includes("late"));
+    expect(await unreadOf(bed, second)).toEqual(["two"]);
+  });
+
   test("Disposing waits for a running gather", async () => {
     const bed = await newBed({ originSet: false });
     const first = await openOk(bed, mainRequest());

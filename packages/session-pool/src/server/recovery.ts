@@ -9,6 +9,7 @@ import { continueCutTurn } from "./cut-turn.ts";
 import { scheduleDelivery } from "./delivery.ts";
 import { endSession } from "./ending.ts";
 import { gatherUnread } from "./gather.ts";
+import { isWorkOpen } from "./open-work.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
   appendPlaceWarnings,
@@ -154,13 +155,13 @@ function isBroughtUp(core: PoolCore, s: SessionId): boolean {
 
 /**
  * Brings back one session as it is stored now. One that is over or already brought up by this pool
- * is left alone, one whose role another session holds is closed, and a holder first gets the Inputs
- * a stop of the app left with its predecessors. Call only under the session's serial chain.
+ * is left alone, one of closed work or whose role another session holds is closed, and a holder first
+ * gets the Inputs a stop of the app left with its predecessors. Call only under the session's serial chain.
  */
 async function recoverOne(core: PoolCore, s: SessionId, origin: string): Promise<void> {
   const rec = await core.deps.repo.find(s);
   if (rec === undefined || isOver(rec.state) || isBroughtUp(core, s)) return;
-  if (await hasLostRole(core.deps.repo, rec)) {
+  if (!(await isWorkOpen(core, s, rec)) || (await hasLostRole(core.deps.repo, rec))) {
     await endSession(core, rec, { event: "stop", reason: "closed" });
     return;
   }

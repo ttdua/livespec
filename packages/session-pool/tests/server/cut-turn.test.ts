@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { domainError, err, type SessionId } from "@livespec/contracts";
+import { domainError, err, ok, type SessionId } from "@livespec/contracts";
 import type { OpenSessionRequest } from "../../src/server/deps.ts";
 import { createBed, ORIGIN, PROJECT, type Bed } from "../testing/index.ts";
 import {
@@ -9,8 +9,10 @@ import {
   mainRequest,
   openIdle,
   restartBed,
+  schedulerPass,
   scoutRequest,
   settled,
+  shapingRequest,
   stateOf,
   until,
 } from "../testing/support.ts";
@@ -25,7 +27,7 @@ afterEach(async () => {
 
 /** A session whose turn runs with every Input read. */
 async function cutTurn(request: OpenSessionRequest): Promise<{ bed: Bed; id: SessionId }> {
-  const tiers = { main: "deep", verifier: "basic", scout: "basic" } as const;
+  const tiers = { main: "deep", shaping: "deep", verifier: "basic", scout: "basic" } as const;
   const tier = request.role in tiers ? tiers[request.role as keyof typeof tiers] : "broad";
   const bed = await createBed({ tier });
   beds.push(bed);
@@ -38,8 +40,8 @@ async function cutTurn(request: OpenSessionRequest): Promise<{ bed: Bed; id: Ses
 
 const read = (bed: Bed, id: SessionId) => bed.queue.list({ sessionId: id }, { states: ["read"] });
 
-async function recovered(first: Bed): Promise<Bed> {
-  const next = await restartBed(first);
+async function recovered(first: Bed, options: Parameters<typeof restartBed>[1] = {}): Promise<Bed> {
+  const next = await restartBed(first, options);
   beds.push(next);
   await next.pool.recover(ORIGIN);
   return next;
@@ -77,12 +79,15 @@ async function diedRecovering(first: Bed, at: "enqueue" | "state write"): Promis
 }
 
 describe("continue after a cut turn", () => {
-  for (const [role, request] of [
-    ["implementer", implementerRequest()],
-    ["reviewer", reviewerRequest()],
-    ["verifier", verifierRequest()],
+  for (const [scenario, request] of [
+    ["Cut turn continues (implementer)", implementerRequest()],
+    ["Cut turn continues (reviewer)", reviewerRequest()],
+    ["Cut turn continues (verifier)", verifierRequest()],
+    ["Main session continues", mainRequest()],
+    ["Other roles continue (shaping)", shapingRequest()],
+    ["Other roles continue (scout)", scoutRequest()],
   ] as const) {
-    test(`Cut turn continues (${role})`, async () => {
+    test(scenario, async () => {
       const { bed, id } = await cutTurn(request);
       const next = await recovered(bed);
       await until(async () => (await stateOf(next, id)) === "running");
@@ -131,12 +136,32 @@ describe("continue after a cut turn", () => {
     expect(await continuations(next, id)).toEqual([]);
   });
 
-  test("A scout session gets no signal", async () => {
-    const { bed, id } = await cutTurn(scoutRequest());
+  test("Interrupted main session is not woken", async () => {
+    const { bed, id } = await cutTurn(mainRequest());
+    // The agent takes the cancel, and the app stops before it ends the turn.
+    bed.port.interrupt = async () => ok(undefined);
+    const interrupted = await bed.pool.interrupt(id);
+    expect(interrupted.ok).toBe(true);
+    expect(await stateOf(bed, id)).toBe("running");
     const next = await recovered(bed);
-    await settled();
+    await schedulerPass(next);
     expect(await stateOf(next, id)).toBe("idle");
     expect(await continuations(next, id)).toEqual([]);
+    expect(next.port.delivered(id)).toEqual([]);
+  });
+
+  test("Two restarts without a turn", async () => {
+    const { bed, id } = await cutTurn(mainRequest());
+    // Without a slot the resumed session takes no turn.
+    const next = await recovered(bed, { totalSessions: 0 });
+    await schedulerPass(next);
+    expect(await stateOf(next, id)).toBe("idle");
+    expect(next.port.delivered(id)).toEqual([]);
+    const again = await recovered(next);
+    await until(async () => (await stateOf(again, id)) === "running");
+    const sent = await continuations(again, id);
+    expect(sent).toHaveLength(1);
+    expect(again.port.delivered(id).map((d) => d.inputId)).toEqual([sent[0]!.id]);
   });
 
   for (const [at, queuedBefore] of [
@@ -153,13 +178,6 @@ describe("continue after a cut turn", () => {
       expect(sent).toHaveLength(1);
       expect(next.port.delivered(id).map((d) => d.inputId)).toEqual([sent[0]!.id]);
     });
-
-    test(`A main session gets no signal when a recovery dies at the ${at}`, async () => {
-      const { bed, id } = await cutTurn(mainRequest());
-      const next = await recovered(await diedRecovering(bed, at));
-      await settled();
-      expect(await continuations(next, id)).toEqual([]);
-    });
   }
 
   test("A signal that cannot be queued fails the session instead of leaving it idle", async () => {
@@ -170,13 +188,5 @@ describe("continue after a cut turn", () => {
     await next.pool.recover(ORIGIN);
     expect(await stateOf(next, id)).toBe("failed");
     expect(endedReasons(next, id)).toEqual(["failed"]);
-  });
-
-  test("A main session gets no signal", async () => {
-    const { bed, id } = await cutTurn(mainRequest());
-    const next = await recovered(bed);
-    await settled();
-    expect(await stateOf(next, id)).toBe("idle");
-    expect(await continuations(next, id)).toEqual([]);
   });
 });

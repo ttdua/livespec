@@ -45,11 +45,11 @@ import type { TriggerRef } from "../domain/trigger-ref.ts";
 import type { AgentSandbox } from "../sandbox/sandbox.ts";
 import type { SessionScratch } from "../scratch/session-scratch.ts";
 import type { ToolDetail } from "../domain/tool-detail.ts";
-import type { SessionRepository, SessionsTables } from "../store/index.ts";
+import type { SessionRecord, SessionRepository, SessionsTables } from "../store/index.ts";
 import type { SessionPin } from "../store/records.ts";
 
 export type SessionPoolErrorCode =
-  "invalid-role" | "session-not-found" | "unavailable" | "store-failed";
+  "invalid-role" | "session-not-found" | "unavailable" | "store-failed" | "work-closed";
 
 /** Holder of the daemon's MCP origin; `set` takes effect once, later calls are ignored. */
 export type McpOrigin = {
@@ -141,9 +141,10 @@ export type SessionPool = {
   /**
    * Stores a `pending` session and answers its id without waiting for its launch. A subject that has
    * a main or Shaping session, ended or not, answers the one that holds that role. Earlier sessions
-   * of the role are stopped first, which an agent that hangs can delay by 10 seconds.
+   * of the role are stopped first, which an agent that hangs can delay by 10 seconds. `work-closed`
+   * when a new session would work on something that is not open; nothing is stored then.
    */
-  open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed">;
+  open(r: OpenSessionRequest): Async<SessionId, "invalid-role" | "store-failed" | "work-closed">;
   enqueue(
     s: SessionId,
     input: Omit<NewInput, "sessionId">,
@@ -154,14 +155,16 @@ export type SessionPool = {
   close(s: SessionId): Async<void, "session-not-found">;
   /**
    * Opens a successor of `s`, stops the other sessions of its role, moves their unread Inputs and
-   * queues a handoff. Answers the holder and opens nothing when `s` no longer holds its role. With
-   * `inheritWait` the successor keeps the wait after an interrupt. `unavailable` can leave a stored
-   * successor, when only its handoff could not be queued.
+   * queues a handoff. When `s` no longer holds its role it opens nothing and answers the holder,
+   * which it launches when still `pending` and gives the handoff it lacks. With `inheritWait` the
+   * successor keeps the wait after an interrupt. `unavailable` can leave a stored successor, whose
+   * handoff could not be queued; calling again completes it. `work-closed` when the work of `s` is
+   * not open.
    */
   replace(
     s: SessionId,
     o?: { readonly inheritWait?: boolean },
-  ): Async<Replaced, "session-not-found" | "unavailable">;
+  ): Async<Replaced, "session-not-found" | "unavailable" | "work-closed">;
   listSessions(
     q: { changeId: ChangeId } | { shapingId: ShapingId },
   ): Promise<readonly SessionView[]>;
@@ -241,6 +244,12 @@ export type SessionPoolDeps = {
   readonly port: AgentSessionPort;
   /** Tells whether read-only sessions can be locked in on this host. */
   readonly sandbox: Pick<AgentSandbox, "check" | "objection">;
+  /**
+   * Whether the work of a session is open: its subject is, and its task has not ended; an unknown
+   * task counts as open. Read at each open, replacement, launch and recovery; a rejection counts as
+   * open. It may be called on the session's serial chain, so it must not wait for the pool.
+   */
+  readonly openWork: (work: Pick<SessionRecord, "subject" | "taskId">) => Promise<boolean>;
   /** The writable folders of read-only sessions. */
   readonly scratch: SessionScratch;
   readonly pools: Pick<

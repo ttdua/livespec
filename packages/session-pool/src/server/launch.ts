@@ -19,6 +19,7 @@ import { endSession } from "./ending.ts";
 import type { Decided } from "./launch-decisions.ts";
 import { decideLaunch } from "./launch-decision.ts";
 import { offerFor } from "./launch-offer.ts";
+import { isWorkOpen } from "./open-work.ts";
 import { isCalledOff, openAgent } from "./opening.ts";
 import {
   appendPlaceWarnings,
@@ -256,7 +257,7 @@ async function failLaunch(
 
 /**
  * Serves one waiting launch under the session's chain; waits while there is no origin, model or
- * slot. Tells the launch blocked listeners once the chain is left.
+ * slot, and closes a session whose work is no longer open. Tells the launch blocked listeners once the chain is left.
  */
 export async function serveLaunch(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
   const outcome = await launchOnChain(core, s);
@@ -273,6 +274,10 @@ function launchOnChain(core: PoolCore, s: SessionId): Promise<ServeOutcome> {
     if (rec?.state !== "pending") return "dropped";
     const origin = deps.origin.get();
     if (origin === undefined) return "waiting";
+    if (!(await isWorkOpen(core, s, rec))) {
+      await endSession(core, rec, { event: "stop", reason: "closed" });
+      return "dropped";
+    }
     const result = await tracedCommand(
       deps.tracer,
       "launch",

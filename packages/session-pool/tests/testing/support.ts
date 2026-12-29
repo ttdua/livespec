@@ -2,7 +2,7 @@ import { idOf, type SessionId } from "@livespec/contracts";
 import { ScriptedAgentSession } from "@livespec/contracts/fakes";
 import type { TriggerRef } from "../../src/domain/trigger-ref.ts";
 import type { OpenSessionRequest } from "../../src/server/deps.ts";
-import { createBed, PROJECT, type Bed } from "./index.ts";
+import { createBed, PROJECT, type Bed, type BedOptions } from "./index.ts";
 
 export const CHANGE = idOf("change", "change-1");
 
@@ -59,12 +59,16 @@ export const endedReasons = (bed: Bed, id: SessionId): readonly string[] =>
   );
 
 /** A restart: a second pool over the same store with a new agent port, before its recovery. */
-export async function restartBed(first: Bed): Promise<Bed> {
+export async function restartBed(
+  first: Bed,
+  options: Pick<BedOptions, "openWork" | "totalSessions"> = {},
+): Promise<Bed> {
   await first.pool.dispose();
   for (const s of await first.repo.listLive()) await first.port.close(s.id);
   return createBed({
     continueFrom: { ...first.shared, port: new ScriptedAgentSession() },
     originSet: false,
+    ...options,
   });
 }
 

@@ -31,6 +31,7 @@ import { bunSkillCodec, createMaterialiser } from "@livespec/skills/server";
 import { createFactRepository } from "@livespec/usage";
 import { changeProgressOf } from "./change-progress.ts";
 import { mainSessionRequest } from "./main-session-request.ts";
+import { openWorkOf } from "./open-work.ts";
 import { sessionScratchOf } from "./session-scratch-adapters.ts";
 import {
   AgentSessionsToken,
@@ -119,6 +120,7 @@ function poolOf(
     repo: sqliteSessionRepository(r.resolve(StoreToken)),
     port: r.resolve(AgentSessionsToken),
     sandbox,
+    openWork: openWorkOf(r.resolve(StoreToken)),
     scratch:
       a.sessionScratch ??
       sessionScratchOf(a.dataDir, { settings, projects, home: a.skills.home, logger }),

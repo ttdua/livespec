@@ -19,6 +19,9 @@ function staysBehind(core: PoolCore, from: SessionRecord, holder: SessionRecord)
     (input.state === "delivered" && core.live.get(from.id) !== undefined);
 }
 
+const warnNotGathered = (core: PoolCore, s: SessionId, error: unknown): void =>
+  core.deps.logger.warn("unread inputs not gathered", { sessionId: s, error: errorName(error) });
+
 /** Moves the Inputs of `from` with their undecided triggers; answers those moved. */
 async function moveUnread(
   core: PoolCore,
@@ -36,6 +39,19 @@ async function moveUnread(
   return moved.ok ? moved.value : [];
 }
 
+/** Moves the Inputs of one predecessor and schedules their delivery; a failure is logged. */
+async function gatherFrom(
+  core: PoolCore,
+  from: SessionRecord,
+  holder: SessionRecord,
+): Promise<void> {
+  try {
+    if ((await moveUnread(core, from, holder)).length > 0) core.deliverSoon(holder.id);
+  } catch (error) {
+    warnNotGathered(core, from.id, error);
+  }
+}
+
 async function gather(core: PoolCore, s: SessionId): Promise<void> {
   const asked = await core.deps.repo.find(s);
   if (asked === undefined) return;
@@ -44,28 +60,22 @@ async function gather(core: PoolCore, s: SessionId): Promise<void> {
     const ofRole = await sessionsOfRole(core.deps.repo, asked);
     const holder = ofRole.at(-1);
     if (holder === undefined || holder.id === gatheredFor) return;
-    let moved = 0;
-    for (const from of ofRole.slice(0, -1)) moved += (await moveUnread(core, from, holder)).length;
-    if (moved > 0) core.deliverSoon(holder.id);
+    for (const from of ofRole.slice(0, -1)) await gatherFrom(core, from, holder);
     gatheredFor = holder.id;
   }
 }
 
 /**
  * Moves the unread Inputs of every earlier session of the role of `s` to its holder, also when the
- * holder changes meanwhile, and schedules their delivery. Never rejects; a failure is logged and
- * leaves the Inputs where they are. It takes no session chain of the pool, but waits for a delivery
- * that is running: stop a session that may hang before awaiting this for its successor.
+ * holder changes meanwhile, and schedules their delivery. Never rejects; a failure is logged, leaves
+ * the Inputs of that session where they are and does not hold back those of the others. It takes no
+ * session chain of the pool, but waits for a delivery that is running: stop a session that may hang
+ * before awaiting this for its successor.
  */
 export function gatherUnread(core: PoolCore, s: SessionId): Promise<void> {
   return trackGather(
     core,
-    gather(core, s).catch((error: unknown) => {
-      core.deps.logger.warn("unread inputs not gathered", {
-        sessionId: s,
-        error: errorName(error),
-      });
-    }),
+    gather(core, s).catch((error: unknown) => warnNotGathered(core, s, error)),
   );
 }
 
