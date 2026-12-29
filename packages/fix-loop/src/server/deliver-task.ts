@@ -7,9 +7,9 @@ import { inputKeys } from "../domain/input-keys.ts";
 import { latestSession } from "./build-facts.ts";
 import { readRepo } from "./build-store.ts";
 import type { LoopRuntime } from "./deps.ts";
+import { fitTask } from "./fit-task.ts";
 import { implementerRequest } from "./implementer-request.ts";
 import { newSession } from "./round-session.ts";
-import { implementerTask } from "./task-text.ts";
 import { openFindings, unitFindings } from "./unit-findings.ts";
 
 export type Delivery = {
@@ -68,7 +68,7 @@ async function taskText(
   const history = fresh && later ? attempts.filter((a) => a.taskId !== state.taskId) : [];
   const phase = await rt.pack.context(build.changeId, "implementer");
   const { toFix, keepsOpen } = await unitFindings(rt, build);
-  return implementerTask({
+  return fitTask({
     ...(phase ? { phase } : {}),
     changeName: d.change.name,
     unit: d.unit,
